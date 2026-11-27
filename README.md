@@ -1,402 +1,444 @@
 # Hexapod: a desk robot with a mind of its own
 
-This repository is the mind of a small desk robot. The robot is a Reachy Mini: a head on a turning body, with a camera, microphones, a speaker, two antennas and lit eyes. It lives on Ryan's desk. It sees who is in the room, listens, talks, remembers, and has a life of its own between conversations.
+This repository is the mind of a Reachy Mini on Ryan's desk: a head on a turning body with a camera, microphones, a speaker, two antennas and lit eyes. It sees who is in the room, listens, talks, remembers, and keeps thinking between conversations.
 
-Everything runs on two small computers beside it. No cloud model is involved: speech recognition, the voice, vision and the language models are all local. The internet is used only for what the robot looks up (web search, news and weather, calendars).
+- **Everything is local.** Speech recognition, the voice, vision and the language models run on two small GPU computers beside the robot. The internet is used only for lookups (web search, news, weather, calendars).
+- **The personality is not written down anywhere.** No script says "greet him in the morning" and no file says "likes jazz". Many small systems each do one job (seeing the room, reading a good moment, mood, wanting, thinking the day over, remembering), and the character is what appears when they run against real life for weeks.
+- **Rules every system keeps** ([1. The thesis](docs/architecture/personality.md#1-the-thesis)): every like and opinion traces to a stored row; it acts on moments a person made, never on a timer; mood scales a real reason to act and never supplies one; one part speaks and one part decides; "I cannot see" is never passed off as "nobody is here"; nothing is capped by a count, doing a thing only raises the cost of doing it again.
+- **Full design:** [docs/architecture/personality.md](docs/architecture/personality.md), which ends in [a table of what runs today](docs/architecture/personality.md#14-the-audit-what-runs-today). "Hexapod" is the planned six-legged walking base; [`teensy/`](teensy/README.md) is its first step.
 
-**The central idea: the personality is not written down anywhere.** There is no script that says "greet him in the morning" and no file that says "likes jazz". Many small systems each do one honest job (seeing the room, reading a good moment, feeling a mood, wanting something, thinking the day over, remembering), and the character is what appears when they run against real life for weeks.
+## The whole robot
 
-This README is the ten-minute overview. The full design, with the reason behind each rule, is [docs/architecture/personality.md](docs/architecture/personality.md), and every part below links to its section there. That document ends with [a table of what actually runs today](docs/architecture/personality.md#14-the-audit-what-runs-today).
-
-Why "Hexapod"? The project began as a plan for a six-legged walking base to carry the robot. The work so far is the robot's mind; [`teensy/`](teensy/README.md) is the first step toward moving.
-
-## The ideas everything follows
-
-| Idea | In plain words |
-|---|---|
-| Grounded in what happened | Every like, habit and opinion traces to something real: a face that arrived, a sentence he said, a track that played. Its own guesses are labelled as guesses and never become evidence. |
-| Good moments, not clocks | The robot acts when a person made a moment for it (a look, a pause, an arrival), never because a timer fired. Answering a look comes before raising anything of its own. |
-| Feelings adjust, never command | A mood makes the robot quicker or slower to act on a real reason. It cannot make it act with no reason. |
-| One mouth, one decider | One part speaks. One part decides whether and when the robot acts on its own. Everything that thinks in the background writes notes and never speaks. |
-| Quiet beats wrong | A confidently wrong robot is worse than a quiet one. "I cannot see" is said plainly and never passed off as "nobody is here". |
-| Pressures, not caps | Nothing is limited by a count per day. Doing a thing makes doing it again cost more for a while, and a strong enough reason still gets through. The few hard rules are Ryan's: asleep, it starts nothing; muted, it is not listening. |
-| Everything is on the record | What it saw, said, thought and decided is stored, and the console shows all of it. |
-
-More: [1. The thesis](docs/architecture/personality.md#1-the-thesis).
-
-## The whole robot in one picture
+Two paths reach the voice: a turn (he speaks, it answers) and a long path through thinking, wanting, the agenda and one decider, which is how it comes to say something nobody asked for.
 
 ```mermaid
 flowchart TD
-    world["The world: Ryan, visitors, the room, music"]
-    senses["Senses: camera, microphones, touch"]
-    perceive["Perceive: who is here, what is happening, what was said"]
-    social["Social scene: is a conversation open, is this a good moment"]
-    feel["Feel: mood, needs, rest"]
-    think["Think between turns: quick notices, thinking passes, research"]
-    want["Want: goals, questions, plans, rituals"]
-    agenda["The agenda: things to bring up"]
-    decider{"The one decider: act now, and how?"}
-    turn["The turn: prompt, reply, tools"]
-    act["Act: voice, head, antennas, eyes, sounds"]
-    memory[("Remember: one store")]
-    night["Nightly work: the day summed up, topic pages, learning"]
-
-    world --> senses --> perceive --> social
-    social -->|"he spoke to it"| turn
-    social -->|"a good moment"| decider
-    perceive --> think
-    think --> want --> agenda --> decider
-    think --> feel
-    feel -.->|"colours"| turn
-    feel -.->|"turns up or down"| decider
-    decider -->|"speak up"| turn
-    decider -->|"glance or gesture"| act
+    world["The room: Ryan, visitors, music"] --> senses["Body: camera, microphones, touch"]
+    senses --> perceive["Perception: faces, objects, scene events"] --> social["Social scene: conversation state, openings"]
+    senses --> hear["Voice gateway: VAD, two listens"] -->|"addressed to it"| turn["The turn: prompt, Tier A reply, tools"]
+    perceive --> think["Inner life: subconscious, thinking passes, research"] --> want["Wants: goals, curiosities, intentions, rituals"]
+    want --> agenda["The agenda"] --> decider{"The one decider"}
+    social -->|"an opening"| decider
+    think --> feel["Felt state: mood, needs, rest"]
+    feel -.->|"prompt line, voice tone"| turn
+    feel -.->|"gain"| decider
+    decider -->|"needs words"| turn
+    decider -->|"glance or gesture"| act["Voice, head, antennas, eyes, sounds"]
     turn --> act --> world
-    perceive & turn & think --> memory
-    memory -->|"recall"| turn
-    memory -->|"the lived record"| think
-    memory --> night
-    night --> want
-    night -.-> feel
+    perceive & turn & think --> store[("One SQLite store")]
+    store -->|"recall"| turn
+    store --> night["Nightly work: digest, topic pages, learning"] --> want
 ```
 
-There are two ways to reach the voice. The short one is a turn: he speaks, it answers. The long one runs through thinking, wanting, the agenda and the one decider, and it is how the robot comes to say something nobody asked for. Memory feeds both: recall goes into every reply, and the day's record is what its thinking is about. The console arranges the same picture as six stages: World, Perceive, Feel, Think, Act, Remember.
+Memory feeds both paths: recall goes into every reply, and the day's record is what the inner life and the night work on.
 
-## The core systems
+Detail: [10. Four traces](docs/architecture/personality.md#10-four-traces) (an arrival, an afternoon alone, a plan kept, a night).
 
-### What comes in
+## Machines, processes and ports
 
-The senses are few: a **camera** in the head, read a few times a second; **microphones**, which give speech and the direction a voice came from; and **touch**, where two knocks on the head mute or unmute it and mean nothing else. It also knows **what music is playing**, because the house music system tells it. Sounds that are not speech are deliberately out of scope.
+Three programs of the project's own (body, brain, perception) run beside the model services on a Pi and two ASUS Ascent GX10 boxes that share one switch.
 
-Detail: [2.1 The room model](docs/architecture/personality.md#s2-1), [2.5 Hearing](docs/architecture/personality.md#s2-5), [2.6 The body's senses](docs/architecture/personality.md#s2-6).
+- **The Pi** (the Reachy Mini's CM4): `body/`, a standard-library-only Python app. It owns the microphones, speaker, camera, motors, eyes and touch, and runs no model.
+- **gx10-1, the brain box**: the brain (one FastAPI app, listening on 18792 and 18800), perception, the main model's engine and the store.
+- **gx10-2, the speech box**: both speech-to-text services, the voice, the second-tier model and the decision engine. Each is a systemd user unit bound to one LAN address behind a bearer key.
 
-### Making sense of it
+```mermaid
+flowchart LR
+    subgraph pi["Pi: the Reachy Mini"]
+        body["body app: audio, camera, motors, eyes, touch"]
+    end
+    subgraph box1["gx10-1: brain box"]
+        brain["brain: FastAPI, ports 18792 and 18800"]
+        perception["perception: TensorRT face and object models"]
+        tiera["Tier A engine: Qwen3.8-Flash-Next, loopback 18300"]
+        store[("SQLite: WAL, sqlite-vec, FTS5")]
+    end
+    subgraph box2["gx10-2: speech box"]
+        stt["STT: streaming 18801, second listen 18804"]
+        tts["TTS voice clone, 8013"]
+        tierb["Tier B: Qwen3.6-35B-A3B, 8004"]
+        d3["Decision engine, 8020"]
+    end
+    body <-->|"WS /robot: JSON frames"| brain
+    body <-->|"WS /v1/realtime: PCM audio"| brain
+    body -->|"HTTP: JPEG frames"| perception
+    perception -->|"unix socket"| store
+    brain --- store
+    brain -->|"OpenAI-style HTTP"| tiera
+    brain --> stt & tts & tierb & d3
+    perception -->|"clip and frame descriptions"| tiera & tierb
+    browser["Console in a browser"] <-->|"/api and SSE /api/events"| brain
+```
 
-Perception turns the camera into a few facts that are true, so nothing later has to look again: **who is here** (a named person, a stranger it has met before, or a face not yet identified), whether they are looking at the robot, and which **objects** are where. This fast path uses no language model, and a dark camera is reported as "cannot see", never as an empty room. Two slower readers say **what is happening**: one describes a moment when the picture changes, the other names the activity once a minute. Nothing recognises voices: a spoken line is tied to a face only when exactly one attentive person is in view.
+The Pi never talks to the speech box: audio goes through the brain's voice gateway, which relays it and owns the decision that an utterance is over.
 
-From these the brain keeps one running picture of the **social scene**, including the **openings**: moments a person made in which the robot could act, such as a held look, a pause after speaking, an arrival or a change of activity. A learned sense of **the usual day** passes on only real surprises.
+| Link | Protocol | Contract |
+|---|---|---|
+| Body and brain, control | WebSocket `/robot`, one JSON object per frame. Up: `pose`, `touch`, `playback`, `status`, `speaker_report`. Down: `gaze`, `look_at`, `emotion`, `sfx`, `mood`, `rest`, `mute`. | [body-protocol-v2](docs/contracts/body-protocol-v2.md) |
+| Body and brain, audio | WebSocket `/v1/realtime`. Binary PCM16 mono: 16 kHz up in 32 ms frames, 24 kHz down. JSON: `partial`, `final`, `turn_end`, `audio.start`, `audio.end`, `barge_in`. | [voice-protocol-v1](docs/contracts/voice-protocol-v1.md) |
+| Brain to models | One `httpx` client per tier (`brain/src/brain/gateway/gateway.py`), OpenAI-compatible, with a `priority` field: 0 a turn, 1 ambient, 2 nightly. One ledger row per call. | [model-gateway](docs/contracts/model-gateway.md) |
+| Other processes to the store | Unix socket, JSON lines, the same four calls as in process (`brain/src/brain/store/server.py`). | [store](docs/contracts/store.md) |
+| Brain to console | REST under `/api`, one Server-Sent Events stream at `GET /api/events`. | [console-api](docs/contracts/console-api.md) |
 
-Detail: [2.1 The room model](docs/architecture/personality.md#s2-1), [2.2 The temporal stream](docs/architecture/personality.md#s2-2), [2.3 The social scene](docs/architecture/personality.md#s2-3), [2.4 Expectation](docs/architecture/personality.md#s2-4).
+Detail: [12. The body plan](docs/architecture/personality.md#12-the-body-plan); units and manifests in [deploy/models.md](deploy/models.md), [deploy/README.md](deploy/README.md) and [deploy/gx10-2/README.md](deploy/gx10-2/README.md).
 
-### Who it answers, and when
+## The models
 
-Whether a voice is meant for the robot is a state it keeps, not a guess made per sentence.
+Every model is local; the brain reaches the language models through one gateway and treats each as a tier.
 
-- **A conversation opens** on its name, on an arrival, or when he replies within about a minute and a half of the robot finishing something it said to him. It stays open through pauses and glances away, and closes when he has been out of view for thirty seconds, when its last line goes unanswered, on the mute, or on "be quiet".
-- **Closed**, it overhears and answers nothing without its name. With **nobody in view** and the camera working, only its name gets an answer, and nothing is said unprompted to an empty room.
-- **"Be quiet"** is checked by a small model, and unless the answer is a clear no the robot stops speaking up to that person; the hold fades over about half an hour.
-- **Mute** is one switch (the console, two knocks on the head, or "mute yourself"). **Asleep**, the robot starts nothing; a new person, its name or speech wakes it.
+| Role | Model | Runs on | Served by |
+|---|---|---|---|
+| **Tier A**, main language and vision model: spoken replies, tool calls, `deep_think`, scene-clip descriptions, most nightly work | Qwen3.8-Flash-Next, NVFP4 quantised (`local-inference-lab/Qwen3.8-Flash-Next-NVFP4`, its n-gram table recast to FP8) | gx10-1 | vLLM-based engine in the `qwen38-flash` Docker container, loopback only, served as `qwen3.8-flash-next`. Priority scheduling, prefix cache in 1,600-token blocks, thinking off for replies. Runtime build and context length: see [deploy/](deploy/README.md). |
+| **Tier B**, background judgements: inner-life passes, subconscious, reflective faculties, early-lookup judgement, mood judgement, history summaries, the minute gist, camera looks | Qwen3.6-35B-A3B, NVFP4 (`unsloth/Qwen3.6-35B-A3B-NVFP4`) | gx10-2 | vLLM container, served as `tier-b` (`deploy/gx10-2/tier-b-qwen36-a3b.service`) |
+| First listen, streaming speech-to-text | `nvidia/nemotron-speech-streaming-en-0.6b`, q8 GGUF | gx10-2 | NeMo-Speech.cpp 0.1.0 `serve`, WebSocket; its own endpointer off |
+| Second listen, re-reads the finished utterance | `nvidia/parakeet-tdt-0.6b-v3`, q8 GGUF | gx10-2 | The same binary, HTTP `/v1/audio/transcriptions`; 250 ms deadline |
+| The voice (TTS) | `Qwen/Qwen3-TTS-12Hz-1.7B-Base`, cloned from one 9.7 s reference clip (`deploy/tts-qwen3-vc/voice.wav`), emotion as a per-request `instruct` | gx10-2 | faster-qwen3-tts in a locally built Docker image, HTTP `/v1/audio/speech`, streamed PCM |
+| Decision engine: closed questions, a probability per option, no text | d3-flash, Q8_0 GGUF (`ggml-org/vllm-d3-flash-GGUF`) | gx10-2 | llama.cpp `llama-server` |
+| Embeddings for recall | `BAAI/bge-small-en-v1.5`, 384-d, CLS pooled, L2 normalised | gx10-1, inside the brain | ONNX Runtime on CPU (`brain/src/brain/gateway/embed.py`); a hash embedder if the model is missing |
+| Voice activity detection | Silero VAD v5 | gx10-1, inside the brain | ONNX Runtime on CPU, 32 ms windows |
+| Face detection | SCRFD-10GF | gx10-1, perception | TensorRT, else ONNX Runtime CUDA, else CPU (`perception/src/perception/onnx_runtimes.py`) |
+| Face identity | AdaFace IR-101 (MS1MV2), 512-d | gx10-1, perception | same |
+| Object detection | YOLO-World v2 (`yolov8s-worldv2`), a 40-class vocabulary baked into the graph | gx10-1, perception | same |
 
-The eyes show the mode: a paler shade while it only overhears, the usual blue while it listens.
+- The scene describer is not a separate model: clips go to Tier A and the minute gist to Tier B.
+- A second-listen alternative (Granite Speech, `deploy/gx10-2/stt-granite.service`) was tried and is out of the live path.
 
-Detail: [3.2 Openness](docs/architecture/personality.md#s3-2), [3.3 Answering first](docs/architecture/personality.md#s3-3), [2.5 Hearing](docs/architecture/personality.md#s2-5), [5.4 Soma and rest](docs/architecture/personality.md#s5-4).
+Detail: [deploy/models.md](deploy/models.md) (repos, revisions, hashes), [12. The body plan](docs/architecture/personality.md#12-the-body-plan).
 
-### The turn
+## One spoken turn
 
 A turn is one exchange: he says something and the robot answers.
 
-1. **Hearing.** Each utterance is heard twice: a fast transcriber gives the words as they come (which lets him interrupt), then a stronger model re-reads the same audio, because the fast one damages names.
-2. **The prompt** is built in three tiers: a *stable part* that rarely changes (who the robot is, the people it knows, what is on its mind, a one-line index of what it knows about), the conversation so far, and a *live tail* that is fresh each turn (the time, the room, how it feels, a recent thought, something it just noticed). A memory search that must finish in under half a second adds what it recalls.
-3. **The reply** is written by the main language model and streamed to the voice as it comes. Anything that is the model thinking rather than speaking is filtered out before it can be said.
-4. **Tools** let a reply remember or recall, look through the camera, name a face, read the news, weather and calendar, search the web, think harder, work the lights and climate, play music, and set a reminder or a timer.
-5. **Late lookups.** As he finishes speaking, a second, smaller model judges whether the turn needs a web search or a deeper memory search and starts them beside the reply. A web result that arrives while the reply is being written is folded in at a sentence boundary; a memory result is kept for his next turn.
-
-If he speaks while it is talking, his words cut the reply. A short private check after each reply, to see whether one more thing is worth adding, is **planned** and not built.
-
-Detail: [2.5 Hearing](docs/architecture/personality.md#s2-5), [7.1 The three tiers of context](docs/architecture/personality.md#s7-1), [9. The hands](docs/architecture/personality.md#9-the-hands-tools-and-being-useful), [the late-lookup design](docs/architecture/late-context-design-draft.md).
-
-### The felt state
-
-Feelings are real state with their own dynamics. They colour how the robot sounds and moves, and they make it quicker or slower to act; they never trigger an action by themselves. **Mood** has two layers: a slow daily baseline, and a fast layer for what just happened (a kind word, a slight, an arrival) that fades in minutes and lands harder when it repeats. Three **needs** (company, stimulation, growth) tilt what it wants next. **Rest** is how awake it is: wakefulness runs down, faster at night; a drowsy robot slows and goes quiet, and asleep it starts nothing. Its **vitals** (sight, room sense, whether its models answer, memory, disk) are mentioned only when one is off. Its **tastes and opinions** are its own, built from verdicts it actually voiced.
-
-Detail: [5.1 Mood](docs/architecture/personality.md#s5-1), [5.2 Needs](docs/architecture/personality.md#s5-2), [5.3 Tastes and opinions](docs/architecture/personality.md#s5-3), [5.4 Soma and rest](docs/architecture/personality.md#s5-4).
-
-### The inner life between turns
-
-When nobody is talking to it the robot keeps living, and this is where its character is made. The inner life never speaks and never moves the body. It writes: feelings, notes, questions, ideas.
-
-- **The subconscious**: a small, fast pass with one short thought about each change in the room.
-- **Thinking passes**: private, slower thoughts about a conversation just finished, an arrival, something new in view, or a goal or question it holds. With nobody waiting, a pass may spend ten minutes and sixteen lookups **researching** a question, and it writes what it found with the source.
-- **Reflective faculties** look for patterns in what it has lived, imagine futures, replay an exchange that could have gone better, and keep a standing concern in mind.
-- **Its own activities**: watching the room, reading up on a curiosity, dozing, making something short (music for itself is built and switched off today).
-
-His voice outranks all of it: while a reply is coming or being spoken, background work is not started, and work under way is dropped and run again later.
-
-Detail: [4. The inner life](docs/architecture/personality.md#4-the-inner-life-what-runs-between-turns), [4.1 Mulling](docs/architecture/personality.md#s4-1), [4.2 Research](docs/architecture/personality.md#s4-2), [4.3 The reflective faculties](docs/architecture/personality.md#s4-3), [4.4 Own activities](docs/architecture/personality.md#s4-4), [4.5 The eyes of the inner life, then the subconscious](docs/architecture/personality.md#s4-5).
-
-### Wanting
-
-Plain lists in the store give the robot things to want, wonder about, commit to and repeat. **Goals** it sets itself, each grown from something real (his words first); a step is something the robot does itself, such as a lookup, before it becomes a question for him. **Curiosities** are its open questions; the ones only he can answer are kept for him and asked when he could be asked, and his answer closes them. **Interests** are what goals and questions leave behind: a charge per topic that fades unless something feeds it. **Intentions** are "when X happens, do Y" plans, because a language model will not hold a plan across days; a **reminder** waits for a good moment once due, and a **timer** is the one thing that fires on the clock. **Rituals** are recurring beats such as the morning greeting and the welcome back.
-
-Detail: [6.1 Goals](docs/architecture/personality.md#s6-1), [6.2 Curiosity and interests](docs/architecture/personality.md#s6-2), [6.3 Intentions, reminders and timers](docs/architecture/personality.md#s6-3), [6.4 Rituals](docs/architecture/personality.md#s6-4).
-
-### Speaking up unprompted
-
-Everything the robot means to bring up goes on one list, **the agenda**: a ritual that is due, a finding from a goal, a question for him, an overnight note, a reaction to what he just did. One decider spends it. At each opening it weighs how much the robot wants the thing against how much it would intrude, and picks the smallest act that serves: a glance, a flick of the antennas, a small sound, a show of feeling, one short remark, a question. Only when words are needed is the language model asked for a sentence, and it may decline. Nothing is capped by a count. Each act leaves a **pressure**: a cost against doing the same kind of thing again, which fades with time and faster once he takes it up. Each night the robot also learns, per person, how welcome its glances and remarks have been.
-
-Detail: [3.4 Motives and the agenda](docs/architecture/personality.md#s3-4), [3.5 The moment](docs/architecture/personality.md#s3-5), [3.6 Deliberation and expression](docs/architecture/personality.md#s3-6), [3.7 The decision engine](docs/architecture/personality.md#s3-7), [3.8 Learning](docs/architecture/personality.md#s3-8).
-
-### Memory
-
-Everything is kept in one store: a running record (turns, what was seen, every decision) and current state (mood, goals, open questions). Out of it the robot keeps **facts**, each marked with how it was learned (told, found, seen, heard or thought); **people**, a record per person; **topic pages**, what it knows grouped by subject, each with a short card whose every line cites the records behind it; and **its own story**, an episode per day and a chapter per week. Memory comes back automatically (a quick search adds what is relevant to every reply) and on request (the robot can search its memory, open a page, or look up a whole day).
-
-Two rules keep it honest. Its own background thoughts are tagged and never counted as things that happened. And only what was actually heard counts as said: a reply that was cut off is not remembered as something it told him.
-
-Detail: [7.1 Context](docs/architecture/personality.md#s7-1), [7.2 Recall and topic pages](docs/architecture/personality.md#s7-2), [7.3 The nightly becoming](docs/architecture/personality.md#s7-3), [7.4 The autobiography](docs/architecture/personality.md#s7-4), [8. The firewalls](docs/architecture/personality.md#8-the-firewalls-keeping-emergence-honest).
-
-### The body
-
-The brain picks where the head looks as a policy: explore the room, follow a person, glance at something, look away, turn to a voice. Interest in a person fades unless they speak, so it does not stare, and before it speaks up it turns to the person it is addressing. When the head follows someone walking past, the body starts turning early rather than waiting for the head to reach its limit. Every pose passes **one motion limiter** just before the motors: joint ranges, what the head can physically reach, and how fast it may get there. Feeling shows in the tilt and height of the head, the antennas and the eyes, never in where the head points; a change of mood plays one small gesture and lets go (a posture held for as long as the mood lasts is built and switched off). A few **sounds** stand in for words: a chirp for "I heard you", a soft thinking sound if a reply is slow, a tool sound, two mute cues.
-
-Detail: [3.1 Reflex and the gaze policy](docs/architecture/personality.md#s3-1), [12. The body plan](docs/architecture/personality.md#12-the-body-plan).
-
-### The console
-
-The console is a web page served by the brain, for watching the mind work. It is a map of six stages (World, Perceive, Feel, Think, Act, Remember) at three depths: a figure on the map for each thing a stage does, a summary card per system, and a full page behind each card. It also holds the live conversation (typing there is the same conversation as speaking), the prompt exactly as it was sent, the robot's private thoughts folded away among the turns, and the settings.
-
-Detail: [11. The console](docs/architecture/personality.md#11-watching-the-mind-work-the-console), [console/README.md](console/README.md).
-
-## How the systems interact
-
-### One spoken turn
+- **Heard twice.** The streaming transcriber gives words as they come, which is what lets him interrupt. When the utterance is over a stronger model re-reads the same audio, because the streaming one damages names.
+- **Addressed or overheard** is a state machine, not a model call (`brain/src/brain/social/addressing.py`). Overheard speech is stored and never answered.
+- **The reply** is Tier A, streamed, cut into clauses and spoken as it is written (`brain/src/brain/turn/engine.py`). Reasoning text is filtered out before it can be said (`brain/src/brain/turn/think_filter.py`).
+- **Interruptions.** His words while it is audible cut the reply. A one- or two-word echo of its own speech cuts nothing.
 
 ```mermaid
 sequenceDiagram
     actor R as Ryan
     participant B as Body on the Pi
-    participant G as Brain
-    participant S as Speech box
-    participant M as Main model
-    participant T as Tools and lookups
-
+    participant G as Brain on gx10-1
+    participant S as Speech box gx10-2
+    participant A as Tier A engine
     R->>B: speaks
-    B->>G: microphone audio
-    G->>S: audio
-    S-->>G: words as they come, then a second, stronger listen
-    Note over G: Is it for me? Muted, asleep, conversation open, my name, anyone in view
-    alt not for the robot
-        G-->>G: kept as overheard, no reply
-    else for the robot
-        G->>B: a short chirp, meaning I heard you
-        Note over G: Background thinking stops. Prompt built from the stable part, the live tail, quick recall
-        par the reply
-            G->>M: the prompt
-        and an early lookup
-            G->>T: second model judges, a web or memory search may start
-        end
-        M-->>G: the reply, streaming
-        G->>S: text for the voice
-        S-->>G: speech audio
-        G->>B: speech audio, with head, antennas and eyes
+    B->>G: PCM16 16 kHz on /v1/realtime
+    G->>S: frames relayed to streaming STT
+    S-->>G: partial words
+    Note over G: Silero VAD and the turn rules decide he has finished
+    G->>S: commit, then the clip to the second listen
+    S-->>G: final text
+    alt not addressed to the robot
+        G-->>G: stored as overheard, no reply
+    else addressed
+        G->>B: sfx frame, the chirp
+        Note over G: background work aborted, prompt assembled, recall within 0.4 s
+        G->>A: request 1 at priority 0
+        A-->>G: first clause, then the rest as a stream
+        G->>S: each clause to TTS with its emotion
+        S-->>G: PCM16 24 kHz stream
+        G->>B: audio frames, emotion and gaze frames on /robot
         B-->>R: speaks
-        opt a tool call, or a web result that lands mid-reply
-            M->>T: tool call
-            T-->>M: result
-            Note over G,M: What was already said stands, and the rest continues with the result
-        end
-        Note over G: Afterwards the mood and open questions are updated, and thinking resumes
     end
 ```
 
-The first decision is whether the words are for the robot at all; most overheard speech stops there. The lookup starts beside the reply, never ahead of it, so an ordinary answer is not delayed.
+The first decision is whether the words are for the robot at all; most overheard speech stops there, before any language model is called.
 
-### The life between turns
+Detail: [2.5 Hearing](docs/architecture/personality.md#s2-5), [3.2 Openness](docs/architecture/personality.md#s3-2), [3.3 Answering first](docs/architecture/personality.md#s3-3), [docs/rules/voice-gateway.md](docs/rules/voice-gateway.md).
+
+## How response time is minimised
+
+The budget that matters runs from the moment he stops speaking to the first audio, and each technique below takes work off that path or moves it beside it.
+
+```mermaid
+flowchart LR
+    onset["VAD opens: onset file written"] --> eos["He stops: 0.5 s silence window"] --> commit["commit: STT final in about 41 ms"]
+    commit --> second["Second listen: 250 ms deadline"] --> admit["Admitted: state machine, no model"]
+    admit --> build["Prompt: sealed prefix, live tail, recall in 0.4 s"] --> req1["Request 1: about 97 percent of tokens cached"]
+    req1 --> clause["First clause cut, request 1 aborted"] --> tts["TTS first byte: about 590 ms"] --> audio["First audio on the Pi: about 100 ms"]
+    clause -->|"held until first audio is sent"| req2["Request 2: the rest, streamed clause by clause"]
+    onset -.-> drop["Perception drops its model calls"]
+    admit -.-> chirp["Chirp on the body"] & abort["Deferrable Tier B work aborted"] & early["Early lookup judged on Tier B"]
+    early -.->|"web result folds in at a sentence boundary"| req2
+```
+
+Solid arrows are the critical path; dotted ones run beside it and never delay it.
+
+| Step | What is done | Where |
+|---|---|---|
+| Endpointing | The brain's gateway decides the utterance is over: Silero VAD is one vote among six turn-end paths. The STT's own endpointer is off (it cut sentences at the first pause). Audio was streamed all along, so `commit` returns the final at once; the second listen has a deadline and fails open. | `brain/src/brain/gateway_voice/turn_end.py`, `vad.py`, `second_pass.py` |
+| Admission | Conversation state, not a classifier; no model call decides whether to answer. | `brain/src/brain/social/addressing.py` |
+| Acknowledgement | A chirp under a quarter of a second at admission. A thinking sound starts only if the reply has been awaited a full second. | `brain/src/brain/body/sfx.py` |
+| Sealed prefix | Identity files, prelude and history are kept byte-identical and padded to the engine's 1,600-token cache block, so only the tail is prefilled. Per-turn data (time, room, mood, recall) goes in the tail because a change higher up would invalidate every cached block below it. A warm loop re-sends the prefix between turns (up to 3 passes, until cached tokens stop growing). | `brain/src/brain/context/assembly.py`, `align.py`, `warm_loop.py` |
+| Thinking off | Spoken replies run with thinking mode off, and the thinking-budget field is not sent at all (it cost 0.2 to 0.35 s a request on one runtime). | `brain/src/brain/gateway/gateway.py` |
+| Recall deadline | In process, one SQLite file, 0.4 s for the whole call, checked between legs; late legs are skipped and the turn goes out. | `brain/src/brain/context/recall.py` |
+| First-clause hold | Request 1 is aborted at the first clause boundary (a sentence end, or a clause mark after eight words) and that clause goes to the voice at once. Decoding waits until the first audio chunk is sent, then request 2 writes the rest, cut into clauses and synthesised in 640 ms chunks as it streams. | `brain/src/brain/turn/pacing.py`, `brain/src/brain/gateway_voice/tts.py` |
+| His voice cancels background work | Priority 0 on the engine. From the moment a reply is certain until its last audio, no ambient request leaves the process, and calls in a `deferrable()` scope are aborted by closing their connection; the work stays due and runs again. The instant the VAD opens, perception drops its gist and clip description, because the engine will not preempt a prefill already running. | `brain/src/brain/gateway/deferrable.py`, `brain/src/brain/speech_onset.py` |
+| Early lookups | At commit, one Tier B call judges whether the turn wants a web or memory search and starts it beside the reply, never ahead of it. A web result that lands mid-reply is folded in at a sentence boundary; a memory result waits for his next turn. | `brain/src/brain/turn/late_context.py` |
+| Nothing slow on a hot path | Perception's tick runs detector models only, never a language model. Store reads run on worker threads over read-only WAL connections, and a watch logs any hold of the event loop of 200 ms or more. | `perception/src/perception/tick.py`, `brain/src/brain/loop_watch.py` |
+
+| Measured | Value | Source |
+|---|---|---|
+| First text (TTFT) on his voice turns | mean 812 ms over 191 turns; prompt 23,286 tokens, 22,734 of them cached | [turn-latency-invariants](docs/rules/turn-latency-invariants.md), invariant 17 (2026-10-14) |
+| First token to first audible sound | median 914 ms, p95 1,261 ms over 9 turns: first clause 115 ms, TTS first byte 587 ms, playout on the Pi 104 ms | same, invariant 20 (2026-10-29) |
+| Engine prefill and decode | 237.9 ms + 0.4715 ms per uncached token; 25.5 tokens/s; a healthy warm request is 17 uncached tokens in 220 to 460 ms | same, baseline (2026-09-23 engine) |
+| STT final after `commit` | about 41 ms | same, invariant 11 |
+| Second listen | p50 17 ms, p95 37 ms | [deploy/models.md](deploy/models.md), row 4c |
+| Query embedding | about 5.8 ms p50 | [deploy/models.md](deploy/models.md), row 6 |
+| First sentence using a web result | 5.6 s after submit with the fold, 10.6 s without (text bench, no voice) | [results 645](docs/results/645-late-context.md) |
+
+The legs were measured on different days and engine states; the only whole-chain figure that document records (end of speech to first audio, 2.71 s) belongs to an earlier engine.
+
+Detail: [docs/rules/turn-latency-invariants.md](docs/rules/turn-latency-invariants.md), [the late-lookup design](docs/architecture/late-context-design-draft.md), [4. The inner life](docs/architecture/personality.md#4-the-inner-life-what-runs-between-turns) (the hold).
+
+## The prompt
+
+Every prompt is assembled in the same order so that everything stable is a cached prefix and everything fresh is a short tail (`assembly.py` in `brain/src/brain/context/`, as are the files below).
+
+- **Identity files** are plain text in [`prompts/`](prompts/README.md), loaded in a fixed order (`bootstrap.py`).
+- **The daily prelude** (`prelude.py`) is rebuilt at the 04:00 day boundary. It also carries what is on the robot's mind, the people it knows and a one-line index of its topic pages; that part is re-sealed between turns only when its text changed, at most every 15 minutes (`mind_reseal.py`).
+- **History** is this session's turns, append-only, sealed a block at a time. Older turns are folded into a running summary by Tier B between his turns (`history.py`).
+- **The tail** has a 500-token budget (`blocks.py`); an empty slot is absent, not blank. A turn the brain starts itself carries its instruction with the system text and leaves the user line empty.
 
 ```mermaid
 flowchart TD
-    change["Something changed: a scene, an arrival, words overheard, a track starting"]
-    quiet["Nothing is happening and boredom builds"]
-    held["A goal, question or interest it holds"]
-    notice["Subconscious: one quick thought per change"]
-    urge(["The urge to think"])
-    mull["Thinking pass: private, with tools and time to look things up"]
-    reflect["Reflective passes: patterns, wishes, replays, concerns"]
-    inner["A feeling, a note, a fact it worked out"]
-    question["A question"]
-    finding["A goal step or a finding"]
-    idea["Something to bring up"]
-    agenda["The agenda: one list"]
-    decider{"The one decider, asked at each opening"}
-    say["One remark or a question, said aloud"]
-    gesture["A glance, the antennas, a small sound"]
-    later["Not now: the want keeps building"]
-
-    change --> notice
-    notice -->|"worth thinking over"| urge
-    notice -->|"a notice"| decider
-    quiet & held --> urge
-    urge -->|"the decider allows it"| mull
-    mull --> inner & question & finding & idea
-    reflect --> question & idea
-    question -->|"one for him"| agenda
-    finding -->|"not yet told"| agenda
-    idea --> agenda
-    agenda --> decider
-    decider --> say & gesture & later
+    subgraph sealed["Sealed prefix: byte-identical between re-seals, cached by the engine"]
+        boot["Identity files: AGENTS, SOUL, TOOLS, IDENTITY, USER"]
+        prelude["Daily prelude: notes for today and yesterday"]
+        mind["On my mind, people it knows, topic-page index"]
+        pad["Filler up to a 1,600-token block boundary"]
+        hist["Conversation so far: sealed block by block, older turns as a summary"]
+    end
+    subgraph tail["Tail: rebuilt every turn, never cached"]
+        now["Now: the time"]
+        room["Room model (live): who is here, scene events"]
+        selfb["Self (live): mood line, needs, rest, what it wants"]
+        extra["When present: a thought, Just noticed, a page's short form, a lookup result"]
+        recall["Recall block"]
+        words["His words, last"]
+    end
+    boot --> prelude --> mind --> pad --> hist --> now --> room --> selfb --> extra --> recall --> words
 ```
 
-A thought never reaches the voice directly. It can only leave something on the agenda, and the same decider that guards his attention chooses the moment. Thinking is itself a want that the decider grants, which is why the robot does not think while asleep or while he is talking to it.
+A change anywhere invalidates the cache from that point down, which is why the order runs from what changes least to what changes every turn.
 
-### Mood
+Detail: [7.1 The three tiers of context](docs/architecture/personality.md#s7-1).
+
+## The store and recall
+
+Everything the robot knows is one SQLite file on gx10-1 in WAL mode, with the vector index (sqlite-vec) and the keyword index (FTS5) in the same file (`brain/src/brain/store/schema.sql`).
+
+- **One writer.** The brain owns the file; perception and the nightly children write through its unix socket.
+- **Two firewalls.** The robot's own background thoughts are tagged and never counted as things that happened, and only what was actually heard counts as said.
+
+| Tables | What they hold |
+|---|---|
+| `ledger` | The append-only record: `ts`, `writer`, `source` (a closed list), `json`. Perception, model calls, mood, decisions, nightly work. |
+| `state` | Current state by dotted key: mood, goals, curiosities, the agenda, topic pages. Shared rows are saved by compare-and-set. |
+| `turns`, `runs`, `tool_calls` | Every line of conversation with its source and what became of its audio; run states; each tool call with its result and duration. |
+| `entities`, `face_prototypes` | People and objects; up to 12 AdaFace prototypes per person. |
+| `embeddings` | `vec0`, `FLOAT[384]`, cosine: one bge-small vector per conversation turn. |
+| `finding_vectors`, `scene_vectors` | `vec0` twins for the robot's own research findings, and for scene events and its own spoken lines (how novelty is measured). |
+| `turns_fts`, `ledger_recall_fts`, `finding_fts` | FTS5 external-content indexes, kept current by triggers. |
 
 ```mermaid
 flowchart LR
-    events["What just happened: warm or rude words, an arrival, music, a question answered, how it woke"]
-    judge["After each exchange: how did that land?"]
-    clock["Time of day"]
-    yesterday["Yesterday's overall tone"]
-    fast["Fast layer: fades in minutes, a repeat lands harder"]
-    slow["Slow layer: a daily baseline, nudged each night"]
-    mood(["Felt mood"])
-    needs["Needs: company, stimulation, growth"]
-    rest["Rest: how awake it is"]
-    voice["Voice: each reply starts from the mood"]
-    bodyshow["Body: one small gesture when the mood changes"]
-    told["Prompt: one line on how it feels and why"]
-    ready["The decider: how readily it speaks up or thinks"]
-
-    events & judge --> fast
-    clock & yesterday --> slow
-    fast & slow --> mood
-    mood --> voice & bodyshow & told
-    mood -->|"multiplies a real want"| ready
-    needs -->|"what it wants most"| ready
-    clock --> rest
-    rest -->|"damps, and asleep silences"| ready
+    q["His turn: 24 characters or more"] --> embed["bge-small query vector, in process"]
+    embed --> vec["Vector leg: embeddings, cosine, top 3, floor 0.35"] --> clock{"0.4 s budget, checked between legs"}
+    q --> fts1["Keyword leg: turns_fts, bm25, top 2"] --> clock
+    q --> fts2["Keyword leg: ledger_recall_fts, top 2"] --> clock
+    db[("One SQLite file")] --- vec & fts1 & fts2
+    clock --> merge["Merge: a row found by both legs scores 0.05 higher"]
+    merge --> guard["One line per snippet, clipped, role forgeries stripped"] --> block["Recall block: 160 tokens in the prompt tail"]
 ```
 
-Mood reaches behaviour through four doors only: the voice, a gesture, one line of the prompt, and a multiplier at the decider. A multiplier of a want that is zero is still zero, so a lonely robot acts sooner on a real reason and cannot act on loneliness alone. Sadness lowers its tone, not its willingness.
+The legs run in order of value and the clock is read after each: when the budget is gone the remaining legs are skipped, and recall never raises, so the turn always goes out (`brain/src/brain/context/recall.py`).
 
-### Memory, from day to night
+- **Scope.** Automatic recall reads this conversation's spoken turns and the ledger rows a person could have caused. Inner-life text and the robot's own findings are left out.
+- **On request.** The `recall_memory` tool searches facts, moments, findings (FTS5 and `finding_vectors`), conversation, topic pages and whole days, with no deadline (`brain/src/brain/tools/memory.py`).
+- **Topic pages** group what it knows by subject (`mind/src/mind/pages.py`, `page_cards.py`). Each night a due page gets a card whose every line cites its rows. Page vectors live in `state` rows and only propose links between pages (`brain/src/brain/context/page_vectors.py`). A page reaches the prompt at three depths: the index in the prefix, a short form in the tail when his turn is on its subject, the full page through `recall_memory`.
+
+Detail: [7.2 Recall and topic pages](docs/architecture/personality.md#s7-2), [8. The firewalls](docs/architecture/personality.md#8-the-firewalls-keeping-emergence-honest), [the topic-page design](docs/architecture/topics-design-draft.md).
+
+## Tools
+
+The reply model acts only through function calls from one registry, at most eight iterations a turn (`brain/src/brain/tools/registry.py`, described to the model in [prompts/TOOLS.md](prompts/TOOLS.md)).
+
+| Tool | What it does |
+|---|---|
+| `camera` | Describes one frame taken now; given a target it turns there first and waits for the head to arrive. |
+| `recall_memory`, `on_my_mind` | Search its memory on purpose; read its own questions, goals and findings in full. |
+| `remember_fact`, `forget_fact`, `mark_moment` | Write, withdraw or mark a memory. |
+| `note_curiosity`, `intend`, `task` | Keep an open question; keep a "when X happens, do Y" plan; schedule a reminder or a recurring task, which once due waits until he is here and attending. |
+| `enrol_face` | Put a name on the face in view; provisional until confirmed on a later turn. |
+| `web_search`, `web_fetch` | Search and read the web. Everything read reaches the model as guarded data, never as instruction. |
+| `deep_think`, `rest` | One slow Tier A call with reasoning switched on, for a hard question; doze or sleep on request. |
+| `roon_play_music` and other `roon_*` | Play, browse, pause, skip and set volume on the house music system. |
+| `ha_*` | Home Assistant: read state, and change what is on a closed list. |
+| Briefing | News, weather and his calendars, fetched in the background and served read-only to every turn. |
+
+- Integration tools appear only while the thing they talk to is reachable.
+- **Inline tags** in the reply text drive the body and the voice with no tool call: `[EMOTION:x]` (a closed set of 11) and `[LOOK:left]`, `[LOOK:<name>]`, `[LOOK:<object>]`.
+- Unknown arguments are refused by name, and every call leaves a row.
+
+Detail: [9. The hands](docs/architecture/personality.md#9-the-hands-tools-and-being-useful).
+
+## Perception
+
+Perception turns the camera into a few rows that are true, so nothing later has to look again (`perception/src/perception/`).
+
+- **The tick** (`tick.py`): pull a JPEG from the body, detect faces (`detect_faces.py`), embed (`embed_faces.py`), track (`track.py`), detect objects (`detect_objects.py`), write `room_now` (`room.py`).
+- **Identity** has three rungs: `tr:` a track, `anon:` a known stranger, `id:` a named person. A face is named at cosine 0.4 or better against the mean of its top 3 gallery matches (`gallery.py`). Strangers are keyed on embeddings, never on track ids (`persons.py`). A dark camera is reported as "cannot see", never as an empty room.
+- **Scene events** (`sev.py`): an ego-compensated motion trigger captures a short clip and Tier A describes it. **The gist** (`gist.py`) names the activity once a minute from a closed vocabulary. Both stop when he starts to speak.
+- **Gaze targets** are computed where the pixels are (`gaze.py`) and relayed to the body by the brain.
+- Nothing recognises voices: a spoken line is tied to a face only when exactly one attentive person is in view.
+
+Detail: [2.1 The room model](docs/architecture/personality.md#s2-1), [2.2 The temporal stream](docs/architecture/personality.md#s2-2), [2.4 Expectation](docs/architecture/personality.md#s2-4), [docs/rules/perception.md](docs/rules/perception.md).
+
+## The social layer and the one decider
+
+One decider chooses whether the robot acts on its own, at a moment a person made, with the smallest act that serves.
+
+- **The social scene** (`brain/src/brain/social/scene.py`) is a state: who is here, who is attending, whether a conversation is open. It writes **openings** as rows: a held look, a pause, an arrival.
+- **A conversation opens** on its name, an arrival, or his reply after the robot spoke to him. It closes after 30 s out of view, an unanswered line, the mute or "be quiet".
+- **The agenda** (`mind/src/mind/agenda.py`) is the one list of things to bring up; every faculty writes to it and none of them speaks.
+- **The decision** (`mind/src/mind/gate.py`, `brain/src/brain/social/moment.py`) is arithmetic, not a model: act if `drive x (1 + gain) x welcome` exceeds `cost(rung) x availability x (1 - welcome)`.
+- **The ladder:** a glance, the antennas, a small sound, a show of emotion, one remark, a question. A language model is asked for words only at the top rungs, and may decline (`brain/src/brain/social/l4.py`).
+- **Pressures, not caps:** each act raises the floor for the next of its kind and the raise halves with time, faster once he takes it up. Welcome is learned per person each night (`mind/src/mind/receptivity.py`).
+- **The decision engine** answers one live question: is that sentence telling the robot to be quiet (`brain/src/brain/decision/`).
+
+Detail: [2.3 The social scene](docs/architecture/personality.md#s2-3), [3.4 Motives and the agenda](docs/architecture/personality.md#s3-4), [3.5 The moment](docs/architecture/personality.md#s3-5), [3.6 Deliberation and expression](docs/architecture/personality.md#s3-6), [3.7 The decision engine](docs/architecture/personality.md#s3-7), [3.8 Learning](docs/architecture/personality.md#s3-8).
+
+## The mind between turns
+
+When nobody is talking to it the robot keeps living, and what it thinks is written down, never spoken.
+
+- **The subconscious** (`brain/src/brain/mind_loop/subconscious.py`): one short Tier B thought per change in the room.
+- **Thinking passes** (`brain/src/brain/mind_loop/inner_life.py`): Tier B with tools. With nobody waiting a pass has ten minutes and sixteen lookups, and writes what it found with its source.
+- **Reflective faculties** (`brain/src/brain/mind_loop/reflective.py`; `mind/src/mind/loom.py`, `reverie.py`, `replay.py`, `preoccupation.py`): patterns, imagined futures, replays, standing concerns.
+- **Wants** are ledgers in the store: goals (`mind/src/mind/goals.py`), curiosities and interests (`curiosity.py`, `interests.py`), intentions, reminders and timers (`intentions.py`), rituals (`rituals.py`).
+
+```mermaid
+flowchart TD
+    change["A change: scene event, arrival, overheard words, a track"] --> sub["Subconscious: one quick Tier B thought"]
+    sub -->|"worth thinking over"| urge(["The want to think"])
+    quiet["Boredom builds"] & held["A goal, question or interest it holds"] --> urge
+    urge -->|"granted by the decider"| mull["Thinking pass: Tier B with tools, deferrable"]
+    mull --> notes["Mood, notes, facts with a source"] & items["A question, a finding, an idea"]
+    reflect["Reflective faculties"] --> items
+    items --> agenda["The agenda"] --> decider{"The one decider, at each opening"}
+    sub -->|"a notice"| decider
+    decider --> say["One remark or question, worded by Tier A"] & gesture["A glance, the antennas, a sound"] & later["Not now: the want keeps building"]
+```
+
+A thought can only leave something on the agenda, and thinking is itself a want the same decider grants, which is why the robot does not think while asleep or while he is talking to it.
+
+Detail: [4. The inner life](docs/architecture/personality.md#4-the-inner-life-what-runs-between-turns), [4.1 Mulling](docs/architecture/personality.md#s4-1), [4.2 Research](docs/architecture/personality.md#s4-2), [4.3 The reflective faculties](docs/architecture/personality.md#s4-3), [4.4 Own activities](docs/architecture/personality.md#s4-4), [4.5 The eyes of the inner life](docs/architecture/personality.md#s4-5), [6.1 Goals](docs/architecture/personality.md#s6-1), [6.2 Curiosity](docs/architecture/personality.md#s6-2), [6.3 Intentions](docs/architecture/personality.md#s6-3), [6.4 Rituals](docs/architecture/personality.md#s6-4), [the subconscious design](docs/architecture/subconscious-design.md).
+
+## The felt state
+
+Feelings are stored state with their own dynamics; they colour how the robot sounds and moves and scale how readily it acts, and they never trigger an action.
+
+- **Mood** (`mind/src/mind/mood.py`): valence and arousal on two layers, plus named emotion episodes that flare and decay.
+- **Needs** (`mind/src/mind/drives.py`): company, stimulation, growth; pure functions of the ledgers.
+- **Rest and vitals** (`mind/src/mind/soma.py`): wakefulness runs down, faster at night. Drowsy it goes quiet; asleep it starts nothing. Vitals are mentioned only when one is off.
+- **Tastes and opinions** (`mind/src/mind/taste.py`) are mined from verdicts it actually voiced.
 
 ```mermaid
 flowchart LR
-    subgraph day["During the day"]
-        said["What was said, and whether it was heard"]
-        seen["Who came and went, what was seen, what played"]
-        thoughts["Its own thoughts, tagged as its own"]
-        kept["Facts, questions, goals, findings"]
-    end
-    store[("One store")]
-    subgraph nightly["At night"]
-        digest["One summary of the day"]
-        pages["Topic pages filed, rewritten and linked"]
-        ledgers["Goals, questions, interests, people and rituals updated"]
-        story["A day episode, and a chapter when the week closes"]
-        learn["Learning: mood baseline, the usual day, how welcome it is"]
-    end
-    subgraph back["How it comes back"]
-        always["Always in the prompt: people it knows, what is on its mind, the page index"]
-        quick["Quick recall on every turn"]
-        asked["On request: search memory, open a page, look up a day"]
-        morning["A note for him about what it did overnight"]
-    end
+    events["Events: warm or rude words, an arrival, music, a question answered"] & judge["Tier B judgement after each exchange"] --> fast["Fast layer: fades in minutes, a repeat lands harder"]
+    clock["Time of day"] & yesterday["Yesterday's tone, set nightly"] --> slow["Slow layer: daily baseline"]
+    fast & slow --> mood(["Felt mood"])
+    mood --> voice["Voice: each reply starts from the mood"] & bodyshow["Body: one small gesture on a change"] & selfline["Prompt: one line in the Self block"]
+    mood -->|"multiplies a real want"| gain["Decider: the gain"]
+    needs["Needs"] -->|"which want wins"| gain
+    clock --> rest["Rest"] -->|"damps, and asleep silences"| gain
+```
 
-    said & seen & thoughts & kept --> store
-    store --> digest
+Mood has four outlets and only one of them touches behaviour, as a multiplier: sadness lowers the tone, not the willingness.
+
+Detail: [5.1 Mood](docs/architecture/personality.md#s5-1), [5.2 Needs](docs/architecture/personality.md#s5-2), [5.3 Tastes and opinions](docs/architecture/personality.md#s5-3), [5.4 Soma and rest](docs/architecture/personality.md#s5-4).
+
+## The night
+
+Once a night the day is read once into a digest, and every faculty integrates from that digest (`mind/src/mind/becoming.py`, `mind/src/mind/nightly.py`, `brain/src/brain/scheduler/nightly.py`).
+
+- **Window:** 01:45 to 04:45 local, one process per faculty, each with its own deadline and stamp. The robot's day runs 04:00 to 04:00. A leg that could not reach a model is deferred and offered its date again, not failed.
+- **After the window** the brain embeds the rewritten page cards, new findings and scene notes.
+- **The conversation itself is dropped** when the session rolls over; what the night made of it is what persists.
+
+```mermaid
+flowchart LR
+    dayrows["The day's rows: turns and whether each was heard, arrivals, scene events, tracks, its own tagged thoughts"]
+    dayrows --> digest["One digest of the day: one Tier A call"]
+    subgraph nightly["Nightly faculties, in a fixed order"]
+        pages["Topic pages filed, cards rewritten, links proposed"]
+        ledgers["Goals, curiosities, interests, people, rituals"]
+        story["A day episode, a chapter when the week closes"]
+        learn["Mood baseline, the usual day, how welcome it is"]
+    end
     digest --> pages & ledgers & story & learn
-    store --> quick & asked
-    pages --> always & asked
-    ledgers --> always & morning
-    story --> asked
+    pages & ledgers --> prefix["In the prefix: people, On my mind, page index"]
+    pages & story --> tool["recall_memory on request"]
+    ledgers --> overnight["An overnight note on the agenda"]
+    dayrows --> quick["Quick recall on every turn"]
 ```
 
-The day is read once, into a single summary, and every nightly job works from that. The conversation itself is forgotten when the session rolls over; what the night made of it is what persists. That is how the character stays continuous while the chat history does not.
+The day is comprehended once and integrated many times, which is how the character stays continuous while the chat history does not.
 
-## Hardware and processes
+Detail: [7.3 The nightly becoming](docs/architecture/personality.md#s7-3), [7.4 The autobiography](docs/architecture/personality.md#s7-4).
 
-```mermaid
-flowchart LR
-    subgraph pi["The robot: a Reachy Mini and its own Pi"]
-        body["Body app: microphones, speaker, camera, head, antennas, eyes, touch"]
-    end
-    subgraph box1["Brain box: gx10-1"]
-        brain["Brain: turns, tools, the mind's jobs, the social layer, the console"]
-        perception["Perception: faces, objects, the scene"]
-        mainmodel["Main language model"]
-        store[("One SQLite store")]
-    end
-    subgraph box2["Speech box: gx10-2"]
-        stt["Speech to text: streaming, then a second listen"]
-        tts["The voice: text to speech"]
-        second["Second, smaller model"]
-        snap["Decision engine: quick closed questions"]
-    end
-    browser["The console, in a browser"]
+## The body
 
-    body -->|"microphone audio, touch, sound direction"| brain
-    brain -->|"speech audio, gaze, emotion, rest"| body
-    body -->|"camera frames"| perception
-    perception -->|"what it sees"| store
-    brain --- store
-    brain -->|"prompts"| mainmodel
-    brain -->|"audio in, words out"| stt
-    brain -->|"words in, audio out"| tts
-    brain -->|"background judgements"| second
-    brain -->|"was that a be quiet?"| snap
-    perception -->|"describe this frame"| second
-    browser --- brain
-```
+The brain decides where the head looks and what the body shows; the Pi renders it and enforces the limits.
 
-Three programs of the project's own (body, brain, perception) run beside the model services, and each keeps working in a reduced way when another is down. The **body** app on the robot's Pi owns the microphones, speaker, camera, motors, eyes and touch, plays the robot's sounds, applies the motion limiter, and runs no language model. The **brain** and **perception** share the brain box with the main language model. The speech box holds speech to text, the voice, the second model that background work uses, and the decision engine. The two boxes are small GPU computers (ASUS Ascent GX10); they and the Pi share one network switch, and everything the robot knows is one SQLite database on the brain box.
+- **Gaze policy** (`brain/src/brain/body/gaze_policy.py`): explore, follow, glance, look away, turn to a voice. Interest in a person fades unless they speak, and before an unprompted line the head turns to its listener.
+- **One motion limiter** (`body/src/body/motion/limiter.py`, `workspace.py`): every pose is checked last against joint ranges, a measured table of what the head can reach, and a speed limit. A pose outside them is clipped and logged.
+- **Body follow** (`body/src/body/motion/bodyfollow.py`): the body starts turning before the head nears its limit.
+- **Expression:** feeling shows in head tilt and height, the left antenna and the eyes, never in where the head points.
+- **Sounds** (`body/src/body/shell/sfx.py`): the chirp, a thinking loop, a tool sound, two mute cues. Two knocks on the head toggle the mute.
 
-Detail: [12. The body plan](docs/architecture/personality.md#12-the-body-plan); the message formats between the parts are in [docs/contracts/](docs/contracts/README.md).
+Detail: [3.1 Reflex and the gaze policy](docs/architecture/personality.md#s3-1), [2.6 The body's senses](docs/architecture/personality.md#s2-6), [12. The body plan](docs/architecture/personality.md#12-the-body-plan), [body/README.md](body/README.md).
+
+## The console
+
+The console is a web page served by the brain for watching the mind work.
+
+- **Server:** FastAPI routes under `/api` giving read views over the store (`brain/src/brain/console/api.py`, `*_views.py`), and one in-process event ring fanned out as Server-Sent Events (`brain/src/brain/console/events.py`).
+- **Client:** `console/index.html`, a single file of vanilla JavaScript using `fetch` and `EventSource`, with no build step and no outside fetches.
+- **Shows:** six stages (World, Perceive, Feel, Think, Act, Remember), the live conversation (typing there is the same conversation as speaking), each prompt exactly as it was sent, its private thoughts, and the settings.
+
+Detail: [11. The console](docs/architecture/personality.md#11-watching-the-mind-work-the-console), [console/README.md](console/README.md).
 
 ## Designed but not running yet
 
-The architecture document describes the robot as it is meant to be; its [audit table](docs/architecture/personality.md#14-the-audit-what-runs-today) says what runs. The main gaps:
+The [audit table](docs/architecture/personality.md#14-the-audit-what-runs-today) has one row per system with its status. The main gaps:
 
-| Planned or switched off | State |
+| Item | State |
 |---|---|
-| A follow-up thought after a reply ("one more thing") | Planned: designed in the [late-lookup draft](docs/architecture/late-context-design-draft.md), not built |
-| A held posture for the current mood | Built, switched off: it froze the head in an odd pose |
+| A follow-up thought after a reply ("one more thing") | Planned in the [late-lookup draft](docs/architecture/late-context-design-draft.md), not built |
+| A warm cache of memories between turns; named eras of its life; an identity file it rewrites itself | Planned, not built |
+| A held posture for the current mood | Built, switched off (it froze the head in an odd pose) |
 | Music the robot plays for itself | Built, switched off on the robot |
-| A goal to make or study something, seen through to the finish | Built; not yet seen to complete on the robot |
-| More quick judgements by the decision engine | Only "is that a be quiet?" decides anything; three more are built and off, three not built |
-| Named eras of its life; an identity file it rewrites itself; a warm cache of memories between turns | Planned, not built |
-| The right antenna | Offline for now (it stopped moving); the left antenna and the head carry every gesture |
+| More decision-engine questions | Three built and off (addressed, landed, worth raising), three not built |
+| The right antenna | Offline; the left antenna and the head carry every gesture |
 
 ## Repo layout
 
 | Path | What it is |
 |---|---|
-| `brain/` | The brain process: the turn engine, prompt building, tools, the voice gateway, the social layer, the scheduler, the store, the console's API |
-| `mind/` | The personality engines as a library: mood, needs, goals, curiosity, the agenda, rituals, topic pages, the nightly work |
-| `perception/` | The camera pipeline: faces, identity, tracking, objects, the scene readers, gaze |
-| `body/` | The thin app that runs on the robot's Pi |
-| `console/` | The console: one HTML file, no build step ([README](console/README.md)) |
-| `prompts/` | The robot's identity and instruction files, kept as reviewable text |
-| `deploy/` | Service units, model manifests and container recipes for the two boxes |
-| `tools/`, `tests/` | Developer tooling and the test suite; `make lint` and `make test` are the checks every change passes before it is pushed |
-| `teensy/` | Firmware bring-up for a Teensy 4.1: the start of making the robot mobile ([README](teensy/README.md)) |
-| `bench/`, `base/` | Raw output of measurements, one folder per task; a placeholder tree for the walking base |
-
-| Document | What it holds |
-|---|---|
-| [docs/architecture/personality.md](docs/architecture/personality.md) | The architecture of record: what each system is for, how they combine, and what runs today |
-| [docs/CURRENT.md](docs/CURRENT.md) | The live state of the robot and the work queue |
-| [docs/RYAN-DECISIONS.md](docs/RYAN-DECISIONS.md) | Every question put to Ryan, with his answer in his own words |
-| [docs/contracts/](docs/contracts/README.md) | The message formats between body, brain, models, store and console |
-| [docs/rules/](docs/rules/README.md) | Behaviour rules carried over from the robot's earlier software, the incident log, and the rules that keep replies fast |
-| `docs/tasks/`, `docs/results/` | The numbered work briefs, and the write-ups of measurements |
-| [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md) | The working agreement for the coding sessions that build this |
-| [DESIGN-SUMMARY.md](DESIGN-SUMMARY.md), [REWRITE-PLAN.md](REWRITE-PLAN.md), [RRROBOT-ONDEVICE-REVIEW.md](RRROBOT-ONDEVICE-REVIEW.md) | Older planning, kept for reference: the hardware study for the walking robot, the plan for rewriting the robot's earlier software, and the review that came before it |
-
-## Where to read more
-
-| Part of the robot | In the architecture document |
-|---|---|
-| The principles | [1. The thesis](docs/architecture/personality.md#1-the-thesis): the commitments every system keeps |
-| The world coming in | [2.1 The room model](docs/architecture/personality.md#s2-1): faces, identity, objects, the camera's health<br>[2.2 The temporal stream](docs/architecture/personality.md#s2-2): scene events, the minute summary, reacting to something striking<br>[2.3 The social scene](docs/architecture/personality.md#s2-3): conversations and openings<br>[2.4 Expectation](docs/architecture/personality.md#s2-4): the usual day, prediction and surprise<br>[2.5 Hearing](docs/architecture/personality.md#s2-5): hearing twice, overheard speech, interruptions<br>[2.6 The body's senses](docs/architecture/personality.md#s2-6): touch and sound direction |
-| The social mind | [3.1 Reflex and the gaze policy](docs/architecture/personality.md#s3-1): where the head looks<br>[3.2 Openness](docs/architecture/personality.md#s3-2): conversation open or closed, nobody in view, the eyes<br>[3.3 Answering first](docs/architecture/personality.md#s3-3): answering a look, dismissals, the table of openings<br>[3.4 Motives and the agenda](docs/architecture/personality.md#s3-4): the agenda and what each kind of want is worth<br>[3.5 The moment](docs/architecture/personality.md#s3-5): the one decider, its formula, pressures<br>[3.6 Deliberation and expression](docs/architecture/personality.md#s3-6): words for a remark, and telling him why it moved<br>[3.7 The decision engine](docs/architecture/personality.md#s3-7): quick closed questions<br>[3.8 Learning](docs/architecture/personality.md#s3-8): what is learned each night about being welcome |
-| The inner life | [4.1 Mulling](docs/architecture/personality.md#s4-1): thinking passes<br>[4.2 Research](docs/architecture/personality.md#s4-2): looking things up alone, politely<br>[4.3 The reflective faculties](docs/architecture/personality.md#s4-3): patterns, wishes, replays, standing concerns<br>[4.4 Own activities](docs/architecture/personality.md#s4-4): watching, reading, dozing, music, making things<br>[4.5 The eyes of the inner life](docs/architecture/personality.md#s4-5): what it sees and, in the paragraphs after it, the subconscious |
-| The felt state | [5.1 Mood](docs/architecture/personality.md#s5-1): the two layers<br>[5.2 Needs](docs/architecture/personality.md#s5-2): company, stimulation, growth<br>[5.3 Tastes and opinions](docs/architecture/personality.md#s5-3): its own likes and verdicts<br>[5.4 Soma and rest](docs/architecture/personality.md#s5-4): vitals, rest, sleep and waking |
-| Wanting | [6.1 Goals](docs/architecture/personality.md#s6-1): goals and their steps<br>[6.2 Curiosity](docs/architecture/personality.md#s6-2): questions, the ones kept for him, interests<br>[6.3 Intentions](docs/architecture/personality.md#s6-3): "when X, do Y", reminders, timers<br>[6.4 Rituals](docs/architecture/personality.md#s6-4): the morning greeting and the welcome back |
-| Memory | [7.1 The three tiers of context](docs/architecture/personality.md#s7-1): what goes into a prompt<br>[7.2 Recall](docs/architecture/personality.md#s7-2): recall, topic pages and their links<br>[7.3 The nightly becoming](docs/architecture/personality.md#s7-3): the nightly work and the overnight note<br>[7.4 The autobiography](docs/architecture/personality.md#s7-4): day episodes, week chapters, people<br>[8. The firewalls](docs/architecture/personality.md#8-the-firewalls-keeping-emergence-honest): what keeps it from feeding on itself |
-| Tools | [9. The hands](docs/architecture/personality.md#9-the-hands-tools-and-being-useful): tools, news and weather, web lookups, the home, music |
-| Worked examples | [10. Four traces](docs/architecture/personality.md#10-four-traces): an arrival, an afternoon alone, a plan kept, a night |
-| The console | [11. Watching the mind work](docs/architecture/personality.md#11-watching-the-mind-work-the-console): the map, the chat, the identity file he can edit, the three modes |
-| Body and machines | [12. The body plan](docs/architecture/personality.md#12-the-body-plan): machines, the motion limiter, sounds, the store |
-| Adding a system | [13. Conventions](docs/architecture/personality.md#13-conventions-for-a-new-system): the rules a new system follows<br>[13.1 The switches](docs/architecture/personality.md#131-the-switches): every switch and what it gates |
-| What runs today | [14. The audit](docs/architecture/personality.md#14-the-audit-what-runs-today): one row per system, with its status |
+| `brain/` | The brain process: turn engine, prompt assembly, tools, voice gateway, social layer, scheduler, store, console API |
+| `mind/` | The personality engines as a library: mood, needs, goals, curiosity, agenda, rituals, topic pages, nightly work |
+| `perception/` | The camera pipeline: faces, identity, tracking, objects, scene readers, gaze |
+| `body/` | The app that runs on the robot's Pi ([README](body/README.md)) |
+| `console/` | The console: one HTML file ([README](console/README.md)) |
+| `prompts/` | The identity and instruction files that open every prompt |
+| `deploy/` | Service units, model manifests and container recipes for both boxes |
+| `tools/`, `tests/`, `bench/` | Developer tooling; the test suite (`make lint` and `make test` gate every push); raw measurement output |
+| `teensy/`, `base/` | Teensy 4.1 firmware bring-up ([README](teensy/README.md)); a placeholder tree for the walking base |
+| [docs/architecture/personality.md](docs/architecture/personality.md) | The architecture of record, and what runs today |
+| [docs/CURRENT.md](docs/CURRENT.md), [docs/RYAN-DECISIONS.md](docs/RYAN-DECISIONS.md) | The live state and work queue; every question put to Ryan, with his answer |
+| [docs/contracts/](docs/contracts/README.md), [docs/rules/](docs/rules/README.md) | Message formats between the parts; behaviour rules, the incident log, the latency invariants |
+| `docs/tasks/`, `docs/results/` | Work briefs, and write-ups of measurements |
+| [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md) | The working agreement for the coding sessions |
+| [DESIGN-SUMMARY.md](DESIGN-SUMMARY.md), [REWRITE-PLAN.md](REWRITE-PLAN.md), [RRROBOT-ONDEVICE-REVIEW.md](RRROBOT-ONDEVICE-REVIEW.md) | Older planning, kept for reference |
