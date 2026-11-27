@@ -453,6 +453,14 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: thread. This one, the counts below and the ritual branch's reads go to
     #: a worker thread.
     store_key, note, want = await asyncio.to_thread(_want_of, store, decision)
+    #: BRIEF 654: DECISION 214's MARK RIDES THE RAISE'S WORDS. What the robot
+    #: wondered or worked out (a curiosity's question and findings, a goal's
+    #: finding, an inferred fact) is quoted to the words frame marked as its
+    #: own thought, never his words (`residents.inferred_mark`).
+    if note:
+        mark = await asyncio.to_thread(_inferred_mark, store, store_key)
+        if mark:
+            note = f"{note} ({mark})"
     #: **TASK 310 STEP 5: WHAT IT ALREADY RAISED TODAY, AS TWO COUNTS.**
     #:
     #: Read here and not in `l4` for 219's reason above: this is the site that
@@ -991,6 +999,17 @@ def _raised_counts(store: Any, decision: Mapping[str, Any], *,
     except Exception:  # noqa: BLE001 - a missing count is a quieter frame, not a crash
         log.warning("perform: the day's raises could not be read", exc_info=True)
         return 0, 0
+
+
+def _inferred_mark(store: Any, store_key: str) -> str:
+    """BRIEF 654: `residents.inferred_mark`, or "". Never raises."""
+    try:
+        from mind import residents as mind_residents
+
+        return mind_residents.inferred_mark(store, store_key)
+    except Exception:  # noqa: BLE001 - an unread mark is no mark
+        log.warning("perform: the want's mark could not be read", exc_info=True)
+        return ""
 
 
 def _want_of(store: Any, decision: Mapping[str, Any]) -> tuple[str, str, str]:

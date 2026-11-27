@@ -200,6 +200,11 @@ FILED_DUPLICATE = "duplicate"
 #: met want (its row's ref, or the turn id), the day and the want's mark as
 #: it stood after the connect that passed.
 FILED_MET = "met"
+#: BRIEF 654 (3): a thought on the subject of a raise his turn in the same
+#: exchange did not recognise or would not take ("I don't know what you're
+#: talking about") is filed, so it arms no new want on that subject: no
+#: question, no attention, no connect, no mull.
+FILED_NOT_HIS = "not his subject"
 MET_KEY = "met"
 #: **BRIEF 486 (days): "TODAY" IS PRESSURE.** The record held for the local
 #: day, so a connect at 23:59 left the want free at 00:00 and one at 00:01
@@ -1734,6 +1739,7 @@ class Subconscious:
         thought = filed_by_noise(thought, events, list(state.get("stream") or []), now=now,
                                  only_strangers=not named and not names and unknowns > 0)
         thought = self.filed_by_met(state, thought, now=now)
+        thought = self.filed_by_not_his(thought, events)
         self.habituate(state, events, thought)
         self._no_look.difference_update((e.table, e.row_id) for e in events)
         out = self.apply(state, thought, events, now=now, frame=bool(frame),
@@ -1827,6 +1833,34 @@ class Subconscious:
             write_state(self.store, SUBCONSCIOUS_SURFACE_KEY, surface, writer=WRITER)
         return {"kind": t.kind, "strength": t.strength, "ledger_id": ledger_id,
                 "effect": effect}
+
+    # -- BRIEF 654 (3): a subject he would not take ---------------------
+
+    def filed_by_not_his(self, t: Thought, events: Sequence[Event]) -> Thought:
+        """A thought of this exchange on the subject of a raise his turn in it
+        declined (`agenda.declined_subjects`, `curiosity.on_subject`) is filed
+        `FILED_NOT_HIS`. Never raises: an unread raise files nothing."""
+        if t.kind == KIND_NOTHING:
+            return t
+        try:
+            from mind import agenda, curiosity
+
+            text = f"{t.thought} {t.touches}"
+            for e in events:
+                if e.table != "turns" or e.kind != EV_HIS_TURN:
+                    continue
+                #: His own words, from his row: the event's text is framed.
+                rows = self.store.query("turns", where={"id": int(e.row_id)}, limit=1)
+                said = str((rows[0] if rows else {}).get("text") or "")
+                for record in agenda.declined_subjects(self.store, said, at=e.at):
+                    if curiosity.on_subject(record, text):
+                        log.info("subconscious: a %s thought is on %s, which his turn "
+                                 "%s did not take; filed", t.kind, record.get("key"),
+                                 e.row_id)
+                        return _filed(t, FILED_NOT_HIS)
+        except Exception:  # noqa: BLE001 - the filing never costs the pass
+            log.warning("subconscious: the declined raise was not read", exc_info=True)
+        return t
 
     # -- one connect per want (460) -------------------------------------
 

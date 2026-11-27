@@ -4222,6 +4222,15 @@ class Brain:
         judge = getattr(self, "curiosity_answers", None)
         if judge is not None:
             judge.start_sweep()
+        #: BRIEF 654: once, the records minted from a line a pass's output was
+        #: cut off inside are retracted, and his denials stored as answers are
+        #: re-closed with their told facts withdrawn (`cut_lines.sweep`; done,
+        #: it never runs again). The cut is the engine's own bound.
+        if self.store is not None and getattr(self, "engine", None) is not None:
+            from .mind_loop import cut_lines
+
+            self.cut_lines_task = cut_lines.start(self.store,
+                                                  bound=int(self.engine.max_tokens))
         # Task 14 Part D.10: `REWRITE-PLAN.md` 6.1's yield rule in its final
         # form. The scheduler holds the jobs it fires; the gateway holds every
         # ambient call to Tier A, whoever issues it -- which is what makes the

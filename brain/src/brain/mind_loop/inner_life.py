@@ -3430,6 +3430,32 @@ async def _embed_findings(store: Any, gateway: Any, mark: int) -> None:
 _QUOTED_KEY = re.compile(r"curiosity\.[a-z0-9][a-z0-9.\-]*")
 
 
+def _filed_under(store: Any, effects: Sequence[Mapping[str, Any]], *,
+                 now: float) -> dict[int, dict[str, str]]:
+    """BRIEF 654 (2): for each sourced DETAIL or RESOLVE (by its index in
+    `effects`), the live curiosity its own tag names (`_detail_target`, the
+    lookup `apply_effects` files it by) and that row's question; "" for a tag
+    naming nothing live. Never raises."""
+    out: dict[int, dict[str, str]] = {}
+    for i, e in enumerate(effects):
+        if e.get("kind") not in ("DETAIL", "RESOLVE") or not e.get("source"):
+            continue
+        key, row = "", None
+        try:
+            named = str(e.get("key") or "").strip()
+            if named:
+                key, row = _detail_target(store, named, now=now)
+        except Exception:  # noqa: BLE001 - an unread tag files nowhere
+            log.debug("inner_life: the tag %r was not resolved", e.get("key"), exc_info=True)
+            key, row = "", None
+        from mind.curiosity import is_open
+
+        live = bool(key) and isinstance(row, Mapping) and is_open(row)
+        out[i] = {"filed": key if live else "",
+                  "filed_question": str((row or {}).get("question") or "") if live else ""}
+    return out
+
+
 def _detail_target(store: Any, named: str, *, now: float
                    ) -> tuple[str, dict[str, Any] | None]:
     """BRIEF 369 (1): the curiosity a DETAIL line names, as the model names it.
@@ -4095,8 +4121,21 @@ class InnerLife:
                       eyes=eyes)
             return {"trigger": trigger.kind, "admission": str(value),
                     "discharged": False}
+        #: BRIEF 654 (1): THE LINE THE OUTPUT ENDED INSIDE MINTS NOTHING. An
+        #: output its token bound stopped (`deliver.was_cut`: the terminal
+        #: row's `completion_tokens` at the engine's `max_tokens`) loses its
+        #: last line before anything is parsed, so a half WONDER, NOTE or
+        #: DETAIL (or a half THOUGHT) is never applied; counted on the row.
+        text = str(outcome.text or "")
+        cut = ""
+        if deliver.was_cut(getattr(outcome, "completion_tokens", None),
+                           getattr(getattr(self.mind, "engine", None), "max_tokens", None)):
+            cut = deliver.cut_line(text)
+            text = deliver.without_cut_line(text)
+            log.info("inner_life: a %s pass ended on its token bound inside %r; that "
+                     "line mints nothing", trigger.kind, cut[:80])
         _reasoning, effects, _proposal, _tag = deliver.parse_output(
-            outcome.text, effect_re=deliver.INNER_LIFE_RE
+            text, effect_re=deliver.INNER_LIFE_RE
         )
         #: **BRIEF 465 (3): A SLIP IS NOT A LESSON.** A pass that wrote no
         #: grammar line answered instead of thinking. Its rows stay in the
@@ -4110,7 +4149,7 @@ class InnerLife:
         #: BRIEF 482 (2): A MULL DOES NOT WRITE A THOUGHT TWICE. A line that
         #: says again what a recent mull left is not applied, nor its THOUGHT
         #: noted; counted on the row's drops by name.
-        gist = "" if slipped else deliver.parse_thought(outcome.text)
+        gist = "" if slipped else deliver.parse_thought(text)
         repeated = 0
         if getattr(self, "_mulling", False):
             effects, gist, repeated = without_repeats(
@@ -4119,7 +4158,7 @@ class InnerLife:
         #: reach `apply_effects`, so without this the row cannot tell "the
         #: model wrote no IDEA" from "it wrote one the parser refused".
         malformed = deliver.malformed_effects(
-            outcome.text, effect_re=deliver.INNER_LIFE_RE
+            text, effect_re=deliver.INNER_LIFE_RE
         )
         #: BRIEF 566: the mark before the lines are applied, so the findings
         #: a DETAIL writes are embedded after (`_embed_findings`).
@@ -4137,6 +4176,16 @@ class InnerLife:
         if repeated:
             counts["dropped"] = int(counts.get("dropped") or 0) + repeated
             counts[DROP_REPEAT] = repeated
+        if cut and (deliver.INNER_LIFE_RE.match(cut) or deliver.THOUGHT_RE.match(cut)):
+            counts["dropped"] = int(counts.get("dropped") or 0) + 1
+            drops = dict(counts.get("drops") or {})  # type: ignore[arg-type]
+            drops[deliver.CUT_DROP] = drops.get(deliver.CUT_DROP, 0) + 1
+            counts["drops"] = drops  # type: ignore[assignment]
+        #: BRIEF 654 (2): where each sourced line's OWN TAG files it -- the
+        #: live curiosity it names, or "" when it names nothing live -- so a
+        #: goal's reading files on the goal only the lines tagged to it
+        #: (`goals.findings_of`).
+        filed = await asyncio.to_thread(_filed_under, self.store, effects, now=now)
         #: **BRIEF 330: THE CLOSING LINE.** Taken from the SAME output the
         #: effects came from and never from them: `parse_thought` reads the
         #: model's own last sentence, so a pass that wrote no line has no gist
@@ -4189,8 +4238,9 @@ class InnerLife:
                 #: them -- for a goal's reading step (`goals.record_reading`).
                 #: The return only; the row's keyword set is unchanged.
                 "found": [{"kind": e.get("kind"), "key": e.get("key"),
-                           "text": e.get("text") or "", "source": e.get("source")}
-                          for e in effects
+                           "text": e.get("text") or "", "source": e.get("source"),
+                           **filed.get(i, {"filed": "", "filed_question": ""})}
+                          for i, e in enumerate(effects)
                           if e.get("kind") in ("DETAIL", "RESOLVE")
                           and e.get("source")],
                 #: BRIEF 482 (3): the words of its WONDERs and kept notes, so

@@ -3751,15 +3751,52 @@ def _unjoined(text: str) -> str:
     return re.sub(r"(https?://\S+)\s+\+\s+(?=https?://)", r"\1, ", str(text or ""))
 
 
-def findings_of(got: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+def tagged_to(goal: Mapping[str, Any] | None, found: Mapping[str, Any]) -> bool:
+    """BRIEF 654 (2): A DETAIL IS FILED WHERE ITS OWN TAG SAYS. Is this line of
+    a reading pass the stepped goal's own? Pure.
+
+    Goal-step pass rae0dca9a640a (gx10-1, 2026-11-26T04:52:30Z) stepped
+    "clarify 'hard manager' role" and wrote one DETAIL tagged
+    `curiosity.when-a-line-he-says-is-a-direct-quote-f-5d690372`; it was
+    filed as the goal's finding 1 and raised to him at 22:03:38Z as what the
+    goal had found. A line the pass tagged (`filed`, set by the pass from the
+    tag's own lookup: the live curiosity it names, or "" for none) is the
+    goal's when the tag names the goal: the goal's own topic, or words that
+    carry the goal's title (the share of the smaller set of content words at
+    `topics.similarity_bar()`, at least `topics.MIN_SHARED` of them). A line
+    tagged to another live curiosity is that curiosity's (the pass filed it
+    there), and one naming nothing live is filed nowhere. A line no pass
+    tagged (no `filed` member: a caller's own result) is the goal's."""
+    if not isinstance(goal, Mapping) or "filed" not in found:
+        return True
+    from . import topics
+
+    filed = str(found.get("filed") or "")
+    topic = str(goal.get("topic_key") or "")
+    if filed and topic and filed == topic:
+        return True
+    title = topics.words(goal.get("title") or goal.get("id") or "")
+    named = topics.words(found.get("filed_question") if filed else found.get("key"))
+    if not title or not named:
+        return False
+    shared = title & named
+    need = min(topics.MIN_SHARED, len(title))
+    return len(shared) >= need and \
+        len(shared) / min(len(title), len(named)) >= topics.similarity_bar()
+
+
+def findings_of(got: Mapping[str, Any] | None,
+                goal: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
     """What one reading pass found: its sourced DETAIL and RESOLVE lines (the
     pass's grammar already refuses either without a source), bounded, each
-    marked as come from the web. Empty when the pass reached nothing."""
+    marked as come from the web. Empty when the pass reached nothing.
+    BRIEF 654 (2): with the stepped `goal`, only the lines its own tag files
+    on that goal (`tagged_to`)."""
     if not isinstance(got, Mapping):
         return []
     out = []
     for f in (got.get("found") or ()):
-        if not isinstance(f, Mapping):
+        if not isinstance(f, Mapping) or not tagged_to(goal, f):
             continue
         source = str(f.get("source") or "").strip()
         text = str(f.get("text") or "").strip() or str(got.get("gist") or "").strip()
@@ -3799,7 +3836,7 @@ def record_reading(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None
     refused or unreachable engine, a pass that found nothing sourced, a budget
     spent -- the goal does not advance and nothing is counted."""
     held = got if isinstance(got, Mapping) else {}
-    found = findings_of(held)
+    found = findings_of(held, find(load(store), goal_id))
     if not found:
         why = str(held.get("admission") or held.get("skipped")
                   or held.get("declined") or _lost_why(held) or "")
@@ -4304,7 +4341,7 @@ def record_lookup(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None,
     them (`_lookup_onto`, then `_mark_lookup`), each re-run alone from its
     read when the nightly moved the row, so the offer is made once."""
     held = got if isinstance(got, Mapping) else {}
-    found = findings_of(held)
+    found = findings_of(held, find(load(store), goal_id))
     done = _lookup_onto(store, goal_id, held, found, now=now, by=by)
     if "refused" in done:
         return done

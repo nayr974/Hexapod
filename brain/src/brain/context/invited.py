@@ -172,7 +172,8 @@ def item_text(store: Any, row: Mapping[str, Any]) -> tuple[str, str]:
     """`(the words, the mark)` of an agenda row: the note its store key
     resolves to (`residents.note_for_key`, the act site's one resolver), a
     `fact.*` row's own words -- marked as the robot's own thought when it
-    inferred it (decision 214, `people.THOUGHT_MARK`) -- else its subject."""
+    inferred it (decision 214, `people.THOUGHT_MARK`), as is every note of
+    its own (BRIEF 654, `residents.inferred_mark`) -- else its subject."""
     from mind import people, residents
 
     key = str(row.get("store_key") or "")
@@ -187,6 +188,10 @@ def item_text(store: Any, row: Mapping[str, Any]) -> tuple[str, str]:
     elif key:
         try:
             text = residents.note_for_key(store, key)
+            #: BRIEF 654: decision 214's mark on every inference, not only a
+            #: `fact.*` row's: a curiosity's question or findings, a goal's
+            #: finding (`residents.inferred_mark`).
+            mark = residents.inferred_mark(store, key) if text.strip() else ""
         except Exception:  # noqa: BLE001 - an unresolved note is the subject
             text = ""
     if not text.strip():

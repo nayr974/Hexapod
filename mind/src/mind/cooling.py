@@ -209,6 +209,64 @@ ASKED_WINDOW_S = 60.0
 
 EVENT_COOLED = "agenda.cooled"
 EVENT_ANSWERED = "agenda.answered"
+#: BRIEF 654 (3): his reply inside the window that did not recognise the
+#: subject or would not take it (`declined`): cooled as an unanswered raise is,
+#: and the curiosity the raise named is closed as not his to answer.
+EVENT_NOT_HIS = "agenda.not_his"
+
+# ------------------------------------------- BRIEF 654 (3): "what?" is not an answer
+#
+# 2026-11-26 22:41:59Z the robot raised `curiosity.whether-the-recall-tool-s`
+# (a WONDER its token bound had cut off) and he said, 27 s later, "I don't
+# know what you're talking about." That was read as his answer: the question
+# resolved, a `fact.*` row written as his words ('Asked "Whether the recall
+# tool's", he said: "I don't know..."'), the family taken up. A reply that does
+# not recognise the subject or will not take it is its own outcome. Lexical
+# and small, on the reply's own words: PHRASES anywhere in it, and SHORT
+# replies that are the whole of what he said (a bare "what?" or "no idea").
+# A deferral ("not now") is not one: he may take it later.
+NOT_HIS_PHRASES: tuple[str, ...] = (
+    "what are you talking about", "what you're talking about",
+    "what you are talking about", "what do you mean", "no idea what you",
+    "not sure what you mean", "don't know what you mean", "do not know what you mean",
+    "i never said", "i didn't say", "i did not say", "never said that",
+    "don't remember saying", "do not remember saying", "not something i said",
+    "doesn't ring a bell", "does not ring a bell", "don't recognise", "don't recognize",
+    "i don't care", "i do not care", "not interested", "who cares", "stop asking",
+    "that wasn't me", "that was not me",
+)
+NOT_HIS_WHOLE: tuple[str, ...] = (
+    "what", "huh", "pardon", "sorry", "excuse me", "what's that", "what is that",
+    "i don't know", "i do not know", "dunno", "no idea", "i have no idea", "no clue",
+    "drop it", "leave it", "never mind", "nevermind",
+)
+#: Words that may open or close a whole-reply phrase without changing it.
+_FILLER = ("um", "uh", "er", "oh", "hmm", "okay", "ok", "well", "just", "please",
+           "robot", "reachy")
+_APOS = re.compile(r"[\u2018\u2019`]")
+
+
+def _plain(text: Any) -> str:
+    said = _TAG.sub(" ", _APOS.sub("'", str(text or ""))).lower()
+    return " ".join(re.findall(r"[a-z0-9']+", said))
+
+
+def declined(text: Any) -> bool:
+    """BRIEF 654 (3): did this reply not recognise the subject or refuse it?
+    Pure: `NOT_HIS_PHRASES` anywhere, or `NOT_HIS_WHOLE` as all he said
+    (less a filler word at either end)."""
+    plain = _plain(text)
+    if not plain:
+        return False
+    padded = f" {plain} "
+    if any(f" {p} " in padded for p in NOT_HIS_PHRASES):
+        return True
+    words = plain.split()
+    while words and words[0] in _FILLER:
+        words.pop(0)
+    while words and words[-1] in _FILLER:
+        words.pop()
+    return " ".join(words) in NOT_HIS_WHOLE
 
 
 def _rows(state: Mapping[str, Any]) -> dict[str, Any]:
@@ -612,7 +670,15 @@ def settle(store: Any, state: dict[str, Any], *, now: float,
         window = as_float(check.get("window_s"), WINDOW_S)
         got = reply(store, check)
         asked = _asked(check, got)
-        if got is not None:
+        #: BRIEF 654 (3): a reply that did not take the subject cools it as
+        #: silence does, and says so on its own row.
+        refused = got is not None and declined(got.get("text"))
+        if refused:
+            row = cool(state, key, now=now)
+            event = EVENT_NOT_HIS
+            if asked:
+                asked["declined"] = True
+        elif got is not None:
             row = clear(state, key, now=now)
             event = EVENT_ANSWERED
         else:
@@ -626,6 +692,8 @@ def settle(store: Any, state: dict[str, Any], *, now: float,
                         #: BRIEF 368: what `agenda.apply_settled` reads.
                         "family": str(check.get("family") or ""),
                         "raised_ts": as_float(check.get("raised_ts")),
+                        #: BRIEF 654 (3): what `agenda.apply_settled` cools.
+                        "declined": refused,
                         #: BRIEF 440: what `agenda.resolve_asked` reads.
                         "asked": asked})
     state[PENDING_KEY] = keep
@@ -650,6 +718,9 @@ def prune(state: dict[str, Any], keys: Sequence[str]) -> dict[str, Any]:
 __all__ = [
     "EVENT_ANSWERED",
     "EVENT_COOLED",
+    "EVENT_NOT_HIS",
+    "NOT_HIS_PHRASES",
+    "NOT_HIS_WHOLE",
     "FLOOR",
     "HALFLIFE_S",
     "HEARD_BACK_WORDS",
@@ -669,6 +740,7 @@ __all__ = [
     "clear",
     "containment",
     "cool",
+    "declined",
     "factor",
     "first_reply",
     "heard_back",

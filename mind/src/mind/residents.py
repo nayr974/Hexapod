@@ -1233,6 +1233,35 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS) -> str:
     return truncate(question.strip(), int(limit))
 
 
+def inferred_mark(store: StoreLike, key: str) -> str:
+    """BRIEF 654: DECISION 214's MARK WHEREVER AN INFERENCE REACHES A REPLY OR
+    A RAISE. `people.THOUGHT_MARK` when the words `key` resolves to are the
+    robot's own -- a curiosity row (its question, what it found on it, a
+    realization) or a goal's finding, both things it wondered or worked out
+    itself, never his words -- or a `fact.*` row it inferred
+    (`people.is_thought`); "" for anything else (his told fact, a ritual, an
+    intention, a key with no row). Never raises.
+
+    2026-11-26 22:41:59Z the raise of `curiosity.whether-the-recall-tool-s`
+    quoted its own question and findings with no mark, and the robot then
+    said them to him as a line he had said; he had not."""
+    from . import goals, people
+
+    name = str(key or "")
+    try:
+        if name.startswith(CURIOSITY_PREFIX):
+            return people.THOUGHT_MARK if isinstance(_raw(store, name), Mapping) else ""
+        if name.startswith(goals.FINDING_KEY_PREFIX):
+            return people.THOUGHT_MARK
+        if name.startswith("fact."):
+            got = store.get("state", name)
+            body = got.get("json") if isinstance(got, Mapping) else None
+            return people.THOUGHT_MARK if people.is_thought(body) else ""
+    except Exception:  # noqa: BLE001 - an unread row carries no mark
+        log.debug("residents: the mark of %s was not read", name, exc_info=True)
+    return ""
+
+
 #: BRIEF 568: the archive reason for a page question whose gap the page's
 #: writer filled (`page_cards.arm_missing`): nothing is left to ask.
 GAP_FILLED = "gap filled"

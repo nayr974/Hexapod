@@ -566,6 +566,14 @@ class AnswerJudge:
             append_ledger(self.store, LEDGER_SOURCE, row, writer=WRITER)
             return row
         self.counters[JUDGED] += 1
+        #: BRIEF 654 (3): A DENIAL IS NOT AN ANSWER. Words of his that did not
+        #: recognise the subject or would not take it (`cooling.declined`)
+        #: answer and settle nothing, whatever the judgement read in them.
+        from mind import cooling
+
+        if cooling.declined(heard):
+            picked = ([], [])
+            row["declined"] = True
         keys = [pool[i][0] for i in picked[0]]
         closed = close(self.store, keys, answer=heard, turn_id=turn_id, now=now) \
             if keys else []

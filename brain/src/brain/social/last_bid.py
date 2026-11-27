@@ -368,7 +368,11 @@ def _take_up(store: Any, turn: Mapping[str, Any] | None, *, run_id: str,
     #: for 14 days unless new work on the topic is named. A raise that was
     #: never spoken (a want-less glance whose window his turn fell inside) is
     #: NOT a take-up: the branch below only clears its line and spends its day.
-    if row.get("rung") in SPOKEN_RUNGS and row.get("agenda_id"):
+    #: BRIEF 654 (3): a reply that did not recognise the subject or would not
+    #: take it ("I don't know what you're talking about") takes nothing up:
+    #: the raise's settle cools its family as a rebuff (`agenda.apply_settled`).
+    if row.get("rung") in SPOKEN_RUNGS and row.get("agenda_id") \
+            and not cooling.declined(turn.get("text")):
         from mind import agenda, reach_out
 
         from .perform import _agenda_ref

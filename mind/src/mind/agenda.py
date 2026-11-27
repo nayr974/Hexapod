@@ -884,8 +884,88 @@ def load(store: Any, *, now: float | None = None) -> dict[str, Any]:
         if any(_unraised(r) for r in state.get("items") or ()):
             if set_unraised_to_any(store, state, now=time.time() if now is None else now):
                 save(store, state)
+        #: BRIEF 654 (4): AN ITEM DOES NOT OUTLIVE ITS RECORD. THE ONE PLACE:
+        #: every reader, writer and collect of the agenda loads it here, so
+        #: an item whose source record was resolved, retracted or merged
+        #: leaves at the first read after that happened, and at load after a
+        #: restart; saved, so no later load reads it again. No count is cut.
+        if drop_closed_sources(store, state,
+                               now=time.time() if now is None else now):
+            save(store, state)
         return state
     return empty_state()
+
+
+#: BRIEF 654 (4): the lifecycle row of an item that left with its record.
+EVENT_SOURCE_CLOSED = "agenda.source_closed"
+
+
+def source_of(row: Mapping[str, Any]) -> str:
+    """The curiosity record an item stands on: its `store_key`, else its
+    family, when either is a `curiosity.*` key; "" for an item with none, and
+    for a raw item 373 already superseded (kept as the record, never due)."""
+    if str(row.get(SUPERSEDED_FIELD) or "") == TOPIC_ORIGIN:
+        return ""
+    for name in ("store_key", FAMILY_FIELD):
+        key = str(row.get(name) or "")
+        if key.startswith("curiosity."):
+            return key
+    return ""
+
+
+def closed_why(record: Mapping[str, Any] | None) -> str:
+    """BRIEF 654 (4): why a source record no longer stands -- `resolved`,
+    `retracted` or `merged` -- or "" while it does (open, pursuing, or
+    archived some other way, or unread). Pure."""
+    if not isinstance(record, Mapping):
+        return ""
+    from . import topics
+
+    if str(record.get("status") or "") == "resolved":
+        return "resolved"
+    if record.get("retracted_by") is not None or \
+            str(record.get("archived_why") or "") in ("retracted", "forgotten"):
+        return "retracted"
+    if record.get(topics.MERGED_INTO_FIELD):
+        return "merged"
+    return ""
+
+
+def drop_closed_sources(store: Any, state: dict[str, Any], *, now: float) -> int:
+    """BRIEF 654 (4): take off the agenda every item whose source record is
+    resolved, retracted or merged, with one `agenda.source_closed` row each.
+    Returns how many left. Never raises: an unread record keeps its item."""
+    rows = list(state.get("items") or ())
+    keys = {source_of(r) for r in rows if isinstance(r, Mapping)} - {""}
+    if not keys:
+        return 0
+    why: dict[str, str] = {}
+    for key in keys:
+        try:
+            got = store.get("state", key)
+        except Exception:  # noqa: BLE001 - an unread record keeps its item
+            continue
+        body = got.get("json") if isinstance(got, Mapping) else None
+        if isinstance(body, str):
+            try:
+                import json
+
+                body = json.loads(body)
+            except ValueError:
+                body = None
+        closed = closed_why(body if isinstance(body, Mapping) else None)
+        if closed:
+            why[key] = closed
+    if not why:
+        return 0
+    kept, gone = [], []
+    for r in rows:
+        (gone if isinstance(r, Mapping) and source_of(r) in why else kept).append(r)
+    state["items"] = kept
+    for r in gone:
+        log_lifecycle(store, EVENT_SOURCE_CLOSED, ident=str(r.get("id") or ""),
+                      origin=str(r.get("origin") or ""), now=now, topic=source_of(r))
+    return len(gone)
 
 
 def is_raw(row: Mapping[str, Any] | Item | None) -> bool:
@@ -1824,15 +1904,18 @@ def note_family_raise(state: dict[str, Any], family: str, *, now: float,
     return row
 
 
-def family_cool(state: dict[str, Any], family: str, *, raised_ts: float) -> dict[str, Any] | None:
+def family_cool(state: dict[str, Any], family: str, *, raised_ts: float,
+                rebuffed: bool = False) -> dict[str, Any] | None:
     """A raise in words he did NOT take up: the next step, 1, 2, 4, 8, 14 days.
 
     Measured from the raise's own stamp. A raise he took up (by either
-    reading, in any order) is not cooled: the take-up wins.
+    reading, in any order) is not cooled: the take-up wins. BRIEF 654 (3):
+    except a reply that did not take the subject (`rebuffed`,
+    `cooling.declined`), which is a rebuff and cools it whatever else read it.
     """
     row = family_row(state, family)
     taken = row.get("taken_up_ts")
-    if taken is not None and as_float(taken) >= float(raised_ts):
+    if not rebuffed and taken is not None and as_float(taken) >= float(raised_ts):
         return None
     step = as_int(row.get("step")) + 1
     days = COOL_STEPS_DAYS[min(step, len(COOL_STEPS_DAYS)) - 1]
@@ -1986,11 +2069,14 @@ def apply_settled(state: dict[str, Any], settled: Sequence[Mapping[str, Any]], *
         if not family:
             continue
         raised = as_float(check.get("raised_ts"), float(now))
-        if check.get("event") == cooling.EVENT_ANSWERED:
+        if check.get("event") == cooling.EVENT_ANSWERED and not check.get("declined"):
             row = family_take_up(state, family, raised_ts=raised, at=raised)
             event = EVENT_TAKEN_UP
         else:
-            row = family_cool(state, family, raised_ts=raised)
+            #: BRIEF 654 (3): a reply that would not take the subject cools
+            #: its family as a raise he let pass does.
+            row = family_cool(state, family, raised_ts=raised,
+                              rebuffed=bool(check.get("declined")))
             event = EVENT_STEPPED
         if row is not None:
             out.append((event, {FAMILY_FIELD: family, **row}))
@@ -2021,8 +2107,17 @@ def resolve_asked(store: Any, settled: Sequence[Mapping[str, Any]], *,
         turn_id = as_int(asked.get("turn_id"))
         try:
             row = curiosity._raw_row(store, key)
-            if (row is None or not curiosity.is_open(row) or turn_id <= 0
-                    or residents.is_arm(key, row)):
+            if row is None or not curiosity.is_open(row) or turn_id <= 0:
+                continue
+            if asked.get("declined"):
+                #: BRIEF 654 (3): HE DID NOT RECOGNISE IT OR WOULD NOT TAKE IT.
+                #: Nothing is answered and no fact is his; the record is
+                #: closed as not his to answer and never raised again.
+                if curiosity.decline(store, key, turn_id=turn_id, now=now):
+                    log.info("agenda: curiosity %s closed as not his to answer "
+                             "(turn %s)", key, turn_id)
+                continue
+            if residents.is_arm(key, row):
                 continue
             out = curiosity.resolve(store, key, str(asked.get("text") or ""), now=now,
                                     via="asked", source=f"turn:{turn_id}")
@@ -2034,6 +2129,36 @@ def resolve_asked(store: Any, settled: Sequence[Mapping[str, Any]], *,
             closed += 1
             log.info("agenda: curiosity %s resolved by his turn %s (asked)", key, turn_id)
     return closed
+
+
+def declined_subjects(store: Any, text: Any, *, at: float) -> list[dict[str, Any]]:
+    """BRIEF 654 (3): the records a raise put to him that this turn of his
+    (`text`, at `at`) did not recognise or would not take: each pending
+    check whose reply window holds `at` and whose raise stood on a curiosity
+    (its `curiosity`, else its family). [] when the words are not a denial
+    (`cooling.declined`) or no raise was waiting on him. Never raises."""
+    if not cooling.declined(text):
+        return []
+    out: list[dict[str, Any]] = []
+    try:
+        row = read_state(store, STATE)
+        pending = cooling._pending(row) if isinstance(row, Mapping) else []
+        for check in pending:
+            start = as_float(check.get("raised_ts"))
+            end = as_float(check.get("due_ts"))
+            if not start <= float(at) <= end:
+                continue
+            key = str(check.get("curiosity") or "")
+            if not key:
+                family = str(check.get("family") or "")
+                key = family if family.startswith("curiosity.") else ""
+            got = store.get("state", key) if key else None
+            body = got.get("json") if isinstance(got, Mapping) else None
+            if isinstance(body, Mapping):
+                out.append({"key": key, **body})
+    except Exception:  # noqa: BLE001 - an unread raise refuses nothing
+        log.warning("agenda: the raise his turn declined could not be read", exc_info=True)
+    return out
 
 
 def goal_heard(store: Any, settled: Sequence[Mapping[str, Any]]) -> int:

@@ -1048,6 +1048,46 @@ class RunOutcome:
     text: str = ""
     admission: str = ""
     ms: int = 0
+    #: BRIEF 654 (1): the terminal `runs` row's `completion_tokens`, so the
+    #: pass can tell an output its token bound ended (`cut_line`). None when
+    #: the row carried none.
+    completion_tokens: int | None = None
+
+
+#: BRIEF 654 (1): A CUT-OFF THOUGHT IS NOT A QUESTION. Inner-life pass
+#: r574dbf1f152d (gx10-1, 2026-11-20T01:20:53Z) ended at its 512-token bound
+#: inside `WONDER Whether the recall tool's`, and that half line was minted as
+#: a curiosity, researched, put on the agenda and raised to him six days
+#: later. HOW A CUT IS KNOWN: the engine sends no finish reason on the run
+#: (its delta types carry none, `RunEngine._paced`'s own rule), so the cut is
+#: the finish reason seen from the token count -- the run's terminal
+#: `completion_tokens` at or over the engine's `max_tokens` is a stop on the
+#: bound, and the line the output ENDED INSIDE is its last non-blank line,
+#: the one that was never closed by a newline the model chose to write.
+#: That line mints nothing, whatever its kind.
+CUT_DROP = "cut_line"
+
+
+def was_cut(completion_tokens: Any, bound: Any) -> bool:
+    """Did the output stop on its token bound? Pure."""
+    try:
+        made, cap = int(completion_tokens), int(bound)
+    except (TypeError, ValueError):
+        return False
+    return cap > 0 and made >= cap
+
+
+def cut_line(text: str) -> str:
+    """The line an output ended inside: its last non-blank line. Pure."""
+    lines = [ln for ln in str(text or "").rstrip().split("\n") if ln.strip()]
+    return lines[-1].strip() if lines else ""
+
+
+def without_cut_line(text: str) -> str:
+    """The output with the line it ended inside taken off. Pure."""
+    body = str(text or "").rstrip()
+    head, _sep, _last = body.rpartition("\n")
+    return head
 
 
 async def await_terminal(
@@ -1067,6 +1107,7 @@ async def await_terminal(
     started = time.monotonic()
     deadline = started + timeout_s
     state = "PENDING"
+    made: int | None = None
     while time.monotonic() < deadline:
         try:
             rows = await asyncio.to_thread(
@@ -1076,6 +1117,8 @@ async def await_terminal(
         if rows:
             state = str(rows[0].get("state") or "PENDING")
             if state in TERMINALS:
+                got = rows[0].get("completion_tokens")
+                made = int(got) if isinstance(got, int) and not isinstance(got, bool) else None
                 break
         await asyncio.sleep(poll_s)
     text = ""
@@ -1088,7 +1131,8 @@ async def await_terminal(
     except Exception:  # noqa: BLE001
         text = ""
     return RunOutcome(
-        run_id=run_id, state=state, text=text, ms=int((time.monotonic() - started) * 1000)
+        run_id=run_id, state=state, text=text, ms=int((time.monotonic() - started) * 1000),
+        completion_tokens=made,
     )
 
 

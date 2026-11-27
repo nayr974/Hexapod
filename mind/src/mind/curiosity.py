@@ -1079,9 +1079,107 @@ def resolve(
 def answered_by_him(row: Mapping[str, Any]) -> bool:
     """A row resolved by his words: `resolved`, with his turn as its source
     (`resolve(via="asked", source="turn:<id>")`, every caller of the asked
-    route)."""
+    route). BRIEF 654: never a row he did not recognise (`declined_by_him`)."""
     return (str(row.get("status") or "") == RESOLVED
-            and str(row.get("resolved_source") or "").startswith(TOLD_SOURCE_PREFIX))
+            and str(row.get("resolved_source") or "").startswith(TOLD_SOURCE_PREFIX)
+            and not declined_by_him(row))
+
+
+# ------------------------------------------- BRIEF 654 (3): not his to answer
+
+#: The row's mark: the turn of his that did not recognise it or would not
+#: take it (`turn:<id>`).
+NOT_HIS_FIELD = "not_his"
+NOT_HIS_WHY = "not his to answer: he did not recognise it or would not take it up"
+NOT_HIS_EVENT = "curiosity.not_his"
+
+
+def declined_by_him(row: Mapping[str, Any]) -> bool:
+    """A row closed because he did not recognise it or would not take it."""
+    return isinstance(row, Mapping) and bool(row.get(NOT_HIS_FIELD))
+
+
+def decline(store: StoreLike, key: str, *, turn_id: int, now: float | None = None) -> bool:
+    """BRIEF 654 (3): CLOSE a question he did not recognise or would not take
+    (`cooling.declined`), as NOT HIS TO ANSWER. Its status is `resolved` with
+    no answer, his turn as its source and `NOT_HIS_FIELD` its mark; NO
+    `fact.*` row is written (decision 214: nothing he did not say as a fact is
+    kept as his), no lift is felt, and the question is not minted again:
+    `answered` covers it as it covers an answer, from its own words. A row
+    already closed this way is left alone. Returns whether it closed.
+
+    A row resolved before 654 by his denial as if it were his answer (its
+    `answer` the denial) is re-closed here too, keeping what it had."""
+    now = time.time() if now is None else now
+    source = f"{TOLD_SOURCE_PREFIX}{int(turn_id)}"
+
+    def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
+        if row is None or declined_by_him(row):
+            return None
+        if not is_open(row) and str(row.get("status") or "") != RESOLVED:
+            return None
+        if str(row.get("status") or "") == RESOLVED:
+            if row.get("answer"):
+                row["answer_was"] = truncate(str(row.get("answer") or ""), 600)
+            if row.get("resolved_at"):
+                row["resolved_at_was"] = row.get("resolved_at")
+        row["status"] = RESOLVED
+        row["answer"] = ""
+        row["resolved_at"] = iso(now)
+        row["resolved_frivolous"] = False
+        row["resolve_via"] = ROUTE_ASKED
+        row["resolved_source"] = source
+        row["resolved_why"] = NOT_HIS_WHY
+        row[NOT_HIS_FIELD] = source
+        row["last_touched_ts"] = now
+        return row
+
+    row = cas_row(store, key, change, writer=ROW_WRITER)
+    if row is None:
+        return False
+    append_ledger(store, LEDGER_SOURCE, {
+        "event": NOT_HIS_EVENT, "family": LEDGER_SOURCE, "key": key, "source": source,
+        "at": iso(now)}, writer=ROW_WRITER)
+    _render(store, now)
+    return True
+
+
+def subject_words(row: Mapping[str, Any]) -> set[str]:
+    """BRIEF 654 (3): the content words of what a record holds on its
+    subject -- its question and its details. Pure."""
+    from . import topics
+
+    held = topics.words(row.get("question") or row.get("text") or "")
+    for d in row.get("details") or ():
+        if isinstance(d, Mapping):
+            held |= topics.words(d.get("text") or "")
+    return held
+
+
+def on_subject(row: Mapping[str, Any], text: str) -> bool:
+    """BRIEF 654 (3): is `text` on this record's subject? At least
+    `topics.MIN_SHARED` content words shared with `subject_words`. Pure."""
+    from . import topics
+
+    return len(topics.words(text) & subject_words(row)) >= topics.MIN_SHARED
+
+
+def covers(row: Mapping[str, Any], question: str) -> bool:
+    """BRIEF 638 (4)'s test, as one predicate: do this closed row's words (its
+    question, his answer and, for one he did not take, what it held on the
+    subject -- its details) already hold `question`? Pure."""
+    from . import topics
+
+    new = topics.words(question)
+    if len(new) < topics.MIN_SHARED:
+        return False
+    held = topics.words(row.get("question") or "") | topics.words(row.get("answer") or "")
+    if declined_by_him(row):
+        for d in row.get("details") or ():
+            if isinstance(d, Mapping):
+                held |= topics.words(d.get("text") or "")
+    shared = new & held
+    return len(shared) >= topics.MIN_SHARED and len(shared) / len(new) >= topics.similarity_bar()
 
 
 def answered(store: StoreLike, question: str, *,
@@ -1099,18 +1197,16 @@ def answered(store: StoreLike, question: str, *,
     """
     from . import topics
 
-    new = topics.words(question)
-    if len(new) < topics.MIN_SHARED:
+    if len(topics.words(question)) < topics.MIN_SHARED:
         return ""
-    bar = topics.similarity_bar()
     #: BRIEF 648: `answered_by_him` is a resolved row: the resolved rows.
     pool = read_resolved_curiosities(store) if rows is None else rows
     for key, row in pool:
-        if not isinstance(row, Mapping) or not answered_by_him(row):
+        #: BRIEF 654 (3): one he would not take is covered as an answer is.
+        if not isinstance(row, Mapping) or not (answered_by_him(row)
+                                                or declined_by_him(row)):
             continue
-        held = topics.words(row.get("question") or "") | topics.words(row.get("answer") or "")
-        shared = new & held
-        if len(shared) >= topics.MIN_SHARED and len(shared) / len(new) >= bar:
+        if covers(row, question):
             return str(key)
     return ""
 
