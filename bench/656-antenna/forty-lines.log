@@ -1,0 +1,40 @@
+2026-11-25T15:09:21.106831+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.daemon.backend.robot.backend - ERROR - Motor 'right_antenna' hardware errors: ['Overheating Error']
+2026-11-25T15:09:22.118070+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.daemon.backend.robot.backend - ERROR - Motor 'right_antenna' hardware errors: ['Overheating Error']
+2026-11-25T18:00:00.603689+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.daemon.backend.robot.backend - ERROR - Motor 'right_antenna' hardware errors: ['Overheating Error']
+2026-11-25T18:07:41.506072+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.apps.manager.runner - INFO - Stopping app body
+2026-11-25T18:07:45.221631+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.apps.manager.runner - INFO - App stopped successfully
+2026-11-25T18:07:45.222837+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.apps.manager.runner - INFO - Returning robot to zero position
+2026-11-25T18:07:45.666202+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.apps.manager.runner - INFO - Starting app body
+2026-11-25T18:07:47.778205+00:00 reachy-mini hexapod-body[2434285]: body.app: body 0.8.23 starting: pid=2434285 python=3.12.12
+2026-11-25T18:07:48.048100+00:00 reachy-mini hexapod-body[2434285]: body.motion.sdk: right antenna offline: torque released (BODY_RIGHT_ANTENNA=0)
+2026-11-25T18:07:48.635742+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.daemon.backend.robot.backend - ERROR - Motor 'right_antenna' hardware errors: ['Overheating Error']
+2026-11-25T18:07:49.648244+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.daemon.backend.robot.backend - ERROR - Motor 'right_antenna' hardware errors: ['Overheating Error']
+2026-11-25T19:24:31.899285+00:00 reachy-mini hexapod-body[2499165]: body.app: body 0.8.21 starting: pid=2499165 python=3.12.12
+2026-11-25T20:00:00.047690+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.daemon.backend.robot.backend - ERROR - Motor 'right_antenna' hardware errors: ['Overheating Error']
+2026-11-25T20:17:07.287603+00:00 reachy-mini hexapod-body[2543665]: body.app: body 0.8.24 starting: pid=2543665 python=3.12.12
+2026-11-25T20:17:07.562510+00:00 reachy-mini hexapod-body[2543665]: body.motion.sdk: right antenna offline: torque released (BODY_RIGHT_ANTENNA=0)
+2026-11-26T00:18:06.486423+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.apps.manager.runner - INFO - Stopping app body
+2026-11-26T00:18:09.632135+00:00 reachy-mini hexapod-body[2587201]: body.motion.sdk: right antenna offline: torque released (BODY_RIGHT_ANTENNA=0)
+2026-11-26T00:18:10.132166+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.apps.manager.runner - INFO - App stopped successfully
+2026-11-26T00:18:10.132839+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.apps.manager.runner - WARNING - Could not return to zero position: Motor communication error! Check connections and power supply.
+2026-11-26T00:18:10.202856+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.apps.manager.runner - INFO - Starting app body
+2026-11-26T00:18:12.298628+00:00 reachy-mini hexapod-body[2745105]: body.app: body 0.8.26 starting: pid=2745105 python=3.12.12
+2026-11-26T00:18:12.581255+00:00 reachy-mini hexapod-body[2745105]: body.motion.sdk: right antenna offline: torque released (BODY_RIGHT_ANTENNA=0)
+2026-11-26T00:28:42.555800+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.daemon.backend.robot.backend - ERROR - Motor 'right_antenna' hardware errors: ['Overheating Error']
+2026-11-26T00:28:43.311815+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini_motor_controller.control_loop - INFO - Serial I/O recovered after 1 retries
+2026-11-26T00:28:43.568386+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.daemon.backend.robot.backend - ERROR - Motor 'right_antenna' hardware errors: ['Overheating Error']
+2026-11-26T03:07:46.374778+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini_motor_controller.control_loop - INFO - Serial I/O recovered after 1 retries
+2026-11-26T03:07:47.171249+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.daemon.backend.robot.backend - ERROR - Motor 'right_antenna' hardware errors: ['Overheating Error']
+2026-11-26T13:09:41.332384+00:00 reachy-mini daemon_launcher.sh[3959116]: __main__ - INFO - Checking for dataset updates...
+2026-11-26T13:50:31.777226+00:00 reachy-mini hexapod-body[3428058]: body.app: body 0.8.28 starting: pid=3428058 python=3.12.12
+2026-11-26T13:50:32.044891+00:00 reachy-mini hexapod-body[3428058]: body.motion.sdk: right antenna offline: torque released (BODY_RIGHT_ANTENNA=0)
+2026-11-26T19:06:38.632542+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini_motor_controller.control_loop - INFO - Serial I/O recovered after 1 retries
+2026-11-26T19:06:38.717972+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.daemon.backend.robot.backend - ERROR - Motor 'right_antenna' hardware errors: ['Overheating Error']
+2026-11-27T00:41:31.423434+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.apps.manager.runner - INFO - Stopping app body
+2026-11-27T00:41:35.607788+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.apps.manager.runner - INFO - Starting app body
+2026-11-27T00:41:37.688994+00:00 reachy-mini hexapod-body[3972364]: body.app: body 0.8.29 starting: pid=3972364 python=3.12.12
+2026-11-27T00:41:37.963150+00:00 reachy-mini hexapod-body[3972364]: body.motion.sdk: right antenna offline: torque released (BODY_RIGHT_ANTENNA=0)
+2026-11-27T00:41:38.728168+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.daemon.backend.robot.backend - ERROR - Motor 'right_antenna' hardware errors: ['Overheating Error']
+2026-11-27T02:11:53.970140+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.daemon.backend.robot.backend - ERROR - Motor 'right_antenna' hardware errors: ['Overheating Error']
+2026-11-27T02:11:54.987133+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.daemon.backend.robot.backend - ERROR - Motor 'right_antenna' hardware errors: ['Overheating Error']
+2026-11-27T02:11:56.016551+00:00 reachy-mini daemon_launcher.sh[3959116]: reachy_mini.daemon.backend.robot.backend - ERROR - Motor 'right_antenna' hardware errors: ['Overheating Error']
