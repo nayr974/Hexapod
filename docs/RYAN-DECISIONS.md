@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 259. The soul may be edited for the voice experiment (his own session, 2026-11-27 04:20Z)
+
+**What.** He asked for research on getting more personality out of the model: "fire off an agent to look up other users experiences in how to get Qwen3.8-Flash-Next to chat with more or different personality. It's not considered the best at creative writing, and the baseline agent style of speech isn't great" The findings (`docs/tasks/drafts/qwen-personality-research.md`): little is written about this exact model; the strongest evidence is the repo's own, that it copies the wording it reads; and the soul file is written in the style the speaking rules forbid, outweighed twelve to one by rules, and frozen from 2026-09-07. Offered a rewritten voice section to read first. **His words:** "you can edit the soul.md for the experiment, it's not meant to be some special file. The robot itself can edit it" **Effect.** Brief 659: the soul's authored section is rewritten in the voice it should speak (`docs/tasks/drafts/soul-voice-experiment.md`), same traits and cares, with a before-and-after read on the reply-style prompts and ten pairs for him. The speaking rules, the identity file and sampling are left for later experiments, one at a time. NOTED: the soul is an ordinary file the robot itself may edit; nothing in the brain rewrites it today.
+
 ### 258. Asked for an artist, it plays an album; it shuffles only when asked (his own session, 2026-11-27 01:30Z)
 
 **What.** His report and his rule. **His words:** "when playing music the robot still always defaults to shuffling an artist. I want it to play an album by default, not shuffle unless directly asked." **Effect.** Brief 658: a request by artist with no album named plays ONE album from its first track (one of that artist's he has played before, else a main album), and the reply says which; shuffle and radio only when his words ask for them. Roon's artist page offers only Shuffle, which is why it shuffled every time; the code had recorded that as how an artist plays.
