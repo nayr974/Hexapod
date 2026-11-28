@@ -509,7 +509,8 @@ async def _run_the_hold(store, clock, *, head_end: bool):
         # path. The engine therefore finds no boundary in this opening either,
         # request 1 ends at its ceiling, and the hold arms with the whole head
         # sitting in the speaker's cutter. That is the shape under test.
-        pacing=hold(first_clause_min_s=2.0, burst_tokens=40, hold_max_s=HOLD_CAP_S),
+        pacing=hold(first_clause_min_s=2.0, burst_tokens=40, hold_max_s=HOLD_CAP_S,
+                    one_request=False),  # BRIEF 680: the hold itself
         max_tokens=80,
     )
     await engine.submit(Turn(text="hello", client_msg_id="m1"))

@@ -171,13 +171,35 @@ async def test_a_pause_then_a_commit_on_the_same_text_adopts_the_running_request
 
 
 async def test_the_live_modes_request_1_is_the_one_adopted(store):
-    """`first_clause_hold` (the live `BRAIN_DECODE_PACING`): request 1 is the
-    speculation, cut at its first clause; request 2 continues it."""
+    """`first_clause_hold` (the live `BRAIN_DECODE_PACING`), and BRIEF 680's
+    one request: the speculation IS the reply, read to its end -- its
+    `max_tokens` is the run's own (`_request1_tokens`), so the wire bodies
+    still match and it is adopted."""
+    opening = "Mount Logan is the tallest, at about 5,959 metres, and it is in the Yukon. "
+    gateway = Gateway([[TextDelta(text=opening + "Quite a climb.")]])
+    progress = SpeechProgress()
+    engine, sink = engine_for(
+        store, gateway, pacing=PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0),
+        speech_progress=lambda sid: progress)
+    assert await engine.speculate(his(WORDS))
+    await sent(engine)
+    await engine.submit(his(WORDS))
+    await engine.settle()
+    assert len(gateway.requests) == 1, len(gateway.requests)
+    assert gateway.requests[0].max_tokens == engine.max_tokens
+    assert engine.speculation_stats.adopted == 1
+    assert deltas_of(sink) == opening + "Quite a climb."
+
+
+async def test_with_one_request_off_request_1_is_adopted_and_request_2_continues_it(store):
+    """`BRAIN_FIRST_CLAUSE_ONE_REQUEST=0`: request 1 is the speculation, cut
+    at its first clause; request 2 continues it."""
     opening = "Mount Logan is the tallest, at about 5,959 metres, and it is in the Yukon. "
     gateway = Gateway([[TextDelta(text=opening)], [TextDelta(text="Quite a climb.")]])
     progress = SpeechProgress()
     engine, sink = engine_for(
-        store, gateway, pacing=PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0),
+        store, gateway, pacing=PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0,
+                                            one_request=False),
         speech_progress=lambda sid: progress)
     assert await engine.speculate(his(WORDS))
     await sent(engine)

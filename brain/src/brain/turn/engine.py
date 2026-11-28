@@ -145,6 +145,7 @@ from .pacing import (
     HOLD_RELEASE_AUDIO,
     HOLD_RELEASE_CAP,
     HOLD_RELEASE_NO_SESSION,
+    HOLD_RELEASE_ONE_REQUEST,
     HOLD_RELEASE_SHORT_CLAUSE,
     PacingConfig,
     SpeechProgress,
@@ -4051,6 +4052,8 @@ class RunEngine:
         take = self._request1_tokens(run, budget)
         run.request1_max_tokens = take
         self._arm_watchdog(session, run)
+        if self.pacing.one_request_reply:
+            return await self._stream_one_request(session, run, base, take)
         try:
             text, produced, aborted = await self._one_request(
                 session, run, base, "", take, stop_at_first_clause=self.pacing.hold_abort
@@ -4128,6 +4131,61 @@ class RunEngine:
             self._disarm_watchdog(run)
             session.stream = None
         return self._terminal_for(session, run)
+
+    async def _stream_one_request(
+        self, session: _Session, run: Run, base: list[dict[str, Any]], take: int
+    ) -> tuple[RunState, str]:
+        """BRIEF 680: THE REPLY IS WRITTEN IN ONE REQUEST.
+
+        Request 1 is not aborted at clause 0's cut. `_one_request(one_stream=
+        True)` finds the cut on the delta that completes it -- the same
+        `cut_at_first_clause` at the same floor -- records it, tells the
+        speaker the head is done (`note_head_end`, exactly what 675b's
+        `at_cut` release does), sizes the greeting bound from it, and READS
+        ON: the session cutter cuts every later clause from this one stream.
+        No continuation request, no second first-token wait.
+
+        What keeps a second request keeps it, and nothing here decides that:
+        a fold (`_fold_watch` ends this stream at a sentence end and
+        `_tool_loop` folds) and a tool call (the stream ends in `tool_calls`
+        and the loop's next lap is continuous). A barge-in closes this stream
+        through `session.stream`, as it closed request 2, and the words it
+        records are the spoken characters (`speech_outcome`'s `cut` mark and
+        `history.cut_line`), never what was decoded.
+        """
+        try:
+            text, produced, _aborted = await self._one_request(
+                session, run, base, "", take, one_stream=True)
+            if text is None:
+                return RunState.ERROR, str(run.error)
+            if run.first_clause_cut_at is None:
+                #: No boundary in the whole reply: the clause is the reply.
+                run.first_clause_chars = len(text)
+                run.first_clause_spoken_chars = spoken_len(text, head=True)
+                run.first_clause_tokens = produced
+            self._release_head_before_tools(run)
+        finally:
+            self._disarm_watchdog(run)
+            session.stream = None
+        return self._terminal_for(session, run)
+
+    def _note_one_request_cut(self, run: Run, text: str, clause: str) -> None:
+        """BRIEF 680: clause 0's cut (`clause`, found mid-stream in `text` by
+        `_one_request`'s own `cut_at_first_clause`). The fields the aborted
+        request 1 wrote, from the same text, then the head released now."""
+        run.first_clause_cut_at = self.clock.now()
+        run.first_clause_chars = len(clause)
+        run.first_clause_spoken_chars = spoken_len(clause, head=True)
+        #: An estimate, as the aborted request's was: the usage block is the
+        #: stream's last chunk and the stream is not over.
+        run.first_clause_tokens = max(1, len(text) // 3)
+        progress = self._progress_for(run.session_id)
+        if progress is None:
+            run.hold_reason = HOLD_RELEASE_NO_SESSION
+            return
+        run.head_end = progress.note_head_end()
+        run.hold_s = 0.0
+        run.hold_reason = HOLD_RELEASE_ONE_REQUEST
 
     def _release_head_before_tools(self, run: Run) -> None:
         """**Request 1 ended in `tool_calls`: speak the head NOW.** Task 51.
@@ -4349,6 +4407,7 @@ class RunEngine:
         self, session: _Session, run: Run, base: list[dict[str, Any]],
         text_so_far: str, max_tokens: int, *, stop_at_first_clause: bool = False,
         continuation: bool = False, bound_chars: int | None = None,
+        one_stream: bool = False,
     ) -> tuple[str | None, int, bool]:
         """One request of the hold path: its text, its tokens, and whether the
         engine was cut off at the first clause.
@@ -4446,6 +4505,12 @@ class RunEngine:
         # The bound's buffer: the tail that has no sentence mark yet. Always
         # "" without `bound_chars`, which is what makes that path untouched.
         pending = ""
+        # The bound's measure: the utterance before the bounded part (request
+        # 2's prefix, or -- BRIEF 680, one stream -- the text at clause 0's
+        # cut) and where in `parts` the bounded part starts.
+        bound_prior, bound_mark = text_so_far, 0
+        if one_stream:
+            run.one_request = True
         if continuation:
             # The request as it goes out. `stream_turn` is a generator, so the
             # HTTP request is made on the first `__anext__` below; this is the
@@ -4482,16 +4547,24 @@ class RunEngine:
                 emitted = self._consume(session, run, release, add_usage=True)
                 if emitted:
                     parts.append(emitted)
-                    if stop_at_first_clause:
+                    if stop_at_first_clause or (one_stream and run.first_clause_cut_at is None):
                         text += emitted
-                        if cut_at_first_clause(text, self.pacing.first_clause_min_chars)[0]:
+                        head = cut_at_first_clause(text, self.pacing.first_clause_min_chars)[0]
+                        if head:
+                            if one_stream:
+                                #: BRIEF 680: the cut, and the stream READS ON.
+                                self._note_one_request_cut(run, text, head)
+                                run.continuation_bound_chars = self._continuation_bound(run)
+                                bound_chars = run.continuation_bound_chars
+                                bound_prior, bound_mark = text, len(parts)
+                                continue
                             aborted = True
                             break
                 # THE BOUND, TESTED AFTER THE RELEASE AND NOT BEFORE IT, and
                 # the whole of the trade is in that ordering. See
                 # `_past_bound`.
                 if bound_chars is not None and self._past_bound(
-                    text_so_far, parts, bound_chars
+                    bound_prior, parts[bound_mark:], bound_chars
                 ):
                     bounded = True
                     break
@@ -4590,6 +4663,10 @@ class RunEngine:
         while it streams, and detecting it afterwards costs a second full
         prefill of a ~16,000-token prompt.
         """
+        if self.pacing.one_request_reply:
+            #: BRIEF 680: the one request is the whole reply. The speculation
+            #: (672) sizes its request 1 here too, so adoption still matches.
+            return max(1, budget)
         if self.pacing.hold_abort and run.tool_specs:
             return max(1, budget)
         return max(1, min(self.pacing.request1_max_tokens, budget))
@@ -7931,6 +8008,10 @@ class RunEngine:
                 # so a field nobody adds on purpose is simply not there.
                 "continuation_bound_chars": run.continuation_bound_chars,
                 "continuation_bound_hit": run.continuation_bound_hit,
+                # BRIEF 680: the reply in one request, and when clause 0's cut
+                # was found in it (ms from `run.started_at`, as `ttft_ms`).
+                "one_request": bool(run.one_request),
+                "first_clause_cut_ms": _ms_from(run.started_at, run.first_clause_cut_at),
                 # The RESULT, in the bound's own unit, on every hold turn
                 # whether bounded or not -- so the row carries both the cap and
                 # what the utterance came to, and the known-good distribution

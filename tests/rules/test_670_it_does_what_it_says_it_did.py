@@ -352,7 +352,8 @@ async def test_on_the_live_hold_path_the_continuation_is_one_continuous_request(
                        [TextDelta(text=" a second resume")]], judge=judged())
     engine, sink = engine_for(store, gateway, [memory_tool([KEY_FACT], [])])
     progress = SpeechProgress()
-    engine.pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0)
+    #: BRIEF 680: the two-request shape (`BRAIN_FIRST_CLAUSE_ONE_REQUEST=0`).
+    engine.pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0, one_request=False)
     engine.speech_progress = lambda sid: progress
     engine.history_gate = lambda sid: judgement_done(engine)
     await his_turn(engine, "Where did I say the spare key was?")

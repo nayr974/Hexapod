@@ -844,7 +844,7 @@ async def test_a_tool_call_in_the_hold_mode_continuation_resumes_with_no_new_hol
     `continue_final_message` can resume.
     """
     progress = SpeechProgress()
-    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0)
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, one_request=False, hold_max_s=0.0)
     gateway = ScriptedGateway(
         [
             # request 1: aborted at the first clause boundary. The comma
@@ -890,7 +890,7 @@ async def test_a_tool_call_in_the_hold_mode_continuation_resumes_with_no_new_hol
 async def test_the_hold_mode_without_tools_is_unchanged(store, clock):
     """Two requests and no more, exactly as task 11's addendum left it."""
     progress = SpeechProgress()
-    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0)
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, one_request=False, hold_max_s=0.0)
     gateway = ScriptedGateway([text(OPENING), text("it is on.")])
     engine, _ = make_engine(
         store, gateway, clock, None, pacing=pacing, speech_progress=lambda sid: progress
@@ -1178,7 +1178,7 @@ async def test_a_turn_that_opens_on_a_slow_tool_never_reaches_the_hold(store, cl
     pass.
     """
     progress = SpeechProgress()
-    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=600.0)
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, one_request=False, hold_max_s=600.0)
     registry = slow_tool([], expected_s=90.0,
                          placeholder="Let me think about that properly.")
     gateway = ScriptedGateway(
@@ -1210,7 +1210,7 @@ async def test_when_the_hold_does_run_the_model_already_spoke_so_the_backstop_st
     backstop (and does not hold at all); never both, and never neither.
     """
     progress = SpeechProgress()
-    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0,
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, one_request=False, hold_max_s=0.0,
                           continue_every_clause=False)  # 675b: the hold itself
     registry = slow_tool([], expected_s=90.0, placeholder="BACKSTOP")
     gateway = ScriptedGateway(
@@ -1242,7 +1242,7 @@ async def test_the_hold_does_not_cap_request_1_that_carries_a_tool_call(store, c
     natural end.
     """
     progress = SpeechProgress()
-    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0)
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, one_request=False, hold_max_s=0.0)
     assert pacing.request1_max_tokens == 40, "the ceiling that cut turn 6"
     gateway = ScriptedGateway(
         [
@@ -1266,7 +1266,8 @@ async def test_with_the_abort_off_the_ceiling_still_stands(store, clock):
     the only bound on request 1 there is -- so it stands even with tools, and
     a call it truncates is caught by the loop instead."""
     progress = SpeechProgress()
-    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0, hold_abort=False)
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, one_request=False, hold_max_s=0.0,
+                          hold_abort=False)
     gateway = ScriptedGateway([text(OPENING), text("done")])
     engine, _ = make_engine(
         store, gateway, clock, echo_registry(), pacing=pacing,
@@ -1281,7 +1282,7 @@ async def test_a_turn_with_no_tools_keeps_task_tens_request_1_ceiling(store, clo
     and the ceiling is also task 10 Part D's own deadlock protection
     (`tests/rules/test_decode_pacing.py`, the cutter flush)."""
     progress = SpeechProgress()
-    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0)
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, one_request=False, hold_max_s=0.0)
     gateway = ScriptedGateway([text(OPENING), text("done")])
     engine, _ = make_engine(
         store, gateway, clock, None, pacing=pacing, speech_progress=lambda sid: progress

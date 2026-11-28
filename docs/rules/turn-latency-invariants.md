@@ -26,6 +26,17 @@ TTFT = 237.9 ms + 0.4715 ms per uncached token (2,121 tok/s); decode
 (task 70 A.1). The old vendor engine's per-leg medians are results 56
 column A and results 55 D7 (eos→first heard 2.71 s).
 
+**2026-11-28 (680): THE CHAIN ABOVE HAS NO CONTINUATION REQUEST ANY MORE.**
+Request 1 is no longer aborted at the first clause: it reads on to the end
+of the reply (`BRAIN_FIRST_CLAUSE_ONE_REQUEST`, on), and the voice cuts every
+clause from that one stream. 679's request-2 lead (cut to its first delta,
+median 731 ms on 18 traces) is gone from the hand-over. The `decode_pacing`
+row reads `requests` 1, `one_request` true, `hold_release` `one_request`,
+`continuation_*` null, and `first_clause_cut_ms` for the cut. Its token
+counts are now REAL, because the usage block arrives: a figure from before
+this stamp priced request 2 only. A fold (645) and a tool lap still take a
+second request. `BRAIN_FIRST_CLAUSE_ONE_REQUEST=0` restores the two requests.
+
 **RE-DATED 2026-10-16T02:35:03Z (results 194 stage 2, gx10-1): EVERY TIER A
 LATENCY FIGURE IN THIS FILE TAKEN BEFORE THAT STAMP STANDS ON A DIFFERENT
 PAGE-CACHE STATE, and a comparison across it is not a comparison.** The b12x

@@ -1179,8 +1179,11 @@ def hold(**kwargs) -> PacingConfig:
     unless a test asks for it: these tests are of the HOLD itself (its cap,
     its release, its poll), which 675b leaves standing behind
     `BRAIN_FIRST_CLAUSE_CONTINUE_EVERY=0` and for a short clause under 675's
-    lead. 675b's own tests take the live default."""
+    lead. 675b's own tests take the live default. BRIEF 680: and with the
+    one-request reply OFF unless a test asks for it -- these are tests of the
+    two-request shape, which `BRAIN_FIRST_CLAUSE_ONE_REQUEST=0` keeps."""
     kwargs.setdefault("continue_every_clause", False)
+    kwargs.setdefault("one_request", False)
     return PacingConfig(mode="first_clause_hold", **kwargs)
 
 

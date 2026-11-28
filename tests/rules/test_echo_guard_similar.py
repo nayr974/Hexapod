@@ -194,7 +194,7 @@ def replay_passes(pacing: PacingConfig):
 @pytest.mark.parametrize("min_s", [0.0, 1.0], ids=["floor-default", "floor-live-1.0s"])
 async def test_the_replay_of_turn_13306_speaks_copy_one_only(store, clock, min_s):
     progress = SpeechProgress()
-    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0,
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, one_request=False, hold_max_s=0.0,
                           first_clause_min_s=min_s)
     gateway = Gateway(replay_passes(pacing))
     engine, sink = make_engine(store, gateway, clock, echo_registry(), pacing=pacing,
@@ -301,7 +301,7 @@ async def test_the_hold_releases_at_400_ms_without_a_clause_boundary(store, cloc
 
 async def test_the_tool_result_line_is_in_request_3_once_and_not_before(store, clock):
     progress = SpeechProgress()
-    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0)
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, one_request=False, hold_max_s=0.0)
     gateway = Gateway(replay_passes(pacing))
     engine, _ = make_engine(store, gateway, clock, echo_registry(), pacing=pacing,
                             speech_progress=lambda sid: progress)

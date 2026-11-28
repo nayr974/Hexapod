@@ -322,6 +322,11 @@ class Run:
     #: run). Ledger only, on the same `decode_pacing` row.
     continuation_sent_at: float | None = None
     continuation_first_delta_at: float | None = None
+    #: BRIEF 680, `first_clause_hold` with `one_request`: WHEN clause 0's cut
+    #: was found in the one stream (`Clock.now()`, seconds), and that the
+    #: reply took the one-request path at all. Ledger only, `decode_pacing`.
+    first_clause_cut_at: float | None = None
+    one_request: bool = False
     #: The arrival greeting's bound, `first_clause_hold` only: the SPOKEN
     #: characters this whole utterance -- request 1's clause and the
     #: continuation together -- was allowed, as

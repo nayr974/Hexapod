@@ -711,7 +711,8 @@ async def test_a_run_held_for_first_audio_can_be_preempted(store, clock):
         clock,
         speech_progress=registry.get,
         pacing=PacingConfig(mode="first_clause_hold", burst_tokens=40, hold_max_s=4.0,
-                            continue_every_clause=False),  # 675b: the hold itself
+                            continue_every_clause=False,  # 675b: the hold itself
+                            one_request=False),  # 680: and its two requests
         max_tokens=40,
     )
     musing, _ = await engine.submit(proactive())

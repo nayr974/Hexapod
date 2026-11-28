@@ -327,7 +327,7 @@ async def test_the_hold_paths_abort_is_recorded_as_the_abort_and_not_as_a_stop(
     reason on it, rather than the more confident wrong answer of `stop`.
     """
     progress = SpeechProgress()
-    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0)
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, one_request=False, hold_max_s=0.0)
     gateway = ScriptedGateway([text(OPENING), text("and that is the rest.")])
     engine = make_engine(
         store, gateway, clock, look_registry(), pacing=pacing,

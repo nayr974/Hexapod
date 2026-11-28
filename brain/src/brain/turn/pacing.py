@@ -253,6 +253,10 @@ HOLD_RELEASE_SHORT_CLAUSE = "short_clause"
 #: from `short_clause` so a row still says which side of 675's 21 characters
 #: the opener fell on.
 HOLD_RELEASE_AT_CUT = "at_cut"
+#: BRIEF 680: there was no hold and no request 2. Request 1 was not aborted at
+#: clause 0's cut; it read on and the cutter took every clause from the one
+#: stream (`PacingConfig.one_request`).
+HOLD_RELEASE_ONE_REQUEST = "one_request"
 
 #: HOW the `first_clause_hold` hold notices the first audio, which is a
 #: different question from WHY it ended (`HOLD_RELEASE_*` above).
@@ -540,6 +544,19 @@ DEFAULT_EARLY_CONTINUATION_LEAD_S = 2.0
 #: spoken: the cut mark counts what the voice played, never what was written
 #: (`test_675b_*`). Off is 675's lead rule exactly.
 DEFAULT_CONTINUE_EVERY_CLAUSE = True
+#: BRIEF 680, `BRAIN_FIRST_CLAUSE_ONE_REQUEST`, ON (decision 220): THE REPLY IS
+#: WRITTEN IN ONE REQUEST. Request 1 is no longer aborted at clause 0's cut:
+#: it reads on to the end, at the whole reply budget, and the session cutter
+#: cuts every clause from that one stream. No continuation, no second
+#: first-token wait (679's read on 18 traces: request 2's lead, cut to its
+#: first delta, median 731 ms, the largest single term in the hand-over).
+#: The abort was task 10/11's, when the reply's decode and clause 0's
+#: synthesis shared one engine; the voice is on gx10-2 now and 675b had
+#: already dropped the hold for every clause 0, so request 2 only restarted.
+#: What still takes a second request keeps it: 645's fold and a tool lap.
+#: Off is today's two requests (675b's `at_cut`) byte for byte.
+DEFAULT_ONE_REQUEST = True
+ONE_REQUEST_ENV = "BRAIN_FIRST_CLAUSE_ONE_REQUEST"
 
 
 def _flag_int(value: str | None, default: int) -> int:
@@ -630,6 +647,8 @@ class PacingConfig:
     #: BRIEF 675b: and with this on, a clause 0 of ANY length does
     #: (`DEFAULT_CONTINUE_EVERY_CLAUSE`). Only under `early_continuation`.
     continue_every_clause: bool = DEFAULT_CONTINUE_EVERY_CLAUSE
+    #: BRIEF 680: the reply in one request (`DEFAULT_ONE_REQUEST`).
+    one_request: bool = DEFAULT_ONE_REQUEST
 
     def first_clause_audio_ms(self, spoken_chars: int) -> float:
         """Results 29's fit read FORWARDS at its mean: `a + b * n` ms.
@@ -812,6 +831,12 @@ class PacingConfig:
         return self.hold and self.hold_release == RELEASE_EVENT
 
     @property
+    def one_request_reply(self) -> bool:
+        """BRIEF 680: is a `first_clause_hold` reply written in ONE request?
+        Only in that mode; every other mode is untouched by the switch."""
+        return self.hold and self.one_request
+
+    @property
     def request1_max_tokens(self) -> int:
         """`first_clause_hold`: the `max_tokens` request 1 is issued with.
 
@@ -894,6 +919,7 @@ class PacingConfig:
             continue_every_clause=_flag_bool(
                 get("BRAIN_FIRST_CLAUSE_CONTINUE_EVERY"), DEFAULT_CONTINUE_EVERY_CLAUSE
             ),
+            one_request=_flag_bool(get(ONE_REQUEST_ENV), DEFAULT_ONE_REQUEST),
             # The arrival greeting's bound. Clamped at 0 rather than at 1: a
             # `k` of 0 leaves the FLOOR standing, and a floor of 0 leaves `k`
             # standing, so either one can be taken out of the expression from

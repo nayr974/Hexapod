@@ -530,7 +530,8 @@ class ToolTurn:
             # reads the variable into this one field and nothing else
             # (`brain/turn/pacing.py:728-730`).
             pacing=PacingConfig(
-                mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=4.0, hold_release=release
+                mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=4.0, hold_release=release,
+                one_request=False,  # BRIEF 680: the two-request harness
             ),
             speech_progress=PROGRESS.get,
         )

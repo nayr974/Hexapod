@@ -363,6 +363,7 @@ async def test_a_request_one_that_ends_in_tool_calls_releases_the_head(store, cl
         tools=camera_tool(calls),
         pacing=PacingConfig(
             mode=MODE_FIRST_CLAUSE_HOLD,
+            one_request=False,  # BRIEF 680: the two-request shape
             hold_max_s=4.0,
             first_clause_min_s=DEPLOYED_MIN_S,
         ),
