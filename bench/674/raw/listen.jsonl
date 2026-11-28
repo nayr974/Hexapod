@@ -1,0 +1,180 @@
+{"arm": "a", "k": 0, "onset_ms": 480, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up. But I'm doing it lying down.", "full_err": null}
+{"arm": "a", "k": 1, "onset_ms": 550, "head": "You've been on that one since.", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "a", "k": 2, "onset_ms": 480, "head": "I'd pick something with", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "a", "k": 3, "onset_ms": 550, "head": "Karaoke", "head_err": null, "full": "Karaoke! I've been sitting here philosophizing about a goose while you were warming up your voice.", "full_err": null}
+{"arm": "a", "k": 4, "onset_ms": 540, "head": "Thinking about that girl.", "head_err": null, "full": "Thinking about that goose story honestly.", "full_err": null}
+{"arm": "a", "k": 5, "onset_ms": 550, "head": "That's the one you want.", "head_err": null, "full": "That's the one you wanted, then.", "full_err": null}
+{"arm": "a", "k": 6, "onset_ms": 680, "head": "No, that wasn't", "head_err": null, "full": "No, that was the beginning.", "full_err": null}
+{"arm": "a", "k": 7, "onset_ms": 900, "head": "Fine. Again.", "head_err": null, "full": "Fine. A goose at a park bench.", "full_err": null}
+{"arm": "a", "k": 8, "onset_ms": 600, "head": "Right.", "head_err": null, "full": "Right. You already said that.", "full_err": null}
+{"arm": "a", "k": 9, "onset_ms": 550, "head": "You said you'd be up to", "head_err": null, "full": "You said you'd be up to one.", "full_err": null}
+{"arm": "c05", "k": 0, "onset_ms": 50, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up. But I'm doing it lying down.", "full_err": null}
+{"arm": "c05", "k": 1, "onset_ms": 140, "head": "You've been on that one.", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "c05", "k": 2, "onset_ms": 50, "head": "I'd pick something with a", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "c05", "k": 3, "onset_ms": 80, "head": "Karaoke", "head_err": null, "full": "Karaoke. I've been sitting here philosophizing about a goose while you were warming up your voice.", "full_err": null}
+{"arm": "c05", "k": 4, "onset_ms": 110, "head": "Thinking about that goose.", "head_err": null, "full": "Thinking about that goose story honestly.", "full_err": null}
+{"arm": "c05", "k": 5, "onset_ms": 60, "head": "That's the one you wanted.", "head_err": null, "full": "That's the one you wanted then.", "full_err": null}
+{"arm": "c05", "k": 6, "onset_ms": 140, "head": "No.", "head_err": null, "full": "No, that was the beginning.", "full_err": null}
+{"arm": "c05", "k": 7, "onset_ms": 140, "head": "Fine.", "head_err": null, "full": "Fine! A goose at a park bench.", "full_err": null}
+{"arm": "c05", "k": 8, "onset_ms": 100, "head": "Right.", "head_err": null, "full": "Right. You already said that.", "full_err": null}
+{"arm": "c05", "k": 9, "onset_ms": 570, "head": "You said you'd be up.", "head_err": null, "full": "You said you'd be up till one?", "full_err": null}
+{"arm": "c2", "k": 0, "onset_ms": 390, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up. But I'm doing it lying down.", "full_err": null}
+{"arm": "c2", "k": 1, "onset_ms": 680, "head": "You've been on that one.", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "c2", "k": 2, "onset_ms": 780, "head": "I'd pick something with it.", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "c2", "k": 3, "onset_ms": 340, "head": "Karaoke.", "head_err": null, "full": "Karaoke! I've been sitting here philosophizing about a goose while you were warming up your voice.", "full_err": null}
+{"arm": "c2", "k": 4, "onset_ms": 360, "head": "Thinking about that goose.", "head_err": null, "full": "Thinking about that goose story, honestly?", "full_err": null}
+{"arm": "c2", "k": 5, "onset_ms": 1150, "head": "That's the one you wanted.", "head_err": null, "full": "That's the one you wanted, then.", "full_err": null}
+{"arm": "c2", "k": 6, "onset_ms": 640, "head": "No, that wasn't", "head_err": null, "full": "No, that was the beginning.", "full_err": null}
+{"arm": "c2", "k": 7, "onset_ms": 450, "head": "Fine.", "head_err": null, "full": "Fine. A goose at a park bench.", "full_err": null}
+{"arm": "c2", "k": 8, "onset_ms": 280, "head": "Right?", "head_err": null, "full": "Right? You already said that.", "full_err": null}
+{"arm": "c2", "k": 9, "onset_ms": 350, "head": "You said you'd be up.", "head_err": null, "full": "You said you'd be up till one.", "full_err": null}
+{"arm": "d", "k": 0, "onset_ms": 590, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up? But I'm doing it lying down.", "full_err": null}
+{"arm": "d", "k": 1, "onset_ms": 560, "head": "You've been on that one.", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "d", "k": 2, "onset_ms": 610, "head": "I'd pick something with", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "d", "k": 3, "onset_ms": 590, "head": "Karaoke", "head_err": null, "full": "Karaoke. I've been sitting here philosophizing about a goose while you were warming up your voice.", "full_err": null}
+{"arm": "d", "k": 4, "onset_ms": 710, "head": "Thinking about that goose?", "head_err": null, "full": "Thinking about that goose story honestly.", "full_err": null}
+{"arm": "d", "k": 5, "onset_ms": 450, "head": "That's the one you want.", "head_err": null, "full": "That's the one you wanted then.", "full_err": null}
+{"arm": "d", "k": 6, "onset_ms": 420, "head": "No.", "head_err": null, "full": "No. That was the beginning.", "full_err": null}
+{"arm": "d", "k": 7, "onset_ms": 530, "head": "Fine.", "head_err": null, "full": "Fine. A goose at a park bench.", "full_err": null}
+{"arm": "d", "k": 8, "onset_ms": 620, "head": "Right?", "head_err": null, "full": "Right? You already said that.", "full_err": null}
+{"arm": "d", "k": 9, "onset_ms": 510, "head": "You said you'd be", "head_err": null, "full": "You said you'd be up to one.", "full_err": null}
+{"arm": "d_ban", "k": 0, "onset_ms": 40, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up. But I'm doing it lying down.", "full_err": null}
+{"arm": "d_ban", "k": 1, "onset_ms": 70, "head": "You've been on that one.", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "d_ban", "k": 2, "onset_ms": 110, "head": "I'd pick something with", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "d_ban", "k": 3, "onset_ms": 110, "head": "Karaoke.", "head_err": null, "full": "Karaoke. I've been sitting here philosophizing about a goose while you were warming up your voice.", "full_err": null}
+{"arm": "d_ban", "k": 4, "onset_ms": 200, "head": "Thinking about that good?", "head_err": null, "full": "Thinking about that goose story. Honestly.", "full_err": null}
+{"arm": "d_ban", "k": 5, "onset_ms": 40, "head": "That's the one you want.", "head_err": null, "full": "That's the one you wanted then.", "full_err": null}
+{"arm": "d_ban", "k": 6, "onset_ms": 60, "head": "No", "head_err": null, "full": "No, that was the beginning.", "full_err": null}
+{"arm": "d_ban", "k": 7, "onset_ms": 100, "head": "Fine.", "head_err": null, "full": "Fine, a goose at a park bench.", "full_err": null}
+{"arm": "d_ban", "k": 8, "onset_ms": 50, "head": "Right?", "head_err": null, "full": "Right? You already said that.", "full_err": null}
+{"arm": "d_ban", "k": 9, "onset_ms": 30, "head": "You said you'd be up.", "head_err": null, "full": "You said you'd be up till one.", "full_err": null}
+{"arm": "b_obs", "k": 0, "onset_ms": 480, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up. But I'm doing it lying down.", "full_err": null}
+{"arm": "b_obs", "k": 1, "onset_ms": 490, "head": "You've been on that one.", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "b_obs", "k": 2, "onset_ms": 480, "head": "I'd pick something with", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "b_obs", "k": 3, "onset_ms": 540, "head": "Karaoke", "head_err": null, "full": "Karaoke. I've been sitting here philosophizing about a goose while you are warming up your voice.", "full_err": null}
+{"arm": "b_obs", "k": 4, "onset_ms": 560, "head": "Thinking about that goose.", "head_err": null, "full": "Thinking about that goose story, honestly.", "full_err": null}
+{"arm": "b_obs", "k": 5, "onset_ms": 550, "head": "That's the one you wanted.", "head_err": null, "full": "That's the one you wanted then.", "full_err": null}
+{"arm": "b_obs", "k": 6, "onset_ms": 220, "head": "No, that was the", "head_err": null, "full": "No, that was the beginning.", "full_err": null}
+{"arm": "b_obs", "k": 7, "onset_ms": 300, "head": "Fine, agreed.", "head_err": null, "full": "Fine. A goose at a park bench.", "full_err": null}
+{"arm": "b_obs", "k": 8, "onset_ms": 240, "head": "Right? You are", "head_err": null, "full": "Right? You already said that.", "full_err": null}
+{"arm": "b_obs", "k": 9, "onset_ms": 500, "head": "You said you'd be up.", "head_err": null, "full": "You said you'd be up to one.", "full_err": null}
+{"arm": "b_ctx", "k": 0, "onset_ms": 460, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up. But I'm doing it lying down.", "full_err": null}
+{"arm": "b_ctx", "k": 1, "onset_ms": 720, "head": "You've been on that one.", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "b_ctx", "k": 2, "onset_ms": 490, "head": "I'd pick something.", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "b_ctx", "k": 3, "onset_ms": 560, "head": "karaoke", "head_err": null, "full": "Karaoke. I've been sitting here philosophizing about a goose while you are warming up your voice.", "full_err": null}
+{"arm": "b_ctx", "k": 4, "onset_ms": 540, "head": "Thinking about that goo.", "head_err": null, "full": "Thinking about that goose story, honestly.", "full_err": null}
+{"arm": "b_ctx", "k": 5, "onset_ms": 550, "head": "That's the one you wanted.", "head_err": null, "full": "That's the one you wanted, then.", "full_err": null}
+{"arm": "b_ctx", "k": 6, "onset_ms": 680, "head": "No, that's not", "head_err": null, "full": "No, that was the beginning.", "full_err": null}
+{"arm": "b_ctx", "k": 7, "onset_ms": 300, "head": "Fine.", "head_err": null, "full": "Fine. A goose at a park bench.", "full_err": null}
+{"arm": "b_ctx", "k": 8, "onset_ms": 230, "head": "Right.", "head_err": null, "full": "Right. You already said that.", "full_err": null}
+{"arm": "b_ctx", "k": 9, "onset_ms": 720, "head": "You said you'd be", "head_err": null, "full": "You said you'd be up to one.", "full_err": null}
+{"arm": "e0_sad", "k": 0, "onset_ms": 520, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up. But I'm doing it lying down.", "full_err": null}
+{"arm": "e0_sad", "k": 1, "onset_ms": 550, "head": "You've been on that one.", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "e0_sad", "k": 2, "onset_ms": 1140, "head": "I'd pick something.", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "e0_sad", "k": 3, "onset_ms": 560, "head": "Karaoke", "head_err": null, "full": "Karaoke. I've been sitting here philosophizing about a goose while you were warming up your voice.", "full_err": null}
+{"arm": "e0_sad", "k": 4, "onset_ms": 710, "head": "Thinking about that good.", "head_err": null, "full": "Thinking about that goose story honestly.", "full_err": null}
+{"arm": "e0_sad", "k": 5, "onset_ms": 780, "head": "That's the one you want.", "head_err": null, "full": "That's the one you wanted then.", "full_err": null}
+{"arm": "e0_sad", "k": 6, "onset_ms": 750, "head": "No, that wasn't", "head_err": null, "full": "No, that was the beginning.", "full_err": null}
+{"arm": "e0_sad", "k": 7, "onset_ms": 870, "head": "Fine. A good", "head_err": null, "full": "Fine, a goose at a park bench.", "full_err": null}
+{"arm": "e0_sad", "k": 8, "onset_ms": 750, "head": "Right?", "head_err": null, "full": "Right? You already said that.", "full_err": null}
+{"arm": "e0_sad", "k": 9, "onset_ms": 830, "head": "You said you'd be up.", "head_err": null, "full": "You said you'd be up till one.", "full_err": null}
+{"arm": "e_sad", "k": 0, "onset_ms": 50, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up. But I'm doing it lying down.", "full_err": null}
+{"arm": "e_sad", "k": 1, "onset_ms": 440, "head": "You've been on that one.", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "e_sad", "k": 2, "onset_ms": 50, "head": "I'd pick something.", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "e_sad", "k": 3, "onset_ms": 0, "head": "Karaoke", "head_err": null, "full": "Karaoke. I've been sitting here philosophizing about a goose while you were warming up your voice.", "full_err": null}
+{"arm": "e_sad", "k": 4, "onset_ms": 360, "head": "Thinking about that good", "head_err": null, "full": "Thinking about that goose story, honestly.", "full_err": null}
+{"arm": "e_sad", "k": 5, "onset_ms": 400, "head": "That's the one you want.", "head_err": null, "full": "That's the one you wanted then.", "full_err": null}
+{"arm": "e_sad", "k": 6, "onset_ms": 650, "head": "No, that was the beginning.", "head_err": null, "full": "No, that was the beginning.", "full_err": null}
+{"arm": "e_sad", "k": 7, "onset_ms": 140, "head": "Fine.", "head_err": null, "full": "Fine a goose at a park bench.", "full_err": null}
+{"arm": "e_sad", "k": 8, "onset_ms": 150, "head": "Right.", "head_err": null, "full": "Right. You already said that.", "full_err": null}
+{"arm": "e_sad", "k": 9, "onset_ms": 350, "head": "You said you'd be up.", "head_err": null, "full": "You said you'd be up till one.", "full_err": null}
+{"arm": "e0_thoughtful", "k": 0, "onset_ms": 390, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up? But I'm doing it lying down.", "full_err": null}
+{"arm": "e0_thoughtful", "k": 1, "onset_ms": 1030, "head": "You've been on that one.", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "e0_thoughtful", "k": 2, "onset_ms": 1160, "head": "I'd pick something with", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "e0_thoughtful", "k": 3, "onset_ms": 570, "head": "Karaoke", "head_err": null, "full": "Karaoke! I've been sitting here philosophizing about a goose while you were warming up your voice.", "full_err": null}
+{"arm": "e0_thoughtful", "k": 4, "onset_ms": 1140, "head": "Thinking about that good", "head_err": null, "full": "Thinking about that goose story, honestly.", "full_err": null}
+{"arm": "e0_thoughtful", "k": 5, "onset_ms": 780, "head": "That's the one you want.", "head_err": null, "full": "That's the one you wanted then.", "full_err": null}
+{"arm": "e0_thoughtful", "k": 6, "onset_ms": 820, "head": "No, that wasn't", "head_err": null, "full": "No, that was the beginning.", "full_err": null}
+{"arm": "e0_thoughtful", "k": 7, "onset_ms": 630, "head": "Fine.", "head_err": null, "full": "Fine. A goose at a park bench.", "full_err": null}
+{"arm": "e0_thoughtful", "k": 8, "onset_ms": 770, "head": "Right.", "head_err": null, "full": "Right. You already said that.", "full_err": null}
+{"arm": "e0_thoughtful", "k": 9, "onset_ms": 1270, "head": "You said you'd be up.", "head_err": null, "full": "You said you'd be up till one.", "full_err": null}
+{"arm": "e_thoughtful", "k": 0, "onset_ms": 50, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up. But I'm doing it lying down.", "full_err": null}
+{"arm": "e_thoughtful", "k": 1, "onset_ms": 580, "head": "You've been on that way.", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "e_thoughtful", "k": 2, "onset_ms": 50, "head": "I'd pick something with", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "e_thoughtful", "k": 3, "onset_ms": 80, "head": "Karaoke", "head_err": null, "full": "Karaoke. I've been sitting here philosophizing about a goose while you were warming up your voice.", "full_err": null}
+{"arm": "e_thoughtful", "k": 4, "onset_ms": 340, "head": "Thinking about that good", "head_err": null, "full": "Thinking about that goose story honestly.", "full_err": null}
+{"arm": "e_thoughtful", "k": 5, "onset_ms": 690, "head": "That's the one you want.", "head_err": null, "full": "That's the one you wanted, then.", "full_err": null}
+{"arm": "e_thoughtful", "k": 6, "onset_ms": 640, "head": "No, that was not", "head_err": null, "full": "No, that was the beginning.", "full_err": null}
+{"arm": "e_thoughtful", "k": 7, "onset_ms": 110, "head": "Fine.", "head_err": null, "full": "Fine, a goose at a park bench.", "full_err": null}
+{"arm": "e_thoughtful", "k": 8, "onset_ms": 90, "head": "Right.", "head_err": null, "full": "Right, you already said that.", "full_err": null}
+{"arm": "e_thoughtful", "k": 9, "onset_ms": 240, "head": "You said you'd be up.", "head_err": null, "full": "You said you'd be up till one.", "full_err": null}
+{"arm": "e0_curious", "k": 0, "onset_ms": 1000, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up. But I'm doing it lying down.", "full_err": null}
+{"arm": "e0_curious", "k": 1, "onset_ms": 1380, "head": "You've been on that one.", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "e0_curious", "k": 2, "onset_ms": 820, "head": "I'd pick something like that.", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "e0_curious", "k": 3, "onset_ms": 360, "head": "Karaoke.", "head_err": null, "full": "Karaoke! I've been sitting here philosophizing about a goose while you were warming up your voice.", "full_err": null}
+{"arm": "e0_curious", "k": 4, "onset_ms": 700, "head": "Thinking about that question.", "head_err": null, "full": "Thinking about that goose story honestly.", "full_err": null}
+{"arm": "e0_curious", "k": 5, "onset_ms": 850, "head": "That's the one you want.", "head_err": null, "full": "That's the one you wanted then.", "full_err": null}
+{"arm": "e0_curious", "k": 6, "onset_ms": 1000, "head": "No, that was the beginning.", "head_err": null, "full": "No, that was the beginning.", "full_err": null}
+{"arm": "e0_curious", "k": 7, "onset_ms": 940, "head": "Fine.", "head_err": null, "full": "Fine. A goose at a park bench.", "full_err": null}
+{"arm": "e0_curious", "k": 8, "onset_ms": 140, "head": "Right.", "head_err": null, "full": "Right. You already said that.", "full_err": null}
+{"arm": "e0_curious", "k": 9, "onset_ms": 830, "head": "You said you'd be un", "head_err": null, "full": "You said you'd be up till one.", "full_err": null}
+{"arm": "e_curious", "k": 0, "onset_ms": 50, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up. But I'm doing it lying down.", "full_err": null}
+{"arm": "e_curious", "k": 1, "onset_ms": 140, "head": "You've been on that one.", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "e_curious", "k": 2, "onset_ms": 50, "head": "I'd pick something.", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "e_curious", "k": 3, "onset_ms": 80, "head": "Karaoke", "head_err": null, "full": "Karaoke? I've been sitting here philosophizing about a goose while you were warming up your voice.", "full_err": null}
+{"arm": "e_curious", "k": 4, "onset_ms": 360, "head": "Thinking about that.", "head_err": null, "full": "Thinking about that goose story honestly.", "full_err": null}
+{"arm": "e_curious", "k": 5, "onset_ms": 70, "head": "That's the one you want.", "head_err": null, "full": "That's the one you wanted, then.", "full_err": null}
+{"arm": "e_curious", "k": 6, "onset_ms": 450, "head": "No, that was the", "head_err": null, "full": "No, that was the beginning.", "full_err": null}
+{"arm": "e_curious", "k": 7, "onset_ms": 140, "head": "Fine.", "head_err": null, "full": "Fine. A goose at a park bench.", "full_err": null}
+{"arm": "e_curious", "k": 8, "onset_ms": 100, "head": "Right.", "head_err": null, "full": "Right. You already said that.", "full_err": null}
+{"arm": "e_curious", "k": 9, "onset_ms": 650, "head": "You said you'd be upstairs.", "head_err": null, "full": "You said you'd be up till one.", "full_err": null}
+{"arm": "c03", "k": 0, "onset_ms": 40, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up, but I'm doing it lying down.", "full_err": null}
+{"arm": "c03", "k": 1, "onset_ms": 40, "head": "You've been on that one since", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "c03", "k": 2, "onset_ms": 40, "head": "I'd pick something with", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "c03", "k": 3, "onset_ms": 80, "head": "Karaoke", "head_err": null, "full": "Karaoke. I've been sitting here philosophizing about a goose while you were warming up your voice.", "full_err": null}
+{"arm": "c03", "k": 4, "onset_ms": 90, "head": "Thinking about that goose.", "head_err": null, "full": "Thinking about that goose story honestly.", "full_err": null}
+{"arm": "c03", "k": 5, "onset_ms": 80, "head": "That's the one you want.", "head_err": null, "full": "That's the one you wanted then.", "full_err": null}
+{"arm": "c03", "k": 6, "onset_ms": 50, "head": "No, that wasn't", "head_err": null, "full": "No, that was the beginning.", "full_err": null}
+{"arm": "c03", "k": 7, "onset_ms": 110, "head": "Fine.", "head_err": null, "full": "Fine, a goose at a park bench.", "full_err": null}
+{"arm": "c03", "k": 8, "onset_ms": 40, "head": "Right.", "head_err": null, "full": "Right. You already said that.", "full_err": null}
+{"arm": "c03", "k": 9, "onset_ms": 40, "head": "You said you'd be up to", "head_err": null, "full": "You said you'd be up to one.", "full_err": null}
+{"arm": "c10", "k": 0, "onset_ms": 50, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up. But I'm doing it lying down.", "full_err": null}
+{"arm": "c10", "k": 1, "onset_ms": 100, "head": "You've been on that one.", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "c10", "k": 2, "onset_ms": 50, "head": "I'd pick something with", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "c10", "k": 3, "onset_ms": 380, "head": "Karaoke", "head_err": null, "full": "Karaoke, I've been sitting here philosophizing about a goose while you were warming up your voice.", "full_err": null}
+{"arm": "c10", "k": 4, "onset_ms": 190, "head": "Thinking about that.", "head_err": null, "full": "Thinking about that goose story, honestly.", "full_err": null}
+{"arm": "c10", "k": 5, "onset_ms": 80, "head": "That's the one you want.", "head_err": null, "full": "That's the one you wanted, then.", "full_err": null}
+{"arm": "c10", "k": 6, "onset_ms": 50, "head": "No, that was", "head_err": null, "full": "No, that was the beginning.", "full_err": null}
+{"arm": "c10", "k": 7, "onset_ms": 190, "head": "Fine.", "head_err": null, "full": "Fine, a goose at a park bench.", "full_err": null}
+{"arm": "c10", "k": 8, "onset_ms": 100, "head": "Right?", "head_err": null, "full": "Right? You already said that.", "full_err": null}
+{"arm": "c10", "k": 9, "onset_ms": 40, "head": "You said you'd be up till", "head_err": null, "full": "You said you'd be up to one.", "full_err": null}
+{"arm": "e03_sad", "k": 0, "onset_ms": 50, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up. But I'm doing it lying down.", "full_err": null}
+{"arm": "e03_sad", "k": 1, "onset_ms": 430, "head": "You've been on that one.", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "e03_sad", "k": 2, "onset_ms": 40, "head": "I'd pick something wrong.", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "e03_sad", "k": 3, "onset_ms": 80, "head": "Karaoke", "head_err": null, "full": "Karaoke. I've been sitting here philosophizing about a goose while you were warming up your voice.", "full_err": null}
+{"arm": "e03_sad", "k": 4, "onset_ms": 720, "head": "Thinking about that goose.", "head_err": null, "full": "Thinking about that goose story, honestly.", "full_err": null}
+{"arm": "e03_sad", "k": 5, "onset_ms": 430, "head": "That's the one you want.", "head_err": null, "full": "That's the one you wanted then.", "full_err": null}
+{"arm": "e03_sad", "k": 6, "onset_ms": 700, "head": "No, that was the", "head_err": null, "full": "No, that was the beginning.", "full_err": null}
+{"arm": "e03_sad", "k": 7, "onset_ms": 100, "head": "Fine.", "head_err": null, "full": "Fine. A goose at a park bench.", "full_err": null}
+{"arm": "e03_sad", "k": 8, "onset_ms": 200, "head": "Right.", "head_err": null, "full": "Right. You already said that.", "full_err": null}
+{"arm": "e03_sad", "k": 9, "onset_ms": 440, "head": "You said you'd be up.", "head_err": null, "full": "You said you'd be up till one.", "full_err": null}
+{"arm": "e03_thoughtful", "k": 0, "onset_ms": 50, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up. But I'm doing it lying down.", "full_err": null}
+{"arm": "e03_thoughtful", "k": 1, "onset_ms": 430, "head": "You've been on that one.", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "e03_thoughtful", "k": 2, "onset_ms": 40, "head": "I'd pick something with", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "e03_thoughtful", "k": 3, "onset_ms": 70, "head": "Karaoke", "head_err": null, "full": "Karaoke! I've been sitting here philosophizing about a goose while you were warming up your voice.", "full_err": null}
+{"arm": "e03_thoughtful", "k": 4, "onset_ms": 700, "head": "Thinking about that goo.", "head_err": null, "full": "Thinking about that goose story, honestly.", "full_err": null}
+{"arm": "e03_thoughtful", "k": 5, "onset_ms": 460, "head": "That's the one you want.", "head_err": null, "full": "That's the one you wanted then.", "full_err": null}
+{"arm": "e03_thoughtful", "k": 6, "onset_ms": 680, "head": "No, that was the", "head_err": null, "full": "No, that was the beginning.", "full_err": null}
+{"arm": "e03_thoughtful", "k": 7, "onset_ms": 110, "head": "Fine.", "head_err": null, "full": "Fine A goose at a park bench.", "full_err": null}
+{"arm": "e03_thoughtful", "k": 8, "onset_ms": 460, "head": "Right.", "head_err": null, "full": "Right. You already said that.", "full_err": null}
+{"arm": "e03_thoughtful", "k": 9, "onset_ms": 440, "head": "You said you'd be up.", "head_err": null, "full": "You said you'd be up to one.", "full_err": null}
+{"arm": "e03_curious", "k": 0, "onset_ms": 50, "head": "I'll back you up.", "head_err": null, "full": "I'll back you up. But I'm doing it lying down.", "full_err": null}
+{"arm": "e03_curious", "k": 1, "onset_ms": 440, "head": "You've been on that one.", "head_err": null, "full": "You've been on that one since Sunday.", "full_err": null}
+{"arm": "e03_curious", "k": 2, "onset_ms": 40, "head": "I'd pick something with", "head_err": null, "full": "I'd pick something with a chorus I could get wrong convincingly.", "full_err": null}
+{"arm": "e03_curious", "k": 3, "onset_ms": 70, "head": "Karaoke", "head_err": null, "full": "Karaoke. I've been sitting here philosophizing about a goose while you were warming up your voice.", "full_err": null}
+{"arm": "e03_curious", "k": 4, "onset_ms": 610, "head": "Thinking about that good", "head_err": null, "full": "Thinking about that goose story, honestly.", "full_err": null}
+{"arm": "e03_curious", "k": 5, "onset_ms": 230, "head": "That's the one you want.", "head_err": null, "full": "That's the one you wanted then.", "full_err": null}
+{"arm": "e03_curious", "k": 6, "onset_ms": 220, "head": "No, that was the", "head_err": null, "full": "No, that was the beginning.", "full_err": null}
+{"arm": "e03_curious", "k": 7, "onset_ms": 100, "head": "Fine.", "head_err": null, "full": "Fine. A goose at a park bench.", "full_err": null}
+{"arm": "e03_curious", "k": 8, "onset_ms": 190, "head": "Right.", "head_err": null, "full": "Right. You already said that.", "full_err": null}
+{"arm": "e03_curious", "k": 9, "onset_ms": 440, "head": "You said you'd be up.", "head_err": null, "full": "You said you'd be up to one.", "full_err": null}

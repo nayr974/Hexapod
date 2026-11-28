@@ -1,0 +1,498 @@
+{
+ "sample_rate": 24000,
+ "silence_cb0_ids": [
+  212,
+  215,
+  462,
+  619,
+  706,
+  1181,
+  1657,
+  1995
+ ],
+ "silence_codes_shape": [
+  25,
+  16
+ ],
+ "ctx_cb0_ids": [
+  58,
+  164,
+  898,
+  913,
+  1362,
+  1657,
+  1687
+ ],
+ "ban_sets": {
+  "zeros": [
+   212,
+   215,
+   462,
+   619,
+   706,
+   1181,
+   1657,
+   1995
+  ],
+  "ctx": [
+   58,
+   164,
+   898,
+   913,
+   1362,
+   1657,
+   1687
+  ],
+  "b_obs3": [
+   1592,
+   468,
+   913,
+   716,
+   1362
+  ]
+ },
+ "voices": {
+  "a_live": {
+   "pt": "/config/speakers/live_ref_voice.pt",
+   "build": null,
+   "ban_frames": 0,
+   "icl": true,
+   "ref_code_shape": [
+    121,
+    16
+   ],
+   "ref_cb0_tail12": [
+    804,
+    101,
+    667,
+    984,
+    1183,
+    1099,
+    575,
+    1514,
+    102,
+    1256,
+    1874,
+    1824
+   ],
+   "ref_tail_silent": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  "b_ban3": {
+   "pt": "/config/speakers/live_ref_voice.pt",
+   "build": null,
+   "ban_frames": 3,
+   "icl": true,
+   "ref_code_shape": [
+    121,
+    16
+   ],
+   "ref_cb0_tail12": [
+    804,
+    101,
+    667,
+    984,
+    1183,
+    1099,
+    575,
+    1514,
+    102,
+    1256,
+    1874,
+    1824
+   ],
+   "ref_tail_silent": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  "c_sil0": {
+   "pt": "/config/speakers/c_sil0.pt",
+   "build": {
+    "silence_s": 0.0
+   },
+   "ban_frames": 0,
+   "icl": true,
+   "ref_code_shape": [
+    121,
+    16
+   ],
+   "ref_cb0_tail12": [
+    804,
+    101,
+    667,
+    984,
+    1183,
+    1099,
+    575,
+    1514,
+    102,
+    1256,
+    1874,
+    1824
+   ],
+   "ref_tail_silent": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  "c_sil05": {
+   "pt": "/config/speakers/c_sil05.pt",
+   "build": {
+    "silence_s": 0.5
+   },
+   "ban_frames": 0,
+   "icl": true,
+   "ref_code_shape": [
+    128,
+    16
+   ],
+   "ref_cb0_tail12": [
+    1514,
+    102,
+    1256,
+    1874,
+    1824,
+    1739,
+    58,
+    913,
+    898,
+    1362,
+    1362,
+    50
+   ],
+   "ref_tail_silent": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  "c2_sil01": {
+   "pt": "/config/speakers/c2_sil01.pt",
+   "build": {
+    "silence_s": 0.1
+   },
+   "ban_frames": 0,
+   "icl": true,
+   "ref_code_shape": [
+    123,
+    16
+   ],
+   "ref_cb0_tail12": [
+    667,
+    984,
+    1183,
+    1099,
+    575,
+    1514,
+    102,
+    1256,
+    1874,
+    1824,
+    1739,
+    1306
+   ],
+   "ref_tail_silent": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  "d_xvec": {
+   "pt": "/config/speakers/d_xvec.pt",
+   "build": {
+    "xvec": true
+   },
+   "ban_frames": 0,
+   "icl": false
+  },
+  "b_ctx3": {
+   "pt": "/config/speakers/live_ref_voice.pt",
+   "build": null,
+   "ban_frames": 3,
+   "icl": true,
+   "ref_code_shape": [
+    121,
+    16
+   ],
+   "ref_cb0_tail12": [
+    804,
+    101,
+    667,
+    984,
+    1183,
+    1099,
+    575,
+    1514,
+    102,
+    1256,
+    1874,
+    1824
+   ],
+   "ref_tail_silent": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  "b_obs3": {
+   "pt": "/config/speakers/live_ref_voice.pt",
+   "build": null,
+   "ban_frames": 3,
+   "icl": true,
+   "ref_code_shape": [
+    121,
+    16
+   ],
+   "ref_cb0_tail12": [
+    804,
+    101,
+    667,
+    984,
+    1183,
+    1099,
+    575,
+    1514,
+    102,
+    1256,
+    1874,
+    1824
+   ],
+   "ref_tail_silent": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  "d_ban3": {
+   "pt": "/config/speakers/d_xvec.pt",
+   "build": null,
+   "ban_frames": 3,
+   "icl": false
+  },
+  "c05_ban3": {
+   "pt": "/config/speakers/c_sil05.pt",
+   "build": null,
+   "ban_frames": 3,
+   "icl": true,
+   "ref_code_shape": [
+    128,
+    16
+   ],
+   "ref_cb0_tail12": [
+    1514,
+    102,
+    1256,
+    1874,
+    1824,
+    1739,
+    58,
+    913,
+    898,
+    1362,
+    1362,
+    50
+   ],
+   "ref_tail_silent": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  "c05_ctx3": {
+   "pt": "/config/speakers/c_sil05.pt",
+   "build": null,
+   "ban_frames": 3,
+   "icl": true,
+   "ref_code_shape": [
+    128,
+    16
+   ],
+   "ref_cb0_tail12": [
+    1514,
+    102,
+    1256,
+    1874,
+    1824,
+    1739,
+    58,
+    913,
+    898,
+    1362,
+    1362,
+    50
+   ],
+   "ref_tail_silent": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  "c_sil03": {
+   "pt": "/config/speakers/c_sil03.pt",
+   "build": {
+    "silence_s": 0.3
+   },
+   "ban_frames": 0,
+   "icl": true,
+   "ref_code_shape": [
+    125,
+    16
+   ],
+   "ref_cb0_tail12": [
+    1183,
+    1099,
+    575,
+    1514,
+    102,
+    1256,
+    1874,
+    1824,
+    1739,
+    58,
+    913,
+    1543
+   ],
+   "ref_tail_silent": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  "c_sil10": {
+   "pt": "/config/speakers/c_sil10.pt",
+   "build": {
+    "silence_s": 1.0
+   },
+   "ban_frames": 0,
+   "icl": true,
+   "ref_code_shape": [
+    134,
+    16
+   ],
+   "ref_cb0_tail12": [
+    58,
+    913,
+    898,
+    1362,
+    1362,
+    1687,
+    164,
+    164,
+    164,
+    164,
+    1657,
+    1657
+   ],
+   "ref_tail_silent": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    true
+   ]
+  }
+ }
+}
