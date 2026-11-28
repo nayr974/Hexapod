@@ -43,6 +43,19 @@ if SEED:
  state("mind.episodic", {"count": 37, "ts": iso(4000)})
  state("room_now", {"n_present": 1, "camera_ok": True, "ts": iso(4)})
  state("mute", {"muted": True, "ts": iso(66000)})
+ # BRIEF 655: the body's own status row, in the shape `telemetry._note_readings`
+ # writes it from contract 3.10's example (body 0.8.30).
+ state("body_status", {"at": now.timestamp() - 3, "ts": iso(3), "app_version": "0.8.30",
+     "motors": {"source": "daemon_log", "connected": True, "errors": {"right_antenna": ["Overheating Error"]},
+                "reports": 412, "lines": 530, "connects": 1, "stream_errors": 0, "last_stream_error": None},
+     "head_follow": {"available": True, "episodes": 2, "active": False, "last_gap_deg": 1.2, "worst_gap_deg": 31.0},
+     "send_limiter": {"relative_yaw": {"episodes": 9, "active": False}},
+     "body_follow": {"bound": True, "turns": 14, "fires": 3, "resets": 20, "turning": False,
+                     "stable_for_s": 4.1, "reads_failed": 0},
+     "touch": {"enabled": True, "samples": 90211, "spikes": 3, "frames_sent": 6},
+     "emotion": {"last_tag": "happy", "applied": 41, "cleared": 2},
+     "eyes": {"state": "ok", "last_rgb": [0, 80, 255], "last_emotion": "happy"},
+     "tone": {"plays": 118, "last": {"bank": "ack", "variant": 2, "of": 4}}})
  store.append("runs", {"run_id": "r1", "session_id": "reachy", "state": "FINAL",
                        "ttft_ms": 940, "total_ms": 2100, "gate": "admit"}, writer="c1-look")
  store.append("ledger", {"source": "perception", "json": {"event": "gist_call", "ms": 210}}, writer="c1-look")

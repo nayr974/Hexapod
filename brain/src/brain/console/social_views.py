@@ -457,6 +457,12 @@ def agenda(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAULT,
 
 # ---- Think: speaking up ------------------------------------------------------
 
+#: BRIEF 649 SLICE 7 (the plan's section 5, "is it pestering or welcome?"):
+#: how many of the newest `social.outcome` rows the score reads. An act has
+#: at most one outcome, and the window is `days`, so this is weeks of them;
+#: a window that runs past it is a floor and says so.
+SCORE_ROWS = 400
+
 #: An act's kind (`rows.ACT_KINDS`) as a person says it.
 ACT_WORDS = {"glance": "a glance", "emotion": "an emotion", "composed": "a composed gesture",
              "remark": "a spoken line", "open": "an opening line", "mull": "a mull"}
@@ -647,6 +653,52 @@ def _own_line(row: Mapping[str, Any] | None, now: float) -> dict[str, Any] | Non
             "said": str(body.get("said") or ""), "want": str(body.get("want") or "")}
 
 
+def _score(store: Any, counts: Mapping[str, Any], absent: dict[str, str],
+           ) -> dict[str, Any] | None:
+    """Of the acts of its own over the count's window, how many were judged
+    and how each landed: `social.outcome`'s own `verdict`, tallied.
+
+    The window is `counts`' (`from`, the first day of `days`, on the day
+    `counts.day` names: the robot's for speaking up), and each outcome row is
+    put on that same day, so the score and the per-day counts beside it are
+    about the same days. `acts` is
+    the count's total of `social.act` rows; an act not yet judged, or one that
+    reached no body, has no outcome row, which is why `judged` can be fewer.
+    Counts only: no row's `want` or cause is read.
+    """
+    rows = _events(store, (OUTCOME_EVENT,), SCORE_ROWS, absent, "score")
+    if rows is None:
+        return None
+    first = str(counts.get("from") or "")
+    day_of = (ledger_views.robot_day_of if counts.get("day") == "robot"
+              else lambda stamp: stamp[:10])
+    tally = dict.fromkeys(VERDICT_WORDS, 0)
+    judged = 0
+    reached = False
+    for row in rows:  # newest first
+        if day_of(str(row.get("ts") or "")) < first:
+            reached = True
+            break
+        body = row.get("json") if isinstance(row.get("json"), Mapping) else {}
+        judged += 1
+        verdict = _label(body.get("verdict"))
+        if verdict in tally:
+            tally[verdict] += 1
+    acts = (counts.get("events") or {}).get(ACT_EVENT)
+    return {
+        "days": counts.get("days"),
+        "day": counts.get("day"),
+        "from": first or None,
+        "acts": acts.get("total") if isinstance(acts, Mapping) else None,
+        "judged": judged,
+        **tally,
+        #: The read stopped at its cap with the window's start still behind
+        #: it: the tallies are floors.
+        "capped": len(rows) >= SCORE_ROWS and not reached,
+        "cap": {"name": "SCORE_ROWS", "value": SCORE_ROWS},
+    }
+
+
 def speaking_up(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAULT,
                 now: float | None = None) -> dict[str, Any]:
     """What it did unprompted, and what it held or declined and why: the one
@@ -710,6 +762,8 @@ def speaking_up(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAU
         "snaps": snaps,
         "openness": _events(store, (OPENNESS_EVENT,), limit, absent, "openness"),
         "counts": counts,
+        #: SLICE 7: how its acts of the window landed, tallied.
+        "score": _score(store, counts, absent),
         "limit": limit,
         "absent": absent,
     }

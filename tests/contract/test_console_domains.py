@@ -238,6 +238,33 @@ def test_a_run_with_no_user_turn_has_trigger_null_not_unknown(seeded):
     assert out[0]["trigger"] is None
 
 
+def test_each_run_carries_what_became_of_its_speculative_start(seeded):
+    """BRIEF 672's console mark (rides slice 7). The `commit_to_submit` row's
+    `speculation` field is the only record of the speculative start per run:
+    adopted with its lead and the ms it saved, or aborted with its cause.
+    `/api/runs` carries it per run; null when no row or none to claim."""
+    from brain.turn.rows import COMMIT_TO_SUBMIT_EVENT
+
+    for rid in ("run-a", "run-b", "run-n"):
+        seeded.append("runs", {"run_id": rid, "session_id": "reachy",
+                               "state": "FINAL"}, writer="test")
+    for rid, spec in (
+            ("run-a", {"outcome": "adopted", "lead_ms": 310, "saved_ms": 240,
+                       "first_delta_before_submit": False}),
+            ("run-b", {"outcome": "aborted", "cause": "more_speech"}),
+            ("run-n", None)):
+        seeded.append("ledger", {"source": "gateway", "json": {
+            "event": COMMIT_TO_SUBMIT_EVENT, "run_id": rid, "session_id": "reachy",
+            "source": "voice", "ms": 12, "speculation": spec}}, writer="test")
+    runs = list(seeded.query("runs", order="id desc", limit=20))
+    out = {r["run_id"]: r for r in domain_views.run_derivations(seeded, runs)}
+    assert out["run-a"]["speculation"] == {
+        "outcome": "adopted", "lead_ms": 310, "saved_ms": 240}
+    assert out["run-b"]["speculation"] == {"outcome": "aborted", "cause": "more_speech"}
+    assert out["run-n"]["speculation"] is None, "there was none to claim"
+    assert out["run-1"]["speculation"] is None, "no commit_to_submit row"
+
+
 def test_the_derivation_is_one_query_for_the_whole_page(seeded):
     seen: list[str] = []
     real = seeded.query
@@ -252,7 +279,8 @@ def test_the_derivation_is_one_query_for_the_whole_page(seeded):
         domain_views.run_derivations(seeded, runs)
     finally:
         seeded.query = real            # type: ignore[method-assign]
-    #: BRIEF 670 (4): and one read of the two honesty events, for the page.
+    #: BRIEF 670 (4): and one read of the two honesty events, for the page;
+    #: 672's `commit_to_submit` rides the same read.
     assert seen == ["turns", "ledger"], f"one query per table, not one per run: {seen}"
 
 
@@ -309,28 +337,40 @@ def test_a_domain_needing_a_capability_IS_NOW_SERVED_BY_IT(seeded):
     assert domain_views.mind_domain(seeded, "curiosity")["n"] == 1
 
 
-def test_INTERESTS_is_not_whitelisted_and_GOALS_IS_because_it_has_a_writer(seeded):
+def test_GOALS_and_INTERESTS_are_whitelisted_because_each_has_a_writer(seeded):
     """A whitelisted name that can never fill is worse than a 404: the 404 names
     what exists, an empty page implies a writer.
 
-    **TASK 324 SPLIT THIS PAIR.** It was `test_goals_and_interests_are_not_
-    whitelisted_at_all`, on the premise that "nothing writes `mind.goals` or
-    `mind.interests`" -- true of both when task 112 B.5 removed them together,
-    and now true of only one. `mind/goals.py` is registered at ORDER 46 and
-    writes `state.mind.goals` on every pass, so the name names a writer.
-    BRIEF 653: the interests engine runs too (`state.mind.interests`) and
-    becoming's gap text no longer denies it; its domain is not whitelisted yet,
-    which this arm records until a console brief adds it.
+    **TASK 324 SPLIT THIS PAIR, AND BRIEF 649 SLICE 6 CLOSED IT.** It was
+    `test_goals_and_interests_are_not_whitelisted_at_all`, on the premise that
+    "nothing writes `mind.goals` or `mind.interests`": true of both when task
+    112 B.5 removed them together. `mind/goals.py` then wrote the first (task
+    324), and this arm held `interests` out on `becoming`'s gap text ("no
+    interests engine in this slice"), which is the opinions pass speaking of
+    an exemption it does not run and was never a statement about the row.
+    Brief 450 built the engine: `mind/interests.py` is registered and its one
+    write path writes `state.mind.interests`. The discriminator was always
+    "does a faculty write the key", and it is asserted for both.
     """
-    assert "interests" not in domain_views.MIND_DOMAINS
-    assert "interests" not in domain_views.DOMAIN_NAMES
-    #: THE WRITER IS THE REASON, and it is asserted rather than assumed: the
-    #: domain is whitelisted iff a faculty writes its key.
+    from mind import faculties
     from mind import goals as goals_engine
+    from mind import interests as interests_engine
 
     assert "goals" in domain_views.MIND_DOMAINS
     assert domain_views.MIND_DOMAINS["goals"]["key"] == goals_engine.STATE
     assert goals_engine.WRITER == "mind.goals"
+    #: THE WRITER IS THE REASON, and it is run rather than assumed: `touch`
+    #: and `save` put the row there, under the faculty's own writer name.
+    assert "interests" in domain_views.MIND_DOMAINS
+    assert "interests" in domain_views.DOMAIN_NAMES
+    assert domain_views.MIND_DOMAINS["interests"]["key"] == interests_engine.STATE
+    assert "interests" in faculties.ENGINE_MODULES
+    state = interests_engine.load(seeded)
+    interests_engine.touch(state, "bird song", source=interests_engine.SOURCE_CURIOSITY,
+                           ref="row:1", now=1_790_000_000.0)
+    interests_engine.save(seeded, state, now=1_790_000_000.0)
+    assert seeded.get("state", interests_engine.STATE)["writer"] == interests_engine.WRITER
+    assert domain_views.mind_domain(seeded, "interests")["total"] == 1
 
 
 # ------------------------------------------- task 112 C.5: the rhythm grid

@@ -70,6 +70,18 @@ STATE_KEYS = (
     "social.scene", "mind.agenda", "mind.inner_life", "mind.subconscious",
     "mind.music",
     "mind.opinions", "mind.goals", "mind.belief", "mind.intentions",
+    #: BRIEF 649 SLICE 6, the plan's 7.9: the rows behind the nine figures the
+    #: new cards name, each its writer's own key (held equal by the same
+    #: test). In the order they are spelled: `mind/soma.py:STATE`,
+    #: `mind/taste.py:STATE`, `mind/interests.py:STATE`,
+    #: `mind/rituals.py:STATE`, `brain/mind_loop/activities.py:STATE`,
+    #: `mind/predict.py:STATE`, `mind/correspond.py:STATE`, and
+    #: `mind/seen_activity.py`'s two (`LEDGER_STATE`, the nightly's, and
+    #: `DAY_STATE`, the tick's: what it knows today is counted over both).
+    #: `mind.loom` is not here: its realizations are one `state` row each
+    #: under a key prefix, a second query, so its card feeds its figure.
+    "mind.soma", "mind.taste", "mind.interests", "mind.rituals", "mind.activity",
+    "mind.predict", "mind.correspond", "mind.seen_activity", "mind.seen_activity_day",
 )
 
 #: BRIEF 649 SLICE 2: the row-served kinds of thought whose population is a map
@@ -78,9 +90,12 @@ STATE_KEYS = (
 #: under a key prefix (`domain_views.CURIOSITY_PREFIX`), and a prefix scan is a
 #: second query on `state`, which this route does not make.
 DOMAIN_COUNTS: dict[str, tuple[tuple[str, str], ...]] = {
-    "feel": (("opinions", "opinions_n"),),
+    #: SLICE 6 adds `taste`, `interests` and `rituals`, row-served since the
+    #: plan's 7.9 (`faculty_views.DOMAINS`).
+    "feel": (("opinions", "opinions_n"), ("taste", "tastes_n"),
+             ("interests", "interests_n")),
     "think": (("goals", "goals_n"), ("belief", "beliefs_n"),
-              ("intentions", "intentions_n")),
+              ("intentions", "intentions_n"), ("rituals", "rituals_n")),
 }
 
 #: The ledger SOURCE whose rows carry these events. `ledger`'s columns are
@@ -142,6 +157,9 @@ RUN_CAP = 2000
 #: call's arguments and result, so the cap is small and the count past it is a
 #: floor that says so (`act.tool_calls_capped`).
 TURN_CAP = 600
+#: BRIEF 649 SLICE 6: the most `mind.seen_activity` activities the poll's
+#: `world.seen_phrases_n` counts (`overview`'s note at the read).
+SEEN_PHRASES_CAP = 5000
 JOB_CAP = 120
 TOOL_CAP = 200
 
@@ -400,8 +418,9 @@ def _population(name: str, state: Mapping[str, Any]) -> tuple[int | None, str]:
     row = state.get(spec["key"]) or {}
     if not row:
         return None, f"state {spec['key']} has no row yet"
+    holds = f"`{spec['items']}`" if spec["items"] else "its items"
     return (domain_views.domain_population(name, row),
-            f"state {spec['key']} carries no `{spec['items']}` list or dict")
+            f"state {spec['key']} carries no {holds} list or dict")
 
 
 def _agenda_badge(row: Mapping[str, Any], now: float) -> dict[str, Any] | None:
@@ -510,6 +529,7 @@ def overview(store: Any, *, now: float | None = None,
     that one is named; the route always names both. `body` is `body_status()`'s
     answer, the one reading here that is in no store row.
     """
+    from . import faculty_views
     from .mind_views import NIGHTLY_PREFIX, reply_counts
 
     now = float(now if now is not None else _dt.datetime.now(_dt.UTC).timestamp())
@@ -595,6 +615,19 @@ def overview(store: Any, *, now: float | None = None,
     def unread(table: str, otherwise: str) -> str:
         """Why a field over `table` is null: the table did not read, or `otherwise`."""
         return absent.get(f"_table.{table}", otherwise)
+
+    def summed(summarise: Any, row: Any) -> dict[str, Any]:
+        """BRIEF 649 SLICE 6: one of `faculty_views`' summaries of a row this
+        read already holds, the one its domain page serves; `{}` where there
+        is no row, or where the row would not summarise (a figure is null
+        with its reason before the poll is an error)."""
+        if not row:
+            return {}
+        try:
+            return dict(summarise(store, row, now))
+        except Exception:  # noqa: BLE001 - a badge shows what it can
+            log.warning("console: a faculty's row could not be summarised", exc_info=True)
+            return {}
 
     def ours(row: Mapping[str, Any]) -> bool:
         """Is this row on the conversation's session? (`overview`'s docstring.)"""
@@ -709,6 +742,26 @@ def overview(store: Any, *, now: float | None = None,
         "state social.scene carries no `interruptible`" if scene else no_scene)
     put(world, "world", "scene_age_s", _age(scene.get("ts"), now),
         "state social.scene carries no `ts`" if scene else no_scene)
+    #: BRIEF 649 SLICE 6: WHAT IT HAS SEEN HIM DOING, as how many phrases it
+    #: knows him by today: the faculty's own table (`seen_activity.known`)
+    #: over the nightly's ledger and the buckets of the tick's day row it has
+    #: not folded, both read above by exact key.
+    seen_rows = {"ledger": state.get("mind.seen_activity"),
+                 "day": state.get("mind.seen_activity_day")}
+    #: BOUNDED: the count walks the whole phrase table (0.30 ms over the live
+    #: table's 344 activities, 2026-11-26), which only grows, on a poll that
+    #: runs every 5 s. Past `SEEN_PHRASES_CAP` it is not counted here; the
+    #: kind-of-thought page counts it on its own read.
+    table = (seen_rows["ledger"] or {}).get("activities")
+    too_many = isinstance(table, Mapping) and len(table) > SEEN_PHRASES_CAP
+    put(world, "world", "seen_phrases_n",
+        None if too_many else
+        summed(lambda _s, rows, _n: {"n": faculty_views.phrases_known(**rows)},
+               seen_rows if any(seen_rows.values()) else {}).get("n"),
+        f"the phrase table holds more than {SEEN_PHRASES_CAP} activities, more "
+        "than this 5 s poll counts; its page counts them" if too_many else
+        "state mind.seen_activity and mind.seen_activity_day have no row yet: "
+        "it has confirmed no sighting of what anyone is doing in this store")
 
     # ---- perceive -------------------------------------------------------
     sev = newest("sev_event") or newest("sev_call")
@@ -824,6 +877,18 @@ def overview(store: Any, *, now: float | None = None,
         else "state mind.mood has no row yet")
     for domain_name, field in DOMAIN_COUNTS["feel"]:
         put(feel, "feel", field, *_population(domain_name, state))
+    #: SLICE 6: HOW ITS BODY FEELS TO IT, as how many of its vitals are
+    #: degraded out of how many it keeps (`faculty_views.soma_summary`, the
+    #: count `/api/mind/domain/soma` serves on its card, off the same row).
+    soma_row = state.get("mind.soma") or {}
+    vitals = summed(faculty_views.soma_summary, soma_row)
+    no_soma = ("state mind.soma has no row yet: the mind's soma tick has not "
+               "run in this store")
+    put(feel, "feel", "vitals_n", vitals.get("n") or None,
+        "state mind.soma carries no `vitals`" if soma_row else no_soma)
+    put(feel, "feel", "vitals_degraded_n",
+        len(vitals.get("degraded") or ()) if vitals.get("n") else None,
+        "state mind.soma carries no `vitals`" if soma_row else no_soma)
 
     # ---- think ----------------------------------------------------------
     #: TASK 112 B.5. `mind.route` HAS a row and NOT a `route` field: its keys are
@@ -898,6 +963,33 @@ def overview(store: Any, *, now: float | None = None,
     put(think, "think", "noticed_day", noticed_day, no_noticed)
     for domain_name, field in DOMAIN_COUNTS["think"]:
         put(think, "think", field, *_population(domain_name, state))
+    #: SLICE 6, three more of the mind's own rows, each summarised by the
+    #: function its domain page is (`faculty_views`): when a ritual was last
+    #: GIVEN (a spoken line); what it is doing for itself and since when
+    #: (`activity` is "" when the row says nothing is in force, which is a
+    #: reading, and null only where no row has been written); and the
+    #: forecasts it has open with the age of its newest surprise.
+    ritual_row = state.get("mind.rituals") or {}
+    put(think, "think", "ritual_given_age_s",
+        summed(faculty_views.rituals_summary, ritual_row).get("last_honored_age_s"),
+        "no ritual has been given yet: none carries a `last_honored`" if ritual_row
+        else "state mind.rituals has no row yet")
+    doing_row = state.get("mind.activity") or {}
+    doing = summed(faculty_views.activity_summary, doing_row)
+    no_doing = ("state mind.activity has no row yet: it has begun nothing of "
+                "its own in this store (or its activities are switched off)")
+    put(think, "think", "activity", (doing.get("activity") or "") if doing_row else None,
+        no_doing)
+    put(think, "think", "activity_age_s", doing.get("since_age_s"),
+        "state mind.activity carries no `since_ts`" if doing_row else no_doing)
+    predict_row = state.get("mind.predict") or {}
+    forecasts = summed(faculty_views.predict_summary, predict_row)
+    no_predict = ("state mind.predict has no row yet: it has made no forecast "
+                  "in this store (or the faculty is switched off)")
+    put(think, "think", "forecasts_open_n", forecasts.get("open_n"), no_predict)
+    put(think, "think", "surprise_age_s", forecasts.get("last_surprise_age_s"),
+        "none of the forecasts it has scored surprised it (it keeps the last "
+        "five)" if predict_row else no_predict)
     #: NO SOURCE THIS ROUTE CAN READ, and so `null` here for good. The
     #: questions it keeps for him are curiosity records whose way of being
     #: settled is to ask him: one `state` row each under `curiosity.<slug>`
@@ -1089,6 +1181,16 @@ def overview(store: Any, *, now: float | None = None,
     for field, key in (("night_date", "date"), ("night_steps", "steps"),
                        ("night_ok", "ok"), ("night_failed", "failed")):
         put(remember, "remember", field, night.get(key), no_night)
+    #: SLICE 6: THE NOTE THE NIGHT LEFT, and whether it still waits for him:
+    #: `correspond`'s own shelf (`faculty_views.note_waits`), from the return
+    #: its row already carries. `note_things` is how many things it reports.
+    note = state.get("mind.correspond") or {}
+    no_note = ("state mind.correspond has no row yet: no night has composed a "
+               "note in this store")
+    put(remember, "remember", "note_waiting", faculty_views.note_waits(note, now), no_note)
+    put(remember, "remember", "note_things",
+        note.get("things") if isinstance(note.get("things"), int) else None,
+        "state mind.correspond carries no `things` count" if note else no_note)
 
     # ---- quiet ----------------------------------------------------------
     #: TASK 112 B.5. Both fields here were wrong, in the two different ways this

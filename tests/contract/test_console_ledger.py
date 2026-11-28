@@ -586,6 +586,16 @@ CARD_EVENTS = (
      'LEDGER_EVENT = "mood.exchange"'),
     ("social", "social.openness", "brain/src/brain/social/rows.py",
      'OPENNESS_ROW = "social.openness"'),
+    #: BRIEF 649 SLICE 6: what it began and ended for itself, and what it saw
+    #: him doing that was new or had come back.
+    ("social", "activity.start", "brain/src/brain/mind_loop/activities.py",
+     'EVENT_START = "activity.start"'),
+    ("social", "activity.stop", "brain/src/brain/mind_loop/activities.py",
+     'EVENT_STOP = "activity.stop"'),
+    ("rhythm", "seen_activity.novel", "mind/src/mind/seen_activity.py",
+     'EVENT_NOVEL = "seen_activity.novel"'),
+    ("rhythm", "seen_activity.returning", "mind/src/mind/seen_activity.py",
+     'EVENT_RETURNING = "seen_activity.returning"'),
 )
 
 
@@ -605,6 +615,23 @@ def test_every_event_a_card_asks_for_has_a_writer_and_passes_the_boundary() -> N
     assert (exchange_appraisal.LEDGER_SOURCE, exchange_appraisal.LEDGER_EVENT) == (
         "mood", "mood.exchange")
     assert (social_rows.SOURCE, social_rows.OPENNESS_ROW) == ("social", "social.openness")
+    #: SLICE 6: the two writers' own sources, and the fields a page reads.
+    from brain.mind_loop import activities
+
+    from mind import seen_activity
+
+    assert activities.LEDGER_SOURCE == "social"
+    assert (activities.EVENT_START, activities.EVENT_STOP) == ("activity.start", "activity.stop")
+    assert seen_activity.LEDGER_SOURCE == "rhythm"
+    assert seen_activity.EVENTS == ("seen_activity.novel", "seen_activity.returning")
+    source = (REPO_ROOT / "brain/src/brain/mind_loop/activities.py").read_text(encoding="utf-8")
+    for field in ('"activity": choice.name, "reason": REASON_CHOSEN,', '"why": choice.why,',
+                  '"activity": name, "reason": reason, "held_s": held,'):
+        assert field in source, field
+    source = (REPO_ROOT / "mind/src/mind/seen_activity.py").read_text(encoding="utf-8")
+    for field in ('"cell": cell, "key": key, "text": text, "who": who or None,',
+                  '"gap_days": gap_days, "last_seen": iso(float(last)),', '"count": n_sight,'):
+        assert field in source, field
     assert len({event for _source, event, _rel, _spelled in CARD_EVENTS}) == len(CARD_EVENTS)
 
 

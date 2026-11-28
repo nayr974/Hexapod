@@ -986,11 +986,9 @@ def test_the_console_lists_ACTIVE_AND_ARCHIVED_goals(store):
 
     `goals` was removed from the whitelist by task 112 B.5 with the right
     reason -- "a whitelisted name that can never fill is worse than a 404" --
-    and it is back because it now names a writer. BRIEF 653: the interests
-    engine RUNS too (ORDER 44, writing `state.mind.interests`), and this test
-    used to pin its absence off becoming's gap text, which denied it. It now
-    pins the engine's presence; whitelisting its console domain is a console
-    brief's.
+    and it is back because it now names a writer. (`interests` stayed gone here
+    until brief 649 slice 6: brief 450 gave it a writer, `mind/interests.py`,
+    and the console serves it; `test_console_domains.py` holds that.)
 
     MUTATION IT REDS ON: drop the `also` branch from `mind_domain` (the archived
     goal is missing and `total` is 1, not 2); or add the domain without `says`

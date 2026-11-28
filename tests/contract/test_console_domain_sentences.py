@@ -337,7 +337,8 @@ def test_262c_L_A_SERVED_DOMAIN_DOES_NOT_SAY_IT_IS_NOT_SERVED(seeded):
     from tests.contract.test_console_api import CONTRACT_ROUTES
 
     served = [n for n, s in domain_views.MIND_DOMAINS.items() if s.get("scan")]
-    assert sorted(served) == ["curiosity", "reverie"], served
+    #: BRIEF 649 SLICE 6: `loom` is reverie's twin, served by the same scan.
+    assert sorted(served) == ["curiosity", "loom", "reverie"], served
     for name in served:
         assert not domain_views.MIND_DOMAINS[name].get("needs"), (
             f"{name} is served by a scan and still says it is not")
