@@ -476,6 +476,14 @@ class Run:
     late_tail: str | None = None
     late_fold: Any = None
     late_folds: int = 0
+    #: BRIEF 670: the names of the calls this run made, in order (the
+    #: afterthought's check is shown them); 1 once a promise with nothing
+    #: behind it was continued (`RunEngine._continue_promise`); and whether
+    #: his speech onset arrived while the run was active
+    #: (`RunEngine.on_onset`), after which no such continuation starts.
+    tool_names: list[str] = dataclasses.field(default_factory=list)
+    promise_continued: int = 0
+    heard_onset: bool = False
     #: Where the tool loop's latest pass began in the written text (645's
     #: answer step carries what that pass said).
     late_pass_mark: int = 0

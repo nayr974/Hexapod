@@ -6922,6 +6922,11 @@ class Brain:
         after = getattr(self, "afterthought", None)
         if after is not None:
             after.on_onset()
+        #: BRIEF 670: and a continuation under way (a promise's, an undone
+        #: act's follow-up); what it already said stands.
+        engine = getattr(self, "engine", None)
+        if engine is not None and callable(getattr(engine, "on_onset", None)):
+            engine.on_onset()
         #: 675b part 4: an exchange still waiting for its reply's last chunk
         #: starts now, without its afterthought.
         TIER_B_YIELD.on_onset()

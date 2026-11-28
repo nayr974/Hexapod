@@ -387,7 +387,9 @@ async def test_the_row_rebuilds_the_body_and_the_hash_says_so(store, clock):
     gateway = ScriptedGateway([text(PROMISE)])
     engine = make_engine(store, gateway, clock, look_registry())
     await run_turn(engine)
-    (row,) = ledger(store, TURN_REQUEST_EVENT)
+    #: BRIEF 670: a promise with no call is now continued once; request 1 is
+    #: the row these read, the continuation writes request 2.
+    row = ledger(store, TURN_REQUEST_EVENT)[0]
     sent = gateway.requests[0]
     rebuilt = body_sha(
         tier=sent.tier, messages=sent.messages, tools=sent.tools,
@@ -415,7 +417,9 @@ async def test_the_row_carries_the_tools_the_thinking_and_the_shape(store, clock
     engine = make_engine(store, gateway, clock, look_registry(),
                          thinking=True, thinking_budget=64)
     await run_turn(engine)
-    (row,) = ledger(store, TURN_REQUEST_EVENT)
+    #: BRIEF 670: a promise with no call is now continued once; request 1 is
+    #: the row these read, the continuation writes request 2.
+    row = ledger(store, TURN_REQUEST_EVENT)[0]
     assert row["tools"] == ["look"] and row["tool_count"] == 1
     assert row["thinking"] is True and row["thinking_budget"] == 64
     assert row["tier"] == "a"
@@ -437,7 +441,9 @@ async def test_not_one_byte_of_his_turn_is_on_the_request_row(store, clock):
     gateway = ScriptedGateway([text(PROMISE)])
     engine = make_engine(store, gateway, clock, look_registry())
     await run_turn(engine, secret)
-    (row,) = ledger(store, TURN_REQUEST_EVENT)
+    #: BRIEF 670: a promise with no call is now continued once; request 1 is
+    #: the row these read, the continuation writes request 2.
+    row = ledger(store, TURN_REQUEST_EVENT)[0]
     blob = json.dumps(row)
     assert secret not in blob
     assert "back bedroom" not in blob
@@ -483,7 +489,9 @@ async def test_a_turn_with_no_directive_says_so_rather_than_hashing_nothing(
     gateway = ScriptedGateway([text(PROMISE)])
     engine = make_engine(store, gateway, clock, look_registry())
     await run_turn(engine)
-    (row,) = ledger(store, TURN_REQUEST_EVENT)
+    #: BRIEF 670: a promise with no call is now continued once; request 1 is
+    #: the row these read, the continuation writes request 2.
+    row = ledger(store, TURN_REQUEST_EVENT)[0]
     assert row["directive"] is None
     assert row["directive_chars"] == 0
     assert row["directive_sha"] is None
@@ -531,7 +539,9 @@ async def test_the_history_turn_ids_and_the_fold_state_are_on_the_row(store, clo
     engine = make_engine(store, gateway, clock, look_registry(),
                          assembler=_Assembler(region))
     await run_turn(engine)
-    (row,) = ledger(store, TURN_REQUEST_EVENT)
+    #: BRIEF 670: a promise with no call is now continued once; request 1 is
+    #: the row these read, the continuation writes request 2.
+    row = ledger(store, TURN_REQUEST_EVENT)[0]
     assert row["history_row_ids"] == [41, 42]
     assert row["history_run_ids"] == ["ra", "rb"]
     assert row["fold"]["sealed_blocks"] == 3

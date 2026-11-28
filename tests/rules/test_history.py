@@ -2141,7 +2141,10 @@ async def test_a_region_sealed_inside_a_realign_is_not_left_on_the_old_base(
     brain = _realigning_brain(store, monkeypatch)
     say(store, SESSION, "r1", "what did I just ask you", "you asked about the light")
     brain.assembler.build("x", session_id=SESSION)
-    text_at_boot, raw_at_boot = brain.aligned.text, brain.aligned.tokens_before
+    #: BRIEF 670: the RAW count, before any elastic cut (436): a prompt line
+    #: can move which of the two alignments the elastic span absorbs.
+    text_at_boot = brain.aligned.text
+    raw_at_boot = brain.aligned.tokens_before + brain.aligned.elastic_trimmed
 
     # 2. The family lands -- `rest` at boot, or an integration's first
     #    successful probe. The registry renders three tools from here; the
@@ -2178,7 +2181,8 @@ async def test_a_region_sealed_inside_a_realign_is_not_left_on_the_old_base(
     # the robot it went 14,400 -> 16,000; here it does not have to, and the
     # region below is invalidated either way, which is the point.)
     assert brain.aligned.text != text_at_boot, "the prefix moved"
-    assert brain.aligned.tokens_before == raw_at_boot + TOOL_TOKENS, (
+    assert brain.aligned.tokens_before + brain.aligned.elastic_trimmed \
+        == raw_at_boot + TOOL_TOKENS, (
         "by one rendered spec block: 12,892 - 12,728 = 164 on the robot")
 
     # The region is sealed, onto the prefix that exists, and the two sides
@@ -2247,7 +2251,8 @@ async def test_a_realign_reseals_every_region_onto_the_new_prefix(store, monkeyp
         assert _sealed_prompt_tokens(brain, session) % BLOCK_TOKENS == 0
 
     before = {s: r.reseeds for s, r in brain.assembler.histories.items()}
-    base_before, raw_before = brain.aligned.text, brain.aligned.tokens_before
+    base_before = brain.aligned.text
+    raw_before = brain.aligned.tokens_before + brain.aligned.elastic_trimmed
     rows_before = len(_reseed_rows(store))
 
     # The family lands and the realign runs. (Driven directly rather than
@@ -2257,7 +2262,8 @@ async def test_a_realign_reseals_every_region_onto_the_new_prefix(store, monkeyp
 
     assert realign["ok"] is True
     assert brain.aligned.text != base_before, "the prefix moved"
-    assert brain.aligned.tokens_before == raw_before + TOOL_TOKENS, (
+    assert brain.aligned.tokens_before + brain.aligned.elastic_trimmed \
+        == raw_before + TOOL_TOKENS, (
         "by one rendered spec block, which is what moved it on the robot")
     resealed = {r["session_id"]: r for r in realign["resealed"]}
     assert set(resealed) == {SESSION, PROBE}, "every region, not the robot's alone"

@@ -649,12 +649,18 @@ AFTERTHOUGHT_FRAME = (
 )
 
 
-def directive_for(origin: str) -> str:
+def directive_for(origin: str, agenda_id: str = "") -> str:
     """The remark turn's directive for this origin: an afterthought's own
-    (`submit.AFTERTHOUGHT_DIRECTIVE`), every other remark's `DIRECTIVE`."""
+    (`submit.AFTERTHOUGHT_DIRECTIVE`), or, BRIEF 670, an undone act's
+    (`submit.UNDONE_ACT_DIRECTIVE`, by its agenda item); every other remark's
+    `DIRECTIVE`."""
     from . import submit as submit_mod
 
     if str(origin or "") == AFTERTHOUGHT_ORIGIN:
+        from ..turn.afterthought import undone_act_of
+
+        if agenda_id and undone_act_of(agenda_id):
+            return submit_mod.UNDONE_ACT_DIRECTIVE
         return submit_mod.AFTERTHOUGHT_DIRECTIVE
     return submit_mod.DIRECTIVE
 
@@ -935,7 +941,8 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
         engine, store, enabled=enabled, rest_factor=rest_factor, asleep=asleep,
         hold=hold,
         tts_ok=tts_ok, session_id=session_id, agenda_id=agenda_id, why=why,
-        system_context=frame, now=at, directive=directive_for(origin))
+        system_context=frame, now=at,
+        directive=directive_for(origin, agenda_id))
     if not sent.get("delivered"):
         #: E2's own refusal, carried through with ITS reason rather than renamed:
         #: `resting`, `speaking`, `run_in_flight`, `tts_down`, `busy`. A census that

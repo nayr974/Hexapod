@@ -794,6 +794,7 @@ def run_derivations(store: Any, runs: list[Mapping[str, Any]]) -> list[dict[str,
             log.warning("console: turns could not be read for run derivations",
                         exc_info=True)
 
+    honesty = _honesty_by_run(store, ids)
     out = []
     for run in runs:
         got = by_run.get(run.get("run_id") or "", {})
@@ -804,7 +805,44 @@ def run_derivations(store: Any, runs: list[Mapping[str, Any]]) -> list[dict[str,
             #: run, which is a different fact from a run triggered by nothing.
             "trigger": got.get("trigger"),
             "was_silent": (run.get("state") == "SILENT") or (outcome == "silent"),
+            #: BRIEF 670 (4): a promise continued (how it ended) or an undone
+            #: act caught (the tool its reply claimed); null for neither.
+            "honesty": honesty.get(run.get("run_id") or "") or None,
         })
+    return out
+
+
+#: BRIEF 670 (4): the two events, read on the event index, newest first, and
+#: how far back the runs page looks for them.
+HONESTY_EVENTS = ("promise_continued", "undone_act")
+HONESTY_SCAN = 500
+
+
+def _honesty_by_run(store: Any, ids: list[Any]) -> dict[str, dict[str, Any]]:
+    """Run id -> {"promise_continued": outcome} and/or {"undone_act": tool},
+    for the page's runs, from ONE read of the two events
+    (`ledger_source_event_id`)."""
+    want = {str(i) for i in ids if i}
+    out: dict[str, dict[str, Any]] = {}
+    if not want:
+        return out
+    try:
+        rows = store.query("ledger", where={"source": "gateway",
+                                            "event": list(HONESTY_EVENTS)},
+                           order="id desc", limit=HONESTY_SCAN)
+    except Exception:  # noqa: BLE001
+        log.warning("console: the honesty events could not be read", exc_info=True)
+        return out
+    for row in rows:
+        body = row.get("json")
+        if not isinstance(body, Mapping) or str(body.get("run_id") or "") not in want:
+            continue
+        slot = out.setdefault(str(body["run_id"]), {})
+        event = body.get("event")
+        if event == "promise_continued":
+            slot.setdefault("promise_continued", body.get("outcome"))
+        elif event == "undone_act":
+            slot.setdefault("undone_act", body.get("tool"))
     return out
 
 

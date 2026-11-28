@@ -92,6 +92,16 @@ AFTERTHOUGHT_DIRECTIVE = (
     "stay silent.)"
 )
 
+#: BRIEF 670 (2): AN UNDONE ACT'S CONTINUATION. Its reply said an act was done
+#: that no call did; the main model now makes that call itself, with the
+#: arguments it chooses, or says it has not. The one remark turn that is NOT
+#: read-only (`remark_turn`): the act is his own asked-for act, put right.
+UNDONE_ACT_DIRECTIVE = (
+    "(you have just told him something was done that you did not do: no call was "
+    "made. Make that call now and then say it is done, or say plainly that you "
+    "have not done it. One or two sentences.)"
+)
+
 #: Every refusal this module can return, so a census can enumerate them rather
 #: than discovering them. The order is the order they are checked in.
 REFUSALS: tuple[str, ...] = (
@@ -223,7 +233,8 @@ def remark_turn(*, session_id: str = "reachy", agenda_id: str = "",
         #: token. Leaving it at the engine's default 0 would put the robot's
         #: remark on equal footing with Ryan's own voice in vLLM's queue.
         wire_priority=AMBIENT_PRIORITY,
-        read_only=True,
+        #: BRIEF 670: an undone act's continuation may make the call it claimed.
+        read_only=directive != UNDONE_ACT_DIRECTIVE,
         #: BRIEF 398: the preamble is an instruction, never a line to say.
         directives=(directive,),
     )
@@ -333,6 +344,7 @@ def _record(store: Any, row: dict[str, Any]) -> dict[str, Any]:
 
 __all__ = [
     "AFTERTHOUGHT_DIRECTIVE",
+    "UNDONE_ACT_DIRECTIVE",
     "DIRECTIVE",
     "REFUSALS",
     "RUNS_WINDOW_S",

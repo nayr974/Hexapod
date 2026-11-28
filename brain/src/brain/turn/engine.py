@@ -85,6 +85,7 @@ import functools
 import inspect
 import json
 import logging
+import re
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any
@@ -454,6 +455,35 @@ LATE_ANSWER_NOW = (
     "do not mention the lookup itself.")
 #: The FINAL terminal's reason when the reply ends in that line.
 LOOKUP_UNFINISHED_REASON = "lookup-unfinished"
+#: **BRIEF 670 (1): A PROMISE WITH NOTHING BEHIND IT IS CONTINUED.** 669's
+#: bench: a reply ended "Let me pull it up properly. One sec." with no lookup
+#: made and none in flight, and nothing caught it (`opens_with_promise` was
+#: only counted; 645's rule covers only a lookup that is out). A run of his
+#: whose pass ends on the promise detector's yes, with no call made and none
+#: in flight, is extended ONCE on the tool lap's seam with this line (the
+#: tools still offered); his onset cancels it (`RunEngine.on_onset`), and what
+#: was already spoken stands.
+PROMISE_DO_IT_NOW = (
+    "[system] You said you would do that, and no call was made. Do it now with "
+    "the tool, or say plainly, in a sentence, that you will not.")
+#: BRIEF 670 (planning's ruling a): A CALL IS NEVER FOLLOWED BY SILENCE. The
+#: after-bench: two forget asks called `forget_fact`, it returned, and the pass
+#: after said nothing audible, so the run ended SILENT and he never heard that
+#: it was done. A run of his that made calls and whose terminal pass said
+#: nothing gets ONE tools-free step with this line (645's step, by another
+#: door: `_late_answer` takes only a run whose lookup was out).
+AFTER_CALLS_ANSWER_NOW = (
+    "[system] Your calls for this turn are done. Tell him now, in a sentence, "
+    "what you did, or that it did not work. Call no tool.")
+#: Its ledger event: the step ran, and whether it then said something.
+AFTER_CALLS_EVENT = "after_calls_answered"
+#: Its own ledger event, one per continuation, with how it ended.
+PROMISE_EVENT = "promise_continued"
+PROMISE_CALLED = "called"
+PROMISE_NO_CALL = "no_call"
+PROMISE_ABORTED = "aborted"
+#: The abort reason of a continuation his onset cancelled.
+ONSET_CANCEL_REASON = "onset-cancelled-continuation"
 #: Which tools-free request a dropped call arrived on: the warning's `cause=`
 #: and `Run.tools_free_cause`. The cap's final turn, a turn whose registry
 #: rendered no specs, and 554's one more step.
@@ -752,6 +782,9 @@ class RunEngine:
         #: wired by `brain.app`: started from `exchange_done`, stopped here when
         #: another reply becomes certain (`_reply_coming`). None: no check.
         self.afterthought: Any = None
+        #: BRIEF 670: the runs whose continuation his onset may cancel (a
+        #: promise's, or an undone act's follow-up), by run id.
+        self._continuing: set[str] = set()
         #: On every request this engine makes, continuous, burst and the
         #: tool loop's continuation alike. They must agree: `enable_thinking`
         #: adds a +38-token preamble at the HEAD of the system message
@@ -3369,9 +3402,12 @@ class RunEngine:
                 session, run, state, reason, mark=mark, dropped=dropped)
         try:
             state, reason = await self._tool_loop(session, run)
-            return await self._late_answer(session, run, state, reason)
+            state, reason = await self._late_answer(session, run, state, reason)
+            return await self._answer_after_calls(session, run, state, reason)
         finally:
+            self._continuing.discard(run.run_id)
             self._record_tool_loop(run)
+            self._record_promise(run)
             self._record_echo_guard(run)
 
     def iteration_bound(self, run: Run) -> int:
@@ -3416,6 +3452,11 @@ class RunEngine:
                              "content": TOOL_CAP_SPENT.format(max_iterations=bound)})
                     self._arm_watchdog(session, run)
                     continue
+            if not calls and self._promise_owed(run, state, reason):
+                #: BRIEF 670 (1): the lap a promise is owed, once.
+                self._continue_promise(run, mark)
+                self._arm_watchdog(session, run)
+                continue
             if state is RunState.ERROR or run.finalized or self._closed or not calls:
                 return state, reason
             if reason == "structural-silence":
@@ -3427,6 +3468,7 @@ class RunEngine:
                 return state, reason
             run.tool_iterations += 1
             run.tool_calls_made += len(calls)
+            run.tool_names.extend(str(c.name or "") for c in calls)
             # The dead-air backstop, BEFORE the assistant message is built, so
             # a line the robot says is a line the model is shown it said.
             self._speak_placeholder(session, run, calls)
@@ -3486,6 +3528,10 @@ class RunEngine:
                 )
                 self._record_tool_call(run, call, result)
             self._tell_it_was_said(run, assistant)
+            #: BRIEF 670: the pass after a tool opens its own head (515's
+            #: classification), so planning after a spoken placeholder ("One
+            #: sec." then "He wants it gone. I should ...") is not spoken.
+            self._new_think_pass(run)
             if run.tool_iterations >= bound:
                 run.tool_cap_hit = True
                 #: 290 step 3. Appended HERE, with the tool results of the
@@ -3618,7 +3664,9 @@ class RunEngine:
         a `tool` message, which is not something `continue_final_message` can
         resume. See `_stream`, "Interaction with the paced and hold modes".
         """
-        if run.tool_iterations:
+        if run.tool_iterations or run.promise_continued:
+            #: BRIEF 670: a promise's continuation is a lap too: its messages
+            #: end in a `user` line the hold path cannot resume.
             return await self._stream_continuous(session, run)
         if self._holds_to_terminal(run):
             # **TASK 219 STEP 2, AND THIS IS NOT AN OPTIMISATION.** Both paced
@@ -3668,7 +3716,8 @@ class RunEngine:
         stream = self._open_stream(run, request)
         session.stream = stream
         self._arm_watchdog(session, run)
-        if run.tool_iterations or run.tools_free_cause == TOOLS_FREE_LAST_STEP:
+        if (run.tool_iterations or run.tools_free_cause == TOOLS_FREE_LAST_STEP
+                or run.promise_continued):
             # TASK 360: the POST-TOOL continuation, and only it, is judged by
             # similarity as well as bytes (`turn/echo.py`). The first-audible-
             # clause budget (turn-latency-invariants 8 and 20) belongs to the
@@ -6274,6 +6323,146 @@ class RunEngine:
 
     # ------------------------------------------ BRIEF 645: late context
 
+    # ------------------------------------------ BRIEF 670: it does what it says
+
+    def _promise_owed(self, run: Run, state: RunState, reason: str) -> bool:
+        """Does this pass end on a promise with nothing behind it? His voice or
+        web turn, not yet continued, no call made and none in flight (a lookup
+        that is out is 645's: `_late_answer`), no onset of his since, and the
+        run's text flagged by the one promise detector (`opens_with_promise`,
+        on the whole text or its last paragraph)."""
+        if (state in (RunState.ERROR, RunState.ABORTED) or run.finalized or self._closed
+                or reason == "structural-silence" or run.promise_continued
+                or run.tool_calls_made or run.late_folds or run.heard_onset
+                or self._holds_to_terminal(run)):
+            return False
+        turn = run.turn
+        if (_turn_source(turn) not in ("voice", "web") or getattr(turn, "pass_kind", None)
+                or self._read_only(run)):
+            return False
+        late = self.late_context
+        if late is not None and (late.wanted(run) or late.active(run)):
+            return False
+        text = self._written(run)
+        paragraphs = [p for p in re.split(r"\n\s*\n", text) if p.strip()]
+        return bool(opens_with_promise(text)
+                    or (paragraphs and opens_with_promise(paragraphs[-1])))
+
+    def _continue_promise(self, run: Run, mark: int) -> None:
+        """The conversation extended as a tool lap extends it: what this pass
+        said as an assistant message, then `PROMISE_DO_IT_NOW`. The request
+        shape is the tool loop's own, tools offered; the next pass streams on
+        the continuous path with the echo guard over what was said."""
+        said = self._written(run)[mark:]
+        if said:
+            run.tool_messages.append({"role": "assistant", "content": said})
+        run.tool_messages.append({"role": "user", "content": PROMISE_DO_IT_NOW})
+        run.promise_continued = 1
+        self._continuing.add(run.run_id)
+        self._new_think_pass(run)
+
+    def _new_think_pass(self, run: Run) -> None:
+        """BRIEF 670: a pass the engine asked for ITSELF (a promise's
+        continuation, the after-calls step) opens its own head, and the
+        thinking filter (515) classifies it as it classifies a reply's first:
+        the model is asked to act inside a speaking turn, and its planning
+        ("He wants it gone. I should call ...") must not reach the voice."""
+        think = self._thinks.get(run.run_id)
+        if think is not None:
+            think.new_pass()
+
+    async def _answer_after_calls(self, session: _Session, run: Run, state: RunState,
+                                  reason: str) -> tuple[RunState, str]:
+        """BRIEF 670 (ruling a): his run made calls, its terminal pass said
+        nothing audible and the run as a whole said nothing but its promise
+        (`_said_nothing`) -- ONE tools-free step told to say what was done or
+        that it was not. Every other run is returned as it was."""
+        if (not run.tool_calls_made or state in (RunState.ERROR, RunState.ABORTED)
+                or run.finalized or self._closed or reason == "structural-silence"
+                or run.heard_onset or run.tools_free_cause == TOOLS_FREE_LAST_STEP
+                or self._holds_to_terminal(run) or not self._late_serves(run)):
+            return state, reason
+        said = self._written(run)[run.late_pass_mark:]
+        if parse_reply(said, head=True)[0].strip() or not self._said_nothing(run):
+            #: Something was said after the calls, or the run already spoke
+            #: an answer before them (the echo guard's re-said reply, D-E2):
+            #: he has heard it. Only a run that said nothing, or only its
+            #: promise or placeholder, is owed the step.
+            return state, reason
+        if said:
+            run.tool_messages.append({"role": "assistant", "content": said})
+        run.tool_messages.append({"role": "user", "content": AFTER_CALLS_ANSWER_NOW})
+        run.tool_specs = None
+        run.tools_free_cause = TOOLS_FREE_LAST_STEP
+        run.late_pass_mark = len(self._written(run))
+        self._continuing.add(run.run_id)
+        self._new_think_pass(run)
+        state, reason = await self._stream_continuous(session, run)
+        run.pending_tool_calls = []
+        spoke = bool(parse_reply(self._written(run)[run.late_pass_mark:], head=True)[0].strip())
+        try:
+            self.store.append("ledger", {"source": TOOL_LOOP_SOURCE, "json": {
+                "event": AFTER_CALLS_EVENT, "run_id": run.run_id,
+                "session_id": run.session_id, "calls": run.tool_calls_made,
+                "names": list(run.tool_names), "spoke": spoke}}, writer=WRITER)
+        except Exception:  # noqa: BLE001 - a record never costs the turn
+            log.warning("the after_calls_answered row was not stored", exc_info=True)
+        return state, reason
+
+    def _record_promise(self, run: Run) -> None:
+        """BRIEF 670 (4): one `promise_continued` row per continuation, with
+        how it ended: a call made, none, or cancelled by his onset."""
+        if not run.promise_continued:
+            return
+        if run.tool_calls_made:
+            outcome = PROMISE_CALLED
+        elif run.heard_onset or run.state is RunState.ABORTED:
+            outcome = PROMISE_ABORTED
+        else:
+            outcome = PROMISE_NO_CALL
+        try:
+            self.store.append("ledger", {"source": TOOL_LOOP_SOURCE, "json": {
+                "event": PROMISE_EVENT, "run_id": run.run_id, "session_id": run.session_id,
+                "outcome": outcome, "calls": run.tool_calls_made,
+                "names": list(run.tool_names)}}, writer=WRITER)
+        except Exception:  # noqa: BLE001 - a record never costs the turn
+            log.warning("the promise_continued row was not stored", exc_info=True)
+
+    def continues_by_onset(self, run: Run) -> bool:
+        """Is this run a continuation his onset cancels? A promise's (1), or
+        an undone act's follow-up (2, `afterthought.is_undone_follow_up`)."""
+        if run.run_id in self._continuing:
+            return True
+        after = self.afterthought
+        check = getattr(after, "is_undone_follow_up", None)
+        try:
+            return bool(callable(check) and check(run.turn))
+        except Exception:  # noqa: BLE001
+            return False
+
+    def on_onset(self) -> int:
+        """BRIEF 670: HIS SPEECH ONSET (decision 216: his voice cancels what
+        delays it). Every active run is marked as having heard it, so no
+        promise continuation starts after it, and a continuation under way --
+        a promise's, or an undone act's follow-up -- is aborted; what it
+        already said stands. Synchronous; returns how many it aborted. Never
+        raises."""
+        stopped = 0
+        try:
+            for session in list(self._sessions.values()):
+                run = session.active
+                if run is None or run.finalized:
+                    continue
+                run.heard_onset = True
+                if self.continues_by_onset(run):
+                    stopped += 1
+                    self._spawn(self.abort(session.session_id, run.run_id,
+                                           reason=ONSET_CANCEL_REASON),
+                                f"onset-cancel:{run.run_id}")
+        except Exception:  # noqa: BLE001 - an onset never breaks
+            log.debug("engine: the onset was not taken", exc_info=True)
+        return stopped
+
     def _late_serves(self, run: Run) -> bool:
         """His voice or web turn, asking and not a pass: the turns 645 serves."""
         turn = run.turn
@@ -7094,12 +7283,30 @@ class RunEngine:
         if hook is None or _turn_source(run.turn) not in ("voice", "web") \
                 or state not in (RunState.FINAL, RunState.ABORTED):
             return
+        self._note_calls(run)
         try:
             hook(heard=run.turn.text, said=run.text, who=self._speaker_label(run),
                  run_id=run.run_id, session_id=run.session_id,
                  final=state is RunState.FINAL)
         except Exception:  # noqa: BLE001 - an appraisal never costs the turn
             log.exception("the exchange of %s could not be handed on", run.run_id)
+
+    def _note_calls(self, run: Run) -> None:
+        """BRIEF 670 (2): the afterthought is shown the run's tool calls and
+        the tools that act (the registry's writers) before its exchange."""
+        after = self.afterthought
+        note = getattr(after, "note_calls", None)
+        if not callable(note):
+            return
+        try:
+            acts = []
+            for name in (self.tools.names() if self.tools is not None else ()):
+                one = self.tools.get(name)
+                if one is not None and not getattr(one, "read_only", True):
+                    acts.append(name)
+            note(run.run_id, list(run.tool_names), acts)
+        except Exception:  # noqa: BLE001 - never costs the turn
+            log.debug("the calls of %s were not noted", run.run_id, exc_info=True)
 
     def _gate_fold(self, from_run_id: str | None, into_run_id: str | None) -> None:
         """BRIEF 502 (4): tell the gate one turn's run was folded into another

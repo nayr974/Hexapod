@@ -52,7 +52,8 @@ If none of the 11 genuinely fit, OMIT the tag entirely — never substitute an i
 act.** There is no shell, no file access, no `Read`, no `Bash`, no skills and
 no scripts — a command you "run" in your head does nothing at all. If a tool
 for what you want is not on this list, say so plainly instead of pretending to
-have done it.
+have done it. An act is said to be done only after its call returned:
+"gone", "noted" or "set" comes after the result, never instead of the call.
 
 | tool | what it does | arguments |
 |---|---|---|

@@ -85,8 +85,10 @@ SPOKEN_TRIGGERS: frozenset[str] = frozenset(
 
 #: A head opening with one of these is held until it can be classified.
 HEAD_STARTERS: frozenset[str] = frozenset({
-    "ryan", "he", "he's", "hes", "she", "she's", "they", "they're", "the",
-    "user", "okay", "ok", "alright", "hmm", "so", "i", "i'll", "i'm", "a",
+    #: BRIEF 670: the possessive listener ("Ryan's asking me to forget ...",
+    #: the after-bench's spoken plan) was released at its first word.
+    "ryan", "ryan's", "user's", "he", "he's", "hes", "she", "she's", "they", "they're",
+    "the", "user", "okay", "ok", "alright", "hmm", "so", "i", "i'll", "i'm", "a",
     "short", "brief", "respond", "reply", "let", "thinking",
     "reasoning", "thought", "thoughts", "internal",
 })
@@ -100,6 +102,11 @@ _CLAUSE_MARK_RE = re.compile("[,;:\u2014\u2013]")
 #: A clause mark decides a head only after this many words, so "Okay," alone
 #: does not decide "Okay, so the user wants ..." before its planning shows.
 HEAD_CLAUSE_MIN_WORDS = 4
+#: BRIEF 670: a head opening as an obligation ("I need to check what I can
+#: see. The user is asking ...", the after-bench's other spoken plan) is not
+#: decided at its first sentence: its planning shows in the second. Held to
+#: `HEAD_DECIDE_WORDS` words, `HEAD_DECIDE_CHARS` or the stream's end.
+_OBLIGATION_HEAD_RE = re.compile(r"^I (?:need to|should|have to|must)\b", re.IGNORECASE)
 
 _LISTENER = r"(?:the user|the person|ryan|he|she)"
 _SPEECH_VERB = (
@@ -122,6 +129,12 @@ _REASONING_HEAD = [
                r"\b(?:reply|response|answer)\b", re.IGNORECASE),
     re.compile(r"^(?:respond|reply)\s+(?:briefly|warmly|naturally|with)\b", re.IGNORECASE),
     re.compile(r"\bthe user\b", re.IGNORECASE),
+    #: BRIEF 670: a head that deliberates over its own tools ("I have a
+    #: forget_fact tool available, so I should use it"): a tool's identifier,
+    #: or the robot telling itself it has or should use a tool.
+    re.compile(r"\b[a-z]+_[a-z]+(?:_[a-z]+)*\b"),
+    re.compile(r"\b(?:I have an? [\w-]+ tool|tool available|I should use (?:it|the|that))\b",
+               re.IGNORECASE),
 ]
 
 
@@ -155,6 +168,9 @@ def _head_state(head: str) -> str:
     if s[-1].isalpha():
         return "hold"  # never decide on half a word ("the us" is not "the user")
     words = len(s.split())
+    if _OBLIGATION_HEAD_RE.match(s):
+        return ("decide" if words >= HEAD_DECIDE_WORDS or len(s) >= HEAD_DECIDE_CHARS
+                else "hold")
     if (_SENTENCE_END_RE.search(s) or words >= HEAD_DECIDE_WORDS
             or len(s) >= HEAD_DECIDE_CHARS
             or (words >= HEAD_CLAUSE_MIN_WORDS and _CLAUSE_MARK_RE.search(s))):
@@ -211,6 +227,14 @@ class ThinkFilter:
 
     def flush(self) -> str:
         return "".join(self.flush_pieces())
+
+    def new_pass(self) -> None:
+        """BRIEF 670: a pass the engine asked for itself opens a new head: it
+        is classified again, as a reply's first is. What was spoken and the
+        record stay; a partial tag or an open span of the last request ends
+        with it (a request's text does not continue into the next)."""
+        self._carry, self._head = "", []
+        self._head_done = self._in_span = self._to_end = False
 
     def restart(self) -> None:
         """A new attempt of the same run (398's retry): keep the record only."""

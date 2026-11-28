@@ -252,7 +252,8 @@ def test_the_derivation_is_one_query_for_the_whole_page(seeded):
         domain_views.run_derivations(seeded, runs)
     finally:
         seeded.query = real            # type: ignore[method-assign]
-    assert seen == ["turns"], f"one query, not one per run: {seen}"
+    #: BRIEF 670 (4): and one read of the two honesty events, for the page.
+    assert seen == ["turns", "ledger"], f"one query per table, not one per run: {seen}"
 
 
 # ------------------------------------------------- the routes
