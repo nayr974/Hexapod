@@ -77,7 +77,8 @@ def _day(at: float) -> str:
 
 
 def seed_rituals(store: Any, now: float) -> dict[str, Any]:
-    """The two seed rituals, and the morning greeting GIVEN twenty seconds ago:
+    """The seed rituals (678 added the morning briefing beside the two), and the
+    morning greeting GIVEN twenty seconds ago:
     claimed as `rituals.claim` stamps a beat (`pending`, `last_fired`), then
     honoured by the real `rituals.honor` with a spoken line."""
     from mind import rituals
@@ -465,7 +466,10 @@ def test_rituals_are_listed_with_when_each_was_last_given(store: Any) -> None:
     seeded = seed_rituals(store, now)
     got = _one(store, "rituals", now)
     assert store.get("state", rituals.STATE)["writer"] == rituals.WRITER
-    assert got["total"] == 2 and [i["text"] for i in got["items"]] == seeded["titles"]
+    #: `load` adds 678's morning briefing to a row seeded before it (ADDED_SEEDS),
+    #: so the page lists every seed, the two written above first.
+    assert got["total"] == len(rituals.SEEDS)
+    assert [i["text"] for i in got["items"]][:len(seeded["titles"])] == seeded["titles"]
     given = next(i for i in got["items"] if i["id"] == seeded["given"])
     assert given["says_field"] == faculty_views.RITUAL_SAYS[0]
     assert given["status"] == "confirmed" and given["live"] is True
@@ -476,7 +480,8 @@ def test_rituals_are_listed_with_when_each_was_last_given(store: Any) -> None:
     other = next(i for i in got["items"] if i["id"] != seeded["given"])
     assert other["last_honored_age_s"] is None and other["honored_days"] == 0
     summary = got["summary"]
-    assert summary["n"] == summary["live"] == 2 and summary["by_status"] == {"confirmed": 2}
+    n = len(rituals.SEEDS)
+    assert summary["n"] == summary["live"] == n and summary["by_status"] == {"confirmed": n}
     assert summary["last_honored_age_s"] == pytest.approx(20.0, abs=0.2)
     assert summary["pending"] == 0
     assert got["updated_age_s"] is not None and got["updated_age_s"] < 60.0

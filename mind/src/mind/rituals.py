@@ -36,6 +36,7 @@ copy the console reads.
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as _dt
 import logging
 from collections.abc import Mapping, Sequence
@@ -190,7 +191,29 @@ SEEDS: tuple[dict[str, Any], ...] = (
         "priority": 60,
         "origin": "seed",
     },
+    #: BRIEF 678: THE MORNING BRIEFING IS A WANT OF ITS OWN. Once each of his
+    #: days, when that day's briefing has arrived (`state.briefing.summary`,
+    #: the summarise job's row), one agenda item of origin `ritual` stands for
+    #: giving it to him; it rides his good morning, is offered in one line when
+    #: he is here and not talking to it, and is read when he asks. Its switch
+    #: is its own `status` (`briefing_switch`): `confirmed` is on, `off` is
+    #: off; a skipped day is that day's outcome.
+    {
+        "id": "morning-briefing",
+        "title": "Morning briefing",
+        "prompt": "His briefing for today has arrived and he has not had it yet. Offer it"
+                  " in one short line, asking if he wants it now. Do not read it yet.",
+        "trigger": {"kind": "briefing_arrived", "person": "ryan"},
+        "status": "confirmed",
+        "priority": 40,
+        "origin": "seed",
+    },
 )
+
+#: BRIEF 678: the seeds that arrived after the live row was written, which
+#: `load` adds to a row that lacks them (the September two are never re-added
+#: to a row that has dropped them).
+ADDED_SEEDS: tuple[str, ...] = ("morning-briefing",)
 
 #: The `state` row the spool guard reads. `docs/contracts/store.md`,
 #: `mind.proposal.<row>`: "at most three, and that is the rule rather than an
@@ -268,6 +291,19 @@ def load(store: StoreLike, *, date: str | None = None) -> dict[str, Any]:
         state.setdefault("seen", {})
         state.setdefault("log", [])
         state["version"] = STATE_VERSION
+        #: BRIEF 678: A SEED THE ROW DOES NOT HOLD IS ADDED, by id, once. The
+        #: live row was written with the two seeds of September; the third is
+        #: config arriving, not history. A seed he switched off is still in the
+        #: row (`status: off`) and is never re-added.
+        have = {str(r.get("id")) for r in state.get("rituals") or () if isinstance(r, Mapping)}
+        missing = [seed for seed in SEEDS if seed["id"] in ADDED_SEEDS and seed["id"] not in have]
+        if missing:
+            rows = list(state.get("rituals") or ())
+            for seed in missing:
+                added = new_ritual(**seed)
+                added["first_seen"] = added["created"] = added["confirmed_at"] = date
+                rows.append(added)
+            state["rituals"] = rows
         return state
     return empty_state(date=date)
 
@@ -518,7 +554,8 @@ def heartbeat(state: dict[str, Any], *, present: Sequence[str], now: float,
 def selectable(state: Mapping[str, Any], *, person: str, now: float, today: str,
                seen_before: Mapping[str, Any], cadence: Mapping[str, float | None],
                tz: str, absence: Mapping[str, float | None] | None = None,
-               ritual_id: str | None = None) -> list[dict[str, Any]]:
+               ritual_id: str | None = None,
+               briefing_due: bool = False) -> list[dict[str, Any]]:
     """s5's fire selection. "Candidates never fire" -- only `confirmed`.
 
     BRIEF 392: `absence` is each present person's gap before this visit, in
@@ -549,6 +586,12 @@ def selectable(state: Mapping[str, Any], *, person: str, now: float, today: str,
             if fired_pressure(row, now) > ritual_want(row):
                 continue
             out.append(row)
+        elif kind == KIND_BRIEFING:
+            #: BRIEF 678: due today (arrived, no outcome), under its own
+            #: firing's pressure as a daily beat is.
+            if not briefing_due or fired_pressure(row, now) > ritual_want(row):
+                continue
+            out.append(row)
         elif kind == "return_after_absence":
             #: BRIEF 487: NOT A REFUSAL (486 wrote KEPT; it guards no engine,
             #: boot or measurement): the 48 h is the beat's CONDITION, what a
@@ -573,6 +616,336 @@ def selectable(state: Mapping[str, Any], *, person: str, now: float, today: str,
     out.sort(key=lambda r: (-as_int(r.get("priority")), -as_float(r.get("warmth")),
                             as_float(r.get("last_honored"))))
     return out
+
+
+# ------------------------------------------------ the morning briefing (678)
+
+#: BRIEF 678: the ritual, its trigger kind, and the row its content is in.
+BRIEFING_ID = "morning-briefing"
+KIND_BRIEFING = "briefing_arrived"
+#: The summarise job's row (`brain.integrations.briefing.SUMMARY_KEY`), spelled
+#: here because `mind` does not import `brain`. The item carries it BY
+#: REFERENCE (`condition.ref`, with the summary's own `at`), never the text.
+BRIEFING_SUMMARY_STATE = "briefing.summary"
+#: The day's record on this faculty's row: `{day, summary_at, outcome, via,
+#: at, offered_at}`, and the last `BRIEFING_DAYS_KEPT` days' outcomes.
+BRIEFING_KEY = "briefing"
+BRIEFING_DAYS_KEY = "briefing_days"
+BRIEFING_DAYS_KEPT = 14
+#: How a day's briefing ended: `given` (read to him), `declined` (he said no
+#: to the offer, or rebuffed it), `skipped` (he said skip it today). A day
+#: that ended with none of these is `not_given` on the console.
+GIVEN = "given"
+DECLINED = "declined"
+SKIPPED = "skipped"
+NOT_GIVEN = "not_given"
+OUTCOMES: tuple[str, ...] = (GIVEN, DECLINED, SKIPPED)
+#: How it was given: riding his good morning, on his yes to the offer, or
+#: because he asked.
+VIA_GREETING = "greeting"
+VIA_BID = "bid"
+VIA_ASKED = "asked"
+#: Its switch: `confirmed` is on; `off` is his "stop the morning briefing".
+STATUS_OFF = "off"
+#: The raise's refusal when the day is already closed (given, declined,
+#: skipped) or nothing has arrived.
+COND_BRIEFING_CLOSED = "briefing_closed"
+#: How long after the spoken offer his next turn is his answer to it
+#: (`last_bid`'s own window, 600 s).
+OFFER_ANSWER_S = 600.0
+
+#: His "no" to the offer, as all he said (less filler); a rebuff is
+#: `cooling.declined`'s. A deferral ("later") is a no for the day: asked
+#: again he still gets it read.
+NO_WHOLE: tuple[str, ...] = (
+    "no", "nope", "nah", "no thanks", "no thank you", "not now", "not today",
+    "not right now", "maybe later", "later", "skip it", "skip", "pass", "i'm good",
+    "im good", "i am good", "no i'm good", "no im good", "not really", "no need",
+    "don't bother", "do not bother", "no not now", "no not today",
+)
+NO_OPENERS: tuple[str, ...] = ("no ", "nope ", "nah ", "not now", "not today", "skip it")
+
+
+def briefing_refused(text: Any) -> bool:
+    """BRIEF 678 (3): is his answer to the offer a no or a rebuff? Pure."""
+    from . import cooling
+
+    if cooling.declined(text):
+        return True
+    words = cooling._plain(text).split()
+    while words and words[0] in cooling._FILLER:
+        words.pop(0)
+    while words and words[-1] in cooling._FILLER:
+        words.pop()
+    said = " ".join(words)
+    if not said:
+        return False
+    if said in NO_WHOLE:
+        return True
+    return any(said.startswith(op) for op in NO_OPENERS) and "yes" not in words
+
+
+def _summary(store: StoreLike) -> dict[str, Any]:
+    """The summary row's payload (a brain row: no `mind.` prefix), or {}."""
+    got = store.get("state", BRIEFING_SUMMARY_STATE)
+    row = got.get("json") if isinstance(got, Mapping) else None
+    return dict(row) if isinstance(row, Mapping) else {}
+
+
+def _iso_epoch(text: Any) -> float | None:
+    try:
+        stamp = _dt.datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return stamp.timestamp()
+
+
+def briefing_arrival(store: StoreLike, *, now: float,
+                     tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """Has TODAY's briefing arrived? `{arrived, at, at_epoch, stories}`. Never
+    raises. Arrived is a summary with stories, not `no_news`, for his local
+    day (its `for_date`, else the local date of its `at`)."""
+    out: dict[str, Any] = {"arrived": False, "at": "", "at_epoch": None, "stories": 0}
+    try:
+        row = _summary(store)
+        stories = [x for x in (row.get("stories") or ()) if str(x).strip()]
+        at = str(row.get("at") or "")
+        epoch = _iso_epoch(at)
+        today = local_date(now, tz)
+        day = str(row.get("for_date") or "") or (local_date(epoch, tz) if epoch else "")
+        out.update(at=at, at_epoch=epoch, stories=len(stories))
+        out["arrived"] = (bool(stories) and not row.get("no_news") and day == today
+                          and (epoch is None or epoch <= now))
+    except Exception:  # noqa: BLE001 - an unread summary is no briefing
+        log.warning("rituals: the briefing summary could not be read", exc_info=True)
+    return out
+
+
+def _day_record(state: Mapping[str, Any], today: str) -> dict[str, Any]:
+    rec = state.get(BRIEFING_KEY)
+    if isinstance(rec, Mapping) and rec.get("day") == today:
+        return dict(rec)
+    return {"day": today}
+
+
+def briefing_status(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
+                    state: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """BRIEF 678: the ritual, today's item and how it ended -- ONE reader for
+    the agenda offer, the raise's condition, the Self block line, the tool and
+    the console. `due` is: switched on, arrived today, no outcome yet."""
+    state = load(store) if state is None else state
+    today = local_date(now, tz)
+    row = find(state, BRIEFING_ID) or {}
+    rec = _day_record(state, today)
+    arrival = briefing_arrival(store, now=now, tz=tz)
+    status = str(row.get("status") or "")
+    outcome = str(rec.get("outcome") or "")
+    days = [dict(d) for d in state.get(BRIEFING_DAYS_KEY) or () if isinstance(d, Mapping)]
+    return {
+        "ritual": BRIEFING_ID, "status": status or None,
+        "on": status == "confirmed",
+        "day": today, "arrived": arrival["arrived"], "summary_at": arrival["at"],
+        "stories": arrival["stories"],
+        "outcome": outcome or None, "via": rec.get("via"), "at": rec.get("at"),
+        "offered_at": rec.get("offered_at"),
+        "due": status == "confirmed" and arrival["arrived"] and not outcome,
+        "days": days[-BRIEFING_DAYS_KEPT:],
+    }
+
+
+@row_writer
+def _mark_briefing(store: StoreLike, outcome: str, *, now: float, via: str = "",
+                   tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
+    today = local_date(now, tz)
+    state = load(store, date=today)
+    rec = _day_record(state, today)
+    if rec.get("outcome"):
+        return None
+    arrival = briefing_arrival(store, now=now, tz=tz)
+    rec.update(outcome=outcome, at=round(float(now), 3), via=via or None,
+               summary_at=arrival["at"] or None)
+    state[BRIEFING_KEY] = rec
+    days = [dict(d) for d in state.get(BRIEFING_DAYS_KEY) or ()
+            if isinstance(d, Mapping) and d.get("day") != today]
+    days.append({"day": today, "outcome": outcome, "via": via or None,
+                 "at": round(float(now), 3)})
+    state[BRIEFING_DAYS_KEY] = days[-BRIEFING_DAYS_KEPT:]
+    log_event(state, "briefing_" + outcome, id=BRIEFING_ID, via=via or None, at=now)
+    save(store, state)
+    return rec
+
+
+def _drop_briefing_items(store: StoreLike, *, now: float) -> int:
+    """The day's item leaves the agenda with the day's outcome (315's rule: a
+    faculty whose want is met takes its item off; nothing else would)."""
+    try:
+        state = agenda.load(store, now=now)
+        gone = [str(r.get("id")) for r in state.get("items") or ()
+                if isinstance(r, Mapping) and r.get("ritual_id") == BRIEFING_ID]
+        for ident in gone:
+            agenda.drop(state, ident)
+        if gone:
+            agenda.save(store, state)
+        return len(gone)
+    except Exception:  # noqa: BLE001 - the item ages out with the day regardless
+        log.warning("rituals: the briefing's item could not be dropped", exc_info=True)
+        return 0
+
+
+def briefing_mark(store: StoreLike, outcome: str, *, now: float, via: str = "",
+                  tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
+    """BRIEF 678: today's briefing ended -- `given` (with `via`), `declined` or
+    `skipped`. The first outcome of a day stands; None when the day already
+    had one. Its item leaves the agenda; one `rituals` ledger row."""
+    if outcome not in OUTCOMES:
+        raise ValueError(f"a briefing day ends {OUTCOMES}, not {outcome!r}")
+    rec = _mark_briefing(store, outcome, now=now, via=via, tz=tz)
+    if rec is None:
+        return None
+    _drop_briefing_items(store, now=now)
+    append_ledger(store, LEDGER_SOURCE, {"event": "briefing_" + outcome, "id": BRIEFING_ID,
+                                         "day": rec["day"], "via": via or None,
+                                         "summary_at": rec.get("summary_at"), "at": now},
+                  writer=WRITER)
+    return rec
+
+
+@row_writer
+def briefing_offered(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> None:
+    """The offer was spoken: his next turn inside `OFFER_ANSWER_S` answers it."""
+    today = local_date(now, tz)
+    state = load(store, date=today)
+    rec = _day_record(state, today)
+    rec["offered_at"] = round(float(now), 3)
+    state[BRIEFING_KEY] = rec
+    save(store, state)
+
+
+def offer_open(status: Mapping[str, Any], *, now: float) -> bool:
+    """Is the spoken offer still waiting on his answer? Pure."""
+    at = as_float(status.get("offered_at"))
+    return bool(status.get("due") and at and 0.0 <= now - at <= OFFER_ANSWER_S)
+
+
+def answer_offer(store: StoreLike, text: Any, *, at: float,
+                 tz: str = DEFAULT_TZ) -> str:
+    """BRIEF 678 (3): his turn after the spoken offer. A no or a rebuff
+    declines the day; anything else leaves it to the reply, which reads it
+    (`briefing_read` marks it given). Returns the outcome written, or ""."""
+    status = briefing_status(store, now=at, tz=tz)
+    if not offer_open(status, now=at) or not briefing_refused(text):
+        return ""
+    return DECLINED if briefing_mark(store, DECLINED, now=at, via=VIA_BID, tz=tz) else ""
+
+
+def briefing_given(store: StoreLike, *, now: float, first_today: bool,
+                   tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
+    """BRIEF 678 (2)-(4): it was read to him on a turn of his. `via` is the
+    offer when one was waiting on his answer, his good morning when this was
+    his first exchange of the day, else his asking. None when nothing was due."""
+    status = briefing_status(store, now=now, tz=tz)
+    if not status["arrived"] or status["outcome"]:
+        return None
+    via = (VIA_BID if offer_open(status, now=now)
+           else VIA_GREETING if first_today else VIA_ASKED)
+    return briefing_mark(store, GIVEN, now=now, via=via, tz=tz)
+
+
+#: (5): the three ways he changes it, and what each says back.
+SWITCH_ON = "on"
+SWITCH_OFF = "off"
+SWITCH_SKIP = "skip"
+SWITCHES: tuple[str, ...] = (SWITCH_ON, SWITCH_OFF, SWITCH_SKIP)
+SWITCH_SAID = {
+    SWITCH_ON: "The morning briefing is on: you'll get it every morning once it arrives.",
+    SWITCH_OFF: "The morning briefing is off. Ask for the news any time.",
+    SWITCH_SKIP: "No briefing today; it's back tomorrow.",
+}
+#: The words that make a task ask the morning briefing (`is_briefing_task`).
+BRIEFING_WORDS = ("briefing", "morning news")
+
+
+def is_briefing_task(*texts: Any) -> bool:
+    """Is a task ask about the morning briefing (`briefing` in his words)?"""
+    words = " ".join(slug(t) for t in texts if isinstance(t, str) and t)
+    return any(f" {slug(w)} " in f" {words} " for w in BRIEFING_WORDS)
+
+
+@row_writer
+def _switch(store: StoreLike, to: str, *, now: float, tz: str) -> str:
+    today = local_date(now, tz)
+    state = load(store, date=today)
+    row = find(state, BRIEFING_ID)
+    if row is None:
+        return ""
+    before = str(row.get("status") or "")
+    row["status"] = "confirmed" if to == SWITCH_ON else STATUS_OFF
+    if to == SWITCH_ON and before != "confirmed":
+        row["confirmed_at"] = today
+        row["skip_recent"] = 0
+    log_event(state, "switched_" + to, id=BRIEFING_ID, was=before, at=now)
+    save(store, state)
+    return before
+
+
+def briefing_switch(store: StoreLike, to: str, *, now: float,
+                    tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """BRIEF 678 (5): his "give me the briefing every morning" (`on`), "stop
+    the morning briefing" (`off`), "skip the briefing today" (`skip`: today's
+    outcome, the ritual stays on). `{ok, to, was, said}`."""
+    if to not in SWITCHES:
+        return {"ok": False, "error": f"the briefing switch is one of {SWITCHES}"}
+    if to == SWITCH_SKIP:
+        rec = briefing_mark(store, SKIPPED, now=now, tz=tz)
+        status = briefing_status(store, now=now, tz=tz)
+        said = SWITCH_SAID[SWITCH_SKIP] if rec is not None else (
+            "Today's briefing is already " + str(status["outcome"]) + ".")
+        return {"ok": True, "to": to, "was": status["status"], "said": said,
+                "outcome": status["outcome"]}
+    was = _switch(store, to, now=now, tz=tz)
+    if to == SWITCH_OFF:
+        _drop_briefing_items(store, now=now)
+    append_ledger(store, LEDGER_SOURCE, {"event": "switched_" + to, "id": BRIEFING_ID,
+                                         "was": was or None, "at": now}, writer=WRITER)
+    return {"ok": True, "to": to, "was": was or None, "said": SWITCH_SAID[to]}
+
+
+def _end_of_day(now: float, tz: str) -> float:
+    local = local_dt(now, tz)
+    nxt = (local + _dt.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return nxt.timestamp()
+
+
+def _briefing_item(store: StoreLike, row: Mapping[str, Any], state: Mapping[str, Any], *,
+                   now: float, tz: str) -> agenda.Item | None:
+    """The day's one item, or None when nothing is due. It ENDS WITH THE DAY:
+    its shelf runs from the item's own first `created_ts` (the upsert keeps
+    that stamp) to local midnight, so `sweep` drops it then."""
+    status = briefing_status(store, now=now, tz=tz, state=state)
+    if not status["due"]:
+        return None
+    #: The beat's own firing is the damper (486's pressure), as at the claim:
+    #: an offer spoken at 08:00 is not offered again before it has eased.
+    if fired_pressure(row, now) > ritual_want(row):
+        return None
+    person = str((row.get("trigger") or {}).get("person") or "any")
+    target, why_no_target = people.roster_key_for(store, person, state=state)
+    condition = {**condition_for(row), "day": status["day"],
+                 "ref": "state." + BRIEFING_SUMMARY_STATE, "summary_at": status["summary_at"]}
+    meta: dict[str, Any] = {"ritual_id": BRIEFING_ID, "person_slug": person,
+                            "trigger_kind": KIND_BRIEFING, "condition": condition}
+    if why_no_target:
+        meta["target_unresolved"] = why_no_target
+    item = agenda.Item(
+        subject=str(row.get("id")), origin="ritual", target=target,
+        best_moment=agenda.MOMENT_ANY, why="ritual",
+        ritual_id=BRIEFING_ID, condition=condition, meta=meta)
+    created = now
+    held = read_state(store, agenda.STATE) or {}
+    for listed in held.get("items") or ():
+        if isinstance(listed, Mapping) and listed.get("id") == item.ident():
+            created = as_float(listed.get("created_ts"), now) or now
+    return dataclasses.replace(item, shelf_life_s=max(60.0, _end_of_day(now, tz) - created))
 
 
 def agenda_items(store: StoreLike, *, now: float,
@@ -602,6 +975,12 @@ def agenda_items(store: StoreLike, *, now: float,
             continue
         trigger = row.get("trigger") or {}
         kind = str(trigger.get("kind") or "")
+        if kind == KIND_BRIEFING:
+            #: BRIEF 678: once a day, only when that day's briefing arrived.
+            item = _briefing_item(store, row, state, now=now, tz=tz)
+            if item is not None:
+                out.append(item)
+            continue
         if kind not in ("first_presence_in_window", "return_after_absence"):
             #: A kind this faculty does not fire on is not an item. A new kind
             #: arrives as a visible gap here rather than as an item at the wrong
@@ -690,6 +1069,12 @@ def claim(store: StoreLike, *, now: float, present: Sequence[str] = (),
         threshold = max(48.0, ABSENCE_CADENCE_FRACTION * float(cad) * 24.0) if cad else 48.0
         if gap_h >= threshold:
             accrue(state, person=person, kind="return_after_absence", today=today, now=now)
+    #: BRIEF 678: a day the briefing was due while he was here is its occasion.
+    due_now = briefing_status(store, now=now, tz=tz, state=state)["due"]
+    if due_now:
+        for name in present:
+            if slug(name):
+                accrue(state, person=slug(name), kind=KIND_BRIEFING, today=today, now=now)
     lifecycle(state, today=today, cadence=cadence, confirm=True)
 
     #: BRIEF 392: the absence a return is measured by, from `person.enter`.
@@ -709,7 +1094,8 @@ def claim(store: StoreLike, *, now: float, present: Sequence[str] = (),
             person = slug(name)
             rows = selectable(state, person=person, now=now, today=today,
                               seen_before=seen_before, cadence=cadence, tz=tz,
-                              absence=absence, ritual_id=ritual_id)
+                              absence=absence, ritual_id=ritual_id,
+                              briefing_due=due_now)
             #: BRIEF 486: the spacing is pressure against each beat's want.
             wanted = [r for r in rows if spaced <= ritual_want(r)]
             if rows and not wanted:
@@ -831,6 +1217,12 @@ def check_condition(store: StoreLike, ritual_id: str, *, present: Sequence[str],
         trigger = row.get("trigger") or {}
         kind = str(trigger.get("kind") or "")
         out["kind"] = kind
+        if kind == KIND_BRIEFING:
+            #: BRIEF 678: given, declined or skipped since the item was made
+            #: (or nothing arrived): the raise is refused and the item goes.
+            if not briefing_status(store, now=now, tz=tz, state=state)["due"]:
+                out.update(holds=False, reason=COND_BRIEFING_CLOSED)
+            return out
         if kind != "return_after_absence":
             return out
         want = str(trigger.get("person") or "any")
@@ -901,6 +1293,13 @@ def cause_line(store: StoreLike, row: Mapping[str, Any], *, person: str,
             return text + "."
         if kind == "first_presence_in_window":
             return f"{who} is here, and you have not greeted {who} yet today."
+        if kind == KIND_BRIEFING:
+            arrival = briefing_arrival(store, now=now, tz=tz)
+            epoch = arrival.get("at_epoch")
+            when = f" at {local_dt(epoch, tz).strftime('%H:%M')}" if epoch else ""
+            return (f"{who}'s briefing for today arrived{when} and you have not given it"
+                    f" to {who} yet. Offer it in one short line, asking if {who} wants it"
+                    " now; do not read it yet.")
     except Exception:  # noqa: BLE001
         log.warning("rituals: the cause line could not be written", exc_info=True)
     return ""

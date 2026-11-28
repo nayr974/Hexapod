@@ -617,7 +617,8 @@ PROMISES: dict[str, Promise] = {
                "`intentions.add`, with its own `add` and `schedule` ledger rows.",
         state=("mind.intentions",),
         own_ledger=True,
-        extra={"do": "tell him the morning briefing", "repeat": "daily",
+        #: BRIEF 678: not the briefing, which is a ritual's switch now.
+        extra={"do": "tell him the weather", "repeat": "daily",
                "time": "morning"},
     ),
     "web_fetch": Promise(

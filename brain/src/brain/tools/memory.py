@@ -110,6 +110,7 @@ from mind.people import fact_key as people_fact_key
 from mind.residents import KIND_FIELD, KIND_QUESTION
 
 from mind import intentions as mind_intentions
+from mind import rituals as mind_rituals
 
 from .config import ToolsConfig
 from .registry import INNER_LIFE_SOURCE, Tool, unknown_arguments
@@ -1732,9 +1733,12 @@ INTEND_PARAMETERS: Mapping[str, Any] = {
 #: model's tool list grows by one.
 TASK_DESCRIPTION = (
     "Schedule, change, remove or list a task with a time: a reminder or a "
-    "recurring thing to do, at his request ('give me the briefing every "
-    "morning', 'remind me Thursday at three to call the vet', 'make it eight', "
-    "'stop the morning briefing') or for yourself. At its time it becomes "
+    "recurring thing to do, at his request ('remind me Thursday at three to "
+    "call the vet', 'make it eight') or for yourself. The morning briefing is "
+    "a ritual of yours, switched here too: 'give me the briefing every morning' "
+    "is `schedule`, 'stop the morning briefing' is `remove`, 'skip the briefing "
+    "today' is `change` with `later`, each with `do` naming the briefing. At "
+    "its time a task becomes "
     "due -- you do NOT speak then: a task owed to him (say, tell, ask, play) "
     "waits until he is here and attending; one of your own hand (search, look) "
     "is done when due. Pass his words for times and days ('morning', 'eight', "
@@ -2415,6 +2419,14 @@ def build(config: ToolsConfig) -> list[Tool]:
         kind = arguments.get("kind", mind_intentions.KIND_TASK)
         if kind not in mind_intentions.KINDS:
             return {"ok": False, "error": "`kind` is task or timer"}
+        #: BRIEF 678 (5): THE MORNING BRIEFING IS A RITUAL, NOT A TASK. "give
+        #: me the briefing every morning", "stop the morning briefing" and
+        #: "skip the briefing today" switch the `morning-briefing` ritual
+        #: (`mind.rituals.briefing_switch`); a task row beside it would give
+        #: him the briefing twice.
+        if kind == mind_intentions.KIND_TASK and action in ("schedule", "change", "remove") \
+                and mind_rituals.is_briefing_task(arguments.get("do"), arguments.get("what")):
+            return await asyncio.to_thread(_briefing_switch, store, action, arguments, now)
         #: BRIEF 535: the timer's own fields, refused here when malformed.
         minutes = arguments.get("in_minutes")
         if minutes is not None and (isinstance(minutes, bool)
@@ -2476,6 +2488,28 @@ def build(config: ToolsConfig) -> list[Tool]:
         if "is the default.)" in said:
             out["default"] = said.rsplit("(", 1)[-1].rstrip(".)")
         return out
+
+    def _briefing_switch(store: Any, action: str, arguments: Mapping[str, Any],
+                         now: float) -> dict[str, Any]:
+        words = " ".join(str(arguments.get(k) or "") for k in ("do", "what")).lower()
+        today = any(w in words for w in ("today", "this morning", "skip"))
+        if action == "schedule":
+            to = mind_rituals.SWITCH_ON
+        elif (action == "change" and arguments.get("later")) or today:
+            to = mind_rituals.SWITCH_SKIP
+        elif action == "remove":
+            to = mind_rituals.SWITCH_OFF
+        else:
+            return {"ok": False, "error": "the morning briefing has no time to change: it "
+                    "comes when it arrives, with his good morning. It can be switched on, "
+                    "off, or skipped today."}
+        out = mind_rituals.briefing_switch(store, to, now=now)
+        if not out.get("ok"):
+            return {"ok": False, "error": str(out.get("error") or "not switched")}
+        return {"ok": True, "id": mind_rituals.BRIEFING_ID, "kind": "ritual",
+                "status": ("skipped today" if to == mind_rituals.SWITCH_SKIP
+                           else "on" if to == mind_rituals.SWITCH_ON else "off"),
+                "said": out["said"]}
 
     async def note_curiosity(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
         if ctx.store is None:

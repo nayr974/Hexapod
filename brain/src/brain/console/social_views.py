@@ -456,6 +456,9 @@ def agenda(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAULT,
     counts = _counts(store, AGENDA_COUNTED, days, now)
     return {
         "ts": _stamp(now),
+        #: BRIEF 678 (6): the morning briefing -- the ritual, today's item and
+        #: how it ended.
+        "briefing": briefing(store, items=items, now=now, absent=absent),
         "row_age_s": _age((row or {}).get("updated_at") or (row or {}).get("ts"), now),
         "summary": {
             "n": None if "items" in absent else len(items),
@@ -483,6 +486,38 @@ def agenda(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAULT,
                  "an obligation first at equal value",
         "absent": absent,
     }
+
+
+def briefing(store: Any, *, items: list[dict[str, Any]], now: float,
+             absent: dict[str, str]) -> dict[str, Any] | None:
+    """BRIEF 678 (6): the `morning-briefing` ritual (its status, on or off),
+    today's item as the agenda holds it (or None), and how each recent day
+    ended (`given` with how, `declined`, `skipped`, or `not_given`). READ-ONLY:
+    `rituals.briefing_status` reads two state rows and writes nothing."""
+    from mind import rituals
+
+    try:
+        status = rituals.briefing_status(store, now=now)
+    except Exception:  # noqa: BLE001 - an unread ritual is said, not hidden
+        log.warning("console: the morning briefing could not be read", exc_info=True)
+        absent["briefing"] = "the morning briefing's ritual could not be read"
+        return None
+    item = next((i for i in items if str(i.get("id") or "").endswith(
+        ":" + rituals.BRIEFING_ID.replace("-", " "))), None)
+    days = [dict(d) for d in status.get("days") or ()]
+    if status["day"] not in {d.get("day") for d in days}:
+        days.append({"day": status["day"], "outcome": None})
+    for d in days:
+        if not d.get("outcome") and d.get("day") != status["day"]:
+            d["outcome"] = rituals.NOT_GIVEN
+    days.sort(key=lambda d: str(d.get("day") or ""), reverse=True)
+    today = ("off" if not status["on"] else status["outcome"] or (
+        "due" if status["due"] else "not arrived"))
+    return {**{k: status[k] for k in ("ritual", "status", "on", "day", "arrived",
+                                      "summary_at", "stories", "outcome", "via", "due")},
+            "offered_age_s": _age(_num(status.get("offered_at")), now),
+            "ended_age_s": _age(_num(status.get("at")), now),
+            "today": today, "item": item, "days": days[:rituals.BRIEFING_DAYS_KEPT]}
 
 
 # ---- Think: speaking up ------------------------------------------------------

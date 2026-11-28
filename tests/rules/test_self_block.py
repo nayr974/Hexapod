@@ -219,7 +219,7 @@ def test_the_order_is_section_sixes_order():
     #: BRIEF 456: `Overnight:`, after the Seen line and above the briefing; it
     #: renders nothing here (no `mind.correspond` row).
     assert [spec.section for spec in LINES] == [
-        "§6 line 1", "§6 line 2", "task 355", "brief 370",
+        "§6 line 1", "§6 line 2", "task 355", "brief 678", "brief 370",
         *(f"§6 line {n}" for n in (3, 4, 5, 7, 8, 11)),
         #: BRIEF 450: the `Interests:` line, after the goal line; it renders
         #: nothing here (no `mind.interests` row).

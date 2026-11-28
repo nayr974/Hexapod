@@ -5108,6 +5108,27 @@ const RAISE_WORDS = { "agenda.raised": "raised it", "agenda.declined": "wanted t
   "agenda.answered": "he replied inside the window", "agenda.cooled": "no reply: it cooled" };
 const standingBadge = it => badge(it.standing + (it.held_by && it.standing === "held" ? ": " + it.held_by : ""),
   it.standing === "waiting" ? "ok" : it.standing === "held" ? "warn" : "");
+//: BRIEF 678 (6): the morning briefing -- the ritual, today's item, how each day ended.
+const BRIEFING_WORDS = { "given": "given", "declined": "he said no", "skipped": "he skipped it",
+  "not_given": "not given", "due": "due: not given yet", "not arrived": "not arrived yet", "off": "switched off" };
+const BRIEFING_VIA = { "greeting": "with his good morning", "bid": "on his yes to the offer",
+  "asked": "when he asked" };
+function briefingPanel(b) {
+  if (!b) return null;
+  const word = o => BRIEFING_WORDS[o] || num(o);
+  return el("div", null,
+    el("h3", null, "the morning briefing"),
+    el("div", { class: "row" },
+      badge("ritual " + (b.on ? "on" : "off"), b.on ? "ok" : "warn"),
+      badge("today: " + word(b.today) + (b.via ? " " + (BRIEFING_VIA[b.via] || b.via) : ""),
+        b.today === "given" ? "ok" : b.today === "due" ? "warn" : ""),
+      b.item ? badge("on the agenda: " + b.item.standing + (b.item.held_by ? " (" + b.item.held_by + ")" : "")) : null,
+      isNum(b.offered_age_s) ? badge("offered " + agoS(b.offered_age_s)) : null),
+    table(["day", "how it ended"], b.days || [], (x, c) =>
+      c === "day" ? el("td", { class: "dim" }, x.day)
+        : el("td", null, x.outcome ? word(x.outcome) + (x.via ? " " + (BRIEFING_VIA[x.via] || x.via) : "")
+          : word(b.today))));
+}
 function agendaBody(d) {
   const v = viewOf(d);
   if (!v) return el("div", null, agendaOff(d) ? offLine(AGENDA_SWITCH) : null, unserved(d));
@@ -5129,6 +5150,7 @@ function agendaBody(d) {
       tile("strongest want", isNum(s.strongest_want) ? s.strongest_want.toFixed(1) : "—"),
       tile("raised today", num(s.raised_today)), tile("taken up today", num(s.taken_up_today)),
       tile("asked what it wants, today", num(s.asked_today))),
+    briefingPanel(v.briefing),
     el("h3", null, "what it means to bring up, in the order it would (" + items.length + ")"),
     table(["want", "what", "from", "for", "when", "keeps", "now"], items, (it, c) =>
       c === "want" ? el("td", { style: "min-width:8rem", title: "value " + it.value + " × cooling " + it.cooling

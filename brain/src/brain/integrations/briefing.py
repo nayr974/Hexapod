@@ -36,6 +36,7 @@ job fills `state.briefing`, and the tool arrives with the summarize job.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import html
 import logging
@@ -1434,6 +1435,59 @@ def summary_state(store: Any, *, now: Any = None) -> dict[str, Any]:
     }
 
 
+def first_exchange_today(store: Any, *, session_id: str, run_id: str, now: float,
+                         tz: str | None = None) -> bool:
+    """BRIEF 678 (2): is the turn of `run_id` his FIRST of the local day on
+    this session -- no earlier `voice`/`web` turn of his today? Never raises
+    (an unread history reads as not first: the day is then `asked`)."""
+    import datetime as _dt
+    from zoneinfo import ZoneInfo
+
+    try:
+        from mind.common import DEFAULT_TZ
+
+        zone = ZoneInfo(tz or DEFAULT_TZ)
+        today = _dt.datetime.fromtimestamp(now, zone).date()
+        rows = store.query("turns", where={"session_id": str(session_id),
+                                           "role": rk.TURN_ROLE_HIS},
+                           order="id desc", limit=60)
+    except Exception:  # noqa: BLE001
+        log.warning("briefing: his turns today could not be read", exc_info=True)
+        return False
+    for row in rows or ():
+        if str(row.get("source") or "") not in ("voice", "web"):
+            continue
+        if run_id and str(row.get("run_id") or "") == str(run_id):
+            continue
+        try:
+            when = _dt.datetime.fromisoformat(str(row.get("ts")).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if when.timestamp() < now and when.astimezone(zone).date() == today:
+            return False
+    return True
+
+
+def _epoch_now(clock: Any) -> float:
+    """The tool's wall clock (`clock`, a datetime callable) as epoch seconds."""
+    import datetime as _dt
+
+    when = clock() if callable(clock) else _dt.datetime.now(_dt.UTC)
+    return float(when.timestamp())
+
+
+def _mark_given(store: Any, ctx: Any, now: float) -> None:
+    """The tool's half of 678: today's briefing was read on his turn. Never raises."""
+    try:
+        from mind import rituals
+
+        first = first_exchange_today(store, session_id=str(getattr(ctx, "session_id", "")),
+                                     run_id=str(getattr(ctx, "run_id", "")), now=now)
+        rituals.briefing_given(store, now=now, first_today=first)
+    except Exception:  # noqa: BLE001 - a lost mark never costs the read
+        log.warning("briefing: the morning briefing was not marked given", exc_info=True)
+
+
 def build_tools(store: Any, *, clock: Any = None) -> list:
     """The `briefing` family: one read-only tool over the summary row."""
     from ..tools.registry import Tool
@@ -1450,6 +1504,11 @@ def build_tools(store: Any, *, clock: Any = None) -> list:
             answer["calendar_stale"] = not cal["fresh"]
             age = cal.get("age_s")
             answer["calendar_age_hours"] = None if age is None else round(age / 3600.0, 1)
+        #: BRIEF 678: READ TO HIM IS GIVEN. On a turn of his, today's briefing
+        #: read out closes the morning-briefing ritual's day (`given`, riding
+        #: his good morning, his yes to the offer, or his asking).
+        if answer.get("ok") and getattr(ctx, "turn_source", None) in ("voice", "web"):
+            await asyncio.to_thread(_mark_given, target, ctx, _epoch_now(clock))
         return answer
 
     async def _answer(target: Any) -> dict[str, Any]:
