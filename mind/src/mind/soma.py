@@ -70,6 +70,7 @@ from .vitals import (
     VITALS,
     MindProbe,
     Reading,
+    combine_disks,
     perception_heartbeat,
     read_disk,
     read_head_follow,
@@ -195,7 +196,9 @@ BEAT_TEMPLATES: dict[str, dict[str, str]] = {
         "spanning": "I have room to think again.",
     },
     "disk": {
-        "degraded": "I'm nearly out of room to keep things — {dur} now.",
+        #: BRIEF 661b: `{reason}` names WHICH box is full (`vitals.read_disk`,
+        #: `vitals.read_voice_disk`); a bare bad reading reads as before.
+        "degraded": "{reason} — {dur} now.",
         "recovered": "I have somewhere to put things again, after {dur}.",
         "spanning": "I have somewhere to put things again.",
     },
@@ -225,13 +228,18 @@ BEAT_TEMPLATES: dict[str, dict[str, str]] = {
 }
 
 
+#: BRIEF 661b: what a reading with no reason of its own says, per vital.
+DEFAULT_REASON: dict[str, str] = {"disk": "I'm nearly out of room to keep things"}
+
+
 def beat_text(vital: str, kind: str, *, duration: float | None, reason: str = "") -> str:
     """Rule 93: the sentence for this vital and kind, durationless when spanning."""
     templates = BEAT_TEMPLATES.get(vital, BEAT_TEMPLATES["mind"])
     if kind == "recovered" and duration is None:
         return templates["spanning"]
     template = templates[kind]
-    return template.format(dur=coarse(duration or 0.0), reason=reason or "unreachable")
+    return template.format(dur=coarse(duration or 0.0),
+                           reason=reason or DEFAULT_REASON.get(vital, "unreachable"))
 
 
 # ------------------------------------------------------------------- intent
@@ -506,8 +514,14 @@ def read_inputs(
     admit_beats: bool = False,
     hold: bool = False,
     body: Mapping[str, Any] | None = None,
+    voice_disk: Reading | None = None,
 ) -> tuple[SomaInputs, Intent, float | None]:
-    """Run the nine readers once. Returns the inputs, the intent and the dark clock."""
+    """Run the nine readers once. Returns the inputs, the intent and the dark clock.
+
+    BRIEF 661b: `voice_disk` is the speech box's root as the brain read it
+    (`vitals.read_voice_disk`); given, the disk vital is both roots
+    (`vitals.combine_disks`); None (no voice box wired) is the brain's alone.
+    """
     state = state or {}
     room = read_room(store)
     intent = effective_intent(read_state(store, INTENT_STATE), state.get("intent_seen"), now)
@@ -530,7 +544,8 @@ def read_inputs(
         "room-sense": read_room_sense(room, perception_heartbeat(store, now), now),
         "mind": (probe or _default_probe)(),
         "memory-pressure": read_memory(),
-        "disk": read_disk(),
+        "disk": (read_disk() if voice_disk is None
+                 else combine_disks(read_disk(), voice_disk)),
         #: BRIEF 656: the body's status frame as the brain holds it.
         "motion": read_motion(body, now),
         #: BRIEF 655: the same frame's motor flags and frozen-head watch.
@@ -565,6 +580,7 @@ def tick(
     hold: bool = False,
     body: Mapping[str, Any] | None = None,
     probe: Callable[[], Reading] | None = None,
+    voice_disk: Reading | None = None,
 ) -> dict[str, Any]:
     """One soma tick. Cadence: every 10 min (`jobs.yaml:41`, doc preamble).
 
@@ -582,7 +598,7 @@ def tick(
     if inputs is None:
         inputs, intent, dark_since = read_inputs(
             store, now, state=state, tz=tz, admit_beats=admit_beats, hold=hold,
-            body=body, probe=probe,
+            body=body, probe=probe, voice_disk=voice_disk,
         )
     if intent is None:
         intent = effective_intent(read_state(store, INTENT_STATE), state.get("intent_seen"), now)

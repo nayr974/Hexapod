@@ -4514,8 +4514,12 @@ def test_EVERY_PYTEST_CALL_IN_THE_MAKEFILE_STATES_ITS_OWN_VERBOSITY():
              if "--tb=line" in ln
              and not ln.lstrip().startswith("#")
              and "echo" not in ln]
-    assert len(clock) == 1, clock
-    assert " -q -q " in clock[0], clock[0]
+    #: 661b added the edge arm (`test-clock-edge`): two clock invocations,
+    #: the offsets' and the 04:00 edge's, and each pins the same flags.
+    assert len(clock) == 2, clock
+    assert any("$(CLOCK_LOG).edge.log" in ln for ln in clock), clock
+    for ln in clock:
+        assert " -q -q " in ln, ln
 
 
 def test_THE_TWO_QUIET_FORMS_DIFFER_ON_THIS_TREE(tmp_path):

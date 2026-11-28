@@ -3448,6 +3448,10 @@ def land(work: pathlib.Path, tmp_path: pathlib.Path, mode: str,
     env["PUSH_RECEIPT_MODE"] = str(classifier(tmp_path, mode))
     env["PATH"] = str(bindir) + ":" + env.get("PATH", "")
     env["PYTHONPATH"] = ""
+    #: 661b (E): PINNED to an archive that is not there, so an arm's call list
+    #: does not depend on whether THIS box holds the replay recordings (gx10-1
+    #: does); the arms about that pass their own.
+    env["LAND_REPLAY_ARCHIVE"] = str(tmp_path / "no-replay-archive")
     env.update(env_extra)
     got = subprocess.run(["bash", str(SCRIPT), "--land", *extra],
                          capture_output=True, text=True, cwd=work, env=env)
@@ -5586,3 +5590,38 @@ def test_661_A_LAND_SWEEPS_ITS_OWN_DEAD_TREES_AND_NOTHING_ELSE(work, tmp_path):
     assert got.returncode == 0, got.stdout + got.stderr
     assert not stale.exists() and f"stale sweep: removing {stale} " in got.stdout, got.stdout
     assert live.is_dir() and other.is_dir()
+
+
+# --------------------- 661b (E): a land on a box with the recordings omits the replay
+def test_661b_A_LAND_ON_A_BOX_WITH_THE_REPLAY_RECORDINGS_PASSES_REPLAY_GATE_0(work, tmp_path):
+    """The replay arm needs the engine stopped, so it is FULL's. Where the
+    recordings are present it would RUN inside a LIGHT land, beside the live
+    engine; `--land` now passes `REPLAY_GATE=0` itself there, and says so."""
+    from tests.replay.test_perception_gate import ARCHIVE, SEQUENCES
+
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change")
+    archive = tmp_path / "bench-archive-31"
+    for name in SEQUENCES:
+        (archive / name).mkdir(parents=True)
+    got, calls = land(work, tmp_path, "LIGHT", LAND_REPLAY_ARCHIVE=str(archive))
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert make_calls(calls) == ["lint", "test REPLAY_GATE=0"], calls
+    assert f"replay   recordings at {archive}" in got.stdout, got.stdout
+    #: the default is the replay gate's own archive, so the two cannot drift
+    src = SCRIPT.read_text(encoding="utf-8")
+    assert 'LAND_REPLAY_ARCHIVE:-$HOME/bench-archive/31' in src
+    assert ARCHIVE == pathlib.Path("~/bench-archive/31").expanduser()
+    for name in SEQUENCES:
+        assert name in src.split("land_has_replay_recordings()", 1)[1].split("\n}\n", 1)[0]
+
+
+def test_661b_A_LAND_WITHOUT_THE_RECORDINGS_RUNS_MAKE_TEST_AS_BEFORE(work, tmp_path):
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change")
+    archive = tmp_path / "bench-archive-31"
+    archive.mkdir()           # the archive, but neither sequence in it
+    got, calls = land(work, tmp_path, "LIGHT", LAND_REPLAY_ARCHIVE=str(archive))
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert make_calls(calls) == ["lint", "test"], calls
+    assert "no replay recordings" in got.stdout, got.stdout

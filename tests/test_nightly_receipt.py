@@ -837,3 +837,44 @@ def _dead_pid() -> int:
     p = subprocess.Popen(["true"])
     p.wait()
     return p.pid
+
+
+# ------------------------- 661b (C): the nightly's own dead worktrees in /dev/shm
+def test_661b_A_NIGHTLY_SWEEPS_ITS_OWN_DEAD_WORKTREES_AND_NOTHING_ELSE(planted, tmp_path):
+    """A nightly killed before its `cleanup` left `<root>/nightly-<date>-<pid>`, a
+    whole worktree in RAM on the speech box. The next nightly removes its OWN
+    naming whose pid is dead, each path listed first, the hg-nt sweep's rule;
+    a live pid's tree, another name and a symlink are left."""
+    wt_root = tmp_path / "wt"
+    wt_root.mkdir()
+    dead = _dead_pid()
+    #: a real dead worktree, registered in the planted repo as a killed run's was
+    stale = wt_root / f"nightly-2025-12-31-{dead}"
+    _git(planted, "worktree", "add", "-q", "--detach", str(stale), "main")
+    #: and one that is only a directory (its registration already pruned)
+    bare = wt_root / f"nightly-2025-12-30-{dead}"
+    (bare / "brain").mkdir(parents=True)
+    live = wt_root / f"nightly-2025-12-29-{os.getpid()}"
+    live.mkdir()
+    other = wt_root / f"hg-nt-{dead}"
+    other.mkdir()
+    stranger = wt_root / "model-performance-d9d10"
+    stranger.mkdir()
+    target = tmp_path / "not-ours"
+    target.mkdir()
+    link = wt_root / f"nightly-2025-12-28-{dead}"
+    link.symlink_to(target)
+    (tmp_path / "roots").mkdir()
+    got, text = _run(planted, tmp_path, extra_env={"GATE_TMP_ROOTS": str(tmp_path / "roots")})
+    assert got.returncode == 0, got.stdout + got.stderr
+    for gone in (stale, bare):
+        assert not gone.exists(), f"the sweep left {gone}"
+        assert f"nightly sweep: removing {gone} (pid {dead} is not alive" in text, text
+    assert live.is_dir() and other.is_dir() and stranger.is_dir() and target.is_dir()
+    assert link.is_symlink()
+    assert f"nightly sweep: {live} KEPT (pid {os.getpid()} is alive)" in text, text
+    assert "nightly sweep: 2 stale nightly-* worktree(s) removed" in text, text
+    #: its registration went with it: git no longer lists the dead worktree
+    assert str(stale) not in _git(planted, "worktree", "list", "--porcelain")
+    #: listed BEFORE the first removal: every "removing" line precedes the count
+    assert text.index("nightly sweep: removing") < text.index("stale nightly-* worktree(s)")

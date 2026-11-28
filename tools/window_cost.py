@@ -85,6 +85,14 @@ GATEWAY_SOURCE = "model_gateway"
 UNWRAPPED = ("CASE WHEN json_type(json) = 'text' "
              "THEN json_extract(json, '$') ELSE json END")
 
+#: **A SPECULATIVE START IS NOT AN ERROR (683).** A request the gateway issued
+#: speculatively carries `speculative: true`; one that is not adopted has its
+#: stream cancelled and its row recorded WITH an error (`CancelledError`). Read
+#: as an error, every early start in a window reads as a tier-a engine fault.
+#: `json_type(..., '$.speculative')` is 'true' only for a JSON true, so an
+#: absent key, a null and a false are all counted as ordinary calls.
+NOT_SPECULATIVE = (f"json_type({UNWRAPPED}, '$.speculative') IS NOT 'true'")
+
 #: **THE CONTROL BOUND, AND WHY IT IS NOT `datetime(?, ? || ' days')` (308).**
 #:
 #: `datetime()` returns a SPACE-separated stamp (`2026-10-15 21:41:03`) and
@@ -165,6 +173,7 @@ def errors_by_tier(conn: sqlite3.Connection, lo: str, hi: str,
     by_tier = q(conn, f"SELECT COALESCE(json_extract({UNWRAPPED}, '$.tier'), "
                       f"'(null or absent)'), COUNT(*) FROM ledger WHERE {where} "
                       f"AND json_extract({UNWRAPPED}, '$.error') IS NOT NULL "
+                      f"AND {NOT_SPECULATIVE} "
                       f"GROUP BY 1 ORDER BY 2 DESC, 1", params)
     total = q(conn, f"SELECT COUNT(*) FROM ledger WHERE {where}", params)[0][0]
     shapes = q(conn, f"SELECT json_type(json), COUNT(*) FROM ledger WHERE {where} "
@@ -172,8 +181,29 @@ def errors_by_tier(conn: sqlite3.Connection, lo: str, hi: str,
     return by_tier, total, shapes
 
 
+def speculative_not_adopted(conn: sqlite3.Connection, lo: str, hi: str,
+                            *, closed: bool) -> int:
+    """The errored rows `errors_by_tier` leaves out: speculative starts (683).
+
+    A non-adopted speculation's stream is cancelled and its row carries an
+    error (`CancelledError`), but nothing failed -- the turn was answered by
+    another call. Counted HERE, on the same bounds and the same index-using
+    predicate, so the exclusion is a named line and never a silent drop.
+    """
+    bound = "<=" if closed else "<"
+    return q(conn, f"SELECT COUNT(*) FROM ledger WHERE source = ? AND ts >= ? "
+                   f"AND ts {bound} ? "
+                   f"AND json_extract({UNWRAPPED}, '$.error') IS NOT NULL "
+                   f"AND NOT {NOT_SPECULATIVE}",
+             (GATEWAY_SOURCE, lo, hi))[0][0]
+
+
+def _speculative_line(n: int) -> str:
+    return f"{n} speculative start(s) not adopted (not errors)"
+
+
 def _print_tier_block(label: str, by_tier: list[tuple], total: int,
-                      shapes: list[tuple]) -> int:
+                      shapes: list[tuple], speculative: int = 0) -> int:
     errors = sum(n for _tier, n in by_tier)
     print(f"    {label}")
     print(f"      all {GATEWAY_SOURCE} rows in the interval: {total}")
@@ -184,6 +214,7 @@ def _print_tier_block(label: str, by_tier: list[tuple], total: int,
         print("      no errored call in the interval")
     for tier, n in by_tier:
         print(f"      tier {tier}: {n}")
+    print(f"      {_speculative_line(speculative)}")
     return errors
 
 
@@ -267,9 +298,12 @@ def read(db: Path, *, start: str, end: str) -> int:
           f"is in both)")
     w_tier, w_total, w_shapes = errors_by_tier(conn, lo, hi, closed=True)
     c_tier, c_total, c_shapes = errors_by_tier(conn, before, lo, closed=False)
-    tier_errors = _print_tier_block("IN THE WINDOW:", w_tier, w_total, w_shapes)
+    w_spec = speculative_not_adopted(conn, lo, hi, closed=True)
+    c_spec = speculative_not_adopted(conn, before, lo, closed=False)
+    tier_errors = _print_tier_block("IN THE WINDOW:", w_tier, w_total, w_shapes,
+                                    w_spec)
     c_errors = _print_tier_block("IN THE EQUAL-LENGTH CONTROL BEFORE IT:",
-                                 c_tier, c_total, c_shapes)
+                                 c_tier, c_total, c_shapes, c_spec)
     if w_total == 0 and c_total == 0:
         print(f"    *** NO {GATEWAY_SOURCE} ROW IN EITHER INTERVAL: the zero "
               f"above is an ABSENCE of calls, not an absence of errors. ***")
@@ -308,6 +342,8 @@ def read(db: Path, *, start: str, end: str) -> int:
           + (" (" + ", ".join(f"{t} {n}" for t, n in w_tier) + ")"
              if w_tier else "")
           + f" against {c_errors} in the equal-length control before it")
+    print(f"    window: {_speculative_line(w_spec)}; "
+          f"control: {_speculative_line(c_spec)}")
     print("    His turns, the faculty's passes and the tier errors are THREE "
           "DIFFERENT populations and all three are the window's cost; a line "
           "naming only the first read '0' while a faculty's whole hourly "

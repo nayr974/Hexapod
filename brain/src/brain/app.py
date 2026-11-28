@@ -5210,6 +5210,16 @@ class Brain:
         return EngineProbe(lambda: tuple(
             {"name": e["name"], "url": health_url(e["url"])} for e in engines_from(self)))
 
+    def _voice_health_door(self) -> Any:
+        """BRIEF 661b: the speech box's TTS `/health`, through the client the
+        brain speaks with (`Qwen3TtsEngine.health()` at `BRAIN_VOICE_TTS_URL`,
+        no new address), as an awaitable; None when this brain has no TTS
+        client, so the disk vital is this box's alone. Late-bound: `self.tts`
+        is built with the voice gateway."""
+        if getattr(self, "tts", None) is None:
+            return None
+        return self.tts.health()
+
     def _build_mind(self) -> Any:
         """The inner-voice loop, or None. Task 14 Part C.
 
@@ -5305,6 +5315,8 @@ class Brain:
                 body_status=lambda: (None if self.body_telemetry is None
                                      else self.body_telemetry.motion_health()),
                 soma_probe=self._soma_engine_probe(),
+                #: BRIEF 661b: the speech box's disk, through the TTS client.
+                voice_health=self._voice_health_door,
             )
             #: TASK 215 step 4: THE SCROBBLER'S SOURCE, AND IT HAD NO WRITER.
             #: `briefing_music.py:129` reads `mind.roon_now_playing` and

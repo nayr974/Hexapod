@@ -2544,6 +2544,19 @@ imported_reds() {
   test "$n" -eq 0 || say "  ($n red file(s) above were not changed by this span: read their commit first)"
 }
 
+#: 661b (E): does THIS box hold the replay gate's recordings? The archive and
+#: the two sequences are `tests/replay/test_perception_gate.py`'s (`ARCHIVE`,
+#: `SEQUENCES`; a test holds them equal). `LAND_REPLAY_ARCHIVE` is a test's seam.
+LAND_REPLAY_ARCHIVE=${LAND_REPLAY_ARCHIVE:-$HOME/bench-archive/31}
+land_has_replay_recordings() {
+  local seq
+  for seq in 34-c3-one-person 34-c3-enter-dwell-leave; do
+    [ -d "$LAND_REPLAY_ARCHIVE/$seq" ] && return 0
+  done
+  #: `false`, not a numbered return: the exit-code table reads every number
+  false
+}
+
 #: 348 item 1: `make test-clock` over the span's OWN test files. Called after
 #: `make test` and before `land_push`, with the guards array. Exits 20 on a red
 #: and 21 when the span's test set cannot be read (never a silent skip).
@@ -2931,7 +2944,20 @@ do_land() {
   rc=$?
   printf '%s\n' "$out"
   test "$rc" -eq 0 || { GATE_FIRST_RED=lint; say "REFUSING: make lint is RED (exit $rc)"; exit 7; }
-  out=$(env "${guards[@]}" make test 2>&1)
+  #: 661b (E): THE REPLAY ARM IS FULL'S, AND A LAND SAYS SO ITSELF. It needs the
+  #: engine stopped (`make test`'s second invocation runs the real detector), so
+  #: on a box that HOLDS the recordings a bare `make test` would run it inside a
+  #: LIGHT land beside the live engine. There the land passes `REPLAY_GATE=0`;
+  #: elsewhere the replay arm skips itself on the missing recordings, as before.
+  land_test_args=()
+  if land_has_replay_recordings; then
+    land_test_args=(REPLAY_GATE=0)
+    say "replay   recordings at $LAND_REPLAY_ARCHIVE: the replay arm is FULL's (the engine"
+    say "         stopped), so this land runs make test REPLAY_GATE=0"
+  else
+    say "replay   no replay recordings at $LAND_REPLAY_ARCHIVE: make test as it is"
+  fi
+  out=$(env "${guards[@]}" make test "${land_test_args[@]}" 2>&1)
   rc=$?
   printf '%s\n' "$out"
   if [ "$rc" -ne 0 ]; then

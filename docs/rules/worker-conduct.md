@@ -31,3 +31,14 @@ before anyone said anything (brief 661).
    (landed worktrees, your own bench dumps, a gate tree a killed run left behind
    under `/tmp/hg-*`) may be removed, by the deletion rule. For
    anything else, the line goes to the planning session for Ryan.
+5. **A build is BUILT only after the seam set.** Before a subagent hands a build
+   back as BUILT, it runs `make seams` and the build's own targeted tests, both
+   green (with the uv guards and PYTHONPATH over the tree's four src dirs). A
+   census or single-seam test (`tools/seams.py`: the run_id-tag census, 571's
+   reply/take-up census, the one-room-read seam, `tests/contract/`, the push
+   gate's shape tests, every test named for a census, every site or writer, or
+   a declaration) holds a property of the whole tree. A change elsewhere can turn
+   one red while the build's own tests stay green. It takes about two minutes:
+   1,662 tests in 120 to 142 s on gx10-2, measured twice on 2026-11-28 at 661b. The handback
+   names both runs' counts. `make seams` is not a push gate and does not replace
+   the land's `make test`.

@@ -4705,12 +4705,39 @@ const sensesLoad = () => cached("senses", 20000, async () => {
   const doa = await soft(byEvent("gateway", "body.doa", { limit: 40, days: 1 }));
   const touch = await soft(byEvent("gateway", TOUCH_EVENTS, { limit: 40, days: 1 }));
   return { doa, touch, health: await healthOnce().catch(() => null),
-           status: await bodyStatusNow().catch(() => null) };
+           status: await bodyStatusNow().catch(() => null),
+           //: BRIEF 661b: soma's disk vital, both roots, off the affect read.
+           soma: await soft(affectNow()) };
 });
 //: BRIEF 655: the head-touch switch the body now reports (`touch.enabled`).
 const touchSwitch = d => {
   const t = statusPart((d || {}).status, "touch");
   return t && typeof t.enabled === "boolean" ? t.enabled : null;
+};
+//: BRIEF 661b: the disk vital's two roots, the brain's box and the box that
+//: carries the voice, as soma holds them (`mind.soma`'s `vitals.disk.value`,
+//: `mind/vitals.py:combine_disks`). An older brain holds one figure, this box's
+//: free GB alone; no soma row is no reading.
+const DISK_BOXES = [["gx10-1", "this box (the brain)"], ["gx10-2", "the voice box"]];
+const diskVital = d => ((((d.soma || {}).now || {})["mind.soma"] || {}).vitals || {}).disk || null;
+function disksOf(d) {
+  const v = diskVital(d);
+  if (!v) return null;
+  const val = v.value;
+  if (typeof val === "number") return { "gx10-1": { status: v.status, free_gb: val } };
+  return val && typeof val === "object" ? val : {};
+}
+const diskFig = x => !x || !isNum(x.free_gb) ? null
+  : Math.round(x.free_gb) + " GB free" + (isNum(x.total_gb) ? " of " + Math.round(x.total_gb) : "");
+const diskWhy = (d, box) => !d.soma ? "the soma row could not be read"
+  : !diskVital(d) ? "soma has not ticked its disk vital"
+  : box === "gx10-2" ? "this brain reads no voice box disk (an older brain, or no TTS client)"
+  : "no figure";
+const disksLine = d => {
+  const x = disksOf(d) || {};
+  const parts = DISK_BOXES.map(([box]) => x[box] && isNum(x[box].free_gb)
+    ? box + " " + Math.round(x[box].free_gb) + " GB" : null).filter(Boolean);
+  return parts.length ? "disk " + parts.join(", ") : null;
 };
 const bodyOf = d => ((d.health || {}).brain || {}).body;
 const degree = v => typeof v === "number" ? Math.round(v) + "°" : null;
@@ -4740,6 +4767,12 @@ function sensesGlance(d) {
     touchSwitch(d) === false ? offLine("head touch (BODY_TOUCH, off in the body's own settings)") : null,
     touchSwitch(d) === null && neverTouched(d) ? el("div", { class: "dim2", title: TOUCH_SWITCH },
       "head touch: on or off is not reported") : null,
+    //: BRIEF 661b: both disks, each its figure and its status word.
+    glRows(DISK_BOXES.map(([box, who]) => {
+      const x = (disksOf(d) || {})[box];
+      return ["disk, " + who, x && diskFig(x) ? diskFig(x) + (isLabel(x.status) ? " · " + x.status : "") : null,
+              diskWhy(d, box)];
+    })),
     noSource("bumps", NO_BUMP));
 }
 function sensesBody(d) {
@@ -4756,7 +4789,26 @@ function sensesBody(d) {
       tile("touches today", todayOf(d.touch, "body.touch") || "—"),
       tile("double taps today", todayOf(d.touch, "body.gesture") || "—"),
       tile("since the brain started", tel ? num(tel.doas) + " sounds, " + num(tel.touches) + " touches, "
-        + num(tel.imu_events) + " bumps" : "—")),
+        + num(tel.imu_events) + " bumps" : "—"),
+      //: BRIEF 661b: the disk vital's two roots.
+      ...DISK_BOXES.map(([box, who]) => {
+        const x = (disksOf(d) || {})[box];
+        return tile("disk, " + who, (x && diskFig(x)) || "—", x && x.status === "bad" ? "bad" : "");
+      })),
+    el("h3", null, "the disk vital, both boxes"),
+    diskVital(d) ? el("p", null, "soma reads it " + diskVital(d).status
+      + (diskVital(d).reason ? ": " + String(diskVital(d).reason).slice(0, 200) : "")
+      + (diskVital(d).line ? " — " + String(diskVital(d).line).slice(0, 200) : ""))
+      : el("p", { class: "dim2" }, diskWhy(d, "gx10-1")),
+    table(["box", "free", "status"], DISK_BOXES, ([box, who], c) => {
+      const x = (disksOf(d) || {})[box];
+      if (c === "box") return el("td", null, box + " (" + who + ")");
+      if (c === "free") return el("td", { class: "mono" }, (x && diskFig(x)) || "—");
+      return el("td", null, (x && x.status) || diskWhy(d, box));
+    }),
+    el("p", { class: "note dim2" }, "Soma's disk vital carries both roots: this box's, where the store "
+      + "lives, and gx10-2's, read off its TTS unit's /health through the brain's own TTS client. Either "
+      + "under 25 GB free is bad; a voice box that does not answer reads unknown, never ok."),
     el("h3", null, "where sounds came from (" + sounds.length + ")"),
     notServed(d.doa),
     table(["at", "bearing", "array read", "confidence", "head at", "head read from"], sounds, (x, c) => {
@@ -6751,7 +6803,11 @@ const DOMAINS = [
       //: shown anywhere before this.
       ["Body senses", {
         route: "/api/ledger", load: sensesLoad, glance: sensesGlance, body: sensesBody,
-        fig: ["senses", d => atOf(newestOf(d.doa, d.touch))]
+        //: BRIEF 661b: the figure carries both disks beside the newest sense.
+        fig: ["senses", d => {
+          const ts = newestOf(d.doa, d.touch), disks = disksLine(d);
+          return disks ? (ts ? ago(ts) + " · " : "") + disks : atOf(ts);
+        }]
       }],
       //: The fault line over a day, by EPISODE: a fault is re-reported every
       //: ten seconds while it stands, so a count of reports is not the number a

@@ -70,9 +70,7 @@ def pytest_configure(config: pytest.Config) -> None:
     A test that wants the real default path sets it back itself.
     """
     if not os.environ.get("HEXAPOD_TEST_ONSET_LIVE_PATH"):
-        root = pathlib.Path(tempfile.mkdtemp(prefix="hexapod-onset-"))
-        os.environ["BRAIN_SPEECH_ONSET_PATH"] = str(root / "speech-onset.json")
-        os.environ["PERCEPTION_SEV_ONSET_PATH"] = str(root / "speech-onset.json")
+        _onset_dir_make(config)
 
     # TASK 97 D.3, at the bottom of this file: install the outbound-socket
     # guard for the whole session, here and not in a fixture, so a connection
@@ -83,10 +81,40 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:
-    """Put the real socket methods back (task 97 D.3)."""
+    """Put the real socket methods back (task 97 D.3), and remove this run's
+    onset directory (brief 661b)."""
     socket.socket.connect = _real_connect
     socket.socket.connect_ex = _real_connect_ex
     socket.socket.bind = _real_bind
+    _onset_dir_remove(config)
+
+
+#: BRIEF 661b (B): THE ONSET DIRECTORY IS THIS RUN'S AND GOES WITH IT. It was
+#: `mkdtemp` and never removed, so every pytest run outside a gate (whose own
+#: TMPDIR tree is removed whole, `tools/gate_room.sh`) left one
+#: `hexapod-onset-*` in the system temp dir for good. Made in `pytest_configure`,
+#: removed in `pytest_unconfigure` -- the end of the session, green or red --
+#: and only the directory this run made, by the path it recorded.
+_ONSET_PREFIX = "hexapod-onset-"
+_ONSET_KEY = pytest.StashKey[pathlib.Path]()
+
+
+def _onset_dir_make(config: pytest.Config) -> pathlib.Path:
+    root = pathlib.Path(tempfile.mkdtemp(prefix=_ONSET_PREFIX))
+    os.environ["BRAIN_SPEECH_ONSET_PATH"] = str(root / "speech-onset.json")
+    os.environ["PERCEPTION_SEV_ONSET_PATH"] = str(root / "speech-onset.json")
+    config.stash[_ONSET_KEY] = root
+    return root
+
+
+def _onset_dir_remove(config: pytest.Config) -> None:
+    import shutil
+
+    root = config.stash.get(_ONSET_KEY, None)
+    if root is None or not root.name.startswith(_ONSET_PREFIX):
+        return
+    shutil.rmtree(root, ignore_errors=True)
+    del config.stash[_ONSET_KEY]
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:

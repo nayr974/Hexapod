@@ -135,33 +135,128 @@ def install(time_mod=time, datetime_mod=_dt, *, offset_s: float | None = None,
         return False
     base = clock or time_mod.time
     real_datetime = datetime_mod.datetime
+    #: 661b: the offset is a CELL read on every call, so the edge arm can move it
+    #: at `pytest_collection_finish` without a second install (the guard above).
+    cell = [shift]
 
     class _Shifted(real_datetime):
         @classmethod
         def now(cls, tz=None):
-            return real_datetime.fromtimestamp(base() + shift, tz)
+            return real_datetime.fromtimestamp(base() + cell[0], tz)
 
         @classmethod
         def utcnow(cls):
-            return real_datetime.utcfromtimestamp(base() + shift)
+            return real_datetime.utcfromtimestamp(base() + cell[0])
 
         @classmethod
         def today(cls):
-            return real_datetime.fromtimestamp(base() + shift)
+            return real_datetime.fromtimestamp(base() + cell[0])
 
     class _ShiftedD(datetime_mod.date):
         @classmethod
         def today(cls):
-            return real_datetime.fromtimestamp(base() + shift).date()
+            return real_datetime.fromtimestamp(base() + cell[0]).date()
 
-    time_mod.time = lambda: base() + shift
+    time_mod.time = lambda: base() + cell[0]
     datetime_mod.datetime = _Shifted
     datetime_mod.date = _ShiftedD
     setattr(time_mod, _SENTINEL, True)
+    setattr(time_mod, _SENTINEL + "_cell", (cell, base))
     return True
 
 
 install()
+
+
+#: ============ BRIEF 661b (D): THE EDGE ARM -- a run that steps across 04:00
+#:
+#: The robot-day turns over at 04:00 local (`brain/store/boundary.py`
+#: BOUNDARY_HOUR; `mind.common.DEFAULT_TZ`, America/Vancouver). A test that
+#: computes its day at IMPORT and again at RUN time disagrees with itself by one
+#: when a turnover falls between the two: `tests/rules/test_535_timers.py`'s
+#: module-level `T0`, red on gx10-1 at 04:00 on 2026-11-28 (fixed 71f832ad).
+#: A whole-suite shift cannot find that unless the turnover happens to fall in
+#: the run, so this arm PUTS it there:
+#:
+#:   * collection runs at +`PYTEST_CLOCK_SHIFT_DAYS` (30 in `make test-clock`),
+#:     as every arm's does;
+#:   * at `pytest_collection_finish` -- the instant collection is over, so no
+#:     collection time is estimated -- "now" is moved FORWARD to one second
+#:     before the next 04:00 local after the shifted collection clock;
+#:   * the run then steps across 04:00 one second in, by the real clock.
+#:
+#: So an import-time day is the robot-day BEFORE the turnover and a run-time day
+#: (after the first second) the one after: exactly the incident. It is NARROWED
+#: to the files `edge_select` finds, not the suite: a test that does not touch a
+#: day cannot meet this.
+EDGE_ENV = "PYTEST_CLOCK_EDGE"
+EDGE_TZ = "America/Vancouver"
+EDGE_HOUR = 4
+EDGE_BEFORE_S = 1.0
+#: What the selector looks for in a test file, resolved when the arm runs: the
+#: day helpers the code has (`service_day`, `robot_day`, `day_bounds`,
+#: `boundary_at`, `next_boundary`, `BOUNDARY_HOUR`, `local_date`), a test's own
+#: robot-day helper (`def _day(`, `timedelta(hours=4)`), and the 04:00 boundary
+#: written as a time.
+EDGE_PATTERN = (r"\b(service_day|robot_day|day_bounds|boundary_at|next_boundary|"
+                r"BOUNDARY_HOUR|local_date)\b|def _day\(|timedelta\(hours=4\)|\b04:00\b")
+
+
+def edge_target(collected_at: float, *, tz: str = EDGE_TZ, hour: int = EDGE_HOUR,
+                before_s: float = EDGE_BEFORE_S) -> float:
+    """The epoch `before_s` before the first `hour`:00 local strictly after
+    `collected_at`. Built from the calendar date, so a DST day is handled by
+    `zoneinfo` (04:00 exists on both of Vancouver's transition days)."""
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo(tz)
+    #: `fromtimestamp` and the constructor are not shifted (only `now`,
+    #: `utcnow` and `today` are), so this is calendar arithmetic only.
+    local = _dt.datetime.fromtimestamp(collected_at, zone)
+    day = local.date()
+    edge = _dt.datetime(day.year, day.month, day.day, hour, tzinfo=zone)
+    if edge.timestamp() <= collected_at:
+        nxt = day + _dt.timedelta(days=1)
+        edge = _dt.datetime(nxt.year, nxt.month, nxt.day, hour, tzinfo=zone)
+    return edge.timestamp() - before_s
+
+
+def edge_select(roots: list[str] | None = None, *, repo: pathlib.Path | None = None) -> list[str]:
+    """The test files the edge arm runs: every `test_*.py` under `roots`
+    (default `tests/`) whose text matches `EDGE_PATTERN`, repo-relative and
+    sorted. A root that is a file is kept only if it matches."""
+    import re
+
+    repo = repo or pathlib.Path(__file__).resolve().parents[1]
+    want = re.compile(EDGE_PATTERN)
+    found: set[str] = set()
+    for root in roots or ["tests/"]:
+        path = (repo / root) if not pathlib.Path(root).is_absolute() else pathlib.Path(root)
+        files = [path] if path.is_file() else sorted(path.rglob("test_*.py"))
+        for f in files:
+            if f.name.startswith("test_") and f.suffix == ".py" and want.search(
+                    f.read_text(encoding="utf-8", errors="replace")):
+                found.add(str(f.resolve().relative_to(repo.resolve())))
+    return sorted(found)
+
+
+def pytest_collection_finish(session):
+    """661b: the edge arm's move, the instant collection is over."""
+    if not os.environ.get(EDGE_ENV) or not _OFFSET:
+        return
+    cell, base = getattr(time, _SENTINEL + "_cell")
+    collected_at = base() + cell[0]
+    target = edge_target(collected_at)
+    cell[0] = target - base()
+    #: Written whatever the verbosity (`make` runs at -q -q), so the log proves
+    #: the move was made: `make test-clock-edge` refuses a log without it.
+    at = _dt.datetime.fromtimestamp(target, _dt.UTC).isoformat(timespec="seconds")
+    line = (f"clock-edge: collected at +{DAYS:g} day(s); now moved +"
+            f"{target - collected_at:.0f} s to {at} ({EDGE_BEFORE_S:g} s before "
+            f"{EDGE_HOUR:02d}:00 {EDGE_TZ}); the run steps across it")
+    reporter = session.config.pluginmanager.get_plugin("terminalreporter")
+    if reporter is not None:
+        reporter.write_line(line)
 
 
 #: ============ BRIEF 280 STEP 7: THE EXEMPTION IS RE-DERIVED, NOT DECLARED ONCE
@@ -353,6 +448,15 @@ def _main() -> int:
     #: files, so only their artefacts are expected. Absent, the run was the
     #: whole tree and all of them are.
     args = sys.argv[1:]
+    #: 661b: `--edge-select [root...]` prints the edge arm's files, one a line,
+    #: and the count on stderr.
+    if args[:1] == ["--edge-select"]:
+        picked = edge_select(args[1:] or None)
+        for f in picked:
+            print(f)
+        print(f"clock-edge: {len(picked)} test file(s) touch a day helper or the "
+              f"04:00 boundary", file=sys.stderr)
+        return 0
     files = None
     if len(args) > 3 and args[2] == "--files":
         files = args[3:]

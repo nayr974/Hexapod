@@ -485,3 +485,24 @@ def test_NEITHER_TOOL_BUILDS_A_BOUND_WITH_A_BARE_datetime():
     #: bound drops its own boundary second -- the trap `bounds()` exists for.
     assert "Z'" not in census.wc.CONTROL_BOUND_SQL
     assert not ("2026-10-15T21:41:03.123Z" >= "2026-10-15T21:41:03Z")
+
+
+def test_WINDOW_COST_COUNTS_A_SPECULATIVE_START_APART_FROM_TIER_ERRORS(tmp_path):
+    """683: a non-adopted speculation's cancelled row carries an error. Through
+    census's own argv, a window with one real tier-a error and one speculative
+    cancelled row reads 1 error and 1 speculative start (pre-fix: 2 errors)."""
+    import json
+    path = tmp_path / "speculative-store.sqlite3"
+    with Store.open(path) as store:
+        store.append("ledger", {"source": wc.GATEWAY_SOURCE, "json": json.dumps(
+            {"tier": "a", "method": "chat", "error": "TierUnavailable"})},
+            writer=wc.GATEWAY_SOURCE)
+        store.append("ledger", {"source": wc.GATEWAY_SOURCE, "json": json.dumps(
+            {"tier": "a", "method": "chat", "error": "CancelledError",
+             "speculative": True,
+             "speculation": {"spec_id": "s-1", "outcome": "not_adopted",
+                             "cause": "superseded"}})},
+            writer=wc.GATEWAY_SOURCE)
+    out = run(path, "window-cost")
+    assert "1 model_gateway error(s) by tier (a 1)" in out, out
+    assert "window: 1 speculative start(s) not adopted (not errors)" in out, out

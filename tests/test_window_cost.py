@@ -183,3 +183,29 @@ def test_THE_UNWRAP_IS_LOAD_BEARING_ON_A_DOUBLE_ENCODED_ROW(tmp_path):
         conn, "2026-10-16T01:00:00", "2026-10-16T02:00:00", closed=True)
     assert dict(by_tier) == {"a": 1}, by_tier
     assert total == 1 and dict(shapes) == {"text": 1}
+
+
+#: 683's shape: a speculative request's row, its stream cancelled because the
+#: speculation was not adopted. Double-encoded, as the live sink writes it.
+SPECULATIVE_CANCELLED = json.dumps({
+    "tier": "a", "method": "chat", "error": "CancelledError", "speculative": True,
+    "speculation": {"spec_id": "s-1", "outcome": "not_adopted",
+                    "cause": "superseded"}})
+
+
+def test_A_SPECULATIVE_START_NOT_ADOPTED_IS_NOT_A_TIER_ERROR(tmp_path):
+    """683 marks a speculative request `speculative: true`; one not adopted is
+    cancelled and recorded WITH an error. Pre-fix this window read 2 tier-a
+    errors -- his early starts as engine faults. Fixed: 1 error, and the
+    speculative one counted on its own named line, not silently dropped."""
+    lo, hi = "2026-10-16T01:00:00", "2026-10-16T02:00:00"
+    conn = _gateway_store(tmp_path, [
+        ("2026-10-16T01:05:00", json.dumps({"tier": "a", "error": "TierUnavailable"})),
+        ("2026-10-16T01:06:00", SPECULATIVE_CANCELLED),
+        #: speculative:false is an ordinary call, and its error IS an error
+        ("2026-10-16T01:07:00", {"tier": "b", "error": "HTTPStatusError",
+                                 "speculative": False})])
+    by_tier, total, _shapes = wc.errors_by_tier(conn, lo, hi, closed=True)
+    assert dict(by_tier) == {"a": 1, "b": 1}, by_tier
+    assert total == 3
+    assert wc.speculative_not_adopted(conn, lo, hi, closed=True) == 1
