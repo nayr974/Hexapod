@@ -867,10 +867,7 @@ def test_EVERY_WRITER_takes_the_SAME_SIGNATURE_so_collect_can_call_it(store):
     #: as typed -- a literal pair here would assert the seeds' spelling, not the
     #: agenda's behaviour.
     assert seeded == {"morning greeting", "welcome back"}
-    #: BRIEF 678: the morning briefing's seed offers only once a day's
-    #: briefing has arrived, and none has here.
-    assert seeded == {slug(one["id"]) for one in rituals.SEEDS
-                      if one["trigger"]["kind"] != rituals.KIND_BRIEFING}
+    assert seeded == {slug(one["id"]) for one in rituals.SEEDS}
 
 
 # ------------------------------- 197 step 3: the agenda's lifecycle rows

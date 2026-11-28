@@ -51,6 +51,7 @@ from mind.goals import ITEMS_MEMBER as GOALS_ITEMS
 from mind.goals import SENTENCE_FIELD as GOAL_SENTENCE_FIELD
 from mind.goals import STATE as GOALS_STATE
 from mind.intentions import SENTENCE_FIELD as INTENTION_SENTENCE_FIELD
+from mind.intentions import briefing_setting_view as _intentions_briefing_setting
 from mind.intentions import is_task as _intentions_is_task
 from mind.intentions import task_view as _intentions_task_view
 from mind.loom import LOOM as _LOOM_SPEC
@@ -141,6 +142,9 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
     "tasks": {"key": "mind.intentions", "items": "intentions",
               "says": (INTENTION_SENTENCE_FIELD,),
               "only": _intentions_is_task, "view": _intentions_task_view,
+              #: BRIEF 678b (5): the morning briefing's ONE setting (his "stop
+              #: the morning briefing" / "every morning"), beside the list.
+              "beside": ("morning_briefing", _intentions_briefing_setting),
               "what": "tasks with a time: what, schedule, next due, due since, origin"},
     #: `mind.reverie` HAS A WRITER, and the comment that stood here saying it
     #: had no state row was the no-writer claim made from a census (TASK 112
@@ -532,6 +536,23 @@ def _summary(spec: Mapping[str, Any], store: Any, body: Mapping[str, Any], now: 
         return {"summary": None}
 
 
+def _beside(spec: Mapping[str, Any], store: Any, now: float,
+            absent: dict[str, str]) -> dict[str, Any]:
+    """BRIEF 678b (5): what a domain shows beside its list (`spec["beside"]`,
+    `(name, reader)`), or `{}` for a domain that declares none."""
+    beside = spec.get("beside")
+    if not beside:
+        return {}
+    name, read = beside
+    try:
+        return {name: read(store, now=now)}
+    except Exception:  # noqa: BLE001 - a domain shows what it can
+        log.warning("console: %s beside %s could not be read", name, spec["key"],
+                    exc_info=True)
+        absent[name] = f"{name} could not be read from state {spec['key']}"
+        return {name: None}
+
+
 def mind_domain(store: Any, name: str, *, now: float | None = None,
                 limit: int | None = None, summary: bool = True) -> dict[str, Any]:
     """One mind domain: how many, how old, how long, **and what it says.**
@@ -726,6 +747,7 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
         "updated_age_s": updated,
         "absent": absent,
         **_summary(spec, store, body, now, absent, wanted=summary, written=written),
+        **_beside(spec, store, now, absent),
         #: **SAID ON EVERY RESPONSE, AND IT MUST SAY WHAT THE ROUTE DOES.**
         #: This read "lengths, stamps and labels only; this route never
         #: carries the text, which is his" while `items[]` beside it carried

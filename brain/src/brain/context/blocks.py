@@ -1145,8 +1145,8 @@ SELF_LINES: tuple[tuple[str, str], ...] = (
 #: line reads (`self_block._overnight`); a literal for `mind.people`'s reason.
 SELF_EXTRA_KEYS: tuple[str, ...] = ("mind.people", "room_now", REACH_OUT_STATE_KEY,
                                     "mind.interests", "mind.correspond",
-                                    #: BRIEF 678: the morning briefing's day.
-                                    "mind.rituals")
+                                    #: BRIEF 678b: the briefing job's task.
+                                    "mind.intentions")
 
 
 def render_self(state: Mapping[str, Any], *, now: float,

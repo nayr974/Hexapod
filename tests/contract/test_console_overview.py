@@ -788,9 +788,7 @@ def test_slice_6s_figures_are_their_own_pages_counts_and_carry_no_word(store):
 
     assert got["feel"]["tastes_n"] == page("taste")["total"] == 3
     assert got["feel"]["interests_n"] == page("interests")["total"] == 2
-    from mind import rituals as _rituals
-
-    assert got["think"]["rituals_n"] == page("rituals")["total"] == len(_rituals.SEEDS)
+    assert got["think"]["rituals_n"] == page("rituals")["total"] == 2
     from mind.vitals import VITALS
 
     soma = page("soma")["summary"]

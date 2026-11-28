@@ -1056,6 +1056,8 @@ def schedule_words(schedule: Mapping[str, Any]) -> str:
         return f"on {named} at {clock}"
     if repeat == "every_n_days":
         return f"every {as_int(schedule.get('every')) or 1} days at {clock}"
+    if repeat == REPEAT_BRIEFING:
+        return BRIEFING_SCHEDULE_WORDS
     return f"every day at {clock}"
 
 
@@ -1667,6 +1669,29 @@ def _mark_done(row: dict[str, Any], *, now: float, by: str) -> None:
         row["status"] = "fired"
 
 
+def _occur(row: dict[str, Any], latest: float, zone: str, *,
+           between: Sequence[float] = ()) -> bool:
+    """BRIEF 513 (3): ONE occurrence held. The occurrence at `latest` is due
+    now; one still due when it comes, and any passed `between`, are MISSED
+    (the row's `missed`, the last `MISSED_KEEP` robot-days): shown, never
+    done late. Whether any was missed. 678b's briefing job makes its day's
+    occurrence by this same rule (`make_briefing_task`)."""
+    schedule = row.get(SCHEDULE_FIELD) or {}
+    gone = [robot_day(h, zone).isoformat() for h in between]
+    if isinstance(row.get(DUE_FIELD), Mapping):
+        gone.insert(0, str(row[DUE_FIELD].get("day")))
+    if gone:
+        row["missed"] = [*(row.get("missed") or ()), *gone][-MISSED_KEEP:]
+    row[DUE_FIELD] = {"since": latest, "day": robot_day(latest, zone).isoformat()}
+    row.pop("eased", None)
+    row.pop("undone_due", None)
+    row.pop("tried_ts", None)
+    row["last_occurrence_ts"] = latest
+    row["next_due_ts"] = next_due(schedule, after=latest) \
+        if schedule.get("repeat") != "once" else None
+    return bool(gone)
+
+
 @row_writer
 def refresh_tasks(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
                   offer: bool = True) -> dict[str, Any]:
@@ -1692,19 +1717,8 @@ def refresh_tasks(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
                                                     as_float(row.get("created_ts"))), upto=now)
         if hits:
             latest = hits[-1]
-            gone = [robot_day(h, zone).isoformat() for h in hits[:-1]]
-            if isinstance(row.get(DUE_FIELD), Mapping):
-                gone.insert(0, str(row[DUE_FIELD].get("day")))
-            if gone:
-                row["missed"] = [*(row.get("missed") or ()), *gone][-MISSED_KEEP:]
+            if _occur(row, latest, zone, between=hits[:-1]):
                 missed.append(str(row.get("id")))
-            row[DUE_FIELD] = {"since": latest, "day": robot_day(latest, zone).isoformat()}
-            row.pop("eased", None)
-            row.pop("undone_due", None)
-            row.pop("tried_ts", None)
-            row["last_occurrence_ts"] = latest
-            row["next_due_ts"] = next_due(schedule, after=latest) \
-                if schedule.get("repeat") != "once" else None
             made.append(str(row.get("id")))
             since_of[str(row.get("id"))] = latest
         due = row.get(DUE_FIELD)
@@ -1838,6 +1852,9 @@ def task_note(store: StoreLike, key: str, *, now: float | None = None) -> str:
         return ""
     since = as_float(due.get("since"))
     at = float(now) if now is not None else _dt.datetime.now(_dt.UTC).timestamp()
+    if is_briefing_task(row):
+        return truncate(BRIEFING_OFFER_NOTE.format(at=clock_words(
+            f"{_dt.datetime.fromtimestamp(since, _zone(tz)):%H:%M}")), NOTE_CHARS)
     asker = "he asked you to" if row.get(ASKED_BY_FIELD, "ryan") == "ryan" else "you meant to"
     return truncate(f"{asker}: {row.get('do')} -- it was due {when_words(since, tz)}, "
                     f"{late_words(at - since)} now; say so if it is late", NOTE_CHARS)
@@ -1905,6 +1922,9 @@ def room_task_note(row: Mapping[str, Any], *, now: float, quiet: bool = False) -
     lateness = f" ({late_words(late)})" if late >= 120.0 else ""
     hush = (" He told you to be quiet, but he asked for this, so say it."
             if quiet and his_task(row) else "")
+    if is_briefing_task(row):
+        return ("[task] " + BRIEFING_OFFER_NOTE.format(at=clock_words(f"{local:%H:%M}"))
+                + f" He is here: speak up now, of your own accord.{hush}")
     return (f"[task] A task has come due while he is here: {asker} {row.get('do')}, "
             f"due {clock_words(f'{local:%H:%M}')}{lateness}. Speak up now, of your own "
             f"accord; he need not be looking at you.{hush} Once, in a short line. If he "
@@ -1932,6 +1952,222 @@ def spent_by_firing(row: Mapping[str, Any] | None) -> bool:
     if row.get("status") != "open":
         return True
     return is_task(row) and not isinstance(row.get(DUE_FIELD), Mapping)
+
+
+# ------------------------------------ BRIEF 678b: the briefing is his daily task
+
+#: **BRIEF 678b (decision 192, Ryan's ruling on 678): THE BRIEFING JOB MAKES
+#: THE DAY'S TASK.** Ryan: "I asked in the original spec for a scheduled task
+#: ... Let's have the briefing job schedule it on the first run after the
+#: nightly job ... if it's not closed for the day, close it and create a new
+#: one for the new day." 678 made the briefing a ritual; it is a task of this
+#: ledger instead, in 513's shape, and the ritual is closed.
+#:
+#: * ONE row (`BRIEFING_TASK_ID`), asked by him, written by the summarise job
+#:   (`brain/integrations/briefing.py`, its first summary of a robot-day after
+#:   the nightly window): `make_briefing_task`. Its schedule is no clock
+#:   (`REPEAT_BRIEFING`: `refresh_tasks` never makes it due); each day's
+#:   occurrence is the job's run, due from then, by 513's own rule (`_occur`):
+#:   yesterday's, still due when today's is made, goes to `missed` -- shown,
+#:   never read late (`briefing_today`) -- and nothing is deleted.
+#: * A task like any other, its lifecycle 513's UNCHANGED (Ryan: "The original
+#:   behavior was fine, I just want a daily task set up"): listed, its want
+#:   grows until done (517), raised at an opening or in the room (538), and
+#:   done by 513's own rules -- read to him (`briefing_read`: done at once on
+#:   his turn, `briefing_done`, and by 513's ask rule on the spin), raised
+#:   (offered, and declined or not), or his "skip it".
+#: * His switch is ONE setting on this row (`BRIEFING_SETTING`), which the job
+#:   reads: "stop the morning briefing" stores it off (today's open one is
+#:   closed, nothing is made after), "every morning" puts it back.
+BRIEFING_TASK_ID = "task morning briefing"
+BRIEFING_TASK_DO = "give Ryan today's briefing"
+REPEAT_BRIEFING = "on_briefing"
+BRIEFING_SCHEDULE_WORDS = "each morning, when the briefing job has his briefing"
+#: Who made it, and on whose word (513's `source` and `asked_by`).
+BRIEFING_JOB = "briefing_summarize"
+BRIEFING_ON_HIS_WORD = "decision 192; 678b (2026-11-28): the briefing job schedules it"
+BRIEFING_SETTING = "morning_briefing"
+#: How a day's briefing was closed (`done_by`): read to him is 513's own
+#: `his_ask`; a raise is 513's `raised`.
+BY_READ = "his_ask"
+BY_SKIPPED = "skipped"
+BY_STOPPED = "stopped"
+BRIEFING_CLOSERS = (BY_READ, BY_SKIPPED, BY_STOPPED)
+#: The words a task ask is about the morning briefing by (`is_briefing_words`).
+BRIEFING_WORDS = ("briefing", "morning news")
+BRIEFING_OFFER_NOTE = (
+    "his briefing for today came in at {at} and he has not had it: offer it in one "
+    "short line, asking if he wants it now; do not read it yet. On his yes, call "
+    "briefing_read and read it to him.")
+BRIEFING_SAID = {
+    "on": "The morning briefing is on: each morning, once it comes in, it's on my list "
+          "for you.",
+    "off": "The morning briefing is off: I won't line one up until you ask again. Ask "
+           "for the news any time.",
+    BY_SKIPPED: "No briefing today; it's back tomorrow.",
+}
+
+
+def is_briefing_task(row: Mapping[str, Any] | None) -> bool:
+    """The briefing job's own task (678b). PURE."""
+    return is_task(row) and str(row.get("id")) == BRIEFING_TASK_ID  # type: ignore[union-attr]
+
+
+def is_briefing_words(*texts: Any) -> bool:
+    """Is a task ask about the morning briefing (`briefing` in his words)? PURE."""
+    words = " ".join(slug(t) for t in texts if isinstance(t, str) and t)
+    return any(f" {slug(w)} " in f" {words} " for w in BRIEFING_WORDS)
+
+
+def briefing_row(state: Mapping[str, Any]) -> dict[str, Any] | None:
+    return next((r for r in state.get("intentions") or ()
+                 if isinstance(r, dict) and is_briefing_task(r)), None)
+
+
+def briefing_setting(state: Mapping[str, Any]) -> dict[str, Any]:
+    """The one setting the job reads: `{on, at, by}`; on when never set. PURE."""
+    got = state.get(BRIEFING_SETTING)
+    out = dict(got) if isinstance(got, Mapping) else {}
+    out["on"] = out.get("on") is not False
+    return out
+
+
+def briefing_today(row: Mapping[str, Any], *, now: float) -> bool:
+    """Is its due occurrence TODAY's (the robot-day of `now`)? PURE."""
+    due = row.get(DUE_FIELD)
+    if not isinstance(due, Mapping):
+        return False
+    tz = str((row.get(SCHEDULE_FIELD) or {}).get("tz") or DEFAULT_TZ)
+    return str(due.get("day")) == robot_day(now, tz).isoformat()
+
+
+def briefing_due(state: Mapping[str, Any], *, now: float) -> dict[str, Any]:
+    """ONE reader for the Self block: `{due, since}` -- switched on, and
+    TODAY's occurrence made and not done. PURE."""
+    row = briefing_row(state)
+    out: dict[str, Any] = {"due": False, "since": None}
+    if row is None or row.get("status") != "open" or not briefing_setting(state)["on"]:
+        return out
+    if not briefing_today(row, now=now):
+        return out
+    out.update(due=True, since=as_float((row.get(DUE_FIELD) or {}).get("since")))
+    return out
+
+
+def _briefing_new(*, now: float, tz: str) -> dict[str, Any]:
+    trigger = {"kind": "schedule", "classes": [], "verbs": [],
+               "refractory_s": DEFAULT_REFRACTORY_S}
+    row = new_intention(BRIEFING_TASK_DO, date=_local_day(now, tz), now=now, trigger=trigger,
+                        fire_mode="recurring", origin="self", stakes="relational",
+                        created_by=BRIEFING_JOB, intention_id_override=BRIEFING_TASK_ID)
+    row.update({TASK_FIELD: True,
+                SCHEDULE_FIELD: {"repeat": REPEAT_BRIEFING, "tz": tz},
+                ASKED_BY_FIELD: "ryan", "source": BRIEFING_JOB,
+                "on_his_word": BRIEFING_ON_HIS_WORD,
+                "last_occurrence_ts": float(now), "next_due_ts": None})
+    return row
+
+
+@row_writer
+def make_briefing_task(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
+                       summary_at: str = "") -> dict[str, Any]:
+    """BRIEF 678b (1), (3): the job's run makes TODAY's occurrence, due from
+    `now`, once per robot-day: yesterday's, if still due, is missed by 513's
+    rule (`_occur`). Nothing when he stopped it (`BRIEFING_SETTING`). Returns
+    `{made, id, day, missed, why}`."""
+    state = load(store)
+    day = robot_day(now, tz).isoformat()
+    out: dict[str, Any] = {"made": False, "id": BRIEFING_TASK_ID, "day": day, "missed": [],
+                           "why": ""}
+    if not briefing_setting(state)["on"]:
+        out["why"] = "stopped: he said stop the morning briefing"
+        return out
+    rows = list(state.get("intentions") or ())
+    row = briefing_row(state)
+    created = row is None
+    if row is None:
+        row = _briefing_new(now=now, tz=tz)
+        rows.append(row)
+    elif str(row.get("made_day") or "") == day:
+        out["why"] = "today's is already made"
+        return out
+    held = row.get(DUE_FIELD)
+    row["status"] = "open"
+    if _occur(row, float(now), tz) and isinstance(held, Mapping):
+        out["missed"] = [str(held.get("day"))]
+    row["made_day"] = day
+    row["summary_at"] = summary_at or None
+    state["intentions"] = cap(rows)
+    save(store, state)
+    if created:
+        append_ledger(store, LEDGER_SOURCE, {"event": "add", "id": BRIEFING_TASK_ID,
+                                             "origin": row.get("origin"), "do": row.get("do"),
+                                             "source": BRIEFING_JOB}, writer=WRITER)
+    for gone in out["missed"]:
+        _task_row(store, "missed", row, now=now, day=gone)
+    _task_row(store, "due", row, now=now, since=float(now), day=day,
+              summary_at=summary_at or None, source=BRIEFING_JOB)
+    out["made"] = True
+    return out
+
+
+@row_writer
+def _close_briefing(store: StoreLike, by: str, *, now: float) -> dict[str, Any] | None:
+    state = load(store)
+    row = briefing_row(state)
+    if row is None or not isinstance(row.get(DUE_FIELD), Mapping):
+        return None
+    _mark_done(row, now=now, by=by)
+    save(store, state)
+    return row
+
+
+def briefing_done(store: StoreLike, *, now: float, by: str = BY_READ) -> dict[str, Any] | None:
+    """BRIEF 678b (2): the held occurrence is DONE by 513's `_mark_done` --
+    read to him on his turn, his "skip it", or stopped; its agenda item
+    leaves. None when nothing was due."""
+    if by not in BRIEFING_CLOSERS:
+        raise ValueError(f"the briefing is closed by one of {BRIEFING_CLOSERS}, not {by!r}")
+    row = _close_briefing(store, by, now=now)
+    if row is None:
+        return None
+    _drop_agenda(store, BRIEFING_TASK_ID, now=now)
+    _task_row(store, "done", row, now=now, by=by, late_s=row.get("late_s"))
+    return row
+
+
+@row_writer
+def _store_setting(store: StoreLike, on: bool, *, now: float, said: str) -> bool:
+    state = load(store)
+    was = briefing_setting(state)["on"]
+    state[BRIEFING_SETTING] = {"on": bool(on), "at": round(float(now), 3), "by": "ryan",
+                               "said": truncate(said, QUOTE_CHARS) if said else None}
+    save(store, state)
+    return was
+
+
+def set_briefing(store: StoreLike, on: bool, *, now: float, said: str = "") -> dict[str, Any]:
+    """BRIEF 678b (5): his "stop the morning briefing" (off: today's open one
+    is closed, and the job makes none until he says otherwise) and "every
+    morning" (on). ONE setting, on this row. `{ok, on, was, said, closed}`."""
+    was = _store_setting(store, on, now=now, said=said)
+    closed = None if on else briefing_done(store, now=now, by=BY_STOPPED)
+    append_ledger(store, LEDGER_SOURCE, {"event": "briefing_" + ("on" if on else "off"),
+                                         "id": BRIEFING_TASK_ID, "was": was,
+                                         "closed": bool(closed), "at": round(float(now), 3)},
+                  writer=WRITER)
+    return {"ok": True, "on": bool(on), "was": was, "closed": bool(closed),
+            "said": BRIEFING_SAID["on" if on else "off"]}
+
+
+def briefing_setting_view(store: StoreLike, *, now: float) -> dict[str, Any]:
+    """BRIEF 678b (5): the setting, shown beside the console's task list. PURE read."""
+    state = load(store)
+    setting = briefing_setting(state)
+    row = briefing_row(state)
+    due = briefing_due(state, now=now)
+    return {"on": setting["on"], "at": setting.get("at"), "said": setting.get("said"),
+            "task": BRIEFING_TASK_ID if row else None, "due_today": due["due"]}
 
 
 # ------------------------------------------------------------ speaker gate

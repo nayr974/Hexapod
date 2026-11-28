@@ -1435,39 +1435,6 @@ def summary_state(store: Any, *, now: Any = None) -> dict[str, Any]:
     }
 
 
-def first_exchange_today(store: Any, *, session_id: str, run_id: str, now: float,
-                         tz: str | None = None) -> bool:
-    """BRIEF 678 (2): is the turn of `run_id` his FIRST of the local day on
-    this session -- no earlier `voice`/`web` turn of his today? Never raises
-    (an unread history reads as not first: the day is then `asked`)."""
-    import datetime as _dt
-    from zoneinfo import ZoneInfo
-
-    try:
-        from mind.common import DEFAULT_TZ
-
-        zone = ZoneInfo(tz or DEFAULT_TZ)
-        today = _dt.datetime.fromtimestamp(now, zone).date()
-        rows = store.query("turns", where={"session_id": str(session_id),
-                                           "role": rk.TURN_ROLE_HIS},
-                           order="id desc", limit=60)
-    except Exception:  # noqa: BLE001
-        log.warning("briefing: his turns today could not be read", exc_info=True)
-        return False
-    for row in rows or ():
-        if str(row.get("source") or "") not in ("voice", "web"):
-            continue
-        if run_id and str(row.get("run_id") or "") == str(run_id):
-            continue
-        try:
-            when = _dt.datetime.fromisoformat(str(row.get("ts")).replace("Z", "+00:00"))
-        except ValueError:
-            continue
-        if when.timestamp() < now and when.astimezone(zone).date() == today:
-            return False
-    return True
-
-
 def _epoch_now(clock: Any) -> float:
     """The tool's wall clock (`clock`, a datetime callable) as epoch seconds."""
     import datetime as _dt
@@ -1476,16 +1443,52 @@ def _epoch_now(clock: Any) -> float:
     return float(when.timestamp())
 
 
-def _mark_given(store: Any, ctx: Any, now: float) -> None:
-    """The tool's half of 678: today's briefing was read on his turn. Never raises."""
+def _mark_read(store: Any, now: float) -> None:
+    """The tool's half of 678b: today's briefing was read on his turn, so the
+    briefing job's task for today is DONE (`by: briefing_read`). Never raises."""
     try:
-        from mind import rituals
+        from mind import intentions
 
-        first = first_exchange_today(store, session_id=str(getattr(ctx, "session_id", "")),
-                                     run_id=str(getattr(ctx, "run_id", "")), now=now)
-        rituals.briefing_given(store, now=now, first_today=first)
+        intentions.briefing_done(store, now=now, by=intentions.BY_READ)
     except Exception:  # noqa: BLE001 - a lost mark never costs the read
-        log.warning("briefing: the morning briefing was not marked given", exc_info=True)
+        log.warning("briefing: today's briefing task was not marked done", exc_info=True)
+
+
+#: BRIEF 678b (1): THE SUMMARISE JOB IS THE TASK'S ONE WRITER, at its first
+#: summary of a robot-day AFTER THE NIGHTLY WINDOW (`mind.nightly.WINDOW_END`,
+#: local): a run inside the window or before it (00:17, 03:17) belongs to the
+#: night and makes nothing; the first one after (06:17 on a running brain, or
+#: whenever the brain first summarises that day) makes the day's task, due
+#: from then. Later runs that day find it made.
+def after_the_nightly(epoch: float, *, tz: str | None = None,
+                      window_end: str | None = None) -> bool:
+    """Is `epoch` past this morning's nightly window, on the same local day?"""
+    import datetime as _dt
+    from zoneinfo import ZoneInfo
+
+    from mind.common import DEFAULT_TZ
+    from mind.nightly import WINDOW_END
+
+    local = _dt.datetime.fromtimestamp(float(epoch), ZoneInfo(tz or DEFAULT_TZ))
+    hour, minute = (int(p) for p in str(window_end or WINDOW_END).split(":"))
+    return (local.hour, local.minute) >= (hour, minute)
+
+
+def _make_task(store: Any, epoch: float, summary_at: str) -> dict[str, Any] | None:
+    """BRIEF 678b (1): the day's task, after a summary this run wrote. Never raises."""
+    if store is None or not after_the_nightly(epoch):
+        return None
+    try:
+        from mind import intentions
+
+        got = intentions.make_briefing_task(store, now=float(epoch), summary_at=summary_at)
+    except Exception:  # noqa: BLE001 - the summary is worth more than the task
+        log.warning("briefing: today's briefing task was not made", exc_info=True)
+        return None
+    if got.get("made"):
+        log.info("briefing summarize: today's briefing task is made for %s%s", got["day"],
+                 f" (missed: {', '.join(got['missed'])})" if got.get("missed") else "")
+    return got
 
 
 def build_tools(store: Any, *, clock: Any = None) -> list:
@@ -1504,11 +1507,11 @@ def build_tools(store: Any, *, clock: Any = None) -> list:
             answer["calendar_stale"] = not cal["fresh"]
             age = cal.get("age_s")
             answer["calendar_age_hours"] = None if age is None else round(age / 3600.0, 1)
-        #: BRIEF 678: READ TO HIM IS GIVEN. On a turn of his, today's briefing
-        #: read out closes the morning-briefing ritual's day (`given`, riding
-        #: his good morning, his yes to the offer, or his asking).
+        #: BRIEF 678b (2): READ TO HIM IS DONE. On a turn of his, today's
+        #: briefing read out is the briefing job's task done for the day
+        #: (riding his good morning, his yes to the offer, or his asking).
         if answer.get("ok") and getattr(ctx, "turn_source", None) in ("voice", "web"):
-            await asyncio.to_thread(_mark_given, target, ctx, _epoch_now(clock))
+            await asyncio.to_thread(_mark_read, target, _epoch_now(clock))
         return answer
 
     async def _answer(target: Any) -> dict[str, Any]:
@@ -1969,6 +1972,9 @@ def summarize_handler(
         if holds["n"]:
             done.update(holds=holds["n"], waited_s=holds["waited_s"])
         _record(done)
+        #: BRIEF 678b (1): the day's task, at the first summary after the nightly.
+        if stories:
+            _make_task(store, epoch, stamp)
         #: One line, and with a hold the run's one line for its holds (563).
         held_note = (f", after {holds['n']} hold(s) and {holds['waited_s']:.1f} s waited"
                      if holds["n"] else "")
@@ -2016,6 +2022,7 @@ __all__ = [
     "TOOL_DESCRIPTION",
     "TOOL_NAME",
     "TOOL_PARAMETERS",
+    "after_the_nightly",
     "apply_family",
     "build_tools",
     "calendar_sources",

@@ -763,7 +763,7 @@ def test_the_five_mind_views_render_from_the_state_rows(
     story_md = (tmp_path / "views" / "STORY.md").read_text(encoding="utf-8")
     assert "working through the port" in story_md and "⭐" in story_md
     rituals_md = (tmp_path / "views" / "RITUALS.md").read_text(encoding="utf-8")
-    assert "morning-greeting" in rituals_md and "Confirmed (3)" in rituals_md
+    assert "morning-greeting" in rituals_md and "Confirmed (2)" in rituals_md
     people_md = (tmp_path / "views" / "PEOPLE.md").read_text(encoding="utf-8")
     assert "status: primary" in people_md
     intentions_md = (tmp_path / "views" / "INTENTIONS.md").read_text(encoding="utf-8")

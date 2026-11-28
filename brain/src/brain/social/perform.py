@@ -1496,10 +1496,6 @@ def _honor_ritual(store: Any, ritual: Mapping[str, Any], *, spoken: str,
 
         rituals.honor(store, fire_id, now=float(at), spoken=str(spoken or ""),
                       was_silent=bool(was_silent))
-        #: BRIEF 678 (3): the briefing's one-line offer was spoken; his next
-        #: turn answers it (`rituals.answer_offer`, `briefing_given`).
-        if str((ritual or {}).get("id") or "") == rituals.BRIEFING_ID and str(spoken or "").strip():
-            rituals.briefing_offered(store, now=float(at))
     except Exception:  # noqa: BLE001 - a missing honour never costs the act
         log.warning("perform: the claimed beat's honour was not written", exc_info=True)
 

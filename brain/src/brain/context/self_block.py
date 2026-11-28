@@ -95,8 +95,8 @@ from zoneinfo import ZoneInfo
 from mind import agenda as _agenda
 from mind import correspond as _correspond
 from mind import goals as _goals
+from mind import intentions as _intentions
 from mind import reach_out as _reach_out
-from mind import rituals as _rituals
 from mind import route as _route
 from mind import subject as _subject
 
@@ -713,53 +713,35 @@ def _intent(ctx: Ctx) -> str:
     return ""
 
 
-#: BRIEF 678: the rituals row, whose morning briefing's day this block reads.
-RITUALS_KEY = _rituals.STATE
+#: BRIEF 678 -> 678b: the intentions row, whose briefing task this block reads.
+INTENTIONS_KEY = _intentions.STATE
 #: BRIEF 678: the line's prefix; `blocks.render_self` carries it whole.
 BRIEFING_DUE_PREFIX = "Morning briefing:"
 BRIEFING_DUE_LINE = (
-    BRIEFING_DUE_PREFIX + " today's arrived{at} and he has not had it yet. If this is "
-    "his good morning to you, answer it and go straight on into the briefing: call "
-    "briefing_read and read it to him. If he asks for it, or whether you have anything "
-    "for him, it is this: read it.")
-BRIEFING_OFFERED_LINE = (
-    BRIEFING_DUE_PREFIX + " you have just offered him today's briefing. If he says "
-    "yes, call briefing_read and read it to him; if he says no, leave it for today.")
-
-
-def _briefing_day(ctx: Ctx) -> Mapping[str, Any] | None:
-    """BRIEF 678: the morning briefing's day (`rituals.briefing_status`) off the
-    two rows in hand, or None without them. ONE reader: the same function
-    the agenda's offer, the raise and the console call."""
-    if ctx.row(RITUALS_KEY) is None or ctx.row(BRIEFING_KEY) is None:
-        return None
-    rows = {RITUALS_KEY: dict(ctx.row(RITUALS_KEY) or {}),
-            BRIEFING_KEY: dict(ctx.row(BRIEFING_KEY) or {})}
-
-    class _Rows:
-        @staticmethod
-        def get(_table: str, key: str) -> Mapping[str, Any] | None:
-            return {"json": rows[key]} if key in rows else None
-
-    return _rituals.briefing_status(_Rows, now=ctx.now, tz=ctx.tz)
+    BRIEFING_DUE_PREFIX + " today's came in{at} and he has not had it yet: it is on your "
+    "list for him. If this is his good morning to you, answer it and go straight on into "
+    "the briefing: call briefing_read and read it to him. If he asks for it, or whether "
+    "you have anything for him, it is this: read it.")
 
 
 def _briefing_due(ctx: Ctx) -> str:
-    """BRIEF 678 (2)-(4): today's briefing has arrived and he has not had it:
-    it rides his good morning, it is what he means by "anything for me", and
-    after the spoken offer his yes reads it. High in the order and carried
-    whole (`render_self`), because on 11-25 he asked and was told there was
-    nothing while the summary sat fresh in the store."""
-    day = _briefing_day(ctx)
-    if not day or not day.get("due"):
+    """BRIEF 678 (2)-(4), 678b: today's briefing task is due and he has not
+    had it: it rides his good morning, it is what he means by "anything for
+    me". High in the order and
+    carried whole (`render_self`), because on 11-25 he asked and was told
+    there was nothing while the summary sat fresh in the store. ONE reader:
+    `intentions.briefing_due`, off the row in hand."""
+    row = ctx.row(INTENTIONS_KEY)
+    if row is None:
         return ""
-    if _rituals.offer_open(day, now=ctx.now):
-        return BRIEFING_OFFERED_LINE
+    day = _intentions.briefing_due(row, now=ctx.now)
+    if not day["due"]:
+        return ""
     at = ""
-    stamp = as_epoch(day.get("summary_at"))
-    if stamp is not None:
+    if day.get("since"):
         try:
-            at = " at " + _dt.datetime.fromtimestamp(stamp, ZoneInfo(ctx.tz)).strftime("%H:%M")
+            at = " at " + _dt.datetime.fromtimestamp(
+                float(day["since"]), ZoneInfo(ctx.tz)).strftime("%H:%M")
         except Exception:  # noqa: BLE001 - a bad zone is not a lost line
             at = ""
     return BRIEFING_DUE_LINE.format(at=at)
@@ -980,7 +962,7 @@ LINES: tuple[LineSpec, ...] = (
     LineSpec("just_now", "task 355", (LAST_BID_KEY, AGENDA_KEY), _just_now),
     #: BRIEF 678: what he is owed this morning, right after what it just did
     #: (the offer's answer reads both), and carried whole by `render_self`.
-    LineSpec("briefing_due", "brief 678", (RITUALS_KEY, BRIEFING_KEY), _briefing_due),
+    LineSpec("briefing_due", "brief 678", (INTENTIONS_KEY,), _briefing_due),
     #: BRIEF 370 (3b): what it finished, high in the PRIORITY order so the
     #: piece is the last thing the budget would drop; `render_self` widens
     #: the block's budget by the line's own size while it stands.
