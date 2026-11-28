@@ -597,20 +597,34 @@ ITS_OWN = "reachy-iv"
 #: (the day's lines). TRANSCRIBED, not read off the response, for
 #: `test_console_api.py`'s reason: a test that reads the list it is checking
 #: asserts nothing.
+#:
+#: SLICE 6 (the plan's 7.9) ADDS THIRTEEN, the figures its cards name on the
+#: map, each from a `state` row the one read already makes by exact key.
+SLICE_6_FIELDS = {
+    "world": ("seen_phrases_n",),
+    "feel": ("tastes_n", "interests_n", "vitals_n", "vitals_degraded_n"),
+    "think": ("rituals_n", "ritual_given_age_s", "activity", "activity_age_s",
+              "forecasts_open_n", "surprise_age_s"),
+    "remember": ("note_waiting", "note_things"),
+}
 NEW_FIELDS = {
     "world": ("named_n", "unnamed_n", "arrived_age_s", "left_age_s", "music_playing",
-              "attentive_n", "scene_activity", "interruptible", "scene_age_s"),
+              "attentive_n", "scene_activity", "interruptible", "scene_age_s",
+              *SLICE_6_FIELDS["world"]),
     "perceive": ("heard_age_s",
                  "taken_today", "overheard_today", "heard_today", "heard_capped"),
-    "feel": ("rest_need", "rest_sleep", "rest_deep", "rest_cause", "trend", "opinions_n"),
+    "feel": ("rest_need", "rest_sleep", "rest_deep", "rest_cause", "trend", "opinions_n",
+             *SLICE_6_FIELDS["feel"]),
     "think": ("agenda_n", "agenda_superseded_n", "agenda_want", "thought_age_s",
               "thought_trigger", "noticed_n", "noticed_day", "goals_n", "beliefs_n",
-              "intentions_n", "questions_n", "last_pass_state", "last_pass_age_s"),
+              "intentions_n", "questions_n", "last_pass_state", "last_pass_age_s",
+              *SLICE_6_FIELDS["think"]),
     "act": ("gaze_who", "gaze_policy", "head_gap_deg", "pose_age_s", "body_app",
             "body_status_age_s", "head_moving_ticks", "head_clamped_ticks", "speaking",
             "spoke_age_s", "last_turn_age_s", "replies_attempted", "replies_heard",
             "replies_capped", "tool_calls_today", "tool_errors_today", "tool_calls_capped"),
-    "remember": ("night_date", "night_steps", "night_ok", "night_failed"),
+    "remember": ("night_date", "night_steps", "night_ok", "night_failed",
+                 *SLICE_6_FIELDS["remember"]),
 }
 
 #: The new fields that COUNT THE ROWS OF A TABLE THAT ANSWERED. On a store
@@ -685,7 +699,7 @@ def test_every_new_state_key_is_its_writers_own_constant():
     import datetime as _dt
 
     from brain.console import domain_views, mind_views
-    from brain.mind_loop import inner_life, subconscious
+    from brain.mind_loop import activities, inner_life, subconscious
     from brain.row_keys import (
         BODY_POSE_STATE_KEY,
         MIND_INNER_LIFE_STATE_KEY,
@@ -695,13 +709,28 @@ def test_every_new_state_key_is_its_writers_own_constant():
     from brain.social import rows as social_rows
     from brain.turn.gates import REST_STATE_KEY
 
-    from mind import agenda, music, nightly
+    from mind import (
+        agenda,
+        correspond,
+        interests,
+        music,
+        nightly,
+        predict,
+        rituals,
+        seen_activity,
+        soma,
+        taste,
+    )
 
     keys = set(overview_views.STATE_KEYS)
     assert len(keys) == len(overview_views.STATE_KEYS), "a key is read twice"
     for constant in (social_rows.SCENE_STATE, agenda.STATE, inner_life.STATE,
                      MIND_INNER_LIFE_STATE_KEY, subconscious.STATE, music.MUSIC_STATE,
-                     BODY_POSE_STATE_KEY, REST_STATE_KEY):
+                     BODY_POSE_STATE_KEY, REST_STATE_KEY,
+                     #: SLICE 6: the nine rows behind its cards' figures.
+                     soma.STATE, taste.STATE, interests.STATE, rituals.STATE,
+                     activities.STATE, predict.STATE, correspond.STATE,
+                     seen_activity.LEDGER_STATE, seen_activity.DAY_STATE):
         assert constant in keys, f"{constant} is not in the one state read"
     for stage, pairs in overview_views.DOMAIN_COUNTS.items():
         for domain, field in pairs:
@@ -724,6 +753,91 @@ def test_every_new_field_is_in_the_contract():
     for domain, fields in NEW_FIELDS.items():
         for field in fields:
             assert f"`{domain}.{field}`" in table, f"{domain}.{field} is not in the contract"
+
+
+def test_slice_6s_figures_are_their_own_pages_counts_and_carry_no_word(store):
+    """ONE EXPRESSION, TWO ROUTES, for slice 6's nine figures: each is what
+    `/api/mind/domain/{name}` serves on that faculty's card (its `total` or a
+    field of its `summary`), read off the row this poll already holds, through
+    rows the faculties' own writers wrote. The poll makes no query for them
+    and carries none of the sentences those rows hold."""
+    import json
+
+    from brain.console import domain_views
+
+    from .test_console_faculties import WORDS, seed_activity, seed_all
+
+    now = time.time()
+    seed_all(store, now)
+    queries: list[str] = []
+    real = store.query
+
+    def counted(table, *a, **k):
+        queries.append(table)
+        return real(table, *a, **k)
+
+    store.query = counted
+    try:
+        got = overview_views.overview(store, now=now, conversation=OURS, inner=ITS_OWN)
+    finally:
+        del store.query
+    assert sorted(queries) == sorted(set(queries)), f"a table is read twice: {queries}"
+
+    def page(name):
+        return domain_views.mind_domain(store, name, now=now)
+
+    assert got["feel"]["tastes_n"] == page("taste")["total"] == 3
+    assert got["feel"]["interests_n"] == page("interests")["total"] == 2
+    assert got["think"]["rituals_n"] == page("rituals")["total"] == 2
+    from mind.vitals import VITALS
+
+    soma = page("soma")["summary"]
+    #: As many vitals as the faculty has (`mind.vitals.VITALS`: 656 took it
+    #: from five to nine), one of them degraded by the seed.
+    assert (got["feel"]["vitals_n"], got["feel"]["vitals_degraded_n"]) == (
+        soma["n"], len(soma["degraded"])) == (len(VITALS), 1)
+    assert got["think"]["ritual_given_age_s"] == page("rituals")["summary"]["last_honored_age_s"]
+    doing = page("activity")["summary"]
+    assert got["think"]["activity"] == doing["activity"] == "watch"
+    assert got["think"]["activity_age_s"] == doing["since_age_s"]
+    forecasts = page("predict")["summary"]
+    assert got["think"]["forecasts_open_n"] == forecasts["open_n"] == 1
+    assert got["think"]["surprise_age_s"] == forecasts["last_surprise_age_s"] is not None
+    note = page("correspond")["summary"]
+    assert got["remember"]["note_waiting"] is note["waiting"] is True
+    assert got["remember"]["note_things"] == note["things"] == 4
+    assert got["world"]["seen_phrases_n"] == page("seen_activity")["summary"]["phrases"] == 3
+    for domain, fields in SLICE_6_FIELDS.items():
+        for field in fields:
+            assert f"{domain}.{field}" not in got["absent"], field
+    text = json.dumps(got)
+    for word in WORDS:
+        assert word not in text, f"the poll carries {word!r}"
+
+    #: NOTHING IN FORCE IS A READING, not a null: the word is "" and the row
+    #: says since when; null is kept for a store where no row was written.
+    seed_activity(store, now + 1000.0, stopped=True)
+    later = overview_views.overview(store, now=now + 1000.0)
+    assert later["think"]["activity"] == "" and "think.activity" not in later["absent"]
+    assert abs(later["think"]["activity_age_s"] - 300.0) < 0.5
+
+
+def test_a_faculty_row_in_a_shape_nobody_wrote_costs_its_figure_alone(seeded):
+    """A row a summary cannot read is a null with its reason, never the poll:
+    every other figure is still served."""
+    from mind.common import write_state
+
+    for key in ("mind.soma", "mind.rituals", "mind.activity", "mind.predict",
+                "mind.correspond", "mind.seen_activity", "mind.taste", "mind.interests"):
+        write_state(seeded, key, {"vitals": [1], "rituals": "x", "last": 3, "open": {"a": 1},
+                                  "activities": [1], "targets": 5, "interests": "x",
+                                  "things": "x", "text": 1}, writer="test-649")
+    got = overview_views.overview(seeded)
+    for domain, fields in SLICE_6_FIELDS.items():
+        for field in fields:
+            assert field in got[domain], field
+    assert got["act"]["runs_today"] is not None and got["feel"]["vitals_n"] is None
+    assert "feel.vitals_n" in got["absent"]
 
 
 # ---- the fault: a pass turned Act red ------------------------------------
@@ -1454,3 +1568,18 @@ def test_a_night_with_nothing_failed_reads_zero_failed_and_not_null(seeded):
     assert got["remember"]["night_failed"] == 0
     assert got["remember"]["night_ok"] == got["remember"]["night_steps"] == 3
     assert "remember.night_failed" not in got["absent"]
+
+
+def test_the_phrase_count_is_bounded_on_the_poll(seeded, monkeypatch):
+    """BRIEF 649 SLICE 6: `world.seen_phrases_n` walks the whole phrase table,
+    which only grows, on a poll that runs every 5 s. Past the cap it is null
+    with its reason, never a count of the part it read."""
+    from mind.residents import write_state
+
+    write_state(seeded, "mind.seen_activity",
+                {"v": 1, "activities": {f"p{i}": {"n": 1} for i in range(4)}},
+                writer="test-649")
+    monkeypatch.setattr(overview_views, "SEEN_PHRASES_CAP", 3)
+    body = overview_views.overview(seeded)
+    assert body["world"]["seen_phrases_n"] is None
+    assert "more than 3 activities" in body["absent"]["world.seen_phrases_n"]

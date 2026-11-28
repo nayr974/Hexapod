@@ -53,12 +53,16 @@ from mind.goals import STATE as GOALS_STATE
 from mind.intentions import SENTENCE_FIELD as INTENTION_SENTENCE_FIELD
 from mind.intentions import is_task as _intentions_is_task
 from mind.intentions import task_view as _intentions_task_view
+from mind.loom import LOOM as _LOOM_SPEC
+from mind.loom import NIGHTLY_STATE as LOOM_STATE
 from mind.preoccupation import SENTENCE_FIELD as PREOCCUPATION_SENTENCE_FIELD
 from mind.residents import KIND_FROM_FIELD as CURIOSITY_KIND_FROM_FIELD
 from mind.residents import KIND_QUESTION as CURIOSITY_KIND_QUESTION
 from mind.residents import SENTENCE_FIELD as CURIOSITY_SENTENCE_FIELD
 from mind.residents import curiosity_kind
 from mind.reverie import REVERIE as _REVERIE_SPEC
+
+from . import faculty_views
 
 log = logging.getLogger(__name__)
 
@@ -80,7 +84,8 @@ CURIOSITY_SAYS: tuple[str, ...] = ("text", CURIOSITY_SENTENCE_FIELD)
 MIND_DOMAINS: dict[str, dict[str, Any]] = {
     #: TASK 112 B.5 group 4. Every entry below is now the WRITER's own field
     #: name, checked in its source. Three were wrong and two domains are not
-    #: pages at all; `goals` and `interests` are gone entirely.
+    #: pages at all; `goals` and `interests` were gone entirely, and each came
+    #: back the day it had a writer (task 324; brief 649 slice 6).
     #:
     #: WAS `items: None`, which sends the reader down the singleton branch to
     #: `body["text"]` -- and `mind/preoccupation.py:169` writes `concerns`, a
@@ -158,6 +163,18 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
                 #: fields an hour ago.
                 "scan": CURIOSITY_PREFIX + _REVERIE_SPEC.prefix,
                 "what": "what it thought about when idle"},
+    #: BRIEF 649 SLICE 6 (the plan's 7.9): LOOM, REVERIE'S TWIN, by the same
+    #: scan. `mind/loom.py` is one mechanism under two `Spec`s: `nightly_for`
+    #: writes `mind.loom` exactly as it writes `mind.reverie` (last night's
+    #: count of live and expired arms, no list), and every realization it
+    #: opens is a `curiosity.loom-<id>` row (`loom.py:apply`, the arm id built
+    #: from `LOOM.prefix`). The key and the prefix are the faculty's own,
+    #: imported; the summary is last night's count off the row.
+    "loom": {"key": LOOM_STATE, "items": "items",
+             "says": CURIOSITY_SAYS, "stamp": "row",
+             "scan": CURIOSITY_PREFIX + _LOOM_SPEC.prefix,
+             "summary": faculty_views.reflective_summary,
+             "what": "what it worked out for itself from moments it lived"},
     #: WAS `items: "beliefs"`; `mind/belief.py:115` writes `conjectures`, and a
     #: DICT keyed by cell rather than a list.
     "belief": {"key": "mind.belief", "items": "conjectures",
@@ -177,12 +194,21 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
     #: than a 404", and it was right on both counts when task 112 B.5 removed
     #: it. `mind/goals.py` is registered at ORDER 46 and writes
     #: `state.mind.goals` on every pass and every live progress, so the name
-    #: now names a writer. `interests` is not whitelisted YET: BRIEF 653 found
-    #: the engine running (`mind/interests.py`, ORDER 44, `state.mind.interests`)
-    #: while `becoming`'s gap text denied it, which is the reason that stood
-    #: here; adding its domain is a console brief's.
+    #: now names a writer.
     #:
-    #: **IT IS THE ONLY DOMAIN WITH TWO CONTAINERS**, and the brief asked for
+    #: **BRIEF 649 SLICE 6: AND SO DOES `interests`, WHICH THIS COMMENT SAID
+    #: "STAYS GONE".** It cited `becoming`'s gap text ("no interests engine in
+    #: this slice"), which is the OPINIONS pass speaking about an exemption it
+    #: does not run and was never a statement about the row. Brief 450 built
+    #: the engine: `mind/interests.py` is registered at ORDER 44
+    #: (`register_faculties`), and its one write path (`save`, through
+    #: `common.cas_state`) writes `state.mind.interests` every night and on
+    #: every feed and filing between them. The name is served from
+    #: `faculty_views.DOMAINS`, merged below, with the nine other kinds of
+    #: thought the plan's 7.9 lists; the two were removed together only
+    #: because they were absent together.
+    #:
+    #: **`goals` IS THE ONLY DOMAIN WITH TWO CONTAINERS**, and the brief asked for
     #: both: "the console's view lists active and archived goals". `also` is
     #: read in `mind_domain` below; the active list comes first because that is
     #: the question ("what is it working toward"), and each item carries its own
@@ -192,6 +218,12 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
     "goals": {"key": GOALS_STATE, "items": GOALS_ITEMS, "also": GOALS_ARCHIVE,
               "says": (GOAL_SENTENCE_FIELD,),
               "what": "what it is working toward, and what it finished or let go"},
+    #: BRIEF 649 SLICE 6 (the plan's 7.9): rituals, taste, interests, soma,
+    #: predict, motive_gains, activity, seen_activity, correspond and people.
+    #: Each spec, the writer each name was read at and why `mind.eras` is not
+    #: among them are in `faculty_views`; what `mind_domain` does with the
+    #: three keys they add (`members`, `detail`, `summary`) is below.
+    **faculty_views.DOMAINS,
 }
 DOMAIN_NAMES = tuple(sorted(MIND_DOMAINS))
 
@@ -451,6 +483,15 @@ def _members(spec: Mapping[str, Any],
     return pairs, present
 
 
+def _pairs(spec: Mapping[str, Any],
+           body: Mapping[str, Any]) -> tuple[list[tuple[str | None, Any]], bool]:
+    """A row-served domain's `(key, item)` pairs, by the spec's own `members`
+    where it declares one (brief 649 slice 6: a row whose items are not one
+    plain container, or are wanted in an order) and by `_members` otherwise."""
+    members = spec.get("members")
+    return members(body) if members else _members(spec, body)
+
+
 def domain_population(name: str, body: Mapping[str, Any]) -> int | None:
     """How many items a ROW-served domain holds, from its state payload.
 
@@ -460,14 +501,39 @@ def domain_population(name: str, body: Mapping[str, Any]) -> int | None:
     (`curiosity`, `reverie`), whose items are not on its row at all.
     """
     spec = MIND_DOMAINS[name]
-    if spec.get("scan") or not spec["items"]:
+    if spec.get("scan") or not (spec["items"] or spec.get("members")):
         return None
-    pairs, present = _members(spec, body)
+    pairs, present = _pairs(spec, body)
     return len(pairs) if present else None
 
 
+def _summary(spec: Mapping[str, Any], store: Any, body: Mapping[str, Any], now: float,
+             absent: dict[str, str], *, wanted: bool, written: bool) -> dict[str, Any]:
+    """`{"summary": ...}` for a domain that declares one, `{}` for one that
+    does not (the eight before slice 6 answer exactly what they answered).
+
+    `None` where the row has never been written (`written`): a count of 0 is
+    a reading, and a row nobody has written holds no reading (`rowless` says
+    the faculty counts from a second row too, so its summary stands without
+    this one). A row that IS written and empty is summarised: its zeros are
+    readings. A summary that raises costs the page its card and nothing else.
+    """
+    summarise = spec.get("summary")
+    if not summarise:
+        return {}
+    if not wanted or not (written or spec.get("rowless")):
+        return {"summary": None}
+    try:
+        return {"summary": summarise(store, body, now)}
+    except Exception:  # noqa: BLE001 - a domain shows what it can
+        log.warning("console: the summary of %s could not be built", spec["key"],
+                    exc_info=True)
+        absent["summary"] = f"the summary of state {spec['key']} could not be built"
+        return {"summary": None}
+
+
 def mind_domain(store: Any, name: str, *, now: float | None = None,
-                limit: int | None = None) -> dict[str, Any]:
+                limit: int | None = None, summary: bool = True) -> dict[str, Any]:
     """One mind domain: how many, how old, how long, **and what it says.**
 
     262 AMENDMENT. This docstring read "Never what they say" while the items
@@ -475,6 +541,11 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
     `privacy` field served to the client. Both are fixed here; the field now
     describes the route (see its comment) and this line describes the
     function.
+
+    BRIEF 649 SLICE 6: a domain may declare a `summary` (what its card draws:
+    counts, labels, ages), a `detail` (what one item shows beside its text)
+    and its own `members`. `summary=False` is the catalogue's, which asks
+    every domain for one item and draws none of this.
     """
     spec = MIND_DOMAINS.get(name)
     if spec is None:
@@ -488,14 +559,28 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
     want = ITEM_LIMIT if limit is None else max(1, min(int(limit), ITEM_LIMIT))
 
     try:
-        body = _payload(store.get("state", spec["key"]))
+        row = store.get("state", spec["key"]) or {}
     except Exception:  # noqa: BLE001 - a domain shows what it can
         log.warning("console: %s could not be read", spec["key"], exc_info=True)
-        body = {}
+        row = {}
+    body = _payload(row)
+    #: SLICE 6: a payload with no stamp of its own (`stamp: "row"`) is aged by
+    #: its row's last write, the store's own column. The eight before it keep
+    #: the payload's `ts`, which is what they have always answered.
+    updated = _age((row.get("updated_at") or row.get("ts"))
+                   if spec.get("stamp") == "row" else body.get("ts"), now)
 
+    #: SLICE 6: A ROW THAT IS WRITTEN AND EMPTY IS NOT A ROW NOBODY WROTE, for
+    #: a domain whose row may honestly be an empty mapping (the gains row
+    #: before any origin has an answered outcome): it says so, its
+    #: population is 0 and its summary is built. The eight before slice 6
+    #: answer an empty payload exactly as they did.
+    written = bool(row)
+    held_empty = written and not body and bool(spec.get("members"))
     absent: dict[str, str] = {}
     if not body:
-        absent[name] = f"state {spec['key']} has no row yet"
+        absent[name] = (f"state {spec['key']} is written and holds nothing yet"
+                        if held_empty else f"state {spec['key']} has no row yet")
 
     items: list[dict[str, Any]] = []
     truncated = None
@@ -522,7 +607,8 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
             "total": page["total"], "n": page["total"],
             "returned": page["returned"], "items": page["items"],
             "truncated": "limit" if page["more"] else None,
-            "updated_age_s": _age(body.get("ts"), now), "absent": absent,
+            "updated_age_s": updated, "absent": absent,
+            **_summary(spec, store, body, now, absent, wanted=summary, written=written),
             "scan": page["scan"],
             #: 269 STEP 3: THE BOUND ON THIS PAGE, BY NAME AND VALUE, beside
             #: `scan`'s bound on the READ. They are different caps and a page
@@ -545,14 +631,15 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
         #: Both keys now come from ONE expression, which is the same rule
         #: this module applies to the sentence fields above.
         absent[f"{name}.{spec['items']}"] = f"not served yet: needs {spec['needs']}"
-    if spec["items"]:
+    if spec["items"] or spec.get("members"):
         #: BRIEF 649 SLICE 2: the pairs and whether a container is there are
         #: `_members`' now (above), where every rule that shaped them went.
-        pairs, present = _members(spec, body)
-        population = len(pairs) if present else None
+        pairs, present = _pairs(spec, body)
+        population = len(pairs) if present or held_empty else None
         if pairs:
             said = spec.get("sentence")
             view = spec.get("view")
+            detail = spec.get("detail")
             for item_key, item in pairs[:want]:
                 shaped = _text_shape(
                     item, now, body, says=says, item_key=item_key,
@@ -561,6 +648,10 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
                               and item_key is not None else None))
                 if view and isinstance(item, Mapping):
                     shaped.update(view(item, now=now))
+                #: SLICE 6: what one item shows beside its text, typed and
+                #: aged by the spec (`faculty_views`), with the item's key.
+                if detail and isinstance(item, Mapping):
+                    shaped.update(detail(item_key, item, now))
                 items.append(shaped)
             if len(pairs) > want:
                 truncated = "limit"
@@ -598,11 +689,15 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
             #: identically blank to a reader. This cannot tell those two
             #: apart -- that needs the faculty's own rows -- but it can stop
             #: reporting an empty container as a missing one.
+            #: SLICE 6: a spec with its own `members` says which of the two
+            #: it found (`present`), where the eight look for the container.
+            there = present if spec.get("members") else spec["items"] in body
+            holds = f"`{spec['items']}`" if spec["items"] else "its items"
             absent.setdefault(
-                f"{name}.{spec['items']}",
-                f"state {spec['key']} carries `{spec['items']}` and it is EMPTY"
-                if spec["items"] in body else
-                f"state {spec['key']} carries no `{spec['items']}` list or dict")
+                f"{name}.{spec['items'] or 'items'}",
+                f"state {spec['key']} carries {holds} and it is EMPTY"
+                if there else
+                f"state {spec['key']} carries no {holds} list or dict")
     else:
         #: A singleton domain: the one item, or none. No domain uses this branch
         #: since `preoccupation` was re-pointed at its `concerns` LIST -- it is
@@ -628,8 +723,9 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
         #: domain page can say which cap stopped it rather than printing a
         #: short list as the whole of what is there.
         "cap": _page_cap(want, len(items)),
-        "updated_age_s": _age(body.get("ts"), now),
+        "updated_age_s": updated,
         "absent": absent,
+        **_summary(spec, store, body, now, absent, wanted=summary, written=written),
         #: **SAID ON EVERY RESPONSE, AND IT MUST SAY WHAT THE ROUTE DOES.**
         #: This read "lengths, stamps and labels only; this route never
         #: carries the text, which is his" while `items[]` beside it carried
@@ -650,7 +746,7 @@ def mind_domains(store: Any, *, now: float | None = None) -> dict[str, Any]:
     now = float(now if now is not None else _dt.datetime.now(_dt.UTC).timestamp())
     out = []
     for name in DOMAIN_NAMES:
-        one = mind_domain(store, name, now=now, limit=1)
+        one = mind_domain(store, name, now=now, limit=1, summary=False)
         #: 269 STEP 4: `one["n"]` WAS A BUG, AND THE RENAME IS WHAT FOUND IT.
         #: This asks each domain for ONE item to keep the catalogue cheap,
         #: and the row-served branch answered `n = len(items)` -- the page --
@@ -794,7 +890,7 @@ def run_derivations(store: Any, runs: list[Mapping[str, Any]]) -> list[dict[str,
             log.warning("console: turns could not be read for run derivations",
                         exc_info=True)
 
-    honesty = _honesty_by_run(store, ids)
+    honesty, speculation = _run_events_by_run(store, ids)
     out = []
     for run in runs:
         got = by_run.get(run.get("run_id") or "", {})
@@ -808,42 +904,70 @@ def run_derivations(store: Any, runs: list[Mapping[str, Any]]) -> list[dict[str,
             #: BRIEF 670 (4): a promise continued (how it ended) or an undone
             #: act caught (the tool its reply claimed); null for neither.
             "honesty": honesty.get(run.get("run_id") or "") or None,
+            #: BRIEF 672: what became of the speculative start at this run's
+            #: first request, off its `commit_to_submit` row: adopted with
+            #: `lead_ms` and `saved_ms`, or aborted with its `cause`; null
+            #: when there was none to claim or no row.
+            "speculation": speculation.get(run.get("run_id") or ""),
         })
     return out
 
 
 #: BRIEF 670 (4): the two events, read on the event index, newest first, and
-#: how far back the runs page looks for them.
+#: how far back the runs page looks for them. BRIEF 672 adds the
+#: `commit_to_submit` row (one per run) to the same read for `speculation`.
 HONESTY_EVENTS = ("promise_continued", "undone_act")
+SPECULATION_EVENT = "commit_to_submit"
 HONESTY_SCAN = 500
 
 
-def _honesty_by_run(store: Any, ids: list[Any]) -> dict[str, dict[str, Any]]:
-    """Run id -> {"promise_continued": outcome} and/or {"undone_act": tool},
-    for the page's runs, from ONE read of the two events
-    (`ledger_source_event_id`)."""
+def _speculation_of(spec: Any) -> dict[str, Any] | None:
+    """The row's `speculation` field, cut to what the console shows: labels
+    and numbers only (`turn/engine.py:_claim_speculation`)."""
+    if not isinstance(spec, Mapping):
+        return None
+    if spec.get("outcome") == "adopted":
+        return {"outcome": "adopted", "lead_ms": spec.get("lead_ms"),
+                "saved_ms": spec.get("saved_ms")}
+    if spec.get("outcome") == "aborted":
+        return {"outcome": "aborted", "cause": spec.get("cause")}
+    return None
+
+
+def _run_events_by_run(
+        store: Any, ids: list[Any],
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any] | None]]:
+    """For the page's runs, from ONE read (`ledger_source_event_id`):
+    run id -> {"promise_continued": outcome} and/or {"undone_act": tool},
+    and run id -> its `commit_to_submit` row's speculation outcome."""
     want = {str(i) for i in ids if i}
     out: dict[str, dict[str, Any]] = {}
+    spec: dict[str, dict[str, Any] | None] = {}
     if not want:
-        return out
+        return out, spec
     try:
-        rows = store.query("ledger", where={"source": "gateway",
-                                            "event": list(HONESTY_EVENTS)},
-                           order="id desc", limit=HONESTY_SCAN)
+        rows = store.query("ledger", where={
+            "source": "gateway",
+            "event": [*HONESTY_EVENTS, SPECULATION_EVENT]},
+            order="id desc", limit=HONESTY_SCAN)
     except Exception:  # noqa: BLE001
         log.warning("console: the honesty events could not be read", exc_info=True)
-        return out
+        return out, spec
     for row in rows:
         body = row.get("json")
         if not isinstance(body, Mapping) or str(body.get("run_id") or "") not in want:
             continue
-        slot = out.setdefault(str(body["run_id"]), {})
+        rid = str(body["run_id"])
         event = body.get("event")
+        if event == SPECULATION_EVENT:
+            spec.setdefault(rid, _speculation_of(body.get("speculation")))
+            continue
+        slot = out.setdefault(rid, {})
         if event == "promise_continued":
             slot.setdefault("promise_continued", body.get("outcome"))
         elif event == "undone_act":
             slot.setdefault("undone_act", body.get("tool"))
-    return out
+    return out, spec
 
 
 # --------------------------------------------------------------- the rhythm

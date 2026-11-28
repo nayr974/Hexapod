@@ -154,7 +154,7 @@ own last pass and how it ended, what it noticed; the body app and its last
 status frame, when it last spoke, replies heard today, who the head looks at
 and how far it is from where it was sent, tool calls today; last night's
 steps. Eight figures stayed with their cards, slice 3 added three more,
-slice 4 two and slice 5 two; the fifteen are held by name in
+slice 4 two, slice 5 two and slice 6 one; the sixteen are held by name in
 `test_no_map_figure_is_fed_by_a_card_but_the_ones_named`:
 
 | figure | why the poll cannot serve it |
@@ -170,6 +170,7 @@ slice 4 two and slice 5 two; the fifteen are held by name in
 
 | Think: questions; Think: spoke up | *(slice 4)* the curiosities it keeps to ask him are `state` rows, one each, read by their status: a second query on `state`. Its newest act of its own is a `social` ledger row |
 | Act: release; Perceive: new ids | *(slice 5)* the countdown to the mute coming off is the brain's own derivation from his last departure, walked by event and stored nowhere. The face ids created today are one event's rows counted by the day, where the poll's one ledger read is minutes of everything perception wrote |
+| Think: realizations | *(slice 6)* the loom's open realizations are `state` rows, one each under a key prefix, as the curiosities are: a scan |
 
 A figure the API sends as `null` is a dash with the API's reason on hover,
 never a zero. A brain older than a figure does not send its key at all, and
@@ -181,12 +182,12 @@ The cards, by stage (old addresses in brackets still land):
 
 | stage | cards |
 |---|---|
-| World | Room, Comings and goings, Objects, People (also Settings › People), Music |
+| World | Room, Comings and goings, Objects, People (also Settings › People), Music, Seen activities |
 | Perceive | Camera, Faces, Scene (`describes`), Hearing (the day's lines taken, overheard, dropped and merged; also Settings › Hearing and Speakers), Was that for me? (the four gate settings beside it; also Live's gate trace), Body senses, Faults |
-| Feel | Mood (`mood-now`, `valence`, `arousal`), What moved it (and how each exchange landed), Drives, Rest and sleep (`rest`), Opinions |
-| Think | Decisions, Its own thinking, Noticed, Curiosities, Reverie, Preoccupation (`preoccupation-row`), Goals, Beliefs, Intentions, Tasks, Rhythm (`rhythm-row`), What it was told (the reply settings beside it), Soul, Kinds of thought (`domains`) |
+| Feel | Mood (`mood-now`, `valence`, `arousal`), What moved it (and how each exchange landed), Drives, Rest and sleep (`rest`), Body feel, Opinions, Tastes, Interests |
+| Think | Agenda, Speaking up, What he answers, Decisions, Its own thinking, Noticed, Questions for him, Curiosities, Reverie, Preoccupation (`preoccupation-row`), Realizations, Goals, Beliefs, Intentions, Tasks, Rituals, Its own activities, Rhythm (`rhythm-row`), Expectation, What it was told (the reply settings beside it), Soul, Kinds of thought (`domains`) |
 | Act | Conversation, Speech today, Runs, Speed (`first-sound`, `time-to-first-token`, `total-run-time`, `where-the-time-went`), Voice and sounds (also Settings › Voice; the sound levels beside it), Mute, Head and gaze (`body-pose`), Movement limits (also Settings › Health's Body card), Expression, Tools (per tool and day; the outside services) |
-| Remember | Last night (the Nights page; also Settings › Jobs), Becoming, Episodes (`chapters`), People, Topic pages, Links, Recall (its time limit beside it), Store |
+| Remember | Last night (the Nights page; also Settings › Jobs), Becoming, Episodes (`chapters`), People it knows (`people`), Notes, Topic pages, Links, Recall (its time limit beside it), Store |
 
 A card for a faculty whose switch is off in the running brain says "switched
 off", read from `/api/health` or `/api/knobs` and never assumed; a reading
@@ -280,6 +281,83 @@ beside the gates (a setting has one home), and the Rest page links to it;
 the mute's switch stays the top bar's. "Switched off" is said for the rest
 gate (`gate.rest` off holds it awake), the rest watcher, the mind's tick
 that takes the mute off, and the scrobbler, each from `/api/health`.
+
+**More kinds of thought, and the charts (slice 6, the plan's 7.9 and 7.7).**
+Eleven cards, each a domain of `GET /api/mind/domain/{name}`
+(`brain/console/faculty_views.py`; the contract has what each reads), read
+through the same reader as slices 4 and 5 (`facultyRead`), so a brain older
+than the name says so. A card draws the route's `summary`; its page is the
+domain's own (`#/<stage>/<card>`, and `#/think/<domain>` from Kinds of
+thought), which draws that faculty's block: its figures and its members in
+their own columns.
+
+| card | domain | the card | its page |
+|---|---|---|---|
+| World › Seen activities | `seen_activity` | phrases it knows him by, sightings, today's confirmed, new and returning | each phrase by hour with how often and when; under it, what surfaced as new or returning (`rhythm` rows) |
+| Feel › Body feel | `soma` | each of the five vitals: ok, degraded, unknown or off; when they were last read | each vital with since when, the reading behind it and the line it is told |
+| Feel › Tastes | `taste` | likes, dislikes, those not yet felt, themes | each taste, strongest felt first, with charge, confidence and where it came from |
+| Feel › Interests | `interests` | held, at its core, about itself, faded; the last nightly pass | each interest with its charge now and when last touched |
+| Think › What he answers | `motive_gains` | the reasons it has for speaking up: followed, learned, answered more or less | each reason with what it is worth and how often he answers it |
+| Think › Realizations | `loom` | open now, the newest, last night's count | each realization in full (reverie's twin: the same list every domain page draws) |
+| Think › Rituals | `rituals` | how many, how many are alive, when one was last given and last claimed | each ritual with what it comes round on, when it was last given, the days it was |
+| Think › Its own activities | `activity` | *(the poll)* what it is doing and since when; why, what came before | the four activities and when each was last begun or ended; under it, each start and stop (`social` rows) |
+| Think › Expectation | `predict` | forecasts open and scored, whether they beat the usual day, surprises | what it expects of the next fifteen minutes, what surprised it, each scored forecast in a sentence |
+| Remember › People it knows (`people`) | `people` | *(the poll)* people seen; records, facts kept, the newest fact | a person a row: familiarity, warmth, what it knows, how its answers and approaches land |
+| Remember › Notes | `correspond` | whether a note waits, how many things it reports, when it was written | the note, and what it counted |
+
+Ten of the eleven name a figure the poll serves (eight new: seen doing, body
+feel, tastes, interests, rituals, doing, expectation, note; and people and
+agenda); Realizations feeds its own. "Switched off" is said for the
+activities, the forecaster, the loom, the verdict miner behind Tastes, the
+soma and rhythm jobs and the gains' own switch, each from what the running
+brain reports; no setting in `/api/knobs` tunes any of these faculties, so no
+card draws one. NO SOURCE, and said so: the day notes (files, in no store
+row), a chart of the head's gap (only the current value is kept) and eras
+(nothing can write that row; `mind.eras` is not served).
+
+THE CHARTS. Every series the brain serves is a chart on a card's page now,
+read one at a time (`chartCards`): the mood's slow and fast layers on Mood,
+the three needs on Drives, the rest gate's depth and sleep need on Rest and
+sleep, replies heard and attempted a day on Speech today, and the
+attach-anchored first sound on Speed. The felt mood's two series stay the
+Affect page's, drawn from its own route.
+
+**Real dots, "Just now", and four smaller things (slice 7, the plan's 7.11
+and its section 5).** A dot on a wire is drawn from the event of the row it
+stands for, as the brain writes it: `perception` (someone arriving, leaving
+or coming back, a scene event, a new description) goes World to Perceive;
+`gate` with a line left stops at Perceive, dim (a line taken is its
+`user_message` frame, as before); `mood` goes Perceive to Feel for an
+exchange judged to have moved it and Feel to Think when the mood row moves;
+`pass` rings Think; `act` goes Think to Act, or flashes Think for an occasion
+it held or was refused at; `expression` goes Act to World; `recall` comes
+back from Remember to Think. The brain names the events it sends on `hello`
+(`dots`), and for a brain that names them the poll's rule for the same dot
+and the Expression and Recall cards' late dots are not drawn. A brain from
+before the slice names none: the page says which events it lacks and goes on
+inferring those dots from two polls and from the cards' reads. One dot is
+partial and the page says so: a sight that moves the mood has no row of its
+own.
+
+| on Home | what | from |
+|---|---|---|
+| Just now (above the map) | what it is doing this moment: awake, dozing or asleep; listening or muted; speaking, or working on a reply; thinking to itself; who the conversation is open with; who the head looks at; what it is doing for itself | the poll, with speech and a reply under way brought forward by the stream |
+| | the last ten things that happened, each with its age: a line taken or left and why, someone arriving or leaving, a scene event, the mood moving, something noticed (its kind), a pass ending (its trigger), an act of its own or one it held and why, a recall, an emotion or a tone, a tool called (its name), a reply ending, a setting written | one stream event a line; the same thing again raises a count; grey lines are the poll's "last time" |
+
+The strip prints an event's closed words and counts and nothing else: never
+a word of his, a tool's arguments or anything of a pass. It is kept outside
+the view, so lines gathered on another page are there on Home; nothing is
+stored. Its reasons for a line left are the brain's own table
+(`social_views.ADDRESSING_WORDS`), held equal by test, which is the plan's
+"Why not?" for hearing; an occasion it held or was refused at carries its
+leading reason, which is "Why not?" for speaking up.
+
+Also from section 5: a card whose reading is not being refreshed is dimmed
+(the poll paused, failing or late; a card's own read failed or five minutes
+old); the mic button counts down to the mute coming off (`/api/body/mute`,
+read once a minute while muted and at no other time); Think > Speaking up
+gains a score, of its acts of the week how many were judged and how they
+landed (`score` on `/api/social/speaking_up`).
 
 More of the stream moves the map than before: something `noticed` and a pass
 on the robot's own session ring Think (a pass used to draw a reply being

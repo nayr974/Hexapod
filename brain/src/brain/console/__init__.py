@@ -44,6 +44,7 @@ from .events import (
     RING_MAX,
     Event,
     EventBus,
+    dots_tap,
     frame_tap,
     noticed_tap,
     parse_last_event_id,
@@ -175,6 +176,10 @@ def mount_console(
     #: APPEND hook (it is told the source, so it reads nothing per write).
     with contextlib.suppress(Exception):
         store.register_append_hook("console.noticed", noticed_tap(bus, store))
+    #: BRIEF 649 SLICE 7 (the plan's 7.11): the map's dots, each from the
+    #: ledger row it stands for, on the same append hook and by the same rule.
+    with contextlib.suppress(Exception):
+        store.register_append_hook("console.dots", dots_tap(bus, store))
 
     if serve_static:
         directory = static_dir if static_dir is not None else console_dir()

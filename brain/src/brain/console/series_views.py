@@ -24,6 +24,26 @@ chart that silently ends at a cap is read as "nothing happened after this",
 which is a fact the response never had.
 
 **No text of Ryan's**, here as everywhere: numbers, stamps, units, labels.
+
+BRIEF 649 SLICE 6 (the plan's 7.7) adds seven series: the three need levels,
+the rest gate's depth and sleep need, and the replies attempted and heard a
+day. Each is declared exactly as the eleven before it; two things are new and
+both are spec keys rather than a second code path. A series over `turns` is
+`scoped` to the conversation's session, which the route hands in (the Speech
+page's own scope), and a series whose point is a DAY has a `fold` that turns
+the scanned rows into one row a day, AFTER the scan has been measured, so
+`scanned_rows`, `cap` and `truncated` still say what was read.
+
+**THE HEAD GAP IS NOT A SERIES, BECAUSE NO ROW KEEPS IT.** The plan asked for
+"sent against measured" over time. The measured head is on `state.body_pose`
+alone, a row overwritten by every pose frame; the `body.pose` ledger row
+(`body/telemetry.py`) is an EDGE row (moving or the target changed) and
+carries the yaw the head was SENT to and no measurement. So there is one
+value, the current one, and the Head and gaze card draws it.
+
+**`since` IS VALIDATED** (slice 6). It was parsed and, when it would not
+parse, dropped: a chart asked for "since last Tuesday" was served the whole
+window and said nothing. `window_floor` refuses it as 400.
 """
 
 from __future__ import annotations
@@ -34,9 +54,12 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
-from ..row_keys import TURN_MARKS_EVENT
+from mind.drives import DRIVES
+
+from ..row_keys import BODY_REST_EVENT, TURN_MARKS_EVENT
 from ..turn.rows import COMMIT_TO_SUBMIT_EVENT
 from .domain_views import scan_cap
+from .errors import ConsoleError
 
 log = logging.getLogger(__name__)
 
@@ -82,6 +105,19 @@ def _num(value: Any) -> float | None:
     if isinstance(value, bool):
         return None
     return float(value) if isinstance(value, int | float) else None
+
+
+def window_floor(since: Any) -> float | None:
+    """`?since=` as an epoch, `None` when it was not given. **400 when it is
+    given and is not a time**: an unreadable window used to be no window, and
+    the response then read as "everything since then"."""
+    if since in (None, ""):
+        return None
+    floor = _epoch(since) if isinstance(since, str) else None
+    if floor is None:
+        raise ConsoleError(400, "since is not an ISO time",
+                           {"since": str(since)[:64], "like": "2026-01-31T00:00:00Z"})
+    return floor
 
 
 # --------------------------------------------------------------- the series
@@ -273,6 +309,128 @@ _mood_layers = {name: _ledger_field("mood", key) for name, key in MOOD_LAYER_KEY
 _run_ttft = _runs_column("ttft_ms")
 _run_total = _runs_column("total_ms")
 
+
+# ---- brief 649 slice 6 (the plan's 7.7) --------------------------------------
+
+#: `mind/mood.py:history_row`'s event and the key its three need levels ride
+#: under: the append-only row a level can be charted from, since
+#: `state.mind.drives` is overwritten every ten minutes and by morning holds
+#: one value (that function's own note). `mind/mood.py:LEDGER_SOURCE`.
+#: `test_the_new_series_read_what_their_writers_write` builds the row with the
+#: writer and holds both strings to it.
+MOOD_SOURCE = "mood"
+MOOD_HISTORY_EVENT = "mood_history"
+MOOD_DRIVES_KEY = "drives"
+#: `body/rest_watch.py:LEDGER_SOURCE`: where the rest watcher's `body.rest`
+#: rows are (one every five minutes, one a change, one per step of depth), and
+#: the two fields of them a chart reads (`RestWatcher._write_row`).
+REST_SOURCE = "gateway"
+REST_FIELDS = {"rest.depth": "depth", "rest.need": "need"}
+#: The newest assistant turns of the conversation a replies series may read.
+#: A turn row carries its text, so the cap is smaller than a ledger series'
+#: and a window past it says `truncated: "scan"`.
+REPLY_SCAN = 3000
+#: `turns.role` of a reply (`schema.sql`'s CHECK on `turns.role`).
+REPLY_ROLE = "assistant"
+
+
+def _drive(name: str):
+    """A point per mood tick: one need's level, off the mood history row."""
+
+    def rows(store: Any, scan: int) -> list[dict[str, Any]]:
+        return _event_rows(store, MOOD_SOURCE, MOOD_HISTORY_EVENT, scan)
+
+    def extract(row: Mapping[str, Any]) -> tuple[float, float] | None:
+        body = _payload(row)
+        if body.get("event") != MOOD_HISTORY_EVENT:
+            return None
+        levels = body.get(MOOD_DRIVES_KEY)
+        ts = _epoch(body.get("ts") or row.get("ts"))
+        v = _num(levels.get(name)) if isinstance(levels, Mapping) else None
+        return (ts, v) if ts is not None and v is not None else None
+
+    return rows, extract
+
+
+def _rest_field(field: str):
+    """A point per `body.rest` row: the rest gate's depth, or its sleep need."""
+
+    def rows(store: Any, scan: int) -> list[dict[str, Any]]:
+        return _event_rows(store, REST_SOURCE, BODY_REST_EVENT, scan)
+
+    def extract(row: Mapping[str, Any]) -> tuple[float, float] | None:
+        body = _payload(row)
+        if body.get("event") != BODY_REST_EVENT:
+            return None
+        ts = _epoch(row.get("ts"))
+        v = _num(body.get(field))
+        return (ts, v) if ts is not None and v is not None else None
+
+    return rows, extract
+
+
+def _reply_rows(store: Any, scan: int, session: str | None = None) -> list[dict[str, Any]]:
+    """The newest replies, the conversation's when the route names it.
+
+    The session is IN THE CALL (task 188's rule for every read of a table
+    with a `session_id`: `test_no_new_console_read_of_a_session_scoped_table_
+    is_unscoped` reads the call's own text). Unnamed, by a script or a test,
+    it is every session's.
+    """
+    return list(store.query(
+        "turns", where={"role": REPLY_ROLE, **({"session_id": session} if session else {})},
+        order="id desc", limit=scan))
+
+
+def _reply_days(rows: list[dict[str, Any]], capped: bool) -> list[dict[str, Any]]:
+    """One row a UTC day, newest first: the replies attempted and heard on it.
+
+    `mind_views.reply_counts` is the one rule for both words (the Speech page's
+    and `/api/overview`'s), so three surfaces cannot disagree about "heard".
+    A day inside the scan with no reply is a ZERO and is filled in: the scan
+    covers it and found none. The OLDEST day of a capped scan is dropped: the
+    scan stopped inside it, so its count is a floor and a floor drawn as a
+    point reads as a quiet day.
+    """
+    from .mind_views import reply_counts
+
+    by_day: dict[str, list[int]] = {}
+    for row in rows:
+        day = str(row.get("ts") or "")[:10]
+        if _epoch(day + "T00:00:00+00:00") is None:
+            continue
+        tried, heard = reply_counts(row.get("speech_outcome"))
+        slot = by_day.setdefault(day, [0, 0])
+        slot[0] += int(tried)
+        slot[1] += int(heard)
+    days = sorted(by_day)
+    if capped and days:
+        days = days[1:]
+    if not days:
+        return []
+    out: list[dict[str, Any]] = []
+    day = _dt.date.fromisoformat(days[-1])
+    first = _dt.date.fromisoformat(days[0])
+    while day >= first:
+        tried, heard = by_day.get(day.isoformat(), (0, 0))
+        out.append({"ts": day.isoformat() + "T00:00:00.000Z",
+                    "attempted": tried, "heard": heard})
+        day -= _dt.timedelta(days=1)
+    return out
+
+
+def _day_field(field: str):
+    def extract(row: Mapping[str, Any]) -> tuple[float, float] | None:
+        ts = _epoch(row.get("ts"))
+        v = _num(row.get(field))
+        return (ts, v) if ts is not None and v is not None else None
+
+    return extract
+
+
+_drives = {name: _drive(name) for name in DRIVES}
+_rest = {name: _rest_field(field) for name, field in REST_FIELDS.items()}
+
 #: name -> its source, its extractor, its unit and its scan cap.
 #:
 #: **THERE IS NO `per_day` HERE ANY MORE, AND THAT IS THE POINT** (task 112 B.5,
@@ -391,6 +549,43 @@ SERIES: dict[str, dict[str, Any]] = {
         #: stated as derived rather than observed.
         "what": "total run time", "fields": {},
     },
+    #: BRIEF 649 SLICE 6 (the plan's 7.7). The three needs are the writer's
+    #: own tuple (`mind.drives.DRIVES`), so a fourth need is a fourth series
+    #: with no edit here.
+    **{f"drive.{name}": {
+        "rows": _drives[name][0], "extract": _drives[name][1], "unit": "ratio_0_1",
+        "scan": DEFAULT_SCAN,
+        "what": f"the {name} need's level at each mood tick, 0 to 1 "
+                "(the mood history row's own copy of the levels)",
+        "fields": {},
+    } for name in DRIVES},
+    "rest.depth": {
+        "rows": _rest["rest.depth"][0], "extract": _rest["rest.depth"][1],
+        "unit": "ratio_0_1", "scan": DEFAULT_SCAN,
+        "what": "how deep it is resting, 0 awake to 1, at each row the rest "
+                "watcher wrote",
+        "fields": {},
+    },
+    "rest.need": {
+        "rows": _rest["rest.need"][0], "extract": _rest["rest.need"][1],
+        "unit": "ratio_0_1", "scan": DEFAULT_SCAN,
+        "what": "the sleep need: it builds while awake and is spent while it rests (637)",
+        "fields": {},
+    },
+    "replies.heard": {
+        "rows": _reply_rows, "extract": _day_field("heard"), "fold": _reply_days,
+        "scoped": True, "unit": "count_per_day", "scan": REPLY_SCAN,
+        "what": "the conversation's replies whose audio reached the room, per UTC "
+                "day (the Speech page's `heard`); the newest day is the day so far",
+        "fields": {"day": "utc"},
+    },
+    "replies.attempted": {
+        "rows": _reply_rows, "extract": _day_field("attempted"), "fold": _reply_days,
+        "scoped": True, "unit": "count_per_day", "scan": REPLY_SCAN,
+        "what": "the conversation's replies it tried to speak, per UTC day (every "
+                "reply but a silent one); the newest day is the day so far",
+        "fields": {"day": "utc"},
+    },
 }
 
 NAMES = tuple(sorted(SERIES))
@@ -417,18 +612,24 @@ def catalogue() -> dict[str, Any]:
 
 
 def series(store: Any, name: str, *, since: str | None = None,
-           limit: int | None = None) -> dict[str, Any]:
+           limit: int | None = None, session: str | None = None) -> dict[str, Any]:
     """One series, newest last, bounded by rows AND bytes.
 
     `truncated` says which bound stopped it, so a chart never reads a cap as
     "nothing happened after this".
+
+    `session` (slice 6) is the conversation's, handed in by the route: a
+    `scoped` series reads that session's turns and no other's, and a series
+    that is not scoped never sees it. `since` is refused when it is not a time
+    (`window_floor`, 400), before the store is touched.
     """
     spec = SERIES.get(name)
     if spec is None:
         raise KeyError(name)
 
     want = DEFAULT_LIMIT if limit is None else max(1, min(int(limit), MAX_LIMIT))
-    floor = _epoch(since)
+    floor = window_floor(since)
+    scope = {"session": session} if spec.get("scoped") else {}
 
     try:
         #: `cap + 1`: the extra row is the PROOF that an older one exists, and
@@ -436,7 +637,7 @@ def series(store: Any, name: str, *, since: str | None = None,
         #: truncated one. See the `truncated = "scan"` guard below. It is never
         #: served -- the loop stops at `want` long before it, and the point list
         #: is capped by `limit` and `bytes` independently.
-        rows = spec["rows"](store, spec["scan"] + 1)
+        rows = spec["rows"](store, spec["scan"] + 1, **scope)
     except Exception:  # noqa: BLE001 - a chart shows what it can and says the rest
         log.warning("console: series %s could not be read", name, exc_info=True)
         rows = []
@@ -447,6 +648,12 @@ def series(store: Any, name: str, *, since: str | None = None,
     newest = _epoch(rows[0].get("ts")) if rows else None
     if oldest is None or newest is None:
         oldest = newest = None
+    #: SLICE 6: a series whose point is a day folds the rows it scanned into
+    #: one row a day, AFTER the scan was measured above, so every bound below
+    #: still describes the read. The row past the cap is proof and not data:
+    #: it is not folded, and the fold is told the scan was cut.
+    if spec.get("fold"):
+        rows = spec["fold"](rows[:spec["scan"]], scanned > spec["scan"])
 
     points: list[dict[str, Any]] = []
     approx_bytes = 0
@@ -512,6 +719,9 @@ def series(store: Any, name: str, *, since: str | None = None,
         "truncated": truncated,
         "since": since,
         "limit": want,
+        #: SLICE 6: the session a `scoped` series read, so a count of replies
+        #: says whose. Absent on every series that reads no session.
+        **({"session": session} if spec.get("scoped") else {}),
         "scanned_rows": scanned,
         #: TASK 112 B.5 group 3. **THE WINDOW THIS RESPONSE ACTUALLY COVERED,
         #: MEASURED FROM THE ROWS IT READ** -- not computed from a rate.
