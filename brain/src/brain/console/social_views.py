@@ -736,6 +736,7 @@ ADDRESSING_WORDS = {
     "closed": "the conversation was closed and nothing in the line opened it",
     "no_who": "it read as a reply and there was nobody it could be from",
     "nobody-visible": "nobody was in view and the line did not carry its name",
+    "name-mentioned": "nobody was in view and its name was mentioned, not called",
     "dismissal": "he had told it to be quiet",
     "fail-open": "the gate faulted and let it through",
     "off": "the addressing gate is off",

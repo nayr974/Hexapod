@@ -645,6 +645,22 @@ def _run_row_error(run: Run, state: RunState) -> str | None:
     return None
 
 
+
+def _seen_n_present(seen: Any) -> int:
+    """The gate's `n_present` for this turn, AS THE GATE READ IT. Brief 671 (3).
+
+    It was `int(getattr(seen, "n_present", 1) or 1)`, and `or 1` turned an
+    empty room's 0 into 1: at 02:20:56Z on 2026-11-28 the gate row's floor
+    detail and every `turn_null_run` row said 0 and the `turn_admitted` row
+    said 1. The 1 is the blind fallback for NO reading (`gates.n_present_from`
+    returns 1 when blind already); a reading of 0 is a reading. The merge
+    route compares `<= 1`, so 0 and 1 route alike there.
+    """
+    value = getattr(seen, "n_present", None)
+    if isinstance(value, bool) or not isinstance(value, int):
+        return 1
+    return value
+
 class RunEngine:
     """The turn state machine. One instance per brain process."""
 
@@ -1259,7 +1275,7 @@ class RunEngine:
                 turn.speaker, turn.speaker_epoch, active.user_seq)
             seen = getattr(turn, "room_seen", None) or getattr(
                 active.turn, "room_seen", None)
-            n_present = int(getattr(seen, "n_present", 1) or 1)
+            n_present = _seen_n_present(seen)
             return route_final(
                 RouteInputs(
                     phase_idle=False,
@@ -1403,7 +1419,7 @@ class RunEngine:
                 speaker_epoch=turn.speaker_epoch,
                 bound_name=self._bound_name(
                     active.turn.speaker, active.turn.speaker_epoch, active.user_seq),
-                n_present=int(getattr(seen, "n_present", 1) or 1),
+                n_present=_seen_n_present(seen),
             ),
             writer=self.writer,
         )
@@ -7341,7 +7357,7 @@ class RunEngine:
                 admitted_ts=time.time(),
                 commit_ts=committed,
                 commit_source=source,
-                n_present=int(getattr(seen, "n_present", 1) or 1),
+                n_present=_seen_n_present(seen),
                 n_present_fresh=bool(getattr(seen, "fresh", False)),
                 room_age_s=getattr(seen, "age_s", None),
                 trigger=turn.trigger,

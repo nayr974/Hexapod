@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -69,6 +70,13 @@ __all__ = [
     "mute_request_in",
     "MUTE_TAKE_BACK_PHRASES",
     "mute_take_back_in",
+    "CALL_ALONE",
+    "CALL_CLOSING",
+    "CALL_CLOSING_MAX_WORDS",
+    "CALL_OPENERS",
+    "CALL_OPENING",
+    "Call",
+    "name_call",
     "name_token",
     "step_arrival",
     "step_robot_spoke",
@@ -575,6 +583,126 @@ def name_token(text: str, names: Sequence[str]) -> str | None:
     return found.group(0).strip().lower() if found else None
 
 
+#: **BRIEF 671 (RYAN: "1, ONLY A DIRECT CALL WAKES IT"): THE WORDS THAT MAY
+#: STAND AHEAD OF THE NAME IN A CALL, AND THE ONLY TABLE OF THEM.** A greeting
+#: or an attention word, one or two words long, as many as he likes and in any
+#: order ("Hey Reachy", "Okay, thanks Reachy", "Excuse me, Reachy"). Answers
+#: are deliberately NOT here -- `yes`, `yeah`, `no`, `so`, `well` -- because
+#: "Yeah, Reachy is a new record." (gx10-1, about the album) begins exactly
+#: like a call and is not one. Lowercase, one entry per phrase.
+CALL_OPENERS: tuple[str, ...] = (
+    "hey", "hi", "hello", "hiya", "howdy", "yo", "oi", "oy",
+    "okay", "ok", "oh", "ah", "um", "uh", "er",
+    "listen", "look", "please", "sorry", "excuse me", "pardon me", "pardon",
+    "thanks", "thank you", "morning", "good morning", "good afternoon",
+    "evening", "good evening", "good night", "goodnight", "night",
+    "bye", "goodbye",
+)
+#: **671: HOW SHORT A LINE MAY BE AND STILL CLOSE ON THE NAME WITH NO COMMA.**
+#: A closing name set off by a comma or a sentence stop is a call at any
+#: length ("What time is it, Reachy?"); one run straight on is a call only
+#: when at most this many words of its sentence stand ahead of it ("Are you
+#: glad Reachy?" 3, "be quiet reachy" 2), because 29 of the 81 closing names
+#: in his 161 named turns on gx10-1 came with no comma, and the long ones of
+#: those are told ABOUT it ("... I'll call you Reachy."). 4, not more: "I gave
+#: the charger to Reachy." is 5 and is a mention.
+CALL_CLOSING_MAX_WORDS = 4
+#: 671: the positions a call can take, as the reading names them.
+CALL_ALONE = "alone"
+CALL_OPENING = "opening"
+CALL_CLOSING = "closing"
+
+_WORD_RE = re.compile(r"[^\W_][\w'’\-]*")
+_POSSESSIVE_RE = re.compile(r"^['’]s\b", re.IGNORECASE)
+#: What sets a closing name off from the words ahead of it: a comma, a dash,
+#: a colon or semicolon, or the stop of the sentence before ("... spider?
+#: Reachy?").
+_SET_OFF = (",", ";", ":", "-", "–", "—", ".", "?", "!", "…")
+
+
+@dataclasses.dataclass(frozen=True)
+class Call:
+    """Where in the line the robot was CALLED (671): the token, its position
+    and its span in the text the reading was given."""
+
+    token: str
+    position: str
+    start: int
+    end: int
+
+
+def _openers_only(words: Sequence[str], names: set[str]) -> bool:
+    """True when every word is a name or part of a `CALL_OPENERS` phrase."""
+    phrases = sorted((p.split() for p in CALL_OPENERS), key=len, reverse=True)
+    i = 0
+    while i < len(words):
+        if words[i] in names:
+            i += 1
+            continue
+        for phrase in phrases:
+            if words[i:i + len(phrase)] == phrase:
+                i += len(phrase)
+                break
+        else:
+            return False
+    return True
+
+
+def name_call(text: str, names: Sequence[str]) -> Call | None:
+    """The robot's name IN A CALLING POSITION, or None. Brief 671's reading.
+
+    THREE POSITIONS, AND A NAME IN NONE OF THEM IS A MENTION:
+
+    * **alone** -- the line is the name and nothing else ("Reachy.",
+      "Reachy? Reachy!");
+    * **opening** -- nothing ahead of it but `CALL_OPENERS` words and the name
+      again ("Reachy, what time is it?", "Hey Reachy, are you there?");
+    * **closing** -- nothing after it, and set off by a comma or a stop, or
+      run straight on in a sentence of at most `CALL_CLOSING_MAX_WORDS`
+      words ahead of it ("What time is it, Reachy?", "Are you glad Reachy?").
+
+    **HOW THE CLOSING POSITION IS DECIDED, AND WHY NOT BY THE ENGINE.** The
+    brief offered the decision engine's addressed question failing closed.
+    It is not used: D1 has been asked in shadow since 255 and nothing has ever
+    consumed its answer (RYAN-DECISIONS 61), 335 took it OFF the turn's path
+    because its latency was additive on every turn (p90 112 ms, max 456 ms),
+    and failing closed would make every decision-service outage a robot that
+    cannot be called from across an empty room. Position and length are
+    pure, cost one regex, and are the same answer on every box.
+
+    A possessive ("Reachy's cousin") is never a call. The match is
+    `name_pattern`'s, so what counts as the name is still the gate's list.
+    """
+    from ..turn.gates import name_pattern
+
+    pattern = name_pattern(names)
+    text = text or ""
+    if pattern is None:
+        return None
+    lowered = {n.strip().lower() for n in names if n and n.strip()}
+    for found in pattern.finditer(text):
+        before, after = text[:found.start()], text[found.end():]
+        if _POSSESSIVE_RE.match(after):
+            continue
+        ahead = [w.lower() for w in _WORD_RE.findall(before)]
+        behind = [w.lower() for w in _WORD_RE.findall(after)]
+        token = found.group(0).strip().lower()
+        if not ahead and all(w in lowered for w in behind):
+            position = CALL_ALONE
+        elif _openers_only(ahead, lowered):
+            position = CALL_OPENING
+        elif not behind:
+            sentence = re.split(r"[.?!…]\s", before)[-1]
+            set_off = before.rstrip().endswith(_SET_OFF)
+            if not (set_off or len(_WORD_RE.findall(sentence)) <= CALL_CLOSING_MAX_WORDS):
+                continue
+            position = CALL_CLOSING
+        else:
+            continue
+        return Call(token=token, position=position, start=found.start(), end=found.end())
+    return None
+
+
 def dismissal_candidate_in(text: str) -> int | None:
     """Which candidate phrase this utterance carries, as its INDEX, or None.
 
@@ -816,8 +944,10 @@ def step_voice(
     gate's list (`GateConfig.all_names`; `names` when None), through the one
     matcher (`name_token`). Read right after `in_flight` and before
     everything else, so a waiting question, an open conversation and a reply
-    window admit nothing; the line is overheard, why `nobody-visible`. A
-    named line is admitted and OPENS NOTHING -- no transition, the state as
+    window admit nothing; the line is overheard, why `nobody-visible`.
+    **671: AND THE NAME MUST BE A CALL** (`name_call`: alone, opening or
+    closing); a name told about the robot is overheard, why
+    `name-mentioned`. A calling line is admitted and OPENS NOTHING -- no transition, the state as
     it was -- so in a room still empty the next line needs the name again.
     A confirmed dismissal that names the robot still closes, as below.
 
@@ -864,12 +994,25 @@ def step_voice(
     #: answer at all is RYAN-DECISIONS 105, asked 2026-10-23 20:07Z and
     #: open**; this change does not pre-empt it.
     token = name_token(text, names)
-    if nobody and name_token(text, names if robot_names is None else robot_names) is None:
+    robot = names if robot_names is None else robot_names
+    if nobody and name_token(text, robot) is None:
         return Step(
             state=dataclasses.replace(state, overheard=state.overheard + 1),
             transition=None,
             admit=False,
             why=rows.ADDRESSING_WHY_NOBODY_VISIBLE,
+            overhear=True,
+        )
+    #: **671: WITH NOBODY IN VIEW THE NAME COUNTS ONLY AS A CALL.** At
+    #: 02:20:56Z on 2026-11-28 "The one that Richie likes." (rewritten
+    #: "Reachy") was answered in an empty room: a name inside a sentence about
+    #: the robot is a mention, refused like any other line there.
+    if nobody and name_call(text, robot) is None:
+        return Step(
+            state=dataclasses.replace(state, overheard=state.overheard + 1),
+            transition=None,
+            admit=False,
+            why=rows.ADDRESSING_WHY_NAME_MENTIONED,
             overhear=True,
         )
     if dismissal_confirmed and dismissal_candidate_in(text) is not None:

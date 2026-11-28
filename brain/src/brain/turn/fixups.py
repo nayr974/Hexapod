@@ -289,6 +289,33 @@ def apply(text: str) -> str:
     return out
 
 
+def apply_only_at(text: str, spans: tuple[tuple[int, int], ...]) -> str:
+    """`apply`, except a robot-name rule rewrites only inside `spans`.
+
+    BRIEF 671 (2): with nobody in view, a near-name ("Richie") is the robot's
+    name only where it CALLS the robot; elsewhere it stays as heard. `spans`
+    are offsets into `text` (the microphone's words). Every other rule --
+    `Sydney -> Sidney` and the console's -- applies as `apply` does.
+    """
+    if not text:
+        return text
+
+    def one(match: re.Match[str]) -> str:
+        written = _WRITTEN_FOR[match.group(0).lower()]
+        if written == CANONICAL_NAME and not any(
+                s <= match.start() and match.end() <= e for s, e in spans):
+            return match.group(0)
+        return _match_case(match.group(0), written)
+
+    out = _PATTERN.sub(one, text)
+    extra = _console
+    if extra.pattern is not None:
+        table = dict(extra.written_for)
+        out = extra.pattern.sub(
+            lambda m: _match_case(m.group(0), table[m.group(0).lower()]), out)
+    return out
+
+
 @dataclasses.dataclass(frozen=True)
 class Fixup:
     """What one ingest did: the text as heard, and the text as read."""
@@ -353,6 +380,7 @@ __all__ = [
     "WAKE_NAMES",
     "Fixup",
     "apply",
+    "apply_only_at",
     "fix_turn",
     "heard",
 ]

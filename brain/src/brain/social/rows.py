@@ -649,10 +649,16 @@ ADDRESSING_WHY_NO_WHO = "no_who"
 #: It is `presence_decision`'s own word, so the room reading and the verdict
 #: say the same thing.
 ADDRESSING_WHY_NOBODY_VISIBLE = "nobody-visible"
+#: **671 (RYAN: "ONLY A DIRECT CALL WAKES IT"): WITH NOBODY IN VIEW, A NAME
+#: THAT IS NOT A CALL.** `addressing.name_call` found the name but in no
+#: calling position (alone, opening, closing): "The one that Reachy likes."
+#: is told about the robot, and is overheard like any line in an empty room.
+ADDRESSING_WHY_NAME_MENTIONED = "name-mentioned"
 ADDRESSING_WHYS: frozenset[str] = frozenset({
     ADDRESSING_WHY_IN_FLIGHT, ADDRESSING_WHY_OPEN, ADDRESSING_WHY_CLOSED,
     ADDRESSING_WHY_OVERHEARD, ADDRESSING_WHY_CANNOT_TELL,
     ADDRESSING_WHY_NO_WHO, ADDRESSING_WHY_NOBODY_VISIBLE,
+    ADDRESSING_WHY_NAME_MENTIONED,
 })
 
 #: THE STATE ROW'S FIELDS (`state.social.addressing`).
@@ -1556,6 +1562,7 @@ __all__ = [
     "ADDRESSING_BY_ARRIVAL",
     "ADDRESSING_WHY_NO_WHO",
     "ADDRESSING_WHY_NOBODY_VISIBLE",
+    "ADDRESSING_WHY_NAME_MENTIONED",
     "ADDRESSING_BY_DECAY",
     "ADDRESSING_BY_DEPARTURE",
     "ADDRESSING_BY_DISMISSAL",

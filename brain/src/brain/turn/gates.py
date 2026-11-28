@@ -2657,10 +2657,17 @@ class GateStack:
         #: addressing gate enforces and the line carries no name: a named
         #: line goes on to the name gate's wake as always, and in shadow the
         #: ordinary order runs and the addressing row records the ruling.
-        if (room_word == ROOM_NOBODY
-                and self.config.addressing_mode == MODE_ENFORCE
-                and not turn.supersedes_run_id
-                and not name_in(turn.text or "", self.config.all_names)):
+        #: 671: AND A NAME THAT IS NOT A CALL is refused here too, so a
+        #: mention stirs and wakes nothing either; the near-name fixup is
+        #: first put back where it was no call.
+        nobody_enforced = (room_word == ROOM_NOBODY
+                           and self.config.addressing_mode == MODE_ENFORCE
+                           and not turn.supersedes_run_id)
+        if nobody_enforced:
+            self._name_fixup_only_at_call(turn)
+        if (nobody_enforced
+                and _addressing_mod().name_call(
+                    turn.text or "", self.config.all_names) is None):
             ruling = self._addressing(turn, room, now, wall, details, room_word=room_word)
             stands = self._apply(ruling, self.config.addressing_mode, trace)
             if stands is not None:
@@ -3465,6 +3472,33 @@ class GateStack:
     # -- the record -------------------------------------------------------
 
     # -- gate 4: addressing (task 228) ------------------------------------
+
+    def _name_fixup_only_at_call(self, turn: Turn) -> None:
+        """BRIEF 671 (2): with nobody in view, the near-name is rewritten only
+        where it CALLS the robot.
+
+        `fixups.fix_turn` ran at the submitter, before anyone knew the room,
+        and rewrote every "Richie" to "Reachy". Here, with the room read and
+        empty, the line is rebuilt from the microphone's words with the
+        robot-name rules applied only to the calling span (`name_call` over
+        the heard text -- the mishearings are wake names, so the positions
+        are the same), so "The one that Richie likes." stays as heard and
+        "Richie, come here." still reads "Reachy, come here.". Never raises:
+        a fault leaves the text as the submitter left it.
+        """
+        raw = getattr(turn, "text_raw", None)
+        if not raw:
+            return
+        try:
+            from . import fixups
+
+            call = _addressing_mod().name_call(raw, self.config.all_names)
+            spans = () if call is None else ((call.start, call.end),)
+            text = fixups.apply_only_at(raw, spans)
+            turn.text = text
+            turn.text_raw = None if text == raw else raw
+        except Exception:  # noqa: BLE001 - a transcript fix never costs a turn
+            log.debug("671: the name fixup was not narrowed", exc_info=True)
 
     def _addressing(
         self,
