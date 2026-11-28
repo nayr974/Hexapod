@@ -626,6 +626,15 @@ self block, so "what do you want?" after a glance can be answered with the thing
 the robot meant to say; the line sits with the Self block after the history, in the
 uncached tail, so remembering a want costs the prefix cache nothing (Ryan, 2026-10-31:
 the robot had "no context as to why it made a bid or what it wants to talk about"; 355).
+His conversation's prompt is kept the most recently used thing the engine holds, which
+is the only protection the engine offers (it drops what was used least recently and
+has no way to pin an entry): it is sent again at least once a minute whether or not
+the inner voice is running, again when a burst of inner passes ends, and again when
+the decider chooses to bid, and a bid, spoken or wordless, goes out when that has
+finished, so his answer to a bid starts as fast as any turn; the inner voice's requests
+yield to it, and each step of an inner pass adds to its prompt and rewrites none of
+it (665; Ryan, decision 264: "it almost always takes a full 10+ seconds to reply, as
+if the prompt is fully uncached").
 A wordless act of the robot's own (a glance, a flash of the eyes, a small sound) is
 told to his next turn in a slot of its own just above his words: the act as he saw it,
 the reason in the robot's own words (a curiosity's own question, the opening it was
@@ -954,7 +963,17 @@ the next exchange's one call covers them all (628). What the robot is told about
 its own mood is one line: how it feels,
 which way that is moving, and why; and the voice starts each reply from the
 felt mood rather than from neutral, though under a floor of intensity the voice is
-the model's own and the model's own emotion tags still decide a phrase (629).
+the model's own and the model's own emotion tags still decide a phrase (629). An
+expression the model writes plays at the point in the audio where its tag stands. The
+first one of a reply is the exception: it plays as speech starts when it is known by
+then, and the moment it arrives when it is not. The prompt asks a reply to open with a
+short spoken sentence and to put the tag straight after it, because a tag written ahead
+of the first word cost about 0.4 seconds before anything could be said; the model does
+so on about half its replies and leads with the tag on the rest. The first clip of a
+reply is sent from its first sound, the voice model's own leading silence (150 to 1,010
+ms measured) being dropped (662; Ryan, 2026-09-18: "it's critical that the emotions play
+at the exact point in the audio where the tags appear"; decision 262: "Only the first one
+would get pulled to the front"; decision 266: "Let's go with the try 2").
 
 On the body a mood is a gesture, not a stance. When the dominant mood changes the
 body plays one low arrival of that emotion, about a third the size of a reply's
@@ -1546,7 +1565,14 @@ check because a lookup was out; a memory result is never folded into the reply b
 written, it is kept and rides his next turn when that turn is on the same subject;
 his voice cancels the judgement and whatever it started (645; Ryan, decisions 245
 and 253: "can it do it silently without increasing lag?", "let's try it and measure
-the impact"); and for a genuinely hard
+the impact"); once a reply's words are final one quick second-model check asks
+whether what was just said was wrong, and only a correction is spoken: at once,
+straight after the reply, as a short line of its own that continues what it said and
+is dropped unspoken if he has started to speak or the moment has moved on; a thing it
+would have added or asked is judged and worded the same way but recorded, not spoken,
+until those are good enough to say (646; Ryan, decisions 246 and 260: "Let's put
+corrections live, but then let'ssee if we can improve on the bad ones", "At once");
+and for a genuinely hard
 question one call to the robot's own main model with reasoning switched on and a larger
 budget, which lands an answer from the reasoning so far if it runs out of time),
 **the home**

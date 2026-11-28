@@ -169,11 +169,12 @@ Solid arrows are the critical path; dotted ones run beside it and never delay it
 | Endpointing | The brain's gateway decides the utterance is over: Silero VAD is one vote among six turn-end paths. The STT's own endpointer is off (it cut sentences at the first pause). Audio was streamed all along, so `commit` returns the final at once; the second listen has a deadline and fails open. | `brain/src/brain/gateway_voice/turn_end.py`, `vad.py`, `second_pass.py` |
 | Admission | Conversation state, not a classifier; no model call decides whether to answer. | `brain/src/brain/social/addressing.py` |
 | Acknowledgement | A chirp under a quarter of a second at admission. A thinking sound starts only if the reply has been awaited a full second. | `brain/src/brain/body/sfx.py` |
-| Sealed prefix | Identity files, prelude and history are kept byte-identical and padded to the engine's 1,600-token cache block, so only the tail is prefilled. Per-turn data (time, room, mood, recall) goes in the tail because a change higher up would invalidate every cached block below it. A warm loop re-sends the prefix between turns (up to 3 passes, until cached tokens stop growing). | `brain/src/brain/context/assembly.py`, `align.py`, `warm_loop.py` |
+| Sealed prefix | Identity files, prelude and history are kept byte-identical and padded to the engine's 1,600-token cache block, so only the tail is prefilled. Per-turn data (time, room, mood, recall) goes in the tail because a change higher up would invalidate every cached block below it. A warm loop re-sends the prefix between turns (up to 3 passes, until cached tokens stop growing). The engine's cache is plain LRU with no pin, so recency is the only protection: the warm runs every 60 s through the inner voice's runs (`hold()` counts his session only), at the end of an inner-voice burst and at the decision to bid (the bid awaits it), ahead of inner-life requests on the wire; a run's tool steps reuse one assembled base so each step appends. | `brain/src/brain/context/assembly.py`, `align.py`, `warm_loop.py` |
 | Thinking off | Spoken replies run with thinking mode off, and the thinking-budget field is not sent at all (it cost 0.2 to 0.35 s a request on one runtime). | `brain/src/brain/gateway/gateway.py` |
 | Recall deadline | In process, one SQLite file, 0.4 s for the whole call, checked between legs; late legs are skipped and the turn goes out. | `brain/src/brain/context/recall.py` |
 | First-clause hold | Request 1 is aborted at the first clause boundary (a sentence end, or a clause mark after eight words) and that clause goes to the voice at once. Decoding waits until the first audio chunk is sent, then request 2 writes the rest, cut into clauses and synthesised in 640 ms chunks as it streams. | `brain/src/brain/turn/pacing.py`, `brain/src/brain/gateway_voice/tts.py` |
 | His voice cancels background work | Priority 0 on the engine. From the moment a reply is certain until its last audio, no ambient request leaves the process, and calls in a `deferrable()` scope are aborted by closing their connection; the work stays due and runs again. The instant the VAD opens, perception drops its gist and clip description, because the engine will not preempt a prefill already running. | `brain/src/brain/gateway/deferrable.py`, `brain/src/brain/speech_onset.py` |
+| Clip 0 from its onset | The first clause's audio is held until its onset is found (bound 1.2 s, then sent whole) and sent from there, so the voice model's leading silence is never played; `first_delta` is the engine's first delta, the socket attach its own mark, and a derived `first_audible` mark feeds the console's `text_to_voice` series. | `brain/src/brain/gateway_voice/tts.py`, `marks.py` |
 | Early lookups | At commit, one Tier B call judges whether the turn wants a web or memory search and starts it beside the reply, never ahead of it. A web result that lands mid-reply is folded in at a sentence boundary; a memory result waits for his next turn. | `brain/src/brain/turn/late_context.py` |
 | Nothing slow on a hot path | Perception's tick runs detector models only, never a language model. Store reads run on worker threads over read-only WAL connections, and a watch logs any hold of the event loop of 200 ms or more. | `perception/src/perception/tick.py`, `brain/src/brain/loop_watch.py` |
 
@@ -181,7 +182,9 @@ Solid arrows are the critical path; dotted ones run beside it and never delay it
 |---|---|---|
 | First text (TTFT) on his voice turns | mean 812 ms over 191 turns; prompt 23,286 tokens, 22,734 of them cached | [turn-latency-invariants](docs/rules/turn-latency-invariants.md), invariant 17 (2026-10-14) |
 | First token to first audible sound | median 914 ms, p95 1,261 ms over 9 turns: first clause 115 ms, TTS first byte 587 ms, playout on the Pi 104 ms | same, invariant 20 (2026-10-29) |
+| Console text to audible voice, before 662 | 1.7 to 2.9 s, median 2.2, over 8 turns: socket attach 245 to 445 ms after the engine's first delta, first clause 705 ms, TTS first byte 633 ms, playout 98 ms, clip 0's own leading silence 150 to 1,010 ms | read-only join of `turn_marks`, `tts_trace`, `decode_pacing` (2026-11-27; decision 262) |
 | Engine prefill and decode | 237.9 ms + 0.4715 ms per uncached token; 25.5 tokens/s; a healthy warm request is 17 uncached tokens in 220 to 460 ms | same, baseline (2026-09-23 engine) |
+| Engine prefix cache | 508 blocks of 1,600 tokens in one pool shared by 1 attention and 3 Mamba cache groups (`mamba_cache_mode=align`, dense retention), so about 203k reusable tokens, not the 770k headline; his 30k prefix is about 76 blocks; a warm of a held prefix is 17 uncached tokens, p50 256 ms (n=10,790) | the engine's boot log, `/metrics` and `vllm/v1/core` read from its image (2026-11-27; decision 264) |
 | STT final after `commit` | about 41 ms | same, invariant 11 |
 | Second listen | p50 17 ms, p95 37 ms | [deploy/models.md](deploy/models.md), row 4c |
 | Query embedding | about 5.8 ms p50 | [deploy/models.md](deploy/models.md), row 6 |
@@ -278,7 +281,7 @@ The reply model acts only through function calls from one registry, at most eigh
 | Briefing | News, weather and his calendars, fetched in the background and served read-only to every turn. |
 
 - Integration tools appear only while the thing they talk to is reachable.
-- **Inline tags** in the reply text drive the body and the voice with no tool call: `[EMOTION:x]` (a closed set of 11) and `[LOOK:left]`, `[LOOK:<name>]`, `[LOOK:<object>]`.
+- **Inline tags** in the reply text drive the body and the voice with no tool call: `[EMOTION:x]` (a closed set of 11) and `[LOOK:left]`, `[LOOK:<name>]`, `[LOOK:<object>]`. Each fires at its character offset in the audio (`gateway_voice/anchors.py`), except a reply's first `[EMOTION:x]`, which fires at sample 0 when known by first audio and on arrival otherwise; the prompt asks for a short sentence ahead of that first tag (a leading tag costs about 375 ms of decode before the first spoken character).
 - Unknown arguments are refused by name, and every call leaves a row.
 
 Detail: [9. The hands](docs/architecture/personality.md#9-the-hands-tools-and-being-useful).
@@ -416,7 +419,7 @@ The [audit table](docs/architecture/personality.md#14-the-audit-what-runs-today)
 
 | Item | State |
 |---|---|
-| A follow-up thought after a reply ("one more thing") | Planned in the [late-lookup draft](docs/architecture/late-context-design-draft.md), not built |
+| A follow-up thought after a reply ("one more thing") | Live for corrections only: one Tier B check at `exchange_done`; a `correction` is spoken at once under its own frame (`brain/src/brain/turn/afterthought.py`), an `addition` or `question` is worded and recorded, not spoken ([late-lookup draft](docs/architecture/late-context-design-draft.md) section 6; brief 660 improves them) |
 | A warm cache of memories between turns; named eras of its life; an identity file it rewrites itself | Planned, not built |
 | A held posture for the current mood | Built, switched off (it froze the head in an odd pose) |
 | Music the robot plays for itself | Built, switched off on the robot |
