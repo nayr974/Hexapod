@@ -1,0 +1,141 @@
+# Brief 662d, first derivation on the stand-in set, gx10-2, 2026-11-28.
+# Command (from the worktree root): UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1
+#   PYTHONPATH=brain/src:mind/src:body/src:perception/src uv run python bench/662d/gx10-2/bed_rule.py
+# Code: this commit's brain/src/brain/gateway_voice/tts.py (the shipped class; the sweep sets its constants).
+#
+# THE LIVE BED'S LEVEL, and how it was got. No row carries the bed: tts_trace clause rows hold
+# head_trim_ms, onset_ms / onset_level_db (the first 10 ms frame over -50) and head_max_db (the
+# loudest DROPPED frame >= -70, None when nothing was dropped or nothing dropped reached -70).
+# Read on gx10-1: sqlite3 file:~/.local/share/hexapod/hexapod.db?mode=ro, ledger, source='gateway',
+# json_extract(json,'$.event')='tts_trace', ts >= 2026-11-28T03:00, clauses[0]:
+#   run          head_trim  onset_ms  onset_level_db  head_max_db
+#   rab469da849ec   640      690.0     -45.42          None
+#   ra4b3e395a55a   450      490.0     -39.52          None
+#   r2a6872a624c6     0      800.042   -26.85          None
+#   rdc9381a8f5d5     0     1231.542   -36.95          None
+#   r243e816dd977   390      460.0     -36.86          None
+# The two cut-0 runs had a frame over -70 by frame 4 (the cut is max(0, rise - 40 ms)) and no frame
+# over -50 until 800 / 1,232 ms; the three cut runs dropped nothing reaching -70. So the live bed is
+# BOUNDED, not measured: over -70 and under -50 dBFS RMS on two of five clause-0 heads, under -70 on
+# three. BEDS below spans -70..-54. The head ring (this commit) and head_max_db (which now reads the
+# dropped bed) are what measure it.
+#
+stand-in clips 103; beds (None, -70.0, -66.0, -62.0, -58.0, -54.0) dBFS, kinds ('gauss', 'real'), starting at (0, 30) ms
+
+SHIPPED {'CLAUSE_TRIM_BED_RISE_DB': 6.0, 'CLAUSE_TRIM_BED_HOLD_MS': 30, 'CLAUSE_TRIM_BED_STEADY_DB': 10.0, 'CLAUSE_TRIM_PREROLL_MS': 40}
+  [shipped] bed       none: cut n=103 min=280 p50=450 p90=570 max=1050; speech dropped 0 (literal 50 dB: 2); near-silence shipped n=103 min=40 p50=50 p90=120 max=515, <120 ms 92/103; decisions {'cut': 103}
+  [shipped] bed  gauss -70: cut n=206 min=260 p50=450 p90=550 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=210, <120 ms 183/206; decisions {'cut': 206}
+  [shipped] bed   real -70: cut n=206 min=260 p50=450 p90=570 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=110 max=170, <120 ms 186/206; decisions {'cut': 206}
+  [shipped] bed  gauss -66: cut n=206 min=260 p50=450 p90=580 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=160, <120 ms 184/206; decisions {'cut': 206}
+  [shipped] bed   real -66: cut n=206 min=0 p50=450 p90=600 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=572, <120 ms 182/206; decisions {'cut': 199, 'whole_unsteady': 7}
+  [shipped] bed  gauss -62: cut n=206 min=260 p50=450 p90=580 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=150, <120 ms 185/206; decisions {'cut': 206}
+  [shipped] bed   real -62: cut n=206 min=0 p50=450 p90=600 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=110 max=673, <120 ms 188/206; decisions {'cut': 196, 'whole_unsteady': 10}
+  [shipped] bed  gauss -58: cut n=206 min=280 p50=450 p90=600 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=90 max=140, <120 ms 194/206; decisions {'cut': 206}
+  [shipped] bed   real -58: cut n=206 min=0 p50=460 p90=610 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=100 max=673, <120 ms 192/206; decisions {'cut': 195, 'whole_unsteady': 11}
+  [shipped] bed  gauss -54: cut n=206 min=280 p50=450 p90=610 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=80 max=130, <120 ms 205/206; decisions {'cut': 206}
+  [shipped] bed   real -54: cut n=206 min=0 p50=460 p90=550 max=1060; speech dropped 0 (literal 50 dB: 12); near-silence shipped n=206 min=40 p50=40 p90=70 max=673, <120 ms 195/206; decisions {'whole_loud_opening': 6, 'cut': 189, 'whole_unsteady': 11}
+
+CLAUSE_TRIM_BED_RISE_DB = 3.0 (others shipped)
+  [CLAUSE_TRIM_BED_RISE_DB=3.0] bed       none: cut n=103 min=280 p50=450 p90=570 max=1050; speech dropped 0 (literal 50 dB: 2); near-silence shipped n=103 min=40 p50=50 p90=120 max=515, <120 ms 92/103; decisions {'cut': 103}
+  [CLAUSE_TRIM_BED_RISE_DB=3.0] bed  gauss -70: cut n=206 min=260 p50=450 p90=550 max=1050; speech dropped 0 (literal 50 dB: 4); near-silence shipped n=206 min=40 p50=50 p90=120 max=515, <120 ms 181/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_RISE_DB=3.0] bed   real -70: cut n=206 min=60 p50=450 p90=560 max=1050; speech dropped 0 (literal 50 dB: 5); near-silence shipped n=206 min=40 p50=50 p90=120 max=512, <120 ms 179/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_RISE_DB=3.0] bed  gauss -66: cut n=206 min=260 p50=450 p90=580 max=1050; speech dropped 0 (literal 50 dB: 4); near-silence shipped n=206 min=40 p50=50 p90=120 max=515, <120 ms 182/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_RISE_DB=3.0] bed   real -66: cut n=206 min=60 p50=450 p90=550 max=1050; speech dropped 0 (literal 50 dB: 5); near-silence shipped n=206 min=40 p50=50 p90=120 max=955, <120 ms 179/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_RISE_DB=3.0] bed  gauss -62: cut n=206 min=260 p50=450 p90=580 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=150, <120 ms 185/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_RISE_DB=3.0] bed   real -62: cut n=206 min=0 p50=450 p90=550 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=130 max=1035, <120 ms 182/206; decisions {'cut': 197, 'whole_unsteady': 9}
+  [CLAUSE_TRIM_BED_RISE_DB=3.0] bed  gauss -58: cut n=206 min=280 p50=450 p90=600 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=90 max=140, <120 ms 194/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_RISE_DB=3.0] bed   real -58: cut n=206 min=0 p50=460 p90=550 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=110 max=1035, <120 ms 186/206; decisions {'cut': 195, 'whole_unsteady': 11}
+  [CLAUSE_TRIM_BED_RISE_DB=3.0] bed  gauss -54: cut n=206 min=280 p50=450 p90=610 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=80 max=130, <120 ms 205/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_RISE_DB=3.0] bed   real -54: cut n=206 min=0 p50=460 p90=550 max=1060; speech dropped 0 (literal 50 dB: 11); near-silence shipped n=206 min=40 p50=40 p90=80 max=1035, <120 ms 188/206; decisions {'whole_loud_opening': 6, 'cut': 189, 'whole_unsteady': 11}
+
+CLAUSE_TRIM_BED_RISE_DB = 10.0 (others shipped)
+  [CLAUSE_TRIM_BED_RISE_DB=10.0] bed       none: cut n=103 min=0 p50=450 p90=500 max=830; speech dropped 0 (literal 50 dB: 1); near-silence shipped n=103 min=40 p50=50 p90=130 max=1105, <120 ms 86/103; decisions {'cut': 96, 'whole_unsteady': 7}
+  [CLAUSE_TRIM_BED_RISE_DB=10.0] bed  gauss -70: cut n=206 min=260 p50=450 p90=550 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=210, <120 ms 183/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_RISE_DB=10.0] bed   real -70: cut n=206 min=0 p50=450 p90=570 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=572, <120 ms 180/206; decisions {'cut': 199, 'whole_unsteady': 7}
+  [CLAUSE_TRIM_BED_RISE_DB=10.0] bed  gauss -66: cut n=206 min=260 p50=450 p90=580 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=160, <120 ms 184/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_RISE_DB=10.0] bed   real -66: cut n=206 min=0 p50=450 p90=570 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=673, <120 ms 179/206; decisions {'cut': 196, 'whole_unsteady': 10}
+  [CLAUSE_TRIM_BED_RISE_DB=10.0] bed  gauss -62: cut n=206 min=260 p50=450 p90=580 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=150, <120 ms 185/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_RISE_DB=10.0] bed   real -62: cut n=206 min=0 p50=450 p90=600 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=110 max=673, <120 ms 188/206; decisions {'cut': 196, 'whole_unsteady': 10}
+  [CLAUSE_TRIM_BED_RISE_DB=10.0] bed  gauss -58: cut n=206 min=280 p50=450 p90=600 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=90 max=140, <120 ms 194/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_RISE_DB=10.0] bed   real -58: cut n=206 min=0 p50=460 p90=630 max=1060; speech dropped 0 (literal 50 dB: 8); near-silence shipped n=206 min=40 p50=50 p90=90 max=673, <120 ms 193/206; decisions {'cut': 195, 'whole_unsteady': 11}
+  [CLAUSE_TRIM_BED_RISE_DB=10.0] bed  gauss -54: cut n=206 min=280 p50=450 p90=630 max=1060; speech dropped 0 (literal 50 dB: 8); near-silence shipped n=206 min=40 p50=50 p90=70 max=130, <120 ms 205/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_RISE_DB=10.0] bed   real -54: cut n=206 min=0 p50=460 p90=550 max=1060; speech dropped 0 (literal 50 dB: 12); near-silence shipped n=206 min=40 p50=40 p90=70 max=673, <120 ms 195/206; decisions {'whole_loud_opening': 6, 'cut': 189, 'whole_unsteady': 11}
+
+CLAUSE_TRIM_BED_HOLD_MS = 10 (others shipped)
+  [CLAUSE_TRIM_BED_HOLD_MS=10] bed       none: cut n=103 min=280 p50=450 p90=570 max=1050; speech dropped 0 (literal 50 dB: 2); near-silence shipped n=103 min=40 p50=50 p90=120 max=515, <120 ms 92/103; decisions {'cut': 103}
+  [CLAUSE_TRIM_BED_HOLD_MS=10] bed  gauss -70: cut n=206 min=260 p50=450 p90=550 max=1050; speech dropped 0 (literal 50 dB: 4); near-silence shipped n=206 min=40 p50=50 p90=120 max=515, <120 ms 181/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_HOLD_MS=10] bed   real -70: cut n=206 min=60 p50=450 p90=570 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=512, <120 ms 181/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_HOLD_MS=10] bed  gauss -66: cut n=206 min=260 p50=450 p90=580 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=160, <120 ms 184/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_HOLD_MS=10] bed   real -66: cut n=206 min=0 p50=450 p90=570 max=1050; speech dropped 0 (literal 50 dB: 5); near-silence shipped n=206 min=40 p50=50 p90=130 max=955, <120 ms 176/206; decisions {'cut': 199, 'whole_unsteady': 7}
+  [CLAUSE_TRIM_BED_HOLD_MS=10] bed  gauss -62: cut n=206 min=260 p50=450 p90=580 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=150, <120 ms 185/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_HOLD_MS=10] bed   real -62: cut n=206 min=0 p50=450 p90=550 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=130 max=1035, <120 ms 183/206; decisions {'cut': 196, 'whole_unsteady': 10}
+  [CLAUSE_TRIM_BED_HOLD_MS=10] bed  gauss -58: cut n=206 min=280 p50=450 p90=600 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=90 max=140, <120 ms 194/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_HOLD_MS=10] bed   real -58: cut n=206 min=0 p50=460 p90=550 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=100 max=1035, <120 ms 187/206; decisions {'cut': 195, 'whole_unsteady': 11}
+  [CLAUSE_TRIM_BED_HOLD_MS=10] bed  gauss -54: cut n=206 min=280 p50=450 p90=610 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=80 max=130, <120 ms 205/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_HOLD_MS=10] bed   real -54: cut n=206 min=0 p50=460 p90=550 max=1060; speech dropped 0 (literal 50 dB: 12); near-silence shipped n=206 min=40 p50=40 p90=80 max=1035, <120 ms 189/206; decisions {'whole_loud_opening': 6, 'cut': 189, 'whole_unsteady': 11}
+
+CLAUSE_TRIM_BED_HOLD_MS = 50 (others shipped)
+  [CLAUSE_TRIM_BED_HOLD_MS=50] bed       none: cut n=103 min=280 p50=450 p90=570 max=1050; speech dropped 0 (literal 50 dB: 3); near-silence shipped n=103 min=40 p50=50 p90=110 max=160, <120 ms 93/103; decisions {'cut': 103}
+  [CLAUSE_TRIM_BED_HOLD_MS=50] bed  gauss -70: cut n=206 min=260 p50=450 p90=550 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=210, <120 ms 183/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_HOLD_MS=50] bed   real -70: cut n=206 min=260 p50=450 p90=570 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=110 max=170, <120 ms 186/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_HOLD_MS=50] bed  gauss -66: cut n=206 min=260 p50=450 p90=580 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=160, <120 ms 184/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_HOLD_MS=50] bed   real -66: cut n=206 min=0 p50=450 p90=600 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=572, <120 ms 182/206; decisions {'cut': 199, 'whole_unsteady': 7}
+  [CLAUSE_TRIM_BED_HOLD_MS=50] bed  gauss -62: cut n=206 min=260 p50=450 p90=580 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=150, <120 ms 185/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_HOLD_MS=50] bed   real -62: cut n=206 min=0 p50=450 p90=600 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=110 max=673, <120 ms 188/206; decisions {'cut': 196, 'whole_unsteady': 10}
+  [CLAUSE_TRIM_BED_HOLD_MS=50] bed  gauss -58: cut n=206 min=280 p50=450 p90=600 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=90 max=140, <120 ms 194/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_HOLD_MS=50] bed   real -58: cut n=206 min=0 p50=460 p90=610 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=100 max=673, <120 ms 192/206; decisions {'cut': 195, 'whole_unsteady': 11}
+  [CLAUSE_TRIM_BED_HOLD_MS=50] bed  gauss -54: cut n=206 min=280 p50=450 p90=610 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=80 max=130, <120 ms 205/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_HOLD_MS=50] bed   real -54: cut n=206 min=0 p50=460 p90=550 max=1060; speech dropped 0 (literal 50 dB: 12); near-silence shipped n=206 min=40 p50=40 p90=70 max=673, <120 ms 195/206; decisions {'whole_loud_opening': 6, 'cut': 189, 'whole_unsteady': 11}
+
+CLAUSE_TRIM_BED_STEADY_DB = 6.0 (others shipped)
+  [CLAUSE_TRIM_BED_STEADY_DB=6.0] bed       none: cut n=103 min=0 p50=450 p90=500 max=830; speech dropped 0 (literal 50 dB: 0); near-silence shipped n=103 min=40 p50=50 p90=130 max=1105, <120 ms 85/103; decisions {'cut': 95, 'whole_unsteady': 8}
+  [CLAUSE_TRIM_BED_STEADY_DB=6.0] bed  gauss -70: cut n=206 min=0 p50=450 p90=540 max=1050; speech dropped 0 (literal 50 dB: 4); near-silence shipped n=206 min=40 p50=50 p90=120 max=603, <120 ms 181/206; decisions {'cut': 204, 'whole_unsteady': 2}
+  [CLAUSE_TRIM_BED_STEADY_DB=6.0] bed   real -70: cut n=206 min=0 p50=450 p90=560 max=1050; speech dropped 0 (literal 50 dB: 4); near-silence shipped n=206 min=40 p50=50 p90=130 max=1095, <120 ms 171/206; decisions {'cut': 188, 'whole_unsteady': 18}
+  [CLAUSE_TRIM_BED_STEADY_DB=6.0] bed  gauss -66: cut n=206 min=0 p50=450 p90=580 max=1050; speech dropped 0 (literal 50 dB: 5); near-silence shipped n=206 min=40 p50=50 p90=120 max=603, <120 ms 183/206; decisions {'cut': 205, 'whole_unsteady': 1}
+  [CLAUSE_TRIM_BED_STEADY_DB=6.0] bed   real -66: cut n=206 min=0 p50=450 p90=570 max=1060; speech dropped 0 (literal 50 dB: 4); near-silence shipped n=206 min=40 p50=50 p90=482 max=673, <120 ms 167/206; decisions {'cut': 182, 'whole_unsteady': 24}
+  [CLAUSE_TRIM_BED_STEADY_DB=6.0] bed  gauss -62: cut n=206 min=260 p50=450 p90=580 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=150, <120 ms 185/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_STEADY_DB=6.0] bed   real -62: cut n=206 min=0 p50=450 p90=600 max=1060; speech dropped 0 (literal 50 dB: 4); near-silence shipped n=206 min=40 p50=50 p90=492 max=673, <120 ms 173/206; decisions {'cut': 180, 'whole_unsteady': 26}
+  [CLAUSE_TRIM_BED_STEADY_DB=6.0] bed  gauss -58: cut n=206 min=280 p50=450 p90=600 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=90 max=140, <120 ms 194/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_STEADY_DB=6.0] bed   real -58: cut n=206 min=0 p50=460 p90=610 max=1060; speech dropped 0 (literal 50 dB: 5); near-silence shipped n=206 min=40 p50=50 p90=492 max=673, <120 ms 179/206; decisions {'cut': 181, 'whole_unsteady': 25}
+  [CLAUSE_TRIM_BED_STEADY_DB=6.0] bed  gauss -54: cut n=206 min=280 p50=450 p90=610 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=80 max=130, <120 ms 205/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_STEADY_DB=6.0] bed   real -54: cut n=206 min=0 p50=460 p90=550 max=1060; speech dropped 0 (literal 50 dB: 12); near-silence shipped n=206 min=40 p50=40 p90=482 max=1095, <120 ms 181/206; decisions {'whole_loud_opening': 6, 'cut': 175, 'whole_unsteady': 25}
+
+CLAUSE_TRIM_BED_STEADY_DB = 14.0 (others shipped)
+  [CLAUSE_TRIM_BED_STEADY_DB=14.0] bed       none: cut n=103 min=280 p50=450 p90=570 max=1050; speech dropped 0 (literal 50 dB: 2); near-silence shipped n=103 min=40 p50=50 p90=120 max=515, <120 ms 92/103; decisions {'cut': 103}
+  [CLAUSE_TRIM_BED_STEADY_DB=14.0] bed  gauss -70: cut n=206 min=260 p50=450 p90=550 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=210, <120 ms 183/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_STEADY_DB=14.0] bed   real -70: cut n=206 min=260 p50=450 p90=570 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=110 max=170, <120 ms 186/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_STEADY_DB=14.0] bed  gauss -66: cut n=206 min=260 p50=450 p90=580 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=160, <120 ms 184/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_STEADY_DB=14.0] bed   real -66: cut n=206 min=260 p50=450 p90=600 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=110 max=160, <120 ms 187/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_STEADY_DB=14.0] bed  gauss -62: cut n=206 min=260 p50=450 p90=580 max=1050; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=120 max=150, <120 ms 185/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_STEADY_DB=14.0] bed   real -62: cut n=206 min=260 p50=460 p90=620 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=100 max=130, <120 ms 196/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_STEADY_DB=14.0] bed  gauss -58: cut n=206 min=280 p50=450 p90=600 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=90 max=140, <120 ms 194/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_STEADY_DB=14.0] bed   real -58: cut n=206 min=260 p50=460 p90=620 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=80 max=120, <120 ms 203/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_STEADY_DB=14.0] bed  gauss -54: cut n=206 min=280 p50=450 p90=610 max=1060; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=40 p50=50 p90=80 max=130, <120 ms 205/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_BED_STEADY_DB=14.0] bed   real -54: cut n=206 min=0 p50=460 p90=620 max=1060; speech dropped 0 (literal 50 dB: 12); near-silence shipped n=206 min=40 p50=40 p90=60 max=100, <120 ms 206/206; decisions {'whole_loud_opening': 6, 'cut': 200}
+
+CLAUSE_TRIM_PREROLL_MS = 20 (others shipped)
+  [CLAUSE_TRIM_PREROLL_MS=20] bed       none: cut n=103 min=300 p50=470 p90=590 max=1070; speech dropped 0 (literal 50 dB: 2); near-silence shipped n=103 min=20 p50=30 p90=100 max=495, <120 ms 101/103; decisions {'cut': 103}
+  [CLAUSE_TRIM_PREROLL_MS=20] bed  gauss -70: cut n=206 min=280 p50=470 p90=570 max=1070; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=20 p50=30 p90=100 max=190, <120 ms 203/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_PREROLL_MS=20] bed   real -70: cut n=206 min=280 p50=470 p90=590 max=1070; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=20 p50=30 p90=90 max=150, <120 ms 204/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_PREROLL_MS=20] bed  gauss -66: cut n=206 min=280 p50=470 p90=600 max=1070; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=20 p50=30 p90=100 max=140, <120 ms 203/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_PREROLL_MS=20] bed   real -66: cut n=206 min=0 p50=470 p90=620 max=1080; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=20 p50=30 p90=100 max=572, <120 ms 198/206; decisions {'cut': 199, 'whole_unsteady': 7}
+  [CLAUSE_TRIM_PREROLL_MS=20] bed  gauss -62: cut n=206 min=280 p50=470 p90=600 max=1070; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=20 p50=30 p90=100 max=130, <120 ms 203/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_PREROLL_MS=20] bed   real -62: cut n=206 min=0 p50=470 p90=620 max=1080; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=20 p50=30 p90=90 max=673, <120 ms 196/206; decisions {'cut': 196, 'whole_unsteady': 10}
+  [CLAUSE_TRIM_PREROLL_MS=20] bed  gauss -58: cut n=206 min=300 p50=470 p90=620 max=1080; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=20 p50=30 p90=70 max=120, <120 ms 204/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_PREROLL_MS=20] bed   real -58: cut n=206 min=0 p50=480 p90=630 max=1080; speech dropped 0 (literal 50 dB: 10); near-silence shipped n=206 min=20 p50=30 p90=80 max=673, <120 ms 195/206; decisions {'cut': 195, 'whole_unsteady': 11}
+  [CLAUSE_TRIM_PREROLL_MS=20] bed  gauss -54: cut n=206 min=300 p50=470 p90=630 max=1080; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=20 p50=30 p90=60 max=110, <120 ms 206/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_PREROLL_MS=20] bed   real -54: cut n=206 min=0 p50=480 p90=570 max=1080; speech dropped 1 (literal 50 dB: 19); near-silence shipped n=206 min=20 p50=20 p90=50 max=673, <120 ms 195/206; decisions {'whole_loud_opening': 6, 'cut': 189, 'whole_unsteady': 11}
+      losses: ['92/listen/c02-A-9e5d93f6fe.wav']
+
+CLAUSE_TRIM_PREROLL_MS = 60 (others shipped)
+  [CLAUSE_TRIM_PREROLL_MS=60] bed       none: cut n=103 min=260 p50=430 p90=550 max=1030; speech dropped 0 (literal 50 dB: 2); near-silence shipped n=103 min=60 p50=70 p90=140 max=535, <120 ms 90/103; decisions {'cut': 103}
+  [CLAUSE_TRIM_PREROLL_MS=60] bed  gauss -70: cut n=206 min=240 p50=430 p90=530 max=1030; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=60 p50=70 p90=140 max=230, <120 ms 175/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_PREROLL_MS=60] bed   real -70: cut n=206 min=240 p50=430 p90=550 max=1030; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=60 p50=70 p90=130 max=190, <120 ms 182/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_PREROLL_MS=60] bed  gauss -66: cut n=206 min=240 p50=430 p90=560 max=1030; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=60 p50=70 p90=140 max=180, <120 ms 177/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_PREROLL_MS=60] bed   real -66: cut n=206 min=0 p50=430 p90=580 max=1040; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=60 p50=70 p90=140 max=572, <120 ms 176/206; decisions {'cut': 199, 'whole_unsteady': 7}
+  [CLAUSE_TRIM_PREROLL_MS=60] bed  gauss -62: cut n=206 min=240 p50=430 p90=560 max=1030; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=60 p50=70 p90=140 max=170, <120 ms 179/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_PREROLL_MS=60] bed   real -62: cut n=206 min=0 p50=430 p90=580 max=1040; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=60 p50=70 p90=130 max=673, <120 ms 175/206; decisions {'cut': 196, 'whole_unsteady': 10}
+  [CLAUSE_TRIM_PREROLL_MS=60] bed  gauss -58: cut n=206 min=260 p50=430 p90=580 max=1040; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=60 p50=70 p90=110 max=160, <120 ms 186/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_PREROLL_MS=60] bed   real -58: cut n=206 min=0 p50=440 p90=590 max=1040; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=60 p50=70 p90=120 max=673, <120 ms 185/206; decisions {'cut': 195, 'whole_unsteady': 11}
+  [CLAUSE_TRIM_PREROLL_MS=60] bed  gauss -54: cut n=206 min=260 p50=430 p90=590 max=1040; speech dropped 0 (literal 50 dB: 6); near-silence shipped n=206 min=60 p50=70 p90=100 max=150, <120 ms 198/206; decisions {'cut': 206}
+  [CLAUSE_TRIM_PREROLL_MS=60] bed   real -54: cut n=206 min=0 p50=440 p90=530 max=1040; speech dropped 0 (literal 50 dB: 9); near-silence shipped n=206 min=50 p50=60 p90=80 max=673, <120 ms 194/206; decisions {'whole_loud_opening': 6, 'cut': 189, 'whole_unsteady': 11}

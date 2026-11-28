@@ -95,7 +95,7 @@ from ..turn import why  # noqa: F401
 from ..turn.clock import Clock
 from ..turn.committed import COMMITS
 from ..turn.heard import HEARD, Speaking
-from . import clip_ring, protocol, second_pass
+from . import clip_ring, head_ring, protocol, second_pass
 from .anchors import ANCHORS
 from .config import VoiceConfig
 from .cushion import DryCushion, dry_cushion_enabled
@@ -114,6 +114,7 @@ from .gates import (
     BargeInput,
     decide_barge,
 )
+from .head_ring import HEAD_RING_CLIP_MS
 from .ingest import INGEST, build_mic_ingest_row
 from .marks import (
     FIRST_AUDIBLE,
@@ -146,6 +147,7 @@ from .tts import (
     TtsEngine,
     TtsError,
     TtsTrace,
+    clause_trim_bed_enabled,
     clause_trim_enabled,
     clause_trim_head_enabled,
     current_trace,
@@ -788,6 +790,11 @@ class VoiceSession:
         #: audio in hand reaches the next chunk's arrival (`cushion.py`). ON
         #: unless `BRAIN_VOICE_DRY_CUSHION` says otherwise.
         self._dry_cushion_on = dry_cushion_enabled()
+        #: BRIEF 662d: the onset is a rise out of the clip's own bed
+        #: (`CLAUSE_TRIM_BED_ENV`), and clause 0's head as received goes to
+        #: the head ring (`head_ring.HEAD_RING_ENV`). Both on by default.
+        self._clause_trim_bed = clause_trim_bed_enabled()
+        self._head_ring = head_ring.default_ring()
         #: BRIEF 662: where clip 0's onset sits in what was SENT, in ms --
         #: `ClauseSilenceTrim.sent_onset_ms` of the first clause that put
         #: PCM on the socket. `_heard_block` adds it to `first_heard` to make
@@ -2835,6 +2842,15 @@ class VoiceSession:
             self.marks["last_audio"] = time.monotonic()
             if trace is not None:
                 trace.clause_end(pause_ms=item.pause_ms, error=failure, trim=trim)
+            if trim.kept and self._head_ring is not None:
+                # BRIEF 662d: a bounded put_nowait; the ring's own thread
+                # writes, so the audio path never waits on the disk.
+                self._head_ring.offer(
+                    run_id=self._speech_run_id(),
+                    pcm=bytes(trim.kept),
+                    sample_rate=int(getattr(self.tts_engine, "sample_rate", 0) or TTS_SAMPLE_RATE),
+                    trim=trim,
+                )
             if token is not None:
                 current_trace.reset(token)
         # Part D (`brain/turn/pacing.py`): this is the one place that knows
@@ -3106,6 +3122,8 @@ class VoiceSession:
             sample_rate=rate,
             enabled=self._clause_trim_on,
             head=self._clause_trim_head and first,
+            bed=self._clause_trim_bed,
+            keep_ms=HEAD_RING_CLIP_MS if first and self._head_ring is not None else 0,
         )
 
     async def _flush_trim(

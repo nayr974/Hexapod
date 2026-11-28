@@ -74,6 +74,12 @@ __all__ = [
     "CLAUSE_TRIM_MEASURE_DBFS",
     "CLAUSE_TRIM_PREROLL_MS",
     "CLAUSE_TRIM_TAIL_MAX_MS",
+    "CLAUSE_TRIM_BED_ENV",
+    "CLAUSE_TRIM_BED_HOLD_MS",
+    "CLAUSE_TRIM_BED_MS",
+    "CLAUSE_TRIM_BED_RISE_DB",
+    "CLAUSE_TRIM_BED_STEADY_DB",
+    "TRIM_DECISIONS",
     "EMIT_BOUNDARY",
     "EMIT_CLIENT",
     "EMIT_END_OF_STREAM",
@@ -1056,6 +1062,55 @@ CLAUSE_TRIM_HEAD_MAX_MS = 1200
 #: be protected from the cut, and a constant that no arithmetic applies is a
 #: label rather than a number.
 CLAUSE_TRIM_TAIL_MAX_MS = 400
+#: **BRIEF 662d: THE ONSET IS A RISE OUT OF THE CLIP'S OWN BED.** 662c's rise
+#: was a fixed -70 dBFS, and on the live voice a quiet bed above -70 starts
+#: within the first 40 ms of some clips (tts_trace 2026-11-28 04:12-04:13Z:
+#: two of five clause-0 cuts were 0, shipping 800 and 1,232 ms of bed). So the
+#: bed is MEASURED on the clip's own opening -- its first
+#: `CLAUSE_TRIM_BED_MS` -- and the onset is the first frame more than
+#: `CLAUSE_TRIM_BED_RISE_DB` over the loudest frame of that opening, HELD for
+#: `CLAUSE_TRIM_BED_HOLD_MS`. The threshold never falls under 662c's -70
+#: (`CLAUSE_TRIM_RISE_DBFS`): a digitally silent opening reads as a bed AT the
+#: floor and its cut is 662c's. Where the bed raised the threshold, the cut is
+#: walked back from the onset over the frames that had already left the bed
+#: (louder than its loudest opening frame), and the pre-roll is kept ahead of
+#: THAT, so a soft start that climbs slowly out of the bed keeps its climb.
+#:
+#: **DECLINED, AND SENT WHOLE**, when the opening is not a steady bed: its
+#: loudest frame more than `CLAUSE_TRIM_BED_STEADY_DB` over its median
+#: (`whole_unsteady` -- something is already happening in it), or louder than
+#: `CLAUSE_TRIM_LEVEL_DBFS` (`whole_loud_opening` -- a clip that opens on
+#: speech). Frame levels in the opening are clamped at
+#: `CLAUSE_TRIM_RISE_DBFS - CLAUSE_TRIM_BED_RISE_DB`, so digital silence and
+#: dither read as one steady floor.
+#:
+#: Derived on the stand-in set with beds added (`bench/662d/gx10-2/bed_rule.py`,
+#: its output `bed-rule.txt`): 103 clips, each as stored and with a Gaussian
+#: and a REAL bed (the stand-in's own -62..-85 quiet head, looped) added at
+#: -70..-54 dBFS. At these numbers no clip's cut is ahead of its speech's
+#: start, every clip as stored is cut (662c cut 102), and near-silence
+#: shipped ahead of the -50 onset is p50 40-50 / p90 70-120 ms, under 120 ms
+#: on 88-99 % of clips by bed -- the rest are soft starts whose -70 to -50
+#: climb is the near-silence. The steadiness test is the number that moved:
+#: at 6 dB a real bed is declined on 9-13 % of clips (p90 near-silence
+#: 480 ms); at 10, on 0-5 %. Re-derived from the head ring by re-running the
+#: same script with `--ring`.
+CLAUSE_TRIM_BED_MS = 100
+CLAUSE_TRIM_BED_STEADY_DB = 10.0
+CLAUSE_TRIM_BED_RISE_DB = 6.0
+CLAUSE_TRIM_BED_HOLD_MS = 30
+#: The bed rule's own switch. ON (decision 220); off is 662c's rule exactly.
+CLAUSE_TRIM_BED_ENV = "BRAIN_CLAUSE_TRIM_BED"
+#: The trim's decision on clause 0's head, for the head ring.
+TRIM_DECISIONS = (
+    "cut",
+    "whole_unsteady",
+    "whole_loud_opening",
+    "whole_bounded",
+    "whole_no_onset",
+    "head_off",
+    "trim_off",
+)
 #: The seven numbers the trim writes on the clause row. Shared by the writer and
 #: every reader as ONE tuple, and the attribute names on `ClauseSilenceTrim`
 #: and `ClauseMark` are these same strings, so no third spelling exists.
@@ -1127,6 +1182,12 @@ def clause_trim_head_enabled(env: Any = None) -> bool:
     """`BRAIN_CLAUSE_TRIM_HEAD`. **On** unless told otherwise (brief 662); it
     applies to a reply's first clause only, see above."""
     value = (env if env is not None else os.environ).get(CLAUSE_TRIM_HEAD_ENV, "")
+    return str(value).strip().lower() not in _FALSE
+
+
+def clause_trim_bed_enabled(env: Any = None) -> bool:
+    """`BRAIN_CLAUSE_TRIM_BED`. **On** unless told otherwise (brief 662d)."""
+    value = (env if env is not None else os.environ).get(CLAUSE_TRIM_BED_ENV, "")
     return str(value).strip().lower() not in _FALSE
 
 
@@ -1254,6 +1315,18 @@ class ClauseSilenceTrim:
         "_head_max_level",
         "_head_levels",
         "_sniff_base",
+        "decision",
+        "bed_db",
+        "threshold_db",
+        "kept",
+        "_keep_left",
+        "_bed",
+        "_bed_done",
+        "_bed_frames",
+        "_bed_peak",
+        "_bed_clamp",
+        "_hold",
+        "_thresh",
     )
 
     def __init__(
@@ -1263,9 +1336,31 @@ class ClauseSilenceTrim:
         enabled: bool = True,
         head: bool = True,
         level_dbfs: float = CLAUSE_TRIM_LEVEL_DBFS,
+        bed: bool = True,
+        keep_ms: int = 0,
     ) -> None:
         rate = int(sample_rate or TTS_SAMPLE_RATE)
         self.enabled = bool(enabled)
+        #: BRIEF 662d. The trim's decision on the head, one of
+        #: `TRIM_DECISIONS`; `None` until it is made.
+        self.decision: str | None = None
+        if not self.enabled:
+            self.decision = "trim_off"
+        elif not head:
+            self.decision = "head_off"
+        #: The opening's bed (its loudest frame, clamped) and the threshold
+        #: the onset had to clear, in dBFS. `None` until measured.
+        self.bed_db: float | None = None
+        self.threshold_db: float | None = None
+        #: BRIEF 662d: the first `keep_ms` of the clause AS RECEIVED from the
+        #: voice model, a copy for the head ring. Empty unless asked for,
+        #: which is clause 0 only (`VoiceSession._clause_trim`).
+        self.kept = bytearray()
+        self._keep_left = max(0, int(rate * 2 * int(keep_ms or 0) / 1000)) & ~1
+        #: The bed rule on? Off is 662c's fixed -70 rise, unheld, exactly.
+        self._bed = bool(bed)
+        self._bed_done = not self._bed
+        self._thresh = float(CLAUSE_TRIM_RISE_DBFS)
         #: Hold the first chunks until the onset? With this off the clause is
         #: never withheld: the frames are still measured, so `onset_level_db`
         #: and the tail trim are exactly what they would be, and the head is
@@ -1324,6 +1419,12 @@ class ClauseSilenceTrim:
         self._bytes_per_ms = rate * 2 / 1000.0
         self._frame = max(2, (rate * 2 * CLAUSE_TRIM_FRAME_MS // 1000) & ~1)
         self._preroll = self._frame * (CLAUSE_TRIM_PREROLL_MS // CLAUSE_TRIM_FRAME_MS)
+        self._bed_frames = CLAUSE_TRIM_BED_MS // CLAUSE_TRIM_FRAME_MS
+        self._hold = (
+            max(1, CLAUSE_TRIM_BED_HOLD_MS // CLAUSE_TRIM_FRAME_MS) if self._bed else 1
+        )
+        self._bed_clamp = float(CLAUSE_TRIM_RISE_DBFS) - CLAUSE_TRIM_BED_RISE_DB
+        self._bed_peak = int(32768.0 * (10.0 ** (self._bed_clamp / 20.0)))
         self._head_max = self._frame * (CLAUSE_TRIM_HEAD_MAX_MS // CLAUSE_TRIM_FRAME_MS)
         self._tail_max = self._frame * (CLAUSE_TRIM_TAIL_MAX_MS // CLAUSE_TRIM_FRAME_MS)
         #: The mirror is one frame longer than the longest measurable run, so
@@ -1362,6 +1463,11 @@ class ClauseSilenceTrim:
         """
         if not pcm:
             return []
+        if self._keep_left:
+            # A copy, bounded; nothing here waits on the ring.
+            take = pcm[: self._keep_left]
+            self.kept += take
+            self._keep_left -= len(take)
         if not self.enabled:
             return [pcm]
         if not self._head_done:
@@ -1434,10 +1540,18 @@ class ClauseSilenceTrim:
         pieces. `head_trim_ms` is a position in the clause's own waveform
         and must not also be a reading of how it was handed over.
         """
+        if not self._bed_done:
+            # BRIEF 662d: the bed is read off the opening before any frame is
+            # tested against it, so nothing is decided until the opening is
+            # whole (or the stream ends inside it).
+            if len(self._head_buf) < self._bed_frames * self._frame and not final:
+                return None
+            if not self._measure_bed():
+                return self._release_head(0)
+        avail = len(self._head_buf) // self._frame
         frames = min(len(self._head_buf), self._head_max) // self._frame
         while self._scanned < frames:
             start = self._scanned * self._frame
-            frame = bytes(self._head_buf[start : start + self._frame])
             # Measured at the MEASUREMENT floor, not the threshold's: the
             # threshold's peak rejection returns `None` for every frame
             # this scan is about to DROP, which is exactly the set
@@ -1445,19 +1559,33 @@ class ClauseSilenceTrim:
             # untouched by the lower floor -- a frame the threshold's peak
             # test rejects has an RMS at or under the threshold and so
             # cannot be an onset either way.
-            level = _frame_dbfs(frame, self._measure_peak)
-            if level is not None:
-                if level > self._rise:
-                    # BRIEF 662c: the cut is taken from the RISE out of the
-                    # floor, and the -50 onset is still what the row records.
-                    # It is read here off the same flat buffer when the held
-                    # bytes already reach it, so on the hold path it stays
-                    # exact; otherwise the sniff finds it on the way out.
-                    self._find_onset_in_held(start)
-                    return self._release_head(max(0, start - self._preroll))
-                if self._head_max_level is None or level > self._head_max_level:
-                    self._head_max_level = level
-                    self._head_levels.append((start, level))
+            level = self._level_at(self._scanned, self._measure_peak)
+            if level is not None and level > self._thresh:
+                # BRIEF 662d: the rise must be HELD. Its next frames may not
+                # have arrived yet; then the head keeps holding, so the answer
+                # is the same however the engine delivered the clause.
+                end = self._scanned + self._hold
+                if end > avail and not final:
+                    return None
+                if all(
+                    (lv := self._level_at(j, self._measure_peak)) is not None
+                    and lv > self._thresh
+                    for j in range(self._scanned + 1, min(end, avail))
+                ):
+                    rise = self._walk_back(self._scanned) * self._frame
+                    # BRIEF 662c: the cut is taken from the RISE, and the -50
+                    # onset is still what the row records. It is read here
+                    # off the same flat buffer when the held bytes already
+                    # reach it, so on the hold path it stays exact;
+                    # otherwise the sniff finds it on the way out.
+                    self._find_onset_in_held(rise)
+                    self.decision = "cut"
+                    return self._release_head(max(0, rise - self._preroll))
+            if level is not None and (
+                self._head_max_level is None or level > self._head_max_level
+            ):
+                self._head_max_level = level
+                self._head_levels.append((start, level))
             self._scanned += 1
         if self._scanned * self._frame >= self._head_max:
             # **The bound, and past it the clause goes out WHOLE** (brief
@@ -1469,6 +1597,7 @@ class ClauseSilenceTrim:
             # says the bound was reached. The scan still stops here, so the
             # answer is the same however the engine delivered the clause.
             self.head_trim_bounded = True
+            self.decision = "whole_bounded"
             return self._release_head(0)
         if final:
             # The stream ENDED with no onset in it at all: no speech, so
@@ -1476,8 +1605,61 @@ class ClauseSilenceTrim:
             # what keeps a synthetic silent clause byte for byte, and it is
             # reachable only for a clause shorter than the bound -- a
             # longer one is bounded above before it can end.
+            self.decision = "whole_no_onset"
             return self._release_head(0)
         return None
+
+    def _level_at(self, index: int, floor_peak: int) -> float | None:
+        """Frame `index` of the held head, in dBFS RMS (see `_frame_dbfs`)."""
+        start = index * self._frame
+        return _frame_dbfs(bytes(self._head_buf[start : start + self._frame]), floor_peak)
+
+    def _bed_level_at(self, index: int) -> float:
+        """Frame `index`, clamped at the bed floor so that digital silence
+        and dither read as one steady level."""
+        level = self._level_at(index, self._bed_peak)
+        return self._bed_clamp if level is None else max(self._bed_clamp, level)
+
+    def _measure_bed(self) -> bool:
+        """BRIEF 662d: read the bed off the opening. False means DECLINE.
+
+        The bed is the opening's loudest frame; it is steady when that is no
+        more than `CLAUSE_TRIM_BED_STEADY_DB` over the opening's median, and
+        a bed at all only while under `CLAUSE_TRIM_LEVEL_DBFS`.
+        """
+        self._bed_done = True
+        count = min(self._bed_frames, len(self._head_buf) // self._frame)
+        if count <= 0:
+            self.decision = "whole_no_onset"
+            return False
+        opening = sorted(self._bed_level_at(i) for i in range(count))
+        bed, median = opening[-1], opening[len(opening) // 2]
+        self.bed_db = round(bed, 2)
+        if bed > CLAUSE_TRIM_LEVEL_DBFS:
+            self.decision = "whole_loud_opening"
+            return False
+        if bed - median > CLAUSE_TRIM_BED_STEADY_DB:
+            self.decision = "whole_unsteady"
+            return False
+        self._thresh = max(float(CLAUSE_TRIM_RISE_DBFS), bed + CLAUSE_TRIM_BED_RISE_DB)
+        self.threshold_db = round(self._thresh, 2)
+        return True
+
+    def _walk_back(self, onset: int) -> int:
+        """Where the held rise at frame `onset` left the bed, in frames.
+
+        Only when the BED set the threshold: back over the frames louder than
+        the opening's loudest, not into the opening. On a floor-level opening
+        the threshold is 662c's -70 and its pre-roll already covers the
+        sub-floor lead-in, so the rise frame itself is returned.
+        """
+        if self.bed_db is None or self._thresh <= float(CLAUSE_TRIM_RISE_DBFS):
+            return onset
+        bed = float(self.bed_db)
+        index = onset
+        while index - 1 >= self._bed_frames and self._bed_level_at(index - 1) > bed:
+            index -= 1
+        return index
 
     def _find_onset_in_held(self, rise: int) -> None:
         """The -50 onset, read off the HELD buffer from the rise frame on.

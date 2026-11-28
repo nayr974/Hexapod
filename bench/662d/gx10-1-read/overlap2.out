@@ -1,0 +1,12 @@
+(a) replies: Tier B in flight at the clause-0 request instant
+  any: in flight n=41 p50=892.4 p95=2016.7 | not n=172 p50=587.2 p95=791.0 | p50 diff +305.1
+  late_context: in flight n=38 p50=888.6 p95=2105.6 | not n=175 p50=587.4 p95=959.9 | p50 diff +301.2
+  any Tier B in [req, req+500ms]: n=47 p50=914.1 p95=1949.6 | not n=166 p50=586.8 p95=669.8 | p50 diff +327.3
+(b) this run's late_context call vs clause-0 (ms, relative to clause-0 request)
+  start-req n=213 p50=-1700.5 p95=-113.5
+  end-req   n=213 p50=-1225.0 p95=409.8
+  total_ms  n=213 p50=440.3 p95=673.2
+  fb (same runs) n=213 p50=592.5 p95=1211.2
+  start delay if moved to first byte (fb_abs - start) n=213 p50=2312.0 p95=5327.1
+  ends after req (overlaps window start): 37 of 213
+  all late_context calls total_ms n=352 p50=433.5 p95=605.1 errors 53

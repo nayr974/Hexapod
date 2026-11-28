@@ -1,0 +1,36 @@
+== all reachy tts_trace: 232 rows, t0 2026-11-26T22:03:38.231Z .. 2026-11-28T04:13:10.990Z
+ split by any Tier B:
+  overlap   : n=60 p50=984.9 p95=1822.4 max=3338.9
+  no overlap: n=172 p50=587.0 p95=677.7 max=1358.4
+  p50 diff = +397.9 ms
+ split by late_context (commit-time):
+  overlap   : n=38 p50=888.6 p95=2105.6 max=3338.9
+  no overlap: n=194 p50=588.7 p95=1102.5 max=1812.2
+  p50 diff = +299.9 ms
+ split by late_context of THIS run:
+  overlap   : n=37 p50=886.1 p95=2135.3 max=3338.9
+  no overlap: n=195 p50=588.9 p95=1102.3 max=1812.2
+  p50 diff = +297.2 ms
+ split by afterthought:
+  overlap   : n=6 p50=998.1 p95=1137.9 max=1164.2
+  no overlap: n=226 p50=593.7 p95=1292.8 max=3338.9
+  p50 diff = +404.4 ms
+  overlapping consumers: {'subconscious': 12, 'mind.goal_propose': 2, '(none)': 2, 'curiosity_answer': 18, 'exchange_appraisal': 15, 'late_context': 38, 'mind.intent': 6, 'mind.loom': 1, 'afterthought': 6}
+== replies to his turn (late_context row): 213 rows, t0 2026-11-26T22:04:07.251Z .. 2026-11-28T04:13:10.990Z
+ split by any Tier B:
+  overlap   : n=47 p50=914.1 p95=1949.6 max=3338.9
+  no overlap: n=166 p50=586.8 p95=669.8 max=1358.4
+  p50 diff = +327.3 ms
+ split by late_context (commit-time):
+  overlap   : n=38 p50=888.6 p95=2105.6 max=3338.9
+  no overlap: n=175 p50=587.4 p95=959.9 max=1462.8
+  p50 diff = +301.2 ms
+ split by late_context of THIS run:
+  overlap   : n=37 p50=886.1 p95=2135.3 max=3338.9
+  no overlap: n=176 p50=587.5 p95=975.1 max=1462.8
+  p50 diff = +298.6 ms
+ split by afterthought:
+  overlap   : n=6 p50=998.1 p95=1137.9 max=1164.2
+  no overlap: n=207 p50=591.8 p95=1232.8 max=3338.9
+  p50 diff = +406.3 ms
+  overlapping consumers: {'curiosity_answer': 18, 'exchange_appraisal': 14, 'late_context': 38, 'mind.intent': 5, 'subconscious': 1, 'mind.loom': 1, 'mind.goal_propose': 1, 'afterthought': 6}
