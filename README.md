@@ -88,8 +88,8 @@ Every model is local; the brain reaches the language models through one gateway 
 
 | Role | Model | Runs on | Served by |
 |---|---|---|---|
-| **Tier A**, main language and vision model: spoken replies, tool calls, `deep_think`, scene-clip descriptions, most nightly work | Qwen3.8-Flash-Next, NVFP4 quantised (`local-inference-lab/Qwen3.8-Flash-Next-NVFP4`, its n-gram table recast to FP8) | gx10-1 | vLLM-based engine in the `qwen38-flash` Docker container, loopback only, served as `qwen3.8-flash-next`. Priority scheduling, prefix cache in 1,600-token blocks, thinking off for replies. Runtime build and context length: see [deploy/](deploy/README.md). |
-| **Tier B**, background judgements: inner-life passes, subconscious, reflective faculties, early-lookup judgement, mood judgement, history summaries, the minute gist, camera looks | Qwen3.6-35B-A3B, NVFP4 (`unsloth/Qwen3.6-35B-A3B-NVFP4`) | gx10-2 | vLLM container, served as `tier-b` (`deploy/gx10-2/tier-b-qwen36-a3b.service`) |
+| **Tier A**, main language and vision model: spoken replies, tool calls, inner-voice passes, `deep_think`, scene-clip descriptions, most nightly work | Qwen3.8-Flash-Next, NVFP4 quantised (`local-inference-lab/Qwen3.8-Flash-Next-NVFP4`, its n-gram table recast to FP8) | gx10-1 | vLLM-based engine in the `qwen38-flash` Docker container, loopback only, served as `qwen3.8-flash-next`. Priority scheduling, prefix cache in 1,600-token blocks, thinking off for replies. Runtime build and context length: see [deploy/](deploy/README.md). |
+| **Tier B**, background judgements: subconscious, reflective faculties, early-lookup judgement, mood judgement, history summaries, the minute gist, camera looks | Qwen3.6-35B-A3B, NVFP4 (`unsloth/Qwen3.6-35B-A3B-NVFP4`) | gx10-2 | vLLM container, served as `tier-b` (`deploy/gx10-2/tier-b-qwen36-a3b.service`) |
 | First listen, streaming speech-to-text | `nvidia/nemotron-speech-streaming-en-0.6b`, q8 GGUF | gx10-2 | NeMo-Speech.cpp 0.1.0 `serve`, WebSocket; its own endpointer off |
 | Second listen, re-reads the finished utterance | `nvidia/parakeet-tdt-0.6b-v3`, q8 GGUF | gx10-2 | The same binary, HTTP `/v1/audio/transcriptions`; 250 ms deadline |
 | The voice (TTS) | `Qwen/Qwen3-TTS-12Hz-1.7B-Base`, cloned from one 9.7 s reference clip (`deploy/tts-qwen3-vc/voice.wav`), emotion as a per-request `instruct` | gx10-2 | faster-qwen3-tts in a locally built Docker image, HTTP `/v1/audio/speech`, streamed PCM |
@@ -158,7 +158,7 @@ flowchart LR
     req1 --> clause["First clause cut, request 1 aborted"] --> tts["TTS first byte: about 590 ms"] --> audio["First audio on the Pi: about 100 ms"]
     clause -->|"held until first audio is sent"| req2["Request 2: the rest, streamed clause by clause"]
     onset -.-> drop["Perception drops its model calls"]
-    admit -.-> chirp["Chirp on the body"] & abort["Deferrable Tier B work aborted"] & early["Early lookup judged on Tier B"]
+    admit -.-> chirp["Chirp on the body"] & abort["Deferrable background work aborted, Tier A inner-voice passes included"] & early["Early lookup judged on Tier B"]
     early -.->|"web result folds in at a sentence boundary"| req2
 ```
 
