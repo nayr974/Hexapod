@@ -2940,6 +2940,19 @@ function stageOfKnob(name) {
   }
   return /^(tts|robot)\./.test(String(name)) ? "act" : null;
 }
+//: BRIEF 684: a `job` event is every write of a `jobs` row, start and end, so
+//: the interval jobs (every 1-2 s) flashed Remember about eight times a
+//: second with nothing remembered. Only the night's jobs (each step's
+//: `nightly:`/`weekly:` stamp, and the window, resume and once-run) pulse it,
+//: and a run that FAILED (the ledger's `error`, and decision 250's
+//: `unavailable`) flashes it red, interval or not. A clean interval run's
+//: start and end, and a held or skipped fire, pulse nothing.
+const NIGHT_JOB = /^(nightly|weekly)[:_]/;
+const JOB_FAULTS = new Set(["error", "unavailable"]);
+function jobFlow(d) {
+  if (JOB_FAULTS.has(d.last_status)) return "!remember";
+  return NIGHT_JOB.test(String(d.key || "")) ? "@remember" : null;
+}
 function flowFor(ev, seen) {
   const d = ev.data || {};
   //: BRIEF 649. A turn written by a thinking pass drew "Act to Remember", as
@@ -2949,10 +2962,10 @@ function flowFor(ev, seen) {
   const own = ownPass(d);
   if (ev.name === "turn") return own ? "~think" : "kept";
   //: Four names that arrived on the stream and moved nothing: something the
-  //: subconscious noticed, a job's row changing (the night's steps among
-  //: them), a setting written, an outside service coming or going.
+  //: subconscious noticed, a job's row changing (the night's, or a failure:
+  //: `jobFlow`), a setting written, an outside service coming or going.
   if (ev.name === "noticed") return "~think";
-  if (ev.name === "job") return "@remember";
+  if (ev.name === "job") return jobFlow(d);
   if (ev.name === "knob") { const st = stageOfKnob(d.name); return st ? "@" + st : null; }
   if (ev.name === "integration") return d.reachable === false ? "!act" : "@act";
   //: SLICE 7 (the plan's 7.11): THE DOTS' OWN EVENTS, each one row as the

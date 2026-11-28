@@ -2150,7 +2150,7 @@ def test_the_four_stream_events_that_moved_nothing_move_the_map(script: str) -> 
 
     flow = _fn(script, "function flowFor(")
     listened = script.split('for (const name of ["hello"', 1)[1].split("]) {", 1)[0]
-    for name, moves in (("noticed", 'return "~think";'), ("job", 'return "@remember";'),
+    for name, moves in (("noticed", 'return "~think";'), ("job", "return jobFlow(d);"),
                         ("knob", 'return st ? "@" + st : null;'),
                         ("integration", '"!act" : "@act";')):
         assert name in CONTRACT_EVENTS + EXTRA_EVENTS, name
@@ -2159,6 +2159,92 @@ def test_the_four_stream_events_that_moved_nothing_move_the_map(script: str) -> 
         assert len(lines) == 1 and moves in lines[0], (name, lines)
     assert "const st = stageOfKnob(d.name);" in flow
     assert "d.reachable === false" in flow
+
+
+#: BRIEF 684: the body `jobFlow` must have, so the Python reading of it below
+#: is a reading of the page and not of a second copy of the rule.
+JOB_FLOW_BODY = (
+    '  if (JOB_FAULTS.has(d.last_status)) return "!remember";\n'
+    '  return NIGHT_JOB.test(String(d.key || "")) ? "@remember" : null;'
+)
+
+
+def _job_flow(script: str):
+    """`jobFlow` as the page has it: its regex and fault words read out of
+    the bundle, its body held to `JOB_FLOW_BODY`."""
+    assert _fn(script, "function jobFlow(d) {").strip("\n") == JOB_FLOW_BODY
+    night = re.search(r"\nconst NIGHT_JOB = /(.+)/;\n", script)
+    assert night, "the page names no NIGHT_JOB"
+    faults_src = script.split("\nconst JOB_FAULTS = new Set([", 1)[1].split("]);", 1)[0]
+    faults = set(re.findall(r'"([a-z_]+)"', faults_src))
+    pattern = re.compile(night.group(1))
+
+    def flow(row: dict[str, Any]) -> str | None:
+        if row.get("last_status") in faults:
+            return "!remember"
+        return "@remember" if pattern.search(str(row.get("key") or "")) else None
+
+    return flow, faults
+
+
+def test_a_clean_interval_jobs_start_and_end_pulse_nothing(script: str) -> None:
+    """BRIEF 684, THE FAULT: every write of a `jobs` row is a `job` event and
+    the page flashed Remember for each, so fifteen interval jobs at 1-2 s
+    drew about eight flashes a second of nothing being remembered. A clean
+    interval run's start (`running`) and end (`success`), and its held or
+    skipped fires, now map to no pulse. SEEN TO FAIL on ec62e0e5, where the
+    `job` line is `return "@remember";` and `jobFlow` does not exist."""
+    from brain.mind_loop import timers
+    from brain.scheduler import ledger as L
+
+    flow = _fn(script, "function flowFor(")
+    lines = [ln.strip() for ln in flow.splitlines() if 'ev.name === "job"' in ln]
+    assert lines == ['if (ev.name === "job") return jobFlow(d);'], lines
+    job_flow, _ = _job_flow(script)
+    for status in (L.RUNNING, L.SUCCESS, L.HELD, L.SKIPPED):
+        for key in (timers.JOB, "mind_subconscious", "briefing_fetch"):
+            assert job_flow({"key": key, "schedule": "every 1s", "last_status": status}) is None, (
+                key, status)
+
+
+def test_a_failed_job_pulses_remember_as_a_fault(script: str) -> None:
+    """BRIEF 684: a job that ended `error` (it raised, timed out, or was
+    reconciled as killed mid-run) or `unavailable` (decision 250: its
+    dependency was not there) flashes Remember RED, interval or not. The
+    fault words are the ledger's own, and no other status is one."""
+    from brain.scheduler import ledger as L
+
+    job_flow, faults = _job_flow(script)
+    assert faults == {L.ERROR, L.UNAVAILABLE}, faults
+    for key in ("mind_timers", "nightly:episodic@2026-11-27", "briefing_summarize"):
+        assert job_flow({"key": key, "last_status": L.ERROR}) == "!remember", key
+        assert job_flow({"key": key, "last_status": L.UNAVAILABLE}) == "!remember", key
+    for status in (L.RUNNING, L.SUCCESS, L.SKIPPED, L.HELD, L.MISFIRE):
+        assert status not in faults, status
+    # `!` is the organism's own prefix for a red flash.
+    org = script.split("function organism(", 1)[1].split("\n}\n", 1)[0]
+    assert 'if (name[0] === "!") { nodeFlash(name.slice(1), "bad-flash"); return; }' in org
+
+
+def test_the_nights_jobs_pulse_remember(script: str) -> None:
+    """BRIEF 684: the night's jobs keep their pulse, start and end: each
+    step's stamp row (`mind.nightly.stamp_name`, nightly and weekly) and the
+    scheduler's own night jobs (the window, its resume, the once-run)."""
+    import datetime as dt
+
+    from brain.scheduler import ledger as L
+    from brain.scheduler import nightly as N
+    from mind.nightly import stamp_name
+
+    job_flow, _ = _job_flow(script)
+    day = dt.date(2026, 11, 27)
+    keys = (stamp_name("episodic", day), stamp_name("reflect", day, cadence="weekly"),
+            N.WINDOW_JOB, N.RESUME_JOB, N.ONCE_JOB)
+    for key in keys:
+        for status in (L.RUNNING, L.SUCCESS, L.SKIPPED):
+            assert job_flow({"key": key, "last_status": status}) == "@remember", (key, status)
+    # A day-time job whose name merely CONTAINS the word is not the night's.
+    assert job_flow({"key": "mind_nightly_echo", "last_status": L.SUCCESS}) is None
 
 
 def test_the_session_chip_is_filled_on_every_page(script: str) -> None:
