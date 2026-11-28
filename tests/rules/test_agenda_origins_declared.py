@@ -289,7 +289,9 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
         #: BRIEF 513: the second and third `intention` sites are a task's
         #: (`intentions.task_item`): a due one, and what an own-hand one found.
         "becoming": 1, "intention": 3, "topic": 1,
-        "loom|reverie": 1, "ritual": 1, "expectation": 2,
+        #: BRIEF 678: the second `ritual` site is the morning briefing's day item
+        #: (`rituals._briefing_item`), beside the confirmed beats' offer.
+        "loom|reverie": 1, "ritual": 2, "expectation": 2,
         #: BRIEF 370: the second `goal` site is the finished enrichment
         #: goal's one offer (`goals._offer_finished`), beside the focus offer.
         #: BRIEF 492: the third is a goal's finding (`goals._offer_finding`).

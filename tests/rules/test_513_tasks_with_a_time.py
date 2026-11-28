@@ -254,7 +254,9 @@ def test_a_ONE_TIME_task_a_day_late_STAYS_DUE_and_says_how_late(store):
 
 def test_SCHEDULE_CHANGE_LIST_by_tool_say_back_what_was_set(store):
     now = at(_day(), "06:00")
-    made = call(store, {"action": "schedule", "do": "tell him the morning briefing",
+    #: BRIEF 678: the morning briefing is a ritual now (`rituals.briefing_switch`,
+    #: its own test), so the task here is another of his mornings.
+    made = call(store, {"action": "schedule", "do": "tell him the weather",
                         "repeat": "weekdays", "time": "morning", "asked_by": "ryan"}, now=now)
     assert made["ok"] is True, made
     assert "7:00 am" in made["said"] and "weekday" in made["said"], made
@@ -269,19 +271,21 @@ def test_SCHEDULE_CHANGE_LIST_by_tool_say_back_what_was_set(store):
 
 def test_a_SPOKEN_REQUEST_reaches_the_tool_in_his_words(store):
     """"remind me Thursday at three to call the vet", "make it eight", "stop the
-    morning briefing": the model passes his words; the tool reads them."""
+    weather in the morning": the model passes his words; the tool reads them.
+    BRIEF 678: "stop the morning briefing" switches the ritual instead (678's
+    own test), so the recurring task here is the weather."""
     now = at(_day(), "06:00")
     vet = call(store, {"action": "schedule", "do": "remind him to call the vet",
                        "repeat": "once", "date": "thursday", "time": "three",
                        "asked_by": "ryan"}, now=now)
     assert vet["ok"] is True and "Thursday" in vet["said"] and "3:00 pm" in vet["said"], vet
-    brief = call(store, {"action": "schedule", "do": "tell him the morning briefing",
+    brief = call(store, {"action": "schedule", "do": "tell him the morning weather",
                          "repeat": "daily", "time": "morning", "asked_by": "ryan"}, now=now)
     assert brief["ok"] is True, brief
-    eight = call(store, {"action": "change", "what": "the morning briefing", "time": "eight"},
+    eight = call(store, {"action": "change", "what": "the morning weather", "time": "eight"},
                  now=now)
     assert eight["ok"] is True and eight["id"] == brief["id"], eight
-    stop = call(store, {"action": "remove", "what": "the morning briefing"}, now=now)
+    stop = call(store, {"action": "remove", "what": "the morning weather"}, now=now)
     assert stop["ok"] is True and stop["id"] == brief["id"], stop
     status = {r["id"]: r["status"] for r in rows_of(store)}
     assert status == {vet["id"]: "open", brief["id"]: "cancelled"}, status

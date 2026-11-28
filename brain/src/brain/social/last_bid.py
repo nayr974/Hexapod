@@ -358,6 +358,15 @@ def _take_up(store: Any, turn: Mapping[str, Any] | None, *, run_id: str,
     if not cooling.is_reply(turn, start=bid_at, end=bid_at + span, spoken=False,
                             session=str(session_id)):
         return False
+    #: BRIEF 678 (3): his answer to the briefing's offer -- a no or a rebuff
+    #: declines it for the day (a yes is read by the reply, which marks it).
+    if str(row.get("origin") or "") == "ritual":
+        try:
+            from mind import rituals
+
+            rituals.answer_offer(store, turn.get("text"), at=turn_at)
+        except Exception:  # noqa: BLE001 - never costs the take-up
+            log.warning("last_bid: the briefing offer's answer was not read", exc_info=True)
     row.update(taken_up=True, taken_up_at=round(turn_at, 3), taken_up_run=run_id)
     try:
         store.set("state", STATE_KEY, {"json": row}, writer=WRITER)

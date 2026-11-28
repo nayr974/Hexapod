@@ -932,6 +932,31 @@ def opens_with_promise(text: str | None) -> bool:
     return bool(_PROMISE_TIME.match(stripped) or _PROMISE_INTENT.match(stripped))
 
 
+#: BRIEF 678 (4): a sentence end, for `ends_on_promise`.
+_SENTENCE_END = re.compile(r"(?<=[.!?\u2026])\s+")
+
+
+def ends_on_promise(text: str | None) -> bool:
+    """BRIEF 678 (4): does this reply END on a look-it-up promise -- its last
+    sentence opening as `opens_with_promise` reads a turn's opening?
+
+    `opens_with_promise` is the measured population's predicate (task 73,
+    held equal to `b1_promise`) and is not widened. This reads the other end:
+    on 11-25 he asked for the news and was told "Fair enough. Let me look."
+    with no call, and the turn before it "Something for you? Let me check
+    what I've got." -- each a promise after an acknowledgement, which the
+    opening test never sees, so 670's continuation could not catch either.
+    """
+    if not text:
+        return False
+    paragraphs = [p for p in re.split(r"\n\s*\n", text) if strip_promise_tags(p)]
+    if not paragraphs:
+        return False
+    sentences = [s for s in _SENTENCE_END.split(strip_promise_tags(paragraphs[-1]))
+                 if s.strip()]
+    return bool(sentences) and opens_with_promise(sentences[-1])
+
+
 def is_bare_promise(text: str | None, tool_calls: int | None) -> bool:
     """A promise that produced no tool call -- the turn D.1 does not carry.
 

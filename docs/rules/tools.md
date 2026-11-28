@@ -18,7 +18,7 @@ Section 0 is printed by `tools/tool_inventory.py --write` and held equal to the 
 | `note_curiosity` | Note a question you actually want the answer to and cannot answer now -- something you would chase up later, not a rhetorical one. | 5 s | voice turn | - |
 | `on_my_mind` | Reads what is on your own mind, in full: the open questions you are holding, your goals with their last step, and what you looked into and found. | 5 s | voice turn, inner life | - |
 | `intend` | Keep a plan of your own for the next good opening: when one of the listed things happens, do one act (look, say, tell, ask, play or search). | 5 s | voice turn | - |
-| `task` | Schedule, change, remove or list a task with a time: a reminder or a recurring thing to do, at his request ('give me the briefing every morning', 'remind me Thursday at three to call the vet', 'make it eight', 'stop the morning briefing') or for yourself. | 5 s | voice turn | - |
+| `task` | Schedule, change, remove or list a task with a time: a reminder or a recurring thing to do, at his request ('remind me Thursday at three to call the vet', 'make it eight') or for yourself. | 5 s | voice turn | - |
 | `web_fetch` | Fetch a web page and return its text. | 12 s | voice turn, inner life | - |
 | `web_search` | Search the web and get back the top results, each a title, a short summary and a link. | 19.5 s | voice turn, inner life | - |
 

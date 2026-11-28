@@ -51,7 +51,9 @@ SPOKE = "[EMOTION:happy] [LOOK:ryan] Hey Ryan."
 #: meant to read and the pass is not.
 MARKS = {"just_now": "Just now: you said hello to Ryan 4 s ago",
          "last_seen": "Seen: you last saw Ryan this morning.",
-         "overnight": "Overnight: 2 things; the note is on my agenda."}
+         "overnight": "Overnight: 2 things; the note is on my agenda.",
+         #: BRIEF 678: what he is owed this morning is the speaking self's.
+         "briefing_due": "Morning briefing: today's arrived and he has not had it yet."}
 
 
 @pytest.fixture

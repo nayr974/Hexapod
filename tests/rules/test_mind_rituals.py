@@ -487,7 +487,8 @@ def test_propose_dedupes_and_no_count_refuses(store):
         assert rituals.propose(store, title=f"t{i}", prompt=f"p{i}",
                                kind="first_presence_in_window", person="sam",
                                now=at(9)) is not None
-    assert len(rituals.active(rituals.load(store))) == 2 + 1 + 12
+    #: BRIEF 678: three seeds now (the morning briefing beside the two).
+    assert len(rituals.active(rituals.load(store))) == 3 + 1 + 12
 
 
 def test_reinforce_appends_an_occasion_and_never_mints(store):

@@ -1144,7 +1144,9 @@ SELF_LINES: tuple[tuple[str, str], ...] = (
 #: BRIEF 456: `mind.correspond`, the night's note, which the `Overnight:`
 #: line reads (`self_block._overnight`); a literal for `mind.people`'s reason.
 SELF_EXTRA_KEYS: tuple[str, ...] = ("mind.people", "room_now", REACH_OUT_STATE_KEY,
-                                    "mind.interests", "mind.correspond")
+                                    "mind.interests", "mind.correspond",
+                                    #: BRIEF 678: the morning briefing's day.
+                                    "mind.rituals")
 
 
 def render_self(state: Mapping[str, Any], *, now: float,
@@ -1176,7 +1178,7 @@ def render_self(state: Mapping[str, Any], *, now: float,
     module-level import here would be a cycle. It costs one `sys.modules` dict
     hit per turn.
     """
-    from .self_block import FINISHED_PREFIX, compose
+    from .self_block import BRIEFING_DUE_PREFIX, FINISHED_PREFIX, compose
 
     #: BRIEF 465 (1): `inner` is the inner life's pass (`self_block.SPEAKING_LINES`).
     lines = compose(state, now=now, soma_enabled=soma_enabled, tz=tz, inner=inner)
@@ -1185,7 +1187,7 @@ def render_self(state: Mapping[str, Any], *, now: float,
     #: piece pushing the other lines out or being dropped itself.
     if budget is not None:
         budget += sum(count_tokens(line) for line in lines
-                      if line.startswith(FINISHED_PREFIX))
+                      if line.startswith((FINISHED_PREFIX, BRIEFING_DUE_PREFIX)))
     return _cap_lines(lines, SELF_HEADER, budget, count_tokens)
 
 

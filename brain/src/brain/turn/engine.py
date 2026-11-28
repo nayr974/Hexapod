@@ -95,7 +95,7 @@ from ..body import frames
 from ..context.assembly import ROOM_SLOT, apply_system_context
 from ..context.blocks import scene_line
 from ..context.emotion_tags import parse_reply, spoken_len
-from ..context.history import opens_with_promise
+from ..context.history import ends_on_promise, opens_with_promise
 from ..context.recall import DEADLINE_S as RECALL_DEADLINE_S
 from ..gateway import (
     GatewayError,
@@ -6367,8 +6367,10 @@ class RunEngine:
             return False
         text = self._written(run)
         paragraphs = [p for p in re.split(r"\n\s*\n", text) if p.strip()]
+        #: BRIEF 678 (4): or ends on one ("Fair enough. Let me look.").
         return bool(opens_with_promise(text)
-                    or (paragraphs and opens_with_promise(paragraphs[-1])))
+                    or (paragraphs and opens_with_promise(paragraphs[-1]))
+                    or ends_on_promise(text))
 
     def _continue_promise(self, run: Run, mark: int) -> None:
         """The conversation extended as a tool lap extends it: what this pass
