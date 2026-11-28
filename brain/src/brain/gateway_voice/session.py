@@ -91,11 +91,13 @@ from ..row_keys import (
 )
 from ..store.store import utcnow
 from ..turn import rows as turn_rows
+from ..turn import speculation as spec_causes
 from ..turn import why  # noqa: F401
 from ..turn.clock import Clock
 from ..turn.committed import COMMITS
 from ..turn.heard import HEARD, Speaking
 from . import clip_ring, head_ring, protocol, second_pass
+from . import speculate as speculate_mod
 from .anchors import ANCHORS
 from .config import VoiceConfig
 from .cushion import DryCushion, dry_cushion_enabled, first_chunk_enabled
@@ -688,6 +690,14 @@ class VoiceSession:
         #: costs no memory and changes nothing.
         self._second_pass_audio = second_pass.UtteranceBuffer()
         self._stt_source: dict[str, Any] | None = None
+        #: BRIEF 672: the speculative start. The watch reads every scored VAD
+        #: window; `_spec_gen` makes a pause's late second listen give way to a
+        #: resume or a newer pause; `_spec_live` says THIS socket started the
+        #: engine's speculation (the Pi's per-reply sockets never do).
+        self._pause_watch = speculate_mod.PauseWatch(
+            threshold=config.vad_threshold, pause_s=config.speculate_pause_s)
+        self._spec_gen = 0
+        self._spec_live = False
         #: BRIEF 437: the pending clip-ring write of the last capture.
         self._clip_write: asyncio.Task | None = None
         #: **This REPLY has reached its terminal**, not this socket. Set by
@@ -988,6 +998,7 @@ class VoiceSession:
             return
         self.closed = True
         self.endpointer.close()
+        self._abandon_speculation(spec_causes.CAUSE_CLOSED)
         # Part A.2: the Pi's per-reply TTS socket ends its reply by closing
         # (`bench/09/partD/SUMMARY.md` used exactly that line as "last audio
         # sent"), so a close is the end of that socket's one record.
@@ -3726,6 +3737,93 @@ class VoiceSession:
         """
         self.cut.note(at_s, prob, rms)
         self._second_pass_audio.note_vad(prob)
+        self._watch_pause(prob)
+
+    # --------------------------------------------- BRIEF 672: the pause
+
+    def _speculates(self) -> bool:
+        return bool(self.config.speculate) and callable(
+            getattr(self.engine, "speculate", None))
+
+    def _watch_pause(self, prob: float) -> None:
+        """One scored window to the pause watch; a pause starts the speculative
+        start, his voice going on aborts it. Never raises into the VAD tap."""
+        if not self._speculates():
+            return
+        try:
+            ep = self.endpointer
+            kind = self._pause_watch.feed(
+                prob, open_=ep._speech_start_at is not None and not ep.committing)
+            if kind == speculate_mod.PAUSE:
+                self._spec_gen += 1
+                self._spawn(self._speculate(self._spec_gen), "voice:speculate")
+            elif kind == speculate_mod.RESUME:
+                self._spec_gen += 1
+                self._abandon_speculation(spec_causes.CAUSE_MORE_SPEECH)
+        except Exception:  # noqa: BLE001 - the speculation is never the turn
+            log.debug("voice: the pause watch failed", exc_info=True)
+
+    def _abandon_speculation(self, cause: str) -> None:
+        if not self._spec_live:
+            return
+        self._spec_live = False
+        abandon = getattr(self.engine, "abandon_speculation", None)
+        if callable(abandon):
+            with contextlib.suppress(Exception):
+                abandon(self.session_id, cause)
+
+    async def _speculate(self, gen: int) -> None:
+        """His words so far, as the commit would make them: the second listen
+        on the clip up to the pause (`UtteranceBuffer.peek`, nothing taken),
+        then the name fix-up, then the engine's `speculate`. A resume or a
+        newer pause during the second listen drops this one."""
+        from ..turn import Turn, fixups
+
+        try:
+            partial = self.endpointer.latest_text
+            if not has_speech(partial):
+                return
+            text = partial
+            if self.config.second_pass:
+                buf = self._second_pass_audio
+                result = await second_pass.transcribe(
+                    buf.peek(), partial,
+                    url=self.config.second_pass_url,
+                    api_key=self.config.second_pass_key or None,
+                    deadline_ms=self.config.second_pass_deadline_ms,
+                    model=self.config.second_pass_model,
+                    peak_prob=buf.peak_prob,
+                    vad_threshold=self.config.vad_threshold,
+                )
+                if result.committed_nothing:
+                    return
+                text = result.text
+            if gen != self._spec_gen or self.closed or not has_speech(text):
+                return
+            fields = frame_fields(reduce_words(tuple(self._turn_words)), self._turn_epoch)
+            turn = Turn(text=text, session_id=self.session_id,
+                        speaker=fields.get("speaker"),
+                        speaker_epoch=fields.get("speaker_epoch"),
+                        trigger="voice", via="voice")
+            fixups.fix_turn(turn)
+            if await self.engine.speculate(turn):
+                self._spec_live = True
+        except Exception:  # noqa: BLE001 - the speculation is never the turn
+            log.debug("voice: the speculative start failed", exc_info=True)
+
+    def _speculation_final(self, text: str, rejected: bool) -> None:
+        """The final is known: a speculation on other words, or on a final
+        that will not be a turn, is aborted before the Pi's round trip."""
+        if not self._spec_live:
+            return
+        if rejected or not has_speech(text):
+            self._abandon_speculation(spec_causes.CAUSE_REFUSED)
+            return
+        self._spec_live = False
+        check = getattr(self.engine, "speculation_final", None)
+        if callable(check):
+            with contextlib.suppress(Exception):
+                check(self.session_id, text)
 
     def _take_stt_source(self) -> dict[str, Any] | None:
         """The second-pass block, and this session no longer has it.
@@ -3918,6 +4016,10 @@ class VoiceSession:
         # branch: `transcribe` returns `text` unchanged on a timeout, an
         # error, an empty transcript or no audio.
         text = await self._maybe_second_pass(text)
+        #: BRIEF 672: the final against the speculation, before anything waits.
+        self._spec_gen += 1
+        self._pause_watch.reset()
+        self._speculation_final(text, rejected)
         # BRIEF 388: the commit leg's barge ends the FIRST reply's row before
         # this turn writes its own fields -- `_turn_text` is the reply's
         # transcript until the line below, and a barge that finished after it

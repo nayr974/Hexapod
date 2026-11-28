@@ -471,13 +471,16 @@ class _Ambient:
     """
 
     __slots__ = ("tier", "priority", "consumer", "method", "started", "aborted_by",
-                 "exempt_past_prefill", "past_prefill", "scope", "_current")
+                 "exempt_past_prefill", "past_prefill", "scope", "_current", "session")
 
     def __init__(self, method: str, req: Any) -> None:
         self.method = method
         self.tier = str(req.tier)
         self.priority = int(req.priority)
         self.consumer = str((req.tags or {}).get("consumer") or "ambient")
+        #: BRIEF 672: the session the call is for, so a voice turn's abort can
+        #: spare the speculative request of its own session.
+        self.session = str((req.tags or {}).get("session") or "")
         self.started = time.monotonic()
         self.aborted_by: str | None = None
         #: Task 18 Part E: did this call ask for the past-prefill exemption,
@@ -1053,7 +1056,8 @@ class ModelGateway:
         return dropped
 
     def abort_ambient(self, *, tier: str = "a", reason: str = "voice",
-                      consumer: str | None = None) -> list[str]:
+                      consumer: str | None = None,
+                      spare: tuple[str, str] | None = None) -> list[str]:
         """Stop every in-flight ambient call on `tier`. Returns the consumers.
 
         The yield rule's second half (`REWRITE-PLAN.md` 6.1, and the ruling
@@ -1070,6 +1074,10 @@ class ModelGateway:
         stopped: list[str] = []
         for entry in list(self._ambient.values()):
             if consumer is not None and entry.consumer != consumer:
+                continue
+            if spare is not None and (entry.consumer, entry.session) == tuple(spare):
+                #: BRIEF 672: `(consumer, session)` -- the admitted voice
+                #: turn's own speculative request, which its run may adopt.
                 continue
             if entry.tier != tier or entry.priority < AMBIENT_PRIORITY:
                 continue

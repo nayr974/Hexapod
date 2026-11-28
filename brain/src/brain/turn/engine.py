@@ -124,6 +124,7 @@ from . import directive_echo, why
 from . import enrolment_wake as _enrolment_wake
 from . import late_context as _late
 from . import rows as turn_rows
+from . import speculation as _spec
 from .clock import Clock, LoopClock
 from .committed import COMMITS, KEY_UNMATCHED
 from .committed import MAX_AGE_S as COMMITS_MAX_AGE_S
@@ -843,6 +844,10 @@ class RunEngine:
         #: BRIEF 618: the live-block reads in flight on worker threads
         #: (`_take_ahead`), which `drain` waits out: a loop yield cannot.
         self._reading_ahead: set[asyncio.Future[Any]] = set()
+        #: BRIEF 672: at most one speculative first request per session, and
+        #: the counters `/health` carries (`speculation_health`).
+        self._speculations: dict[str, _spec.Speculation] = {}
+        self.speculation_stats = _spec.SpeculationStats()
         self._closed = False
         # Task 11 Part B.3: the floor gate's classifier runs only when the
         # robot is not mid-reply ("mid-reply = margin only (#29)"), which is
@@ -894,6 +899,8 @@ class RunEngine:
     async def aclose(self) -> None:
         """Abort every live run and wait for its drive task. Idempotent."""
         self._closed = True
+        for session_id in list(self._speculations):
+            self.abandon_speculation(session_id, _spec.CAUSE_CLOSED)
         for session_id in list(self._sessions):
             await self.abort(session_id, reason="shutdown")
         tasks = [s.task for s in self._sessions.values() if s.task is not None]
@@ -967,6 +974,26 @@ class RunEngine:
         return float(at), False
 
     async def submit(self, turn: Turn) -> tuple[str | None, Admission]:
+        """`_submit`, and BRIEF 672's two admission-time rules for a voice turn.
+
+        A REFUSED turn of his (a gate drop, an empty final) aborts the
+        speculation on its session, so the speculation leaves no row, no
+        history and no frame. An ADMITTED one aborts every speculation on any
+        OTHER session (`yielded`): his voice cancels anything that delays it
+        (decision 216), the same rule `_abort_ambient_for` applies to ambient
+        calls. The speculation on his own session is left for his run's first
+        request to claim or abort (`_claim_speculation`).
+        """
+        outcome = await self._submit(turn)
+        if turn.trigger in speech_onset.VOICE_TRIGGERS and self._speculations:
+            if outcome[1] is Admission.DROPPED:
+                self.abandon_speculation(turn.session_id, _spec.CAUSE_REFUSED)
+            else:
+                for other in [s for s in self._speculations if s != turn.session_id]:
+                    self.abandon_speculation(other, _spec.CAUSE_YIELDED)
+        return outcome
+
+    async def _submit(self, turn: Turn) -> tuple[str | None, Admission]:
         """Admit, queue, coalesce or drop one turn. Returns (run_id, admission).
 
         The gate runs first and fails open (`engine.py:480-482`, "every gate
@@ -1436,7 +1463,13 @@ class RunEngine:
         if not callable(abort):
             return []
         try:
-            stopped = abort(tier=self.tier, reason=f"voice:{turn.session_id}")
+            #: BRIEF 672: never its own session's speculative request, which is
+            #: this very turn's request 1 when the run adopts it (an ambient
+            #: wire priority -- the bench's -- would otherwise abort it here).
+            stopped = (abort(tier=self.tier, reason=f"voice:{turn.session_id}",
+                             spare=(_spec.CONSUMER, turn.session_id))
+                       if turn.session_id in self._speculations else
+                       abort(tier=self.tier, reason=f"voice:{turn.session_id}"))
         except Exception:  # noqa: BLE001 - an abort never costs a turn
             log.debug("submit: the ambient abort failed", exc_info=True)
             return []
@@ -3612,7 +3645,8 @@ class RunEngine:
         starting its answer again from the top. `_EchoGuard` is what stops the
         robot saying it twice when it does (defect D-E2).
         """
-        ahead = await self._take_ahead(run)
+        ahead = (None if self._speculation_may_serve(run)
+                 else await self._take_ahead(run))
         request = (self._request_for(run) if ahead is None
                    else self._request_for(run, ahead=ahead))
         stream = self._open_stream(run, request)
@@ -3923,7 +3957,9 @@ class RunEngine:
         at all never reaches this method -- `_stream` sends it down the
         continuous path, as it does for `paced`.
         """
-        base = self._messages_for(run, ahead=await self._take_ahead(run))
+        #: BRIEF 672: a base the speculation may serve reads no live blocks.
+        ahead = None if self._speculation_may_serve(run) else await self._take_ahead(run)
+        base = self._messages_for(run, ahead=ahead)
         budget = max(1, self.max_tokens)
         take = self._request1_tokens(run, budget)
         run.request1_max_tokens = take
@@ -5140,11 +5176,25 @@ class RunEngine:
         self, run: Run, base: list[dict[str, Any]], text_so_far: str, max_tokens: int
     ) -> TurnRequest:
         """Burst k: the same prefix, plus the reply so far to be continued."""
+        run.requests_sent += 1
+        request = self._burst_shape(run, base, text_so_far, max_tokens)
+        #: BRIEF 672: request 1 claims (or aborts) the speculation BEFORE its
+        #: rows, so `commit_to_submit` says which happened.
+        self._claim_speculation(run, request)
+        self._record_request(run, request, run.requests_sent)
+        if run.requests_sent == 1:
+            self._record_submit(run)
+        return request
+
+    def _burst_shape(
+        self, run: Run, base: list[dict[str, Any]], text_so_far: str, max_tokens: int
+    ) -> TurnRequest:
+        """`_burst_request`'s request, built and nothing recorded: the one
+        builder the speculative start (BRIEF 672) and the run share."""
         messages = list(base)
         if text_so_far:
             messages.append({"role": "assistant", "content": text_so_far})
-        run.requests_sent += 1
-        request = TurnRequest(
+        return TurnRequest(
             tier=self.tier,
             priority=self._wire_priority(run),
             deadline_s=self.deadline_s,
@@ -5164,10 +5214,6 @@ class RunEngine:
                 "burst": str(run.bursts + 1),
             },
         )
-        self._record_request(run, request, run.requests_sent)
-        if run.requests_sent == 1:
-            self._record_submit(run)
-        return request
 
     def _request_for(self, run: Run, ahead: Any = None) -> TurnRequest:
         # Contract 3.1: a model-visible per-turn directive, never persisted.
@@ -5179,13 +5225,22 @@ class RunEngine:
         # aligned prefix, where it cannot disturb a cached block (task 10
         # Part A.1).
         run.requests_sent += 1
-        request = TurnRequest(
+        request = self._request_shape(run, self._messages_for(run, ahead=ahead))
+        self._claim_speculation(run, request)
+        self._record_request(run, request, run.requests_sent)
+        if run.requests_sent == 1:
+            self._record_submit(run)
+        return request
+
+    def _request_shape(self, run: Run, messages: list[dict[str, Any]]) -> TurnRequest:
+        """`_request_for`'s request, built and nothing recorded (BRIEF 672)."""
+        return TurnRequest(
             tier=self.tier,
             priority=self._wire_priority(run),
             deadline_s=self.deadline_s,
             thinking=self.thinking,
             thinking_budget=self.thinking_budget,
-            messages=self._messages_for(run, ahead=ahead),
+            messages=messages,
             tools=run.tool_specs,
             max_tokens=self.max_tokens,
             # TASK 94 A.1. Empty with the knobs unset; see `self.sampling`.
@@ -5193,10 +5248,6 @@ class RunEngine:
             ledger_extra=self._finish_probe(run, run.requests_sent),
             tags={"consumer": "turn", "run_id": run.run_id, "session": run.session_id},
         )
-        self._record_request(run, request, run.requests_sent)
-        if run.requests_sent == 1:
-            self._record_submit(run)
-        return request
 
     # ------------------------------------------ task 73 Part A: the record
 
@@ -5462,9 +5513,13 @@ class RunEngine:
         held = getattr(run, "prompt_base", None)
         if held is not None and held[0] == key:
             return list(held[1]) + [dict(m) for m in run.tool_messages]
-        #: Through the class, as `_messages_for` itself is driven on engine
-        #: doubles (`tests/rules/test_promise_and_scene_instruments.py`).
-        messages = RunEngine._build_base(self, run, user_text, directive, ahead)
+        #: BRIEF 672: the speculation's assembled base, when this is his
+        #: run's first build and its assembly inputs are the speculation's.
+        messages = RunEngine._speculative_base(self, run, user_text, directive)
+        if messages is None:
+            #: Through the class, as `_messages_for` itself is driven on engine
+            #: doubles (`tests/rules/test_promise_and_scene_instruments.py`).
+            messages = RunEngine._build_base(self, run, user_text, directive, ahead)
         with contextlib.suppress(Exception):
             run.prompt_base = (key, list(messages))
         return messages + [dict(m) for m in run.tool_messages]
@@ -6254,7 +6309,13 @@ class RunEngine:
     def _open_stream(self, run: Run, request: TurnRequest) -> Any:
         """The request's stream; while a lookup of this run may still land and
         a lap is left to fold it into, watched for the fold (`_fold_watch`)."""
-        stream = self.gateway.stream_turn(request)
+        adopted = getattr(run, "speculation", None)
+        if adopted is not None and adopted.claimed is request:
+            #: BRIEF 672: the running request IS this one; read on from the
+            #: buffer, then the live stream.
+            stream = _spec.Replay(adopted)
+        else:
+            stream = self.gateway.stream_turn(request)
         late = self.late_context
         if (late is None or not run.tool_specs
                 or run.tool_iterations >= self.iteration_bound(run)
@@ -6508,6 +6569,285 @@ class RunEngine:
                 return
         call.cancel()
 
+    # ------------------------------------- BRIEF 672: the speculative start
+
+    def speculation_health(self) -> dict[str, Any]:
+        """`/health.turn.speculation`: the counters, and what is in flight."""
+        out = self.speculation_stats.health()
+        out["in_flight"] = sorted(s for s, x in self._speculations.items() if x.live)
+        return out
+
+    def speculating(self, session_id: str) -> _spec.Speculation | None:
+        spec = self._speculations.get(session_id)
+        return spec if spec is not None and spec.live else None
+
+    async def speculate(self, turn: Turn) -> bool:
+        """Start (or keep) the speculative first request for `turn`, his words
+        at a pause. Returns at once; the request is assembled and sent on a
+        task of its own. True when one is running for exactly these words.
+
+        Not started while his session is mid-reply: the turn that commits then
+        merges, queues or barges, and none of those is a fresh run's request 1.
+        """
+        sid = turn.session_id
+        text = turn.text or ""
+        if self._closed or not text.strip() or turn.trigger not in speech_onset.VOICE_TRIGGERS:
+            return False
+        held = self._speculations.get(sid)
+        if held is not None and held.live:
+            if held.text == text:
+                return True
+            self._end_speculation(held, _spec.CAUSE_SUPERSEDED)
+        if self._session_busy(sid):
+            return False
+        spec = _spec.Speculation(turn, started_at=self.clock.now())
+        self._speculations[sid] = spec
+        self.speculation_stats.started += 1
+        spec.task = self._spawn(self._run_speculation(spec), f"speculate:{sid}")
+        with contextlib.suppress(RuntimeError):
+            spec.expiry = asyncio.get_running_loop().call_later(
+                _spec.TTL_S, self._expire_speculation, spec)
+        log.info("speculate: started on %s (%d chars)", sid, len(text))
+        return True
+
+    def abandon_speculation(self, session_id: str, cause: str) -> bool:
+        """Abort the session's speculation, if one is live. Never waits."""
+        spec = self._speculations.get(session_id)
+        if spec is None or not spec.live:
+            return False
+        self._end_speculation(spec, cause)
+        return True
+
+    def speculation_final(self, session_id: str, text: str) -> None:
+        """The gateway's final for this session, as the Pi will submit it: a
+        speculation on other words is aborted now, before the Pi's round trip
+        (`changed_final`). The name fix-up is applied exactly as `dispatch`
+        applies it, so equal means equal after it."""
+        spec = self.speculating(session_id)
+        if spec is None:
+            return
+        from . import fixups
+
+        probe = Turn(text=text or "", session_id=session_id)
+        with contextlib.suppress(Exception):
+            fixups.fix_turn(probe)
+        if probe.text != spec.text:
+            self._end_speculation(spec, _spec.CAUSE_CHANGED)
+
+    def _expire_speculation(self, spec: _spec.Speculation) -> None:
+        if spec.live:
+            self._end_speculation(spec, _spec.CAUSE_EXPIRED)
+
+    def _end_speculation(self, spec: _spec.Speculation, cause: str) -> None:
+        if not spec.live:
+            return
+        spec.ended = cause
+        spec.stop()
+        if self._speculations.get(spec.session_id) is spec:
+            del self._speculations[spec.session_id]
+        self.speculation_stats.note_abort(cause)
+        self.speculation_stats.last = {"session_id": spec.session_id,
+                                       "outcome": "aborted", "cause": cause}
+        log.info("speculate: aborted on %s (%s)", spec.session_id, cause)
+
+    async def _run_speculation(self, spec: _spec.Speculation) -> None:
+        """Assemble request 1 exactly as his committed run will, send it, and
+        buffer what comes back. Nothing here persists, emits or executes."""
+        turn = spec.turn
+        sid = spec.session_id
+        try:
+            shadow = Run(run_id=spec.spec_id, session_id=sid, turn=turn,
+                         generation=-1, started_at=self.clock.now())
+            #: The sequence his run will mint, so the label is read on the key
+            #: his run's binding will be written under.
+            shadow.user_seq = self._peek_turn_seq(sid)
+            shadow.speaker_label = self._predicted_label(turn, shadow.user_seq) or ""
+            #: 645's early judgement and 641's invited reads start at the
+            #: commit, never here: the speculation carries neither, and a run
+            #: whose first request does is not adopted.
+            shadow.late_tail = ""
+            shadow.recall_block = await self._speculative_recall(turn)
+            if not spec.live:
+                return
+            shadow.tool_specs = self._tool_specs(shadow)
+            user_text, directive = note_in_instruction_position(turn)
+            directive = self._with_read_only_line(shadow, directive)
+            ahead = await self._take_ahead(shadow)
+            if not spec.live:
+                return
+            base = RunEngine._build_base(self, shadow, user_text, directive, ahead)
+            request = self._speculative_request(shadow, base)
+            if request is None:
+                self._end_speculation(spec, _spec.CAUSE_UNSUPPORTED)
+                return
+            request.tags = {"consumer": _spec.CONSUMER, "run_id": spec.spec_id,
+                            "session": sid, "burst": "1"}
+            spec.shadow = shadow
+            spec.key = self._speculation_key(shadow, user_text, directive)
+            spec.base = base
+            spec.request = request
+            spec.sent_at = self.clock.now()
+            await spec.pump(self.gateway.stream_turn(request), self.clock)
+            if spec.error is not None and spec.live:
+                self._end_speculation(spec, _spec.CAUSE_ERROR)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - a speculation never costs a turn
+            log.exception("speculate: the speculative start on %s failed", sid)
+            self._end_speculation(spec, _spec.CAUSE_ERROR)
+        finally:
+            self._holds.pop(spec.spec_id, None)
+
+    def _speculative_request(self, shadow: Run, base: list[dict[str, Any]]) -> TurnRequest | None:
+        """Request 1 in the shape `_stream_once` will choose for his run:
+        `first_clause_hold`'s request 1, or the continuous request. `paced`
+        (not the live mode) is not built."""
+        if (self.pacing.paced or self.pacing.hold) and self._progress_for(
+                shadow.session_id) is not None:
+            if not self.pacing.hold:
+                return None
+            take = self._request1_tokens(shadow, max(1, self.max_tokens))
+            return self._burst_shape(shadow, base, "", take)
+        return self._request_shape(shadow, base)
+
+    async def _speculative_recall(self, turn: Turn) -> str:
+        """Recall's block for his words at the pause: the same hook, the same
+        session scope, the same deadline as `_prepare_recall`. Safe to start
+        here because it only reads, and checked rather than trusted: his run
+        reads recall again at the commit as today, and a block that differs is
+        not adopted. The exclusion of his own row is moot -- it is not written
+        yet. A late result is dropped, never held."""
+        if self.recall is None or not turn.text:
+            return ""
+        call = asyncio.ensure_future(self.recall(
+            self.store, turn.text, deadline_s=self.recall_deadline_s,
+            gateway=self.gateway, exclude=(), session_id=turn.session_id))
+        try:
+            deadline = self.recall_deadline_s
+            result = await (call if deadline is None else
+                            asyncio.wait_for(asyncio.shield(call), max(0.0, float(deadline))))
+            return getattr(result, "block", "") or ""
+        except asyncio.CancelledError:
+            call.cancel()
+            raise
+        except Exception:  # noqa: BLE001 - garnish, as in `_prepare_recall`
+            call.cancel()
+            return ""
+
+    def _predicted_label(self, turn: Turn, seq: int) -> str | None:
+        """The label `bind_speaker_to_face` and `label_for` will give his run,
+        read without writing: the face binder's look and the standing binding,
+        and nothing bound, nothing broadcast. A wrong guess is not adopted."""
+        speaker = (turn.speaker or "").strip()
+        if not speaker:
+            return None
+        binder = self.face_binder
+        if (binder is not None and turn.via == _binder.VIA_VOICE
+                and _binder.binding_key(speaker, turn.speaker_epoch, seq) is not None):
+            try:
+                decision = binder.look(None)
+                at = float(getattr(binder, "clock", time.time)())
+                standing = self._standing_bindings.get((turn.session_id or "reachy", speaker))
+                if standing is not None and not _binder.room_holds(self.store, standing.name, at):
+                    standing = None
+                out, _rule, _after = _binder.apply_standing(decision, standing, now=at)
+                if out.outcome != _binder.CROWD and out.bound and out.name:
+                    return str(out.name)
+            except Exception:  # noqa: BLE001 - a guess that fails is the tag
+                log.debug("speculate: the label could not be predicted", exc_info=True)
+        return self.label_for(speaker, turn.speaker_epoch, seq)
+
+    def _speculation_key(self, run: Run, user_text: str, directive: str) -> tuple[Any, ...]:
+        """The assembly inputs a run and a speculation must share (module
+        docstring, rule 1). The history is not in it: the session is idle at
+        the pause (`speculate` refuses a busy one), so the only row that can
+        reach it before the commit is his own, which the region holds back
+        until his run is terminal."""
+        return (user_text, directive, _late_tail_of(self, run),
+                getattr(run, "invited_mind", None) is None,
+                run.recall_block or "", self._speaker_label(run) or "",
+                run.turn.trigger, bool(getattr(run.turn, "read_only", False)))
+
+    def _speculation_may_serve(self, run: Run) -> bool:
+        """Could the session's speculation give this run its base? (The live
+        reads `_take_ahead` would take are then not needed.)"""
+        spec = (getattr(self, "_speculations", None) or {}).get(
+            getattr(run, "session_id", None))
+        return (spec is not None and spec.live and spec.ready
+                and not getattr(run, "requests_sent", 0)
+                and spec.text == (getattr(getattr(run, "turn", None), "text", None) or ""))
+
+    def _speculative_base(self, run: Run, user_text: str,
+                          directive: str) -> list[dict[str, Any]] | None:
+        """The speculation's base for his run's first build, or None (build as
+        today). Taken only on the run's first request and only when every
+        assembly input agrees; the request comparison follows in the claim."""
+        spec = (getattr(self, "_speculations", None) or {}).get(run.session_id)
+        if (spec is None or not spec.live or not spec.ready or run.requests_sent > 1
+                or run.tool_messages
+                or run.turn.trigger not in speech_onset.VOICE_TRIGGERS
+                or spec.text != (run.turn.text or "")):
+            return None
+        if spec.key != self._speculation_key(run, user_text, directive):
+            return None
+        shadow = spec.shadow
+        for name in ("build_ms", "noticed", "bid_cause", "invited", "room_chars",
+                     "room_sha", "scene_chars", "scene_sha"):
+            with contextlib.suppress(Exception):
+                setattr(run, name, getattr(shadow, name))
+        spec.base_taken_by = run.run_id
+        return list(spec.base or [])
+
+    def _claim_speculation(self, run: Run, request: TurnRequest) -> None:
+        """His run's request 1 against the session's speculation: adopt it when
+        the base was taken and the wire body is byte-identical; otherwise abort
+        it, naming why. Never waits."""
+        if run.requests_sent != 1:
+            return
+        spec = (getattr(self, "_speculations", None) or {}).get(run.session_id)
+        if spec is None or not spec.live or run.turn.trigger not in speech_onset.VOICE_TRIGGERS:
+            return
+        if spec.text != (run.turn.text or ""):
+            cause = _spec.CAUSE_CHANGED
+        elif not spec.ready:
+            cause = _spec.CAUSE_NOT_READY
+        elif spec.done and spec.error is not None:
+            #: A request that already failed is never adopted: the run opens
+            #: its own rather than inherit the error (and 534's retry).
+            cause = _spec.CAUSE_ERROR
+        elif spec.base_taken_by != run.run_id or (
+                _spec.wire_body(request) != _spec.wire_body(spec.request)):
+            cause = _spec.CAUSE_PROMPT
+        else:
+            cause = None
+        if cause is not None:
+            self._end_speculation(spec, cause)
+            run.speculation_outcome = {"outcome": "aborted", "cause": cause}
+            return
+        spec.adopted_by = run.run_id
+        spec.adopted_at = self.clock.now()
+        spec.claimed = request
+        handle, spec.expiry = spec.expiry, None
+        if handle is not None:
+            handle.cancel()
+        del self._speculations[run.session_id]
+        #: The gateway writes its row at the stream's end and reads these
+        #: then, so the adopted call is recorded as his run's own.
+        with contextlib.suppress(Exception):
+            spec.request.tags = dict(request.tags or {})
+            spec.request.ledger_extra = request.ledger_extra
+        run.speculation = spec
+        saved = spec.saved_ms()
+        self.speculation_stats.note_adopted(saved)
+        run.speculation_outcome = {
+            "outcome": "adopted", "lead_ms": spec.lead_ms(), "saved_ms": saved,
+            "first_delta_before_submit": spec.first_delta_at is not None,
+        }
+        self.speculation_stats.last = {"session_id": run.session_id,
+                                       "run_id": run.run_id, **run.speculation_outcome}
+        log.info("speculate: adopted by %s on %s (lead %s ms, saved %s ms)",
+                 run.run_id, run.session_id, spec.lead_ms(), saved)
+
     def _record_submit(self, run: Run) -> None:
         """BRIEF 667 (4): commit to submit, its own leg: one row per run, at
         its first request, from the run's start (the PENDING row) to the
@@ -6537,6 +6877,10 @@ class RunEngine:
                     "embed_ms": (late.embed_ms(run) if late is not None else None),
                     "build_ms": run.build_ms,
                 },
+                #: BRIEF 672: what became of the speculative start at this
+                #: request -- adopted (its lead and the ms saved) or aborted
+                #: (the cause) -- or None when there was none to claim.
+                "speculation": run.speculation_outcome,
             }}, writer=self.writer)
         except Exception:  # noqa: BLE001 - an instrument never costs the turn
             log.exception("the commit_to_submit row for %s was not stored", run.run_id)
@@ -6652,6 +6996,11 @@ class RunEngine:
         """
         if run.finalized:
             return
+        #: BRIEF 672: an adopted request whose stream was never read to its end
+        #: (an abort before the first delta) is stopped with its run.
+        adopted = getattr(run, "speculation", None)
+        if adopted is not None:
+            adopted.stop()
         #: BRIEF 600 (planning's ruling 1): an inner-life pass a reply took is
         #: held, not failed: ABORTED `held_for_reply`, and it writes nothing.
         held = self._held_for_reply(run, state)

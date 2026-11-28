@@ -348,6 +348,16 @@ class UtteranceBuffer:
             self._drop_head(self._bytes - keep)
         return self.bound
 
+    def peek(self, max_no_onset_s: float = MAX_NO_ONSET_CLIP_S) -> bytes:
+        """BRIEF 672: the clip `seal` and `take` would give NOW, and nothing
+        changes: the speculative start's second listen at his pause reads the
+        same bytes the commit's will, less the quiet after them."""
+        pcm = b"".join(self._chunks)
+        if not self._onset_marked and self._vad_frames:
+            keep = int(max(0.0, float(max_no_onset_s)) * _BYTES_PER_S)
+            pcm = pcm[max(0, len(pcm) - keep):]
+        return pcm
+
     def take(self) -> bytes:
         """The utterance, and the buffer is reset for the next one.
 

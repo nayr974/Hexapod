@@ -1452,8 +1452,11 @@ def test_every_site_that_can_stamp_a_run_id_tag_is_declared():
         # the two turn builders: `_wire_priority(run)`, which a social run
         # sets to AMBIENT_PRIORITY -- the only two sites 208's exemption can
         # reach, and both are the holding run's own continuation.
-        ("brain/turn/engine.py", "RunEngine._burst_request"),
-        ("brain/turn/engine.py", "RunEngine._request_for"),
+        # 672 split the two builders' request shapes out into `_burst_shape`
+        # and `_request_shape`, shared with the speculative submit: the same
+        # two sites, the same `_wire_priority(run)`.
+        ("brain/turn/engine.py", "RunEngine._burst_shape"),
+        ("brain/turn/engine.py", "RunEngine._request_shape"),
         # the enrolment wake's two side calls: `priority=self.priority`, the
         # ENGINE's default (0 on the one engine `app.py` builds) and never the
         # turn's `wire_priority`, so they are structurally outside the hold.

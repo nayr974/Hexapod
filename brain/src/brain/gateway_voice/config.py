@@ -26,6 +26,7 @@ import dataclasses
 from . import clip_ring as clip_ring_mod
 from . import protocol, stt, tts, turn_end, vad
 from . import second_pass as second_pass_mod
+from . import speculate as speculate_mod
 
 __all__ = ["VoiceConfig"]
 
@@ -219,6 +220,12 @@ class VoiceConfig:
     #: reader and the writer share one constant. 0 is the way back: no
     #: pacing, the unbounded sender of every night before this one.
     send_ahead_max_s: float = protocol.SEND_AHEAD_MAX_S
+    #: BRIEF 672: THE SPECULATIVE START, `BRAIN_VOICE_SPECULATE`. ON by
+    #: default (decision 220: a build lands on); `0` is the way back, and with
+    #: it off no pause is acted on and the engine's claim finds nothing.
+    speculate: bool = True
+    #: How long under the VAD threshold is a pause (`speculate.PauseWatch`).
+    speculate_pause_s: float = speculate_mod.PAUSE_S
 
     @classmethod
     def from_env(cls, env: dict[str, str]) -> VoiceConfig:
@@ -297,4 +304,7 @@ class VoiceConfig:
             send_ahead_max_s=_seconds(
                 get("BRAIN_VOICE_SEND_AHEAD_MAX_S"), protocol.SEND_AHEAD_MAX_S
             ),
+            speculate=_flag(get("BRAIN_VOICE_SPECULATE"), True),
+            speculate_pause_s=_seconds(
+                get("BRAIN_VOICE_SPECULATE_PAUSE_S"), speculate_mod.PAUSE_S),
         )

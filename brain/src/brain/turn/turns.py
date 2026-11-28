@@ -351,6 +351,12 @@ class Run:
     #: BRIEF 665: `(key, messages)` -- the assembled base this run's requests
     #: share, so its steps append (`RunEngine._messages_for`).
     prompt_base: Any = None
+    #: BRIEF 672: the speculative first request this run adopted
+    #: (`speculation.Speculation`), or None.
+    speculation: Any = None
+    #: BRIEF 672: what became of the session's speculation at this run's first
+    #: request -- the `commit_to_submit` row's `speculation` block, or None.
+    speculation_outcome: Any = None
     #: Counters for the per-turn `tool_loop` ledger row. `tool_iterations` is
     #: how many times tools were executed and the turn re-opened (cap eight),
     #: `tool_calls_made` the number of individual calls across them,

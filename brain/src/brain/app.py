@@ -8796,6 +8796,10 @@ class Brain:
             "turn": {
                 "echo_guard": (self.engine.echo_guard_health()
                                if self.engine is not None else None),
+                #: BRIEF 672: the speculative start's counters (started,
+                #: adopted, aborted by cause, ms saved) since start.
+                "speculation": (self.engine.speculation_health()
+                                if self.engine is not None else None),
             },
             "decode_pacing": {
                 "mode": pacing.mode,
