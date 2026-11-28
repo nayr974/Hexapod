@@ -78,6 +78,23 @@ cancelled, the hang-up heard on `receive` at once, the lock taken in 20 ms
 slices and given up, the generation closed between chunks. Service code: live
 only at that unit's next start from the updated tree.
 
+**2026-11-27 (667, gx10-1): RECALL'S 0.4 s WAS A BUDGET, NOT A BOUND.** The
+legs checked it between reads on a worker thread and the turn awaited the
+thread with no bound, so one read in flight held the request: 12 of his
+voice turns in 14 days left 4.4-19.1 s after the commit, the `recall` row
+reading `deadline_s 0.4` beside `query_ms` 4,271-19,002. The read was
+`HistorySource.heard_during` (under `_hydrate_turns`, whenever a recalled
+line was `overheard`): `ts >= since` beside the event took
+`ledger_source_ts` and ran `json_extract` on every gateway row since the
+oldest overheard line, 1.5-2.5 s warm for an October line on 4.3M gateway
+rows. Symptom: a `recall` row's `query_ms` over its `deadline_s` (before
+667), or a `commit_to_submit` row's `ms` over the deadline (after). Fix: the engine's
+wait leaves at the deadline (`RunEngine._prepare_recall`) and the late result
+is held; the read is an id floor on `ledger_source_event_id`, and
+`cut_points` (the same shape, on the history's build) takes the same floor.
+The row's `legs` (recall, invited reads, the kept results' embed, the first
+`assembler.build`) name which leg a slow turn spent.
+
 ## Invariants
 
 1. **The brain's block pin equals the engine's attention block.**

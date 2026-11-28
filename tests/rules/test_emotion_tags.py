@@ -35,7 +35,7 @@ from brain.context.emotion_tags import (
 from brain.gateway import TextDelta
 from brain.store import Store
 from brain.turn import ManualClock, RunEngine, Turn
-from brain.turn.rows import TURN_REQUEST_EVENT
+from brain.turn.rows import COMMIT_TO_SUBMIT_EVENT, TURN_REQUEST_EVENT
 
 # --------------------------------------------------------------------------
 # 1. the bare cue: `[thinking]` and its family
@@ -260,8 +260,9 @@ def test_the_run_engine_records_stripped_cues_in_the_ledger(tmp_path) -> None:
     # A.2) and rides every turn, cue or no cue; `turn_admitted` is task 48
     # Part B's. Neither is this module's, and both are named rather than
     # filtered so a new one cannot arrive unnoticed.
+    #: Brief 667: and `commit_to_submit`, once per run at its first request.
     assert {e["event"] for e in events} == {
-        "turn_admitted", TURN_REQUEST_EVENT, "stripped_cues"}
+        "turn_admitted", TURN_REQUEST_EVENT, COMMIT_TO_SUBMIT_EVENT, "stripped_cues"}
     cues = [e for e in events if e["event"] == "stripped_cues"]
     assert len(cues) == 1
     assert cues[0]["cues"] == ["SAY:", "[thinking]"]
@@ -278,7 +279,8 @@ def test_a_clean_reply_writes_no_ledger_row(tmp_path) -> None:
     # equality and not as `"stripped_cues" not in ...` for the same reason
     # as above -- "the count is the signal" only holds while the population
     # this reads is known.
-    assert {e["event"] for e in events} == {"turn_admitted", TURN_REQUEST_EVENT}
+    assert {e["event"] for e in events} == {"turn_admitted", TURN_REQUEST_EVENT,
+                                            COMMIT_TO_SUBMIT_EVENT}
 
 
 def test_the_assistant_turn_keeps_the_reply_verbatim(tmp_path) -> None:

@@ -501,6 +501,17 @@ class Run:
     #: and the 0.4 s budget is spent once per turn rather than once per burst.
     recall_block: str = ""
     recall: Any = None
+    #: BRIEF 667: recall's start, deadline and return, ms from `started_at`
+    #: (the `recall` row's `marks`); whether it missed the deadline, and when
+    #: the late result came in (ms from `started_at`, None until it has).
+    recall_marks: dict[str, Any] | None = None
+    recall_late: bool = False
+    recall_late_ms: int | None = None
+    #: BRIEF 667: the invited section's reads on their thread, and the first
+    #: request's `assembler.build`, ms (the `commit_to_submit` row's legs);
+    #: None when the leg did not run.
+    invited_ms: int | None = None
+    build_ms: int | None = None
     #: Task 13 E.14, defect D-E2. The guard that stops a CONTINUATION request
     #: from re-emitting text this run has already spoken (`engine._EchoGuard`),
     #: armed for the request and `None` outside one, plus how many characters

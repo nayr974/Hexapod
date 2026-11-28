@@ -358,6 +358,7 @@ __all__ = [
     "TURN_DROPPED_EVENT",
     "TURN_MERGED_EVENT",
     "TURN_REQUEST_EVENT",
+    "COMMIT_TO_SUBMIT_EVENT",
     "TURN_REQUEST_WRITES",
     "body_sha",
     "DROPPED_EMPTY_REASON",
@@ -446,6 +447,11 @@ FINISH_ABORTED_FIRST_CLAUSE = "aborted:first_clause"
 #: A.2. One row per request the turn engine sends, `source='gateway'`, on
 #: the same `run_id` as the turn's other rows.
 TURN_REQUEST_EVENT = "turn_request"
+
+#: BRIEF 667: one row per run at its first request, `source='gateway'`: the
+#: commit (the run's start, its PENDING row) to the request leaving, `ms`.
+#: The console's `commit_to_submit` series reads it.
+COMMIT_TO_SUBMIT_EVENT = "commit_to_submit"
 
 #: TASK 104 ITEM 4, THE GROUNDING FIELD. One object, four numbers, no text:
 #: the `## Room model (live)` block that went into THIS request and the

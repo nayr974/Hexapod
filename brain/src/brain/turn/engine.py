@@ -5147,6 +5147,8 @@ class RunEngine:
             },
         )
         self._record_request(run, request, run.requests_sent)
+        if run.requests_sent == 1:
+            self._record_submit(run)
         return request
 
     def _request_for(self, run: Run, ahead: Any = None) -> TurnRequest:
@@ -5174,6 +5176,8 @@ class RunEngine:
             tags={"consumer": "turn", "run_id": run.run_id, "session": run.session_id},
         )
         self._record_request(run, request, run.requests_sent)
+        if run.requests_sent == 1:
+            self._record_submit(run)
         return request
 
     # ------------------------------------------ task 73 Part A: the record
@@ -5343,8 +5347,16 @@ class RunEngine:
 
         if not is_invitation(run.turn.text):
             return None
+        def timed() -> Any:
+            #: BRIEF 667: marked, not bounded (the `commit_to_submit` legs).
+            t0 = time.perf_counter()
+            try:
+                return read()
+            finally:
+                run.invited_ms = int((time.perf_counter() - t0) * 1000)
+
         try:
-            return asyncio.ensure_future(asyncio.to_thread(read))
+            return asyncio.ensure_future(asyncio.to_thread(timed))
         except Exception:  # noqa: BLE001 - the build reads them itself
             log.warning("engine: the invited reads could not start", exc_info=True)
             return None
@@ -5460,6 +5472,7 @@ class RunEngine:
             late = _late_tail_of(self, run)
             if late:
                 own_tail["late"] = late
+            build_t0 = time.perf_counter()
             built = self.assembler.build(
                 user_text,
                 recall=run.recall_block,
@@ -5476,6 +5489,9 @@ class RunEngine:
                 system_context=directive,
                 **own_tail,
             )
+            if run.build_ms is None:
+                #: BRIEF 667: the first request's build, marked, not bounded.
+                run.build_ms = int((time.perf_counter() - build_t0) * 1000)
             messages = list(built.messages)
             self._note_room_block(run, built)
             #: BRIEF 463 (5): the line this prompt carried. Every build of the
@@ -6394,8 +6410,26 @@ class RunEngine:
         """
         if self.recall is None or not run.turn.text:
             return
+        #: BRIEF 667: THE DEADLINE IS THE TURN'S WAIT. Before 667 this line
+        #: awaited the hook to its end, and the hook's 0.4 s was a budget its
+        #: legs checked BETWEEN reads on a worker thread: one read in flight
+        #: (live: `HistorySource.heard_during` under `_hydrate_turns`) held
+        #: his request 4.4-19.1 s on twelve turns in fourteen days. The hook
+        #: now runs as a task this wait leaves at the deadline; the request
+        #: goes with what recall has by then (nothing rendered: the scope is
+        #: the rule, and no hit is shown unscoped), and the late result is
+        #: held (`_hold_late_recall`).
+        started = self.clock.now()
+        deadline = self.recall_deadline_s
+        run.recall_marks = {
+            "start_ms": _ms_from(run.started_at, started),
+            "deadline_ms": (None if deadline is None
+                            else _ms_from(run.started_at, started + float(deadline))),
+            "return_ms": None,
+        }
+        call: asyncio.Future[Any] | None = None
         try:
-            run.recall = await self.recall(
+            call = asyncio.ensure_future(self.recall(
                 self.store,
                 run.turn.text,
                 deadline_s=self.recall_deadline_s,
@@ -6408,12 +6442,86 @@ class RunEngine:
                 # `restart-probe` session, quoted back as if Ryan had said it
                 # (results E.13.2 item 2).
                 session_id=run.session_id,
-            )
+            ))
+            if deadline is None:
+                run.recall = await call
+            else:
+                run.recall = await asyncio.wait_for(asyncio.shield(call),
+                                                    max(0.0, float(deadline)))
             run.recall_block = getattr(run.recall, "block", "") or ""
+        except TimeoutError:
+            from ..context.recall import RecallResult
+
+            waited_ms = (self.clock.now() - started) * 1e3
+            run.recall = RecallResult(truncated=True, reason="deadline",
+                                      query_ms=round(waited_ms, 3))
+            run.recall_block = ""
+            run.recall_late = True
+            if call is not None:
+                self._hold_late_recall(run, call)
+        except asyncio.CancelledError:
+            if call is not None:
+                call.cancel()
+            raise
         except Exception:  # noqa: BLE001 - garnish; a broken hook is not a lost turn
             log.exception("recall failed for run %s; the turn goes out without it", run.run_id)
             run.recall = None
             run.recall_block = ""
+        run.recall_marks["return_ms"] = _ms_from(run.started_at, self.clock.now())
+
+    def _hold_late_recall(self, run: Run, call: asyncio.Future[Any]) -> None:
+        """BRIEF 667 (2): a recall that missed its deadline, still running.
+        His turn: to 645's holding place under its memory rule
+        (`LateContext.hold_recall`), where his next onset cancels it. Any
+        other turn: it is cancelled now, which stops its thread at the next
+        read. Its landing is stamped on the run for the recall row."""
+
+        def landed(task: asyncio.Future[Any]) -> None:
+            if task.cancelled():
+                return
+            run.recall_late_ms = _ms_from(run.started_at, self.clock.now())
+            with contextlib.suppress(BaseException):
+                task.exception()
+
+        call.add_done_callback(landed)
+        late = self.late_context
+        if late is not None and self._late_serves(run):
+            if late.hold_recall(run, call) is not None:
+                return
+        call.cancel()
+
+    def _record_submit(self, run: Run) -> None:
+        """BRIEF 667 (4): commit to submit, its own leg: one row per run, at
+        its first request, from the run's start (the PENDING row) to the
+        request leaving. The console's `commit_to_submit` series reads it."""
+        if self.store is None:
+            return
+        try:
+            marks = getattr(run, "recall_marks", None) or {}
+            recall_ms = (None if marks.get("return_ms") is None
+                         else marks["return_ms"] - marks["start_ms"])
+            late = self.late_context
+            self.store.append("ledger", {"source": "gateway", "json": {
+                "event": turn_rows.COMMIT_TO_SUBMIT_EVENT,
+                "run_id": run.run_id,
+                "session_id": run.session_id,
+                "source": _turn_source(run.turn),
+                "ms": _ms_from(run.started_at, self.clock.now()),
+                "recall_ms": recall_ms,
+                "recall_late": bool(getattr(run, "recall_late", False)),
+                #: BRIEF 667: each leg inside the span, ms, None when it did
+                #: not run, so the next slow turn names its own: recall's
+                #: wait, the invited reads (on a thread, beside recall), the
+                #: kept results' subject embed, the first `assembler.build`.
+                "legs": {
+                    "recall_ms": recall_ms,
+                    "invited_ms": run.invited_ms,
+                    "embed_ms": (late.embed_ms(run) if late is not None else None),
+                    "build_ms": run.build_ms,
+                },
+            }}, writer=self.writer)
+        except Exception:  # noqa: BLE001 - an instrument never costs the turn
+            log.exception("the commit_to_submit row for %s was not stored", run.run_id)
 
     def _embed_row(self, run: Run, turn_id: int, text: str) -> None:
         """One `embeddings` row for a `turns` row, after it (rule 6).
@@ -6489,6 +6597,12 @@ class RunEngine:
                         "query_ms": getattr(result, "query_ms", None),
                         "total_ms": round(float(getattr(result, "total_ms", 0.0)), 3),
                         "deadline_s": self.recall_deadline_s,
+                        #: BRIEF 667: missed its deadline (the request left
+                        #: without it), when it came in if it has by now, and
+                        #: the three marks, ms from the run's start.
+                        "late": bool(getattr(run, "recall_late", False)),
+                        "late_ms": getattr(run, "recall_late_ms", None),
+                        "marks": dict(getattr(run, "recall_marks", None) or {}),
                     },
                 },
                 writer=self.writer,

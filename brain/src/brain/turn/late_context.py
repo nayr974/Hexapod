@@ -125,6 +125,14 @@ MEMORY = "memory"
 #: turn's tail when that turn is on the same subject, and is there for 646.
 IN_THIS_REPLY = frozenset({WEB})
 
+#: BRIEF 667: the bound on `prepare`'s subject embed. Its caller awaits it
+#: after the quick recall as part of the same wait (`RunEngine._drive_turn`),
+#: so it keeps the recall's deadline; past it, no kept result rides.
+PREPARE_DEADLINE_S = 0.4
+
+#: BRIEF 667: the origin of a lookup that is the quick recall come in late.
+LATE_RECALL = "late_recall"
+
 #: The ledger row, one per run that judged (`RunEngine._finalize`).
 LEDGER_SOURCE = "gateway"
 LEDGER_EVENT = "late_context"
@@ -263,6 +271,9 @@ class Lookup:
     task: asyncio.Task[Any] | None = None
     #: Where it was used, for the row: `tail`, `fold`, `call`.
     used_by: str = ""
+    #: BRIEF 667: `judged` (this module's own lookups) or `late_recall` (the
+    #: quick recall that missed its deadline, `hold_recall`).
+    origin: str = "judged"
 
     @property
     def in_flight(self) -> bool:
@@ -273,7 +284,8 @@ class Lookup:
         return self.landed_at is not None and bool(self.text) and self.state == PENDING
 
     def row(self) -> dict[str, Any]:
-        return {"source": self.source, "query_chars": len(self.query), "state": self.state,
+        return {"source": self.source, "origin": self.origin,
+                "query_chars": len(self.query), "state": self.state,
                 "used_by": self.used_by, "reason": self.reason,
                 "landed_ms": (None if self.landed_at is None
                               else int((self.landed_at - self.started_at) * 1000)),
@@ -340,6 +352,9 @@ class _RunLate:
     calls_answered: int = 0
     tail_tokens: int = 0
     in_flight_line: bool = False
+    #: BRIEF 667: what `prepare`'s subject embed took, ms; None when it did
+    #: not run (no kept result). The `commit_to_submit` row's `embed_ms`.
+    embed_ms: int | None = None
 
 
 Execute = Callable[[str, str], Awaitable[Any]]
@@ -366,7 +381,7 @@ class LateContext:
         self.counters: dict[str, int] = {
             "judged": 0, "wanted_web": 0, "wanted_memory": 0, "judge_failed": 0,
             "landed": 0, "nothing_new": 0, "in_tail": 0, "folded": 0, "kept": 0,
-            "dropped": 0, "calls_answered": 0, "cancelled_onset": 0}
+            "dropped": 0, "calls_answered": 0, "cancelled_onset": 0, "late_recall": 0}
 
     # -- the commit ---------------------------------------------------------
 
@@ -388,6 +403,67 @@ class LateContext:
             log.exception("late context: the judgement of %s did not start",
                           getattr(run, "run_id", "?"))
             return False
+
+    def hold_recall(self, run: Any, pending: Any) -> Lookup | None:
+        """BRIEF 667: the quick recall missed its 0.4 s deadline and the
+        request left without it; `pending` is that recall, still running.
+        It is held as a MEMORY lookup (planning's memory rule: never in the
+        reply being written, it rides his next turn on the same subject, and
+        is there for 646), whose query is his turn. His onset cancels it
+        (`on_onset`), which cancels `pending`. Never raises."""
+        try:
+            heard = _query(getattr(getattr(run, "turn", None), "text", ""))
+            lookup = Lookup(ident=f"lk{next(self._seq)}", session_id=run.session_id,
+                            run_id=run.run_id, source=MEMORY, query=heard,
+                            started_at=self.now(), origin=LATE_RECALL)
+            self.holding.add(lookup)
+            lookup.task = asyncio.get_running_loop().create_task(
+                self._land_recall(lookup, pending))
+            self.counters["late_recall"] += 1
+            return lookup
+        except Exception:  # noqa: BLE001 - a late recall never costs the turn
+            log.exception("late context: the late recall of %s was not held",
+                          getattr(run, "run_id", "?"))
+            with contextlib.suppress(Exception):
+                pending.cancel()
+            return None
+
+    async def _land_recall(self, lookup: Lookup, pending: Any) -> None:
+        try:
+            result = await pending
+            lookup.text = self._recall_text(lookup.query, result)
+            if not lookup.text:
+                lookup.reason = str(getattr(result, "reason", "") or "") or "nothing found"
+        except asyncio.CancelledError:
+            self.holding.drop(lookup, "cancelled")
+            raise
+        except Exception as exc:  # noqa: BLE001 - a recall that fails is no result
+            lookup.reason = f"{type(exc).__name__}: {exc}"[:200]
+            lookup.text = ""
+        if lookup.state != PENDING:
+            return
+        lookup.landed_at = self.now()
+        self.counters["landed"] += 1
+        if not lookup.text:
+            self.holding.drop(lookup, lookup.reason)
+            self.counters["dropped"] += 1
+            return
+        late = self._runs.get(lookup.run_id)
+        if late is None or late.replied:
+            #: The reply has ended (its run left the record at its row, or
+            #: never judged): window 3, kept for his next turn.
+            lookup.state = KEPT
+            self.counters["kept"] += 1
+
+    @staticmethod
+    def _recall_text(query: str, result: Any) -> str:
+        """The late recall's own lines (already guarded by `snippet`), under
+        the memory head, bounded as every held result is."""
+        block = str(getattr(result, "block", "") or "")
+        lines = [ln for ln in block.splitlines() if ln.startswith("- ")]
+        if not lines:
+            return ""
+        return bounded([MEMORY_HEAD.format(query=query), *lines])
 
     def recall_done(self, run: Any) -> None:
         """The quick recall's block is in: the memory lookup counts only what
@@ -418,7 +494,11 @@ class LateContext:
             kept = [x for x in kept if x.state == KEPT]
             if not kept or late is None or not heard.strip():
                 return
-            close = await self._same_subject(heard, [x.query for x in kept])
+            t0 = time.perf_counter()
+            try:
+                close = await self._same_subject(heard, [x.query for x in kept])
+            finally:
+                late.embed_ms = int((time.perf_counter() - t0) * 1000)
             late.riding = [x for x, on in zip(kept, close, strict=True) if on]
         except Exception:  # noqa: BLE001 - garnish
             log.debug("late context: the kept results were not read", exc_info=True)
@@ -428,12 +508,24 @@ class LateContext:
     async def _same_subject(self, heard: str, queries: Sequence[str]) -> list[bool]:
         embed = getattr(self.gateway, "embed", None)
         if callable(embed):
-            try:
-                from ..context.recall import MIN_SCORE
+            from ..context.recall import MIN_SCORE
+            from ..gateway.errors import DeadlineExceeded
 
-                vectors = await embed([heard, *queries], query=True, priority=0)
+            try:
+                #: BRIEF 667: the deadline its caller assumes, enforced here
+                #: too (a gateway that ignores it cannot hold the reply).
+                vectors = await asyncio.wait_for(
+                    embed([heard, *queries], query=True, priority=0,
+                          deadline_s=PREPARE_DEADLINE_S),
+                    PREPARE_DEADLINE_S)
                 head = vectors[0]
                 return [_cosine(head, v) >= MIN_SCORE for v in vectors[1:]]
+            except (TimeoutError, DeadlineExceeded):
+                #: Fail open: past the deadline no kept result rides; it
+                #: stays kept for a later turn.
+                log.info("late context: the subject embed passed %.1f s; nothing rides",
+                         PREPARE_DEADLINE_S)
+                return [False] * len(queries)
             except Exception:  # noqa: BLE001 - the words decide instead
                 log.debug("late context: no vectors for the subject", exc_info=True)
         return [overlap(heard, q) >= SAME_SUBJECT_WORDS for q in queries]
@@ -676,15 +768,17 @@ class LateContext:
             return False
         if late.judgement is not None and not late.judgement.done():
             return True
-        return bool(self.holding.of_run(late.run_id))
+        #: BRIEF 667: a late recall is not a lookup the reply waits to answer.
+        return any(x.origin != LATE_RECALL for x in self.holding.of_run(late.run_id))
 
     def reply_done(self, run: Any) -> None:
         """The reply's last token: what it did not use is kept (646's)."""
-        late = self._runs.get(getattr(run, "run_id", ""))
-        if late is None:
-            return
-        late.replied = True
-        for lookup in self.holding.of_run(late.run_id):
+        run_id = getattr(run, "run_id", "")
+        late = self._runs.get(run_id)
+        if late is not None:
+            late.replied = True
+        #: BRIEF 667: a late recall is held on a run that may never have judged.
+        for lookup in self.holding.of_run(run_id):
             if lookup.ready:
                 lookup.state = KEPT
                 self.counters["kept"] += 1
@@ -723,6 +817,11 @@ class LateContext:
                 "calls_answered": late.calls_answered, "tail_tokens": late.tail_tokens,
                 "riding": len(late.riding), "in_flight_line": late.in_flight_line}
 
+    def embed_ms(self, run: Any) -> int | None:
+        """BRIEF 667: `prepare`'s subject embed for this run, ms, or None."""
+        late = self._runs.get(getattr(run, "run_id", ""))
+        return None if late is None else late.embed_ms
+
     def health(self) -> dict[str, Any]:
         return {"runs": len(self._runs), **self.counters}
 
@@ -740,7 +839,8 @@ def _cosine(a: Iterable[float], b: Iterable[float]) -> float:
 
 __all__ = [
     "CONSUMER", "DROPPED", "EARLY_LOOKUP", "FOLDED", "FOLD_TOKENS", "IN_FLIGHT_LINE",
-    "IN_TAIL", "KEPT", "LEDGER_EVENT", "MEMORY", "OFFERED", "PENDING", "STATES",
+    "IN_TAIL", "KEPT", "LATE_RECALL", "LEDGER_EVENT", "MEMORY", "OFFERED", "PENDING",
+    "PREPARE_DEADLINE_S", "STATES",
     "SYSTEM", "TAIL_HEADER", "TOLD", "WEB", "Holding", "LateContext", "Lookup",
     "bounded", "overlap", "schema", "user_message", "validate",
 ]

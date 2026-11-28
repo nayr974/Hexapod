@@ -648,6 +648,7 @@ the sweep cannot reach instead of losing it.
 | `first_sound.speech_end` | `ms` | end of speech to first sound, **speech_end-anchored** (the true leg, task 95 B.6) | 91 | 8,000 |
 | `first_sound.attach` | `ms` | the same span **attach-anchored**, which understates by ~1.4 s | 91 | 8,000 |
 | `text_to_voice` | `ms` | first delta (the STREAMING instant) to first audible sample, `chain.first_delta_to_first_audible_ms` (brief 662) | not yet measured | 8,000 |
+| `commit_to_submit` | `ms` | the commit (the run's PENDING row) to its first request leaving, one `commit_to_submit` row per run; recall's wait is inside it (brief 667) | not yet measured | 8,000 |
 | `second_pass.ms` | `ms` | the second-pass transcriber's latency per turn (task 108) | 21 | 8,000 |
 | `mood.valence` | `ratio_-1_1` | mood valence (the row's key is **`v`**) | 91 | 8,000 |
 | `mood.arousal` | `ratio_0_1` | mood arousal (the row's key is **`a`**) | 91 | 8,000 |

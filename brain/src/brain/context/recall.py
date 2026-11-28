@@ -76,6 +76,7 @@ import json
 import logging
 import re
 import sys
+import threading
 import time
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
@@ -106,6 +107,9 @@ UNSCOPED_REASON = "unscoped"
 
 #: `engine.py:1065-1069`, knob `recall_deadline_voice_s`, bounds 0.0-5.0.
 DEADLINE_S = 0.4
+
+#: BRIEF 667: the `reason` of a call stopped by its `stop` (his onset).
+CANCELLED_REASON = "cancelled"
 
 #: "notes top-3 `min_score 0.35` + transcript FTS top-2" (`engine.py:936-964`).
 #: Re-derived onto sqlite-vec + FTS5: the vector leg is top-3 over the whole
@@ -295,6 +299,9 @@ def recall(
     #: (`BRAIN_HISTORY_ROBOT_LABEL`), so a recalled reply is under the same
     #: name as the history's line for the same row.
     robot_label: str = DEFAULT_ROBOT_LABEL,
+    #: BRIEF 667: asked between reads; True stops the call where it is (his
+    #: onset cancelled a recall the turn had already gone without).
+    stop: Callable[[], bool] | None = None,
 ) -> RecallResult:
     """Look `query_text` up in the store and render the recall block.
 
@@ -389,6 +396,8 @@ def recall(
     ):
         if name == "vec" and vector is None:
             continue
+        if stop is not None and stop():
+            return RecallResult(reason=CANCELLED_REASON, truncated=True)
         if budget.gone(clock):
             truncated = True
             reason = "deadline"
@@ -402,6 +411,8 @@ def recall(
         legs_run.append(name)
         _merge(hits, found)
 
+    if stop is not None and stop():
+        return RecallResult(reason=CANCELLED_REASON, truncated=True)
     for key in exclude:
         hits.pop((str(key[0]), int(key[1])), None)
     # The rule, applied once over the merged set rather than three times
@@ -409,9 +420,13 @@ def recall(
     # one place is what stops the next leg being added unscoped (D-E4).
     # Unconditional since task 185 step 1: `session_id` cannot be None here,
     # the guard at the top of the function having refused that call outright.
-    hits = _scope_to_session(store, hits, session_id)
+    hits = _scope_to_session(store, hits, session_id, stop)
+    if stop is not None and stop():
+        return RecallResult(reason=CANCELLED_REASON, truncated=True)
     hits = _facts_in_force(store, hits)
     ordered = sorted(hits.values(), key=_rank_key)[: k + 2 * k_fts]
+    if stop is not None and stop():
+        return RecallResult(reason=CANCELLED_REASON, truncated=True)
     if ordered and not budget.gone(clock):
         ordered = _hydrate_turns(store, ordered, robot_label=robot_label)
     ordered = _label_ledger(ordered, robot_label=robot_label)
@@ -455,6 +470,13 @@ async def recall_for_turn(
 
     Never raises: a gateway that is missing, that has no embedder, or that
     exceeds the deadline leaves `embed` unset and the lexical legs run alone.
+
+    BRIEF 667: THE BUDGET ABOVE IS NOT THE TURN'S BOUND. It is checked between
+    reads, and a read in flight runs to its end on the thread; the turn's
+    wait is bounded by its caller (`RunEngine._prepare_recall`, a wait on
+    this coroutine at the deadline), which leaves this call running and holds
+    its late result. Cancelled (his onset), the thread is told to stop and
+    issues no further read.
     """
     clock = kwargs.get("clock", time.perf_counter)
     vector: Sequence[float] | None = None
@@ -479,10 +501,15 @@ async def recall_for_turn(
     # is what is left of the caller's -- and the reported `embed_ms` is this
     # one, not the zero the inner call would measure for a vector it was handed.
     remaining = None if deadline_s is None else max(0.0, deadline_s - embed_ms / 1e3)
-    result = await asyncio.to_thread(functools.partial(
-        recall, store, text, embed=(lambda _t: vector) if vector is not None else None,
-        deadline_s=remaining, **kwargs
-    ))
+    stopped = threading.Event()
+    try:
+        result = await asyncio.to_thread(functools.partial(
+            recall, store, text, embed=(lambda _t: vector) if vector is not None else None,
+            deadline_s=remaining, stop=stopped.is_set, **kwargs
+        ))
+    except asyncio.CancelledError:
+        stopped.set()
+        raise
     return dataclasses.replace(result, embed_ms=round(embed_ms, 3))
 
 
@@ -669,7 +696,8 @@ def _refuse_unscoped(store: Any) -> RecallResult:
 
 
 def _scope_to_session(
-    store: Any, hits: dict[tuple[str, int], Hit], session_id: str
+    store: Any, hits: dict[tuple[str, int], Hit], session_id: str,
+    stop: Callable[[], bool] | None = None,
 ) -> dict[tuple[str, int], Hit]:
     """Drop every hit that belongs to another conversation. D-E4.
 
@@ -692,6 +720,9 @@ def _scope_to_session(
             }
         except Exception:  # noqa: BLE001 - a failed scope drops, never leaks
             log.warning("recall: the session scope over turns failed", exc_info=True)
+    if stop is not None and stop():
+        #: BRIEF 667: stopped between its two reads; nothing is kept.
+        return {}
     if ledger_ids:
         try:
             for row in store.query("ledger", where={"id": ledger_ids}):
@@ -1055,6 +1086,7 @@ def _line(hit: Hit, tz: _dt.tzinfo | None = None) -> str:
 
 __all__ = [
     "BLOCK_TOKENS",
+    "CANCELLED_REASON",
     "DEADLINE_S",
     "K_FTS",
     "K_VEC",

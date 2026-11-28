@@ -3170,9 +3170,15 @@ class HistorySource:
             return {}
         since = _iso_minus(stamps[0], self.HEARD_LOOKBACK_S)
         where: dict[str, Any] = {"source": "gateway", "event": HEARD_DURING_EVENT}
-        if since:
-            where["ts"] = {">=": since}
         try:
+            #: BRIEF 667: an id floor, not a `ts` range (`_gateway_id_floor`):
+            #: this read, under recall's `_hydrate_turns`, held his request
+            #: 4-19 s; the read is now `ledger_source_event_id`.
+            if since:
+                floor = self._gateway_id_floor(since)
+                if floor is None:
+                    return {}
+                where["id"] = {">=": floor}
             found = self.store.query("ledger", where=where, order="id asc",
                                      limit=self.HEARD_SCAN)
         except Exception:  # noqa: BLE001 - an unread record is a line heard in the room
@@ -3381,16 +3387,31 @@ class HistorySource:
         hand = in_hand(lines)
         return lines[:len(lines) - hand] if hand else lines
 
+    def _gateway_id_floor(self, since: str) -> int | None:
+        """BRIEF 667: the first `gateway` ledger id stamped at or after
+        `since`, or None when there is none. One seek on `ledger_source_ts`.
+        A window over gateway rows is this floor and an `id >=`, never a `ts`
+        range beside the event: that took `ledger_source_ts` and ran
+        `json_extract` on every gateway row in the window (1.5-2.5 s warm on
+        gx10-1 for a line from October, inside his turn's recall). Raises
+        what the store raises; the callers' own `except` takes it."""
+        first = self.store.query("ledger", where={"source": "gateway", "ts": {">=": since}},
+                                 order="ts asc", limit=1)
+        return int(first[0]["id"]) if first else None
+
     def cut_points(self, rows: Sequence[Mapping[str, Any]]) -> dict[int, int]:
         """BRIEF 577: `turns.id -> spoken_chars` for cut rows, from the
-        newest stamp of each. Never raises."""
+        newest stamp of each. Never raises. BRIEF 667: windowed by an id
+        floor (`_gateway_id_floor`), not a `ts` range."""
         stamps = sorted(str(r.get("ts")) for r in rows if r.get("ts"))
         where: dict[str, Any] = {"source": "gateway", "event": SPEECH_OUTCOME_EVENT}
-        if stamps:
-            since = _iso_minus(stamps[0], 1.0)
-            if since:
-                where["ts"] = {">=": since}
         try:
+            since = _iso_minus(stamps[0], 1.0) if stamps else None
+            if since:
+                floor = self._gateway_id_floor(since)
+                if floor is None:
+                    return {}
+                where["id"] = {">=": floor}
             found = self.store.query("ledger", where=where, order="id asc", limit=200)
         except Exception:  # noqa: BLE001 - an unread cut point is a line marked cut
             self.log.debug("history: speech outcome stamps unreadable", exc_info=True)

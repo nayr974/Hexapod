@@ -58,7 +58,7 @@ from brain.turn.pacing import (
     DEFAULT_GREETING_BOUND_FLOOR_CHARS,
     DEFAULT_GREETING_BOUND_K,
 )
-from brain.turn.rows import TURN_REQUEST_EVENT
+from brain.turn.rows import COMMIT_TO_SUBMIT_EVENT, TURN_REQUEST_EVENT
 from brain.turn.turn_route import MERGE_WINDOW_S
 from brain.turn.turns import Run
 
@@ -499,9 +499,12 @@ async def test_paced_degrades_to_continuous_without_a_progress_hook(store, clock
     #                    so there is one row -- and it is EXPECTED in a
     #                    pacing test because the record is per REQUEST, not
     #                    per pacing mode.
+    #   `commit_to_submit`  brief 667: one per run at its first request, the
+    #                    commit to the request leaving, per run and not per
+    #                    pacing mode.
     assert {r["json"].get("event")
             for r in store.query("ledger", where={"source": "gateway"})} == {
-        "turn_admitted", TURN_REQUEST_EVENT}
+        "turn_admitted", TURN_REQUEST_EVENT, COMMIT_TO_SUBMIT_EVENT}
 
 
 @asyncio_test
@@ -586,9 +589,12 @@ async def test_the_knob_off_is_the_continuous_path_unchanged(store, clock, pacin
     #                    so there is one row -- and it is EXPECTED in a
     #                    pacing test because the record is per REQUEST, not
     #                    per pacing mode.
+    #   `commit_to_submit`  brief 667: one per run at its first request, the
+    #                    commit to the request leaving, per run and not per
+    #                    pacing mode.
     assert {r["json"].get("event")
             for r in store.query("ledger", where={"source": "gateway"})} == {
-        "turn_admitted", TURN_REQUEST_EVENT}
+        "turn_admitted", TURN_REQUEST_EVENT, COMMIT_TO_SUBMIT_EVENT}
 
 
 @asyncio_test

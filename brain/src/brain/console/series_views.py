@@ -35,6 +35,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..row_keys import TURN_MARKS_EVENT
+from ..turn.rows import COMMIT_TO_SUBMIT_EVENT
 from .domain_views import scan_cap
 
 log = logging.getLogger(__name__)
@@ -127,6 +128,20 @@ def _event_rows(store: Any, source: str, event: str, scan: int) -> list[dict[str
 
 def _marks_rows(store: Any, scan: int) -> list[dict[str, Any]]:
     return _event_rows(store, "gateway", TURN_MARKS_EVENT, scan)
+
+
+def _submit_rows(store: Any, scan: int) -> list[dict[str, Any]]:
+    return _event_rows(store, "gateway", COMMIT_TO_SUBMIT_EVENT, scan)
+
+
+def _submit_ms(row: Mapping[str, Any]) -> tuple[float, float] | None:
+    """BRIEF 667: a point per run, the commit to its first request leaving."""
+    body = _payload(row)
+    if body.get("event") != COMMIT_TO_SUBMIT_EVENT:
+        return None
+    ts = _epoch(row.get("ts"))
+    v = _num(body.get("ms"))
+    return (ts, v) if ts is not None and v is not None else None
 
 
 def _is_marks(row: Mapping[str, Any]) -> bool:
@@ -306,6 +321,16 @@ SERIES: dict[str, dict[str, Any]] = {
         "unit": "ms", "scan": DEFAULT_SCAN,
         "what": "the model's first text (first_delta, the STREAMING instant) to the "
                 "first audible sample (first_heard + clip 0's onset as sent), brief 662",
+        "fields": {},
+    },
+    #: BRIEF 667: commit to submit, its own leg: the run's start (its PENDING
+    #: row) to its first request leaving, one row per run
+    #: (`RunEngine._record_submit`). Recall's wait is inside it.
+    "commit_to_submit": {
+        "rows": _submit_rows, "extract": _submit_ms, "unit": "ms",
+        "scan": DEFAULT_SCAN,
+        "what": "the commit (the run's PENDING row) to its first request leaving, "
+                "recall's wait inside it, brief 667",
         "fields": {},
     },
     "second_pass.ms": {
