@@ -69,3 +69,16 @@ Not proposed: x-vector-only (d, d_ban). d_ban opens at 65 ms and raises xrt to 1
 ## The amended part: the live ban, not built
 
 Ryan's amendment made (b) a live change if it met all five conditions on the stand-in. It met none of the onset condition (0 of 10 under ~100 ms; byte-identical to as-live), so no change was made to `deploy/tts-qwen3-vc/run_server.py` and no switch exists. Nothing on the live path would need a new install for such a layer (it uses only torch and the image's own modules, as `launcher.py` does), but there is nothing to build: the ban addresses the x-vector-only case, which the live unit does not run.
+
+## 674b: the second seed, and the padded prompt for the live voice
+
+On Ryan's "yes" to the padded reference. Stand-in started 06:16:40Z (MemAvailable 51.0 GiB; guard as before), the files exactly as benched (no prompt rebuilt on this start; `c_sil03.pt` sha256 `27e01afa...dd47` before and after), seed **4321** in place of 1234 (`bench/674/voices-seed2.json`), same ten texts, same commands:
+
+| arm | onset p50 [min..max] ms | <=100 | <=150 | first byte p50 | xrt p50 | clip | bleed |
+|---|---|---|---|---|---|---|---|
+| a_s2, as live | 510 [400..940] | 0 | 0 | 532 | 1.29 | 0/10 | 0/10 |
+| c03_s2, pad 0.3 s | **110 [40..730]** | 4 | 8 | 552 | 1.24 | 0/10 | 0/10 |
+
+Per clip, c03_s2: 40 40 50 110 730 270 110 130 120 40. The as-live opening is again the same five tokens; c03's openings are speech tokens. **The p50 is 110 ms, against the "under ~100 ms" bar**: within one 80 ms codec frame of it, but over it, with two late clips (k4 730, k5 270) where seed 1234 had none past 110. Over both seeds (20 clips) the p50 is 80 ms and 15 of 20 are at or under 130. Nothing is clipped and nothing bleeds on either seed. The padded prompt is prepared below; whether 110 holds the bar is planning's call before the swap.
+
+The prompt: the live store `~/.local/state/hexapod/tts-voices/` is mounted read-write by the live container (`/config`), so the new file is written in scratch, not beside the live one, and committed as `bench/674/ref_voice-pad03.pt` (sha256 `27e01afa18f103620e73bb6c4db1afa2f38ca72d0fc079570475a2638e3edd47`). It is built by the same step as the live `ref_voice.pt`: an unpadded build this way (`c_sil0.pt`) is tensor-equal to the live file in `ref_code` (121 x 16) and `ref_spk_embedding` (2048, bf16), checked in a `--network none` CPU run of the image (`bench/674/cmp_pt.py`). `deploy/models.md` records the hashes. Cloned voices get the same pad when registered: `voice_store.PAD_S` = 0.3 s (`TTS_REF_PAD_S`, on by default), tests `tests/deploy/test_674_cloned_voice_padded.py` (5, seen red first).

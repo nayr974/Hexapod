@@ -40,6 +40,7 @@ ARMS = {
     "e03_sad": "c_sil03|speak sadly, subdued",
     "e03_thoughtful": "c_sil03|speak thoughtfully, considered and unhurried",
     "e03_curious": "c_sil03|sound curious and inquisitive",
+    "a_s2": "a_s2", "c03_s2": "c03_s2",
     "a_again": "a_live",
 }
 

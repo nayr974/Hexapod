@@ -229,6 +229,23 @@ the clip it clones from.
 | `deploy/tts-qwen3-vc/run_server.py` | the packaging repo's own launcher **plus task 22's bearer check** (no longer verbatim: `_require_bearer`, gated on `TTS_API_KEY`, inert while that is unset); **not baked into the image**, the image expects it on `/config` | `1c9c602c35c77c745766683ab4e628d66d74f6c5735f08d229cb97fdc53b8b63` | identical to the copies task 05 and task 06 ran, verified on copy |
 | `deploy/tts-qwen3-vc/speakers/` | where the server caches the computed speaker embedding (37,045 B in task 06) | written at runtime | `bench/06/engines/qwen3_tts_fq2/BUILD.md` §4 |
 
+**674b: the padded prompt (Ryan, "yes" to the padded reference on the live voice).**
+The live store is `~/.local/state/hexapod/tts-voices/` (the unit mounts it as
+`/voices` read-only and `/config` read-write); its `voice.wav` and `voices.json`
+are byte-identical to the rows above (sha256 `3833d22d...c04ab`, `2f7e1aab...dbef`,
+read 2026-11-28). `voices.json` names the prompt `/config/speakers/ref_voice.pt`,
+i.e. `~/.local/state/hexapod/tts-voices/speakers/ref_voice.pt`: until 674b it was
+the unpadded build, sha256 `00fa8b552d54822b99216e6424cb42601891e02758de2e7d122b59cb0058be63`
+(37,045 B, 2026-09-07). The padded prompt is `voice.wav` + 0.3 s of digital
+zeros through the same build step (qwen_tts `create_voice_clone_prompt` then
+`_prompt_items_to_voice_clone_prompt`, upstream `openai_server.py:315`; an
+unpadded build this way is tensor-equal to the live file): `ref_voice-pad03.pt`,
+sha256 `27e01afa18f103620e73bb6c4db1afa2f38ca72d0fc079570475a2638e3edd47`
+(37,989 B, `ref_code` 125 x 16), committed as `bench/674/ref_voice-pad03.pt` (the
+`speakers/*.pt` cache stays gitignored). It is the exact file results 674 measured
+(arm c03). The swap keeps the old file as `ref_voice.pt.bak-20261128`. Cloned
+voices get the same pad when registered (`voice_store.PAD_S`, `TTS_REF_PAD_S`).
+
 `voice.wav` and `voice.txt` are Ryan's owner-provided reference, copied from
 the RRRobot repository (`cortex/engines/fish-s2/ref/`, commit 60f97ac) on
 2026-09-05. Provenance and consent: `bench/05/ref/PROVENANCE.md`.

@@ -1120,13 +1120,13 @@ def clone_rig(seeded: Store, hub: Hub, systemctl: StubSystemctl, tmp_path: Path,
                         voice_post=post, serve_static=False)
     assert api is not None
     with TestClient(application) as client:
-        yield client, root, post
+        yield client, root, post, far
 
 
 def test_voice_clone_is_forwarded_to_the_speech_box_and_nothing_is_written_here(
     clone_rig, seeded: Store, tmp_path: Path
 ) -> None:
-    client, root, post = clone_rig
+    client, root, post, far = clone_rig
     here_before = sorted(p for p in tmp_path.rglob("*") if root not in p.parents)
     audio = _wav()
     response = client.post(
@@ -1154,7 +1154,12 @@ def test_voice_clone_is_forwarded_to_the_speech_box_and_nothing_is_written_here(
     assert post.calls[0]["headers"] == {"Authorization": "Bearer test-key-not-a-secret"}
     # The speech box's store holds it; this side wrote nothing.
     entry = json.loads((root / "voices.json").read_text())["ryan_evening"]
-    assert (root / entry["ref_audio"].rsplit("/", 1)[-1]).read_bytes() == audio
+    # 674b: the speech box stores the clip with its `PAD_S` of trailing
+    # silence (the reference's missing pause), so the stored bytes are the
+    # upload PADDED -- byte-equal to `voice_store.pad_clip` of it, never the
+    # upload itself.
+    stored = (root / entry["ref_audio"].rsplit("/", 1)[-1]).read_bytes()
+    assert stored == far.voice_store.pad_clip(audio, far.voice_store.PAD_S)[0]
     assert entry["ref_text"] == "Hello there, this is the reference."
     assert sorted(p for p in tmp_path.rglob("*") if root not in p.parents) == here_before
     row = seeded.query("ledger", where={"source": "console"}, order="id desc", limit=1)[0]["json"]

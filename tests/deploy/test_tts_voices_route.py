@@ -69,7 +69,8 @@ def test_a_clone_lands_in_the_store_the_engine_reads(served) -> None:
     stem = entry["ref_audio"].rsplit("/", 1)[-1][:-4]
     assert entry["ref_audio"] == f"/voices/{stem}.wav"
     assert entry["speaker_embeddings"] == f"/config/speakers/{stem}.pt"
-    assert (root / f"{stem}.wav").read_bytes() == audio
+    # 674b: stored with PAD_S of silence after it (tests/deploy/test_674_...)
+    assert (root / f"{stem}.wav").read_bytes() == _mod.voice_store.pad_clip(audio, 0.3)[0]
     assert entry["ref_text"] == "words of the clip"
     # the robot's own voice is untouched
     assert json.loads((root / "voices.json").read_text())["ref_voice"]["seed"] == 1234

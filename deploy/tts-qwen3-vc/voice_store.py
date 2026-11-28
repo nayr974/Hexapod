@@ -7,7 +7,8 @@ inside the container). Standard library only, for the same reason.
 
 WHAT A REGISTRATION WRITES, AND IN WHAT ORDER
 
-    <root>/<id>-<sha8>.wav  the clip, by temp file and os.replace
+    <root>/<id>-<sha8>.wav  the clip + PAD_S of silence (674b), by temp file and
+                            os.replace; <sha8> is the UPLOAD's hash
     <root>/voices.json      the new entry, by temp file and os.replace
 
 `<root>` is the directory the unit mounts as both `/voices` (read-only) and
@@ -50,12 +51,15 @@ Part A's question, unanswered from this repo.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import re
 import tempfile
 import threading
+import wave
 from pathlib import Path
+from struct import error as struct_error
 from typing import Any
 
 #: The brain's `voice_id` slug (`brain/console/voice.py`), so an id the brain
@@ -65,6 +69,13 @@ ID_RE = re.compile(r"^[a-z0-9_]{1,64}$")
 MAX_AUDIO_BYTES = 32 * 1024 * 1024
 #: Never overwritten by an upload.
 PROTECTED = frozenset({"ref_voice"})
+#: 674b: seconds of digital silence appended to a cloned voice's clip before it
+#: is stored. The engine builds the clone prompt lazily from the stored clip, and
+#: a clip that ends on speech makes the talker open every reply on ~500 ms of
+#: silence (it finishes the reference first). Results 674: 0.3 s took the robot's
+#: own voice from onset p50 550 to 45 ms. ON by default; `TTS_REF_PAD_S=0` in the
+#: container's environment stores clips exactly as uploaded (the way back).
+PAD_S = float(os.environ.get("TTS_REF_PAD_S", "0.3"))
 #: The unit's own mount points, written into `voices.json` for the server.
 CONTAINER_VOICES = "/voices"
 CONTAINER_CONFIG = "/config"
@@ -122,6 +133,29 @@ def validate(voice_id: Any, ref_text: Any, audio: bytes, *, replace: bool,
     return ident, text
 
 
+def pad_clip(audio: bytes, seconds: float) -> tuple[bytes, int]:
+    """`(clip, pad_ms)`: the clip with `seconds` of zero frames after its own, at
+    its own rate, width and channels. A clip the stdlib `wave` cannot read (not
+    integer PCM, e.g. IEEE float) is returned as uploaded with `pad_ms` 0: the
+    pad is an improvement, never a reason to refuse a voice."""
+    if seconds <= 0:
+        return audio, 0
+    try:
+        with wave.open(io.BytesIO(audio)) as r:
+            params = r.getparams()
+            frames = r.readframes(r.getnframes())
+    except (wave.Error, EOFError, struct_error):
+        return audio, 0
+    n = int(round(seconds * params.framerate))
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(params.nchannels)
+        w.setsampwidth(params.sampwidth)
+        w.setframerate(params.framerate)
+        w.writeframes(frames + b"\0" * (n * params.nchannels * params.sampwidth))
+    return out.getvalue(), round(n * 1000 / params.framerate)
+
+
 def _atomic_write(path: Path, data: bytes) -> None:
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix="." + path.name + "-")
     try:
@@ -149,8 +183,9 @@ def register(root: Path, voice_id: Any, ref_text: Any, audio: bytes, *,
         stem = f"{ident}-{hashlib.sha256(audio).hexdigest()[:8]}"
         wav = root / f"{stem}.wav"
         created = not wav.exists()
+        stored, pad_ms = pad_clip(audio, PAD_S)
         if created:
-            _atomic_write(wav, audio)
+            _atomic_write(wav, stored)
         entry = {
             "ref_audio": f"{CONTAINER_VOICES}/{stem}.wav",
             "ref_text": text,
@@ -173,6 +208,7 @@ def register(root: Path, voice_id: Any, ref_text: Any, audio: bytes, *,
         "bytes": len(audio),
         "ref_text_chars": len(text),
         "replaced": replaced,
+        "pad_ms": pad_ms,
         # TASK 119 WINDOW 2 MEASURED THIS AND IT WAS THE OTHER WAY.
         # This said False, with a `restart` block telling the caller the voice
         # would be spoken "after the unit restarts". That was a guess about
