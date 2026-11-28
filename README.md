@@ -314,21 +314,21 @@ Detail: [2.3 The social scene](docs/architecture/personality.md#s2-3), [3.4 Moti
 
 ## The mind between turns
 
-When nobody is talking to it the robot keeps living, and what it thinks is written down, never spoken.
+When nobody is talking to it the robot keeps working: it notices, thinks, looks things up and builds wants. None of this speaks or moves the body. It writes rows, and anything it wants said goes on the agenda.
 
-- **The subconscious** (`brain/src/brain/mind_loop/subconscious.py`): one short Tier B thought per change in the room.
-- **Thinking passes** (`brain/src/brain/mind_loop/inner_life.py`): Tier B with tools. With nobody waiting a pass has ten minutes and sixteen lookups, and writes what it found with its source.
-- **Reflective faculties** (`brain/src/brain/mind_loop/reflective.py`; `mind/src/mind/loom.py`, `reverie.py`, `replay.py`, `preoccupation.py`): patterns, imagined futures, replays, standing concerns.
+- **Three kinds of work:** the subconscious (one quick thought per change in the room), the inner voice (a longer pass with tools) and the reflective faculties (patterns, wishes, replays, standing concerns).
 - **Wants** are ledgers in the store: goals (`mind/src/mind/goals.py`), curiosities and interests (`curiosity.py`, `interests.py`), intentions, reminders and timers (`intentions.py`), rituals (`rituals.py`).
+- **His voice outranks all of it.** From the moment a reply to him is certain until its last audio, deferrable work does not start, and work in flight is aborted, writes nothing, stays due and runs again afterwards (`brain/src/brain/gateway/deferrable.py`).
+- **Everything here is tagged.** Its rows carry a reflective source (`mind/src/mind/common.py: REFLECTIVE_SOURCES`), so the nightly work never reads a thought as something that happened.
 
 ```mermaid
 flowchart TD
     change["A change: scene event, arrival, overheard words, a track"] --> sub["Subconscious: one quick Tier B thought"]
-    sub -->|"worth thinking over"| urge(["The want to think"])
+    sub -->|"worth thinking over"| urge(["The want to think: a mull candidate"])
     quiet["Boredom builds"] & held["A goal, question or interest it holds"] --> urge
-    urge -->|"granted by the decider"| mull["Thinking pass: Tier B with tools, deferrable"]
+    urge -->|"granted by the decider"| mull["Inner-voice pass: Tier A with tools, deferrable"]
     mull --> notes["Mood, notes, facts with a source"] & items["A question, a finding, an idea"]
-    reflect["Reflective faculties"] --> items
+    reflect["Reflective faculties: Tier B"] --> items
     items --> agenda["The agenda"] --> decider{"The one decider, at each opening"}
     sub -->|"a notice"| decider
     decider --> say["One remark or question, worded by Tier A"] & gesture["A glance, the antennas, a sound"] & later["Not now: the want keeps building"]
@@ -336,31 +336,390 @@ flowchart TD
 
 A thought can only leave something on the agenda, and thinking is itself a want the same decider grants, which is why the robot does not think while asleep or while he is talking to it.
 
-Detail: [4. The inner life](docs/architecture/personality.md#4-the-inner-life-what-runs-between-turns), [4.1 Mulling](docs/architecture/personality.md#s4-1), [4.2 Research](docs/architecture/personality.md#s4-2), [4.3 The reflective faculties](docs/architecture/personality.md#s4-3), [4.4 Own activities](docs/architecture/personality.md#s4-4), [4.5 The eyes of the inner life](docs/architecture/personality.md#s4-5), [6.1 Goals](docs/architecture/personality.md#s6-1), [6.2 Curiosity](docs/architecture/personality.md#s6-2), [6.3 Intentions](docs/architecture/personality.md#s6-3), [6.4 Rituals](docs/architecture/personality.md#s6-4), [the subconscious design](docs/architecture/subconscious-design.md).
+### The inner voice
 
-## The felt state
+The inner voice (the inner life in the code, `brain/src/brain/mind_loop/inner_life.py`) is one model turn on a hidden session. The model reads with tools and writes only lines of a small grammar; the brain parses those lines and applies them.
 
-Feelings are stored state with their own dynamics; they colour how the robot sounds and moves and scale how readily it acts, and they never trigger an action.
+**What triggers a pass.** No clock fires one. A 60 s tick (`POLL_S = 60`) only reads rows and arms events; the want to think is one `mull` candidate (`brain/src/brain/social/rows.py: RUNG_MULL = 6`) priced by the same gate as speech.
 
-- **Mood** (`mind/src/mind/mood.py`): valence and arousal on two layers, plus named emotion episodes that flare and decay.
-- **Needs** (`mind/src/mind/drives.py`): company, stimulation, growth; pure functions of the ledgers.
-- **Rest and vitals** (`mind/src/mind/soma.py`): wakefulness runs down, faster at night. Drowsy it goes quiet; asleep it starts nothing. Vitals are mentioned only when one is off.
-- **Tastes and opinions** (`mind/src/mind/taste.py`) are mined from verdicts it actually voiced.
+| Term in the mull's value | Worth | Source |
+|---|---|---|
+| The stimulation need (boredom), 0 to 1 | x 16.0 | `mind/src/mind/drives.py: VALUE_PER_RESTLESS = 16.0` |
+| Each armed event not yet thought about | + 8.0 | `drives.py: VALUE_PER_EVENT = 8.0` |
+| Each held want: a focus goal with no step, a goal step that is due, an interest with an open question under it, a new goal wanted today | + 12.0; a want a mull just worked recovers over 1,800 s | `inner_life.py: VALUE_PER_HELD = 12.0`, `HELD_RECOVER_S = 1800.0` |
+| The cost it must clear | 11.0 | `brain/src/brain/social/moment.py: RUNG_COST` |
+
+- **Armed events**, in priority order (`inner_life.py: TRIGGERS`): a conversation ended, an arrival, a scene event of strong novelty, an expectation unmet or a surprise, a `mull` thought from the subconscious, a briefing arriving, quiet.
+- **Dampers** are the gate's own: his turn, 22.0 fading linearly to nothing over 120 s (`moment.py: W_HIS_TURN`, `HIS_TURN_FADE_S`); a run in flight or the robot speaking, 20.0 (`mind/src/mind/gate.py: W_CONVERSING`); "be quiet", 26.0 halving every 600 s (`gate.py: W_TOLD_SILENT`, `TOLD_SILENT_HL_S`). Resting refuses it outright (`moment.py: Gate._refuse`).
+- **Its own occasion.** A mull intrudes on nobody, so on a tick with no opening it is put to the gate by itself (`moment.py: MULL_OCCASION_PREFIX`).
+- **No count.** There is no passes-per-hour, minimum gap or daily cap. A pass that ran discharges the need (`mind/src/mind/mood.py: discharge_engagement`); a refused, aborted or timed-out pass discharges nothing (`inner_life.py: DISCHARGING_STATES = ("FINAL", "SILENT")`).
+- **What an afforded mull works**, in order (`InnerLife._mull`): a goal whose step is due, then the armed event of highest priority, then a topic still short of the work needed to raise it, then a quiet pass.
+
+```mermaid
+flowchart TD
+    rows["Rows: conversation ended, arrival, scene event, surprise, subconscious mull, briefing"] -->|"60 s tick reads and arms"| cursor[("state mind.inner_life: armed events")]
+    need["Stimulation need x 16"] & cursor & wants["Held wants: 12 each"] --> cand(["mull candidate: rung 6, cost 11"])
+    cand --> gate{"The one gate: dampers, rest, his turn"}
+    gate -->|"refused on cost"| bank["Pressure banks, asked again next tick"] --> cand
+    gate -->|"afforded"| pick{"What to work"}
+    pick -->|"a goal step is due"| gstep["Step faculty: Tier B"]
+    pick -->|"an armed event, a topic, or quiet"| ipass["Pass on session reachy-iv: Tier A, read-only tools"]
+    gstep -->|"a web step"| ipass
+    ipass -->|"a reply to him becomes certain"| abort["Aborted: nothing applied, submitted again after the reply"] --> ipass
+    ipass --> parse["Parser: one effect per line, each checked against its vocabulary"]
+    parse --> moodrow[("Mood episode")] & moments[("Moments")] & cur[("Curiosity rows and findings")] & topic[("Topic work, later the agenda")] & thought[("last_thought: shown once in his next turn")]
+    parse --> ledger[("Ledger: mind.inner_life and mind.inner_life.mull")]
+    ipass -->|"FINAL or SILENT"| discharge["Need discharged: last_engaged_at moves to now"]
+```
+
+**What a pass is shown.**
+
+- His sealed prefix and the full tool list, byte-identical to a reply's, so the pass reuses the engine's cached blocks; then its own history on the hidden session `reachy-iv` (`brain/src/brain/mind_loop/deliver.py: PROPOSER_SESSION`), whose rows never carry his words.
+- One observation that opens with `[inner life; private; nobody is here to answer]` (`PRIVATE_TAG`), then the frame with the grammar, restated as the last sentence (`FRAME_CLOSE`).
+- By trigger (`InnerLife._frame_for`): the turns of the conversation that just ended and up to 12 open questions about him (`QUESTIONS_SHOWN = 12`); what it expected and did not get; the scene event; a topic to work.
+- When its want to look clears the pressure earlier looks left: one `What you see now:` description of a camera frame, made by Tier B (`EYES_TIER = "b"`, `EYES_W = 2.0`, `EYES_HL_S = 1800.0`).
+- What not to repeat: subjects already raised with him, questions he has answered, and what its last six mulls of the past six hours left (`MULL_RECENT_N = 6`, `MULL_RECENT_S`).
+
+**Which model.** Tier A, through the same `RunEngine` as a reply (`brain/src/brain/app.py`, `turn/engine.py`), at wire priority 2 (`brain/src/brain/gateway/gateway.py: INNER_LIFE_WIRE_PRIORITY`): behind the prefix warm at 1 and his turn at 0. The camera look inside a pass and the goal-step judgement beside it are Tier B.
+
+**Tools.** The offer is never narrowed, because a shorter tool list would be a second prompt prefix. The wall is where a tool would run (`brain/src/brain/tools/registry.py: refused_on_own_turn`).
+
+| | Tools |
+|---|---|
+| Run | Every tool marked read-only: `recall_memory`, `on_my_mind`, `camera`, `web_search`, `web_fetch`, the briefing, the Roon and Home Assistant reads |
+| Run by exception | `note_curiosity` and `remember_fact` (`registry.py: INNER_LIFE_WRITES`); such a fact is stored as `standing: thought`, provenance `inferred`, whatever the model wrote |
+| Refused | Everything else: `forget_fact`, `mark_moment`, `intend`, `task`, `enrol_face`, `deep_think`, `rest`, playing music, any Home Assistant change |
+
+The pass is told in one line which tools will be refused (`READ_ONLY_TURN_LINE`); a refusal is a `tool_calls` row counted `refused_read_only`, and the executor is never invoked.
+
+**What it may produce** (`inner_life.py: frame`, applied by `apply_effects`):
+
+| Line | Becomes | Guard |
+|---|---|---|
+| `FEEL <tag> <0-1>` | An emotion episode on the mood row, source `inner_life` | The tag must be one of `mood.EMOTION_TAGS` |
+| `NOTE`, `REFLECT`, `REMEMBER` | A moment tagged `inner_life`, `inner_life_reflect` or `inner_life_remember` | Clipped at 500 or 1,000 characters |
+| `WONDER <question>` | A curiosity; "when X, do Y" becomes an intention instead | A near duplicate re-arms the open one; a question he has answered is refused |
+| `IDEA <subject> \| <moment>` | Work on a topic, which reaches the agenda once worked twice | The moment must be one of `agenda.RAISE_MOMENTS`, else `any`; no subject, dropped |
+| `DETAIL <curiosity> \| <found> \| <source>` | A finding on a question that stays open | No source, discarded |
+| `RESOLVE <curiosity> \| <source>` | The question closed, with provenance | The source must be a URL, `turn <id>` of his, `tool <id>` or `view:<id>` that exists (`resolve_source`) |
+| `REACT <line>` | On a scene pass only: one agenda item of origin `reaction`, kept 120 s | One per pass |
+| `THOUGHT <sentence>` | `last_thought`, shown once in his next turn under `## A thought of its own (not said aloud)` if under 7,200 s old | 160 characters (`deliver.py: THOUGHT_MAX_CHARS`, `brain/src/brain/context/blocks.py: THOUGHT_MAX_AGE_S`) |
+
+**Bounds.**
+
+- **Tool loop:** 16 iterations (`brain/src/brain/turn/engine.py: MAX_PASS_TOOL_ITERATIONS = 16`) against a voice turn's 8 (`MAX_TOOL_ITERATIONS = 8`). At the bound the pass is told no lookup is possible and concludes from what it holds.
+- **Deadline:** 600 s when the room is quiet (`inner_life.py: PASS_TIMEOUT_RESEARCH_S`, derived from the 16 iterations and the search pacing), else 120 s (`PASS_TIMEOUT_S = 120.0`) with a frame that asks for few lookups. Quiet means no run in flight, nothing being spoken, no speech onset and his last turn at least 120 s old (`research_budget`).
+- **Output:** the engine's reply bound, 512 tokens (`engine.py: DEFAULT_MAX_TOKENS = 512`, `BRAIN_MAX_TOKENS`). An output stopped by the bound loses the line it ended inside before anything is parsed (`deliver.py: was_cut`, `cut_line`), so half a question mints nothing.
+- **Repeats:** a note, reflection, memory, question or idea that overlaps what a recent mull left by 0.8 or more is not applied (`MULL_REPEAT_OVERLAP = 0.8`).
+- **A reply instead of a thought:** a pass that wrote a greeting or an answer is kept, marked `spoke_instead`, applies nothing and is left out of the next pass's history.
+
+**How his voice cancels it.** The pass's engine requests run in a deferrable scope (`deferrable.deferrable("inner_life pass", nested=True)`). A reply becoming certain aborts the request in flight, and the pass's web reads with it (`brain/src/brain/tools/web.py: deferrable_read`). An aborted pass is not a pass: nothing it wrote is applied, nothing is discharged, no row is written, and it is submitted again when the reply's last audio has played.
+
+**It never proposes an action.** No line of the grammar speaks, moves the head or calls a tool that acts. `IDEA` and `REACT` are the only lines that can reach him, and both go through the agenda, where the one decider chooses whether and when.
+
+Detail: [4. The inner life](docs/architecture/personality.md#4-the-inner-life-what-runs-between-turns), [4.1 Mulling](docs/architecture/personality.md#s4-1), [4.5 The eyes of the inner life](docs/architecture/personality.md#s4-5), [8. The firewalls](docs/architecture/personality.md#8-the-firewalls-keeping-emergence-honest).
+
+### The subconscious and the other reflective faculties
+
+Each faculty is one small call with a JSON schema, or no call at all, and each is tagged so its output is never read as lived fact.
+
+| Faculty | What it is for | What starts it | Model | What it writes |
+|---|---|---|---|---|
+| **Subconscious** (`mind_loop/subconscious.py`, `prompts/subconscious.md`) | One thought of at most 14 words (`THOUGHT_WORDS`) about what just changed | A row, never a tick: a scene event, an activity change, a held look, someone arriving or leaving, his turn, overheard speech, a track, a new object, a rhythm deviation, a body beat, a pass or a conversation ending. One pass at a time takes the 5 most salient (`TAKE = 5`) | Tier B, 3 s (`DEADLINE_S = 3.0`) | A `subconscious.thought` ledger row; then by kind: `feel` a mood episode, `wonder` a fleeting curiosity, `mull` arms the inner voice, `notice` and `connect` attention for the gate, `nothing` only habituation |
+| **Exchange appraisal** (`mind_loop/exchange_appraisal.py`) | How the exchange landed on the robot | The reply's last token | Tier B, 6 s, 80 tokens | A push on the mood's fast layer with its cause; a `mood.exchange` row |
+| **Answer judgement** (`mind_loop/curiosity_answers.py`) | Whether his words answered an open question | The reply's last token, only when an open question is close to what was said | Tier B, 8 s | The question and its duplicates resolved, his words kept as a fact; a `curiosity.answered` row |
+| **Loom** (`mind/src/mind/loom.py`) | Realisations about patterns in the lived record | Its own pressure, 900 s | Tier B, 220 tokens | A reflective curiosity `curiosity.loom-*` (kept 5 days), or work joined to a live topic |
+| **Reverie** (`mind/src/mind/reverie.py`) | Imagined futures and wishes | Its own pressure, 1,500 s | Tier B | `curiosity.reverie-*` (kept 2 days), or work on a topic |
+| **Replay** (`mind/src/mind/replay.py`) | A better way a recent exchange could have gone | Its own pressure, 600 s | Tier B, 160 tokens | A prior in `mind.replay`, armed at its second sighting; a mood residue of 0.15 of what was felt (`RESIDUE_GAIN`); no question |
+| **Preoccupation** (`mind/src/mind/preoccupation.py`) | A standing concern that stays on its mind | Its own pressure, 1,800 s | Tier B, 200 tokens | `mind.preoccupation` (strength halves in a day, let go under 0.25 or after 7 stale days); arms `curiosity.preoccupation-*` |
+| **Belief** (`mind/src/mind/belief.py`) | Conjectures tallied against evidence | Its own pressure, 900 s | None | Cells in `mind.belief`, decayed by 0.98 a night |
+| **Prediction** (`mind/src/mind/predict.py`) | What will happen in the next 900 s; a surprise is an event it gave 0.05 or less | Every 300 s | Tier B, 120 tokens | `mind.predict`; a surprise arms the inner voice and may write an agenda item of origin `expectation` |
+| **Deliberation** (`mind/src/mind/say.py`, `mind_loop/say.py`) | What, if anything, it wants to say to the known person here | Asked when a known person is present or arriving and no conversation is open; pressure 1,800 s | Tier B, 360 tokens | Nothing, or one agenda item of origin `deliberation`; a `mind.say` row |
+| **Relief** (`mind/src/mind/relief.py`) | What would relieve restlessness | Asked by the activity picker when restlessness reaches past watching; pressure 600 s | Tier B, 480 tokens | One `mind.relief` row; `make`, `research`, `curiosity` and `remember` each mint a goal with a plan of 2 to 4 steps |
+
+- **Pacing is pressure.** A faculty's last pass leaves 2.0 (`mind/src/mind/residents.py: FACULTY_W`) that halves every interval in the table (each module's `REFRACTORY_S`); the next pass runs when its want clears what is left. Jobs live in `brain/src/brain/mind_loop/reflective.py`, and the hold is checked on the line before each model call.
+- **What stops the subconscious chattering** is not a counter. Each empty pass about one kind of change raises that kind's bar by 0.1, up to 1.0 (`HABIT_STEP`, `HABIT_MAX`), and a thought of strength 5 or more resets it. A sight already put to a pass during this visit starts nothing; a thought that overlaps one of the last 600 s by half is filed (`DUP_WINDOW_S`, `DUP_OVERLAP`); with nobody present there is no pass.
+- **It is paused while he speaks**, from his speech onset until the reply has finished playing, and it reads the robot's own lines from the saved reply, never from the microphone.
+- **Overheard speech** may only make it feel, wonder or mull (`OVERHEARD_KINDS`); an unidentified person alone, only feel (`STRANGER_KINDS`).
+- **Reaching a reply.** The strongest recent thought rides his next turn as one `Just noticed:` line and is spent once a reply has carried it (`brain/src/brain/context/blocks.py: pick_noticed`). A `notice` of strength 7 or more, or any `connect`, opens the gate at once (`mind/src/mind/attention.py: OPENING_STRENGTH = 7.0`).
+- **A reflection must cite something real.** A loom, reverie or preoccupation question whose cited rows are all the inner life's own is not written; the pass leaves one `curiosity.refused` row.
+- **Run but inert today:** belief's graduation bar is high enough that nothing graduates; replay runs and almost always finds nothing to work on; a scene interpretation (`brain/src/brain/social/l4.py: interpret`, Tier B) is recorded and read by no decision. The subconscious is off by default in code (`ENABLED_DEFAULT = False`) and switched on by `BRAIN_MIND_SUBCONSCIOUS` in the robot's environment.
+
+Detail: [4.3 The reflective faculties](docs/architecture/personality.md#s4-3), [4.5, the subconscious](docs/architecture/personality.md#s4-5), [2.4 Expectation](docs/architecture/personality.md#s2-4), [the subconscious design](docs/architecture/subconscious-design.md).
+
+### Boredom
+
+Boredom is the stimulation need: `restless` in `state.mind.drives`, a level from 0 to 1 (`mind/src/mind/drives.py: restless_level`). It is a pressure and not a timer: nothing fires at a threshold, the level only makes a want easier to afford.
+
+- **The ramp.** 0 until 75 minutes since `last_engaged_at`, 1.0 at 210 (`drives.py: RESTLESS_AFTER_MIN = 75.0`, `RESTLESS_FULL_MIN = 210.0`), recomputed every 600 s (`brain/src/brain/mind_loop/loop.py: DRIVES_S`). With `BRAIN_REST_CIRCADIAN` on, night minutes count for less on the rest scalar's night curve (`common.py: REST_CIRCADIAN_CURVE`).
+- **What feeds it** is time without engagement, and nothing else.
+- **What it makes more likely:** the mull (a fully starved need is worth 16.0 against a cost of 11.0, so alone it clears at a level of 11.0 / 16.0, about 0.69); reading and music in the activity picker, each weighted 2.0 x the level (`brain/src/brain/mind_loop/activities.py: PRESSURES`); and a relief deliberation when that reach would win (`restless_reach`).
+- **What it does to mood.** `mood.bored_frustration` runs two ramps on waking minutes: bored from 75 to 210, frustration from 210 to 420 (`mood.py: FRUST_FULL_MIN`). They pull the valence baseline down and arousal up (`mood.py: BORED_V_PULL, BORED_A_RISE = -0.10, 0.06` and `FRUST_V_PULL, FRUST_A_RISE = -0.18, 0.18`), and frustration raises an `angry` episode: restless becomes irritable, never sad.
+- **What relieves it:** a pass that ran or an activity actually done moves the anchor to now; an arrival, a departure, a track change, or any non-idle mood event in the last 1,500 s does the same (`mood.py: ENGAGE_FRESH_S`, `engaged_recently`). A goal's steps ease it by shares of 0.4 and its completion by 0.6 (`goals.py: STEP_RELIEF_TOTAL`, `COMPLETION_RELIEF`). Choosing nothing relieves nothing.
+- **Built, not running:** music the robot plays for itself is switched off on the robot, so the restless reach ends in a relief deliberation and not in a track.
+- **Known gap.** The mood's two ramps are held at zero from 21:00 to 06:00 (`BORED_NIGHT_FROM, BORED_NIGHT_TO = 21, 6`) while the need follows the night curve, so at night the need can rise while the mood's boredom term is flat.
 
 ```mermaid
 flowchart LR
-    events["Events: warm or rude words, an arrival, music, a question answered"] & judge["Tier B judgement after each exchange"] --> fast["Fast layer: fades in minutes, a repeat lands harder"]
-    clock["Time of day"] & yesterday["Yesterday's tone, set nightly"] --> slow["Slow layer: daily baseline"]
-    fast & slow --> mood(["Felt mood"])
-    mood --> voice["Voice: each reply starts from the mood"] & bodyshow["Body: one small gesture on a change"] & selfline["Prompt: one line in the Self block"]
-    mood -->|"multiplies a real want"| gain["Decider: the gain"]
-    needs["Needs"] -->|"which want wins"| gain
-    clock --> rest["Rest"] -->|"damps, and asleep silences"| gain
+    anchor[("state mind.mood: last_engaged_at")] --> ramp["Minutes since: 0 below 75, full at 210, night minutes count less"]
+    ramp --> level(["restless, 0 to 1, in state mind.drives"])
+    level -->|"x 16"| mullv["Value of the mull"]
+    level -->|"x 2.0"| readp["Activity picker: reading"]
+    level -->|"x 2.0"| reach["Activity picker: music, or a relief deliberation"]
+    ramp -->|"waking minutes only"| boredm["Mood: bored, then frustrated from 210 to 420 min"]
+    mullv -->|"a pass ran"| reset["Anchor moved to now"]
+    readp & reach -->|"something was done"| reset
+    events["An arrival, a departure, a track change, an exchange that moved it"] --> reset
+    goalstep["A goal step: a share of 0.4, completion 0.6"] --> ease["Anchor moved part of the way"]
+    reset & ease --> anchor
 ```
 
-Mood has four outlets and only one of them touches behaviour, as a multiplier: sadness lowers the tone, not the willingness.
+Detail: [5.2 Needs](docs/architecture/personality.md#s5-2), [4.4 Own activities](docs/architecture/personality.md#s4-4).
 
-Detail: [5.1 Mood](docs/architecture/personality.md#s5-1), [5.2 Needs](docs/architecture/personality.md#s5-2), [5.3 Tastes and opinions](docs/architecture/personality.md#s5-3), [5.4 Soma and rest](docs/architecture/personality.md#s5-4).
+### Curiosity
+
+A curiosity is one `state` row keyed `curiosity.<slug>`: a question, a route (`search`, `look`, `observe` or `asked`), a salience from 0 to 1 and its history (`mind/src/mind/curiosity.py`, row shape in `residents.py`). A topic is the same row with work attached (`mind/src/mind/topics.py`).
+
+- **Minted by:** the reply model's `note_curiosity` tool; the inner voice's `WONDER`; the subconscious's `wonder`; the moment, when an object label is new to the room (never held, or not for 30 days: `residents.py: VIEW_FORGOTTEN_S`) or the activity changes; loom, reverie and preoccupation; a topic page's missing line; the nightly integrator, at most 3 a night (`curiosity.py: ADD_MAX = 3`).
+- **Four classes** with separate rules, so a fleeting wondering cannot crowd out a standing question (`residents.py: BUDGET_NAMES`): durable, ephemeral, glance, reflective. No count archives a question; the numbers that remain say how many of each class the gate is offered per tick (8 durable: `DURABLE_OFFERED_PER_TICK`).
+- **Guards at the mint** (`curiosity.add`): a question close to an open one re-arms that one (`near_open`, `REARM_OVERLAP = 0.5`, a `curiosity.rearmed` row); a question his stored answer already covers is refused (`curiosity.answered`).
+
+**How its pressure grows and cools.** The gate prices a question at salience x 8.0 (`curiosity.py: VALUE_PER_SALIENCE`).
+
+| What happens | Effect | Source |
+|---|---|---|
+| Minted | Salience 0.5 | `residents.py: ARM_SALIENCE` |
+| Its trigger turns up: the object enters, the person is in the scene, the activity is under way | A `curiosity.opportunity` row, live for 900 s, and salience set to 0.95; two such promote an ephemeral question | `mind/src/mind/pursuit.py`, `candidates.py: SHELF_LIFE_S`, `curiosity.py: SPIKE_SALIENCE`, `PROMOTE_SPIKES` |
+| Time passes while he could be asked | Halves every 5 days, or every 2,700 s if ephemeral, committed every 300 s | `residents.py: SALIENCE_HALFLIFE_D`, `EPHEMERAL_HALFLIFE_S`, `DECAY_EVERY_S` |
+| He is away, the microphone is muted, or the robot is resting | Held as it stood; the held time is not counted toward dropping it | `curiosity.py: askable`, `age` |
+| The robot acts on it or raises it | Effective salience x 0.5, recovering linearly over 24 h | `curiosity.py: DEFAULT_HABITUATION`, `HABITUATION_RECOVERY_S` |
+
+- **An opportunity runs the question's route** (`pursuit.py`): `look` turns the head to the thing, followed by one inner-voice pass that must cite what it saw (`view:<id>`); `search` puts it in front of the research picker; `asked` becomes one agenda item of origin `curiosity`, the loudest only. A question about him with no route is asked of him. Nothing is matched while the robot is quiet or asleep.
+- **Reaching the agenda.** A question for him is worth 9.0 there. Anything else is a topic and reaches the agenda only after 2 pieces of work on distinct passes (`topics.py: DEFAULT_RAISE_MIN_WORK = 2`), valued 3.0 plus 1.0 per piece up to 7.0 (`VALUE_BASE`, `VALUE_PER_WORK`, `VALUE_CAP`). Thinking the same thing again is counted `rederived`, not work.
+
+```mermaid
+stateDiagram-v2
+    state "Open, salience 0.5" as cOpen
+    state "Opportunity live for 900 s, salience 0.95" as cOpp
+    state "On the agenda" as cRaised
+    state "Resolved, with its source" as cResolved
+    state "Closed as not his to answer" as cNotHis
+    state "Dropped, the row kept" as cDropped
+    [*] --> cOpen: minted by a tool call, a WONDER line, the subconscious, a new object or a reflective faculty
+    cOpen --> cOpen: a near duplicate re-arms it
+    cOpen --> cOpp: its trigger is seen in the room
+    cOpp --> cOpen: a look or a search adds a DETAIL
+    cOpp --> cRaised: its route is to ask him
+    cOpen --> cRaised: a topic worked twice
+    cRaised --> cResolved: his answer
+    cRaised --> cNotHis: a denial or a rebuff
+    cRaised --> cOpen: no reply, value halved, its family cooled
+    cOpen --> cResolved: his words in any exchange, or RESOLVE with a checkable source
+    cOpen --> cDropped: untouched 3 h if fleeting, 30 days otherwise
+    cResolved --> [*]
+    cNotHis --> [*]
+    cDropped --> [*]
+```
+
+**What closes it.**
+
+| Closer | How it is decided | What is kept |
+|---|---|---|
+| His answer | One Tier B judgement after each exchange (`brain/src/brain/mind_loop/curiosity_answers.py`), shown his words, the reply and the robot's line before it; or his reply within 60 s of a spoken raise that named the question (`mind/src/mind/cooling.py: ASKED_WINDOW_S`) | Resolved `via` `asked` with source `turn:<id>`; every open duplicate closes; his words become a `fact.*` row in his words; a `happy` episode at 0.2 and a nudge of (0.15, 0.05) (`curiosity.py: RESOLVE_EMOTE`, `RESOLVE_MOOD`) |
+| A denial, a "what?", a rebuff | `cooling.declined` | Not an answer: no fact is stored, the row is closed as not his to answer (`curiosity.decline`, a `curiosity.not_his` row) and is never raised to him again, its family cools, and thoughts of that exchange on the subject are filed |
+| Its own research | A `RESOLVE` whose source checks out | Resolved with provenance; it feeds an interest |
+| A cut-off thought | The pass's output stopped on its token bound | The unfinished line is dropped before parsing; no question, note or finding is minted |
+| Neglect | Fleeting and untouched 3 h; any untouched 30 days; a reflective one at its shelf; a glance at a known fixture (`residents.py: EPHEMERAL_ABANDON_S`, `DURABLE_ABANDON_S`) | A `curiosity.drop` row; the question stays in the store, closed |
+
+**What stops it fixating.**
+
+- **An unanswered raise cools the topic:** its value is halved, to a floor of a quarter, and doubles back each day (`cooling.py: STEP = 0.5`, `FLOOR = 0.25`, `HALFLIFE_S`). The raise also weighs on the topic's family, 2, 4, 8, 16 then 32 by step, halving every 12 h, and a topic he took up carries the full 32 (`mind/src/mind/agenda.py: COOL_WEIGHTS`, `FAMILY_HL_S`, `TAKEN_UP_W`).
+- **A subject just spoken of costs more:** every line of the robot's on a subject adds 12.0 to anything else on it, halving every 4 h, or every 30 min once he takes it up (`mind/src/mind/subject.py: W_SUBJECT`, `SUBJECT_HL_S`, `SUBJECT_ANSWERED_HL_S`).
+- **What it inferred is marked.** Wherever a question, a finding or an inferred fact is spoken, a raise included, it carries "my own thought, not his words" (`mind/src/mind/people.py: THOUGHT_MARK`, `residents.inferred_mark`).
+
+**Interests** are what questions and goals leave behind: a charge per topic in `state.mind.interests`, raised by fixed increments of 0.1 to 0.2 for a worked topic, a sourced resolution, a finding, a subject his turns carried or music it chose (`mind/src/mind/interests.py: INCREMENTS`). A weak one halves every 4 days and a strong one, 0.5 or more, every 56 (`HALF_LIFE_D`, `CORE_AT`, `CORE_HALF_LIFE_D`); under 0.05 it is faded in place. The top three ride the Self block as one `Interests:` line.
+
+Detail: [6.2 Curiosity](docs/architecture/personality.md#s6-2), [3.4 Motives and the agenda](docs/architecture/personality.md#s3-4), [6.1 Goals](docs/architecture/personality.md#s6-1).
+
+### Research
+
+The robot looks things up by itself between conversations, takes its time over it, and files what it finds as its own.
+
+- **What starts a lookup:** a goal's own step, a curiosity whose route is `search`, or a restless choice to read. A goal's step is one thing the robot can do itself, `web`, `recall` or `watch` (`mind/src/mind/goals.py: OWN_KINDS`), chosen by the step faculty on Tier B (`STEP_TIER = "b"`, 45 s, 700 tokens).
+- **How often:** one pressure over all goals together, 2.0 left by the newest step and halving every 3,600 s, so about a step an hour however many goals there are (`goals.py: STEP_W`, `SET_STEP_HL_S`). A goal whose step found nothing rests under its own pressure while another takes the turn.
+- **The reading pass** is the inner voice on Tier A under its quiet-room budget: 16 tool iterations and 600 s. His voice at any point aborts the pass and its web read, and the step stays due.
+- **Searching** (`brain/src/brain/tools/web.py`): one route, `SEARCH_ROUTES = ("yahoo",)`, and Wikipedia by page name. Every request waits its host's gap, 6 s for yahoo and 2 s for Wikipedia plus up to 1.5 s (`HOST_GAPS`, `PACE_JITTER_S`). The gap spaces requests and refuses none, and a search his reply makes does not wait.
+- **A route that refuses** rests under 2.0 halving every 1,800 s (`ROUTE_REFUSED_W`, `ROUTE_REFUSED_HL_S`). An empty search or an unreadable page is said plainly, is not counted as an attempt, and the goal keeps its last 16 dead searches so the next step cannot repeat one (`goals.py: SEARCHED_EMPTY_KEEP`).
+
+**Where a finding is filed.**
+
+| Finding | Ledger row | Also kept |
+|---|---|---|
+| A goal step's lookup | `goals.lookup`, source `becoming`, its words in `finding` with its sources (`goals.record_lookup`) | On the goal; one agenda item kept until told, worth the goal's 6.0, or 9.0 when the goal grew from his turn (`goals.py: FINDING_HIS_VALUE`), its want halving every 7 days (`FINDING_WANT_HL_S`) |
+| A sourced `DETAIL` on a question | `curiosity.finding`, source `route` | On the curiosity row; counted as work on its topic |
+| A fact it worked out (`remember_fact` inside a pass) | A `fact.*` state row, `standing: thought`, provenance `inferred` | Under `thoughts` on a person's record, never among his facts; anything he says outranks it |
+
+- **Marked as its own.** Automatic recall never reads findings: its ledger legs leave them out and its vector leg reads `embeddings`, where no finding is (`brain/src/brain/context/findings.py`). Only the `recall_memory` tool searches them, and returns them under the heading "Things I looked up or worked out myself (my own research, not something he told me):" with the day (`findings.py: HEADING`).
+- **Recalled by** two indexes of their own: `finding_fts` (FTS5, kept current by triggers) and `finding_vectors` (bge-small, written at the finding's write or by the nightly backfill). A finding kept on a topic page is returned once, by the page.
+- **Withdrawn is never returned:** a retracted or forgotten question, goal or page takes its findings with it.
+- **Told once.** A finding raised to him is marked told (`goals.told`) and its agenda item leaves; nothing offers it again.
+- **Not built:** a warm cache that would bring findings into a reply without the tool being called.
+
+Detail: [4.2 Research](docs/architecture/personality.md#s4-2), [6.1 Goals](docs/architecture/personality.md#s6-1), [7.2 Recall and topic pages](docs/architecture/personality.md#s7-2).
+
+### How it reaches speech
+
+Nothing above can speak. Each faculty writes a want, and one decider prices every want together at a moment a person made.
+
+- **The agenda** (`mind/src/mind/agenda.py`, `state.mind.agenda`) is the one list. Its writers are gathered every 600 s (`brain/src/brain/mind_loop/loop.py: AGENDA_S`), and five things are offered at once, outside that round: a reaction, a notice, the deliberation's item, relief's bid for a conversation, a connection the subconscious made.
+- **An item is worth what its kind of want is worth** (`agenda.py: VALUE_BY_ORIGIN`): anything with a must-by 30; an intention or a notice 12; a ritual, a reaction, a question for him or the night's note 9; a connection 8; a goal 6; a worked topic 5 to 7; its own reflections and the deliberation's item 4. No faculty prices its own item.
+- **No count bounds the list.** An item leaves by ageing out, by being met, or when the record it came from is resolved, withdrawn or merged (`agenda.source_closed`).
+
+```mermaid
+flowchart TD
+    opening["An opening: a held look, a pause, an arrival, a notice"] --> offers["Every due want is priced together"]
+    agendaItems["Agenda items due at this moment"] & curios["The strongest open questions"] & attn["Attention from the subconscious"] & mullc["The mull"] --> offers
+    offers --> drive["drive = value + banked pressure - dampers, floored at 0"]
+    drive --> actp["act_p = drive x 1.25 when its person is present"]
+    offers --> floorN["floor = rung cost x availability + what it has lately said and done"]
+    actp & floorN --> cmp{"benefit = act_p x welcome, intrude = floor x (1 - welcome)"}
+    cmp -->|"benefit larger, and the most want left"| act["Performed first, at its rung"]
+    cmp -->|"refused on cost"| bank["Banks 0.02 a second, half-life 300 s"]
+    cmp -->|"lost only to his being busy"| hold["Held up to 900 s, retried at the next opening"]
+    act --> outcome{"Taken up within 10 s of speech or 4 s of a gesture"}
+    outcome -->|"yes"| fastp["Its pressures halve faster"]
+    outcome -->|"no"| cool["The topic cools and the next raise weighs double"]
+    bank --> offers
+```
+
+- **The ladder and its costs** (`brain/src/brain/social/rows.py`, `moment.py: RUNG_COST`): 0 a glance, 0.0; 1 a low show of emotion drawn from the mood, 1.0; 2 a glance with a stronger emotion and a tick, 3.0; 3 an emotion chosen by valence, 5.0; 4 one remark, 8.0; 5 a question or a topic, 14.0; 6 a mull, which says and moves nothing, 11.0.
+- **Pressure, not timers or caps.** A want refused on cost banks 0.02 a second with a 300 s half-life (`mind/src/mind/candidates.py: PRESSURE_RATE_PER_S`, `route.py: PRESSURE_HALFLIFE_S`), so it is asked again with more behind it. Each unprompted line adds 6.0 to the floor of the spoken rungs, halving every 1,800 s, or every 300 s once he takes it up (`mind/src/mind/reach_out.py: W_SAID`, `SAID_HL_S`, `SAID_ANSWERED_HL_S`). The audit's closing table lists every such term with its weight and half-life.
+- **Welcome** is the chance this person receives this rung well. It starts from a Beta(4, 4) prior, is learned per person each night and is drawn once per opening episode (`moment.py: PRIOR_ALPHA`, `PRIOR_BETA`; `mind/src/mind/receptivity.py`).
+- **Words are asked for last.** Only at rungs 4 and 5 does a model enter: one abortable Tier A job on his prompt, handed the want it speaks for (`brain/src/brain/social/l4.py`). It may answer with a sentence or two, with `STAY_SILENT`, or with `INSTEAD` and a smaller act; a line over 400 characters is refused (`REMARK_SPOKEN_MAX_CHARS = 400`).
+- **A wordless act with nothing behind it** that he does not take up makes the next one wait 450 s, doubling to 3,600 s (`brain/src/brain/social/empty_bid.py: RUN_FIRST_SPACING_S`, `RUN_SPACING_CAP_S`). An act that carries a want is never held this way.
+- **Asleep, nothing is initiated**, and from the depth at which the eyes blink heavily no bid is made at any rung (`brain/src/brain/turn/gates.py: QUIET_DEPTH = 0.3`).
+
+Detail: [3.4 Motives and the agenda](docs/architecture/personality.md#s3-4), [3.5 The moment](docs/architecture/personality.md#s3-5), [3.6 Deliberation and expression](docs/architecture/personality.md#s3-6), [6.3 Intentions](docs/architecture/personality.md#s6-3), [6.4 Rituals](docs/architecture/personality.md#s6-4), [the pressure terms](docs/architecture/personality.md#14-the-audit-what-runs-today).
+
+## The felt state
+
+Feelings are stored state with their own dynamics. They colour how the robot sounds and moves, and they scale a reason to act; they never supply one.
+
+- **Mood** (`mind/src/mind/mood.py`): valence and arousal on two layers, plus named emotion episodes.
+- **Needs** (`mind/src/mind/drives.py`): connection (`social`, full after 120 presence-weighted minutes without a real exchange), stimulation (`restless`, the Boredom subsection above) and growth (`competence`, full 1.5 days after a goal last progressed or a question was resolved). The Self block prints one `Needs:` line naming every need that is high, else the first that is moderate.
+- **Rest** (`brain/src/brain/turn/gates.py: RestScalar`): wakefulness runs down, faster at night. Drowsy it goes quiet; asleep it starts nothing.
+- **Tastes and opinions** (`mind/src/mind/taste.py`) are mined from verdicts it actually voiced, judged by Tier A (`brain/src/brain/mind_loop/taste_verdict.py`).
+
+### Mood
+
+The mood is one row, `state.mind.mood`, recomputed every 900 s (`brain/src/brain/mind_loop/loop.py: MOOD_S`) and rewritten at once by each event between ticks. The felt mood is the slow layer plus the fast layer, clamped to valence -0.5 to 1.0 and arousal 0 to 1 (`mood.felt`).
+
+| Layer | What it holds | What moves it | How it fades |
+|---|---|---|---|
+| **Baseline** | Where the slow layer settles: resting valence 0.28 (`BASE_V`); arousal on a daily curve, 0.42 plus or minus 0.27, peaking at 15:00 (`CIRC_CENTER`, `CIRC_AMP`, `CIRC_PEAK_HOUR`) | Alone for over 3,600 s, -0.08 valence (`ALONE_VALENCE`); the boredom and frustration terms; a day offset the nightly work sets from yesterday's tone, within -0.20 to 0.12 for valence (`DAY_OFFSET_V_RANGE`) | The day offset halves every 1,080 min (`HL_DAY_OFFSET_MIN`) |
+| **Slow** | `slow_valence`, `slow_arousal` | Nudges, each capped at 0.5 (`NUDGE_CAP`): an arrival (0.12, 0.18), a warm one (0.20, 0.22), a departure (0, -0.08), a track change, a question resolved (0.15, 0.05) | Toward the baseline: valence halves every 240 min, arousal every 90 (`HL_VALENCE_MIN`, `HL_AROUSAL_MIN`) |
+| **Fast** | `fast_valence`, `fast_arousal`, an offset on top | The after-exchange judgement; any episode raised, by 0.15 x its intensity along its emotion's direction (`FAST_EPISODE_GAIN`, `EPISODE_DIRECTION`); how it woke, rested (0.04, 0.03) or groggy (-0.035, -0.085) | Toward zero: valence halves every 10 min, arousal every 12 (`HL_FAST_VALENCE_MIN`, `HL_FAST_AROUSAL_MIN`) |
+| **Traces** | One signed trace per cause, keyed `<who>:<what>` | Each fast push adds its own strength | Halves every 30 min (`HL_TRACE_MIN`); gone under 0.02 |
+| **Episodes** | Up to 11 named emotions (`EMOTION_TAGS`), each with an intensity, a nuance and a source | The inner voice's `FEEL`, the subconscious's `feel` (0.2 + 0.04 x strength), an arrival, a goal step (`focused` 0.15), the judgement's named feeling, frustration | By source (`EPISODE_HL_BY_SOURCE`): an arrival 10 min, a curiosity 30, a goal 35, others 45; deleted under 0.08, dominant above 0.20 |
+
+- **Momentum.** A fast push in the same direction as its cause's trace is multiplied by 1 + the trace + 0.25 x the same-way traces of other causes (`mood.push`, `TRACE_CROSS_W`). A second slight from the same person inside the half hour lands harder than the first, and a push the other way spends the trace before it moves the mood. Nothing counts events; the trace is the only memory.
+- **The after-exchange judgement** (`brain/src/brain/mind_loop/exchange_appraisal.py`): one Tier B call at the reply's last token returns `liked`, `disliked` or `nothing`, a strength of 0 to 2, a cause of a few words and at most one emotion. It pushes the fast layer by (0.06, 0.02) or (-0.06, 0.03) x the strength (`mood.py: LIKE`, `DISLIKE`). Most exchanges land as nothing and move nothing.
+- **Repeats meet their trace** because the judgement is shown the causes already standing for that person and told to reuse their words. It is deferrable: his speech onset aborts it, and the next call covers every exchange still pending, up to 4 (`PENDING_MAX`).
+- **Stance** is derived on every write (`mood.stance`): readiness, approach, warmth and talk. Readiness is arousal above its daily curve over 0.35 (`READINESS_SCALE`); `sad` lowers warmth and talk and never readiness (`STANCE_DELTA`).
+
+```mermaid
+flowchart LR
+    subgraph slowL["Slow layer: hours"]
+        base["Baseline: resting valence 0.28, daily arousal curve, alone, bored, day offset"]
+        slow["slow_valence, slow_arousal: half-lives 240 and 90 min toward the baseline"]
+        base --> slow
+    end
+    subgraph fastL["Fast layer: minutes"]
+        fast["fast_valence, fast_arousal: half-lives 10 and 12 min toward zero"]
+        traces["One trace per cause: halves every 30 min"]
+        traces -->|"multiplies a repeat"| fast
+        fast -->|"each push adds to its trace"| traces
+    end
+    nudges["Nudges: an arrival, a departure, a track change, a question resolved"] --> slow
+    night["Nightly: yesterday's tone sets the day offset"] --> base
+    judge["Tier B judgement after each exchange: liked or disliked, strength, cause"] --> fast
+    eps["Episodes: 11 named emotions, each with its own half-life"] -->|"0.15 x intensity along its direction"| fast
+    woke["How it woke: rested or groggy"] --> fast
+    slow & fast --> felt(["Felt mood: slow plus fast, clamped"])
+    felt & eps --> derive["Derived on every write: dominant emotion, stance, the mood line"]
+    derive --> line["Prompt: one Mood line in the Self block"] & voice["Voice: each reply's emotion span starts from it"] & bodyg["Body: one low gesture when the dominant emotion changes"] & attnode["Attention: readiness scales a notice"]
+```
+
+**Where the mood goes.**
+
+| Outlet | What is sent | Code |
+|---|---|---|
+| The prompt | One line, first in the Self block: the felt mood in two words, which way it is moving, and why, for example `Mood: irritated, lively; getting irritated: Ryan cut it off`. A `Stance:` line follows only when readiness or warmth leaves its middle band | `mood.mood_line`, `feel_words`, `trend`, `cause_words`; `brain/src/brain/context/self_block.py: LINES`; the block's budget is 130 tokens (`blocks.py: SELF_BUDGET_TOKENS`) |
+| The voice | Every reply's emotion span starts from the felt mood: the dominant episode's tag and intensity, or the tag the valence leans to at its distance from rest over 0.5. Under an intensity of 0.35 the voice is the model's own, and the model's `[EMOTION:x]` tags still decide a phrase | `mood.voice_mood`, `VOICE_FULL_V`; `brain/src/brain/context/felt_mood.py` (held in memory, so a reply never reads the store); `emotion_tags.py: MOOD_INTENSITY_FLOOR = 0.35` |
+| The body | A `mood` frame on `/robot` at every connect and on every change, at most every 2 s. The body plays one low arrival of the emotion, at 0.35 of a reply's size, when the dominant tag changes, and holds nothing between changes | `brain/src/brain/body/mood_push.py: MIN_INTERVAL_S = 2.0`; `body/src/body/motion/voices.py: MoodVoice`, `AMBIENT_SCALE = 0.35` |
+| A wordless act | A rung 1 show of emotion at an opening takes its emotion from the mood | `brain/src/brain/social/moment.py: wordless_candidates` |
+
+A held posture for the mood was built and is switched off in code (`voices.py: HOLD_MOOD_POSTURE = False`).
+
+Detail: [5.1 Mood](docs/architecture/personality.md#s5-1), [5.3 Tastes and opinions](docs/architecture/personality.md#s5-3).
+
+### Affect as gain
+
+The rule is that a feeling multiplies a want that already exists. In the code today the mood reaches behaviour at these points and no others:
+
+| Where | What the mood does | Code |
+|---|---|---|
+| The subconscious's notices | A notice's strength is multiplied by 1 + 0.50 x readiness, so between 0.5 and 1.5: a flat mood halves what a notice is worth and a keyed-up one raises it by half | `mind/src/mind/attention.py: affect_gain`; `mind/src/mind/gate.py: mood_gain`, `G_MOOD = 0.50` |
+| Raising a goal | The focus goal's agenda item, and the "a good moment to share/ask" hint on the goal's Self line, exist only while valence is above its baseline, a known person is present, no "be quiet" stands, it is outside quiet hours and little has been said lately | `mind/src/mind/reach_out.py: bright`, `CONDITIONS`; `goals.py: _bright` |
+| Which emotion a wordless act shows | The tag, not whether the act happens | `moment.py: wordless_candidates` |
+| The prompt and the voice | Colour only: the reply model reads the line and may speak from it | The table above |
+
+- **At the gate itself the gain is not the mood.** `Gate._gain` (`brain/src/brain/social/moment.py`) is 0.25 when the want's person is present and 0.0 otherwise, and 0.0 at any rest depth. The design gives that term to the affect gain (readiness, the needs and taste together); those terms are computed in `mind/src/mind/gate.py` (`mood_gain`, `need_gain`, `taste_gain`) and read only by the older router in `mind/src/mind/route.py`, which the social gate replaces when `BRAIN_SOCIAL_MOMENT` is on.
+- **Needs enter as value, not gain:** the stimulation need is a term of the mull's value and of the activity picker's pressures. Connection and growth are shown in the Self block and move no gate.
+- **Rest damps directly:** the gate refuses a want of the robot's own at any rest depth above zero (`Gate._refuse`, reason `resting`), and the subconscious needs more salience the deeper the rest.
+
+Detail: [5. The felt state](docs/architecture/personality.md#5-the-felt-state-affect-as-gain), [3.5 The moment](docs/architecture/personality.md#s3-5).
+
+### The body's own vitals
+
+Soma is the robot's sense of its own body: nine vitals read every 600 s (`mind/src/mind/soma.py`, readers in `mind/src/mind/vitals.py`; `loop.py: SOMA_S`), kept in `state.mind.soma` with one ledger row per transition under source `soma`.
+
+| Vital | What is read |
+|---|---|
+| `sight`, `room-sense` | The camera delivering frames; perception's rows still arriving |
+| `mind` | The model engines the running config names, probed where they run |
+| `memory-pressure`, `disk` | The brain box's memory and storage |
+| `motion` | The body's status frame saying its motion loop is at fault |
+| `heat`, `motor-fault` | Each motor's hardware error flags as the motor service logs them: the overheating flag, and every other flag. No temperature is available |
+| `head-follow` | The body's watch for a head that does not go where it is sent |
+
+- **Felt once.** A vital degrades after 3 bad ticks and recovers after 2 good ones (`soma.py: BAD_TICKS`, `GOOD_TICKS`), except sight and the four body vitals, which degrade on the first bad reading (`IMMEDIATE_DEGRADE`). One beat is written when a fault appears and one when it clears, never one per tick.
+- **A flapping vital stays silent:** a recovery leaves 2.0 halving every 4 h against the next fault of that vital, whose want grows by one for each 4 h it has stood (`REBOUND_W`, `REBOUND_HL_S`). A gap of more than 1,500 s between ticks resets the streaks, so an outage is never reported as continuity (`TICK_GAP_MAX_S`).
+- **A beat is one sentence that is true of itself** (`BEAT_TEMPLATES`), for example "My head is not going where I send it" with the joint and a duration rounded to what was measured (`soma.coarse`).
+- **In the prompt:** while a vital is off and the row is under 1,500 s old (`SOMA_STALE_S`), the Self block carries one `Body:` line with the vital's sentence, marked as worth mentioning if it feels honest to (`self_block.py: _body`). With every vital healthy the line is absent.
+- **What it may speak of.** Each beat is admitted as a moment of the day (source `soma`), which the inner voice, preoccupation and the deliberation read. The deliberation may put it on the agenda and the one decider may let the robot speak of its own body, in its own words, as a fact and not a request for service. A beat is held while the microphone is muted or the robot rests, and delivered once.
+- **Bearing on mood.** Soma moves no mood number itself. A beat is a starting row for the subconscious (`subconscious.py: EV_SOMA`, salience 0.4), whose thought may be a `feel`; and how a rest ended is one push on the fast layer.
+- **Rest** in numbers (`gates.py`): wakefulness decays on a 60 min time constant (`REST_TAU_MIN`); from depth 0.3 no bid is made until a real wake (`QUIET_DEPTH`); a sleep need fills in 180 min awake and is spent in 30 min of rest by day (`REST_NEED_BUILD_MIN`, `REST_NEED_SPEND_MIN`), after which the robot surfaces by itself. Only a person reaching for it wakes it: his voice, the console, an arrival's greeting, a timer he set.
+
+Detail: [5.4 Soma and rest](docs/architecture/personality.md#s5-4), [2.6 The body's senses](docs/architecture/personality.md#s2-6).
+
+### Where to look
+
+Console pages are under Home, by stage; every `state` row is also readable at `GET /api/state/state/<key>` and every ledger event through `GET /api/ledger`.
+
+| Faculty | Console | Store keys and ledger events | Code |
+|---|---|---|---|
+| The inner voice | Think: Its own thinking (`/api/mind/inner_life`) | `state` `mind.inner_life`; ledger source `route`, events `mind.inner_life`, `mind.inner_life.mull`, `mind.inner_life.armed`; its turns on session `reachy-iv` | `brain/src/brain/mind_loop/inner_life.py`, `deliver.py`, `cut_lines.py` |
+| The subconscious | Think: Noticed | `mind.subconscious`, `mind.subconscious.cursor`, `mind.subconscious.attention`; ledger source `appraiser`, event `subconscious.thought`; `/health.subconscious` | `mind_loop/subconscious.py`, `mind/src/mind/attention.py`, `prompts/subconscious.md` |
+| Reflective faculties | Think: Reverie, Preoccupation, Beliefs | `mind.reflective` (each faculty's last pass), `mind.preoccupation`, `mind.replay`, `mind.belief`, `mind.predict`; ledger sources `loom`, `replay`, `preoccupation`, `belief`, `predict`; events `mind.say`, `mind.relief`; `/health.mind.reflective` | `mind_loop/reflective.py`, `mind/src/mind/residents.py` and one module per faculty |
+| Curiosity | Think: Curiosities, Questions for him (`/api/mind/curiosities`, `/api/mind/questions`) | `curiosity.*`, `mind.curiosity`, `mind.interests`; events `curiosity.opportunity`, `curiosity.rearmed`, `curiosity.answered`, `curiosity.not_his`, `curiosity.drop`, `curiosity.refused`, `topic.work` | `mind/src/mind/curiosity.py`, `pursuit.py`, `cooling.py`, `topics.py`, `interests.py`; `mind_loop/curiosity_answers.py` |
+| Research | Think: Goals; Remember: Topic pages | `mind.goals`; events `goals.lookup`, `goals.step`, `goals.told`, `curiosity.finding`; tables `finding_fts`, `finding_vectors` | `mind/src/mind/goals.py`, `brain/src/brain/tools/web.py`, `brain/src/brain/context/findings.py` |
+| Boredom and needs | Feel: Drives | `mind.drives`, `mind.need_lane`, `last_engaged_at` on `mind.mood`, `mind.activity`; events `activity.start`, `activity.stop`; `/health.mind.drives` | `mind/src/mind/drives.py`, `mind_loop/activities.py`, `mind/src/mind/relief.py` |
+| Mood | Feel: Mood, What moved it (`/api/mind/affect`) | `mind.mood` (`slow_valence`, `fast_valence`, `traces`, `episodes`, `stance`, `mood_line`); ledger source `mood`, one history row per tick, event `mood.exchange` | `mind/src/mind/mood.py`, `mind_loop/exchange_appraisal.py`, `brain/src/brain/context/felt_mood.py`, `brain/src/brain/body/mood_push.py` |
+| Vitals and rest | Feel: Rest and sleep (`/api/body/rest`); `/api/mind/affect` | `mind.soma`, `rest`; ledger source `soma` | `mind/src/mind/soma.py`, `vitals.py`, `brain/src/brain/turn/gates.py` |
+| The agenda and the decider | Think: Agenda, Speaking up (`/api/mind/agenda`, `/api/social/speaking_up`) | `mind.agenda`, `proactivity.reach_out`; ledger source `social`, events `agenda.created`, `agenda.raised`, `agenda.cooled`, `agenda.taken_up`, `social.act`, `social.outcome` | `mind/src/mind/agenda.py`, `gate.py`, `candidates.py`; `brain/src/brain/social/moment.py`, `perform.py`, `l4.py` |
+
+Detail: [14. The audit: what runs today](docs/architecture/personality.md#14-the-audit-what-runs-today) (one row per system, with its status), [11. The console](docs/architecture/personality.md#11-watching-the-mind-work-the-console), [5.4 Soma and rest](docs/architecture/personality.md#s5-4).
 
 ## The night
 
