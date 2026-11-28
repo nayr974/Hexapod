@@ -372,6 +372,11 @@ class Run:
     #: BRIEF 672: what became of the session's speculation at this run's first
     #: request -- the `commit_to_submit` row's `speculation` block, or None.
     speculation_outcome: Any = None
+    #: BRIEF 683: this run's first build as named blocks
+    #: (`speculation.blocks_of`), in memory only, and the speculation whose
+    #: recall result it took (`RunEngine._reuse_pause_recall`), or None.
+    prompt_blocks: Any = ()
+    recall_reused: str | None = None
     #: Counters for the per-turn `tool_loop` ledger row. `tool_iterations` is
     #: how many times tools were executed and the turn re-opened (cap eight),
     #: `tool_calls_made` the number of individual calls across them,

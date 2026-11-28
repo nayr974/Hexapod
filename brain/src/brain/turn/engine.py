@@ -5345,7 +5345,7 @@ class RunEngine:
         #: BRIEF 672: request 1 claims (or aborts) the speculation BEFORE its
         #: rows, so `commit_to_submit` says which happened.
         self._claim_speculation(run, request)
-        self._record_request(run, request, run.requests_sent)
+        self._record_request(run, self._recorded_request(run, request), run.requests_sent)
         if run.requests_sent == 1:
             self._record_submit(run)
         return request
@@ -5391,7 +5391,7 @@ class RunEngine:
         run.requests_sent += 1
         request = self._request_shape(run, self._messages_for(run, ahead=ahead))
         self._claim_speculation(run, request)
-        self._record_request(run, request, run.requests_sent)
+        self._record_request(run, self._recorded_request(run, request), run.requests_sent)
         if run.requests_sent == 1:
             self._record_submit(run)
         return request
@@ -5730,6 +5730,10 @@ class RunEngine:
                 #: BRIEF 667: the first request's build, marked, not bounded.
                 run.build_ms = int((time.perf_counter() - build_t0) * 1000)
             messages = list(built.messages)
+            #: BRIEF 683: the build as named blocks, so an abort for a
+            #: different prompt can name the first block that differed.
+            with contextlib.suppress(Exception):
+                run.prompt_blocks = _spec.blocks_of(messages, getattr(built, "slots", ()))
             self._note_room_block(run, built)
             #: BRIEF 463 (5): the line this prompt carried. Every build of the
             #: run sets it, so a later request records what IT carried.
@@ -5748,6 +5752,8 @@ class RunEngine:
             messages = list(
                 apply_system_context([{"role": "user", "content": user_text}], directive)
             )
+            with contextlib.suppress(Exception):
+                run.prompt_blocks = _spec.blocks_of(messages)
         return messages
 
     def _note_room_block(self, run: Run, built: Any) -> None:
@@ -6841,6 +6847,12 @@ class RunEngine:
         """
         if self.recall is None or not run.turn.text:
             return
+        #: BRIEF 683 (2): recall is read once. The pause read it for these
+        #: words on this session, whole, inside its deadline; the commit takes
+        #: that result rather than a second read whose jitter (a hit past the
+        #: deadline, a row that landed) would make the two prompts differ.
+        if self._reuse_pause_recall(run):
+            return
         #: BRIEF 667: THE DEADLINE IS THE TURN'S WAIT. Before 667 this line
         #: awaited the hook to its end, and the hook's 0.4 s was a budget its
         #: legs checked BETWEEN reads on a worker thread: one read in flight
@@ -6990,17 +7002,24 @@ class RunEngine:
         if spec.live:
             self._end_speculation(spec, _spec.CAUSE_EXPIRED)
 
-    def _end_speculation(self, spec: _spec.Speculation, cause: str) -> None:
+    def _end_speculation(self, spec: _spec.Speculation, cause: str, *,
+                         differs: str | None = None, block: str | None = None) -> None:
         if not spec.live:
             return
         spec.ended = cause
         spec.stop()
         if self._speculations.get(spec.session_id) is spec:
             del self._speculations[spec.session_id]
-        self.speculation_stats.note_abort(cause)
+        self.speculation_stats.note_abort(cause, differs=differs, block=block)
         self.speculation_stats.last = {"session_id": spec.session_id,
-                                       "outcome": "aborted", "cause": cause}
-        log.info("speculate: aborted on %s (%s)", spec.session_id, cause)
+                                       "outcome": "aborted", "cause": cause,
+                                       **({"differs": differs, "block": block}
+                                          if cause == _spec.CAUSE_PROMPT else {})}
+        if cause == _spec.CAUSE_PROMPT:
+            log.info("speculate: aborted on %s (%s: %s differs, first block %s)",
+                     spec.session_id, cause, differs, block)
+        else:
+            log.info("speculate: aborted on %s (%s)", spec.session_id, cause)
 
     async def _run_speculation(self, spec: _spec.Speculation) -> None:
         """Assemble request 1 exactly as his committed run will, send it, and
@@ -7018,7 +7037,7 @@ class RunEngine:
             #: commit, never here: the speculation carries neither, and a run
             #: whose first request does is not adopted.
             shadow.late_tail = ""
-            shadow.recall_block = await self._speculative_recall(turn)
+            shadow.recall_block = await self._speculative_recall(turn, spec)
             if not spec.live:
                 return
             shadow.tool_specs = self._tool_specs(shadow)
@@ -7034,7 +7053,11 @@ class RunEngine:
                 return
             request.tags = {"consumer": _spec.CONSUMER, "run_id": spec.spec_id,
                             "session": sid, "burst": "1"}
+            #: BRIEF 683 (3): its gateway row says it is speculative until a
+            #: run adopts it (the adoption puts the run's own in its place).
+            request.ledger_extra = _spec.ledger_mark(spec)
             spec.shadow = shadow
+            spec.blocks = getattr(shadow, "prompt_blocks", ()) or ()
             spec.key = self._speculation_key(shadow, user_text, directive)
             spec.base = base
             spec.request = request
@@ -7062,7 +7085,8 @@ class RunEngine:
             return self._burst_shape(shadow, base, "", take)
         return self._request_shape(shadow, base)
 
-    async def _speculative_recall(self, turn: Turn) -> str:
+    async def _speculative_recall(self, turn: Turn,
+                                  spec: _spec.Speculation | None = None) -> str:
         """Recall's block for his words at the pause: the same hook, the same
         session scope, the same deadline as `_prepare_recall`. Safe to start
         here because it only reads, and checked rather than trusted: his run
@@ -7078,7 +7102,13 @@ class RunEngine:
             deadline = self.recall_deadline_s
             result = await (call if deadline is None else
                             asyncio.wait_for(asyncio.shield(call), max(0.0, float(deadline))))
-            return getattr(result, "block", "") or ""
+            block = getattr(result, "block", "") or ""
+            if spec is not None:
+                #: BRIEF 683 (2): whole, inside its deadline: the commit may
+                #: take it (`_reuse_pause_recall`). A cut one is read again.
+                spec.recall, spec.recall_block = result, block
+                spec.recall_whole = not bool(getattr(result, "truncated", False))
+            return block
         except asyncio.CancelledError:
             call.cancel()
             raise
@@ -7091,9 +7121,24 @@ class RunEngine:
         read without writing: the face binder's look and the standing binding,
         and nothing bound, nothing broadcast. A wrong guess is not adopted."""
         speaker = (turn.speaker or "").strip()
-        if not speaker:
-            return None
         binder = self.face_binder
+        if not speaker:
+            #: BRIEF 683: THE PAUSE CARRIES NO TAG. The diarizer's tags ride the
+            #: engine's final only, so live every pause turn came untagged and
+            #: predicted no label where the commit's was `Ryan`: 11 of 13
+            #: `prompt_differs`. One named face in view binds his turn whatever
+            #: its tag (the face decides when one face is in view), so that name
+            #: is the commit's label; anything less is not known yet.
+            if binder is None or turn.via != _binder.VIA_VOICE:
+                return None
+            try:
+                decision = binder.look(None)
+                if decision.outcome != _binder.CROWD and decision.bound and decision.name:
+                    return str(decision.name)
+            except Exception:  # noqa: BLE001 - a guess that fails is no label
+                log.debug("speculate: the untagged label could not be predicted",
+                          exc_info=True)
+            return None
         if (binder is not None and turn.via == _binder.VIA_VOICE
                 and _binder.binding_key(speaker, turn.speaker_epoch, seq) is not None):
             try:
@@ -7140,7 +7185,10 @@ class RunEngine:
                 or run.turn.trigger not in speech_onset.VOICE_TRIGGERS
                 or spec.text != (run.turn.text or "")):
             return None
-        if spec.key != self._speculation_key(run, user_text, directive):
+        key = self._speculation_key(run, user_text, directive)
+        if spec.key != key:
+            #: BRIEF 683: named, for the abort's row and `/health`.
+            spec.differs = _spec.key_difference(spec.key, key)
             return None
         shadow = spec.shadow
         for name in ("build_ms", "noticed", "bid_cause", "invited", "room_chars",
@@ -7167,14 +7215,24 @@ class RunEngine:
             #: A request that already failed is never adopted: the run opens
             #: its own rather than inherit the error (and 534's retry).
             cause = _spec.CAUSE_ERROR
-        elif spec.base_taken_by != run.run_id or (
-                _spec.wire_body(request) != _spec.wire_body(spec.request)):
+        elif spec.base_taken_by != run.run_id:
             cause = _spec.CAUSE_PROMPT
+            differs = spec.differs or "base_not_taken"
         else:
-            cause = None
+            #: The base is the pause's own, so the messages are; what is left
+            #: to differ is a field of the request the decode mode sets.
+            differs = _spec.wire_difference(request, spec.request)
+            cause = _spec.CAUSE_PROMPT if differs is not None else None
         if cause is not None:
-            self._end_speculation(spec, cause)
-            run.speculation_outcome = {"outcome": "aborted", "cause": cause}
+            detail: dict[str, Any] = {}
+            if cause == _spec.CAUSE_PROMPT:
+                #: BRIEF 683: the first input, and the first assembled block,
+                #: that the commit and the pause did not share, by name.
+                detail = {"differs": differs,
+                          "block": _spec.block_difference(
+                              spec.blocks, getattr(run, "prompt_blocks", ()) or ())}
+            self._end_speculation(spec, cause, **detail)
+            run.speculation_outcome = {"outcome": "aborted", "cause": cause, **detail}
             return
         spec.adopted_by = run.run_id
         spec.adopted_at = self.clock.now()
@@ -7194,11 +7252,45 @@ class RunEngine:
         run.speculation_outcome = {
             "outcome": "adopted", "lead_ms": spec.lead_ms(), "saved_ms": saved,
             "first_delta_before_submit": spec.first_delta_at is not None,
+            #: BRIEF 683: the turn's prompt IS the pause's (`_recorded_request`)
+            #: and its recall the pause's read when it was reused.
+            "prompt": spec.spec_id,
+            "recall_reused": getattr(run, "recall_reused", None) == spec.spec_id,
         }
         self.speculation_stats.last = {"session_id": run.session_id,
                                        "run_id": run.run_id, **run.speculation_outcome}
         log.info("speculate: adopted by %s on %s (lead %s ms, saved %s ms)",
                  run.run_id, run.session_id, spec.lead_ms(), saved)
+
+    def _recorded_request(self, run: Run, request: TurnRequest) -> TurnRequest:
+        """BRIEF 683 (1): the request recorded as the turn's: the pause's own
+        when this run adopted it (the prompt it sent, its volatile lines as
+        the pause had them), else the run's."""
+        adopted = getattr(run, "speculation", None)
+        if adopted is not None and adopted.claimed is request and adopted.request is not None:
+            return adopted.request
+        return request
+
+    def _reuse_pause_recall(self, run: Run) -> bool:
+        """BRIEF 683 (2): take the session's speculation's recall for this run
+        when its inputs are this run's -- the same words on the same session
+        (recall's whole query; the exclusion of his own row is moot at the
+        pause, when it is not written) -- and it was read whole, inside its
+        deadline. True when taken; the read is then not made again."""
+        spec = (getattr(self, "_speculations", None) or {}).get(run.session_id)
+        if (spec is None or not spec.live or not spec.recall_whole or spec.recall is None
+                or run.turn.trigger not in speech_onset.VOICE_TRIGGERS
+                or spec.text != (run.turn.text or "")):
+            return False
+        now = self.clock.now()
+        run.recall = spec.recall
+        run.recall_block = spec.recall_block
+        run.recall_reused = spec.spec_id
+        run.recall_marks = {"start_ms": _ms_from(run.started_at, now),
+                            "deadline_ms": None,
+                            "return_ms": _ms_from(run.started_at, now),
+                            "reused": spec.spec_id}
+        return True
 
     def _record_submit(self, run: Run) -> None:
         """BRIEF 667 (4): commit to submit, its own leg: one row per run, at
