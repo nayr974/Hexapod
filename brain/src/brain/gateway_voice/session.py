@@ -911,6 +911,12 @@ class VoiceSession:
         #: no turn can inherit the previous turn's tags.
         self._turn_words: tuple[SpeakerWord, ...] = ()
         self._turn_epoch: str | None = None
+        #: BRIEF 683: the last final's diarizer tag and epoch on this socket,
+        #: the pause's GUESS at its own (the tags ride the engine's final
+        #: only, so a pause has none). A guess, never a binding: the
+        #: speculation predicts a label from it and the commit's own label is
+        #: compared, so a wrong guess is an abort and nothing else.
+        self._spec_speaker_hint: tuple[str, str] | None = None
         #: The reduction for the turn being finished, kept from `_emit_final`
         #: to the `turn_marks` row so a split is on the record as a split.
         self._turn_speakers: TurnSpeaker | None = None
@@ -3868,6 +3874,11 @@ class VoiceSession:
             if gen != self._spec_gen or self.closed or not has_speech(text):
                 return
             fields = frame_fields(reduce_words(tuple(self._turn_words)), self._turn_epoch)
+            if not fields and self._spec_speaker_hint is not None:
+                #: BRIEF 683: no tags yet (they come with the final): the
+                #: socket's last ones, as the guess the commit checks.
+                fields = {"speaker": self._spec_speaker_hint[0],
+                          "speaker_epoch": self._spec_speaker_hint[1]}
             turn = Turn(text=text, session_id=self.session_id,
                         speaker=fields.get("speaker"),
                         speaker_epoch=fields.get("speaker_epoch"),
@@ -4107,6 +4118,8 @@ class VoiceSession:
         epoch, self._turn_epoch = self._turn_epoch, None
         speakers = reduce_words(words)
         fields = frame_fields(speakers, epoch)
+        if fields.get("speaker") and fields.get("speaker_epoch"):
+            self._spec_speaker_hint = (fields["speaker"], fields["speaker_epoch"])
         self._turn_speakers = speakers if speakers.tagged else None
         if speakers.tagged and not fields:
             # Tagged but unreportable: the words carried no timings, and

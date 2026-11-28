@@ -195,3 +195,50 @@ def write_row(sink: LedgerSink, row: LedgerRow) -> None:
         log.exception(
             "model gateway: ledger write failed for a %s call on tier %s", row.method, row.tier
         )
+
+
+#: BRIEF 683 (3): the mark a speculative request's row carries until a run
+#: adopts it (`turn.speculation.ledger_mark`); an adopted one is his turn's.
+SPECULATIVE = "speculative"
+
+
+def _row_body(row: Any) -> Mapping[str, Any]:
+    """A `model_gateway` row's body: a store row (`json`, double-encoded on
+    the box), its body, or a `LedgerRow`'s dict."""
+    body: Any = row.get("json", row) if isinstance(row, Mapping) else row
+    for _ in range(2):
+        if isinstance(body, str):
+            try:
+                body = json.loads(body)
+            except ValueError:
+                return {}
+    return body if isinstance(body, Mapping) else {}
+
+
+def his_turn_calls(rows: Any) -> list[Mapping[str, Any]]:
+    """BRIEF 683 (3): the `model_gateway` rows that are HIS TURNS' calls: a
+    `stream_turn` whose consumer is `turn` and that is not speculative. Every
+    cost and latency read of his turns goes through this, so a speculation
+    nobody adopted (a `CancelledError` row with no first token) is never
+    counted as his turn's cost or as a first-token time of his."""
+    out: list[Mapping[str, Any]] = []
+    for row in rows or ():
+        body = _row_body(row)
+        tags = body.get("tags") if isinstance(body.get("tags"), Mapping) else {}
+        if (body.get("method") == "stream_turn" and tags.get("consumer") == "turn"
+                and not body.get(SPECULATIVE)):
+            out.append(body)
+    return out
+
+
+def his_turn_cost_latency(rows: Any) -> dict[str, Any]:
+    """BRIEF 683 (3): his turns' calls, their tokens and first-token times."""
+    calls = his_turn_calls(rows)
+    ttft = sorted(float(c["ttft_ms"]) for c in calls if c.get("ttft_ms") is not None)
+    return {
+        "calls": len(calls),
+        "prompt_tokens": sum(int(c.get("prompt_tokens") or 0) for c in calls),
+        "completion_tokens": sum(int(c.get("completion_tokens") or 0) for c in calls),
+        "ttft_ms": ttft,
+        "ttft_ms_p50": ttft[len(ttft) // 2] if ttft else None,
+    }

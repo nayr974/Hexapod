@@ -4504,6 +4504,32 @@ function specBody(rows) {
            el("ul", { class: "jnl" }, items.slice(0, 10)))
       : el("p", { class: "dim" }, "no run in this window had a speculative start"));
 }
+//: BRIEF 683 (4): the early start off `/api/health` (`brain.turn.
+//: speculation`): started, adopted and aborted by cause, what differed by
+//: name, and the adoption share over the last twenty turns -- a FAULT under
+//: one half (`speculation.py:SpeculationStats.share`).
+function earlyStartBody(h) {
+  const s = ((((h || {}).brain || {}).turn) || {}).speculation;
+  if (!s) return el("p", { class: "dim" }, "no reading of the early start");
+  const causes = Object.entries(s.aborted || {}).filter(([, n]) => n > 0);
+  const differs = Object.entries(s.differs || {}).filter(([, n]) => n > 0);
+  const share = s.adopted_share_recent;
+  return el("div", null,
+    s.fault ? el("p", { class: "bad" }, "fault: " + s.fault) : null,
+    el("div", { class: "tiles" }, tile("started", num(s.started)), tile("adopted", num(s.adopted)),
+      tile("aborted", causes.reduce((a, [, n]) => a + n, 0)),
+      tile("adopted, last " + num(s.recent_turns) + " turns",
+        share === null || share === undefined ? "-" : Math.round(share * 100) + "%",
+        s.fault ? "bad" : "")),
+    causes.length
+      ? el("ul", { class: "jnl" }, causes.map(([c, n]) =>
+          el("li", null, n + " aborted: " + (SPEC_CAUSES[c] || word(c) || "no cause given"))))
+      : el("p", { class: "dim" }, "none aborted"),
+    differs.length
+      ? el("p", { class: "note dim2" }, "what the request differed in: "
+          + differs.map(([k, n]) => (word(k) || "?") + " " + n).join(", "))
+      : null);
+}
 function whereBody(r) {
   //: `runs` holds one row per state TRANSITION, so a run's duration is on its
   //: terminal row and the intermediate ones carry none. The ribbon is over the
@@ -4537,7 +4563,9 @@ const SPEED = [
   ["Total run time", seriesPanel("run.total_ms")],
   ["Where the time went", {
     route: "/api/runs", body: whereBody,
-    load: () => api("/api/runs" + qs({ limit: 60, session: "conversation" })) }]
+    load: () => api("/api/runs" + qs({ limit: 60, session: "conversation" })) }],
+  //: BRIEF 683 (4): the early start's counters and its share fault.
+  ["The early start", { route: "/api/health", body: earlyStartBody, load: healthOnce }]
 ];
 const speedPage = root => chartCards(root, "Act", SPEED);
 

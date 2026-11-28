@@ -45,6 +45,29 @@ going on (`more_speech`), a changed final (`changed_final`), a refused turn
 the pump task and does not wait for it. It is sent at the turn's own wire
 priority because, once adopted, it IS his request and a running request
 cannot be re-prioritised.
+
+BRIEF 683: THE EARLY START IS ACTUALLY USED. Live, 672 adopted 0 of 23 (13
+`prompt_differs`, 9 `changed_final`, 1 `more_speech`). The bodies were not
+kept, so the block is named from now on: an abort for a different prompt
+carries `differs` (the first assembly input, by `KEY_FIELDS` name, or the
+wire field) and `block` (the first assembled block, by slot name, that the
+pause's build and the commit's build do not share once the `VOLATILE` lines
+are set aside). What the store did keep says why: every one of the 13 had the
+same `system_sha` on both sides, and the pause's turn carries no diarizer tag
+(the tags ride only the engine's final), so the pause predicted no speaker
+label where the commit's was `Ryan` (12) or `speaker_1` (1): the `user` line.
+Two also had a kept result riding the commit's late tail.
+
+So: the pause predicts the label the commit will give (the face in view, else
+the socket's last tag, both checked); the commit reuses the pause's recall
+result when its inputs are unchanged (`recall_reusable`), so a second read's
+jitter is not a difference; and the adopted request -- the pause's own
+assembled prompt, its volatile lines as the pause had them -- is the one
+recorded as the turn's. A request never adopted is marked on its gateway row
+(`ledger_mark`) and left out of his turns' cost and latency
+(`gateway.ledger.his_turn_calls`). `/health` and the Speed card carry started,
+adopted, aborted by cause and the share over the last twenty turns, which is a
+fault under one half (`SpeculationStats.health`).
 """
 
 from __future__ import annotations
@@ -53,8 +76,11 @@ import asyncio
 import collections
 import contextlib
 import logging
+import re
 import secrets
 from typing import Any
+
+from ..gateway.ledger import SPECULATIVE
 
 log = logging.getLogger(__name__)
 
@@ -72,11 +98,21 @@ __all__ = [
     "CAUSE_UNSUPPORTED",
     "CAUSE_YIELDED",
     "CONSUMER",
+    "FAULT_SHARE",
+    "KEY_FIELDS",
     "TTL_S",
+    "VOLATILE",
     "Replay",
     "Speculation",
     "SpeculationStats",
+    "block_difference",
+    "blocks_of",
+    "key_difference",
+    "ledger_mark",
+    "steady",
+    "volatile_difference",
     "wire_body",
+    "wire_difference",
 ]
 
 #: The final the commit produced is not the text the pause produced.
@@ -114,6 +150,13 @@ TTL_S = 5.0
 #: The gateway ledger row's `consumer` until a run adopts the request.
 CONSUMER = "speculative"
 
+#: BRIEF 683 (4): an adoption share under this, over a full window of turns,
+#: is a fault on `/health` and the Speed card.
+FAULT_SHARE = 0.5
+#: Aborts that are not a turn of their own: his voice went on, or a newer
+#: pause replaced it, and the same turn speculates again.
+NOT_A_TURN = frozenset({CAUSE_MORE_SPEECH, CAUSE_SUPERSEDED})
+
 #: The request fields that go on the wire, in the order `gateway._body` reads
 #: them. Priority, deadline, tags and the ledger hook are the caller's
 #: bookkeeping and are not compared.
@@ -125,6 +168,109 @@ _WIRE_FIELDS = ("tier", "messages", "tools", "max_tokens", "stop", "temperature"
 def wire_body(request: Any) -> tuple[Any, ...]:
     """What a request puts on the wire, for the byte-identical comparison."""
     return tuple(getattr(request, name, None) for name in _WIRE_FIELDS)
+
+
+def wire_difference(request: Any, pause: Any) -> str | None:
+    """BRIEF 683: the first wire field the two requests do not share, or None."""
+    for name in _WIRE_FIELDS:
+        if getattr(request, name, None) != getattr(pause, name, None):
+            return name
+    return None
+
+
+#: BRIEF 683: what would change the reply, in the order of
+#: `RunEngine._speculation_key`'s tuple. Equal on all of them and the commit
+#: adopts what the pause sent.
+KEY_FIELDS = ("final_words", "directive", "late_tail", "invited_reads", "recall",
+              "speaker_label", "trigger", "read_only")
+
+
+def key_difference(pause: tuple[Any, ...] | None, commit: tuple[Any, ...]) -> str | None:
+    """The first assembly input, by name, that the pause and the commit do not
+    share; None when they share every one."""
+    if pause is None:
+        return "unassembled"
+    for name, a, b in zip(KEY_FIELDS, pause, commit, strict=False):
+        if a != b:
+            return name
+    return None if len(pause) == len(commit) else "key_shape"
+
+
+#: BRIEF 683: THE VOLATILE LINES. What differs between the pause's build and
+#: the commit's only because half a second passed -- an age in seconds, the
+#: clock -- and so is taken as the pause had it, never a reason to abort.
+#: (name, what it is, the pattern it is set aside by.)
+VOLATILE: tuple[tuple[str, str, str], ...] = (
+    ("now", "the `## Now` clock line (to the minute) and the day it names",
+     r"^## Now\n.*$"),
+    ("seen_ago", "`Seen N s ago.` / `seen N s ago`: the room block's and each "
+     "entity's age", r"\b[Ss]een \d+ (?:s|min|h|days) ago"),
+    ("observation_ago", "`(vlm, N s ago)`, `(sev, N s ago)`, `(strong|faint, "
+     "N s ago)`, `last observation N s ago`, `stale (N s ago`: a line's age",
+     r"\b\d+ (?:s|min|h|days) ago\b"),
+    ("minutes_ago", "`N minutes ago` / `less than a minute ago`: the thought's "
+     "age", r"\b(?:\d+ minutes?|less than a minute) ago\b"),
+)
+_VOLATILE_RES = tuple((name, re.compile(pattern, re.M)) for name, _what, pattern in VOLATILE)
+
+
+def steady(text: str) -> str:
+    """`text` with every volatile line set aside (replaced by its name)."""
+    out = text or ""
+    for name, pattern in _VOLATILE_RES:
+        out = pattern.sub(f"<{name}>", out)
+    return out
+
+
+def blocks_of(messages: Any, slots: Any = ()) -> tuple[tuple[str, str], ...]:
+    """BRIEF 683: a build, as named blocks in assembly order: the tail's slots
+    by their own names (`now`, `room`, `self`, `recall`, `user`,
+    `late_context`, ...), then the system message and the history between.
+    Lengths and text in memory only, never stored: the row carries a name."""
+    out: list[tuple[str, str]] = []
+    for block in slots or ():
+        name = getattr(block, "name", None)
+        if name:
+            out.append((str(name), str(getattr(block, "text", "") or "")))
+    msgs = list(messages or ())
+    if msgs:
+        out.append(("system", str(msgs[0].get("content") or "")))
+        out.append(("history", repr([(m.get("role"), m.get("content")) for m in msgs[1:-1]])))
+        if not slots:
+            out.append(("user", str(msgs[-1].get("content") or "")))
+    return tuple(out)
+
+
+def block_difference(pause: Any, commit: Any) -> str | None:
+    """The first block, by name, the two builds do not share once the volatile
+    lines are set aside; None when only volatile lines differ."""
+    a, b = dict(pause or ()), dict(commit or ())
+    names = [n for n, _t in (pause or ())] + [n for n, _t in (commit or ()) if n not in a]
+    for name in names:
+        if name not in a or name not in b or steady(a[name]) != steady(b[name]):
+            return name
+    return None
+
+
+def volatile_difference(pause: Any, commit: Any) -> list[str]:
+    """The blocks whose text differs only in volatile lines."""
+    a, b = dict(pause or ()), dict(commit or ())
+    return [n for n in a if n in b and a[n] != b[n] and steady(a[n]) == steady(b[n])]
+
+
+def ledger_mark(spec: Speculation) -> Any:
+    """BRIEF 683 (3): the speculative request's `ledger_extra`, resolved at
+    the gateway's row time: the row is marked `speculative` with what became
+    of it. An adoption replaces it with the run's own (`_claim_speculation`),
+    so only a request never adopted carries the mark."""
+
+    def mark(_row: Any) -> dict[str, Any]:
+        return {SPECULATIVE: True,
+                "speculation": {"spec_id": spec.spec_id,
+                                "outcome": "aborted" if spec.ended else "unclaimed",
+                                "cause": spec.ended}}
+
+    return mark
 
 
 class Speculation:
@@ -142,6 +288,15 @@ class Speculation:
         self.key: tuple[Any, ...] | None = None
         self.base: list[dict[str, Any]] | None = None
         self.request: Any = None
+        #: BRIEF 683: the pause's build as named blocks (`blocks_of`), and its
+        #: recall read whole (the result, and whether it finished inside its
+        #: deadline, which is what makes it reusable by the commit).
+        self.blocks: tuple[tuple[str, str], ...] = ()
+        self.recall: Any = None
+        self.recall_block: str = ""
+        self.recall_whole = False
+        #: Why the commit did not take the pause's base (a `KEY_FIELDS` name).
+        self.differs: str | None = None
         self.sent_at: float | None = None
         self.first_delta_at: float | None = None
         self.items: list[Any] = []
@@ -269,16 +424,32 @@ class SpeculationStats:
         self.started = 0
         self.adopted = 0
         self.aborted: dict[str, int] = dict.fromkeys(CAUSES, 0)
+        #: BRIEF 683: what the commit and the pause did not share, by name,
+        #: on every `prompt_differs` (`differs`) and the block it showed in.
+        self.differs: dict[str, int] = {}
+        self.blocks: dict[str, int] = {}
+        #: BRIEF 683 (4): the last `RECENT` turns a speculation was for, True
+        #: when adopted. A `more_speech` or `superseded` abort is not a turn:
+        #: the same turn's next pause speculates again.
+        self.turns: collections.deque[bool] = collections.deque(maxlen=self.RECENT)
         self.saved_ms_total = 0
         self.saved_ms_recent: collections.deque[int] = collections.deque(
             maxlen=self.RECENT)
         self.last: dict[str, Any] | None = None
 
-    def note_abort(self, cause: str) -> None:
+    def note_abort(self, cause: str, *, differs: str | None = None,
+                   block: str | None = None) -> None:
         self.aborted[cause] = self.aborted.get(cause, 0) + 1
+        if differs:
+            self.differs[differs] = self.differs.get(differs, 0) + 1
+        if block:
+            self.blocks[block] = self.blocks.get(block, 0) + 1
+        if cause not in NOT_A_TURN:
+            self.turns.append(False)
 
     def note_adopted(self, saved_ms: int | None) -> None:
         self.adopted += 1
+        self.turns.append(True)
         if saved_ms is not None:
             self.saved_ms_total += saved_ms
             self.saved_ms_recent.append(saved_ms)
@@ -291,5 +462,21 @@ class SpeculationStats:
             "aborted": dict(self.aborted),
             "saved_ms_total": self.saved_ms_total,
             "saved_ms_p50_recent": recent[len(recent) // 2] if recent else None,
+            "differs": dict(self.differs),
+            "blocks": dict(self.blocks),
+            **self.share(),
             "last": dict(self.last) if self.last else None,
         }
+
+    def share(self) -> dict[str, Any]:
+        """BRIEF 683 (4): the adoption share over the last `RECENT` turns, and
+        the fault when a full window of them adopted under `FAULT_SHARE`."""
+        n = len(self.turns)
+        adopted = sum(self.turns)
+        share = round(adopted / n, 3) if n else None
+        fault = None
+        if n >= self.RECENT and adopted < FAULT_SHARE * n:
+            fault = (f"the early start was adopted on {adopted} of the last {n} "
+                     f"turns, under one half")
+        return {"recent_turns": n, "recent_adopted": adopted,
+                "adopted_share_recent": share, "fault": fault}
