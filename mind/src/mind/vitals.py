@@ -558,8 +558,91 @@ def read_disk(path: str = DEFAULT_DISK_PATH) -> Reading:
         return Reading("unknown", "statvfs failed")
     free_gb = stat.f_bavail * stat.f_frsize / 1e9
     if free_gb < DISK_MIN_GB:
-        return Reading("bad", f"the disk is nearly full ({free_gb:.0f} GB left)", round(free_gb, 1))
+        #: BRIEF 661b: the reason IS the line's subject (`soma.BEAT_TEMPLATES`'s
+        #: disk entry is `{reason} — {dur} now.`), so the voice box's can name
+        #: its box; this one is the brain's own, the store's disk.
+        return Reading("bad", f"I'm nearly out of room to keep things ({free_gb:.0f} GB left)",
+                       round(free_gb, 1))
     return Reading("ok", f"{free_gb:.0f} GB free", round(free_gb, 1))
+
+
+#: BRIEF 661b: THE SPEECH BOX'S ROOT, read off its TTS unit's `/health`
+#: (`deploy/tts-qwen3-vc/run_server.py`, the one served code on gx10-2 that is
+#: the project's own). `BRAIN_BOX` is where this process and its store run.
+BRAIN_BOX = "gx10-1"
+VOICE_BOX = "gx10-2"
+VOICE_DISK_FREE = "disk_root_free_bytes"
+VOICE_DISK_TOTAL = "disk_root_total_bytes"
+#: THE SAME KIND OF FLOOR AS `DISK_MIN_GB`, AND THE SAME NUMBER: a model must
+#: still be re-pullable. gx10-2's own lock (`deploy/gx10-2/models.lock`) pins the
+#: same largest single file, Tier A's `model.safetensors` at 22,568,192,096 B
+#: (21.0 GiB), so its floor is the brain's 25 GB.
+VOICE_DISK_MIN_GB = DISK_MIN_GB
+
+
+def _byte_count(value: Any) -> int | None:
+    """A whole, non-negative byte count, or None. A bool is not a count."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value
+
+
+def read_voice_disk(health: Any) -> Reading:
+    """BRIEF 661b: THE BRAIN'S BOUNDARY for the speech box's disk figures.
+
+    `health` is the TTS unit's `/health` body, or None when it did not answer
+    (a timeout, a refusal: the voice being unreachable is the `mind` vital's,
+    656, so here it is only `unknown`). An answer without both fields is
+    `unknown`; a field that is not a whole non-negative byte count, a total of
+    zero or more free than total is REFUSED, never trusted, and is `unknown`.
+    """
+    if health is None:
+        return Reading("unknown", f"the box that carries my voice ({VOICE_BOX}) did not answer")
+    if not isinstance(health, dict):
+        return Reading("unknown", f"refused: {VOICE_BOX}'s health is not an object")
+    if VOICE_DISK_FREE not in health or VOICE_DISK_TOTAL not in health:
+        return Reading("unknown", f"{VOICE_BOX} reports no disk figure")
+    free = _byte_count(health.get(VOICE_DISK_FREE))
+    total = _byte_count(health.get(VOICE_DISK_TOTAL))
+    if free is None or total is None or total == 0 or free > total:
+        log.warning("soma: %s's disk figures refused as malformed: free=%r total=%r",
+                    VOICE_BOX, health.get(VOICE_DISK_FREE), health.get(VOICE_DISK_TOTAL))
+        return Reading("unknown", f"refused: {VOICE_BOX}'s disk figures are malformed")
+    free_gb, total_gb = free / 1e9, total / 1e9
+    value = {"box": VOICE_BOX, "free_gb": round(free_gb, 1), "total_gb": round(total_gb, 1)}
+    if free_gb < VOICE_DISK_MIN_GB:
+        return Reading("bad", f"The box that carries my voice ({VOICE_BOX}) is nearly full "
+                              f"({free_gb:.0f} GB left)", value)
+    return Reading("ok", f"{free_gb:.0f} GB free on {VOICE_BOX}", value)
+
+
+def combine_disks(here: Reading, voice: Reading) -> Reading:
+    """BRIEF 661b: one disk vital over both roots, the brain's and the voice's.
+
+    Bad if either is bad (each bad one's reason, the brain's first); else
+    unknown if either is unknown, so a voice box that does not answer can never
+    read `ok`; else ok. `value` keeps each box's own status and figures.
+    """
+    def box(r: Reading) -> dict[str, Any]:
+        if isinstance(r.value, dict):
+            figures = {k: v for k, v in r.value.items() if k != "box"}
+        elif isinstance(r.value, (int, float)) and not isinstance(r.value, bool):
+            figures = {"free_gb": r.value}
+        else:
+            figures = {}
+        return {"status": r.status, **figures}
+
+    value = {BRAIN_BOX: box(here), VOICE_BOX: box(voice)}
+    bad = [r for r in (here, voice) if r.status == "bad"]
+    if bad:
+        words = [r.reason for r in bad if r.reason]
+        reason = words[0] if len(words) < 2 else (
+            f"{words[0]}, and {words[1][:1].lower()}{words[1][1:]}")
+        return Reading("bad", reason, value)
+    blind = [r for r in (here, voice) if r.status == "unknown"]
+    if blind:
+        return Reading("unknown", "; ".join(r.reason for r in blind if r.reason), value)
+    return Reading("ok", f"{here.reason or 'my disk is fine'}; {voice.reason}", value)
 
 
 # ------------------------------------------------------------- store shims

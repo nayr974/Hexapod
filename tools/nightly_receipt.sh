@@ -188,6 +188,37 @@ TREE=$("$GIT" -C "$REPO" rev-parse origin/main^{tree})
 HEADC=$("$GIT" -C "$REPO" rev-parse origin/main)
 say "origin/main $HEADC  tree $TREE"
 
+#: ---- 661b (C): A KILLED NIGHTLY'S WORKTREE IS SWEPT BY THE NEXT ONE, the hg-nt
+#: rule (`gate_room.sh:gate_tmp_sweep`): OUR naming only (`nightly-<date>-<pid>`
+#: under $WORKTREE_ROOT, a directory we own and not a symlink), the pid not alive
+#: and not ours, each path listed BEFORE it is removed. `cleanup` removes this
+#: run's own tree; a SIGKILL skips `cleanup`, and on the speech box
+#: $WORKTREE_ROOT is /dev/shm, so the tree it leaves is RAM.
+nightly_wt_sweep() {
+  local d pid n=0
+  for d in "$WORKTREE_ROOT"/nightly-*-*; do
+    [ -d "$d" ] && [ ! -L "$d" ] && [ -O "$d" ] || continue
+    pid=${d##*-}
+    case "${d##*/}" in nightly-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-"$pid") ;; *) continue ;; esac
+    case "$pid" in ''|*[!0-9]*) continue ;; esac
+    [ "$pid" = "$$" ] && continue
+    if kill -0 "$pid" 2>/dev/null || [ -e "/proc/$pid" ]; then
+      say "nightly sweep: $d KEPT (pid $pid is alive)"
+      continue
+    fi
+    say "nightly sweep: removing $d (pid $pid is not alive; a nightly that never reached its cleanup)"
+    "$GIT" -C "$REPO" worktree remove --force "$d" >/dev/null 2>&1 || {
+      chmod -R u+rwX -- "$d" 2>/dev/null
+      rm -rf --one-file-system -- "$d"
+    }
+    n=$((n + 1))
+  done
+  #: NO `git worktree prune`: that would also drop OTHER worktrees' registrations
+  #: whose directories are missing, which are not this sweep's to touch.
+  say "nightly sweep: $n stale nightly-* worktree(s) removed"
+}
+nightly_wt_sweep
+
 WT="$WORKTREE_ROOT/nightly-$DATE-$$"
 "$GIT" -C "$REPO" worktree add --quiet --detach "$WT" origin/main || {
   say "NIGHTLY ABORT: worktree add failed"; exit 3; }

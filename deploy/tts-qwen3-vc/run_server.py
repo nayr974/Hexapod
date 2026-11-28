@@ -157,6 +157,11 @@ _OPEN_PATHS = ('/health',)
 
 @openai_server.app.middleware('http')
 async def _require_bearer(request: Request, call_next):
+    #: BRIEF 661b: `/health` gains the disk HERE, in the one middleware this
+    #: wrapper already has, so the synthesis path is wrapped no deeper than it
+    #: was (a second `BaseHTTPMiddleware` would re-stream every PCM chunk).
+    if request.url.path == '/health' and request.method == 'GET':
+        return await _with_the_disk(await call_next(request))
     if not _API_KEY:
         return await call_next(request)
     if request.method == 'OPTIONS' or request.url.path in _OPEN_PATHS:
@@ -166,6 +171,51 @@ async def _require_bearer(request: Request, call_next):
     if scheme.lower() != 'bearer' or not secrets.compare_digest(param, _API_KEY):
         return JSONResponse({'error': 'Unauthorized'}, status_code=401)
     return await call_next(request)
+
+
+# ---------------------------------------------------------- the box's disk
+#
+# BRIEF 661b (1): gx10-2's root filled during a gate on 2026-11-27 and the voice
+# went down with it, and nothing the brain reads said so. This wrapper is the
+# one piece of the speech box's served code that is the project's own (the
+# decision engine is llama-server, STT is nemo-speech, Tier B is vLLM), so its
+# `/health` carries the root filesystem's free and total bytes for soma's disk
+# vital. ONE `statvfs("/")` per request, no cache: the barriers poll this route
+# every second at most, and a statvfs is a syscall.
+#
+# Inside the container `/` is the overlay, whose statfs is that of its upper
+# layer's filesystem: Docker's data root, which on gx10-2 is on `/` (one
+# `/dev/nvme0n1p2`). Free is `f_bavail` (what a user may still write, the figure
+# `df` prints as Avail and `mind/vitals.py:read_disk` judges), total `f_blocks`.
+# A failed read adds nothing; upstream's body and status are passed through.
+
+_DISK_FREE = 'disk_root_free_bytes'
+_DISK_TOTAL = 'disk_root_total_bytes'
+
+
+def _root_disk() -> dict:
+    try:
+        st = os.statvfs('/')
+    except OSError:
+        return {}
+    return {_DISK_FREE: int(st.f_bavail * st.f_frsize),
+            _DISK_TOTAL: int(st.f_blocks * st.f_frsize)}
+
+
+async def _with_the_disk(response):
+    raw = b''.join([chunk async for chunk in response.body_iterator])
+    headers = {k: v for k, v in response.headers.items()
+               if k.lower() not in ('content-length', 'content-type')}
+    try:
+        body = json.loads(raw)
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        from fastapi import Response
+        return Response(raw, status_code=response.status_code, headers=headers,
+                        media_type=response.media_type)
+    body.update(_root_disk())
+    return JSONResponse(body, status_code=response.status_code, headers=headers)
 
 
 # Load generated voices
