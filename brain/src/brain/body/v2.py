@@ -991,6 +991,8 @@ def parse(frame: Any) -> Inbound | None:
                     frame.get("buffered_samples_at_start")
                 ),
                 "device_rate": _count_or_none(frame.get("device_rate")),
+                # BRIEF 662b (body 0.8.31): None until resolved, never zero.
+                "first_in_room_ms": _number_or_none(frame.get("first_in_room_ms")),
             },
         )
     if kind == "speaker_report":
@@ -1051,6 +1053,8 @@ def parse(frame: Any) -> Inbound | None:
                 # gateway's 24 kHz gets into a figure about a 16 kHz device.
                 "samples_out": _count_or_none(frame.get("samples_out")),
                 "played_s": _number_or_none(frame.get("played_s")),
+                # BRIEF 662b (body 0.8.31): one per reply; None = no rise seen.
+                "first_in_room_ms": _number_or_none(frame.get("first_in_room_ms")),
             },
         )
     if kind == "sensors":

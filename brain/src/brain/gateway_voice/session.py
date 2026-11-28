@@ -117,6 +117,7 @@ from .ingest import INGEST, build_mic_ingest_row
 from .marks import (
     FIRST_AUDIBLE,
     FIRST_HEARD,
+    FIRST_IN_ROOM,
     build_diarization_row,
     build_turn_marks_row,
 )
@@ -251,6 +252,10 @@ DRIVEN_REPLY_STATE: dict[str, Any] = {
     #: see `_begin_reply`, which assigns these values.
     "_anchor_text": "",
     "_anchor_cursor": 0,
+    #: BRIEF 662b: the last sample SENT of the last clause that made a sound,
+    #: before its trailing pause. Where a tag standing after that clause's
+    #: last spoken character is dated. `None` until a clause has spoken.
+    "_clause_end_samples": None,
 }
 
 
@@ -846,6 +851,10 @@ class VoiceSession:
         #: run. Not a loss and not an anchor -- the old immediate path,
         #: one run late, which is the price of holding an offer at all.
         self.anchors_released = 0
+        #: BRIEF 662b: anchors that named a sample past the audio sent and
+        #: were dated at its end instead. Per socket, like `anchors_dropped`.
+        self.anchors_capped = 0
+        self._clause_end_samples: int | None = None
         self._turn_text = ""  #: the transcript this turn submitted
         self._turn_run_id: str | None = None  #: kept because `_run_id` is cleared
         #: The run whose audio this socket opened, kept past `_finish_turn`
@@ -2759,6 +2768,9 @@ class VoiceSession:
             # where a mid-clause tag can be interpolated. See
             # `_resolve_anchors_in_clause`: it is the one approximate step.
             self._resolve_anchors_in_clause(item, base, self._pcm_bytes // 2)
+            if started:
+                # BRIEF 662b: this clause's last sample sent, before its pause.
+                self._clause_end_samples = self._pcm_bytes // 2
             # TASK 74b: `pause_ms` less the silence the clause already ended
             # in. The trim never touches these zeros -- they are the gateway's
             # own and the boundary the Pi hears is still the contract's -- but
@@ -4402,6 +4414,12 @@ class VoiceSession:
         went.
         """
         at = max(0, int(samples))
+        sent = self._pcm_bytes // 2
+        if at > sent:
+            # BRIEF 662b: never past the audio actually sent -- the body can
+            # only reach a sample it was given.
+            self.anchors_capped += 1
+            at = sent
         try:
             anchor.emit(at)
         except Exception:  # noqa: BLE001 - an expression never breaks a reply
@@ -4448,6 +4466,13 @@ class VoiceSession:
                 # This reply's clause offsets are a different axis; it waits
                 # for `_begin_reply` to make its run the one being spoken.
                 keep.append(anchor)
+            elif (anchor.offset < item.span_start
+                  and self._clause_end_samples is not None):
+                # BRIEF 662b: a tag in the gap BEFORE this clause's first
+                # character -- after the last one of the clause before, a
+                # blank line included -- belongs to that clause's end: its
+                # last sample sent, not this clause's start after the pause.
+                self._emit_anchor(anchor, self._clause_end_samples, "clause_end")
             elif anchor.offset <= limit:
                 self._emit_anchor(anchor, base, "start")
             else:
@@ -4544,7 +4569,12 @@ class VoiceSession:
             log.info("voice: %d held emotion frame(s) dropped with the reply",
                      len(pending))
             return
+        # BRIEF 662b: a tag after the reply's last spoken character is dated
+        # at the last clause's last sample SENT, before the trailing pause --
+        # never at, or past, a sample the body cannot reach before it drains.
         at = self._pcm_bytes // 2
+        if self._clause_end_samples is not None:
+            at = min(at, self._clause_end_samples)
         for anchor in pending:
             self._emit_anchor(anchor, at, how)
 
@@ -4634,6 +4664,9 @@ class VoiceSession:
                 ],
                 "anchored": len(anchors),
                 "lead_ms_min": None,
+                #: BRIEF 662b: the drops and caps go on this row too.
+                "dropped": self.anchors_dropped,
+                "capped": self.anchors_capped,
             }
         self.marks.setdefault(FIRST_HEARD, first.at)
         if self._first_clip_onset_ms is not None:
@@ -4645,6 +4678,11 @@ class VoiceSession:
             self.marks.setdefault(
                 FIRST_AUDIBLE, first.at + self._first_clip_onset_ms / 1000.0
             )
+        # BRIEF 662b: the first sound the ROBOT'S MIC heard, as the body
+        # measured it against the same first sample. Absent when it saw none.
+        room_ms = PLAYBACK.first_in_room_ms(self.session_id, run_id)
+        if room_ms is not None:
+            self.marks.setdefault(FIRST_IN_ROOM, first.at + room_ms / 1000.0)
         rate = first.sample_rate or int(
             getattr(self.tts_engine, "sample_rate", 24000) or 24000
         )
@@ -4683,6 +4721,9 @@ class VoiceSession:
             #: shell after its own anchor had already played.
             "lead_ms_min": min(leads) if leads else None,
             "dropped": self.anchors_dropped,
+            "capped": self.anchors_capped,
+            #: BRIEF 662b: the body's own reading behind `first_in_room`.
+            "first_in_room_ms": room_ms,
         }
 
     def _run_acked_since(self, before: str | None) -> str | None:
@@ -4850,6 +4891,11 @@ class VoiceSession:
         # this socket has no current reply there is no run to date against,
         # and `_heard_block` returns None for a run it cannot name. Absent,
         # never wrong.
+        # BRIEF 662b: NOTHING of this reply survives its end uncounted. A tag
+        # still held here was on a path that never flushed -- the reply was
+        # cut short -- so it is dropped and counted, never silently cleared,
+        # and before the row so the row's `dropped` says so.
+        self._flush_anchors("drop")
         heard = self._heard_block(self._turn_run_id)
         # BRIEF 388: a barge from HIS WORDS ends the reply while his own turn
         # is open on this socket, so his half of `marks` stays for his row
@@ -4882,6 +4928,7 @@ class VoiceSession:
         ]
         self._anchor_text = ""
         self._anchor_cursor = 0
+        self._clause_end_samples = None
         text, self._turn_text = self._turn_text, ""
         # TASK 39 PART E: the reply's text and the barge arm are per-turn, so
         # they are taken and cleared here with everything else. A reply's text

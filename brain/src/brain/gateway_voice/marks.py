@@ -89,6 +89,7 @@ __all__ = [
     "LEDGER_SOURCE",
     "MARK_NAMES",
     "FIRST_AUDIBLE",
+    "FIRST_IN_ROOM",
     "FIRST_HEARD",
     "TURN_MARKS_EVENT",
     "WRITER",
@@ -123,6 +124,12 @@ FIRST_HEARD = "first_heard"
 #: `session.py:_heard_block` beside `first_heard`; absent when clip 0 had no
 #: onset the trim could see, or no first_heard.
 FIRST_AUDIBLE = "first_audible"
+#: BRIEF 662b: when the reply was first HEARD IN THE ROOM by the robot's own
+#: microphone -- `first_heard` plus the body's `first_in_room_ms` (the mic's
+#: first 10 dB rise over its pre-speech level, ADC against DAC clock). Absent
+#: when the body saw no rise, which on an echo-cancelled capture is the
+#: honest answer; never a guess.
+FIRST_IN_ROOM = "first_in_room"
 
 #: TASK 95 B.5: the reply row's name for the `speech_end` mark it answers.
 #: FROM `row_keys.py` AND RE-EXPORTED, like the two event discriminators above
@@ -182,6 +189,7 @@ MARK_NAMES = (
     #: carried rather than converted.
     FIRST_HEARD,
     FIRST_AUDIBLE,
+    FIRST_IN_ROOM,
 )
 
 #: The anchor's preference order (see the docstring).
@@ -392,7 +400,7 @@ def build_turn_marks_row(
     # alone.
     # BRIEF 662: nor is `first_audible`, which is `first_heard` plus an offset.
     candidates = {n: v for n, v in present.items()
-                  if n not in (FIRST_HEARD, FIRST_AUDIBLE)}
+                  if n not in (FIRST_HEARD, FIRST_AUDIBLE, FIRST_IN_ROOM)}
     anchor_name = next((name for name in _ANCHOR_ORDER if name in candidates), None)
     if anchor_name is None and candidates:
         anchor_name = min(candidates, key=lambda name: candidates[name])

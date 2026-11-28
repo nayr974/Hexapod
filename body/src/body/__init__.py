@@ -2,6 +2,20 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.31 (brief 662b, 2026-11-28) -- A TAG AT THE END OF A REPLY STILL PLAYS.
+
+  At a reply's drain the anchored expressions it reached FIRE: an anchor at
+  or before the reply's length (`received_samples`) names audio that played,
+  though the drain is declared with the device position still short of the
+  last sample by its latency, so a trailing `[EMOTION:x]` was dropped on
+  every reply since task 40 (2f75fcfe). Only an anchor past everything
+  received is dropped, counted as `past_end`; a cancel still drops. And the
+  `first_in_room` instrument: `playback` and `speaker_report` carry
+  `first_in_room_ms`, the mic's first block 10 dB over its level in the
+  200 ms before the first speech sample's DAC time (ADC against DAC on
+  PortAudio's clock), levels only, null when no rise is seen -- the capture
+  is the array's firmware echo-cancelled signal.
+
 0.8.30 (brief 655, 2026-11-26) -- THE BODY REPORTS WHAT ONLY THE PI SHOWED.
 
   The v2 `status` frame gains six optional objects (contract 3.10):
@@ -424,4 +438,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.30"
+__version__ = "0.8.31"

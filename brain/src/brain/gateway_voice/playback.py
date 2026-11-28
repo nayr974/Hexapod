@@ -183,6 +183,9 @@ FIRST_SPEECH_SAMPLE = "first_speech_sample"
 #: (`body/src/body/frames.py:playback`), and this is the brain agreeing in
 #: writing rather than by coincidence.
 BUFFERED_AT_START = "buffered_samples_at_start"
+#: BRIEF 662b, body 0.8.31: ms from the first speech sample's DAC time to the
+#: mic's first 10 dB rise (`body/shell/audio.py:first_rise`). None = not seen.
+FIRST_IN_ROOM_MS = "first_in_room_ms"
 DEVICE_RATE = "device_rate"
 
 #: `FirstSound.source`: whose evidence put the stamp where it is.
@@ -355,7 +358,7 @@ class PlaybackTracker:
     """
 
     __slots__ = ("session_id", "_frame", "_at", "_frames", "_last_run_id",
-                 "_first_sound")
+                 "_first_sound", "_first_in_room")
 
     def __init__(self, session_id: str) -> None:
         self.session_id = session_id
@@ -367,6 +370,10 @@ class PlaybackTracker:
         #: One per run, replaced when the run changes, because the turn row
         #: that reads it is written once per reply.
         self._first_sound: FirstSound | None = None
+        #: BRIEF 662b: the current run's `first_in_room_ms` once a frame of it
+        #: carries one -- the body resolves it after the first sample, so it
+        #: arrives on a later frame than the first sound does.
+        self._first_in_room: float | None = None
 
     def note(self, frame: dict[str, Any], *, now: float | None = None) -> None:
         """One inbound `playback` frame, as `body/v2.py:parse` returned it.
@@ -404,8 +411,20 @@ class PlaybackTracker:
             # A new reply's position stream. The previous run's first sound
             # belongs to the previous run and is not carried forward.
             self._first_sound = None
+            self._first_in_room = None
             self._last_run_id = run_id
         self._note_first_sound(frame, run_id, self._at)
+        room = frame.get(FIRST_IN_ROOM_MS)
+        if self._first_in_room is None and isinstance(room, (int, float)) \
+                and not isinstance(room, bool) and room >= 0:
+            self._first_in_room = float(room)
+
+    def first_in_room_ms(self, run_id: str | None) -> float | None:
+        """BRIEF 662b: this run's `first_in_room_ms`, or None. Same run rule
+        as `first_sound`: a caller that names no run, or another, gets None."""
+        if run_id is None or str(run_id) != (self._last_run_id or ""):
+            return None
+        return self._first_in_room
 
     def _note_first_sound(
         self, frame: dict[str, Any], run_id: Any, at: float
@@ -553,6 +572,12 @@ class PlaybackRegistry:
         with self._lock:
             tracker = self._trackers.get(session_id)
         return None if tracker is None else tracker.first_sound(run_id)
+
+    def first_in_room_ms(self, session_id: str, run_id: str | None) -> float | None:
+        """BRIEF 662b. This session's run's `first_in_room_ms`, or None."""
+        with self._lock:
+            tracker = self._trackers.get(session_id)
+        return None if tracker is None else tracker.first_in_room_ms(run_id)
 
     def forget(self, session_id: str) -> None:
         with self._lock:

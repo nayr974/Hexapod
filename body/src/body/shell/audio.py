@@ -141,6 +141,7 @@ import array
 import heapq
 import json
 import logging
+import math
 import os
 import sys
 import threading
@@ -861,7 +862,16 @@ class PortAudioBackend(Backend):  # pragma: no cover -- no sound card on gx10-1
         mono = block[0::MIC_CHANNELS]  # THE COPY. See the class docstring.
         if _BIG_ENDIAN:
             mono.byteswap()
-        self._on_input(mono.tobytes())
+        # BRIEF 662b: the block's ADC time, for `first_in_room`. Bounded the
+        # way the DAC time is: an unpopulated field is not a time.
+        adc = None
+        try:
+            adc = float(time_info.inputBufferAdcTime)
+            if not (0.0 <= float(time_info.currentTime) - adc < 5.0):
+                adc = None
+        except Exception:  # noqa: BLE001 -- 19.1: never raise inside a callback
+            adc = None
+        self._on_input(mono.tobytes(), adc)
 
     def _output_callback(self, outdata, frames_n, time_info, status) -> None:
         dac = None
@@ -1682,6 +1692,86 @@ class Gain:
 # ---------------------------------------------------------------------------
 
 
+#: BRIEF 662b, body 0.8.31: the `first_in_room` instrument. How far above its
+#: level in the `FIRST_IN_ROOM_PRE_S` before the reply's first speech sample
+#: reached the DAC the microphone must rise to count as the reply heard in the
+#: room, and how long after that sample the rise may come.
+FIRST_IN_ROOM_RISE_DB = 10.0
+FIRST_IN_ROOM_PRE_S = 0.2
+FIRST_IN_ROOM_WINDOW_S = 2.0
+#: Mic blocks kept, as `(adc_time, level_db)` and nothing else: ~8 s at 32 ms.
+MIC_LEVEL_BLOCKS = 256
+#: The floor a silent block is clamped to, so `log10(0)` never happens.
+MIC_LEVEL_FLOOR_DB = -120.0
+
+
+def block_level_db(pcm: bytes) -> float:
+    """One mono int16 block's RMS level in dBFS. No audio is kept."""
+    samples = array.array("h")
+    samples.frombytes(pcm[: len(pcm) // 2 * 2])
+    if _BIG_ENDIAN:
+        samples.byteswap()
+    if not samples:
+        return MIC_LEVEL_FLOOR_DB
+    mean_sq = sum(v * v for v in samples) / len(samples)
+    if mean_sq <= 0:
+        return MIC_LEVEL_FLOOR_DB
+    return max(MIC_LEVEL_FLOOR_DB, 10.0 * math.log10(mean_sq / (32768.0 ** 2)))
+
+
+def first_rise(
+    levels, t0: float | None, *, final: bool = False,
+    pre_s: float = FIRST_IN_ROOM_PRE_S,
+    rise_db: float = FIRST_IN_ROOM_RISE_DB,
+    window_s: float = FIRST_IN_ROOM_WINDOW_S,
+) -> tuple[float | None, str]:
+    """BRIEF 662b. When the mic first rose `rise_db` over its own pre-speech level.
+
+    `levels` is `(adc_time, level_db)` per capture block and `t0` is the DAC
+    time of the reply's first speech sample, both on PortAudio's stream clock.
+    The baseline is the mean POWER of the blocks in `[t0 - pre_s, t0)`; the
+    answer is the first block at or after `t0` (within `window_s`) whose level
+    is `rise_db` above it, as milliseconds after `t0` -- block-quantised, 32 ms
+    at 512 samples. `(None, why)` whenever it cannot be said: `no_clock`,
+    `no_baseline`, `pending` (the capture has not yet reached the window's
+    end, and `final` is False), `no_rise`.
+    """
+    if t0 is None:
+        return None, "no_clock"
+    pre = [db for at, db in levels if t0 - pre_s <= at < t0]
+    if not pre:
+        return None, "no_baseline"
+    baseline = 10.0 * math.log10(sum(10.0 ** (db / 10.0) for db in pre) / len(pre))
+    for at, db in levels:
+        if t0 <= at <= t0 + window_s and db >= baseline + rise_db:
+            return round((at - t0) * 1000.0, 1), "rise"
+    latest = max((at for at, _db in levels), default=t0)
+    if not final and latest < t0 + window_s:
+        return None, "pending"
+    return None, "no_rise"
+
+
+class MicLevels:
+    """The capture's level per block, on the ADC clock. Bounded; levels only."""
+
+    def __init__(self, blocks: int = MIC_LEVEL_BLOCKS) -> None:
+        self._levels: deque[tuple[float, float]] = deque(
+            maxlen=blocks
+        )
+        self._lock = threading.Lock()
+
+    def note(self, adc_time: float | None, pcm: bytes) -> None:
+        if adc_time is None:
+            return
+        level = block_level_db(pcm)
+        with self._lock:
+            self._levels.append((float(adc_time), level))
+
+    def snapshot(self) -> list[tuple[float, float]]:
+        with self._lock:
+            return list(self._levels)
+
+
 class DevicePosition:
     """Where the sound actually is, from the device's own clock.
 
@@ -2092,6 +2182,10 @@ class SpeechRun:
     #: guarded against. `seq` keeps two frames at the same anchor in arrival
     #: order and keeps the heap from ever comparing the callables.
     anchored: list[tuple[int, int, object]] = field(default_factory=list)
+    #: BRIEF 662b: `first_in_room` -- ms from the first speech sample's DAC
+    #: time to the mic's first 10 dB rise -- and why it is null when it is.
+    first_in_room_ms: float | None = None
+    first_in_room_why: str = "pending"
     #: `speaker.buffered_samples` when `audio.start` arrived, device axis.
     #: THE MEASUREMENT OF THE COMPLAINT: how much audio this reply was queued
     #: behind before the flush took it away.
@@ -2605,6 +2699,8 @@ class AudioService:
         )
         self.gate = MuteGate(self._is_muted, self.voice.socket)
         self.mic = MicUplink(self.gate.send)
+        #: BRIEF 662b: the capture's level per block, for `first_in_room`.
+        self.mic_levels = MicLevels()
         self.doa: DoAPoller | None = None
         #: Never None while `doa` is None. Also the pre-flight's find: a
         #: `/status` that says `present: false` with no reason cannot tell
@@ -2895,9 +2991,11 @@ class AudioService:
 
     # -- the device callbacks ----------------------------------------------
 
-    def _on_capture(self, pcm: bytes) -> None:
+    def _on_capture(self, pcm: bytes, adc_time: float | None = None) -> None:
         """One mono block from PortAudio's capture thread. Never blocks."""
         self.mic.offer(pcm)
+        # BRIEF 662b: its LEVEL, on the ADC clock, for `first_in_room`.
+        self.mic_levels.note(adc_time, pcm)
 
     def _on_playback_need(self, frames_n: int, dac_time: float | None) -> bytes:
         """One output block for PortAudio's playback thread.
@@ -3566,6 +3664,36 @@ class AudioService:
         )
         return len(pending)
 
+    def _settle_anchored_at_end(self, run: SpeechRun) -> int:
+        """BRIEF 662b: the reply played out; fire what it reached, drop the rest.
+
+        Ryan, 2026-11-28: a trailing `[EMOTION:happy]` "never acted". The
+        brain dates a tag after the last spoken character at the end of the
+        audio it sent, and the drain was declared while the device position
+        still trailed that sample by its latency, so `_drop_anchored(run,
+        "end")` threw it away on every reply since task 40. An anchor within
+        `received_samples` is audio this run carried in full; one past it is
+        a brain fault and is dropped and counted as `past_end`. A cancel
+        never comes here: `_cancel_run` keeps dropping.
+        """
+        with self._run_lock:
+            pending = sorted(run.anchored)
+            run.anchored.clear()
+        length = int(run.received_samples)
+        ready = [item for item in pending if item[0] <= length]
+        past = [item for item in pending if item[0] > length]
+        for anchor, _seq, apply in ready:
+            self.emotes_fired += 1
+            try:
+                apply()
+            except Exception:  # noqa: BLE001
+                log.exception("anchored emotion at %d samples raised", anchor)
+        if past:
+            with self._run_lock:
+                run.anchored.extend(past)
+            self._drop_anchored(run, "past_end")
+        return len(ready)
+
     # -- the playback frame -------------------------------------------------
 
     def _position_loop(self) -> None:
@@ -3654,12 +3782,14 @@ class AudioService:
                 self._emit_speaker_report(
                     run, "drained" if drained else "deadline"
                 )
-                # The device has finished. Anything still queued is anchored
-                # past audio that has already been heard in full, so it can
-                # never be reached; dropping it is what stops the heap
-                # outliving the reply. `_drain_anchored` just above has
-                # already fired everything the position did reach.
-                self._drop_anchored(run, "end")
+                # The device has finished. BRIEF 662b, body 0.8.31: an anchor
+                # at or before the reply's length names audio that HAS been
+                # played -- the drain is declared with the last ~20 ms plus
+                # the device latency still to go, so the reply's final sample
+                # is never reached by the position -- and it FIRES here. Only
+                # an anchor past everything received is dropped and counted.
+                # Nothing outlives the reply either way.
+                self._settle_anchored_at_end(run)
                 self._flush_mute_cue("drain")
                 return
             self._emit_playback(run, "position")
@@ -3701,6 +3831,28 @@ class AudioService:
         in_stream = min(in_stream, run.written_samples)
         ratio = run.src_rate / self.cfg.speaker_rate if self.cfg.speaker_rate else 1.0
         return int(in_stream * ratio)
+
+    def _first_in_room(self, run: SpeechRun, *, final: bool = False) -> float | None:
+        """BRIEF 662b: resolve this reply's `first_in_room` once, and keep it.
+
+        `t0` is the DAC time of the first speech sample, extrapolated on the
+        output stream's own clock from the last block `note_block` saw -- the
+        same clock `inputBufferAdcTime` is on.
+        """
+        if run.first_in_room_why != "pending":
+            return run.first_in_room_ms
+        first = self.speaker.first_speech_out
+        block = self.position._block
+        t0 = None
+        if first is not None and block is not None and self.cfg.speaker_rate:
+            dac, first_sample, _n = block
+            t0 = dac + (first - first_sample) / float(self.cfg.speaker_rate)
+        elif first is None and not final:
+            return None  # no speech handed over yet: still pending
+        ms, why = first_rise(self.mic_levels.snapshot(), t0, final=final)
+        if why != "pending":
+            run.first_in_room_ms, run.first_in_room_why = ms, why
+        return ms
 
     def _emit_playback(self, run: SpeechRun, state: str, *, force: bool = False) -> None:
         """One `playback` frame, on a clause boundary or on the floor.
@@ -3764,6 +3916,7 @@ class AudioService:
                 first_speech_sample=first_speech,
                 buffered_samples_at_start=run.buffered_at_start,
                 device_rate=self.cfg.speaker_rate,
+                first_in_room_ms=self._first_in_room(run),
             )
         )
 
@@ -3861,6 +4014,10 @@ class AudioService:
                 # hundreds of millions on this robot; a row carrying it would say
                 # this reply played for a day.
                 samples_out=end.samples_out - start.samples_out,
+                # BRIEF 662b: one number per reply, resolved by now.
+                first_in_room_ms=self._first_in_room(
+                    run, final=end_reason != "cancelled"
+                ) if end_reason != "refused" else None,
             )
         )
 

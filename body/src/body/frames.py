@@ -378,6 +378,7 @@ def playback(
     buffered_samples_at_start: int = 0,
     device_rate: int = 0,
     ts: str | None = None,
+    first_in_room_ms: float | None = None,
 ) -> Frame:
     """Contract 3.8. The position the gateway's echo check compares against.
 
@@ -418,6 +419,12 @@ def playback(
 
     All three are additive and optional: a brain that has never heard of them
     reads the frame exactly as it did before.
+
+    `first_in_room_ms` (brief 662b, body 0.8.31): milliseconds from the DAC
+    time of this reply's first speech sample to the microphone's first rise of
+    10 dB over its level in the 200 ms before it, on PortAudio's stream clock.
+    `None` until resolved and whenever no rise was seen -- the capture is the
+    array's echo-cancelled signal, so the robot's own voice may never rise.
     """
     if state not in PLAYBACK_STATES:
         raise ValueError(f"playback state must be one of {PLAYBACK_STATES}: {state!r}")
@@ -440,6 +447,9 @@ def playback(
         ),
         "buffered_samples_at_start": int(buffered_samples_at_start),
         "device_rate": int(device_rate),
+        "first_in_room_ms": (
+            None if first_in_room_ms is None else float(first_in_room_ms)
+        ),
     }
 
 
@@ -496,6 +506,7 @@ def speaker_report(
     samples_out: int = 0,
     ts: str | None = None,
     refused_why: str | None = None,
+    first_in_room_ms: float | None = None,
 ) -> Frame:
     """Contract 3.11. ONE record per reply, at the end of its audio.
 
@@ -607,6 +618,11 @@ def speaker_report(
         #: a reason to divide by zero.
         "played_s": round(int(samples_out) / float(device_rate), 3)
                     if int(device_rate) > 0 else 0.0,
+        #: BRIEF 662b, body 0.8.31: the reply's `first_in_room` -- see
+        #: `playback`. `None` when no rise was seen, never a guess.
+        "first_in_room_ms": (
+            None if first_in_room_ms is None else float(first_in_room_ms)
+        ),
     }
 
 

@@ -3052,6 +3052,11 @@ def test_the_level_and_the_playback_frames_are_orthogonal() -> None:
         # samples as it was given. A gain that dropped samples would move it,
         # and that is the fade this test exists to forbid.
         "first_speech_sample", "buffered_samples_at_start", "device_rate",
+        # BRIEF 662b: a MIC reading on the ADC clock against the first speech
+        # sample's DAC time. The speaker's gain cannot move the sample index
+        # or either clock; in the room a louder speaker can make the rise come
+        # sooner, which is the quantity it measures, not a fault in it.
+        "first_in_room_ms",
     }, "a new playback field must be considered by this test, not skipped by it"
     for a, b in zip(loud_frames, quiet_frames, strict=True):
         assert a["samples_played"] == b["samples_played"]
@@ -3730,6 +3735,89 @@ def test_a_barge_drops_the_queue_past_the_cut_and_keeps_the_one_before_it() -> N
     for _ in range(5):
         service._tick_playback()
     assert fired == ["at_1s"]
+
+
+def test_an_anchor_at_the_replys_end_fires_when_it_drains_and_one_past_it_is_dropped() -> None:
+    """BRIEF 662b, body 0.8.31. Ryan, 2026-11-28: the trailing
+    `[EMOTION:happy]` "never acted". Live: run `r85b7305b65c0` anchored it at
+    354,960 samples, the reply's whole length, and the drain was declared
+    with the position short of that by the device latency, so the end-drop
+    threw it away. Paired: the one at the end FIRES, and the one past
+    everything received is dropped and counted.
+    """
+    length = 24_000
+    service = anchored_service(stream_samples=length)
+    fired: list[str] = []
+    service.queue_anchored("r1", length, lambda: fired.append("at_end"))
+    service.queue_anchored("r1", length + 2_400, lambda: fired.append("past"))
+    service._on_audio_end()
+    service.speaker.pull(16_000)
+    assert service.speaker.buffered_samples == 0
+    # The device is still inside its latency: 60 ms short of the last sample.
+    at_stream_sample(service, length - 1_440)
+    service._tick_playback()
+    assert fired == ["at_end"], "the anchor at the reply's last sample was dropped"
+    assert service.emotes_dropped == 1
+    assert service.last_emote_drop["why"] == "past_end"
+    assert service.emotes_fired == 1
+
+
+def _level_trace(t0: float, *, rise_at_ms: float | None, quiet_db: float = -60.0,
+                 loud_db: float = -35.0) -> list[tuple[float, float]]:
+    """A synthetic `(adc_time, level_db)` trace, one block every 32 ms, from
+    400 ms before `t0` to 2.5 s after; loud from `rise_at_ms` on."""
+    trace = []
+    step = 0.032
+    at = t0 - 0.4
+    while at < t0 + 2.5:
+        loud = rise_at_ms is not None and at >= t0 + rise_at_ms / 1000.0
+        trace.append((at, loud_db if loud else quiet_db))
+        at += step
+    return trace
+
+
+def test_first_in_room_is_the_mics_first_10_db_rise_after_the_first_sample() -> None:
+    """BRIEF 662b: the rise is found on a synthetic level trace, block-quantised,
+    against the 200 ms before the first speech sample's DAC time."""
+    t0 = 1000.0
+    ms, why = audiomod.first_rise(_level_trace(t0, rise_at_ms=150.0), t0)
+    assert why == "rise"
+    # The first block at or after 150 ms: blocks fall on t0 - 0.4 + k * 0.032.
+    assert 150.0 <= ms < 150.0 + 32.0
+    # A rise of 9 dB is not one.
+    small = _level_trace(t0, rise_at_ms=150.0, loud_db=-51.0)
+    assert audiomod.first_rise(small, t0, final=True) == (None, "no_rise")
+
+
+def test_first_in_room_is_null_when_the_trace_never_rises() -> None:
+    """Null and the reason, never a guess: no rise, no baseline, no clock,
+    and `pending` while the capture has not reached the window's end."""
+    t0 = 1000.0
+    flat = _level_trace(t0, rise_at_ms=None)
+    assert audiomod.first_rise(flat, t0) == (None, "no_rise")
+    after_only = [(at, db) for at, db in flat if at >= t0]
+    assert audiomod.first_rise(after_only, t0) == (None, "no_baseline")
+    assert audiomod.first_rise(flat, None) == (None, "no_clock")
+    early = [(at, db) for at, db in flat if at < t0 + 0.5]
+    assert audiomod.first_rise(early, t0) == (None, "pending")
+    assert audiomod.first_rise(early, t0, final=True) == (None, "no_rise")
+
+
+def test_the_speaker_report_carries_first_in_room() -> None:
+    """The service end to end: levels on the ADC clock, the first speech
+    sample on the DAC clock, one number on the reply's `speaker_report`."""
+    service = anchored_service(stream_samples=24_000)
+    run = service._current_run()
+    service.speaker.first_speech_out = run.origin_sample
+    service.position.note_block(500.0, run.origin_sample, 512)
+    quiet, loud = b"\x10\x00" * 512, b"\x00\x20" * 512
+    at = 500.0 - 0.4
+    while at < 500.0 + 2.5:
+        service._on_capture(loud if at >= 500.2 else quiet, at)
+        at += 0.032
+    service._emit_speaker_report(run, "drained")
+    reports = [f for f in service.sent if f.get("type") == "speaker_report"]
+    assert reports and 200.0 <= reports[-1]["first_in_room_ms"] < 232.0
 
 
 def test_an_absent_or_null_anchor_is_applied_immediately() -> None:

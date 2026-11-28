@@ -37,6 +37,17 @@ its test and its reason. Every entry here is optional on the wire, absent
 from frames that predate it, and lands in one change with its prose, its
 schema, its conformance test in both directions, and this line.
 
+* **2026-11-28 — `first_in_room_ms` on `playback` (3.8) and `speaker_report`
+  (3.11) (brief 662b, body 0.8.31).** Optional, a number or null: milliseconds
+  from the DAC time of the reply's first speech sample to the microphone's
+  first capture block 10 dB above its level in the 200 ms before it, on
+  PortAudio's stream clock (input ADC time against output DAC time), 32 ms
+  quantised. Null until resolved and whenever no rise is seen -- the capture
+  is the array's firmware echo-cancelled signal, so null is an answer, never
+  a zero. Levels only; no audio is kept or moved. An older body sends neither
+  and the brain writes no `first_in_room` mark. Same release: at a reply's
+  drain an anchored `emotion` at or before the reply's length fires instead
+  of being dropped (4.12's `anchor_samples`, unchanged on the wire).
 * **2026-11-26 — `status` carries what only the Pi's `/status` showed (brief
   655, body 0.8.30).** Six optional objects (3.10): `motor_detail` (each
   motor's hardware error flags as the daemon's log stream gives them; no
