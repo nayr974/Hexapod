@@ -198,6 +198,8 @@ class ThinkFilter:
     #: Thinking to the end of the reply (an untagged or prefixed head).
     _to_end: bool = False
     _spoken_any: bool = False
+    #: BRIEF 676: where this pass's thinking starts in `thinking`.
+    _pass_at: int = 0
 
     # -- the public surface ----------------------------------------------
 
@@ -235,15 +237,22 @@ class ThinkFilter:
         with it (a request's text does not continue into the next)."""
         self._carry, self._head = "", []
         self._head_done = self._in_span = self._to_end = False
+        self._pass_at = len(self.thinking)
 
     def restart(self) -> None:
         """A new attempt of the same run (398's retry): keep the record only."""
         self._carry, self._head = "", []
         self._head_done = self._in_span = self._to_end = self._spoken_any = False
+        self._pass_at = len(self.thinking)
 
     @property
     def thinking_text(self) -> str:
         return "".join(self.thinking)
+
+    @property
+    def pass_thinking(self) -> str:
+        """BRIEF 676: the thinking of the current pass only (since `new_pass`)."""
+        return "".join(self.thinking[self._pass_at:])
 
     @property
     def found(self) -> bool:

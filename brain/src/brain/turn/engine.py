@@ -477,6 +477,28 @@ AFTER_CALLS_ANSWER_NOW = (
     "what you did, or that it did not work. Call no tool.")
 #: Its ledger event: the step ran, and whether it then said something.
 AFTER_CALLS_EVENT = "after_calls_answered"
+#: **BRIEF 676: A TURN OF HIS NEVER ENDS IN SILENCE.** 670's step, by the
+#: other door: a run of his that made NO call and spoke nothing -- every pass
+#: filtered as reasoning by 515's filter, empty, or tags only -- when no gate
+#: ruled the silence (be quiet, overheard, refused, cancelled, spoken over).
+#: The cause, read off gx10-1 (14 days, 7,934 turn streams, `reasoning_tokens`
+#: 0 on every one): every turn request carries `enable_thinking: false`
+#: (`BRAIN_THINKING=0`, 516), so Tier A's template pre-closes an empty
+#: `<think></think>` and vLLM's `qwen3` parser, told thinking is off, hands
+#: the whole output to `content`; a reasoning-first model then deliberates
+#: in the reply text, untagged, and on four of his turns stopped there. The
+#: step hands that deliberation back on the assistant message's `reasoning`
+#: field, which the template renders inside `<think>`, so it is read as
+#: thought already done and not done again (`_answer_now`).
+SILENT_ANSWER_NOW = (
+    "[system] Nothing you wrote reached him: he has heard no reply. Answer him "
+    "now, out loud, in a sentence. Call no tool, and do not think it through "
+    "again.")
+#: Its ledger event, one per step: why it ran and whether it then spoke.
+SILENT_ANSWERED_EVENT = "silent_answered"
+SILENT_CAUSE_REASONING = "reasoning"
+SILENT_CAUSE_TAGS = "tags_only"
+SILENT_CAUSE_EMPTY = "empty"
 #: Its own ledger event, one per continuation, with how it ended.
 PROMISE_EVENT = "promise_continued"
 PROMISE_CALLED = "called"
@@ -6376,12 +6398,16 @@ class RunEngine:
         """BRIEF 670 (ruling a): his run made calls, its terminal pass said
         nothing audible and the run as a whole said nothing but its promise
         (`_said_nothing`) -- ONE tools-free step told to say what was done or
-        that it was not. Every other run is returned as it was."""
-        if (not run.tool_calls_made or state in (RunState.ERROR, RunState.ABORTED)
+        that it was not. BRIEF 676: his run that made NO call and spoke
+        nothing at all gets the same step (`_answer_silent`). Every other run
+        is returned as it was."""
+        if (state in (RunState.ERROR, RunState.ABORTED)
                 or run.finalized or self._closed or reason == "structural-silence"
                 or run.heard_onset or run.tools_free_cause == TOOLS_FREE_LAST_STEP
                 or self._holds_to_terminal(run) or not self._late_serves(run)):
             return state, reason
+        if not run.tool_calls_made:
+            return await self._answer_silent(session, run, state, reason)
         said = self._written(run)[run.late_pass_mark:]
         if parse_reply(said, head=True)[0].strip() or not self._said_nothing(run):
             #: Something was said after the calls, or the run already spoke
@@ -6389,9 +6415,49 @@ class RunEngine:
             #: he has heard it. Only a run that said nothing, or only its
             #: promise or placeholder, is owed the step.
             return state, reason
-        if said:
-            run.tool_messages.append({"role": "assistant", "content": said})
-        run.tool_messages.append({"role": "user", "content": AFTER_CALLS_ANSWER_NOW})
+        state, reason, spoke = await self._answer_now(session, run, AFTER_CALLS_ANSWER_NOW)
+        self._ledger_step(run, AFTER_CALLS_EVENT, calls=run.tool_calls_made,
+                          names=list(run.tool_names), spoke=spoke)
+        return state, reason
+
+    async def _answer_silent(self, session: _Session, run: Run, state: RunState,
+                             reason: str) -> tuple[RunState, str]:
+        """BRIEF 676: his run made no call and nothing of it was speech --
+        every pass reasoning (515's filter took it), empty, or tags only --
+        and no gate ruled the silence: a dropped turn (`gate_outcome`, the
+        overheard), "be quiet" (`Turn.silence_ruled`), the sentinel's
+        refusal and a cancelled or spoken-over run are excluded by the
+        caller and here. ONE tools-free step under the same filter; a second
+        result with no speech ends SILENT, and the row counts it."""
+        turn = run.turn
+        if (reason or getattr(turn, "silence_ruled", None)
+                or getattr(turn, "gate_outcome", None) is not None
+                or parse_reply(self._written(run), head=True)[0].strip()):
+            return state, reason
+        think = self._thinks.get(run.run_id)
+        thought = think.pass_thinking if think is not None else ""
+        cause = (SILENT_CAUSE_REASONING if thought.strip()
+                 else SILENT_CAUSE_TAGS if self._written(run).strip() else SILENT_CAUSE_EMPTY)
+        state, reason, spoke = await self._answer_now(session, run, SILENT_ANSWER_NOW,
+                                                      reasoning=thought)
+        self._ledger_step(run, SILENT_ANSWERED_EVENT, cause=cause, spoke=spoke)
+        return state, reason
+
+    async def _answer_now(self, session: _Session, run: Run, line: str, *,
+                          reasoning: str = "") -> tuple[RunState, str, bool]:
+        """The one tools-free step (670's, and 676's): the last pass's words
+        as an assistant message -- with its filtered deliberation on the
+        `reasoning` field, which Tier A's template renders inside `<think>`
+        -- then `line`, on the continuous path with the echo guard. His onset
+        cancels it (`_continuing`, `on_onset`). Returns the terminal and
+        whether the step spoke."""
+        said = self._written(run)[run.late_pass_mark:]
+        if said or reasoning.strip():
+            message: dict[str, Any] = {"role": "assistant", "content": said}
+            if reasoning.strip():
+                message["reasoning"] = reasoning.strip()
+            run.tool_messages.append(message)
+        run.tool_messages.append({"role": "user", "content": line})
         run.tool_specs = None
         run.tools_free_cause = TOOLS_FREE_LAST_STEP
         run.late_pass_mark = len(self._written(run))
@@ -6400,14 +6466,16 @@ class RunEngine:
         state, reason = await self._stream_continuous(session, run)
         run.pending_tool_calls = []
         spoke = bool(parse_reply(self._written(run)[run.late_pass_mark:], head=True)[0].strip())
+        return state, reason, spoke
+
+    def _ledger_step(self, run: Run, event: str, **fields: Any) -> None:
+        """One row per answer-now step. A record never costs the turn."""
         try:
             self.store.append("ledger", {"source": TOOL_LOOP_SOURCE, "json": {
-                "event": AFTER_CALLS_EVENT, "run_id": run.run_id,
-                "session_id": run.session_id, "calls": run.tool_calls_made,
-                "names": list(run.tool_names), "spoke": spoke}}, writer=WRITER)
+                "event": event, "run_id": run.run_id, "session_id": run.session_id,
+                **fields}}, writer=WRITER)
         except Exception:  # noqa: BLE001 - a record never costs the turn
-            log.warning("the after_calls_answered row was not stored", exc_info=True)
-        return state, reason
+            log.warning("the %s row was not stored", event, exc_info=True)
 
     def _record_promise(self, run: Run) -> None:
         """BRIEF 670 (4): one `promise_continued` row per continuation, with

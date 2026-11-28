@@ -18,6 +18,11 @@ from .states import RunState, priority_of
 RUN_ID_HEX = 12
 
 
+#: BRIEF 676: `Turn.silence_ruled` when his turn was a dismissal the
+#: addressing gate acted on ("be quiet"): the gates ruled the silence.
+SILENCE_BE_QUIET = "be_quiet"
+
+
 def new_run_id() -> str:
     return "r" + secrets.token_hex(RUN_ID_HEX // 2)
 
@@ -214,6 +219,11 @@ class Turn:
     #: tool (`ToolContext.searched_empty`) and `web_search` does not re-issue
     #: one. Empty on every other turn, and nothing at the head of the prompt.
     searched_empty: tuple[str, ...] = ()
+    #: BRIEF 676: a silence the gates ruled on this ADMITTED turn
+    #: (`SILENCE_BE_QUIET`, set by `GateStack._addressing` on a dismissal it
+    #: acted on). A run that then says nothing is not owed the engine's
+    #: answer-now step. None on every other turn.
+    silence_ruled: str | None = None
 
     @property
     def priority(self) -> int:

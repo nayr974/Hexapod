@@ -131,7 +131,7 @@ from .clock import Clock, LoopClock
 from .fixups import MISHEARD_AS_REACHY
 from .gate import GateDecision
 from .states import ROBOT_TRIGGERS, SPOKEN_ROBOT_TRIGGERS, WAKE_TRIGGERS, RunState
-from .turns import Run, Turn
+from .turns import SILENCE_BE_QUIET, Run, Turn
 from .why import GateOutcome, RoomSeen, build_null_run_row, find_turn_marks_id, write_row
 
 log = logging.getLogger(__name__)
@@ -3592,6 +3592,12 @@ class GateStack:
             if step.why == _social_rows().ADDRESSING_WHY_NO_WHO:
                 self._addressing_counts["reply_refused_no_who"] += 1
             self._addressing_apply(step)
+            if (step.transition is not None
+                    and step.transition.reason == _social_rows().ADDRESSING_BY_DISMISSAL):
+                #: BRIEF 676: "be quiet" acted on. His turn is still answered
+                #: (decision 105), but a reply that says nothing is the
+                #: silence he asked for and gets no answer-now step.
+                turn.silence_ruled = SILENCE_BE_QUIET
             if step.admit:
                 #: 357: the grace's stamp, on the clock `decide` read.
                 self._voice_admitted_at = now
