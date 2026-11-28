@@ -142,6 +142,7 @@ from .pacing import (
     HOLD_RELEASE_AUDIO,
     HOLD_RELEASE_CAP,
     HOLD_RELEASE_NO_SESSION,
+    HOLD_RELEASE_SHORT_CLAUSE,
     PacingConfig,
     SpeechProgress,
     cut_at_first_clause,
@@ -3967,6 +3968,15 @@ class RunEngine:
             progress = self._progress_for(run.session_id)
             if progress is None:
                 run.hold_reason = HOLD_RELEASE_NO_SESSION
+            elif head and self.pacing.continues_at_cut(run.first_clause_spoken_chars):
+                # BRIEF 675: a short clause 0 cannot cover request 2's lead, so
+                # holding for its first audio is only the gap after it
+                # (`pacing.DEFAULT_EARLY_CONTINUATION`). The head is still told
+                # to go out now; request 2 leaves at the cut. Only a real cut
+                # (`head`): a request 1 that found no boundary keeps the hold.
+                run.head_end = progress.note_head_end()
+                run.hold_s = 0.0
+                run.hold_reason = HOLD_RELEASE_SHORT_CLAUSE
             else:
                 await self._await_first_clause_hold(session, run, progress)
             if run.finalized or self._closed:
@@ -7169,7 +7179,7 @@ class RunEngine:
             "continuation_bound_hit": true,   # ... and whether the cut fired
             "reply_spoken_chars": 166,        # ... and what was actually said
             "hold_s": 2.41,                   # decode held for first audio
-            "hold_release": "audio_sent",     # audio_sent | cap | no_session
+            "hold_release": "audio_sent",     # audio_sent | cap | no_session | short_clause
             "hold_release_mode": "poll",      # poll | event: how it noticed
             "hold_max_s": 4.0,
             "continuation_prompt_tokens": 16087,

@@ -3362,7 +3362,9 @@ async def test_the_unset_floor_still_aborts_at_the_vocative(store, clock):
     await settle(engine)
 
     assert gateway.sent[0].strip() == FLOOR_CLAUSE_ZERO, "five characters, as today"
-    assert sink.reply().strip() == FLOOR_CLAUSE_ZERO
+    # BRIEF 675: a clause this short no longer holds request 2 for its first
+    # audio -- the continuation leaves at the cut, so "Done." follows at once.
+    assert sink.reply().strip() == FLOOR_CLAUSE_ZERO + " Done."
     assert gateway.completed[0] is False
 
     progress.note_first_audio_sent()

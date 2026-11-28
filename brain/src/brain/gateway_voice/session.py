@@ -98,6 +98,7 @@ from ..turn.heard import HEARD, Speaking
 from . import clip_ring, protocol, second_pass
 from .anchors import ANCHORS
 from .config import VoiceConfig
+from .cushion import DryCushion, dry_cushion_enabled
 from .cut import CUT_POLL_S, CUT_WAIT_S, CutTap, build_turn_cut_row
 from .diarization import SpeakerWord, TurnSpeaker, frame_fields, reduce_words
 from .driven import RunObserver
@@ -783,6 +784,10 @@ class VoiceSession:
         #: (brief 662) -- see `CLAUSE_TRIM_HEAD_ENV` for the body readings
         #: that establish it safe and `_clause_trim` for the scope.
         self._clause_trim_head = clause_trim_head_enabled()
+        #: BRIEF 675: a piece that would restart a DRY Pi is held until the
+        #: audio in hand reaches the next chunk's arrival (`cushion.py`). ON
+        #: unless `BRAIN_VOICE_DRY_CUSHION` says otherwise.
+        self._dry_cushion_on = dry_cushion_enabled()
         #: BRIEF 662: where clip 0's onset sits in what was SENT, in ms --
         #: `ClauseSilenceTrim.sent_onset_ms` of the first clause that put
         #: PCM on the socket. `_heard_block` adds it to `first_heard` to make
@@ -2720,8 +2725,25 @@ class VoiceSession:
         failure: str | None = None
         # TASK 74: the clause silence trim, between the engine and the socket.
         trim = self._clause_trim(first=self._clause_index == 0)
+        cushion = self._clause_cushion()
 
         async def emit(piece: bytes) -> None:
+            # BRIEF 675: through the dry cushion first. A Pi that is still
+            # playing gets the piece at once; a dry one gets it when what is in
+            # hand reaches the next chunk's arrival.
+            for out in cushion.offer(piece, now=time.monotonic(),
+                                     pi_left_s=self._pi_left_s()):
+                await release(out)
+
+        async def release_held() -> None:
+            # The stream ended (or failed): nothing held is kept back.
+            if self._cancel_epoch != epoch or self.closed:
+                cushion.drop()
+                return
+            for out in cushion.flush(time.monotonic()):
+                await release(out)
+
+        async def release(piece: bytes) -> None:
             # BRIEF 662: `audio.start` goes with the first piece the trim
             # RELEASES, not with the engine's first chunk. On a clause the
             # head hold is not holding the two are the same instant, which is
@@ -2750,6 +2772,7 @@ class VoiceSession:
                     # read 0.457 s against 0.25 s), a cost on the gap after
                     # clip 0 for nothing the listener hears. Idempotent.
                     self._note_engine_audio()
+                cushion.arrived(len(pcm), time.monotonic())
                 for piece in trim.feed(pcm):
                     await emit(piece)
             # The head, if this clause was short enough to still be inside
@@ -2758,6 +2781,7 @@ class VoiceSession:
             # `_pcm_bytes` as the clause's final count, and because the pause
             # is now decided by what the measurement found.
             await self._flush_trim(trim, emit, epoch)
+            await release_held()
             if started and not self._first_clip_seen:
                 # BRIEF 662: clip 0 is the first clause that put audio on the
                 # socket, and `first_heard` is its first sample.
@@ -2789,6 +2813,7 @@ class VoiceSession:
             # clause's bytes, then the error) and a clause that produced audio
             # is still owed its `audio.end`.
             await self._flush_trim(trim, emit, epoch)
+            await release_held()
             await self.send_error(protocol.ERROR_TTS_BACKEND, str(exc), exc.status)
             if not started:
                 # The backend refused the clause before any PCM: no
@@ -2797,10 +2822,12 @@ class VoiceSession:
         except Exception as exc:  # noqa: BLE001
             failure = f"TTS failed: {exc}"
             await self._flush_trim(trim, emit, epoch)
+            await release_held()
             await self.send_error(protocol.ERROR_TTS_BACKEND, f"TTS failed: {exc}")
             if not started:
                 return
         finally:
+            cushion.close()
             if adopted is not None:
                 # BRIEF 663: however this clause ended -- spoken, barged,
                 # failed -- the pre-attach synthesis it adopted stops with it.
@@ -3044,6 +3071,24 @@ class VoiceSession:
 
     def _silence(self, ms: int) -> bytes:
         return b"\x00\x00" * int(self.tts_engine.sample_rate * ms / 1000)
+
+    def _clause_cushion(self) -> DryCushion:
+        """BRIEF 675: one dry cushion per clause, at this engine's rate.
+
+        Off when the send-ahead pacer is off: the Pi's buffer is modelled only
+        by `_pace_deadline`, and without the model there is no "dry" to see.
+        """
+        rate = int(getattr(self.tts_engine, "sample_rate", 0) or TTS_SAMPLE_RATE)
+        return DryCushion(
+            bytes_per_s=float(rate * 2),
+            enabled=self._dry_cushion_on and self._send_ahead_max_s > 0.0,
+        )
+
+    def _pi_left_s(self) -> float:
+        """Seconds of audio the Pi still has to play, by the pacer's model."""
+        if self._pace_deadline is None:
+            return 0.0
+        return max(0.0, self._pace_deadline - time.monotonic())
 
     def _clause_trim(self, *, first: bool = False) -> ClauseSilenceTrim:
         """TASK 74: one trim per clause, at this engine's rate.

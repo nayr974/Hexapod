@@ -202,9 +202,12 @@ __all__ = [
     "DEFAULT_HOLD_MAX_S",
     "DEFAULT_HOLD_RELEASE",
     "DEFAULT_HOLD_REQUEST1_TOKENS",
+    "DEFAULT_EARLY_CONTINUATION",
+    "DEFAULT_EARLY_CONTINUATION_LEAD_S",
     "HOLD_RELEASE_AUDIO",
     "HOLD_RELEASE_CAP",
     "HOLD_RELEASE_NO_SESSION",
+    "HOLD_RELEASE_SHORT_CLAUSE",
     "MODE_FIRST_CLAUSE_HOLD",
     "MODE_OFF",
     "MODE_PACED",
@@ -240,6 +243,9 @@ MODES = (MODE_OFF, *PACED_MODES, MODE_FIRST_CLAUSE_HOLD)
 HOLD_RELEASE_AUDIO = "audio_sent"
 HOLD_RELEASE_CAP = "cap"
 HOLD_RELEASE_NO_SESSION = "no_session"
+#: BRIEF 675: there was no hold. Clause 0 is too short to cover request 2's
+#: lead (`PacingConfig.continues_at_cut`), so request 2 left at the cut.
+HOLD_RELEASE_SHORT_CLAUSE = "short_clause"
 
 #: HOW the `first_clause_hold` hold notices the first audio, which is a
 #: different question from WHY it ended (`HOLD_RELEASE_*` above).
@@ -490,6 +496,31 @@ DEFAULT_GREETING_BOUND_K = 3
 #: spoken characters on 2026-10-06), so the floor cannot cut a greeting that
 #: any of those days would have produced.
 DEFAULT_GREETING_BOUND_FLOOR_CHARS = 120
+#: BRIEF 675, `BRAIN_FIRST_CLAUSE_EARLY_CONTINUATION`, ON (decision 220).
+#: **Why request 2 waits for clause 0's first audio at all**, and why that
+#: reason does not cover a short clause. The hold was task 10/11's, when the
+#: reply's decode and the opening clause's synthesis shared one engine: it
+#: "exists to keep the opening clause's TTS off the engine" (`DEFAULT_HOLD_MAX_S`)
+#: and it was safe because a long clause 0 plays for longer than request 2
+#: needs to reach clause 1. Neither half holds for a one-word opener: Tier A
+#: is on gx10-1 and the voice on gx10-2, so request 2's decode takes nothing
+#: from clause 0's synthesis, and "Hey." (0.4-1.4 s of audio) ends long before
+#: a request 2 started at its FIRST AUDIO (cut + ~0.55 s + a poll) has
+#: decoded clause 1 and had it voiced: 61 replies on 11-28 show the 0->1 gap
+#: at 1.1-2.3 s and the Pi dry for 0.7-1.7 s. So a SHORT clause 0 does not
+#: hold: request 2 leaves at the cut and clause 1's text reaches the voice
+#: while clause 0 is still being synthesised or played. A long one holds as
+#: before, so the text runs no further ahead of the voice than it did.
+DEFAULT_EARLY_CONTINUATION = True
+#: BRIEF 675: what "short" means, in seconds of clause 0's EXPECTED audio --
+#: `BRAIN_FIRST_CLAUSE_EARLY_LEAD_S`. It is request 2's lead: from its start to
+#: clause 1's first audio, which is its time to clause 1's sentence end plus
+#: one first chunk (~0.55 s). The 11-28 replies put clause 1's request ~2 s
+#: after clause 0's, so a clause 0 whose audio is shorter than that cannot
+#: cover it and a hold on it is pure gap. Priced through results 29's fit at
+#: its MEAN (`first_clause_audio_ms`), 2.0 s is a clause of at most 21 spoken
+#: characters: the openers the brief's DONE reads ("under 21 chars").
+DEFAULT_EARLY_CONTINUATION_LEAD_S = 2.0
 
 
 def _flag_int(value: str | None, default: int) -> int:
@@ -573,6 +604,35 @@ class PacingConfig:
     #: `DEFAULT_GREETING_BOUND_FLOOR_CHARS` for where each number comes from.
     greeting_bound_k: int = DEFAULT_GREETING_BOUND_K
     greeting_bound_floor_chars: int = DEFAULT_GREETING_BOUND_FLOOR_CHARS
+    #: BRIEF 675, `first_clause_hold` only: a short clause 0 starts request 2
+    #: at the cut. See `DEFAULT_EARLY_CONTINUATION` and `continues_at_cut`.
+    early_continuation: bool = DEFAULT_EARLY_CONTINUATION
+    early_continuation_lead_s: float = DEFAULT_EARLY_CONTINUATION_LEAD_S
+
+    def first_clause_audio_ms(self, spoken_chars: int) -> float:
+        """Results 29's fit read FORWARDS at its mean: `a + b * n` ms.
+
+        `first_clause_min_chars` inverts the same fit at its p5 lower bound to
+        buy a floor; this prices a clause that already exists, so it takes the
+        expected audio and not the pessimistic one. Same three constants, same
+        re-fit rule.
+        """
+        return (self.first_clause_audio_ms_fixed
+                + self.first_clause_audio_ms_per_char * max(0, spoken_chars))
+
+    def continues_at_cut(self, spoken_chars: int) -> bool:
+        """BRIEF 675: does request 2 leave at clause 0's cut, with no hold?
+
+        Only under `first_clause_hold` with the switch on, and only when the
+        clause's expected audio is shorter than request 2's lead
+        (`early_continuation_lead_s`): such a clause ends before a held request
+        2 could have its next clause voiced, so the hold buys nothing but the
+        gap. A longer clause covers the lead and keeps the hold.
+        """
+        if not (self.hold and self.early_continuation):
+            return False
+        lead_ms = max(0.0, self.early_continuation_lead_s) * 1000.0
+        return self.first_clause_audio_ms(spoken_chars) < lead_ms
 
     def greeting_bound_chars(self, first_clause_spoken_chars: int) -> int:
         """The arrival greeting's reply bound, in SPOKEN characters.
@@ -797,6 +857,12 @@ class PacingConfig:
             hold_flush_stall_only=_flag_bool(
                 get("BRAIN_FIRST_CLAUSE_FLUSH_STALL_ONLY"), DEFAULT_HOLD_FLUSH_STALL_ONLY
             ),
+            early_continuation=_flag_bool(
+                get("BRAIN_FIRST_CLAUSE_EARLY_CONTINUATION"), DEFAULT_EARLY_CONTINUATION
+            ),
+            early_continuation_lead_s=max(0.0, _flag_float(
+                get("BRAIN_FIRST_CLAUSE_EARLY_LEAD_S"), DEFAULT_EARLY_CONTINUATION_LEAD_S
+            )),
             # The arrival greeting's bound. Clamped at 0 rather than at 1: a
             # `k` of 0 leaves the FLOOR standing, and a floor of 0 leaves `k`
             # standing, so either one can be taken out of the expression from

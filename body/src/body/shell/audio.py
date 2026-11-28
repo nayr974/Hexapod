@@ -1114,6 +1114,13 @@ class SpeakerBuffer:
         #: BRIEF 591. The partial fill not yet known to be an underrun:
         #: `(was_speech, need, wrote, buffered, mono)`, or None. See `pull`.
         self._dry: tuple[bool, int, int, int, float] | None = None
+        #: BRIEF 675, body 0.8.32. Did the LAST block the device was handed
+        #: fill completely and carry speech? A dry that ends on a 512-sample
+        #: boundary has no partial fill -- the last full block, then a block of
+        #: nothing -- so `_dry` never saw it and `underruns_speech` read 0 on a
+        #: gap the listener heard. This is what lets the empty block be held
+        #: as a dry too.
+        self._last_full_speech = False
 
     # -- the producer side --------------------------------------------------
 
@@ -1228,6 +1235,7 @@ class SpeakerBuffer:
             self.first_speech_out = None
             self._stamp_armed = False
             self._dry = None
+            self._last_full_speech = False
             self._cond.notify_all()
 
     def drop_filler(self) -> int:
@@ -1290,6 +1298,7 @@ class SpeakerBuffer:
             # BRIEF 591: a new utterance. The last one's held partial fill was
             # its last block, never a dry speaker inside it.
             self._dry = None
+            self._last_full_speech = False
 
     def close(self) -> None:
         with self._cond:
@@ -1297,6 +1306,7 @@ class SpeakerBuffer:
             self._pending.clear()
             self._buffered = 0
             self._dry = None
+            self._last_full_speech = False
             self._cond.notify_all()
 
     # -- the consumer side, on PortAudio's thread ---------------------------
@@ -1382,6 +1392,19 @@ class SpeakerBuffer:
                 # partial fill's own instant, not this later one.
                 # Rate-limited; `UNDERRUN_LOG_PERIOD_S` carries the budget.
                 self._note_underrun(dry_need, dry_wrote, buffered=dry_left, mono=dry_mono)
+            if written == 0 and self._dry is None and self._last_full_speech:
+                # BRIEF 675, body 0.8.32: the speech ran out EXACTLY on a block
+                # boundary. Held like a partial fill -- committed only if the
+                # same utterance's speech follows -- so a reply that simply
+                # ended on a whole block still reads 0.
+                self._dry = (
+                    True,
+                    need // 2,
+                    0,
+                    self._buffered,
+                    self._clock.mono() if self._clock is not None else time.monotonic(),
+                )
+            self._last_full_speech = written == need and took_speech
             if 0 < written < need:
                 self._dry = (
                     took_speech,

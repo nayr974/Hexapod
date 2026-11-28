@@ -2,6 +2,15 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.32 (brief 675, 2026-11-28) -- A DRY THAT ENDS ON A BLOCK BOUNDARY IS COUNTED.
+
+  `SpeakerBuffer.pull` counted a speech underrun only off a PARTIAL fill, so
+  speech that ran out exactly on a 512-sample block (a full block, then a
+  block of nothing) and resumed later in the same utterance read 0. The empty
+  block after a full speech block is now held as a dry like a partial fill:
+  counted in `underruns` and `underruns_speech` when the same utterance's
+  speech follows, dropped uncounted at the utterance's end.
+
 0.8.31 (brief 662b, 2026-11-28) -- A TAG AT THE END OF A REPLY STILL PLAYS.
 
   At a reply's drain the anchored expressions it reached FIRE: an anchor at
@@ -438,4 +447,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.31"
+__version__ = "0.8.32"

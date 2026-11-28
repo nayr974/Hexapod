@@ -105,3 +105,54 @@ def test_the_speaker_report_of_a_reply_that_never_ran_dry_reads_zero() -> None:
     assert reports[0]["end_reason"] == "drained"
     assert reports[0]["underruns_speech"] == 0
     assert reports[0]["underruns"] == 0
+
+
+def test_a_dry_that_ends_on_a_block_boundary_is_a_speech_underrun() -> None:
+    """Brief 675, body 0.8.32. The speech runs out EXACTLY at a block's end
+    (two whole blocks), the device plays two empty blocks, then the same
+    utterance's speech resumes. No partial fill ever happened, so pre-675
+    `underruns_speech` read 0 on a gap the listener heard. It reads 1."""
+    buffer_ = audiomod.SpeakerBuffer(16000, prefill_ms=0.0)
+    start = buffer_.mark()
+    buffer_.arm_first_speech()
+    buffer_.write(silence(2 * BLOCK), speech=True)
+    _drain(buffer_, 4)                      # two full blocks, then two empty
+    buffer_.write(silence(3 * BLOCK), speech=True)
+    _drain(buffer_)
+    end = buffer_.mark()
+    assert end.underruns_speech - start.underruns_speech == 1
+    assert end.underruns - start.underruns == 1
+    assert end.underruns_filler - start.underruns_filler == 0
+
+
+def test_a_reply_ending_on_a_block_boundary_still_reads_zero() -> None:
+    """The boundary dry is held like a partial one: a reply of whole blocks
+    that simply ENDS, followed by the next reply's `audio.start`, is not a
+    dry -- and neither is filler after it."""
+    buffer_ = audiomod.SpeakerBuffer(16000, prefill_ms=0.0)
+    buffer_.arm_first_speech()
+    buffer_.write(silence(3 * BLOCK), speech=True)
+    _drain(buffer_, 6)
+    buffer_.write(silence(BLOCK))           # the thinking loop, not speech
+    _drain(buffer_, 2)
+    start = buffer_.mark()
+    buffer_.arm_first_speech()
+    buffer_.write(silence(2 * BLOCK), speech=True)
+    _drain(buffer_)
+    assert buffer_.mark().underruns_speech - start.underruns_speech == 0
+    assert buffer_.underruns_speech == 0
+
+
+def test_the_silence_before_a_replys_first_audio_is_not_a_dry() -> None:
+    """Only an empty block AFTER a full speech block is a boundary dry: the
+    device playing nothing before the reply's first sample, or after filler,
+    is silence by design (`io.py:412-418`)."""
+    buffer_ = audiomod.SpeakerBuffer(16000, prefill_ms=0.0)
+    buffer_.arm_first_speech()
+    _drain(buffer_, 3)                      # nothing written yet
+    buffer_.write(silence(BLOCK))           # filler, a whole block
+    _drain(buffer_, 3)
+    buffer_.write(silence(2 * BLOCK), speech=True)
+    _drain(buffer_)
+    assert buffer_.underruns_speech == 0
+    assert buffer_.underruns == 0
