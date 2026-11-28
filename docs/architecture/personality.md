@@ -1263,6 +1263,17 @@ hours at most, and that an armed intention clears sooner. A plan
 Ryan stated on the record may be asked back in his own words; an unknown actor
 triggers nothing aimed at a person.
 
+The morning briefing is a task of his, made each day by the briefing's own job: its
+first summary of a day after the night's window writes one task to give him that day's
+briefing. It rides his good morning, and when he is present and has not spoken it is
+offered in one line; it ends as any task does, when it has been given or raised, or on
+his "skip it", and one still open when the next day's is made is closed as missed
+and never read late. "Stop the morning briefing" and "every morning" turn the making
+off and on. Until 2026-11-28 nothing had ever told the robot to give it: it reached him
+only when a reply happened to offer it (678, 678b; Ryan, decisions 192 and 277: "it
+should ready a task that is nagging the robot"; "Let's have the briefing job schedule
+it on the first run after the nightly job").
+
 <a id="s6-4"></a>
 **6.4 Rituals.** Recurring social beats (the morning greeting, the welcome
 back) grown from observed arrival patterns, confirmed only after the occasion
