@@ -941,6 +941,12 @@ class VoiceSession:
             # long-lived microphone -- so a driven socket that opens on the
             # reply's first delta still gets the words before it.
             self._observer = self.observers.acquire(self.session_id)
+            note = getattr(self._observer, "note_socket", None)
+            if note is not None:
+                # BRIEF 663: the observer asks its open sockets whether a
+                # driven one will speak a run before it starts that run's
+                # clause 0 ahead of the attach.
+                note(self)
         if self._observer is not None or self._speaks:
             # Part D: the session's unspoken-buffer hook goes up with the
             # first socket that could lead to speech -- this one, if it
@@ -997,6 +1003,9 @@ class VoiceSession:
         self._progress = None
         if self._observer is not None:
             self._observer.detach(self)
+            forget = getattr(self._observer, "forget_socket", None)
+            if forget is not None:
+                forget(self)
             if self.observers is not None:
                 await self.observers.release(self._observer)
             self._observer = None
@@ -2082,6 +2091,9 @@ class VoiceSession:
         for name, value in DRIVEN_REPLY_STATE.items():
             setattr(self, name, value)
         self._driven_replies += 1
+        # BRIEF 663: `presynth.reply_cutter` builds the pre-attach clause 0's
+        # cutter from these same four values, through this class's resolver,
+        # so a socket that attaches late cuts where that clause was cut.
         self._cutter = ClauseCutter(
             first_max_chars=self.config.tts_first_cut_chars,
             later_max_chars=self.config.tts_later_cut_chars,
@@ -2714,8 +2726,9 @@ class VoiceSession:
                 await self._begin_audio()
             await self._send_trimmed(piece, trace)
 
+        adopted = None
         try:
-            stream = self.tts_engine.stream(item.text, item.instruct)
+            stream, adopted = self._clause_stream(item, trace)
             async for pcm in stream:
                 if self._cancel_epoch != epoch or self.closed:
                     return
@@ -2776,6 +2789,10 @@ class VoiceSession:
             if not started:
                 return
         finally:
+            if adopted is not None:
+                # BRIEF 663: however this clause ended -- spoken, barged,
+                # failed -- the pre-attach synthesis it adopted stops with it.
+                adopted.release()
             self.marks["last_audio"] = time.monotonic()
             if trace is not None:
                 trace.clause_end(pause_ms=item.pause_ms, error=failure, trim=trim)
@@ -2806,6 +2823,38 @@ class VoiceSession:
             # frame anyway (`cortex_client.py:545-547`), and it is owed the one
             # `audio.end` its single `tts` request bought.
             await self._end_audio()
+
+    def _clause_stream(self, item: _TtsItem, trace: TtsTrace | None) -> tuple[Any, Any]:
+        """The engine stream for this clause, and the pre-attach clause it
+        adopted (or None). BRIEF 663.
+
+        Clause 0 of a reply may already be on its way: the observer started
+        it at the cut, before this socket attached (`presynth.py`). If it is
+        THIS clause -- same run, same words, same style -- its PCM so far and
+        the rest of it are this clause's stream, and everything downstream of
+        the engine (662's head hold, `audio.start`, the anchors, the marks)
+        reads it as it reads any engine. Otherwise the engine is asked now,
+        exactly as before.
+
+        `voice_request` is the instant clause 0's request left for the voice
+        model, on either path, so the two can be compared on one row.
+        """
+        if self._clause_index == 0 and self._observer is not None:
+            first = None
+            take = getattr(self._observer, "take_first_clause", None)
+            if take is not None:
+                try:
+                    first = take(self._turn_run_id, item.text, item.instruct, trace)
+                except Exception:  # noqa: BLE001 - synthesise it here instead
+                    log.exception("voice: taking the pre-attach clause 0 failed")
+                    first = None
+            if first is not None:
+                at = first.request_at if first.request_at is not None else first.cut_at
+                self.marks.setdefault("voice_request", at or time.monotonic())
+                return first.adopt(trace), first
+        if self._clause_index == 0:
+            self.marks.setdefault("voice_request", time.monotonic())
+        return self.tts_engine.stream(item.text, item.instruct), None
 
     def _note_engine_audio(self) -> None:
         """The pacing's first-audio mark, on the engine's first chunk."""
@@ -3080,6 +3129,15 @@ class VoiceSession:
         """
         self._cancel_epoch += 1
         self._drop = True
+        cancel_first = getattr(self._observer, "cancel_first_clause", None)
+        if not self.closed and cancel_first is not None:
+            # BRIEF 663: the cancel epoch reaches back over the span before
+            # the attach. A clause 0 the session started for a run no socket
+            # has attached to yet is dropped by any cancel on the session --
+            # the Pi's `tts_cancel`, a barge -- so it can never be heard and
+            # never be handed to the next run. A socket going away is not a
+            # cancel of the session's next reply, hence `closed`.
+            cancel_first(reason)
         # TASK 83 PART B: the Pi drops its speaker buffer on the cancel
         # (`body/src/body/shell/audio.py` `_cancel_run` -> `speaker.clear()`),
         # so the audio the pacer's clock is still counting is never going to

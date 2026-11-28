@@ -46,6 +46,7 @@ from . import protocol
 from .config import VoiceConfig
 from .driven import RunObservers
 from .marks import store_marks_sink
+from .presynth import Presynth
 from .session import VoiceSession
 from .vad import VadVote, load_vad
 
@@ -119,8 +120,17 @@ def mount_voice(
     #: it. No hub means nothing to watch, and `driven_speech` off means the
     #: attachment is refused -- both leave `observers` None and the v1 flow
     #: untouched (`driven.py` has the why).
+    #: BRIEF 663: and the run watcher may start a driven reply's clause 0 on
+    #: the voice model before the Pi's socket attaches, holding the audio for
+    #: it (`presynth.py`). The same engine and the same cutter config the
+    #: sockets use, so the socket's own cut can be matched.
+    presynth = (
+        Presynth(tts_engine=tts_engine, config=config, engine=engine)
+        if (tts_engine is not None and getattr(config, "tts_presynth", False))
+        else None
+    )
     observers = (
-        RunObservers(hub, on_speech=on_speech)
+        RunObservers(hub, on_speech=on_speech, presynth=presynth)
         if (hub is not None and config.driven_speech)
         else None
     )

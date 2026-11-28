@@ -115,6 +115,7 @@ from .gateway_voice.floor import SPEECH_COUNTS as VOICE_SPEECH_COUNTS
 from .gateway_voice.ingest import INGEST
 from .gateway_voice.offline import OFFLINE as VOICE_OFFLINE
 from .gateway_voice.playback import PLAYBACK as VOICE_PLAYBACK
+from .gateway_voice.presynth import presynth_counts
 from .gateway_voice.vadratio import VAD_TURNS
 from .integrations import (
     BOOT_PROBE_BUDGET_S,
@@ -8974,6 +8975,11 @@ class Brain:
                 # `HEALTH_WRITES` entry: that surface is asserted equal to this
                 # method's TOP-LEVEL keys.
                 "on_speech_unverified": on_speech_unverified(),
+                # BRIEF 663: clause 0 sent to the voice model before the Pi's
+                # driven socket attached -- started, adopted by its socket, cut
+                # differently there (`mismatch`), or dropped unheard
+                # (`cancelled:<why>`, `expired`). Nested, so no HEALTH_WRITES.
+                "first_clause_presynth": presynth_counts(),
                 # TASK 44: is the emotion anchor carrying traffic? `taken` is
                 # tags the speaking socket will date against its own audio;
                 # `unclaimed` is tags that went out at once, which is correct

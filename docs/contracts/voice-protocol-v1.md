@@ -624,6 +624,7 @@ No new error code: the four of section 5.8 are still the whole list.
 | The clause cut and the eight-word floor | `brain/src/brain/gateway_voice/tts.py`, `ClauseCutter`, `FIRST_CUT_MIN_WORDS` |
 | The client's accounting this is built around | `robot/src/rrrobot/voice/cortex_client.py:311-314, 387-411, 413-433, 531-542` |
 | The one-socket client | `body/src/body/shell/audio.py`, `SpeechService.begin_speech` and `_on_assistant_delta` |
+| Clause 0 synthesised before the driven request, held until it (no wire change) | `brain/src/brain/gateway_voice/presynth.py`; `driven.py`, `RunObserver.take_first_clause`; `session.py`, `VoiceSession._clause_stream` |
 | Tests | `tests/contract/test_voice_protocol_v1.py`, section 7; `tests/rules/test_driven_socket_speaks_again.py` for the many-replies amendment; `tests/rules/test_tts_failure_is_one_reply.py` for the TTS-failure amendment |
 
 ### 10.7 Change log for this section
@@ -691,3 +692,18 @@ test, and this line.
   the count for the log. `tests/rules/test_tts_failure_is_one_reply.py` holds
   all of it, including the two unchanged halves as regression guards, and
   `tests/contract/test_voice_protocol_v1.py` passes unmodified.
+
+* **2026-11-27 -- NO WIRE CHANGE: the gateway may synthesise a reply's first
+  clause before the driven request arrives (10.1's "Which run").** Brief 663.
+  The engine's first delta reached the console 245 to 445 ms before the Pi's
+  driven request on his eight turns of that morning, and the gateway did not
+  cut or synthesise anything until the request came. It now cuts clause 0 and
+  sends it to its voice model from the first delta, for a voice turn on a
+  session whose open socket will ask for a driven reply, and HOLDS the audio
+  in the brain. Nothing reaches a socket before its driven request, and that
+  socket still receives exactly 10.3's sequence for it -- one `audio.start`,
+  the reply's PCM, one `audio.end` -- so no client, the Pi's included, can see
+  the difference except in when the sound starts. A turn aborted, cancelled
+  (`tts_cancel` on any socket of the session) or superseded before the request
+  is dropped unheard and is never handed to another run. No body change.
+  `tests/rules/test_first_clause_before_attach.py`.

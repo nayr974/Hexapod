@@ -205,6 +205,11 @@ class VoiceConfig:
     #: which guards the sentence marks the word floor does not. 0 is today's
     #: behaviour; turn 2's 815 ms starve on "Ryan." is why the knob exists.
     tts_first_cut_min_chars: int = tts.FIRST_CUT_MIN_CHARS
+    #: BRIEF 663: cut and synthesise a driven reply's clause 0 from the
+    #: engine's first delta, before the Pi's driven socket attaches, and hold
+    #: the audio here for it (`gateway_voice/presynth.py`). On (decision 220);
+    #: `BRAIN_VOICE_TTS_PRESYNTH=0` is the way back to 662's attach-bound cut.
+    tts_presynth: bool = True
     #: Task 22. The TTS engine's key. Empty means send no header.
     tts_key: str = ""
     #: TASK 83 PART B. **Seconds of audio the gateway may hand the socket
@@ -288,6 +293,7 @@ class VoiceConfig:
             tts_first_cut_min_chars=int(
                 get("BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS", tts.FIRST_CUT_MIN_CHARS)
             ),
+            tts_presynth=_flag(get("BRAIN_VOICE_TTS_PRESYNTH"), True),
             send_ahead_max_s=_seconds(
                 get("BRAIN_VOICE_SEND_AHEAD_MAX_S"), protocol.SEND_AHEAD_MAX_S
             ),

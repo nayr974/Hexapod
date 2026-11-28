@@ -222,6 +222,8 @@ def test_the_row_carries_the_marks_the_run_and_the_pcm(tmp_path) -> None:
         "request_sent",
         "first_delta",
         "first_clause",
+        # BRIEF 663: clause 0's request to the voice model, on every path.
+        "voice_request",
         "first_audio",
         "last_audio",
     }

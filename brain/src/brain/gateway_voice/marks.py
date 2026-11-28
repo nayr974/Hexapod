@@ -163,6 +163,11 @@ MARK_NAMES = (
     "floor",
     "first_delta",
     "first_clause",
+    #: BRIEF 663: the instant clause 0's request left for the voice model.
+    #: Before 663 it could not precede `attach`; with the pre-attach clause 0
+    #: (`presynth.py`) it is the observer's cut, and on an attach-first reply
+    #: it is the socket's, so `attach` and this mark say which path it took.
+    "voice_request",
     "first_audio",
     "last_audio",
     #: TASK 44. **The first sound the LISTENER actually got**, as the body's
@@ -213,6 +218,10 @@ _CHAIN = (
     ("first_delta_to_first_clause_ms", "first_delta", "first_clause"),
     ("eos_to_first_clause_ms", "eos", "first_clause"),
     ("first_clause_to_first_audio_ms", "first_clause", "first_audio"),
+    # BRIEF 663: how long clause 0 waited to be asked for, and what it then
+    # cost; the first is near zero once it no longer waits for the attach.
+    ("first_delta_to_voice_request_ms", "first_delta", "voice_request"),
+    ("voice_request_to_first_audio_ms", "voice_request", "first_audio"),
     ("eos_to_first_audio_ms", "eos", "first_audio"),
     # TASK 44, and the span the whole of results 44 is about: turn end to the
     # first sound in the room. `first_audio_to_first_heard_ms` is the half

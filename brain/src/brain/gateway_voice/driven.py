@@ -205,9 +205,21 @@ class RunObserver:
     def __init__(
         self, hub: Any, session_id: str,
         on_speech: Callable[[bool, str, str | None], None] | None = None,
+        presynth: Any = None,
     ) -> None:
         self.hub = hub
         self.session_id = session_id
+        #: BRIEF 663: `presynth.Presynth`, or None (and then nothing below
+        #: about `first_clause` ever happens). `first_clause` is the current
+        #: run's clause 0 on its way to the voice model before any socket
+        #: attached; `_first_clause_tried` is "the run's first delta has been
+        #: looked at", so the decision is taken once per run. `_sockets` is
+        #: every open voice socket on the session, for the one question the
+        #: decision needs: will a driven socket speak this run?
+        self.presynth = presynth
+        self.first_clause: Any = None
+        self._first_clause_tried = False
+        self._sockets: list[Any] = []
         #: Task 14 Part D: `(active, reason, run_id)`, called on the first
         #: streamed token of a reply and again when its last audio chunk is
         #: out. None on every path that does not want the 6.1 yield rule.
@@ -282,6 +294,8 @@ class RunObserver:
         )
 
     async def aclose(self) -> None:
+        self.cancel_first_clause("observer closed")
+        self._sockets.clear()
         self._sinks.clear()
         self._bound.clear()
         self.speaker = None
@@ -328,6 +342,10 @@ class RunObserver:
         if any(s is sink for s in self._sinks):
             return
         self._sinks.append(sink)
+        if self.first_clause is not None and self.first_clause.text is None:
+            # BRIEF 663: the socket came before clause 0 was cut, so the
+            # socket cuts it, exactly as an attach-first reply always has.
+            self.cancel_first_clause("attached before the cut")
         if self.run_id is None:
             return
         tail = self.text[self.consumed :]
@@ -343,6 +361,102 @@ class RunObserver:
             await sink.on_run_text(tail)
         if self.done is not None:
             await sink.on_run_end(self.done)
+
+    # ------------------------------------- brief 663: clause 0 before attach
+
+    def note_socket(self, socket: Any) -> None:
+        """A voice socket on this session opened (`VoiceSession.start`)."""
+        if not any(s is socket for s in self._sockets):
+            self._sockets.append(socket)
+
+    def forget_socket(self, socket: Any) -> None:
+        self._sockets = [s for s in self._sockets if s is not socket]
+
+    def _driven_speaker_expected(self) -> bool:
+        """Is a driven socket going to ask for this session's runs?
+
+        Yes when an open socket on the session speaks by attaching -- the
+        Pi's microphone or the shell's one socket: `drive` off and `speak` on
+        -- and no socket speaks the reply for itself (`drive=1` with `speak`
+        on, which never sends a driven request). A `drive=1&speak=0`
+        measurement socket alone is "nothing will speak", and so is no socket.
+        """
+        sockets = [s for s in self._sockets if not getattr(s, "closed", False)]
+        if any(getattr(s, "drive", False) and getattr(s, "speak", True)
+               for s in sockets):
+            return False
+        return any(not getattr(s, "drive", False) and getattr(s, "speak", True)
+                   for s in sockets)
+
+    def _wants_first_clause(self) -> bool:
+        """Start clause 0 before the attach? Every guard is "something else
+        will, or nothing will" -- `presynth.py`'s must-stay-true list."""
+        if self.presynth is None or self.run_id is None:
+            return False
+        if self.via != "voice":
+            return False  # a web turn, an initiative: not his voice turn
+        if self._sinks or self._run_bound:
+            return False  # attached first: the socket cuts it, unchanged
+        if floor.FLOOR.holder(self.session_id) is not None:
+            return False  # another reply is speaking; this one will queue
+        if floor.FLOOR.depth(self.session_id):
+            return False
+        return self._driven_speaker_expected()
+
+    def _first_clause_delta(self, text: str) -> None:
+        if not self._first_clause_tried:
+            self._first_clause_tried = True
+            if self._wants_first_clause():
+                try:
+                    self.first_clause = self.presynth.begin(
+                        str(self.run_id), self.session_id)
+                except Exception:  # noqa: BLE001 - never worth a reply
+                    log.exception("voice: starting clause 0 before attach failed")
+                    self.first_clause = None
+        if self.first_clause is not None:
+            try:
+                self.first_clause.feed(text)
+            except Exception:  # noqa: BLE001 - the socket cuts it instead
+                log.exception("voice: feeding clause 0 before attach failed")
+                self.cancel_first_clause("error")
+
+    def cancel_first_clause(self, why: str) -> None:
+        """Drop the pre-attach clause 0, if one is waiting. Never raises.
+
+        The cancel epoch's reach over the span before the attach: the run's
+        broken terminal, the next ack, a socket's cancel, the observer's close.
+        A clause a socket has already ADOPTED is not touched here.
+        """
+        first, self.first_clause = self.first_clause, None
+        if first is None:
+            return
+        try:
+            first.cancel(why)
+        except Exception:  # noqa: BLE001
+            log.exception("voice: dropping clause 0 before attach failed")
+
+    def take_first_clause(self, run_id: str | None, text: str,
+                          instruct: str | None, trace: Any = None) -> Any:
+        """A socket's clause 0 is about to go to the voice model: is it here
+        already? The engine stream to use, or None (synthesise it yourself).
+
+        A clause that is waiting but is NOT this one -- another cut, another
+        style -- is dropped: the socket's own cut is what is spoken.
+        """
+        first = self.first_clause
+        if first is None:
+            return None
+        if not first.matches(run_id, text, instruct):
+            if first.live and run_id == first.run_id:
+                from .presynth import _count
+
+                _count("mismatch")
+                log.info("voice: run %s clause 0 cut differently at the socket "
+                         "(%r != %r); synthesised afresh", run_id, first.text, text)
+                self.cancel_first_clause("mismatch")
+            return None
+        self.first_clause = None
+        return first
 
     def detach(self, sink: SpeechSink) -> None:
         self._sinks = [s for s in self._sinks if s is not sink]
@@ -499,6 +613,9 @@ class RunObserver:
                 for sink in list(self._sinks):
                     self._bind(sink)
                     await sink.on_run_text(text)
+            elif self.presynth is not None:
+                # BRIEF 663: nobody has attached; clause 0 need not wait.
+                self._first_clause_delta(text)
         elif kind == "run_state":
             self.done = str(frame.get("state") or "")
             # `aborted` / `error`: the reply ended badly rather than having
@@ -509,6 +626,17 @@ class RunObserver:
             # `classify` became its third reader and the test was spelled out
             # three times).
             broken = is_broken_terminal(self.done)
+            # BRIEF 663: a run that ended badly is never heard, and its
+            # clause 0 goes with it; a run that ended well and was never cut
+            # (shorter than the floor) is cut at its end, as the socket would.
+            if broken or self.done != "final":
+                self.cancel_first_clause(self.done or "terminal")
+            elif self.first_clause is not None and not self._sinks:
+                try:
+                    self.first_clause.end()
+                except Exception:  # noqa: BLE001
+                    log.exception("voice: cutting clause 0 at the run's end failed")
+                    self.cancel_first_clause("error")
             # TASK 81: the run reached a terminal, recorded against the run it
             # belongs to (ruling 1) and WITHOUT writing an outcome. Both
             # `note_run_end` calls below are inside `if not self.audio_open`,
@@ -697,6 +825,10 @@ class RunObserver:
             return False
 
     def _begin(self, run_id: str) -> None:
+        # BRIEF 663: superseded. The last run's clause 0, if nobody took it,
+        # is never heard and is not this run's.
+        self.cancel_first_clause("superseded")
+        self._first_clause_tried = False
         if (self.run_id is not None and not self._run_bound
                 and self.done == "final" and self.text.strip()):
             # BRIEF 388: THE REPLY NEVER SPOKEN, SEEN FROM HERE. A run with
@@ -764,8 +896,11 @@ class RunObservers:
     def __init__(
         self, hub: Any,
         on_speech: Callable[[bool, str, str | None], None] | None = None,
+        presynth: Any = None,
     ) -> None:
         self.hub = hub
+        #: BRIEF 663: handed to every observer (`presynth.Presynth` or None).
+        self.presynth = presynth
         #: Task 14 Part D: handed to every observer this registry makes, so
         #: the 6.1 hold is wired once at `mount_voice` rather than per socket.
         #:
@@ -781,7 +916,8 @@ class RunObservers:
             return None
         observer = self._by_session.get(session_id)
         if observer is None:
-            observer = RunObserver(self.hub, session_id, on_speech=self.on_speech)
+            observer = RunObserver(self.hub, session_id, on_speech=self.on_speech,
+                                   presynth=self.presynth)
             self._by_session[session_id] = observer
             observer.start()
         observer.refs += 1

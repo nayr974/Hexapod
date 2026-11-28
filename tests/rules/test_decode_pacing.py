@@ -3940,6 +3940,9 @@ def test_no_site_in_the_package_decides_an_opening_without_the_floor():
     engine_sites = [s for s in sites if s.startswith("engine.py")]
     assert len(engine_sites) == 3, engine_sites
     assert len([s for s in sites if s.startswith("session.py")]) == 3
+    # BRIEF 663: the pre-attach clause 0's cutter, floored through the
+    # session's own resolver (`presynth.reply_cutter`).
+    assert len([s for s in sites if s.startswith("presynth.py")]) == 1
     assert len([s for s in sites if s.startswith("pacing.py")]) == 1
 
 
