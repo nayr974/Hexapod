@@ -13,6 +13,9 @@ each section.
 
 ## Answered
 
+### 275. The morning briefing becomes a ritual of its own (his own session; recorded 2026-11-28 18:43Z)
+**His words:** "The robot hasn't acted on it's daily task to read me the briefing. It hasn't brought it up most of the week" **What the read found.** No such task existed: nothing in the rituals, the intentions or the agenda had ever said to read it; the briefing was fetched seven or eight times a day and reached him only when the reply model chose to offer it at his good morning (read 11-19, 11-20, 11-24; on his asking 11-21, 11-23, 11-25; not 11-22, 11-26, 11-27, 11-28). **Effect.** Brief 678: a seeded ritual, once each of his days when that day's briefing has arrived; it rides his good morning, or is offered in one line when he is present and silent; his word skips, stops or restores it. Put to him and open: whether it should always offer first.
+
 ### 274. The main document gets the inner life in detail (his own session; recorded 2026-11-28 08:35Z)
 **His words:** "I think the main document needs more detail on it's subconcious behaviors, inner voice, curiosities, research, bordum, mood" **Effect.** The README's two inner-life sections were rewritten by an agent on the Windows box from the code first and the architecture document second (about 50 lines to about 410, six diagrams in place, every figure with its constant and file). Three disagreements it found are recorded in personality.md section 5: the gate's gain is a flat 0.25, not the affect gain the design describes; inner-voice passes run on Tier A; the mood's boredom term is held flat from 21:00 to 06:00 while the need follows the night curve. Whether mood and the needs are wired into the gate as designed is put to him.
 

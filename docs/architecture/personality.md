@@ -1197,6 +1197,13 @@ is spoken, a raise included (654; Ryan, 2026-11-26, decision 256: "the robot sho
 fixate on a random sentance or phrase that was said unless it is more meaningful for
 some reason"; the wider question of which thoughts deserve raising is left as it is on
 his word: "it's fine that it thinks on things I can't answer").
+A question about a thing in the room that rests only on what perception's small frame
+made of it cannot be asked until the robot has looked: at a moment it would otherwise
+look around it holds its gaze on the thing and reads the main camera's frame with the
+question beside it. Seen as described, the question may be asked and opens with what the
+look showed; seen to be something else, it closes as a misreading and nothing is asked;
+not found, it stays unasked and the line that minted it is not trusted for that thing
+again (668; Ryan, decision 267: "make sure it examines them with it's main camera").
 After every exchange, once the reply is out, one second-tier judgement is shown his
 words, the reply and the robot's line before it beside the open questions close to
 them, and names the ones his words answer. Each is resolved as asked, with his turn as
@@ -1676,6 +1683,19 @@ material (the track asked for becomes a taste receipt, the person introduced a
 page of facts and a relationship record, the thing looked up a resolved curiosity). Serving and becoming
 are the same loop.
 
+It does what it says it did. A reply that ends on a promise with nothing behind it is
+continued once, to do the thing or say plainly that it will not; a reply that states a
+tool-backed act as done when the tool was never called is caught by the after-reply
+check, and the main model then makes the call or takes the claim back; a run that acted
+and said nothing says what it did (670). A turn of his never ends in silence because
+its reply was all private reasoning: one further step answers him, and silence stands
+only where the gates ruled it (told to be quiet, overheard, refused, spoken over) (676;
+6 of his 1,294 turns in fourteen days had ended that way). And it withdraws or replaces
+something he told it, or cancels or changes a reminder he set, only when his own turn
+asks for it by name or says yes to the robot's own "Shall I forget that ...?"; anything
+else makes it ask first, and what goes is said (677; the store's history showed one
+withdrawal ever, asked for, and one row of his replaced unasked).
+
 ---
 
 ## 10. Four traces
@@ -1788,7 +1808,7 @@ volume of other sound").
 
 ---
 
-The console is Ryan's own page on his own box, behind his token, and it shows him everything the robot holds: every faculty's card carries its items in full beneath its counts, newest first, with the text as stored and its ages. Counting without listing belongs to records and messages, where it saves tokens; on the console it only hid his data from him (262; Ryan's rulings 2026-10-23, decision 107).
+The console is Ryan's own page on his own box, behind his token, and it shows him everything the robot holds: every faculty's card carries its items in full beneath its counts, newest first, with the text as stored and its ages. All seven slices of the rework are built: every function has its place under Home at three depths, a setting is edited beside the function it tunes, and Speed shows first sound, text to voice, the wait from commit to submit, and where each run's time went, the speculative start included (649, slices 1 to 7). Counting without listing belongs to records and messages, where it saves tokens; on the console it only hid his data from him (262; Ryan's rulings 2026-10-23, decision 107).
 
 ## 12. The body plan
 

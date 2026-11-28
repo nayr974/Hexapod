@@ -770,6 +770,9 @@ Detail: [3.1 Reflex and the gaze policy](docs/architecture/personality.md#s3-1),
 
 The console is a web page served by the brain for watching the mind work.
 
+- **Speed:** one card each for first sound, text to voice (`first_audible` minus the engine's first delta), commit to submit with its legs (recall, invited reads, embed, build), and a per-run breakdown that names the speculative start's outcome (`GET /api/runs`: `speculation`, `honesty`).
+- **Syntax check:** the page's one script block is checked with `node --check` on the planning box before a console landing (neither GX10 has node).
+
 - **Server:** FastAPI routes under `/api` giving read views over the store (`brain/src/brain/console/api.py`, `*_views.py`), and one in-process event ring fanned out as Server-Sent Events (`brain/src/brain/console/events.py`).
 - **Client:** `console/index.html`, a single file of vanilla JavaScript using `fetch` and `EventSource`, with no build step and no outside fetches.
 - **Shows:** six stages (World, Perceive, Feel, Think, Act, Remember), the live conversation (typing there is the same conversation as speaking), each prompt exactly as it was sent, its private thoughts, and the settings.
