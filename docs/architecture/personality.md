@@ -1311,7 +1311,12 @@ remembered thing reads the same however it arrived; Ryan, 2026-10-22: "Can we
 give the robot the ability to search it's own memories?"). The automatic half: a fast leg on the turn's critical path over the corpus and this
 conversation's spoken turns only, with a 0.4 s deadline and nothing kept between
 turns (a warm cache that distils memories between turns is intended, not built:
-558). A finding from the robot's own research is searched by the tool half (566, his
+558). The deadline is the turn's own: at 0.4 seconds his words go to the
+model with whatever recall has by then, and what recall returns later is kept and
+rides his next turn when that turn is on the same subject, never the reply being
+written (667: until 2026-11-28 the turn waited for recall however long it took, and one
+turn in five waited past the deadline, twelve of them 4 to 19 seconds, on a scan of the
+whole ledger for a kind of row that does not exist). A finding from the robot's own research is searched by the tool half (566, his
 word, decision 205), returned under its own heading as something it looked up or worked
 out itself, with the day; the automatic half leaves findings out (inner accounting), so
 there one is reached only through its subject's topic page. The inner life's and any
@@ -1341,6 +1346,17 @@ until the card writer keeps them and never start a page. Every row carries how i
 learned, decided in code from where it came from: told, found, seen, heard, thought.
 What the microphone only overheard is heard: it never starts a page and never holds a
 line as known.
+
+Ryan has a page of his own, and it is a profile, not a pile: it takes only facts about
+him as a person (those keyed to him, and what the card writer keeps of the night's
+candidates), never his turns, moments, days, goals or questions, which stay under the
+subjects that are his life and are reached from his page by its links. Asked what it
+remembers of him the robot reads that page, and until its first card is written it
+answers from his standing facts and his subjects' cards. A memory tool that cannot do
+what it was asked tells the model what to call instead and never hands it a sentence to
+recite, and the robot does not speak of pages, searches or queries: it says the thing
+it remembers, or in its own words that it does not remember (669; Ryan, decision 268:
+"shouldn't a person have a page?").
 
 Once a night a page that is due has its card written in one model call: a gist of a
 line, a summary, what is known, what is unsure and what is missing, each known line
