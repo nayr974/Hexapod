@@ -116,6 +116,7 @@ from .gates import (
     BargeInput,
     decide_barge,
 )
+from .handover import HandOver
 from .head_ring import HEAD_RING_CLIP_MS
 from .ingest import INGEST, build_mic_ingest_row
 from .marks import (
@@ -144,6 +145,9 @@ from .tts import (
     EMIT_CLIENT,
     EMIT_END_OF_STREAM,
     EMIT_FLUSH,
+    HANDOVER_BOUNDARY,
+    HANDOVER_DRY,
+    HANDOVER_HOLD,
     TTS_SAMPLE_RATE,
     ClauseCutter,
     ClauseSilenceTrim,
@@ -757,12 +761,7 @@ class VoiceSession:
         self._pump: asyncio.Task[None] | None = None
         self._client_msg_id: str | None = None
         self._run_id: str | None = None
-        self._cutter = ClauseCutter(
-            first_max_chars=config.tts_first_cut_chars,
-            later_max_chars=config.tts_later_cut_chars,
-            first_min_words=config.tts_first_min_words,
-            first_min_chars=self._first_cut_min_chars(driven=False),
-        )
+        self._cutter = self._new_cutter(driven=False)
         self._span = felt_mood.reply_span()
         #: **Task 32: the reply text after an unmatched `[`, carried into the
         #: next delta so that `parse_tags` sees a tag WHOLE.** `_on_delta` runs
@@ -1242,6 +1241,23 @@ class VoiceSession:
             audio_ms=self._audio_ms(),
             elapsed_ms=None if started is None else int((time.monotonic() - started) * 1000),
             clause_index=None if self._clause_index < 0 else self._clause_index,
+        )
+
+    def _new_cutter(self, *, driven: bool) -> ClauseCutter:
+        """A fresh cutter for a reply, and BRIEF 679's hand-over with it.
+
+        The two are one reply's: the hand-over's instants (clause 0's cut,
+        request 2's first delta, clause 1's first spoken character) are read
+        off this cutter, so they are rebuilt together and neither can carry
+        the last reply into this one. The three sites that build a cutter
+        (construction, a turn, a driven attach) all come here.
+        """
+        self._handover = HandOver()
+        return ClauseCutter(
+            first_max_chars=self.config.tts_first_cut_chars,
+            later_max_chars=self.config.tts_later_cut_chars,
+            first_min_words=self.config.tts_first_min_words,
+            first_min_chars=self._first_cut_min_chars(driven=driven),
         )
 
     def _first_cut_min_chars(self, *, driven: bool) -> int:
@@ -2134,12 +2150,7 @@ class VoiceSession:
         # BRIEF 663: `presynth.reply_cutter` builds the pre-attach clause 0's
         # cutter from these same four values, through this class's resolver,
         # so a socket that attaches late cuts where that clause was cut.
-        self._cutter = ClauseCutter(
-            first_max_chars=self.config.tts_first_cut_chars,
-            later_max_chars=self.config.tts_later_cut_chars,
-            first_min_words=self.config.tts_first_min_words,
-            first_min_chars=self._first_cut_min_chars(driven=True),
-        )
+        self._cutter = self._new_cutter(driven=True)
         self._span = felt_mood.reply_span()
 
     def _reply_in_progress(self) -> bool:
@@ -2748,6 +2759,14 @@ class VoiceSession:
         # this coroutine, so a second session's clause cannot land in this row.
         trace = self._trace_clause_start(item)
         token = current_trace.set(trace) if trace is not None else None
+        index = self._clause_index
+        if index == 1 and trace is not None:
+            # BRIEF 679 (2): request 2's first delta and clause 1's first
+            # spoken character on the trace's clock; between them is the tag.
+            mark = trace.clauses[-1]
+            for name, at in self._handover.times().items():
+                setattr(mark, f"t_{name}_ms",
+                        None if at is None else round((at - trace.t0) * 1000.0, 3))
         failure: str | None = None
         # TASK 74: the clause silence trim, between the engine and the socket.
         trim = self._clause_trim(first=self._clause_index == 0)
@@ -2778,9 +2797,11 @@ class VoiceSession:
             # Pi before it: the body flushes its filler and rebases its
             # playback origin on `audio.start` (`CLAUSE_TRIM_HEAD_ENV`).
             nonlocal started
+            first_piece = not started
             if not started:
                 started = True
                 await self._begin_audio()
+            self._note_handover(trace, index, first_piece, cushion)
             await self._send_trimmed(piece, trace)
 
         adopted = None
@@ -3114,6 +3135,44 @@ class VoiceSession:
 
     def _silence(self, ms: int) -> bytes:
         return b"\x00\x00" * int(self.tts_engine.sample_rate * ms / 1000)
+
+    def _note_handover(self, trace: TtsTrace | None, index: int, first_piece: bool,
+                       cushion: DryCushion) -> None:
+        """BRIEF 679 (3): the hand-over as it is SENT, with both clause indexes.
+
+        Called as each piece of clause `index` is about to leave. The Pi's
+        audio in hand is the pacer's clock (`_pace_deadline`: every frame
+        actually handed to the socket, pauses included, at real time); if it
+        is in the past, the Pi has been out since then. At a clause's FIRST
+        piece that is the boundary row `[index-1, index, "boundary", t, ms]`,
+        written at every boundary with `ms` 0 when the Pi still had audio, so
+        a reader counts boundaries and their pauses from the same rows; later
+        in the clause only a real dry is written, as its own kind,
+        `[index, index, "dry", ...]` -- a mid-word dropout, never the pause
+        between sentences. A first piece the cushion held adds
+        `[index-1, index, "hold", t, ms]` (`tts.HANDOVER_FIELDS`).
+
+        675b's `cushion` events could not say this: a cushion `dry` is a
+        PREDICTION made when a piece is offered, against the next chunk of the
+        same clause, so it is written whether or not a hold then averted it,
+        and a dry that had already happened before the next clause's first
+        piece arrived (the hand-over itself, `pi_left` 0) is never an event at
+        all; and each clause row carries only its own events, with no index
+        of the boundary they fell on.
+        """
+        if trace is None or self._send_ahead_max_s <= 0.0:
+            return
+        now = time.monotonic()
+        deadline = self._pace_deadline
+        dry = 0.0 if deadline is None or deadline >= now else now - deadline
+        if first_piece and index >= 1:
+            trace.handover(index - 1, index, HANDOVER_BOUNDARY,
+                           deadline if deadline is not None else now, dry)
+            hold = cushion.last_hold
+            if hold is not None:
+                trace.handover(index - 1, index, HANDOVER_HOLD, hold[0], hold[1])
+        elif dry > 0.0 and not first_piece and deadline is not None:
+            trace.handover(index, index, HANDOVER_DRY, deadline, dry)
 
     def _clause_cushion(self) -> DryCushion:
         """BRIEF 675: one dry cushion per clause, at this engine's rate.
@@ -4159,12 +4218,7 @@ class VoiceSession:
         from ..turn import Turn, fixups
 
         self._client_msg_id = secrets.token_hex(16)
-        self._cutter = ClauseCutter(
-            first_max_chars=self.config.tts_first_cut_chars,
-            later_max_chars=self.config.tts_later_cut_chars,
-            first_min_words=self.config.tts_first_min_words,
-            first_min_chars=self._first_cut_min_chars(driven=False),
-        )
+        self._cutter = self._new_cutter(driven=False)
         self._span = felt_mood.reply_span()
         self._tag_carry = ""
         self._at_head = True
@@ -4277,6 +4331,8 @@ class VoiceSession:
         until it closes, so `parse_delta` strips the unknown bracket whole and
         counts it (`BRACKET_COUNTS`, `/health.voice.unknown_tags`).
         """
+        # BRIEF 679 (2): request 2's first delta, raw (tags included).
+        self._handover.decoded(len(text or ""))
         text = self._tag_carry + (text or "")
         self._tag_carry = ""
         start = open_tag_at(text)
@@ -4332,6 +4388,10 @@ class VoiceSession:
         self._anchor_text += speech
         for clause in self._cutter.feed(speech):
             await self._speak_clause(clause)
+        if self._cutter.cuts >= 1 and self._cutter.buffer.strip():
+            # BRIEF 679 (2): the second sentence's first spoken character is
+            # in the cutter (tags never reach it). Once per reply.
+            self._handover.spoke()
 
     async def _on_terminal(self, state: str) -> None:
         """The run's one terminal frame ends the TTS stream (Part C.5).
@@ -4363,6 +4423,10 @@ class VoiceSession:
         """
         if self._tts_failed or self._driven_done:
             return
+        if self._cutter.cuts == 1:
+            # BRIEF 679 (2): clause 0 has left the cutter; request 2's first
+            # delta is the next one (a no-op for every later clause).
+            self._handover.clause0_cut()
         span = self._clause_span(clause)
         instruct = self._span.instruct()
         self._span.advance(clause)

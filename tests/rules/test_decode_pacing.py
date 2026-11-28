@@ -3947,7 +3947,12 @@ def test_no_site_in_the_package_decides_an_opening_without_the_floor():
     # scan that silently stopped matching would fail here rather than pass.
     engine_sites = [s for s in sites if s.startswith("engine.py")]
     assert len(engine_sites) == 3, engine_sites
-    assert len([s for s in sites if s.startswith("session.py")]) == 3
+    # BRIEF 679: the session's three cutters (init, turn, driven attach) are
+    # built in ONE place, `VoiceSession._new_cutter`, beside the reply's
+    # hand-over; each of the three calls it with its own `driven`.
+    assert len([s for s in sites if s.startswith("session.py")]) == 1
+    session_src = next(p for p in files if p.name == "session.py").read_text()
+    assert session_src.count("self._new_cutter(driven=") == 3
     # BRIEF 663: the pre-attach clause 0's cutter, floored through the
     # session's own resolver (`presynth.reply_cutter`).
     assert len([s for s in sites if s.startswith("presynth.py")]) == 1

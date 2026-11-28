@@ -93,6 +93,10 @@ __all__ = [
     "FIRST_CUT_MAX_CHARS",
     "FIRST_CUT_MIN_CHARS",
     "FIRST_CUT_MIN_WORDS",
+    "HANDOVER_BOUNDARY",
+    "HANDOVER_DRY",
+    "HANDOVER_FIELDS",
+    "HANDOVER_HOLD",
     "LATER_CUT_MAX_CHARS",
     "OPEN_TAG_MAX_CHARS",
     "PAUSE_CLAUSE_MS",
@@ -550,6 +554,12 @@ class ClauseMark:
     #: cushion saw; `[]` when it saw nothing to log. Absent on rows before
     #: 675b.
     cushion: list[list[Any]] | None = None
+    #: BRIEF 679 (2): on clause 1 only, request 2's first delta and the first
+    #: delta that put speakable text of the second sentence in the cutter, on
+    #: the reply's clock. Between them is what the tag ahead of clause 1
+    #: cost (`handover.HandOver`). `None` on every other clause.
+    t_first_delta_ms: float | None = None
+    t_first_word_ms: float | None = None
 
     def as_row(self, sample_rate: int) -> dict[str, Any]:
         audio_s = self.bytes / (2.0 * sample_rate) if sample_rate else None
@@ -592,6 +602,8 @@ class ClauseMark:
             TERMINAL_MARK_FIELD: self.terminal_mark,
             **{name: getattr(self, name) for name in CLAUSE_TRIM_FIELDS},
             "cushion": self.cushion,
+            "t_first_delta_ms": self.t_first_delta_ms,
+            "t_first_word_ms": self.t_first_word_ms,
         }
 
 
@@ -614,6 +626,30 @@ CLAUSE_TEXT_MAX_CHARS = 120
 #: list-of-lists form is deliberate: a 20 s reply is a few hundred chunks and
 #: a dict per chunk would triple the row for nothing a reader needs.
 CHUNK_FIELDS = ("index", "bytes", "t_chunk_received_ms", "t_sent_to_pi_ms")
+
+#: BRIEF 679 (3): the fields of every entry in the row's `handovers` list,
+#: three kinds, each with both clause indexes:
+#:
+#: * `boundary` -- `[k-1, k, "boundary", t, ms]`, written at EVERY clause
+#:   boundary as clause k's first piece leaves: `t` is when the Pi ran out of
+#:   everything sent before it (clause k-1 and its pause), `ms` how long it
+#:   then waited -- 0 when it still had audio in hand. The pause between two
+#:   sentences.
+#: * `dry` -- `[k, k, "dry", t, ms]`, a dry INSIDE clause k: a later piece of
+#:   the clause left after the Pi had run out. A mid-word dropout, and never
+#:   the same kind as the boundary.
+#: * `hold` -- `[k-1, k, "hold", t, ms]`, the cushion held clause k's first
+#:   piece from `t` for `ms`.
+#:
+#: Measured at the send on the pacer's clock (`VoiceSession._pace_deadline`:
+#: every frame actually handed to the socket, at real time), not predicted
+#: and not reconstructed from chunk times later.
+HANDOVER_FIELDS = ("from", "to", "kind", "t_ms", "ms")
+HANDOVER_BOUNDARY = "boundary"
+HANDOVER_DRY = "dry"
+HANDOVER_HOLD = "hold"
+#: A reply is a dozen clauses; this only bounds a pathological one.
+HANDOVER_MAX_ROWS = 128
 
 
 class TtsTrace:
@@ -642,6 +678,8 @@ class TtsTrace:
         self.truncated = False
         self.t_last_sent_ms: float | None = None
         self._clause: ClauseMark | None = None
+        #: BRIEF 679 (3): `HANDOVER_FIELDS` rows, on this reply's clock.
+        self.handovers: list[list[Any]] = []
 
     # -- the clock
 
@@ -772,6 +810,13 @@ class TtsTrace:
                     setattr(clause, name, getattr(trim, name))
         self._clause = None
 
+    def handover(self, src: int, dst: int, kind: str, at: float, seconds: float) -> None:
+        """BRIEF 679 (3): one `HANDOVER_FIELDS` row; `at` monotonic."""
+        if len(self.handovers) < HANDOVER_MAX_ROWS:
+            self.handovers.append([int(src), int(dst), str(kind),
+                                   round((at - self.t0) * 1000.0, 3),
+                                   round(max(0.0, seconds) * 1000.0, 3)])
+
     # -- the record
 
     def totals(self) -> dict[str, Any]:
@@ -845,6 +890,8 @@ class TtsTrace:
             "clauses": [clause.as_row(self.sample_rate) for clause in self.clauses],
             "chunk_fields": list(CHUNK_FIELDS),
             "chunks": [chunk.as_row() for chunk in self.chunks],
+            "handover_fields": list(HANDOVER_FIELDS),
+            "handovers": [list(r) for r in self.handovers],
         }
 
 

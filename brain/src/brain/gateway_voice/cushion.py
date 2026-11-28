@@ -108,7 +108,7 @@ class DryCushion:
 
     __slots__ = ("_arrivals", "_bytes_per_s", "_held", "_held_bytes", "_hold_started",
                  "_last_raw_s", "_offered", "enabled", "events", "first_chunk",
-                 "held_s", "holds")
+                 "held_s", "holds", "last_hold")
 
     def __init__(self, *, bytes_per_s: float, enabled: bool = True,
                  first_chunk: bool = True) -> None:
@@ -131,6 +131,10 @@ class DryCushion:
         #: BRIEF 675b (5): `(kind, at, seconds)` per hold and per predicted
         #: dry, monotonic clock. See the module's note.
         self.events: list[tuple[str, float, float]] = []
+        #: BRIEF 679 (3): `(started, seconds)` of the hold the pieces just
+        #: returned by `offer`/`flush` were released from; `None` when they
+        #: were not held. The session reads it as it sends them.
+        self.last_hold: tuple[float, float] | None = None
 
     # -- the engine side --------------------------------------------------
 
@@ -159,6 +163,7 @@ class DryCushion:
 
     def offer(self, piece: bytes, *, now: float, pi_left_s: float) -> list[bytes]:
         """The pieces to send now, in order: `[]` while holding."""
+        self.last_hold = None
         if not self.enabled:
             return [piece]
         first = not self._offered
@@ -191,6 +196,7 @@ class DryCushion:
 
     def flush(self, now: float | None = None) -> list[bytes]:
         """The stream ended: whatever is held goes, nothing is kept."""
+        self.last_hold = None
         return self._release(now)
 
     def drop(self) -> None:
@@ -223,5 +229,6 @@ class DryCushion:
             started = self._hold_started if self._hold_started is not None else now
             self.held_s += max(0.0, now - started)
             self._note(CUSHION_HOLD, started, now - started)
+            self.last_hold = (started, max(0.0, now - started))
         self._hold_started = None
         return out
