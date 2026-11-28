@@ -108,12 +108,37 @@ EXIT CODES
     5   the socket never answered within the ceiling -- perception NOT started
     6   perception's start command exited non-zero
     7   perception's stop command exited non-zero -- the brain NOT restarted
+    8   (BRIEF 662c) every unit step succeeded, but a `--switch` read OFF in
+        the running brain, or could not be read: the landing is not live
 
 A perception left stopped by exit 4 or 5 is said so on the last line, with the
 command that starts it once the brain answers.
 
 Every line goes to stdout, in order, with a UTC stamp, so the caller's log is
 the record of which step reached where.
+
+--------------------------------------------------------------------------
+--switch NAME: THE DECISION-220 CHECK IS A TEST OF THE LANDING (brief 662c)
+--------------------------------------------------------------------------
+
+Decision 220: nothing lands switched off. A landing whose feature sits behind
+a default-on switch is published by this restart, and on 2026-11-28 662's
+clip-0 head trim was "on by default" in the code and OFF in the running brain,
+because gx10-1's `brain.env` still carried the September `=0`. So a restart
+that publishes such a landing names the switch:
+
+    tools/restart_ordered.py --switch BRAIN_CLAUSE_TRIM_HEAD
+
+and once the socket answers, the step line reads that switch FROM THE RUNNING
+CHILD and prints it: `systemctl --user show -p MainPID --value brain.service`
+gives the `uv run brain` wrapper, the brain is its child (incidents.md: "an
+environ read is of the child"), and `/proc/<child>/environ` is scanned for
+that ONE name. No other entry is decoded, kept or printed, and the value is
+printed only when it is one of the switch words (0/1/on/off/true/false/
+yes/no); anything else prints as `set, value not printed`. Unset is `on`
+(the default the landing shipped). OFF, or a child that cannot be read, is
+exit 8 -- after perception has been started, because the robot is up either
+way and what failed is the landing, not the restart.
 """
 
 from __future__ import annotations
@@ -158,6 +183,13 @@ EXIT_BRAIN_RESTART_FAILED = 4
 EXIT_SOCKET_NEVER_ANSWERED = 5
 EXIT_PERCEPTION_RESTART_FAILED = 6
 EXIT_PERCEPTION_STOP_FAILED = 7
+EXIT_SWITCH_NOT_ON = 8
+
+#: A switch name: an env name and nothing else (it is matched, never parsed).
+SWITCH_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
+#: The only values ever printed. Anything else is "set, value not printed".
+SWITCH_OFF = ("0", "false", "no", "off")
+SWITCH_ON = ("1", "true", "yes", "on")
 
 #: The three verbs this tool runs, and nothing else.
 VERBS = ("stop", "restart", "start")
@@ -303,16 +335,109 @@ def _restart(unit: str, *, dry_run: bool,
     return _unit("restart", unit, dry_run=dry_run, run=run)
 
 
+def main_pid(unit: str, *, run: Callable[..., Any] = subprocess.run) -> int | None:
+    """The unit's MainPID, or None. `systemctl --user show`, no shell."""
+    proc = run(["systemctl", "--user", "show", "-p", "MainPID", "--value", unit],
+               check=False, capture_output=True, text=True)
+    try:
+        pid = int(str(getattr(proc, "stdout", "") or "").strip())
+    except ValueError:
+        return None
+    return pid if pid > 0 else None
+
+
+def child_pids(pid: int, *, proc_root: str = "/proc") -> list[int]:
+    """The direct children of `pid`, read from /proc (no listing by pattern)."""
+    kids: set[int] = set()
+    task_dir = os.path.join(proc_root, str(pid), "task")
+    try:
+        tasks = os.listdir(task_dir)
+    except OSError:
+        return []
+    for tid in tasks:
+        try:
+            with open(os.path.join(task_dir, tid, "children")) as f:
+                kids.update(int(x) for x in f.read().split())
+        except (OSError, ValueError):
+            continue
+    return sorted(kids)
+
+
+def read_switch(pid: int, name: str, *, proc_root: str = "/proc") -> str | None:
+    """ONE name's state in `pid`'s environ: 'on', 'off', 'unset' or 'set'.
+
+    Returns None when the environ cannot be read. Only the entry whose key is
+    exactly `name` is decoded; every other entry is compared as bytes and
+    dropped. The value itself is returned only as one of the four states.
+    """
+    if not SWITCH_RE.match(name):
+        raise ValueError(f"{name!r} is not an env name")
+    try:
+        with open(os.path.join(proc_root, str(pid), "environ"), "rb") as f:
+            blob = f.read()
+    except OSError:
+        return None
+    key = name.encode("ascii") + b"="
+    for entry in blob.split(b"\0"):
+        if entry.startswith(key):
+            value = entry[len(key):].decode("utf-8", "replace").strip().lower()
+            if value in SWITCH_OFF:
+                return f"off ({value})"
+            if value in SWITCH_ON:
+                return f"on ({value})"
+            return "set, value not printed"
+    return "on (unset: the landing's default)"
+
+
+def report_switches(unit: str, names: list[str], *,
+                    run: Callable[..., Any] = subprocess.run,
+                    proc_root: str = "/proc") -> bool:
+    """The step line for each `--switch`, read from the RUNNING CHILD.
+
+    True only when every named switch reads on.
+    """
+    if not names:
+        return True
+    wrapper = main_pid(unit, run=run)
+    if wrapper is None:
+        say(f"SWITCH CHECK FAILED: {unit} has no MainPID; "
+            f"{', '.join(names)} UNREAD")
+        return False
+    kids = child_pids(wrapper, proc_root=proc_root)
+    if len(kids) != 1:
+        say(f"SWITCH CHECK FAILED: {unit} MainPID {wrapper} has {len(kids)} "
+            f"children, expected the one brain; {', '.join(names)} UNREAD "
+            f"(the wrapper's environ is never read in its place)")
+        return False
+    child = kids[0]
+    ok = True
+    for name in names:
+        state = read_switch(child, name, proc_root=proc_root)
+        if state is None:
+            say(f"switch {name}: UNREAD, /proc/{child}/environ could not be "
+                f"read ({unit} MainPID {wrapper}, child {child})")
+            ok = False
+            continue
+        live = state.startswith("on ")
+        ok = ok and live
+        say(f"switch {name} in the running brain (child pid {child} of "
+            f"{unit} MainPID {wrapper}): {state}"
+            f"{'' if live else ' -- NOT LIVE: decision 220, nothing lands switched off'}")
+    return ok
+
+
 def main(argv: list[str] | None = None, *,
          run: Callable[..., Any] = subprocess.run,
-         wait: Callable[..., tuple[bool, float, int, str]] | None = None) -> int:
+         wait: Callable[..., tuple[bool, float, int, str]] | None = None,
+         proc_root: str = "/proc") -> int:
     ap = argparse.ArgumentParser(
         prog="tools/restart_ordered.py",
         description=__doc__.splitlines()[0],
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="exit: 0 ok, 3 refused unit name, 4 brain restart failed, "
                "5 the socket never answered (perception NOT started), "
-               "6 perception start failed, 7 perception stop failed",
+               "6 perception start failed, 7 perception stop failed, "
+               "8 a --switch is not on in the running brain",
     )
     ap.add_argument("--socket", default=None,
                     help="the store socket path (default: PERCEPTION_STORE_SOCKET, "
@@ -330,7 +455,16 @@ def main(argv: list[str] | None = None, *,
     ap.add_argument("--wait-only", action="store_true",
                     help="restart nothing; probe the socket and exit 0 on an answer, "
                          "5 on the ceiling")
+    ap.add_argument("--switch", action="append", default=[], metavar="NAME",
+                    help="a default-on switch the landing being published "
+                         "ships; read from the RUNNING brain child's environ "
+                         "(that one name only) once the socket answers, and "
+                         "printed on/off. Repeatable. Exit 8 if not on")
     args = ap.parse_args(argv)
+    for name in args.switch:
+        if not SWITCH_RE.match(name):
+            say(f"REFUSED: {name!r} is not an env name; nothing was run")
+            return EXIT_REFUSED_UNIT
 
     for unit in (args.brain_unit, args.perception_unit):
         if not UNIT_RE.match(unit):
@@ -347,7 +481,11 @@ def main(argv: list[str] | None = None, *,
     if args.wait_only:
         answered, _waited, _probes, _last = wait(
             path, ceiling_s=args.ceiling_s, poll_s=args.poll_s)
-        return EXIT_OK if answered else EXIT_SOCKET_NEVER_ANSWERED
+        if not answered:
+            return EXIT_SOCKET_NEVER_ANSWERED
+        live = report_switches(args.brain_unit, args.switch, run=run,
+                               proc_root=proc_root)
+        return EXIT_OK if live else EXIT_SWITCH_NOT_ON
 
     left = (f"{args.perception_unit} is STOPPED; once the brain answers, start it: "
             f"tools/restart_ordered.py --wait-only && systemctl --user start "
@@ -372,12 +510,18 @@ def main(argv: list[str] | None = None, *,
             f"built at start). Last: {last}. {left}")
         return EXIT_SOCKET_NEVER_ANSWERED
 
+    live = report_switches(args.brain_unit, args.switch, run=run,
+                           proc_root=proc_root)
+
     rc = _unit("start", args.perception_unit, dry_run=args.dry_run, run=run)
     if rc != 0:
         say(f"{args.perception_unit} did not start cleanly")
         return EXIT_PERCEPTION_RESTART_FAILED
     say(f"done: perception stopped, the brain restarted, the socket answered "
         f"after {waited:.3f}s, perception started")
+    if not live:
+        say("STOP: the landing is NOT live -- a --switch above is off or unread")
+        return EXIT_SWITCH_NOT_ON
     return EXIT_OK
 
 

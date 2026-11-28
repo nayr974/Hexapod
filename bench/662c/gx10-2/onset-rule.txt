@@ -1,0 +1,12 @@
+clips 103
+OLD  -50 crossing - 40 ms: trims n=103 min=290 p50=480 p90=630 max=1070 mean=500.2; loudest dropped frame -53.1 dBFS; clips dropping a frame within 40 dB of own peak 9, within 50 dB 15; zero-cut []
+   within 50 dB: ['80/t80-002-022chars.wav', '80/t80-006-029chars.wav', '80/t80-008-024chars.wav', '80/t80-015-057chars.wav', '80/t80-023-075chars.wav', '80/t80-031-079chars.wav', '72/b7b/b7b-107chars.wav', '72/b7c/b7c-filler-emdash.wav', '72/b7d/b7d-greeting-led.wav', '92/listen/c02-A-9e5d93f6fe.wav', '92/listen/c02-B-3bdd607bfd.wav', '92/listen/c02-C-13f6fc3928.wav', '92/listen/c08-A-6c7db4576d.wav', '92/listen/c08-B-f67c7f22b2.wav', '92/listen/c08-C-03d9e85f60.wav']
+NEW  -70 rise - 40 ms: trims n=103 min=0 p50=450 p90=500 max=830 mean=428.1; loudest dropped frame -83.8 dBFS; clips dropping a frame within 40 dB of own peak 0, within 50 dB 0; zero-cut ['72/b7d/b7d-greeting-led.wav']
+rise(-70) -> onset(-50): n=103 min=0 p50=10 p90=90 max=1050 mean=72.1
+sub-floor lead-in (-90..-70) before the rise: n=103 min=0 p50=10 p90=30 max=50 mean=10.9
+
+live clause-0 rows 37; onset_ms n=37 min=120.0 p50=730.0 p90=890.0 max=1340.0 mean=672.6
+live cut ESTIMATE = onset_ms - 10 (stored p50 rise->onset) - 40; onset > 1200 -> whole
+live est cut ms: n=37 min=0 p50=660 p90=820 max=932 mean=587.9
+gain, smooth 1.18x model X*(1-1/1.18): n=37 min=0 p50=101 p90=125 max=142 mean=89.7
+gain, from the live piece arrival stamps: n=37 min=0 p50=290 p90=537 max=580 mean=300.4 = 0.511 of the silence cut

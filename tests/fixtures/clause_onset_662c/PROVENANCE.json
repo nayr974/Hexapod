@@ -1,0 +1,32 @@
+{
+ "note": "Brief 662c. Excerpts (from sample 0, cut 100 ms after the first 10 ms frame within 20 dB of the clip's own peak) of three soft-start clips of task 78's TTS stand-in on gx10-2: Qwen3-TTS-12Hz-1.7B-Base, the deploy voice reference, seed 1234, chunk_size 8 (bench/80/gx10-2/PROVENANCE.md, docs/results/72-tts-service-gap.md B.7b). Native 24 kHz mono int16, the engine's own rate, so levels are exactly the stored ones. clip_peak_frame_dbfs is the WHOLE source clip's loudest 10 ms RMS frame.",
+ "clips": {
+  "t80-002-022chars.wav": {
+   "source": "~/bench-archive/80/t80-002-022chars.wav",
+   "source_sha256": "b4f9940bb269921a1f4895dbdf50c86995513836d4d4316501f7d83d7e2b8907",
+   "source_seconds": 2.32,
+   "excerpt_samples": 17040,
+   "sample_rate": 24000,
+   "clip_peak_frame_dbfs": -16.73,
+   "first_frame_within_20db_of_peak_ms": 610
+  },
+  "t80-023-075chars.wav": {
+   "source": "~/bench-archive/80/t80-023-075chars.wav",
+   "source_sha256": "1eb3d45afbfa8020979379fa7532ce6d8fe7995b813cb940b246d8aaa5955a98",
+   "source_seconds": 4.32,
+   "excerpt_samples": 16800,
+   "sample_rate": 24000,
+   "clip_peak_frame_dbfs": -13.85,
+   "first_frame_within_20db_of_peak_ms": 600
+  },
+  "b7b-107chars.wav": {
+   "source": "~/bench-archive/72/b7b/b7b-107chars.wav",
+   "source_sha256": "15bc1f59a00b3241f18b3c846999e4b07c9a9f1420f3425af34009fd8b37ae3e",
+   "source_seconds": 7.68,
+   "excerpt_samples": 27120,
+   "sample_rate": 24000,
+   "clip_peak_frame_dbfs": -11.48,
+   "first_frame_within_20db_of_peak_ms": 1030
+  }
+ }
+}

@@ -65,6 +65,7 @@ from brain.gateway_voice.tts import (
     CLAUSE_TRIM_HEAD_MAX_MS,
     CLAUSE_TRIM_LEVEL_DBFS,
     CLAUSE_TRIM_PREROLL_MS,
+    CLAUSE_TRIM_RISE_DBFS,
     CLAUSE_TRIM_TAIL_MAX_MS,
     PAUSE_SENTENCE_MS,
     TERMINAL_MARK_CLAUSE,
@@ -101,6 +102,24 @@ def quiet(ms: float, amplitude: int = 0) -> bytes:
 
 def dbfs(amplitude: int) -> float:
     return 20.0 * math.log10(amplitude / 32768.0)
+
+
+def dither(ms: float, peak: int = 30) -> bytes:
+    """`ms` of one `peak` sample per 10 ms frame, zeros otherwise.
+
+    Brief 662c: the head is now cut only from frames UNDER the -70 dBFS
+    rise, so what `head_max_db` can still see in a dropped region is sub-floor
+    stuff with a peak over the floor -- a click, dither. One sample of 30 in a
+    240-sample frame is -84.6 dBFS RMS with a peak of 30, over the
+    measurement floor's peak test (10), so it reads as itself.
+    """
+    n = int(RATE * ms / 1000)
+    frame = RATE // 100
+    return array("h", [peak if i % frame == 0 else 0 for i in range(n)]).tobytes()
+
+
+def dither_dbfs(peak: int = 30) -> float:
+    return 20.0 * math.log10((peak / math.sqrt(RATE // 100)) / 32768.0)
 
 
 #: Well above the -50 dBFS threshold: -12.2 dBFS.
@@ -174,13 +193,18 @@ def test_a_zero_head_is_cut_to_the_onset_and_the_tail_is_only_measured() -> None
 # --------------------------------------------------------------------------
 
 
-def test_a_filler_shaped_head_is_trimmed_to_the_onset_not_the_zero_run() -> None:
+def test_a_filler_shaped_head_is_kept_from_its_rise_not_cut_to_the_onset() -> None:
     """The filler's 990 ms head: 100 ms of true zeros, then 890 ms of quiet.
 
     B.7c measured the filler's head as 3,672 exactly-zero samples in its first
-    14,400 against the plain clause's 9,938 -- quiet, not silent. A trim keyed
-    on the zero run stops 100 ms in and leaves 890 ms of the head on the wire;
-    a trim keyed on level takes all 990 ms less the pre-roll.
+    14,400 against the plain clause's 9,938 -- quiet, not silent. Until brief
+    662c the trim took all 990 ms less the pre-roll, cutting through 890 ms
+    of -59.9 dBFS: 46 dB under the speech, but over every criterion of
+    speech energy 662c judged by (within 50 dB of the clip's own peak), and
+    the stored "Okay, --" clip's real bed sits at -60 to -75. **662c cuts
+    from the rise out of the floor (-70 dBFS)**: only the 100 ms of zeros
+    less the pre-roll goes, and the bed is KEPT. The -50 onset the row
+    records is unchanged.
     """
     head = quiet(100) + quiet(890, FILLER)
     body = quiet(300, SPEECH)
@@ -188,15 +212,13 @@ def test_a_filler_shaped_head_is_trimmed_to_the_onset_not_the_zero_run() -> None
     out = feed_all(trim, head + body)
 
     assert dbfs(FILLER) < CLAUSE_TRIM_LEVEL_DBFS  # the head really is sub-threshold
-    assert trim.head_trim_ms == pytest.approx(990 - CLAUSE_TRIM_PREROLL_MS, abs=0.5)
-    # TASK 80: and the row now says WHAT was cut, not only how much. The
-    # filler's quiet is nine decibels under the threshold and reads as
-    # itself; a head of true digital silence reads `None` (below).
-    assert trim.head_max_db == pytest.approx(dbfs(FILLER), abs=0.1)
-    assert len(out) == ms_bytes(CLAUSE_TRIM_PREROLL_MS + 300)
-    # The 40 ms kept are the filler's quiet, not zeros: the pre-roll is taken
-    # from the signal and not synthesised.
-    assert out[: ms_bytes(CLAUSE_TRIM_PREROLL_MS)] == quiet(CLAUSE_TRIM_PREROLL_MS, FILLER)
+    assert dbfs(FILLER) > CLAUSE_TRIM_RISE_DBFS  # ...and over the rise
+    assert trim.head_trim_ms == pytest.approx(100 - CLAUSE_TRIM_PREROLL_MS, abs=0.5)
+    assert trim.onset_ms == pytest.approx(990, abs=0.5)
+    assert trim.sent_onset_ms == pytest.approx(990 - 60, abs=0.5)
+    # What was dropped is zeros, and the row says so.
+    assert trim.head_max_db is None
+    assert out == quiet(CLAUSE_TRIM_PREROLL_MS) + quiet(890, FILLER) + body
 
 
 # --------------------------------------------------------------------------
@@ -299,25 +321,38 @@ def test_head_max_db_tells_a_cut_of_silence_from_one_that_ate_a_word() -> None:
     So the clipped word is built here exactly as it would arrive --
     silence, a quiet real segment, silence, then the body -- and the only
     thing that separates it from the silent control is the new field.
+
+    BRIEF 662c: THE QUIET WORD IS NO LONGER CUT AT ALL. The cut is taken
+    from the first frame over -70 dBFS, and the -55 dBFS word is one, so
+    the trim stops 40 ms ahead of it and the word goes out whole; the -50
+    onset (`onset_ms`) still reads the body's. What `head_max_db` can still
+    see in a dropped region is sub-floor -- a click -- and it separates that
+    from true silence exactly as before.
     """
-    assert dbfs(QUIET_WORD) < CLAUSE_TRIM_LEVEL_DBFS  # the detector skips it
-    clipped = quiet(300) + quiet(200, QUIET_WORD) + quiet(300) + quiet(300, SPEECH)
+    assert dbfs(QUIET_WORD) < CLAUSE_TRIM_LEVEL_DBFS  # the -50 detector skips it
+    word = quiet(200, QUIET_WORD)
+    clipped = quiet(300) + word + quiet(300) + quiet(300, SPEECH)
     trim = new_trim()
-    feed_all(trim, clipped)
+    out = feed_all(trim, clipped)
 
     silent = new_trim()
     feed_all(silent, quiet(800) + quiet(300, SPEECH))
 
-    # The two rows agree on every field they had before...
-    assert trim.head_trim_ms == pytest.approx(800 - CLAUSE_TRIM_PREROLL_MS, abs=0.5)
-    assert silent.head_trim_ms == trim.head_trim_ms
+    assert trim.head_trim_ms == pytest.approx(300 - CLAUSE_TRIM_PREROLL_MS, abs=0.5)
+    assert word in out  # the word is on the wire
+    assert silent.head_trim_ms == pytest.approx(800 - CLAUSE_TRIM_PREROLL_MS, abs=0.5)
+    # The onset the row records is the body's on both.
+    assert silent.onset_ms == trim.onset_ms == pytest.approx(800, abs=0.5)
     assert silent.onset_level_db == trim.onset_level_db
-    assert silent.head_trim_bounded == trim.head_trim_bounded
-    assert silent.onset_ms == trim.onset_ms
-    # ...and disagree on the one that describes what was cut.
-    assert trim.head_max_db == pytest.approx(dbfs(QUIET_WORD), abs=0.1)
-    assert silent.head_max_db is None
-    assert trim.head_max_db != silent.head_max_db
+    assert trim.head_max_db is None
+
+    # The instrument: a click under the floor, in what IS dropped.
+    clicked = new_trim()
+    feed_all(clicked, quiet(300) + dither(200) + quiet(300) + quiet(300, SPEECH))
+    assert clicked.head_trim_ms == silent.head_trim_ms
+    assert clicked.head_max_db == pytest.approx(dither_dbfs(), abs=0.1)
+    assert clicked.head_max_db < CLAUSE_TRIM_RISE_DBFS
+    assert clicked.head_max_db != silent.head_max_db
 
 
 def test_head_max_db_is_read_off_the_dropped_bytes_and_not_the_kept_ones() -> None:
@@ -327,7 +362,7 @@ def test_head_max_db_is_read_off_the_dropped_bytes_and_not_the_kept_ones() -> No
     still on the wire, so it was not cut, so `head_max_db` must not report
     it. A max taken over every frame the scan touched would.
     """
-    kept = quiet(CLAUSE_TRIM_PREROLL_MS, QUIET_WORD)
+    kept = dither(CLAUSE_TRIM_PREROLL_MS)
     pcm = quiet(760) + kept + quiet(300, SPEECH)
     trim = new_trim()
     out = feed_all(trim, pcm)
@@ -342,25 +377,26 @@ def test_head_max_db_is_read_off_the_dropped_bytes_and_not_the_kept_ones() -> No
 # --------------------------------------------------------------------------
 
 
-def test_a_ramped_onset_keeps_its_pre_roll() -> None:
-    """The 40 ms BEFORE the crossing survive, byte for byte.
+def test_a_ramped_onset_keeps_its_foot_and_a_pre_roll_ahead_of_it() -> None:
+    """The whole foot AND 40 ms before it survive, byte for byte.
 
     B.7d: the first frame over -40 dBFS sits at -21 to -39 dBFS and reaches
-    working level 20-40 ms later, so the attack straddles the crossing. A cut
-    at the crossing clips it. This asserts the signal either side of the cut,
-    not just the number of bytes, because a trim that kept 40 ms of MANUFACTURED
-    silence would satisfy a length assertion and still clip the attack.
+    working level 20-40 ms later, so the attack straddles the crossing. Until
+    brief 662c the cut was the -50 crossing less 40 ms, which kept a 40 ms
+    foot and no more -- and the stored clips' soft starts sit under -50 for
+    up to 120 ms. 662c cuts 40 ms ahead of the RISE (-70): the foot is kept
+    whatever its length, and the pre-roll ahead of it is the signal's own.
     """
-    foot = quiet(CLAUSE_TRIM_PREROLL_MS, RAMP)
+    foot = quiet(120, RAMP)
     pcm = quiet(500) + foot + quiet(300, SPEECH)
     trim = new_trim()
     out = feed_all(trim, pcm)
 
     assert dbfs(RAMP) < CLAUSE_TRIM_LEVEL_DBFS  # the foot is under the threshold
-    # The crossing is at 540 ms; the cut is 40 ms earlier.
-    assert trim.head_trim_ms == pytest.approx(500, abs=0.5)
-    assert out[: len(foot)] == foot
-    assert out[len(foot) :] == quiet(300, SPEECH)
+    # The rise is at 500 ms and the cut 40 ms earlier; the onset is 620.
+    assert trim.head_trim_ms == pytest.approx(500 - CLAUSE_TRIM_PREROLL_MS, abs=0.5)
+    assert trim.onset_ms == pytest.approx(620, abs=0.5)
+    assert out == quiet(CLAUSE_TRIM_PREROLL_MS) + foot + quiet(300, SPEECH)
 
 
 # --------------------------------------------------------------------------

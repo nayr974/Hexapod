@@ -999,7 +999,40 @@ CLAUSE_TRIM_LEVEL_DBFS = -50.0
 #: gx10-1; a head that is quiet rather than silent throughout pays the
 #: per-sample square on every frame of it and costs 1.36 ms).
 CLAUSE_TRIM_MEASURE_DBFS = -70.0
-#: Kept BEFORE the crossing: the attack straddles it (see 3 above).
+#: **Where the head CUT is taken from: the RISE, not the -50 onset. Brief
+#: 662c.** The cut is `CLAUSE_TRIM_PREROLL_MS` before the first 10 ms frame
+#: louder than THIS, and the -50 dBFS crossing (`CLAUSE_TRIM_LEVEL_DBFS`) is
+#: still what `onset_ms` and `onset_level_db` record. It is the measurement
+#: floor's own number and for the floor's own reason -- a frame under -70
+#: dBFS RMS is about ten counts of a 16-bit sample, dither and not a phoneme
+#: -- so no new level is introduced.
+#:
+#: WHY THE -50 CROSSING WAS THE WRONG PLACE TO CUT FROM. On 103 stored clips
+#: of this engine and voice (62 clauses, `bench-archive/80` and `/72`, the
+#: chunk-size re-renders of `/92`, `/78`; task 78's stand-in, the same model,
+#: voice reference, seed and `chunk_size` 8 as the live unit) a soft start
+#: climbs out of the digital floor (-95 to -105 dBFS) through -70 and sits at
+#: -52 to -60 for up to 120 ms before it crosses -50. Cut at that crossing
+#: less 40 ms, 9 of 103 clips lost a frame within 40 dB of the clip's own
+#: peak (the loudest dropped, -53.1 dBFS on a -13.9 peak) and 15 lost one
+#: within 50 dB -- the soft "f" of "fair" was cut 30 ms short. That is the
+#: September report of clipped-sounding words, on this engine's own PCM.
+#: Cut from the -70 rise instead, 0 of 103 drop a frame within 50 dB of
+#: their peak (the loudest dropped frame anywhere is -83.8 dBFS, 72 dB under
+#: its peak), the median cut moves from 480 to 450 ms, and a head that is
+#: quiet rather than silent -- the "Okay, --" filler's -60 to -75 dBFS bed --
+#: is KEPT rather than cut through (max cut 1,070 -> 830 ms).
+CLAUSE_TRIM_RISE_DBFS = CLAUSE_TRIM_MEASURE_DBFS
+#: **Kept BEFORE the rise.** Brief 662c re-derived it on the stored clips: it
+#: is no longer the -40 attack of B.7b (the cut is now ahead of the whole
+#: attack) but the part of the rise that is still under -70 -- the frames
+#: between the digital floor (-90) and the -70 frame. That run is 0-30 ms on
+#: 102 of 103 clips (p50 10); 40 ms is that plus the one frame the 10 ms grid
+#: can straddle. The one longer run is a slow -84 to -71 lead-in (50 ms, whose
+#: one dropped frame of it is -84 dBFS, 72 dB under its peak). Ahead of the
+#: -50 onset a clip therefore keeps 40 ms plus its rise: p50 50, p90 130, and
+#: on a quiet-not-silent head the whole bed (up to 1,090).
+#: `bench/662c/gx10-2/onset_rule.py` is the derivation and its output.
 CLAUSE_TRIM_PREROLL_MS = 40
 #: **The head bound: a bound on the HOLD, and since brief 662 never a cut.**
 #: The longest head measured was 990 ms. Up to this the cut is the onset's
@@ -1202,6 +1235,7 @@ class ClauseSilenceTrim:
         "onset_ms",
         "head_max_db",
         "_level",
+        "_rise",
         "_floor_peak",
         "_frame",
         "_bytes_per_ms",
@@ -1273,6 +1307,10 @@ class ClauseSilenceTrim:
         #: no dropped frame reached `CLAUSE_TRIM_MEASURE_DBFS`.
         self.head_max_db: float | None = None
         self._level = float(level_dbfs)
+        #: Brief 662c: the level the head CUT is taken from (the rise out of
+        #: the floor), distinct from `_level`, the onset the row records and
+        #: the tail is measured against -- the tail is untouched by 662c.
+        self._rise = float(CLAUSE_TRIM_RISE_DBFS)
         # The sample value the threshold is: peak at or under this cannot be
         # RMS over it. `int()` truncates downward, so the rejection stays safe.
         self._floor_peak = int(32768.0 * (10.0 ** (self._level / 20.0)))
@@ -1409,10 +1447,13 @@ class ClauseSilenceTrim:
             # cannot be an onset either way.
             level = _frame_dbfs(frame, self._measure_peak)
             if level is not None:
-                if level > self._level:
-                    self._onset = True
-                    self.onset_level_db = round(level, 2)
-                    self.onset_ms = round(start / self._bytes_per_ms, 3)
+                if level > self._rise:
+                    # BRIEF 662c: the cut is taken from the RISE out of the
+                    # floor, and the -50 onset is still what the row records.
+                    # It is read here off the same flat buffer when the held
+                    # bytes already reach it, so on the hold path it stays
+                    # exact; otherwise the sniff finds it on the way out.
+                    self._find_onset_in_held(start)
                     return self._release_head(max(0, start - self._preroll))
                 if self._head_max_level is None or level > self._head_max_level:
                     self._head_max_level = level
@@ -1438,13 +1479,36 @@ class ClauseSilenceTrim:
             return self._release_head(0)
         return None
 
+    def _find_onset_in_held(self, rise: int) -> None:
+        """The -50 onset, read off the HELD buffer from the rise frame on.
+
+        Brief 662c moved the cut to the rise; the row's `onset_ms` and
+        `onset_level_db` keep meaning the first frame over
+        `CLAUSE_TRIM_LEVEL_DBFS`. On the flat held buffer that reading is
+        exact, as it was when the two were the same frame. When the held
+        bytes end before the onset, nothing is set here and `_sniff_onset`
+        finds it in the released pieces, to within one frame (see there).
+        """
+        start = rise
+        end = len(self._head_buf) - self._frame
+        while start <= end:
+            frame = bytes(self._head_buf[start : start + self._frame])
+            level = _frame_dbfs(frame, self._floor_peak)
+            if level is not None and level > self._level:
+                self._onset = True
+                self.onset_level_db = round(level, 2)
+                self.onset_ms = round(start / self._bytes_per_ms, 3)
+                return
+            start += self._frame
+
     @property
     def sent_onset_ms(self) -> float | None:
         """**Where the onset sits in what was SENT**, in ms. Brief 662.
 
         `onset_ms` counts the dropped bytes; this does not: it is how far into
         the clause's audio, as the Pi received it, the first frame over the
-        threshold lies -- the pre-roll (40 ms) on a trimmed clause, the whole
+        threshold lies -- on a trimmed clause the pre-roll (40 ms) plus the
+        rise from -70 to -50 (brief 662c: 0-120 ms on the stored clips), the whole
         head on an untrimmed one, 0.0 on a clause that opens on its first
         sample. `None` when no onset was found. `first_audible` is
         `first_heard` plus this, for clip 0.
