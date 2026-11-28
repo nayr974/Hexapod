@@ -141,8 +141,32 @@ class Clock:
         return self.now
 
 
+#: BRIEF 677: a task he set is changed or cancelled only on his asking turn,
+#: so a change or remove here runs on a run of its own whose turn asks for it.
+_ASKS = [0]
+
+
+def _his_ask(store: Any, arguments: dict[str, Any], run_id: str) -> str:
+    if arguments.get("action") not in ("change", "remove"):
+        return run_id
+    got, _ = intentions.find_task(intentions.load(store), ident=arguments.get("id"),
+                                  what=arguments.get("what"),
+                                  done_too=bool(arguments.get("later")))
+    if got is None:
+        return run_id
+    _ASKS[0] += 1
+    run_id = f"{run_id}-ask-{_ASKS[0]}"
+    label = (got.get("timer") or {}).get("label") or ""
+    store.append("turns", {"session_id": SESSION, "role": "user", "source": "voice",
+                           "run_id": run_id,
+                           "text": f"please change or cancel {got.get('do')} {label}"},
+                 writer="test")
+    return run_id
+
+
 async def atool(store: Any, arguments: dict[str, Any], *, now: float) -> dict[str, Any]:
-    ctx = ToolContext(store=store, session_id=SESSION, run_id="run-535")
+    ctx = ToolContext(store=store, session_id=SESSION,
+                      run_id=_his_ask(store, arguments, "run-535"))
     reg = ToolRegistry()
     reg.register_family("memory", memory_tool.build(ToolsConfig.from_env({})))
     memory_tool.TASK_CLOCK[0] = lambda: now

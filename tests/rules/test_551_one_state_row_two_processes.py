@@ -424,7 +424,7 @@ def test_forgetting_a_fact_unfiles_the_candidate_it_alone_put_on_the_page(told) 
     assert pages.member(pages.load_page(told, "allison"), f"t{turn}")["held"] \
         == pages.HELD_CANDIDATE
 
-    assert H.call(told, "forget_fact", {"key": key})["ok"]
+    assert H.forget(told, {"key": key})["ok"]
 
     page = pages.load_page(told, "allison")
     assert f"t{turn}" not in H.refs(page)
@@ -437,7 +437,7 @@ def test_a_candidate_that_names_the_page_on_its_own_words_stays(told) -> None:
     at = H.wall(told)
     turn, key = _tell(told, "Allison is my partner", "She is his partner", run_id="run-b")
     H.run_pages(told, at)
-    assert H.call(told, "forget_fact", {"key": key})["ok"]
+    assert H.forget(told, {"key": key})["ok"]
 
     got = pages.member(pages.load_page(told, "allison"), f"t{turn}")
     assert got is not None and got["held"] == pages.HELD_CANDIDATE

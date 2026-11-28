@@ -260,7 +260,7 @@ def test_a_card_whose_known_lines_row_is_retracted_mid_call_is_written_without_i
                                     ("She works at the clinic", [CLINIC])],
                              gist="Allison: his partner", gist_from=(1,),
                              summary="Allison is his partner.", summary_from=(1,))(messages)
-        assert H.call(store, "forget_fact", {"key": partner})["ok"]
+        assert H.forget(store, {"key": partner})["ok"]
         return reply
 
     remains = H.card_reply(known=[("She works at the clinic", [CLINIC])],

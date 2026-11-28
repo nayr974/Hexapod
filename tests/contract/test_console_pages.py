@@ -101,7 +101,7 @@ def test_a_withdrawn_row_shows_as_ruled_out_with_its_reason(client, seeded) -> N
     at = _seed(seeded)
     key = next(m["ref"] for m in pages.members(pages.load_page(seeded, "allison"))
                if m["kind"] == pages.K_FACT)
-    assert H.call(seeded, "forget_fact", {"key": key})["ok"]
+    assert H.forget(seeded, {"key": key})["ok"]
     H.run_pages(seeded, at)
 
     body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
@@ -197,7 +197,7 @@ def test_the_versions_and_a_struck_line_show_on_the_page(client, seeded) -> None
     _carded(seeded)
     key = next(m["ref"] for m in pages.members(pages.load_page(seeded, "allison"))
                if m["ref"].endswith("allison-is-his-partner"))
-    assert H.call(seeded, "forget_fact", {"key": key})["ok"]
+    assert H.forget(seeded, {"key": key})["ok"]
 
     body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
 
@@ -269,7 +269,7 @@ def test_the_list_shows_each_pages_want_against_its_bar(client, seeded) -> None:
     _carded(seeded)
     key = next(m["ref"] for m in pages.members(pages.load_page(seeded, "allison"))
                if m["ref"].endswith("allison-is-his-partner"))
-    assert H.call(seeded, "forget_fact", {"key": key})["ok"]
+    assert H.forget(seeded, {"key": key})["ok"]
 
     listed = client.get(PAGES_PREFIX, headers=auth()).json()
 
@@ -417,7 +417,7 @@ def test_a_forgotten_page_shows_nothing_that_was_on_it(client, seeded) -> None:
                                 ("She sings in a choir", ["in a choir"])],
                          gist="Allison: his partner", summary="His partner, a singer.")
     H.night(seeded, at, H.Gateway(reply))
-    assert H.call(seeded, "forget_fact", {"key": partner})["ok"]
+    assert H.forget(seeded, {"key": partner})["ok"]
     before = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
     assert before["versions"] and "choir" in str(before), "the control: her card shows"
 

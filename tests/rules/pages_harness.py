@@ -94,6 +94,16 @@ def call(store: Any, name: str, args: dict[str, Any], **kw: Any) -> dict[str, An
     return asyncio.run(tools()[name].executor(args, tool_ctx(store, **kw)))
 
 
+def forget(store: Any, args: dict[str, Any], *, run_id: str = "run-forget",
+           **kw: Any) -> dict[str, Any]:
+    """BRIEF 677: `forget_fact` runs only on his asking turn, so his "forget
+    that <the fact's words>" is the run's turn before the call."""
+    row = store.get("state", str(args.get("key") or "")) or {}
+    words = (row.get("json") or {}).get("fact") or args.get("fact") or ""
+    his_turn(store, f"please forget that {words}", run_id=run_id)
+    return call(store, "forget_fact", args, run_id=run_id, **kw)
+
+
 def told_fact(store: Any, who: str, fact: str, *, kind: str = "relation",
               run_id: str = "run-told", source: str = "voice",
               provenance: str | None = None) -> str:

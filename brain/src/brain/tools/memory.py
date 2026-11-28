@@ -1544,6 +1544,139 @@ def asked_to_forget(store: Any, run_id: str, names: Sequence[str]) -> str:
                 return ""
     return FORGET_NOT_ASKED
 
+
+#: **BRIEF 677: IT FORGETS ONLY WHAT HE HAS JUST ASKED IT TO.** 670's bench
+#: saw `forget_fact` run twice, unasked, on a turn after an old "Do it." about
+#: something else. THE RULE, in code and with no model (an honest closed rule
+#: exists, so there is no second tier): a withdrawal of a row he told it --
+#: `forget_fact`, and `remember_fact`'s `replaces` on a row that is not the
+#: robot's own thought -- runs only when the run's admitting turn (its own
+#: `turns` row, written before any tool runs) is HIS (`voice`/`web`; never an
+#: inner-life pass, an afterthought or any robot-started turn) and his words
+#: there either (a) ASK: a `_WITHDRAW` word, with the fact NAMED in his words
+#: or in the robot's reply he is answering ("forget that"), or (b) CONFIRM:
+#: they open with a `_YES` word and the robot's immediately preceding reply
+#: has a `_WITHDRAW` word and names the fact. NAMED: at least half the
+#: subject words of the fact's own words, or of its key's words, are there.
+#: Refused, the tool says the fact and tells the robot to name it and ask.
+_WITHDRAW = re.compile(
+    r"\b(?:forg[eo]t\w*|remov\w*|delet\w*|eras\w*|drop\w*|scrap\w*|discard\w*|"
+    r"withdraw\w*|retract\w*|get rid|replac\w*|correct\w*|chang\w*|updat\w*|"
+    r"cancel\w*|call off|postpon\w*|reschedul\w*|mov\w*|push\w*|skip\w*|later|"
+    r"wrong|untrue|incorrect|not true|isn'?t true|no longer|any ?more|"
+    r"not|instead)\b")
+_YES = re.compile(r"^\W*(?:yes|yeah|yep|yup|yea|sure|ok|okay|please|do it|go ahead|"
+                  r"correct|right|absolutely|definitely|exactly)\b")
+_NOT_YES = re.compile(r"\b(?:don'?t|do not|keep|never ?mind|wait|stop)\b")
+_DIGEST = re.compile(r"-[0-9a-f]{8}$")
+WITHDRAW_NOT_ASKED = (
+    "not done: he has not asked for this on this turn, so {facts} stands. If he "
+    "wants it gone, name it to him in its own words and ask -- \"Shall I {ask} "
+    "...?\" -- and do it when he says yes.")
+
+
+def _named(text: str, fact: str, key: str, who: str, also: Sequence[str] = ()) -> bool:
+    """BRIEF 677: does `text` name the fact -- half its subject words, by its
+    own words or its key's, or one of `also` (a task's time) whole?"""
+    if any(re.search(rf"(?<![a-z0-9:]){re.escape(a)}(?![a-z0-9:])", text) for a in also if a):
+        return True
+    said = _terms(text)
+    drop = _terms(who)
+    head = _DIGEST.sub("", key.rsplit(".", 1)[-1]).replace("-", " ")
+    for words in (fact, head):
+        want = _terms(words) - drop
+        if want and 2 * len(want & said) >= len(want):
+            return True
+    return False
+
+
+def _reply_before(store: Any, session_id: str, his: Mapping[str, Any]) -> str:
+    """The robot's reply his turn answers: the last assistant row before it in
+    the session, an overheard line between them skipped; "" when his turn or a
+    prompt comes first. One indexed read (`turns_session_seq`)."""
+    seq = his.get("turn_seq")
+    where: dict[str, Any] = {"session_id": session_id}
+    if seq is not None:
+        where["turn_seq"] = {"<": seq}
+        order = "turn_seq desc"
+    else:
+        where["id"] = {"<": his.get("id")}
+        order = "id desc"
+    for row in store.query("turns", where=where, order=order, limit=4):
+        if row.get("role") == "assistant":
+            return str(row.get("text") or "")
+        if row.get("role") == "user" and row.get("source") == "overheard":
+            continue
+        return ""
+    return ""
+
+
+def withdrawal_refused(store: Any, ctx: Any, facts: Sequence[tuple[str, Mapping[str, Any]]],
+                       *, ask: str = "forget that") -> str:
+    """BRIEF 677: "" when the rule above admits withdrawing every one of
+    `facts` (key, row) on this run, else the instruction to name and ask. A
+    row's `also` is extra whole phrases that name it (a task's time)."""
+    from ..row_keys import HIS_TURN_SOURCES
+
+    words = "; ".join(f'"{str(p.get("fact") or k)[:160]}"' for k, p in facts) or "it"
+    refused = WITHDRAW_NOT_ASKED.format(facts=words, ask=ask)
+    turn_source = getattr(ctx, "turn_source", None)
+    if turn_source is not None and turn_source not in HIS_TURN_SOURCES:
+        return refused
+    run_id = str(getattr(ctx, "run_id", "") or "")
+    rows = store.query("turns", where={"run_id": run_id, "role": "user"}, order="id",
+                       limit=4) if run_id else []
+    his = [r for r in rows if r.get("source") in HIS_TURN_SOURCES]
+    if not his or len(his) != len(rows):
+        return refused
+    said = " ".join(" ".join(str(r.get("text") or "").lower().split()) for r in his)
+    reply = " ".join(_reply_before(store, str(getattr(ctx, "session_id", "") or ""),
+                                   his[0]).lower().split())
+    for key, payload in facts:
+        fact, who = str(payload.get("fact") or ""), str(payload.get("who") or "")
+        also = tuple(str(a) for a in payload.get("also") or ())
+        asked = bool(_WITHDRAW.search(said)) and (
+            _named(said, fact, key, who, also) or _named(reply, fact, key, who, also))
+        confirmed = bool(_YES.search(said)) and not _NOT_YES.search(said) \
+            and bool(_WITHDRAW.search(reply)) and _named(reply, fact, key, who, also)
+        if not (asked or confirmed):
+            return refused
+    return ""
+
+
+def _clock_names(hhmm: str) -> tuple[str, ...]:
+    """BRIEF 677: the ways he says a task's time: 17:00 is "5 pm", "5pm",
+    "5:00 pm", "17:00", "five o'clock"."""
+    try:
+        hour, minute = (int(p) for p in str(hhmm).split(":"))
+    except ValueError:
+        return ()
+    h12, half = (hour % 12) or 12, "am" if hour < 12 else "pm"
+    names = [f"{h12}:{minute:02d} {half}", f"{h12}:{minute:02d}{half}", f"{hour:02d}:{minute:02d}",
+             f"{hour}:{minute:02d}"]
+    if minute == 0:
+        names += [f"{h12} {half}", f"{h12}{half}", f"{h12} o'clock",
+                  f"{mind_intentions.NUMBER_WORDS[h12]} o'clock"]
+    if (hour, minute) == (12, 0):
+        names.append("noon")
+    return tuple(names)
+
+
+def task_named(row: Mapping[str, Any]) -> dict[str, Any]:
+    """BRIEF 677: a task as `withdrawal_refused` reads a row: its act and its
+    timer's label are its words, its time names it as well."""
+    label = (row.get(mind_intentions.TIMER_FIELD) or {}).get("label") or ""
+    words = " ".join(str(w) for w in (row.get("do"), label) if w)
+    schedule = row.get(mind_intentions.SCHEDULE_FIELD) or {}
+    return {"fact": words, "who": "ryan",
+            "also": (*_clock_names(str(schedule.get("time") or "")), *([label] if label else []))}
+
+
+def withdrawn_said(facts: Sequence[tuple[str, Mapping[str, Any]]], verb: str) -> str:
+    """BRIEF 677: the line a withdrawal that ran says, naming each fact."""
+    return f"{verb}: " + "; ".join(f'"{str(p.get("fact") or k)}"' for k, p in facts) \
+        + ". Say so to him, naming it."
+
 MARK_DESCRIPTION = (
     "Mark this moment as one worth remembering -- something happened that you "
     "want to be able to look back on. One line saying what it was, in your own "
@@ -2046,6 +2179,10 @@ def build(config: ToolsConfig) -> list[Tool]:
         superseded: list[str] = []
         #: BRIEF 597: what a thought did not displace, said in the answer.
         held: list[str] = []
+        #: BRIEF 677: the refusal for a `replaces` he did not ask for, and the
+        #: rows a `replaces` he did ask for withdrew (said, by their words).
+        asked: list[str] = []
+        replaced: list[tuple[str, Mapping[str, Any]]] = []
 
         def write() -> dict[str, Any]:
             #: BRIEF 447 (2): what this corrects. `replaces`, and the same
@@ -2091,6 +2228,20 @@ def build(config: ToolsConfig) -> list[Tool]:
                     k: was.get(k) for k in ("fact", "kind", "provenance", STANDING_FIELD,
                                             THOUGHT_SOURCE_FIELD, "first_seen",
                                             "last_seen", "run_id", "times")}]
+            if not mine and replaces and replaces in targets:
+                #: BRIEF 677: `replaces` on a row he told it withdraws his words,
+                #: so it runs only on the rule at `withdrawal_refused`; refused,
+                #: his row stands beside the new one and the robot is told to ask.
+                row = ctx.store.get("state", replaces)
+                old_row = row.get("json") if isinstance(row, Mapping) else None
+                if isinstance(old_row, Mapping) and not is_thought(old_row):
+                    refusal = withdrawal_refused(ctx.store, ctx, [(replaces, old_row)])
+                    if refusal:
+                        targets.remove(replaces)
+                        held.append(replaces)
+                        asked.append(refusal)
+                    else:
+                        replaced.append((replaces, old_row))
             corrected = (live and was.get("valid_until") != valid_until)
             stored = _upsert_state(ctx.store, key, dict(payload), carry=(WAS_THOUGHT_FIELD,))
             _append_ledger(ctx.store, source, entry)
@@ -2140,6 +2291,10 @@ def build(config: ToolsConfig) -> list[Tool]:
         if held:
             out["held"] = held
             out["note"] += " What he told you stands beside it, unchanged."
+        if asked:
+            out["note"] += " " + asked[0]
+        if replaced:
+            out["said"] = withdrawn_said(replaced, "Replaced")
         return out
 
     async def forget_fact(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
@@ -2169,17 +2324,32 @@ def build(config: ToolsConfig) -> list[Tool]:
         except SchemaError as exc:
             return {"ok": False, "error": str(exc)}
 
-        def write() -> None:
+        def write() -> str:
+            #: BRIEF 677: only what he has just asked to forget (the rule at
+            #: `withdrawal_refused`); refused, nothing is marked.
+            facts = [(one, (ctx.store.get("state", one) or {}).get("json") or {})
+                     for one in keys]
+            refused = withdrawal_refused(ctx.store, ctx, facts)
+            if refused:
+                return refused
             for one in keys:
                 _withdraw(ctx.store, source, one, _base(ctx, FACT_RETRACTED_EVENT),
                           status=FACT_RETRACTED, why=why)
+            nonlocal said
+            said = withdrawn_said(facts, "Forgotten")
+            return ""
+
+        said = ""
 
         try:
-            await asyncio.to_thread(write)
+            refused = await asyncio.to_thread(write)
         except Exception as exc:  # noqa: BLE001 - a refused write is a fact
             log.warning("forget_fact could not write %s", keys, exc_info=True)
             return {"ok": False, "error": f"could not forget that: {type(exc).__name__}: {exc}"}
-        return {"ok": True, "forgotten": keys,
+        if refused:
+            log.info("forget_fact: refused, not asked on run %r", getattr(ctx, "run_id", None))
+            return {"ok": False, "status": "refused", "error": refused}
+        return {"ok": True, "forgotten": keys, "said": said,
                 "note": "forgotten; it will not be recalled again."}
 
     async def mark_moment(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
@@ -2271,12 +2441,31 @@ def build(config: ToolsConfig) -> list[Tool]:
             row, said, why = await asyncio.to_thread(
                 mind_intentions.schedule_task, store, do, arguments, now=now, source=source,
                 asked_by=asked_by, when=arguments.get("when"))
-        elif action == "change":
-            row, said, why = await asyncio.to_thread(
-                mind_intentions.change_task, store, arguments, now=now)
-        elif action == "remove":
-            row, said, why = await asyncio.to_thread(
-                mind_intentions.remove_task, store, arguments, now=now)
+        elif action in ("change", "remove"):
+            #: BRIEF 677: a task HE set (`asked_by` ryan, the default:
+            #: `mind_intentions.his_task`) is altered or cancelled only on the
+            #: same rule as a fact (`withdrawal_refused`); the robot's own
+            #: (`asked_by` self) is its to change.
+            def gate() -> str:
+                got, _ = mind_intentions.find_task(
+                    mind_intentions.load(store), ident=arguments.get("id"),
+                    what=arguments.get("what"), done_too=bool(arguments.get("later")))
+                if got is None or not mind_intentions.his_task(got):
+                    return ""
+                return withdrawal_refused(
+                    store, ctx, [(str(got.get("id")), task_named(got))],
+                    ask="cancel" if action == "remove" else "change")
+
+            refused = await asyncio.to_thread(gate)
+            if refused:
+                log.info("task: %s refused, not asked on run %r", action, ctx.run_id)
+                return {"ok": False, "status": "refused", "error": refused}
+            if action == "change":
+                row, said, why = await asyncio.to_thread(
+                    mind_intentions.change_task, store, arguments, now=now)
+            else:
+                row, said, why = await asyncio.to_thread(
+                    mind_intentions.remove_task, store, arguments, now=now)
         else:
             return {"ok": False, "error": "`action` is schedule, change, remove or list"}
         if row is None:

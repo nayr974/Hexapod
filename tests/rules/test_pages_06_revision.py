@@ -103,7 +103,7 @@ def test_a_cited_row_withdrawn_raises_the_want(store) -> None:
     page = pages.load_page(store, "allison")
     calm = page_cards.want(page, at + DAY)
 
-    assert H.call(store, "forget_fact", {"key": page["known"][0]["refs"][0]})["ok"]
+    assert H.forget(store, {"key": page["known"][0]["refs"][0]})["ok"]
 
     page = pages.load_page(store, "allison")
     (jumped,) = page["jumps"]
@@ -340,7 +340,7 @@ def test_a_withdrawal_jump_is_stamped_when_the_row_left(store) -> None:
     the review page said the event happened when the card was written."""
     carded(store)
     page = pages.load_page(store, "allison")
-    assert H.call(store, "forget_fact", {"key": page["known"][0]["refs"][0]})["ok"]
+    assert H.forget(store, {"key": page["known"][0]["refs"][0]})["ok"]
     left = H.wall(store)
 
     (jumped,) = pages.load_page(store, "allison")["jumps"]

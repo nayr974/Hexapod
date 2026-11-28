@@ -238,7 +238,7 @@ def test_striking_a_known_line_marks_the_gist_stale_with_no_model_call(store) ->
     page = written(store)
     partner = next(k for k in page["known"] if k["text"] == "She is his partner")
 
-    got = H.call(store, "forget_fact", {"key": partner["refs"][0]})
+    got = H.forget(store, {"key": partner["refs"][0]})
 
     assert got["ok"], got
     page = pages.load_page(store, "allison")
@@ -653,7 +653,7 @@ def test_every_depth_and_the_strike_read_off_the_loop(store) -> None:
     for args in ({"about": "Allison"}, {"about": "Allison", "depth": "rows"},
                  {"about": "Allison", "since": H.day_of(at).isoformat()}):
         assert H.call(ahead, "recall_memory", args)["ok"], args
-    assert H.call(ahead, "forget_fact", {"key": page["known"][0]["refs"][0]})["ok"]
+    assert H.forget(ahead, {"key": page["known"][0]["refs"][0]})["ok"]
     seen = list(ra.LOOP_READS)
     ra.LOOP_READS.clear()
 

@@ -186,7 +186,7 @@ def test_a_withdrawn_row_marks_its_digest_stale_and_it_is_distilled_again(
     digest = pages.load_page(store, "allison")["digests"][0]
     gone = digest["lines"][0]["refs"][0]
 
-    assert H.call(store, "forget_fact", {"key": gone})["ok"]
+    assert H.forget(store, {"key": gone})["ok"]
 
     page = pages.load_page(store, "allison")
     stale = page["digests"][0]
@@ -291,7 +291,7 @@ def test_a_row_withdrawn_while_the_digest_call_runs_leaves_the_digest_stale(
         shown = H.shown_rows(messages)
         key = next(k for k, thing in zip(keys, THINGS, strict=True)
                    if any(f"likes {thing}" in line for line in shown.values()))
-        assert H.call(store, "forget_fact", {"key": key})["ok"]
+        assert H.forget(store, {"key": key})["ok"]
         gone.append(key)
         return reply
 
@@ -318,7 +318,7 @@ def test_a_digest_on_a_page_with_no_card_is_marked_stale_too(store, small_bound)
     assert page["digests"] and not page_cards.has_card(page)
     gone = next(k for k in keys if k in page["digests"][0]["refs"])
 
-    assert H.call(store, "forget_fact", {"key": gone})["ok"]
+    assert H.forget(store, {"key": gone})["ok"]
 
     (digest,) = pages.load_page(store, "allison")["digests"]
     assert digest["stale"] is True and gone not in digest["refs"]
@@ -334,7 +334,7 @@ def test_a_digest_whose_rows_are_all_withdrawn_is_retired_and_saved(
 
     for key in list(digest["refs"]):
         if key.startswith("fact."):
-            assert H.call(store, "forget_fact", {"key": key})["ok"]
+            assert H.forget(store, {"key": key})["ok"]
         else:
             #: A turn under it: the withdrawal's own path (`pages.withdraw`).
             pages.withdraw(store, key, now=H.night_now(at))

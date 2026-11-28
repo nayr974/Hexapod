@@ -471,6 +471,9 @@ NOT_TAKE_UP: dict[tuple[str, str], str] = {
         "may a row begin a conversation or be cited; no act behind it",
     ("brain/src/brain/mind_loop/residents.py", "mine_utterances"):
         "mines his words for the substrate; no act behind it",
+    ("brain/src/brain/tools/memory.py", "_reply_before"):
+        "677: finds the robot's line his turn answers, so a withdrawal can be "
+        "checked against what it named; skips an overheard row, scores no act",
 }
 
 

@@ -376,7 +376,7 @@ def test_a_name_whose_row_is_withdrawn_leaves_at_once(store) -> None:
     named(store, ["Ally"])
     ally = next(k for k in H.refs(pages.load_page(store, "allison"))
                 if k.startswith("fact.allison.trait"))
-    assert H.call(store, "forget_fact", {"key": ally})["ok"]
+    assert H.forget(store, {"key": ally})["ok"]
 
     assert interests.by_id(interests.load(store), "allison")[interests.NAMES_FIELD] == []
     assert pages.load_page(store, "allison")["names"] == []

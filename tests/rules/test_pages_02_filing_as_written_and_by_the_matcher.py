@@ -82,7 +82,7 @@ def test_a_forgotten_fact_leaves_its_page_at_once(store) -> None:
     """3.5: withdrawn, it leaves every page in code, before any pass."""
     key = H.told_fact(store, "Allison", "Allison is his partner")
 
-    assert H.call(store, "forget_fact", {"key": key})["ok"]
+    assert H.forget(store, {"key": key})["ok"]
 
     page = pages.load_page(store, "allison")
     assert key not in H.refs(page) and page["unfiled"][key] == pages.WHY_WITHDRAWN
@@ -90,6 +90,8 @@ def test_a_forgotten_fact_leaves_its_page_at_once(store) -> None:
 
 def test_a_replaced_fact_leaves_and_its_replacement_arrives(store) -> None:
     old = H.told_fact(store, "Allison", "Allison works at the hospital", kind="life")
+    #: BRIEF 677: a `replaces` on his row runs on his correction.
+    H.his_turn(store, "Allison works at the clinic now, not the hospital", run_id="run-pages")
     got = H.call(store, "remember_fact",
                  {"who": "Allison", "fact": "Allison works at the clinic", "kind": "life",
                   "replaces": old})
@@ -298,7 +300,7 @@ def test_the_writers_file_off_the_loop(store) -> None:
     assert asked["ok"], asked
     page = pages.load_page(store, "allison")
     assert {key, asked["key"]} <= H.refs(page)
-    assert H.call(ahead, "forget_fact", {"key": key})["ok"]
+    assert H.forget(ahead, {"key": key})["ok"]
     seen = list(ra.LOOP_READS)
     ra.LOOP_READS.clear()
 
@@ -312,7 +314,7 @@ def test_a_withdrawn_fact_told_again_is_on_its_page_as_it_is_written(store) -> N
 
     MUTATION: `REFILED_AFTER` empty."""
     key = H.told_fact(store, "Allison", "Allison is his partner")
-    assert H.call(store, "forget_fact", {"key": key})["ok"]
+    assert H.forget(store, {"key": key})["ok"]
     assert key not in H.refs(pages.load_page(store, "allison"))
 
     again = H.told_fact(store, "Allison", "Allison is his partner", run_id="run-again")

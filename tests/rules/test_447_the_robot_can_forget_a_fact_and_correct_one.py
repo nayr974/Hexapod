@@ -48,7 +48,28 @@ def _ctx(store, run_id="r447", session=SESSION):
     return ToolContext(store=store, session_id=session, run_id=run_id)
 
 
+def _words(store, key):
+    row = store.get("state", key) if key else None
+    #: Its first three words: enough to name it (half its subject words),
+    #: and not the words the recall block is asked about afterwards.
+    words = (row or {}).get("json", {}).get("fact", "") if row else ""
+    return " ".join(str(words).split()[:3])
+
+
 async def _call(store, name, run_id="r447", **args):
+    #: BRIEF 677: a withdrawal runs on his asking turn, so the run has one
+    #: that names what is withdrawn (`memory.withdrawal_refused`).
+    if name == "forget_fact":
+        words = _words(store, args.get("key")) or " ".join(
+            str(args.get("fact") or "").split()[:3])
+        store.append("turns", {"session_id": SESSION, "role": "user", "source": "voice",
+                               "run_id": run_id, "text": f"forget that {words}"},
+                     writer="test")
+    elif name == "remember_fact" and args.get("replaces"):
+        new = " ".join(str(args.get("fact")).split()[:3])
+        store.append("turns", {"session_id": SESSION, "role": "user", "source": "voice",
+                               "run_id": run_id, "text": f"{new}, not "
+                               f"{_words(store, args['replaces'])}"}, writer="test")
     return await _tools()[name].executor(args, _ctx(store, run_id))
 
 
@@ -79,7 +100,8 @@ async def test_a_RETRACTED_fact_is_not_returned_by_the_tool_nor_the_block_on_exa
     assert "every morning" in recall(store, BLOCK_QUERY, embed=None, session_id=SESSION).block
 
     got = await _call(store, "forget_fact", "r447-forget", key=key, why="he said forget that")
-    assert got == {"ok": True, "forgotten": [key],
+    assert got == {"ok": True, "forgotten": [key], "said": memory_tool.withdrawn_said(
+        [(key, store.get("state", key)["json"])], "Forgotten"),
                    "note": "forgotten; it will not be recalled again."}, got
 
     after = await _recall(store, TEA)

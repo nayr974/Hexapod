@@ -50,7 +50,7 @@ def test_a_forgotten_facts_telling_turn_is_not_a_candidate(store) -> None:
     """Fails on 542's `collect_matched`: the turn was filed as a candidate."""
     at = H.wall(store)
     turn, key = _tell(store, "Allison is my partner", "Allison is his partner", run_id="run-a")
-    assert H.call(store, "forget_fact", {"key": key})["ok"]
+    assert H.forget(store, {"key": key})["ok"]
     before = H.raw_rows(store)
 
     H.run_pages(store, at)
@@ -66,7 +66,7 @@ def test_a_telling_turn_that_also_names_the_page_stays(store) -> None:
     does, on its own words, so it is still a candidate on her page."""
     at = H.wall(store)
     turn, key = _tell(store, "Allison is my partner", "She is his partner", run_id="run-b")
-    assert H.call(store, "forget_fact", {"key": key})["ok"]
+    assert H.forget(store, {"key": key})["ok"]
 
     H.run_pages(store, at)
 

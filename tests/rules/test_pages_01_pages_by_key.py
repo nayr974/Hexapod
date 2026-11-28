@@ -146,7 +146,7 @@ def test_a_retracted_fact_is_not_listed(store) -> None:
     at = H.wall(store)
     made = allison(store, at)
     H.run_pages(store, at)
-    got = H.call(store, "forget_fact", {"key": made["fact"], "why": "he corrected it"})
+    got = H.forget(store, {"key": made["fact"], "why": "he corrected it"})
     assert got["ok"], got
 
     before_pass = H.call(store, "recall_memory", {"about": "Allison"})
@@ -177,7 +177,7 @@ def test_a_withdrawn_fact_told_again_is_back_on_its_page(store) -> None:
     at = H.wall(store)
     made = allison(store, at)
     H.run_pages(store, at)
-    assert H.call(store, "forget_fact", {"key": made["fact"]})["ok"]
+    assert H.forget(store, {"key": made["fact"]})["ok"]
     H.run_pages(store, at)
     assert made["fact"] not in H.refs(pages.load_page(store, "allison"))
 
