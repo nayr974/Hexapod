@@ -98,7 +98,7 @@ from ..turn.heard import HEARD, Speaking
 from . import clip_ring, head_ring, protocol, second_pass
 from .anchors import ANCHORS
 from .config import VoiceConfig
-from .cushion import DryCushion, dry_cushion_enabled
+from .cushion import DryCushion, dry_cushion_enabled, first_chunk_enabled
 from .cut import CUT_POLL_S, CUT_WAIT_S, CutTap, build_turn_cut_row
 from .diarization import SpeakerWord, TurnSpeaker, frame_fields, reduce_words
 from .driven import RunObserver
@@ -149,6 +149,7 @@ from .tts import (
     TtsTrace,
     clause_trim_bed_enabled,
     clause_trim_enabled,
+    clause_trim_head_all_enabled,
     clause_trim_head_enabled,
     current_trace,
     emit_reason_of,
@@ -786,10 +787,16 @@ class VoiceSession:
         #: (brief 662) -- see `CLAUSE_TRIM_HEAD_ENV` for the body readings
         #: that establish it safe and `_clause_trim` for the scope.
         self._clause_trim_head = clause_trim_head_enabled()
+        #: BRIEF 675b (2): and on EVERY clause, by the same bed rule and bound
+        #: (`CLAUSE_TRIM_HEAD_ALL_ENV`). ON; off is clause 0 only.
+        self._clause_trim_head_all = clause_trim_head_all_enabled()
         #: BRIEF 675: a piece that would restart a DRY Pi is held until the
         #: audio in hand reaches the next chunk's arrival (`cushion.py`). ON
         #: unless `BRAIN_VOICE_DRY_CUSHION` says otherwise.
         self._dry_cushion_on = dry_cushion_enabled()
+        #: BRIEF 675b (3): a clause's FIRST piece is held on a Pi that will be
+        #: dry before the next chunk (`cushion.FIRST_CHUNK_ENV`). ON.
+        self._cushion_first_chunk = first_chunk_enabled()
         #: BRIEF 662d: the onset is a rise out of the clip's own bed
         #: (`CLAUSE_TRIM_BED_ENV`), and clause 0's head as received goes to
         #: the head ring (`head_ring.HEAD_RING_ENV`). Both on by default.
@@ -2841,7 +2848,8 @@ class VoiceSession:
                 adopted.release()
             self.marks["last_audio"] = time.monotonic()
             if trace is not None:
-                trace.clause_end(pause_ms=item.pause_ms, error=failure, trim=trim)
+                trace.clause_end(pause_ms=item.pause_ms, error=failure, trim=trim,
+                                 cushion=cushion)
             if trim.kept and self._head_ring is not None:
                 # BRIEF 662d: a bounded put_nowait; the ring's own thread
                 # writes, so the audio path never waits on the disk.
@@ -3098,6 +3106,7 @@ class VoiceSession:
         return DryCushion(
             bytes_per_s=float(rate * 2),
             enabled=self._dry_cushion_on and self._send_ahead_max_s > 0.0,
+            first_chunk=self._cushion_first_chunk,
         )
 
     def _pi_left_s(self) -> float:
@@ -3113,15 +3122,17 @@ class VoiceSession:
         its held head and its four recorded numbers, and a shared one would
         carry the previous clause's into this one's row.
 
-        BRIEF 662: the head is HELD only on the reply's first clause. A later
-        clause's leading silence is part of the pause between two clauses the
-        listener hears, and keeps it.
+        BRIEF 662: the head is HELD only on the reply's first clause. BRIEF
+        675b: on EVERY clause, by the same bed rule, refusals and bound
+        (`CLAUSE_TRIM_HEAD_ALL_ENV`), because a later clause's 400-560 ms of
+        engine silence was not a pause the listener needed but the start of a
+        dry. Only clause 0 is kept for the head ring.
         """
         rate = int(getattr(self.tts_engine, "sample_rate", 0) or TTS_SAMPLE_RATE)
         return ClauseSilenceTrim(
             sample_rate=rate,
             enabled=self._clause_trim_on,
-            head=self._clause_trim_head and first,
+            head=self._clause_trim_head and (first or self._clause_trim_head_all),
             bed=self._clause_trim_bed,
             keep_ms=HEAD_RING_CLIP_MS if first and self._head_ring is not None else 0,
         )

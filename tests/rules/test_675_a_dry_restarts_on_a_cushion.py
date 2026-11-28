@@ -224,7 +224,9 @@ def test_the_rule_is_the_arrival_rate_and_nothing_padded() -> None:
     gate.arrived(len(silence(CHUNK_S)), 0.0)
     assert gate.offer(silence(0.50), now=0.0, pi_left_s=0.0), "0.50 s reaches 0.46 s"
 
-    gate = cushion.DryCushion(bytes_per_s=2 * RATE)
+    # Brief 675b: a clause's FIRST piece is held on a Pi that will run dry
+    # (`test_675b_*`); this is 675's rule, the first-chunk switch off.
+    gate = cushion.DryCushion(bytes_per_s=2 * RATE, first_chunk=False)
     gate.arrived(len(silence(CHUNK_S)), 0.0)
     assert gate.offer(silence(0.01), now=0.0, pi_left_s=0.2), "not dry: never held"
 

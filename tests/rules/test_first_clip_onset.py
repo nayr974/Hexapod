@@ -255,22 +255,30 @@ async def test_a_600ms_silent_clip_starts_at_its_onset_and_its_tag_fires_at_its_
 
 
 @asyncio_test
-async def test_a_later_clause_keeps_its_leading_pause():
-    """Only clause 0 is held: the brief keeps every later clause's head."""
-    engine = ShapedEngine(600)
-    h = Harness(engine)
-    try:
-        await h.deliver("One two three four five six. Seven eight nine ten eleven twelve.")
-        await h.finish()
-    finally:
-        h.close()
+async def test_a_later_clause_keeps_its_leading_pause_only_with_the_675b_switch_off(
+        monkeypatch):
+    """Brief 662 held clause 0 only. Brief 675b trims every clause's head by
+    the same rule (`BRAIN_CLAUSE_TRIM_HEAD_ALL`, on); off is 662 exactly."""
+    for switch, whole in (("0", True), ("1", False)):
+        monkeypatch.setenv("BRAIN_CLAUSE_TRIM_HEAD_ALL", switch)
+        engine = ShapedEngine(600)
+        h = Harness(engine)
+        try:
+            await h.deliver("One two three four five six. Seven eight nine ten eleven twelve.")
+            await h.finish()
+        finally:
+            h.close()
 
-    assert len(engine.requests) == 2, engine.requests
-    first, second = (engine.pcm(t) for t in engine.requests)
-    sent = h.sends.pcm
-    # The second clip went out whole, its 600 ms included.
-    assert sent.find(second) > 0
-    assert sent.startswith(first[ms_bytes(600 - CLAUSE_TRIM_PREROLL_MS):])
+        assert len(engine.requests) == 2, engine.requests
+        first, second = (engine.pcm(t) for t in engine.requests)
+        sent = h.sends.pcm
+        assert sent.startswith(first[ms_bytes(600 - CLAUSE_TRIM_PREROLL_MS):])
+        if whole:
+            # The second clip went out whole, its 600 ms included.
+            assert sent.find(second) > 0
+        else:
+            assert sent.find(second) < 0, "clause 1's head was trimmed too"
+            assert sent.find(second[ms_bytes(600 - CLAUSE_TRIM_PREROLL_MS):]) > 0
 
 
 def test_no_onset_within_the_bound_and_the_clip_is_sent_whole() -> None:

@@ -1210,7 +1210,8 @@ async def test_when_the_hold_does_run_the_model_already_spoke_so_the_backstop_st
     backstop (and does not hold at all); never both, and never neither.
     """
     progress = SpeechProgress()
-    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0)
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=0.0,
+                          continue_every_clause=False)  # 675b: the hold itself
     registry = slow_tool([], expected_s=90.0, placeholder="BACKSTOP")
     gateway = ScriptedGateway(
         [

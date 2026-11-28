@@ -1,0 +1,86 @@
+run_id        t0_ts                    idx chars audio_s rtf_req rtf_stream gap0_1_ms  tierB_in_flight(consumer:overlap_ms[for_run==this?])
+r682497fbdc7b 2026-11-28T08:05:09.807Z   1    18    2.00   0.882      0.805      1053  afterthought:1064[this]
+r682497fbdc7b 2026-11-28T08:05:09.807Z   2    91    5.44   1.277      1.417       636  afterthought:62[this]
+rdb41547e7a68 2026-11-28T08:05:29.008Z   1    18    2.00   0.778      0.848      1194  afterthought:1675[this]
+rdb41547e7a68 2026-11-28T08:05:29.008Z   2    63    4.32   1.269      1.410       557  -
+r6cbc79c929a3 2026-11-28T08:05:45.639Z   1    70    4.24   1.066      1.286      1366  afterthought:1321[this]
+r6cbc79c929a3 2026-11-28T08:05:45.639Z   2     9    0.64   1.147   1687.213       558  -
+r8d36e2f79a82 2026-11-28T08:06:02.003Z   1     7    0.56   1.080        -         687  -
+r8d36e2f79a82 2026-11-28T08:06:02.003Z   2    68    5.44   1.054      1.119       911  afterthought:2094[this]
+r8d36e2f79a82 2026-11-28T08:06:02.003Z   3    73    4.88   1.233      1.390       579  -
+r743641967143 2026-11-28T08:06:25.878Z   1    83    4.64   1.092      1.222       979  afterthought:1328[this]
+r743641967143 2026-11-28T08:06:25.878Z   2    45    3.44   1.237      1.484       566  -
+r743641967143 2026-11-28T08:06:25.878Z   3    37    2.32   1.160      1.432       610  -
+r8b6e019d61e4 2026-11-28T08:06:48.685Z   1    94    6.48   1.156      1.259      1108  afterthought:1315[this]
+r8b6e019d61e4 2026-11-28T08:06:48.685Z   2    73    4.32   1.168      1.286       575  -
+r25de3a010e39 2026-11-28T08:07:11.384Z   1   101    5.52   1.142      1.268       718  afterthought:1246[this]
+r25de3a010e39 2026-11-28T08:07:11.384Z   2    53    3.44   1.103      1.224       557  -
+r101cd1bc9791 2026-11-28T08:07:31.033Z   1   107    6.56   1.112      1.175       833  afterthought:1975[this]
+r101cd1bc9791 2026-11-28T08:07:31.033Z   2    73    4.08   1.110      1.221       581  -
+r7d582bce4fdb 2026-11-28T08:07:55.432Z   1   110    6.48   1.300      1.332      1142  -
+r7d582bce4fdb 2026-11-28T08:07:55.432Z   2    56    4.32   0.914      1.071      1690  afterthought:2873[this]
+r86beab1b7702 2026-11-28T08:08:16.739Z   1    51    3.36   1.000      0.981      1281  afterthought:1235[this]
+r86beab1b7702 2026-11-28T08:08:16.739Z   2    76    4.56   1.093      1.083       555  -
+re75fd76ee727 2026-11-28T08:09:51.508Z   1    25    1.84   0.903      1.042       562  afterthought:1052[this]
+re75fd76ee727 2026-11-28T08:09:51.508Z   2   108    6.40   1.277      1.398       652  afterthought:84[this]
+re75fd76ee727 2026-11-28T08:09:51.508Z   3    38    2.80   1.096      1.403       946  -
+r942d0e4c0021 2026-11-28T08:10:44.049Z   1   104    7.12   1.088      1.243      1057  afterthought:490[this]
+r942d0e4c0021 2026-11-28T08:10:44.049Z   2    30    2.24   1.139      1.479       716  -
+r5b06791d75b3 2026-11-28T08:11:08.267Z   1    73    5.52   1.122      1.204      1194  afterthought:1330[this]
+r5b06791d75b3 2026-11-28T08:11:08.267Z   2    44    2.48   1.181      1.410       556  -
+rba3c4ee9fb54 2026-11-28T08:11:28.527Z   1    81    4.24   0.967      1.035       586  afterthought:2284[this]
+rba3c4ee9fb54 2026-11-28T08:11:28.527Z   2   102    5.52   1.285      1.435       557  -
+r266b3f606222 2026-11-28T08:11:51.007Z   1    88    5.20   1.114      1.203      1773  afterthought:1231[this]
+r266b3f606222 2026-11-28T08:11:51.007Z   2    81    4.72   1.194      1.214       592  -
+rc216641bca76 2026-11-28T08:12:22.383Z   1    96    5.52   1.118      1.125      1753  afterthought:1387[this]
+rc216641bca76 2026-11-28T08:12:22.383Z   2    95    5.76   1.284      1.306       566  -
+rc216641bca76 2026-11-28T08:12:22.383Z   3    50    3.28   1.025      1.131      1207  -
+rbaa143a899f5 2026-11-28T08:12:50.000Z   1    96    5.04   1.114      1.111       680  afterthought:1362[this]
+rbaa143a899f5 2026-11-28T08:12:50.000Z   2   109    6.40   1.208      1.292       578  -
+rb76fc8319262 2026-11-28T08:13:12.365Z   1    62    3.60   1.027      1.011       841  afterthought:1250[this]
+rb76fc8319262 2026-11-28T08:13:12.365Z   2    97    5.84   1.092      1.158       566  -
+r468736806669 2026-11-28T08:13:38.295Z   1    96    5.52   1.132      1.211      1577  afterthought:1317[this]
+r468736806669 2026-11-28T08:13:38.295Z   2    81    4.48   1.249      1.283       597  -
+r468736806669 2026-11-28T08:13:38.295Z   3    61    3.60   1.124      1.128       917  -
+r45375012f2ad 2026-11-28T08:13:57.997Z   1    75    4.24   1.072      1.169      2135  afterthought:1244[this]
+r45375012f2ad 2026-11-28T08:13:57.997Z   2    93    5.76   1.242      1.255       578  -
+r45375012f2ad 2026-11-28T08:13:57.997Z   3    22    1.84   1.157      1.654       929  -
+rf7e94557db53 2026-11-28T08:14:17.462Z   1    65    4.72   1.101      1.111      1906  afterthought:1239[this]
+rf7e94557db53 2026-11-28T08:14:17.462Z   2    71    4.48   1.176      1.227       581  -
+
+clause 1+ audio_s per wall_s from request (rtf_req; >1 = faster than real time)
+  Tier B in flight: n=23 median=1.092 mean=1.066 min=0.778 max=1.277
+  none in flight:   n=25 median=1.168 mean=1.174 min=1.025 max=1.300
+  clause 2+, Tier B none: rtf_req n=23 median=1.168 mean=1.173 min=1.025 max=1.285 | rtf_stream n=23 median=1.292 mean=74.614 min=1.083 max=1687.213
+  clause 2+, Tier B in flight: rtf_req n=4 median=1.165 mean=1.131 min=0.914 max=1.277 | rtf_stream n=4 median=1.259 mean=1.251 min=1.071 max=1.417
+  clause 1, Tier B none: rtf_req n=2 median=1.190 mean=1.190 min=1.080 max=1.300 | rtf_stream n=1 median=1.332 mean=1.332 min=1.332 max=1.332
+  clause 1, Tier B in flight: rtf_req n=19 median=1.092 mean=1.052 min=0.778 max=1.156 | rtf_stream n=19 median=1.169 mean=1.122 min=0.805 max=1.286
+
+in-flight calls relative to the clause's request (ms): start, end, total
+  afterthought   start   +1204 end   +2332 total   1129
+  afterthought   start   -1067 end     +62 total   1129
+  afterthought   start    +751 end   +2426 total   1675
+  afterthought   start    +176 end   +1497 total   1321
+  afterthought   start    +819 end   +2912 total   2094
+  afterthought   start    +928 end   +2256 total   1328
+  afterthought   start    +787 end   +2103 total   1315
+  afterthought   start    +391 end   +1637 total   1246
+  afterthought   start    +931 end   +2905 total   1975
+  afterthought   start     +89 end   +2962 total   2873
+  afterthought   start    +842 end   +2077 total   1235
+  afterthought   start    +985 end   +2123 total   1138
+  afterthought   start   -1054 end     +84 total   1138
+  afterthought   start     -94 end    +490 total    583
+  afterthought   start    +537 end   +1867 total   1330
+  afterthought   start   +1004 end   +3289 total   2284
+  afterthought   start    +881 end   +2113 total   1231
+  afterthought   start   +1534 end   +2921 total   1387
+  afterthought   start   +1553 end   +2916 total   1362
+  afterthought   start   +1225 end   +2475 total   1250
+  afterthought   start   +1865 end   +3182 total   1317
+  afterthought   start   +1376 end   +2620 total   1244
+  afterthought   start    +778 end   +2018 total   1239
+
+clause 1+ chunk-to-chunk: audio per wall over each inter-arrival, by whether a Tier B call was in flight across it
+  Tier B in flight: 31 gaps, audio/wall 0.724, gap median 904 ms, max 1645 ms
+  none in flight  : 286 gaps, audio/wall 1.245, gap median 458 ms, max 678 ms

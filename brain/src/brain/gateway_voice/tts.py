@@ -69,6 +69,7 @@ __all__ = [
     "CLAUSE_TRIM_FIELDS",
     "CLAUSE_TRIM_FRAME_MS",
     "CLAUSE_TRIM_HEAD_ENV",
+    "CLAUSE_TRIM_HEAD_ALL_ENV",
     "CLAUSE_TRIM_HEAD_MAX_MS",
     "CLAUSE_TRIM_LEVEL_DBFS",
     "CLAUSE_TRIM_MEASURE_DBFS",
@@ -118,6 +119,7 @@ __all__ = [
     "TtsError",
     "TtsTrace",
     "clause_trim_enabled",
+    "clause_trim_head_all_enabled",
     "clause_trim_head_enabled",
     "current_trace",
     "emit_reason_of",
@@ -538,6 +540,13 @@ class ClauseMark:
     t_connect_done_ms: float | None = None
     t_send_headers_ms: float | None = None
     t_response_headers_ms: float | None = None
+    #: BRIEF 675b (5): the dry cushion's events on this clause, one
+    #: `[kind, t_ms, ms]` per hold (`hold`: when it started, how long) and
+    #: per predicted dry (`dry`: when the Pi would run out, for how long
+    #: before the next chunk), on the reply's clock. `None` on a clause no
+    #: cushion saw; `[]` when it saw nothing to log. Absent on rows before
+    #: 675b.
+    cushion: list[list[Any]] | None = None
 
     def as_row(self, sample_rate: int) -> dict[str, Any]:
         audio_s = self.bytes / (2.0 * sample_rate) if sample_rate else None
@@ -578,6 +587,7 @@ class ClauseMark:
             # `TERMINAL_MARK_FIELD`); the attribute names ARE the key names.
             TERMINAL_MARK_FIELD: self.terminal_mark,
             **{name: getattr(self, name) for name in CLAUSE_TRIM_FIELDS},
+            "cushion": self.cushion,
         }
 
 
@@ -737,12 +747,17 @@ class TtsTrace:
         pause_ms: int = 0,
         error: str | None = None,
         trim: ClauseSilenceTrim | None = None,
+        cushion: Any = None,
     ) -> None:
         clause = self._open()
         if clause is not None:
             clause.t_end_ms = self.ms()
             clause.pause_ms = int(pause_ms or 0)
             clause.error = error
+            if cushion is not None:
+                # BRIEF 675b (5): every hold and predicted dry of the clause,
+                # on this reply's clock (`cushion.CUSHION_FIELDS`).
+                clause.cushion = cushion.rows(self.t0)
             if trim is not None:
                 # TASK 74. Copied field by field through the one tuple of
                 # names, so the trim, the mark and the row cannot spell any of
@@ -1165,10 +1180,24 @@ CLAUSE_TRIM_ENV = "BRAIN_CLAUSE_TRIM"
 #: is asked for exactly when it was before the hold.
 #: `tests/rules/test_first_clip_onset.py` holds all of it.
 #:
-#: **LATER CLAUSES ARE NOT HELD.** Their leading silence is the inter-clause
-#: pause the listener hears, the pause accounting (`pause_after`) is built on
-#: it, and nothing here shows the trim safe there.
+#: **LATER CLAUSES WERE NOT HELD until brief 675b.** Their leading silence
+#: was taken for the inter-clause pause the listener hears. On the replies
+#: since 08:05Z on 11-28 it is not a pause but a cost: every untrimmed clause
+#: 1+ carried ~400-560 ms of engine silence on a hand-over where the Pi was
+#: already dry on 8 of 10. So with `CLAUSE_TRIM_HEAD_ALL_ENV` on (the
+#: default) EVERY clause's head is trimmed by the same rule -- 662d's bed
+#: rule, its two refusals (`whole_unsteady`, `whole_loud_opening`) and the
+#: `CLAUSE_TRIM_HEAD_MAX_MS` bound -- and the pause between two clauses is
+#: the contract's `pause_ms` less the measured tail, as it already was. The
+#: September heads over 990 ms (tts_trace 560695 clauses 2, 5, 6 at
+#: 1,000-1,010 ms; 569489 clause 1 at 1,100) were all on later clauses and
+#: all under the bound, so the hold on them is bounded at 1.2 s of audio and
+#: a head past it is sent whole. Only clause 0 goes to the head ring.
 CLAUSE_TRIM_HEAD_ENV = "BRAIN_CLAUSE_TRIM_HEAD"
+#: BRIEF 675b: the head hold on EVERY clause, not clause 0 only. ON (decision
+#: 220); off is 662's clause-0-only hold exactly. Under `CLAUSE_TRIM_HEAD_ENV`:
+#: with the head hold off, no clause is held.
+CLAUSE_TRIM_HEAD_ALL_ENV = "BRAIN_CLAUSE_TRIM_HEAD_ALL"
 _FALSE = ("0", "false", "no", "off")
 
 
@@ -1182,6 +1211,13 @@ def clause_trim_head_enabled(env: Any = None) -> bool:
     """`BRAIN_CLAUSE_TRIM_HEAD`. **On** unless told otherwise (brief 662); it
     applies to a reply's first clause only, see above."""
     value = (env if env is not None else os.environ).get(CLAUSE_TRIM_HEAD_ENV, "")
+    return str(value).strip().lower() not in _FALSE
+
+
+def clause_trim_head_all_enabled(env: Any = None) -> bool:
+    """`BRAIN_CLAUSE_TRIM_HEAD_ALL`. **On** unless told otherwise (brief 675b):
+    the head hold applies to every clause of a reply."""
+    value = (env if env is not None else os.environ).get(CLAUSE_TRIM_HEAD_ALL_ENV, "")
     return str(value).strip().lower() not in _FALSE
 
 

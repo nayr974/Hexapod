@@ -204,6 +204,8 @@ __all__ = [
     "DEFAULT_HOLD_REQUEST1_TOKENS",
     "DEFAULT_EARLY_CONTINUATION",
     "DEFAULT_EARLY_CONTINUATION_LEAD_S",
+    "DEFAULT_CONTINUE_EVERY_CLAUSE",
+    "HOLD_RELEASE_AT_CUT",
     "HOLD_RELEASE_AUDIO",
     "HOLD_RELEASE_CAP",
     "HOLD_RELEASE_NO_SESSION",
@@ -246,6 +248,11 @@ HOLD_RELEASE_NO_SESSION = "no_session"
 #: BRIEF 675: there was no hold. Clause 0 is too short to cover request 2's
 #: lead (`PacingConfig.continues_at_cut`), so request 2 left at the cut.
 HOLD_RELEASE_SHORT_CLAUSE = "short_clause"
+#: BRIEF 675b: there was no hold, and clause 0 was NOT short: every clause 0
+#: starts request 2 at its cut (`DEFAULT_CONTINUE_EVERY_CLAUSE`). Kept apart
+#: from `short_clause` so a row still says which side of 675's 21 characters
+#: the opener fell on.
+HOLD_RELEASE_AT_CUT = "at_cut"
 
 #: HOW the `first_clause_hold` hold notices the first audio, which is a
 #: different question from WHY it ended (`HOLD_RELEASE_*` above).
@@ -509,8 +516,9 @@ DEFAULT_GREETING_BOUND_FLOOR_CHARS = 120
 #: decoded clause 1 and had it voiced: 61 replies on 11-28 show the 0->1 gap
 #: at 1.1-2.3 s and the Pi dry for 0.7-1.7 s. So a SHORT clause 0 does not
 #: hold: request 2 leaves at the cut and clause 1's text reaches the voice
-#: while clause 0 is still being synthesised or played. A long one holds as
-#: before, so the text runs no further ahead of the voice than it did.
+#: while clause 0 is still being synthesised or played. A long one held as
+#: before -- until brief 675b, which drops the hold for every clause 0
+#: (`DEFAULT_CONTINUE_EVERY_CLAUSE`).
 DEFAULT_EARLY_CONTINUATION = True
 #: BRIEF 675: what "short" means, in seconds of clause 0's EXPECTED audio --
 #: `BRAIN_FIRST_CLAUSE_EARLY_LEAD_S`. It is request 2's lead: from its start to
@@ -521,6 +529,17 @@ DEFAULT_EARLY_CONTINUATION = True
 #: its MEAN (`first_clause_audio_ms`), 2.0 s is a clause of at most 21 spoken
 #: characters: the openers the brief's DONE reads ("under 21 chars").
 DEFAULT_EARLY_CONTINUATION_LEAD_S = 2.0
+#: BRIEF 675b, `BRAIN_FIRST_CLAUSE_CONTINUE_EVERY`, ON (decision 220): THE
+#: CONTINUATION ALWAYS STARTS AT THE CUT, for EVERY clause 0 and not only one
+#: under `early_continuation_lead_s`. The 675 rule kept the hold on a long
+#: opener so that "the text runs no further ahead of the voice than it did";
+#: planning withdrew that (the console showing text further ahead is
+#: accepted), and the replies since 08:05Z on 11-28 show what the hold cost a
+#: long opener: the c0->c1 send gap at 583-1366 ms (median ~1080) and the Pi
+#: dry at the hand-over on 8 of 10. A barge-in still records only the words
+#: spoken: the cut mark counts what the voice played, never what was written
+#: (`test_675b_*`). Off is 675's lead rule exactly.
+DEFAULT_CONTINUE_EVERY_CLAUSE = True
 
 
 def _flag_int(value: str | None, default: int) -> int:
@@ -608,6 +627,9 @@ class PacingConfig:
     #: at the cut. See `DEFAULT_EARLY_CONTINUATION` and `continues_at_cut`.
     early_continuation: bool = DEFAULT_EARLY_CONTINUATION
     early_continuation_lead_s: float = DEFAULT_EARLY_CONTINUATION_LEAD_S
+    #: BRIEF 675b: and with this on, a clause 0 of ANY length does
+    #: (`DEFAULT_CONTINUE_EVERY_CLAUSE`). Only under `early_continuation`.
+    continue_every_clause: bool = DEFAULT_CONTINUE_EVERY_CLAUSE
 
     def first_clause_audio_ms(self, spoken_chars: int) -> float:
         """Results 29's fit read FORWARDS at its mean: `a + b * n` ms.
@@ -621,16 +643,22 @@ class PacingConfig:
                 + self.first_clause_audio_ms_per_char * max(0, spoken_chars))
 
     def continues_at_cut(self, spoken_chars: int) -> bool:
-        """BRIEF 675: does request 2 leave at clause 0's cut, with no hold?
+        """BRIEF 675/675b: does request 2 leave at clause 0's cut, no hold?
 
-        Only under `first_clause_hold` with the switch on, and only when the
-        clause's expected audio is shorter than request 2's lead
-        (`early_continuation_lead_s`): such a clause ends before a held request
-        2 could have its next clause voiced, so the hold buys nothing but the
-        gap. A longer clause covers the lead and keeps the hold.
+        Only under `first_clause_hold` with `early_continuation` on. Then, by
+        675b, for EVERY clause 0 (`continue_every_clause`); with that off, by
+        675, only when the clause's expected audio is shorter than request 2's
+        lead (`short_first_clause`).
         """
         if not (self.hold and self.early_continuation):
             return False
+        # BRIEF 675b: every clause 0, whatever its length.
+        return self.continue_every_clause or self.short_first_clause(spoken_chars)
+
+    def short_first_clause(self, spoken_chars: int) -> bool:
+        """BRIEF 675's test on its own: is clause 0's expected audio shorter
+        than request 2's lead? It names the release (`short_clause` or
+        `at_cut`) and, with `continue_every_clause` off, decides it."""
         lead_ms = max(0.0, self.early_continuation_lead_s) * 1000.0
         return self.first_clause_audio_ms(spoken_chars) < lead_ms
 
@@ -863,6 +891,9 @@ class PacingConfig:
             early_continuation_lead_s=max(0.0, _flag_float(
                 get("BRAIN_FIRST_CLAUSE_EARLY_LEAD_S"), DEFAULT_EARLY_CONTINUATION_LEAD_S
             )),
+            continue_every_clause=_flag_bool(
+                get("BRAIN_FIRST_CLAUSE_CONTINUE_EVERY"), DEFAULT_CONTINUE_EVERY_CLAUSE
+            ),
             # The arrival greeting's bound. Clamped at 0 rather than at 1: a
             # `k` of 0 leaves the FLOOR standing, and a floor of 0 leaves `k`
             # standing, so either one can be taken out of the expression from

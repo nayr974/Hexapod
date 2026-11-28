@@ -1175,6 +1175,12 @@ async def test_the_ledger_row_carries_the_mode_and_the_prompt_tokens_per_burst(s
 
 
 def hold(**kwargs) -> PacingConfig:
+    """`first_clause_hold`, with brief 675b's every-clause continuation OFF
+    unless a test asks for it: these tests are of the HOLD itself (its cap,
+    its release, its poll), which 675b leaves standing behind
+    `BRAIN_FIRST_CLAUSE_CONTINUE_EVERY=0` and for a short clause under 675's
+    lead. 675b's own tests take the live default."""
+    kwargs.setdefault("continue_every_clause", False)
     return PacingConfig(mode="first_clause_hold", **kwargs)
 
 

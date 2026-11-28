@@ -139,6 +139,7 @@ from .gate import AdmitEveryTurn, Gate, GateDecision, mark_queued
 from .gates import RemarkHold, contains_sentinel
 from .heard import HEARD
 from .pacing import (
+    HOLD_RELEASE_AT_CUT,
     HOLD_RELEASE_AUDIO,
     HOLD_RELEASE_CAP,
     HOLD_RELEASE_NO_SESSION,
@@ -3971,12 +3972,19 @@ class RunEngine:
             elif head and self.pacing.continues_at_cut(run.first_clause_spoken_chars):
                 # BRIEF 675: a short clause 0 cannot cover request 2's lead, so
                 # holding for its first audio is only the gap after it
-                # (`pacing.DEFAULT_EARLY_CONTINUATION`). The head is still told
-                # to go out now; request 2 leaves at the cut. Only a real cut
-                # (`head`): a request 1 that found no boundary keeps the hold.
+                # (`pacing.DEFAULT_EARLY_CONTINUATION`); BRIEF 675b: nor can a
+                # long one cover the gap the hold opens, so EVERY clause 0
+                # goes (`pacing.DEFAULT_CONTINUE_EVERY_CLAUSE`). The head is
+                # still told to go out now; request 2 leaves at the cut. Only
+                # a real cut (`head`): a request 1 that found no boundary
+                # keeps the hold.
                 run.head_end = progress.note_head_end()
                 run.hold_s = 0.0
-                run.hold_reason = HOLD_RELEASE_SHORT_CLAUSE
+                run.hold_reason = (
+                    HOLD_RELEASE_SHORT_CLAUSE
+                    if self.pacing.short_first_clause(run.first_clause_spoken_chars)
+                    else HOLD_RELEASE_AT_CUT
+                )
             else:
                 await self._await_first_clause_hold(session, run, progress)
             if run.finalized or self._closed:
@@ -7179,7 +7187,7 @@ class RunEngine:
             "continuation_bound_hit": true,   # ... and whether the cut fired
             "reply_spoken_chars": 166,        # ... and what was actually said
             "hold_s": 2.41,                   # decode held for first audio
-            "hold_release": "audio_sent",     # audio_sent | cap | no_session | short_clause
+            "hold_release": "audio_sent",     # audio_sent|cap|no_session|short_clause|at_cut
             "hold_release_mode": "poll",      # poll | event: how it noticed
             "hold_max_s": 4.0,
             "continuation_prompt_tokens": 16087,

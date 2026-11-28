@@ -1017,7 +1017,9 @@ async def test_the_filler_is_heard_whole_at_the_live_state(
         #    notice -- the margins only get wider when the tool comes later.
         paced = turn.pacing_row()
         assert paced["hold_release_mode"] == RELEASE_EVENT, paced
-        assert paced["hold_release"] == "audio_sent", paced
+        # BRIEF 675b: at the live state every clause 0 continues at the cut,
+        # so there is no hold to release (`at_cut`, `hold_s` 0).
+        assert paced["hold_release"] == "at_cut", paced
         assert paced["hold_s"] < PACING_POLL_S, (
             f"the hold released on a poll, not on the audio mark: "
             f"hold_s={paced['hold_s']:.3f} s against a {PACING_POLL_S:.2f} s poll "
