@@ -24,7 +24,8 @@ This repository is the software of a Reachy Mini on Ryan's desk: a head on a tur
 | First text (TTFT) on his voice turns | mean 812 ms over 191 turns | [turn-latency-invariants](docs/rules/turn-latency-invariants.md), invariant 17 |
 | Prompt size and cached share | 23,286 tokens, 22,734 of them cached | same |
 | First token to first audible sound | median 914 ms, p95 1,261 ms over 9 turns | same, invariant 20 |
-| End of his speech to audible voice | 3.7 to 3.8 s on three filmed turns; text to voice is 2.1 s of it | join of `turn_marks`, `tts_trace`, `decode_pacing`; `bench/291/legs.py` |
+| End of his speech to audible voice | 3.7 to 3.8 s on three filmed turns (2026-11-27), 2.1 s of it from first text to voice | join of `turn_marks`, `tts_trace`, `decode_pacing`; `bench/291/legs.py` |
+| First text to audible voice after the changes of 2026-11-28 | median 951 ms, max 1,668 ms over 16 replies | the same join, read 2026-11-28 |
 
 **How to read this document**
 
@@ -48,7 +49,7 @@ flowchart TD
     social -->|"an opening"| decider
     think --> feel["Felt state: mood, needs, rest"]
     feel -.->|"prompt line, voice tone"| turn
-    feel -.->|"gain"| decider
+    feel -.->|"gain as designed, presence only today"| decider
     decider -->|"needs words"| turn
     decider -->|"glance or gesture"| act["Voice, head, antennas, eyes, sounds"]
     turn --> act --> world
@@ -282,9 +283,10 @@ The budget runs from the moment he stops speaking to the first audio. Each techn
 flowchart LR
     onset["VAD opens: onset file written"] --> eos["He stops: 0.5 s silence window"] --> commit["commit: STT final in about 41 ms"]
     commit --> second["Second listen: 250 ms deadline"] --> admit["Admitted: state machine, no model"]
-    admit --> build["Prompt: sealed prefix, live tail, recall in 0.4 s"] --> req1["Request 1: about 97 percent of tokens cached"]
-    req1 --> clause["First clause cut, request 1 aborted"] --> tts["TTS first byte: about 590 ms"] --> audio["First audio on the Pi: about 100 ms"]
-    clause -->|"held until first audio is sent"| req2["Request 2: the rest, streamed clause by clause"]
+    admit --> build["Prompt: sealed prefix, live tail, recall in 0.4 s"] --> req1["One request: about 97 percent of tokens cached"]
+    req1 --> clause["First clause cut from the stream"] --> tts["TTS first byte: about 590 ms"] --> audio["First audio on the Pi: about 100 ms"]
+    req1 -->|"the same stream"| req2["Later clauses, cut and voiced as they are written"]
+    eos -.->|"0.128 s into the pause"| spec["Speculative start: adopted at the commit if nothing changed"] -.-> req1
     onset -.-> drop["Perception drops its model calls"]
     admit -.-> chirp["Chirp on the body"] & abort["Deferrable background work aborted, Tier A inner-voice passes included"] & early["Early lookup judged on Tier B"]
     early -.->|"web result folds in at a sentence boundary"| req2
