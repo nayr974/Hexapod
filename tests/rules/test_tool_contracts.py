@@ -586,7 +586,10 @@ PROMISES: dict[str, Promise] = {
     "remember_fact": Promise(
         clause="'one keyed `state` row per fact key' under "
                "`fact.<who>.<kind>.<slug>`, the kind defaulting to `state`.",
-        state=("fact.ryan.state.he-drinks-his-coffee-black",),
+        #: BRIEF 669: a fact about him is filed to his page as it is written
+        #: (`pages.file_fact`), which mints his interest entry and page row.
+        state=("fact.ryan.state.he-drinks-his-coffee-black", "mind.interests",
+               "mind.page.ryan"),
         own_ledger=True,
     ),
     "mark_moment": Promise(

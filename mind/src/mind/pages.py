@@ -115,15 +115,29 @@ KINDS: tuple[str, ...] = (K_FACT, K_CURIOSITY, K_GOAL, K_FINDING, K_PERSON, K_TU
 #: does not import `brain`; `interests.HIS_SOURCES` is the same pair).
 HIS_SOURCES = interests.HIS_SOURCES
 OVERHEARD_SOURCE = "overheard"
-#: `mind.people.PRIMARY`: he gets no page (3.1), his life is its subjects.
+#: `mind.people.PRIMARY`. BRIEF 669 (Ryan: "shouldn't a person have a
+#: page?"): he has a page, minted like any person's of standing, and it is a
+#: PROFILE, NOT A PILE (`HIS_PAGE_KINDS`): his life stays under its subjects.
 PRIMARY = "ryan"
+#: BRIEF 669, THE FILING RULE FOR HIS PAGE: it takes only rows about him as
+#: a person, and those are facts: the ones keyed to him (`fact.<him>.*`, by
+#: key and as written), and a fact the one matcher puts there as a candidate
+#: for the card writer to keep or not under the usual rules. Never a turn he
+#: spoke, a moment he was in, a day, a goal, a finding, a question or his
+#: people record: `pages.file` refuses every other kind for him, whatever
+#: route offers it, so his page cannot become every row with him in it.
+HIS_PAGE_KINDS: frozenset[str] = frozenset({K_FACT})
+#: BRIEF 669: the one backfill of the `fact.<him>.*` rows kept before he had
+#: a page. Its done-row, and its ledger event (logged once, with its count).
+BACKFILL_STATE = "mind.pages.primary_backfill"
+BACKFILL_EVENT = "page.primary_backfill"
 PEOPLE_REF_PREFIX = "mind.people:"
 FACT_PREFIX = "fact."
 #: `fact_key`'s bound on `<who>` (`people.fact_key`: `key_slug(who, limit=24)`).
 PERSON_ID_CHARS = 24
 REFUSED_FORGOTTEN = "forgotten"
-REFUSED_PRIMARY = "he gets no page"
 REFUSED_NOT_MINTING = "this standing mints no page"
+REFUSED_NO_NAME = "no name"
 REFUSED_NO_PAGE = "no page"
 WHY_WITHDRAWN = "withdrawn"
 #: 551 (planning's ruling, from 543's finding): a turn filed as a candidate
@@ -477,6 +491,8 @@ def file(store: StoreLike, page: dict[str, Any], ref: str, *, kind: str, via: st
     is a tombstone. The raw row is never touched."""
     ref = str(ref or "").strip()
     ruled = page.get("unfiled") or {}
+    if str(page.get("id") or "") == PRIMARY and kind not in HIS_PAGE_KINDS:
+        return False  # BRIEF 669: his page is a profile (`HIS_PAGE_KINDS`)
     if not ref or page.get("forgotten") or member(page, ref) is not None \
             or (ref in ruled and ruled[ref] not in REFILED_AFTER):
         return False
@@ -567,9 +583,10 @@ def sync_names(state: dict[str, Any], pages_: Iterable[Mapping[str, Any]]) -> bo
 
 def mint_refusal(store: StoreLike | None, name: object, *, kind: str, standing: str,
                  forgotten: Iterable[str] = ()) -> str:
-    """Why no page may be minted for `name`, or "". Ruling 1 (standing), 3.1
-    (he gets no page; `interests.minted_refusal`: a subject, never a task, a
-    goal's title or the robot's own workings), 3.5 (a forgotten person)."""
+    """Why no page may be minted for `name`, or "". Ruling 1 (standing),
+    `interests.minted_refusal` (a subject, never a task, a goal's title or the
+    robot's own workings), 3.5 (a forgotten person). BRIEF 669: he is minted
+    like anyone else; 3.1's refusal of his page is gone."""
     from . import people
 
     text = " ".join(str(name or "").split())
@@ -577,8 +594,8 @@ def mint_refusal(store: StoreLike | None, name: object, *, kind: str, standing: 
         return REFUSED_NOT_MINTING
     if kind == interests.KIND_PERSON:
         pid = person_id(text)
-        if not pid or pid == PRIMARY:
-            return REFUSED_PRIMARY
+        if not pid:
+            return REFUSED_NO_NAME
         if pid in set(forgotten):
             return REFUSED_FORGOTTEN
         if people.is_stranger_key(text):
@@ -656,10 +673,10 @@ def collect_keyed(store: StoreLike, state: Mapping[str, Any], *, day: str
             withdrawn.add(key)
             continue
         who = fact_who(key)
-        if who == PRIMARY:
-            continue  # his own facts reach a page by the matcher (route 3)
         standing = fact_standing(payload, run_source(store, payload.get("run_id"), sources))
-        if not _keys_a_person(store, payload):
+        #: BRIEF 669: his facts are his page's by key, and still reach the
+        #: subjects they name by the matcher (route 3, `own` skips his page).
+        if who != PRIMARY and not _keys_a_person(store, payload):
             #: 541: brief 540 keys his answer under the question's `topic`
             #: when it names no person (`people.told_about`), so that
             #: `<who>` is a subject: its page is found by the one matcher and
@@ -1441,17 +1458,17 @@ def file_written(store: StoreLike, ref: str, *, kind: str, standing: str, now: f
 
 def file_fact(store: StoreLike, key: str, payload: Mapping[str, Any], *, now: float,
               turn_source: str | None = None) -> str:
-    """`remember_fact`'s row, on its person's page the same minute. A fact
-    about him is not filed here (he has no page; the matcher finds the
-    subjects it names at night). `turn_source` is the asking turn's
+    """`remember_fact`'s row, on its person's page the same minute. BRIEF 669:
+    a fact about him goes to his page too; the matcher still finds the
+    subjects it names at night. `turn_source` is the asking turn's
     (`ToolContext.turn_source`); unknown, the run's turn is read."""
     who = fact_who(key)
-    if not who or who == PRIMARY or not payload.get("fact"):
+    if not who or not payload.get("fact"):
         return ""
     source = str(turn_source or "") or run_source(store, payload.get("run_id"))
     standing = fact_standing(payload, source)
     of = payload.get("last_seen") or payload.get("first_seen")
-    if not _keys_a_person(store, payload):
+    if who != PRIMARY and not _keys_a_person(store, payload):
         #: 542: route 1's rule (541, brief 540): a `<who>` keyed under a
         #: question's subject topic is a subject, never a person.
         return file_written(store, key, kind=K_FACT, standing=standing, now=now,
@@ -1459,6 +1476,47 @@ def file_fact(store: StoreLike, key: str, payload: Mapping[str, Any], *, now: fl
     return file_written(store, key, kind=K_FACT, standing=standing,
                         now=now, pid=who, name=str(payload.get("who") or who),
                         page_kind=interests.KIND_PERSON, may_mint=True, of=of)
+
+
+def backfill_primary(store: StoreLike, *, now: float) -> dict[str, Any]:
+    """BRIEF 669: ONE backfill of the `fact.<him>.*` rows kept before he had a
+    page, each filed to it by the writer's own route (`file_written`). Runs
+    once on the brain's own store (`app`, at start): a done-row
+    (`BACKFILL_STATE`) is written after the pass with its count, and the
+    count is logged once (`BACKFILL_EVENT`). Idempotent twice over: the
+    done-row stops a second pass, and `file` never files a member twice.
+    Nothing is moved or deleted: a fact row is read, never written. Never
+    raises."""
+    from . import people
+
+    try:
+        if read_state(store, BACKFILL_STATE):
+            return {"ok": True, "filed": 0, "done": True}
+        day = _date.fromtimestamp(float(now)).isoformat()
+        rows = [(k, p) for k, p in _fact_rows(store)
+                if fact_who(k) == PRIMARY and p.get("fact")
+                and people.tool_fact_in_force(p, date=day)]
+        sources: dict[str, str] = {}
+        offered = [(k, p, fact_standing(p, run_source(store, p.get("run_id"), sources)))
+                   for k, p in rows]
+        #: What may mint his page first, as the nightly pass orders it.
+        offered.sort(key=lambda item: item[2] not in MINTING)
+        filed = 0
+        for key, payload, standing in offered:
+            got = file_written(store, key, kind=K_FACT, standing=standing, now=now,
+                               pid=PRIMARY, name=str(payload.get("who") or "Ryan"),
+                               page_kind=interests.KIND_PERSON, may_mint=True,
+                               of=payload.get("last_seen") or payload.get("first_seen"))
+            filed += 1 if got else 0
+        outcome = {"filed": filed, "facts": len(rows), "at": iso(now)}
+        write_state(store, BACKFILL_STATE, outcome, writer=WRITER)
+        append_ledger(store, LEDGER_SOURCE, {"event": BACKFILL_EVENT, "ts": iso(now),
+                                             **outcome}, writer=WRITER)
+        log.info("pages: his page backfilled with %d of %d facts", filed, len(rows))
+        return {"ok": True, "filed": filed, "done": False}
+    except Exception:  # noqa: BLE001 - the backfill never costs a start
+        log.warning("pages: his page was not backfilled", exc_info=True)
+        return {"ok": False, "filed": 0, "done": False}
 
 
 def file_question(store: StoreLike, key: str, payload: Mapping[str, Any], *,
@@ -1564,9 +1622,12 @@ def lookup(store: StoreLike, about: object) -> dict[str, Any] | None:
     page answers. A tombstone is returned AS a tombstone (`forgotten`): the
     caller refuses to render it. Reads two or three state rows; never raises."""
     words = " ".join(str(about or "").split())
-    if not words or person_id(words) == PRIMARY:
+    if not words:
         return None
     try:
+        if person_id(words) == PRIMARY:
+            #: BRIEF 669: his page by its id, never a subject named like him.
+            return load_page(store, PRIMARY)
         if person_id(words) in forgotten_ids(store):
             return tombstone(empty_page(person_id(words), kind=interests.KIND_PERSON))
         state = interests.load(store)

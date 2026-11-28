@@ -262,7 +262,7 @@ def test_lifting_the_tombstone_starts_her_page_empty(store) -> None:
 # Each arm below was written against the draft (1d6d9f22 on 548) and seen to
 # fail there before the fix it names.
 
-from tests.rules.test_pages_08_links import embed, shared_row  # noqa: E402
+from tests.rules.test_pages_08_links import embed, others, shared_row  # noqa: E402
 
 DAY_S = 86400.0
 
@@ -452,14 +452,16 @@ def test_forgetting_leaves_no_trace_on_other_pages_at_once(store) -> None:
     H.run_pages(store, at)
     embed(store, now=at + 10.0)
     trip = pages.load_page(store, "tofino-trip")
-    assert [x["to"] for x in trip["links"]] == ["allison"] and trip["related"], "control"
+    assert [x["to"] for x in others(trip)] == ["allison"] and trip["related"], "control"
     assert store.get("state", pages.vector_key("allison"))["json"]["vector"], "control"
     assert asked in H.refs(pages.load_page(store, "allison")), "control"
 
     people.forget(store, "Allison", now=at + 20.0)
 
     trip = pages.load_page(store, "tofino-trip")
-    assert trip["links"] == [] and trip["related"] == [] and trip.get("proposals") in ([], None)
+    #: BRIEF 669: the trip's link to his page stays; hers goes.
+    assert others(trip) == [] and trip.get("proposals") in ([], None)
+    assert [r["to"] for r in trip["related"]] == [pages.PRIMARY]
     assert "Allison" not in str(trip.get("related")) + str(trip.get("links"))
     assert store.get("state", pages.vector_key("allison"))["json"]["vector"] is None
     row = store.get("state", asked)["json"]

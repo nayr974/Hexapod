@@ -39,7 +39,9 @@ def ctx(store) -> ToolContext:
 
 
 def ledger_rows(store):
-    return store.query("ledger", order="id asc")
+    """The family's own rows. BRIEF 669: a fact about him now files to his
+    page as it is written, and that filing is the pages' row, not this one."""
+    return [r for r in store.query("ledger", order="id asc") if r.get("writer") != "mind.pages"]
 
 
 # --------------------------------------------------------------------------

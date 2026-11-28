@@ -143,8 +143,20 @@ TAIL_HEADER = "## Looked up for this turn"
 #: tail block, in the in-flight line and on every folded result.
 NOT_A_SUBJECT = ("Never mention the lookup itself: no \"I just searched\", no "
                  "\"that search\", no checking; say what it found as what you know.")
-TAIL_FRAME = f"(Found for this turn before you began, not something you did aloud. {NOT_A_SUBJECT})"
-FOLD_FRAME = f"(Found for this reply while you spoke, not something you did aloud. {NOT_A_SUBJECT})"
+#: BRIEF 669 (2026-11-28 00:20:26Z: "The search came up empty on a page for
+#: you. It says it keeps no page called Ryan"): the machinery is never said
+#: either. The same line is in `prompts/TOOLS.md`, held equal by test.
+#: The 669 follow-up: "never speak of it" alone read as "don't use it" (a
+#: reply announced a look and took none), so the line says to use them.
+NOT_THE_MACHINERY = ("Use your memory tools whenever they help, silently: call "
+                     "`recall_memory` with no line before it, and never speak of how "
+                     "your memory works: no pages, searches, queries, entries or "
+                     "\"it says\". Say what you remember as yours; when nothing comes "
+                     "back, say in your own words that you don't remember.")
+TAIL_FRAME = ("(Found for this turn before you began, not something you did aloud. "
+              f"{NOT_A_SUBJECT} {NOT_THE_MACHINERY})")
+FOLD_FRAME = ("(Found for this reply while you spoke, not something you did aloud. "
+              f"{NOT_A_SUBJECT} {NOT_THE_MACHINERY})")
 IN_FLIGHT_LINE = (
     "(A {what} for {query!r} is running; its result will arrive below as an "
     f"{EARLY_LOOKUP} result. Do not state the looked-up fact until it is in; what "

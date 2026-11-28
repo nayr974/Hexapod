@@ -1082,6 +1082,32 @@ PAGE_NO_CARD_NOTE = ("the card for this page is not written yet (it is written a
                      "night); these are its rows.")
 #: How many versions a `since` read lists, newest first.
 PAGE_CHANGES_MAX = 12
+#: BRIEF 669: how many of his subjects' cards answer `about=<him>` before his
+#: own page has a card.
+HIS_SUBJECT_CARDS = 5
+
+
+def his_subject_cards(store: Any, query: str) -> list[str]:
+    """BRIEF 669: the gists of the pages that are his life (subject pages with
+    a card, not forgotten, not merged), ranked by how many of `query`'s words
+    each holds, else by strength; at most `HIS_SUBJECT_CARDS`. Pure read."""
+    from mind import interests as mind_interests
+    from mind import page_cards
+    from mind import pages as mind_pages
+
+    want = _terms(query)
+    scored: list[tuple[int, float, str]] = []
+    for page in mind_pages.all_pages(store):
+        if (page.get("kind") != mind_interests.KIND_SUBJECT or page.get("forgotten")
+                or page.get("merged_into") or not page_cards.has_card(page)):
+            continue
+        gist = page_cards.gist_of(page)
+        score = len(want & _terms(f"{page.get('name')} {gist} {page.get('summary')}"))
+        if want and not score:
+            continue
+        scored.append((score, float(page.get("charge") or 0.0), gist))
+    scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    return [gist for _, _, gist in scored[:HIS_SUBJECT_CARDS]]
 
 
 def recall_page_card(store: Any, page: Mapping[str, Any], *, since: str | None
@@ -1180,13 +1206,14 @@ def _text(arguments: Mapping[str, Any], name: str, *, required: bool = True) -> 
     value = arguments.get(name)
     if value is None:
         if required:
-            raise SchemaError(f"{name} is required")
+            raise SchemaError(f"{name} is required; call again and give {name}")
         return ""
     if not isinstance(value, str):
-        raise SchemaError(f"{name} must be a string, not {type(value).__name__}")
+        raise SchemaError(f"{name} must be a string, not {type(value).__name__}; "
+                          f"give {name} as text")
     stripped = value.strip()
     if required and not stripped:
-        raise SchemaError(f"{name} is required")
+        raise SchemaError(f"{name} is required; call again and give {name}")
     return stripped[:MAX_TEXT]
 
 
@@ -1195,7 +1222,7 @@ def _enum(arguments: Mapping[str, Any], name: str, choices: Sequence[str], defau
     if value is None or value == "":
         return default
     if not isinstance(value, str) or value not in choices:
-        raise SchemaError(f"{name} must be one of {', '.join(choices)}")
+        raise SchemaError(f"{name} must be one of {', '.join(choices)}; give one of those")
     return value
 
 
@@ -1204,7 +1231,7 @@ def _bool(arguments: Mapping[str, Any], name: str, default: bool = False) -> boo
     if value is None:
         return default
     if not isinstance(value, bool):
-        raise SchemaError(f"{name} must be true or false")
+        raise SchemaError(f"{name} must be true or false; give one of the two")
     return value
 
 
@@ -1213,11 +1240,11 @@ def _date(arguments: Mapping[str, Any], name: str) -> str | None:
     if value is None or value == "":
         return None
     if not isinstance(value, str) or not _DATE.match(value):
-        raise SchemaError(f"{name} must be a date as YYYY-MM-DD")
+        raise SchemaError(f"{name} must be a date as YYYY-MM-DD; give it that way")
     try:
         _dt.date.fromisoformat(value)
     except ValueError as exc:
-        raise SchemaError(f"{name} is not a real date ({exc})") from exc
+        raise SchemaError(f"{name} is not a real date ({exc}); give a real one") from exc
     return value
 
 
@@ -1288,14 +1315,14 @@ def _fact_key_argument(store: Any, key: str, name: str) -> Mapping[str, Any]:
     """
     if not is_fact_key(key):
         raise SchemaError(f"{name} {key!r} is not a fact key; a key looks like "
-                          "fact.<who>.<kind>.<words>, as recall shows it")
+                          "fact.<who>.<kind>.<words>; recall it and use the key shown")
     row = store.get("state", key)
     payload = row.get("json") if isinstance(row, Mapping) else None
     if not isinstance(payload, Mapping) or not payload.get("fact"):
-        raise SchemaError(f"no fact is kept under {key}")
+        raise SchemaError(f"no fact is kept as {key}; recall it and use the key shown")
     status = str(payload.get("status") or "")
     if status in FACT_WITHDRAWN:
-        raise SchemaError(f"{key} is already {status}")
+        raise SchemaError(f"{key} is already {status}; leave it")
     return payload
 
 
@@ -1974,7 +2001,8 @@ def build(config: ToolsConfig) -> list[Tool]:
             if replaces and replaces != key:
                 await asyncio.to_thread(_fact_key_argument, ctx.store, replaces, "replaces")
             elif replaces and not is_fact_key(replaces):
-                raise SchemaError(f"replaces {replaces!r} is not a fact key")
+                raise SchemaError(f"replaces {replaces!r} is not a fact key; recall it and "
+                                  "use the key shown")
         except SchemaError as exc:
             return {"ok": False, "error": str(exc)}
 
@@ -2136,7 +2164,8 @@ def build(config: ToolsConfig) -> list[Tool]:
             elif who and fact:
                 keys = await asyncio.to_thread(_facts_by_words, ctx.store, who, fact)
             else:
-                raise SchemaError("key is required, or who and fact together")
+                raise SchemaError("key is required, or who and fact together; give one "
+                                  "of those")
         except SchemaError as exc:
             return {"ok": False, "error": str(exc)}
 
@@ -2419,9 +2448,40 @@ def build(config: ToolsConfig) -> list[Tool]:
             notes.append(f"{cut} more not shown (over the {budget}-token budget); "
                          "narrow it with since")
         elif not lines and depth != PAGE_DEPTH_HISTORY:
-            notes.append("I keep a page on that and nothing is filed under it yet.")
+            notes.append("nothing is kept on that yet.")
         if notes:
             out["note"] = " ".join(notes)
+        return out
+
+    async def _recall_him(ctx: Any, *, query: str, about: str,
+                          since: str | None) -> dict[str, Any]:
+        """BRIEF 669: `about` naming him before his page has a card: what is
+        kept of him, composed from the existing legs. His standing facts
+        (`_recall_facts`, ranked by `query` when one is given), then the
+        cards of the pages of his life (`his_subject_cards`). A READ: nothing
+        written but the call's own counting row."""
+        def read() -> tuple[list[str], dict[str, int]]:
+            counts = {"fact": 0, PAGE_DEPTH_CARD: 0}
+            lines = _recall_facts(ctx.store, query, about, since, counts)
+            cards = his_subject_cards(ctx.store, query)
+            counts[PAGE_DEPTH_CARD] = len(cards)
+            return (lines + cards)[:RECALL_MAX_LINES], counts
+
+        try:
+            lines, counts = await asyncio.to_thread(read)
+        except Exception as exc:  # noqa: BLE001 - a read never costs the turn
+            log.warning("recall_memory: what is kept of him was not read", exc_info=True)
+            return {"ok": False, "error": repr(exc)}
+        with contextlib.suppress(Exception):
+            await asyncio.to_thread(
+                _append_ledger, ctx.store, source,
+                {**_base(ctx, "recall_memory"), "query_chars": len(query), "kind": "any",
+                 "since": bool(since), "until": False, "about": True, "page": False,
+                 "him": True, "hits": len(lines), "by_kind": counts, "at": _now()})
+        out: dict[str, Any] = {"ok": True, "found": len(lines), "memories": lines}
+        if not lines:
+            out["note"] = empty_note(query=query, about=about, kind="any", since=since,
+                                     until=None, held=0, first_day=None)
         return out
 
     async def recall_memory(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
@@ -2490,29 +2550,43 @@ def build(config: ToolsConfig) -> list[Tool]:
             depth = _enum(arguments, "depth", PAGE_DEPTHS, PAGE_DEPTH_CARD)
             if asked_depth and not about:
                 raise SchemaError("depth needs about: name the person or subject "
-                                  "whose page you want")
+                                  "to read")
             if asked_depth and kind != "any":
-                raise SchemaError("depth reads a page; leave kind out")
+                raise SchemaError("depth goes with about alone; leave kind out")
             page = None
-            if about and kind == "any":
-                from mind import pages as mind_pages
+            from mind import pages as mind_pages
 
+            #: BRIEF 669: him, by name. His page is read like any page once
+            #: its first card is written; until then the answer is composed
+            #: from what is kept of him (`_recall_him`), never a refusal.
+            him = (bool(about) and kind == "any"
+                   and mind_pages.person_id(about) == mind_pages.PRIMARY)
+            if about and kind == "any":
                 page = await asyncio.to_thread(mind_pages.lookup, ctx.store, about)
-            if asked_depth and page is None:
-                raise SchemaError(f"I keep no page on {about!r}; search with query "
-                                  "instead")
+            if asked_depth and page is None and not him:
+                #: BRIEF 669 (2): the next call is unambiguous, so it is made
+                #: here: no page answers, so the name is the search, over
+                #: everything (an `about` no page answers names no `<who>`).
+                asked_depth, depth = False, PAGE_DEPTH_CARD
+                query, about = (f"{about} {query}" if query else about), ""
             if kind in STORY_KINDS and story_recall:
                 if not query and since is None and until is None:
                     raise SchemaError(
                         f"{kind} needs a query, a date range (since and/or "
-                        f"until), or both")
-            elif not query and page is None:
-                raise SchemaError("query is required")
+                        f"until), or both; give one")
+            elif not query and page is None and not him:
+                raise SchemaError("query is required; give the words to look for, or "
+                                  "about naming a person or subject")
             if since and until and until < since:
-                raise SchemaError("until is before since")
+                raise SchemaError("until is before since; swap them")
         except SchemaError as exc:
             return {"ok": False, "error": str(exc)}
 
+        if him:
+            from mind import page_cards
+
+            if page is None or page.get("forgotten") or not page_cards.has_card(page):
+                return await _recall_him(ctx, query=query, about=about, since=since)
         if page is not None:
             return await _recall_page(ctx, page, query=query, since=since, depth=depth)
 

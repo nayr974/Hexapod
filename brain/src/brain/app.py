@@ -2911,6 +2911,8 @@ class Brain:
             self._on_tools_changed(family)
         #: BRIEF 490 (3): the first render's reads off the loop.
         await asyncio.to_thread(self._start_views)
+        #: BRIEF 669: his page's one backfill, off the loop; a no-op after.
+        await asyncio.to_thread(self._backfill_his_page)
 
         self.hub = Hub()
         pacing: PacingConfig = cfg.pacing or PacingConfig()
@@ -7717,6 +7719,19 @@ class Brain:
             (" (" + ", ".join(p.name for p in self.prelude.files) + ")")
             if self.prelude.sources else "",
         )
+
+    def _backfill_his_page(self) -> None:
+        """BRIEF 669: file the `fact.<him>.*` rows kept before he had a page,
+        once (`mind.pages.backfill_primary`: a done-row, its count logged).
+        Never raises: a backfill is never worth a start."""
+        if self.store is None:
+            return
+        try:
+            from mind import pages as mind_pages
+
+            mind_pages.backfill_primary(self.store, now=time.time())
+        except Exception:  # noqa: BLE001
+            log.warning("pages: his page's backfill did not run", exc_info=True)
 
     def _start_views(self) -> None:
         """`SELF.md` and `ROOM.md`, written by the store's view hook.

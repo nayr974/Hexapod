@@ -290,7 +290,8 @@ def test_a_bad_depth_and_depth_without_about_are_refusals(store) -> None:
 
     assert bad["ok"] is False and "depth must be one of" in bad["error"]
     assert bare["ok"] is False and "depth needs about" in bare["error"]
-    assert nobody["ok"] is False and "no page" in nobody["error"]
+    #: BRIEF 669 (2): no page answers, so the name became the search.
+    assert nobody["ok"] is True and "error" not in nobody
     assert typed["ok"] is False
 
 

@@ -232,7 +232,9 @@ def test_a_card_whose_only_row_its_reply_rules_out_is_not_due(store) -> None:
     assert out["ok"] is True
     assert CONTEXT in out["gone"], out
     assert CONTEXT not in out["written"]
-    assert len(gateway.calls) == 1
+    #: BRIEF 669: the fact is on his own page too, which is asked once itself.
+    assert len([c for c in gateway.calls
+                if "Page: Conversation/Context" in c["messages"][-1]["content"]]) == 1
     page = pages.load_page(store, CONTEXT)
     assert pages.members(page) == []
     assert key in page["unfiled"]

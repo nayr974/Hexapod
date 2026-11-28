@@ -130,7 +130,8 @@ def test_his_fact_naming_allison_is_a_candidate_on_her_page(store) -> None:
     assert "allison" in got["words"]
     assert got["standing"] == pages.TOLD
     assert out["candidates"] >= 1
-    assert pages.load_page(store, "ryan") is None
+    #: BRIEF 669: on his own page it is filed by key, not as a candidate.
+    assert pages.member(pages.load_page(store, "ryan"), his)["via"] == pages.VIA_WRITER
 
 
 def test_work_out_the_answer_is_a_candidate_and_not_counted(store) -> None:

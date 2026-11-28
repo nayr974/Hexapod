@@ -336,19 +336,25 @@ def test_one_page_shows_its_links_with_their_reasons(client, seeded) -> None:
     key = H.told_fact(seeded, "Ryan", "Ryan and Allison are going on the Tofino trip in May",
                       kind="event", run_id="run-both")
 
+    from tests.rules.test_pages_08_links import his_card
+
     def reply(messages):
+        if "Page: Ryan" in messages[-1]["content"]:
+            return his_card(messages)
         if "Page: Allison" in messages[-1]["content"]:
             return H.card_reply(known=[("She is his partner", ["is his partner"])],
                                 gist="Allison: his partner", summary="His partner.")(messages)
         return H.card_reply(known=[("The Tofino trip is booked", ["is booked"])],
                             gist="Tofino trip: next month", summary="A trip.")(messages)
 
-    H.night(seeded, at, H.Gateway(reply, reply))
+    H.night(seeded, at, H.Gateway(reply, reply, reply))
     H.run_pages(seeded, at)
 
     body = client.get(f"{PAGES_PREFIX}/allison", headers=auth()).json()
 
-    (link,) = body["links"]["kept"]
+    #: BRIEF 669: the row is on his page too, so she is linked to him as well.
+    assert sorted(x["to"] for x in body["links"]["kept"]) == ["ryan", "tofino-trip"]
+    (link,) = [x for x in body["links"]["kept"] if x["to"] != "ryan"]
     assert link["to"] == "tofino-trip" and link["why"] == page_links.SHARED_WHY
     assert link["source"] == page_links.SOURCE_SHARED and link["refs"] == [key]
     assert 0 < link["strength_now"] <= page_links.LINK_STRENGTH

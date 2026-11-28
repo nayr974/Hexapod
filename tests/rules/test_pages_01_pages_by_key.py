@@ -322,16 +322,20 @@ def test_a_person_only_heard_about_gets_a_page_and_none_from_an_overheard_line(s
     assert priya not in {r["ref"] for r in H.events(store, pages.EV_FILED)}
 
 
-def test_he_gets_no_page(store) -> None:
-    """3.1: a page about Ryan would swallow everything."""
+def test_his_page_is_a_profile_not_a_pile(store) -> None:
+    """3.1 said a page about Ryan would swallow everything. BRIEF 669 (Ryan:
+    "shouldn't a person have a page?"): he has one, and it holds only facts
+    (`pages.HIS_PAGE_KINDS`), so his turns stay under their subjects."""
     at = H.wall(store)
-    H.told_fact(store, "Ryan", "Ryan drinks coffee, not tea", kind="pref")
+    key = H.told_fact(store, "Ryan", "Ryan drinks coffee, not tea", kind="pref")
 
     H.run_pages(store, at)
 
-    assert pages.load_page(store, "ryan") is None
-    assert interests.by_id(interests.load(store), "ryan") is None
-    assert pages.lookup(store, "Ryan") is None
+    page = pages.load_page(store, "ryan")
+    assert H.refs(page) == {key}
+    assert interests.by_id(interests.load(store), "ryan")[interests.KIND_FIELD] \
+        == interests.KIND_PERSON
+    assert pages.lookup(store, "Ryan")["id"] == "ryan"
 
 
 def test_a_subject_minted_by_a_finding_becomes_her_page(store) -> None:

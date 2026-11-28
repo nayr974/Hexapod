@@ -423,9 +423,23 @@ def test_a_ruling_made_while_another_proposal_left_lands_on_its_own_pair(store) 
 # --------------------------------------------------------------- shared rows
 
 
+def his_card(messages):
+    """BRIEF 669: his page holds the fact keyed to him, so it is due a card
+    too; its one line rests on that fact."""
+    return H.card_reply(known=[("He is going to Tofino with Allison", ["Tofino trip in May"])],
+                        gist="Ryan: off to Tofino", summary="He is going to Tofino.")(messages)
+
+
+def others(page) -> list[dict]:
+    """The page's links to anyone but him. BRIEF 669: the fact of his that
+    names both is on his page by key, so his page shares it with both."""
+    return [x for x in page["links"] if x["to"] != pages.PRIMARY]
+
+
 def shared_row(store) -> tuple[float, str]:
     """A fact of his that names both: a candidate on both pages, kept by
-    each page's writer, and from then on a row the two pages share."""
+    each page's writer, and from then on a row the two pages share. BRIEF
+    669: it is on his page by key too, so his page is linked to both."""
     at = H.wall(store)
     person(store, "Allison", "Allison is his partner", at=at)
     seed = H.his_turn(store, "the Tofino trip is booked for next month")
@@ -437,13 +451,15 @@ def shared_row(store) -> tuple[float, str]:
                       kind="event", run_id="run-both")
 
     def reply(messages):
+        if "Page: Ryan" in messages[-1]["content"]:
+            return his_card(messages)
         if "Page: Allison" in messages[-1]["content"]:
             return H.card_reply(known=[("She is his partner", ["is his partner"])],
                                 gist="Allison: his partner", summary="His partner.")(messages)
         return H.card_reply(known=[("The Tofino trip is booked", ["is booked"])],
                             gist="Tofino trip: next month", summary="A trip.")(messages)
 
-    H.night(store, at, H.Gateway(reply, reply))
+    H.night(store, at, H.Gateway(reply, reply, reply))
     H.run_pages(store, at)
     return at, key
 
@@ -452,21 +468,27 @@ def test_two_pages_that_hold_the_same_row_are_linked_with_no_model(store) -> Non
     at, key = shared_row(store)
 
     allison = pages.load_page(store, "allison")
-    (link,) = allison["links"]
+    (link,) = others(allison)
     assert link["to"] == "tofino-trip" and link["source"] == page_links.SOURCE_SHARED
     assert link["refs"] == [key] and link["why"] == page_links.SHARED_WHY
     assert link["strength"] == page_links.LINK_STRENGTH
-    assert [x["to"] for x in pages.load_page(store, "tofino-trip")["links"]] == ["allison"]
-    (kept,) = H.events(store, pages.EV_LINK_KEPT)
-    assert kept["via"] == page_links.SOURCE_SHARED and kept["refs"] == [key]
+    assert [x["to"] for x in others(pages.load_page(store, "tofino-trip"))] == ["allison"]
+    #: BRIEF 669: his page is linked to the pages of his life by the row.
+    his = pages.load_page(store, pages.PRIMARY)
+    assert sorted(x["to"] for x in his["links"]) == ["allison", "tofino-trip"]
+    assert all(x["refs"] == [key] for x in his["links"])
+    kept = H.events(store, pages.EV_LINK_KEPT)
+    assert len(kept) == 3, "three pages, three pairs"
+    assert all(k["via"] == page_links.SOURCE_SHARED and k["refs"] == [key] for k in kept)
     H.run_pages(store, at)
-    assert len(H.events(store, pages.EV_LINK_KEPT)) == 1, "the same row links them once"
-    assert allison["related"][0]["gist"] == "Tofino trip: next month"
+    assert len(H.events(store, pages.EV_LINK_KEPT)) == 3, "the same row links them once"
+    assert [r["gist"] for r in allison["related"] if r["to"] == "tofino-trip"] == [
+        "Tofino trip: next month"]
 
 
 def test_a_links_strength_halves_and_a_shared_row_raises_it(store) -> None:
     at, key = shared_row(store)
-    link = pages.load_page(store, "allison")["links"][0]
+    (link,) = others(pages.load_page(store, "allison"))
     set_at = page_cards.epoch(link["at"])
 
     assert page_links.strength(link, set_at) == pytest.approx(page_links.LINK_STRENGTH)
@@ -478,16 +500,18 @@ def test_a_links_strength_halves_and_a_shared_row_raises_it(store) -> None:
                 kind="event", run_id="run-cabin")
 
     def keep(messages):
+        if "Page: Ryan" in messages[-1]["content"]:
+            return his_card(messages)
         if "Page: Allison" in messages[-1]["content"]:
             return H.card_reply(known=[("She is his partner", ["is his partner"])],
                                 gist="Allison: his partner", summary="His partner.")(messages)
         return H.card_reply(known=[("The Tofino trip is booked", ["is booked"])],
                             gist="Tofino trip: next month", summary="A trip.")(messages)
 
-    H.night(store, at, H.Gateway(keep, keep))
+    H.night(store, at, H.Gateway(keep, keep, keep))
     H.run_pages(store, at)
 
-    raised = pages.load_page(store, "allison")["links"][0]
+    (raised,) = others(pages.load_page(store, "allison"))
     assert raised["strength"] > page_links.LINK_STRENGTH
     assert raised["strength"] <= page_links.LINK_MAX
     assert len(raised["refs"]) == 2 and key in raised["refs"]
@@ -500,9 +524,10 @@ def test_a_quiet_link_is_kept_and_not_shown_and_returns(store) -> None:
     page_links.refresh_related(held, now=at + 150 * DAY)
 
     assert held["allison"]["related"] == [], "quiet: off the card"
-    assert [x["to"] for x in held["allison"]["links"]] == ["tofino-trip"], "and not gone"
+    assert [x["to"] for x in others(held["allison"])] == ["tofino-trip"], "and not gone"
     page_links.refresh_related(held, now=at + DAY)
-    assert [r["to"] for r in held["allison"]["related"]] == ["tofino-trip"]
+    assert [r["to"] for r in held["allison"]["related"]
+            if r["to"] != pages.PRIMARY] == ["tofino-trip"]
 
 
 def test_the_related_list_holds_at_most_three_links_strongest_first() -> None:
@@ -529,7 +554,8 @@ def test_a_rewritten_page_nudges_the_pages_it_is_linked_to_once(store) -> None:
     second = page_links.nudge_linked(store, allison, now=at)
 
     trip = pages.load_page(store, "tofino-trip")
-    assert (first, second) == (1, 0)
+    #: BRIEF 669: she is linked to the trip and to him, one nudge each.
+    assert (first, second) == (2, 0)
     assert [j["w"] for j in trip["jumps"] if j["why"] == page_links.LINKED_JUMP_WHY] \
         == [page_links.LINKED_JUMP]
     assert page_links.LINKED_JUMP < page_cards.JUMP
@@ -540,7 +566,7 @@ def test_a_quiet_link_does_not_nudge(store) -> None:
     allison = pages.load_page(store, "allison")
 
     assert page_links.nudge_linked(store, allison, now=at + 150 * DAY) == 0
-    assert page_links.nudge_linked(store, allison, now=at + DAY) == 1, "the control"
+    assert page_links.nudge_linked(store, allison, now=at + DAY) == 2, "the control"
 
 
 # ------------------------------------------- BRIEF 548: the guard, the clock
@@ -674,14 +700,14 @@ def test_a_forgotten_page_leaves_no_name_on_the_pages_linked_to_it(store) -> Non
     at, _ = shared_row(store)
     embed(store, now=at + 10.0)
     assert page_vectors.vectors(store).get("allison"), "the control: her vector is held"
-    assert [x["to"] for x in pages.load_page(store, "tofino-trip")["links"]] == ["allison"]
+    assert [x["to"] for x in others(pages.load_page(store, "tofino-trip"))] == ["allison"]
 
     people.forget(store, "Allison")
     H.run_pages(store, at)
     out = embed(store, now=at + 20.0)
 
     trip = pages.load_page(store, "tofino-trip")
-    assert trip["links"] == [] and trip["related"] == []
+    assert others(trip) == [] and "Allison" not in str(trip["related"])
     #: BRIEF 550: the forget clears the vector itself, at once; the window's
     #: `clear_forgotten` is the backstop and finds nothing left.
     assert out["cleared"] == 0

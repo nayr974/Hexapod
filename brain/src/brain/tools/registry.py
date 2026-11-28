@@ -109,7 +109,8 @@ UNKNOWN_TOOL = "unknown tool: {name}"
 #: `brain.tools.memory._unknown` and `brain.tools.enrolment._unknown` format
 #: from this same constant, so the model never sees two wordings for one
 #: refusal.
-UNKNOWN_ARGUMENT = "unknown field(s): {fields}; allowed: {allowed}"
+#: BRIEF 669: ends in the next call, as every memory refusal does.
+UNKNOWN_ARGUMENT = "unknown field(s): {fields}; allowed: {allowed}; call again with those only"
 
 
 def unknown_arguments(arguments: Mapping[str, Any],
