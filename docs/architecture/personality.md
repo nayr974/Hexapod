@@ -1020,8 +1020,16 @@ after-exchange calls start at the reply's last voiced piece, not when its text i
 finished (673: the after-reply check had been holding the voice at 0.72 of real time
 through the second sentence, which was the mid-word dropout he heard). And a reply
 starts being written at his pause, half a second before the turn is known to be over:
-kept only when the finished turn and its whole prompt are identical to what was sent,
-and thrown away the instant he goes on speaking (672).
+kept when nothing that would change the reply has changed by the time he has finished
+(his words, who is speaking, what recall returned, what was waiting to be told him), the
+lines that differ only because half a second passed being taken as they stood at the
+pause, and thrown away the instant he goes on speaking or his words change (672, 683:
+as first built it asked for an identical prompt and was kept on none of 23 live turns,
+the pause not yet knowing who was speaking). The whole reply is one request to the
+model: the first sentence is cut from the stream and the model writes on, where it used
+to be stopped and asked again for the rest (680). A pause between the first and second
+sentences is his to call natural, and he has (decision 276); a dropout inside a sentence
+is the fault.
 
 On the body a mood is a gesture, not a stance. When the dominant mood changes the
 body plays one low arrival of that emotion, about a third the size of a reply's
