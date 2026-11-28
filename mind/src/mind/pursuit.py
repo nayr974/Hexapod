@@ -39,7 +39,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from . import agenda
+from . import agenda, sighting
 from .candidates import SHELF_LIFE_S
 from .common import (
     DEFAULT_TZ,
@@ -409,6 +409,12 @@ def tick(store: StoreLike, *, now: float, offer: bool = True,
             continue
         if opportunity_held(row, now=now) is not None:
             counts["held"] += 1
+            continue
+        #: BRIEF 668: a label a close look did not find this row's thing by
+        #: is not trusted a second time for the same thing: its edge spikes
+        #: nothing (`sighting.distrusts`).
+        if hit[0] == ARM_OBJECT and sighting.distrusts(row, f"label:{str(hit[2]).lower()}"):
+            counts["distrusted"] = counts.get("distrusted", 0) + 1
             continue
         route = route_of(key, row)
         if not _opportunity(store, key, label=hit[2], event_id=hit[1], route=route,

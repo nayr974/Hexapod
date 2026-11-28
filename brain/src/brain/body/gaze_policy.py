@@ -70,6 +70,7 @@ the half of it that is still unfixed.
 from __future__ import annotations
 
 import datetime as _dt
+import logging
 import math
 import random
 from collections.abc import Callable
@@ -77,6 +78,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import v2
+
+log = logging.getLogger(__name__)
 
 Frame = dict[str, Any]
 
@@ -1049,8 +1052,14 @@ class GazePolicyDriver:
                  aside_defer: AsideDeferRead | None = None,
                  conversation: ConversationRead | None = None,
                  room_hold: RoomHoldRead | None = None,
-                 bound: BoundRead | None = None) -> None:
+                 bound: BoundRead | None = None,
+                 on_look_around: Callable[[float], Any] | None = None) -> None:
         self.rng = rng or random.Random()
+        #: BRIEF 668: told each time an idle goal is chosen (`_explore_step`),
+        #: the opening where it would otherwise look around: the brain's
+        #: `body.look_first.LookFirst.opening`, which may take a close look
+        #: there. None on every caller that wired none: the head as before.
+        self.on_look_around = on_look_around
         #: BRIEF 386: the room's hold on him, and his re-keyed tracks. Both
         #: None on every caller that is not `brain/app.py`: no hold, no
         #: re-key, the pre-386 head.
@@ -2432,6 +2441,16 @@ class GazePolicyDriver:
                 #: AttributeError that says so.
                 if self.policy.kind == "explore":
                     self.counts.explore_goals += 1
+                #: BRIEF 668: THE OPENING, offered once per distinct idle goal
+                #: (this branch, for the reason the count above gives). What
+                #: takes it holds the head through the relay; nothing here
+                #: waits for it, and a seam that raises costs the head nothing.
+                if self.on_look_around is not None:
+                    try:
+                        self.on_look_around(at)
+                    except Exception:  # noqa: BLE001
+                        log.warning("gaze policy: the look-around seam raised",
+                                    exc_info=True)
         return self._step_and_push(at, factor=factor)
 
     def _idle_pitch(self, yaw_deg: float, draw: float, at: float) -> float:

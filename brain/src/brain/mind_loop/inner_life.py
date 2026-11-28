@@ -2917,6 +2917,10 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             wondered.add(landed)
             if outcome == route_effects.WONDER_REARMED:
                 counts[WONDER_REARMED_COUNT] += 1
+            elif event:
+                #: BRIEF 668: a question minted on a SCENE pass about a thing
+                #: of the room stands on the scene line alone.
+                _stamp_scene_ground(store, landed, text, event)
         elif kind == "IDEA":
             #: **AN IDEA WITH AN UNKNOWN MOMENT IS KEPT, NOT DROPPED** (task
             #: 189 step 1, the planning session's ruling, 2026-10-15). The ONLY
@@ -3014,7 +3018,8 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             #: re-derivation; or, matching none, it becomes a NEW topic row
             #: with no work on it. The topic reaches the agenda only once it
             #: has been worked on (`mind.topics.agenda_items`).
-            if not _idea_topic(store, effect, subject, now=now, counts=counts):
+            if not _idea_topic(store, effect, subject, now=now, counts=counts,
+                               event=event):
                 drop("idea_not_written")
                 continue
         elif kind == "RESOLVE":
@@ -3079,8 +3084,30 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
     return counts
 
 
+def _stamp_scene_ground(store: Any, key: str, text: str,
+                        event: Mapping[str, Any] | None) -> bool:
+    """BRIEF 668: the record a scene pass minted stands on the scene line
+    `event` alone when its words name a thing perception has in the room; its
+    ground is stamped (`mind.sighting.stamp_record`) so the agenda gates it
+    until a close look. Never raises."""
+    if not event or not key:
+        return False
+    try:
+        from mind import sighting
+
+        thing = sighting.named_label(text, sighting.room_labels(store))
+        if not thing:
+            return False
+        line = f"sev:{event.get('ledger_id') or event.get('id') or ''}"
+        return sighting.stamp_record(store, key, thing=thing, line=line)
+    except Exception:  # noqa: BLE001 - a stamp never costs the pass
+        log.warning("inner_life: the scene ground of %s was not stamped", key,
+                    exc_info=True)
+        return False
+
+
 def _idea_topic(store: Any, effect: dict[str, Any], subject: str, *, now: float,
-                counts: dict[str, Any]) -> bool:
+                counts: dict[str, Any], event: Mapping[str, Any] | None = None) -> bool:
     """BRIEF 369: an IDEA joins its topic or arms one. Counts which, by state."""
     from mind import topics
 
@@ -3104,6 +3131,7 @@ def _idea_topic(store: Any, effect: dict[str, Any], subject: str, *, now: float,
     if key is None:
         return False
     counts["idea_new_topic"] = counts.get("idea_new_topic", 0) + 1
+    _stamp_scene_ground(store, key, line, event)
     return True
 
 

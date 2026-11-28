@@ -43,7 +43,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import cooling
+from . import cooling, sighting
 from .candidates import QUEUE_TTL_S, Candidate, ref_for
 from .common import (
     DEFAULT_TZ,
@@ -909,6 +909,13 @@ def load(store: Any, *, now: float | None = None) -> dict[str, Any]:
         if drop_closed_sources(store, state,
                                now=time.time() if now is None else now):
             save(store, state)
+        #: BRIEF 668: THE GROUND IS STAMPED AT THE SAME FIRST TOUCH. An item
+        #: whose only ground is a scene line about a thing carries it (and is
+        #: not due until a close look saw it, `sighting.refusal`); every other
+        #: item is stamped "" and is never read for it again.
+        state.setdefault(sighting.LOOKS_KEY, {})
+        if sighting.stamp(store, state):
+            save(store, state)
         return state
     return empty_state()
 
@@ -1125,7 +1132,9 @@ def add(state: dict[str, Any], item: Item, *, now: float) -> dict[str, Any]:
             #: BRIEF 376: nor forgets the moment an item had asked for.
             for name in (SUPERSEDED_FIELD, SUPERSEDED_TS_FIELD,
                          SUPERSEDED_TOPIC_FIELD, SUPERSEDED_WORK_FIELD,
-                         SUPERSEDED_CONDITION_FIELD, ASKED_MOMENT_FIELD):
+                         SUPERSEDED_CONDITION_FIELD, ASKED_MOMENT_FIELD,
+                         #: BRIEF 668: nor the ground its first touch stamped.
+                         *sighting.ITEM_FIELDS):
                 if name in existing:
                     row[name] = existing[name]
             rows[index] = row
@@ -1326,6 +1335,9 @@ def invited_pick(state: Mapping[str, Any], *, now: float) -> dict[str, Any] | No
         created = as_float(row.get("created_ts"))
         if item is None or not created or aged_out(item, created, now) \
                 or is_reaction(item):
+            continue
+        #: BRIEF 668: his asking does not make an unlooked thing askable.
+        if sighting.refusal(state, row):
             continue
         if item.must_by is not None and now >= item.must_by:
             continue
@@ -1553,6 +1565,12 @@ def due_refusal(state: Mapping[str, Any], row: Mapping[str, Any], *, now: float,
     created = as_float(row.get("created_ts"))
     if item is None or not created or aged_out(item, created, now):
         return DUE_EXPIRED
+    #: BRIEF 668: A THING SEEN ONLY BY THE SCENE LINE IS NOT ASKED ABOUT
+    #: until a close look saw it (`sighting.DUE_UNLOOKED`); one a look showed
+    #: to be something else is a misreading (`sighting.DUE_MISREAD`).
+    unlooked = sighting.refusal(state, row)
+    if unlooked:
+        return unlooked
     if not moment_matches(item, moment):
         return DUE_MOMENT
     if item.target is not None and item.target not in tuple(present):

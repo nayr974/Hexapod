@@ -2015,6 +2015,9 @@ class Brain:
         #: Task 38 Part E.4: the gaze relay. `None` when `BRAIN_GAZE_RELAY` is
         #: off or before `start()`; `health()` must answer either way.
         self.gaze_relay: Any = None
+        #: BRIEF 668: the close look before a thing seen is asked about; None
+        #: with the relay off or `BRAIN_LOOK_FIRST` off.
+        self.look_first: Any = None
         #: Social autonomy A3; BRIEF 629: always built, no knob (`mood_push.wire`).
         self.mood_push: Any = None
         #: Social autonomy A2. `None` unless `BRAIN_GAZE_POLICY=1`.
@@ -2368,6 +2371,20 @@ class Brain:
                **self._gaze_decision()}
         self.store.append("ledger", {"source": social_rows.SOURCE, "json": row},
                           writer="brain.body.gaze_policy")
+
+    def _look_first_busy(self) -> bool:
+        """BRIEF 668: his turn or the robot's own reply is live. Never raises;
+        an unreadable state is not busy (the camera's own onset watch still
+        calls a look off at his voice)."""
+        from . import speaking_state
+        from .tools.camera import onset_state
+
+        try:
+            if onset_state()[0]:
+                return True
+            return bool(speaking_state.writer().describe().get("busy"))
+        except Exception:  # noqa: BLE001
+            return False
 
     def _conversation_open(self) -> bool | None:
         """TASK 356: `GateStack.conversation_open`, or None with no gates."""
@@ -3289,6 +3306,24 @@ class Brain:
             #: BRIEF 469: and every pose back to the relay, whose Follow opens
             #: a new look only after the head settled on the last one.
             self.body_telemetry.on_pose = self.gaze_relay.note_pose
+            #: BRIEF 668: THE CLOSE LOOK BEFORE A THING SEEN IS ASKED ABOUT,
+            #: taken at the opening where the head would otherwise look
+            #: around (the policy's idle goal), by 651's route: the camera
+            #: tool's own executor with a target. `BRAIN_LOOK_FIRST`, on.
+            from mind import sighting as _sighting
+
+            if _sighting.enabled() and getattr(self, "close_look", None) is not None:
+                from .body.look_first import LookFirst, camera_executor
+                from .tools.config import ToolsConfig
+
+                self.look_first = LookFirst(
+                    self.store, busy=self._look_first_busy,
+                    camera=camera_executor(ToolsConfig.resolve(cfg), self.gateway,
+                                           self.close_look),
+                    loop=asyncio.get_running_loop())
+                self.gaze_relay.policy.on_look_around = self.look_first.opening
+                log.info("look first: on (%s); a thing seen only by the scene line "
+                         "is looked at before it is asked about", _sighting.ENV)
             #: BRIEF 640: the face map reads back the settled looks on a face
             #: (`body.pose` edge rows) of the last `FACE_MAP_SEED_S`, off the
             #: loop, so a restart keeps where faces have been found. The live

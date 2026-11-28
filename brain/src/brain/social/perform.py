@@ -480,6 +480,14 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         mark = await asyncio.to_thread(_inferred_mark, store, store_key)
         if mark:
             note = f"{note} ({mark})"
+        #: BRIEF 668: A QUESTION ABOUT A THING IT LOOKED AT SPEAKS FROM THE
+        #: LOOK: what the close look saw first, the question after it still
+        #: marked as its own inference (`sighting.speak_from_look`).
+        seen = await asyncio.to_thread(_seen_for, store, store_key)
+        if seen:
+            from mind import sighting as mind_sighting
+
+            note = mind_sighting.speak_from_look(note, seen)
     #: **TASK 310 STEP 5: WHAT IT ALREADY RAISED TODAY, AS TWO COUNTS.**
     #:
     #: Read here and not in `l4` for 219's reason above: this is the site that
@@ -1018,6 +1026,16 @@ def _raised_counts(store: Any, decision: Mapping[str, Any], *,
     except Exception:  # noqa: BLE001 - a missing count is a quieter frame, not a crash
         log.warning("perform: the day's raises could not be read", exc_info=True)
         return 0, 0
+
+
+def _seen_for(store: Any, store_key: str) -> dict[str, Any] | None:
+    """BRIEF 668: the close look that saw this record's thing, or None."""
+    try:
+        from mind import sighting as mind_sighting
+
+        return mind_sighting.seen_for(store, store_key)
+    except Exception:  # noqa: BLE001 - an unread look is no look
+        return None
 
 
 def _inferred_mark(store: Any, store_key: str) -> str:

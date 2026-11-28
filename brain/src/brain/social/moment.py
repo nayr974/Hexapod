@@ -2251,6 +2251,12 @@ class Moment:
                     self._store, f"{residents.CURIOSITY_PREFIX}{arm_id}")
                 if row is None:
                     return
+                #: BRIEF 668: the label a close look did not find this row's
+                #: thing by does not re-arm it (`sighting.distrusts`).
+                from mind import sighting
+
+                if sighting.distrusts(row, f"label:{what.lower()}"):
+                    return
                 question = str(row.get("question") or question)
             else:
                 question = residents.new_label_question(

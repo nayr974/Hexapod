@@ -4442,6 +4442,9 @@ function agendaGlance(d) {
       ["raised today", s.raised_today, whyNo(d, "not counted")]]),
     el("div", { class: "row" }, Object.keys(by).sort().map(k => badge(k + " ×" + by[k]))));
 }
+//: BRIEF 668: a close look's outcome, as a person says it.
+const LOOK_WORDS = { "seen": "seen as described", "something_else": "something else: a misreading",
+  "not_found": "not found where it was placed" };
 const RAISE_WORDS = { "agenda.raised": "raised it", "agenda.declined": "wanted to and was refused",
   "agenda.taken_up": "he took it up", "agenda.family_cooled": "not taken up: it rests longer",
   "agenda.answered": "he replied inside the window", "agenda.cooled": "no reply: it cooled" };
@@ -4475,7 +4478,11 @@ function agendaBody(d) {
             wantBar(it.want, hi))
         : c === "what" ? el("td", { class: "wrap" }, it.subject,
             it.obligation ? [" ", badge("promised", "warn")] : null,
-            it.immediate ? [" ", badge("at once")] : null)
+            it.immediate ? [" ", badge("at once")] : null,
+            it.ground ? el("div", { class: "dim2" }, "stands on: " + it.ground
+              + (it.thing ? " (" + it.thing + ")" : "")
+              + (it.look ? " · look: " + (LOOK_WORDS[it.look.outcome] || num(it.look.outcome))
+                + (it.look.seen ? " — " + it.look.seen : "") : "")) : null)
         : c === "from" ? el("td", null, badge(num(it.origin)))
         : c === "for" ? el("td", { class: "dim" }, it.target || "anyone")
         : c === "when" ? el("td", { class: "dim" }, num(it.best_moment))
@@ -4486,6 +4493,15 @@ function agendaBody(d) {
       + "at equal value). Waiting is an item nothing holds down: it is raised when its moment comes and its "
       + "person is there. Held names what holds it, in the decider's word; a raw item (a thought not yet "
       + "worked into a topic) is kept and never raised."),
+    el("h3", null, "close looks before asking about a thing (" + (v.looks || []).length + ")"),
+    (v.looks || []).length ? table(["at", "thing", "found", "what it saw"], v.looks, (x, c) =>
+      c === "at" ? el("td", { class: "dim" }, agoS(x.age_s))
+        : c === "thing" ? el("td", null, num(x.thing))
+        : c === "found" ? el("td", null, badge(LOOK_WORDS[x.outcome] || num(x.outcome),
+            x.outcome === "seen" ? "ok" : x.outcome === "something_else" ? "warn" : ""))
+        : el("td", { class: "wrap" }, x.seen || ""))
+      : el("p", { class: "note dim2" }, "No close look taken yet. A thing seen only by the scene line "
+        + "is not asked about until one is."),
     el("h3", null, "what was raised, and how he answered"),
     v.raised ? table(["at", "what", "item", "from", "detail"], v.raised, (x, c) => {
       const b = x.json || {};

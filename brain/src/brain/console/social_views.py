@@ -324,7 +324,36 @@ def _agenda_item(agenda_mod: Any, ref_for: Any, state: Mapping[str, Any],
         "superseded": (str(superseded) if superseded else None),
         "standing": standing,
         "held_by": held_by or None,
+        #: BRIEF 668: what the item stands on (scene line, close look, his
+        #: words, reading, its own thought) and what its close look found.
+        **_ground(state, row, now),
     }
+
+
+def _ground(state: Mapping[str, Any], row: Mapping[str, Any], now: float) -> dict[str, Any]:
+    from mind import sighting
+
+    look = sighting.look_of(state, row) if sighting.is_scene(row) else None
+    return {
+        "ground": sighting.ground_label(state, row) or None,
+        "thing": (str(row.get(sighting.THING_FIELD) or "") or None),
+        "look": None if not look else {
+            "outcome": look.get("outcome"), "seen": look.get("seen") or None,
+            "age_s": _age(_num(look.get("at")), now)},
+    }
+
+
+def _looks(state: Mapping[str, Any], now: float, limit: int) -> list[dict[str, Any]]:
+    """BRIEF 668: every close look taken for an item, newest first -- kept
+    after its item has left (a misreading closes the item, never the look)."""
+    from mind import sighting
+
+    out = [{"key": str(key), "thing": look.get("thing") or None,
+            "outcome": look.get("outcome"), "seen": look.get("seen") or None,
+            "age_s": _age(_num(look.get("at")), now), "at": _num(look.get("at"))}
+           for key, look in sighting.looks(state).items() if isinstance(look, Mapping)]
+    out.sort(key=lambda r: -(r["at"] or 0.0))
+    return out[:limit]
 
 
 def _families(agenda_mod: Any, state: Mapping[str, Any], now: float) -> dict[str, Any]:
@@ -444,6 +473,7 @@ def agenda(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAULT,
         "items": items,
         "families": families,
         "cooling": cooling,
+        "looks": _looks(state, now, limit) if isinstance(state, Mapping) else [],
         "raised": _events(store, AGENDA_RAISE_EVENTS, limit, absent, "raised"),
         "lifecycle": _events(store, AGENDA_LIFE_EVENTS, limit, absent, "lifecycle"),
         "say": _events(store, (SAY_EVENT,), limit, absent, "say"),
