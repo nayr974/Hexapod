@@ -374,7 +374,12 @@ When the room has just been seen, the camera is working and nobody is in view, n
 of that admits a voice: it is answered only when it carries the robot's name, each
 time, and no reply window opens behind it; a question waiting on him ends when he
 leaves and goes back among the unasked ones, and nothing is said unprompted to an
-empty room. A camera that is dark or stale is "cannot see" and changes nothing (643;
+empty room. The name must be a call: the name alone, the name opening the
+utterance after greeting or attention words only, or the name closing it, set off by a
+pause or with four or fewer words ahead of it. A name inside a sentence about the robot
+is a mention and is refused like any other speech with nobody in view, and a near-name
+the recogniser heard is corrected only where it would be a call (671; Ryan, decision
+269: "1, only a direct call wakes it."). A camera that is dark or stale is "cannot see" and changes nothing (643;
 Ryan, 2026-11-26, decision 243: "there should have been logic that keeps is silent if
 nobody is being tracked"). He counts as in view for a minute after the camera
 last saw him, by the camera's own record and not by when he last spoke, so a glance
@@ -1005,6 +1010,18 @@ starves what follows: the rest of the reply is written from the moment a short o
 sentence is cut, and after the speaker has run dry the next audio is released only
 when enough is in hand to reach the piece after it (675; Ryan, decision 273: "I'm
 talking about dropouts mid-word").
+The rest of a reply is now written from the cut of its first sentence on every reply,
+every sentence's clip is sent from its first sound, and the first piece of each is held
+when the speaker would otherwise run dry before the next can arrive (675b). While a
+reply is being voiced the second model does nothing of the brain's own on the voice's
+GPU: a lookup judgement still running when the first clip is asked for is cancelled and
+asked again once that clip's first sound is out, and the after-reply check and the other
+after-exchange calls start at the reply's last voiced piece, not when its text is
+finished (673: the after-reply check had been holding the voice at 0.72 of real time
+through the second sentence, which was the mid-word dropout he heard). And a reply
+starts being written at his pause, half a second before the turn is known to be over:
+kept only when the finished turn and its whole prompt are identical to what was sent,
+and thrown away the instant he goes on speaking (672).
 
 On the body a mood is a gesture, not a stance. When the dominant mood changes the
 body plays one low arrival of that emotion, about a third the size of a reply's
