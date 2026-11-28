@@ -53,6 +53,15 @@ While a lookup is in flight at the first request, one line in the tail says so
 and that the looked-up fact is not stated until it is in (`IN_FLIGHT_LINE`).
 
 Synchronous entries never raise into the turn; a lookup is garnish.
+
+BRIEF 673: THE JUDGEMENT YIELDS TO THE VOICE. When clause 0's voice request is
+about to leave and the judgement has not answered (`yield_to_voice`, from
+`gateway_voice.tier_b_yield`), its call is aborted and re-issued ONCE when the
+voice's first byte has arrived; one that answered is untouched, and a
+re-issued one is never yielded again. Its lookups follow the rules above
+unchanged: an answer while the reply is still being written can still tail
+or fold (`in_time`); one after its last token is too late (`too_late`, and
+its results are kept). His onset cancels it in the wait as at any time.
 """
 
 from __future__ import annotations
@@ -367,6 +376,13 @@ class _RunLate:
     #: BRIEF 667: what `prepare`'s subject embed took, ms; None when it did
     #: not run (no kept result). The `commit_to_submit` row's `embed_ms`.
     embed_ms: int | None = None
+    #: BRIEF 673: the judgement's call in flight (the yield cancels it, never
+    #: the judgement's own task), the voice window it yielded to, whether it
+    #: went again, and how long it waited for the voice's first byte.
+    call: asyncio.Future[Any] | None = None
+    window: Any = None
+    reissued: bool = False
+    yield_ms: int | None = None
 
 
 Execute = Callable[[str, str], Awaitable[Any]]
@@ -389,11 +405,15 @@ class LateContext:
         #: Every judgement still out, the runs' whose reply has ended included:
         #: his onset reaches each of them.
         self._judging: set[asyncio.Task[Any]] = set()
+        #: BRIEF 673: each of those judgements' run, so the voice's yield
+        #: reaches one whose run has already written its row.
+        self._out: dict[asyncio.Task[Any], _RunLate] = {}
         self._seq = itertools.count(1)
         self.counters: dict[str, int] = {
             "judged": 0, "wanted_web": 0, "wanted_memory": 0, "judge_failed": 0,
             "landed": 0, "nothing_new": 0, "in_tail": 0, "folded": 0, "kept": 0,
-            "dropped": 0, "calls_answered": 0, "cancelled_onset": 0, "late_recall": 0}
+            "dropped": 0, "calls_answered": 0, "cancelled_onset": 0, "late_recall": 0,
+            "yielded": 0, "reissued": 0, "in_time": 0, "too_late": 0}
 
     # -- the commit ---------------------------------------------------------
 
@@ -409,12 +429,17 @@ class LateContext:
             loop = asyncio.get_running_loop()
             late.judgement = loop.create_task(self._judge(late, execute, list(lines)))
             self._judging.add(late.judgement)
+            self._out[late.judgement] = late
             late.judgement.add_done_callback(self._judging.discard)
+            late.judgement.add_done_callback(self._forget_judgement)
             return True
         except Exception:  # noqa: BLE001 - a lookup never costs the turn
             log.exception("late context: the judgement of %s did not start",
                           getattr(run, "run_id", "?"))
             return False
+
+    def _forget_judgement(self, task: asyncio.Task[Any]) -> None:
+        self._out.pop(task, None)
 
     def hold_recall(self, run: Any, pending: Any) -> Lookup | None:
         """BRIEF 667: the quick recall missed its 0.4 s deadline and the
@@ -547,7 +572,7 @@ class LateContext:
     async def _judge(self, late: _RunLate, execute: Execute, lines: list[str]) -> None:
         t0 = time.monotonic()
         try:
-            reply = await self._call(late.heard, lines, run_id=late.run_id)
+            reply = await self._ask(late, lines)
             verdict = validate(reply)
             if verdict is None:
                 raise ValueError("not an answer")
@@ -564,6 +589,8 @@ class LateContext:
         late.judged_ms = int((time.monotonic() - t0) * 1000)
         late.verdict = verdict
         self.counters["judged"] += 1
+        if late.reissued:
+            self._outcome(late, in_time=not late.replied)
         web, memory = verdict
         if web:
             self.counters["wanted_web"] += 1
@@ -571,6 +598,56 @@ class LateContext:
         if memory:
             self.counters["wanted_memory"] += 1
             self._look(late, MEMORY, memory, execute)
+
+    async def _ask(self, late: _RunLate, lines: Sequence[str]) -> Any:
+        """BRIEF 673: the call, re-issued ONCE when the voice took its place.
+        The call rides its own future so the yield cancels it and not this
+        task; his onset cancels this task, and the call with it."""
+        while True:
+            call = asyncio.ensure_future(self._call(late.heard, lines, run_id=late.run_id))
+            late.call = call
+            try:
+                await asyncio.wait({call})
+            finally:
+                if not call.done():
+                    call.cancel()
+            window = late.window
+            if not call.cancelled() or window is None or late.reissued:
+                return call.result()
+            t0 = time.monotonic()
+            await window.wait()
+            late.yield_ms = int((time.monotonic() - t0) * 1000)
+            late.reissued = True
+            self.counters["reissued"] += 1
+            window.reissued(CONSUMER)
+
+    def yield_to_voice(self, window: Any) -> int:
+        """BRIEF 673: clause 0's voice request is about to leave. Every
+        judgement still out, and not already re-issued, is aborted; it goes
+        again at the voice's first byte (`window.wait`). Never raises; the
+        number aborted."""
+        stopped = 0
+        try:
+            for late in list(self._out.values()):
+                call = late.call
+                if (late.window is not None or late.reissued or call is None or call.done()
+                        or late.judgement is None or late.judgement.done()):
+                    continue
+                late.window = window
+                call.cancel()
+                window.took(CONSUMER)
+                self.counters["yielded"] += 1
+                stopped += 1
+        except Exception:  # noqa: BLE001 - a yield never costs the voice
+            log.debug("late context: the yield failed", exc_info=True)
+        return stopped
+
+    def _outcome(self, late: _RunLate, *, in_time: bool) -> None:
+        self.counters["in_time" if in_time else "too_late"] += 1
+        hub = getattr(late.window, "hub", None)
+        if hub is not None:
+            with contextlib.suppress(Exception):
+                hub.outcome(in_time)
 
     async def _call(self, heard: str, lines: Sequence[str], *, run_id: str = "") -> Any:
         from ..gateway import HOLD_EXEMPT_TAG, HOLD_EXEMPT_TURN_PATH, JsonRequest
@@ -827,7 +904,9 @@ class LateContext:
                 "wanted_web": bool(web), "wanted_memory": bool(memory),
                 "lookups": [x.row() for x in lookups], "folds": late.folds,
                 "calls_answered": late.calls_answered, "tail_tokens": late.tail_tokens,
-                "riding": len(late.riding), "in_flight_line": late.in_flight_line}
+                "riding": len(late.riding), "in_flight_line": late.in_flight_line,
+                "yielded": late.window is not None, "reissued": late.reissued,
+                "yield_ms": late.yield_ms}
 
     def embed_ms(self, run: Any) -> int | None:
         """BRIEF 667: `prepare`'s subject embed for this run, ms, or None."""

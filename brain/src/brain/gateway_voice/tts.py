@@ -463,6 +463,9 @@ class ClauseMark:
     #: on every clause, not only clause 0, because "the later clauses were all
     #: boundaries" is itself a reading of the row.
     emit_reason: str = EMIT_CLIENT
+    #: The style (`instruct`) the voice model was asked to speak this clause
+    #: in, whole; None when it was sent with none.
+    style: str | None = None
     t_engine_first_byte_ms: float | None = None
     t_first_chunk_ms: float | None = None
     t_last_chunk_ms: float | None = None
@@ -563,6 +566,7 @@ class ClauseMark:
             "text": self.text[:CLAUSE_TEXT_MAX_CHARS],
             "text_truncated": len(self.text) > CLAUSE_TEXT_MAX_CHARS,
             "emit_reason": self.emit_reason,
+            "style": self.style,
             "t_request_ms": self.t_request_ms,
             # TASK 307, ARRIVING. The attribute names ARE the key names, as
             # above; absent on every row written before that commit.
@@ -646,7 +650,8 @@ class TtsTrace:
 
     # -- what the session and the engine report
 
-    def clause_start(self, text: str, emit_reason: str = EMIT_CLIENT) -> ClauseMark:
+    def clause_start(self, text: str, emit_reason: str = EMIT_CLIENT, *,
+                     style: str | None = None) -> ClauseMark:
         """A `tts` request is about to be made for this clause.
 
         `emit_reason` is which call of the cutter produced it (task 31); the
@@ -660,6 +665,7 @@ class TtsTrace:
             chars=len(said),
             text=said,
             emit_reason=str(emit_reason or EMIT_CLIENT),
+            style=style or None,
             t_request_ms=self.ms(),
             # TASK 74: on the SAME string `chars` was counted from and before
             # `as_row` bounds `text` at `CLAUSE_TEXT_MAX_CHARS`, which is the

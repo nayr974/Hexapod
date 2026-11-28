@@ -481,3 +481,25 @@ def test_over_the_socket_the_knob_off_writes_only_the_marks_row(monkeypatch) -> 
             if json.loads(message["text"])["type"] == "audio.end":
                 break
     assert rows.of(TTS_TRACE_EVENT) == []
+
+
+@pytest.mark.asyncio
+async def test_each_clause_on_the_row_says_which_style_it_was_sent_with() -> None:
+    """The `instruct` the voice model was asked in, per clause, as `style`;
+    null on a clause sent with none."""
+    rows = Rows()
+    session = session_for(rows, trace=True)
+    await session.on_tts({"type": "tts", "text": "Well, that is a surprise.", "flush": True,
+                          "instructions": "Speak with gentle surprise."})
+    await speak(session, "And the light is grey.")
+    session._finish_turn("audio_end")
+    (row,) = rows.of(TTS_TRACE_EVENT)
+    assert [c.get("style", "absent") for c in row["clauses"]] == [
+        "Speak with gentle surprise.", None]
+
+
+def test_the_style_is_on_the_clause_mark_from_clause_start() -> None:
+    trace = TtsTrace(clock=lambda: 0.0)
+    trace.clause_start("hello", style="Warmly.")
+    trace.clause_start("again")
+    assert [c.as_row(24000)["style"] for c in trace.clauses] == ["Warmly.", None]

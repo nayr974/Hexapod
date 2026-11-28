@@ -1457,6 +1457,12 @@ def test_every_site_that_can_stamp_a_run_id_tag_is_declared():
         # two sites, the same `_wire_priority(run)`.
         ("brain/turn/engine.py", "RunEngine._burst_shape"),
         ("brain/turn/engine.py", "RunEngine._request_shape"),
+        # 672's speculative request: built by the two shapes above, then
+        # re-tagged with `request.tags = {...}` (the attribute form). Its
+        # priority is the turn's own `_wire_priority(run)` (not ambient), and
+        # `_abort_ambient_for` spares ("speculative", its session) by name, so
+        # it is the holder's own continuation, never an ambient caller.
+        ("brain/turn/engine.py", "RunEngine._run_speculation"),
         # the enrolment wake's two side calls: `priority=self.priority`, the
         # ENGINE's default (0 on the one engine `app.py` builds) and never the
         # turn's `wire_priority`, so they are structurally outside the hold.
@@ -1473,10 +1479,24 @@ def test_every_site_that_can_stamp_a_run_id_tag_is_declared():
                 return True
         return False
 
+    def assigns_run_id(node: ast.AST) -> bool:
+        #: The ATTRIBUTE form: `<x>.tags = {..., "run_id": ...}` on a request
+        #: built first and tagged after (672's speculative request is built by
+        #: the turn's own builders and re-tagged). A census that sees only the
+        #: `tags=` keyword misses it, so both spellings count as a site.
+        if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+            return False
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        if not any(isinstance(t, ast.Attribute) and t.attr == "tags" for t in targets):
+            return False
+        value = node.value
+        return isinstance(value, ast.Dict) and any(
+            isinstance(k, ast.Constant) and k.value == "run_id" for k in value.keys)
+
     def walk(node, where, out):
         named = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
         for child in ast.iter_child_nodes(node):
-            if isinstance(child, ast.Call) and stamps_run_id(child):
+            if (isinstance(child, ast.Call) and stamps_run_id(child)) or assigns_run_id(child):
                 out.add(".".join(where))
             walk(child, (*where, child.name) if isinstance(child, named) else where,
                  out)

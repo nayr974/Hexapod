@@ -260,6 +260,30 @@ def _is_holder_continuation(hold: Any, req: Any) -> bool:
         return False
 
 
+def _yields_to_voice(req: Any) -> bool:
+    """BRIEF 673: does this one-shot call yield to clause 0's voice? Tier B
+    (it shares gx10-2's GPU with the voice), ambient priority (a person waits
+    on no priority-0 call but the judgement, which yields on its own,
+    `LateContext.yield_to_voice`; the reply's camera look is one his answer
+    waits on), and never the turn's path (the floor classifier decides
+    whether his next words are to the robot)."""
+    return (str(req.tier) == "b" and int(req.priority) >= AMBIENT_PRIORITY
+            and not _is_turn_path(req))
+
+
+class _VoiceYielding:
+    """BRIEF 673: one yielding call: its attempt in flight, the window it
+    yielded to, and whether it has gone again (once)."""
+
+    __slots__ = ("consumer", "reissued", "send", "window")
+
+    def __init__(self, consumer: str) -> None:
+        self.consumer = consumer
+        self.send: asyncio.Future[Any] | None = None
+        self.window: Any = None
+        self.reissued = False
+
+
 def _now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="milliseconds")
 
@@ -782,6 +806,9 @@ class ModelGateway:
         #: make (`_job_turn`), and whose call holds each one, for the WARNING.
         self._turns: dict[str, asyncio.Lock] = {}
         self._turn_holders: dict[str, str] = {}
+        #: BRIEF 673: the Tier B calls in flight that yield to clause 0's voice.
+        self._voice_yielding: dict[int, _VoiceYielding] = {}
+        self._voice_seq = 0
 
     def _reached(self, tier: str, ok: bool) -> None:
         if self.reachability is None:
@@ -1449,7 +1476,69 @@ class ModelGateway:
         self, method: str, req: Any, body: dict[str, Any]
     ) -> tuple[_Call, dict[str, Any]]:
         async with self._job_turn(req):
-            return await self._post_now(method, req, body)
+            if not _yields_to_voice(req):
+                return await self._post_now(method, req, body)
+            return await self._post_yielding(method, req, body)
+
+    # ---- BRIEF 673: a Tier B call yields to clause 0's voice ---------------
+
+    async def _post_yielding(
+        self, method: str, req: Any, body: dict[str, Any]
+    ) -> tuple[_Call, dict[str, Any]]:
+        """The round trip on its own future, so `yield_to_voice` can abort it
+        while clause 0's voice request leaves; it is then sent again ONCE, the
+        same request, when the voice's first byte has arrived. The aborted
+        attempt writes its own row (`CancelledError`), as any abort does. The
+        caller's own cancel reaches the attempt in flight, the wait included."""
+        consumer = str((req.tags or {}).get("consumer") or method)
+        entry = _VoiceYielding(consumer)
+        self._voice_seq += 1
+        key = self._voice_seq
+        self._voice_yielding[key] = entry
+        try:
+            while True:
+                send = asyncio.ensure_future(self._post_now(method, req, body))
+                entry.send = send
+                try:
+                    await asyncio.wait({send})
+                finally:
+                    if not send.done():
+                        send.cancel()
+                window = entry.window
+                if not send.cancelled() or window is None or entry.reissued:
+                    return send.result()
+                await window.wait()
+                entry.reissued = True
+                try:
+                    #: 6.1's audio hold still governs: past the first byte the
+                    #: robot may be speaking, and an ambient call is then not
+                    #: made; its owner asks again after the reply, as ever.
+                    self._check_ambient_hold(req)
+                except AmbientHeld:
+                    with contextlib.suppress(Exception):
+                        window.held(consumer)
+                    raise
+                with contextlib.suppress(Exception):
+                    window.reissued(consumer)
+        finally:
+            self._voice_yielding.pop(key, None)
+
+    def yield_to_voice(self, window: Any) -> int:
+        """BRIEF 673: clause 0's voice request is about to leave. Every Tier B
+        one-shot call in flight that may yield (`_yields_to_voice`), and that
+        has not already gone again, is aborted; each re-sends at the voice's
+        first byte (`window.wait`). Synchronous; never raises; the count."""
+        stopped = 0
+        for entry in list(self._voice_yielding.values()):
+            send = entry.send
+            if entry.window is not None or entry.reissued or send is None or send.done():
+                continue
+            entry.window = window
+            send.cancel()
+            with contextlib.suppress(Exception):
+                window.took(entry.consumer)
+            stopped += 1
+        return stopped
 
     async def _post_now(
         self, method: str, req: Any, body: dict[str, Any]

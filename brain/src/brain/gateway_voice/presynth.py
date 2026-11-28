@@ -82,6 +82,7 @@ from typing import Any
 
 from ..context import felt_mood
 from ..context.emotion_tags import parse_delta
+from .tier_b_yield import TIER_B_YIELD
 from .tts import (
     EMIT_END_OF_STREAM,
     ENGINE_TRACE_FIELDS,
@@ -338,7 +339,9 @@ class FirstClause:
         token = current_trace.set(self._stamps) if self._stamps is not None else None
         try:
             self.request_at = time.monotonic()
-            async for pcm in self.tts_engine.stream(self.text, self.instruct):
+            #: BRIEF 673: Tier B yields to clause 0's request until its first byte.
+            async for pcm in TIER_B_YIELD.around(
+                    self.tts_engine.stream(self.text, self.instruct), run_id=self.run_id):
                 if pcm:
                     self.chunks.append(pcm)
                     self._wake.set()

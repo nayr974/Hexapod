@@ -139,6 +139,7 @@ from .stt import (
     SttSessionClock,
     SttStream,
 )
+from .tier_b_yield import TIER_B_YIELD
 from .tts import (
     EMIT_CLIENT,
     EMIT_END_OF_STREAM,
@@ -2800,6 +2801,10 @@ class VoiceSession:
                 cushion.arrived(len(pcm), time.monotonic())
                 for piece in trim.feed(pcm):
                     await emit(piece)
+            if self._run_done and self._queue.empty():
+                #: 675b part 4: the reply's last chunk is in; its exchange's
+                #: Tier B consumers may start (`tier_b_yield.after_voice`).
+                TIER_B_YIELD.voice_done(self._speech_run_id())
             # The head, if this clause was short enough to still be inside
             # it, and the tail's MEASUREMENT. BEFORE the anchors below and
             # before the trailing pause, because both of those read
@@ -2928,6 +2933,9 @@ class VoiceSession:
                 return first.adopt(trace), first
         if self._clause_index == 0:
             self.marks.setdefault("voice_request", time.monotonic())
+            #: BRIEF 673: Tier B yields to this request until its first byte.
+            return TIER_B_YIELD.around(self.tts_engine.stream(item.text, item.instruct),
+                                       run_id=self._turn_run_id), None
         return self.tts_engine.stream(item.text, item.instruct), None
 
     def _note_engine_audio(self) -> None:
@@ -2946,7 +2954,7 @@ class VoiceSession:
             self._trace = TtsTrace(
                 sample_rate=int(getattr(self.tts_engine, "sample_rate", 24000) or 24000)
             )
-        self._trace.clause_start(item.text, item.emit_reason)
+        self._trace.clause_start(item.text, item.emit_reason, style=item.instruct)
         return self._trace
 
     async def _begin_audio(self) -> None:
@@ -5131,6 +5139,8 @@ class VoiceSession:
         # `_cancel_tts` -- and that cancel names this reply, never the run the
         # session has moved on to.
         self._audio_run_id = self._audio_run_id or run_id
+        #: 675b part 4: however the reply ended, its exchange may start now.
+        TIER_B_YIELD.voice_done(run_id or self._audio_run_id)
         # Task 19 Part B: the trace is per REPLY, so it is taken and cleared
         # here with everything else. `None` unless the knob is on.
         trace, self._trace = self._trace, None

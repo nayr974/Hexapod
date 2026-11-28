@@ -116,6 +116,7 @@ from .gateway_voice.ingest import INGEST
 from .gateway_voice.offline import OFFLINE as VOICE_OFFLINE
 from .gateway_voice.playback import PLAYBACK as VOICE_PLAYBACK
 from .gateway_voice.presynth import presynth_counts
+from .gateway_voice.tier_b_yield import TIER_B_YIELD, exchange_chain
 from .gateway_voice.vadratio import VAD_TURNS
 from .integrations import (
     BOOT_PROBE_BUDGET_S,
@@ -6849,6 +6850,13 @@ class Brain:
 
         late = LateContext(self.gateway)
         self.engine.late_context = late
+        #: BRIEF 673: clause 0's voice request makes the judgement and every
+        #: other yielding Tier B call wait for its first byte, then go again.
+        #: Keyed, so the brain built last is the one listening.
+        TIER_B_YIELD.listen(late.yield_to_voice, key="late_context")
+        gateway_yield = getattr(self.gateway, "yield_to_voice", None)
+        if callable(gateway_yield):
+            TIER_B_YIELD.listen(gateway_yield, key="gateway")
         return late
 
     def _build_afterthought(self) -> Any:
@@ -6877,15 +6885,16 @@ class Brain:
         if appraiser is not None:
             appraiser.ahead = after.ahead
         hooks = [h for h in (after.exchange, self.engine.exchange_done) if h is not None]
+        engine = self.engine
 
-        def exchange_done(**exchange: Any) -> None:
-            for hook in hooks:
-                try:
-                    hook(**exchange)
-                except Exception:  # noqa: BLE001 - one consumer never costs the other
-                    log.exception("the exchange could not be handed to %r", hook)
+        def speaking(session_id: str) -> bool:
+            progress = getattr(engine, "speech_progress", None)
+            return callable(progress) and progress(session_id) is not None
 
-        self.engine.exchange_done = exchange_done
+        #: 675b part 4 (under 673's hub): the chain starts at the reply's last
+        #: chunk when a socket speaks it, at text-final when none does.
+        self.engine.exchange_done = exchange_chain(hooks, afterthought=after.exchange,
+                                                   speaking=speaking)
         return after
 
     def _on_speech_onset(self) -> None:
@@ -6913,6 +6922,9 @@ class Brain:
         after = getattr(self, "afterthought", None)
         if after is not None:
             after.on_onset()
+        #: 675b part 4: an exchange still waiting for its reply's last chunk
+        #: starts now, without its afterthought.
+        TIER_B_YIELD.on_onset()
         #: BRIEF 638: and the answer judgement's, asked again after.
         judge = getattr(self, "curiosity_answers", None)
         if judge is not None:
@@ -8984,6 +8996,11 @@ class Brain:
                 # differently there (`mismatch`), or dropped unheard
                 # (`cancelled:<why>`, `expired`). Nested, so no HEALTH_WRITES.
                 "first_clause_presynth": presynth_counts(),
+                # BRIEF 673: Tier B calls aborted while clause 0's voice
+                # request left, re-issued at its first byte (or held by 6.1),
+                # and the re-issued judgements in time for the reply or too
+                # late. Nested, so no HEALTH_WRITES.
+                "tier_b_yield": TIER_B_YIELD.health(),
                 # TASK 44: is the emotion anchor carrying traffic? `taken` is
                 # tags the speaking socket will date against its own audio;
                 # `unclaimed` is tags that went out at once, which is correct
