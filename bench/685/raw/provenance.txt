@@ -1,0 +1,12 @@
+wheel: silero_vad-6.3-py3-none-any.whl (newest 6.x on PyPI, uploaded 2026-11-23T09:19:47)
+url: https://files.pythonhosted.org/packages/45/e4/5b8e7edbd7dd64c56a5f2b6794cef3479a9cf6953cd369386a94e5a45f21/silero_vad-6.3-py3-none-any.whl
+pypi digest: 4ac390372ab796e13051684f3f61bb87e2ee49ed947626285f4d55a19e6a3b90
+$ sha256sum; stat -c %s
+4ac390372ab796e13051684f3f61bb87e2ee49ed947626285f4d55a19e6a3b90  silero_vad-6.3-py3-none-any.whl
+7169709 silero_vad-6.3-py3-none-any.whl
+f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31  silero_vad.onnx
+2204103 silero_vad.onnx
+RECORD line:
+silero_vad/data/silero_vad.onnx,sha256=9vRAe0HgXid-f1z9m5rpV7Hf52PGB2qTRzTAtEjgmzE,2204103
+v5 for comparison:
+2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f  /home/ryan/build/silero-vad/silero_vad.onnx

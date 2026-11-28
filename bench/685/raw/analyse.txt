@@ -1,0 +1,74 @@
+== n by kind
+  no_speech: 2
+  no_speech_297: 20
+  own_voice_297: 20
+  own_voice_head: 200
+  speech: 981
+  unknown: 17
+  levels: {'own_voice_297@-20': 10, 'own_voice_297@-50': 10, 'own_voice_head@-20': 50, 'own_voice_head@-30': 50, 'own_voice_head@-40': 50, 'own_voice_head@-50': 50}
+
+== opens/closes per model, by kind (clips with >=1 open; total opens; total closes)
+  no_speech        v5: clips_opened=0 opens=0 closes=0 turn_timeouts=0
+  no_speech        v6: clips_opened=0 opens=0 closes=0 turn_timeouts=0
+  no_speech_297    v5: clips_opened=0 opens=0 closes=0 turn_timeouts=0
+  no_speech_297    v6: clips_opened=0 opens=0 closes=0 turn_timeouts=0
+  own_voice_297    v5: clips_opened=10 opens=10 closes=10 turn_timeouts=0
+  own_voice_297    v6: clips_opened=10 opens=10 closes=10 turn_timeouts=0
+  own_voice_head   v5: clips_opened=124 opens=132 closes=132 turn_timeouts=0
+  own_voice_head   v6: clips_opened=149 opens=159 closes=159 turn_timeouts=0
+  speech           v5: clips_opened=934 opens=978 closes=978 turn_timeouts=2
+  speech           v6: clips_opened=942 opens=995 closes=995 turn_timeouts=1
+  unknown          v5: clips_opened=14 opens=15 closes=15 turn_timeouts=0
+  unknown          v6: clips_opened=12 opens=13 closes=13 turn_timeouts=0
+
+== false opens (any open on a clip with no speech of his)
+  no_speech@None: n=2 v5 opens=0 (clips 0) v6 opens=0 (clips 0)
+  no_speech_297@None: n=20 v5 opens=0 (clips 0) v6 opens=0 (clips 0)
+  own_voice_297@-50: n=10 v5 opens=0 (clips 0) v6 opens=0 (clips 0)
+  own_voice_297@-20: n=10 v5 opens=10 (clips 10) v6 opens=10 (clips 10)
+  own_voice_head@-50: n=50 v5 opens=0 (clips 0) v6 opens=5 (clips 5)
+  own_voice_head@-40: n=50 v5 opens=30 (clips 30) v6 opens=46 (clips 44)
+  own_voice_head@-30: n=50 v5 opens=49 (clips 45) v6 opens=57 (clips 50)
+  own_voice_head@-20: n=50 v5 opens=53 (clips 49) v6 opens=51 (clips 50)
+  TOTAL false opens, all own-voice + no-speech: v5=142 v6=169
+  TOTAL, no-speech + own-voice at -40/-50 dB only: v5=30 v6=51
+
+== misses (speech clip, stored transcript non-empty, zero opens): n=981
+  v5: 47
+  v6: 39
+  missed by v5 only: 19  missed by v6 only: 11
+  v5 misses by live bound: {'onset': 18, 'no_onset': 29}
+  v6 misses by live bound: {'onset': 14, 'no_onset': 25}
+  v6-only misses: ['20261127T004121.594Z_reachy.wav', '20261127T021016.536Z_reachy.wav', '20261127T021053.783Z_reachy.wav', '20261127T021402.388Z_reachy.wav', '20261127T065240.664Z_reachy.wav', '20261127T071635.775Z_reachy.wav', '20261127T083148.593Z_reachy.wav', '20261127T210741.570Z_reachy.wav', '20261127T231631.504Z_reachy.wav', '20261127T234503.986Z_reachy.wav', '20261128T211531.158Z_reachy.wav']
+
+== v6 minus v5, seconds, speech clips both opened (n=923)
+first open: n=923 min=-6.144 p05=-0.192 p50=+0.000 mean=-0.0293 p95=+0.000 max=+2.528 zero=617 v6_later=34 v6_earlier=272
+last close: n=923 min=-3.488 p05=-0.221 p50=+0.000 mean=-0.0297 p95=+0.096 max=+3.488 zero=328 v6_later=169 v6_earlier=426
+first close: n=923 min=-9.216 p05=-0.253 p50=+0.000 mean=-0.0508 p95=+0.096 max=+4.192 zero=327 v6_later=162 v6_earlier=434
+  v5 absolute: first open p50=0.448 p95=1.830; last close p50=2.016 p95=8.032
+  v6 absolute: first open p50=0.416 p95=1.498; last close p50=1.984 p95=8.000
+  closes with no close inside clip+1.0s pad: v5=0 v6=0
+  closes past the clip end (in the pad): v5=653 v6=558
+  opens per speech clip, total: v5=978 v6=995; clips with >1 open: v5=35 v6=42
+
+== pauses >= 0.128 s inside an open utterance (speech clips)
+  v5: pauses=377 clips_with=242 len_windows p50=7.0 max=15 total_s=90.208
+  v6: pauses=430 clips_with=274 len_windows p50=7.0 max=15 total_s=104.768
+
+== CPU per window (thread_time per 1,024-byte feed = one window)
+  v5: feeds=236550 mean=82.34 us p50=75.63 p95=81.58 p99=106.26
+  v6: feeds=236550 mean=70.75 us p50=63.94 p95=68.64 p99=81.4
+  v6/v5 mean = 0.859
+
+== disagreements > 3 windows (0.096 s) on first open or last close, speech clips
+  n=215 of 981
+  20261127T004121.594Z_reachy.wav  one model never opens  v5=[['speech_start', 0.512, ''], ['speech_end', 1.184, '']]  v6=[]
+  20261127T012542.411Z_reachy.wav  one model never opens  v5=[]  v6=[['speech_start', 0.128, ''], ['speech_end', 1.152, '']]
+  20261127T012906.890Z_reachy.wav  one model never opens  v5=[]  v6=[['speech_start', 6.176, ''], ['speech_end', 6.816, '']]
+  20261127T021016.536Z_reachy.wav  one model never opens  v5=[['speech_start', 1.152, ''], ['speech_end', 1.664, '']]  v6=[]
+  20261127T021053.783Z_reachy.wav  one model never opens  v5=[['speech_start', 0.544, ''], ['speech_end', 3.136, '']]  v6=[]
+  20261127T021402.388Z_reachy.wav  one model never opens  v5=[['speech_start', 2.688, ''], ['speech_end', 3.392, '']]  v6=[]
+  20261127T021800.337Z_reachy.wav  one model never opens  v5=[]  v6=[['speech_start', 0.48, ''], ['speech_end', 1.152, '']]
+  20261127T050107.603Z_reachy.wav  one model never opens  v5=[]  v6=[['speech_start', 0.512, ''], ['speech_end', 1.088, '']]
+  20261127T063843.879Z_reachy.wav  one model never opens  v5=[]  v6=[['speech_start', 3.968, ''], ['speech_end', 4.48, ''], ['speech_start', 7.424, ''], ['speech_end', 7.936, '']]
+  20261127T065006.874Z_reachy.wav  one model never opens  v5=[]  v6=[['speech_start', 5.632, ''], ['speech_end', 6.144, ''], ['speech_start', 6.72, ''], ['speech_end', 7.264, '']]

@@ -1,0 +1,75 @@
+{
+ "v5@0.5": {
+  "feeds": 236550,
+  "total_ns": 18556612384,
+  "mean_us": 78.45,
+  "p50_us": 72.78,
+  "p95_us": 78.22,
+  "p99_us": 95.39
+ },
+ "v6@0.5": {
+  "feeds": 236550,
+  "total_ns": 15779407312,
+  "mean_us": 66.71,
+  "p50_us": 61.78,
+  "p95_us": 66.1,
+  "p99_us": 76.02
+ },
+ "v6@0.55": {
+  "feeds": 236550,
+  "total_ns": 15752297072,
+  "mean_us": 66.59,
+  "p50_us": 61.76,
+  "p95_us": 66.01,
+  "p99_us": 75.02
+ },
+ "v6@0.60": {
+  "feeds": 236550,
+  "total_ns": 15599633824,
+  "mean_us": 65.95,
+  "p50_us": 61.81,
+  "p95_us": 66.02,
+  "p99_us": 75.02
+ },
+ "v6@0.65": {
+  "feeds": 236550,
+  "total_ns": 15784756304,
+  "mean_us": 66.73,
+  "p50_us": 61.86,
+  "p95_us": 65.98,
+  "p99_us": 74.72
+ },
+ "v6@0.70": {
+  "feeds": 236550,
+  "total_ns": 15734956976,
+  "mean_us": 66.52,
+  "p50_us": 61.84,
+  "p95_us": 66.0,
+  "p99_us": 75.04
+ },
+ "live_knobs": {
+  "threshold": 0.5,
+  "strong_threshold": 0.7,
+  "min_speech_s": 0.1,
+  "min_silence_s": 0.5,
+  "max_silence_s": 2.0,
+  "max_turn_s": 12.0,
+  "num_threads": 1
+ },
+ "models": {
+  "v5@0.5": "/home/ryan/build/silero-vad/silero_vad.onnx",
+  "v6@0.5": "/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/685b/model6/silero_vad.onnx",
+  "v6@0.55": "/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/685b/model6/silero_vad.onnx",
+  "v6@0.60": "/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/685b/model6/silero_vad.onnx",
+  "v6@0.65": "/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/685b/model6/silero_vad.onnx",
+  "v6@0.70": "/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/685b/model6/silero_vad.onnx"
+ },
+ "thresholds": {
+  "v5@0.5": 0.5,
+  "v6@0.5": 0.5,
+  "v6@0.55": 0.55,
+  "v6@0.60": 0.6,
+  "v6@0.65": 0.65,
+  "v6@0.70": 0.7
+ }
+}

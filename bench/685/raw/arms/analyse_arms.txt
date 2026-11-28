@@ -1,0 +1,8 @@
+n: speech 981, false-open clips 242
+arm | false_opens | fo@-40 | fo@-50 | misses | open_p50 | open_p95 | close_p50 | close_p95 | pauses | pause_clips | cpu_mean_us | cpu_ratio | bar
+v5@0.5 | 142 | 30 | 0 | 47 | +0.000 | +0.000 | +0.000 | +0.000 | 377 | 242 | 78.45 | 1.000 | base   (paired n=934)
+v6@0.5 | 169 | 46 | 5 | 39 | +0.000 | +0.000 | +0.000 | +0.096 | 430 | 274 | 66.71 | 0.850 | fails: false_opens,close   (paired n=923)
+v6@0.55 | 164 | 43 | 2 | 43 | +0.000 | +0.032 | -0.032 | +0.064 | 449 | 276 | 66.59 | 0.849 | fails: false_opens,close   (paired n=920)
+v6@0.60 | 162 | 41 | 2 | 48 | +0.000 | +0.032 | -0.032 | +0.032 | 449 | 275 | 65.95 | 0.841 | fails: false_opens,misses,close   (paired n=917)
+v6@0.65 | 160 | 39 | 2 | 54 | +0.000 | +0.064 | -0.032 | +0.032 | 452 | 274 | 66.73 | 0.851 | fails: false_opens,misses,close,open   (paired n=915)
+v6@0.70 | 155 | 36 | 0 | 61 | +0.000 | +0.128 | -0.032 | +0.032 | 467 | 276 | 66.52 | 0.848 | fails: false_opens,misses,close,open   (paired n=910)

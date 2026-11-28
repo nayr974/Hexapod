@@ -1,0 +1,13 @@
+onnxruntime 1.29.0
+== silero_vad.onnx producer spox graph spox_graph opset? 9223372036854775807
+  in  input [None, None] tensor(float)
+  in  state [2, None, 128] tensor(float)
+  in  sr [] tensor(int64)
+  out output [None, 1] tensor(float)
+  out stateN [None, None, None] tensor(float)
+== silero_vad.onnx producer silero graph silero_vad opset? 9223372036854775807
+  in  input [None, None] tensor(float)
+  in  state [2, None, 128] tensor(float)
+  in  sr [] tensor(int64)
+  out output ['batch', 1] tensor(float)
+  out stateN [2, 'batch', 128] tensor(float)

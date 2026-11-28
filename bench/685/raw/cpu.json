@@ -1,0 +1,31 @@
+{
+ "v5": {
+  "feeds": 236550,
+  "total_ns": 19476939120,
+  "mean_us": 82.34,
+  "p50_us": 75.63,
+  "p95_us": 81.58,
+  "p99_us": 106.26
+ },
+ "v6": {
+  "feeds": 236550,
+  "total_ns": 16736266224,
+  "mean_us": 70.75,
+  "p50_us": 63.94,
+  "p95_us": 68.64,
+  "p99_us": 81.4
+ },
+ "live_knobs": {
+  "threshold": 0.5,
+  "strong_threshold": 0.7,
+  "min_speech_s": 0.1,
+  "min_silence_s": 0.5,
+  "max_silence_s": 2.0,
+  "max_turn_s": 12.0,
+  "num_threads": 1
+ },
+ "models": {
+  "v5": "/home/ryan/build/silero-vad/silero_vad.onnx",
+  "v6": "/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/685/model6/silero_vad.onnx"
+ }
+}

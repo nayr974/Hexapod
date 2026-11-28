@@ -1,0 +1,4 @@
+	User time (seconds): 160.23
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:40.77
+	Maximum resident set size (kbytes): 1092780
+	Exit status: 0
