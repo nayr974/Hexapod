@@ -1234,6 +1234,12 @@ for on all 108.
     `BRAIN_FIRST_CLAUSE_MIN_S=2.0` → `first_clause_min_chars` **37** (results
     29's affine fit inverted at its p5 lower bound); 1.5 s → 29, 1.0 s → 21.
     `bench/291/first_clause_floor.py`.
+    **Since 2026-11-28 04:37Z the live value is 0** (no floor; Ryan, decision 271,
+    after one filmed turn waited 0.94 s on a 17-character opener); it had been 1.0
+    (21 characters) before that, not the 2.0 this entry was written under. And the
+    reading of 2026-11-27 that the first clause waited 245 to 445 ms for the Pi's
+    socket was WRONG: the socket attaches about 8 ms after the first delta; that
+    gap was between the runs STREAMING row and the first delta.
 
 19. **THE BENCH AND THE ROBOT DISAGREE AT THE TAIL OF THE TTS FIRST BYTE BY
     427 ms, AND THE DIFFERENCE IS NOT GPU CONTENTION — IT IS TWO DIFFERENT

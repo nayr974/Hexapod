@@ -974,6 +974,17 @@ reply is sent from its first sound, the voice model's own leading silence (150 t
 ms measured) being dropped (662; Ryan, 2026-09-18: "it's critical that the emotions play
 at the exact point in the audio where the tags appear"; decision 262: "Only the first one
 would get pulled to the front"; decision 266: "Let's go with the try 2").
+A tag written at the very end of a clause or of the reply plays when that clause's last
+sound has played, and nothing is left waiting when a reply ends: what a reply that
+played out had reached is played, and what a reply cut short by his voice had not is
+dropped (662b; from 2026-09-18 until 2026-11-28 the body dropped every expression timed
+at a reply's end; Ryan: "there was an emotion tag at the end that never acted").
+The opening sentence goes to the voice the moment it ends, however short it is (Ryan,
+decision 271: "Let's just do 1"; until then an opener under 21 characters waited for
+more text, up to a second). The cut that drops the voice model's leading silence was
+switched on on 2026-11-28 with a rule that cuts just ahead of the first rise (662c); on
+the live voice a faint bed defeats that rule on about half of replies, and 662d
+re-derives it from the real audio.
 
 On the body a mood is a gesture, not a stance. When the dominant mood changes the
 body plays one low arrival of that emotion, about a third the size of a reply's
