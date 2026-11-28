@@ -935,6 +935,15 @@ which is sent the mood whenever it changes and shows the change as one low gestu
 that fades, 5.1) and *gain* (the multiplier at the
 gate). Feelings never fire behaviour directly.
 
+As built today the second channel is narrower than this section describes: at the
+social gate the gain is a flat 0.25 for a want whose person is present and nothing
+otherwise (`brain/src/brain/social/moment.py`, `Gate._gain`). Readiness, the needs and
+taste are computed (`mind/src/mind/gate.py`: `mood_gain`, `need_gain`, `taste_gain`)
+and reach only the worth of the subconscious's notices and the older router the social
+gate replaced; the stimulation need enters as value (the mull, the activity picker),
+not as gain. Where 3.5, 5.1 and 5.2 say affect or the needs scale the gate, read this
+paragraph: wiring them into the gate is designed, not done, and is Ryan's to rule.
+
 <a id="s5-1"></a>
 **5.1 Mood.** Core affect (valence and arousal) decays toward a circadian
 baseline that the nightly pass shifts a little toward yesterday's tenor; named
@@ -983,8 +992,19 @@ The opening sentence goes to the voice the moment it ends, however short it is (
 decision 271: "Let's just do 1"; until then an opener under 21 characters waited for
 more text, up to a second). The cut that drops the voice model's leading silence was
 switched on on 2026-11-28 with a rule that cuts just ahead of the first rise (662c); on
-the live voice a faint bed defeats that rule on about half of replies, and 662d
-re-derives it from the real audio.
+the live voice a faint bed defeated that rule on about half of replies, so the rule now
+measures the bed on the clip's own first tenth of a second and cuts just ahead of the
+first sustained rise above it, and the first 1.6 seconds of each of the last 200
+replies are kept on the brain's box so the rule can be re-derived from the real voice
+(662d). The half second of silence itself had a cause: the reference recording the voice
+is cloned from ended in the middle of a word, and the model, which continues the
+reference, finished it with a pause before every reply; the voice is now built from
+that recording with 0.3 seconds of silence after it, and a reply starts within about a
+twentieth to a tenth of a second (674; Ryan, decision 272). A short opener no longer
+starves what follows: the rest of the reply is written from the moment a short opening
+sentence is cut, and after the speaker has run dry the next audio is released only
+when enough is in hand to reach the piece after it (675; Ryan, decision 273: "I'm
+talking about dropouts mid-word").
 
 On the body a mood is a gesture, not a stance. When the dominant mood changes the
 body plays one low arrival of that emotion, about a third the size of a reply's
