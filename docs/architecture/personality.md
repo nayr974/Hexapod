@@ -673,6 +673,25 @@ bench exchanges replies that went on rose from 11 and 10 to 14 and 15). The cons
 conversation log shows, between the turns, the level after each turn of his with why it
 moved, what the after-reply check thought of adding and what became of it, and what an
 unprompted line was and rested on (691; Ryan, decision 283).
+
+Four faults in what is heard were closed on 2026-11-29. An addition after a reply is
+offered on the exchange's own state (`exchange_closed`), so it is no longer refused as a
+closed conversation; one whose gist is his own turn restated is dropped (`restates_him`);
+and an unprompted line's outcome follows the speech outcome alone: cut by him it is
+`barged` with what was heard, played to its end it is `spoken` whatever onsets came, and
+with neither by its expected end plus 3 s it is an error charged as unheard. The audio
+follow runs off the moment loop, which keeps ticking while a remark plays (693). A trimmed
+first chunk waits for the next piece before it is sent, the cushion uses the measured wait
+between pieces, and the late lookup judgement is re-issued at clause 0's last chunk; on
+his first eleven replies in-clause dries fell from 0.92 a reply to none (694). A reply
+that opens by reading his own line back is held and dropped at the stream's boundary
+(`ReadBackGuard`, 692). A head whose subject is the listener ("Ryan's just testing
+whether I'm listening, so I'll keep it short") is held for twelve words like an
+obligation head and dropped when it goes on to plan the reply; a vocative is exempt and a
+directive read back is left to 398's guard. Three of 148 replies since 670 were such
+leaks, and 184 other spoken texts pass byte-identical (73e63688). The filter recognises
+reasoning by its wording and is not complete; 701 measures an opening written by the
+brain itself.
 A wordless act of the robot's own (a glance, a flash of the eyes, a small sound) is
 told to his next turn in a slot of its own just above his words: the act as he saw it,
 the reason in the robot's own words (a curiosity's own question, the opening it was
