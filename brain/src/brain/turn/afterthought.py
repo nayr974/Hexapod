@@ -45,9 +45,12 @@ _mark_raised` records its raise.
 
 WHEN. Only after the reply's audio has ended (`wait_to_start`, 598's hold),
 with no onset of his since the reply, nobody resting, the conversation open
-and him in view (643: nothing to an empty room). BRIEF 660 (ADDED; planning's
-ruling): a CORRECTION is offered as soon as the check has answered, while
-the reply still plays -- the check itself starts at the reply's last
+and him in view (643: nothing to an empty room). BRIEF 693: "open" is the
+EXCHANGE's own state (`exchange_closed`: answered under `ENDED_QUIET_S` ago,
+no denial, no "not now", nothing said by him since), never the scene's
+momentary `in_conversation`, which is idle in every pause after the audio.
+BRIEF 660 (ADDED; planning's ruling): a CORRECTION is offered as soon as
+the check has answered, while the reply still plays -- the check itself starts at the reply's last
 synthesised chunk (675b) -- so its words are written and its first clause
 voiced before the reply's audio ends. It alone passes the three speaking
 gates (`moment.corrects_the_reply`, `submit.pre_checks(correction=)`, the
@@ -178,6 +181,8 @@ CLOSED = "conversation_closed"
 WITHDRAWN = "withdrawn"
 EXPIRED = "expired"
 ABORTED = "aborted"
+#: BRIEF 693 (c): an addition whose words are his own turn's (`restates_him`).
+RESTATES_HIM = "restates_him"
 #: BRIEF 660: his turn was a denial or a rebuff (`cooling.declined`, 654's
 #: outcome): nothing is offered in that exchange and no check is spent on it.
 DECLINED = "declined"
@@ -474,6 +479,24 @@ def third_person(speech: str, *, context: str = "", who: str = "") -> bool:
     return False
 
 
+#: BRIEF 693 (c), PLANNING'S RULING: AN ADDITION THAT RESTATES HIM ADDS
+#: NOTHING. Its content words (`cooling.tokens`) contained IN his turn's at
+#: this share -- `drop_reason`'s repeat measure, turned onto his words -- and
+#: it is not offered (`RESTATES_HIM`, counted). 07:07Z on 11-29: "I actually
+#: asked what do you remember of Ryan?" was judged an addition whose words
+#: were his own. A kind for "he corrected its previous answer" is not built.
+RESTATES_SHARE = 0.8
+
+
+def restates_him(text: str, heard: str) -> bool:
+    """BRIEF 693 (c): are this addition's content words his turn's? PURE."""
+    from mind.cooling import tokens
+
+    own = tokens(str(text or ""))
+    his = tokens(str(heard or ""))
+    return bool(own) and len(own & his) / len(own) >= RESTATES_SHARE
+
+
 def drop_reason(text: str, reply: str, *, who: str = "", heard: str = "") -> str:
     """Why this follow-up is not spoken, or "" when it may be. PURE."""
     import re
@@ -621,10 +644,37 @@ def room_in_view(store: Any, wall: float) -> bool:
         return True
 
 
-def conversation_open(store: Any) -> bool:
-    from ..social.scene import in_conversation
+#: BRIEF 693: HOW LONG AFTER ITS ANSWER AN EXCHANGE IS STILL OPEN FOR ITS
+#: FOLLOW-UP: the scene's own quiet that ends a conversation (`rows.
+#: ENDED_QUIET_S`), counted from the answer's end (its audio's, for a kind
+#: offered after it; its last token, for a correction offered while it plays).
+def _ended_quiet_s() -> float:
+    from ..social import rows as social_rows
 
-    return bool(in_conversation(store))
+    return float(social_rows.ENDED_QUIET_S)
+
+
+def exchange_closed(heard: Any, *, answered_s: float, onset: bool) -> str:
+    """BRIEF 693: why this exchange is no longer open for its follow-up, or "".
+    PURE. Decided on the EXCHANGE'S OWN STATE, never on `scene.in_conversation`
+    (the scene's MOMENTARY state -- speaking, a run in flight, an onset -- which
+    goes idle at the first tick after the reply's audio ends, so every addition
+    was refused at its offer: 9 of 9 on gx10-1, 11-29). Open while all hold:
+    his turn was answered under `ENDED_QUIET_S` ago; it is no close by 654/688's
+    rule (`cooling.declined`: `DECLINED`); it is no "not now" (`mind.route.
+    TOLD_SILENT_RE`: `CLOSED`); he has not spoken since (`WITHDRAWN`)."""
+    from mind.cooling import declined
+    from mind.route import TOLD_SILENT_RE
+
+    if onset:
+        return WITHDRAWN
+    if declined(heard):
+        return DECLINED
+    if TOLD_SILENT_RE.search(str(heard or "")):
+        return CLOSED
+    if answered_s >= _ended_quiet_s():
+        return CLOSED
+    return ""
 
 
 # ------------------------------------------------------------------ the faculty
@@ -642,6 +692,9 @@ class _Exchange:
     #: names of the tools that act on that run's offer.
     calls: tuple[str, ...] | None = None
     acts: tuple[str, ...] = ()
+    #: BRIEF 693: when the answer's audio ended (`wait_to_start` returned);
+    #: None while it may still play (the answer's end is then `at`).
+    ended_at: float | None = None
 
 
 @dataclass(eq=False)
@@ -665,6 +718,9 @@ class Afterthought:
                  hold: Callable[[], Any] | None = None,
                  resting: Callable[[], bool] | None = None,
                  in_view: Callable[[float], bool] | None = None,
+                 #: BRIEF 693: NOT READ. The scene's momentary reading is no
+                 #: longer asked (`exchange_closed`); accepted so the rigs that
+                 #: pass it (`tests/bench645/arms.py`) run unchanged.
                  in_conversation: Callable[[], bool] | None = None,
                  now: Callable[[], float] = time.time,
                  session_id: str = "reachy") -> None:
@@ -674,7 +730,7 @@ class Afterthought:
         self._hold = hold or (lambda: getattr(gateway, "ambient_hold", None))
         self._resting = resting or (lambda: False)
         self._in_view = in_view or (lambda wall: room_in_view(store, wall))
-        self._in_conversation = in_conversation or (lambda: conversation_open(store))
+        del in_conversation
         self.now = now
         self.session_id = session_id
         self.task: asyncio.Task[Any] | None = None
@@ -693,7 +749,7 @@ class Afterthought:
             "exchanges": 0, "checked": 0, "asked_again": 0, OFFERED: 0, RAISED_HELD: 0,
             NOT_LIVE: 0,
             NOTHING: 0, FAILED: 0, NOBODY: 0, RESTING: 0, CLOSED: 0, WITHDRAWN: 0,
-            EXPIRED: 0, ABORTED: 0, DECLINED: 0, "told": 0, "trimmed": 0}
+            EXPIRED: 0, ABORTED: 0, DECLINED: 0, RESTATES_HIM: 0, "told": 0, "trimmed": 0}
         for kind in (CORRECTION, ADDITION, QUESTION, UNDONE_ACT):
             self.counters[kind] = 0
 
@@ -814,15 +870,17 @@ class Afterthought:
         flying = [x for x in xs if x.in_flight]
         return landed, flying
 
-    def _may_offer(self, wall: float) -> str:
-        """"" when an afterthought may be offered now, else the outcome."""
+    def _may_offer(self, wall: float, ex: _Exchange, gen: int) -> str:
+        """"" when an afterthought may be offered now, else the outcome.
+        BRIEF 693: the conversation is THIS EXCHANGE's state
+        (`exchange_closed`), read at the check and again at the offer."""
         if self._resting():
             return RESTING
         if not self._in_view(wall):
             return NOBODY
-        if not self._in_conversation():
-            return CLOSED
-        return ""
+        end = ex.ended_at if ex.ended_at is not None else ex.at
+        return exchange_closed(ex.heard, answered_s=max(0.0, wall - end),
+                               onset=gen != self._gen or self.exchange_at is not ex)
 
     async def _run(self, ex: _Exchange, gen: int) -> dict[str, Any] | None:
         row: dict[str, Any] = {"event": LEDGER_EVENT, "run_id": ex.run_id,
@@ -830,16 +888,13 @@ class Afterthought:
         try:
             #: Earlier offers: spoken, or past their moment and withdrawn.
             self.offers = await asyncio.to_thread(self._settle, list(self.offers), False)
-            refused = await asyncio.to_thread(self._may_offer, self.now())
+            #: BRIEF 660 (2), run 3's #19: after his "I don't know what you're
+            #: talking about" (654's denial or rebuff) nothing is offered in
+            #: this exchange, and no check is spent on it (`DECLINED`, in
+            #: 693's `exchange_closed`).
+            refused = await asyncio.to_thread(self._may_offer, self.now(), ex, gen)
             if refused:
                 return self._done(row, refused)
-            from mind.cooling import declined
-
-            if declined(ex.heard):
-                #: BRIEF 660 (2), run 3's #19: after his "I don't know what
-                #: you're talking about" (654's denial or rebuff) nothing is
-                #: offered in this exchange, and no check is spent on it.
-                return self._done(row, DECLINED)
             landed, flying = self._results(ex.run_id)
             agenda_row = await asyncio.to_thread(self._agenda_next)
             t0 = time.monotonic()
@@ -877,6 +932,9 @@ class Afterthought:
                 row["tool"] = verdict.tool
             if verdict.bears_on:
                 row["bears_on"] = verdict.bears_on
+            if verdict.kind == ADDITION and restates_him(verdict.gist, ex.heard):
+                #: BRIEF 693 (c): it adds nothing he did not just say.
+                return self._done(row, RESTATES_HIM)
             if verdict.kind not in LIVE_KINDS:
                 #: A question (decision 260, brief 660): recorded and never
                 #: offered; its result stays kept. `text` and `would_drop` are
@@ -894,11 +952,12 @@ class Afterthought:
                 from ..scheduler.hold import wait_to_start
 
                 await wait_to_start(self._hold())
+                ex.ended_at = self.now()
             if gen != self._gen:
                 return self._done(row, WITHDRAWN)
             if self.now() - ex.at >= self.shelf_s:
                 return self._done(row, EXPIRED)
-            refused = await asyncio.to_thread(self._may_offer, self.now())
+            refused = await asyncio.to_thread(self._may_offer, self.now(), ex, gen)
             if refused:
                 return self._done(row, refused)
             used = landed if verdict.kind in (CORRECTION, ADDITION) else []
@@ -1201,7 +1260,8 @@ def _agenda_text(row: Mapping[str, Any] | None) -> str:
 __all__ = [
     "ADDITION", "CONSUMER", "CORRECTION", "KINDS", "LEDGER_EVENT", "NONE", "ORIGIN",
     "QUESTION", "SYSTEM", "UNDONE_ACT", "UNDONE_EVENT", "VALUE_BY_KIND", "drop_reason",
-    "bears_on_exchange", "bears_on_of", "dropped", "edit_follow_up", "exchange_of",
+    "bears_on_exchange", "bears_on_of", "dropped", "edit_follow_up",
+    "exchange_closed", "exchange_of", "restates_him",
     "is_correction_offer", "is_correction_run", "note_correction_run",
     "third_person", "undone_act_of",
     "Afterthought", "Verdict",

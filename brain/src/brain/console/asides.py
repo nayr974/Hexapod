@@ -216,6 +216,8 @@ _CHECK_FATE = {
     "conversation_closed": "dropped: the conversation had closed",
     "aborted": "dropped: cut off by his turn",
     "failed": "the check failed",
+    #: BRIEF 693 (c).
+    "restates_him": "dropped: it only restated what he said",
 }
 #: 660's drop reasons (`afterthought.DROP_*`), as a person says them.
 _DROP_WORDS = {

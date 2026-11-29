@@ -147,6 +147,9 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
                   #: it drops a ritual raise, which is correct: a beat about a
                   #: named person cannot be claimed for nobody.
                   present: Sequence[str] = (),
+                  #: BRIEF 693 (b): the words job's call at the line's FINAL
+                  #: (`l4.words`' `voiced`), for the reply window.
+                  voiced: Any = None,
                   #: BRIEF 665: an async callable, the warm of his prefix.
                   restore: Any = None,
                   now: float | None = None,
@@ -220,7 +223,7 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
                             session_id=session_id, opening=opening, valence=valence,
                             decider=decider, openness=openness,
                             in_conversation=in_conversation,
-                            present=present,
+                            present=present, voiced=voiced,
                             at=at, wall=wall)
 
     #: RUNGS 0 TO 3 ARE `bid`'s, unchanged. It composed them, it writes their row, and
@@ -396,7 +399,8 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                  opening: str | None, valence: float, decider: Any,
                  openness: str, at: float, wall: float | None,
                  in_conversation: bool = False,
-                 present: Sequence[str] = ()) -> dict[str, Any]:
+                 present: Sequence[str] = (),
+                 voiced: Any = None) -> dict[str, Any]:
     """Rungs 4 and 5: the words job, then the act row from what it reports.
 
     **THE KNOB IS CHECKED HERE AND THE REFUSAL IS RECORDED**, because a decision the
@@ -695,6 +699,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                               #: BRIEF 484 (11): the want the words job weighs
                               #: against its own pressure.
                               want=words_want(decision),
+                              voiced=voiced,
                               now=at)
         #: `delivered` IS THE RUN'S OWN OUTCOME, not the submission's: `l4.words` reports
         #: `reason=""` only when the reply was words, and `stay_silent`, `instead`,

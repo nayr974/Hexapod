@@ -61,6 +61,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from collections import OrderedDict
 from typing import Any, Protocol
 
@@ -180,7 +181,8 @@ def classify(why: str, *, audio_started: bool, spoken_chars: int, emitted_chars:
 class _Audio:
     """One run's audio, as this process saw it."""
 
-    __slots__ = ("chunks", "marked", "opened", "over", "over_waiters", "pending", "terminal")
+    __slots__ = ("audio_ms", "chunks", "marked", "opened", "opened_at", "over",
+                 "over_waiters", "pending", "terminal")
 
     def __init__(self) -> None:
         #: An `audio.start` has been seen for this run. Sticky: it is the
@@ -209,6 +211,11 @@ class _Audio:
         #: audio. `over_waiters` are `when_over`'s one-shot callbacks.
         self.over = False
         self.over_waiters: list[Any] = []
+        #: BRIEF 693 (b): when this run's audio first opened (monotonic), and
+        #: the PCM sent for it so far, as milliseconds (`note_audio_ms`): the
+        #: audio's expected end (`expected_end`).
+        self.opened_at: float | None = None
+        self.audio_ms = 0
 
 
 class SpeechOutcomeRecorder:
@@ -231,6 +238,50 @@ class SpeechOutcomeRecorder:
         """Give the recorder its store. With none, every call is a no-op."""
         self._store = store
 
+    def follows(self, store: Any) -> bool:
+        """BRIEF 693: does this recorder write the audio outcomes of `store`'s
+        turns (bound to it, or to the store a `ReadAhead` wraps)? False with no
+        store bound: nothing in this process records what became of audio."""
+        bound = self._store
+        if bound is None or store is None:
+            return False
+        return bound is store or bound is getattr(store, "_store", None)
+
+    def note_audio_ms(self, observer: Any, ms: int, *, run_id: str | None = None) -> None:
+        """BRIEF 693 (b): the PCM sent for this run so far, as milliseconds
+        (`VoiceSession._audio_ms`, at each clause's hand-off). Never raises."""
+        try:
+            rid = self._run_id(observer, run_id)
+            if not rid:
+                return
+            with self._lock:
+                state = self._state(rid)
+                state.audio_ms = max(state.audio_ms, int(ms or 0))
+        except Exception:  # noqa: BLE001 - a count never breaks a reply
+            log.exception("speech outcome: counting audio failed")
+
+    def expected_end(self, run_id: str | None) -> float | None:
+        """BRIEF 693 (b): when this run's audio should end (monotonic): its
+        first audio plus the clauses' audio sent so far. None before it opens.
+        Never raises."""
+        try:
+            with self._lock:
+                state = self._runs.get(str(run_id or ""))
+                if state is None or state.opened_at is None:
+                    return None
+                return state.opened_at + state.audio_ms / 1000.0
+        except Exception:  # noqa: BLE001
+            return None
+
+    def audio_opened(self, run_id: str | None) -> bool:
+        """BRIEF 693: has an `audio.start` been seen for this run? Never raises."""
+        try:
+            with self._lock:
+                state = self._runs.get(str(run_id or ""))
+                return bool(state is not None and state.opened)
+        except Exception:  # noqa: BLE001
+            return False
+
     # -- the gateway's side ------------------------------------------------
 
     def note_audio(self, observer: Any, open_: bool, why: str = "", *,
@@ -250,6 +301,8 @@ class SpeechOutcomeRecorder:
                 state = self._state(rid)
                 if open_:
                     state.opened = True
+                    if state.opened_at is None:
+                        state.opened_at = time.monotonic()
                     state.over = False
                     # v1 sends a pair per clause, so more audio for a run whose
                     # mark was already written re-opens it; the end of THIS

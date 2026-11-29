@@ -507,7 +507,8 @@ WORDS_OUTCOME_WORDS = {
     "instead": "it chose a smaller act instead", "aborted": "it was cut off before a word",
     "error": "the words call failed", "echo": "it restated an instruction, so nothing was said",
     "dropped_unspeakable": "the line was dropped unspoken",
-    "refused": "no words were asked for"}
+    "refused": "no words were asked for",
+    "barged": "he spoke over it before it was said"}
 #: `rows.OUTCOME_VERDICTS`.
 VERDICT_WORDS = {"positive": "he took it well", "neutral": "it drew nothing",
                  "negative": "he did not welcome it"}

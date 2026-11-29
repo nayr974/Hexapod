@@ -289,10 +289,12 @@ async def test_his_onset_after_the_offer_takes_the_item_off_the_agenda(store):
 
 @pytest.mark.parametrize("why", ["nobody", "resting", "closed"])
 async def test_nobody_in_view_or_resting_offers_nothing(store, why):
+    """BRIEF 693: "closed" is the EXCHANGE's own close -- his "not now" --
+    and no longer the scene's momentary `in_conversation`."""
     kw = {"nobody": {"in_view": False}, "resting": {"resting": True},
-          "closed": {"in_conversation": False}}[why]
+          "closed": {}}[why]
     engine, gateway, after = shop_rig(store, reply="It closes at six today.", **kw)
-    await his_turn(engine, ASKED)
+    await his_turn(engine, f"Not now. {ASKED}" if why == "closed" else ASKED)
     await after.drain()
     assert gateway.checks == [], "no call is spent on a moment that cannot take it"
     assert items(store) == [] and openings(store) == []

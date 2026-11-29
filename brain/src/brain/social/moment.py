@@ -2842,6 +2842,16 @@ HOOK_NAME = "social.moment"
 HOOK_TABLES: tuple[str, ...] = ("state",)
 
 
+def _settled_log(task: Any) -> None:
+    """BRIEF 693 (b): a perform that failed after its line was voiced is
+    logged as the loop logged it before (`MomentTask.run`)."""
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        log.warning("moment: performing a decision failed", exc_info=exc)
+
+
 class MomentTask:
     """Ticks the `Moment` when the scene changes, and answers its openings.
 
@@ -4483,8 +4493,6 @@ class MomentTask:
         """
         import asyncio
 
-        from . import perform as perform_mod
-
         self.performed += 1
         #: 228 STEP 1b: THE ROBOT'S OWN UTTERANCE OPENS THE REPLY WINDOW.
         #: `step_robot_spoke` had no production caller, so `spoke_at` was
@@ -4504,6 +4512,54 @@ class MomentTask:
         #: is given up is a turn of his DURING the words run, before a word
         #: exists: it is judged against CLOSED, which is right -- there was
         #: nothing yet to reply to.
+        #: BRIEF 693 (b), PLANNING'S RULING: THE LOOP DOES NOT WAIT FOR THE
+        #: AUDIO. The words job follows a line's audio to its end (`l4.
+        #: follow_audio`) and calls `voiced` at the run's FINAL, before the
+        #: first PCM. There the reply window opens (as it did when perform
+        #: returned at the FINAL, so a turn of his over the line is not judged
+        #: against CLOSED) and this method RETURNS: the rest of perform -- the
+        #: follow, then the outcome's bookkeeping (charged or not, raised or
+        #: not, the want kept) and the gate's settle below -- runs on in its own
+        #: task (`_settling`), so the loop ticks on through the audio (glances,
+        #: the gaze, pressure, an arrival's reactions); the speaking gates stop
+        #: anything else being said meanwhile. Cancelled at shutdown
+        #: (`aclose`); the follow settles on the speech outcome alone, his onset
+        #: only marking it (`l4.on_onset`).
+        voiced_at = asyncio.Event()
+
+        def voiced(text: str) -> None:
+            if not voiced_at.is_set():
+                voiced_at.set()
+                self._note_spoke(decision, {"performed": True, "words": {"text": text}})
+
+        task = asyncio.ensure_future(self._perform_to_end(decision, voiced, voiced_at))
+        waiting = asyncio.ensure_future(voiced_at.wait())
+        try:
+            await asyncio.wait([task, waiting], return_when=asyncio.FIRST_COMPLETED)
+        except asyncio.CancelledError:
+            task.cancel()
+            raise
+        finally:
+            waiting.cancel()
+        if task.done():
+            return task.result()
+        settling = getattr(self, "_settling", None)
+        if settling is None:
+            settling = self._settling = set()
+        settling.add(task)
+        task.add_done_callback(settling.discard)
+        task.add_done_callback(_settled_log)
+        return {"performed": True, "reason": "", "rung": decision.get("rung"),
+                "settling": True}
+
+    async def _perform_to_end(self, decision: dict[str, Any], voiced: Any,
+                              voiced_at: Any) -> dict[str, Any]:
+        """BRIEF 693 (b): perform, then what follows it, on its own task once
+        the line is voiced (`_perform`). Its result is perform's."""
+        import asyncio
+
+        from . import perform as perform_mod
+
         result = None
         try:
             result = await perform_mod.perform(
@@ -4541,17 +4597,32 @@ class MomentTask:
                 #: freshest that exists: the scene row is only re-read on the next
                 #: tick, so there is no newer answer to prefer.
                 present=self._present_keys,
+                voiced=voiced,
                 now=self._moment._wall())
         finally:
             #: BRIEF 690 (2)-(4): the want is no longer in flight; nothing
             #: heard (not by the model's choice) takes back the episode's
             #: charge and keeps the want for the next opening.
             self._words_settled(decision, result)
-        self._note_spoke(decision, result)
+        if not voiced_at.is_set():
+            self._note_spoke(decision, result)
         #: BRIEF 521: the attention spend reads the store, and this runs after
         #: the tick, outside the read-ahead's `serving()`: a worker thread.
         await asyncio.to_thread(self._note_attention, decision, result)
         return result
+
+    async def aclose(self) -> None:
+        """BRIEF 693 (b): cancel every perform still following its line's
+        audio and wait for each to finish. Always returns."""
+        import asyncio
+        import contextlib
+
+        tasks = [t for t in (getattr(self, "_settling", None) or ()) if not t.done()]
+        for task in tasks:
+            task.cancel()
+        for task in tasks:
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
 
     def _words_settled(self, decision: Mapping[str, Any],
                        result: Mapping[str, Any] | None) -> None:

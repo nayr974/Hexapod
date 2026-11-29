@@ -2928,6 +2928,9 @@ class VoiceSession:
         # next one's inflated (task 21 B.1).
         if self._observer is not None:
             RECORDER.note_chunk(self._observer, run_id=self._speech_run_id())
+            #: BRIEF 693 (b): and the audio sent so far, for its expected end.
+            RECORDER.note_audio_ms(self._observer, self._audio_ms(),
+                                   run_id=self._speech_run_id())
         if started and self._cancel_epoch == epoch and not self.driven:
             # Rules 7: a TTS error must still emit `audio.end`, "without an
             # audio.end the relay's `speaking` flag stays stuck True".

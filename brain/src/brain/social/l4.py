@@ -922,15 +922,58 @@ OUTCOME_DROPPED = "dropped_unspeakable"
 #: No call was made: l4's own door (`pressure`, `knob_off`, `no_engine`) or
 #: the submitter's (`speaking`, `tts_down`, `dropped`, ...), named in `reason`.
 OUTCOME_REFUSED = "refused"
+#: BRIEF 693 (b): HIS BARGE-IN ENDED THE LINE'S AUDIO BEFORE ITS END. Turn
+#: 46001 (11-29 18:51:16Z) was named `spoken` at its run's FINAL while only
+#: "Changing the subject." (640 ms) was heard before he spoke. The row carries
+#: what WAS heard (`heard_ms`, `heard_clauses`, `heard_chars`); it is not
+#: charged as said and the item is not marked raised.
+OUTCOME_BARGED = "barged"
 OUTCOMES: tuple[str, ...] = (OUTCOME_SPOKEN, OUTCOME_SILENT, OUTCOME_INSTEAD,
                              OUTCOME_ABORTED, OUTCOME_ERROR, OUTCOME_ECHO,
-                             OUTCOME_DROPPED, OUTCOME_REFUSED)
+                             OUTCOME_DROPPED, OUTCOME_REFUSED, OUTCOME_BARGED)
 #: BRIEF 690 (2): NOTHING WAS HEARD, AND NOT BY THE MODEL'S CHOICE. Such an
 #: outcome charges neither this job's pressure nor the gate's episode
 #: pressure, keeps no intention fired and spends no ritual; `silent` and
-#: `instead` are the model's own and are charged as before.
+#: `instead` are the model's own and are charged as before. BRIEF 693: a
+#: barged line was not heard as said, and is one of these.
 UNHEARD: frozenset[str] = frozenset({OUTCOME_ABORTED, OUTCOME_ERROR, OUTCOME_ECHO,
-                                     OUTCOME_DROPPED, OUTCOME_REFUSED})
+                                     OUTCOME_DROPPED, OUTCOME_REFUSED, OUTCOME_BARGED})
+
+#: BRIEF 693 (b): A LINE IS `spoken` ONLY AT ITS AUDIO'S END, AND ITS OUTCOME
+#: FOLLOWS THE SPEECH OUTCOME AND NOTHING ELSE (planning's ruling). After a
+#: FINAL with words the job follows the turn's `speech_outcome` (`mind_loop.
+#: speech_outcome`, the gateway's record of what became of its audio):
+#: `spoken` (`audio.end`) is spoken, whatever onsets of his came while it
+#: played; `cut` or `cancelled` by a barge is `barged` with what was heard, by
+#: anything else an `error` (`audio_cut`); a `silent` with no audio opened for
+#: `NO_AUDIO_GRACE_S` (the terminal writes `silent` 0.41-0.59 s before a
+#: driven reply's first PCM, task 75) an `error` (`no_audio`). NEITHER by the
+#: audio's EXPECTED END -- its first audio plus the clauses' audio sent so far
+#: (`SpeechOutcomeRecorder.expected_end`) -- plus `AUDIO_END_MARGIN_S`, or by
+#: `AUDIO_FOLLOW_S` with no audio at all, is an `error` (`no_outcome`),
+#: charged as unheard. His onset only marks that a barge may be coming
+#: (`on_onset`). Only where the process's recorder writes this store's outcomes
+#: (`SpeechOutcomeRecorder.follows`); elsewhere nothing records audio and the
+#: FINAL is named as before.
+AUDIO_FOLLOW_S = 60.0
+AUDIO_POLL_S = 0.1
+NO_AUDIO_GRACE_S = 2.0
+#: Past the audio's expected end: the socket's `audio.end` is written when the
+#: last PCM has gone (46003: 23 ms after its last chunk was sent), so this is
+#: the slack for a clause still being synthesised and a loaded box.
+AUDIO_END_MARGIN_S = 3.0
+#: The barge's `tts_trace` row lands a few ms after its outcome (7 ms on
+#: 46001); waited for this long, then what was heard is the outcome's own.
+TRACE_WAIT_S = 1.0
+BARGED_REASON = "barged"
+AUDIO_CUT_REASON = "audio_cut"
+NO_AUDIO_REASON = "no_audio"
+NO_OUTCOME_REASON = "no_outcome"
+#: His onset only MARKS that a barge may be coming (`on_onset`): the follow
+#: then reads the record this much sooner, and decides nothing on it.
+ONSET_POLL_S = 0.025
+#: The follows in flight, each its onset mark and loop (`on_onset`).
+_FOLLOWS: set[tuple[Any, Any]] = set()
 
 #: BRIEF 690 (5): WHY A LINE IS NOT SPOKEN, the checks 660 gave follow-ups,
 #: for every rung-4 line (a remark, 632's topic turn, a ritual's line).
@@ -1185,6 +1228,126 @@ def outcome_of(state: str, text: Any, *, flagged: str = "", echoed: bool = False
     return OUTCOME_SPOKEN, "", None, ""
 
 
+def _ledger_of_run(store: Any, event: str, run_id: str) -> dict[str, Any] | None:
+    """The newest gateway row of `event` for this run. Indexed read
+    (`ledger_source_event_id`), newest first, bounded. Never raises."""
+    import json as _json
+
+    try:
+        found = store.read_sql(
+            "SELECT json FROM ledger WHERE source = 'gateway' "
+            "AND json_extract(json, '$.event') = ? ORDER BY id DESC LIMIT 50", (event,))
+    except Exception:  # noqa: BLE001 - an unread row is no row
+        return None
+    for (payload,) in found or ():
+        try:
+            body = _json.loads(payload) if isinstance(payload, str) else payload
+        except (TypeError, ValueError):
+            continue
+        if isinstance(body, Mapping) and body.get("run_id") == run_id:
+            return dict(body)
+    return None
+
+
+def heard_of(trace: Mapping[str, Any] | None, *, spoken_ms: Any = None,
+             spoken_chars: Any = None) -> dict[str, int | None]:
+    """BRIEF 693 (b): what of a cut line was heard, as counts. PURE. The
+    clauses whose audio went out (`tts_trace`'s clauses with a chunk), their
+    characters, and the audio's milliseconds (the turn's `spoken_ms`); with
+    no trace, the outcome's own cut point (`spoken_chars`, on a `cut`)."""
+    ms = int(spoken_ms) if isinstance(spoken_ms, (int, float)) else None
+    clauses: int | None = None
+    chars: int | None = None
+    for clause in (trace or {}).get("clauses") or ():
+        if not isinstance(clause, Mapping) or not (clause.get("chunks") or clause.get("bytes")):
+            continue
+        clauses = (clauses or 0) + 1
+        chars = (chars or 0) + int(clause.get("chars") or 0)
+    if chars is None and isinstance(spoken_chars, int):
+        chars = spoken_chars
+    if ms is None and isinstance((trace or {}).get("totals"), Mapping):
+        secs = trace["totals"].get("audio_seconds")
+        ms = int(round(float(secs) * 1000)) if isinstance(secs, (int, float)) else None
+    return {"heard_ms": ms, "heard_clauses": clauses, "heard_chars": chars}
+
+
+async def follow_audio(store: Any, run_id: str, recorder: Any) -> dict[str, Any]:
+    """BRIEF 693 (b): wait for what became of this FINAL run's audio.
+    `{"outcome", "reason", heard_*}`; `outcome` is `spoken`, `barged` or
+    `error`. Never raises."""
+    mark = asyncio.Event()
+    entry = (mark, asyncio.get_running_loop())
+    _FOLLOWS.add(entry)
+    try:
+        return await _follow(store, run_id, recorder, mark)
+    finally:
+        _FOLLOWS.discard(entry)
+
+
+def on_onset() -> int:
+    """BRIEF 693 (b): his speech onset (`App._on_speech_onset`) MARKS every
+    follow in flight: a barge may be coming, so its record is read sooner.
+    The outcome is still the speech outcome's alone. Returns how many were
+    marked. Safe from any thread; never raises."""
+    told = 0
+    for flag, loop in list(_FOLLOWS):
+        try:
+            loop.call_soon_threadsafe(flag.set)
+            told += 1
+        except Exception:  # noqa: BLE001 - a closed loop has nothing to mark
+            log.debug("l4: a follow was not marked by the onset", exc_info=True)
+    return told
+
+
+async def _follow(store: Any, run_id: str, recorder: Any, onset: Any) -> dict[str, Any]:
+    started = time.monotonic()
+    silent_since: float | None = None
+    raw = getattr(store, "_store", store) if getattr(store, "TAKES_READS_AHEAD", False) \
+        else store
+    while True:
+        now = time.monotonic()
+        try:
+            got = await asyncio.to_thread(
+                raw.query, "turns", where={"run_id": run_id, "role": "assistant"},
+                order="id desc", limit=1)
+        except Exception:  # noqa: BLE001 - an unread turn is read again
+            got = []
+        turn = got[0] if got else {}
+        said = str(turn.get("speech_outcome") or "")
+        if said == "spoken":
+            return {"outcome": OUTCOME_SPOKEN, "reason": "",
+                    **heard_of(None, spoken_ms=turn.get("spoken_ms"))}
+        if said in ("cut", "cancelled"):
+            mark = await asyncio.to_thread(_ledger_of_run, raw, "speech_outcome_set",
+                                           run_id) or {}
+            trace = None
+            until = time.monotonic() + TRACE_WAIT_S
+            while trace is None:
+                trace = await asyncio.to_thread(_ledger_of_run, raw, "tts_trace", run_id)
+                if trace is not None or time.monotonic() >= until:
+                    break
+                await asyncio.sleep(AUDIO_POLL_S)
+            barged = "barge" in str(mark.get("why") or "").lower()
+            return {"outcome": OUTCOME_BARGED if barged else OUTCOME_ERROR,
+                    "reason": BARGED_REASON if barged else AUDIO_CUT_REASON,
+                    **heard_of(trace, spoken_ms=turn.get("spoken_ms"),
+                               spoken_chars=mark.get("spoken_chars"))}
+        opened = recorder.audio_opened(run_id)
+        if said == "silent" and not opened:
+            silent_since = now if silent_since is None else silent_since
+            if now - silent_since >= NO_AUDIO_GRACE_S:
+                return {"outcome": OUTCOME_ERROR, "reason": NO_AUDIO_REASON,
+                        **heard_of(None)}
+        else:
+            silent_since = None
+        expected = recorder.expected_end(run_id) if opened else None
+        if (expected is not None and now >= expected + AUDIO_END_MARGIN_S) or (
+                expected is None and now - started >= AUDIO_FOLLOW_S):
+            return {"outcome": OUTCOME_ERROR, "reason": NO_OUTCOME_REASON,
+                    **heard_of(None)}
+        await asyncio.sleep(ONSET_POLL_S if onset.is_set() else AUDIO_POLL_S)
+
+
 async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 #: TASK 171 / DECISION 69: forwarded to `submit`, never
                 #: re-derived from `rest_factor` here.
@@ -1226,6 +1389,11 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 #: BRIEF 484 (11): how far the gate's act cleared its floor
                 #: (`perform`), weighed against the words job's pressure.
                 want: float = 1.0,
+                #: BRIEF 693 (b): called once with the line, at its run's FINAL,
+                #: when the job then follows its audio: the moment task opens
+                #: the reply window there, before the first PCM, as it did
+                #: when this job returned at the FINAL.
+                voiced: Any = None,
                 now: float | None = None) -> dict[str, Any]:
     """One remark, or the reason there was none. ONE Tier A call. Never raises.
 
@@ -1346,9 +1514,33 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     call_ms = int(got["call_ms"])
     text = str(got["text"])
     outcome, reason, rung, unspeak = got["verdict"]
+    heard: dict[str, Any] = {}
+    if outcome == OUTCOME_SPOKEN and run_id:
+        #: BRIEF 693 (b): `spoken` only at the audio's end.
+        from ..mind_loop import speech_outcome
+
+        recorder = speech_outcome.RECORDER
+        if recorder.follows(store):
+            if callable(voiced):
+                try:
+                    voiced(text.strip())
+                except Exception:  # noqa: BLE001 - a window never costs the line
+                    log.warning("l4: the line's window was not opened", exc_info=True)
+            audio = await follow_audio(store, run_id, recorder)
+            outcome, reason = audio.pop("outcome"), audio.pop("reason")
+            heard = audio
     base = dict(run_id=run_id, who=who, call_ms=call_ms,
                 subject_chars=len(subject or ""), origin=origin, want=want,
-                outcome=outcome, unspeakable=unspeak or None, retried=retried)
+                outcome=outcome, unspeakable=unspeak or None, retried=retried,
+                **heard)
+    if outcome in (OUTCOME_BARGED, OUTCOME_ERROR) and reason in (
+            BARGED_REASON, AUDIO_CUT_REASON, NO_AUDIO_REASON, NO_OUTCOME_REASON):
+        #: BRIEF 693 (b): the line's audio did not run to its end. What was
+        #: heard is on the row; it is NOT charged as said (`pressure_of`
+        #: skips the row) and `perform` marks nothing raised (`reason`).
+        return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
+                       reason=reason, charged=False,
+                       note_chars=len(text.strip()), **base)
     if outcome in (OUTCOME_ABORTED, OUTCOME_ERROR, OUTCOME_ECHO) or (
             outcome == OUTCOME_DROPPED and unspeak != OVERLONG):
         #: BRIEF 690 (2), (3), (6): NOTHING WAS HEARD AND IT WAS NOT THE
@@ -1426,7 +1618,9 @@ def _record(store: Any, job: str, gate: Mapping[str, Any], *, admitted: bool,
             origin: str | None = None,
             want: str | None = None,
             outcome: str | None = None, unspeakable: str | None = None,
-            charged: bool | None = None, retried: bool = False) -> dict[str, Any]:
+            charged: bool | None = None, retried: bool = False,
+            heard_ms: int | None = None, heard_clauses: int | None = None,
+            heard_chars: int | None = None) -> dict[str, Any]:
     """One `social.l4` row per attempt. **This row IS the cap's record**, which is
     why `admitted` is written on every one of them and why the cap counts only the
     admitted: the row has to be able to say "refused" without making the next
@@ -1496,6 +1690,12 @@ def _record(store: Any, job: str, gate: Mapping[str, Any], *, admitted: bool,
         "charged": bool(admitted) if charged is None else (bool(charged) and bool(admitted)),
         #: BRIEF 690 (5): the line was asked for a second time.
         "retried": bool(retried),
+        #: BRIEF 693 (b): what of the line was HEARD, where its audio was
+        #: followed: the audio's milliseconds, the clauses that went out and
+        #: their characters. Counts, never words; None where not followed.
+        "heard_ms": heard_ms,
+        "heard_clauses": heard_clauses,
+        "heard_chars": heard_chars,
     }
     try:
         store.append("ledger", {"source": rows.SOURCE, "json": payload}, writer=WRITER)
@@ -1518,6 +1718,9 @@ __all__ = [
     "UNSPEAKABLE",
     "bears_on_item",
     "check_run",
+    "follow_audio",
+    "heard_of",
+    "on_onset",
     "outcome_of",
     "unspeakable",
     "INSTEAD_RE",

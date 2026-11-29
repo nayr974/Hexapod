@@ -343,17 +343,24 @@ def test_THE_LIFESPAN_CALLS_THE_MULL_BIND_BESIDE_THE_OTHER_TWO(store):
 def test_THE_TASK_PASSES_THE_MULLER_THROUGH_TO_PERFORM(store):
     """A bind nothing forwards is the `box_census.sh` fault: tested, no caller.
 
-    By AST over `MomentTask._perform`, because the keyword is what `perform`
-    reads and a substring would match this file's own prose.
+    By AST over `MomentTask`, because the keyword is what `perform` reads and
+    a substring would match this file's own prose. BRIEF 693 moved the call
+    from `_perform` into `_perform_to_end`, the task `_perform` hands it to
+    (the loop does not wait for a line's audio), so the census finds the call
+    TO `perform` wherever the task makes it: there is one, and it forwards
+    `self._muller`.
     """
     import ast
     import inspect
     import textwrap
 
-    tree = ast.parse(textwrap.dedent(inspect.getsource(moment_mod.MomentTask._perform)))
-    passed = [kw for node in ast.walk(tree) if isinstance(node, ast.Call)
-              for kw in node.keywords if kw.arg == "muller"]
-    assert len(passed) == 1, "`_perform` does not forward the muller to `perform`"
+    tree = ast.parse(textwrap.dedent(inspect.getsource(moment_mod.MomentTask)))
+    calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+             and isinstance(node.func, ast.Attribute) and node.func.attr == "perform"
+             and ast.unparse(node.func.value) == "perform_mod"]
+    assert len(calls) == 1, f"the task calls `perform` {len(calls)} times, not once"
+    passed = [kw for kw in calls[0].keywords if kw.arg == "muller"]
+    assert len(passed) == 1, "the task does not forward the muller to `perform`"
     assert ast.unparse(passed[0].value) == "self._muller"
 
 

@@ -6994,6 +6994,11 @@ class Brain:
         after = getattr(self, "afterthought", None)
         if after is not None:
             after.on_onset()
+        #: BRIEF 693 (b): and a remark following its audio is marked: a barge
+        #: may be coming (`l4.on_onset`); its outcome is the speech outcome's.
+        from .social import l4 as social_l4
+
+        social_l4.on_onset()
         #: BRIEF 670: and a continuation under way (a promise's, an undone
         #: act's follow-up); what it already said stands.
         engine = getattr(self, "engine", None)
@@ -9297,6 +9302,12 @@ class Brain:
             # suppresses and returns rather than waiting: a teardown must not
             # block on the daemon's 30 s stop budget.
             await self.camera_heal.stop()
+        self._shutdown_step = "social_settling"
+        if self.social_moment_task is not None and callable(
+                getattr(self.social_moment_task, "aclose", None)):
+            #: BRIEF 693 (b): a remark still following its audio is a task of
+            #: the moment's own; cancelled here, above the store's close.
+            await self.social_moment_task.aclose()
         self._shutdown_step = "social_scene"
         if self._social_scene_task is not None:
             # The feed is detached FIRST, because `Store` has no unregister and

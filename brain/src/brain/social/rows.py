@@ -1277,6 +1277,10 @@ L4_ROW_KEYS = frozenset({
     #: heard from, not by the model's choice, does not) and whether the line was
     #: asked for twice (`retried`).
     "outcome", "unspeakable", "charged", "retried",
+    #: BRIEF 693 (b): what of a followed line was heard (`l4.heard_of`):
+    #: milliseconds, clauses and characters, counts only; None where the
+    #: line's audio was not followed.
+    "heard_ms", "heard_clauses", "heard_chars",
 })
 
 # ---- C2: the acts and their outcomes --------------------------------------
