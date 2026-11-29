@@ -94,6 +94,9 @@ WRITER = "brain.mind_loop"
 
 MOOD_JOB = "mind_mood"
 SOMA_JOB = "mind_soma"
+#: BRIEF 661b: the speech box's `/health` read's bound, the `mind` vital's own
+#: (`mind.vitals.ENGINE_PROBE_TIMEOUT_S`, the console's per-engine probe).
+VOICE_DISK_TIMEOUT_S = 1.5
 DRIVES_JOB = "mind_drives"
 TASTE_JOB = "mind_taste"
 RHYTHM_JOB = "mind_rhythm"
@@ -785,6 +788,11 @@ class MindLoop:
         #: over the running config's engines). None reads `unknown` for each.
         body_status: Any = None,
         soma_probe: Any = None,
+        #: BRIEF 661b: `() -> Awaitable[dict] | None`, the speech box's TTS
+        #: `/health` through the brain's own TTS client (`app.py` passes
+        #: `Qwen3TtsEngine.health`); None when no voice box is wired, and then
+        #: the disk vital is this box's alone.
+        voice_health: Any = None,
     ) -> None:
         self.store = store
         self.gateway = gateway
@@ -796,6 +804,7 @@ class MindLoop:
         self.withdrawn = withdrawn
         self.body_status = body_status
         self.soma_probe = soma_probe
+        self.voice_health = voice_health
         self.config = config or MindConfig()
         #: Built once, by `_verdict_classifier`, and only behind the knob.
         self._taste_classifier: Any = None
@@ -971,14 +980,40 @@ class MindLoop:
         rest = self._soma_door(self.rest_row)
         #: BRIEF 656: the body as the brain hears it, read on the loop.
         body = self._soma_door(self.body_status)
+        #: BRIEF 661b: the speech box's disk, read on the loop the client lives on.
+        voice_disk = await self._voice_disk()
         hold = await asyncio.to_thread(self.soma_hold, now, asleep=asleep, rest=rest)
         async with self._lock:
             return await asyncio.to_thread(
                 soma_engine.tick, self.store, now, tz=self.config.tz,
                 admit_beats=True, hold=bool(hold),
                 body=body if isinstance(body, dict) else None,
-                probe=self.soma_probe,
+                probe=self.soma_probe, voice_disk=voice_disk,
             )
+
+    async def _voice_disk(self) -> Any:
+        """BRIEF 661b: the speech box's root, or None when none is wired.
+
+        One `GET /health` through the brain's TTS client, bounded at
+        `VOICE_DISK_TIMEOUT_S`; a timeout or any failure is no answer, which
+        `read_voice_disk` reads `unknown` (never `ok`), and every figure passes
+        that boundary before soma sees it."""
+        if self.voice_health is None:
+            return None
+        from mind.vitals import read_voice_disk
+
+        try:
+            pending = self.voice_health()
+        except Exception:  # noqa: BLE001 - an unreadable door is no voice box
+            log.warning("soma: the voice-health door raised", exc_info=True)
+            return None
+        if pending is None:
+            return None
+        try:
+            body = await asyncio.wait_for(pending, timeout=VOICE_DISK_TIMEOUT_S)
+        except Exception:  # noqa: BLE001 - a timeout or a refusal is no answer
+            body = None
+        return read_voice_disk(body)
 
     @staticmethod
     def _soma_door(door: Any) -> Any:

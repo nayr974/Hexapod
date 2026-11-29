@@ -61,6 +61,14 @@ def load_server(monkeypatch, root: Path, key: str) -> Any:
     upstream._stream_chunks = None
     # Upstream imports it at module level and `create_speech` looks it up there.
     upstream.StreamingResponse = StreamingResponse
+
+    #: BRIEF 661b: upstream's `/health`, the body the live engine answered
+    #: (GET http://192.168.88.3:8013/health, 2026-11-28). The wrapper adds the
+    #: disk to it; the route itself is upstream's, as here.
+    @upstream.app.get("/health")
+    async def _upstream_health():
+        return {"status": "ok", "model_loaded": True}
+
     monkeypatch.setitem(sys.modules, "openai_server", upstream)
     monkeypatch.setitem(sys.modules, "voice_store", load_voice_store())
     monkeypatch.setenv("TTS_API_KEY", key)

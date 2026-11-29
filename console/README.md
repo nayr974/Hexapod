@@ -208,7 +208,9 @@ the body played for an emotion (it reports neither back), which clip a tone
 was, and what kind each thing recall found was. Head touch is the body's own
 switch (`BODY_TOUCH`) and its status frame does not carry it, so Body senses
 cannot say "switched off" for touch: with no touch ever recorded it says the
-switch is not reported. The gate trace asks for `kind=gate`, so it is the
+switch is not reported. Body senses also shows soma's disk vital for both boxes at all three
+depths (the map's figure, the summary and the page): this box's root and
+gx10-2's, the box that carries the voice (661b), read off `/api/mind/affect`. The gate trace asks for `kind=gate`, so it is the
 newest gate decisions and no longer whatever the body's telemetry left of
 the newest rows. A brain older than the filter ignores it; its answer names
 no `filter`, and each card then says the brain does not serve rows by event
