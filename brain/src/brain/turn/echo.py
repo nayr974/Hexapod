@@ -372,3 +372,178 @@ class EchoGuard:
     def _stand_down(self) -> None:
         self.active = False
         self._cancel_timer()
+
+
+# ====================================================================== 692
+
+#: BRIEF 692: the `ledger` event (`source='gateway'`, the echo guard's) for a
+#: read-back the guard kept off the voice, one row per dropped line.
+READ_BACK_EVENT = "read_back_dropped"
+#: The row's keys, exactly.
+READ_BACK_ROW_KEYS = frozenset({
+    "event", "run_id", "session_id", "label", "pass", "dropped_chars", "followed"})
+
+_LEADING_TAGS = re.compile(r"\s*(?:\[[^\]]*\]\s*)*")
+_OPEN, _LINE = "open", "line"
+
+
+class ReadBackGuard:
+    """BRIEF 692: a reply is never his own line read back.
+
+    Bench 633 (`bench/633/amend`), turns 43662 and 43943, and gx10-1 twice in
+    fourteen days (`r60331b032a9f`, "Ryan: Just a transcript.", SPOKEN;
+    `r69d001b32b6b`, "speaker_1: And right the avox person..."): the reply
+    was his own words under his own label, the shape `ContextAssembler.build`
+    gives his line (`f"{speaker}: {user_text}"`), copied back as the answer.
+
+    THE ECHO GUARD'S FAMILY, JUDGED AGAINST HIS TURN. `EchoGuard` judges a
+    continuation against what the RUN has said; this judges the OPENING of a
+    reply of his against what HE said, by the same `normalise` (tags out)
+    and the same `contained` at the same 0.8.
+
+    WHAT IS A LABEL. One of `labels` (his resolved label, his raw diarizer
+    tag, `user`; case folded) and then a COLON, at the very start of the
+    reply once leading stage tags and whitespace are skipped. A name in a
+    sentence ("Ryan, it's on the shelf.") is not a label: the guard holds
+    only while the opening could still BE `label:`, and lets everything go
+    on the first character that cannot -- the comma here, the "F" of
+    "Fair", so an ordinary reply waits for nothing.
+
+    WHAT IS DROPPED. The label, always: it is a transcript's head, never
+    speech. Then each whole sentence after it while it is `contained` in his
+    words; the leading tags go with the first sentence's verdict. The first
+    sentence that is not contained is released with everything after it
+    ("Ryan: You said it's cluttered, so I'll leave it." speaks the answer).
+    A held partial with `NOVEL_RELEASE` complete words he did not say is
+    released early, as `EchoGuard`'s is.
+
+    PASSES. `finish` ends a stretch (a request's end, a tool call, the
+    terminal): what is held is judged, and a guard that released no word re-
+    opens for the next pass, so 676's one answer step is judged too. A pass
+    that dropped its line and released no word sets `read_back`.
+    """
+
+    __slots__ = ("labels", "his", "threshold", "active", "phase", "buffer", "lead",
+                 "label", "dropped", "dropped_lines", "passes", "read_back", "followed",
+                 "_dropped_this_pass")
+
+    def __init__(self, labels: Any, his_words: str, *,
+                 threshold: float = DEFAULT_SIMILARITY) -> None:
+        self.labels = tuple(sorted({str(x).strip().lower() for x in labels or ()
+                                    if str(x or "").strip()}, key=len, reverse=True))
+        self.his = normalise(his_words)
+        self.threshold = float(threshold)
+        self.active = bool(self.labels)
+        self.phase = _OPEN
+        self.buffer = ""
+        #: The stage tags ahead of the label, held for the first sentence's verdict.
+        self.lead = ""
+        #: The label as the model wrote it (the row's), the characters dropped,
+        #: the sentences of his dropped, and the passes that dropped a line.
+        self.label = ""
+        self.dropped = 0
+        self.dropped_lines = 0
+        self.passes = 0
+        #: A pass dropped its line and released no word (676's step is owed).
+        self.read_back = False
+        #: Speech of its own followed a dropped line (and was released).
+        self.followed = False
+        self._dropped_this_pass = False
+
+    # ------------------------------------------------------------ the feed
+
+    def feed(self, text: str) -> str:
+        """The part of `text` that may be spoken now. `""` while holding."""
+        if not self.active:
+            return text
+        self.buffer += text
+        return self._open() if self.phase == _OPEN else self._line()
+
+    def _open(self) -> str:
+        lead = _LEADING_TAGS.match(self.buffer).group(0)
+        body = self.buffer[len(lead):]
+        if not body or (body.startswith("[") and "]" not in body):
+            return ""  # only tags, whitespace, or a tag still arriving
+        folded = body.lower()
+        for label in self.labels:
+            if folded.startswith(label):
+                stripped = body[len(label):].lstrip(" \t")
+                if not stripped:
+                    return ""  # "Ryan" so far: a colon may follow
+                if stripped.startswith(":"):
+                    self.label = body[:len(label)]
+                    self.lead = lead
+                    self.dropped += len(body) - len(stripped) + 1
+                    self.buffer = stripped[1:]
+                    self.phase = _LINE
+                    if not self._dropped_this_pass:
+                        self._dropped_this_pass = True
+                        self.passes += 1
+                    return self._line()
+            elif label.startswith(folded):
+                return ""  # "Rya" so far
+        return self._release_all()
+
+    def _line(self) -> str:
+        while True:
+            lead = len(self.buffer) - len(self.buffer.lstrip())
+            head, tail = cut_at_first_sentence(self.buffer[lead:])
+            if head:
+                if not normalise(head) or contained(head, self.his, self.threshold):
+                    self._drop(self.buffer[:lead + len(head)])
+                    self.buffer = tail
+                    continue
+                return self._release_all()
+            partial = _complete_tokens(self.buffer)
+            if len(partial) - _matched(partial, self.his) >= NOVEL_RELEASE:
+                return self._release_all()
+            return ""
+
+    def finish(self) -> str:
+        """A stretch ended: judge what is held. Returns the text to speak."""
+        if not self.active:
+            return ""
+        if self.phase == _OPEN:
+            if not normalise(self.buffer):
+                # Tags or nothing: released, and the guard stays open.
+                held, self.buffer = self.buffer, ""
+                return held
+            return self._release_all()
+        rest = self.buffer
+        if normalise(rest) and not contained(rest, self.his, self.threshold):
+            return self._release_all()
+        self._drop(rest)
+        self.buffer = ""
+        self.read_back = True
+        self.phase = _OPEN
+        self._dropped_this_pass = False
+        return ""
+
+    def stand_down(self) -> None:
+        """Nothing more is judged (a declined head, the run's end)."""
+        self.active = False
+        self.buffer = ""
+
+    # ------------------------------------------------------------ helpers
+
+    def _drop(self, text: str) -> None:
+        self.dropped += len(text)
+        if normalise(text):
+            self.dropped_lines += 1
+        if self.lead:
+            # The leading tags go with the first sentence's verdict.
+            self.dropped += len(self.lead)
+            self.lead = ""
+
+    def _release_all(self) -> str:
+        if self.phase == _LINE:
+            #: The label stays dropped; the lead tags (when the first sentence
+            #: was not dropped) go out with what follows.
+            self.followed = self.followed or bool(self.dropped_lines)
+            held = self.lead + self.buffer.lstrip()
+        else:
+            held = self.buffer
+        self.buffer = ""
+        self.lead = ""
+        self.active = False
+        return held

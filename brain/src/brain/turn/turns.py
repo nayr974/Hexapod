@@ -575,6 +575,10 @@ class Run:
     echo_judged_by: str | None = None
     echo_post_tool_chars: int = 0
     echo_suppressed_clauses: int = 0
+    #: BRIEF 692: the read-back guard over the opening of a reply of his
+    #: (`echo.ReadBackGuard`), made on the run's first spoken text; None for
+    #: a run that is not his, or before it spoke.
+    read_back: Any = None
     #: BRIEF 398: the deliverer's verdict on this attempt's held reply
     #: (`directive_echo.Refusal`, None when it may be spoken), the refused
     #: reply itself (for the row, never the wire), and which attempt this is:

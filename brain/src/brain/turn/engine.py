@@ -95,7 +95,7 @@ from ..body import frames
 from ..context.assembly import ROOM_SLOT, apply_system_context
 from ..context.blocks import scene_line
 from ..context.emotion_tags import parse_reply, spoken_len
-from ..context.history import ends_on_promise, opens_with_promise
+from ..context.history import USER_LABEL, ends_on_promise, opens_with_promise
 from ..context.recall import DEADLINE_S as RECALL_DEADLINE_S
 from ..gateway import (
     GatewayError,
@@ -134,8 +134,10 @@ from .echo import (
     DEFAULT_SIMILARITY,
     JUDGED,
     JUDGED_NONE,
+    READ_BACK_EVENT,
     TOOL_RESULT_ALREADY_SAID,
     EchoGuard,
+    ReadBackGuard,
 )
 from .gate import AdmitEveryTurn, Gate, GateDecision, mark_queued
 from .gates import RemarkHold, contains_sentinel
@@ -524,6 +526,8 @@ SILENT_ANSWERED_EVENT = "silent_answered"
 SILENT_CAUSE_REASONING = "reasoning"
 SILENT_CAUSE_TAGS = "tags_only"
 SILENT_CAUSE_EMPTY = "empty"
+#: BRIEF 692: the reply was his own line read back (`echo.ReadBackGuard`).
+SILENT_CAUSE_READ_BACK = "read_back"
 #: Its own ledger event, one per continuation, with how it ended.
 PROMISE_EVENT = "promise_continued"
 PROMISE_CALLED = "called"
@@ -4946,6 +4950,22 @@ class RunEngine:
                 if self.silence or self._directive_guarded(run) else spoken)
         if not text:
             return ""
+        return self._past_read_back(session, run, text)
+
+    def _past_read_back(self, session: _Session, run: Run, text: str) -> str:
+        """BRIEF 692: the read-back guard, then the echo guard, then the voice.
+
+        THE JUDGEMENT IS HERE, BEFORE `_emit_delta`, and that is what keeps
+        it before audio: the `assistant_delta` frame `_emit_delta` sends is
+        what the voice gateway's clause cutter reads, and the first-clause
+        cut (`_one_request`) is taken on what this returns, so a held opening
+        has reached neither the speaker nor the cut.
+        """
+        guard = self._read_back_for(run)
+        if guard is not None:
+            text = guard.feed(text)
+            if not text:
+                return ""
         if run.echo is not None:
             # D-E2: a continuation that re-says the reply says it once.
             text = run.echo.feed(text)
@@ -4968,16 +4988,78 @@ class RunEngine:
         self._thinks[run.run_id] = think
         return think
 
+    def _read_back_for(self, run: Run) -> ReadBackGuard | None:
+        """BRIEF 692: this run's read-back guard, made on its first spoken text.
+
+        His voice or web turn only (`_late_serves`: not a pass, not the inner
+        life, not read-only), and only while nothing of the reply has been
+        released: a label can only open a reply. The labels are the ones the
+        assembler could have put on his line -- his resolved label
+        (`_speaker_label`, the `f"{speaker}: {user_text}"` head), his raw
+        diarizer tag, and the history's `user` -- and his words are the turn's.
+        """
+        guard = run.read_back
+        if guard is not None or run.text:
+            return guard
+        try:
+            if not self._late_serves(run):
+                return None
+            labels = [self._speaker_label(run), run.turn.speaker, USER_LABEL]
+            run.read_back = guard = ReadBackGuard(labels, run.turn.text or "")
+        except Exception:  # noqa: BLE001 - no guard is the reply as it was
+            log.debug("read-back: no guard for %s", run.run_id, exc_info=True)
+            return None
+        return guard
+
+    def _finish_read_back(self, session: _Session, run: Run) -> str:
+        """BRIEF 692: a stretch of reply ended; judge what the guard holds.
+
+        Called after the thinking filter's own release at every place a
+        stretch ends (`_flush_think`, `_release_think_head`). What it frees
+        goes on through the echo guard to the voice; a line it drops is off
+        the record too (`run.text` never carries it, so neither does the
+        `turns` row nor the history the next turn is shown).
+        """
+        guard = run.read_back
+        if guard is None or not guard.active:
+            return ""
+        text = guard.finish()
+        if not text:
+            return ""
+        if run.echo is not None:
+            text = run.echo.feed(text)
+            if not text:
+                return ""
+        run.text += text
+        self._emit_delta(session, run, text)
+        return text
+
+    def _record_read_back(self, run: Run) -> None:
+        """BRIEF 692: one `read_back_dropped` row for a run whose guard dropped
+        a line (`echo.READ_BACK_ROW_KEYS`). A record never costs the turn."""
+        guard = run.read_back
+        if guard is None or not guard.passes:
+            return
+        try:
+            self.store.append("ledger", {"source": "gateway", "json": {
+                "event": READ_BACK_EVENT, "run_id": run.run_id,
+                "session_id": run.session_id, "label": guard.label,
+                "pass": guard.passes, "dropped_chars": guard.dropped,
+                "followed": guard.followed}}, writer=self.writer)
+        except Exception:  # noqa: BLE001 - a record never costs the turn
+            log.debug("read_back_dropped row failed for %s", run.run_id, exc_info=True)
+
     def _flush_think(self, session: _Session, run: Run) -> str:
         """End of a stretch of reply: release a head the filter still holds.
 
         Idempotent. Called at the terminal, at a tool call and at finalize,
         each BEFORE the head-hold's own flush, so held speech keeps its order.
+        BRIEF 692: then the read-back guard's verdict on what it holds.
         """
         think = self._thinks.get(run.run_id)
-        if think is None:
-            return ""
-        return self._consume_pieces(session, run, think.flush_pieces())
+        released = (self._consume_pieces(session, run, think.flush_pieces())
+                    if think is not None else "")
+        return released + self._finish_read_back(session, run)
 
     def _release_think_head(self, session: _Session, run: Run) -> str:
         """A request's stream ended: a head the filter holds is decided now.
@@ -4987,9 +5069,9 @@ class RunEngine:
         missing from its prefix and the reply would start again.
         """
         think = self._thinks.get(run.run_id)
-        if think is None:
-            return ""
-        return self._consume_pieces(session, run, think.release_head())
+        released = (self._consume_pieces(session, run, think.release_head())
+                    if think is not None else "")
+        return released + self._finish_read_back(session, run)
 
     def _consume_pieces(self, session: _Session, run: Run, pieces: list[str]) -> str:
         """Each released piece as its own delta, so the frames are the deltas."""
@@ -5202,6 +5284,12 @@ class RunEngine:
             # delta count is still the honest "nothing reached the speaker",
             # which is what invariant 4 is defined on.
             run.text += withheld
+        if released and not declined:
+            #: BRIEF 692: a head the hold kept goes past the read-back guard
+            #: as every delta does, and the stretch ends here, so it is judged.
+            guard = self._read_back_for(run)
+            if guard is not None and guard.active:
+                released = guard.feed(released) + guard.finish()
         if released:
             run.text += released
             self._emit_delta(session, run, released)
@@ -6655,7 +6743,9 @@ class RunEngine:
             return state, reason
         think = self._thinks.get(run.run_id)
         thought = think.pass_thinking if think is not None else ""
-        cause = (SILENT_CAUSE_REASONING if thought.strip()
+        guard = run.read_back
+        cause = (SILENT_CAUSE_READ_BACK if guard is not None and guard.read_back
+                 else SILENT_CAUSE_REASONING if thought.strip()
                  else SILENT_CAUSE_TAGS if self._written(run).strip() else SILENT_CAUSE_EMPTY)
         state, reason, spoke = await self._answer_now(session, run, SILENT_ANSWER_NOW,
                                                       reasoning=thought)
@@ -7663,6 +7753,7 @@ class RunEngine:
             self._raise_invited(run, state)
             self._raise_taken_up(run, state)
         self._record_thinking(run)
+        self._record_read_back(run)
         self._record_pacing(run)
         self._record_recall(run)
         self._record_late(run)
