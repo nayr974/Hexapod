@@ -234,6 +234,39 @@ NOT_HIS_PHRASES: tuple[str, ...] = (
     "doesn't ring a bell", "does not ring a bell", "don't recognise", "don't recognize",
     "i don't care", "i do not care", "not interested", "who cares", "stop asking",
     "that wasn't me", "that was not me",
+    #: BRIEF 688: 654's rule, four more shapes of the same refusal, each from a
+    #: reply of his it took for an answer (bench/664/raises.json). CALLING THE
+    #: QUESTION NONSENSE: "Now you're talking nonsense, Regina." (turn 44755,
+    #: run r830fe9661878, 2026-11-27T21:59:52Z).
+    "talking nonsense", "that's nonsense", "that is nonsense", "what nonsense",
+    "talking gibberish", "making no sense", "not making sense", "not making any sense",
+    "that makes no sense", "that doesn't make sense", "that does not make sense",
+    #: CALLING IT VAGUE: "It's a pretty vague question, robot." (turn 44772, and
+    #: its overheard twin 44771 "That's a pretty vague question, Rijit.", run
+    #: r50107df9538a, 2026-11-27T22:19Z).
+    "vague question", "question is vague", "question's vague", "that's vague",
+    "that is vague", "too vague", "so vague",
+    #: ASKING WHAT IT IS TALKING ABOUT, with a word between: "There's no green
+    #: lamp on my desk. What are you actually talking about?" (turn 40857) and
+    #: "Bunch of things. What are you talking about?" (turn 44774).
+    "what are you actually talking about", "what are you even talking about",
+    "what are you really talking about", "what're you talking about",
+    "what are you on about",
+    #: TELLING IT TO LOOK FOR ITSELF: "You can look yourself." (turn 44776).
+    "look yourself", "look for yourself", "see for yourself", "look at it yourself",
+    "check for yourself", "find out yourself", "figure it out yourself",
+    #: A WAVE-OFF: "Don't worry about that robot." (turn 38562, run
+    #: r2963469fbb00, 2026-11-22T19:56:30Z). A bare "don't worry" opens an
+    #: answer as often as not ("Don't worry, it's the charger.") and is not one.
+    "don't worry about that", "don't worry about it", "do not worry about that",
+    "do not worry about it", "never mind that", "forget it", "forget about it",
+    #: A DOUBT THAT IT WAS EVER SAID: "I'm not sure we ever talked about that."
+    #: (turn 43587, run rc634f6875fe3, 2026-11-26T22:04:01Z). "I never said"
+    #: is above; "we talked about that" alone is his answer.
+    "not sure we ever talked about", "not sure we talked about",
+    "don't think we ever talked about", "don't think we talked about",
+    "do not think we ever talked about", "do not think we talked about",
+    "we never talked about",
 )
 NOT_HIS_WHOLE: tuple[str, ...] = (
     "what", "huh", "pardon", "sorry", "excuse me", "what's that", "what is that",
