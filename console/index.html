@@ -389,6 +389,7 @@ a.oblk .livebit .radar{max-width:9.5rem;margin:0 auto}
   color:var(--dim)}
 #chathead button{padding:.1rem .45rem;font-size:12px}
 #chathead button.on{border-color:var(--accent);color:var(--accent)}
+#chathead label{font-size:11px;color:var(--dim);display:flex;align-items:center;gap:.2rem;cursor:pointer}
 #chatlog{overflow-y:auto;padding:.4rem .6rem;flex:1;min-height:9rem}
 .scroll.tx{padding:.2rem .3rem}
 #chatform{display:flex;gap:.35rem;padding:.45rem;border-top:1px solid var(--line)}
@@ -433,6 +434,12 @@ figure.mint img{max-width:18rem;max-height:14rem;border-radius:6px;display:block
 .cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1rem}
 .mchip.sc.fold{cursor:pointer} .mchip.sc .foldbody{display:none;margin:.15rem 0 .2rem 1rem;border-left:1px dashed var(--line);padding-left:.4rem} .mchip.sc.fold.open .foldbody{display:block}
 .mchip.bad{color:var(--bad)} .mchip.wake{color:var(--warn)} .mchip.dim{color:var(--dim2)}
+/* BRIEF 691: the chat log's quiet lines, under the turn or reply they are about. */
+.aside{font:11px/1.5 var(--mono);color:var(--dim2);margin:.05rem 0 .25rem .8rem;cursor:pointer;white-space:pre-wrap}
+.aside .asidebody{display:none;margin:.15rem 0 .2rem .4rem;border-left:1px dashed var(--line);padding-left:.4rem;color:var(--dim)}
+.aside.open .asidebody{display:block} .aside .asiderow{display:none;margin:.2rem 0;font-size:10px;overflow-x:auto}
+.aside.rows .asiderow{display:block} .aside .asidemore{font-size:10px;padding:0 .3rem;margin-top:.15rem}
+.atnone{color:var(--dim2);opacity:.6} body.noasides .aside, body.noasides .atnone{display:none}
 body:not(.chatpinned) main{padding-bottom:4rem}
 body.chatpinned main,body.chatpinned header{padding-right:calc(24rem + .9rem)}
 body.chatpinned #chatdock{top:0;right:0;bottom:0;width:24rem;max-height:none;border-radius:0;
@@ -777,7 +784,9 @@ const stream = {
     es.addEventListener("error", () => { this.setState(es.readyState === 2 ? "closed" : "retrying"); });
     for (const name of ["hello", "heartbeat", "run_state", "assistant_delta", "turn", "job",
                         "knob", "health", "integration", "mood", "perception", "frame",
-                        "noticed", "gate", "pass", "act", "recall", "expression"]) {
+                        "noticed", "gate", "pass", "act", "recall", "expression",
+                        //: BRIEF 691: the chat log's quiet lines.
+                        "liveliness", "afterthought", "remark"]) {
       es.addEventListener(name, m => {
         if (m.lastEventId) this.last = Math.max(this.last, parseInt(m.lastEventId, 10) || 0);
         let data = null;
@@ -1938,8 +1947,8 @@ function radar(host, opts) {
 // is not a property of one branch of JavaScript. This set is the viewer's own
 // exceptions to it and nothing else.
 //
-// `localStorage` and not `sessionStorage`, and it is the only `localStorage` in
-// this file: a disclosure preference should survive the tab, what it holds is a
+// `localStorage` and not `sessionStorage`, and it is one of the two
+// `localStorage` keys in this file (691's `ASIDES_KEY` is the other): a disclosure preference should survive the tab, what it holds is a
 // list of `run_id`s and never a word of what a pass thought, and it is PER
 // VIEWER -- it never reaches another browser, another device or the brain. It
 // is NEVER shared state, and the token stays in `sessionStorage` (TOKEN_KEY).
@@ -1964,6 +1973,19 @@ const ivOpenSave = set => {
     localStorage.setItem(IV_OPEN_KEY, JSON.stringify(Array.from(set).slice(-IV_OPEN_MAX)));
   } catch (e) { /* a viewer with no storage keeps the default, which is right */ }
 };
+//: BRIEF 691: THE ONE SETTING BESIDE THE LOG: whether its quiet lines (how
+//: lively the talk is, what the after-reply check thought of adding, a remark
+//: it started) are drawn. ON BY DEFAULT: only a stored "0" hides them, so a
+//: viewer with no storage, or whose storage throws, sees them. Per viewer, a
+//: flag and never a word, the second and last `localStorage` key here.
+const ASIDES_KEY = "hexapod.console.asides";
+const asidesShown = () => {
+  try { return localStorage.getItem(ASIDES_KEY) !== "0"; } catch (e) { return true; }
+};
+const asidesSave = on => {
+  try { localStorage.setItem(ASIDES_KEY, on ? "1" : "0"); } catch (e) { /* the default stands */ }
+};
+const asidesApply = on => document.body.classList.toggle("noasides", !on);
 //: TASK 191: two deliveries of ONE pass, folded. The live `turn` arrives with
 //: its own row and no counts; the pull that follows arrives with the
 //: `mind.inner_life` row and both turns.
@@ -2094,6 +2116,33 @@ function transcript(log, opts) {
         "dropped: " + Object.keys(drops).map(k => k + " " + drops[k]).join(", ")));
     };
     node.ivFill(entry);
+    return node;
+  };
+  //: BRIEF 691: ONE QUIET LINE, IN THREE DEPTHS: the line; a click opens its
+  //: fields (what the line was made from); "the stored row" opens the rows
+  //: themselves. Text only, never markup: the rows carry his words.
+  const asideNode = a => {
+    const line = el("span", { class: "asideline" });
+    const body = el("div", { class: "asidebody" });
+    const node = el("div", { class: "aside " + (a.event || ""), title: "click for what it was made from" },
+      line, body);
+    node.asideFill = a => {
+      node.asideTurn = a.turn_id;
+      node.asideId = a.id;
+      node.asideEntry = a;
+      line.textContent = a.line || "";
+      body.textContent = "";
+      const f = a.fields || {};
+      body.appendChild(el("div", { class: "asidefields" }, Object.keys(f)
+        .filter(k => f[k] !== null && f[k] !== undefined && f[k] !== "")
+        .map(k => k + ": " + (typeof f[k] === "object" ? JSON.stringify(f[k]) : String(f[k]))).join(" · ")));
+      const more = el("button", { type: "button", class: "asidemore" }, "the stored row");
+      more.addEventListener("click", ev => { ev.stopPropagation(); node.classList.toggle("rows"); });
+      body.appendChild(more);
+      body.appendChild(el("pre", { class: "asiderow" }, JSON.stringify(a.rows || [], null, 1)));
+    };
+    node.addEventListener("click", () => node.classList.toggle("open"));
+    node.asideFill(a);
     return node;
   };
   const t = {
@@ -2249,6 +2298,9 @@ function transcript(log, opts) {
       if (row.id !== undefined && row.id !== null) drawn.set(row.id, node);
       strike(node, row);
       put(node, follow);
+      //: BRIEF 691: the lines that arrived before the turn they belong under.
+      const waiting = row.id === undefined || row.id === null ? null : t.asideWait.get(row.id);
+      if (waiting) { t.asideWait.delete(row.id); for (const a of waiting) t.placeAside(node, a); }
     },
     onDelta(d) {
       const id = d.run_id || "live";
@@ -2363,6 +2415,49 @@ function transcript(log, opts) {
       if (t._passTimer) return;
       t._passTimer = setTimeout(() => { t._passTimer = null; t.passes(8); }, 900);
     },
+    //: BRIEF 691: A QUIET LINE IS PLACED BY ROW ID, NEVER BY ARRIVAL. It goes
+    //: under the turn it names (`turn_id`), after that turn's other lines of a
+    //: lower ledger id (`id`), whenever it arrives; one whose turn is not drawn
+    //: yet waits for that turn's `onRow`. The live push and the load are the
+    //: same entries (`asides.py`), so a page opened later draws the same.
+    //: A line already drawn with the same `key` is refilled in place (a check
+    //: whose follow-up was then said or dropped). `faint` is the check's
+    //: `none`: a mark on the reply's own line, no line of its own.
+    asides: new Map(),
+    asideWait: new Map(),
+    onAside(a) {
+      if (!a || a.turn_id === undefined || a.turn_id === null) return;
+      const anchor = drawn.get(a.turn_id);
+      if (!anchor || !anchor.parentNode) {
+        const q = t.asideWait.get(a.turn_id) || [];
+        const i = q.findIndex(x => x.key === a.key);
+        if (i >= 0) q[i] = a; else q.push(a);
+        t.asideWait.set(a.turn_id, q);
+        if (t.asideWait.size > 300) t.asideWait.delete(t.asideWait.keys().next().value);
+        return;
+      }
+      t.placeAside(anchor, a);
+    },
+    placeAside(anchor, a) {
+      if (a.faint) {
+        const meta = anchor.querySelector(".meta");
+        if (meta && !meta.querySelector(".atnone"))
+          meta.appendChild(el("span", { class: "atnone", title: "after the reply: nothing to add" }, " · ∅"));
+        return;
+      }
+      const follow = atBottom();
+      const had = t.asides.get(a.key);
+      if (had && had.parentNode) { had.asideFill(a); return; }
+      const node = asideNode(a);
+      t.asides.set(a.key, node);
+      let at = anchor;
+      while (at.nextSibling && at.nextSibling.classList && at.nextSibling.classList.contains("aside")
+             && at.nextSibling.asideTurn === a.turn_id && (at.nextSibling.asideId || 0) < (a.id || 0)) {
+        at = at.nextSibling;
+      }
+      log.insertBefore(node, at.nextSibling);
+      if (follow) log.scrollTop = log.scrollHeight;
+    },
     history(limit, session) {
       //: `conversation`, never a session's name: the brain resolves it from
       //: its own config and names the session it read back as `r.session`.
@@ -2399,6 +2494,11 @@ function transcript(log, opts) {
         //: belongs after it.
         items.sort((a, b) => String(a[0] || "").localeCompare(String(b[0] || "")) || (a[1] - b[1]));
         for (const item of items) item[2]();
+        //: BRIEF 691: the quiet lines of the same period, each under its turn.
+        //: The conversation's only: the read named its session (a belt, the
+        //: server keeps no other).
+        const shown = r.session || want;
+        for (const a of ((iv || {}).asides || [])) if (a && a.session_id === shown) t.onAside(a);
         //: AFTER the history is drawn, so the events held during the round
         //: trip land below the older lines rather than above them.
         t.scopeIs(r.session || want);
@@ -2437,7 +2537,11 @@ function transcript(log, opts) {
       offs.push(stream.on("turn", keep(d => t.onRow(d), d => t.onPassTurn(d))),
                 stream.on("assistant_delta", keep(d => t.onDelta(d))),
                 stream.on("run_state", keep(d => t.onEnd(d))),
-                stream.on("noticed", keep(d => t.onNoticed(d))));
+                stream.on("noticed", keep(d => t.onNoticed(d))),
+                //: BRIEF 691: one event each for the chat log's three lines.
+                stream.on("liveliness", keep(d => t.onAside(d))),
+                stream.on("afterthought", keep(d => t.onAside(d))),
+                stream.on("remark", keep(d => t.onAside(d))));
       if (opts.chips) offs.push(stream.on("frame", keep(d => t.onFrame(d))));
       return t;
     },
@@ -9856,7 +9960,14 @@ const dock = {
     //: TASK 188: the header carries the session once the history read names
     //: it, so the panel says which conversation it is showing.
     const label = el("span", null, "conversation");
-    const head = el("div", { id: "chathead" }, label, pin, fold);
+    //: BRIEF 691: the one setting beside the log, on by default.
+    const asidesBox = el("input", { type: "checkbox", id: "asidestoggle" });
+    asidesBox.checked = asidesShown();
+    asidesApply(asidesBox.checked);
+    asidesBox.addEventListener("change", () => { asidesSave(asidesBox.checked); asidesApply(asidesBox.checked); });
+    const asidesLabel = el("label", { title: "show how lively the talk is and what it thought of adding" },
+      asidesBox, " asides");
+    const head = el("div", { id: "chathead" }, label, asidesLabel, pin, fold);
     // Folded until asked for: an open floating panel sits over the bottom right
     // of every page (the Act column, the radar's key) and on a phone over half
     // the screen. Open or pinned is remembered for this tab only.

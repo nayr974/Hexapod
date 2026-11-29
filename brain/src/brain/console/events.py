@@ -120,8 +120,11 @@ CONTRACT_EVENTS = (
 #: SLICE 7: and the five of `dot_events.NEW_EVENTS`, each one ledger row as it
 #: is written. Spelled out here because this tuple is the stream's register
 #: of names; `tests/contract/test_console_dots.py` holds the two equal.
+#: BRIEF 691: and the chat log's three quiet lines (`asides.ASIDE_EVENTS`),
+#: each scoped to the session of the turn it is drawn under.
 EXTRA_EVENTS = ("heartbeat", "frame", "hello", "noticed",
-                "gate", "pass", "act", "recall", "expression")
+                "gate", "pass", "act", "recall", "expression",
+                "liveliness", "afterthought", "remark")
 
 #: The three frame types the contract's table maps to an event of their own.
 FRAME_EVENTS = {"run_state": "run_state", "assistant_delta": "assistant_delta", "mood": "mood"}
@@ -775,6 +778,81 @@ def dots_tap(bus: EventBus, store: Any) -> Callable[[str, Any], None]:
     return hook
 
 
+class _Worker:
+    """BRIEF 691: one daemon thread that builds the chat log's lines OFF the
+    writer's thread. The tap hands it the row the writer just appended (read
+    there, `last_append`, no `SELECT`); the reads that place the line (its
+    turn, its session, what became of a check) run here, so no writer -- two
+    of them append on the loop -- waits on them. FIFO, so lines are published
+    in the order their rows were written; the page places them by row id."""
+
+    def __init__(self) -> None:
+        import queue
+
+        self._queue: Any = queue.Queue()
+        self._thread: threading.Thread | None = None
+        self._lock = threading.Lock()
+
+    def __call__(self, job: Callable[[], None]) -> None:
+        with self._lock:
+            if self._thread is None or not self._thread.is_alive():
+                self._thread = threading.Thread(target=self._run, name="console-asides",
+                                                daemon=True)
+                self._thread.start()
+        self._queue.put(job)
+
+    def _run(self) -> None:
+        while True:
+            job = self._queue.get()
+            try:
+                job()
+            except Exception:  # noqa: BLE001 - a line not drawn costs nothing else
+                log.debug("console: an aside failed", exc_info=True)
+            finally:
+                self._queue.task_done()
+
+    def join(self) -> None:
+        """Wait until every handed row is published (tests)."""
+        self._queue.join()
+
+
+def asides_tap(bus: EventBus, store: Any, *,
+               run: Callable[[Callable[[], None]], None] | None = None
+               ) -> Callable[[str, Any], None]:
+    """BRIEF 691: a `Store` APPEND hook publishing the chat log's three quiet
+    lines -- `liveliness`, `afterthought`, `remark` -- one per row that draws
+    or redraws one (`asides.entry_for`). `noticed_tap`'s pattern: an append
+    hook, no writer edited. On the writer's thread it costs one source compare
+    for most rows and, for a `social` or `gateway` row, `last_append` (this
+    thread's own write) and one event compare; the line itself is built on
+    `run` (a daemon worker by default), because placing it reads its turn.
+    Each entry carries the session of the turn it is under, so the stream's
+    own scope applies; one with no session is not published."""
+    from . import asides as _asides
+
+    worker = run if run is not None else _Worker()
+
+    def publish(row: Mapping[str, Any]) -> None:
+        entry = _asides.entry_for(store, row)
+        if entry is not None:
+            bus.publish(entry["event"], entry)
+
+    def hook(table: str, source: Any) -> None:
+        if table != "ledger" or source not in ("social", "gateway"):
+            return
+        try:
+            row = store.last_append("ledger")
+            body = (row or {}).get("json")
+            if not isinstance(body, Mapping) or not _asides.wanted(source, body):
+                return
+            worker(lambda: publish(row))
+        except Exception:
+            log.debug("console: the asides tap failed", exc_info=True)
+
+    hook.worker = worker  # type: ignore[attr-defined]
+    return hook
+
+
 __all__ = [
     "CONTRACT_EVENTS",
     "EXTRA_EVENTS",
@@ -785,6 +863,7 @@ __all__ = [
     "Event",
     "EventBus",
     "Subscriber",
+    "asides_tap",
     "dots_tap",
     "event_session",
     "frame_tap",

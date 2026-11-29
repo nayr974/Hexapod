@@ -45,8 +45,10 @@ def test_the_contract_names_the_events_the_module_declares() -> None:
         "mood",
     )
     #: BRIEF 649 SLICE 7: and the five dot events (`console/dot_events.py`).
+    #: BRIEF 691: and the chat log's three quiet lines (`console/asides.py`).
     assert set(EXTRA_EVENTS) == {"heartbeat", "frame", "hello", "noticed",
-                                 "gate", "pass", "act", "recall", "expression"}
+                                 "gate", "pass", "act", "recall", "expression",
+                                 "liveliness", "afterthought", "remark"}
     assert RING_MAX == 1000 and HEARTBEAT_S == 15.0
 
 

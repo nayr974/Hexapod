@@ -1090,6 +1090,35 @@ exchange only. A line refused before the gates (an empty final) is a
 `turn_dropped` row and no gate decision. The body's own readings (7.12) are
 not on the brain at all.
 
+## The chat log's quiet lines (brief 691)
+
+His words: "I'd like to see the liveliness score or followup log in the console
+chat log". Three events, each one quiet line drawn under the turn or reply it is
+about, built by `brain/console/asides.py` from rows the writers already write:
+
+| event | drawn from | the line |
+|---|---|---|
+| `liveliness` | a `social` `social.engagement` row (632): his turn's move, a spend, a refinement, an absent miss, the mute or rest | the level after it, an eight-cell bar, which way it moved and why in the level's words. A row at baseline that stays there draws nothing |
+| `afterthought` | a `gateway` `afterthought` row (646/660); redrawn by its `afterthought.dropped` row and by its follow-up's `social.act` row (origin `afterthought`, cause the reply's run) | its kind, the words it bears on, and what became of it: said, and how long after the reply's speech end; recorded only; dropped and why. `none` is `faint: true`, a mark on the reply's own line |
+| `remark` | a `social.act` row at rung 4 or 5, not an afterthought's | a topic turn at a lull (`pause_after_speech`) or an unprompted remark, the item it rested on, and 690's outcome in words when it was decided and not heard |
+
+Every payload is one entry: `event`, `id` (the ledger row that orders it),
+`key` (a redraw replaces the line with the same key), `session_id`, `turn_id`
+(the `turns` row it is drawn under), `line`, `faint`, `fields` (what the line
+was made from) and `rows` (the stored rows): the line, its fields, the row.
+**Placed by `turn_id` and `id`, never by arrival**; the page holds one whose
+turn is not drawn yet. **Scoped by the session of that turn**, so the stream's
+own scope applies; one with no session is not published.
+`/api/mind/inner_life` answers the same entries as `asides`, for the
+conversation's shown period, so a page opened later draws the same lines.
+
+**How they are published: `noticed`'s pattern.** One `Store` append hook
+(`console.asides`, `events.asides_tap`), no writer edited. On the writer's
+thread a `social` or `gateway` row costs `last_append` and an event compare;
+the line is built on one daemon worker (`console-asides`), because placing it
+reads its turn. A setting beside the chat log, on by default, hides them
+(`localStorage` `hexapod.console.asides`, per viewer).
+
 ## Integration status (task 12 Part D)
 
 `GET /api/health`'s `integrations` field, and the source of the `integration`
