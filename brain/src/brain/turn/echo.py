@@ -62,7 +62,9 @@ first, measured from the first held delta that carries a WORD (a bare tag is
 not speech; the live copy two opened with two tags), and enforced by a timer
 on the engine's clock as well as on every delta, so a stalled stream is
 released too. And it is released EARLY the moment the held words cannot be a
-re-say: three complete tokens that are not in what was said.
+re-say: three complete tokens that are not in what was said. The bound
+releases only a partial that has stopped reading as a re-say: one whose words
+are all already said is held to its sentence end (turn 45828, `_still_a_re_say`).
 """
 
 from __future__ import annotations
@@ -245,7 +247,7 @@ class EchoGuard:
             partial = _complete_tokens(self.buffer)
             if len(partial) - _matched(partial, self.said) >= NOVEL_RELEASE:
                 return self._release_all()
-            if self.phase == _FIRST and self._expired():
+            if self.phase == _FIRST and self._expired() and not self._still_a_re_say():
                 return self._release_all()
             return ""
 
@@ -326,9 +328,28 @@ class EchoGuard:
         self.timer = None
         if not self.active or self.phase != _FIRST:
             return
+        if self._still_a_re_say():
+            # Turn 45828: every word held is one already said, so the bound
+            # waits for the sentence; the first new words release it
+            # (`_judge`, on the next delta).
+            return
         text = self._release_all()
         if text and self.release is not None:
             self.release(text)
+
+    def _still_a_re_say(self) -> bool:
+        """The held partial's complete words read as a re-say (`contained`).
+
+        TURN 45828 (run r2e69d311cb65, 2026-11-29 05:36Z): a one-word opening
+        ("Porpoise.") is judged with the sentence after it, and at Tier A's
+        ~45 ms a token that sentence ended ~700 ms into the hold. The 400 ms
+        bound released a partial whose every word was already said, the
+        guard read `none` and both copies were spoken. A partial that is
+        still a re-say is held to its sentence; one that has turned new goes
+        at the bound, as before.
+        """
+        partial = _complete_tokens(self.buffer)
+        return bool(partial) and contained(partial, self.said, self.threshold)
 
     def _cancel_timer(self) -> None:
         timer, self.timer = self.timer, None

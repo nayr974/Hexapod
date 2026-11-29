@@ -325,3 +325,102 @@ async def test_the_knobs_are_read_from_the_environment():
     assert (cfg.echo_similarity, cfg.echo_hold_ms) == (0.9, 250.0)
     default = Config.from_env({})
     assert (default.echo_similarity, default.echo_hold_ms) == (0.8, 400.0)
+
+
+# --------------------------------------------------------------------------
+# turn 45828: a one-word opening outlasts the hold
+# --------------------------------------------------------------------------
+
+#: Run r2e69d311cb65, 2026-11-29 05:36:25Z, his "Porpas.". Request 1 (680's
+#: one request) wrote the whole reply and a `remember_fact` call; request 2,
+#: the post-tool continuation, wrote it again, re-sampled. Both copies were
+#: spoken (six clauses, 21.5 s) and the `echo_guard` row read `none`. The
+#: strings are the stored assistant row's, verbatim.
+PORPOISE_ONE = (
+    "[EMOTION:happy] [LOOK:ryan] Porpoise. Good pick — you'd be fast, you'd be "
+    "loud, and you'd never once sit quietly doing anything. [EMOTION:thinking] "
+    "[LOOK:ryan] That's the opposite of me, which is probably why you'd like it.")
+#: Copy two as Tier A streamed it: about 45 ms a token (49 tokens in 2.19 s on
+#: the live request), so the sentence after "Porpoise." -- which a one-word
+#: opening must wait for before it can be judged -- ends ~700 ms after the
+#: hold began, past `BRAIN_ECHO_GUARD_HOLD_MS` (400).
+PORPOISE_TWO = [
+    "\n\n[EMOTION:happy] [LOOK:ryan] ", "Porpoise.", " Good", " pick", " —",
+    " fast,", " loud,", " and", " you'd", " never", " once", " sit", " quietly",
+    " doing", " anything.", " That's", " the", " opposite", " of", " me,",
+    " which", " is", " probably", " why", " you'd", " like", " it.",
+]
+
+
+def paced(clock, deltas, step: float = 0.045):
+    """Each delta, then the clock moved one token's time: a live stream."""
+    out: list = []
+    for item in deltas:
+        out += [*text(item), lambda: clock.advance(step)]
+    return out
+
+
+def one_request_engine(store, clock, passes):
+    progress = SpeechProgress()
+    pacing = PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, one_request=True, hold_max_s=0.0)
+    gateway = Gateway(passes)
+    engine, sink = make_engine(store, gateway, clock, echo_registry(), pacing=pacing,
+                               speech_progress=lambda sid: progress)
+    return gateway, engine, sink
+
+
+async def test_the_replay_of_turn_45828_speaks_the_reply_once(store, clock):
+    """680's one request: the reply and a tool call, then the re-say. The
+    one-word opening ("Porpoise.") makes the judged unit run to the next
+    sentence, which the hold's 400 ms used to cut off: every word held was
+    already said, yet the timer released it and the guard read `none`."""
+    gateway, engine, sink = one_request_engine(store, clock, [
+        [*text(PORPOISE_ONE[:40], PORPOISE_ONE[40:]), look()],
+        paced(clock, PORPOISE_TWO),
+    ])
+    await run_turn(engine, "Porpas.")
+
+    assert len(gateway.requests) == 2
+    assert said(sink) == PORPOISE_ONE
+    (row,) = guard_rows(store)
+    assert row["judged_by"] == JUDGED_SIMILAR
+    assert row["suppressed_chars"] == len("".join(PORPOISE_TWO))
+    assert row["suppressed_clauses"] == 3
+
+
+async def test_after_45828_a_new_answer_after_the_call_is_spoken(store, clock):
+    """The same opening, then words that were never said: released, all of
+    it, at the hold's bound -- the guard does not swallow a real answer."""
+    new = [" Saved", " that", " one", " for", " later,", " by", " the", " way."]
+    gateway, engine, sink = one_request_engine(store, clock, [
+        [*text(PORPOISE_ONE[:40], PORPOISE_ONE[40:]), look()],
+        paced(clock, ["\n\n", "Porpoise", " again.", *new]),
+    ])
+    await run_turn(engine, "Porpas.")
+    assert post_tool(sink, PORPOISE_ONE) == "\n\nPorpoise again." + "".join(new)
+    (row,) = guard_rows(store)
+    assert row["judged_by"] == JUDGED_NONE
+    assert row["suppressed_chars"] == 0
+
+
+async def test_a_held_re_say_does_not_outlast_its_first_new_words(store, clock):
+    """A re-say that turns new after the hold's bound goes out at the first
+    new words, not at the sentence end: the extended hold is only for text
+    that is still a re-say."""
+    seen: list[str] = []
+    sink_box: list[Sink] = []
+
+    def stall():
+        clock.advance(0.5)
+        seen.append(said(sink_box[0]))
+
+    gateway, engine, sink = one_request_engine(store, clock, [
+        [*text(PORPOISE_ONE[:40], PORPOISE_ONE[40:]), look()],
+        [*text("Porpoise.", " Good pick,"), stall, *text(" I saved it")],
+    ])
+    sink_box.append(sink)
+    await run_turn(engine, "Porpas.")
+    assert seen == [PORPOISE_ONE], "a held re-say is not released by the clock"
+    assert post_tool(sink, PORPOISE_ONE) == "Porpoise. Good pick, I saved it"
+    (row,) = guard_rows(store)
+    assert row["judged_by"] == JUDGED_NONE
