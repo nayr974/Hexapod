@@ -398,6 +398,12 @@ robot day as the counts (`day`). `acts` is
 the count's total of `social.act` rows; an act with no outcome row reached no
 body or has not been judged yet. `capped` true means the read stopped inside
 the window and the tallies are floors.
+*(Brief 695, added)* `unmute_damper` is the mute's damper on the gate, off
+`state.mute`: `{ weight, half_life_s, muted, since_unmute_s, now }`, the
+gate's own `POST_UNMUTE_DAMPER` and `POST_UNMUTE_HL_S` and its arithmetic
+(`moment.post_unmute_damper`): `weight` while muted, after an unmute that
+halving every `half_life_s` from the row's `updated_at`. No row: `muted` and
+`since_unmute_s` null and `now` 0.
 
 `GET /api/social/addressing` reads `social.addressing`,
 `social.question_left` and `social.moment`'s `withdrawn`. `decisions` is the

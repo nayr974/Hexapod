@@ -17,6 +17,7 @@ over ticks, which is why s7d's tolerance is one tick interval or 10 %, whichever
 
 from __future__ import annotations
 
+import math
 import random
 
 import pytest
@@ -561,12 +562,19 @@ def test_the_row_is_written_when_pressure_crosses_a_WHOLE_UNIT_not_every_tick(st
 # ------------------------------------------------- clause 3, as a test
 
 
-def test_EVERY_DAMPER_the_gate_applies_is_ABOVE_the_steady_state(store, capsys):
-    """Results 139 s7d clause 3, as a test rather than a paragraph (7b's lesson).
+def test_EVERY_DAMPER_the_gate_applies_STARTS_ABOVE_the_steady_state(store, capsys):
+    """Results 139 s7d clause 3, as a test rather than a paragraph (7b's lesson),
+    and what is TRUE of it since 695.
 
     `drive = max(0, value + pressure - dampers)` lets pressure OFFSET a damper, so a
-    damper under the steady state is one a patient want could erode. The two the
-    social gate applies are above it; the four section 7 dampers it does NOT apply are
+    damper under the steady state is one a patient want could erode. Each damper the
+    social gate applies is above it AT ITS FULL WEIGHT: conversing for as long as it
+    stands, the mute's 10 while muted. Two FADE under it by design: told_silent
+    (its own file drives the 952 s crossing) and, since brief 695 ("Make it fade.",
+    Ryan, 2026-11-29), the post-unmute damper, which is above the steady state AT
+    the unmute and for `HL x log2(10 / 8.656)` = 25.0 s after it, then below. So
+    "pressure never outlasts the applied dampers" no longer holds for those two, and
+    this test says what does. The four section 7 dampers it does NOT apply are
     listed with what covers them, and `rest` is the one pressure could outlast (22 x
     depth is 6.6 at depth 0.3) with three hard gates behind it.
     """
@@ -586,6 +594,16 @@ def test_EVERY_DAMPER_the_gate_applies_is_ABOVE_the_steady_state(store, capsys):
         print("\n" + "\n".join(lines))
     for name, mag in applied.items():
         assert mag > ss, f"{name} ({mag}) is under the steady state {ss:.3f}"
+
+    #: BRIEF 695: the post-unmute damper crosses under the steady state 25.0 s
+    #: after the unmute, and fades on (a want can out-wait it, by design).
+    crossing = moment_mod.POST_UNMUTE_HL_S * math.log2(moment_mod.POST_UNMUTE_DAMPER / ss)
+    assert crossing == pytest.approx(25.0, abs=0.05)
+    assert moment_mod.post_unmute_damper(0.0) > ss
+    assert moment_mod.post_unmute_damper(crossing - 0.1) > ss
+    assert moment_mod.post_unmute_damper(crossing + 0.1) < ss
+    with capsys.disabled():
+        print(f"  post_unmute fades under the steady state {crossing:.1f} s after the unmute")
 
     #: THE SET IS PINNED, so wiring a new damper in without re-deriving s7d's table
     #: goes red here. 139.3 will add told_silent and this set changes with it.

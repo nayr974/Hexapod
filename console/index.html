@@ -5496,6 +5496,17 @@ function engagementBody(v) {
       + "takes a share and a second in a row returns it to nothing; not now, the mute and rest zero it. "
       + "At full liveliness the bar for a line it starts is halved."));
 }
+//: BRIEF 695: the mute's damper (`unmute_damper`): flat while muted; after
+//: an unmute, its weight halving every half-life from the unmute.
+function unmuteLine(u) {
+  if (!u || !isNum(u.weight)) return null;
+  const rule = "The mute's damper is " + Number(u.weight).toFixed(1) + " while muted, and after an unmute "
+    + "halves every " + lastsOf(u.half_life_s) + ".";
+  const state = u.muted ? " It is muted, so it is " + Number(u.now).toFixed(1) + " now."
+    : isNum(u.since_unmute_s) ? " Unmuted " + agoS(u.since_unmute_s) + ", so it is "
+      + Number(u.now).toFixed(2) + " now." : "";
+  return el("p", { class: "note" }, rule + state);
+}
 function speakingBody(d) {
   const v = viewOf(d);
   if (!v) return el("div", null, momentOff(d) ? offLine(MOMENT_SWITCH) : null, unserved(d));
@@ -5552,6 +5563,8 @@ function speakingBody(d) {
         + left(m.cooldowns) + ". As its state stood " + ageOr(m.age_s) + "."),
       Object.keys(m.pressure || {}).length ? kvOf(m.pressure) : el("p", { class: "dim2" }, "no pressure recorded"))
       : none("social.moment"),
+    //: BRIEF 695: the mute's damper on the gate, faded by its half-life.
+    unmuteLine(v.unmute_damper),
     dec ? el("p", { class: "note" }, "Declined before the gate was asked, on " + num(dec.day)
       + (dec.current ? " (today, as it counts its day): " : " (an earlier day): ")
       + (Object.keys(dec.counts || {}).sort().map(k => k + " ×" + dec.counts[k]).join(", ") || "none")) : null,
