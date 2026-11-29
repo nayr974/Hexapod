@@ -200,15 +200,17 @@ def test_MUTE_IS_NOT_A_VETO_at_rungs_0_to_3(store):
 
 
 def test_the_POST_UNMUTE_damper_outlives_the_mute(store):
-    """The unmute is not an invitation (design 7: post-unmute 10 for 1800 s)."""
+    """The unmute is not an invitation (design 7), and the quiet fades (695):
+    halved every `POST_UNMUTE_HL_S`, so twenty half-lives on it is gone."""
     now = [1000.0]
     _m, g = build(store, clock=lambda: now[0])
     inside = g.decide(candidate(), episode="e1", present=["id:Ryan"],
                       unmuted_at=now[0] - 60.0)
     assert inside["damper_why"] == "post_unmute" and inside["dampers"] > 0.0
     outside = g.decide(candidate(), episode="e2", present=["id:Ryan"],
-                       unmuted_at=now[0] - moment_mod.POST_UNMUTE_DAMPER_S - 1.0)
-    assert outside["dampers"] == 0.0, "the damper outlived its window"
+                       unmuted_at=now[0] - 20 * moment_mod.POST_UNMUTE_HL_S)
+    assert outside["dampers"] == 0.0, "the damper did not fade"
+    assert outside["damper_why"] == ""
 
 
 def test_a_rung_THAT_IS_NOT_BUILT_is_refused_with_a_reason(store):

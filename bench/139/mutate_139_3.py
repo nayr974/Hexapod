@@ -29,7 +29,7 @@ WALL = "test_the_STAMP_IS_AGED_AGAINST_THE_WALL_CLOCK_and_a_monotonic_read_would
 MEMO = "test_the_READ_IS_MEMOISED_PER_TICK_not_per_candidate"
 FLOOR = "test_the_FLOOR_drops_the_damper_rather_than_leaving_a_crumb"
 MISSING = "test_a_MISSING_or_UNREADABLE_stamp_is_no_damper_rather_than_a_crash"
-SET = "test_EVERY_DAMPER_the_gate_applies_is_ABOVE_the_steady_state"
+SET = "test_EVERY_DAMPER_the_gate_applies_STARTS_ABOVE_the_steady_state"
 BLAME = "test_TOLD_SILENT_TAKES_THE_BLAME_even_beside_another_damper"
 RAISING = "test_A_RAISING_READ_IS_NO_DAMPER_rather_than_a_full_one"
 

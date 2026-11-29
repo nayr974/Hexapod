@@ -210,7 +210,7 @@ def test_under_the_mute_nothing_is_asked_and_the_question_waits(store):
     assert curiosity.effective_salience(_row(store, key), wall) == pytest.approx(ARMED_AT)
 
     _mute(store, False)
-    after = wall + moment_mod.POST_UNMUTE_DAMPER_S + 1.0
+    after = wall + 20 * moment_mod.POST_UNMUTE_HL_S
     _room(store, after, "present")
     agenda.collect(store, now=after, writers=(pursuit,))
     assert _spoken_on(_quiet_settled(_task(store, after), 10), key), \

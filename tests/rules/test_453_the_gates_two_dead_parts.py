@@ -116,7 +116,7 @@ def a_want(value: float = 4.0) -> Candidate:
 # ------------------------------------------------ (1) the post-unmute damper
 
 
-def test_a_decide_inside_1800_s_of_an_unmute_carries_the_damper(store):
+def test_a_decide_just_after_an_unmute_carries_the_damper(store):
     """WHAT REDS THIS (pre-453): `_decide` passed no `unmuted_at`, so the
     gate's damper arm was unreachable from production."""
     clocks = _Clocks(unmuted_wall(store) + 60.0)
@@ -125,11 +125,12 @@ def test_a_decide_inside_1800_s_of_an_unmute_carries_the_damper(store):
     task._decide(a_want(), episode="e1", present=[WHO], opening=None, speaking=False)
     (decision,) = seen.decisions
     assert decision["damper_why"] == "post_unmute"
-    assert decision["dampers"] >= moment_mod.POST_UNMUTE_DAMPER
+    assert decision["dampers"] == pytest.approx(moment_mod.post_unmute_damper(60.0), abs=1e-3)
 
 
-def test_a_decide_outside_1800_s_of_an_unmute_carries_no_damper(store):
-    clocks = _Clocks(unmuted_wall(store) + moment_mod.POST_UNMUTE_DAMPER_S + 60.0)
+def test_a_decide_long_after_an_unmute_carries_no_damper(store):
+    """695: the damper fades (no window); twenty half-lives on it is gone."""
+    clocks = _Clocks(unmuted_wall(store) + 20 * moment_mod.POST_UNMUTE_HL_S)
     _m, gate, task = build(store, clocks)
     seen = _Seen(gate)
     task._decide(a_want(), episode="e1", present=[WHO], opening=None, speaking=False)
