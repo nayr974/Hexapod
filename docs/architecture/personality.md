@@ -1069,7 +1069,7 @@ always-loaded context so a request is executed his way without asking.
 
 <a id="s5-4"></a>
 **5.4 The body: soma and rest.** Soma is interoception: nine vitals (sight, room
-sense, the engines' reachability, memory, disk, and of the physical body its motion,
+sense, the engines' reachability, memory, disk (its own box's and the box that carries its voice, which reports its free space on the voice service's own health page: 661b), and of the physical body its motion,
 a motor reporting overheating, any other motor fault, and the head not following where
 it is sent) surfacing as a body line only when something is off. A vital is felt when
 its state changes, once when a fault appears and once when it clears, never on every
@@ -1197,7 +1197,9 @@ decision 239: "the robot doesn't seem to be marking its curiosities as resolved"
 A reply that does not recognise the subject (a denial, a "what?", a rebuff) is not an
 answer: nothing is kept as his words, the question is closed as not his to answer and is
 not raised to him again, its family cools as on any rebuff, and nothing noticed in that
-exchange arms a new want on the same subject. A thought the model did not finish
+exchange arms a new want on the same subject. A private pass is given the room to finish: twice the output it had, and one short
+closing step when it reaches the end still writing, so a thought is seldom cut at all
+(657). A thought the model did not finish
 writing mints no question, note or finding; a finding is filed where its own tag says or
 nowhere; and a thing to bring up leaves the agenda when the record it came from is
 settled, withdrawn or merged. What the robot inferred is marked as its own wherever it
@@ -1715,6 +1717,15 @@ asks for it by name or says yes to the robot's own "Shall I forget that ...?"; a
 else makes it ask first, and what goes is said (677; the store's history showed one
 withdrawal ever, asked for, and one row of his replaced unasked).
 
+His words are in the record once. When he pauses and goes on, the gateway joins the two
+parts into one turn and answers that; the first part, already written as a row of its
+own, is marked as superseded by the row that replaced it and is read by nothing as
+something he said (the history, the subconscious, the answer judgement, recall, the
+night's digest, the filing by page, subject and person all go through one definition of
+"a row that is his words"); it is kept, never deleted, and the console shows it struck
+through (687; 147 such fragments in fourteen days had been read as repeats; Ryan,
+decision 281: "interrupted lines that are superseded should be striken from the record").
+
 ---
 
 ## 10. Four traces
@@ -1800,6 +1811,18 @@ thought, marked as the robot's own session. Collapsed is the default on every
 load; which entries a viewer has opened is that viewer's own convenience and
 is never shared state. Nothing of a pass streams: the robot's private
 thinking does not type itself into his conversation.
+
+**What the soul holds, and who has written it.** `SOUL.md` is the one place the robot's
+character is put in prose and read on every turn: his title lines, a safety floor that is
+his alone, and a section in the robot's own first person (who it has become, its voice,
+what it cares about, what it has learned about itself). It is for introspection, not for
+facts or memories (his line of 2026-11-05). The running brain reads his own copy on the
+brain's box, loaded at a restart, and the tree's copy is the seed. Nothing but the
+console's editor writes it today: its text came from the old robot, was cut by him, and
+on 2026-11-28 was rewritten in the plain short sentences the robot should speak in,
+because the model copies the wording it reads (659: dashes in 98 of 216 bench replies
+before, 67 after; decision 280). That the robot edits it itself, a sentence at a time,
+each sentence standing on what it has lived, is designed and queued (686).
 
 **The soul is his to read and edit here, and nobody else's** (257; Ryan,
 2026-10-22: "I'd like to see and be able to edit the soul.md file through the
