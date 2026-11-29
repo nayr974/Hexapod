@@ -367,14 +367,14 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     "reaction": 9.0,
     #: BRIEF 449 (5): NINE, RITUAL'S, the brief's own number: a question the
     #: robot holds about him or the room whose route is to ask him clears rung
-    #: 4's 8.0 on its value when he is present, as a ritual does.
+    #: 4's 5.0 on its value when he is present, as a ritual does.
     "curiosity": 9.0,
     #: BRIEF 458 (4): EIGHT, THE BASE OF `8 + 0.5 x strength` -- the brief's
     #: own numbers. Every connect item names its own price
     #: (`mind.attention.connect_item`), so this entry is the one a strength-0
-    #: connect would carry and the base the writer reads. It is rung 4's 8.0,
-    #: so any connect can be said on its own value while it is fresh, as a
-    #: reaction can. THE RULING (2026-11-12) CAPS it at 11.5
+    #: connect would carry and the base the writer reads. It was rung 4's 8.0
+    #: (5.0 since 696, so it is now over it): any connect can be said on its
+    #: own value while it is fresh, as a reaction can. THE RULING (2026-11-12) CAPS it at 11.5
     #: (`attention.CONNECT_VALUE_CAP`), so even at strength 9 and 10 it stays
     #: under an intention's 12, which is a promise.
     "connect": 8.0,

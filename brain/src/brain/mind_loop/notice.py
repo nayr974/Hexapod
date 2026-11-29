@@ -34,7 +34,7 @@ the DOING with stored DOING lines.
 THE WANT is the novelty times the agenda's own top (`VALUE_BY_ORIGIN
 ["notice"]`, 12), inside the design's 4-12: below the table's floor
 (`agenda.DEFAULT_VALUE`, 4) a notice is no item, at the top it clears the
-remark rung's cost (8) and writes a `noticed` opening so the gate is asked
+remark rung's cost (5, 696) and writes a `noticed` opening so the gate is asked
 now. The gate is unchanged: what clears is its own arithmetic.
 
 NOT CHANGED: rest, the mute, the nonverbal behaviour. A notice judged while

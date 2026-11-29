@@ -51,6 +51,14 @@ PREDICTED = {
     "intention": (12.0, None, None),
 }
 OBLIGATION_VALUE = 30.0
+#: **s7d WAS PRE-REGISTERED AT RUNG 4's 8.0** and rung 4 costs 5.0 since 696
+#: (Ryan, 2026-11-29: "Let's go with 5."). The table is a measurement of the
+#: pressure INTEGRAL, so it is still driven at the floor it was registered at:
+#: through the real gate, at an availability penalty that puts that 8.0 on the
+#: rung (`floor = cost x penalty`). At 5.0 itself most of these origins clear on
+#: value alone and the table would measure the gain (s7d's degeneracy clause).
+S7D_FLOOR = 8.0
+S7D_PENALTY = S7D_FLOOR / moment_mod.RUNG_COST[4]
 
 
 @pytest.fixture()
@@ -72,7 +80,7 @@ def build(store, *, clock, rest=None, seed: int | None = 7):
 
 def agenda_candidate(*, value: float, who: str | None = None, why: str = "w",
                      obligation: bool = False) -> Candidate:
-    """An agenda candidate at the rung the agenda asks for (4, speech, cost 8.0)."""
+    """An agenda candidate at the rung the agenda asks for (4, speech)."""
     return Candidate(source="agenda", target=who, value=value, lowest_rung=4,
                      why=why, obligation=obligation)
 
@@ -90,7 +98,9 @@ def seconds_to_act(store, *, value: float, present: list[str], who: str | None,
     started = now[0]
     c = agenda_candidate(value=value, who=who)
     while now[0] - started <= limit_s:
-        d = g.decide(c, episode="e1", present=present)
+        d = g.decide(c, episode="e1", present=present,
+                     availability_penalty=S7D_PENALTY)
+        assert d["floor"] == pytest.approx(S7D_FLOOR), d
         if d["act"]:
             return now[0] - started
         assert d["why"] == "cost", f"refused for {d['why']}, not cost"
@@ -121,7 +131,7 @@ def first_admitting_tick(value: float, gain: float) -> float | None:
     decay_per_tick = 0.5 ** (TICK_S / cand.PRESSURE_HALFLIFE_S)
     seen = 0.0
     for n in range(600):
-        if (value + seen) * (1.0 + gain) > moment_mod.RUNG_COST[4]:
+        if (value + seen) * (1.0 + gain) > S7D_FLOOR:
             return n * TICK_S
         stored = seen + (cand.PRESSURE_RATE_PER_S * TICK_S if n >= 1 else 0.0)
         seen = stored * decay_per_tick
@@ -216,15 +226,15 @@ def test_the_table_is_NOT_passing_by_degeneracy(store):
                 drive=gate_math.drive_net(bid_value=value, pressure=0.0,
                                           damper_total=0.0),
                 gains_total=gain, act_mult=1.0)
-            assert act_p <= moment_mod.RUNG_COST[4], (
-                f"{origin} at gain {gain} clears rung 4 on value alone; that cell is "
+            assert act_p <= S7D_FLOOR, (
+                f"{origin} at gain {gain} clears s7d's 8.0 on value alone; that cell is "
                 "not a pressure case and its time is the gain's, not the integral's")
 
 
 def test_an_OBLIGATION_is_admitted_at_once_and_banks_NOTHING(store):
     """s7d: an obligation is unaffected by pressure, at every gain.
 
-    30.0 clears rung 4's 8.0 on the first offering, so it never takes the `cost`
+    30.0 clears rung 4's 5.0 on the first offering, so it never takes the `cost`
     refusal and never accrues -- which is the right shape: a promise is not a want
     that has to earn its way up.
     """
@@ -389,7 +399,7 @@ def test_a_300_WANT_ROTATION_ALL_CLIMB_and_none_is_starved(store):
         now[0] += per_pass
     #: EVERY want, not the loudest: the assertion that a count bound cannot pass.
     cleared = [k for k in keys
-               if (value + m.pressure_of(k, now=now[0])) > moment_mod.RUNG_COST[4]]
+               if (value + m.pressure_of(k, now=now[0])) > S7D_FLOOR]
     assert len(cleared) == wants, (
         f"{wants - len(cleared)} of {wants} wants were starved by the bound; "
         "139.2's 32-key cap would have starved about 268 of them")

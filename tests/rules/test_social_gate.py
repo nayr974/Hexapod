@@ -268,10 +268,10 @@ def test_the_SPEECH_RUNGS_are_reachable_and_MUTE_IS_NOT_A_VETO_on_them(store):
                      present=["id:Ryan"], muted=True)
     assert muted["act"] is True, muted
     assert muted["rung"] == 4 and muted["damper_why"] == "muted"
-    #: Rung 5 too, and the cost ladder is the only thing between them: 8 against 14.
+    #: Rung 5 too, and the cost ladder is the only thing between them: 5 against 14.
     assert g.decide(candidate(value=40.0, rung=rows.RUNG_OPEN), episode="e5",
                     present=["id:Ryan"], muted=True)["act"] is True
-    #: A rung-4 candidate that cannot afford 8 is refused on COST, not on mute --
+    #: A rung-4 candidate that cannot afford 5 is refused on COST, not on mute --
     #: which is the assertion that tells a damper from a veto.
     poor = g.decide(candidate(value=4.0, rung=rows.RUNG_WORDS), episode="e6",
                     present=["id:Ryan"])
@@ -374,7 +374,9 @@ def test_THE_RUNG_COST_IS_A_LADDER_and_a_FLOOR_not_a_discount(store):
     #: it. Pinned here because task 138 builds those two rungs, and a ladder priced
     #: 50 % high would make the robot speak less than he asked for under a word
     #: that was specifically "Warm".
-    assert costs == [0.0, 1.0, 3.0, 5.0, 8.0, 14.0]
+    #: **696: A REMARK COSTS 5** (Ryan, 2026-11-29: "Let's go with 5."), level
+    #: with rung 3; the ladder is monotone, not strict.
+    assert costs == [0.0, 1.0, 3.0, 5.0, 5.0, 14.0]
     #: An UNPRICED rung costs infinity, which refuses -- fail-closed, as a rung
     #: nobody has priced is not one to act on.
     assert g._cost(99) == float("inf")

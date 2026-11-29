@@ -143,8 +143,14 @@ VALUE_ALONE_UNREACHABLE: set[str] = set()
 #: (gain 0, every topic whose row names no person) still needs pressure.
 #: **BRIEF 373: `agenda:inner_life`, `agenda:loom` AND `agenda:reverie` LEAVE**:
 #: an item of a raw origin is never a candidate, so it bids at no rung.
-NEEDS_PRESSURE = {"agenda:becoming", "agenda:deliberation", "agenda:expectation",
-                  "agenda:goal", "agenda:relief", "agenda:topic"}
+#: **BRIEF 696: A REMARK COSTS 5.0** (Ryan, 2026-11-29: "Let's go with 5."), so
+#: `becoming`, `expectation`, `goal` (6.0, 5.0, 6.0: act_p 7.5 and 6.25 with
+#: him present) and `topic` (up to 7.0) now clear rung 4 on value alone and
+#: LEAVE this set. `relief` and `deliberation` stay (4.0, act_p 5.0, not over
+#: 5.0): decision 83 still holds by arithmetic, the inner voice does not speak
+#: by itself. The s7d table measures the integral at its registered 8.0
+#: (`test_social_pressure.S7D_FLOOR`), so it is not degenerate for this.
+NEEDS_PRESSURE = {"agenda:deliberation", "agenda:relief"}
 
 
 
@@ -353,11 +359,11 @@ def test_rhythms_value_clears_rung_3_and_can_NEVER_buy_speech():
     assert _act_p(c.value, gain=GAIN_ABSENT) == pytest.approx(6.0)
     assert _act_p(c.value, gain=GAIN_PRESENT) == pytest.approx(7.5)
     assert _act_p(c.value, gain=GAIN_ABSENT) > _floor(3)
-    #: AND STAYS UNDER RUNG 4 (8.0) at that gain, so a rhythm deviation alone can
-    #: never buy SPEECH: "the room is quieter than usual" is a feeling about the
-    #: day, not news. The candidate asks for rung 3 and this is what would happen
-    #: if a later opening offered it 4.
-    assert _act_p(c.value, gain=GAIN_PRESENT) <= _floor(4)
+    #: IT ASKS FOR NO SPEECH: "the room is quieter than usual" is a feeling about
+    #: the day, not news. That was ALSO held by price (7.5 under rung 4's 8.0);
+    #: since 696 a remark costs 5.0 and 7.5 would clear it, so the rung it asks
+    #: for (3, above) is now the only thing between a deviation and speech.
+    assert _act_p(c.value, gain=GAIN_PRESENT) > _floor(4)
 
     #: FLAT ACROSS EVERY KIND, because a `Deviation` carries no magnitude. If the
     #: arming shows rhythm never or always acting, design section 7 names the

@@ -1236,6 +1236,7 @@ __all__ = [
     "EPSILON_W",
     "EPSILON_WANT",
     "Gate",
+    "OBLIGATION_REMARK_COST",
     "RUNG_COST",
     "HOOK_NAME",
     "HOOK_TABLES",
@@ -5745,7 +5746,7 @@ def continues_exchange(candidate: Any) -> bool:
     that damper keeps the robot's OWN subjects off the two minutes after his
     turn, and an afterthought is that turn's exchange still going -- with the
     damper it could never clear inside its minute's shelf (22 at his turn, 11
-    a minute later, against a correction's 11 over rung 4's 8)."""
+    a minute later, against a correction's 11 over rung 4's 5)."""
     if getattr(candidate, "source", "") != "agenda":
         return False
     from mind.agenda import AFTERTHOUGHT_ORIGIN
@@ -6101,7 +6102,8 @@ def gate_rng(seed: int | None = None) -> random.Random:
 #: (rung 0 406, rung 1 420, rung 2 424, rung 3 432 -- inverted, over 80 hours).
 #:
 #: The numbers are the design's own, not scaled: 0 for a glance, 1 for antennas,
-#: 3 for a vocal bid, 5 for a display, and **8 and 14 for the two SPEECH rungs**,
+#: 3 for a vocal bid, 5 for a display, and **5 and 14 for the two SPEECH rungs**
+#: (a remark 8 until 696: Ryan, 2026-11-29, "Let's go with 5."),
 #: carried here although nothing in task 136 can reach them, so the ladder a reader
 #: sees is the whole ladder rather than the part one task implements.
 #:
@@ -6169,9 +6171,14 @@ EPISODE_HELD_BY = "acted_this_episode"
 EPISODE_ACTS_KEPT = 512
 
 RUNG_COST = {rows.RUNG_GLANCE: 0.0, rows.RUNG_EMOTION: 1.0,
-             rows.RUNG_COMPOSED: 3.0, rows.RUNG_VALENCE: 5.0, 4: 8.0, 5: 14.0,
+             rows.RUNG_COMPOSED: 3.0, rows.RUNG_VALENCE: 5.0,
+             #: **A REMARK, 5.0** (696, Ryan 2026-11-29: "Let's go with 5.";
+             #: was 8.0, RYAN-DECISIONS 26.1). Level with rung 3's emotion: the
+             #: ladder is a floor, so equal rungs are allowed (monotone, not
+             #: strict); 632's lull bar is a factor on this floor and follows.
+             4: 5.0, 5: 14.0,
              #: **THE MULL, 11.0** (202; the planning session's figure, from
-             #: results 106 and 181). Between a remark's 8.0 and an opening's
+             #: results 106 and 181). Between a remark's 5.0 and an opening's
              #: 14.0 because a pass costs the engine more than a sentence and
              #: less than starting a conversation: a pass's median is 13.3 s of
              #: engine time against a describe's 3.17 s, and a turn of his
@@ -6183,6 +6190,14 @@ RUNG_COST = {rows.RUNG_GLANCE: 0.0, rows.RUNG_EMOTION: 1.0,
              #: tally adjusts is a budget wearing a price's name, which is the
              #: thing 83 removed.
              rows.RUNG_MULL: 11.0}
+#: **BRIEF 696 (planning's ruling): AN OBLIGATION'S REMARK KEEPS 8.0.** Rung 4
+#: at 5.0 would change WHEN an obligation is spoken, not only its arithmetic:
+#: under a damper of 22 to 25 (his turn at full, or his turn with the
+#: post-unmute fade) a 30.0 obligation clears 5.0 and is held by 8.0 -- at gain
+#: 0, `30 - 22 = 8` is refused at 8.0 the instant he stops and acted at 5.0.
+#: Obligations stand, so the floor an obligation's rung-4 offer pays is this,
+#: its own constant, and not `RUNG_COST[4]`.
+OBLIGATION_REMARK_COST = 8.0
 
 #: **BRIEF 481: THE REFRACTORY IS GONE, AND ITS SPACING IS A PRESSURE.** It
 #: was a 60 s timer per (who, rung) over `social.act` that REFUSED, and
@@ -6253,8 +6268,9 @@ def post_unmute_damper(since_s: float) -> float:
 #:   * a fully starved mull (16.0, untargeted, floor 11.0, no pressure) is
 #:     held at 30 s and at 90 s and clears at 150 s, which is the brief's own
 #:     test, and that needs W >= 20.0;
-#:   * a full obligation (30.0, rung 4's floor 8.0, 0.25 gain at a present
-#:     person) must still act at 0 s, which needs W < 23.6.
+#:   * a full obligation (30.0, its rung-4 floor 8.0, `OBLIGATION_REMARK_COST`,
+#:     kept there by 696; 0.25 gain at a present person) must still act at 0 s,
+#:     which needs W < 23.6.
 #:
 #: 22.0 sits inside [20.0, 23.6) and is the magnitude design section 7 already
 #: uses for a strong-but-not-absolute damper (`W_QUIET` and `W_RESTING` are
@@ -6502,7 +6518,7 @@ class Gate:
         #: scales what the rung must be WORTH, so a rung 0 glance stays free
         #: however busy the person is, and on the value side it would make a
         #: glance at a busy person cost drive it never spent.
-        floor = self._cost(rung) * max(0.0, float(availability_penalty))
+        floor = self._cost_of(candidate, rung) * max(0.0, float(availability_penalty))
         #: **BRIEF 367 (3b): A WANT-LESS ACT PAYS FOR THE ONES JUST BEFORE IT.**
         #: Added to the rung's cost and not scaled by the penalty: it is a price
         #: on THIS kind of act, and a focused person already triples the base.
@@ -6674,7 +6690,8 @@ class Gate:
             #: sum of `pressures`.
             "want": round(act_p, 4),
             "pressures": {
-                "rung_cost": round(self._cost(rung) * max(0.0, float(availability_penalty)), 4),
+                "rung_cost": round(self._cost_of(candidate, rung)
+                                   * max(0.0, float(availability_penalty)), 4),
                 "empty_bid": round(empty_term, 4),
                 "said": round(said if spoken else 0.0, 4),
                 "episode_said": round(episode_said, 4),
@@ -7431,6 +7448,13 @@ class Gate:
         """The design's cost for `rung` (3.6's table). Unknown rungs cost infinity,
         which refuses: a rung nobody has priced is not one to act on."""
         return RUNG_COST.get(rung, float("inf"))
+
+    def _cost_of(self, candidate: Any, rung: int) -> float:
+        """BRIEF 696: `_cost`, except an OBLIGATION's remark, which keeps its own
+        `OBLIGATION_REMARK_COST`."""
+        if rung == rows.RUNG_WORDS and getattr(candidate, "obligation", False):
+            return OBLIGATION_REMARK_COST
+        return self._cost(rung)
 
     def _recent_act_term(self, who: Any, rung: int) -> float:
         """BRIEF 481: `RECENT_ACT_COST`, fading to 0 by the rung's fade, BY QUERY.

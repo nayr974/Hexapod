@@ -67,11 +67,11 @@ log = logging.getLogger("mind.reach_out")
 STATE = "proactivity.reach_out"
 WRITER = "mind.reach_out"
 #: BRIEF 477: THE PRESSURE OF WHAT IT HAS SAID UNPROMPTED, in the gate's units
-#: (`brain.social.moment.RUNG_COST`: a remark costs 8, an opening 14). WORKING
+#: (`brain.social.moment.RUNG_COST`: a remark costs 5 (696), an opening 14). WORKING
 #: VALUES: one fresh line adds `W_SAID` to the next spoken rung's bar; an
 #: ignored line's part halves every `SAID_HL_S`, and from the moment he takes
 #: it up every `SAID_ANSWERED_HL_S`. Three ignored lines a minute apart put
-#: about 18 on the bar of a remark (8), so a want under ~26 waits and one
+#: about 18 on the bar of a remark (5), so a want under ~23 waits and one
 #: above it speaks; the held want banks its own pressure meanwhile (design
 #: 3.4), so it is a wait and never a refusal.
 W_SAID = 6.0

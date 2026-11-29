@@ -1383,7 +1383,7 @@ RUNG_VALENCE = 3
 #: is a want the one gate spends, priced like any other.
 #:
 #: **THE NUMBER IS AN IDENTITY, NOT AN ORDER.** Its cost (11.0) sits BETWEEN
-#: rung 4's 8.0 and rung 5's 14.0, so 6 is not "more intrusive than open". That
+#: rung 4's 5.0 and rung 5's 14.0, so 6 is not "more intrusive than open". That
 #: is safe here and the safety was checked rather than assumed: nothing in this
 #: tree compares rungs with `<`/`>` or sorts them -- every use is MEMBERSHIP in
 #: `BUILT_RUNGS` (`perform.py:103`, `moment.py:3238`). If an escalation ever

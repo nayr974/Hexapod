@@ -261,8 +261,9 @@ def test_the_initiate_row_carries_the_chosen_and_the_best_passed_over(store):
     chosen, passed = row["chosen"], row["passed_over"]
     assert set(row) == set(rows.INITIATE_KEYS)
     assert chosen["store_key"] == FINDING_KEY and chosen["why"] == "act", chosen
-    assert chosen["want"] == pytest.approx(9.0) and chosen["floor"] == pytest.approx(8.0)
-    assert chosen["pressures"]["rung_cost"] == pytest.approx(8.0), chosen
+    cost = moment_mod.RUNG_COST[rows.RUNG_WORDS]
+    assert chosen["want"] == pytest.approx(9.0) and chosen["floor"] == pytest.approx(cost)
+    assert chosen["pressures"]["rung_cost"] == pytest.approx(cost), chosen
     assert passed["subject"] == "welcome back" and passed["why"] == "cost", passed
     assert passed["held_by"] == "said", passed
     assert passed["pressures"]["episode_said"] == pytest.approx(moment_mod.EPISODE_W)
