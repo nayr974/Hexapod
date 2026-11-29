@@ -50,7 +50,9 @@ log = logging.getLogger("mind.subject")
 
 #: WORKING VALUES (brief 500's DONE gives them). A fresh line on the subject
 #: adds `W_SUBJECT` to the next spoken offer on it: over a finding's 9.0 plus
-#: a full want's banked pressure against rung 4's 8.0, so it waits. Ignored it
+#: a full want's banked pressure against rung 4's floor, so it waits (at
+#: 8.0; since 696 the floor is 5.0 and a full banked pressure, 8.656, just
+#: clears it at gain 0). Ignored it
 #: halves every 4 h (a sleeve line at 19:52Z still weighs 3 at 03:52Z);
 #: taken up, every 30 min (477's said term falls the same way, 6x faster).
 W_SUBJECT = 12.0

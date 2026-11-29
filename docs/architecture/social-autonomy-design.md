@@ -776,7 +776,7 @@ greetings, gaze pushed 22,576 times, 98 rest rows, 1 inner-voice delivery,
 zero by silencing the robot.
 
 **Starting values,** guesses to be moved, WARM by RYAN-DECISIONS 26.1: costs
-0/1/3/5/8/14; `value` in cost
+0/1/3/5/5/14 (rung 4 was 8 until 696, Ryan 2026-11-29: "Let's go with 5."); `value` in cost
 units: connection level 0-10, curiosity 0-8, an agenda item 4-12 by origin,
 an obligation 30; rhythm 6.0 flat; pressure half-life 300 s; dampers in the same units: quiet
 hours 8 on rungs ≥ 2, told_silent 26 decaying at 600 s, rest 22 × depth,
@@ -813,8 +813,9 @@ section, and both now live beside their reason in the code as well as here:
   for: a fresh question earns a bid and a stale one does not.
 - **Rhythm: a flat 6.0** (`rhythm.RHYTHM_VALUE`), ruled 2026-10-03. It clears
   rung 3's floor of 5.0 at gain 0 and at a lone person's 0.25 (`act_p` 7.5), and
-  sits under rung 4's 8.0 at that gain, so a ripened deviation can be expressed
-  and can never buy SPEECH -- "the room is quieter than this hour usually is" is
+  asks for rung 3 (it sat under rung 4's 8.0 at that gain too; since 696 a
+  remark costs 5.0 and the rung asked for is what holds it), so a ripened
+  deviation can be expressed and can never buy SPEECH -- "the room is quieter than this hour usually is" is
   a feeling about the day, not news. It is flat because rhythm has no magnitude:
   `compare` discards the quantities it decided on and a `Deviation` carries only
   `(kind, text)`. The confidence gate is the 600 s ripening (rule 157), so a

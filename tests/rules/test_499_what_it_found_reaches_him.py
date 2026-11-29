@@ -137,8 +137,9 @@ def test_a_finding_for_his_goal_clears_the_floor_at_his_arrival_with_no_other_pr
 
 def test_a_finding_for_the_robots_own_goal_keeps_the_goals_price(store):
     """A goal the robot grew from an interest, not from his turn: its finding
-    is offered at his arrival too, at the goal's own 6.0, and is outweighed by
-    rung 4's 8.0 -- the gate's ordinary arithmetic, unchanged."""
+    is offered at his arrival too, at the goal's own 6.0. It was outweighed by
+    rung 4's 8.0; since 696 a remark costs 5.0 and the goal's own price clears
+    it -- the gate's ordinary arithmetic, with the cost Ryan ruled."""
     wall = seeded_wall(store)
     _found(store, wall, _goal(store, wall, title=VG, his=False))
 
@@ -147,7 +148,9 @@ def test_a_finding_for_the_robots_own_goal_keeps_the_goals_price(store):
     assert len(found) == 1 and found[0]["value"] == agenda.VALUE_BY_ORIGIN[goals.ORIGIN]
     gate, _now = _gate(store, wall + 60.0)
     decision = gate.decide(candidates[0], episode="e-499-own", present=["id:Ryan"])
-    assert decision["act"] is False and decision["why"] == "cost", decision
+    assert decision["value"] == pytest.approx(agenda.VALUE_BY_ORIGIN[goals.ORIGIN])
+    assert decision["floor"] == pytest.approx(moment_mod.RUNG_COST[rows.RUNG_WORDS])
+    assert decision["act"] is True and decision["why"] == "act", decision
 
 
 def test_an_item_offered_before_499_is_repriced_at_the_next_collect(store):

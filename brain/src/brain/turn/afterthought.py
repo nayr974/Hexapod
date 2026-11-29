@@ -142,7 +142,7 @@ KINDS = (NONE, CORRECTION, ADDITION, QUESTION, UNDONE_ACT)
 ORIGIN = AFTERTHOUGHT_ORIGIN
 #: What each kind is worth at the gate, in design section 7's units. The
 #: worker's starting figures inside the agenda's 4 to 12, ordered as the spec
-#: orders them: a correction above rung 4's 8.0 and under an intention's 12
+#: orders them: a correction above rung 4's 5.0 (8.0 before 696) and under an intention's 12
 #: (a promise); an addition at a reaction's 9 (about what was just said);
 #: a question under the rung, raised only on pressure.
 VALUE_BY_KIND: dict[str, float] = {CORRECTION: 11.0, ADDITION: 9.0, QUESTION: 7.0,

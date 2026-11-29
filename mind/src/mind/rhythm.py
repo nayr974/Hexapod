@@ -458,9 +458,11 @@ def candidates(expected: Mapping[str, Any] | None, observed: Observed, now: floa
 #: 6.0, and the three things that number is chosen against:
 #:   * it clears rung 3's floor of 5.0 at gain 0 (`act_p` 6.0) and at a lone present
 #:     person's 0.25 (`act_p` 7.5), so a ripened deviation can be expressed;
-#:   * it sits UNDER rung 4's floor of 8.0 at that gain, so a rhythm deviation alone can
-#:     never buy speech -- which is right, because "the room is quieter than this hour
-#:     usually is" is a feeling about the day and not news;
+#:   * it asks for rung 3 (`candidate_for`), so a rhythm deviation alone never buys
+#:     speech -- which is right, because "the room is quieter than this hour usually
+#:     is" is a feeling about the day and not news. It was also UNDER rung 4's 8.0 at
+#:     that gain; since 696 a remark costs 5.0, which 7.5 clears, so the rung asked
+#:     for is now the only thing that holds it;
 #:   * it is FLAT, because rhythm has no magnitude: `compare` throws away the
 #:     quantities it decided on and `Deviation` carries only `(kind, text)`. **The
 #:     confidence gate is the 600 s RIPENING** (rule 157), so a deviation that reaches a

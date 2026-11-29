@@ -250,8 +250,9 @@ async def test_a_novel_scene_clears_the_decider_while_he_is_silent_after_his_tur
 async def test_the_same_scene_the_next_day_yields_a_want_too_small(store, monkeypatch):
     """The fern came in yesterday, was seen again, and the robot remarked on
     it. Today the describe says it in other words: its neighbours are its own
-    earlier wordings and the robot's line, its want is small, no opening is
-    written and at the room's own opening the decider does not speak it. RED
+    earlier wordings and the robot's line, its want is smaller (since 696 still
+    over a remark's 5.0, so it asks the gate) and at the room's own opening the
+    decider does not speak it. RED
     on pre-592 code: no notice existed either day. MUTATION: measure against
     nothing stored."""
     base = seeded_now(store)
@@ -273,8 +274,12 @@ async def test_the_same_scene_the_next_day_yields_a_want_too_small(store, monkey
 
     today = _notices(store)[-1]
     assert today["text"] == NEXT_DAY[0], today
-    assert 0.0 < today["want"] < moment_mod.RUNG_COST[agenda.RUNG_RAISE], today
-    assert len(_noticed_openings(store)) == 1, "the next day's notice asked the gate now"
+    #: 696: a remark costs 5.0, so the next day's smaller want (about half the
+    #: agenda's top) is over it and its notice asks the gate now too; it was
+    #: under 8.0. The decider still does not speak it at the room's opening.
+    assert 0.0 < today["want"] < agenda.VALUE_BY_ORIGIN[notice.ORIGIN], today
+    assert today["want"] > moment_mod.RUNG_COST[agenda.RUNG_RAISE], today
+    assert len(_noticed_openings(store)) == 2, "the next day's notice did not ask"
     assert not _spoken_notice(_occasion(store, later, [_quiet_settled(later)]))
     for item in _items(store, later):
         priced = _task(store, later)._gate.price(agenda.to_candidate(item, now=later),
@@ -333,8 +338,9 @@ def test_the_rule_by_meaning():
     assert notice.blend(0.0, 1.0) == pytest.approx(2.0 / 3.0, abs=1e-4)
     assert notice.blend(0.4, None) == 0.4
     assert notice.want_of(1.0) == agenda.VALUE_BY_ORIGIN[notice.ORIGIN] == 12.0
-    assert notice.want_of(1.0) > moment_mod.RUNG_COST[agenda.RUNG_RAISE] > \
-        notice.want_of(0.5) > agenda.DEFAULT_VALUE
+    #: 696: a remark costs 5.0, so half-new (6.0) now clears it; 0.4 does not.
+    assert notice.want_of(1.0) > notice.want_of(0.5) > \
+        moment_mod.RUNG_COST[agenda.RUNG_RAISE] > notice.want_of(0.4) > agenda.DEFAULT_VALUE
 
 
 @pytest.mark.asyncio

@@ -494,7 +494,8 @@ def test_a_PERSONS_rung_is_the_gates_arithmetic_under_the_dampers_standing(store
     costs = moment_mod.RUNG_COST
 
     (words,) = attention.candidates(store, at, scene, costs=costs, damper=0.0)
-    (sound,) = attention.candidates(store, at, scene, costs=costs, damper=5.0)
+    #: 696: rung 4 costs 5, so the sound is the level under 5 and over rung 2's 3.
+    (sound,) = attention.candidates(store, at, scene, costs=costs, damper=6.0)
     (look,) = attention.candidates(store, at, scene, costs=costs, damper=9.0)
 
     assert words.target == ME and words.lowest_rung == social_rows.RUNG_WORDS
