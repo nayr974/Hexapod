@@ -25,7 +25,7 @@ This repository is the software of a Reachy Mini on Ryan's desk: a head on a tur
 | Prompt size and cached share | 23,286 tokens, 22,734 of them cached | same |
 | First token to first audible sound | median 914 ms, p95 1,261 ms over 9 turns | same, invariant 20 |
 | End of his speech to audible voice | 3.7 to 3.8 s on three filmed turns (2026-11-27), 2.1 s of it from first text to voice | join of `turn_marks`, `tts_trace`, `decode_pacing`; `bench/291/legs.py` |
-| First text to audible voice after the changes of 2026-11-28 | median 951 ms, max 1,668 ms over 16 replies | the same join, read 2026-11-28 |
+| First text to audible voice after the changes of 2026-11-28 | median 985 ms, max 1,668 ms over 16 replies; 1,173 ms over 99 replies the next day. End of his speech to audible voice on the 16: median 2,595 ms | `turn_marks`: `first_audible` minus `first_delta` (and minus the speech end), read 2026-11-28 and 2026-11-29 |
 
 **How to read this document**
 

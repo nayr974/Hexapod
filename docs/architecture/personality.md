@@ -663,6 +663,16 @@ decided in fourteen days were never heard, and ten of the 65 that were heard wer
 bare greeting in place of the topic). A reply is never said twice around a tool call:
 what the model repeats after the call is held back until it says something new (the
 guard of 360, which had let a one-word opening through).
+
+In a lively exchange the reply itself may go on: the two standing rules that end a reply
+after a sentence and keep what is on its mind as background each carry their own
+exception, that when the mood line says the talk is lively the reply may add one
+sentence that moves it forward and may go on to something it holds that touches what
+he just said; the mood line states only the fact (633, with 689's riders; on twenty
+bench exchanges replies that went on rose from 11 and 10 to 14 and 15). The console's
+conversation log shows, between the turns, the level after each turn of his with why it
+moved, what the after-reply check thought of adding and what became of it, and what an
+unprompted line was and rested on (691; Ryan, decision 283).
 A wordless act of the robot's own (a glance, a flash of the eyes, a small sound) is
 told to his next turn in a slot of its own just above his words: the act as he saw it,
 the reason in the robot's own words (a curiosity's own question, the opening it was
