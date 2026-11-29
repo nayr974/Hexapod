@@ -1,0 +1,88 @@
+window 2026-11-16T00:00:00 to 2026-11-29T21:19:06 (dump read_at 2026-11-29T21:19:06Z ) rows 5336
+writers {'brain.mind_loop': 5336} ; turns sessions in window {'reachy': 17440, 'reachy-iv': 2624} ; cited turns off 'reachy': 0 -> bench rows excluded: 0
+
+## strength by kind (filed: the model's own number, `was`)
+connect 101 {5: 14, 6: 24, 7: 28, 8: 35}
+feel 289 {2: 70, 3: 166, 4: 47, 5: 5, 6: 1}
+filed(duplicate) 721 {2: 40, 3: 114, 4: 235, 5: 207, 6: 77, 7: 27, 8: 21}
+filed(meets) 23 {None: 23}
+filed(met) 68 {5: 9, 6: 8, 7: 26, 8: 25}
+filed(not his subject) 1 {4: 1}
+filed(overheard) 14 {3: 2, 4: 4, 5: 3, 6: 3, 7: 1, 8: 1}
+filed(stranger) 11 {3: 2, 4: 2, 5: 6, 6: 1}
+mull 37 {3: 2, 4: 16, 5: 18, 6: 1}
+nothing 2689 {0: 2689}
+notice 1320 {2: 2, 3: 217, 4: 581, 5: 376, 6: 134, 7: 10}
+wonder 62 {3: 7, 4: 47, 5: 7, 6: 1}
+
+## what started the pass (by the most salient cite kind; his_turn first), per day
+day his_turn enter reappear leave look ended activity deviation overheard inner_life soma sev
+2026-11-16 32 44 13 1 20 12 5 1 28 36 0 165
+2026-11-17 30 51 9 1 25 14 16 5 46 39 0 214
+2026-11-18 29 57 3 0 14 9 7 5 15 33 0 175
+2026-11-19 21 25 3 1 3 6 3 2 14 17 0 91
+2026-11-20 33 53 4 2 18 10 10 4 20 32 0 176
+2026-11-21 25 44 10 1 16 9 9 1 14 31 0 157
+2026-11-22 76 23 5 1 19 10 7 0 4 23 0 150
+2026-11-23 29 27 4 0 19 8 5 1 8 24 0 137
+2026-11-24 99 58 5 1 34 15 17 6 8 42 0 248
+2026-11-25 65 46 7 1 24 16 15 7 14 34 0 250
+2026-11-26 89 66 18 0 35 15 13 4 15 37 0 200
+2026-11-27 88 51 18 2 29 17 20 5 10 36 0 216
+2026-11-28 123 27 12 0 16 13 10 1 0 28 0 138
+2026-11-29 101 33 10 0 22 16 8 0 12 27 1 143
+total 840 605 121 11 294 170 145 42 208 439 1 2460
+
+## kind by starter
+his_turn {'connect': 74, 'notice': 245, 'nothing': 298, 'wonder': 32, 'mull': 5, 'filed': 96, 'feel': 90}
+enter {'nothing': 279, 'feel': 17, 'notice': 204, 'wonder': 2, 'filed': 96, 'connect': 7}
+reappear {'nothing': 64, 'notice': 37, 'feel': 4, 'filed': 15, 'wonder': 1}
+leave {'notice': 7, 'nothing': 3, 'feel': 1}
+look {'notice': 90, 'wonder': 2, 'filed': 91, 'feel': 4, 'nothing': 107}
+ended {'nothing': 91, 'feel': 9, 'notice': 21, 'filed': 49}
+activity {'nothing': 66, 'notice': 41, 'filed': 34, 'feel': 3, 'connect': 1}
+deviation {'nothing': 25, 'feel': 8, 'filed': 3, 'notice': 6}
+overheard {'wonder': 15, 'filed': 64, 'feel': 68, 'nothing': 56, 'notice': 3, 'mull': 2}
+inner_life {'feel': 22, 'filed': 94, 'nothing': 230, 'notice': 53, 'wonder': 5, 'mull': 30, 'connect': 5}
+soma {'notice': 1}
+sev {'nothing': 1470, 'notice': 612, 'feel': 63, 'filed': 296, 'connect': 14, 'wonder': 5}
+
+## share answering nothing (incl. filed), per day
+2026-11-16 213 357 59.7%
+2026-11-17 321 450 71.3%
+2026-11-18 237 347 68.3%
+2026-11-19 127 186 68.3%
+2026-11-20 248 362 68.5%
+2026-11-21 203 317 64.0%
+2026-11-22 200 318 62.9%
+2026-11-23 185 262 70.6%
+2026-11-24 360 533 67.5%
+2026-11-25 331 479 69.1%
+2026-11-26 354 492 72.0%
+2026-11-27 279 492 56.7%
+2026-11-28 235 368 63.9%
+2026-11-29 234 373 62.7%
+all 3527 5336 66.1%
+
+## eye {'b': 740, 'none': 1824, 'a': 2772}
+feelings carried (any kind, incl. filed) {'-': 3523, 'curious': 488, 'sad': 108, 'affectionate': 762, 'thinking': 32, 'excited': 17, 'confused': 207, 'focused': 55, 'surprised': 4, 'happy': 139, 'sleepy': 1}
+effect.feel true 1813 by kind {'feel': 241, 'notice': 842, 'nothing': 530, 'wonder': 62, 'connect': 101, 'mull': 37}
+
+## habituation bar, replayed (lift above the rest bar, per event kind; his_turn is never barred).
+Rule: +0.1 per pass of that kind ending nothing/filed, cap 1.0; cleared on strength>=5 unfiled; whole habit cleared after a >=30 min gap with no pass (proxy for the empty-room reset). The 'absent' edge (a kind unread for a whole pass) is NOT replayable from rows, so these are UPPER bounds.
+day sev(mean/max) ended(mean/max) enter(mean/max) reappear(mean/max) leave(mean/max) activity(mean/max) look(mean/max) inner_life(mean/max) label(mean/max) overheard(mean/max)
+2026-11-16 0.56/1.00 0.06/0.20 0.21/0.90 0.04/0.20 0.00/0.00 0.04/0.20 0.04/0.20 0.15/0.60 - 0.26/0.90
+2026-11-17 0.52/1.00 0.06/0.20 0.21/1.00 0.03/0.20 0.00/0.00 0.19/0.60 0.10/0.50 0.19/0.70 - 0.42/1.00
+2026-11-18 0.51/1.00 0.06/0.20 0.25/0.90 0.03/0.10 0.00/0.00 0.08/0.20 0.27/0.90 0.28/0.80 - 0.17/0.60
+2026-11-19 0.47/1.00 0.04/0.20 0.10/0.50 0.10/0.30 0.00/0.00 0.10/0.20 0.10/0.20 0.08/0.30 - 0.13/0.50
+2026-11-20 0.50/1.00 0.10/0.30 0.18/0.70 0.04/0.10 0.00/0.00 0.04/0.10 0.11/0.50 0.18/0.80 - 0.56/1.00
+2026-11-21 0.55/1.00 0.07/0.30 0.32/0.90 0.17/0.60 0.05/0.10 0.04/0.20 0.13/0.50 0.15/0.80 - 0.10/0.30
+2026-11-22 0.43/1.00 0.08/0.30 0.12/0.50 0.00/0.00 0.00/0.00 0.01/0.10 0.07/0.40 0.27/1.00 - 0.07/0.20
+2026-11-23 0.55/1.00 0.03/0.10 0.33/1.00 0.02/0.10 0.00/0.00 0.02/0.10 0.16/0.50 0.27/0.90 - 0.07/0.30
+2026-11-24 0.58/1.00 0.04/0.20 0.16/0.70 0.02/0.10 0.00/0.00 0.06/0.20 0.16/0.70 0.17/0.60 - 0.06/0.20
+2026-11-25 0.49/1.00 0.14/0.40 0.12/0.50 0.06/0.20 0.00/0.00 0.11/0.40 0.18/0.70 0.27/1.00 - 0.08/0.30
+2026-11-26 0.45/1.00 0.19/0.50 0.16/0.60 0.31/1.00 - 0.09/0.40 0.20/0.90 0.20/0.60 - 0.34/1.00
+2026-11-27 0.45/1.00 0.09/0.30 0.09/0.60 0.17/0.50 0.00/0.00 0.10/0.40 0.08/0.40 0.15/0.60 - 0.03/0.10
+2026-11-28 0.41/1.00 0.08/0.30 0.16/0.70 0.07/0.20 0.00/0.00 0.03/0.10 0.06/0.20 0.09/0.40 - 0.00/0.00
+2026-11-29 0.36/1.00 0.14/0.50 0.30/1.00 0.10/0.30 0.00/0.00 0.07/0.20 0.17/0.70 0.33/1.00 - 0.04/0.20
+live state now: habit {'reappear': {'lift': 0.2, 'absent': True}, 'sev': {'lift': 0.1, 'absent': True}, 'his_turn': {'lift': 0.1, 'absent': True}, 'overheard': {'lift': 0.1, 'absent': False}} screened today {'day': '2026-11-29', 'seen': 153, 'below_bar': 3}

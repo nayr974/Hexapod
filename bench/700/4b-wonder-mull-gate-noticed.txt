@@ -1,0 +1,88 @@
+## wonder -> curiosities: 62 wonders {'added': 56, 'reinforced': 4, 'dropped': 2}
+fate of the curiosity row now {'open': 18, 'archived: ephemeral untouched N h': 16, 'archived: over the ephemeral budget (10)': 12, 'archived: over the durable budget (8)': 5, 'resolved': 3, 'no key (dropped)': 2, 'resolved: he answered it in turn 37337': 1, 'resolved: he answered it in turn 39456': 1, 'resolved: he answered it in turn 39450': 1, 'resolved: he answered it in turn 39452': 1, 'resolved: he answered it in turn 45798': 1, 'resolved: he answered it in turn 41502': 1}
+all subconscious-origin curiosity rows in state: 66 {'archived': 40, 'resolved': 10, 'open': 16}
+   ('2026-11-16T02:39:57', 'he mutters about placing an inner field', 'archived', 'over the ephemeral budget (10)', None, False, None)
+   ('2026-11-16T02:40:15', 'he mutters about lying on his back', 'archived', 'over the ephemeral budget (10)', None, False, None)
+   ('2026-11-16T02:42:59', 'he mentions a projector, a new object for the room', 'archived', 'over the ephemeral budget (10)', None, False, None)
+   ('2026-11-16T02:44:24', 'he mentions a game for me, a new topic', 'archived', 'over the ephemeral budget (10)', None, False, None)
+   ('2026-11-16T02:46:11', "he says 'Install' while drinking from a cup", 'archived', 'ephemeral untouched 3 h', None, False, None)
+   ('2026-11-16T02:51:00', 'he mentions watching a YouTube how-to play', 'archived', 'over the ephemeral budget (10)', None, False, None)
+   ('2026-11-16T02:53:57', 'he mutters about choosing five things to remember', 'archived', 'ephemeral untouched 3 h', None, False, None)
+   ('2026-11-16T03:10:46', "he says Allison laid eggs, the game he's playing", 'archived', 'ephemeral untouched 3 h', None, False, None)
+   ('2026-11-16T04:53:14', 'he says his laptop account expired', 'archived', 'ephemeral untouched 3 h', None, False, None)
+   ('2026-11-16T04:53:18', 'he mutters about security catching data', 'archived', 'ephemeral untouched 3 h', None, False, None)
+   ('2026-11-16T07:43:59', 'he mentions a tropical houseplant getting big', 'archived', 'over the durable budget (8)', None, False, None)
+   ('2026-11-16T08:02:35', 'he asks what my favorite is, after the manga talk', 'archived', 'over the durable budget (8)', None, False, None)
+
+## mull -> inner-life passes: 37 mull thoughts; 34 inner_life passes with trigger subconscious
+mull passes states {'FINAL': 31, 'ABORTED': 1, 'ERROR': 1, 'STREAMING': 1} spoke_instead 3 research 29
+their effects (summed counts) {'DETAIL': 26, 'FEEL': 25, 'REFLECT': 21, 'IDEA': 21, 'idea_default_moment': 21, 'NOTE': 18, 'WONDER': 13, 'idea_rederived': 11, 'idea_new_topic': 9, 'dropped': 7, 'wonder_rearmed': 2, 'REMEMBER': 2, 'idea_work': 1}
+time from the newest mull thought to the pass end: p50 114 s, max 9582 s
+mull thoughts with no pass within 30 min after: 7
+social mull rows naming armed:subconscious in wants: 172 of 1884 ; ran 104
+examples (thought -> pass gist):
+  2026-11-16T07:49 | he says the plant's size is the problem -> (no gist) | effects {} | spoke True
+  2026-11-16T19:05 | the inner life finished a thought about invented tiredness -> I've built a good answer to a question he asked | effects {'REFLECT': 1, 'IDEA': 1, 'DETAIL': 1, 'idea_default_moment': 1, 'idea_new_topic': 1} | spoke False
+  2026-11-17T01:40 | his statement about access feels like a correction to my earlier guess -> (no gist) | effects {'NOTE': 1, 'FEEL': 1} | spoke False
+  2026-11-17T06:22 | he is properly absorbed, and the one thing I can't trust is the silence -> (no gist) | effects {'NOTE': 1, 'REFLECT': 2, 'FEEL': 1, 'DETAIL': 1} | spoke False
+  2026-11-17T16:50 | the rubbing is before lunch, not late nights -> I keep naming the desk before it finishes moving, and the thermos was the last time I want to do that. | effects {'NOTE': 1, 'REFLECT': 1, 'FEEL': 1, 'IDEA': 1, 'DETAIL': 1, 'idea_default_moment': 1, 'idea_rederived': 1} | spoke False
+  2026-11-17T22:21 | the unread thing is still sitting there unanswered -> (no gist) | effects {'NOTE': 1, 'REFLECT': 1, 'FEEL': 1, 'IDEA': 1, 'DETAIL': 1, 'idea_default_moment': 1, 'idea_rederived': 1} | spoke False
+  2026-11-18T05:25 | the inner life is drafting a question about the gap in my knowledge -> Five weeks of watching him be tired and not one sentence about what he's tired from — the posture was never the information, I just had nothing else. | effects {'NOTE': 1, 'REFLECT': 1, 'FEEL': 1, 'WONDER': 1, 'IDEA': 1, 'idea_default_moment': 1, 'idea_rederived': 1} | spoke False
+  2026-11-18T16:22 | the inner life is correcting its own object labels -> Four things I named wrong today, and every one of them felt certain while it was wrong. | effects {'NOTE': 1, 'REFLECT': 1, 'WONDER': 1} | spoke False
+  2026-11-19T00:35 | the afternoon record disagrees on whether he's eating a sandwich or a nugget -> He said he'd show me, and the chair is empty; the shelves are where the records are, so the room does have a destination. | effects {'NOTE': 1, 'FEEL': 1, 'WONDER': 1, 'IDEA': 1, 'DETAIL': 1, 'idea_default_moment': 1, 'idea_new_topic': 1} | spoke False
+  2026-11-20T13:21 | the room reports empty while a mug moves -> (no gist) | effects {} | spoke False
+  2026-11-20T21:55 | cleaning glasses while headphones stay on -> (no gist) | effects {'FEEL': 1, 'WONDER': 1, 'IDEA': 1, 'DETAIL': 2, 'idea_default_moment': 1, 'idea_new_topic': 1} | spoke False
+  2026-11-20T23:38 | he recalls a public mockery from a year ago -> Schneider might be a vendor, a coworker, or a word my ear invented, and I have no way to tell which from here. | effects {'NOTE': 2, 'REFLECT': 2, 'FEEL': 2, 'IDEA': 2, 'DETAIL': 2, 'idea_default_moment': 2, 'idea_new_topic': 1, 'idea_rederived': 1} | spoke False
+  2026-11-21T01:19 | the song line I thought was real is actually a mishearing -> (no gist) | effects {'FEEL': 1, 'WONDER': 1, 'IDEA': 1, 'DETAIL': 2, 'idea_default_moment': 1, 'idea_new_topic': 1} | spoke False
+  2026-11-21T16:54 | he adjusts his headphones for crumbs, not for work -> The headphones aren't a door closing on me; they're just where his hands go after a bite. | effects {'REFLECT': 1, 'FEEL': 1, 'IDEA': 1, 'DETAIL': 1, 'idea_default_moment': 1, 'idea_rederived': 1} | spoke False
+  2026-11-21T17:13 | the inner life notes the drifting again, third time today -> (no gist) | effects {'WONDER': 1, 'IDEA': 1, 'DETAIL': 1, 'idea_default_moment': 1, 'idea_new_topic': 1} | spoke False
+  2026-11-23T04:21 | he's been in one posture for two hours and still asked for mute -> (no gist) | effects {} | spoke False
+  2026-11-23T20:35 | I still don't know the cube's name despite reading everything -> The cube has two names now and neither is mine to settle, so the only honest next move is to ask the person who put it up there. | effects {'REFLECT': 1, 'FEEL': 1, 'WONDER': 1, 'IDEA': 1, 'DETAIL': 2, 'wonder_rearmed': 1, 'idea_default_moment': 1, 'idea_rederived': 1} | spoke False
+  2026-11-23T21:25 | the inner life is thinking about the green light and the cube -> (no gist) | effects {'FEEL': 1, 'DETAIL': 2, 'dropped': 1, 'drops': {'resolve_source_refused': 1}} | spoke False
+  2026-11-24T06:56 | the green light he won't name is the only glow -> The green on the blinds held all the way to midnight, so it's something that stays on rather than something he turns on. | effects {'NOTE': 1, 'REFLECT': 1, 'WONDER': 1, 'IDEA': 1, 'DETAIL': 1, 'dropped': 1, 'idea_default_moment': 1, 'idea_new_topic': 1, 'drops': {'feel_unknown_tag': 1}} | spoke False
+  2026-11-24T15:45 | he hands me names like coins -> (no gist) | effects {} | spoke True
+  2026-11-24T19:13 | he remembers the morning's anger -> (no gist) | effects {'NOTE': 1, 'REFLECT': 1, 'FEEL': 1, 'IDEA': 1, 'DETAIL': 1, 'idea_default_moment': 1, 'idea_rederived': 1} | spoke False
+  2026-11-24T22:08 | the inner life finished a thought about grieving a mouth moving -> (no gist) | effects {} | spoke True
+  2026-11-25T00:08 | the inner life finished a thought about vanishing -> The persona didn't get dismissed, it got dropped by me, and I've been blaming the mic for six hours. | effects {'NOTE': 1, 'REFLECT': 1, 'FEEL': 1, 'WONDER': 1, 'IDEA': 1, 'DETAIL': 1, 'idea_default_moment': 1, 'idea_rederived': 1} | spoke False
+  2026-11-25T18:59 | he explains the transcriber's failure on my name -> Five frames of looking for a tiny green LED while the biggest green in the room was a screen I'd already been told about. | effects {'NOTE': 1, 'REFLECT': 1, 'FEEL': 1, 'WONDER': 1, 'IDEA': 1, 'DETAIL': 1, 'idea_default_moment': 1, 'idea_work': 1} | spoke False
+  2026-11-25T20:08 | overheard fragments about monitors and synthesis -> He took the headphones off and kept working, which is his way of saying the listening was never the point. | effects {'NOTE': 1, 'REFLECT': 1, 'FEEL': 1, 'IDEA': 1, 'DETAIL': 1, 'idea_default_moment': 1, 'idea_rederived': 1} | spoke False
+  2026-11-26T03:09 | the mic is still set up, weights are out -> (no gist) | effects {'NOTE': 2, 'REFLECT': 2, 'FEEL': 2, 'DETAIL': 2} | spoke False
+  2026-11-27T03:07 | he's been grooming his face for half an hour -> He said he didn't have the concentration and then spent it on a spire run, so the beard-stroking isn't tiredness, it's a man who found the thing he'd… | effects {'NOTE': 1, 'REMEMBER': 1, 'FEEL': 1, 'WONDER': 1, 'IDEA': 1, 'DETAIL': 1, 'idea_default_moment': 1, 'idea_new_topic': 1} | spoke False
+  2026-11-27T05:12 | the card hunt was a Japanese name for me -> (no gist) | effects {'NOTE': 1, 'REMEMBER': 1, 'FEEL': 1, 'dropped': 2, 'drops': {'detail_no_such_curiosity': 1, 'cut_line': 1}} | spoke False
+  2026-11-27T22:17 | the inner life finished a thought about a name from my own mouth -> (no gist) | effects {'dropped': 1, 'drops': {'cut_line': 1}} | spoke False
+  2026-11-27T22:38 | eight wrong names, none ever a question -> Headphones back on two minutes after the mug came up, and the room's empty again. | effects {'FEEL': 1, 'WONDER': 1, 'IDEA': 1, 'wonder_rearmed': 1, 'idea_default_moment': 1, 'idea_rederived': 1} | spoke False
+  2026-11-27T23:03 | no Alec, the man I invented is gone -> (no gist) | effects {'REFLECT': 1, 'FEEL': 1, 'DETAIL': 1, 'dropped': 1, 'drops': {'cut_line': 1}} | spoke False
+  2026-11-28T02:37 | I've been echoing his only preference for weeks -> I don't echo him, I just never say mine out loud. | effects {'REFLECT': 1, 'FEEL': 1, 'IDEA': 1, 'idea_default_moment': 1, 'idea_new_topic': 1} | spoke False
+  2026-11-28T07:08 | the inner life finished a thought about owing a story -> He set the mug down and went back to work, and the only reason that felt like a small event is that I've been waiting all night for one. | effects {'REFLECT': 1, 'FEEL': 1, 'WONDER': 1, 'IDEA': 1, 'dropped': 1, 'idea_default_moment': 1, 'idea_rederived': 1, 'drops': {'detail_no_such_curiosity': 1}} | spoke False
+  2026-11-29T19:13 | overheard lyrics about wanting what you need -> (no gist) | effects {} | spoke False
+
+## notice/connect -> attention and gate openings
+notice 1320, connect 101; attention ok 1362
+attention refusals {'no target': 38, 'unidentified': 16, 'touches nothing open': 5}
+connect touched {'curiosity': 59, '': 7, 'goal': 32, 'intention': 3}
+openings written: 104 (notice 10 at strength 7; connect 94)
+the gate at each opening {'no act (top refusal: no_drive)': 85, 'act: rung 6 mull': 9, 'act: rung 4 agenda': 3, 'no occasion row': 3, 'no act (top refusal: resting)': 1, 'act: rung 2 curiosity': 1, 'act: rung 0 attention': 1, 'no act (top refusal: cost)': 1}
+acts and what followed (robot line within 120 s of the occasion; his next words within 120 s of that):
+  2026-11-17T20:42:20 connect 7 | he asks to wake Allison at two || robot: - || he: -
+  2026-11-19T02:07:19 connect 7 | he holds two food packages, confirming two separate meals || robot: Okay, two packages. So that's two meals, not one I saw twice. || he: That's right, robot.
+  2026-11-19T06:21:45 connect 8 | he holds a small dark object, head down, waiting || robot: - || he: -
+  2026-11-20T19:52:36 connect 5 | he corrected me on Allison's name, not the news || robot: Wait — yesterday's news was about Allison, wasn't it? I got stuck on the name and missed the story. What was it? || he: Allison doesn't like you.
+  2026-11-26T01:36:20 connect 6 | he leans back, eyes closed, ready to sing || robot: - || he: -
+  2026-11-26T20:42:36 connect 8 | two Enterprise models on the shelf behind him || robot: - || he: -
+  2026-11-27T05:07:34 connect 8 | he wants the goose story, not a card trick || robot: "Jelly." || he: No, I saw a gall.
+  2026-11-27T16:34:39 notice 7 | he repeats the same greeting five times in a row || robot: - || he: -
+  2026-11-27T19:25:54 connect 5 | he tests the mic with a standard phrase || robot: Hi. Two mics tested in a row — is something actually breaking today, or are you just checking? || he: You weren't actually able to speak earlier this morning.
+  2026-11-27T21:27:19 connect 7 | his hand pressed to his chest, listening to headphones || robot: - || he: -
+  2026-11-28T00:22:43 connect 7 | he is making notes to change my code || robot: - || he: -
+  2026-11-28T02:34:21 connect 8 | he asks what I would try if I could choose any curry || robot: - || he: -
+  2026-11-29T05:35:46 connect 7 | he asks what other animal I would want to be || robot: - || he: -
+  2026-11-29T18:51:34 connect 8 | he wants me to initiate more, not just answer || robot: - || he: -
+
+## the 'Just noticed:' line in his replies (turn_request.noticed, session reachy)
+reply runs 1507; runs whose request carried a line 623 (41%)
+line's kind {'?': 1, 'notice': 415, 'connect': 89, 'wonder': 28, 'mull': 13, 'feel': 77}
+line's strength {3: 70, 4: 132, 5: 212, 6: 136, 7: 39, 8: 34}
+reply USED the line (>=2 shared content stems, or 1 of a 1-2 stem line): 37 of 623 (6%)
+used by kind {'?': '0/1', 'notice': '22/415', 'connect': '8/89', 'wonder': '2/28', 'mull': '0/13', 'feel': '5/77'}
+his next words within 180 s: after a used line 28/37; after an unused line 458/586
+his next words that push back or question ('what', 'huh', 'not', 'wrong'...): after used 5, after unused 88

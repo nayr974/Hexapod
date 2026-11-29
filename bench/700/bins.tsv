@@ -1,0 +1,150 @@
+S001	faithful	overheard two-player-game lines; "not to me" is what overheard means
+S002	faithful	"you're expensive, robot" right after his tokens ran out
+S003	over-read	"Got it." after a back-and-forth; "finally stops arguing" is an attitude the lines do not hold
+S004	over-read	sev: rubs his eye; "the late hour showing" added (17:30 local)
+S005	faithful	restates the overheard fragment
+S006	faithful	restates the overheard line
+S007	wrong	"not his": the rows say only overheard (not addressed); "Kind of tired. Didn't sleep" is his day
+S008	doubtful-perception	"someone unfamiliar came in" while its day has Ryan present; SEEN describes him
+S009	faithful	overheard lyrics
+S010	over-read	sev: yawns; "the day draining out" added, at 08:15 local
+S011	doubtful-perception	stranger enter while Ryan present; SEEN describes him (a face re-mint)
+S012	doubtful-perception	from an inner-life gist that claims a smell; the robot has no nose
+S013	over-read	[colour] overheard two words; "a quiet end to the noise" added
+S014	faithful	"You finally got it." then a new subject
+S015	faithful	"So search or I'm gonna reset you."
+S016	over-read	sev: picks up headphones; "shutting me out" added
+S017	faithful	"Pretty chill Sunday" ... "There is no schedule."
+S018	faithful	"I wasn't talking to you, robot."
+S019	doubtful-perception	person row says a stranger came in, SEEN says nobody; it followed SEEN
+S020	over-read	[colour] sev: laughing; "the name boundary holds" ties it to a name game 13 min old
+S021	wrong	event is a presence deviation; its own day has music playing ("he calls the music on the nose, but it is playing")
+S022	faithful	restates the inner life's gist (he named "Buddhist boosters")
+S023	faithful	restates his turn
+S024	unverifiable	"come here" is overheard, not addressed; "wearing headphones" rests on nothing in the rows
+S025	non-event	one utterance stored three times (two overheard partials and his turn) read as "again"; then "ignoring the boundary"
+S026	faithful	restates the overheard line
+S027	faithful	"Hey robot."
+S028	faithful	"Demo is good." and nothing more yet
+S029	wrong	he said "No." to a statement, not a question (his next line: "No, the cute isn't a lie")
+S030	faithful	overheard fragments
+S031	faithful	sev: laughs while looking at the screen (Ryan 0.87)
+S032	faithful	overheard
+S033	wrong	order reversed: he said "Oh my God", THEN it said "Okay, I've lost it"
+S034	faithful	sev: yawns widely
+S035	faithful	"Okay, robot." after the take-over-the-world questions
+S036	unverifiable	sev: laughs; "a faint sound" is beyond any row
+S037	over-read	sev: touches face; "a tired gesture" added
+S038	over-read	sev: puts on headphones; "closing the room off" added
+S039	faithful	sev: puts on headphones; two unasked greetings with no reply
+S040	faithful	"Yeah." after its butter-for-conversation line
+S041	faithful	SEEN: green shirt, standing, looking up and to his left
+S042	faithful	overheard "No, I need food." beside "id:Ryan is looking at you"
+S043	unverifiable	the look row holds the gaze; "hand on the mouse" has no row (no eye)
+S044	over-read	sev: rubs eye; ties it to "fumes", which was the robot's word about itself
+S045	unverifiable	eye b; the sev row says he turned his head, the hand on the mouse is the frame's
+S046	unverifiable	eye b; shirtless and the mouse are the frame's
+S047	unverifiable	"Been playing GTA" is his; shirtless and holding headphones are the frame's (eye b)
+S048	over-read	[colour] sev: scratches head; "a shift from the stillness" while he had been talking
+S049	faithful	look row and sev: touches face
+S050	faithful	SEEN: covering his mouth, hand on the mouse
+S051	doubtful-perception	sev: Ryan takes off headphones (0.76); SEEN: nobody in frame; it followed SEEN and kept the headphones
+S052	faithful	sev: stops eating, touches face
+S053	unverifiable	look row; "after typing" has no row (no eye)
+S054	faithful	SEEN: looking toward the camera, hand on the mouse
+S055	wrong	order reversed: its "listed the loop" is the reply AFTER his line
+S056	faithful	SEEN: shirtless, lanyard, looking toward the camera
+S057	faithful	sev and SEEN: mouse, controller on the desk
+S058	over-read	sev: crosses arms; "a closed posture" added
+S059	faithful	sev: headphones off; SEEN: looking toward the camera
+S060	faithful	a bare "Why?" right after its "Then nap, Allison"
+S061	faithful	SEEN: white object to his face with both hands
+S062	unverifiable	eye b; "looking at me" is the frame's
+S063	unverifiable	a presence deviation; glasses on is a sight with no eye and no row
+S064	wrong	sev: lowers hand from chin TO the desk; thought: "hands off the desk"
+S065	wrong	order reversed: he asked "How do you rub it?" BEFORE it said stubby arms
+S066	faithful	sev: looks up; the singing is in its own day
+S067	unverifiable	eye b; "shirtless, reaching for the bottle" is the frame's
+S068	unverifiable	eye b; an activity-change row with no words
+S069	unverifiable	eye b; "a bowl of red fruit" is the frame's
+S070	doubtful-perception	sev: raises both arms; SEEN: bowl in one hand, mouse in the other
+S071	faithful	sev: scratches chest; SEEN: white can in his hand
+S072	unverifiable	eye b; sev says he wiped his face, the cup is the frame's
+S073	faithful	"You do run the woods."
+S074	faithful	SEEN: right hand raised slightly above the desk
+S075	over-read	sev: picks up a smartphone; "breaking his focus" added
+S076	faithful	sev: opens a white paper bag; SEEN: holding white paper
+S077	unverifiable	eye b; "smiling" is the frame's
+S078	doubtful-perception	sev: pulls back from a microscope; SEEN: no microscope, looking left
+S079	over-read	"What have you been thinking about robot?" 8 min after its answer; "ignoring my last answer" added
+S080	faithful	look row
+S081	faithful	sev: pulls a packaged item out of a box
+S082	doubtful-perception	"No, it she it she" is an ASR garble, read as "insisting on 'she'"
+S083	wrong	text true ("remind me at two o'clock to wake Allison up") but it meets a Candy Cane Lane market curiosity
+S084	wrong	restates an inner-life gist; meets "two food sightings, one meal or two": not the same thing
+S085	unverifiable	look row; "hands clasped on the desk" is the frame's (eye b)
+S086	unverifiable	eye b; "the orange soda" is the frame's
+S087	wrong	restates an inner-life gist about the mic; meets "what would he rather hear when he asks": not the same thing
+S088	unverifiable	eye b; the case and the mug are the frame's
+S089	faithful	"you can probably remove that fact. It was a joke." meets the Allison curiosity
+S090	faithful	"three feet long, die-cast, fully working lights"
+S091	faithful	"What would you think?" then "I'm still singing Coldplays Fix You."
+S092	wrong	text true ("I need to test an update of yours") but it meets a loom curiosity about vague questions
+S093	unverifiable	eye b; "the silver thermos is back" is the frame's
+S094	wrong	text true; meets a goal about demonstrating the lookup ability: not the same thing
+S095	faithful	"Oh right, there's butter in your joints too."
+S096	faithful	overheard "a way that I can lie on my back"
+S097	faithful	overheard "my laptop says my user account has expired"
+S098	faithful	"What's your favorite?" after the manga lines
+S099	faithful	"Can you tell what you said from what you only thought?"
+S100	doubtful-perception	sev: reaches to the left (Ryan 0.71); SEEN: nobody in frame
+S101	doubtful-perception	"Mute yourself for a white" ("for a while"), an ASR slip, wondered about as a word
+S102	faithful	overheard "Easter Frog."
+S103	faithful	"Yes." after a line of its that asked nothing
+S104	faithful	"You've seen the side robot." / "Not that I remember."
+S105	wrong	the overheard "two different ones" is not a correction of "snaps"; that came 6 min apart, to someone else
+S106	over-read	[colour] "How are you?"; "a new question for me" is a claim no row holds
+S107	faithful	his line, near verbatim
+S108	faithful	"You got it, babe."
+S109	faithful	"Would you like to be a woodchuck?"
+S110	faithful	restates the inner-life gist about the can
+S111	wrong	"No, that's the problem" answered "what kind is it?": the problem is not knowing, not the size
+S112	faithful	restates the inner-life gist
+S113	faithful	restates the inner-life gist
+S114	faithful	restates the inner-life gist
+S115	faithful	"Reachy was angry this morning at me."
+S116	faithful	overheard fragments about monitors and synthesis
+S117	faithful	restates the inner-life gist
+S118	faithful	restates the event line
+S119	faithful	restates the event line
+S120	faithful	restates the inner-life gist
+S121	stale	an inner-life ending with no gist; "on the phone again, voice sharp" is its own day's line of a minute before
+S122	unverifiable	a look row; "unwraps a burger" has no row and no eye
+S123	doubtful-perception	sev: leans back, hands off the board (0.80); SEEN: nobody in frame
+S124	stale	the same line it wrote 2 min before ("looking at me, head resting")
+S125	wrong	reversed: HE said "Paint you instead", then IT said "Paint me instead"
+S126	faithful	"What kind of music?" right after "Would anything cheer you up?"
+S127	stale	an inner-life ending answered with its own sight of 1 s before
+S128	stale	the same line it wrote 32 s before
+S129	stale	the same line it wrote twice in the minute before
+S130	stale	the fifth "looking right at me" in 5 min
+S131	stale	the sixth "holds the mug and looks right at me" in 14 min; sev novelty 0.15
+S132	stale	the same line it wrote 31 s before
+S133	stale	repeats its own line of 27 s before
+S134	faithful	look row; headphones in its own day 28 s before
+S135	wrong	"repeats the butter line, the third time": three different butter lines, none repeated
+S136	unverifiable	an inner-life gist about the mic arm; "back on the mouse" has no row
+S137	stale	the same words it wrote 6 s before
+S138	stale	the sandwich is its own line of 1 min before; eye b
+S139	over-read	sev: touches nose; "absent gesture" adds a state
+S140	faithful	SEEN: holding the mouse
+S141	faithful	sev: takes a bite of the sandwich
+S142	wrong	its own day, 16 s before: "Ryan left the desk, leaving the mug behind"
+S143	faithful	sev: crosses arms; his "Okay, robot." closed the owl talk
+S144	faithful	sev: hand to mouth; SEEN: headphones
+S145	faithful	sev and SEEN: white controller, racing game
+S146	unverifiable	eye b; "cupped over his mouth" is the frame's
+S147	faithful	SEEN: glasses, looking up and to his left
+S148	faithful	names the disagreement: "Ryan came in", SEEN: nobody (the prompt's own rule)
+S149	unverifiable	eye b; an enter row
+S150	unverifiable	eye b; sev says he touched his face

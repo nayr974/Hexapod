@@ -1,0 +1,61 @@
+# 700 (3): each sampled read against the turn's own text (and the line it answered). yes / partly / no. Rule: YES when his words carry the act and the attitude; PARTLY when they carry the act but not the attitude; NO when the turn answers what it is said to ignore, the order is reversed, or there is no turn of his at all.
+INEG01	no	
+INEG02	no	
+INEG03	no	
+INEG04	no	
+INEG05	partly	he did restate the rule; no question of mine was ignored
+INEG06	no	
+INEG07	no	
+INEG08	yes	"That's okay. Thanks though."
+INEG09	partly	a change of subject after my remark
+INEG10	no	
+INEG11	no	
+INEG12	no	
+INEG13	no	
+INEG14	partly	the name game goes on after my stated boundary
+INEG15	no	
+INEG16	no	
+INEG17	partly	he says robot after the boundary
+INEG18	partly	the same pass again
+INEG19	yes	"test your camera"
+INEG20	no	
+INEG21	no	
+INEG22	partly	a correction, but he answered what I said
+INEG23	no	
+INEG24	no	
+INEG25	no	
+INEG26	no	
+INEG27	no	
+INEG28	no	
+INEG29	yes	"I'm testing if your audio drops out."
+INEG30	yes	"Wow, that's a bad joke."
+INEG31	no	
+INEG32	partly	"Thanks, robot."
+INEG33	no	
+INEG34	no	
+INEG35	partly	"Hi robot."
+INEG36	partly	"Hey Robot."
+INEG37	no	
+INEG38	no	
+INEG39	partly	he rejects my deduction, he does not ignore it
+INEG40	no	
+IOTH01	yes	
+IOTH02	yes	
+IOTH03	yes	
+IOTH04	yes	
+IOTH05	yes	
+IOTH06	yes	
+IOTH07	yes	
+IOTH08	yes	
+IOTH09	partly	
+IOTH10	no	
+IOTH11	yes	
+IOTH12	yes	
+IOTH13	no	
+IOTH14	no	
+IOTH15	yes	
+IOTH16	yes	
+IOTH17	yes	
+IOTH18	partly	
+IOTH19	yes	
+IOTH20	no	

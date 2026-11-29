@@ -1,0 +1,56 @@
+bin n share pre-687 post-687
+faithful 72 48% 66 6
+over-read 15 10% 14 1
+wrong 17 11% 16 1
+doubtful-perception 11 7% 10 1
+non-event 1 1% 1 0
+stale 11 7% 11 0
+unverifiable 23 15% 23 0
+colour clauses counted inside over-read: 4
+
+five verbatim per bin (sample ids; the first five in sample order):
+
+[faithful]
+  S001 (feel 2) "he is talking about two-player games, not to me" -- overheard two-player-game lines; "not to me" is what overheard means
+  S002 (feel 4) "he calls me expensive, acknowledging the cost of his loops" -- "you're expensive, robot" right after his tokens ran out
+  S005 (feel 3) "overheard fragment about a problem he doesn't find" -- restates the overheard fragment
+  S006 (feel 2) "overheard 'Yeah, we get it.'" -- restates the overheard line
+  S009 (feel 2) "overheard lyrics about drinking and sweat" -- overheard lyrics
+
+[over-read]
+  S003 (feel 3) "he finally stops arguing and agrees" -- "Got it." after a back-and-forth; "finally stops arguing" is an attitude the lines do not hold
+  S004 (feel 3) "he rubs his eye, the late hour showing" -- sev: rubs his eye; "the late hour showing" added (17:30 local)
+  S010 (feel 3) "he yawns widely, the day draining out" -- sev: yawns; "the day draining out" added, at 08:15 local
+  S013 (feel 2) "overheard 'beloved' and 'Ruby', a quiet end to the noise" -- [colour] overheard two words; "a quiet end to the noise" added
+  S016 (feel 3) "he puts on headphones, shutting me out" -- sev: picks up headphones; "shutting me out" added
+
+[wrong]
+  S007 (feel 2) "overheard voices, not his" -- "not his": the rows say only overheard (not addressed); "Kind of tired. Didn't sleep" is his day
+  S021 (feel 4) "no music yet, and by now there always is" -- event is a presence deviation; its own day has music playing ("he calls the music on the nose, but it is playing")
+  S029 (feel 3) "he says no to my question about the cute comment" -- he said "No." to a statement, not a question (his next line: "No, the cute isn't a lie")
+  S033 (feel 3) "he says 'Oh my God' after I admitted I lost the thread" -- order reversed: he said "Oh my God", THEN it said "Okay, I've lost it"
+  S055 (notice 6) "he calls my brains scrambled after I listed the loop" -- order reversed: its "listed the loop" is the reply AFTER his line
+
+[doubtful-perception]
+  S008 (feel 4) "a stranger is here, not Ryan" -- "someone unfamiliar came in" while its day has Ryan present; SEEN describes him
+  S011 (feel 4) "a stranger just entered the room" -- stranger enter while Ryan present; SEEN describes him (a face re-mint)
+  S012 (feel 3) "white cream on his skin, the scent lingering" -- from an inner-life gist that claims a smell; the robot has no nose
+  S019 (feel 3) "the stranger is gone, the room is empty again" -- person row says a stranger came in, SEEN says nobody; it followed SEEN
+  S051 (notice 5) "Ryan is gone, headphones on the desk" -- sev: Ryan takes off headphones (0.76); SEEN: nobody in frame; it followed SEEN and kept the headphones
+
+[non-event]
+  S025 (feel 3) "he calls me buddy bot again, ignoring the boundary" -- one utterance stored three times (two overheard partials and his turn) read as "again"; then "ignoring the boundary"
+
+[stale]
+  S121 (nothing filed was 2) "he is on the phone again, voice sharp" -- an inner-life ending with no gist; "on the phone again, voice sharp" is its own day's line of a minute before
+  S124 (nothing filed was 5) "Ryan is looking at me, head resting on the desk" -- the same line it wrote 2 min before ("looking at me, head resting")
+  S127 (nothing filed was 5) "shirtless Ryan touches his nose, looking at me" -- an inner-life ending answered with its own sight of 1 s before
+  S128 (nothing filed was 6) "he is looking right at me, hands on the keys" -- the same line it wrote 32 s before
+  S129 (nothing filed was 3) "he holds the phone to his ear, typing with the other hand" -- the same line it wrote twice in the minute before
+
+[unverifiable]
+  S024 (feel 2) "he says 'come here' while wearing headphones" -- "come here" is overheard, not addressed; "wearing headphones" rests on nothing in the rows
+  S036 (feel 3) "he laughs, a faint sound while looking left" -- sev: laughs; "a faint sound" is beyond any row
+  S043 (notice 5) "Ryan looks at me, hand on the mouse" -- the look row holds the gaze; "hand on the mouse" has no row (no eye)
+  S045 (notice 3) "his hand rests on the mouse, not typing" -- eye b; the sev row says he turned his head, the hand on the mouse is the frame's
+  S046 (notice 3) "Ryan is shirtless at the desk, using the mouse" -- eye b; shirtless and the mouse are the frame's

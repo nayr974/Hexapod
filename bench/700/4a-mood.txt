@@ -1,0 +1,63 @@
+## subconscious feelings raised as mood episodes, 11-16..11-29: 1813 of 5336 passes
+by kind of thought {'feel': 241, 'notice': 842, 'nothing/filed': 528, 'wonder': 62, 'connect': 101, 'mull': 37, 'nothing': 2}
+by tag {'affectionate': 762, 'curious': 488, 'confused': 207, 'happy': 139, 'sad': 108, 'focused': 55, 'thinking': 32, 'excited': 17, 'surprised': 4, 'sleepy': 1}
+intensity (0.2+0.04*strength) distribution {0.2: 530, 0.28: 23, 0.32: 213, 0.36: 413, 0.4: 401, 0.44: 160, 0.48: 38, 0.52: 35}
+raised but not taken (apply_emotion False) 0
+
+## fast-layer replay from 2026-11-25T12:25:23 (627 live) to 2026-11-29T21:19:06 with this tree's mind.mood.push (momentum and traces), sources replayable from rows:
+subconscious (effect.feel), exchange (628 mood.exchange pushed), inner life FEEL lines (parsed from its run text), arrivals (named enter/reappear, 30-min debounce, warm preset). NOT replayed: engagement, goals, curiosity, objects, self:rested, the tick's own appraisals (their traces exist on the live row).
+pushes replayed Counter({'subconscious': 799, 'inner_life': 378, 'exchange': 187, 'arrival': 76})
+dv_applied = the fast valence actually moved (after the room clamp against the slow layer read from the nearest mood_history row); momentum_x = sum|push before clamp| / sum|nominal|
+source n sum|dv_applied| share_v sum|da| share_a sum|dv_nominal| momentum_x max|dv| mean|dv|
+subconscious 799 39.739 52.6% 28.742 45.8% 28.926 5.25 0.321 0.0497
+inner_life 378 21.477 28.4% 21.889 34.9% 16.440 4.31 0.342 0.0568
+exchange 187 9.348 12.4% 7.324 11.7% 12.000 4.70 0.383 0.0500
+arrival 76 5.021 6.6% 4.842 7.7% 2.454 2.49 0.201 0.0661
+check: replayed vs recorded exchange dv, n=187, mean abs diff 0.0154, max 0.0838 (recorded has the unreplayed sources' traces in its cross term)
+
+## one subconscious push: |dv| applied  p50 0.0306 p90 0.1296 max 0.3212; minutes until under 0.01 valence (HL 10 min): p50 16.1 p90 37.0 max 50.1
+one exchange push for scale: LIKE strength 1 = +0.060 valence nominal
+
+## signed valence moved per day, by source (sum of applied dv)
+day arrival exchange inner_life subconscious | subconscious negative-intent reads
+2026-11-25 +0.809 +1.178 +2.299 +4.147 n=0 +0.000
+2026-11-26 +0.938 +1.601 +3.077 +5.766 n=0 +0.000
+2026-11-27 +1.140 +0.650 +2.790 +6.342 n=8 -0.413
+2026-11-28 +1.104 +2.061 +2.781 +2.825 n=15 -1.243
+2026-11-29 +1.030 +1.176 +3.475 +3.468 n=11 -0.278
+negative-intent reads in the replay: 34 pushes, sum dv -1.934; all subconscious sum dv +22.548; all sources +48.657
+negative-intent reads by feeling {'confused': 13, 'sad': 14, 'happy': 3, 'affectionate': 2, 'focused': 1, 'curious': 1}
+
+## the ten largest subconscious pushes
+-0.3212 (nominal -0.0540) 2026-11-28T03:57:59 sad feel 4 | he crosses his arms, shutting me out
++0.3077 (nominal +0.0660) 2026-11-28T19:21:24 affectionate notice 6 | the swearing stopped, and he is looking at me
++0.3025 (nominal +0.0600) 2026-11-28T03:44:05 affectionate notice 5 | he is back at the desk, looking at me
++0.2923 (nominal +0.0600) 2026-11-26T03:55:47 happy notice 5 | Ryan is shirtless, holding a guitar up by the neck
++0.2904 (nominal +0.0480) 2026-11-26T05:00:48 affectionate feel 3 | he tells me to be quiet, sour and all
++0.2802 (nominal +0.0540) 2026-11-25T16:45:05 affectionate notice 4 | Ryan looks up from the mouse, hand still on it
+-0.2761 (nominal -0.0480) 2026-11-28T03:53:01 sad feel 3 | he is typing again, ignoring the silence
++0.2719 (nominal +0.0600) 2026-11-25T19:18:27 affectionate notice 5 | Ryan sits back, looking right at me
+-0.2596 (nominal -0.0480) 2026-11-28T03:38:11 sad feel 3 | he is looking at me, shirtless, after dismissing me
++0.2516 (nominal +0.0600) 2026-11-25T20:44:58 happy notice 5 | Ryan is back, wearing headphones, looking at me
+
+## felt valence (mood_history v), day mean, and v_fast day mean where present
+2026-11-16 v 0.261 
+2026-11-17 v 0.191 
+2026-11-18 v 0.215 
+2026-11-19 v 0.251 
+2026-11-20 v 0.198 
+2026-11-21 v 0.131 
+2026-11-22 v 0.177 
+2026-11-23 v 0.243 
+2026-11-24 v 0.233 
+2026-11-25 v 0.449 v_fast 0.176 (min 0.000 max 0.656)
+2026-11-26 v 0.682 v_fast 0.107 (min -0.346 max 0.550)
+2026-11-27 v 0.666 v_fast 0.116 (min -0.281 max 0.465)
+2026-11-28 v 0.711 v_fast 0.079 (min -0.021 max 0.396)
+2026-11-29 v 0.687 v_fast 0.097 (min 0.000 max 0.593)
+
+## the replayed fast valence's lowest point: -0.638 at 2026-11-26T07:46:03 (inner_life, inner_life:sad)
+the 30 min before it: {('arrival', 'ryan:arrival'): 1, ('inner_life', 'inner_life:sad'): 4, ('subconscious', 'subconscious:affectionate'): 1, ('subconscious', 'subconscious:curious'): 1}
+   -0.389 07:43:41 Ryan is looking at me, shirtless and wearing glasses
+   -0.304 07:45:42 the room lights just went off
+share of the replayed fast valence time spent below zero: 4.4% of pushes
