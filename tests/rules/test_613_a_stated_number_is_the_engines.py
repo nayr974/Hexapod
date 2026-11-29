@@ -187,7 +187,9 @@ FIGURES: tuple[Figure, ...] = (
       for label, rx, const, where in (
           ("known lines", r"known: at most \{(?P<expr>[^}]+)\} short lines", "KNOWN_MAX",
            "page_cards._read keeps known lines while fewer than KNOWN_MAX"),
-          ("missing lines", r"missing: at most \{(?P<expr>[^}]+)\} plain lines", "MISSING_MAX",
+          #: BRIEF 697 A (3): each gap is now asked as one question to him.
+          ("missing lines", r"missing: at most \{(?P<expr>[^}]+)\} things not known yet",
+           "MISSING_MAX",
            "page_cards._read clips missing to MISSING_MAX"),
           ("not_about rulings", r"not_about: [^{]*at most \{(?P<expr>[^}]+)\}", "NOT_ABOUT_MAX",
            "page_cards: the first NOT_ABOUT_MAX rulings are read"),
@@ -231,6 +233,11 @@ FIGURES: tuple[Figure, ...] = (
            lambda: _m("mind.goals").new_max({}),
            "goals: allowed = new_max(sources) caps the new goals read",
            env=lambda: {"sources": {}}),
+    #: BRIEF 697 A (5): a finding's short name, from its reading pass.
+    Figure("a finding's name, words", "mind/src/mind/goals.py",
+           r"FOUND <at most \{(?P<expr>[^}]+)\} words",
+           lambda: _m("mind.goals").FINDING_NAME_WORDS,
+           "goals.finding_name: a name past FINDING_NAME_WORDS words is refused"),
     Figure("goals about itself", "mind/src/mind/goals.py",
            r"At most \{(?P<expr>[^}]+)\} active goal",
            lambda: _m("mind.goals").META_CAP,

@@ -51,6 +51,8 @@ from .common import (
     DEFAULT_TZ,
     StoreLike,
     append_ledger,
+    as_float,
+    cas_row,
     epoch,
     read_state,
     truncate,
@@ -94,6 +96,16 @@ REDERIVED_FIELD = "rederived"
 JOINED_FIELD = "joined"
 MERGED_INTO_FIELD = "merged_into"
 MERGED_FIELD = "merged"
+#: **BRIEF 697 A (1): AN IDEA'S ROUTING TEXT IS ITS ITEM'S MOMENT AND WHY.**
+#: The inner life's `IDEA <subject> | <moment>` once minted its topic's
+#: question from the WHOLE line (664: 28 of 31 IDEA names carried the
+#: ` | <moment>` and "next time ..." text). The question is the subject now
+#: (`inner_life.idea_parts`); the moment it named and the rest of the line
+#: are stamped on the record it MADE (`stamp_idea`) and the topic's item
+#: carries them (`agenda_items`). A record without them is as before.
+IDEA_MOMENT_FIELD = "idea_moment"
+IDEA_WHY_FIELD = "idea_why"
+IDEA_WHY_CHARS = 300
 #: The work ring's bound: the row is read back into prompts.
 WORK_KEPT = 12
 WORK_TEXT_CHARS = 300
@@ -500,18 +512,59 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
     for key, row in rows:
         if not raisable(row):
             continue
+        moment, why = idea_routing(row)
         items.append(agenda.Item(
             subject=key, origin=ORIGIN,
             target=row.get("person") if isinstance(row.get("person"), str) else None,
-            best_moment=agenda.MOMENT_ATTENTIVE,
+            best_moment=moment,
             value_asked=value_for(row),
-            why=ORIGIN, store_key=key,
+            why=why, store_key=key,
             topic_key=cooling.topic_key(_question(row)),
             #: BRIEF 368: the topic IS the family its cooling is keyed on.
             family=key,
         ))
     render(store, now, rows=rows)
     return items
+
+
+def idea_routing(row: Mapping[str, Any]) -> tuple[str, str]:
+    """BRIEF 697 A (1): a topic item's moment and why: the IDEA's own when it
+    named them (`IDEA_MOMENT_FIELD`, `IDEA_WHY_FIELD`), else loom's moment
+    and the origin, as before. Pure."""
+    moment = str(row.get(IDEA_MOMENT_FIELD) or "")
+    if moment not in agenda.RAISE_MOMENTS:
+        moment = agenda.MOMENT_ATTENTIVE
+    why = " ".join(str(row.get(IDEA_WHY_FIELD) or "").split())
+    return moment, truncate(why, IDEA_WHY_CHARS) if why else ORIGIN
+
+
+def stamp_idea(store: StoreLike, key: str, *, moment: str, why: str) -> bool:
+    """BRIEF 697 A (1): the IDEA's moment and the rest of its line, on the
+    record that IDEA MADE (noted once: `times` past one is a record another
+    note made, and it is never written over). Nothing to stamp, nothing
+    written. A compare-and-set; never raises."""
+    moment = moment if moment in agenda.RAISE_MOMENTS else ""
+    why = truncate(" ".join(str(why or "").split()), IDEA_WHY_CHARS)
+    if not key.startswith("curiosity.") or not (moment or why):
+        return False
+
+    def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
+        if row is None or as_float(row.get("times"), 1.0) > 1 or \
+                row.get(IDEA_MOMENT_FIELD) or row.get(IDEA_WHY_FIELD):
+            return None
+        out = dict(row)
+        if moment:
+            out[IDEA_MOMENT_FIELD] = moment
+        if why:
+            out[IDEA_WHY_FIELD] = why
+        return out
+
+    try:
+        return cas_row(store, key, change, writer=WRITER) is not None
+    except Exception:  # noqa: BLE001 - a stamp never costs the mint
+        log.warning("topics: the idea's routing on %s was not stamped", key,
+                    exc_info=True)
+        return False
 
 
 def render(store: StoreLike, now: float, *,

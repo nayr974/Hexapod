@@ -603,7 +603,10 @@ def test_THE_IDEA_BUDGET_IS_GONE_AND_EVERY_IDEA_LANDS(store):
     """
     from mind.agenda import load
 
-    lines = "\n".join(f"IDEA subject {n} | pause_after_speech" for n in range(5))
+    #: BRIEF 697 A (1): the name is the subject alone, so the five share their
+    #: content before the bar (they shared only "pause_after_speech" before).
+    lines = "\n".join(f"IDEA the dripping kitchen tap again {n} | pause_after_speech"
+                      for n in range(5))
     _r, effects, _p, _t = il.deliver.parse_output(lines, effect_re=il.deliver.INNER_LIFE_RE)
     counts = il.apply_effects(store, effects, now=NOW)
     assert counts["IDEA"] == 5 and counts["dropped"] == 0

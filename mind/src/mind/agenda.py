@@ -1546,16 +1546,55 @@ DUE_FAMILY_PREFIX = "family "
 #: `topic` item whose topic is not worked now.
 DUE_COOLED = "cooled"
 DUE_UNWORKED = "unworked topic"
+#: **BRIEF 697 A (5): ONE ENTRY PER RECORD AT THE DECIDER.** A curiosity
+#: record worked into a topic and still open on the asked route was offered
+#: as two items at once, a `topic` item and a `curiosity` one, both naming it
+#: by `store_key` (664: 19 records). Both stay on the list as they were made;
+#: `due` shows the decider the one that wants it most (`record_rank`) and
+#: refuses the other with this reason, while that one is due itself.
+DUE_SAME_RECORD = "same record"
+#: `mind.pursuit.ORIGIN`, spelled here because `pursuit` imports this module.
+ASKED_ORIGIN = "curiosity"
+RECORD_ORIGINS: tuple[str, ...] = ("topic", ASKED_ORIGIN)
+
+
+def record_rank(state: Mapping[str, Any], row: Mapping[str, Any], *,
+                now: float) -> tuple[float, int, float, str]:
+    """BRIEF 697 A (5): which of one record's items the decider is shown: the
+    higher want (`by_want`'s value times cooling), then the asked route, then
+    the older, then the id, so exactly one wins. Pure."""
+    item = from_row(row)
+    want = float(item.value) * cooling_factor(state, row, now=now) if item else 0.0
+    return (round(want, 9), 1 if str(row.get("origin") or "") == ASKED_ORIGIN else 0,
+            -as_float(row.get("created_ts")), str(row.get("id") or ""))
+
+
+def same_record(state: Mapping[str, Any], row: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """BRIEF 697 A (5): the OTHER items on the list naming this row's record
+    (`store_key`), of the two origins that offer one record twice. Pure."""
+    if str(row.get("origin") or "") not in RECORD_ORIGINS:
+        return []
+    key = str(row.get("store_key") or "")
+    if not key:
+        return []
+    ident = str(row.get("id") or "")
+    return [dict(o) for o in (state.get("items") or ())
+            if isinstance(o, Mapping) and o is not row
+            and str(o.get("origin") or "") in RECORD_ORIGINS
+            and str(o.get("store_key") or "") == key
+            and str(o.get("id") or "") != ident]
 
 
 def due_refusal(state: Mapping[str, Any], row: Mapping[str, Any], *, now: float,
                 moment: str | None, present: Sequence[str] = (),
-                tz: str = DEFAULT_TZ) -> str:
+                tz: str = DEFAULT_TZ, one_per_record: bool = True) -> str:
     """Why `due` leaves this row out at this opening, or "" when it is due.
 
     BRIEF 375: `due`'s own test, row by row, so a reader that needs the REASON
     (`raisable_now`, `/health.mind.say.passed_over`) reads the one test and
-    not a copy of it.
+    not a copy of it. BRIEF 697 A (5): last, an item another item on its
+    record outranks, that one due itself, is `DUE_SAME_RECORD`
+    (`one_per_record` False is the test without it, for the rival).
     """
     #: BRIEF 373: A RAW ITEM IS NEVER DUE, superseded or not, whatever its
     #: age -- only a worked `topic` item brings a curiosity up.
@@ -1596,6 +1635,15 @@ def due_refusal(state: Mapping[str, Any], row: Mapping[str, Any], *, now: float,
         held = family_blocked(state, row, now=now, tz=tz)
         if held:
             return DUE_FAMILY_PREFIX + held
+    if one_per_record:
+        rivals = same_record(state, row)
+        if rivals:
+            mine = record_rank(state, row, now=now)
+            for other in rivals:
+                if record_rank(state, other, now=now) > mine and not due_refusal(
+                        state, other, now=now, moment=moment, present=present, tz=tz,
+                        one_per_record=False):
+                    return DUE_SAME_RECORD
     return ""
 
 

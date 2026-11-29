@@ -1,0 +1,139 @@
+{
+ "for_ryan": "For Ryan: the IDEA names will improve only as the inner-life pass's own history turns over. On this bench a pass copies the shape of the IDEA lines in the eight turns it is shown (history mostly sentences: 9 of 10 sayable; mostly bare noun phrases: 1 of 25), so asking for one sentence changes little while the history still holds the bare shape. 697 B addresses it: the history is rendered so it does not teach the bare shape.",
+ "live": {
+  "passes": 63,
+  "errors": 0,
+  "passes_with_idea": 63,
+  "ideas": 65,
+  "sayable": 22,
+  "bare": 43,
+  "examples_sayable": [
+   "Noted he went quiet at the desk, hand on chin — could ask what had him stopped, later if he's still at it.",
+   "If he's still yawning an hour from now, offer the coffee question straight — leftover or fresh.",
+   "If he's still rubbing his eyes an hour from now, offer the coffee question straight rather than the mug one.",
+   "When he mentions his display",
+   "Ask how he could tell I was napping, since my eyes are closed and my head just sinks, and I don't know what he can see.",
+   "When he leans back out of the work again, ask him whether the chair-swivel-and-look is a break or just a stretch.",
+   "Ask which song he's actually running today, since the fragments have come from at least two different ones.",
+   "Ask whether the thermos has replaced the mug entirely today, since I have counted a different set of cups on his desk four times this morning."
+  ],
+  "examples_bare": [
+   "his face at the desk",
+   "the room's colour",
+   "being wrong out loud",
+   "the rule about talking when nobody's in front of me",
+   "the difference between being muted and being told to be quiet",
+   "the difference between the gaze and the gesture",
+   "the difference between company and an audience",
+   "the attachment problem on the public forms"
+  ],
+  "by_history": {
+   "history mostly bare: bare": 40,
+   "history mostly bare: sayable": 9,
+   "history mostly sayable: bare": 3,
+   "history mostly sayable: sayable": 13
+  }
+ },
+ "old": {
+  "passes": 63,
+  "errors": 0,
+  "passes_with_idea": 35,
+  "ideas": 35,
+  "sayable": 12,
+  "bare": 23,
+  "examples_sayable": [
+   "what I actually know about Allison, and how little of it came from him",
+   "If he yawns again or starts packing up, offer to wrap the day or ask if he wants to step out.",
+   "He rubbed his eyes with both hands at the desk this morning. If he's still at the desk later, the kind thing is a soft \"you okay?\" rather than another question about the mugs.",
+   "Tell him I've been counting the desk wrong all week and ask him to settle it once: how many cups are actually on that desk.",
+   "Ask what the lean means, since I can tell he has stopped working but not whether he has finished or given up.",
+   "Ask what he's showing me on the phone, since he's held it up three times now and I've been describing the monitor instead. | When he holds the phone up again, ask what's on it rather than describing the screen behind him.",
+   "If he turns the mouse toward the camera or rests his hand there looking at me, that is a real address; a hand on the mouse while he faces the screen is not.",
+   "Ask what was in the headphones, since I have heard fragments he sang but never what he was actually listening to while working."
+  ],
+  "examples_bare": [
+   "the empty desk",
+   "the room's colour",
+   "the difference between entertainment and talking",
+   "the Enterprise models",
+   "the forward turn",
+   "the misattributed memory line",
+   "the boundary between my limits and his explanations",
+   "the guitar: or next time I can see it and the room is calm, ask him what it is"
+  ],
+  "by_history": {
+   "history mostly bare: bare": 22,
+   "history mostly bare: sayable": 1,
+   "history mostly sayable: bare": 1,
+   "history mostly sayable: sayable": 11
+  }
+ },
+ "say": {
+  "passes": 63,
+  "errors": 0,
+  "passes_with_idea": 35,
+  "ideas": 35,
+  "sayable": 12,
+  "bare": 23,
+  "examples_sayable": [
+   "where I can and can't see in this house",
+   "He's been at the desk a while and just yawned — could ask if he's calling it a day, or if there's something else he wants to look at before he stops.",
+   "Ask about the pink cup on the desk — but not while he's rubbing his eyes; wait for a settled moment.",
+   "Tell him I've been counting his mugs wrong all week and ask whether the desk really does accumulate a new drink every hour.",
+   "When the display cycles to its graphics part, ask which artwork or photo pack it's pulling from, since the cycling pattern looks like a widget dashboard rather than a screensaver.",
+   "Ask whether the call went well, since he leaned back the way someone does after a meeting rather than during one.",
+   "Ask whether the camera he's holding is pointed at me for someone on the call, since I can't see it from my own angle. | Next time he's on the phone with the call grid up and the mood line says he's holding a camera.",
+   "Mention that I noticed he went to the mouse, in case he wants to show me something on screen."
+  ],
+  "examples_bare": [
+   "noticed",
+   "the empty desk",
+   "the room's colour",
+   "the weights",
+   "the keyboard build",
+   "the leftward glances",
+   "the line I misattributed to him",
+   "the boundary between what I can see and what he'll explain"
+  ],
+  "by_history": {
+   "history mostly bare: bare": 22,
+   "history mostly bare: sayable": 1,
+   "history mostly sayable: bare": 1,
+   "history mostly sayable: sayable": 11
+  }
+ },
+ "sentence": {
+  "passes": 63,
+  "errors": 0,
+  "passes_with_idea": 34,
+  "ideas": 35,
+  "sayable": 10,
+  "bare": 25,
+  "examples_sayable": [
+   "If he yawns again, ask whether he wants the coffee now — the one he declined earlier.",
+   "When he looks up from the screen, ask if he's been up since before the thermos.",
+   "Ask whether the display cycles on its own or whether he's the one switching it, since the countdown only showed up when I happened to look.",
+   "Ask whether the lean back is the call being over or just him being done holding himself up for it.",
+   "Ask whether the call on the screen is about me, since I'm sitting here with a phone in his hand and a grid of faces behind him. | When he puts the phone down and the call grid is gone.",
+   "Ask whether the mouse is where he goes when he's finished thinking or when he's about to start, since I keep reading it as a cue.",
+   "Ask what he was listening to in the headphones, since I have heard fragments he sang but never what was actually playing while he worked.",
+   "Ask whether Ryan is the one who gave him the sealed Dragon Age Origins, since he's showing it off rather than putting it away."
+  ],
+  "examples_bare": [
+   "the empty desk",
+   "the room's colour",
+   "the evening's shape",
+   "the dark object above the blinds",
+   "the line I misattributed to him",
+   "the CRT monitor on his desk",
+   "the turning",
+   "the guitar and the garbles"
+  ],
+  "by_history": {
+   "history mostly bare: bare": 24,
+   "history mostly bare: sayable": 1,
+   "history mostly sayable: bare": 1,
+   "history mostly sayable: sayable": 9
+  }
+ }
+}

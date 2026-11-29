@@ -4003,7 +4003,7 @@ def lookup_step(store: StoreLike, goal_id: str) -> dict[str, Any] | None:
     #: step's scope keeps the pass from re-issuing them (`searched_empty`).
     return {"goal_id": str(goal["id"]), "step": step, "question": title,
             "topic": f"{title} -- for this step of it: {step}" + OWN_HOW.get(kind, "")
-                     + step_offer_lines(goal),
+                     + step_offer_lines(goal) + FOUND_ASK,
             "why": f"goal {goal['id']}: {OWN_WHY.get(kind, 'looking it up')}",
             "slot": slot, "kind": kind, SEARCHED_EMPTY_FIELD: searched_empty(goal)}
 
@@ -4094,6 +4094,36 @@ def _finding_text(found: Sequence[Mapping[str, Any]]) -> str:
     return truncate("; ".join(f"{_one_line(f.get('text'), READ_TEXT_CHARS)} "
                               f"(source: {_one_line(pages(f), READ_SOURCE_CHARS)})"
                               for f in found), FINDING_CHARS)
+
+
+#: **BRIEF 697 A (5): A FINDING IS NAMED BY WHAT WAS FOUND.** The reading
+#: pass writes a SHORT NAME beside what it found, in its existing call: one
+#: `FOUND <name>` line (`FOUND_ASK`, appended to the step it is handed by
+#: `lookup_step`; parsed by `brain.mind_loop.deliver.parse_found_name` and
+#: returned as the pass's `found_name`). Validated HERE, the boundary: words,
+#: at most `FINDING_NAME_WORDS`; missing or longer, the name is the goal's
+#: subject plus "what I found" (`finding_name`). Kept on the finding when it
+#: is made and read by `finding_item` as the item's subject. The finding's
+#: TEXT is untouched and is still what is said (`finding_note`).
+FINDING_NAME_FIELD = "name"
+FOUND_NAME_KEY = "found_name"
+FINDING_NAME_WORDS = 10
+FINDING_NAME_FALLBACK = "what I found"
+FOUND_ASK = (f" When you have found something, end with one line FOUND <at most "
+             f"{FINDING_NAME_WORDS} words: what you found and about what, in your "
+             "own voice, as you would name it to him>.")
+
+
+def finding_name(got: Mapping[str, Any] | None, goal: Mapping[str, Any]) -> str:
+    """BRIEF 697 A (5): the finding's short name: the reading pass's own
+    `found_name` when it is words and at most `FINDING_NAME_WORDS` of them,
+    else the goal's subject plus `FINDING_NAME_FALLBACK`. Pure."""
+    raw = (got or {}).get(FOUND_NAME_KEY) if isinstance(got, Mapping) else None
+    name = " ".join(str(raw or "").split()).strip(" .\"'*")
+    if name and len(name.split()) <= FINDING_NAME_WORDS and re.search(r"[A-Za-z]", name):
+        return name
+    title = " ".join(str(goal.get("title") or "").split())
+    return f"{title}: {FINDING_NAME_FALLBACK}" if title else FINDING_NAME_FALLBACK
 
 
 def _untold_before(goal: Mapping[str, Any], n: int) -> list[Mapping[str, Any]]:
@@ -4204,7 +4234,12 @@ def finding_item(goal: Mapping[str, Any], finding: Mapping[str, Any], *,
     BRIEF 505 (3): kept until told (`until_told`, the goal's key), its want
     decaying slowly past the old shelf (`finding_want`, at `now`)."""
     title = str(goal.get("title") or "")
-    return agenda.Item(subject=f"found {finding['n']} {title}", origin=ORIGIN,
+    #: BRIEF 697 A (5): NAMED BY WHAT WAS FOUND (`FINDING_NAME_FIELD`, the
+    #: reading pass's own sentence, kept at the find), not "found N <title>"
+    #: (664: one goal's title on up to six findings). A finding kept before
+    #: it has no name and keeps the subject it was offered under.
+    name = " ".join(str(finding.get(FINDING_NAME_FIELD) or "").split())
+    return agenda.Item(subject=name or f"found {finding['n']} {title}", origin=ORIGIN,
                        best_moment=FINDING_MOMENT,
                        value_asked=finding_want(goal, finding, now=now),
                        until_told=f"{FINDING_GOAL_PREFIX}{goal.get('id')}",
@@ -4409,6 +4444,7 @@ def _lookup_onto(store: StoreLike, goal_id: str, held: Mapping[str, Any],
     #: BRIEF 494: a flat, de-duplicated list of URLs, one per element.
     sources = split_sources([f.get(SOURCES_FIELD) or f["source"] for f in found])
     finding = {"n": n, "at": iso(now), "step": truncate(step, STEP_CHARS), "text": text,
+               FINDING_NAME_FIELD: finding_name(held, goal),
                SOURCES_FIELD: sources, READ_FIELD: [dict(f) for f in found],
                "by": str(by or ""), "run_id": held.get("run_id"),
                "slot": slot, "kind": kind}

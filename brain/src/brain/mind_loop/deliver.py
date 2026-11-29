@@ -491,6 +491,26 @@ def parse_thought(full: str) -> str:
     return found[:THOUGHT_MAX_CHARS]
 
 
+#: **BRIEF 697 A (5): a reading pass's short name for what it found.**
+#: `FOUND <at most ten words>`, asked by a goal's step
+#: (`mind.goals.FOUND_ASK`). Like THOUGHT it is not an effect kind (it
+#: applies nothing), and it is read with its own permissive matcher; the
+#: LAST one wins. Validated where it is kept (`mind.goals.finding_name`).
+FOUND_RE = re.compile(r"^FOUND\b[ \t]*:?[ \t]*(.*)$")
+
+
+def parse_found_name(full: str) -> str:
+    """The pass's last FOUND line's words, or "" when it wrote none."""
+    found = ""
+    for line in (full or "").strip().splitlines():
+        match = FOUND_RE.match(line.strip())
+        if match:
+            text = match.group(1).strip().strip("*").strip().strip('"').strip()
+            if text:
+                found = text
+    return found
+
+
 def malformed_effects(full: str, *, effect_re: re.Pattern[str] | None = None) -> int:
     """How many lines NAMED an effect kind and did not parse. TASK 186.
 

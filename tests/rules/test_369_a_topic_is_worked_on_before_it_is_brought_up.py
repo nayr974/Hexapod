@@ -334,8 +334,11 @@ def test_THE_ATLAS_SOUND_IDEAS_JOIN_ONE_TOPIC_on_the_live_wordings(store):
     assert items_of(store) == []
     rows = {k: row_of(store, k) for k in curiosity_keys(store)}
     assert all(topics.work_count(r) == 0 for r in rows.values())
+    #: BRIEF 697 A (1): line 16 ("ryan | When he next looks up ...") now names
+    #: its topic "ryan", its routing text no longer in the name, so the ties
+    #: after it join other rows: 8/3/3/1/0 where they were 8/3/2/1/1.
     assert sorted(int(r.get(topics.JOINED_FIELD) or 0) for r in rows.values()) == [
-        1, 1, 2, 3, 8], rows
+        0, 1, 3, 3, 8], rows
     assert sum(int(r.get(topics.JOINED_FIELD) or 0) for r in rows.values()) == 15
     #: NO item where there were twenty: re-derivations are not work.
     agenda.collect(store, now=NOW + 21 * 3600.0, writers=loop_writers(), tz=TZ)

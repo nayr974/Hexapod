@@ -803,7 +803,14 @@ def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
         "  REFLECT <text>            a private reflection\n"
         "  REMEMBER <text>           a fact to keep\n"
         "  WONDER <question>         something you want to find out\n"
-        "  IDEA <subject> | <moment> something to raise later, and when it fits\n"
+        #: BRIEF 697 A (1), 664's proposal 1: what is before the bar is the
+        #: item's name. Planning's ruling: asked "<subject> as you would say
+        #: it to him", 23 of 35 IDEAs on 63 of the replay's passes were a bare
+        #: noun phrase, as under the old line; asked for ONE sentence, 25 of 35
+        #: (bench/697a/idea_counts.json). On that bench the shape follows the
+        #: pass's own earlier IDEA lines in its history, not this line.
+        "  IDEA <the thing you want to raise, as ONE sentence you could say to "
+        "him> | <moment>   something to raise later, and when it fits\n"
         f"      the moments are: {_moments()}\n"
         "  RESOLVE <curiosity> | <source>   a question you answered, WITH where\n"
         "  DETAIL <curiosity> | <what you found> | <source>   something "
@@ -3018,6 +3025,12 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             #: by the gate. The drop reason `idea_budget_spent` leaves with it.
             moment = str(effect.get("best_moment") or "")
             if moment not in RAISE_MOMENTS:
+                #: BRIEF 697 A (1): a moment the line led its routing with
+                #: ("quiet_settled — ask if ...") is named, and is the
+                #: topic item's moment (`idea_parts`), so it is not defaulted.
+                moment = idea_parts(subject, str(effect.get("text") or subject))[1] \
+                    or moment
+            if moment not in RAISE_MOMENTS:
                 #: THE DEFAULT IS `MOMENT_ANY`, WHICH IS THE AGENDA'S OWN
                 #: DEFAULT and not a sixth name invented here (`Item.
                 #: best_moment` is `MOMENT_ANY` at agenda.py:166). The brief
@@ -3157,13 +3170,74 @@ def _idea_topic(store: Any, effect: dict[str, Any], subject: str, *, now: float,
         name = f"idea_{joined['work']}"
         counts[name] = counts.get(name, 0) + 1
         return True
-    key = route_effects.note_curiosity(store, line[:500], now=now,
-                                       why=f"{SOURCE} idea", topic=subject[:200])
+    #: **BRIEF 697 A (1): THE NEW TOPIC IS NAMED BY ITS SUBJECT ALONE.** Its
+    #: question was `line[:500]`, the whole line, so 28 of 664's 31 IDEA names
+    #: carried ` | <moment>` and "next time ..." text into what reaches him.
+    #: The routing is kept, as the topic item's moment and why
+    #: (`topics.stamp_idea`), not in its name. The join above is unchanged.
+    name, moment, why = idea_parts(subject, line)
+    outcome, key = route_effects.note_curiosity_outcome(
+        store, name[:500], now=now, why=f"{SOURCE} idea", topic=subject[:200])
     if key is None:
         return False
     counts["idea_new_topic"] = counts.get("idea_new_topic", 0) + 1
+    if outcome == route_effects.WONDER_MINTED:
+        topics.stamp_idea(store, key, moment=moment, why=why)
     _stamp_scene_ground(store, key, line, event)
     return True
+
+
+#: BRIEF 697 A (1): what joins a moment named after the pipe to the rest of
+#: the line ("quiet_settled — ask if ...", "noticed: next time ...").
+_ROUTING_JOINT = " \t-\u2013\u2014:;,."
+
+
+#: BRIEF 697 A (1): words after the bar that say WHEN or HOW to raise it,
+#: not what it is ("next time he's at the desk ...", "ask whether ...").
+_ROUTING_CUE_RE = re.compile(
+    r"^(?:next time|the next time|when|whenever|if|once|after|before|later|"
+    r"tonight|tomorrow|this (?:morning|afternoon|evening)|ask|say|mention|offer|"
+    r"float|raise|bring)\b", re.I)
+
+
+def idea_parts(subject: str, line: str) -> tuple[str, str, str]:
+    """BRIEF 697 A (1): an IDEA line as `(name, moment, why)`. Pure.
+
+    The NAME is everything before the bar; the line after it is routing: a
+    leading moment of `RAISE_MOMENTS` is the moment, the rest the why. Two
+    live shapes put CONTENT after the bar (664's and 369's rows): a moment in
+    the subject's slot ("noticed | the desk's lack of edges ...") names the
+    item by what follows it, and a subject too thin to be a thought alone
+    (under `topics.MIN_SHARED` content words, the join's own test) followed
+    by words that are not routing (`_ROUTING_CUE_RE`: "next time ...", "ask
+    ...") is named by both ("music: Atlas Sound's Octoberland"). No moment
+    named is "".
+    """
+    from mind.agenda import RAISE_MOMENTS
+
+    from mind import topics
+
+    subject = " ".join(str(subject or "").split())
+    text = " ".join(str(line or "").split())
+    head, sep, after = text.partition(" | ")
+    if not sep:
+        head, sep, after = text.partition("|")
+    after = after.strip() if sep else ""
+
+    def leading_moment(words: str) -> tuple[str, str]:
+        first = words.split(" ", 1)[0].strip(_ROUTING_JOINT).lower()
+        if first in RAISE_MOMENTS:
+            return first, words[len(words.split(" ", 1)[0]):].strip(_ROUTING_JOINT)
+        return "", words
+
+    if subject.lower().strip(_ROUTING_JOINT) in RAISE_MOMENTS and after:
+        moment, rest = leading_moment(after)
+        return rest or after, moment or subject.lower().strip(_ROUTING_JOINT), ""
+    moment, why = leading_moment(after)
+    if why and len(topics.words(subject)) < topics.MIN_SHARED \
+            and not _ROUTING_CUE_RE.match(why):
+        return f"{subject}: {why}", moment, ""
+    return subject or head.strip(), moment, why
 
 
 def idea_thought(subject: str, line: str) -> str:
@@ -4295,6 +4369,9 @@ class InnerLife:
                 "effects": counts, "ms": ms, "discharged": discharged,
                 "research": research, "max_tool_calls": max_calls,
                 "gist": gist, "eyes": eyes,
+                #: BRIEF 697 A (5): its short name for what it found (a
+                #: goal step's `FOUND` line), validated where it is kept.
+                "found_name": "" if slipped else deliver.parse_found_name(text),
                 #: BRIEF 372: what this pass READ -- its sourced DETAIL and
                 #: RESOLVE lines as parsed, whether or not a curiosity took
                 #: them -- for a goal's reading step (`goals.record_reading`).

@@ -213,8 +213,13 @@ SYSTEM = (
     f"known: at most {KNOWN_MAX} short lines, each citing in refs the tokens of "
     "the rows it rests on, one token an item (\"r3\"). Each cites at least one "
     "told, found or seen row: never rest a line on heard or thought rows alone.\n"
-    f"missing: at most {MISSING_MAX} plain lines of what is not known yet.\n"
-    "unsure: where two rows disagree, one line citing both. Do not choose.\n"
+    #: BRIEF 697 A (3), 664's proposal 3: a gap is asked as ONE question to
+    #: him (it is what reaches him), not a statement of what is not known.
+    f"missing: at most {MISSING_MAX} things not known yet, each written as ONE "
+    "plain question you could ask him, naming what it is about (\"Which shop "
+    "did the blue mug come from?\"), never as a statement of what is not known.\n"
+    "unsure: where two rows disagree, one line citing both, written as the one "
+    "question to him that would settle it. Do not choose.\n"
     f"not_about: the rows that are not about this subject, at most {NOT_ABOUT_MAX}, "
     "the clearest first, each by its token, with the reason and, if you can "
     "say, the subject it belongs to. The rest wait for the next write.\n"
@@ -2607,14 +2612,55 @@ def answers(page: Mapping[str, Any], text: object, lexicon: Any = None) -> Any:
     return _subject.Match()
 
 
+#: BRIEF 697 A (3): a page name that is an id, not words (`speaker_1`,
+#: `my_curiosity`, `activity-talking-phone`: 664's system-word page cards).
+_ID_NAME_RE = re.compile(r"^[a-z0-9]+(?:[_-][a-z0-9]+)+$")
+_DIARIZER_NAME_RE = re.compile(r"^speaker[_-]\d+$")
+_ACTIVITY_PREFIX = "activity-"
+
+
+def display_name(page: Mapping[str, Any]) -> str:
+    """BRIEF 697 A (3): the page's name as it would be said to him, never an
+    id. A name in words is itself. An id is its first alias in words
+    (`names`), else: a diarizer's tag is the house's word for a speaker not
+    known (`becoming.UNATTRIBUTED`, "someone"), an activity page its phrase,
+    and any other id its words without the joints. Pure."""
+    name = " ".join(str(page.get("name") or "").split())
+    if not _ID_NAME_RE.match(name):
+        return name
+    for raw in (page.get(interests.NAMES_FIELD) or ()):
+        alias = " ".join(str(raw or "").split())
+        if alias and not _ID_NAME_RE.match(alias) and alias.lower() != name.lower():
+            return alias
+    if _DIARIZER_NAME_RE.match(name):
+        from .becoming import UNATTRIBUTED
+
+        return UNATTRIBUTED
+    if name.startswith(_ACTIVITY_PREFIX):
+        name = name[len(_ACTIVITY_PREFIX):]
+    return " ".join(re.split(r"[_-]+", name)).strip()
+
+
 def question_for(page: Mapping[str, Any], line: object, *, to_him: bool = False) -> str:
     """The question a gap arms, in the page's own words. `to_him`: the one
     put to him after the lookup row closed (BRIEF 545: its own words, so its
-    own row; the closed row is never written over)."""
+    own row; the closed row is never written over).
+
+    BRIEF 697 A (3): the page by its DISPLAY NAME (`display_name`), never
+    its id, and a gap the writer wrote as one question to him (`SYSTEM`) is
+    that question: looked up under the page's name, put to him alone. A gap
+    written as a statement (a card from before) keeps the old frame."""
+    from .pursuit import is_question
+
     said = " ".join(str(line or "").split())
+    name = display_name(page)
+    if is_question(said):
+        if to_him:
+            return truncate(said, 300)
+        return truncate(f"About {name}: {said}", 300)
     if to_him:
-        return truncate(f"To ask him about {page.get('name')}: {said}", 300)
-    return truncate(f"About {page.get('name')}: {said}", 300)
+        return truncate(f"To ask him about {name}: {said}", 300)
+    return truncate(f"About {name}: {said}", 300)
 
 
 def arms(page: Mapping[str, Any]) -> bool:
@@ -2664,6 +2710,10 @@ def arm_missing(store: StoreLike, page: dict[str, Any], *, now: float) -> dict[s
         before = was.get(lid) if isinstance(was.get(lid), Mapping) else None
         route, text = ROUTE_LOOKUP, question_for(page, line)
         if before is not None:
+            #: BRIEF 697 A: A GAP ALREADY ARMED KEEPS ITS OWN WORDS. Its
+            #: question is re-armed as it was minted, never re-spelled by a
+            #: newer template onto a second row (nothing minted is rewritten).
+            text = str(before.get("question") or text)
             row = read_state_raw(store, str(before.get("key") or ""))
             #: BRIEF 568: the route the question was armed on (a closed
             #: entry keeps it under `was_route`; its `route` is its status).
