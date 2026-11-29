@@ -3437,6 +3437,15 @@ def classifier(tmp_path: pathlib.Path, mode: str) -> pathlib.Path:
 def land(work: pathlib.Path, tmp_path: pathlib.Path, mode: str,
          *extra: str, **env_extra: str) -> tuple[subprocess.CompletedProcess, str]:
     """`--land` with the recorder on PATH. Returns the run and the call log."""
+    env, log = land_env(work, tmp_path, mode, **env_extra)
+    got = subprocess.run(["bash", str(SCRIPT), "--land", *extra],
+                         capture_output=True, text=True, cwd=work, env=env)
+    return got, (log.read_text() if log.exists() else "")
+
+
+def land_env(work: pathlib.Path, tmp_path: pathlib.Path, mode: str,
+             **env_extra: str) -> tuple[dict[str, str], pathlib.Path]:
+    """The environment `land` runs `--land` under, and its call log's path."""
     import os
 
     bindir, log = recbin(tmp_path)
@@ -3448,10 +3457,12 @@ def land(work: pathlib.Path, tmp_path: pathlib.Path, mode: str,
     env["PUSH_RECEIPT_MODE"] = str(classifier(tmp_path, mode))
     env["PATH"] = str(bindir) + ":" + env.get("PATH", "")
     env["PYTHONPATH"] = ""
+    #: 661b (E): PINNED to an archive that is not there, so an arm's call list
+    #: does not depend on whether THIS box holds the replay recordings (gx10-1
+    #: does); the arms about that pass their own.
+    env["LAND_REPLAY_ARCHIVE"] = str(tmp_path / "no-replay-archive")
     env.update(env_extra)
-    got = subprocess.run(["bash", str(SCRIPT), "--land", *extra],
-                         capture_output=True, text=True, cwd=work, env=env)
-    return got, (log.read_text() if log.exists() else "")
+    return env, log
 
 
 def make_calls(calls: str) -> list[str]:
@@ -5586,3 +5597,87 @@ def test_661_A_LAND_SWEEPS_ITS_OWN_DEAD_TREES_AND_NOTHING_ELSE(work, tmp_path):
     assert got.returncode == 0, got.stdout + got.stderr
     assert not stale.exists() and f"stale sweep: removing {stale} " in got.stdout, got.stdout
     assert live.is_dir() and other.is_dir()
+
+
+# ------------------- 661b-2: a land killed or timed out is never GREEN (2026-11-29)
+@pytest.mark.parametrize("how", ["timeout", "sigterm"])
+def test_661b_A_LAND_STOPPED_WHILE_IT_WAITS_ON_A_TIMER_IS_WAITED_AND_NON_ZERO(
+        work, tmp_path, gate_now, how):
+    """**2026-11-29 ~09:14Z, gx10-2: `timeout 60 tools/push_gate.sh --land`** sat
+    WAITING on hexapod-nightly-receipt.timer, was Terminated, and printed
+    `GATE_END gate=land ... exit=0 class=GREEN` with nothing pushed. A gate
+    stopped before its suite ran ends WAITED and non-zero (143 for TERM), the
+    temp tree still removed. `timeout` signals the whole group (the incident);
+    `sigterm` signals the lander's bash alone, mid-sleep.
+
+    FAILS on the pre-fix hook: the class came from the exit, and a TERM taken
+    in the EXIT trap read the last command's 0 as GREEN."""
+    import signal
+    import time as _t
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change")
+    head_before = git(work, "ls-remote", "origin", "refs/heads/main").split()[0]
+    plant_receipt(land_archive(), lint=1, test=30, clock=30)
+    d = plant_nightly(tmp_path, elapse=gate_now() + 50, run=3, prior="inactive")
+    roots = tmp_path / "roots"
+    roots.mkdir()
+    env, log = land_env(work, tmp_path, "LIGHT", LAND_FAKE_TIMERS=str(d),
+                        WAIT_ON_POLL_S="1", PUSH_LAND_TIMER_POLL_S="30",
+                        GATE_ROOM_FREE_BYTES=str(10**15), GATE_TMP_ROOTS=str(roots))
+    if how == "timeout":
+        argv = ["timeout", "--preserve-status", "6", "bash", str(SCRIPT), "--land"]
+    else:
+        argv = ["bash", str(SCRIPT), "--land"]
+    p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         text=True, cwd=work, env=env)
+    if how == "sigterm":
+        deadline = _t.monotonic() + 30
+        while _t.monotonic() < deadline and not list(roots.glob("hg-ld-*")):
+            _t.sleep(0.1)
+        _t.sleep(4)
+        p.send_signal(signal.SIGTERM)
+    out, err = p.communicate(timeout=60)
+    text = out + err
+    assert "WAITING  hexapod-nightly-receipt.timer" in out, text
+    assert p.returncode == 143, (p.returncode, text)
+    last = out.strip().splitlines()[-1]
+    assert last.startswith("GATE_END gate=land ") and " exit=143 class=WAITED " in last, last
+    assert "class=GREEN" not in text, text
+    assert make_calls(log.read_text() if log.exists() else "") == []
+    assert list(roots.iterdir()) == [], "the stopped land left its temp tree"
+    assert git(work, "ls-remote", "origin", "refs/heads/main").split()[0] == head_before
+
+
+# --------------------- 661b (E): a land on a box with the recordings omits the replay
+def test_661b_A_LAND_ON_A_BOX_WITH_THE_REPLAY_RECORDINGS_PASSES_REPLAY_GATE_0(work, tmp_path):
+    """The replay arm needs the engine stopped, so it is FULL's. Where the
+    recordings are present it would RUN inside a LIGHT land, beside the live
+    engine; `--land` now passes `REPLAY_GATE=0` itself there, and says so."""
+    from tests.replay.test_perception_gate import ARCHIVE, SEQUENCES
+
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change")
+    archive = tmp_path / "bench-archive-31"
+    for name in SEQUENCES:
+        (archive / name).mkdir(parents=True)
+    got, calls = land(work, tmp_path, "LIGHT", LAND_REPLAY_ARCHIVE=str(archive))
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert make_calls(calls) == ["lint", "test REPLAY_GATE=0"], calls
+    assert f"replay   recordings at {archive}" in got.stdout, got.stdout
+    #: the default is the replay gate's own archive, so the two cannot drift
+    src = SCRIPT.read_text(encoding="utf-8")
+    assert 'LAND_REPLAY_ARCHIVE:-$HOME/bench-archive/31' in src
+    assert ARCHIVE == pathlib.Path("~/bench-archive/31").expanduser()
+    for name in SEQUENCES:
+        assert name in src.split("land_has_replay_recordings()", 1)[1].split("\n}\n", 1)[0]
+
+
+def test_661b_A_LAND_WITHOUT_THE_RECORDINGS_RUNS_MAKE_TEST_AS_BEFORE(work, tmp_path):
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change")
+    archive = tmp_path / "bench-archive-31"
+    archive.mkdir()           # the archive, but neither sequence in it
+    got, calls = land(work, tmp_path, "LIGHT", LAND_REPLAY_ARCHIVE=str(archive))
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert make_calls(calls) == ["lint", "test"], calls
+    assert "no replay recordings" in got.stdout, got.stdout

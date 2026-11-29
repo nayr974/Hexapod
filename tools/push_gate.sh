@@ -2544,6 +2544,19 @@ imported_reds() {
   test "$n" -eq 0 || say "  ($n red file(s) above were not changed by this span: read their commit first)"
 }
 
+#: 661b (E): does THIS box hold the replay gate's recordings? The archive and
+#: the two sequences are `tests/replay/test_perception_gate.py`'s (`ARCHIVE`,
+#: `SEQUENCES`; a test holds them equal). `LAND_REPLAY_ARCHIVE` is a test's seam.
+LAND_REPLAY_ARCHIVE=${LAND_REPLAY_ARCHIVE:-$HOME/bench-archive/31}
+land_has_replay_recordings() {
+  local seq
+  for seq in 34-c3-one-person 34-c3-enter-dwell-leave; do
+    [ -d "$LAND_REPLAY_ARCHIVE/$seq" ] && return 0
+  done
+  #: `false`, not a numbered return: the exit-code table reads every number
+  false
+}
+
 #: 348 item 1: `make test-clock` over the span's OWN test files. Called after
 #: `make test` and before `land_push`, with the guards array. Exits 20 on a red
 #: and 21 when the span's test set cannot be read (never a silent skip).
@@ -2827,7 +2840,12 @@ land_timer_gate() {
       [ "$due" -ge 1 ] || due=1
       if [ "$due" -lt "$step" ]; then step=$due; fi
     fi
-    sleep "$step"
+    #: 661b-2: in the background and WAITED ON, so a TERM to this bash alone is
+    #: taken now and not after the sleep; `_pg_land_signal` kills the sleep.
+    sleep "$step" &
+    PG_SLEEP_PID=$!
+    wait "$PG_SLEEP_PID"
+    PG_SLEEP_PID=""
   done
 }
 
@@ -2839,17 +2857,40 @@ land_timer_gate() {
 #: PG_EXIT_HOOK, so the release cannot displace the end line.
 # shellcheck source=tools/gate_room.sh
 . "$HERE/gate_room.sh"
+#:
+#: 661b-2: **GREEN IS EVIDENCE, NEVER A DEFAULT.** 2026-11-29 ~09:14Z on gx10-2 a
+#: `timeout 60 ... --land` was Terminated while WAITING on the nightly's timer and
+#: printed `exit=0 class=GREEN` with nothing pushed: bash ran this hook on the TERM
+#: with `$?` still the last command's 0. Now GREEN needs `PG_LAND_DONE=yes`, set
+#: only on do_land's last line, after the push; a 0 without it is VOID at 97. A
+#: TERM, INT or HUP ends at 143, 130 or 129 (128 + the signal): WAITED when no gate
+#: had started (`PG_LAND_PHASE` is still `pre` or `waiting`), VOID once one had.
 PG_EXIT_HOOK=""
+PG_LAND_DONE=no
+PG_LAND_PHASE=pre
+PG_LAND_SIGNAL=""
+PG_SLEEP_PID=""
+_pg_land_signal() {
+  PG_LAND_SIGNAL=$2
+  if [ -n "$PG_SLEEP_PID" ]; then kill "$PG_SLEEP_PID" 2>/dev/null || true; fi
+  say "STOPPED  by SIG$2 during phase $PG_LAND_PHASE: nothing after it ran"
+  exit "$1"
+}
 _pg_land_exit() {
   local rc=$1 class endf
   gate_tmp_remove
-  case "$rc" in
-    0) class=GREEN ;;
-    7|10|20) class=RED ;;
-    *) class=REFUSED ;;
-  esac
+  if [ -n "$PG_LAND_SIGNAL" ]; then
+    case "$PG_LAND_PHASE" in pre|waiting) class=WAITED ;; *) class=VOID ;; esac
+  else
+    case "$rc" in
+      0) if [ "$PG_LAND_DONE" = yes ]; then class=GREEN; else class=VOID; rc=97; fi ;;
+      7|10|20) class=RED ;;
+      *) class=REFUSED ;;
+    esac
+  fi
   endf=$(git -C "$REPO" rev-parse --absolute-git-dir 2>/dev/null)
   gate_end_line land "$rc" "$class" "${GATE_FIRST_RED:--}" "${endf:+$endf/gate-end.txt}"
+  exit "$rc"
 }
 
 do_land() {
@@ -2861,6 +2902,9 @@ do_land() {
   #: filesystem and the figure named, nothing created.
   PG_EXIT_HOOK=_pg_land_exit
   trap '_pg_land_exit $?' EXIT
+  trap '_pg_land_signal 143 TERM' TERM
+  trap '_pg_land_signal 130 INT' INT
+  trap '_pg_land_signal 129 HUP' HUP
   gate_tmp_sweep ld
   gate_tmp_choose || { say "REFUSED (exit $GATE_ROOM_EXIT): no temp root on a filesystem of the box's own; nothing was run"; exit "$GATE_ROOM_EXIT"; }
   gate_room_check "room:" "$REPO" "$GATE_TMP_ROOT" || exit "$GATE_ROOM_EXIT"
@@ -2922,7 +2966,9 @@ do_land() {
   #: FIRST GATE. A collision WAITS (until the timer has fired AND its run has
   #: finished) and then goes on; it never refuses except at 22 when the wait
   #: itself cannot be measured.
+  PG_LAND_PHASE=waiting
   land_timer_gate
+  PG_LAND_PHASE=gates
   #: EACH GATE ITS OWN CALL WITH ITS EXIT READ ON THE NEXT LINE, never through
   #: a pipe: a `gate | grep && act` tests the grep, and this repo has two
   #: measured landings that prove it. `env "${guards[@]}"` and not a hand-typed
@@ -2931,7 +2977,20 @@ do_land() {
   rc=$?
   printf '%s\n' "$out"
   test "$rc" -eq 0 || { GATE_FIRST_RED=lint; say "REFUSING: make lint is RED (exit $rc)"; exit 7; }
-  out=$(env "${guards[@]}" make test 2>&1)
+  #: 661b (E): THE REPLAY ARM IS FULL'S, AND A LAND SAYS SO ITSELF. It needs the
+  #: engine stopped (`make test`'s second invocation runs the real detector), so
+  #: on a box that HOLDS the recordings a bare `make test` would run it inside a
+  #: LIGHT land beside the live engine. There the land passes `REPLAY_GATE=0`;
+  #: elsewhere the replay arm skips itself on the missing recordings, as before.
+  land_test_args=()
+  if land_has_replay_recordings; then
+    land_test_args=(REPLAY_GATE=0)
+    say "replay   recordings at $LAND_REPLAY_ARCHIVE: the replay arm is FULL's (the engine"
+    say "         stopped), so this land runs make test REPLAY_GATE=0"
+  else
+    say "replay   no replay recordings at $LAND_REPLAY_ARCHIVE: make test as it is"
+  fi
+  out=$(env "${guards[@]}" make test "${land_test_args[@]}" 2>&1)
   rc=$?
   printf '%s\n' "$out"
   if [ "$rc" -ne 0 ]; then
@@ -2962,6 +3021,8 @@ do_land() {
   #: one, and clearing only where the value is READ is how a stale instrument
   #: survives.
   prepare_ref_clear
+  #: 661b-2: THE ONE PLACE A LAND IS GREEN -- every stage above returned zero.
+  PG_LAND_DONE=yes
 }
 
 do_push_docs() {

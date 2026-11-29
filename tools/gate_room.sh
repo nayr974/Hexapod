@@ -257,7 +257,7 @@ gate_first_red_in() {
 #: THE END LINE (brief 661 (3)). Args: gate name, exit, class, first red, file.
 #: Printed as stdout's LAST line and written (overwritten, never appended) to the
 #: file, so the unit's journal, the arm_watcher log and that file carry one line:
-#:   GATE_END gate=<g> unit=<u> exit=<n> class=<GREEN|RED|REFUSED|VOID|NETWORK> first_red=<id|-> at=<UTC>
+#:   GATE_END gate=<g> unit=<u> exit=<n> class=<GREEN|RED|REFUSED|VOID|WAITED|NETWORK> first_red=<id|-> at=<UTC>
 #: A failure line is WORK OWED by whoever reads it (docs/rules/worker-conduct.md),
 #: never a thing to wait on.
 gate_end_line() {

@@ -31,3 +31,26 @@ before anyone said anything (brief 661).
    (landed worktrees, your own bench dumps, a gate tree a killed run left behind
    under `/tmp/hg-*`) may be removed, by the deletion rule. For
    anything else, the line goes to the planning session for Ryan.
+5. **A build is BUILT only after the seam set.** Before a subagent hands a build
+   back as BUILT, it runs `make seams` and the build's own targeted tests, both
+   green (with the uv guards and PYTHONPATH over the tree's four src dirs). The
+   set is found, not listed (661b-2): `tools/seams.py` scans `tests/**/test_*.py`
+   when it runs and takes every file whose own source reads the product's source
+   or prompts (`ast.parse`, `inspect.getsource`, a path under a src tree,
+   `prompts/` or `docs/`, a registry or census import), every contract, census
+   or seam file, and the census- and SHAPE-named tests in the rest (a test of a
+   `tools/` gate script runs only by id: tooling lands on its own, rule 6); it prints the
+   file count and the wall time. Such a test holds a property of the whole tree,
+   so a change elsewhere can turn one red while the build's own tests stay
+   green. A red land on a test the selector missed is fixed by widening its
+   pattern, never by naming the file. On a quiet gx10-2 on 2026-11-30 (661b-2):
+   349 files, 8,376 tests, 525 s wall. The handback names both runs' counts.
+   `make seams` is not a push gate and does not replace the land's `make test`.
+6. **Gate and test tooling lands on its own.** From here a change to gate or
+   test tooling is its own landing, never folded into a change to the robot.
+   The Makefile's gate targets, `tests/conftest.py`, `tools/pytest_clock_shift*`,
+   the receipt and push scripts, the nightly and the seam set are tooling; a
+   span that carries any of them is FULL by path, and a robot change folded into
+   it waits on that FULL receipt. Ryan's ruling at 661b ("I'd rather not wait,
+   let's do the tooling runs overnight"): the robot-facing half lands LIGHT,
+   and the tooling follows as its own span.

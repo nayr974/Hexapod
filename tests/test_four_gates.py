@@ -1097,6 +1097,8 @@ def _stub_make(tmp_path, *, red_gate=None, mode="FULL", docker=DOCKER_STOPPED):
             'if [ -n "${MAKE_TMPDIR_LOG:-}" ]; then'
             ' printf \'%s\\n\' "${TMPDIR:-}" >>"$MAKE_TMPDIR_LOG";'
             ' : > "${TMPDIR:-/nonexistent}/written-by-$1"; fi',
+            #: 661b-2: one gate that hangs, for the arm that stops the run in it.
+            'if [ -n "${MAKE_SLEEP_GATE:-}" ] && [ "$1" = "$MAKE_SLEEP_GATE" ]; then sleep 120; fi',
             "echo '1 passed in 0.01s'"]
     if red_gate is not None:
         body += [f'if [ "$1" = "{red_gate}" ]; then echo "FAILED x"; exit 2; fi']
@@ -4514,8 +4516,12 @@ def test_EVERY_PYTEST_CALL_IN_THE_MAKEFILE_STATES_ITS_OWN_VERBOSITY():
              if "--tb=line" in ln
              and not ln.lstrip().startswith("#")
              and "echo" not in ln]
-    assert len(clock) == 1, clock
-    assert " -q -q " in clock[0], clock[0]
+    #: 661b added the edge arm (`test-clock-edge`): two clock invocations,
+    #: the offsets' and the 04:00 edge's, and each pins the same flags.
+    assert len(clock) == 2, clock
+    assert any("$(CLOCK_LOG).edge.log" in ln for ln in clock), clock
+    for ln in clock:
+        assert " -q -q " in ln, ln
 
 
 def test_THE_TWO_QUIET_FORMS_DIFFER_ON_THIS_TREE(tmp_path):
@@ -6071,6 +6077,29 @@ def test_661_THE_TEMP_TREE_IS_THE_GATES_OWN_AND_IS_GONE_AFTER_A_GREEN_AND_A_RED(
     want = "class=GREEN first_red=-" if red_gate is None else "class=RED first_red=x"
     assert last.startswith("GATE_END gate=four_gates ") and want in last, last
     assert (out / "gate-end.txt").read_text().strip() == last
+
+
+def test_661b_A_GATE_TIMED_OUT_MID_SUITE_ENDS_VOID_AND_NON_ZERO(tmp_path):
+    """**A KILLED GATE IS NEVER GREEN** (2026-11-29, push_gate's `--land` printed
+    `exit=0 class=GREEN` after a TERM). `timeout` stops this gate while its
+    `make test` hangs: the end line is VOID at 143, the temp tree still removed.
+
+    FAILS on the pre-fix hook, measured: `exit=0 class=GREEN` in gate-end.txt
+    while the process exited 143 -- the land's false GREEN, in this gate too."""
+    env, roots = _room_env(tmp_path, free_bytes=10**15, MAKE_SLEEP_GATE="test")
+    script, root = _sandbox(tmp_path)
+    out = tmp_path / "killed"
+    got = subprocess.run(["timeout", "--preserve-status", "10", "bash", str(script), str(out)],
+                         capture_output=True, text=True, cwd=root, env=env)
+    text = got.stdout + got.stderr
+    assert got.returncode == 143, (got.returncode, text)
+    #: Stopped inside the receipt block, so the end line lands where that block's
+    #: stdout goes (receipt.txt), and in gate-end.txt as on every ending.
+    last = (out / "gate-end.txt").read_text().strip()
+    assert last.startswith("GATE_END gate=four_gates ") and " exit=143 class=VOID " in last, last
+    assert (out / "receipt.txt").read_text().strip().splitlines()[-1] == last
+    assert "class=GREEN" not in text + (out / "receipt.txt").read_text(), text
+    assert list(roots.iterdir()) == [], list(roots.iterdir())
 
 
 def test_661_A_REFUSAL_OVER_AN_OCCUPIED_ARCHIVE_WRITES_NO_END_FILE_INTO_IT(tmp_path):

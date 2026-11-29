@@ -23,7 +23,7 @@ export RRROBOT_SSH_KEY ?= $(HOME)/.ssh/id_ed25519
 ROBOT_FLAGS := $(if $(DRY),--dry-run,) $(if $(YES),--yes,) $(ARGS)
 
 .DEFAULT_GOAL := help
-.PHONY: help precheck test test-overlay uv-cache-check uv-cache-fill test-orders test-clock test-replay lint shadow shadow-list row-keys row-keys-list models-check models-check-full units-install \
+.PHONY: help precheck test test-overlay uv-cache-check uv-cache-fill test-orders test-clock test-clock-edge seams test-replay lint shadow shadow-list row-keys row-keys-list models-check models-check-full units-install \
         robot-pull-env robot-deploy robot-rollback robot-build-wheel \
         speech-local speech-remote
 
@@ -418,6 +418,41 @@ lint:  ## ruff, the shadowing lint (112 C.7), then the record check (179)
 # files' artefacts; the default (`tests/`) is the whole suite and expects all.
 CLOCK_TESTS ?= tests/
 CLOCK_LOG ?= /tmp/test-clock
+# 661b (F): THE SEAM SET, FOUND NOT LISTED (661b-2). `tools/seams.py` scans
+# tests/**/test_*.py when it runs and takes every file whose own source reads the
+# product's source or prompts (ast.parse, getsource, a path under a src tree,
+# prompts/ or docs/, a registry or census import), every contract / census /
+# seam file, and the census- and SHAPE-named tests in the rest; it prints the
+# file count, and this the wall time. A red land on a test it missed is fixed by
+# widening its pattern, never by naming the file. A build is handed back BUILT
+# only after its subagent ran this plus its own targeted tests
+# (docs/rules/worker-conduct.md rule 5). Not a push gate.
+seams:  ## 661b: every test that reads the product's source (the BUILT handback's set)
+	@t0=$$(date +%s); ids=$$($(UV) run python tools/seams.py --count) || exit 1; \
+	$(UV) run pytest -q -p no:randomly -m "not replay and not live" $$ids; rc=$$?; \
+	echo "seams: wall $$(( $$(date +%s) - t0 )) s, exit $$rc" >&2; exit $$rc
+
+# 661b (D): THE EDGE ARM, run by `test-clock` after its three offsets and alone as
+# `test-clock-edge`. NARROWED: `tools/pytest_clock_shift.py --edge-select` greps
+# CLOCK_TESTS (default tests/) for the day helpers and the 04:00 boundary when the
+# arm runs, and only those files run. Collection is at +30 days; at
+# `pytest_collection_finish` the plugin moves "now" to one second before the next
+# 04:00 local (America/Vancouver), and the run steps across it -- the turnover
+# between a file's import and its tests that took test_535_timers red (71f832ad).
+# An empty selection (a span with no such file) runs nothing and says so.
+test-clock-edge:  ## 661b: the day-helper tests stepping across 04:00 local at +30 days
+	@echo "=== edge: 1 s before 04:00 local at +30 days, stepping across it ==="; \
+	files=$$(PYTHONPATH=tools:$$PYTHONPATH $(UV) run python tools/pytest_clock_shift.py \
+	    --edge-select $(CLOCK_TESTS)); \
+	if [ -z "$$files" ]; then echo "  edge arm: none of these files touches a day helper or 04:00"; exit 0; fi; \
+	echo "  edge arm: $$(printf '%s\n' $$files | wc -l) file(s); log $(CLOCK_LOG).edge.log"; \
+	PYTEST_CLOCK_SHIFT_DAYS=30 PYTEST_CLOCK_EDGE=1 PYTHONPATH=tools:$$PYTHONPATH \
+	    $(UV) run pytest -p pytest_clock_shift -p no:warnings \
+	    --tb=line -q -q -m "not replay and not live" $$files > $(CLOCK_LOG).edge.log 2>&1; \
+	grep -m1 '^clock-edge: collected' $(CLOCK_LOG).edge.log \
+	    || { echo "  edge arm: the log has no clock-edge line, so the clock was NOT moved"; exit 1; }; \
+	$(UV) run python tools/pytest_clock_shift.py --check $(CLOCK_LOG).edge.log --files $$files
+
 test-clock:  ## the whole suite at +30, +180 and +400 days (task 112 C.10); CLOCK_TESTS= narrows it (348)
 	@rc=0; for d in 30 180 400; do \
 	    echo "=== +$$d days ==="; \
@@ -429,6 +464,7 @@ test-clock:  ## the whole suite at +30, +180 and +400 days (task 112 C.10); CLOC
 	    $(UV) run python tools/pytest_clock_shift.py --check \
 	        $(CLOCK_LOG).$$d.log $(if $(filter-out tests/,$(CLOCK_TESTS)),--files $(CLOCK_TESTS)) || rc=1; \
 	done; \
+	$(MAKE) --no-print-directory test-clock-edge CLOCK_TESTS="$(CLOCK_TESTS)" CLOCK_LOG="$(CLOCK_LOG)" || rc=1; \
 	if [ $$rc -eq 0 ]; then \
 	    echo "test-clock: no literal in tests/ is inside a window the clock is"; \
 	    echo "  walking towards, out to 400 days."; \

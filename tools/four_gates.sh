@@ -1062,10 +1062,20 @@ test -n "$DIR" || { echo "usage: $0 [grid flags] <output-dir>  (see --help in th
 # shellcheck source=tools/gate_room.sh
 . "$HERE/gate_room.sh"
 FG_DIR_OURS=no
+#: 661b-2: **GREEN IS EVIDENCE, NEVER A DEFAULT** (push_gate.sh's `_pg_land_exit`
+#: has the incident). GREEN needs `FG_DONE=yes`, set only beside the last line's
+#: `exit 0`; a 0 without it is VOID at 97. A TERM, INT or HUP ends VOID at 143, 130
+#: or 129 (128 + the signal): a gate stopped mid-run proves nothing either way.
+FG_DONE=no
+FG_SIGNAL=""
+_fg_signal() { FG_SIGNAL=$2; echo "STOPPED  by SIG$2: no gate after it ran"; exit "$1"; }
 _fg_exit() {
   local rc=$1 class red="-" endf=""
   gate_tmp_remove
+  [ "$rc" -ne 0 ] || [ "$FG_DONE" = yes ] || rc=97
+  [ -z "$FG_SIGNAL" ] || rc=VOID-$rc
   case "$rc" in
+    VOID-*) rc=${rc#VOID-}; class=VOID ;;
     0) class=GREEN ;;
     1) class=RED
        red=$(gate_first_red_in "$DIR/lint.log" "$DIR/test.log" "$DIR/test-overlay.log" \
@@ -1080,8 +1090,12 @@ _fg_exit() {
   #: occupied archive (93) writes nothing into it.
   [ "$FG_DIR_OURS" = yes ] && endf="$DIR/gate-end.txt"
   gate_end_line four_gates "$rc" "$class" "${red:--}" "$endf"
+  exit "$rc"
 }
 trap '_fg_exit $?' EXIT
+trap '_fg_signal 143 TERM' TERM
+trap '_fg_signal 130 INT' INT
+trap '_fg_signal 129 HUP' HUP
 gate_tmp_sweep fg
 gate_tmp_choose || { echo "REFUSED (exit $GATE_ROOM_EXIT): no temp root on a filesystem of the box's own (${GATE_TMP_ROOTS:-\$TMPDIR /var/tmp /tmp}); nothing was run"; exit "$GATE_ROOM_EXIT"; }
 gate_room_check "room:" "$REPO" "$GATE_TMP_ROOT" "$DIR" || exit "$GATE_ROOM_EXIT"
@@ -2352,4 +2366,6 @@ if [ "$rcs" -ne 0 ] && [ "$red_gates" -gt 0 ] && [ "$net_count" -eq "$red_gates"
   exit 87
 fi
 test "$rcs" -eq 0 || exit 1
+#: 661b-2: the one place this gate is GREEN -- every gate above returned zero.
+FG_DONE=yes
 exit 0
