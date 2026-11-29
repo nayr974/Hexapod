@@ -100,7 +100,17 @@ from ..context.blocks import (
     SUBCONSCIOUS_SURFACE_KEY,
 )
 from ..gateway import AmbientAborted, AmbientHeld, BadJson, JsonRequest, deferrable
-from ..row_keys import EYE_A, EYE_B, EYE_NONE, LOOK_EVENT, LOOK_EYE, LOOK_TIER
+from ..row_keys import (
+    EYE_A,
+    EYE_B,
+    EYE_NONE,
+    HIS_TURN_SOURCES,
+    LOOK_EVENT,
+    LOOK_EYE,
+    LOOK_TIER,
+    is_his_words,
+    is_superseded,
+)
 from ..scheduler.hold import wait_to_start
 from . import brief as brief_mod
 from . import look as look_mod
@@ -297,7 +307,10 @@ OVERHEARD_KINDS = frozenset({KIND_NOTHING, KIND_FEEL, KIND_WONDER, KIND_MULL})
 STRANGER_KINDS = frozenset({KIND_NOTHING, KIND_FEEL})
 
 LEDGER_SCAN = 500
-HIS_SOURCES = ("voice", "web")
+#: BRIEF 687: the brain's one tuple (`row_keys.HIS_TURN_SOURCES`), not a copy.
+#: A row of his words is `row_keys.is_his_words`; this names whose RUN a
+#: reply answered (`exchange`), which a superseded row never has.
+HIS_SOURCES = HIS_TURN_SOURCES
 OVERHEARD_SOURCE = "overheard"
 
 USER_SUFFIX = "\n\nRespond with ONLY the JSON."
@@ -463,11 +476,13 @@ def classify_turn(row: Mapping[str, Any], *, now: float) -> Event | None:
     if row.get("role") != "user" or not isinstance(row_id, int):
         return None
     text = str(row.get("text") or "").strip()
-    if not text:
+    if not text or is_superseded(row):
+        #: BRIEF 687: a line he talked past starts nothing; the merged row,
+        #: which carries its words, does.
         return None
     at = epoch(row.get("ts")) or now
     source = str(row.get("source") or "")
-    if source in HIS_SOURCES:
+    if is_his_words(row):
         return Event(EV_HIS_TURN, "turns", row_id,
                      truncate(f'[t{row_id}] he said to you: "{text}"', EVENT_CHARS),
                      SALIENCE[EV_HIS_TURN], at)
@@ -830,7 +845,7 @@ def exchange(store: Any, now: float, *, session: str) -> list[Said]:
         if at is None or now - at > HIS_TURNS_S:
             continue
         role = row.get("role")
-        if role == "user" and row.get("source") in HIS_SOURCES:
+        if is_his_words(row):
             minutes = int(max(0.0, now - at) // 60)
             ago = "just now" if minutes <= 0 else f"{minutes} min ago"
             his.append(Said(int(row["id"]),

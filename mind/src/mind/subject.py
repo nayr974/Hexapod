@@ -42,6 +42,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import common as _common
 from .common import epoch
 from .common import pressure as common_pressure
 
@@ -65,9 +66,9 @@ SCAN = 400
 #: The term's name on the gate's decision (`held_by`, `subject_by`).
 SUBJECT_BAR = "subject"
 
-#: Whose turns are HIS: `brain.row_keys.HIS_TURN_SOURCES`, respelled because
-#: `mind` does not import `brain` (`goals.HIS_SOURCES`' precedent).
-HIS_SOURCES: tuple[str, ...] = ("voice", "web")
+#: Whose turns are HIS: `common.HIS_SOURCES`, mind's half of
+#: `brain.row_keys.HIS_TURN_SOURCES` (BRIEF 687: the one tuple, not a copy).
+HIS_SOURCES: tuple[str, ...] = _common.HIS_SOURCES
 ROLE_HIS = "user"
 ROLE_ROBOT = "assistant"
 
@@ -719,12 +720,17 @@ def session_turns(store: Any, session: str) -> list[dict[str, Any]]:
     """BRIEF 557: `read_turns`' one query, as plain dicts (`read_via`'s
     rule): the session's robot lines and his turns, newest first, `SCAN`."""
     marks = ",".join("?" for _ in HIS_SOURCES)
-    return [{k: row[k] for k in ("id", "ts", "role", "source", "text")}
+    #: BRIEF 687: his rows are kept only if they are his words
+    #: (`common.is_his_words`): a line he talked past is in the merged row.
+    rows = [{k: row[k] for k in ("id", "ts", "role", "source", "text",
+                                 _common.TURN_SUPERSEDED_BY)}
             for row in store.read_sql(
-                "SELECT id, ts, role, source, text FROM turns WHERE session_id = ? AND "
+                f"SELECT id, ts, role, source, text, {_common.TURN_SUPERSEDED_BY} "
+                "FROM turns WHERE session_id = ? AND "
                 f"(role = ? OR (role = ? AND source IN ({marks}))) "
                 "ORDER BY id DESC LIMIT ?",
                 (session, ROLE_ROBOT, ROLE_HIS, *HIS_SOURCES, SCAN))]
+    return [r for r in rows if r["role"] == ROLE_ROBOT or _common.is_his_words(r)]
 
 
 def newest_turn_id(store: Any, *, session: str = "") -> int | None:

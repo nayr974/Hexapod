@@ -177,6 +177,7 @@ from ..row_keys import (
     TOOL_LOOP_EVENT_KEY,
     TOOL_LOOP_RUN_ID,
     TOOL_LOOP_SOURCE,
+    is_superseded,
 )
 from .align import ALIGN_HEAD, AlignedPrefix, PrefixAligner, align_filler
 from .blocks import WORDS_PER_TOKEN
@@ -1476,6 +1477,9 @@ class SessionHistory:
         #: BRIEF 465 (3): inner-life passes that spoke instead of thinking and
         #: were left out of this region (`spoke_instead`).
         self.spoke_skipped = 0
+        #: BRIEF 687: lines he talked past, left out at ingest (the merged
+        #: run's row carries their words).
+        self.superseded_cut = 0
         #: Task 14 Part E.2, `per_turn` only: the summary block that replaced
         #: the sealed blocks at the ceiling, its words (counted inside
         #: `lines_words`, so the filler bookkeeping needs no second case), and
@@ -1604,6 +1608,7 @@ class SessionHistory:
         self.dropped = 0
         self.promises_cut = 0
         self.spoke_skipped = 0
+        self.superseded_cut = 0
         self.summary = ""
         self.summary_words = 0
         self.summary_at = None
@@ -1632,8 +1637,14 @@ class SessionHistory:
         self._seal_marks = []
         self._text = None
 
+    def pending_row_ids(self) -> list[int]:
+        """BRIEF 687: the user rows held pending, so `HistorySource.refresh`
+        can ask whether the merge has since marked one superseded."""
+        return [e.row_id for e in self._pending if e.role == "user"]
+
     def append_rows(self, rows: Sequence[Mapping[str, Any]],
-                    *, tool_calls_by_run: Mapping[str, int] | None = None) -> int:
+                    *, tool_calls_by_run: Mapping[str, int] | None = None,
+                    superseded: Sequence[int] | set[int] | None = None) -> int:
         """Take `turns` rows in id order; return how many entries were added.
 
         A run's rows are held back until its assistant row lands, so a turn
@@ -1659,9 +1670,27 @@ class SessionHistory:
         `cached 19200` against a 24 000-token seal, 4 800 tokens re-prefilled
         -- and this path never does that. Measured in
         `tests/rules/test_promise_history_cut.py`.
+
+        BRIEF 687. A LINE HE TALKED PAST is left out at ingest too, by the
+        same rule and for the same reason. Its row (`superseded_by` set,
+        `row_keys.is_superseded`) is never made an entry; and since his row is
+        written at its run's start and only marked when the merged run's row
+        is appended, a row taken in BEFORE the mark is still `_pending` -- its
+        run wrote no reply -- and is dropped from there when `superseded`
+        (the ids `HistorySource.refresh` read back as marked) names it. It
+        joins the region only when a later run's row flushes it, and by then
+        that row exists and the mark with it, so no sealed byte ever moves.
         """
         added = 0
         calls = tool_calls_by_run or {}
+        cut = set(superseded or ())
+        if cut and self._pending:
+            kept = [e for e in self._pending if not (e.role == "user" and e.row_id in cut)]
+            if len(kept) != len(self._pending):
+                self.superseded_cut += len(self._pending) - len(kept)
+                if not kept:
+                    self._last_day = self._day_before_pending
+                self._pending[:] = kept
         for row in rows:
             row_id = int(row.get("id") or 0)
             if row_id <= self.last_row_id or row_id <= self.boundary_seq:
@@ -1706,7 +1735,12 @@ class SessionHistory:
                 self._day_before_pending = self._last_day
             if role == "user" and row.get("source") == INNER_LIFE_ROW_SOURCE:
                 self._pending_inner = True
-            entry = self._entry(row_id, run, role, row)
+            if role == "user" and (is_superseded(row) or row_id in cut):
+                #: BRIEF 687: never an entry, so never a line or a day marker.
+                self.superseded_cut += 1
+                entry = None
+            else:
+                entry = self._entry(row_id, run, role, row)
             if (entry is not None and role == "assistant"
                     and is_bare_promise(strip_unknown_brackets(str(row.get("text") or "")),
                                         calls.get(run) if run else None)):
@@ -3332,7 +3366,25 @@ class HistorySource:
                            exc_info=True)
             return 0
         return history.append_rows(self.labelled(rows),
-                                   tool_calls_by_run=self.tool_calls_by_run(rows))
+                                   tool_calls_by_run=self.tool_calls_by_run(rows),
+                                   superseded=self.superseded_pending(history, rows))
+
+    def superseded_pending(self, history: SessionHistory,
+                           rows: Sequence[Mapping[str, Any]]) -> set[int]:
+        """BRIEF 687: which of the region's pending user rows the merge has
+        marked since they were read. One primary-key read, and only when new
+        rows arrived (a pending row is flushed only by a later row). Never
+        raises: an unread mark is a row kept, as before."""
+        pending = history.pending_row_ids()
+        if not pending or not rows:
+            return set()
+        try:
+            found = self.store.query("turns", where={"id": pending})
+        except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
+            self.log.debug("history: pending marks unreadable for %s",
+                           history.session_id, exc_info=True)
+            return set()
+        return {int(r["id"]) for r in found if is_superseded(r)}
 
     def hold_tail(self, history: SessionHistory, *, now: float | None = None) -> int:
         """BRIEF 582: move `history.hold_from` to the tail's start by

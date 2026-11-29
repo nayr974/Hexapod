@@ -55,6 +55,8 @@ MIGRATION_0023 = (REPO / "brain" / "src" / "brain" / "store" / "migrations"
                   / "0023_turns_source_inner_life.sql")
 MIGRATION_0025 = (REPO / "brain" / "src" / "brain" / "store" / "migrations"
                   / "0025_turns_source_timer.sql")
+MIGRATION_0029 = (REPO / "brain" / "src" / "brain" / "store" / "migrations"
+                  / "0029_turns_superseded_by.sql")
 CONSOLE = REPO / "console" / "index.html"
 
 #: The four production builders, each called for real. A hand-built `Turn` would
@@ -439,6 +441,9 @@ def test_THE_REBUILD_KEEPS_EVERY_COLUMNS_VALUE(tmp_path) -> None:
     conn.executescript(MIGRATION_0023.read_text("utf-8"))
     #: BRIEF 535: and 0025, the same rebuild one value wider.
     conn.executescript(MIGRATION_0025.read_text("utf-8"))
+    #: BRIEF 687: and 0029, which adds `superseded_by` (NULL on this row) and
+    #: must carry every one of the fifteen columns before it.
+    conn.executescript(MIGRATION_0029.read_text("utf-8"))
     conn.close()
 
     after = Store.open(path).query("turns", where={"session_id": "reachy"}, order="id")[0]

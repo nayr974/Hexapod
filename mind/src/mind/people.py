@@ -45,6 +45,7 @@ from collections.abc import Mapping, Sequence
 from datetime import date as _date
 from typing import Any
 
+from . import common
 from .becoming import (
     FACULTY_TIMEOUT_S,
     call_json,
@@ -1034,7 +1035,7 @@ def stated_relation(store: StoreLike, key: str, record: Mapping[str, Any], *,
     #: the newer of the two wins.
     answered = answered_relation(store, key, record, session_id=session)
     for row in sorted(rows, key=lambda r: -as_int(r.get("id"))):
-        if str(row.get("source") or "") not in interests.HIS_SOURCES:
+        if not common.is_his_words(row):
             continue
         if answered is not None and answered[2] > as_int(row.get("id")):
             break

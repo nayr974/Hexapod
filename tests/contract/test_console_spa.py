@@ -1547,7 +1547,10 @@ def test_the_chat_panel_sends_web_turns_and_draws_from_rows(script: str) -> None
     assert '"/api/message"' in dock and "client_msg_id" in dock
     assert "transcript(log, { chips: true }).attach()" in dock
     tx = script.split("function transcript(log, opts) {", 1)[1].split("\n}\n", 1)[0]
-    assert 'stream.on("turn"' in tx and "if (rows.has(row.id)) return;" in tx
+    #: BRIEF 687: a row already drawn is not drawn again; a re-send of it (the
+    #: tap's keyed re-publish of a line he talked past) only strikes it.
+    assert 'stream.on("turn"' in tx and (
+        "if (rows.has(row.id)) { strike(drawn.get(row.id), row); return; }" in tx)
     assert "live.has(row.run_id)" in tx, "a streamed reply is not replaced by its row"
     # A dropped message (no run) says so and leaves nothing waiting for a row.
     assert "if (!r.run_id)" in dock and "not taken" in dock and "this.t.unpend(node)" in dock
