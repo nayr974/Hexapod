@@ -1122,6 +1122,7 @@ def inner_life(
         groups[index[key]][1].append(row)
 
     rows = _inner_life_rows(store, list(index))
+    since = _shown_since(store, conversation, capped)
     passes: list[dict[str, Any]] = []
     for key, members in groups:
         #: Oldest first INSIDE a pass: the frame line is the `user` row and the
@@ -1173,8 +1174,11 @@ def inner_life(
         #: BRIEF 457 (7): the subconscious's stream, oldest first -- what it
         #: noticed (kind, strength, touches, thought). Its own row, read here
         #: so the inner-life panel shows both minds' thinking.
-        "subconscious": _subconscious_stream(store, _shown_since(
-            store, conversation, capped)),
+        "subconscious": _subconscious_stream(store, since),
+        #: BRIEF 691: the chat log's quiet lines of the same period, the
+        #: conversation's only, each naming the turn it is drawn under: the
+        #: entries the live tap pushes, built by the same functions.
+        "asides": _asides(store, conversation, since),
         "missing": missing,
     }
 
@@ -1231,6 +1235,17 @@ def fold_key(entry: Mapping[str, Any]) -> str | None:
         return None
     text = " ".join(str(entry.get("thought") or "").split()).casefold()
     return kind + "\x1f" + text
+
+
+def _asides(store: Any, conversation: str | None, since: str | None) -> list[dict[str, Any]]:
+    """BRIEF 691: `asides.asides`, never raising into the view."""
+    try:
+        from .asides import asides
+
+        return asides(store, conversation=conversation, since=since)
+    except Exception:  # noqa: BLE001 - a page shows what it can
+        log.warning("console: the chat log's asides could not be read", exc_info=True)
+        return []
 
 
 def _subconscious_stream(store: Any, since: str | None = None) -> list[dict[str, Any]]:

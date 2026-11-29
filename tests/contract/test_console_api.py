@@ -2634,7 +2634,13 @@ BODY_SIDE_SESSION_READERS = frozenset({"speaker_relabel", "session_reset", "_rob
 #:                     superseded row it was handed names (`superseded_by`);
 #:                     `Store.mark_superseded` writes it only from a row of
 #:                     the same session, so the read is that row's scope.
+#:   asides._turn,     BRIEF 691: the one `turns` row a quiet line is drawn
+#:   asides._run_turns under, by the id or the run its own ledger row names.
+#:                     The entry takes ITS session from that row, so the bus's
+#:                     scope and the load's conversation filter apply to it.
 UNSCOPED_TABLE_READERS = frozenset({
+    ("asides.py", "_run_turns"),
+    ("asides.py", "_turn"),
     ("domain_views.py", "run_derivations"),
     ("events.py", "hook"),
     ("events.py", "replaced_by_text"),

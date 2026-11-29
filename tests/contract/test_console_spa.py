@@ -397,7 +397,10 @@ def test_the_content_security_policy_is_self_only(source: str) -> None:
 #: absolutely absent: a cookie is sent by the browser on its own and IndexedDB
 #: has no business here, so neither has a legitimate use to carve out.
 IV_OPEN_KEY = "hexapod.console.ivopen"
-LOCALSTORAGE_LINES = 2
+#: BRIEF 691: and the second, ENUMERATED as the first: whether the chat log's
+#: quiet lines are shown (a flag, per viewer, on by default).
+ASIDES_KEY = "hexapod.console.asides"
+LOCALSTORAGE_LINES = 4
 
 
 def test_the_token_is_held_in_sessionstorage_and_nowhere_else(script: str) -> None:
@@ -419,12 +422,13 @@ def test_the_token_is_held_in_sessionstorage_and_nowhere_else(script: str) -> No
             if "localStorage" in line and not line.strip().startswith("//")]
     assert len(used) == LOCALSTORAGE_LINES, used
     for line in used:
-        assert "IV_OPEN_KEY" in line, line
+        assert "IV_OPEN_KEY" in line or "ASIDES_KEY" in line, line
         for token_name in ("tok()", "setTok", "dropTok", "TOKEN_KEY"):
             assert token_name not in line, f"the token reaches localStorage: {line}"
     # And the key itself is declared once, beside the token's, so whoever
     # changes either reads both.
     assert f'const IV_OPEN_KEY = "{IV_OPEN_KEY}"' in script
+    assert f'const ASIDES_KEY = "{ASIDES_KEY}"' in script
 
 
 def test_the_token_is_never_written_to_the_dom(script: str) -> None:
@@ -1883,7 +1887,9 @@ def test_the_transcripts_live_events_are_filtered_by_session_task_188() -> None:
     block = text[start:text.index("detach()", start)]
     subs = re.findall(r'stream\.on\("(\w+)",\s*(\w+)\(', block)
     #: BRIEF 593 adds `noticed`, through the same wrapper.
+    #: BRIEF 691: and the chat log's three quiet lines, through the same wrapper.
     assert {name for name, _ in subs} == {"turn", "assistant_delta", "run_state", "noticed",
+                                          "liveliness", "afterthought", "remark",
                                           "frame"}, subs
     assert {wrapper for _, wrapper in subs} == {"keep"}, subs
     # And the wrapper decides on the scope rather than on the event's name.
@@ -2033,7 +2039,9 @@ def test_nothing_of_a_pass_streams_into_the_chat_task_191() -> None:
             i += 1
         if commas:
             withinner.append(match.group(1))
-    assert named == ["turn", "assistant_delta", "run_state", "noticed", "frame"], named
+    #: BRIEF 691: the three quiet lines have no inner-life handler.
+    assert named == ["turn", "assistant_delta", "run_state", "noticed",
+                     "liveliness", "afterthought", "remark", "frame"], named
     assert withinner == ["turn"], withinner
     assert "d => t.onPassTurn(d)" in block
     # And the held-events replay makes the SAME two-destination decision, so a

@@ -44,6 +44,7 @@ from .events import (
     RING_MAX,
     Event,
     EventBus,
+    asides_tap,
     dots_tap,
     frame_tap,
     noticed_tap,
@@ -180,6 +181,11 @@ def mount_console(
     #: ledger row it stands for, on the same append hook and by the same rule.
     with contextlib.suppress(Exception):
         store.register_append_hook("console.dots", dots_tap(bus, store))
+    #: BRIEF 691: the chat log's quiet lines (how lively the talk is, what the
+    #: after-reply check thought of adding, a remark it started), each from
+    #: the rows its writers already write, on the same append hook.
+    with contextlib.suppress(Exception):
+        store.register_append_hook("console.asides", asides_tap(bus, store))
 
     if serve_static:
         directory = static_dir if static_dir is not None else console_dir()
