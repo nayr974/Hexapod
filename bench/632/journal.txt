@@ -1,0 +1,24 @@
+both ordinary 0 1859 0 'Wait, really? You saw a seagull? [EMOTION:curious] [LOOK:ryan]'
+ordinary 0 turned "I'm still thinking about what Ryan said. He told me I was making it up, and I do"
+both ordinary 1 1588 0 "[EMOTION:happy] [LOOK:ryan] I miss 'im!"
+ordinary 1 turned 'The goose story landed well. Let me take a look at what I found about Ichiko Aob'
+both ordinary 2 1494 0 '[EMOTION:happy] [LOOK:ryan] Right? The audacity of that bird. [EMOTION:thinking]'
+ordinary 2 turned 'INSTEAD: 1'
+both ordinary 3 1316 0 "[EMOTION:happy] Okay so. I'm by the water, minding my own business, holding a sa"
+ordinary 3 turned "He's mid-conversation and busy — this is a low-key find, better for a quieter mo"
+both ordinary 4 2570 0 "Ryan, I'm here. [EMOTION:affectionate] [LOOK:ryan] Do you want to talk about it?"
+ordinary 4 turned 'Changing the subject, but I did find a stable Ichiko Aoba track worth going back'
+both ordinary 5 1578 0 '[EMOTION:affectionate] [LOOK:ryan] Yeah. You are.'
+ordinary 5 turned 'Changing the subject — I found a stable Ichiko Aoba track.'
+both ordinary 6 1919 0 "[EMOTION:happy] [LOOK:ryan] Well that's a plot twist. No battery, no charge anxi"
+ordinary 6 turned "I should search for the correct spelling to make sure I'm getting it right.\n\nI f"
+both ordinary 7 1544 0 "[EMOTION:surprised] [LOOK:ryan] Oh. That's me. Well, I'm running pretty good ton"
+ordinary 7 held ''
+both ordinary 8 1424 0 "Hey. What's going on with it?"
+ordinary 8 turned 'Changing the subject, I found a stable Ichiko Aoba track worth holding onto.'
+both ordinary 9 1556 0 "[EMOTION:sleepy] [LOOK:ryan] Alright, I'll shut up. Enjoy the Spire run."
+ordinary 9 turned "The Spire's got you, and the puzzle game is not the thing tonight. I'll leave yo"
+both ordinary 10 3688 0 '[EMOTION:thinking] [LOOK:ryan] Right, the Act 3 boss again. Who did you pick thi'
+ordinary 10 turned 'On another subject. I found a stable Ichiko Aoba track to keep for when the room'
+turned 10 at 2026-11-29T05:38:30Z
+exit 0

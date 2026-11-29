@@ -921,6 +921,8 @@ class SceneTask:
             found = self._last_turn_rows()
         if not found:
             return None
+        #: BRIEF 632: his last turn's run, whose reply's end the pause reads.
+        self._his_run = str((found[0] or {}).get("run_id") or "") or None
         ts = (found[0] or {}).get("ts")
         age = _age_s(ts, self._wall())
         return age
@@ -1055,6 +1057,14 @@ class SceneTask:
         since = conv.get("since_last_turn_end_s")
         if not isinstance(since, (int, float)):
             return []
+        #: BRIEF 632 (rider 2): THE PAUSE AFTER THE ROBOT'S OWN REPLY. Counted
+        #: from the reply's speech end when that is later than his turn's end,
+        #: so a reply longer than the window is not itself the pause: the quiet
+        #: after it is. Only the reply to his last turn (its run), never a
+        #: line of its own.
+        reply_end = self._since_reply_end()
+        if reply_end is not None and reply_end < since:
+            since = reply_end
         if since < rows.PAUSE_AFTER_SPEECH_S:
             self._pause_armed = True
             return []
@@ -1065,6 +1075,25 @@ class SceneTask:
             kind=rows.OPENING_PAUSE_AFTER_SPEECH, strength=1.0,
             detector="turn_end_quiet", window_s=rows.PAUSE_AFTER_SPEECH_S,
             who=_sole_named(scene.get("people") or []), ts=scene["ts"])]
+
+    def _since_reply_end(self) -> float | None:
+        """BRIEF 632: seconds since the robot's reply to his last turn stopped
+        being spoken (`speaking_state`'s falling edge for that run), or None."""
+        try:
+            from .. import speaking_state
+            from ..row_keys import SPEAKING_BUSY, SPEAKING_RUN_ID, SPEAKING_WRITTEN_WALL
+
+            last = speaking_state.writer().describe().get("last") or {}
+            run = getattr(self, "_his_run", None)
+            if not run or last.get(SPEAKING_BUSY) or str(last.get(SPEAKING_RUN_ID) or "") != run:
+                return None
+            at = last.get(SPEAKING_WRITTEN_WALL)
+            if not isinstance(at, (int, float)):
+                return None
+            return max(0.0, self._wall() - float(at))
+        except Exception:  # noqa: BLE001 - a reading never costs an opening
+            log.debug("scene: the reply's end could not be read", exc_info=True)
+            return None
 
     def row_openings(self, scene: dict[str, Any],
                      reads: dict[str, Any] | None = None) -> list[dict[str, Any]]:

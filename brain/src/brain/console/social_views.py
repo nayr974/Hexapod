@@ -117,6 +117,10 @@ DECISION_EVENTS = (ACT_EVENT, OUTCOME_EVENT, SUBMIT_EVENT, INITIATE_EVENT)
 SNAP_EVENT = "social.decision"
 #: `rows.OPENNESS_ROW`.
 OPENNESS_EVENT = "social.openness"
+#: BRIEF 632: `mind/engagement.py:STATE` and `EVENT`: the level of a lively
+#: exchange, and one row per thing that moved it.
+ENGAGEMENT_STATE = "mind.engagement"
+ENGAGEMENT_EVENT = "social.engagement"
 
 #: `rows.ADDRESSING_KEY` (the state key and the transition row's event are one
 #: literal on purpose), `question_floor.LEFT_STATE_KEY` (and its event),
@@ -631,6 +635,16 @@ def _moment(row: Mapping[str, Any] | None, now: float) -> dict[str, Any] | None:
     }
 
 
+def _engagement(row: Mapping[str, Any] | None, now: float) -> dict[str, Any] | None:
+    """BRIEF 632: `state.mind.engagement`, aged to now by its own half-lives
+    (`mind.engagement.describe`, the decider's arithmetic, not a copy)."""
+    if not row:
+        return None
+    from mind import engagement as engagement_mod
+
+    return engagement_mod.describe(_payload(row), now)
+
+
 def _declines(row: Mapping[str, Any] | None, now: float) -> dict[str, Any] | None:
     """`state.social.declines` (`MomentTask._save_declines`): the robot-day's
     declines before the gate was asked, by reason."""
@@ -735,8 +749,8 @@ def speaking_up(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAU
     decider's state and its rows. The plan's 7.3."""
     now = _now(now)
     absent: dict[str, str] = {}
-    states = _states(store, (MOMENT_STATE, DECLINES_STATE, LAST_BID_STATE, OWN_LINE_STATE),
-                     absent)
+    states = _states(store, (MOMENT_STATE, DECLINES_STATE, LAST_BID_STATE, OWN_LINE_STATE,
+                             ENGAGEMENT_STATE), absent)
     for key, why in (
             (MOMENT_STATE, "the one decider of its own acts has written no state "
                            "in this store (it runs only where BRAIN_SOCIAL_MOMENT is on)"),
@@ -788,6 +802,11 @@ def speaking_up(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAU
         "declines": declines,
         "last_bid": _last_bid(states.get(LAST_BID_STATE), now),
         "own_line": _own_line(states.get(OWN_LINE_STATE), now),
+        #: BRIEF 632: the level, its trace, the factor on the bar, the last
+        #: thing that moved it, and each move.
+        "engagement": _engagement(states.get(ENGAGEMENT_STATE), now),
+        "engagement_moves": _events(store, (ENGAGEMENT_EVENT,), limit, absent,
+                                    "engagement_moves"),
         "decisions": decisions,
         "snaps": snaps,
         "openness": _events(store, (OPENNESS_EVENT,), limit, absent, "openness"),

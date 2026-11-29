@@ -686,6 +686,8 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                               #: away 7 hours ..."), "" for every other origin.
                               cause=ritual_cause,
                               in_conversation=in_conversation,
+                              #: BRIEF 632 (rider 2): said as a change of subject.
+                              topic_turn=bool(decision.get("topic_turn")),
                               #: BRIEF 484 (11): the want the words job weighs
                               #: against its own pressure.
                               want=words_want(decision),
@@ -1204,7 +1206,9 @@ def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,
         #: BRIEF 367 (1): the cause, as for every other act the gate allowed.
         cause=cause_of(decision),
         #: BRIEF 473: where the head was turned before the line, and to what.
-        look=look, look_bearing_deg=look_bearing_deg)
+        look=look, look_bearing_deg=look_bearing_deg,
+        #: BRIEF 632: the bar was lowered for it (`mind.engagement`).
+        engaged=float(decision.get("bar_factor") or 1.0) < 1.0)
 
 
 def _fire_intention(store: Any, decision: Mapping[str, Any], *,

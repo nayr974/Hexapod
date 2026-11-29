@@ -1312,6 +1312,9 @@ ACT_KEYS = frozenset({
     #: command frame), None on `none`. Both None on an act that speaks no line
     #: (rungs 0 to 3), for `parts`' reason: on every row, never sometimes.
     "look", "look_bearing_deg",
+    #: BRIEF 632: whether the bid was decided at a RAISED engagement level (a
+    #: lowered bar). False on every act it did not lower, rungs 0 to 3 among them.
+    "engaged",
 })
 #: BRIEF 473: the addressing look's three readings. `live`: the listener's live
 #: face track; `last_seen`: the newest stored bearing for him, whatever its age
@@ -1456,6 +1459,10 @@ OUTCOME_KEYS = frozenset({
     #: the third and the strongest -- a voice turn of HIS inside the window --
     #: and the field is what keeps the three legible rather than pooled.
     "verdict_by",
+    #: BRIEF 632: CARRIED FROM THE ACT ROW. An outcome of a bid made at a
+    #: raised engagement level is folded under `receptivity.ENGAGED_CELL` alone
+    #: and never moves the quiet-room posterior for being approached.
+    "engaged",
 })
 
 #: BRIEF 326: **THE TWO INSTANTS A WINDOW CAN OPEN AT.** Spelled as constants

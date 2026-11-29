@@ -5346,7 +5346,9 @@ function speakingGlance(d) {
       ["openness", m && labelOf(m.openness) ? m.openness : null,
        whyNo(d, absentOf(v, "social.moment", "no state"))],
       //: SLICE 7 (section 5, "is it pestering or welcome?").
-      ["taken well", takenWord(v), whyNo(d, absentOf(v, "score", "this brain serves no score"))]]),
+      ["taken well", takenWord(v), whyNo(d, absentOf(v, "score", "this brain serves no score"))],
+      //: BRIEF 632: how lively the talk is, and what that does to its bar.
+      ["liveliness", engagementWord(v), whyNo(d, absentOf(v, "mind.engagement", "no state"))]]),
     el("div", { class: "row" }, now.map(k => badge(k + " ×" + counts[k]))));
 }
 //: SLICE 7: how its acts of the last days landed, as the brain tallied the
@@ -5358,6 +5360,37 @@ function takenWord(v) {
   const plus = sc.capped ? "+" : "";
   return (sc.judged ? sc.positive + plus + " of " + sc.judged + plus + " judged" : "none judged")
     + (isNum(sc.acts) ? ", " + sc.acts + " acts" : "") + (isNum(sc.days) ? " in " + sc.days + " d" : "");
+}
+//: BRIEF 632: the level of a lively exchange (`state.mind.engagement`), its
+//: slower trace, the factor on the bar for what it starts, and what moved it.
+function engagementWord(v) {
+  const e = v && v.engagement;
+  if (!e || !isNum(e.level)) return null;
+  return Number(e.level).toFixed(2) + " · bar ×" + Number(e.bar_factor).toFixed(2);
+}
+function engagementBody(v) {
+  const e = v.engagement, last = (e && e.last) || null;
+  return el("div", null,
+    el("h3", null, "how lively the talk is"),
+    e ? el("p", null, "With " + num(e.who || "nobody") + ": the level is " + Number(e.level).toFixed(2)
+      + " (its slower trace " + Number(e.trace).toFixed(2) + "), so the bar for what it starts itself is ×"
+      + Number(e.bar_factor).toFixed(2) + "." + (e.pending ? " Something it said is waiting for his answer." : "")
+      + (last ? " Last moved by a " + num(last.move) + " (" + num(last.why) + ", " + (Number(last.delta) >= 0 ? "+" : "")
+        + Number(last.delta).toFixed(2) + ") " + ago(last.ts) + "." : ""))
+      : el("p", { class: "dim2" }, absentOf(v, "mind.engagement", "nothing recorded")),
+    v.engagement_moves && v.engagement_moves.length ? table(["at", "move", "why", "level"],
+      v.engagement_moves.slice(0, 20), (x, c) => {
+        const b = x.json || {};
+        return c === "at" ? el("td", { class: "dim" }, ago(x.ts))
+          : c === "move" ? el("td", null, badge(num(b.move)))
+          : c === "why" ? el("td", { class: "dim" }, num(b.why))
+          : el("td", { class: "mono" }, isNum(b.level) ? Number(b.before).toFixed(2) + " → "
+            + Number(b.level).toFixed(2) : "—");
+      }) : null,
+    el("p", { class: "note dim2" }, "His turns build it (a quick back-and-forth of real content most); a "
+      + "command, or a short yes inside his own task, moves nothing; an unanswered remark or a brush-off "
+      + "takes a share and a second in a row returns it to nothing; not now, the mute and rest zero it. "
+      + "At full liveliness the bar for a line it starts is halved."));
 }
 function speakingBody(d) {
   const v = viewOf(d);
@@ -5393,6 +5426,7 @@ function speakingBody(d) {
       bid.words ? el("p", { class: "note dim2" }, "Its reason: " + bid.words) : null) : none("social.last_bid"),
     own ? el("p", { class: "note" }, "The last line it spoke unprompted, " + ageOr(own.age_s) + ": “" + own.said
       + "”" + (isNum(own.taken_up_age_s) ? " (answered " + agoS(own.taken_up_age_s) + ")" : "")) : null,
+    engagementBody(v),
     el("h3", null, "each decision (" + (v.decisions || []).length + ")"),
     v.decisions ? table(["at", "", "what happened", "the gate's draws", "in its words"], v.decisions, (x, c) => {
       const b = x.json || {}, cause = b.cause || {};

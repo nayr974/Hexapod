@@ -370,9 +370,11 @@ def test_A_FRAME_IS_READ_FROM_ITS_OWN_ts_AND_ITS_ROW_IS_UNCHANGED(store, store2)
         "origin": "",
         "window_from": rows.OUTCOME_FROM_ACT,
         "verdict_by": rows.OUTCOME_BY_LEVEL,
+        #: BRIEF 632: a frame is no bid at a lowered bar.
+        "engaged": False,
     }, row
     assert json.dumps(row, sort_keys=True, separators=(",", ":")).encode() == (
-        b'{"act":"curiosity","event":"social.outcome","kind":"composed",'
+        b'{"act":"curiosity","engaged":false,"event":"social.outcome","kind":"composed",'
         b'"level":true,"origin":"","posterior":"initiated","rung":2,'
         b'"ts":"2026-10-03T04:00:00.000Z","verdict":"positive",'
         b'"verdict_by":"level","who":"id:Ryan","window_from":"act",'
@@ -690,7 +692,9 @@ def test_OUTCOME_KEYS_IS_UNCHANGED_BY_THIS_BRIEF():
     """
     assert rows.OUTCOME_KEYS == frozenset({
         "event", "ts", "act", "kind", "rung", "who", "verdict", "level",
-        "window_s", "posterior", "origin", "window_from", "verdict_by"})
+        "window_s", "posterior", "origin", "window_from", "verdict_by",
+        #: BRIEF 632: the act's engagement, carried.
+        "engaged"})
     assert rows.OUTCOME_WINDOW_FROMS == ("act", "speech_end")
     assert rows.OUTCOME_VERDICT_BYS == ("reply", "level", "decider")
 

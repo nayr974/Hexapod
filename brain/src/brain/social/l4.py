@@ -655,6 +655,16 @@ AFTERTHOUGHT_FRAME = (
 )
 
 
+#: BRIEF 632 (rider 2): AT A LULL IN A LIVELY EXCHANGE, A TURN OF TOPIC IS
+#: SAID AS ONE. Appended to the speak-first frame when the decider turned the
+#: topic at the pause after its reply (`moment.TOPIC_TURN_KEY`).
+TOPIC_TURN_FRAME = (
+    "\n\nYou and he have just been talking about something else, and this is a "
+    "change of subject: say so plainly as you begin (for instance \u201cOn another "
+    "subject,\u201d or \u201cChanging the subject,\u201d), then say it."
+)
+
+
 def _is_correction(origin: str, agenda_id: str) -> bool:
     """BRIEF 660: is this want an afterthought CORRECTION, by its agenda item
     (never by its words)?"""
@@ -688,7 +698,7 @@ def _times(n: int) -> str:
 def words_frame(*, subject: str = "", origin: str = "", why: str = "",
                 note: str = "", store_key: str = "",
                 raised_today: int = 0, unanswered: int = 0,
-                cause: str = "") -> str:
+                cause: str = "", topic_turn: bool = False) -> str:
     """`WORDS_FRAME` with the want the remark is for, or with the empty-want clause.
 
     One function, because the frame and the want must agree about which branch
@@ -743,9 +753,11 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
     #: to invent "a week". Appended only when there is one.
     measured = CAUSE_FRAME.format(cause=" ".join(str(cause).split())) \
         if str(cause or "").strip() else ""
+    turn = TOPIC_TURN_FRAME if topic_turn else ""
     return WORDS_FRAME + WANT_FRAME.format(
         subject=quoted, origin=where,
-        why=f", and now is the moment for it ({tag})" if tag else "") + measured + already
+        why=f", and now is the moment for it ({tag})" if tag else "") + measured + already \
+        + turn
 
 
 def want_text(*, subject: str = "", note: str = "", store_key: str = "") -> str:
@@ -913,6 +925,8 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 #: BRIEF 392: a ritual's measured cause, from `rituals.claim`.
                 cause: str = "",
                 in_conversation: bool = False,
+                #: BRIEF 632 (rider 2): the decider turned the topic at a lull.
+                topic_turn: bool = False,
                 #: BRIEF 484 (11): how far the gate's act cleared its floor
                 #: (`perform`), weighed against the words job's pressure.
                 want: float = 1.0,
@@ -948,7 +962,7 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     frame = words_frame(subject=subject, origin=origin, why=why,
                         note=note, store_key=store_key,
                         raised_today=raised_today, unanswered=unanswered,
-                        cause=cause)
+                        cause=cause, topic_turn=topic_turn)
     #: TASK 219 step 1: computed ONCE, from the same predicate the frame branched
     #: on, and carried onto every row written after the frame exists. It is a
     #: fact about the FRAME, so it is written whatever the reply turns out to be.

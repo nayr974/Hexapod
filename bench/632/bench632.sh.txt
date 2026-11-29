@@ -1,0 +1,13 @@
+#!/bin/bash
+# Brief 632's lull bench: 660's as-of populations, raised level 0.9, ten turned lulls.
+set -u
+S=/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/632
+W=/home/ryan/build/wt-632
+export UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1
+export PYTHONPATH=brain/src:mind/src:body/src:perception/src:.
+date -u +%FT%T.%3NZ > $S/run/t-start.txt
+cd $W && uv run python tests/bench632/lulls.py $S/run/dump.json $S/run/lulls.jsonl \
+  --level 0.9 --want 10 --session-prefix bench-632 --tier-b-key-env VLLM_API_KEY \
+  > $S/run/journal.txt 2>&1
+echo "exit $?" >> $S/run/journal.txt
+date -u +%FT%T.%3NZ > $S/run/t-end.txt

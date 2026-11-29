@@ -185,7 +185,9 @@ def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
             #: (`rows.ADDRESS_LOOKS`) and its bearing; None for an act that
             #: speaks no line.
             look: str | None = None,
-            look_bearing_deg: float | None = None) -> dict[str, Any]:
+            look_bearing_deg: float | None = None,
+            #: BRIEF 632: decided at a raised engagement level.
+            engaged: bool = False) -> dict[str, Any]:
     """`social.act`: one row per act TRIED, delivered or not.
 
     `parts` names the FRAME TYPES an act was composed of and never their
@@ -205,7 +207,8 @@ def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
             "cause": None if cause is None else dict(cause),
             "look": look,
             "look_bearing_deg": (None if look_bearing_deg is None
-                                 else round(float(look_bearing_deg), 1))}
+                                 else round(float(look_bearing_deg), 1)),
+            "engaged": bool(engaged)}
 
 
 #: BRIEF 367: the cause's kind for an act that ANSWERED his look (`answer`).
@@ -290,7 +293,7 @@ def cause_of(decision: Mapping[str, Any]) -> dict[str, Any] | None:
 def outcome_row(*, ts: str, act: str, kind: str, rung: int, who: str | None,
                 verdict: str, level: Any, window_s: float,
                 posterior: str, window_from: str, verdict_by: str,
-                origin: str = "") -> dict[str, Any]:
+                origin: str = "", engaged: bool = False) -> dict[str, Any]:
     """`social.outcome`: only for a DELIVERED act, and on the LEVEL.
 
     `posterior` is ANSWERED and never pooled with initiations (design 3.4,
@@ -339,7 +342,8 @@ def outcome_row(*, ts: str, act: str, kind: str, rung: int, who: str | None,
             "rung": int(rung), "who": who, "verdict": verdict,
             "posterior": posterior, "window_s": float(window_s),
             "level": level, "origin": str(origin or ""),
-            "window_from": window_from, "verdict_by": verdict_by}
+            "window_from": window_from, "verdict_by": verdict_by,
+            "engaged": bool(engaged)}
 
 
 class _Waiting(NamedTuple):
@@ -1422,7 +1426,9 @@ class Answerer:
                 #: BRIEF 326: both read off the entry, which is the one place
                 #: that knows which instant the window opened at and which
                 #: decider spoke for this row.
-                window_from=entry.window_from, verdict_by=verdict_by)
+                window_from=entry.window_from, verdict_by=verdict_by,
+                #: BRIEF 632: from the act row, never joined.
+                engaged=bool(act.get("engaged")))
             self._append(row)
             self.outcomes += 1
             written.append(row)
