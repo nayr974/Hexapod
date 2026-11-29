@@ -640,6 +640,29 @@ finished, so his answer to a bid starts as fast as any turn; the inner voice's r
 yield to it, and each step of an inner pass adds to its prompt and rewrites none of
 it (665; Ryan, decision 264: "it almost always takes a full 10+ seconds to reply, as
 if the prompt is fully uncached").
+
+How lively the talk is has a level of its own, for the person it is talking with, made
+only from his turns: a turn with content raises it, more when it comes quickly or answers
+something the robot volunteered; an acknowledgement or a command leaves it; a miss cuts
+it and a second returns it to nothing; "not now", a barge-in, a mute or rest end it; each
+line the robot volunteers spends some; it halves in three minutes by itself. In a lively
+exchange the reluctance to speak soon after his turn falls with the level, so that when
+he says nothing for a moment after its reply the robot may turn the talk to something
+of its own, once for each turn of his, saying that it is changing the subject; a
+correction or an addition spoken for that reply takes the place of a turn of topic
+(632; Ryan, decision 233 and decision 282: "barely speaking up on it's own and basically
+never continuing a conversation on its own"). After a reply one quick check may add one
+thing: a correction, said at once with its words made ready while the reply still plays;
+an addition, said after the reply through the decider; a question is worked out and
+recorded, not said (660; decision 281). A remark it decides to make must be heard and
+fit to be heard: an attempt in which nothing was said charges nothing and keeps what it
+wanted to say; the words must speak to him as "you", not narrate its own deliberation,
+and be about the thing it was handed, with one more try before the line is dropped
+unsaid; a ritual's greeting is exempt from the last of those (690: 39 of 104 remarks
+decided in fourteen days were never heard, and ten of the 65 that were heard were a
+bare greeting in place of the topic). A reply is never said twice around a tool call:
+what the model repeats after the call is held back until it says something new (the
+guard of 360, which had let a one-word opening through).
 A wordless act of the robot's own (a glance, a flash of the eyes, a small sound) is
 told to his next turn in a slot of its own just above his words: the act as he saw it,
 the reason in the robot's own words (a curiosity's own question, the opening it was
