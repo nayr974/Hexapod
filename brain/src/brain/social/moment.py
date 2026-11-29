@@ -2857,6 +2857,15 @@ class MomentTask:
         #: a second gate would hand out a second draw per episode and a second
         #: exploration per person per day.
         self._gate = gate
+        #: BRIEF 690 (4): this task performs the gate's spoken decisions and
+        #: tells it when each is done (`_words_settled`), so the gate keeps
+        #: their wants in flight until then. A gate no task performs for (a
+        #: test asking `decide` alone) keeps nothing in flight.
+        if gate is not None:
+            try:
+                gate.track_words = True
+            except AttributeError:
+                pass
         #: What the performer needs, injected rather than imported: the engine for a
         #: words call, the yield valve, a TTS probe, and the speech knob as a CALLABLE
         #: so it is read at the moment of use. All None on a process that wired none of
@@ -3165,6 +3174,12 @@ class MomentTask:
 
     def tick(self) -> dict[str, Any] | None:
         """One scene reading, one moment tick, and any openings answered."""
+        #: BRIEF 690 (4): `run` performs every decision of a tick before the
+        #: next, so a want still in flight at a tick's start is one no perform
+        #: will settle (a decision never performed): it is released here.
+        pending = getattr(getattr(self, "_gate", None), "_words_pending", None)
+        if isinstance(pending, dict):
+            pending.clear()
         scene = self._scene()
         present = [p.get("who") for p in (scene.get("people") or [])
                    if isinstance(p, dict) and p.get("who")]
@@ -4471,47 +4486,73 @@ class MomentTask:
         #: is given up is a turn of his DURING the words run, before a word
         #: exists: it is judged against CLOSED, which is right -- there was
         #: nothing yet to reply to.
-        result = await perform_mod.perform(
-            decision, store=self._store, engine=self._engine,
-            answerer=self._answerer, speech_enabled=self._speech_enabled(),
-            rest_factor=self._moment.rest_factor(),
-            #: TASK 171 / DECISION 69: the ONE predicate, read at the occasion
-            #: and threaded from here -- the single site that computes it for
-            #: the whole act path, exactly as `in_conversation` is threaded
-            #: (`perform.py`'s own "one funnel" reasoning).
-            #: BRIEF 459: the QUIET predicate rides this parameter, so the
-            #: act and social submit shut from the first heavy blink.
-            asleep=self._moment.quiet(), hold=self._hold,
-            tts_ok=self._tts_ok, opening=decision.get("opening"),
-            decider=self._decider,
-            #: The act row's openness band. Read from the moment HERE because the
-            #: decision does not carry one -- `rows_act` read a key that has never
-            #: existed on a gate decision, so every remark row carried `""` (2,274
-            #: of 2,274 on gx10-1's store). `bid.initiate` has always read the same
-            #: attribute for rungs 0 to 3, which is why those rows were right.
-            openness=self._moment.openness,
-            #: TASK 202: rung 6's performer, resolved at the act by `perform`.
-            muller=self._muller,
-            #: BRIEF 665: the bid goes out when this warm has finished.
-            #: Through `getattr`: a task assembled without `__init__` (the
-            #: social tests' doubles) has no binding and waits for nothing.
-            restore=getattr(self, "_restore", None),
-            #: TASK 164. The read is the LAST TICK'S, taken microseconds ago by
-            #: `_run`'s own await, and it is the freshest reading that exists:
-            #: the scene row is only re-read on the next tick, so there is no
-            #: newer answer to prefer.
-            in_conversation=self._in_conversation,
-            #: TASK 316: THE LAST TICK'S ROSTER, for the ritual claim. The read
-            #: is the same one `in_conversation` above travels on and is the
-            #: freshest that exists: the scene row is only re-read on the next
-            #: tick, so there is no newer answer to prefer.
-            present=self._present_keys,
-            now=self._moment._wall())
+        result = None
+        try:
+            result = await perform_mod.perform(
+                decision, store=self._store, engine=self._engine,
+                answerer=self._answerer, speech_enabled=self._speech_enabled(),
+                rest_factor=self._moment.rest_factor(),
+                #: TASK 171 / DECISION 69: the ONE predicate, read at the occasion
+                #: and threaded from here -- the single site that computes it for
+                #: the whole act path, exactly as `in_conversation` is threaded
+                #: (`perform.py`'s own "one funnel" reasoning).
+                #: BRIEF 459: the QUIET predicate rides this parameter, so the
+                #: act and social submit shut from the first heavy blink.
+                asleep=self._moment.quiet(), hold=self._hold,
+                tts_ok=self._tts_ok, opening=decision.get("opening"),
+                decider=self._decider,
+                #: The act row's openness band. Read from the moment HERE because the
+                #: decision does not carry one -- `rows_act` read a key that has never
+                #: existed on a gate decision, so every remark row carried `""` (2,274
+                #: of 2,274 on gx10-1's store). `bid.initiate` has always read the same
+                #: attribute for rungs 0 to 3, which is why those rows were right.
+                openness=self._moment.openness,
+                #: TASK 202: rung 6's performer, resolved at the act by `perform`.
+                muller=self._muller,
+                #: BRIEF 665: the bid goes out when this warm has finished.
+                #: Through `getattr`: a task assembled without `__init__` (the
+                #: social tests' doubles) has no binding and waits for nothing.
+                restore=getattr(self, "_restore", None),
+                #: TASK 164. The read is the LAST TICK'S, taken microseconds ago by
+                #: `_run`'s own await, and it is the freshest reading that exists:
+                #: the scene row is only re-read on the next tick, so there is no
+                #: newer answer to prefer.
+                in_conversation=self._in_conversation,
+                #: TASK 316: THE LAST TICK'S ROSTER, for the ritual claim. The read
+                #: is the same one `in_conversation` above travels on and is the
+                #: freshest that exists: the scene row is only re-read on the next
+                #: tick, so there is no newer answer to prefer.
+                present=self._present_keys,
+                now=self._moment._wall())
+        finally:
+            #: BRIEF 690 (2)-(4): the want is no longer in flight; nothing
+            #: heard (not by the model's choice) takes back the episode's
+            #: charge and keeps the want for the next opening.
+            self._words_settled(decision, result)
         self._note_spoke(decision, result)
         #: BRIEF 521: the attention spend reads the store, and this runs after
         #: the tick, outside the read-ahead's `serving()`: a worker thread.
         await asyncio.to_thread(self._note_attention, decision, result)
         return result
+
+    def _words_settled(self, decision: Mapping[str, Any],
+                       result: Mapping[str, Any] | None) -> None:
+        """BRIEF 690: tell the gate a spoken decision's perform returned, and
+        whether anything was heard (`perform`'s `heard`; a perform that
+        returned before the words, or raised, heard nothing). Never raises."""
+        if not decision.get("act") or int(decision.get("rung") or 0) not in (
+                rows.RUNG_WORDS, rows.RUNG_OPEN):
+            return
+        gate = getattr(self, "_gate", None)
+        done = getattr(gate, "words_done", None)
+        if not callable(done):
+            return
+        got = result if isinstance(result, Mapping) else {}
+        heard = bool(got.get("heard")) if "heard" in got else bool(got.get("performed"))
+        try:
+            done(decision, heard=heard)
+        except Exception:  # noqa: BLE001 - the gate's bookkeeping never costs an act
+            log.warning("moment: the words outcome was not settled", exc_info=True)
 
     def _note_attention(self, decision: Mapping[str, Any],
                         result: Mapping[str, Any] | None) -> str:
@@ -6211,6 +6252,14 @@ class Gate:
         #: BRIEF 505 (2): and WHEN, so the act is a pressure on what follows
         #: (`EPISODE_W` halving every `EPISODE_HL_S`), never a refusal.
         self._acted: dict[tuple[str, int, str], list[float]] = {}
+        #: BRIEF 690 (4): want key -> episode, for each want a SPOKEN rung was
+        #: decided for and whose words call is not yet done (`words_done`).
+        #: A STATE, not a timer: set at the commit, cleared when its perform
+        #: returns. And (3): want key -> the episode its words went unheard at.
+        self._words_pending: dict[str, str] = {}
+        self._words_kept: dict[str, str] = {}
+        #: Set by the `MomentTask` that performs this gate's decisions.
+        self.track_words = False
         #: **THE WELCOME DRAW, cached per `(who, rung, episode)`** (141 commit 1, design
         #: 3.6: "ONE draw per (person, rung) per episode"). A draw per candidate would let
         #: a person's welcome be re-rolled until it said yes, which is the opposite of
@@ -6446,7 +6495,8 @@ class Gate:
         refusal = self._refuse(who=who, rung=rung,
                                now=now, depth=depth, speaking=speaking, act_p=act_p,
                                floor=floor, benefit=benefit, intrude=intrude,
-                               booting=booting)
+                               booting=booting,
+                               held_words=self._words_held(candidate, rung, episode))
         #: BRIEF 477: the said term HELD it when the same bid clears its rung
         #: without it (the economic refusals only; a rule is not a price).
         bare = floor - said_added
@@ -6554,6 +6604,16 @@ class Gate:
         if decision["act"]:
             #: BRIEF 505 (2): the act's instant, which prices what follows.
             self._acted.setdefault((subject, rung, episode), []).append(float(now))
+            #: BRIEF 690: the stamp and the want, so an unheard outcome can
+            #: take the charge back (`words_done`); and (4) the words call is
+            #: pending until its perform returns.
+            decision["acted_at"] = float(now)
+            decision["want_key"] = key
+            if rung in (rows.RUNG_WORDS, rows.RUNG_OPEN) and getattr(self, "track_words", False):
+                pending = getattr(self, "_words_pending", None)
+                if pending is None:
+                    pending = self._words_pending = {}
+                pending[key] = episode
             if len(self._acted) > EPISODE_ACTS_KEPT:
                 self._acted.pop(next(iter(self._acted)))
             self.draws += 1
@@ -7106,6 +7166,58 @@ class Gate:
         at = self._clock() if now is None else float(now)
         return empty_bid.boot_hold_left(self._booted_at, at)
 
+    def _words_held(self, candidate: Any, rung: int, episode: str) -> str:
+        """BRIEF 690 (3), (4): `words_in_flight`, `kept_for_next_opening` or ""
+        for this candidate at this rung. A STATE read: the pending and kept
+        tables `_commit` and `words_done` write. A kept want at ANOTHER
+        opening is released here, at the first look."""
+        if rung not in (rows.RUNG_WORDS, rows.RUNG_OPEN):
+            return ""
+        from mind.candidates import pressure_key
+
+        key = pressure_key(candidate)
+        if key in (getattr(self, "_words_pending", None) or {}):
+            return "words_in_flight"
+        kept = getattr(self, "_words_kept", None) or {}
+        if key in kept:
+            if kept[key] == episode:
+                return "kept_for_next_opening"
+            kept.pop(key, None)
+        return ""
+
+    def words_done(self, decision: Mapping[str, Any], *, heard: bool) -> bool:
+        """BRIEF 690: a spoken decision's perform has returned. Its want is no
+        longer in flight (4); and when NOTHING WAS HEARD, not by the model's
+        choice (`l4.UNHEARD`, or a perform that never reached the words), the
+        episode's charge `_commit` stamped is taken back (2) and the want waits
+        for the next opening (3). Returns whether a charge was taken back."""
+        key = str(decision.get("want_key") or "")
+        if not key:
+            return False
+        (getattr(self, "_words_pending", None) or {}).pop(key, None)
+        if heard:
+            return False
+        episode = str(decision.get("episode") or "")
+        kept = getattr(self, "_words_kept", None)
+        if kept is None:
+            kept = self._words_kept = {}
+        kept[key] = episode
+        while len(kept) > EPISODE_ACTS_KEPT:
+            kept.pop(next(iter(kept)))
+        at = decision.get("acted_at")
+        slot = (str(decision.get("episode_subject") or ""),
+                int(decision.get("rung") or 0), episode)
+        stamps = self._acted.get(slot)
+        if not stamps or not isinstance(at, (int, float)):
+            return False
+        try:
+            stamps.remove(float(at))
+        except ValueError:
+            return False
+        if not stamps:
+            self._acted.pop(slot, None)
+        return True
+
     def _episode_pressure(self, *, subject: str, rung: int, episode: str,
                           now: float) -> float:
         """BRIEF 505 (2): what this episode's acts leave on this candidate.
@@ -7134,7 +7246,7 @@ class Gate:
     def _refuse(self, *, who: Any, rung: int, now: float,
                 depth: float, speaking: bool, act_p: float,
                 floor: float, benefit: float, intrude: float,
-                booting: bool = False) -> str | None:
+                booting: bool = False, held_words: str = "") -> str | None:
         """The first refusal, in the order they outrank each other, or None."""
         if depth > 0.0:
             return "resting"
@@ -7157,6 +7269,16 @@ class Gate:
             #: post-unmute damper above, nothing more. A muted robot may remark, and
             #: a test drives exactly that through this gate to the words job.
             return "rung_not_built"
+        #: BRIEF 690 (4): NOT RE-DECIDED WHILE ITS WORDS CALL IS IN FLIGHT --
+        #: the same want at a spoken rung, decided and not yet performed (live
+        #: 11-26 23:04:24: one tick, six openings, "red box" decided three
+        #: times and "existence" three, the later four refused by l4's own
+        #: pressure). (3): and a want whose words went unheard at this
+        #: opening waits for the next. RULES, so they bank no pressure.
+        if held_words == "words_in_flight":
+            return "words_in_flight"
+        if held_words == "kept_for_next_opening":
+            return "kept_for_next_opening"
         #: BRIEF 505 (2): `acted_this_episode` WAS HERE, a rule keyed by the
         #: (subject, rung, episode) -- 142 Part 4's fourteen curiosities in one
         #: tick. It is the episode's said-pressure on the floor now

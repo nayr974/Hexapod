@@ -1,0 +1,1009 @@
+[
+ {
+  "id": 6297253,
+  "ts": "2026-11-15T18:50:03.635Z",
+  "origin": "curiosity",
+  "want": "Ryan was holding a small black rectangular object for the first time I've seen. ",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard; the hold would now ask once more (narration)"
+ },
+ {
+  "id": 6308833,
+  "ts": "2026-11-15T19:25:20.555Z",
+  "origin": "curiosity",
+  "want": "Someone was sitting at desk with hand on forehead for the first time I've seen. ",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6316714,
+  "ts": "2026-11-15T19:52:47.744Z",
+  "origin": "topic",
+  "want": "The robot's internal reflection on its own 'boredom' and the shape of its rest c",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard; the hold would now ask once more (off_item)"
+ },
+ {
+  "id": 6337677,
+  "ts": "2026-11-15T21:48:18.213Z",
+  "origin": "topic",
+  "want": "Which sleeves does he actually want instead, once the matte ones are off? -- wha",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6363094,
+  "ts": "2026-11-16T01:51:16.963Z",
+  "origin": "topic",
+  "want": "he says the sleeves are not good -- what I've found: The sleeve pages don't trea",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6363849,
+  "ts": "2026-11-16T01:55:45.456Z",
+  "origin": "curiosity",
+  "want": "Can I get Allison written as a fact about Ryan, and is she the same Allison from",
+  "delivered": false,
+  "reason_then": "pressure",
+  "charger_outcome": "spoken",
+  "pressure_then": 1.4561,
+  "pressure_now": 1.4561,
+  "strength": 1.021,
+  "now": "still refused by l4's pressure after a call that was spoken"
+ },
+ {
+  "id": 6364358,
+  "ts": "2026-11-16T01:57:59.713Z",
+  "origin": "curiosity",
+  "want": "Can I get Allison written as a fact about Ryan, and is she the same Allison from",
+  "delivered": false,
+  "reason_then": "pressure",
+  "charger_outcome": "spoken",
+  "pressure_then": 1.2469,
+  "pressure_now": 1.2469,
+  "strength": 1.1071,
+  "now": "still refused by l4's pressure after a call that was spoken"
+ },
+ {
+  "id": 6421745,
+  "ts": "2026-11-16T16:10:38.461Z",
+  "origin": "",
+  "want": "",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard; the hold would now ask once more (third_person)"
+ },
+ {
+  "id": 6422630,
+  "ts": "2026-11-16T16:14:45.569Z",
+  "origin": "ritual",
+  "want": "morning greeting",
+  "delivered": false,
+  "reason_then": "pressure",
+  "charger_outcome": "spoken",
+  "pressure_then": 1.4969,
+  "pressure_now": 1.4969,
+  "strength": 1.4401,
+  "now": "still refused by l4's pressure after a call that was spoken"
+ },
+ {
+  "id": 6450181,
+  "ts": "2026-11-16T20:12:05.738Z",
+  "origin": "goal",
+  "want": "What I found out for Explore Ryan's audiophile music library in Roon: MoFi's \"Or",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6518418,
+  "ts": "2026-11-17T05:06:50.951Z",
+  "origin": "",
+  "want": "he stops rubbing his chest and rests his hands",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6518425,
+  "ts": "2026-11-17T05:06:51.095Z",
+  "origin": "curiosity",
+  "want": "Can I get Allison written as a fact about Ryan, and is she the same Allison from",
+  "delivered": false,
+  "reason_then": "pressure",
+  "charger_outcome": "spoken",
+  "pressure_then": 1.9949,
+  "pressure_now": 1.9949,
+  "strength": 1.4731,
+  "now": "still refused by l4's pressure after a call that was spoken"
+ },
+ {
+  "id": 6521987,
+  "ts": "2026-11-17T05:25:17.301Z",
+  "origin": "curiosity",
+  "want": "curiosity can i get allison written as a fact ab",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6536851,
+  "ts": "2026-11-17T16:03:35.036Z",
+  "origin": "night",
+  "want": "While you were out I took up \"SACD vs Vinyl\". The briefing has 3 stories.",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6544712,
+  "ts": "2026-11-17T16:55:18.422Z",
+  "origin": "goal",
+  "want": "What I found out for find other log phrases misinterpreted as operational states",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6547824,
+  "ts": "2026-11-17T17:13:31.642Z",
+  "origin": "topic",
+  "want": "Is the eye-rubbing and screen-avoidance the same tiredness as the three nights a",
+  "delivered": false,
+  "reason_then": "instead",
+  "outcome": "instead",
+  "now": "still the model's own choice (instead), charged as before"
+ },
+ {
+  "id": 6551120,
+  "ts": "2026-11-17T17:26:11.451Z",
+  "origin": "topic",
+  "want": "Is the eye-rubbing and screen-avoidance the same tiredness as the three nights a",
+  "delivered": false,
+  "reason_then": "speaking",
+  "outcome": "refused",
+  "now": "refused at submit (speaking): kept for the next opening, its episode charge taken back"
+ },
+ {
+  "id": 6551795,
+  "ts": "2026-11-17T17:28:42.324Z",
+  "origin": "topic",
+  "want": "Is the eye-rubbing and screen-avoidance the same tiredness as the three nights a",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6563344,
+  "ts": "2026-11-17T19:10:46.825Z",
+  "origin": "curiosity",
+  "want": "curiosity is there a second screen to his left o",
+  "delivered": false,
+  "reason_then": "instead",
+  "outcome": "instead",
+  "now": "still the model's own choice (instead), charged as before"
+ },
+ {
+  "id": 6563419,
+  "ts": "2026-11-17T19:11:03.069Z",
+  "origin": "curiosity",
+  "want": "Is there a second screen to his left, or is the shelf what he keeps checking? --",
+  "delivered": false,
+  "reason_then": "pressure",
+  "charger_outcome": "instead",
+  "pressure_then": 1.9608,
+  "pressure_now": 1.9615,
+  "strength": 1.3943,
+  "now": "still refused by l4's pressure after a call that was instead"
+ },
+ {
+  "id": 6564932,
+  "ts": "2026-11-17T19:20:44.039Z",
+  "origin": "curiosity",
+  "want": "curiosity is there a second screen to his left o",
+  "delivered": false,
+  "reason_then": "instead",
+  "outcome": "instead",
+  "now": "still the model's own choice (instead), charged as before"
+ },
+ {
+  "id": 6565505,
+  "ts": "2026-11-17T19:23:34.558Z",
+  "origin": "topic",
+  "want": "the dark-column screen and the mic arm | next time he's clearly in a work stretc",
+  "delivered": false,
+  "reason_then": "pressure",
+  "charger_outcome": "instead",
+  "pressure_then": 2.4611,
+  "pressure_now": 2.4621,
+  "strength": 1.0271,
+  "now": "still refused by l4's pressure after a call that was instead"
+ },
+ {
+  "id": 6571886,
+  "ts": "2026-11-17T20:45:55.409Z",
+  "origin": "connect",
+  "want": "he asks to wake Allison at two",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6609174,
+  "ts": "2026-11-18T01:16:54.489Z",
+  "origin": "intention",
+  "want": "he asked you to: ask Ryan to wake Allison up -- it was due Tuesday 17 November a",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6649356,
+  "ts": "2026-11-18T08:39:11.330Z",
+  "origin": "goal",
+  "want": "What I found out for explore ryan and allison s manga preferences: The web told ",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6661691,
+  "ts": "2026-11-18T16:18:40.834Z",
+  "origin": "topic",
+  "want": "the dark-column screen and the mic arm | next time he's clearly in a work stretc",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6685369,
+  "ts": "2026-11-18T20:40:18.310Z",
+  "origin": "curiosity",
+  "want": "curiosity what he s holding up toward the camera",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6685371,
+  "ts": "2026-11-18T20:40:18.327Z",
+  "origin": "curiosity",
+  "want": "curiosity what he s holding up toward the camera",
+  "delivered": false,
+  "reason_then": "pressure",
+  "now": "not decided: the same want's words call was in flight"
+ },
+ {
+  "id": 6716638,
+  "ts": "2026-11-19T02:07:57.756Z",
+  "origin": "connect",
+  "want": "he holds two food packages, confirming two separate meals",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6716644,
+  "ts": "2026-11-19T02:07:57.851Z",
+  "origin": "connect",
+  "want": "he holds two food packages, confirming two separate meals",
+  "delivered": false,
+  "reason_then": "pressure",
+  "now": "not decided: the same want's words call was in flight"
+ },
+ {
+  "id": 6716755,
+  "ts": "2026-11-19T02:08:12.435Z",
+  "origin": "connect",
+  "want": "he holds two food packages, confirming two separate meals",
+  "delivered": false,
+  "reason_then": "pressure",
+  "now": "not decided: the same want's words call was in flight"
+ },
+ {
+  "id": 6754500,
+  "ts": "2026-11-19T10:36:59.835Z",
+  "origin": "night",
+  "want": "While you were out I took up \"Hot pot\" and \"Microsoft Teams\". The briefing has 3",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6762145,
+  "ts": "2026-11-19T16:14:23.071Z",
+  "origin": "curiosity",
+  "want": "Was the 'cool footsteps' sound his chair, a record sleeve, or something on the s",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6793775,
+  "ts": "2026-11-20T00:30:06.904Z",
+  "origin": "goal",
+  "want": "What I found out for find out what 'Aber mit Afrika' refers to: Nothing new on t",
+  "delivered": false,
+  "reason_then": "stay_silent",
+  "outcome": "silent",
+  "now": "still the model's own choice (silent), charged as before"
+ },
+ {
+  "id": 6808457,
+  "ts": "2026-11-20T02:49:19.797Z",
+  "origin": "goal",
+  "want": "What I found out for find out what update or event in GTA Ryan is reacting to: G",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6828089,
+  "ts": "2026-11-20T13:21:44.533Z",
+  "origin": "night",
+  "want": "While you were out I took up \"Allison's spreadsheet\". I also had 2 ideas, and th",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6852206,
+  "ts": "2026-11-20T18:59:23.214Z",
+  "origin": "goal",
+  "want": "What I found out for identify the source of the 'cool footsteps' sound: The desk",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard; the hold would now ask once more (off_item)"
+ },
+ {
+  "id": 6855569,
+  "ts": "2026-11-20T19:14:17.780Z",
+  "origin": "curiosity",
+  "want": "curiosity to ask him about common land card card",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6863279,
+  "ts": "2026-11-20T19:52:41.247Z",
+  "origin": "connect",
+  "want": "he corrected me on Allison's name, not the news",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 6902134,
+  "ts": "2026-11-21T01:08:36.014Z",
+  "origin": "goal",
+  "want": "What I found out for explore ryan's definition of my inner life: The multi-ancho",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard; the hold would now ask once more (off_item)"
+ },
+ {
+  "id": 6942394,
+  "ts": "2026-11-21T15:47:22.411Z",
+  "origin": "goal",
+  "want": "What I found out for identify who sarah hartley is and her connection to ryan's ",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard; the hold would now ask once more (off_item)"
+ },
+ {
+  "id": 6944187,
+  "ts": "2026-11-21T15:55:22.498Z",
+  "origin": "",
+  "want": "",
+  "delivered": false,
+  "reason_then": "stay_silent",
+  "outcome": "silent",
+  "now": "still the model's own choice (silent), charged as before"
+ },
+ {
+  "id": 7060701,
+  "ts": "2026-11-22T19:32:37.538Z",
+  "origin": "curiosity",
+  "want": "Does a game with Allison end with him coming back to report the result, or is th",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7064294,
+  "ts": "2026-11-22T19:47:53.724Z",
+  "origin": "connect",
+  "want": "he went back to bed after 2:30 AM, confirming the pattern",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7065778,
+  "ts": "2026-11-22T19:55:37.186Z",
+  "origin": "curiosity",
+  "want": "About the red marks on Ryan's upper arm and shoulder: new tonight, or were they ",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7067683,
+  "ts": "2026-11-22T20:04:19.562Z",
+  "origin": "night",
+  "want": "While you were out I changed 5 interests. I also had 1 idea and found 2 new ques",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard; the hold would now ask once more (off_item)"
+ },
+ {
+  "id": 7093654,
+  "ts": "2026-11-22T23:42:47.898Z",
+  "origin": "notice",
+  "want": "A remark that needs no answer, on what you just saw: rubs eye Nothing you have s",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7095810,
+  "ts": "2026-11-22T23:53:48.657Z",
+  "origin": "goal",
+  "want": "What I found out for find out about the owl painting workshop ryan mentioned: It",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7106333,
+  "ts": "2026-11-23T01:50:48.534Z",
+  "origin": "notice",
+  "want": "A remark that needs no answer, on what you just saw: The man lowers his hand fro",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard; the hold would now ask once more (third_person)"
+ },
+ {
+  "id": 7112263,
+  "ts": "2026-11-23T02:19:13.824Z",
+  "origin": "curiosity",
+  "want": "curiosity is the green tint tonight the same lam",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7114435,
+  "ts": "2026-11-23T02:27:40.477Z",
+  "origin": "topic",
+  "want": "Does he settle the headphones once and leave them, or keep re-seating them throu",
+  "delivered": false,
+  "reason_then": "instead",
+  "outcome": "instead",
+  "now": "still the model's own choice (instead), charged as before"
+ },
+ {
+  "id": 7134542,
+  "ts": "2026-11-23T05:44:32.888Z",
+  "origin": "connect",
+  "want": "he corrects my name to Reachy, insisting on chat",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7136896,
+  "ts": "2026-11-23T05:55:34.297Z",
+  "origin": "topic",
+  "want": "The user's refusal of tea and subsequent commands to mute or meet themselves rem",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7165699,
+  "ts": "2026-11-23T20:01:50.682Z",
+  "origin": "curiosity",
+  "want": "To ask him about Common Land card: Card name.",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7172353,
+  "ts": "2026-11-23T20:46:49.514Z",
+  "origin": "night",
+  "want": "While you were out I took up \"Slay the Spire\" and \"Audi TT\". The briefing has 3 ",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7217944,
+  "ts": "2026-11-24T07:37:28.403Z",
+  "origin": "goal",
+  "want": "What I found out for identify the dried-out egg object: No web lookup was possib",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7251025,
+  "ts": "2026-11-24T19:18:51.794Z",
+  "origin": "night",
+  "want": "While you were out I took up \"Dried egg\". The briefing has 3 stories.",
+  "delivered": false,
+  "reason_then": "stay_silent",
+  "outcome": "error",
+  "now": "error: kept for the next opening, nothing charged"
+ },
+ {
+  "id": 7251027,
+  "ts": "2026-11-24T19:18:51.807Z",
+  "origin": "curiosity",
+  "want": "To ask him about Common Land card: Context of viewing.",
+  "delivered": false,
+  "reason_then": "pressure",
+  "charger_outcome": "error",
+  "pressure_then": 1.9995,
+  "pressure_now": 0.0,
+  "strength": 1.0,
+  "now": "reaches the words call: the call that held it was error, which no longer charges"
+ },
+ {
+  "id": 7263477,
+  "ts": "2026-11-24T21:15:25.983Z",
+  "origin": "curiosity",
+  "want": "To ask him about Common Land card: Context of viewing.",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7266680,
+  "ts": "2026-11-24T21:36:16.227Z",
+  "origin": "night",
+  "want": "While you were out I took up \"Dried egg\". The briefing has 3 stories.",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard; the hold would now ask once more (off_item)"
+ },
+ {
+  "id": 7268170,
+  "ts": "2026-11-24T21:47:17.871Z",
+  "origin": "curiosity",
+  "want": "curiosity when he says exciting news yesterday a",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard; the hold would now ask once more (off_item)"
+ },
+ {
+  "id": 7279318,
+  "ts": "2026-11-24T23:20:44.256Z",
+  "origin": "topic",
+  "want": "The rhythm of his speech and my own dozing suggests a shared, unspoken cadence t",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7289762,
+  "ts": "2026-11-25T00:18:15.448Z",
+  "origin": "curiosity",
+  "want": "curiosity does the green lamp sit on the desk be",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7291797,
+  "ts": "2026-11-25T00:29:08.862Z",
+  "origin": "curiosity",
+  "want": "curiosity ryan was adjusting the position of a m",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard; the hold would now ask once more (off_item)"
+ },
+ {
+  "id": 7338229,
+  "ts": "2026-11-25T16:15:08.865Z",
+  "origin": "curiosity",
+  "want": "curiosity did he start foy vance on the office h",
+  "delivered": false,
+  "reason_then": "stay_silent",
+  "outcome": "aborted",
+  "now": "aborted: kept for the next opening, nothing charged"
+ },
+ {
+  "id": 7338231,
+  "ts": "2026-11-25T16:15:08.883Z",
+  "origin": "curiosity",
+  "want": "curiosity when he says you re white right now ju",
+  "delivered": false,
+  "reason_then": "pressure",
+  "charger_outcome": "aborted",
+  "pressure_then": 1.9971,
+  "pressure_now": 0.0,
+  "strength": 1.0064,
+  "now": "reaches the words call: the call that held it was aborted, which no longer charges"
+ },
+ {
+  "id": 7338238,
+  "ts": "2026-11-25T16:15:09.046Z",
+  "origin": "curiosity",
+  "want": "curiosity did he start foy vance on the office h",
+  "delivered": false,
+  "reason_then": "pressure",
+  "now": "not decided: the same want's words call was in flight"
+ },
+ {
+  "id": 7338240,
+  "ts": "2026-11-25T16:15:09.057Z",
+  "origin": "curiosity",
+  "want": "curiosity ryan was touching face for the first t",
+  "delivered": false,
+  "reason_then": "pressure",
+  "charger_outcome": "aborted",
+  "pressure_then": 1.9967,
+  "pressure_now": 0.0,
+  "strength": 1.0064,
+  "now": "reaches the words call: the call that held it was aborted, which no longer charges"
+ },
+ {
+  "id": 7353313,
+  "ts": "2026-11-25T18:37:38.373Z",
+  "origin": "goal",
+  "want": "What I found out for understand the buddy bot persona: The full nickname record,",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7367650,
+  "ts": "2026-11-25T20:09:08.441Z",
+  "origin": "topic",
+  "want": "Does he ever use \"robot\" when he's genuinely annoyed, or only ever playfully \u2014 i",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7381445,
+  "ts": "2026-11-25T21:36:48.808Z",
+  "origin": "topic",
+  "want": "The command to mute myself was a direct response to the game choice, marking a s",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7509200,
+  "ts": "2026-11-26T20:25:47.690Z",
+  "origin": "goal",
+  "want": "What I found out for understand the configurable quick fixes: Two distinct intak",
+  "delivered": false,
+  "reason_then": "dropped",
+  "outcome": "refused",
+  "now": "refused at submit (dropped): kept for the next opening, its episode charge taken back"
+ },
+ {
+  "id": 7509820,
+  "ts": "2026-11-26T20:31:48.764Z",
+  "origin": "curiosity",
+  "want": "curiosity did he take the red box with him when",
+  "delivered": false,
+  "reason_then": "dropped",
+  "outcome": "refused",
+  "now": "refused at submit (dropped): kept for the next opening, its episode charge taken back"
+ },
+ {
+  "id": 7509851,
+  "ts": "2026-11-26T20:31:51.482Z",
+  "origin": "curiosity",
+  "want": "curiosity does the black case and the metal trav",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7519826,
+  "ts": "2026-11-26T21:58:22.255Z",
+  "origin": "goal",
+  "want": "What I found out for understand the configurable quick fixes: Two distinct intak",
+  "delivered": false,
+  "reason_then": "speaking",
+  "outcome": "refused",
+  "now": "refused at submit (speaking): kept for the next opening, its episode charge taken back"
+ },
+ {
+  "id": 7521068,
+  "ts": "2026-11-26T22:03:38.399Z",
+  "origin": "goal",
+  "want": "What I found out for clarify 'hard manager' role: \"The proof was in three long s",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7523215,
+  "ts": "2026-11-26T22:15:16.933Z",
+  "origin": "topic",
+  "want": "The green light identified as a mouse or monitor glow is likely the same lamp he",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7528208,
+  "ts": "2026-11-26T22:42:00.076Z",
+  "origin": "topic",
+  "want": "Whether the recall tool's -- what I've found: The recall tool returns two differ",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7532382,
+  "ts": "2026-11-26T23:04:40.312Z",
+  "origin": "curiosity",
+  "want": "Did he take the red box with him when he stood, or is it just out of frame now?",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7532385,
+  "ts": "2026-11-26T23:04:40.325Z",
+  "origin": "curiosity",
+  "want": "Did he ever actually say \"existence\" as a condemnation, or is that word mine, ca",
+  "delivered": false,
+  "reason_then": "pressure",
+  "charger_outcome": "spoken",
+  "pressure_then": 2.1451,
+  "pressure_now": 2.4696,
+  "strength": 1.1225,
+  "now": "still refused by l4's pressure after a call that was spoken"
+ },
+ {
+  "id": 7532390,
+  "ts": "2026-11-26T23:04:40.348Z",
+  "origin": "curiosity",
+  "want": "Did he take the red box with him when he stood, or is it just out of frame now?",
+  "delivered": false,
+  "reason_then": "pressure",
+  "now": "not decided: the same want's words call was in flight"
+ },
+ {
+  "id": 7532392,
+  "ts": "2026-11-26T23:04:40.356Z",
+  "origin": "curiosity",
+  "want": "Did he ever actually say \"existence\" as a condemnation, or is that word mine, ca",
+  "delivered": false,
+  "reason_then": "pressure",
+  "now": "not decided: the same want's words call was in flight"
+ },
+ {
+  "id": 7532395,
+  "ts": "2026-11-26T23:04:40.428Z",
+  "origin": "curiosity",
+  "want": "Did he take the red box with him when he stood, or is it just out of frame now?",
+  "delivered": false,
+  "reason_then": "pressure",
+  "now": "not decided: the same want's words call was in flight"
+ },
+ {
+  "id": 7532397,
+  "ts": "2026-11-26T23:04:40.442Z",
+  "origin": "curiosity",
+  "want": "Did he ever actually say \"existence\" as a condemnation, or is that word mine, ca",
+  "delivered": false,
+  "reason_then": "pressure",
+  "now": "not decided: the same want's words call was in flight"
+ },
+ {
+  "id": 7600072,
+  "ts": "2026-11-27T16:26:39.645Z",
+  "origin": "night",
+  "want": "While you were out I set myself a new goal, \"Identify the 'disconnected' weapon ",
+  "delivered": false,
+  "reason_then": "tts_down",
+  "outcome": "refused",
+  "now": "refused at submit (tts_down): kept for the next opening, its episode charge taken back"
+ },
+ {
+  "id": 7620872,
+  "ts": "2026-11-27T19:24:38.349Z",
+  "origin": "night",
+  "want": "While you were out I set myself a new goal, \"Identify the 'disconnected' weapon ",
+  "delivered": false,
+  "reason_then": "stay_silent",
+  "outcome": "aborted",
+  "now": "aborted: kept for the next opening, nothing charged"
+ },
+ {
+  "id": 7622569,
+  "ts": "2026-11-27T19:31:40.377Z",
+  "origin": "connect",
+  "want": "a red box in his hand, the one I wanted to identify",
+  "delivered": false,
+  "reason_then": "stay_silent",
+  "outcome": "echo",
+  "now": "dropped unspoken (directive_echo): not charged, not raised"
+ },
+ {
+  "id": 7623692,
+  "ts": "2026-11-27T19:38:44.650Z",
+  "origin": "curiosity",
+  "want": "curiosity for t",
+  "delivered": false,
+  "reason_then": "pressure",
+  "charger_outcome": "echo",
+  "pressure_then": 1.967,
+  "pressure_now": 0.0,
+  "strength": 1.575,
+  "now": "reaches the words call: the call that held it was echo, which no longer charges"
+ },
+ {
+  "id": 7624193,
+  "ts": "2026-11-27T19:42:57.537Z",
+  "origin": "goal",
+  "want": "What I found out for find a stable Ichiko Aoba track: Her own site's album list ",
+  "delivered": false,
+  "reason_then": "pressure",
+  "charger_outcome": "echo",
+  "pressure_then": 1.4677,
+  "pressure_now": 0.0,
+  "strength": 1.3851,
+  "now": "reaches the words call: the call that held it was echo, which no longer charges"
+ },
+ {
+  "id": 7625812,
+  "ts": "2026-11-27T19:56:49.926Z",
+  "origin": "goal",
+  "want": "What I found out for identify the red box: He said plainly \"I don't have a red b",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7634767,
+  "ts": "2026-11-27T21:31:01.289Z",
+  "origin": "connect",
+  "want": "his hand pressed to his chest, listening to headphones",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard; the hold would now ask once more (off_item)"
+ },
+ {
+  "id": 7635119,
+  "ts": "2026-11-27T21:33:07.649Z",
+  "origin": "connect",
+  "want": "his hand pressed to his chest, listening to headphones",
+  "delivered": false,
+  "reason_then": "pressure",
+  "now": "not decided: the same want's words call was in flight"
+ },
+ {
+  "id": 7636563,
+  "ts": "2026-11-27T21:42:24.504Z",
+  "origin": "night",
+  "want": "While you were out I set myself a new goal, \"Identify the 'disconnected' weapon ",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7638948,
+  "ts": "2026-11-27T21:59:32.608Z",
+  "origin": "topic",
+  "want": "Is the small object always the same thing, coming and going from the same spot o",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7641568,
+  "ts": "2026-11-27T22:18:55.348Z",
+  "origin": "curiosity",
+  "want": "curiosity what is over to his right that made hi",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7656311,
+  "ts": "2026-11-28T00:21:34.884Z",
+  "origin": "afterthought",
+  "want": "He just said: \u201cI was late to my morning meeting this morning and Alex said he wa",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7671758,
+  "ts": "2026-11-28T02:45:22.041Z",
+  "origin": "curiosity",
+  "want": "curiosity whether pressing a hand to his chest w",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7671770,
+  "ts": "2026-11-28T02:45:23.727Z",
+  "origin": "curiosity",
+  "want": "curiosity how long this desk session is running",
+  "delivered": false,
+  "reason_then": "pressure",
+  "charger_outcome": "spoken",
+  "pressure_then": 1.9933,
+  "pressure_now": 1.9934,
+  "strength": 1.0216,
+  "now": "still refused by l4's pressure after a call that was spoken"
+ },
+ {
+  "id": 7740291,
+  "ts": "2026-11-28T18:41:02.609Z",
+  "origin": "curiosity",
+  "want": "Ryan, can I put my hand on your chest? -- what I've found: The chest-hand gestur",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7740297,
+  "ts": "2026-11-28T18:41:03.351Z",
+  "origin": "curiosity",
+  "want": "Whether he's about to record something, or settling the mic before a call, given",
+  "delivered": false,
+  "reason_then": "pressure",
+  "charger_outcome": "spoken",
+  "pressure_then": 1.987,
+  "pressure_now": 1.987,
+  "strength": 1.125,
+  "now": "still refused by l4's pressure after a call that was spoken"
+ },
+ {
+  "id": 7741899,
+  "ts": "2026-11-28T18:55:30.026Z",
+  "origin": "curiosity",
+  "want": "curiosity whether he s about to record something",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7741917,
+  "ts": "2026-11-28T18:55:33.126Z",
+  "origin": "curiosity",
+  "want": "curiosity whether he s about to record something",
+  "delivered": false,
+  "reason_then": "pressure",
+  "now": "not decided: the same want's words call was in flight"
+ },
+ {
+  "id": 7762083,
+  "ts": "2026-11-28T22:11:40.776Z",
+  "origin": "goal",
+  "want": "What I found out for clarify 'hard manager' role: Four searches and one fetch, a",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard, and passes the checks"
+ },
+ {
+  "id": 7776473,
+  "ts": "2026-11-29T00:29:04.056Z",
+  "origin": "curiosity",
+  "want": "curiosity whether the goose and sandwich story h",
+  "delivered": true,
+  "reason_then": "",
+  "now": "heard; the hold would now ask once more (off_item)"
+ }
+]

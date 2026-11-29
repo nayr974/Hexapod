@@ -2551,6 +2551,7 @@ class Brain:
         from .context.recall import embed_turn, recall_for_turn
         from .gateway import GatewayConfig, ModelGateway, TierConfig, store_ledger_sink
         from .social import rows as _social_rows
+        from .social.l4 import check_run as _l4_check_run
         from .social.l4 import speakable as _l4_speakable
         from .store import Store, StoreServer
         from .turn import LoopClock, RunEngine
@@ -3084,7 +3085,10 @@ class Brain:
             #: off there is no hold to extend, and a remark then streams as it
             #: did before 219, which is the honest meaning of that knob.
             remark_silence=(
-                (lambda: RemarkHold(speak=_l4_speakable)) if cfg.silence else None
+                #: BRIEF 690 (5): and a rung-4 line's checks (`l4.check_run`,
+                #: keyed by the run the engine sets on the hold).
+                (lambda: RemarkHold(speak=_l4_speakable, check=_l4_check_run))
+                if cfg.silence else None
             ),
             # Task 11 Part C: the recall block on the interactive turn, and the
             # `embeddings` row after each `turns` row (store contract rule 6).

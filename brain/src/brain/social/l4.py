@@ -176,6 +176,11 @@ def _admitted(store: Any, job: str) -> list[float]:
             continue
         if body.get("job") != job or body.get("admitted") is not True:
             continue
+        #: BRIEF 690 (2): a call nothing was heard from, and not by the
+        #: model's choice, charges nothing (`charged` false). A row without
+        #: the key (before 690) is charged, as it was.
+        if body.get("charged") is False:
+            continue
         stamp = body.get("ts")
         if isinstance(stamp, (int, float)) and not isinstance(stamp, bool):
             out.append(float(stamp))
@@ -893,6 +898,293 @@ def speakable(text: Any) -> bool:
     return remark_verdict(text)[0] == "words"
 
 
+# ------------------------------------------------- BRIEF 690: what was heard
+
+#: BRIEF 690 (1): WHAT BECAME OF A WORDS CALL, NAMED, on the `social.l4` row,
+#: the act row and the console's Speaking up. `await_terminal` returns `""`
+#: for a SILENT, an ABORTED, an ERROR and a timeout alike, so the run's own
+#: STATE is read (`outcome_of`), never the text alone.
+OUTCOME_SPOKEN = "spoken"
+#: The model's own choice: `STAY_SILENT` (or an empty reply).
+OUTCOME_SILENT = "silent"
+#: The model's own choice: `INSTEAD: <n>`, a smaller act.
+OUTCOME_INSTEAD = "instead"
+#: Preempted: his turn, a presence turn, an abort took the slot back.
+OUTCOME_ABORTED = "aborted"
+#: The engine's error, a lost terminal, or no terminal by `WORDS_TIMEOUT_S`.
+OUTCOME_ERROR = "error"
+#: BRIEF 690 (6): the reply restated a directive twice (`directive_echo`'s
+#: vote refused it, the engine's one retry refused again): nothing said.
+OUTCOME_ECHO = "echo"
+#: BRIEF 690 (5): a line that failed its checks (`unspeakable`) twice, or a
+#: line 219's bound or 660's follow-up drop withheld: nothing said.
+OUTCOME_DROPPED = "dropped_unspeakable"
+#: No call was made: l4's own door (`pressure`, `knob_off`, `no_engine`) or
+#: the submitter's (`speaking`, `tts_down`, `dropped`, ...), named in `reason`.
+OUTCOME_REFUSED = "refused"
+OUTCOMES: tuple[str, ...] = (OUTCOME_SPOKEN, OUTCOME_SILENT, OUTCOME_INSTEAD,
+                             OUTCOME_ABORTED, OUTCOME_ERROR, OUTCOME_ECHO,
+                             OUTCOME_DROPPED, OUTCOME_REFUSED)
+#: BRIEF 690 (2): NOTHING WAS HEARD, AND NOT BY THE MODEL'S CHOICE. Such an
+#: outcome charges neither this job's pressure nor the gate's episode
+#: pressure, keeps no intention fired and spends no ritual; `silent` and
+#: `instead` are the model's own and are charged as before.
+UNHEARD: frozenset[str] = frozenset({OUTCOME_ABORTED, OUTCOME_ERROR, OUTCOME_ECHO,
+                                     OUTCOME_DROPPED, OUTCOME_REFUSED})
+
+#: BRIEF 690 (5): WHY A LINE IS NOT SPOKEN, the checks 660 gave follow-ups,
+#: for every rung-4 line (a remark, 632's topic turn, a ritual's line).
+UNSPEAKABLE_THINKING = "thinking"
+UNSPEAKABLE_NARRATION = "narration"
+UNSPEAKABLE_THIRD_PERSON = "third_person"
+UNSPEAKABLE_OFF_ITEM = "off_item"
+#: 660's `tag_alone`: an emotion tag with no words (690's bench, lull #12,
+#: "[EMOTION:thinking]" recorded as spoken).
+UNSPEAKABLE_TAG_ALONE = "tag_alone"
+#: (6): the directive echo, one of the reasons, with the same treatment.
+UNSPEAKABLE_ECHO = "directive_echo"
+#: A line the remark hold withheld for a reason it did not name.
+UNSPEAKABLE_WITHHELD = "withheld"
+UNSPEAKABLE: tuple[str, ...] = (UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
+                                UNSPEAKABLE_NARRATION,
+                                UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
+                                UNSPEAKABLE_ECHO, UNSPEAKABLE_WITHHELD, "overlong")
+#: The reasons a line is asked for once more (the echo's retry is the
+#: engine's own, 398's; 219's overlong keeps its glance; 660 never retries).
+RETRY_REASONS = frozenset({UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
+                           UNSPEAKABLE_NARRATION,
+                           UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM})
+RETRY_WORDS: dict[str, str] = {
+    UNSPEAKABLE_TAG_ALONE: "it had no words, only a tag",
+    UNSPEAKABLE_THINKING: "it was your thinking aloud, not a line to him",
+    UNSPEAKABLE_NARRATION: ("it narrated your own deliberating or checking instead "
+                            "of saying the thing"),
+    UNSPEAKABLE_THIRD_PERSON: ("it spoke of him as “he” or by name instead "
+                               "of to him"),
+    UNSPEAKABLE_OFF_ITEM: "it was not about the thing you meant to say",
+}
+RETRY_FRAME = (
+    "\n\nA moment ago you were asked for this line and it was not said, because "
+    "{reason}. Say it now, to him as “you”, about that thing, in a "
+    "sentence or two -- or reply exactly STAY_SILENT."
+)
+
+#: BRIEF 690 (5): NARRATION OF ITS OWN DELIBERATION OR OF CHECKING (660's
+#: frame: "never speak of checking, of looking anything up or of your memory
+#: or notes"). Built from 632's ten lulls (#2 "Let me take a look", #4 "this is
+#: a low-key find, better for a quieter moment", #7 "I should search ... make
+#: sure I'm getting it right") and the heard line of 11-16 ("I should look.
+#: ... One look, no more."); over the 65 lines heard 11-15..11-29 it matched
+#: that one and no other.
+NARRATION_RE = __import__("re").compile(
+    r"\b(?:let me (?:take a look|look|check|see|search|think|find)"
+    r"|I should (?:search|check|look|ask|say|mention|bring|find|verify|wait|hold|keep)"
+    r"|I(?:'ll|’ll| will) (?:check|look (?:it |that )?up|search)"
+    r"|I(?:'m|’m| am) (?:still )?thinking about"
+    r"|(?:this|it)(?:'s|’s| is) a (?:low-key|real|good|quiet) "
+    r"(?:find|curiosity|question|moment|one)"
+    r"|better (?:for|saved for) a (?:quieter|later|better) moment"
+    r"|mid-conversation|make sure I(?:'m|’m| am) getting"
+    r"|look(?:ing|ed)? (?:it |that )?up\b|my (?:notes|memory))",
+    __import__("re").IGNORECASE)
+
+#: BRIEF 690 (5): WHAT "BEARS ON THE ITEM" IS. 660's `bears_on_exchange` asks
+#: that a quote's content words (`cooling.tokens`) be 0.6 words of the
+#: exchange; turned onto a whole line and its item it refused 56 of the 65
+#: lines heard 11-15..11-29 (a line is longer than its note, and its note is
+#: often a long finding), so the bar here is the same tokens, cut to their
+#: first `BEARS_STEM` letters ("tired"/"tiredness"), and ONE shared with the
+#: item's subject, note, why or cause. Over those 65 it refuses 10 ("Morning.",
+#: "Hey Ryan.", "I'm trying to remember a thing", ...); on 632's ten it
+#: refuses #1 and #9, the two the bench read as off the item.
+BEARS_STEM = 5
+#: The frame's own words in an item's why ("you looked something up for ...
+#: and want to tell him"), which bear on nothing.
+ITEM_NOISE = frozenset({"curiosity", "found", "find", "looked", "something", "want",
+                        "tell", "what", "whether", "noticed"})
+
+
+def _listener_name(who: str) -> str:
+    """A roster key's name (`id:Ryan` -> `Ryan`), or the name as given."""
+    name = str(who or "").strip()
+    if name.startswith("id:"):
+        name = name[3:]
+    return "" if ":" in name else name
+
+
+def bears_on_item(speech: str, texts: Any) -> bool:
+    """BRIEF 690 (5): does this line bear on the item it was handed? PURE.
+    True when the item has no content words to bear on."""
+    from mind.cooling import tokens
+
+    pool: set[str] = set()
+    for text in texts or ():
+        pool |= tokens(str(text or ""))
+    pool = {w[:BEARS_STEM] for w in pool - ITEM_NOISE}
+    if not pool:
+        return True
+    return bool({w[:BEARS_STEM] for w in tokens(str(speech or ""))} & pool)
+
+
+#: PLANNING'S RULING ON 690: a ritual's line (the morning greeting, welcome
+#: back, a goodnight) is a greeting, and "Morning." bears on nothing but the
+#: moment, so it is EXEMPT from `bears_on_item` and from no other check. The
+#: arrival-wake greeting is its own presence turn and never reaches this job;
+#: the night's briefing offer (`night`) is not exempt.
+GREETING_ORIGINS = frozenset({"ritual"})
+
+
+def unspeakable(text: Any, *, subject: str = "", note: str = "", why: str = "",
+                cause: str = "", who: str = "", greeting: bool = False) -> str:
+    """BRIEF 690 (5): why this rung-4 line may not be spoken, or "". PURE.
+
+    660's checks for follow-ups, in this order: the thinking filter (515's
+    `is_reasoning_head`, over the whole line), narration of its own
+    deliberation or of checking (`NARRATION_RE`), the person it speaks to in
+    the third person (660's `third_person`), and the item (`bears_on_item`
+    against the item's subject, its note, its why and its cause; a ritual's
+    greeting is exempt from this one, `GREETING_ORIGINS`). Emotion tags are
+    read off first, and a line of tags alone is 660's `tag_alone`.
+    """
+    from ..context.emotion_tags import parse_reply
+    from ..turn.afterthought import third_person
+    from ..turn.think_filter import is_reasoning_head
+
+    raw = str(text or "").strip()
+    if not raw:
+        return ""
+    speech = parse_reply(raw, head=True)[0].strip()
+    if not __import__("re").search(r"\w", speech):
+        return UNSPEAKABLE_TAG_ALONE
+    if is_reasoning_head(speech):
+        return UNSPEAKABLE_THINKING
+    if NARRATION_RE.search(speech):
+        return UNSPEAKABLE_NARRATION
+    if third_person(speech, who=_listener_name(who)):
+        return UNSPEAKABLE_THIRD_PERSON
+    if not greeting and not bears_on_item(speech, (subject, note, why, cause)):
+        return UNSPEAKABLE_OFF_ITEM
+    return ""
+
+
+#: BRIEF 690 (5): the checks' inputs for a remark run in flight, by its run
+#: id, for the remark hold's terminal (`check_run`); and the reason it gave.
+#: Noted by `words` the moment the run is admitted (no await between the
+#: submit's return and the note) and forgotten at its terminal.
+_CONTEXT: dict[str, dict[str, Any]] = {}
+_FLAGGED: dict[str, str] = {}
+CONTEXT_KEPT = 64
+
+
+def _note_context(run_id: str, ctx: Mapping[str, Any]) -> None:
+    _CONTEXT[str(run_id)] = dict(ctx)
+    while len(_CONTEXT) > CONTEXT_KEPT:
+        _CONTEXT.pop(next(iter(_CONTEXT)))
+
+
+def _forget_run(run_id: str) -> str:
+    """Forget a run's context; its flagged reason, taken once ("" for none)."""
+    _CONTEXT.pop(str(run_id or ""), None)
+    return _FLAGGED.pop(str(run_id or ""), "")
+
+
+def check_run(run_id: Any, text: Any) -> str:
+    """BRIEF 690 (5): the remark hold's check at its terminal
+    (`gates.RemarkHold.check`, wired by `app.py`): this run's reason not to
+    speak its line, or "". "" for a run `words` did not note (an
+    afterthought's, a bench's, anything else). Never raises."""
+    try:
+        ctx = _CONTEXT.get(str(run_id or ""))
+        if ctx is None:
+            return ""
+        reason = unspeakable(text, **ctx)
+        if reason:
+            _FLAGGED[str(run_id)] = reason
+            while len(_FLAGGED) > CONTEXT_KEPT:
+                _FLAGGED.pop(next(iter(_FLAGGED)))
+        return reason
+    except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
+        log.warning("l4: the line was not checked", exc_info=True)
+        return ""
+
+
+def _state_of(outcome: Any, text: str) -> str:
+    """The run's terminal state as `await_terminal` read it. An outcome with
+    no state (a double built before 690) reads as its text: words FINAL,
+    nothing SILENT."""
+    state = getattr(outcome, "state", None)
+    if isinstance(state, str) and state:
+        return state.upper()
+    return "FINAL" if str(text or "").strip() else "SILENT"
+
+
+def _echoed(store: Any, run_id: str) -> bool:
+    """BRIEF 690 (6): did this run's directive refusal STAND (`retried` false
+    on a `speech.refused_directive` row: the retry refused again, or no retry
+    after a tool call)? Indexed read, newest first. Never raises."""
+    import json as _json
+
+    from ..turn import directive_echo
+
+    try:
+        found = store.read_sql(
+            "SELECT json FROM ledger WHERE source = ? "
+            "AND json_extract(json, '$.event') = ? ORDER BY id DESC LIMIT 50",
+            (directive_echo.SOURCE, directive_echo.EVENT))
+    except Exception:  # noqa: BLE001 - an unread echo is no echo
+        return False
+    for (payload,) in found or ():
+        try:
+            body = _json.loads(payload) if isinstance(payload, str) else payload
+        except (TypeError, ValueError):
+            continue
+        if isinstance(body, Mapping) and body.get("run_id") == run_id \
+                and body.get("retried") is False:
+            return True
+    return False
+
+
+def outcome_of(state: str, text: Any, *, flagged: str = "", echoed: bool = False,
+               afterthought_drop: str = "",
+               ctx: Mapping[str, Any] | None = None
+               ) -> tuple[str, str, int | None, str]:
+    """BRIEF 690 (1): `(outcome, reason, rung, unspeakable)` for one words
+    run, from its STATE first and its text second. PURE.
+
+    ABORTED is `aborted`, ERROR `error`, anything not terminal (the timeout)
+    `error`; then 660's follow-up drop, the directive echo, and the reply:
+    `STAY_SILENT` `silent`, `INSTEAD` `instead`, over the bound `overlong`;
+    words that the hold WITHHELD (a SILENT run with words is a line the hold
+    refused) `dropped_unspeakable` with the hold's reason; words FINAL
+    `spoken`. `reason` is the row's own column, as before 690 for every
+    outcome it had a name for.
+    """
+    from ..mind_loop.deliver import TERMINALS
+
+    st = str(state or "").upper()
+    if st == "ABORTED":
+        return OUTCOME_ABORTED, "aborted", None, ""
+    if st == "ERROR":
+        return OUTCOME_ERROR, "call_failed", None, ""
+    if st not in TERMINALS:
+        return OUTCOME_ERROR, "timeout", None, ""
+    if afterthought_drop:
+        return OUTCOME_DROPPED, f"afterthought_{afterthought_drop}", None, afterthought_drop
+    if echoed and st == "SILENT":
+        return OUTCOME_ECHO, UNSPEAKABLE_ECHO, None, UNSPEAKABLE_ECHO
+    kind, rung = remark_verdict(text)
+    if kind == "stay_silent":
+        return OUTCOME_SILENT, "stay_silent", None, ""
+    if kind == "instead":
+        return OUTCOME_INSTEAD, "instead", rung, ""
+    if kind == OVERLONG:
+        return OUTCOME_DROPPED, OVERLONG, None, OVERLONG
+    if st == "SILENT":
+        why = flagged or (unspeakable(text, **ctx) if ctx else "") or UNSPEAKABLE_WITHHELD
+        return OUTCOME_DROPPED, why, None, why
+    return OUTCOME_SPOKEN, "", None, ""
+
+
 async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 #: TASK 171 / DECISION 69: forwarded to `submit`, never
                 #: re-derived from `rest_factor` here.
@@ -927,6 +1219,10 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 in_conversation: bool = False,
                 #: BRIEF 632 (rider 2): the decider turned the topic at a lull.
                 topic_turn: bool = False,
+                #: BRIEF 690 (5): the item's own why (the candidate's, never
+                #: the gate's "act") and the name of the person it speaks to,
+                #: for the line's checks (`unspeakable`).
+                item_why: str = "", listener: str = "",
                 #: BRIEF 484 (11): how far the gate's act cleared its floor
                 #: (`perform`), weighed against the words job's pressure.
                 want: float = 1.0,
@@ -951,7 +1247,7 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                                    engine=engine, now=at, want=want)
     if not gate["open"]:
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=False,
-                       reason=gate["refusal"], who=who)
+                       reason=gate["refusal"], who=who, outcome=OUTCOME_REFUSED)
 
     from . import submit as submit_mod
 
@@ -967,68 +1263,109 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     #: on, and carried onto every row written after the frame exists. It is a
     #: fact about the FRAME, so it is written whatever the reply turns out to be.
     want = want_reason(note=note, store_key=store_key)
-    sent = await submit_mod.submit(
-        engine, store, enabled=enabled, rest_factor=rest_factor, asleep=asleep,
-        hold=hold,
-        tts_ok=tts_ok, session_id=session_id, agenda_id=agenda_id, why=why,
-        system_context=frame, now=at,
-        directive=directive_for(origin, agenda_id),
-        #: BRIEF 660: an afterthought CORRECTION passes the speaking door.
-        correction=_is_correction(origin, agenda_id))
-    if not sent.get("delivered"):
-        #: E2's own refusal, carried through with ITS reason rather than renamed:
-        #: `resting`, `speaking`, `run_in_flight`, `tts_down`, `busy`. A census that
-        #: had to join two vocabularies to count one refusal is a census nobody runs.
+    #: BRIEF 690 (5): what the line is held to, by the hold at its terminal
+    #: (`check_run`) and again here. An afterthought's follow-up is 660's own
+    #: (`Afterthought.guard`), so it carries none.
+    checked = str(origin or "") != AFTERTHOUGHT_ORIGIN
+    ctx = {"subject": str(subject or ""),
+           "note": want_text(subject=subject, note=note, store_key=store_key),
+           "why": str(item_why or ""), "cause": str(cause or ""),
+           "who": str(listener or who or ""),
+           #: The ruling: a ritual's greeting is exempt from the item check.
+           "greeting": str(origin or "") in GREETING_ORIGINS}
+
+    async def ask(system_context: str) -> dict[str, Any]:
+        """One words call: submitted, awaited, and its terminal as read."""
+        sent = await submit_mod.submit(
+            engine, store, enabled=enabled, rest_factor=rest_factor, asleep=asleep,
+            hold=hold,
+            tts_ok=tts_ok, session_id=session_id, agenda_id=agenda_id, why=why,
+            system_context=system_context, now=at,
+            directive=directive_for(origin, agenda_id),
+            #: BRIEF 660: an afterthought CORRECTION passes the speaking door.
+            correction=_is_correction(origin, agenda_id))
+        if not sent.get("delivered"):
+            #: E2's own refusal, carried through with ITS reason rather than
+            #: renamed: `resting`, `speaking`, `run_in_flight`, `tts_down`,
+            #: `busy`, `dropped`.
+            return {"refused": str(sent.get("reason") or "busy"),
+                    "run_id": sent.get("run_id")}
+        run_id = str(sent.get("run_id") or "")
+        if checked and run_id:
+            _note_context(run_id, ctx)
+        started = time.monotonic()
+        try:
+            from ..mind_loop.deliver import await_terminal
+
+            got = await await_terminal(store, run_id, timeout_s=WORDS_TIMEOUT_S)
+        except Exception:  # noqa: BLE001 - a lost terminal is a reason, not a crash
+            log.warning("l4: the remark's terminal was not read", exc_info=True)
+            _forget_run(run_id)
+            return {"run_id": run_id, "lost": True,
+                    "call_ms": int((time.monotonic() - started) * 1000)}
+        text = getattr(got, "text", "") or ""
+        state = _state_of(got, text)
+        flagged = _forget_run(run_id)
+        echoed = False
+        if state == "SILENT":
+            echoed = await asyncio.to_thread(_echoed, store, run_id)
+        drop = ""
+        if not checked:
+            #: BRIEF 646: the hold dropped this follow-up at its terminal.
+            from ..turn.afterthought import dropped
+
+            drop = dropped(run_id)
+        verdict = outcome_of(state, text, flagged=flagged, echoed=echoed,
+                             afterthought_drop=drop, ctx=ctx if checked else None)
+        return {"run_id": run_id, "state": state, "text": text, "verdict": verdict,
+                "call_ms": int((time.monotonic() - started) * 1000)}
+
+    got = await ask(frame)
+    if "refused" in got:
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=False,
-                       reason=str(sent.get("reason") or "busy"), who=who,
-                       run_id=sent.get("run_id"),
-                       subject_chars=len(subject or ""), origin=origin, want=want)
-
-    run_id = str(sent.get("run_id") or "")
-    started = time.monotonic()
-    try:
-        from ..mind_loop.deliver import await_terminal
-
-        outcome = await await_terminal(store, run_id, timeout_s=WORDS_TIMEOUT_S)
-        text = getattr(outcome, "text", "") or ""
-    except Exception:  # noqa: BLE001 - a lost terminal is a reason, not a crash
-        log.warning("l4: the remark's terminal was not read", exc_info=True)
+                       reason=got["refused"], who=who, run_id=got.get("run_id"),
+                       subject_chars=len(subject or ""), origin=origin, want=want,
+                       outcome=OUTCOME_REFUSED)
+    if got.get("lost"):
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
-                       reason="call_failed", run_id=run_id, who=who,
-                       call_ms=int((time.monotonic() - started) * 1000),
-                       subject_chars=len(subject or ""), origin=origin, want=want)
-
-    call_ms = int((time.monotonic() - started) * 1000)
-    #: TASK 219 STEP 2: `remark_verdict`, not `parse_words`, and it is the SAME
-    #: call the engine's `RemarkHold` made at this run's terminal a moment ago
-    #: (`app.py` wires it `speakable`). So the row below and what the speaker
-    #: received cannot disagree: one function, two callers.
-    if str(origin or "") == AFTERTHOUGHT_ORIGIN:
-        #: BRIEF 646: the hold dropped this follow-up at its terminal (empty, a
-        #: tag alone, a greeting or farewell, a repeat): nothing was spoken,
-        #: and it is recorded as the drop it was, never as words.
-        from ..turn.afterthought import dropped
-
-        reason = dropped(run_id)
-        if reason:
-            return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
-                           reason=f"afterthought_{reason}", run_id=run_id, who=who,
-                           call_ms=call_ms, subject_chars=len(subject or ""),
-                           origin=origin, want=want)
-    outcome_kind, rung = remark_verdict(text)
-    if outcome_kind == OVERLONG:
-        #: **THE REPLY WAS A DELIBERATION AND NOBODY HEARD IT.** The hold
-        #: withheld every byte (`gates.RemarkHold.flush`, `withheld`), so there
-        #: is no speech to stop here and nothing to undo -- this is the RECORD
-        #: of a refusal that already happened upstream, which is why it writes
-        #: `note_chars` beside the reason: the bound and the census that will
-        #: re-take it read the same column.
-        #:
-        #: Then the quieter thing the frame itself offers, rung 0 (a glance),
-        #: through the ONE door that performs a rung -- `answerer.initiate`,
-        #: exactly as the `instead` branch below does, with the same rest clamp
-        #: and the same speaking refusal applied at the act's own door. The
-        #: robot still noticed him; it just does not read its reasoning out.
+                       reason="call_failed", run_id=got["run_id"], who=who,
+                       call_ms=got["call_ms"],
+                       subject_chars=len(subject or ""), origin=origin, want=want,
+                       outcome=OUTCOME_ERROR, charged=False)
+    #: BRIEF 690 (5): A LINE THAT FAILS IS ASKED FOR ONCE MORE, WITH THE
+    #: REASON. Failing again it is dropped unspoken (below), counted with its
+    #: reason. A retry the submitter refuses leaves the first drop standing.
+    retried = False
+    if got["verdict"][0] == OUTCOME_DROPPED and got["verdict"][3] in RETRY_REASONS:
+        again = await ask(frame + RETRY_FRAME.format(reason=RETRY_WORDS[got["verdict"][3]]))
+        retried = True
+        if "refused" not in again and not again.get("lost"):
+            again["call_ms"] = int(got["call_ms"]) + int(again["call_ms"])
+            got = again
+    run_id = str(got["run_id"])
+    call_ms = int(got["call_ms"])
+    text = str(got["text"])
+    outcome, reason, rung, unspeak = got["verdict"]
+    base = dict(run_id=run_id, who=who, call_ms=call_ms,
+                subject_chars=len(subject or ""), origin=origin, want=want,
+                outcome=outcome, unspeakable=unspeak or None, retried=retried)
+    if outcome in (OUTCOME_ABORTED, OUTCOME_ERROR, OUTCOME_ECHO) or (
+            outcome == OUTCOME_DROPPED and unspeak != OVERLONG):
+        #: BRIEF 690 (2), (3), (6): NOTHING WAS HEARD AND IT WAS NOT THE
+        #: MODEL'S CHOICE -- preempted, an engine error or a timeout, the
+        #: directive echoed twice, a line that failed its checks twice (or a
+        #: follow-up 660's hold dropped). Admitted (a call was made) and NOT
+        #: charged: `pressure_of` skips the row.
+        return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
+                       reason=reason, charged=False,
+                       note_chars=len(text.strip()) if text.strip() else None, **base)
+    if outcome == OUTCOME_DROPPED:
+        #: TASK 219: **THE REPLY WAS A DELIBERATION AND NOBODY HEARD IT.** The
+        #: hold withheld every byte (`gates.RemarkHold.flush`, `withheld`);
+        #: this is the RECORD, with `note_chars` beside the reason. Then the
+        #: quieter thing the frame itself offers, rung 0 (a glance), through
+        #: the ONE door that performs a rung (`answerer.initiate`). BRIEF 690:
+        #: named `dropped_unspeakable` (`overlong`) and charged nothing.
         acted = None
         if answerer is not None:
             from .bid import kept
@@ -1042,26 +1379,17 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
             await kept(answerer)
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
                        reason=OVERLONG, rung=rows.RUNG_GLANCE if acted else None,
-                       note_chars=len(text.strip()),
-                       run_id=run_id, who=who, call_ms=call_ms,
-                       subject_chars=len(subject or ""), origin=origin, want=want)
-    if outcome_kind == "stay_silent":
+                       note_chars=len(text.strip()), charged=False, **base)
+    if outcome == OUTCOME_SILENT:
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
-                       reason="stay_silent", run_id=run_id, who=who, call_ms=call_ms,
-                       subject_chars=len(subject or ""), origin=origin, want=want)
-    if outcome_kind == "instead" and rung is not None:
+                       reason="stay_silent", **base)
+    if outcome == OUTCOME_INSTEAD:
         #: ROUTED TO `bid.py`, whose `initiate` is the one thing that performs a
         #: rung: it applies the rest clamp and the speaking refusal again at the
-        #: act's own door and writes the `social.act` row. This module does not
-        #: compose frames -- that would be the second place that knows what a rung
-        #: IS, and `compose` is the first.
+        #: act's own door and writes the `social.act` row. TASK 164: the act
+        #: carries `perform`'s own reading of the conversation.
         acted = None
         if answerer is not None:
-            #: TASK 164: the INSTEAD route's act is an act, so it carries the
-            #: same reading as `perform`'s own. Threaded from `perform` and
-            #: never re-derived here: `l4` has no scene row and a second
-            #: reader of `conversation.state` would be the two-spellings
-            #: fault this one keyword exists to avoid.
             from .bid import kept
 
             acted = answerer.initiate(rung=rung, who=who, why=why or "l4_instead",
@@ -1072,29 +1400,16 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
             await kept(answerer)
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
                        reason="instead" if acted else "instead_declined",
-                       rung=rung, run_id=run_id, who=who, call_ms=call_ms,
-                       subject_chars=len(subject or ""), origin=origin, want=want)
+                       rung=rung, **base)
     #: WORDS. The row carries the LENGTH and never the sentence: the words are the
     #: robot's own and may be recorded as lengths and kinds, and the history they
     #: render beside is HIS.
     said = _record(store, rows.L4_WORDS, gate, ts=at, admitted=True, reason="",
-                   kind="words", note_chars=len(text.strip()), run_id=run_id,
-                   who=who, call_ms=call_ms,
-                   subject_chars=len(subject or ""), origin=origin, want=want)
+                   kind="words", note_chars=len(text.strip()), **base)
     #: **TASK 316: THE SENTENCE IS REPORTED TO THE CALLER AND STILL NOT WRITTEN
-    #: TO THE ROW.** The bargain above is about the `social` ROW -- kinds, times
-    #: and lengths -- and it is untouched: `_record`'s payload has no text key
-    #: and this line adds none. What it adds is the in-process return, because
-    #: 6.4's honour is "an honoured day needs a SPOKEN LINE" and
-    #: `rituals.honor`'s `said` column is what the relational mint's judge reads
-    #: ("these are lines you actually said on this beat"). `perform` is the one
-    #: caller that needs it and the alternative was for it to honour on a
-    #: sentence nobody said, which is extraction bug 2 in a new place.
-    #:
-    #: ONLY ON THIS BRANCH. Every refusal above returns without it, so a caller
-    #: reading `text` on a `stay_silent`, `instead`, `capped` or `call_failed`
-    #: outcome gets "" -- absent and silent are the same answer here because
-    #: neither of them is a line the robot said.
+    #: TO THE ROW.** `rituals.honor`'s `said` column is what the relational
+    #: mint's judge reads, so `perform` needs the line spoken; ONLY ON THIS
+    #: BRANCH -- every other outcome returns without it.
     said["text"] = text.strip()
     return said
 
@@ -1109,7 +1424,9 @@ def _record(store: Any, job: str, gate: Mapping[str, Any], *, admitted: bool,
             opening: Any = None, who: str | None = None,
             subject_chars: int | None = None,
             origin: str | None = None,
-            want: str | None = None) -> dict[str, Any]:
+            want: str | None = None,
+            outcome: str | None = None, unspeakable: str | None = None,
+            charged: bool | None = None, retried: bool = False) -> dict[str, Any]:
     """One `social.l4` row per attempt. **This row IS the cap's record**, which is
     why `admitted` is written on every one of them and why the cap counts only the
     admitted: the row has to be able to say "refused" without making the next
@@ -1168,6 +1485,17 @@ def _record(store: Any, job: str, gate: Mapping[str, Any], *, admitted: bool,
         #: the once-a-day guard being marked. The two columns answer different
         #: questions -- this one is about the frame, `reason` is about the reply.
         "want": want,
+        #: BRIEF 690 (1): what became of the words call, NAMED (`OUTCOMES`);
+        #: None on a job that has no words. `unspeakable` is a dropped line's
+        #: reason (`UNSPEAKABLE`), None otherwise.
+        "outcome": outcome,
+        "unspeakable": unspeakable,
+        #: BRIEF 690 (2): whether this row weighs on the job's next call
+        #: (`_admitted`). An admitted call is charged unless nothing was heard
+        #: and it was not the model's choice; a refusal is never charged.
+        "charged": bool(admitted) if charged is None else (bool(charged) and bool(admitted)),
+        #: BRIEF 690 (5): the line was asked for a second time.
+        "retried": bool(retried),
     }
     try:
         store.append("ledger", {"source": rows.SOURCE, "json": payload}, writer=WRITER)
@@ -1180,10 +1508,18 @@ def _record(store: Any, job: str, gate: Mapping[str, Any], *, admitted: bool,
     #: rather than being told.
     return {"job": job, "admitted": bool(admitted), "reason": reason or "",
             "kind": kind, "rung": rung, "call_ms": call_ms, "run_id": run_id,
-            "row": payload}
+            "outcome": outcome, "unspeakable": unspeakable,
+            "charged": payload["charged"], "row": payload}
 
 
 __all__ = [
+    "OUTCOMES",
+    "UNHEARD",
+    "UNSPEAKABLE",
+    "bears_on_item",
+    "check_run",
+    "outcome_of",
+    "unspeakable",
     "INSTEAD_RE",
     "INTERPRET_ENV",
     "INTERPRET_MAX_TOKENS",

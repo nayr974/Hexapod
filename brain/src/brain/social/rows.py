@@ -420,7 +420,12 @@ INITIATE_KEYS = frozenset({"event", "ts", "occasion", "opening", "who",
 #: refusal and the occasion loop counted only what came back.
 #: BRIEF 505 (2): `acted_this_episode` is no longer one -- it is the episode's
 #: said-pressure on the floor, refused as `cost` and named in `held_by`.
+#: BRIEF 690 (4): `words_in_flight` -- a spoken rung for a want whose words
+#: call is decided and not yet done (a STATE, `Gate._words_pending`); and (3)
+#: `kept_for_next_opening` -- a spoken rung for a want whose words were not
+#: heard at this opening (preempted, an error, a refusal, a dropped line).
 GATE_REFUSALS = ("resting", "speaking", "booting", "rung_not_built",
+                 "words_in_flight", "kept_for_next_opening",
                  "no_drive", "posterior", "cost")
 
 PRESSURE_CEILING = "social.pressure_ceiling"
@@ -1266,6 +1271,12 @@ L4_ROW_KEYS = frozenset({
     #: different questions -- this one is about the frame the call was given,
     #: `reason` is about what the reply was.
     "want",
+    #: BRIEF 690: the words call's outcome, NAMED (`l4.OUTCOMES`; None on a job
+    #: with no words), a dropped line's reason (`unspeakable`), whether the row
+    #: weighs on the job's next call (`charged`: an admitted call nothing was
+    #: heard from, not by the model's choice, does not) and whether the line was
+    #: asked for twice (`retried`).
+    "outcome", "unspeakable", "charged", "retried",
 })
 
 # ---- C2: the acts and their outcomes --------------------------------------
@@ -1315,6 +1326,10 @@ ACT_KEYS = frozenset({
     #: BRIEF 632: whether the bid was decided at a RAISED engagement level (a
     #: lowered bar). False on every act it did not lower, rungs 0 to 3 among them.
     "engaged",
+    #: BRIEF 690 (1): what became of a spoken act's words call (`l4.OUTCOMES`),
+    #: and a dropped line's reason (`l4.UNSPEAKABLE`); both None on an act that
+    #: asked for no words (rungs 0 to 3), for `parts`' reason.
+    "outcome", "unspeakable",
 })
 #: BRIEF 473: the addressing look's three readings. `live`: the listener's live
 #: face track; `last_seen`: the newest stored bearing for him, whatever its age

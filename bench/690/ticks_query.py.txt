@@ -1,0 +1,8 @@
+import json, sqlite3
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True, timeout=60)
+c.execute("pragma query_only=1")
+out = []
+for lo, hi in [[6363092, 6363848], [6363092, 6364357], [6421744, 6422629], [6518417, 6518424], [6563343, 6563418], [6564931, 6565504], [6685367, 6685370], [6716636, 6716643], [6716636, 6716754], [7251024, 7251026], [7338228, 7338230], [7338228, 7338237], [7338228, 7338239], [7532380, 7532384], [7532380, 7532389], [7532380, 7532391], [7532380, 7532394], [7532380, 7532396], [7622568, 7623691], [7622568, 7624192], [7634765, 7635118], [7671756, 7671769], [7740289, 7740296], [7741897, 7741916]]:
+    n = c.execute("select count(*) from ledger where source='social' and json_extract(json,'$.event')='social.initiate' and id > ? and id < ?", (lo, hi)).fetchone()[0]
+    out.append([lo, hi, n])
+print(json.dumps(out))

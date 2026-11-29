@@ -2081,7 +2081,7 @@ class RemarkHold(SilenceHold):
     with no predicate speaks NOTHING, because no predicate is not a pass.
     """
 
-    __slots__ = ("edit", "guard", "speak", "withheld")
+    __slots__ = ("check", "edit", "guard", "run_id", "speak", "withheld")
 
     #: Read by `engine._flush_hold`: this hold is not flushed by a mid-run
     #: event. The ToolCallDelta branch flushes the ordinary head-hold on
@@ -2091,7 +2091,7 @@ class RemarkHold(SilenceHold):
     #: deliberation to the speaker through the one door this step closes.
     holds_to_terminal = True
 
-    def __init__(self, speak: Any = None) -> None:
+    def __init__(self, speak: Any = None, check: Any = None) -> None:
         # `max_chars` is the base class's 512-character fail-open and is DEAD
         # here -- `feed` below never consults it. Set to 0 rather than left at
         # 512 so a reader who prints this hold's `max_chars` is not told a
@@ -2107,6 +2107,11 @@ class RemarkHold(SilenceHold):
         #: guard: the reply's text in, the text to speak out. None on every
         #: other remark.
         self.edit: Any = None
+        #: BRIEF 690 (5): a rung-4 line's checks (`l4.check_run`, wired by
+        #: `app.py`): `(run_id, text)` in, a reason out ("" speaks). The run id
+        #: is the engine's, set on the hold it makes (`_hold_for`).
+        self.check: Any = check
+        self.run_id: str = ""
 
     def feed(self, text: str) -> str:
         """Hold. Always, to the terminal, with no cap and no fail-open."""
@@ -2129,7 +2134,8 @@ class RemarkHold(SilenceHold):
             self._declined = True
             return "", True
         held = self._edited(held)
-        if held and self._speakable(held) and not self._dropped(held):
+        if held and self._speakable(held) and not self._dropped(held) \
+                and not self._unspeakable(held):
             return held, False
         self.withheld = held
         return "", False
@@ -2151,6 +2157,15 @@ class RemarkHold(SilenceHold):
         try:
             return bool(self.guard(text))
         except Exception:  # noqa: BLE001 - an unreadable guard drops nothing
+            return False
+
+    def _unspeakable(self, text: str) -> bool:
+        """BRIEF 690 (5): the line's checks, when this hold carries them."""
+        if self.check is None:
+            return False
+        try:
+            return bool(self.check(self.run_id, text))
+        except Exception:  # noqa: BLE001 - an unreadable check withholds nothing
             return False
 
     def take_withheld(self) -> str:

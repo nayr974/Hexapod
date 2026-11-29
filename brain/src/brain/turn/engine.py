@@ -5057,6 +5057,9 @@ class RunEngine:
                 #: ordinary one, and every other reply is released whole.
                 factory = _directive_hold
             hold = factory() if factory is not None else None
+            #: BRIEF 690 (5): a remark hold's checks are keyed by this run.
+            if hold is not None and hasattr(hold, "run_id"):
+                hold.run_id = run.run_id
             #: BRIEF 646: an afterthought's follow-up is judged at the terminal
             #: (empty, a tag alone, a greeting or farewell, a repeat: dropped).
             if hold is not None and hasattr(hold, "guard") \

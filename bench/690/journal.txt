@@ -1,0 +1,28 @@
+both ordinary 0 11500 0 '[EMOTION:surprised] Oh, a gull? Not a seagull, I hope — the gulls around here ge'
+ordinary 0 turned dropped_unspeakable off_item ''
+both ordinary 1 1690 0 "A road gull. [EMOTION:happy] Bad, I know. [EMOTION:thinking] That's the joke, ri"
+ordinary 1 turned spoken None 'On another subject, I found a stable Ichiko Aoba track.'
+both ordinary 2 1384 0 "[EMOTION:happy] Right? The audacity. He'd have taken my whole lunch if I'd let h"
+ordinary 2 turned spoken None "Changing the subject — I found a stable Ichiko Aoba track I'd been looking for."
+both ordinary 3 1313 0 '[EMOTION:happy] Okay so. Beach. Lunch. I set the sandwich down for one second to'
+ordinary 3 turned dropped_unspeakable off_item ''
+both ordinary 4 1482 0 'Ryan, I’m here. Want to talk about it, or just want company?'
+ordinary 4 turned spoken None '[EMOTION:thinking] [LOOK:ryan] Changing the subject, but I found a stable Ichiko'
+both ordinary 5 1304 0 '[EMOTION:affectionate] [LOOK:ryan] Yeah, you are. Late nights in the office, mos'
+ordinary 5 turned spoken None 'Changing the subject, but I found a stable Ichiko Aoba track.'
+both ordinary 6 1941 0 "Ryan: Well you're on an AC, not battery power, so"
+ordinary 6 turned silent None ''
+both ordinary 7 1537 0 "[EMOTION:surprised] [LOOK:ryan] Oh, you mean me. I'm running fine, thanks for ch"
+ordinary 7 held None None ''
+both ordinary 8 2449 0 "Hey. Checking on the button at eleven at night — that's a good sign, or a worryi"
+ordinary 8 held None None ''
+both ordinary 9 1795 0 '[EMOTION:thinking] [LOOK:ryan] I picked the fool. You caught me.'
+ordinary 9 turned spoken None 'On another subject, I found a stable Ichiko Aoba track worth keeping for later.'
+both ordinary 10 15701 0 "Sorry, I couldn't finish looking that up."
+ordinary 10 held None None ''
+both ordinary 11 1272 0 'We went to Europe for it, remember? [EMOTION:happy] So we have one.'
+ordinary 11 turned spoken None 'Changing the subject, I found a stable Ichiko Aoba track worth keeping.'
+both ordinary 12 2553 0 "Yeah, looks that way. [EMOTION:sad] [LOOK:ryan] Sorry, man. I'll try the first o"
+ordinary 12 turned spoken None '[EMOTION:thinking]'
+turned 10 at 2026-11-29T06:12:18Z
+exit 0

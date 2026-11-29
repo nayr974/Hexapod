@@ -1,0 +1,30 @@
+import json, sqlite3, sys
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True, timeout=60)
+c.execute("pragma query_only=1")
+now = c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0]
+cut = c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now','-14 days')").fetchone()[0]
+lo = c.execute("select min(id) from ledger where source='social' and ts >= ?", (cut,)).fetchone()[0]
+def ev(src, event, lo):
+    return [(i, ts, json.loads(j)) for i, ts, j in c.execute(
+        "select id, ts, json from ledger where source=? and json_extract(json,'$.event')=? and id >= ? order by id",
+        (src, event, lo))]
+acts = [r for r in ev('social', 'social.act', lo) if r[2].get('rung') == 4]
+l4s = [r for r in ev('social', 'social.l4', lo) if r[2].get('job') == 'words']
+subs = ev('social', 'social.submit', lo)
+glo = c.execute("select min(id) from ledger where source='gateway' and ts >= ?", (cut,)).fetchone()[0] or 0
+echo = ev('gateway', 'speech.refused_directive', glo)
+drops = ev('gateway', 'afterthought.dropped', glo)
+runs = set()
+for _i, _ts, d in acts + l4s + subs:
+    for k in ('run_id',):
+        if d.get(k): runs.add(d[k])
+    for p in d.get('parts') or []:
+        if isinstance(p, str) and p.startswith('r'): runs.add(p)
+rr, tt = {}, {}
+for rid in runs:
+    rr[rid] = [dict(zip(('ts','state','error','completion_tokens','total_ms'), x)) for x in c.execute(
+        "select ts, state, error, completion_tokens, total_ms from runs where run_id=? order by id", (rid,))]
+    tt[rid] = [dict(zip(('ts','role','text','source','session_id'), x)) for x in c.execute(
+        "select ts, role, text, source, session_id from turns where run_id=? order by id", (rid,))]
+json.dump({"now": now, "cut": cut, "acts": acts, "l4": l4s, "submit": subs, "echo": echo,
+           "drops": drops, "runs": rr, "turns": tt}, sys.stdout, default=str)

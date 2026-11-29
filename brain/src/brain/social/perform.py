@@ -688,6 +688,10 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                               in_conversation=in_conversation,
                               #: BRIEF 632 (rider 2): said as a change of subject.
                               topic_turn=bool(decision.get("topic_turn")),
+                              #: BRIEF 690 (5): the item's own why and the person
+                              #: it speaks to, for the line's checks.
+                              item_why=str(decision.get("candidate_why") or ""),
+                              listener=_listener(who, present),
                               #: BRIEF 484 (11): the want the words job weighs
                               #: against its own pressure.
                               want=words_want(decision),
@@ -699,7 +703,15 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: queued-count-versus-spoken fault in a new place.
         spoke = said.get("admitted") is True and said.get("reason") == ""
         delivered = spoke
-        refused = said.get("admitted") is False
+        #: BRIEF 690 (2), (3): NOTHING WAS HEARD, AND NOT BY THE MODEL'S
+        #: CHOICE -- refused before the call (530's `refused`), preempted, an
+        #: error or a timeout, the directive echoed, a line dropped unspoken.
+        #: What was stamped before the words is put back and the item stays
+        #: offered; `silent` and `instead` are the model's own and spend as
+        #: before. A words dict without an outcome (before 690) reads as 530's
+        #: test did.
+        refused = (said.get("outcome") in l4.UNHEARD if said.get("outcome")
+                   else said.get("admitted") is False)
         #: TASK 316: THE SENTENCE, from the one branch of `l4.words` that
         #: reports one. It is read under `spoke` rather than unconditionally
         #: because that is the same predicate the words branch is, and a text
@@ -836,7 +848,9 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                        opening=opening, delivered=spoke, decision=decision,
                        openness=openness, run_id=said.get("run_id"), at=row_at,
                        want=want, look=look["look"],
-                       look_bearing_deg=look["bearing_deg"])
+                       look_bearing_deg=look["bearing_deg"],
+                       outcome=said.get("outcome"),
+                       unspeakable=said.get("unspeakable"))
         try:
             store.append("ledger", {"source": rows.SOURCE, "json": row}, writer=WRITER)
         except Exception:  # noqa: BLE001 - a row never costs the act
@@ -853,7 +867,8 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: ONE PLACE THIS MODULE WRITES ITS ACT ROW.**
         _register_outcome(answerer, row, run_id=said.get("run_id"))
         return {"performed": spoke, "reason": said.get("reason") or "", "rung": rung,
-                "act": row, "words": said}
+                "act": row, "words": said, "outcome": said.get("outcome"),
+                "heard": not refused}
     finally:
         #: BRIEF 472: a raise that was not spoken spent nothing.
         if not delivered:
@@ -1154,7 +1169,9 @@ def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,
              delivered: bool, decision: Mapping[str, Any], run_id: Any,
              at: float, openness: str = "", want: str = "",
              look: str | None = None,
-             look_bearing_deg: float | None = None) -> dict[str, Any]:
+             look_bearing_deg: float | None = None,
+             outcome: str | None = None,
+             unspeakable: str | None = None) -> dict[str, Any]:
     """The `social.act` row for a spoken act, through `bid.act_row`.
 
     Built by the WRITER of every other act row rather than assembled here, so a
@@ -1208,7 +1225,19 @@ def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,
         #: BRIEF 473: where the head was turned before the line, and to what.
         look=look, look_bearing_deg=look_bearing_deg,
         #: BRIEF 632: the bar was lowered for it (`mind.engagement`).
-        engaged=float(decision.get("bar_factor") or 1.0) < 1.0)
+        engaged=float(decision.get("bar_factor") or 1.0) < 1.0,
+        #: BRIEF 690 (1): what became of its words call, NAMED, and a dropped
+        #: line's reason.
+        outcome=outcome, unspeakable=unspeakable)
+
+
+def _listener(who: str | None, present: Sequence[str]) -> str:
+    """BRIEF 690 (5): the roster key of the person a line speaks to: the
+    decision's `who`, else the one named person present, else ""."""
+    if isinstance(who, str) and who:
+        return who
+    named = [key for key in present or () if str(key).startswith("id:")]
+    return str(named[0]) if len(named) == 1 else ""
 
 
 def _fire_intention(store: Any, decision: Mapping[str, Any], *,

@@ -187,7 +187,11 @@ def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
             look: str | None = None,
             look_bearing_deg: float | None = None,
             #: BRIEF 632: decided at a raised engagement level.
-            engaged: bool = False) -> dict[str, Any]:
+            engaged: bool = False,
+            #: BRIEF 690 (1): a spoken act's words outcome and a dropped
+            #: line's reason; None on an act that asked for no words.
+            outcome: str | None = None,
+            unspeakable: str | None = None) -> dict[str, Any]:
     """`social.act`: one row per act TRIED, delivered or not.
 
     `parts` names the FRAME TYPES an act was composed of and never their
@@ -208,7 +212,8 @@ def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
             "look": look,
             "look_bearing_deg": (None if look_bearing_deg is None
                                  else round(float(look_bearing_deg), 1)),
-            "engaged": bool(engaged)}
+            "engaged": bool(engaged),
+            "outcome": outcome, "unspeakable": unspeakable}
 
 
 #: BRIEF 367: the cause's kind for an act that ANSWERED his look (`answer`).

@@ -500,6 +500,14 @@ SCORE_ROWS = 400
 #: An act's kind (`rows.ACT_KINDS`) as a person says it.
 ACT_WORDS = {"glance": "a glance", "emotion": "an emotion", "composed": "a composed gesture",
              "remark": "a spoken line", "open": "an opening line", "mull": "a mull"}
+#: BRIEF 690 (1): a spoken act's words outcome (`l4.OUTCOMES`), as a person
+#: says it.
+WORDS_OUTCOME_WORDS = {
+    "spoken": "it was said", "silent": "it chose to stay silent",
+    "instead": "it chose a smaller act instead", "aborted": "it was cut off before a word",
+    "error": "the words call failed", "echo": "it restated an instruction, so nothing was said",
+    "dropped_unspeakable": "the line was dropped unspoken",
+    "refused": "no words were asked for"}
 #: `rows.OUTCOME_VERDICTS`.
 VERDICT_WORDS = {"positive": "he took it well", "neutral": "it drew nothing",
                  "negative": "he did not welcome it"}
@@ -529,7 +537,13 @@ def decision_sentence(event: str, body: Mapping[str, Any]) -> tuple[str, str]:
             parts.append(f"from {from_}")
         if _label(body.get("why")):
             parts.append(f"because {body['why']}")
-        if body.get("delivered") is not True:
+        outcome = _label(body.get("outcome"))
+        if outcome:
+            #: BRIEF 690 (1): a spoken act says what became of its words.
+            said = WORDS_OUTCOME_WORDS.get(outcome, outcome)
+            why = _label(body.get("unspeakable"))
+            parts.append(f"; {said}" + (f" ({why})" if why else ""))
+        elif body.get("delivered") is not True:
             parts.append(f"; it reached no body ({body.get('clients') or 0} connected)")
         return "acted", " ".join(parts).replace(" ;", ";")
     if event == OUTCOME_EVENT:
