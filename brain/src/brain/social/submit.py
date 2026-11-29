@@ -86,10 +86,12 @@ DIRECTIVE = (
 #: BRIEF 646 (planning's ruling): AN AFTERTHOUGHT'S OWN DIRECTIVE. It is not
 #: the robot speaking first: it has just answered him and continues that
 #: answer. `DIRECTIVE` above is every other remark's, byte for byte.
+#: BRIEF 660: speaking to him, said once, never of checking or its memory.
 AFTERTHOUGHT_DIRECTIVE = (
-    "(you have just finished answering him -- continue that answer now with the "
-    "one thing to add, in a sentence or two. If it is no longer worth adding, "
-    "stay silent.)"
+    "(you have just finished answering him -- continue that answer now, speaking "
+    "to him as \u201cyou\u201d, never \u201che\u201d, with the one thing to "
+    "add, in a sentence or two, said once; never speak of checking, looking "
+    "anything up or your memory. If it is no longer worth adding, stay silent.)"
 )
 
 #: BRIEF 670 (2): AN UNDONE ACT'S CONTINUATION. Its reply said an act was done
@@ -142,8 +144,15 @@ def runs_in_flight(store: Any, *, session_id: str = "reachy",
 
 def pre_checks(store: Any, *, enabled: bool, engine: Any, asleep: bool = False,
                hold: Any = None, tts_ok: Callable[[], bool] | None = None,
-               session_id: str = "reachy", now: float | None = None) -> dict[str, Any]:
+               session_id: str = "reachy", now: float | None = None,
+               correction: bool = False) -> dict[str, Any]:
     """Every pre-check, as a dict, with the FIRST refusal named.
+
+    BRIEF 660 (planning's ruling): `correction` -- the want is an afterthought
+    CORRECTION (`afterthought.is_correction_offer`, read by `l4.words`) -- is
+    the one remark the `speaking` door lets through: its words are written
+    while the reply plays, so they are ready when it ends. Every other remark
+    still waits for the robot to finish.
 
     Returns all of them rather than short-circuiting, so a census and a results
     table can say which door was shut -- "it did not speak" is not a measurement
@@ -169,7 +178,7 @@ def pre_checks(store: Any, *, enabled: bool, engine: Any, asleep: bool = False,
         "resting": not asleep,
         #: `held()` IS TRUE WHEN SHUT. Inverted here, once, with the name saying
         #: which way it reads.
-        "speaking": not (hold is not None and _held(hold)),
+        "speaking": bool(correction) or not (hold is not None and _held(hold)),
         "run_in_flight": not runs_in_flight(
             store, session_id=session_id, now=now),
     }
@@ -251,7 +260,9 @@ async def submit(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                  system_context: str | None = None,
                  now: float | None = None,
                  #: BRIEF 646: an afterthought's own (`AFTERTHOUGHT_DIRECTIVE`).
-                 directive: str = DIRECTIVE) -> dict[str, Any]:
+                 directive: str = DIRECTIVE,
+                 #: BRIEF 660: an afterthought correction (`pre_checks`).
+                 correction: bool = False) -> dict[str, Any]:
     """Say something first, or say why not. Never raises.
 
     Returns a row with `delivered`, a `reason` on every refusal, and the
@@ -266,7 +277,7 @@ async def submit(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     #: thread; `submit` is awaited on the loop outside the read-ahead.
     gate = await asyncio.to_thread(pre_checks, store, enabled=enabled, engine=engine,
                                    asleep=asleep, hold=hold, tts_ok=tts_ok,
-                                   session_id=session_id, now=at)
+                                   session_id=session_id, now=at, correction=correction)
     #: TASK 171: THE QUANTITY EVERY SOCIAL DECISION DEPENDS ON, AND IT WAS ON
     #: NO ROW. `rest_factor` appeared on 0 of 1,618,285 ledger rows (gx10-1):
     #: it was published only through `Moment.describe()` -> `/health`, which

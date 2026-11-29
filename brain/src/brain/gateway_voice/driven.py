@@ -393,13 +393,21 @@ class RunObserver:
         will, or nothing will" -- `presynth.py`'s must-stay-true list."""
         if self.presynth is None or self.run_id is None:
             return False
-        if self.via != "voice":
+        #: BRIEF 660 (planning's ruling): an afterthought CORRECTION's remark
+        #: run is voiced ahead while the reply it follows still holds the
+        #: floor, so it follows the reply's last audio by the hand-over (the
+        #: body asks for it at that reply's `audio.end`, 0.8.17). Every other
+        #: run keeps 663's guards.
+        from ..turn.afterthought import is_correction_run
+
+        ahead = is_correction_run(self.run_id)
+        if self.via != "voice" and not ahead:
             return False  # a web turn, an initiative: not his voice turn
         if self._sinks or self._run_bound:
             return False  # attached first: the socket cuts it, unchanged
-        if floor.FLOOR.holder(self.session_id) is not None:
+        if not ahead and floor.FLOOR.holder(self.session_id) is not None:
             return False  # another reply is speaking; this one will queue
-        if floor.FLOOR.depth(self.session_id):
+        if not ahead and floor.FLOOR.depth(self.session_id):
             return False
         return self._driven_speaker_expected()
 

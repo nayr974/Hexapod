@@ -1,0 +1,20 @@
+#!/bin/bash
+# Brief 660's bench: run 3's populations on the corrected bench (each turn's
+# memory only rows older than it), before (c64d5301) and after (w660).
+set -u
+S=/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/660
+W=/home/ryan/build/wt-660
+export UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1
+export PYTHONPATH=brain/src:mind/src:body/src:perception/src:.
+date -u +%FT%T.%3NZ > $S/run/t-before-start.txt
+cd $S/before && uv --project $W run python tests/bench645/arms.py $S/run/dump.json $S/run/master.db \
+  $S/run/before.jsonl --arms both --session-prefix bench-660-before --all-kinds \
+  --tier-b-key-env VLLM_API_KEY > $S/run/journal-before.txt 2>&1
+echo "before exit $?" >> $S/run/journal-before.txt
+cp $S/run/before.search-cache.json $S/run/after.search-cache.json
+date -u +%FT%T.%3NZ > $S/run/t-after-start.txt
+cd $W && uv run python tests/bench645/arms.py $S/run/dump.json $S/run/master.db \
+  $S/run/after.jsonl --arms both --session-prefix bench-660-after --all-kinds \
+  --tier-b-key-env VLLM_API_KEY > $S/run/journal-after.txt 2>&1
+echo "after exit $?" >> $S/run/journal-after.txt
+date -u +%FT%T.%3NZ > $S/run/t-end.txt

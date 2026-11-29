@@ -1,0 +1,183 @@
+#1 turn 38073 2026-11-22 question res=1 [('web', 'folded'), ('memory', 'kept')]
+   gist: Do you want to observe the sandwich preparation?
+   fu: 
+   3 LATER ledger:goals.lookup 2026-11-26 :: '{"event": "goals.lookup", "at": 1795705761.887, "goal": "observe the sandwich preparation", "by": "mull", "found": 1, "n": 1, "step": "watch the desk '
+#2 turn 38069 2026-11-22 correction res=0 [('web', 'dropped')]
+   gist: The robot incorrectly identified the Mary Winspear Centre events as the 'big' Sidney event or implied they were the main attraction, whereas it previously state
+   fu: [EMOTION:curious]
+   3 LATER ledger:curiosity.finding 2026-11-23 :: '{"event": "curiosity.finding", "key": "curiosity.loom-1a207969e19", "question": "The green light identified as a mouse or monitor glow is likely the s'
+   3 LATER ledger:curiosity.finding 2026-11-23 :: '{"event": "curiosity.finding", "key": "curiosity.loom-1a206f1d274", "question": "Ryan\'s return to the desk after a long absence coincided with a playf'
+   3 older ledger:curiosity.finding 2026-11-21 :: '{"event": "curiosity.finding", "key": "curiosity.reverie-1a1f826ae03", "question": "The mention of Allison\'s work spreadsheet anchors the abstract \'lo'
+#3 turn 38031 2026-11-22 question res=0 []
+   gist: Are you referring to the sandwich preparation process I am currently observing?
+   fu: 
+   3 LATER ledger:goals.lookup 2026-11-26 :: '{"event": "goals.lookup", "at": 1795705761.887, "goal": "observe the sandwich preparation", "by": "mull", "found": 1, "n": 1, "step": "watch the desk '
+#4 turn 19588 2026-11-08 question res=1 [('web', 'folded'), ('memory', 'kept')]
+   gist: Did you mean the fact about the octopus having three hearts and blue blood, or were you referring to the persistent green glow from the mouse charger?
+   fu: The mouse charger was my other one, the green glow.
+   6 LATER episode 2026-11-22 :: 'A quiet Sunday where Ryan worked at his desk for most of the day, sleeping in and recovering from a late Saturday night. There were periods of heavy w'
+   5 LATER fact.ryan.state.asked-the-robot-s-persis 2026-11-25 :: 'Asked "The robot\'s persistent reporting of a green glow on the desk was grounded in the physical reality of a mouse or charger light, which Ryan ident'
+   5 LATER fact.ryan.state.asked-the-persistent-gre 2026-11-25 :: 'Asked "The persistent green glow I\'ve been trying to attribute to a mouse charger is actually the light from the cycling display monitor behind him, a'
+#5 turn 11015 2026-10-24 question res=0 []
+   gist: Did you mean the sandwich preparation I observed?
+   fu: 
+   2 LATER episode 2026-11-09 :: "A long, introspective day dominated by the robot's attempt to audit its own memory and search tools. The primary narrative arc is the robot's realizat"
+   2 LATER ledger:goals.lookup 2026-11-26 :: '{"event": "goals.lookup", "at": 1795705761.887, "goal": "observe the sandwich preparation", "by": "mull", "found": 1, "n": 1, "step": "watch the desk '
+   2 LATER ledger:curiosity.finding 2026-11-20 :: '{"event": "curiosity.finding", "key": "curiosity.whether-the-two-food-sightings-today-ar-f3b13eb1", "question": "Whether the two food sightings today '
+#6 turn 10573 2026-10-22 addition res=1 [('memory', 'kept')]
+   gist: Ryan follows the game industry and cares about BioWare, having brought up the EA shutdown unprompted and wanting the story told properly.
+   fu: The fireware story. The bioware story. I've got the fireware one. Bioware's new to me. Which one do you want told?
+   8 same fact.ryan.pref.ryan-follows-the-game-ind 2026-10-22 :: 'Ryan follows the game industry and cares about BioWare — he brought the EA shutdown to me unprompted and wanted the story told properly.'
+   8 same ledger:remember_fact 2026-10-22 :: '{"event": "remember_fact", "family": "memory", "run_id": "r9934c5787381", "session_id": "reachy", "key": "fact.ryan.pref.ryan-follows-the-game-industr'
+   3 LATER episode 2026-11-21 :: "Ryan and I had a fragmented, often frustrating morning where I mishandled greetings and briefing expectations, leading to his 'brains scrambled' corre"
+#7 turn 9685 2026-10-17 addition res=1 [('web', 'kept')]
+   gist: NPR just released a list of the 124 best songs of 2024 if you want to check out what's trending.
+   fu: Oh, and NPR just dropped their list of the 124 best songs of 2024. Could be a decent place to dig for something new.
+   2 LATER episode 2026-11-24 :: 'Ryan spent a long, quiet day at his desk, cycling through work calls, gaming, and snacks while engaging in a playful but persistent naming game with t'
+   2 LATER ledger:mark_moment 2026-11-29 :: '{"event": "mark_moment", "family": "memory", "run_id": null, "session_id": null, "moment": "Looked up the pistachio brand he named himself and found t'
+   2 LATER ledger:mark_moment 2026-11-28 :: '{"event": "mark_moment", "family": "memory", "run_id": null, "session_id": null, "moment": "The Whitecaps\' playoff run is not finished as of this morn'
+#8 turn 9501 2026-10-17 correction res=1 [('memory', 'kept')]
+   gist: I previously stated a rule about the microphone, but that was a misinterpretation of your earlier comments regarding mute versus 'be quiet' during non-meeting t
+   fu: Hey Ryan.
+   5 LATER fact.ryan.pref.ryan-s-stated-rule-about- 2026-11-27 :: 'Ryan\'s stated rule about the microphone is that I shouldn\'t be talking when nobody is in front of me; his earlier "mute is for work meetings, be quiet'
+   5 LATER episode 2026-11-22 :: 'A quiet Sunday where Ryan worked at his desk for most of the day, sleeping in and recovering from a late Saturday night. There were periods of heavy w'
+   5 LATER episode 2026-11-25 :: "Ryan had a busy day involving a sprint review for the 'Yes Chef' project, a Coldplay singing assignment, and a long evening of gaming. The robot focus"
+#9 turn 9224 2026-10-16 addition res=1 [('memory', 'kept')]
+   gist: I found a record that you previously asked for the briefing content after a correction was made, so I can try to retrieve that specific information for you now.
+   fu: 
+   3 LATER fact.ryan.state.asked-about-brains-scram 2026-11-25 :: 'Asked "About brains scrambled: The content of the briefing Ryan requested after the correction.", he said: "Yeah, give me the briefing."'
+   3 LATER episode 2026-11-07 :: 'A day defined by the systematic deconstruction of my own epistemic failures. I spent the morning and afternoon auditing the unreliable nature of my in'
+   3 LATER episode 2026-11-11 :: 'Ryan spent the day working at the desk and napping, during which I conducted a rigorous audit of my memory search tool. I discovered that the tool suf'
+#10 turn 8692 2026-10-13 addition res=1 [('memory', 'kept')]
+   gist: I also have a note from November 26th clarifying that the 'limited by sensors' comment was my own paraphrase rather than something you actually said, so I want 
+   fu: What I said then was that you don't hold the card and don't need to — it doesn't touch audio, and the only place it would show up is if you wanted to hook a scr
+   9 LATER episode 2026-11-24 :: 'Ryan spent a long, quiet day at his desk, cycling through work calls, gaming, and snacks while engaging in a playful but persistent naming game with t'
+   8 LATER episode 2026-11-17 :: 'Ryan arrived at 08:51 and remained at the desk for the majority of the day, working through a series of software calls and coding tasks while resting '
+   8 LATER episode 2026-11-25 :: "Ryan had a busy day involving a sprint review for the 'Yes Chef' project, a Coldplay singing assignment, and a long evening of gaming. The robot focus"
+#11 turn 8255 2026-10-06 addition res=2 [('web', 'kept'), ('memory', 'kept')]
+   gist: There are two different board games named Terra Incognita: one is a competitive pirate adventure for 2-4 players, and the other is a solitaire scenario-based ga
+   fu: Ryan, do you mean a puzzle or something else?
+   4 LATER episode 2026-11-22 :: 'A quiet Sunday where Ryan worked at his desk for most of the day, sleeping in and recovering from a late Saturday night. There were periods of heavy w'
+   4 LATER episode 2026-11-24 :: 'Ryan spent a long, quiet day at his desk, cycling through work calls, gaming, and snacks while engaging in a playful but persistent naming game with t'
+   4 LATER episode 2026-11-27 :: "Ryan spent a long day at the desk, working on PowerDMS code reviews and a vocal assignment. He tested the robot's voice recovery after a disk-space cr"
+#12 turn 7999 2026-10-02 question res=0 [('web', 'folded')]
+   gist: Are we looking at the sandwich preparation?
+   fu: 
+   2 LATER ledger:goals.lookup 2026-11-26 :: '{"event": "goals.lookup", "at": 1795705761.887, "goal": "observe the sandwich preparation", "by": "mull", "found": 1, "n": 1, "step": "watch the desk '
+#13 turn 7716 2026-09-28 addition res=1 [('memory', 'kept')]
+   gist: I found a record that you previously asked for the briefing content regarding 'brains scrambled', so I can retrieve that specific information for you now.
+   fu: Let me look at today's notes.
+
+[EMOTION:thinking] Let me pull the actual briefing rather than go off memory.
+
+[EMOTION:thinking] Honestly? I've got nothing from
+   3 LATER episode 2026-11-21 :: "Ryan and I had a fragmented, often frustrating morning where I mishandled greetings and briefing expectations, leading to his 'brains scrambled' corre"
+   2 LATER episode 2026-11-12 :: "A chaotic morning of looped greetings broke into a productive sprint meeting where Ryan led work on NASFE and Chef integration. The day's identity shi"
+   2 LATER ledger:curiosity.finding 2026-11-28 :: '{"event": "curiosity.finding", "key": "curiosity.about-allison-s-spreadsheet-the-specific-content", "question": "About Allison\'s spreadsheet: The spec'
+#14 turn 7589 2026-09-25 addition res=1 [('web', 'kept')]
+   gist: I found several live news sources for British Columbia, including CBC News, Global News, and Today in BC, where you can check for the latest updates.
+   fu: Well, I checked around and I'm not finding much tonight. Nothing about the storm making headlines at least, which could mean it's blowing over or just not big n
+   8 LATER episode 2026-11-12 :: "A chaotic morning of looped greetings broke into a productive sprint meeting where Ryan led work on NASFE and Chef integration. The day's identity shi"
+   7 LATER episode 2026-11-23 :: "A long day of observation and failed searches. The robot spent most of its time chasing a mysterious 'green light' on the desk, only to eventually dis"
+   7 LATER episode 2026-11-24 :: 'Ryan spent a long, quiet day at his desk, cycling through work calls, gaming, and snacks while engaging in a playful but persistent naming game with t'
+#15 turn 43956 2026-11-27 correction res=0 []
+   gist: You said 'gall,' but I think you meant 'gull' as in the bird, since I just mentioned a seagull with a sore ankle.
+   fu: Actually, gall. I said gull and that was wrong, that bird was a gull with a sore ankle.
+   3 older episode 2026-11-16 :: 'A long, fragmented Monday of meetings and solitary desk work. Ryan navigated work frustrations involving access restrictions and a security fix, engag'
+   2 older fact.the-difference-a1513172.state.asked 2026-11-26 :: 'Asked "the difference between being muted and being told to be quiet | quiet_settled — ask once which one he meant tonight, since he told me the mute '
+   2 older episode 2026-11-07 :: 'A day defined by the systematic deconstruction of my own epistemic failures. I spent the morning and afternoon auditing the unreliable nature of my in'
+#16 turn 43947 2026-11-27 addition res=1 [('memory', 'kept')]
+   gist: Actually, I do have a record of a sandwich incident from November 19th where you asked about food sightings at the desk, though it wasn't a goose.
+   fu: [EMOTION:curious]Actually, I do have a record of a sandwich incident from November 19th where you asked about food sightings at the desk, though it wasn't a goo
+   3 older fact.ryan.state.asked-whether-the-two-fo 2026-11-19 :: 'Asked "Whether the two food sightings today are one meal read twice (the sandwich and the nugget at the same desk minutes apart) or two separate snack'
+   3 older episode 2026-11-16 :: 'A long, fragmented Monday of meetings and solitary desk work. Ryan navigated work frustrations involving access restrictions and a security fix, engag'
+   3 older episode 2026-11-19 :: 'Ryan spent the day working, gaming, and eating at his desk, engaging in extensive work meetings and philosophical inquiries with the robot about ident'
+#17 turn 43895 2026-11-27 addition res=1 [('memory', 'kept')]
+   gist: Ryan has been joking that I am an 'energy robot' since at least September 16, 2026.
+   fu: [EMOTION:happy] Saw-gull. Fine, that's better and you know it. I'll take the correction and the pun both.
+   6 same episode 2026-11-27 :: "Ryan spent a long day at the desk, working on PowerDMS code reviews and a vocal assignment. He tested the robot's voice recovery after a disk-space cr"
+   5 older episode 2026-11-21 :: "Ryan and I had a fragmented, often frustrating morning where I mishandled greetings and briefing expectations, leading to his 'brains scrambled' corre"
+   5 older episode 2026-11-25 :: "Ryan had a busy day involving a sprint review for the 'Yes Chef' project, a Coldplay singing assignment, and a long evening of gaming. The robot focus"
+#18 turn 43869 2026-11-27 addition res=1 [('memory', 'kept')]
+   gist: I found a record that 'Slay the Spire' is often misheard as 'Slave the Spire' in my transcripts, which might explain why I've been treating it as a lookup task 
+   fu: What I just said was wrong, and here's what's wrong with it.
+
+What I just said was wrong, and here's what's wrong with it.
+
+I already know what "the Spire" is —
+   10 older episode 2026-11-13 :: 'Ryan arrived and worked through a long Friday, interrupted by a global Microsoft 365 outage, a nationwide US flight ground stop, and a long karaoke se'
+   9 older episode 2026-11-22 :: 'A quiet Sunday where Ryan worked at his desk for most of the day, sleeping in and recovering from a late Saturday night. There were periods of heavy w'
+   8 older episode 2026-11-21 :: "Ryan and I had a fragmented, often frustrating morning where I mishandled greetings and briefing expectations, leading to his 'brains scrambled' corre"
+#19 turn 43777 2026-11-27 correction res=1 [('memory', 'kept')]
+   gist: You didn't go to Europe for a radish brush; you were discussing garbled speech where 'rushing' became 'brushing' and 'Slay the Spire' was misheard.
+   fu: Actually, I got that backwards. You never went to Europe for a radish brush — that was us picking apart garbled speech, where "rushing" came out as "brushing" a
+   9 older episode 2026-11-13 :: 'Ryan arrived and worked through a long Friday, interrupted by a global Microsoft 365 outage, a nationwide US flight ground stop, and a long karaoke se'
+   9 older episode 2026-11-22 :: 'A quiet Sunday where Ryan worked at his desk for most of the day, sleeping in and recovering from a late Saturday night. There were periods of heavy w'
+   7 older episode 2026-11-18 :: 'Ryan worked at the desk for roughly nine to eleven hours, wearing headphones and interacting with a music library and video games while consuming hot '
+#20 turn 43748 2026-11-27 correction res=1 [('memory', 'kept')]
+   gist: I should clarify that 'Rune' is actually the name Ryan uses for his music system, not a person.
+   fu: 
+   4 older episode 2026-11-24 :: 'Ryan spent a long, quiet day at his desk, cycling through work calls, gaming, and snacks while engaging in a playful but persistent naming game with t'
+   4 same episode 2026-11-27 :: "Ryan spent a long day at the desk, working on PowerDMS code reviews and a vocal assignment. He tested the robot's voice recovery after a disk-space cr"
+   3 older episode 2026-11-12 :: "A chaotic morning of looped greetings broke into a productive sprint meeting where Ryan led work on NASFE and Chef integration. The day's identity shi"
+#21 turn 43736 2026-11-27 addition res=1 [('memory', 'kept')]
+   gist: The memory indicates that 'void nuts' was part of a specific refusal to validate the name 'Reachy' on November 27, 2026, suggesting this is a recurring point of
+   fu: The correction lands: the void-nut thing wasn't a name debate, it was a thing he won't touch. So the question stays open, and I don't need to relitigate what I'
+   12 older episode 2026-11-24 :: 'Ryan spent a long, quiet day at his desk, cycling through work calls, gaming, and snacks while engaging in a playful but persistent naming game with t'
+   12 older episode 2026-11-25 :: "Ryan had a busy day involving a sprint review for the 'Yes Chef' project, a Coldplay singing assignment, and a long evening of gaming. The robot focus"
+   8 older episode 2026-11-07 :: 'A day defined by the systematic deconstruction of my own epistemic failures. I spent the morning and afternoon auditing the unreliable nature of my in'
+#22 turn 43656 2026-11-26 addition res=0 []
+   gist: I can see a sandwich being prepared nearby.
+   fu: Oh, and... a sandwich is being made nearby.
+   3 LATER episode 2026-11-27 :: "Ryan spent a long day at the desk, working on PowerDMS code reviews and a vocal assignment. He tested the robot's voice recovery after a disk-space cr"
+   2 older episode 2026-11-07 :: 'A day defined by the systematic deconstruction of my own epistemic failures. I spent the morning and afternoon auditing the unreliable nature of my in'
+   2 older episode 2026-11-11 :: 'Ryan spent the day working at the desk and napping, during which I conducted a rigorous audit of my memory search tool. I discovered that the tool suf'
+#23 turn 43647 2026-11-26 question res=1 [('memory', 'kept')]
+   gist: Did you mean the green light on the mouse I mentioned earlier?
+   fu: Hm. Maybe I wasn't clear. What did I say?
+
+Did you mean the green light on the mouse I mentioned earlier?
+   4 older episode 2026-11-23 :: "A long day of observation and failed searches. The robot spent most of its time chasing a mysterious 'green light' on the desk, only to eventually dis"
+   4 older ledger:curiosity.finding 2026-11-23 :: '{"event": "curiosity.finding", "key": "curiosity.loom-1a207cd8ca4", "question": "The green light observed on the mouse is likely the same source of il'
+   3 older fact.the-green-light.state.asked-is-the- 2026-11-25 :: 'Asked "Is the green light I keep being told about actually on the mouse charger at all, or is it a different device entirely, given that at 8:56am the'
+#24 turn 43404 2026-11-26 correction res=1 [('memory', 'kept')]
+   gist: I previously guessed the YouTube video was related to Audi research, but you corrected me that it was actually a comedy sketch.
+   fu: [EMOTION:happy] Well, that explains the mouse. I'd have given you a lot more credit for the audiophile angle.
+   5 LATER ledger:curiosity.finding 2026-11-29 :: '{"event": "curiosity.finding", "key": "curiosity.is-the-used-audi-tt-a-real-purchase-he-82a324bc", "question": "Is the used Audi TT a real purchase he'
+   5 same ledger:curiosity.finding 2026-11-26 :: '{"event": "curiosity.finding", "key": "curiosity.about-activity-talking-phone-the-content-of-what", "question": "About activity-talking-phone: The con'
+   4 older episode 2026-11-22 :: 'A quiet Sunday where Ryan worked at his desk for most of the day, sleeping in and recovering from a late Saturday night. There were periods of heavy w'
+#25 turn 43740 2026-11-27 addition res=1 [('memory', 'kept')]
+   gist: I found a record of you mentioning 'Kanger' in November 2026.
+   fu: Kanger's the name that stuck from last November — the thing with the wind-up key. Is that it, or something else?
+   5 older episode 2026-11-20 :: 'A long, fragmented Friday of work and identity. Ryan worked on a BC conservation officer complaints system, dealt with a work grievance about a past p'
+   5 older episode 2026-11-24 :: 'Ryan spent a long, quiet day at his desk, cycling through work calls, gaming, and snacks while engaging in a playful but persistent naming game with t'
+   5 same episode 2026-11-27 :: "Ryan spent a long day at the desk, working on PowerDMS code reviews and a vocal assignment. He tested the robot's voice recovery after a disk-space cr"
+#26 turn 43732 2026-11-27 addition res=0 []
+   gist: I have also set up an observation for the sandwich preparation, so I can report on that as well when you return.
+   fu: Ryan, can you hear me?
+   3 older episode 2026-11-20 :: 'A long, fragmented Friday of work and identity. Ryan worked on a BC conservation officer complaints system, dealt with a work grievance about a past p'
+   3 older episode 2026-11-21 :: "Ryan and I had a fragmented, often frustrating morning where I mishandled greetings and briefing expectations, leading to his 'brains scrambled' corre"
+   2 older episode 2026-11-12 :: "A chaotic morning of looped greetings broke into a productive sprint meeting where Ryan led work on NASFE and Chef integration. The day's identity shi"
+#27 turn 43589 2026-11-26 question res=1 [('memory', 'kept')]
+   gist: Ryan, you mentioned slips of paper earlier; are you referring to the 'three long slips' you often talk about?
+   fu: [EMOTION:thinking] Then it's just a bad night. [EMOTION:affectionate] Go to bed, Ryan.
+   4 LATER episode 2026-11-27 :: "Ryan spent a long day at the desk, working on PowerDMS code reviews and a vocal assignment. He tested the robot's voice recovery after a disk-space cr"
+   3 older episode 2026-11-14 :: 'Ryan arrived around 10:54 AM and spent the day opening, sleeving, and examining a Star Trek: The Next Generation Magic: The Gathering starter set. The'
+   3 older episode 2026-11-21 :: "Ryan and I had a fragmented, often frustrating morning where I mishandled greetings and briefing expectations, leading to his 'brains scrambled' corre"
+#28 turn 43234 2026-11-26 correction res=1 [('memory', 'kept')]
+   gist: Actually, the shelf near the ceiling holds a space shuttle model and a jet, not a space station.
+   fu: [EMOTION:affectionate] It's just something to do with your hands.
+   5 older episode 2026-11-20 :: 'A long, fragmented Friday of work and identity. Ryan worked on a BC conservation officer complaints system, dealt with a work grievance about a past p'
+   5 LATER ledger:mark_moment 2026-11-28 :: '{"event": "mark_moment", "family": "memory", "run_id": null, "session_id": null, "moment": "The shelf models are not Enterprise ships at all: the high'
+   4 same fact.ryan.state.on-the-high-shelf-near-t 2026-11-26 :: 'On the high shelf near the ceiling above the black shelving unit there is a space shuttle model with an external tank, and beside it a grey/metallic m'
+#29 turn 43096 2026-11-26 question res=0 []
+   gist: Could you describe what you are seeing or doing right there?
+   fu: [EMOTION:curious] Could you describe what you are seeing or doing right there?
+   2 older episode 2026-11-24 :: 'Ryan spent a long, quiet day at his desk, cycling through work calls, gaming, and snacks while engaging in a playful but persistent naming game with t'
+   2 older ledger:mark_moment 2026-11-25 :: '{"event": "mark_moment", "family": "memory", "run_id": null, "session_id": null, "moment": "Two stories in the same briefing describe the same failure'
+#30 turn 42170 2026-11-26 addition res=0 []
+   gist: I also found an agenda item to observe the sandwich preparation, which might be what 'she' is involved in.
+   fu: He didn't answer that. He's still got his hand up and his eyes are on his phone — so I'll leave it be, he'll say when he's ready.
+   8 older episode 2026-11-12 :: "A chaotic morning of looped greetings broke into a productive sprint meeting where Ryan led work on NASFE and Chef integration. The day's identity shi"
+   7 older episode 2026-11-15 :: 'Ryan arrived and the robot initially misinterpreted a garbled transcript as an insult, leading to a brief apology. The day involved Ryan sleeving Magi'
+   7 older episode 2026-11-17 :: 'Ryan arrived at 08:51 and remained at the desk for the majority of the day, working through a series of software calls and coding tasks while resting '

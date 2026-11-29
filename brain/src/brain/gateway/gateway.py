@@ -127,6 +127,16 @@ HELD_TIERS: frozenset[str] = frozenset({"a", "b"})
 #: spread over the callers.
 HOLD_EXEMPT_TAG = "hold_exempt"
 HOLD_EXEMPT_TURN_PATH = "turn_path"
+#: BRIEF 660 (planning's ruling on the ADDED item): AN AFTERTHOUGHT CORRECTION'S
+#: OWN REMARK RUN. His ruling for corrections is "At once", and the one spoken so
+#: far came 6.0 s after the reply (a 3.5 s words call, then the voice): its
+#: words call starts while the reply still plays, so this hold would refuse it.
+#: It is exempt by this tag, stamped by the engine only on the requests of a
+#: correction's follow-up (`afterthought.Afterthought.corrects`). Not the GPU
+#: contention 6.1 guards: its check starts at the reply's LAST synthesised
+#: chunk (675b), so the call runs under playback, not synthesis. Every other
+#: ambient call, an addition's and an ordinary remark's included, is held.
+HOLD_EXEMPT_CORRECTION = "afterthought_correction"
 TURN_PATH_KINDS: frozenset[str] = frozenset({"floor-classify"})
 
 #: **The past-prefill exemption** (task 18 Part E; the ruling recorded at the
@@ -916,6 +926,9 @@ class ModelGateway:
         if hold is None or int(req.priority) < AMBIENT_PRIORITY:
             return
         if str(req.tier) not in HELD_TIERS or _is_turn_path(req):
+            return
+        if str((req.tags or {}).get(HOLD_EXEMPT_TAG) or "") == HOLD_EXEMPT_CORRECTION:
+            #: BRIEF 660: a correction's follow-up (`HOLD_EXEMPT_CORRECTION`).
             return
         try:
             if not hold.held():

@@ -3315,8 +3315,13 @@ class MomentTask:
         #: own short-circuit: `speaking` wins, and `asleep()` is not called when
         #: the robot is talking, exactly as before.
         #: BRIEF 459: `quiet()` -- the drain shuts from the first heavy blink.
-        asleep = (not speaking) and self._moment.quiet()
-        if speaking or asleep:
+        #: BRIEF 660 (planning's ruling): an afterthought CORRECTION waiting on
+        #: the agenda is the one want decided while the robot speaks; the drain
+        #: then offers it alone (`corrects_the_reply`) and the held queue stays
+        #: where it is. Read only while speaking, and only the agenda.
+        ahead = speaking and self._correction_waiting()
+        asleep = (not speaking or ahead) and self._moment.quiet()
+        if (speaking and not ahead) or asleep:
             #: BRIEF 453 x 459: full sleep is `asleep`; quiet short of it is
             #: `quiet`, under its own name.
             self._note_decline(
@@ -3332,6 +3337,8 @@ class MomentTask:
         #: cumulative total it replaced.
         drained_before = dict(self.drained)
         fresh = self._drain(scene)
+        if ahead:
+            fresh = [c for c in fresh if corrects_the_reply(c)]
         #: **BRIEF 382: NEVER OVER HIS SPEECH.** An immediate reaction is an
         #: obligation and would get its own occasion this tick; while his turn
         #: is live (`his_speech_live`) it is held out of the tick instead -- not
@@ -3378,7 +3385,7 @@ class MomentTask:
         #: occasion is a full one.
         full = any(_full_occasion(o) for _row_id, o in openings)
         queued = ([c for c in (from_row(e) for e in self._moment.flush_held()) if c]
-                  if full or obligations else [])
+                  if (full or obligations) and not ahead else [])
         #: **THE AGENDA JOIN IS RESOLVED HERE, from the opaque ref the held row
         #: carries.** The row stores `agenda_ref` (a hash) and never the ident,
         #: because the ident carries the subject as readable text and the held row
@@ -3534,6 +3541,15 @@ class MomentTask:
         except Exception:  # noqa: BLE001 - an unpriced candidate keeps its place
             log.warning("moment: the gate could not price a candidate", exc_info=True)
             return None
+
+    def _correction_waiting(self) -> bool:
+        """BRIEF 660: does the agenda hold an afterthought correction now?"""
+        from mind.agenda import AFTERTHOUGHT_ORIGIN
+
+        from ..turn.afterthought import CORRECTION
+
+        return any(str(r.get("origin") or "") == AFTERTHOUGHT_ORIGIN
+                   and str(r.get("why") or "") == CORRECTION for r in self._agenda_rows())
 
     def _agenda_rows(self) -> list[Mapping[str, Any]]:
         """Every agenda row now, for `resolve_refs`'s lookup.
@@ -5514,13 +5530,15 @@ def _want_subject(candidate: Any) -> str:
     from mind.agenda import AFTERTHOUGHT_ORIGIN
 
     if str(meta.get("origin") or "") == AFTERTHOUGHT_ORIGIN and str(meta.get("event_text") or ""):
-        from ..turn.afterthought import exchange_of, phrase
+        from ..turn.afterthought import bears_on_of, exchange_of, phrase
 
         #: The exchange it continues: his turn and the reply as spoken, by the
-        #: reply's run (the item's `event_id`).
-        heard, said = exchange_of(str(meta.get("event_id") or "")) or ("", "")
+        #: reply's run (the item's `event_id`); BRIEF 660: and the words of it
+        #: the follow-up bears on.
+        run = str(meta.get("event_id") or "")
+        heard, said = exchange_of(run) or ("", "")
         return phrase(str(getattr(candidate, "why", "") or ""), str(meta.get("event_text")),
-                      heard, said)
+                      heard, said, bears_on_of(run))
     return str(meta.get("subject") or "")
 
 
@@ -5537,6 +5555,19 @@ def continues_exchange(candidate: Any) -> bool:
 
     meta = getattr(candidate, "meta", None) or {}
     return str(meta.get("origin") or "") == AFTERTHOUGHT_ORIGIN
+
+
+def corrects_the_reply(candidate: Any) -> bool:
+    """BRIEF 660 (planning's ruling): is this want an afterthought CORRECTION
+    (an agenda item of origin `afterthought`, kind `correction`)? The one want
+    the decider takes while the robot speaks: his ruling for corrections is
+    "At once", so its words are written and voiced while the reply plays. An
+    addition, a question, an undone act and every other want still wait."""
+    if not continues_exchange(candidate):
+        return False
+    from ..turn.afterthought import CORRECTION
+
+    return str(getattr(candidate, "why", "") or "") == CORRECTION
 
 
 def _look_label(candidate: Any) -> str | None:
@@ -6166,6 +6197,10 @@ class Gate:
         now = self._clock()
         factor = self._moment.rest_factor()
         depth = 1.0 - factor
+        #: BRIEF 660 (planning's ruling): the robot's own speech neither damps
+        #: nor refuses an afterthought CORRECTION (`corrects_the_reply`): it is
+        #: the reply's exchange still going, decided while the reply plays.
+        speaking = bool(speaking) and not corrects_the_reply(candidate)
 
         damper_total, damper_why = self._dampers(
             now=now, muted=muted, unmuted_at=unmuted_at, speaking=speaking,
