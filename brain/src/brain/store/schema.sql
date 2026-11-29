@@ -80,7 +80,12 @@ CREATE TABLE IF NOT EXISTS turns (
     chunks        INTEGER,
     -- Migration 0010: the proposal this delivering turn spoke, for the
     -- writeback drain's exact-identity gate. NULL on every ordinary turn.
-    source_proposal_run TEXT
+    source_proposal_run TEXT,
+    -- Migration 0029 (brief 687): the `turns.id` of the row that REPLACED this
+    -- one -- a line he talked past, folded by the merge into the next run's
+    -- row. NULL on every other row. A mark, never a deletion: the row stays,
+    -- and `row_keys.is_his_words` is what keeps it out of his words.
+    superseded_by INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS turns_session_seq ON turns (session_id, turn_seq);

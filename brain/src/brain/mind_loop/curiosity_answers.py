@@ -91,6 +91,7 @@ from mind import topics
 
 from ..context.emotion_tags import parse_reply
 from ..gateway import AmbientAborted, AmbientHeld, BadJson, JsonRequest, deferrable
+from ..row_keys import HIS_TURN_SOURCES, is_his_words
 from ..scheduler.hold import wait_to_start
 
 log = logging.getLogger("brain.mind_loop.curiosity_answers")
@@ -233,7 +234,8 @@ def his_turn(store: Any, run_id: str) -> tuple[int, str] | None:
     except Exception:  # noqa: BLE001 - an unread turn is an uncited answer
         log.warning("answers: the turn of %s was not read", run_id, exc_info=True)
         return None
-    if not rows or rows[0].get("source") not in ("voice", "web"):
+    if not rows or not is_his_words(rows[0]):
+        #: BRIEF 687: not his, or a line he talked past (the merge's row).
         return None
     return int(rows[0]["id"]), str(rows[0].get("text") or "")
 
@@ -641,13 +643,16 @@ class AnswerJudge:
         if not born:
             return []
         where: dict[str, Any] = {"session_id": self.session_id, "role": "user",
-                                 "source": ["voice", "web"], "id": {">": int(after)},
+                                 "source": list(HIS_TURN_SOURCES), "id": {">": int(after)},
                                  "ts": {">=": iso(min(born))}}
         rows = self.store.query("turns", where=where, order="id asc")
         out = []
         for turn in rows:
             if upto is not None and int(turn["id"]) > upto:
                 break
+            if not is_his_words(turn):
+                #: BRIEF 687: a line he talked past; the merged row follows.
+                continue
             run_id = str(turn.get("run_id") or "")
             said = ""
             if run_id:

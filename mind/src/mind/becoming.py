@@ -58,7 +58,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date as _date
 from typing import Any
 
-from . import agenda
+from . import agenda, common
 from . import drives as drives_engine
 
 #: TASK 324. A MODULE-LEVEL IMPORT IS SAFE IN THIS DIRECTION ONLY: `goals`
@@ -711,6 +711,10 @@ def _turns_for(store: StoreLike, target_date: _date, tz: str) -> list[dict[str, 
     for row in rows:
         at = epoch(row.get("ts"))
         if at is None or at < start or at >= end:
+            continue
+        #: BRIEF 687: a line he talked past is in the merged row; the day's
+        #: record carries it once.
+        if common.is_superseded(row):
             continue
         out.append(row)
     out.reverse()

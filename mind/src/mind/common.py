@@ -48,6 +48,32 @@ DEFAULT_TZ = "America/Vancouver"
 QUIET_START_DEFAULT = 23
 QUIET_END_DEFAULT = 8
 
+#: **BRIEF 687: WHOSE ROW IS HIS WORDS, MIND'S HALF.** `brain.row_keys`'
+#: `HIS_TURN_SOURCES`, `TURN_SUPERSEDED_BY` and `is_his_words`, respelled
+#: because `mind` imports nothing (`mind/pyproject.toml`, `dependencies =
+#: []`) -- the `brain/row_keys.py` / `perception/row_keys.py` arrangement: a
+#: deliberate duplicate, held equal name for name and row for row by
+#: `tests/rules/test_687_a_line_he_talked_past_is_not_in_the_record_twice.py`.
+#: `interests.HIS_SOURCES` and `subject.HIS_SOURCES` are this tuple, not
+#: copies of it.
+HIS_SOURCES: tuple[str, ...] = ("voice", "web")
+TURN_ROLE_HIS = "user"
+TURN_SUPERSEDED_BY = "superseded_by"
+
+
+def is_superseded(row: Mapping[str, Any]) -> bool:
+    """BRIEF 687: was this `turns` row replaced by a later one (a line he
+    talked past, folded by the merge into the next run's row)?"""
+    return row.get(TURN_SUPERSEDED_BY) is not None
+
+
+def is_his_words(row: Mapping[str, Any]) -> bool:
+    """BRIEF 687: his role, his channels, and not a line he talked past --
+    `brain.row_keys.is_his_words`, the same rule."""
+    return (row.get("role") == TURN_ROLE_HIS
+            and str(row.get("source") or "") in HIS_SOURCES
+            and not is_superseded(row))
+
 #: **THE REFLECTIVE-SOURCE FIREWALL, AND THIS MODULE OWNS IT** (task 183).
 #: `docs/architecture/personality.md` section 8's first firewall: "Reflective
 #: is not lived." A moment admitted by one of these sources is something the

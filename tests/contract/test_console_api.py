@@ -2630,9 +2630,14 @@ BODY_SIDE_SESSION_READERS = frozenset({"speaker_relabel", "session_reset", "_rob
 #:                     the inner life, each picked out of the rows by the
 #:                     session name the ROUTE hands the read (no parameter).
 #:                     Its new `turns` read is scoped in the query itself.
+#:   replaced_by_text  BRIEF 687: one `turns` row by its primary key, the id a
+#:                     superseded row it was handed names (`superseded_by`);
+#:                     `Store.mark_superseded` writes it only from a row of
+#:                     the same session, so the read is that row's scope.
 UNSCOPED_TABLE_READERS = frozenset({
     ("domain_views.py", "run_derivations"),
     ("events.py", "hook"),
+    ("events.py", "replaced_by_text"),
     ("overview_views.py", "overview"),
     ("series_views.py", "rows"),
 })

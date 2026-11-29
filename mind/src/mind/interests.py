@@ -69,6 +69,7 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import date as _date
 from typing import Any
 
+from . import common as _common
 from .common import (
     DEFAULT_TZ,
     RowMoved,
@@ -188,10 +189,11 @@ TOPIC_NIGHTS = 3
 THEME_WINDOW_D = 14
 #: The bound on the theme memory. The row is one `state` value.
 THEMES_KEEP = 64
-#: Whose turns a theme must recur in: HIS (`brain.row_keys.HIS_TURN_SOURCES`,
-#: respelled because `mind` does not import `brain`; the test file holds the
-#: two equal), in the robot's live conversation and never a bench session.
-HIS_SOURCES: tuple[str, ...] = ("voice", "web")
+#: Whose turns a theme must recur in: HIS (`common.HIS_SOURCES`, mind's half
+#: of `brain.row_keys.HIS_TURN_SOURCES`; BRIEF 687 made this the one tuple
+#: rather than a copy), in the robot's live conversation and never a bench
+#: session.
+HIS_SOURCES: tuple[str, ...] = _common.HIS_SOURCES
 #: The live session's env name and the brain's own default for it
 #: (`brain.app.Config`, `MindConfig.from_env`). A nightly faculty runs in a
 #: spawned child with no config handed in, and inherits the brain's environ.
@@ -1070,7 +1072,9 @@ def his_turns(store: StoreLike, day: _date, *, tz: str = DEFAULT_TZ,
         return []
     out = []
     for row in rows:
-        if str(row.get("source") or "") not in sources:
+        #: BRIEF 687: a line he talked past is not his words (the merge's
+        #: joined row carries them); the widened `sources` keep that rule.
+        if _common.is_superseded(row) or str(row.get("source") or "") not in sources:
             continue
         if str(row.get("session_id") or session) != session:
             continue

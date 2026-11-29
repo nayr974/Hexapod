@@ -1422,8 +1422,15 @@ class RunEngine:
         `audio_coordinator.py:1515-1539`**, and each step is here for the
         reason it is there:
 
-        1. `supersedes_run_id` is captured **before** the cancel clears it, so
-           the brain revises the one row in place instead of opening a second.
+        1. `supersedes_run_id` is captured **before** the cancel clears it, and
+           (BRIEF 687) recorded on the joined turn as `merged_over`. The joined
+           turn runs as a new run and writes its OWN user row, carrying both
+           fragments; nothing revises the first row in place. When that new
+           row is appended, `_persist_user_turn` MARKS the first one
+           `superseded_by` the new row's id (`Store.mark_superseded`,
+           migration 0029): the first row is kept, never rewritten or
+           deleted, and `row_keys.is_his_words` refuses it, so his words are
+           in the record once.
         2. The cutoff directive is rendered **only if the reply was audible**.
            A reply the person never heard was not interrupted, and telling the
            model it was cut off is a lie about the room.
@@ -1466,6 +1473,9 @@ class RunEngine:
             joined = joined[-self.merge_max_chars:]
         turn.text = joined
         turn.supersedes_run_id = supersedes
+        #: BRIEF 687: the rows this turn's row will replace, marked when it
+        #: is written (`_persist_user_turn`), oldest first.
+        turn.merged_over = (*active.turn.merged_over, *turn.merged_over, supersedes)
         turn.merged_fragments = int(active.turn.merged_fragments) + 1
         # The incoming turn now carries the ACTIVE turn's words as well as its
         # own, and it keeps its own `trigger`, `via` and `client_msg_id` --
@@ -1687,6 +1697,8 @@ class RunEngine:
         queued.speaker = incoming.speaker or queued.speaker
         queued.speaker_epoch = incoming.speaker_epoch or queued.speaker_epoch
         queued.supersedes_run_id = incoming.supersedes_run_id or queued.supersedes_run_id
+        #: BRIEF 687: both turns' folded runs travel with the joined one.
+        queued.merged_over = (*queued.merged_over, *incoming.merged_over)
         if incoming.system_context:
             # "COMBINE directives, never replace" (`engine.py:392-397`).
             queued.system_context = (
@@ -7854,8 +7866,33 @@ class RunEngine:
         )
         if source in ROBOT_TURN_SOURCES.values():
             self.rows_sourced[source] = self.rows_sourced.get(source, 0) + 1
+        self._mark_superseded(run, row_id)
         self._record_turn_admitted(run, seq, row_id)
         return seq, row_id
+
+    def _mark_superseded(self, run: Run, row_id: int) -> None:
+        """BRIEF 687: this row replaces the rows of the runs the merge folded
+        into it (`Turn.merged_over`); mark them so. HERE and not in
+        `_merge_locked` because the replacement's id exists only now, and a
+        joined turn that never wrote a row must leave his first line standing.
+        Before `_record_turn_admitted` and before any reader of this run can
+        build a request, so the history region's refresh that takes this row
+        in finds the mark already written. Never raises: a mark must not cost
+        the turn."""
+        over = tuple(r for r in run.turn.merged_over if r and r != run.run_id)
+        if not over:
+            return
+        mark = getattr(self.store, "mark_superseded", None)
+        if not callable(mark):
+            return
+        try:
+            marked = mark(over, by=row_id, session_id=run.session_id, writer=self.writer)
+        except Exception:  # noqa: BLE001 - a mark never costs the turn
+            log.warning("merge: the superseded mark for run %s was not written",
+                        run.run_id, exc_info=True)
+            return
+        log.info("merge: turn %s replaces %s (runs %s)", row_id, list(marked or ()),
+                 ",".join(over))
 
     def _record_turn_admitted(self, run: Run, seq: int, turn_id: int) -> None:
         """TASK 48 PART B, INSTRUMENTS 3 AND 4, on one id-joinable row.
