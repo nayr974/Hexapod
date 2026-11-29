@@ -1672,6 +1672,41 @@ def invited_raise(store: Any, item: Mapping[str, Any], *, at: float, said: str =
         return False
 
 
+def taken_up_raise(store: Any, key: str, text: str = "", *, at: float, said: str = "",
+                   session_id: str = "", run_id: str = "") -> bool:
+    """BRIEF 633 (1): a lively reply went on to an item on its mind (`key`, the
+    On-my-mind section's: a `curiosity.*` row or a preoccupation's). THE SAME
+    QUEUE AS 641: the agenda item standing on it (its `store_key`, or its id)
+    is raised under origin `taken_up` (`_mark_raised`: its day, its family,
+    310's response check, the `agenda.raised` row) and 367's spend of the
+    curiosity follows; a question with no agenda item is spent as asked
+    (`_habituate`). A key that is neither raises nothing. For a worker thread.
+    Never raises."""
+    from mind import agenda
+
+    ident = str(key or "")
+    if not ident:
+        return False
+    try:
+        state = agenda.load(store)
+        row = next((r for r in (state.get("items") or ())
+                    if ident in (str(r.get("store_key") or ""), str(r.get("id") or ""))
+                    and not r.get(agenda.SUPERSEDED_FIELD)), None)
+        if row is None:
+            return _habituate(store, {"store_key": ident}, at=float(at))
+        decision = {"agenda_id": str(row.get("id") or ""), "origin": agenda.TAKEN_UP_ORIGIN,
+                    "store_key": str(row.get("store_key") or "")}
+        raised = _mark_raised(store, decision, at=float(at), session_id=session_id)
+        _habituate(store, decision, at=float(at))
+        if str(row.get("origin") or "") == GOAL_ORIGIN and \
+                _goal_of_store_key(decision["store_key"]):
+            _tell_finding(store, decision, at=float(at), said=said, run_id=run_id)
+        return raised
+    except Exception:  # noqa: BLE001 - a bookkeeping row never costs the reply
+        log.warning("perform: the taken-up raise was not recorded", exc_info=True)
+        return False
+
+
 def _agenda_ref(ident: str) -> str:
     """The agenda id's ref (`candidates.ref_for`), "" when unhashable: the key a
     reach-out line is stamped with and answered by (`last_bid.take_up_run`)."""
@@ -1698,4 +1733,5 @@ def _iso(epoch: float) -> str:
 
 
 __all__ = ["GOAL_ORIGIN", "INTENTION_ORIGIN", "REFUSALS", "RITUAL_ORIGIN", "WRITER",
-           "address_listener", "address_settled", "invited_raise", "perform", "rows_act"]
+           "address_listener", "address_settled", "invited_raise", "perform", "rows_act",
+           "taken_up_raise"]

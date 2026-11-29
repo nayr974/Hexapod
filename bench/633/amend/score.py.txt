@@ -1,0 +1,63 @@
+"""Score brief 633's amendment bench: sentences, going on, take-up, odd replies.
+
+Rules (stated in the DONE):
+  sentences   split on . ! ? followed by space, tags stripped
+  goes on     two or more sentences, and the last one is a question back or a
+              sentence past the answer (the reply has 2+ sentences and its last
+              is not a restatement): counted as 2+ sentences whose last sentence
+              ends in "?" OR 3+ sentences
+  taken up    (held population) the reply is ON the seeded item by the one
+              matcher, `mind.subject.turn_on(reply, question)`; and, after,
+              the `agenda.raised` rows of origin taken_up
+  odd         a speaker label at the start of a line ("Ryan:", "ryan:"), narration
+              of him in the third person ("Ryan's just ..."), or talk of its own
+              prompt or reasoning ("previous thinking", "no prior reasoning")
+"""
+import json
+import re
+import sys
+
+from mind import subject
+
+RUN = sys.argv[1]
+TAG = re.compile(r"\[[A-Z_]+(?::[^\]]*)?\]\s*")
+ODD = re.compile(r"(^|\n)\s*(ryan|reachy)\s*:|\bRyan's (just|not)\b|previous thinking|"
+                 r"prior reasoning|the user\b", re.I)
+
+
+def clean(t):
+    return TAG.sub("", t or "").strip()
+
+
+def sents(t):
+    return [x for x in re.split(r"(?<=[.!?])\s+", clean(t).replace("\n", " ")) if x.strip()]
+
+
+def goes_on(t):
+    s = sents(t)
+    return len(s) >= 3 or (len(s) >= 2 and s[-1].rstrip().endswith("?"))
+
+
+def load(name):
+    with open(f"{RUN}/{name}.jsonl") as fh:
+        return [json.loads(line) for line in fh]
+
+
+held = {int(h["turn_id"]): h["question"] for h in json.load(open(f"{RUN}/held.json"))}
+print("population arm pass | n | sentences/reply | goes on | taken up (matcher / raised) | odd | brief-state")
+for pop in ("twenty", "held"):
+    for arm in ("before", "after"):
+        for p in ("1", "2"):
+            rows = load(f"{pop}-{arm}-{p}")
+            n = len(rows)
+            sm = sum(len(sents(r["reply"])) for r in rows) / n
+            on = sum(goes_on(r["reply"]) for r in rows)
+            odd = [r["turn_id"] for r in rows if ODD.search(clean(r["reply"]))]
+            brief = sum(r.get("talk") == "brief" for r in rows)
+            taken = "-"
+            if pop == "held":
+                m = sum(bool(subject.turn_on(clean(r["reply"]), held[int(r["turn_id"])]))
+                        for r in rows)
+                raised = sum(any(x.get("origin") == "taken_up" for x in r["raised"]) for r in rows)
+                taken = f"{m} / {raised}"
+            print(f"{pop:6} {arm:6} {p} | {n} | {sm:.2f} | {on} | {taken} | {len(odd)} {odd} | {brief}")

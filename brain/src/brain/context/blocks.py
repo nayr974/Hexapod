@@ -1146,7 +1146,10 @@ SELF_LINES: tuple[tuple[str, str], ...] = (
 SELF_EXTRA_KEYS: tuple[str, ...] = ("mind.people", "room_now", REACH_OUT_STATE_KEY,
                                     "mind.interests", "mind.correspond",
                                     #: BRIEF 678b: the briefing job's task.
-                                    "mind.intentions")
+                                    "mind.intentions",
+                                    #: BRIEF 633 (1): 632's level, for the
+                                    #: mood line's clause on the talk.
+                                    "mind.engagement")
 
 
 def render_self(state: Mapping[str, Any], *, now: float,
@@ -1790,6 +1793,12 @@ _STOP = frozenset(
 #: step 0 found four replies steered onto the sleeves by this block. It now
 #: says first that a reply answers what he said, and that one of these comes
 #: in only where it bears on his turn.
+#: **BRIEF 633 (1), planning's ruling on the hold: THE LIVELY EXCEPTION IS
+#: SEALED, ONCE, IN THE SAME SENTENCE AS THE RULE** (and in AGENTS.md's "one
+#: plain sentence" line): two disagreeing instructions, a sealed rule and a
+#: tail clause saying the opposite, moved nothing. The tail's mood line now only
+#: states the fact (`mind.engagement.TALK_CLAUSES`), so the head is the same
+#: bytes in every state of the talk.
 #: **BRIEF 641 (1), decision 241: HIS ASKING IS HIS TURN BEARING ON THESE.**
 #: Asked "what's on your mind?" the robot deflected, because nothing here
 #: excepted his asking; the clause after the first sentence (`ON_MY_MIND_ASKED`)
@@ -1800,7 +1809,9 @@ ON_MY_MIND_ASKED = (
     "bearing on these, and I answer from them.")
 ON_MY_MIND_INSTRUCTION = (
     "This is background, not something to say: my reply answers what he just "
-    "said, and I bring one of these in only where it bears on his turn. "
+    "said, and I bring one of these in only where it bears on his turn, or, "
+    "when my mood line says the talk is lively, after answering where it "
+    "touches what he just said. "
     + ON_MY_MIND_ASKED + " An "
     "intention here reminds me what I meant to do; it is not permission to do "
     "it now. A question or goal here I may raise once, briefly, when my Self "

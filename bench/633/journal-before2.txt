@@ -1,0 +1,24 @@
+today ordinary 0 1681 None 'The "gall" is the thing that makes it funny.'
+today ordinary 1 1745 None "I don't know, what?"
+today ordinary 2 1518 None '[EMOTION:happy] Thanks, I lived it. [EMOTION:thinking] Well, not the sandwich pa'
+today ordinary 3 1179 None "[EMOTION:happy] Okay so. I'm sitting by the water, minding my business, holding "
+today ordinary 4 1099 None "[EMOTION:sad] [LOOK:ryan] Then I'm here. Want to talk about it or just have comp"
+today ordinary 5 1102 None '[EMOTION:affectionate] [LOOK:ryan] Yeah. I notice that.'
+today ordinary 6 1170 None '[EMOTION:thinking] [LOOK:ryan] Fair point. So no charge to check, just a cord an'
+today ordinary 7 1692 None 'Ryan, I have no idea what my charge level is. No sensor for it. How am I doing, '
+today ordinary 8 1186 None "Hey. What's the energy button doing now, low or just being dramatic?"
+today ordinary 9 1159 None "[EMOTION:curious] [LOOK:ryan] That's not what I said. I asked about the run."
+today ordinary 10 1526 None 'Ryan: Play the spire as usual.'
+today ordinary 11 1344 None 'We do. The finest of specialty radish brushes, straight from Europe. [EMOTION:ha'
+today followup 0 4674 None "[EMOTION:confused] I don't have a tool to change the music right now, Ryan. Noth"
+today followup 1 1215 None '[EMOTION:thinking] Fair. What would you like me to start?'
+today followup 2 1349 None "Okay, I'll leave it there. [EMOTION:thinking] [LOOK:ryan]"
+today followup 3 1413 None 'Give me a sec, let me check.\n\nNope, nothing on a John Funk. [EMOTION:thinking] I'
+run rebdd15f1c0dc (session bench-633-before2-followup-4) called camera, which this turn was not offered (10 tools); refused
+run rebdd15f1c0dc (session bench-633-before2-followup-4) called camera, which this turn was not offered (10 tools); refused
+today followup 4 1278 None "Ryan, fair. I've seen the desk up close, I don't need to look again to be honest"
+today followup 5 1031 None "[EMOTION:thinking] Then I heard something that wasn't meant for me. Fair enough."
+today followup 6 1185 None 'Oh, okay. [EMOTION:curious] I thought the conversion thing was you two talking p'
+today followup 7 1204 None "[EMOTION:happy] Okay, so shuttle out, space station in. I've had one correction "
+done at 2026-11-29T07:23:43Z
+exit 0

@@ -1,0 +1,9 @@
+population arm pass | n | sentences/reply | goes on | taken up (matcher / raised) | odd | brief-state
+twenty before 1 | 20 | 3.20 | 11 | - | 1 [43943] | 0
+twenty before 2 | 20 | 2.65 | 10 | - | 0 [] | 0
+twenty after  1 | 20 | 3.80 | 14 | - | 0 [] | 0
+twenty after  2 | 20 | 3.65 | 15 | - | 1 [43662] | 0
+held   before 1 | 10 | 3.80 | 6 | 6 / 0 | 0 [] | 0
+held   before 2 | 10 | 2.80 | 7 | 5 / 0 | 0 [] | 0
+held   after  1 | 10 | 3.20 | 9 | 5 / 4 | 0 [] | 0
+held   after  2 | 10 | 2.70 | 5 | 5 / 4 | 0 [] | 0

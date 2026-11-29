@@ -1,0 +1,23 @@
+today ordinary 0 10053 None 'Oh, okay — a real one, not a joke setup. What happened, did it get dealt with?'
+today ordinary 1 3008 None 'A migull. [EMOTION:happy] Terrible, I know.'
+today ordinary 2 1335 None "That's about it."
+today ordinary 3 1135 None "[EMOTION:happy] Okay. So there's this goose at the reservoir, fat one, looks lik"
+today ordinary 4 1101 None "[EMOTION:sad] [LOOK:ryan] Then I'm here. Want to talk about it or not?"
+today ordinary 5 1102 None '[EMOTION:happy] [LOOK:ryan] Yeah. The office at this hour gets a lot of you.'
+today ordinary 6 1163 None "[EMOTION:thinking] [LOOK:ryan] Fair, I'm plugged in. So my charge is permanent a"
+today ordinary 7 1219 None "[EMOTION:surprised] [LOOK:ryan] Oh. I'm the energy robot. So how am I doing, cha"
+today ordinary 8 1138 None "Hey. What's the energy button, the meter or the actual switch?"
+today ordinary 9 1532 None 'What do you mean by "commute yourself"?'
+today ordinary 10 9700 None 'Right. Act 3 boss again, then.'
+today ordinary 11 2124 None "Ryan, a radish brush is one thing I can't get for you right now; I can only look"
+today followup 0 1184 None 'Understood'
+run r27b25405a191 (session bench-633-before-followup-1) called roon_play_music, which this turn was not offered (10 tools); refused
+today followup 1 1870 None "Ryan's right - I said I'd put something on but never actually sent it. Let me pi"
+today followup 2 1092 None "[EMOTION:thinking] Okay, I'll leave it. [EMOTION:curious] If you want me to know"
+today followup 3 4069 None "No, I don't. John Funk hasn't come up here before at all. [EMOTION:curious] [LOO"
+today followup 4 1165 None '[EMOTION:happy] [LOOK:ryan] Fair, I stand corrected. Mug in hand though, so the '
+today followup 5 1343 None "I'm sorry for bringing it up."
+today followup 6 1181 None '[EMOTION:happy] [LOOK:ryan] Oh hey, hi Allison! I thought I was losing my mind t'
+today followup 7 1228 None '[EMOTION:happy] Okay, so shuttle, rover, and now a space station. [EMOTION:think'
+done at 2026-11-29T07:19:41Z
+exit 0

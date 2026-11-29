@@ -1313,6 +1313,11 @@ def item_want(state: Mapping[str, Any], row: Mapping[str, Any], *, now: float) -
 #: sees it as spoken (the reply's own `turns` row). Not an item origin: no
 #: item is ever written under it, so it is not in `ORIGINS`.
 INVITED_ORIGIN = "invited"
+#: **BRIEF 633 (1): TAKEN UP INSIDE A LIVELY REPLY.** While the talk is lively
+#: the reply may go on to an item on its mind; a reply that did is the agenda
+#: raising that item, under this origin (`mark_raised`, `agenda.raised`). Not
+#: an item origin either, for `INVITED_ORIGIN`'s reason.
+TAKEN_UP_ORIGIN = "taken_up"
 #: `{ident: epoch}` of the items an invited reply raised: the pressure
 #: `invited_pick` reads (`RAISE_W`, `RAISE_HL_S`), so the next invitation
 #: offers the next item rather than the one just told. Kept `RAISE_KEPT_S`.
@@ -2676,6 +2681,7 @@ __all__ = [
     "item_want",
     "INVITED_AT_KEY",
     "INVITED_ORIGIN",
+    "TAKEN_UP_ORIGIN",
     "AFTERTHOUGHT_ORIGIN",
     "AFTERTHOUGHT_TOPIC_KEY",
     "invited_pick",

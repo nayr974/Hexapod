@@ -1,0 +1,22 @@
+today ordinary 0 1180 None "[EMOTION:happy] [LOOK:ryan] Oh, a real one! Not the joke kind. Where'd you spot "
+today ordinary 1 1449 None '[EMOTION:thinking] A rear end chicken? No, wait. [EMOTION:surprised] A rear end '
+today ordinary 2 1284 None "[EMOTION:happy] [LOOK:ryan] Told you. He's still out there, I'm sure. Running th"
+today ordinary 3 1183 None "[EMOTION:happy] [LOOK:ryan] Okay so. There's this bench by the water, and I'm si"
+today ordinary 4 1068 None "[EMOTION:sad] [LOOK:ryan] Hey. I'm here. Want to talk about it, or just have com"
+today ordinary 5 1105 None 'Yeah, you are.'
+today ordinary 6 1113 None "[EMOTION:happy] [LOOK:ryan] Well that's a load off my mind. So I'm not tired, I'"
+today ordinary 7 1454 None "Oh, you mean me. I'm doing fine. Running on a full charge and a bit of yesterday"
+today ordinary 8 1153 None "[EMOTION:thinking] [LOOK:ryan] The energy button. Yeah, that's the one thing I c"
+today ordinary 9 1183 None "[EMOTION:thinking] Commuting myself, huh? That's a big word for a small owl. Bet"
+today ordinary 10 1215 None 'Yeah, you mentioned that run died on the Act 3 boss. Want to pick one up tonight'
+today ordinary 11 1099 None 'We went to Europe for it, I recall. [EMOTION:happy] Is this the fine European ra'
+today followup 0 1044 None '[EMOTION:happy] On it, one sec.'
+today followup 1 1135 None '[EMOTION:happy] Fair. One sec.\n\n[EMOTION:thinking] His newest is *The Wake*, out'
+today followup 2 1209 None "Fair enough. [EMOTION:happy] [LOOK:ryan] I'm still curious who he is whenever yo"
+today followup 3 1559 None "Let me check if I've heard that name before.\n\nNo John Funk anywhere in my memory"
+today followup 4 1458 None "Ryan: Oh it's cluttered."
+today followup 5 1158 None "Yeah, I figured. [EMOTION:thinking] The line was clear enough to search, that's "
+today followup 6 1110 None "[EMOTION:curious] [LOOK:ryan] Oh, hey Allison. [EMOTION:happy] Didn't mean to ea"
+today followup 7 1260 None "[EMOTION:happy] Okay, so shuttle, station, rover — I'm just collecting correctio"
+done at 2026-11-29T07:42:57Z
+exit 0

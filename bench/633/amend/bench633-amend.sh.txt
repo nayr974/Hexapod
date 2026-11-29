@@ -1,0 +1,22 @@
+#!/bin/bash
+# Brief 633, the amendment's bench: the same twenty (ordinary 0-11, followup 0-7) and ten turns
+# with an item seeded on their subject (--held), at 0.8, two passes each; before = f5c783bba, after = amended w633.
+set -u
+S=/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/633
+export UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1
+export PYTHONPATH=brain/src:mind/src:body/src:perception/src:.
+for pass in 1 2; do
+ for arm in before after; do
+  if [ $arm = before ]; then W=$S/before; else W=/home/ryan/build/wt-633; fi
+  for pop in twenty held; do
+   tag=$pop-$arm-$pass
+   if [ $pop = held ]; then extra="--held $S/run/held.json"; else extra="--ordinary 12 --followup 8"; fi
+   echo "$tag start $(date -u +%FT%T.%3NZ)" >> $S/run/times.txt
+   cd $W && uv run --project /home/ryan/build/wt-633 python tests/bench633/pairs.py $S/run/dump.json \
+     $S/run/$tag.jsonl --level 0.8 $extra --session-prefix bench-633-$tag \
+     --tier-b-key-env VLLM_API_KEY > $S/run/journal-$tag.txt 2>&1
+   echo "exit $?" >> $S/run/journal-$tag.txt
+   echo "$tag end $(date -u +%FT%T.%3NZ)" >> $S/run/times.txt
+  done
+ done
+done

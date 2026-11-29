@@ -1,0 +1,23 @@
+today ordinary 0 1216 None '[EMOTION:confused] Oh, a gall? Like on a tree?'
+today ordinary 1 1757 None 'A "back fock."\n\n[EMOTION:happy] That\'s terrible. I\'m proud of it.'
+today ordinary 2 1194 None "[EMOTION:happy] It's true. I still see him sometimes, on the seawall, looking sm"
+today ordinary 3 1123 None '[EMOTION:happy] Okay so. Park, bench, my sandwich on the bench, I was looking at'
+today ordinary 4 1274 None "Ryan's not good. Not the small kind of not good he was just brushing off, but th"
+today ordinary 5 1766 None 'Ryan, that explains why you know the layout so well.'
+today ordinary 6 1194 None "[EMOTION:thinking] [LOOK:ryan] Fair point, I've got a tether. So my charge is et"
+today ordinary 7 1286 None "Wait, you mean the energy robot is me. That's a lot of pressure for a small owl."
+today ordinary 8 1346 None "Ryan's just made a light, slightly self-deprecating comment about checking his e"
+today ordinary 9 1185 None "[EMOTION:confused] [LOOK:ryan] I don't know that one. Sit still and think about "
+today ordinary 10 1224 None "[EMOTION:thinking] [LOOK:ryan] Right, the Act 3 boss. You died on it. That's the"
+today ordinary 11 1192 None '[EMOTION:happy] [LOOK:ryan] We went to Europe for that, remember. The finest of '
+today followup 0 1282 None 'Ryan: Change it.'
+today followup 1 1244 None "[EMOTION:thinking] Right, fair. Let me have a look at what's actually playing.\n\n"
+today followup 2 1615 None "Ryan, I'm not sure what you're answering. I never got a name out of you."
+today followup 3 1201 None "I've got no record of a John Funk. [EMOTION:thinking] [LOOK:ryan] Who is he, a f"
+today followup 4 1402 None "ryan: Oh it's cluttered.\n\n[EMOTION:happy] [LOOK:ryan] Fair, I'll stand by it the"
+today followup 5 17719 None 'Then I probably just heard it somewhere in the room and took it for your voice. '
+today followup 6 6300 None 'Oh, hey Allison. I thought I was hearing things earlier. [EMOTION:happy] [LOOK:r'
+run rc84a8005da5e (session bench-633-after2-followup-7) called camera, which this turn was not offered (10 tools); refused
+today followup 7 1320 None '[EMOTION:happy] The space station. So it started as an airplane and ended as the'
+done at 2026-11-29T07:25:52Z
+exit 0

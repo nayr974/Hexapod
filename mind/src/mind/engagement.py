@@ -293,6 +293,135 @@ def lull_open(state: Mapping[str, Any] | None, now: float) -> bool:
     return raised(level_of(state, now))
 
 
+# ------------------------------------------------- BRIEF 633: its readers
+#
+# "Most of what makes a conversation feel sustained is in the reply itself."
+# Four readers of the one level, none with a copy of its arithmetic: the reply
+# is told the state of the talk (`talk_state`, `talk_clause`), the mood hears a
+# lively run and a run of misses (`mood_pushes`), and the gaze holds on him
+# (`aside_period_factor`, `aside_dwell_factor`). Decision 216: no model call.
+
+#: THE TALK IS LIVELY at one half: what 632's replay counted as a lively
+#: stretch (`docs/results/632-engagement.md`), three short quick exchanges.
+LIVELY_AT = 0.5
+#: The three states, and no more (brief 633 (1)).
+TALK_BRIEF = "brief"
+TALK_ORDINARY = "ordinary"
+TALK_LIVELY = "lively"
+TALK_STATES = (TALK_BRIEF, TALK_ORDINARY, TALK_LIVELY)
+#: The moves that say he is keeping it short: a miss (a non-contentful or
+#: absent answer to something it volunteered or asked to keep the talk going)
+#: and a zero ("not now", a barge-in stop, the mute, rest). Their direction is
+#: down; they stand for the level's own half-life after the move.
+_BRIEF_KINDS = frozenset({MISS, ZERO})
+
+#: THE CLAUSE, in three states, in the mood line's own voice: THE FACT ONLY,
+#: never an instruction (planning's ruling on 633's hold). What a lively talk
+#: allows is sealed once, state-independently, beside the rules it relaxes
+#: (`brain.context.blocks.ON_MY_MIND_INSTRUCTION` and AGENTS.md's "one plain
+#: sentence" line, each "... or, when my mood line says the talk is lively,
+#: ..."). ORDINARY says nothing: the reply is built as today.
+TALK_CLAUSES: dict[str, str] = {
+    TALK_BRIEF: "he is keeping his answers short",
+    TALK_ORDINARY: "",
+    TALK_LIVELY: "the talk is lively",
+}
+
+
+def talk_state(state: Mapping[str, Any] | None, now: float) -> str:
+    """BRIEF 633 (1): the state of the talk with the person it is talking
+    with, from the level and its direction. BRIEF while his last move was a
+    miss or a zero inside the level's own half-life (the direction is down);
+    LIVELY at `LIVELY_AT` or over; ORDINARY otherwise, and with no one."""
+    if not state:
+        return TALK_ORDINARY
+    who = state.get("current")
+    if not who:
+        return TALK_ORDINARY
+    entry = person(state, who)
+    at = entry.get("at")
+    if entry.get("last_kind") in _BRIEF_KINDS and isinstance(at, (int, float)) \
+            and now - float(at) <= HALF_LIFE_S:
+        return TALK_BRIEF
+    if level_of(state, now) >= LIVELY_AT:
+        return TALK_LIVELY
+    return TALK_ORDINARY
+
+
+def talk_clause(state: Mapping[str, Any] | None, now: float) -> str:
+    """The clause for the state of the talk, "" when it is ordinary."""
+    return TALK_CLAUSES[talk_state(state, now)]
+
+
+#: BRIEF 633 (3): THE MOOD HEARS IT, through 627's fast layer and its momentum
+#: (`mind.mood.push`): a rise that leaves the talk lively lifts it, with half
+#: of 628's `LIKE` unit; a miss sours it with half of its `DISLIKE` unit. Half
+#: a unit is under a twentieth of the scale, so one miss is nothing (under
+#: `mood.FEEL_V_STEP`, the line's word does not move); the cause's trace
+#: compounds, so a run of them sours it and a sustained lively talk builds.
+MOOD_UNIT_SHARE = 0.5
+#: The causes, `"<who>:<what>"` (627's form), in the line's words.
+LIVELY_CAUSE = "talking with me"
+MISS_CAUSE = "leaving me hanging"
+
+
+def heard(row: Mapping[str, Any]) -> tuple[float, float, str] | None:
+    """`(dv, da, cause)` the mood hears for one move, or None. Pure."""
+    from . import mood
+
+    who = str(row.get("who") or SOMEONE).lower()
+    move = row.get("move")
+    if move == RISE and float(row.get("level") or 0.0) >= LIVELY_AT:
+        dv, da = mood.LIKE
+        return dv * MOOD_UNIT_SHARE, da * MOOD_UNIT_SHARE, f"{who}:{LIVELY_CAUSE}"
+    if move == MISS:
+        dv, da = mood.DISLIKE
+        return dv * MOOD_UNIT_SHARE, da * MOOD_UNIT_SHARE, f"{who}:{MISS_CAUSE}"
+    return None
+
+
+def mood_pushes(moves: Sequence[Mapping[str, Any]]) -> list[tuple[float, float, str]]:
+    """`(dv, da, cause)` for each move the mood hears, in order. Pure."""
+    return [p for p in (heard(r) for r in moves) if p is not None]
+
+
+def feel(store: Any, moves: Sequence[Mapping[str, Any]], *, now: float) -> int:
+    """Each move the mood hears, pushed onto the mood row at the move's own
+    time (628's entry, `mood.push_row`). How many took. Never raises."""
+    from . import mood
+
+    took = 0
+    for row in moves:
+        push = heard(row)
+        if push is None:
+            continue
+        at = epoch(row.get("ts"))
+        try:
+            took += bool(mood.push_row(store, float(at if at is not None else now),
+                                       push[0], push[1], cause=push[2]))
+        except Exception:  # noqa: BLE001 - the mood never costs the fold
+            log.warning("engagement: the mood push failed", exc_info=True)
+    return took
+
+
+#: BRIEF 633 (4): THE BODY ATTENDS. At full engagement the look-aside comes
+#: half as often (its period band is divided by `1 - GAZE_CUT x level`) and
+#: the look away is half as long, so the head is back on him sooner (its dwell
+#: is times `1 - GAZE_CUT x level`); at baseline both are 1.0, as today. The
+#: right antenna is not driven harder (decision 226): nothing here reaches it.
+GAZE_CUT = 0.5
+
+
+def aside_period_factor(level: float) -> float:
+    """The look-aside period's factor: 1.0 at baseline, 2.0 at full."""
+    return 1.0 / (1.0 - GAZE_CUT * max(0.0, min(1.0, float(level or 0.0))))
+
+
+def aside_dwell_factor(level: float) -> float:
+    """The look-aside dwell's factor: 1.0 at baseline, 0.5 at full."""
+    return 1.0 - GAZE_CUT * max(0.0, min(1.0, float(level or 0.0)))
+
+
 # ------------------------------------------------------------- the state
 
 
@@ -702,6 +831,8 @@ def fold(store: Any, state: dict[str, Any], *, now: float, session: str,
         for row in moves:
             append_ledger(store, LEDGER_SOURCE, row, writer=WRITER)
         save(store, state)
+        #: BRIEF 633 (3): the mood hears a lively run and a run of misses.
+        feel(store, moves, now=now)
     return moves
 
 
@@ -748,4 +879,8 @@ __all__ = [
     "describe", "fold", "fold_rows", "fresh", "is_command", "level_of", "load",
     "move_for", "raised", "refine", "rise", "save", "spend", "take_robot_line",
     "take_turn", "trace_of", "words_of", "zero",
+    # BRIEF 633: the readers.
+    "GAZE_CUT", "LIVELY_AT", "MOOD_UNIT_SHARE", "TALK_BRIEF", "TALK_CLAUSES", "TALK_LIVELY",
+    "TALK_ORDINARY", "TALK_STATES", "aside_dwell_factor", "aside_period_factor", "feel",
+    "heard", "mood_pushes", "talk_clause", "talk_state",
 ]

@@ -1,0 +1,12 @@
+today ordinary 12 1367 None "Fair enough. [EMOTION:sleepy] [LOOK:ryan] It's late, and Rune's not worth the fi"
+today ordinary 14 1235 None "[EMOTION:thinking] Sorry, I don't know what void nuts are, and I don't remember "
+today ordinary 18 1243 None "[EMOTION:happy] [LOOK:ryan] Ryan Four Eyes Rondeau. I'll hold onto that one.\n\n[E"
+today ordinary 19 1266 None "[EMOTION:happy] Fair enough, I'll stop making a note of it."
+today ordinary 25 1339 None "[EMOTION:curious] Four inches is small for a D, so it's the shape that has to ca"
+today ordinary 27 1650 None "I've got a question for you, since you brought it up yourself."
+today ordinary 30 1636 None 'He\'s talking about the Enterprise D model kits — the ambiguity in "the out" seem'
+today ordinary 31 1297 None "[EMOTION:thinking] So the refit's the better ship and the D is the favorite. [EM"
+today ordinary 33 1305 None "Right. I'll take that as settled. [EMOTION:happy]\n\nMouse charger. Noted for good"
+today ordinary 39 1211 None '[EMOTION:curious] [LOOK:ryan] A sketch, then. Which one?'
+done at 2026-11-29T07:35:14Z
+exit 0

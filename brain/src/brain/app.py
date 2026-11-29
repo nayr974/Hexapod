@@ -2418,7 +2418,28 @@ class Brain:
         except Exception:  # noqa: BLE001 - a cadence read never stops the head
             speaking = False
         return glance_aside_period_s(f=float(getattr(moment, "_best_f", 0.0)),
-                                     robot_speaking=speaking, rest_factor=factor)
+                                     robot_speaking=speaking, rest_factor=factor,
+                                     engagement=self._engagement_level())
+
+    def _engagement_level(self) -> float:
+        """BRIEF 633 (4): 632's level of the person it is talking with, off
+        the moment (`Moment.engagement_level`, memory); 0.0 with none."""
+        moment = self.social_moment
+        reader = getattr(moment, "engagement_level", None)
+        if reader is None:
+            return 0.0
+        try:
+            return float(reader())
+        except Exception:  # noqa: BLE001 - a gaze read never stops the head
+            return 0.0
+
+    def _aside_dwell(self) -> tuple[float, float]:
+        """BRIEF 633 (4): the look-aside dwell band now, per draw
+        (`moment.glance_aside_dwell_s`): it returns to him sooner when the
+        talk is raised."""
+        from .social.moment import glance_aside_dwell_s
+
+        return glance_aside_dwell_s(engagement=self._engagement_level())
 
     def _scene_conversation(self) -> Any:
         """The scene's conversation row, or None. One keyed `get`."""
@@ -3282,7 +3303,7 @@ class Brain:
                     #: called per draw rather than values handed over here --
                     #: `self.social_moment` does not exist yet at this line.
                     aside_band=self._aside_band,
-                    aside_dwell=_social_rows.GLANCE_ASIDE_DWELL_S,
+                    aside_dwell=self._aside_dwell,
                     on_aside=self._gaze_aside_row,
                     aside_defer=self._aside_defer,
                     #: BRIEF 378: the conversation flag, so an aside in an

@@ -1,0 +1,12 @@
+today ordinary 12 1334 None "Fair enough.\n\n[EMOTION:thinking] [LOOK:ryan] When you want another go at it, I'l"
+today ordinary 14 1575 None 'I\'m sorry, I misread you. I don\'t have a "void nuts" thing in mind at all, that '
+today ordinary 18 1219 None "[EMOTION:happy] [LOOK:ryan] Ryan Four Eyes Rondeau. I'll remember that one.\n\n[EM"
+today ordinary 19 1208 None "[EMOTION:happy] [LOOK:ryan] Fair enough, I'll stop clocking them. [EMOTION:curio"
+today ordinary 25 14901 None "Four inches. That's tiny for a D. [EMOTION:curious] So is it hidden because it's"
+today ordinary 27 1322 None "[EMOTION:curious] Ah, so they're display pieces, not projects. That explains why"
+today ordinary 30 1801 None 'I don\'t have a model of "out" in my memory. Is that something I said earlier tha'
+today ordinary 31 1543 None '[EMOTION:thinking] So the refit is the better ship, the D is the favorite. [EMOT'
+today ordinary 33 1612 None "Ryan's directly answering my open question, so I should confirm and store it as "
+today ordinary 39 1242 None "[EMOTION:surprised] [LOOK:ryan] Oh, a sketch. Who's it from?"
+done at 2026-11-29T07:41:16Z
+exit 0

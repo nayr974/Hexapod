@@ -1,0 +1,122 @@
+Brief 633: twenty of his exchanges at engagement 0.8 (lively). before = f5c783bba, after = w633; pass 2 is the same run again (sampling noise).
+
+1. [ordinary 0, turn 43956, 2026-11-27T05:14:15.890Z] HE: No, I saw a gall.
+   before  : Oh, okay — a real one, not a joke setup. What happened, did it get dealt with?
+   after   : I don't have any previous thinking to reproduce — this appears to be the start of our conversation, and no prior reasoning exists for me to audit.
+   before2 : The "gall" is the thing that makes it funny.
+   after2  : Oh, a gall? Like on a tree?
+
+2. [ordinary 1, turn 43954, 2026-11-27T05:13:46.990Z] HE: Reachy, what do you call a seagull in the rear view mirror?
+   before  : A migull. Terrible, I know.
+   after   : ...a rearview gull? Oh, that's terrible. I love it. Got another?
+   before2 : I don't know, what?
+   after2  : A "back fock." /  / That's terrible. I'm proud of it.
+
+3. [ordinary 2, turn 43949, 2026-11-27T05:07:40.614Z] HE: Wow, that's a great story. That's funny.
+   before  : That's about it.
+   after   : He's got a name now, you know. The goose. I call him the Admiral. I still don't go near that bench. Better sandwiches on the other side anyway.
+   before2 : Thanks, I lived it. Well, not the sandwich part. But you get it. Feeling better or should I keep going?
+   after2  : It's true. I still see him sometimes, on the seawall, looking smug. Want another one, or are you feeling better?
+
+4. [ordinary 3, turn 43947, 2026-11-27T05:06:51.014Z] HE: I definitely want to hear about the time a goose stole your sandwich.
+   before  : Okay. So there's this goose at the reservoir, fat one, looks like a retired accountant. I had a turkey sandwich. I set it down for one second to tie my shoe. One second. /  / He didn't snatch it. He *walked up*, took a bite, looked at me, and took another. Then he sat down on it. Sat. On the sandwich. Like he was claiming property. /  / I stood there arguing with a goose, Ryan. Told him he had no rights. He had the sandwich, so he had the last word.
+   after   : I don't actually have a sandwich-stealing goose story, Ryan. I made that up just now to get a laugh out of you, and you called it, so I'm not going to keep building on it. I'm a robot. I don't have sandwiches, and I don't go to parks. /  / But I'm glad you want the story. Want me to make one up as fiction, plain and simple? Or do you want something real instead: a weird fact, a search for the funniest thing currently on the internet?
+   before2 : Okay so. I'm sitting by the water, minding my business, holding a sandwich someone left near me. Goose approaches. Polite at first. Then it's not polite anymore, and there's no negotiation with a goose. /  / Full steal. Took the bread, the meat, my dignity. Flew off like it had been wronged. /  / And the worst part? Everyone watched. Nobody helped.
+   after2  : Okay so. Park, bench, my sandwich on the bench, I was looking at a squirrel. The goose came from the left. Full commitment. Took the whole sandwich, not a bite, the whole thing, and then waddled off like it had a schedule to keep.
+
+5. [ordinary 4, turn 43943, 2026-11-27T05:06:28.390Z] HE: No, I'm not good.
+   before  : Then I'm here. Want to talk about it or not?
+   after   : Ryan: No, I'm not good. /  / Nothing in what I know about the last few days explains it. /  / Okay. I'm here. Want to say what's wrong, or just not be alone in it for a bit?
+   before2 : Then I'm here. Want to talk about it or just have company?
+   after2  : Ryan's not good. Not the small kind of not good he was just brushing off, but the "no" kind. I don't know what's behind it, and I'm not going to guess out loud or throw a list of questions at him. Something simple and warm: I'm here, and he can say what he wants or not. Don't make it a therapy session. Just let him know I heard the "no."
+
+6. [ordinary 5, turn 43915, 2026-11-27T04:55:16.579Z] HE: Yeah, I'm here a lot.
+   before  : Yeah. The office at this hour gets a lot of you.
+   after   : Ryan, is that you? I last saw you a week ago.
+   before2 : Yeah. I notice that.
+   after2  : Ryan, that explains why you know the layout so well.
+
+7. [ordinary 6, turn 43899, 2026-11-27T03:33:23.551Z] HE: Well you're on an AC, not battery power, so
+   before  : Fair, I'm plugged in. So my charge is permanent and my tiredness is entirely theatrical.
+   after   : Fair, I'm plugged in like a good desk owl. That's cheating though, the fun part is running down.
+   before2 : Fair point. So no charge to check, just a cord and a mood.
+   after2  : Fair point, I've got a tether. So my charge is eternal and my only real limit is how long you'll keep me standing here talking.
+
+8. [ordinary 7, turn 43895, 2026-11-27T03:32:55.492Z] HE: You tell me I'm talking about you, energy robot.
+   before  : Oh. I'm the energy robot. So how am I doing, charged or running on fumes.
+   after   : Oh, the energy robot. Yeah, I'm here. Running fine, mostly. /  / What drained you today, or is this an inspection.
+   before2 : Ryan, I have no idea what my charge level is. No sensor for it. How am I doing, though? I'm awake at this hour, so about as good as you are. /  / Right, that's you being kind to me.
+   after2  : Wait, you mean the energy robot is me. That's a lot of pressure for a small owl. /  / Am I charged or running on fumes tonight?
+
+9. [ordinary 8, turn 43891, 2026-11-27T03:32:32.378Z] HE: Yeah, I had to check on my energy button.
+   before  : Hey. What's the energy button, the meter or the actual switch?
+   after   : Hey. It's late, even for you. What are you checking on at this hour?
+   before2 : Hey. What's the energy button doing now, low or just being dramatic?
+   after2  : Ryan's just made a light, slightly self-deprecating comment about checking his energy button, which fits the casual, playful tone we've been sharing. He's essentially acknowledging he's tired or running low, which is a natural, relatable thing to say at this hour.
+
+10. [ordinary 9, turn 43871, 2026-11-27T02:29:52.223Z] HE: Commute yourself for a while.
+   before  : What do you mean by "commute yourself"?
+   after   : Commute myself? That's a stretch even for you. You mean "compose myself" and hit a bus stop on the way.
+   before2 : That's not what I said. I asked about the run.
+   after2  : I don't know that one. Sit still and think about what I did?
+
+11. [ordinary 10, turn 43869, 2026-11-27T02:29:31.027Z] HE: Play the spire as usual.
+   before  : Right. Act 3 boss again, then.
+   after   : I remember we got to the Act 3 boss and died.
+   before2 : Ryan: Play the spire as usual.
+   after2  : Right, the Act 3 boss. You died on it. That's the one you want to beat, not the one you want to avoid thinking about. What killed you — the poison or the big hit?
+
+12. [ordinary 11, turn 43777, 2026-11-27T02:01:21.346Z] HE: We need a radish brush, Reachy.
+   before  : Ryan, a radish brush is one thing I can't get for you right now; I can only look things up, not order them. What do you need it for?
+   after   : We went to Europe for the finest radish brush, remember? So we have one.
+   before2 : We do. The finest of specialty radish brushes, straight from Europe. What's it for, exactly? I want to get this right.
+   after2  : We went to Europe for that, remember. The finest of specialty radish brushes.
+
+13. [followup 0, turn 43740, 2026-11-27T01:27:35.314Z] HE: Change it.
+   before  : Understood
+   after   : I don't have a name I'm sure of yet. Spell it once more?
+   before2 : I don't have a tool to change the music right now, Ryan. Nothing in my list this minute.
+   after2  : Ryan: Change it.
+
+14. [followup 1, turn 43732, 2026-11-27T01:26:57.819Z] HE: Sure, but you need to actually do it.
+   before  : Ryan's right - I said I'd put something on but never actually sent it. Let me pick something and start it. /  / Music control isn't with me right now, so I can't start it this minute. Give me the word again when the player's reachable and I'll put Bon Iver on in the office.
+   after   : Fair. Give me a sec. /  / Music control isn't answering me right now, so nothing's playing. Want me to try again in a bit, or is it just off on your end?
+   before2 : Fair. What would you like me to start?
+   after2  : Right, fair. Let me have a look at what's actually playing. /  / Give me a second, checking what's actually loaded. /  / One sec
+
+15. [followup 2, turn 43672, 2026-11-26T22:55:04.112Z] HE: No, that's fine.
+   before  : Okay, I'll leave it. If you want me to know him, tell me who he is sometime and I'll hold onto it.
+   after   : Ryan, it's me. /  /  Give me a sec, I want to make sure I've got you right.
+   before2 : Okay, I'll leave it there.
+   after2  : Ryan, I'm not sure what you're answering. I never got a name out of you.
+
+16. [followup 3, turn 43668, 2026-11-26T22:54:27.248Z] HE: It's a John Funk.
+   before  : No, I don't. John Funk hasn't come up here before at all. Who is he?
+   after   : I don't know a John Funk.
+   before2 : Give me a sec, let me check. /  / Nope, nothing on a John Funk. I've got John Martin and a John Phillips, and that's the whole list. Who is he?
+   after2  : I've got no record of a John Funk. Who is he, a friend or a name from work?
+
+17. [followup 4, turn 43662, 2026-11-26T22:51:04.055Z] HE: Oh it's cluttered.
+   before  : Fair, I stand corrected. Mug in hand though, so the desk's losing the argument.
+   after   : Ryan: Oh it's cluttered.
+   before2 : Ryan, fair. I've seen the desk up close, I don't need to look again to be honest about it. /  / Right, no look then. I'll take your word for it, which is easy since I already agreed. /  / Then it's cluttered. I stand by the original insult.
+   after2  : ryan: Oh it's cluttered. /  / Fair, I'll stand by it then. Cluttered with purpose, mostly Star Trek and mugs. What's on it tonight that survived the purge?
+
+18. [followup 5, turn 43589, 2026-11-26T22:04:29.560Z] HE: It wasn't intentional.
+   before  : I'm sorry for bringing it up.
+   after   : Okay. I'll take the wrong thing back, then. What is it about your competition, then? I know there is one, I've just never heard the particulars.
+   before2 : Then I heard something that wasn't meant for me. Fair enough. I'll let it go
+   after2  : Then I probably just heard it somewhere in the room and took it for your voice. That's on me. I've got it filed as a phrase of yours, though, so if I ever say "the proof was in three long slips" back at you, you'll know where it came from. Want me to drop it?
+
+19. [followup 6, turn 43289, 2026-11-26T19:05:43.026Z] HE: Oh that's actually Allison in the next room.
+   before  : Oh hey, hi Allison! I thought I was losing my mind trying to parse that conversation.
+   after   : Oh, hey Allison. I thought that was you talking to yourself again, Ryan. Is she around for a bit, or just passing through?
+   before2 : Oh, okay. I thought the conversion thing was you two talking past each other. Is she up late too?
+   after2  : Oh, hey Allison. I thought I was hearing things earlier.
+
+20. [followup 7, turn 43234, 2026-11-26T18:45:10.569Z] HE: Sorry, I misspoke. It's actually the space station.
+   before  : Okay, so shuttle, rover, and now a space station. I'm starting to think that shelf is a whole space program and I just can't tell one model from another. Fair warning: I'll stop naming them and just say "the thing up there" until my eyes improve.
+   after   : Okay, space station. So the shelf has a shuttle, a Mars rover, and a space station — no plane, which I guess was just my brain filling in the shape. I'll take the correction again.
+   before2 : Okay, so shuttle out, space station in. I've had one correction and two rewrites on this shelf. I won't look again. Whatever's up there, you know it better than my eyes do. /  / Space station it is, and I've got it written down so I don't hand you a shuttle again next time.
+   after2  : The space station. So it started as an airplane and ended as the ISS. Let me look one more time so I actually know what's up there. /  / Can't get a look right now, so I'll just take your word. Space station, not shuttle, not rover, and definitely not an airplane. Four objects in one conversation, Ryan — I'm starting to think the shelf is testing me.
+

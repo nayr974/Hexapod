@@ -58,6 +58,8 @@ from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from mind.engagement import TALK_LIVELY
+
 from ..row_keys import MIND_INNER_LIFE_STATE_KEY, MIND_LAST_THOUGHT, ROOM_GIST
 from . import bootstrap as _bootstrap
 from . import invited as _invited
@@ -89,6 +91,7 @@ from .blocks import (
     fit_tail,
     last_thought_on,
     match_page_on_turn,
+    on_my_mind_on_turn_matched,
     pick_noticed,
     render_now,
     render_on_my_mind_on_turn,
@@ -874,6 +877,18 @@ class LiveBlockSource:
         (`invited.read_invited`). For a worker thread; never raises."""
         return _invited.read_invited(self.store, now=now)
 
+    def talk_state(self, now: float) -> str:
+        """BRIEF 633 (1): the state of the talk (`mind.engagement.talk_state`)
+        off 632's row, the one the self block's clause reads. Never raises."""
+        from mind import engagement
+
+        try:
+            held = self._state(engagement.STATE)
+            return engagement.talk_state(held if isinstance(held, Mapping) else None, now)
+        except Exception:  # noqa: BLE001 - a read never costs a turn
+            self.log.debug("live blocks: the talk state unreadable", exc_info=True)
+            return engagement.TALK_ORDINARY
+
     def self_block(self, now: float, prelude: str = "", inner: bool = False,
                    turn: str | None = None) -> str:
         rows = {key: self._state(key) for key, _ in SELF_LINES}
@@ -924,6 +939,13 @@ class AssembledContext:
     #: the item (`id`, `text`, `origin`, `store_key`, `mark`); None otherwise.
     #: The engine raises an agenda item the reply was on (origin `invited`).
     invited: Mapping[str, Any] | None = None
+    #: BRIEF 633 (1): the state of the talk this prompt was told
+    #: (`mind.engagement.talk_state`), and -- in the LIVELY state only, where
+    #: the reply may go on to them -- `(key, text)` of the On-my-mind items it
+    #: carried (the tail's own section's, then the sealed section's). The
+    #: engine marks one the reply took up raised (`_raise_taken_up`).
+    talk: str = ""
+    offered: tuple[tuple[str, str], ...] = ()
 
     @property
     def slot_names(self) -> tuple[str, ...]:
@@ -1719,6 +1741,9 @@ class ContextAssembler:
         bid_cause: dict[str, Any] | None = None
         #: BRIEF 641: the invited section's item, as the fitted tail carried it.
         asked: dict[str, Any] | None = None
+        #: BRIEF 633 (1): the talk's state, and what a lively reply may go on to.
+        talk = ""
+        offered: tuple[tuple[str, str], ...] = ()
         if sealed_only:
             # TASK 46, the tail item: the prompt ENDS AT THE SEALED BOUNDARY.
             # No live blocks are even rendered -- not trimmed to nothing,
@@ -1815,11 +1840,24 @@ class ContextAssembler:
             #: BRIEF 502 (1): a held item, only when his turn is on it.
             #: BRIEF 508: by the one matcher, with the store's lexicon.
             held_on_turn = ""
+            #: BRIEF 633 (1): the state of the talk, read off the live reads
+            #: the self block's clause is rendered from (one row, `take_ahead`'s).
+            if not inner_life and self.live is not None and hasattr(self.live, "talk_state"):
+                talk = self.live.talk_state(stamp)
+            lively = talk == TALK_LIVELY
             if not inner_life and self.on_my_mind_held and user_text:
                 lex = (self.live.subject_lexicon() if self.live is not None
                        and hasattr(self.live, "subject_lexicon") else None)
                 held_on_turn = render_on_my_mind_on_turn(
                     self.on_my_mind_held, user_text, lexicon=lex)
+                if held_on_turn and lively:
+                    on = {row["key"] for row in on_my_mind_on_turn_matched(
+                        self.on_my_mind_held, user_text, lexicon=lex)}
+                    offered += tuple((k, t) for k, t in self.on_my_mind_held
+                                     if t and k in on)
+            if lively:
+                offered += tuple((k, t) for k, t in self.on_my_mind_carried
+                                 if t and (k, t) not in offered)
             if held_on_turn:
                 slots.insert([s.name for s in slots].index("recall"),
                              TailBlock(ON_MY_MIND_TURN_SLOT, held_on_turn))
@@ -2029,7 +2067,8 @@ class ContextAssembler:
             history_tokens=region.tokens if region is not None else 0,
             history_turns=region.turns if region is not None else 0,
             history_blocks=region.blocks if region is not None else 0,
-            noticed=noticed, bid_cause=bid_cause, tail=tail, invited=asked)
+            noticed=noticed, bid_cause=bid_cause, tail=tail, invited=asked,
+            talk=talk, offered=offered)
 
     def invited_reads(self, now: float | None = None) -> InvitedMind | None:
         """BRIEF 641: the invited section's reads (`invited.read_invited`) on

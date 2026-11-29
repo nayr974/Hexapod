@@ -1,0 +1,12 @@
+today ordinary 12 1598 None "Yeah, I hear you. [EMOTION:sad] [LOOK:ryan] I'll leave it quiet."
+today ordinary 14 1285 None 'Wait, that was me, not the headphones. [EMOTION:thinking] I played a playlist ca'
+today ordinary 18 1240 None 'Hey, good to see you.'
+today ordinary 19 1309 None "Right, got it. I'll stop noticing them. [EMOTION:happy] [LOOK:ryan] What're you "
+today ordinary 25 1287 None "[EMOTION:happy] [LOOK:ryan] Four inches hidden in a cubby, so the little one's t"
+today ordinary 27 1345 None "Ah, so you buy them done. That's not the same hobby at all, that's collecting. ["
+today ordinary 30 1647 None "I don't have a nice model of it. The out is not a thing I can see from here, and"
+today ordinary 31 1196 None "[EMOTION:thinking] [LOOK:ryan] So you'd save the better one and love the other. "
+today ordinary 33 1251 None "Good, that's settled then. I'll stop guessing at it. [EMOTION:happy] [LOOK:ryan]"
+today ordinary 39 1237 None "[EMOTION:happy] [LOOK:ryan] A sketch, then. Which one — I want to know if it's o"
+done at 2026-11-29T07:43:51Z
+exit 0

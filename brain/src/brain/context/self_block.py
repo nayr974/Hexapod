@@ -94,6 +94,7 @@ from zoneinfo import ZoneInfo
 
 from mind import agenda as _agenda
 from mind import correspond as _correspond
+from mind import engagement as _engagement
 from mind import goals as _goals
 from mind import intentions as _intentions
 from mind import reach_out as _reach_out
@@ -253,9 +254,27 @@ def _mood(ctx: Ctx) -> str:
     still the mood the robot was last in.
     """
     row = ctx.row(MOOD_KEY)
-    if row is None:
-        return ""
-    return _text(row.get("mood_line"))
+    line = _text(row.get("mood_line")) if row is not None else ""
+    #: BRIEF 633 (1): THE LINE GAINS ONE CLAUSE on the state of the talk, from
+    #: 632's level and its direction (`mind.engagement.talk_clause`, the one
+    #: reader): he is keeping it short, ordinary (nothing), or lively. For the
+    #: speaking self only; it rides the live tail, never the sealed head.
+    clause = "" if ctx.inner else _talk_clause(ctx)
+    if not clause:
+        return line
+    if not line:
+        #: A sentence, never `Label: text`: a labelled line just above his
+        #: `Ryan: ...` read as a transcript, and the reply copied his line.
+        return clause[:1].upper() + clause[1:] + "."
+    return f"{line.rstrip('.')}; {clause}."
+
+
+#: BRIEF 633 (1): the row 632's level is kept in (`mind.engagement.STATE`).
+ENGAGEMENT_KEY = _engagement.STATE
+
+
+def _talk_clause(ctx: Ctx) -> str:
+    return _engagement.talk_clause(ctx.row(ENGAGEMENT_KEY), ctx.now)
 
 
 def _stance(ctx: Ctx) -> str:
@@ -952,7 +971,7 @@ def _overnight(ctx: Ctx) -> str:
 #: `blocks.render_self` drops whole lines from the end
 #: (`docs/rules/brain-core.md` section 8's port note, D13).
 LINES: tuple[LineSpec, ...] = (
-    LineSpec("mood", "§6 line 1", (MOOD_KEY,), _mood),
+    LineSpec("mood", "§6 line 1", (MOOD_KEY, ENGAGEMENT_KEY), _mood),
     LineSpec("stance", "§6 line 2", (MOOD_KEY,), _stance),
     #: TASK 355: right after the mood and stance, because the order is a
     #: PRIORITY order (`_cap_lines` drops from the end) and this is the one line

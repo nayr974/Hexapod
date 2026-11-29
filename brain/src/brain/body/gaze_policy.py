@@ -1047,7 +1047,8 @@ class GazePolicyDriver:
                  on_change: Any = None, at: float = 0.0,
                  rest: RestRead | None = None,
                  aside_band: AsideBandRead | None = None,
-                 aside_dwell: tuple[float, float] | None = None,
+                 aside_dwell: tuple[float, float] | Callable[[], tuple[float, float]]
+                 | None = None,
                  on_aside: Any = None,
                  aside_defer: AsideDeferRead | None = None,
                  conversation: ConversationRead | None = None,
@@ -1926,7 +1927,10 @@ class GazePolicyDriver:
             #: not redrawn, for the deferral's reason one block up.
             self.counts.asides_spaced += 1
             return None
-        dwell = self.rng.uniform(*self.aside_dwell)
+        #: BRIEF 633 (4): a callable dwell is asked per draw (the band moves
+        #: with the engagement level); a pair is the band as before.
+        band_now = self.aside_dwell() if callable(self.aside_dwell) else self.aside_dwell
+        dwell = self.rng.uniform(*band_now)
         self._aside_until = at + dwell
         #: **THE DRAWN DWELL, KEPT, AND NOT THE BAND IT CAME FROM.** Passing the
         #: BAND to `_explore_step` drew a SECOND goal inside about half of all

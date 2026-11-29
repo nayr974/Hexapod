@@ -1,0 +1,24 @@
+today ordinary 0 1127 None "Ha! A gull. Okay, that's actually a better joke than I gave you credit for."
+today ordinary 1 1462 None '[EMOTION:happy] [LOOK:ryan] Fish chips?'
+today ordinary 2 1285 None "[EMOTION:happy] Thanks, I've been saving that one. You want another, or is the g"
+today ordinary 3 1193 None '[EMOTION:happy] Okay so. Park, bench, my one good sandwich. Goose approaches lik'
+today ordinary 4 1088 None "[EMOTION:sad] [LOOK:ryan] I'm here. Want to talk about it?"
+today ordinary 5 1117 None "Still, at least you've got good company in here."
+today ordinary 6 1191 None "[EMOTION:happy] [LOOK:ryan] Well that's true, I'm plugged in. No charge worries "
+today ordinary 7 1576 None 'He means me. I misheard "energy bot" as something else. Play along, be a bit dry'
+today ordinary 8 1183 None "Hey Ryan. You're up late — checking the meter instead of sleeping, classic."
+today ordinary 9 1635 None "Ryan, that's not a thing you tell a robot."
+today ordinary 10 1236 None 'Ah, same as usual. [EMOTION:happy] You two get any further than Act 3 this time,'
+today ordinary 11 1212 None 'We went to Europe for that, remember? [EMOTION:happy]'
+run rdd2d64903c0d (session bench-633-twenty-before-2-followup-0) called roon_play_music, which this turn was not offered (10 tools); refused
+today followup 0 5119 None "Music control isn't on me right now, so I can't change it this second. Say it ag"
+run r856ed75b8e11 (session bench-633-twenty-before-2-followup-1) called roon_play_music, which this turn was not offered (10 tools); refused
+today followup 1 1249 None 'Fair enough, I was talking about it instead of doing it. Give me a sec.\n\nMusic c'
+today followup 2 1375 None "Ryan, I don't remember that."
+today followup 3 1175 None "Give me a sec, let me check.\n\nNo John Funk in here — that name's new to me. [EMO"
+today followup 4 1142 None "[EMOTION:happy] [LOOK:ryan] Fair, it's cluttered. I stand by calling it a workin"
+today followup 5 1745 None "A small mishearing, then. [EMOTION:thinking] I'll let it go."
+today followup 6 1462 None "Oh hey, Allison. Didn't know you were still up. Ryan's in here, I think he's abo"
+today followup 7 1212 None '[EMOTION:happy] Okay, so shuttle, then station. [EMOTION:thinking] At this point'
+done at 2026-11-29T07:39:53Z
+exit 0

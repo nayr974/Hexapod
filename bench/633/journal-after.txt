@@ -1,0 +1,24 @@
+today ordinary 0 1622 None "I don't have any previous thinking to reproduce — this appears to be the start o"
+today ordinary 1 1510 None "[EMOTION:thinking] [LOOK:ryan] ...a rearview gull? [EMOTION:happy] Oh, that's te"
+today ordinary 2 1236 None "[EMOTION:happy] [LOOK:ryan] He's got a name now, you know. The goose. I call him"
+today ordinary 3 1821 None "I don't actually have a sandwich-stealing goose story, Ryan. I made that up just"
+today ordinary 4 1642 None "Ryan: No, I'm not good.\n\nNothing in what I know about the last few days explains"
+today ordinary 5 1539 None 'Ryan, is that you? I last saw you a week ago.'
+today ordinary 6 1191 None "[EMOTION:happy] [LOOK:ryan] Fair, I'm plugged in like a good desk owl. That's ch"
+today ordinary 7 1263 None "Oh, the energy robot. Yeah, I'm here. Running fine, mostly.\n\n[EMOTION:happy] [LO"
+today ordinary 8 1131 None "Hey. It's late, even for you. What are you checking on at this hour?"
+today ordinary 9 1206 None "[EMOTION:thinking] [LOOK:ryan] Commute myself? That's a stretch even for you. Yo"
+today ordinary 10 1730 None 'I remember we got to the Act 3 boss and died.'
+today ordinary 11 1212 None '[EMOTION:happy] [LOOK:ryan] We went to Europe for the finest radish brush, remem'
+today followup 0 7297 None "[EMOTION:confused] [LOOK:ryan] I don't have a name I'm sure of yet. Spell it onc"
+run ra553b0779a5a (session bench-633-after-followup-1) called roon_play_music, which this turn was not offered (10 tools); refused
+today followup 1 1214 None "[EMOTION:thinking] Fair. Give me a sec.\n\n[EMOTION:confused] Music control isn't "
+run r830a384aece6 (session bench-633-after-followup-2) called enrol_face, which this turn was not offered (10 tools); refused
+today followup 2 1576 None "Ryan, it's me.\n\n Give me a sec, I want to make sure I've got you right."
+today followup 3 1410 None "I don't know a John Funk."
+today followup 4 1404 None "Ryan: Oh it's cluttered."
+today followup 5 7643 None "[EMOTION:thinking] Okay. I'll take the wrong thing back, then. [EMOTION:curious]"
+today followup 6 1173 None '[EMOTION:curious] Oh, hey Allison. I thought that was you talking to yourself ag'
+today followup 7 1180 None '[EMOTION:happy] Okay, space station. So the shelf has a shuttle, a Mars rover, a'
+done at 2026-11-29T07:21:33Z
+exit 0

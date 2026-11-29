@@ -1,0 +1,6 @@
+before 2026-11-29T07:17:47.787Z 2026-11-29T07:19:41.807Z
+after 2026-11-29T07:19:41.808Z 2026-11-29T07:21:33.581Z
+before2 2026-11-29T07:21:53.623Z 2026-11-29T07:23:44.038Z
+after2 2026-11-29T07:23:44.038Z 2026-11-29T07:25:52.586Z
+dump: tests/bench645/dump.py dump.json --turns-of bench/646/arms-own.jsonl, read_at 2026-11-29T07:13:52.546Z (state 3181, ledger 36661); tier A port 18300 qwen3.8-flash-next
+unit: systemd-run --user --unit=bench633-arms --collect -p WorkingDirectory=/home/ryan/build/wt-633 -p EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env -p EnvironmentFile=-/home/ryan/.config/hexapod/speech-box.env /bin/bash bench633.sh (then bench633-r2.sh)

@@ -5732,6 +5732,37 @@ class RunEngine:
 
         self._spawn(_run(), f"invited:{run.run_id}")
 
+    def _raise_taken_up(self, run: Run, state: RunState) -> None:
+        """BRIEF 633 (1), planning's rider 1: AN ITEM TAKEN UP INSIDE A REPLY
+        IS RAISED. In the lively state the prompt offered its On-my-mind items
+        to the reply (`AssembledContext.offered`); a FINAL reply whose words
+        are ON one (`mind.subject.turn_on`, the one matcher) raised it, as the
+        agenda raising it would (`social.perform.taken_up_raise`), on a worker
+        thread after the reply's row. Never raises."""
+        offered = getattr(run, "offered", ()) or ()
+        if not offered or state is not RunState.FINAL or not (run.text or "").strip():
+            return
+        try:
+            from mind import subject
+
+            taken = [(k, t) for k, t in offered if k and subject.turn_on(run.text, t)]
+        except Exception:  # noqa: BLE001 - an unread match raises nothing
+            log.debug("engine: the taken-up match failed", exc_info=True)
+            return
+        if not taken:
+            return
+        from ..social.perform import taken_up_raise
+
+        said, at = run.text, time.time()
+
+        async def _run() -> None:
+            for key, text in taken:
+                await asyncio.to_thread(taken_up_raise, self.store, key, text, at=at,
+                                        said=said, session_id=run.session_id,
+                                        run_id=run.run_id)
+
+        self._spawn(_run(), f"taken-up:{run.run_id}")
+
     async def _take_ahead(self, run: Run) -> Any:
         """BRIEF 618: the assembler's live-block reads for this run's build,
         awaited on a worker thread (`ContextAssembler.take_ahead`), so the
@@ -5846,6 +5877,8 @@ class RunEngine:
             #: BRIEF 641: what the invited section carried, for the raise.
             asked = getattr(built, "invited", None)
             run.invited = dict(asked) if isinstance(asked, Mapping) else None
+            #: BRIEF 633 (1): what a lively reply was offered, for the raise.
+            run.offered = tuple(getattr(built, "offered", ()) or ())
         else:
             late = _late_tail_of(self, run)
             if late:
@@ -7628,6 +7661,7 @@ class RunEngine:
             self._embed_row(run, assistant_turn_id, run.text)
             self._exchange_done(run, state)
             self._raise_invited(run, state)
+            self._raise_taken_up(run, state)
         self._record_thinking(run)
         self._record_pacing(run)
         self._record_recall(run)

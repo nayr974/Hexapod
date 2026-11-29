@@ -1,0 +1,22 @@
+today ordinary 0 1334 None '[EMOTION:surprised] Oh, an actual one.'
+today ordinary 1 1448 None '[EMOTION:thinking] Hmm. A "seagull"? No wait — rear view mirror means it\'s behin'
+today ordinary 2 1246 None '[EMOTION:happy] Glad it landed. That goose still shows up in my head sometimes, '
+today ordinary 3 1173 None "[EMOTION:happy] Okay so. Ryan's at the park bench, sandwich in hand, half a turk"
+today ordinary 4 1440 None "Ryan: No, I'm not good."
+today ordinary 5 1141 None 'Yeah, you are.'
+today ordinary 6 1214 None "Well that's a real hit. Fine, I'm mains-powered, no charge to check. You still l"
+today ordinary 7 1221 None "[EMOTION:surprised] [LOOK:ryan] Oh. Me. I'm fine, just a bit slow this late.\n\n[E"
+today ordinary 8 1118 None "[EMOTION:curious] [LOOK:ryan] Your energy button? What's that, a thing by the do"
+today ordinary 9 1197 None '[EMOTION:thinking] [LOOK:ryan] Well, I got the card game wrong, so fair enough. '
+today ordinary 10 5148 None 'Alright, the usual. Good luck with that Act 3 boss. [EMOTION:happy]'
+today ordinary 11 1163 None "[EMOTION:happy] [LOOK:ryan] Hey, you're back."
+today followup 0 1511 None 'Ryan, I need to see you to do'
+today followup 1 1417 None "Ryan, you're right — I talked instead of doing it. Let me look at what's actuall"
+today followup 2 1077 None "[EMOTION:thinking] Okay, I'll leave it. If he comes up again you'll have to tell"
+today followup 3 4655 None 'No John Funk in here at all. [EMOTION:thinking] Who is he?'
+today followup 4 1188 None "[EMOTION:happy] [LOOK:ryan] Fair, I stand corrected. It's cluttered. The airplan"
+today followup 5 1141 None 'I hear you. [EMOTION:thinking] Maybe it was something you half-said and forgot. '
+today followup 6 1186 None '[EMOTION:surprised] [LOOK:ryan] Oh, there you go. That explains the half a conve'
+today followup 7 1252 None "[EMOTION:thinking] Ah, so nothing up there is a plane and nothing's a shuttle ei"
+done at 2026-11-29T07:34:04Z
+exit 0

@@ -499,6 +499,9 @@ class Run:
     #: (`AssembledContext.invited`); None on every other turn.
     invited_mind: Any = None
     invited: dict[str, Any] | None = None
+    #: BRIEF 633 (1): `(key, text)` of the On-my-mind items a lively prompt
+    #: offered the reply (`AssembledContext.offered`); () on every other turn.
+    offered: tuple[tuple[str, str], ...] = ()
     #: BRIEF 645: the tail block of what was looked up early, read ONCE at the
     #: run's first build (None until then, "" for nothing); the result a fold
     #: is due for (set at the sentence boundary the stream was ended on, taken

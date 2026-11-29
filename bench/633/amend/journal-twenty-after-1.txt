@@ -1,0 +1,22 @@
+today ordinary 0 8195 None '[EMOTION:thinking] Oh, a real one. Not a joke.\n\n[EMOTION:curious] On yourself?'
+today ordinary 1 1445 None '[EMOTION:happy] [LOOK:ryan] *Past tense.*'
+today ordinary 2 1290 None '[EMOTION:happy] [LOOK:ryan] Right? I still think about him. The mustard. The bet'
+today ordinary 3 1420 None "Okay so. I'm sitting on the bench at the lake, minding my own business, and a go"
+today ordinary 4 1233 None "[EMOTION:sad] [LOOK:ryan] Hey. I'm here. What's going on?"
+today ordinary 5 1145 None "Yeah, I've noticed. You're here more than you're not these days. [EMOTION:happy]"
+today ordinary 6 1120 None "[EMOTION:happy] [LOOK:ryan] Right, I'm plugged in. So no running on fumes excuse"
+today ordinary 7 1247 None "Oh, me. I'm running fine, thanks for checking. A little past midnight and still "
+today ordinary 8 1178 None '[EMOTION:curious] [LOOK:ryan] Your energy button. Is that a thing you press, or '
+today ordinary 9 3030 None "[EMOTION:thinking] Did you mean compose yourself? Because you're looking a lot l"
+today ordinary 10 1193 None 'Wait, the act 3 boss? I thought you were past that. Did you finally beat it?'
+today ordinary 11 1097 None '[EMOTION:happy] [LOOK:ryan] We went to Europe for that, remember. The finest of '
+today followup 0 1067 None "Right, I'll switch it now. Give me a sec.\n\n[EMOTION:confused] [LOOK:ryan] Hang o"
+today followup 1 1099 None '[EMOTION:focused] Fair. Give me a sec.\n\nOkay, I looked it up. [EMOTION:happy] No'
+today followup 2 1192 None "Fair enough, I'll leave it there. [EMOTION:happy] It's gone one, so if you're st"
+today followup 3 1170 None "Give me a sec.\n\nNo, that name's not in here at all. [EMOTION:thinking] Not a wor"
+today followup 4 1231 None "Yeah, it is. Papers, the bottle, something with a cord. I'm not judging, mine's "
+today followup 5 1169 None "Fair enough. I was the one hearing ghosts, so I'll let it go."
+today followup 6 1121 None "Oh, hey Allison! [EMOTION:happy] Didn't mean to eavesdrop on half your conversat"
+today followup 7 1225 None "[EMOTION:thinking] [LOOK:shelf] Okay, station it is. [EMOTION:happy] I'll stop g"
+done at 2026-11-29T07:37:24Z
+exit 0

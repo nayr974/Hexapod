@@ -542,6 +542,7 @@ def render(
 
 def glance_aside_period_s(
     *, f: float, robot_speaking: bool, rest_factor: float = 1.0,
+    engagement: float = 0.0,
 ) -> tuple[float, float] | None:
     """The band a look aside is drawn from, or None when there are none.
 
@@ -562,7 +563,23 @@ def glance_aside_period_s(
         high *= rows.GLANCE_ASIDE_SPEAKING_MUL
     if rest_factor <= 0.0:
         return None
-    return (low / rest_factor, high / rest_factor)
+    #: BRIEF 633 (4): at raised engagement the head holds on him longer
+    #: between asides (`mind.engagement.aside_period_factor`, 1.0 at baseline).
+    from mind.engagement import aside_period_factor
+
+    k = aside_period_factor(engagement)
+    return (low * k / rest_factor, high * k / rest_factor)
+
+
+def glance_aside_dwell_s(*, engagement: float = 0.0) -> tuple[float, float]:
+    """BRIEF 633 (4): the look-aside's dwell band: `rows.GLANCE_ASIDE_DWELL_S`
+    at baseline, shorter at raised engagement, so it returns to him sooner
+    (`mind.engagement.aside_dwell_factor`)."""
+    from mind.engagement import aside_dwell_factor
+
+    k = aside_dwell_factor(engagement)
+    low, high = rows.GLANCE_ASIDE_DWELL_S
+    return (low * k, high * k)
 
 
 #: TASK 142 PART 3: THE SPAN IS RYAN'S OWN RANGE AND IS NEVER TYPED. The explore
@@ -1233,6 +1250,7 @@ __all__ = [
     "focus_keys",
     "focus_row",
     "gate_rng",
+    "glance_aside_dwell_s",
     "glance_aside_period_s",
     "his_onset",
     "his_turn_live",

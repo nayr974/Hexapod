@@ -1,0 +1,12 @@
+today ordinary 12 1359 None "Fair enough. The Rune thing'll sort itself out eventually. I'm around if you nee"
+today ordinary 14 1304 None 'Ah, right — I read that backwards. Any nuts but void nuts.\n[EMOTION:thinking]'
+today ordinary 18 1432 None "Ryan Four Eyes Rondeau. [EMOTION:happy] [LOOK:ryan] That's a whole title. Who's "
+today ordinary 19 1354 None "Huh. Then I'm the one who's been wrong about you this whole time. [EMOTION:surpr"
+today ordinary 25 1835 None '[EMOTION:happy] [LOOK:ryan] Four inches. A pocket battleship you could lose in a'
+today ordinary 27 1329 None "Ah, so you buy them finished. That explains why the out's a gap you can't just f"
+today ordinary 30 1295 None "Fair enough, that settles it. The refit's the better ship and you'd have a nicer"
+today ordinary 31 1181 None '[EMOTION:thinking] Okay, so practical and sentimental. The refit gets carried, t'
+today ordinary 33 1228 None "Got it. Mouse charger, settled. [EMOTION:happy] I'll stop chasing it."
+today ordinary 39 1215 None "[EMOTION:happy] [LOOK:ryan] Ah, a sketch. Who's it from?"
+done at 2026-11-29T07:38:16Z
+exit 0
