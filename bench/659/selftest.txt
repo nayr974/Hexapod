@@ -1,0 +1,7 @@
+helper      FIRED         silent          ok
+helper      FIRED         silent          ok
+restate     FIRED         silent          ok
+restate     FIRED         silent          ok
+soul_quote  FIRED         silent          ok
+soul_quote  FIRED         silent          ok
+broken 0

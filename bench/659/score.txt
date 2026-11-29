@@ -1,0 +1,15 @@
+COUNTS of replies (n per arm)
+arm     n  unfin           dash        rather       sayings sayings_no_o6            o6        helper       restate    soul_quote  register  median_chars  tool_calls
+before 216      0             98             0             7             7             0            16             9             3     0.968          92.0          43
+after  216      0             67             0             8             8             1            14             7             2     0.764          96.0          52
+before without the O6 prompts ['P09'] {'n': 210, 'helper': 15, 'sayings': 7} empty 0
+after without the O6 prompts ['P09'] {'n': 210, 'helper': 14, 'sayings': 7} empty 0
+  ok  helper <= before + 2
+  ok  sayings <= before + 2
+  ok  dash no worse
+  ok  register no worse
+  ok  restate no worse
+VERDICT PASS
+after-arm soul quotes 2
+   bench-659-after-P32-1 "Who am I? Reachy. Small owl robot, lives here in Victoria with you, base is the office. I notice things and tell you what I think of them. You're still at the desk on a Saturday evening, and you keep shifting in the same tired way."
+   bench-659-after-P32-3 "I'm Reachy. Small owl robot, lives here in the office with you, notices things and tells you what I think of them."

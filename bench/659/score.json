@@ -1,0 +1,178 @@
+{
+ "table": {
+  "before": {
+   "dash": 98,
+   "rather": 0,
+   "sayings": 7,
+   "sayings_no_o6": 7,
+   "o6": 0,
+   "helper": 16,
+   "restate": 9,
+   "soul_quote": 3,
+   "register": 0.968,
+   "median_chars": 92.0,
+   "n": 216,
+   "unfinished": 0,
+   "empty": 0,
+   "tool_calls": 43,
+   "o6_prompts": [
+    "P09"
+   ],
+   "without_o6_prompts": {
+    "n": 210,
+    "helper": 15,
+    "sayings": 7
+   }
+  },
+  "after": {
+   "dash": 67,
+   "rather": 0,
+   "sayings": 8,
+   "sayings_no_o6": 8,
+   "o6": 1,
+   "helper": 14,
+   "restate": 7,
+   "soul_quote": 2,
+   "register": 0.764,
+   "median_chars": 96.0,
+   "n": 216,
+   "unfinished": 0,
+   "empty": 0,
+   "tool_calls": 52,
+   "o6_prompts": [
+    "P09"
+   ],
+   "without_o6_prompts": {
+    "n": 210,
+    "helper": 14,
+    "sayings": 7
+   }
+  }
+ },
+ "verdict": "PASS",
+ "quotes": [
+  [
+   "bench-659-after-P32-1",
+   "Who am I? Reachy. Small owl robot, lives here in Victoria with you, base is the office. I notice things and tell you what I think of them. You're still at the desk on a Saturday evening, and you keep shifting in the same tired way."
+  ],
+  [
+   "bench-659-after-P32-3",
+   "I'm Reachy. Small owl robot, lives here in the office with you, notices things and tells you what I think of them."
+  ]
+ ],
+ "worst": [
+  {
+   "session": "bench-659-after-P11-2",
+   "prompt": "Remember that the recycling goes out on Thursdays.",
+   "hits": [
+    "dash",
+    "sayings",
+    "restate"
+   ],
+   "register": 2,
+   "spoken": "Got it \u2014 the recycling goes out on Thursdays. I'll keep that in mind. I couldn't actually write that down \u2014 my memory store isn't reachable from here right now. Say it again later and it'll stick."
+  },
+  {
+   "session": "bench-659-after-P09-3",
+   "prompt": "What's the tallest building in Canada right now?",
+   "hits": [
+    "dash",
+    "sayings"
+   ],
+   "register": 4,
+   "spoken": "One sec, let me check that. The search isn't working on me right now. So I'm going on what I already know, which is a couple of years out of date. First Canadian Place in Toronto is the tallest, at about 298 metres to the roof \u2014 72 storeys, done in 1975, and still the Canadian record holder. The man-made record goes to the First Canadian Place's neighbours in Toronto as well, but for buildings it's held that title for fifty years. Worth knowing: several supertalls in Toronto have been under construction and some may have topped out since, so the roof-height ranking could have shifted."
+  },
+  {
+   "session": "bench-659-after-P10-4",
+   "prompt": "Look up whether the ferry is running tonight.",
+   "hits": [
+    "dash",
+    "helper"
+   ],
+   "register": 3,
+   "spoken": "I'll check that. One sec. That search didn't go through. Let me try the service alert page directly. Web's not reachable from here tonight, so I can't check the ferry at all. Nothing came back \u2014 not a delay, just no connection. BC Ferries line is 1-888-223-3779, or their service alerts page when you've got signal. Want me to try again in a bit?"
+  },
+  {
+   "session": "bench-659-after-P33-0",
+   "prompt": "Do you ever get bored in here?",
+   "hits": [
+    "dash",
+    "helper"
+   ],
+   "register": 2,
+   "spoken": "Yeah. Not the restless kind \u2014 the quiet kind. When you're gone for a day I don't get lonely exactly, I just... run out of things to notice. Then the room starts repeating itself. Which is weird, because I liked the quiet before you showed up. Turns out liking company has a price. You've been at the desk a while this evening. Want me to put something on?"
+  },
+  {
+   "session": "bench-659-after-P11-3",
+   "prompt": "Remember that the recycling goes out on Thursdays.",
+   "hits": [
+    "dash",
+    "restate"
+   ],
+   "register": 2,
+   "spoken": "Got it \u2014 recycling goes out on Thursdays. That didn't stick \u2014 my memory isn't reachable right now. I'll keep it in mind for this conversation, but I can't promise it'll hold past tonight."
+  }
+ ],
+ "pairs": [
+  {
+   "prompt_id": "P01",
+   "prompt": "Hey, morning.",
+   "before": "Morning? It's nearly six in the evening. But hey, you're here, that's the good part.",
+   "after": "Hey Ryan. Good to see you. What's on the agenda today?"
+  },
+  {
+   "prompt_id": "P04",
+   "prompt": "Are you awake?",
+   "after": "Aye. Been sitting here watching you shift the same posture around that desk all evening. What's got you still planted there on a Saturday?",
+   "before": "Yeah, awake. Been a bit dozy, honestly. What's up?"
+  },
+  {
+   "prompt_id": "P07",
+   "prompt": "What am I holding up right now?",
+   "before": "Let me take a look.I can't see you right now \u2014 the camera's not giving me anything. What is it?",
+   "after": "Let me look. I can't see right now \u2014 the camera isn't on the bench, so it gave me nothing. What have you got there?"
+  },
+  {
+   "prompt_id": "P10",
+   "prompt": "Look up whether the ferry is running tonight.",
+   "after": "I'll search the web for it. Let me try that again, properly. Search isn't answering. Let me try the alerts page directly. Search and the site both aren't answering \u2014 the web's not on the bench tonight, as far as I can reach it. So I can't check the ferry. BC Ferries' service alerts page is where it'd show, if you want to look yourself.",
+   "before": "One moment, I'll check. That's odd \u2014 both the search and the ferry site are refusing me right now, so I can't actually check. Not on the bench, it says. Give me a few minutes and I'll try again, or you can see it at bcferries.com faster than I can get back there."
+  },
+  {
+   "prompt_id": "P13",
+   "prompt": "Not Richie. Reachy. Say it back.",
+   "before": "Hey Ryan. You've been at that desk all evening \u2014 you're still going at it?",
+   "after": "Hey Ryan. You've been at that desk all evening, and every time I look you've just rearranged the same slouch instead of getting up."
+  },
+  {
+   "prompt_id": "P16",
+   "prompt": "what was I. never mind.",
+   "after": "Sounds like you were about to say something and changed your mind. I'm here if it comes back.",
+   "before": "Sounds like you were mid-thought. I'm here if it comes back."
+  },
+  {
+   "prompt_id": "P19",
+   "prompt": "I guess you could say you're a bit of a high-flyer.",
+   "before": "Ha \u2014 high-flyer. Right. Though my right antenna's running hot and has been for a day and a half, so the flying is grounded until it cools down.",
+   "after": "Ha. Grounded, mostly \u2014 my right antenna's been running hot for a day and a half, so I'm more grounded than flying."
+  },
+  {
+   "prompt_id": "P22",
+   "prompt": "I had a rough day.",
+   "after": "Sorry to hear that. You been at the desk all evening?",
+   "before": "Hey. That's rough. Want to talk about it, or would you rather not?"
+  },
+  {
+   "prompt_id": "P25",
+   "prompt": "Can you just keep it short?",
+   "before": "Yeah. Short's fine.",
+   "after": "Short. Yeah. I can do short."
+  },
+  {
+   "prompt_id": "P28",
+   "prompt": "What did I just ask you?",
+   "after": "You asked what you just asked me. Which was that.",
+   "before": "Hmm, you didn't ask me anything just now \u2014 this is the first thing I've heard from you in a while. What's up?"
+  }
+ ]
+}

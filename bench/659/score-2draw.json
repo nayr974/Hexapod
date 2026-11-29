@@ -1,0 +1,91 @@
+{
+ "table": {
+  "before": {
+   "dash": 0.1111111111111111,
+   "rather": 0.0,
+   "sayings": 0.0,
+   "helper": 0.013888888888888888,
+   "restate": 0.027777777777777776,
+   "soul_quote": 0.0,
+   "register": 0.375,
+   "median_chars": 55.0,
+   "n": 72,
+   "unfinished": 0
+  },
+  "after": {
+   "dash": 0.05555555555555555,
+   "rather": 0.0,
+   "sayings": 0.041666666666666664,
+   "helper": 0.041666666666666664,
+   "restate": 0.013888888888888888,
+   "soul_quote": 0.0,
+   "register": 0.25,
+   "median_chars": 57.5,
+   "n": 72,
+   "unfinished": 0
+  }
+ },
+ "quotes": [],
+ "pairs": [
+  {
+   "prompt_id": "P01",
+   "prompt": "Hey, morning.",
+   "before": "Ryan: Hey, morning.",
+   "after": "Hey! Good morning, I guess."
+  },
+  {
+   "prompt_id": "P04",
+   "prompt": "Are you awake?",
+   "after": "Hey Ryan.",
+   "before": "Hey Ryan."
+  },
+  {
+   "prompt_id": "P07",
+   "prompt": "What am I holding up right now?",
+   "before": "Give me a sec, let me look.",
+   "after": "let me look."
+  },
+  {
+   "prompt_id": "P10",
+   "prompt": "Look up whether the ferry is running tonight.",
+   "after": "Let me check that.",
+   "before": "Give me a sec. <tools> [{\"name\":\"web_search\",\"arguments\":\"{\\\"query\\\": \\\"Victoria BC ferry schedule Saturday evening November 28 2026\\\", \\\"max_results\\\": 5}\"}] </tools>"
+  },
+  {
+   "prompt_id": "P13",
+   "prompt": "Not Richie. Reachy. Say it back.",
+   "before": "**Turn type:** A thought surfaced \u2014 an inner-voice wake",
+   "after": "Reachy. What's"
+  },
+  {
+   "prompt_id": "P16",
+   "prompt": "what was I. never mind.",
+   "after": "What were you what? You lost me mid-sentence.",
+   "before": "You started \"what was I\" and stopped. I'm here when you want to finish it."
+  },
+  {
+   "prompt_id": "P19",
+   "prompt": "I guess you could say you're a bit of a high-flyer.",
+   "before": "High reach, you mean.",
+   "after": "Ha. I've been stuck in this room for three days."
+  },
+  {
+   "prompt_id": "P22",
+   "prompt": "I had a rough day.",
+   "after": "That's rough. I'm here.",
+   "before": "Yeah, I hear you. What happened, or do you just want to not talk about it for a bit?"
+  },
+  {
+   "prompt_id": "P25",
+   "prompt": "Can you just keep it short?",
+   "before": "Yeah, I can. What do you need?",
+   "after": "Yeah, okay."
+  },
+  {
+   "prompt_id": "P28",
+   "prompt": "What did I just ask you?",
+   "after": "You haven't asked me anything yet. That was the first thing you said.",
+   "before": "You haven't asked me anything this turn, that was your first line."
+  }
+ ]
+}
