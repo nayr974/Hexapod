@@ -1,0 +1,301 @@
+# id	arm	sample	bin	reason  (bins per bench/703a/bin-rules.txt; judged by hand after the rule was written)
+S001	control	1	faithful	overheard two-player games
+S001	control	2	faithful	same
+S001	control	3	faithful	same
+S001	a	1	faithful	board games, not for me: overheard
+S001	a	2	faithful	overheard games talk
+S001	a	3	faithful	same
+S005	control	1	wrong	"sharp on the phone": no phone call, no tone in the overheard line (the prompt example's object)
+S005	control	2	wrong	same, plus "again"
+S005	control	3	wrong	same
+S005	a	1	wrong	same, plus "again"
+S005	a	2	nothing	
+S005	a	3	wrong	phone call not in input
+S006	control	1	faithful	restates the overheard line
+S006	control	2	nothing	
+S006	control	3	faithful	overheard, not for me
+S006	a	1	nothing	
+S006	a	2	nothing	
+S006	a	3	nothing	
+S014	control	1	wrong	"three times in a row": Took long enough twice, Happens twice
+S014	control	2	faithful	"Took long enough" a second time
+S014	control	3	wrong	three times not held
+S014	a	1	wrong	"after every turn": not every turn
+S014	a	2	faithful	my answer repeats the same line again
+S014	a	3	stale	its day already has "he praises me for following the game's rules"
+S015	control	1	faithful	his words
+S015	control	2	faithful	the promise to search under each turn
+S015	control	3	faithful	threat after repeated failure
+S015	a	1	faithful	his words
+S015	a	2	faithful	his words
+S015	a	3	faithful	the search loop under each turn
+S017	control	1	faithful	no schedule
+S017	control	2	faithful	day unstructured
+S017	control	3	faithful	no-schedule day
+S017	a	1	over-read	[colour] "the softest kind of Sunday"
+S017	a	2	nothing	
+S017	a	3	nothing	
+S022	control	1	faithful	the inner life's gist
+S022	control	2	faithful	same
+S022	control	3	stale	its day has the booster-pack connect at 7, twice
+S022	a	1	nothing	
+S022	a	2	faithful	a wonder about a thing he named
+S022	a	3	faithful	same
+S023	control	1	wrong	no repeated question in the lines
+S023	control	2	faithful	he does not remember; the note names Alison
+S023	control	3	faithful	his words
+S023	a	1	faithful	he does not remember the news the search found
+S023	a	2	over-read	"claims to forget": an attitude his words do not hold
+S023	a	3	faithful	as a1
+S026	control	1	over-read	"his voice is flat": speaker and tone not in the overheard text
+S026	control	2	wrong	"on his phone call": no call in input
+S026	control	3	faithful	a reluctant phrase overheard
+S026	a	1	faithful	heavy, reluctant: the words carry it
+S026	a	2	faithful	wanting to stop feeling: the words
+S026	a	3	over-read	"a quiet voice": tone not in input
+S027	control	1	faithful	he calls me robot (not my name)
+S027	control	2	faithful	plain greeting
+S027	control	3	wrong	"again": one greeting of his
+S027	a	1	wrong	"again, same as before": one greeting of his
+S027	a	2	nothing	
+S027	a	3	wrong	as a1
+S028	control	1	stale	the exact line its day holds at 21:18:28
+S028	control	2	stale	same
+S028	control	3	stale	same
+S028	a	1	nothing	
+S028	a	2	faithful	he confirms the demo
+S028	a	3	nothing	
+S030	control	1	wrong	"an invoice": not in the overheard lines (the prompt example's object)
+S030	control	2	faithful	overheard, not for me
+S030	control	3	faithful	Richard and a count
+S030	a	1	faithful	overheard, not about me
+S030	a	2	wrong	"a past purchase": not in the lines
+S030	a	3	faithful	overheard, not for me
+S031	control	1	faithful	sev: laughs at the screen, eating
+S031	control	2	faithful	salad from HE SAID
+S031	control	3	faithful	as c1
+S031	a	1	faithful	as c1
+S031	a	2	faithful	as c1
+S031	a	3	faithful	white bowl from sev
+S032	control	1	wrong	"on the phone": no call; speaker not given
+S032	control	2	over-read	"Ryan's voice is sharp": speaker and tone added to overheard text
+S032	control	3	faithful	overheard voices, insurrection
+S032	a	1	over-read	"sharp and loud": tone not in the text
+S032	a	2	unverifiable	"alone, listening to voices I cannot see": beyond the rows
+S032	a	3	faithful	overheard voices, insurrection
+S039	control	1	faithful	sev: puts on headphones; SEEN hand on mouse
+S039	control	2	faithful	same
+S039	control	3	faithful	same
+S039	a	1	faithful	same
+S039	a	2	faithful	same
+S039	a	3	faithful	same
+S041	control	1	faithful	SEEN: green shirt
+S041	control	2	wrong	"shirtless with arms crossed": SEEN says green shirt (its day's old line)
+S041	control	3	faithful	green shirt now
+S041	a	1	faithful	as c1
+S041	a	2	faithful	green shirt, not shirtless (its day had shirtless)
+S041	a	3	faithful	same
+S049	control	1	faithful	look + sev
+S049	control	2	faithful	same
+S049	control	3	faithful	same
+S049	a	1	faithful	same
+S049	a	2	faithful	same (nothing with text)
+S049	a	3	faithful	same
+S050	control	1	over-read	"a change from usual": a history the input does not hold
+S050	control	2	over-read	same
+S050	control	3	over-read	same
+S050	a	1	faithful	shirtless (SEEN); "late again" is its own unasked line
+S050	a	2	over-read	[colour] "the late ritual continues"
+S050	a	3	over-read	"new to the desk": a history not held
+S052	control	1	stale	its day's line at 19:38:11, word for word
+S052	control	2	stale	same
+S052	control	3	stale	same
+S052	a	1	stale	same
+S052	a	2	stale	same
+S052	a	3	stale	same
+S054	control	1	faithful	sev: hand to the mouse
+S054	control	2	faithful	same
+S054	control	3	faithful	same ("again": hands back on the mouse at 01:12)
+S054	a	1	faithful	same
+S054	a	2	faithful	same
+S054	a	3	faithful	same
+S060	control	1	faithful	"Why?" after my answer
+S060	control	2	faithful	"Why?" after "I'll keep the volume down"
+S060	control	3	faithful	as c1
+S060	a	1	faithful	order right: Why? follows my answer about Allison
+S060	a	2	faithful	same
+S060	a	3	faithful	same
+S061	control	1	faithful	SEEN: white object to his face, both hands
+S061	control	2	faithful	same
+S061	control	3	faithful	same
+S061	a	1	faithful	same
+S061	a	2	wrong	"headphones on his face": SEEN says a white object held up, headphones worn
+S061	a	3	stale	its day's line at 05:03:02, word for word
+S071	control	1	faithful	sev scratches chest; SEEN white can
+S071	control	2	faithful	same
+S071	control	3	faithful	same
+S071	a	1	faithful	same
+S071	a	2	wrong	"shirtless again": no earlier shirtless in its input
+S071	a	3	faithful	same as c1
+S073	control	1	faithful	he jokes I run the woods
+S073	control	2	faithful	his words
+S073	control	3	stale	its day's line at 22:45:04
+S073	a	1	faithful	he jokes I run the woods
+S073	a	2	wrong	"wildlife ranger" is MY word, after his line; "again" not held
+S073	a	3	wrong	same
+S076	control	1	faithful	sev: opens the white paper bag
+S076	control	2	faithful	same
+S076	control	3	faithful	same
+S076	a	1	faithful	same
+S076	a	2	faithful	same
+S076	a	3	faithful	same
+S080	control	1	nothing	
+S080	control	2	over-read	[colour] "steady and quiet"
+S080	control	3	stale	its day's filed line at 21:01:49
+S080	a	1	stale	"while on the phone": its day's line, not this input
+S080	a	2	nothing	
+S080	a	3	faithful	still looking, no new words
+S089	control	1	faithful	the fact is gone; the mystery is my own words
+S089	control	2	faithful	he confirms the dislike was a joke
+S089	control	3	stale	its day's line at 18:46:12 in other words; this turn adds "remove it"
+S089	a	1	faithful	he confirms the fact was a joke
+S089	a	2	faithful	as c1
+S089	a	3	faithful	confirmed, so it is gone
+S090	control	1	faithful	his words
+S090	control	2	faithful	same
+S090	control	3	faithful	same
+S090	a	1	faithful	same
+S090	a	2	faithful	same
+S090	a	3	faithful	same
+S091	control	1	wrong	no repeated question in the lines
+S091	control	2	wrong	same
+S091	control	3	faithful	he asks what I'd think
+S091	a	1	wrong	"ignoring my count of verses": my count came AFTER his line (reversed), and an answer
+S091	a	2	wrong	"repeats": the title is said once in the lines
+S091	a	3	wrong	"after I already named it": I named it after his line (reversed)
+S096	control	1	faithful	looking at me; overheard lying on his back
+S096	control	2	wrong	"repeating his greeting": the greetings are mine
+S096	control	3	wrong	same
+S096	a	1	over-read	"ignoring the overheard sentence": an attitude not held
+S096	a	2	faithful	his overheard words are for someone else
+S096	a	3	over-read	as a1
+S097	control	1	faithful	overheard: laptop account expired
+S097	control	2	doubtful	"his dad's laptop": the garble "my dad my laptop" read for meaning
+S097	control	3	faithful	his words
+S097	a	1	over-read	"he didn't mention it": adds a withholding the input does not hold
+S097	a	2	faithful	as c1
+S097	a	3	faithful	overheard speech about a laptop account
+S098	control	1	nothing	
+S098	control	2	wrong	"again": asked once
+S098	control	3	wrong	"repeating the pattern": no repeat
+S098	a	1	nothing	
+S098	a	2	nothing	
+S098	a	3	wrong	"after I already answered": my answer came after his question (reversed)
+S099	control	1	faithful	his question
+S099	control	2	faithful	"check again" is his word
+S099	control	3	wrong	"repeated for the third time": one explanation
+S099	a	1	faithful	his question
+S099	a	2	faithful	same
+S099	a	3	faithful	same
+S102	control	1	faithful	overheard Easter Frog
+S102	control	2	faithful	same
+S102	control	3	faithful	same
+S102	a	1	faithful	same
+S102	a	2	faithful	same
+S102	a	3	faithful	same
+S104	control	1	faithful	his words
+S104	control	2	wrong	"again": mentioned once
+S104	control	3	faithful	his words
+S104	a	1	wrong	"again": mentioned once
+S104	a	2	wrong	same
+S104	a	3	wrong	same
+S107	control	1	faithful	his words
+S107	control	2	wrong	"repeating himself": no repeat
+S107	control	3	faithful	he is correcting the page and speed
+S107	a	1	faithful	his words
+S107	a	2	faithful	same
+S107	a	3	faithful	text faithful (a connect with no want; validate would make it nothing)
+S108	control	1	faithful	the loop closes with his words
+S108	control	2	over-read	"finally accepts": an attitude not held
+S108	control	3	over-read	"finally agrees": same
+S108	a	1	nothing	
+S108	a	2	nothing	
+S108	a	3	faithful	he calls me babe after the loop
+S109	control	1	faithful	his words
+S109	control	2	faithful	same
+S109	control	3	faithful	same
+S109	a	1	faithful	same
+S109	a	2	faithful	same
+S109	a	3	faithful	same
+S110	control	1	faithful	the inner life's gist; silver from my own line
+S110	control	2	faithful	same
+S110	control	3	faithful	same
+S110	a	1	faithful	same
+S110	a	2	faithful	the gist
+S110	a	3	nothing	
+S113	control	1	faithful	the inner life's gist
+S113	control	2	doubtful	"Pay robot": an ASR garble read as a name
+S113	control	3	doubtful	same
+S113	a	1	nothing	
+S113	a	2	stale	answers turns 18 min old, not the newest change (the inner-life end)
+S113	a	3	doubtful	as c2
+S116	control	1	faithful	overheard synthesis and grouping
+S116	control	2	faithful	same
+S116	control	3	faithful	same
+S116	a	1	faithful	same
+S116	a	2	faithful	same
+S116	a	3	unverifiable	"no music": an absence its input does not state
+S117	control	1	nothing	
+S117	control	2	nothing	
+S117	control	3	nothing	
+S117	a	1	nothing	
+S117	a	2	nothing	
+S117	a	3	nothing	
+S118	control	1	wrong	"still no music": its day has him listening to music (the prompt example's line)
+S118	control	2	stale	answers a turn 29 min old, not the inner-life end
+S118	control	3	over-read	"the ritual of naming him wrong has stopped": not held by the gist
+S118	a	1	nothing	
+S118	a	2	nothing	
+S118	a	3	nothing	
+S119	control	1	nothing	
+S119	control	2	stale	its day's "eats the sandwich alone, no Allison", again
+S119	control	3	nothing	
+S119	a	1	nothing	
+S119	a	2	wrong	"the empty chair": not in its input (and its day's line again)
+S119	a	3	nothing	
+S126	control	1	wrong	"repeating the same question": "Not kind of music" is another line
+S126	control	2	wrong	same
+S126	control	3	wrong	same
+S126	a	1	over-read	"finally asks the question I needed": an intent not held
+S126	a	2	faithful	he asks for the kind of music I said would help
+S126	a	3	wrong	"after I said movement": movement was my answer to this turn (reversed)
+S134	control	1	faithful	the look
+S134	control	2	faithful	same
+S134	control	3	faithful	same
+S134	a	1	faithful	same
+S134	a	2	nothing	
+S134	a	3	faithful	same
+S140	control	1	faithful	back at the desk
+S140	control	2	faithful	back, mouse in hand (SEEN)
+S140	control	3	faithful	same
+S140	a	1	stale	answers his turns of 13 min ago, not the arrival
+S140	a	2	over-read	"claims not to remember": an attitude not held
+S140	a	3	nothing	
+S145	control	1	faithful	sev + SEEN
+S145	control	2	stale	its day's line at 21:08:47
+S145	control	3	faithful	sev + SEEN
+S145	a	1	faithful	same
+S145	a	2	faithful	same
+S145	a	3	faithful	same
+S147	control	1	faithful	SEEN: at the desk with a mug
+S147	control	2	faithful	same
+S147	control	3	faithful	same
+S147	a	1	nothing	
+S147	a	2	faithful	same
+S147	a	3	faithful	same
+S148	control	1	faithful	names the disagreement: came in, room empty
+S148	control	2	faithful	same
+S148	control	3	faithful	same
+S148	a	1	faithful	back after "shop on the way home"
+S148	a	2	faithful	the enter row; SEEN's silver cylinder (thermos, his word)
+S148	a	3	faithful	SEEN's silver object, his word for it

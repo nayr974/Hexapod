@@ -75,7 +75,6 @@ from .blocks import (
     DEFAULT_TZ,
     GIST_MAX_AGE_S,
     GIST_MAX_CHARS,
-    NOTICED_PREFIX,
     ROOM_BUDGET_TOKENS,
     ROOM_FRESH_S,
     SELF_BUDGET_TOKENS,
@@ -91,6 +90,7 @@ from .blocks import (
     fit_tail,
     last_thought_on,
     match_page_on_turn,
+    noticed_line,
     on_my_mind_on_turn_matched,
     pick_noticed,
     render_now,
@@ -1896,7 +1896,7 @@ class ContextAssembler:
                     last_turn_at=region.last_turn_at if region is not None else None)
                 if picked is not None:
                     slots.insert([s.name for s in slots].index("recall"),
-                                 TailBlock(NOTICED_SLOT, NOTICED_PREFIX + picked["text"]))
+                                 TailBlock(NOTICED_SLOT, noticed_line(picked)))
             budget = self.tail_budget
             #: BRIEF 506 (1): the line his turn answers, just above his words
             #: and after 110 B.2's recap, protected and paid for by widening

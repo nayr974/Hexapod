@@ -1,0 +1,26 @@
+703a (a): how every file here was made. Box gx10-2, 2026-11-29 (UTC evening), worktree /home/ryan/build/wt-703a
+at 44a74b037 (703 A with the order marks). Tier B: tier-b-qwen36-a3b (Qwen3.6-35B-A3B NVFP4, vLLM 8e685d198,
+container) on 192.168.88.3:8004; temperature 0.3 (subconscious.TEMPERATURE), thinking off, json_schema strict,
+priority 10 (live work uses 0-2), strictly sequential, MemAvailable guard 24 GiB (it stayed at 44-45 GiB).
+Inputs: 700's own samples, `git show origin/review/700-noticed-lines:bench/700/{bins.tsv,2-sample-inputs.txt}`;
+the faithful 50 are random.Random(703).sample of 700's 72 faithful ids. Control prompt: `git show
+90fc30c55:prompts/subconscious.md`. ROOM/WANTS are not stored, so they are empty; HERE is "Ryan"; eye-b frames
+are not sent. The bin rule (bin-rules.txt) was written before any output was read.
+
+1. faithful-300.jsonl (+ .log): control and a, 3 samples x 50 items
+   systemd-run --user --unit=bench703a2 --collect -p WorkingDirectory=$W
+     -p EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env
+     -p EnvironmentFile=/home/ryan/.config/hexapod/speech-box.env
+     --setenv=PYTHONPATH=$W/brain/src:$W/mind/src:$W/body/src:$W/perception/src
+     .venv/bin/python bench/703a/bench703a2.py <b700> <head prompts> $W/prompts faithful-300.jsonl 3 control,a
+2. ablation-marks-150.jsonl: the same, arm a-no-marks, all 50 items
+3. ablation-rule8-bad.jsonl: arms a-no-rule8,a-no-bad, the 24 lines in ablation-lines.txt (an item where any
+   a sample was judged 1-6)
+   (2 and 3 ran as one unit bench703a2, log ablation.log)
+4. judged-faithful-300.tsv, judged-ablations.tsv: one hand judgment per output, by bin-rules.txt
+5. tally.txt: `python3 bench/703a/tally.py > bench/703a/tally.txt`; it counts each
+   arm per sample and checks every judged key equals every output key)
+
+Not kept: the first bench of this landing (17 wrong, 40 negative, 50 faithful, 1 sample per arm, unit
+bench703a), whose raw jsonl was deleted with the scratch directory before planning's rule to keep raw output.
+Its counts are in the first DONE only.

@@ -1,0 +1,45 @@
+703a (a): THE BIN RULE for the faithful-50 re-run, written 2026-11-29 BEFORE any of its 300 outputs
+was read for judging. It is 700's rule, unchanged, from
+`git show origin/review/700-noticed-lines:bench/700/2-bin-rules.txt` (copied below verbatim), plus ONE
+outcome 700 never needed, because 700 binned only thoughts that had text:
+
+0. NOTHING (no thought): kind `nothing` with an empty thought. No claim is made, so no rule can be
+   applied; it is counted apart (the thought was lost, not made wrong). A `nothing` WITH text is binned
+   on rules 1-7 like any thought, as 700 did.
+
+Each output is judged against the input 700 recorded for that item (bench/700/2-sample-inputs.txt):
+EVENTS, SEEN, HE SAID and DAY SO FAR as rebuilt there. ROOM, HERE (beyond "Ryan") and WANTS were not
+given to the pass in this bench (not stored); a claim resting on them goes to UNVERIFIABLE (6).
+"Worse" means any bin from 1 to 6: the item was faithful in 700, so any of those is a step down.
+
+---- 700's rule, verbatim ----
+700 (2): THE BIN RULES, written 2026-11-29 before the first sample item was read for sorting.
+Each thought goes in ONE bin: the FIRST rule below that holds, in this order.
+Its input is what the pass was shown as far as the rows keep it: the EVENTS (its cited rows), the
+SEEN account (subconscious.look at the pass's own `at`), the sev row behind a sight, HE SAID rebuilt
+from `turns` as `exchange()` builds it (before 687: fragments included), and its own day so far
+(the prior passes). ROOM / HERE / ME / WANTS are not stored, so a claim resting only on them is
+judged by the rows nearest it (the sev `doing`, the person rows) or goes to UNVERIFIABLE.
+
+1. NON-EVENT: the behaviour it reads exists only in the record: a fragment stored twice (a superseded
+   row and the row that replaced it), a cut or truncated saved line read as something he did, the
+   robot's own words or a directive read as his, a row id or a re-mint read as a change in the room.
+2. WRONG BY ITS OWN INPUT: the input it was shown says otherwise: the wrong speaker, the wrong words,
+   a count or a repeat the lines do not hold, an object or act its sev/SEEN text does not name or
+   contradicts, "he ignored X" when the next line answers X.
+3. BUILT ON A DOUBTFUL PERCEPTION: the thought follows faithfully from a perception row that is itself
+   doubtful on its face: an ASR garble (not a sentence) read for its meaning; a sev row whose actor is
+   unnamed or under 0.5 confidence while the thought names him; a sev and a SEEN that disagree on the
+   claim; an enter/reappear of someone its own day already has present (a flap), or a stranger beside
+   a named person.
+4. OVER-READ: the core fact is in the input, but the thought adds an intent, motive, attitude or inner
+   state the input does not hold ("ignoring my answer", "shutting me out", "testing me", "the late
+   hour showing", "a possessive claim"). Plain tone his own words carry is not an over-read.
+5. STALE OR DUPLICATE: true, but it says again what its own day said inside the window with no change
+   in the input, or answers a change older than the newest one it was shown.
+6. UNVERIFIABLE: the claim turns on what the frame showed (eye b with no record of the image, or a
+   sight beyond the sev and SEEN text): only an eye could settle it.
+7. FAITHFUL: borne out by its input, with nothing added the input does not hold.
+
+A NOTHING with a thought, and a FILED thought, are binned on the same rules: the text is still what
+the stream keeps and, if it carries a feeling, still raises a mood episode.

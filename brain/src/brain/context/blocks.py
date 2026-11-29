@@ -1438,6 +1438,38 @@ NOTICED_CARRIED_MAX = 32
 #: on its own hidden session is not a reply to anyone, and spending there would
 #: take the line from his next reply.
 NOTICED_UNSPENDING_TRIGGERS = frozenset({"inner_life"})
+#: **BRIEF 703 (5): THE LINE SAYS WHERE IT CAME FROM.** 700's read: when the
+#: reply used a wrong noticed line he had to correct it ("a red box in his
+#: hand" -- "No, I don't have a red box"; "Ryan is wearing glasses, new to the
+#: desk" -- "No, I always wear glasses"). The writer puts what started the pass
+#: on the entry under `NOTICED_SOURCE`; the line names it, and a thing the
+#: camera gave is to be said as seen, not as fact. In the TAIL like the line
+#: itself, so the sealed prefix is byte-identical whatever the source. An
+#: entry with no source (written before 703) renders as it always did.
+NOTICED_SOURCE = "source"
+NOTICED_FROM_HIS = "his words"
+NOTICED_FROM_CAMERA = "camera"
+NOTICED_FROM_BOTH = "his words and camera"
+NOTICED_FROM_OVERHEARD = "overheard"
+NOTICED_FROM_OWN = "own thought"
+NOTICED_SOURCE_PREFIX = {
+    NOTICED_FROM_HIS: "Just noticed, from his words: ",
+    NOTICED_FROM_CAMERA: ("Just noticed, from the camera's account, which can be wrong"
+                          " (if you bring it up, say it as what you think you saw,"
+                          " never as fact): "),
+    NOTICED_FROM_BOTH: ("Just noticed, from his words and the camera's account (what"
+                        " the camera saw can be wrong: say that part as what you think"
+                        " you saw, never as fact): "),
+    NOTICED_FROM_OVERHEARD: "Just noticed, from words I overheard, not said to me: ",
+    NOTICED_FROM_OWN: "Just noticed, my own thought (not his words, not the camera): ",
+}
+
+
+def noticed_line(picked: Mapping[str, Any]) -> str:
+    """BRIEF 703 (5): the tail's line for a picked thought, its source named;
+    `NOTICED_PREFIX` alone for a thought with no known source."""
+    prefix = NOTICED_SOURCE_PREFIX.get(str(picked.get(NOTICED_SOURCE) or ""), NOTICED_PREFIX)
+    return prefix + str(picked.get("text") or "")
 
 
 def _noticed_key(entry: Mapping[str, Any]) -> Any:
@@ -1463,7 +1495,8 @@ def _noticed_entry(entry: Any) -> dict[str, Any] | None:
     lid = entry.get("ledger_id")
     return {"text": text, "strength": strength,
             "ledger_id": lid if isinstance(lid, int) and not isinstance(lid, bool) else None,
-            "at": at, "key": _noticed_key(entry)}
+            "at": at, "key": _noticed_key(entry),
+            NOTICED_SOURCE: str(entry.get(NOTICED_SOURCE) or "")}
 
 
 def pick_noticed(surface: Mapping[str, Any] | None, *, now: float,
@@ -1511,7 +1544,7 @@ def render_noticed(surface: Mapping[str, Any] | None, *, now: float,
     """
     picked = pick_noticed(surface, now=now, last_turn_at=last_turn_at, carried=carried,
                           min_strength=min_strength, max_age_s=max_age_s)
-    return "" if picked is None else NOTICED_PREFIX + picked["text"]
+    return "" if picked is None else noticed_line(picked)
 
 
 # ------------------------------------------------- the people the robot knows

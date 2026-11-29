@@ -96,7 +96,13 @@ from mind.common import (
 
 from ..context.blocks import (
     NOTICED_FRESH_MIN_STRENGTH,
+    NOTICED_FROM_BOTH,
+    NOTICED_FROM_CAMERA,
+    NOTICED_FROM_HIS,
+    NOTICED_FROM_OVERHEARD,
+    NOTICED_FROM_OWN,
     NOTICED_RECENT,
+    NOTICED_SOURCE,
     SUBCONSCIOUS_SURFACE_KEY,
 )
 from ..gateway import AmbientAborted, AmbientHeld, BadJson, JsonRequest, deferrable
@@ -364,6 +370,9 @@ class Event:
     at: float
     labels: tuple[str, ...] = ()
     who: str = ""
+    #: BRIEF 703 (3): a turn's own words, untruncated, so an overheard row can
+    #: be told to be the same utterance as his turn. Empty on a ledger event.
+    words: str = ""
 
     @property
     def ref(self) -> str:
@@ -485,12 +494,54 @@ def classify_turn(row: Mapping[str, Any], *, now: float) -> Event | None:
     if is_his_words(row):
         return Event(EV_HIS_TURN, "turns", row_id,
                      truncate(f'[t{row_id}] he said to you: "{text}"', EVENT_CHARS),
-                     SALIENCE[EV_HIS_TURN], at)
+                     SALIENCE[EV_HIS_TURN], at, words=text)
     if source == OVERHEARD_SOURCE:
         return Event(EV_OVERHEARD, "turns", row_id,
                      truncate(f'overheard: "{text}"', EVENT_CHARS),
-                     SALIENCE[EV_OVERHEARD], at)
+                     SALIENCE[EV_OVERHEARD], at, words=text)
     return None
+
+
+#: **BRIEF 703 (3): ONE UTTERANCE IS SHOWN ONCE.** 700's read: 6 passes were
+#: shown one utterance as both overheard and his turn -- the transcriber's
+#: partials ("What's going on, buddy bot?", "Preachy, what's going on, buddy
+#: bot?") filed overheard, then the turn itself ("Reachy, what's going on,
+#: buddy bot?"), and the pass read it as him saying it again ("he calls me
+#: buddy bot again, ignoring the boundary"). An overheard row this close to a
+#: turn of his whose words hold its words is that turn, and is not shown.
+SAME_UTTERANCE = "his turn"
+SAME_UTTERANCE_S = 30.0
+SAME_UTTERANCE_SHARE = 0.75
+_WORD = re.compile(r"[a-z0-9']+")
+
+
+def _words_of(text: str) -> list[str]:
+    return _WORD.findall(str(text or "").lower().replace("\u2019", "'"))
+
+
+def same_utterance(overheard: str, his: str) -> bool:
+    """Is the overheard text a piece of his turn's? Its words in order inside
+    his, or at least `SAME_UTTERANCE_SHARE` of its words among his (one
+    misheard word, "Preachy" for "Reachy", is still the same line). PURE."""
+    heard, said = _words_of(overheard), _words_of(his)
+    if not heard or not said:
+        return False
+    if " ".join(heard) in " ".join(said) or " ".join(said) in " ".join(heard):
+        return True
+    inside = sum(1 for w in heard if w in set(said))
+    return inside / len(heard) >= SAME_UTTERANCE_SHARE
+
+
+def without_his_echo(events: Sequence[Event], talk: Sequence[Said]) -> list[Event]:
+    """The events less every overheard row that is the same utterance as a
+    turn of his (in these events or under HE SAID) inside `SAME_UTTERANCE_S`:
+    one utterance is never shown as both overheard and his turn."""
+    his = [(e.at, e.words) for e in events if e.kind == EV_HIS_TURN and e.words]
+    his += [(s.at, s.words) for s in talk if not s.mine and s.words]
+    return [e for e in events
+            if not (e.kind == EV_OVERHEARD
+                    and any(abs(e.at - at) <= SAME_UTTERANCE_S and same_utterance(e.words, w)
+                            for at, w in his))]
 
 
 def salience_needed(rest_depth: float) -> float:
@@ -816,6 +867,8 @@ class Said:
     line: str
     mine: bool = False
     at: float = 0.0
+    #: BRIEF 703 (3): on his line, his words untruncated (`without_his_echo`).
+    words: str = ""
 
 
 def exchange(store: Any, now: float, *, session: str) -> list[Said]:
@@ -850,7 +903,7 @@ def exchange(store: Any, now: float, *, session: str) -> list[Said]:
             ago = "just now" if minutes <= 0 else f"{minutes} min ago"
             his.append(Said(int(row["id"]),
                             f"[t{row['id']}] {ago}: {truncate(row.get('text'), TURN_CHARS)}",
-                            at=at))
+                            at=at, words=str(row.get("text") or "").strip()))
         elif role == "assistant":
             text = robot_line(row.get("text"))
             source = by_run.get(row.get("run_id")) if row.get("run_id") else None
@@ -862,6 +915,31 @@ def exchange(store: Any, now: float, *, session: str) -> list[Said]:
                 mine.append(Said(int(row["id"]), f"{I_SAID} {text}", True, at))
     kept = his[-HIS_TURNS_MAX:] + mine[-HIS_TURNS_MAX:]
     return sorted(kept, key=lambda s: s.turn_id)
+
+
+#: BRIEF 703 (5): the starting rows the camera gave (a scene event, a look, an
+#: arrival, a departure, an activity change, a new object's label).
+CAMERA_EVENTS = VISUAL_EVENTS | {EV_LOOK, EV_LEAVE}
+
+
+def noticed_source(events: Sequence[Event]) -> str:
+    """BRIEF 703 (5): where a thought came from, for the reply's line: his
+    words, the camera's account, both, words overheard, or its own (an inner
+    life pass, a conversation ending, a rhythm, its body, a track); "" for a
+    thought with no starting row, whose line renders as before 703. PURE."""
+    if not events:
+        return ""
+    kinds = {e.kind for e in events}
+    his, camera = EV_HIS_TURN in kinds, bool(kinds & CAMERA_EVENTS)
+    if his and camera:
+        return NOTICED_FROM_BOTH
+    if his:
+        return NOTICED_FROM_HIS
+    if camera:
+        return NOTICED_FROM_CAMERA
+    if EV_OVERHEARD in kinds:
+        return NOTICED_FROM_OVERHEARD
+    return NOTICED_FROM_OWN
 
 
 def his_turns(store: Any, now: float, *, session: str) -> list[tuple[int, str]]:
@@ -1677,6 +1755,11 @@ class Subconscious:
         if not shown:
             self._save(state)
             return {"ok": False, "why": "phantom"}
+        #: BRIEF 703 (3): an overheard row that is his turn is not shown twice.
+        shown = without_his_echo(shown, talk)
+        if not shown:
+            self._save(state)
+            return {"ok": False, "why": SAME_UTTERANCE}
         fresh = render_fresh(shown, room=without_phantoms(self._room(now), named), here=here,
                              turns=[s.line for s in talk], expected=expected, me=me)
         #: What a `connect` may meet: a want's id, and only that (BRIEF 466
@@ -1839,7 +1922,8 @@ class Subconscious:
         state["last_pass_ts"] = now
         if t.kind != KIND_NOTHING and t.strength >= SURFACE_FRESH_MIN_STRENGTH:
             line = {"text": t.thought, "at": now, "strength": t.strength,
-                    "kind": t.kind, "ledger_id": ledger_id}
+                    "kind": t.kind, "ledger_id": ledger_id,
+                    NOTICED_SOURCE: noticed_source(events)}
             surface = dict(read_state(self.store, SUBCONSCIOUS_SURFACE_KEY) or {})
             recent = [e for e in surface.get(NOTICED_RECENT) or () if isinstance(e, Mapping)]
             surface[NOTICED_RECENT] = [*recent, line][-SURFACE_RECENT_MAX:]

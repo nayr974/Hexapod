@@ -1,0 +1,4 @@
+items 50 arms ['a-no-marks'] samples 3 temperature 0.3 priority 10
+done
+items 24 arms ['a-no-rule8', 'a-no-bad'] samples 3 temperature 0.3 priority 10
+done

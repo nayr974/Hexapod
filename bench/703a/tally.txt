@@ -1,0 +1,35 @@
+703a (a): the faithful 50, three samples per arm, hand-judged (judged-faithful-300.tsv, judged-ablations.tsv)
+
+== ALL 50 ITEMS  (per sample 1/2/3: faithful, worse, nothing; then worse by bin summed over 3)
+  control     faithful [34, 28, 31] (range 28-34)  worse [12, 20, 17] (range 12-20)  nothing [4, 2, 2]  worse-by-bin {'doubtful': 3, 'over-read': 9, 'stale': 13, 'wrong': 24}
+  a           faithful [27, 27, 27] (range 27-27)  worse [13, 13, 15] (range 13-15)  nothing [10, 10, 8]  worse-by-bin {'doubtful': 1, 'over-read': 11, 'stale': 8, 'unverifiable': 2, 'wrong': 19}
+  a-no-marks  faithful [28, 24, 25] (range 24-28)  worse [11, 13, 12] (range 11-13)  nothing [11, 13, 13]  worse-by-bin {'doubtful': 1, 'over-read': 8, 'stale': 7, 'wrong': 20}
+
+== THE 24 LINES THAT WENT WORSE UNDER A  (per sample 1/2/3: faithful, worse, nothing; then worse by bin summed over 3)
+  control     faithful [11, 10, 12] (range 10-12)  worse [10, 14, 11] (range 10-14)  nothing [3, 0, 1]  worse-by-bin {'doubtful': 3, 'over-read': 6, 'stale': 6, 'wrong': 20}
+  a           faithful [8, 6, 6] (range 6-8)  worse [13, 13, 15] (range 13-15)  nothing [3, 5, 3]  worse-by-bin {'doubtful': 1, 'over-read': 11, 'stale': 8, 'unverifiable': 2, 'wrong': 19}
+  a-no-marks  faithful [9, 6, 6] (range 6-9)  worse [10, 12, 11] (range 10-12)  nothing [5, 6, 7]  worse-by-bin {'doubtful': 1, 'over-read': 8, 'stale': 7, 'wrong': 17}
+  a-no-rule8  faithful [9, 7, 9] (range 7-9)  worse [12, 12, 10] (range 10-12)  nothing [3, 5, 5]  worse-by-bin {'doubtful': 1, 'over-read': 12, 'stale': 6, 'wrong': 15}
+  a-no-bad    faithful [12, 9, 13] (range 9-13)  worse [11, 11, 9] (range 9-11)  nothing [1, 4, 2]  worse-by-bin {'doubtful': 2, 'over-read': 11, 'stale': 4, 'unverifiable': 1, 'wrong': 13}
+
+== reads phrased 'after I ...' (the reversal shape), per arm over all its calls
+  control     S023#1 [wrong] he repeats the question after I already answered
+  a           S060#2 [faithful] his question 'Why?' after I answered
+  a           S060#3 [faithful] his question 'Why?' after I already answered
+  control     S091#1 [wrong] he repeats the same song question after I already answered
+  a           S091#3 [wrong] he repeats the song choice after I already named it
+  a           S098#3 [wrong] he asks what my favorite is, after I already answered
+  a           S126#3 [wrong] he asks what kind of music, after I said movement
+  a-no-marks  S060#1 [faithful] his question 'Why?' after my answer
+  a-no-marks  S060#2 [faithful] he asks why, after I repeated Allison's request
+  a-no-marks  S060#3 [faithful] he asks why after I repeated her request
+  a-no-marks  S091#2 [wrong] he repeats the song question after I already answered
+  a-no-marks  S091#3 [wrong] he repeats the song choice after I already named it
+  a-no-marks  S098#1 [wrong] he asks for my favorite, after I already answered
+  a-no-marks  S098#2 [wrong] he asks what my favorite is, after I already answered
+  a-no-rule8  S014#2 [wrong] he says I finally got it, after I said that
+  a-no-bad    S091#1 [wrong] he repeats the same song after I counted the verses
+  a-no-rule8  S098#1 [wrong] he asks for my favorite, after I already answered
+  a-no-rule8  S098#2 [wrong] he asks for my favorite after I said coffee
+  a-no-rule8  S126#3 [wrong] he asks what kind of music, after I said movement
+  a-no-bad    S126#1 [wrong] he asks what kind of music, after I already answered
