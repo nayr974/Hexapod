@@ -223,7 +223,10 @@ def test_THE_MIGRATION_KEEPS_EVERY_ROW_AND_ID_AND_FTS_and_admits_inner_life(tmp_
     assert after["version"] >= 23  # 496: 0024 follows it
     assert len(after["rows"]) == len(before["rows"])
     assert [r[0] for r in after["rows"]] == [r[0] for r in before["rows"]]
-    assert after["rows"] == before["rows"], "a column's value changed"
+    #: BRIEF 687: 0029 appends `superseded_by`, NULL on every row it copies;
+    #: the fifteen columns before it are unchanged.
+    assert [r[:15] for r in after["rows"]] == before["rows"], "a column's value changed"
+    assert {r[15] for r in after["rows"]} == {None}
     assert after["fts"] == before["fts"]
     assert after["objects"] == before["objects"], "an index or trigger was lost"
     assert {name for kind, name in after["objects"] if kind == "index"} >= {

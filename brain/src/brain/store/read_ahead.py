@@ -1208,6 +1208,11 @@ class ReadAhead:
         self._mine(("set", "turns"))
         return self._store.set_speech_outcome(*args, **kwargs)
 
+    def mark_superseded(self, *args: Any, **kwargs: Any) -> Any:
+        """BRIEF 687: as `set_speech_outcome`, for the `turns` rows it marks."""
+        self._mine(("set", "turns"))
+        return self._store.mark_superseded(*args, **kwargs)
+
     def _mine(self, *keys: Any) -> None:
         if self._serving != threading.get_ident():
             return

@@ -172,6 +172,16 @@ class Turn:
     #: be coalesced. It is set there regardless, because what keeps that half
     #: shut is an admission policy and not a property of the join.
     text_joined: bool = False
+    #: **BRIEF 687: THE RUNS WHOSE WORDS THIS TURN NOW CARRIES.** Set by
+    #: `_merge_locked`, where the merge is first known: the in-flight run's id,
+    #: after every run that run had itself folded in (a chain A -> B -> C
+    #: reaches C as `(A, B)`), and carried by `_coalesce`. The row this turn
+    #: writes is their replacement, so `_persist_user_turn` marks their user
+    #: rows `superseded_by` its own id once it has one -- never before, so a
+    #: joined turn that is dropped before it runs leaves his first line
+    #: standing rather than struck with nothing in its place. NOT
+    #: `supersedes_run_id`: the body sets that on a resend as well.
+    merged_over: tuple[str, ...] = ()
     #: TASK 73 PART A.2. **Is `system_context` OURS, or is it his?**
     #:
     #: The `turn_request` ledger row records enough to rebuild the request's

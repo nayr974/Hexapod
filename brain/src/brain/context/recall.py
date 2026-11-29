@@ -85,6 +85,7 @@ from ..row_keys import (
     EVENT,
     RECALL_UNSCOPED_REFUSED_EVENT,
     RECALL_UNSCOPED_REFUSED_SOURCE,
+    is_superseded,
 )
 from .blocks import approx_tokens
 from .history import DEFAULT_ROBOT_LABEL, OWN_NOTE, HistorySource, row_label, said_aloud
@@ -713,10 +714,14 @@ def _scope_to_session(
     kept_ledger: set[int] = set()
     if turn_ids:
         try:
+            #: BRIEF 687: and never a line he talked past -- the merged row
+            #: carries its words, so recall would show them twice. Both legs
+            #: (`_vector_leg`, `_turns_fts_leg`) pass through here.
             kept_turns = {
                 int(r["id"])
                 for r in store.query("turns", where={"id": turn_ids,
                                                      "session_id": session_id})
+                if not is_superseded(r)
             }
         except Exception:  # noqa: BLE001 - a failed scope drops, never leaks
             log.warning("recall: the session scope over turns failed", exc_info=True)

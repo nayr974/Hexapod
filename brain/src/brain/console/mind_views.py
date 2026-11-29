@@ -44,6 +44,7 @@ from ..row_keys import (
     SPEECH_CHUNKS,
     SPEECH_OUTCOME,
     SPEECH_SPOKEN_MS,
+    TURN_SUPERSEDED_BY,
 )
 from ..social.rows import SOURCE as MADE_SOURCE
 from ..turn import why as _why
@@ -551,6 +552,8 @@ def speech(store: Any, *, date: str | None = None,
             # browser's cell needed no edit.
             PLAYED_MS_PI: played.get(str(row.get("run_id") or "")),
             "mark": _mark(row),
+            #: BRIEF 687: the row that replaced a line he talked past, or None.
+            "superseded_by": row.get(TURN_SUPERSEDED_BY),
             # A turn with a `turns` row is a turn that ran; the two fields are
             # present and null, so the page never has to ask whether a row is
             # the old shape or the new one.
@@ -730,6 +733,7 @@ def _null_run_entries(rows: list[dict[str, Any]],
                 # have played -- and the key is still present and null, so the
                 # page has one shape for every row.
                 PLAYED_MS_PI: None,
+                "superseded_by": None,
                 "mark": f" [no run: {payload.get('gate') or '?'}]",
                 "gate": payload.get("gate"),
                 "reason": payload.get("reason"),

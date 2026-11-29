@@ -686,6 +686,53 @@ class Store:
             self._fire_view_hooks("turns", None)
         return bool(changed)
 
+    def mark_superseded(
+        self,
+        run_ids: Sequence[str],
+        *,
+        by: int,
+        session_id: str,
+        writer: str,
+    ) -> list[int]:
+        """BRIEF 687, migration 0029: mark the user rows of `run_ids` as
+        replaced by the row `by`. Returns the ids marked.
+
+        The second exception to `turns` being append-only, on
+        `set_speech_outcome`'s ground: what became of a line is not known when
+        it is written. His row is written at its run's start; a second final
+        inside the merge window folds it into the next run, whose row carries
+        the joined words, and only then is the first one a line he talked
+        past. A column set once, on a row that already exists, is the smaller
+        thing; the row is never deleted and its text never touched.
+
+        Only a `role='user'` row of the same session, older than `by` and not
+        yet marked, is marked: the first mark stands (a chain A -> B -> C marks
+        A by B and B by C), and a row cannot be replaced by itself or by an
+        older one. `writer` is not written, as in `set_speech_outcome`.
+        """
+        runs = [str(r) for r in run_ids if r]
+        if not runs:
+            return []
+        marks = ", ".join("?" for _ in runs)
+        with self._lock:
+            found = [int(r[0]) for r in self._conn.execute(
+                f"SELECT id FROM turns WHERE run_id IN ({marks}) AND role = 'user' "
+                "AND session_id = ? AND superseded_by IS NULL AND id < ? ORDER BY id",
+                (*runs, str(session_id), int(by)),
+            ).fetchall()]
+            if found:
+                self._conn.execute(
+                    f"UPDATE turns SET superseded_by = ? WHERE id IN "
+                    f"({', '.join('?' for _ in found)})",
+                    (int(by), *found),
+                )
+        for turn_id in found:
+            log.debug("store: turn %s superseded_by=%s (by %s)", turn_id, by, writer)
+            #: Keyed: the console's tap re-publishes THIS row, so a transcript
+            #: that drew it strikes it (`console/events.store_tap`).
+            self._fire_view_hooks("turns", str(turn_id))
+        return found
+
     def query(
         self,
         table: str,

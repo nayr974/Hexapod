@@ -88,7 +88,7 @@ from collections import deque
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 from typing import Any
 
-from ..row_keys import MOOD_STATE_KEY
+from ..row_keys import MOOD_STATE_KEY, TURN_SUPERSEDED_BY, is_superseded
 from ..turn import binder as _binder
 
 log = logging.getLogger("brain.console.events")
@@ -612,7 +612,28 @@ def with_speaker_label(store: Any, row: Mapping[str, Any]) -> dict[str, Any]:
     out["speaker_label"] = _binder.label_for(
         store, out.get("speaker"), out.get("speaker_epoch"),
         out.get("turn_seq"))
+    if is_superseded(out):
+        out[REPLACED_BY_TEXT] = replaced_by_text(store, out)
     return out
+
+
+#: BRIEF 687: on a superseded user row only, the words of the row that
+#: replaced it, so the transcript can strike the line and say what took its
+#: place. Absent on every other row (the page reads `superseded_by`).
+REPLACED_BY_TEXT = "replaced_by_text"
+
+
+def replaced_by_text(store: Any, row: Mapping[str, Any]) -> str | None:
+    """BRIEF 687: the replacement row's text, by its id (one primary-key read
+    on a marked row only). None when it cannot be read: the mark still
+    strikes the line."""
+    try:
+        found = store.query("turns", where={"id": int(row[TURN_SUPERSEDED_BY])})
+    except Exception:  # noqa: BLE001 - a label never costs the transcript
+        log.debug("console: the replacement of turn %s was not read", row.get("id"),
+                  exc_info=True)
+        return None
+    return str(found[0].get("text") or "") if found else None
 
 
 def store_tap(bus: EventBus, store: Any) -> Callable[[str, str | None], None]:
@@ -642,7 +663,12 @@ def store_tap(bus: EventBus, store: Any) -> Callable[[str, str | None], None]:
     def hook(table: str, key: str | None) -> None:
         try:
             if table == "turns":
-                rows = store.query("turns", order="id desc", limit=1)
+                #: BRIEF 687: a KEYED write to `turns` is `Store.mark_superseded`
+                #: marking one row, and that row is re-published so a
+                #: transcript that drew it strikes it. Every other write to
+                #: `turns` is unkeyed and publishes the newest row, as before.
+                rows = (store.query("turns", where={"id": int(key)}) if key
+                        else store.query("turns", order="id desc", limit=1))
                 if rows:
                     # TASK 303: the live half of the transcript's label. The
                     # history route resolves the same field through the same

@@ -403,6 +403,8 @@ a.oblk .livebit .radar{max-width:9.5rem;margin:0 auto}
 .msg.pending{opacity:.7}
 .msg.dropped .body{text-decoration:line-through;opacity:.6}
 .msg.dropped .meta{color:var(--bad)}
+.msg.superseded .body,.said-superseded{text-decoration:line-through;opacity:.6}
+.msg .replaced{font:10.5px/1.5 var(--mono);color:var(--dim2)}
 .mchip{font:11px/1.6 var(--mono);color:var(--dim);margin:.2rem 0}
 /* Task 191, RYAN-DECISIONS 75: the inner life in the chat, collapsed. One dim
    line among his own turns -- it is the robot thinking, not somebody talking
@@ -2029,6 +2031,18 @@ function transcript(log, opts) {
   };
   const bubble = (role, who, text, cls) => el("div", { class: "msg " + role + (cls ? " " + cls : "") },
     el("div", { class: "meta" }, who), el("div", { class: "body" }, text));
+  //: BRIEF 687: A LINE HE TALKED PAST IS STRUCK, WITH WHAT REPLACED IT. The
+  //: merge folds his first fragment into the next run's row and marks the
+  //: first `superseded_by` that row's id; the brain re-publishes the marked
+  //: row live (`store_tap`, keyed), so a bubble already drawn is struck where
+  //: it stands, and a reload draws it struck. Never removed: it is the record.
+  const drawn = new Map();
+  const strike = (node, row) => {
+    if (!node || !row || row.superseded_by == null || node.classList.contains("superseded")) return;
+    node.classList.add("superseded");
+    node.appendChild(el("div", { class: "replaced" }, "talked past \u2192 t" + row.superseded_by +
+      (row.replaced_by_text ? ": " + String(row.replaced_by_text).slice(0, 200) : "")));
+  };
   const chip = (text, cls) => { if (opts.chips) put(el("div", { class: "mchip " + (cls || "") }, text), atBottom()); };
   //: TASK 191: ONE COLLAPSED ENTRY. The disclosure is the whole line (a
   //: `button`, so the keyboard and a screen reader get it for free, with
@@ -2197,7 +2211,7 @@ function transcript(log, opts) {
     onRow(row) {
       if (!row || row.role === "system") return;
       if (row.id !== undefined && row.id !== null) {
-        if (rows.has(row.id)) return;
+        if (rows.has(row.id)) { strike(drawn.get(row.id), row); return; }
         rows.add(row.id);
       }
       const follow = atBottom();
@@ -2231,7 +2245,10 @@ function transcript(log, opts) {
         : "reachy" + (row.speech_outcome && row.speech_outcome !== "spoken" ? " · " + row.speech_outcome : "");
       who += " · " + clock(row.ts).slice(11, 19);
       if (opts.detail && row.run_id) who += " · " + String(row.run_id).slice(0, 10);
-      put(bubble(row.role, who, row.text || ""), follow);
+      const node = bubble(row.role, who, row.text || "");
+      if (row.id !== undefined && row.id !== null) drawn.set(row.id, node);
+      strike(node, row);
+      put(node, follow);
     },
     onDelta(d) {
       const id = d.run_id || "live";
@@ -8168,7 +8185,10 @@ VIEWS.push({ id: "speech", mode: "home", nav: false, label: "Speech", render(roo
       body.appendChild(table(["at", "who", "said", "outcome", "played (pi)", "ms", "chunks"],
         sess.turns || [],
         (turn, col) => {
-          if (col === "said") return el("td", { class: "wrap" }, (turn.text || ""),
+          //: BRIEF 687: a line he talked past, struck, with the row that replaced it.
+          if (col === "said") return el("td", { class: "wrap" },
+            turn.superseded_by != null ? el("span", { class: "said-superseded" }, turn.text || "") : (turn.text || ""),
+            turn.superseded_by != null ? el("span", { class: "dim2" }, " talked past \u2192 t" + turn.superseded_by) : null,
             turn.mark ? el("span", { class: "dim2" }, turn.mark) : null);
           if (col === "who") return el("td", { class: "mono dim" }, num(turn.speaker || turn.role));
           if (col === "outcome") return el("td", null, turn.speech_outcome

@@ -575,6 +575,9 @@ __all__ = [
     "TOOL_LOOP_REFUSED_READ_ONLY",
     "TURN_ROLE_HIS",
     "HIS_TURN_SOURCES",
+    "TURN_SUPERSEDED_BY",
+    "is_superseded",
+    "is_his_words",
     "TOOL_LOOP_WRITES",
     "TOOL_LOOP_READS",
     "SWALLOWED_SOURCE",
@@ -3982,6 +3985,30 @@ TOOL_LOOP_REFUSED_READ_ONLY = "refused_read_only"
 #: which is the `row_keys` mirror rule pointed at a tool.
 TURN_ROLE_HIS = "user"
 HIS_TURN_SOURCES: tuple[str, ...] = ("voice", "web")
+
+#: **BRIEF 687: A LINE HE TALKED PAST IS NOT HIS WORDS TWICE.** Migration
+#: 0029's column: the `turns.id` of the row that replaced this one, written by
+#: `Store.mark_superseded` when the merge's joined row is appended. NULL on
+#: every other row.
+TURN_SUPERSEDED_BY = "superseded_by"
+
+
+def is_superseded(row: Mapping[str, Any]) -> bool:
+    """BRIEF 687: has this `turns` row been replaced by a later one (the merge
+    folded its words into the next run's row)? A row that does not carry the
+    column (a double, a projection) is not."""
+    return row.get(TURN_SUPERSEDED_BY) is not None
+
+
+def is_his_words(row: Mapping[str, Any]) -> bool:
+    """BRIEF 687: THE ONE DEFINITION OF "A ROW THAT IS HIS WORDS": his role,
+    one of his two channels, and not a line he talked past. Every reader of
+    his words asks this, and `mind.common.is_his_words` is its deliberate
+    duplicate (`mind` imports nothing), held equal by
+    `tests/rules/test_687_a_line_he_talked_past_is_not_in_the_record_twice.py`."""
+    return (row.get("role") == TURN_ROLE_HIS
+            and str(row.get("source") or "") in HIS_TURN_SOURCES
+            and not is_superseded(row))
 
 #: Every key `RunEngine._record_tool_loop` writes, so a reader names one of
 #: these or it names nothing -- the `pcm_sec`/`pcm_seconds` shape.
