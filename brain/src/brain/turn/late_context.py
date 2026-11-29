@@ -58,7 +58,9 @@ BRIEF 673: THE JUDGEMENT YIELDS TO THE VOICE. When clause 0's voice request is
 about to leave and the judgement has not answered (`yield_to_voice`, from
 `gateway_voice.tier_b_yield`), its call is aborted and re-issued ONCE when the
 voice's first byte has arrived; one that answered is untouched, and a
-re-issued one is never yielded again. Its lookups follow the rules above
+re-issued one is never yielded again. BRIEF 694 (3): it goes again at
+clause 0's LAST chunk (`Window.wait_last`), not the first byte, so it never
+shares the GPU with clause 0's synthesis. Its lookups follow the rules above
 unchanged: an answer while the reply is still being written can still tail
 or fold (`in_time`); one after its last token is too late (`too_late`, and
 its results are kept). His onset cancels it in the wait as at any time.
@@ -615,7 +617,9 @@ class LateContext:
             if not call.cancelled() or window is None or late.reissued:
                 return call.result()
             t0 = time.monotonic()
-            await window.wait()
+            # BRIEF 694 (3): at clause 0's LAST chunk, not its first byte, so
+            # the judgement is never on Tier B beside clause 0's synthesis.
+            await getattr(window, "wait_last", window.wait)()
             late.yield_ms = int((time.monotonic() - t0) * 1000)
             late.reissued = True
             self.counters["reissued"] += 1

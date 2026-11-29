@@ -100,7 +100,7 @@ from . import clip_ring, head_ring, protocol, second_pass
 from . import speculate as speculate_mod
 from .anchors import ANCHORS
 from .config import VoiceConfig
-from .cushion import DryCushion, dry_cushion_enabled, first_chunk_enabled
+from .cushion import DryCushion, dry_cushion_enabled, first_chunk_enabled, trim_waits_enabled
 from .cut import CUT_POLL_S, CUT_WAIT_S, CutTap, build_turn_cut_row
 from .diarization import SpeakerWord, TurnSpeaker, frame_fields, reduce_words
 from .driven import RunObserver
@@ -807,6 +807,9 @@ class VoiceSession:
         #: BRIEF 675b (3): a clause's FIRST piece is held on a Pi that will be
         #: dry before the next chunk (`cushion.FIRST_CHUNK_ENV`). ON.
         self._cushion_first_chunk = first_chunk_enabled()
+        #: BRIEF 694 (1): a head the trim cut waits for the next engine chunk
+        #: (`cushion.TRIM_WAITS_ENV`). ON.
+        self._trim_waits_next = trim_waits_enabled()
         #: BRIEF 662d: the onset is a rise out of the clip's own bed
         #: (`CLAUSE_TRIM_BED_ENV`), and clause 0's head as received goes to
         #: the head ring (`head_ring.HEAD_RING_ENV`). Both on by default.
@@ -2826,7 +2829,13 @@ class VoiceSession:
                     # clip 0 for nothing the listener hears. Idempotent.
                     self._note_engine_audio()
                 cushion.arrived(len(pcm), time.monotonic())
-                for piece in trim.feed(pcm):
+                holding = trim.head_holding
+                pieces = trim.feed(pcm)
+                if holding and pieces and trim.head_trim_ms > 0.0:
+                    # BRIEF 694 (1): the trim has just CUT this clause's head;
+                    # what it lets out waits for the next chunk, by rule.
+                    cushion.hold_for_next()
+                for piece in pieces:
                     await emit(piece)
             if self._run_done and self._queue.empty():
                 #: 675b part 4: the reply's last chunk is in; its exchange's
@@ -3191,6 +3200,7 @@ class VoiceSession:
             bytes_per_s=float(rate * 2),
             enabled=self._dry_cushion_on and self._send_ahead_max_s > 0.0,
             first_chunk=self._cushion_first_chunk,
+            wait_next=self._trim_waits_next,
         )
 
     def _pi_left_s(self) -> float:

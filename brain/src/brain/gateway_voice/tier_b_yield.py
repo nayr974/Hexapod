@@ -58,6 +58,16 @@ whose voice never reports its end starts them at `AFTER_VOICE_MAX_S`. The
 reply's own fold is not an exchange consumer and is untouched. A correction
 is therefore spoken about 1.2 s later (planning accepted).
 
+BRIEF 694 (3): THE JUDGEMENT GOES AGAIN AT CLAUSE 0'S LAST CHUNK. A Tier B
+call overlapping a clause's synthesis made it dry on 61% of clauses against
+22% without (11-28 22:08Z on), and the re-issued judgement at the first byte
+lands on clause 0's own synthesis. So a window also ENDS: `end` at clause 0's
+last engine chunk (the stream exhausted), or as it fails or is cancelled, or
+at `YIELD_LAST_MAX_S` from the request whatever happens; `wait_last` waits for
+that. `LateContext` re-issues on it; every other consumer still goes at the
+first byte (`ModelGateway.yield_to_voice`, unchanged).
+`BRAIN_VOICE_YIELD_TO_LAST_CHUNK=0` is 673's first byte exactly (220: on).
+
 THE SWITCH (decision 220: lands on). `BRAIN_VOICE_TIER_B_YIELD=0` in the
 brain's environment and a restart restores 645's judgement running beside the
 voice, and the exchange's consumers to text-final; read per use, so a test
@@ -81,6 +91,10 @@ __all__ = [
     "BOUND",
     "ENDED",
     "FIRST_BYTE",
+    "LAST_CHUNK",
+    "LAST_ENV",
+    "YIELD_LAST_MAX_S",
+    "last_enabled",
     "TIER_B_YIELD",
     "YIELD_ENV",
     "YIELD_MAX_S",
@@ -99,6 +113,14 @@ _OFF = ("0", "false", "no", "off")
 #: that is not coming soon, and the call goes again then.
 YIELD_MAX_S = 2.0
 
+#: BRIEF 694 (3): the longest a judgement waits for clause 0's LAST chunk,
+#: from the request. 11-28 22:08Z on (99 replies), clause 0's request to its
+#: last chunk was a median 1.8 s, p95 3.8 s, at most 5.1 s; past this the
+#: voice is not ending soon and the judgement goes.
+YIELD_LAST_MAX_S = 8.0
+#: The back-out for (3): off is 673's first byte.
+LAST_ENV = "BRAIN_VOICE_YIELD_TO_LAST_CHUNK"
+
 #: The longest the exchange's consumers wait for a reply's last chunk: past
 #: it the voice is not going to report one (a socket gone mid-reply), and
 #: they start.
@@ -111,6 +133,8 @@ _DONE_KEPT = 64
 FIRST_BYTE = "first byte"
 ENDED = "ended without a byte"
 BOUND = "bound"
+#: BRIEF 694 (3): how a window ENDED -- clause 0's stream gave its last chunk.
+LAST_CHUNK = "last chunk"
 
 
 def enabled(env: Any = None) -> bool:
@@ -118,21 +142,35 @@ def enabled(env: Any = None) -> bool:
     return str(value).strip().lower() not in _OFF
 
 
+def last_enabled(env: Any = None) -> bool:
+    """`BRAIN_VOICE_YIELD_TO_LAST_CHUNK`. **On** unless told otherwise (694)."""
+    value = (env if env is not None else os.environ).get(LAST_ENV, "")
+    return str(value).strip().lower() not in _OFF
+
+
 class Window:
     """One clause 0's request, from the instant it leaves to its first byte."""
 
-    def __init__(self, hub: TierBYield, run_id: str | None, bound_s: float) -> None:
+    def __init__(self, hub: TierBYield, run_id: str | None, bound_s: float,
+                 last_bound_s: float = YIELD_LAST_MAX_S) -> None:
         self.hub = hub
         self.run_id = run_id
         self.opened_at = time.monotonic()
         self.closed_by: str | None = None
+        #: BRIEF 694 (3): how clause 0's stream ended; `None` while it runs.
+        self.ended_by: str | None = None
+        self.ended_at: float | None = None
         #: The calls that yielded to it, by consumer.
         self.yielded: list[str] = []
         self._done = asyncio.Event()
+        self._ended = asyncio.Event()
         self._timer: asyncio.TimerHandle | None = None
+        self._last_timer: asyncio.TimerHandle | None = None
         with contextlib.suppress(RuntimeError):
-            self._timer = asyncio.get_running_loop().call_later(
-                bound_s, self.close, BOUND)
+            loop = asyncio.get_running_loop()
+            self._timer = loop.call_later(bound_s, self.close, BOUND)
+            self._last_timer = loop.call_later(
+                max(bound_s, last_bound_s), self.end, BOUND)
 
     @property
     def open(self) -> bool:
@@ -152,6 +190,27 @@ class Window:
     async def wait(self) -> None:
         """Until the voice's first byte (or the window's end, or its bound)."""
         await self._done.wait()
+
+    def end(self, why: str) -> None:
+        """BRIEF 694 (3): clause 0's stream is over. Idempotent; first wins.
+        It closes the first-byte window too, if a byte never came."""
+        if self.ended_by is not None:
+            return
+        self.close(ENDED if why != BOUND else BOUND)
+        self.ended_by = why
+        self.ended_at = time.monotonic()
+        if self._last_timer is not None:
+            self._last_timer.cancel()
+            self._last_timer = None
+        self._ended.set()
+
+    async def wait_last(self) -> None:
+        """BRIEF 694 (3): until clause 0's LAST chunk (or the stream's end,
+        or `YIELD_LAST_MAX_S`). With the switch off, the first byte."""
+        if not last_enabled():
+            await self.wait()
+            return
+        await self._ended.wait()
 
     def took(self, consumer: str) -> None:
         """A call of `consumer` was aborted for this window."""
@@ -217,6 +276,8 @@ class TierBYield:
     async def around(self, stream: Any, *, run_id: str | None = None) -> AsyncIterator[bytes]:
         """Clause 0's engine stream, with the window around its request."""
         window = self.leaving(run_id)
+        opened = window
+        ended = ENDED
         try:
             if window is not None and window.yielded:
                 #: Let the cancelled calls take their cancel (and close their
@@ -227,9 +288,13 @@ class TierBYield:
                     window.close(FIRST_BYTE)
                     window = None
                 yield pcm
+            # BRIEF 694 (3): the engine gave its last chunk of clause 0.
+            ended = LAST_CHUNK
         finally:
             if window is not None:
                 window.close(ENDED)
+            if opened is not None:
+                opened.end(ended)
 
     # -- 675b part 4: the exchange's consumers wait for the last chunk ------
 

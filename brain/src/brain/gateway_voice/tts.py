@@ -1773,6 +1773,12 @@ class ClauseSilenceTrim:
             start += self._frame
 
     @property
+    def head_holding(self) -> bool:
+        """BRIEF 694: is the head still held (its onset not yet found)? The
+        piece `feed` returns on the call that ends the hold is the head's."""
+        return not self._head_done
+
+    @property
     def sent_onset_ms(self) -> float | None:
         """**Where the onset sits in what was SENT**, in ms. Brief 662.
 

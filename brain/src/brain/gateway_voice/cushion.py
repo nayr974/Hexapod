@@ -55,6 +55,27 @@ BRIEF 675b (5): EVERY HOLD AND EVERY PREDICTED DRY IS LOGGED, per event, on
 how long; a `dry` is a piece that, sent now, leaves the Pi out of audio at
 `at` for `seconds` before the next chunk is expected -- predicted whether or
 not a hold followed. The trace writes them on the clause row (`cushion`).
+
+BRIEF 694 (1): A TRIMMED FIRST PIECE IS RELEASED WITH THE NEXT. 11-28 22:08Z
+on, 91 in-clause dries in 63 of 99 replies, 43 of them between chunk 0 and 1:
+the head trim (median 320 ms) left chunk 0 a median 0.28 s and chunk 1 came
+~540 ms later. So when the trim has CUT a clause's head, what it let out is
+held (`hold_for_next`) until the NEXT engine chunk is in hand, or the clause
+has ended (`flush`): never before, by rule, whatever the Pi has. With that
+chunk in hand it goes with it, unless the Pi is dry and the two still do not
+reach the chunk after at (2)'s interval -- then the cushion's own rule holds
+on (on the stored replies that check took the modelled dries from 35 to 17).
+An untrimmed first piece goes at once (`wait_next`): 675b (3)'s estimate on
+the first piece is the way back, `BRAIN_VOICE_TRIM_WAITS_NEXT=0` (220: on).
+
+BRIEF 694 (2): THE INTERVAL IS THE REAL WAIT. 675's mean gap was pulled to
+~275 ms by bursts (two chunks a few ms apart) against a real ~540 ms, so it
+released after a median 0.17 ms. The interval is now the SLOWEST of the
+clause's last `RECENT_GAPS` non-burst gaps -- a burst being a gap under
+`BURST_FRACTION` of the arriving chunk's own audio, which no engine makes at
+1.38x -- else the previous clause's figure, else the chunk's own audio. A
+stall counts at its full length: on the stored replies a bound at 2x or 3x
+the chunk's audio left more dry (21-27 dries, 6.1-9.2 s) than none (17, 6.0 s).
 """
 
 from __future__ import annotations
@@ -72,12 +93,21 @@ CUSHION_HOLD = "hold"
 CUSHION_DRY = "dry"
 CUSHION_EVENT_KINDS = (CUSHION_HOLD, CUSHION_DRY)
 CUSHION_FIELDS = ("kind", "t_ms", "ms")
+#: BRIEF 694 (1): a head the trim cut waits for the next chunk. On (220).
+TRIM_WAITS_ENV = "BRAIN_VOICE_TRIM_WAITS_NEXT"
+#: BRIEF 694 (2): a gap shorter than this share of the arriving chunk's own
+#: audio is a burst (the engine alone runs 1.38x real time, so a chunk made in
+#: under half its length was buffered, not made), and is never the interval.
+BURST_FRACTION = 0.5
+#: The non-burst gaps the interval is the slowest of: the clause's latest.
+RECENT_GAPS = 4
 #: Events kept per clause. A clause is a few dozen pieces; this only stops a
 #: pathological engine from growing a trace row without bound.
 CUSHION_MAX_EVENTS = 64
 
-#: The last clause's measured mean gap between engine chunks, seconds. Process
-#: wide, one TTS engine; written at a clause's end and read as a prior.
+#: The last clause's measured interval (BRIEF 694: its slowest recent
+#: non-burst gap), seconds. Process wide, one TTS engine; written at a
+#: clause's end and read as a prior.
 _LAST_INTERVAL: float | None = None
 
 
@@ -90,6 +120,12 @@ def dry_cushion_enabled(env: Any = None) -> bool:
 def first_chunk_enabled(env: Any = None) -> bool:
     """`BRAIN_VOICE_CUSHION_FIRST_CHUNK`. **On** unless told otherwise."""
     value = (env if env is not None else os.environ).get(FIRST_CHUNK_ENV, "")
+    return str(value).strip().lower() not in _FALSE
+
+
+def trim_waits_enabled(env: Any = None) -> bool:
+    """`BRAIN_VOICE_TRIM_WAITS_NEXT`. **On** unless told otherwise (694)."""
+    value = (env if env is not None else os.environ).get(TRIM_WAITS_ENV, "")
     return str(value).strip().lower() not in _FALSE
 
 
@@ -106,18 +142,28 @@ def set_last_interval(value: float | None) -> None:
 class DryCushion:
     """One clause's arrivals, and the pieces held while the Pi is dry."""
 
-    __slots__ = ("_arrivals", "_bytes_per_s", "_held", "_held_bytes", "_hold_started",
-                 "_last_raw_s", "_offered", "enabled", "events", "first_chunk",
-                 "held_s", "holds", "last_hold")
+    __slots__ = ("_arrivals", "_await_after", "_bytes_per_s", "_gaps", "_held",
+                 "_held_bytes", "_hold_started", "_last_raw_s", "_offered", "enabled",
+                 "events", "first_chunk", "held_s", "holds", "last_hold", "wait_next")
 
     def __init__(self, *, bytes_per_s: float, enabled: bool = True,
-                 first_chunk: bool = True) -> None:
+                 first_chunk: bool = True, wait_next: bool = True) -> None:
         self.enabled = bool(enabled) and bytes_per_s > 0
         #: BRIEF 675b (3): hold this clause's first piece on a Pi that will
         #: run dry before the next chunk, not only on one that already has.
+        #: Since 694 only with `wait_next` off (its rule replaces the estimate).
         self.first_chunk = bool(first_chunk)
+        #: BRIEF 694 (1): a cut head waits for the next chunk, and an uncut
+        #: first piece goes at once. Works with the cushion off as well: it
+        #: is a rule on the engine's chunks, not a reading of the Pi.
+        self.wait_next = bool(wait_next) and bytes_per_s > 0
         self._bytes_per_s = float(bytes_per_s)
         self._arrivals: list[float] = []
+        #: BRIEF 694 (2): this clause's non-burst gaps, seconds, in order.
+        self._gaps: list[float] = []
+        #: BRIEF 694 (1): the arrival count the held head waits to pass;
+        #: `None` when nothing waits.
+        self._await_after: int | None = None
         self._last_raw_s = 0.0
         self._held: list[bytes] = []
         self._held_bytes = 0
@@ -140,18 +186,34 @@ class DryCushion:
 
     def arrived(self, raw_bytes: int, now: float) -> None:
         """An engine chunk arrived (before the trim): its time and size."""
-        if raw_bytes <= 0:
+        if raw_bytes <= 0 or self._bytes_per_s <= 0:
             return
+        raw_s = raw_bytes / self._bytes_per_s
+        if self._arrivals:
+            gap = float(now) - self._arrivals[-1]
+            if gap + 1e-9 >= BURST_FRACTION * raw_s:
+                self._gaps.append(gap)
         self._arrivals.append(float(now))
-        self._last_raw_s = raw_bytes / self._bytes_per_s
+        self._last_raw_s = raw_s
 
     def interval(self) -> float:
-        """This clause's mean gap; else the last clause's; else real time."""
-        if len(self._arrivals) >= 2:
-            return (self._arrivals[-1] - self._arrivals[0]) / (len(self._arrivals) - 1)
+        """BRIEF 694 (2): the time the voice model takes to make one chunk on
+        this clause -- the slowest of its last `RECENT_GAPS` non-burst gaps;
+        with none yet, the previous clause's figure; else the chunk's own
+        audio. Never a mean, which bursts pull down."""
+        if self._gaps:
+            return max(self._gaps[-RECENT_GAPS:])
         if _LAST_INTERVAL is not None:
             return _LAST_INTERVAL
         return self._last_raw_s
+
+    def hold_for_next(self) -> None:
+        """BRIEF 694 (1): the head trim CUT this clause's head and is about to
+        let the rest out. What it lets out is held until the next engine
+        chunk is in hand (or the clause ends), and goes with that chunk
+        unless a dry Pi would still run out before the one after."""
+        if self.wait_next:
+            self._await_after = len(self._arrivals)
 
     def need_s(self, now: float) -> float:
         """Seconds of audio that reach the next chunk's expected arrival."""
@@ -164,11 +226,35 @@ class DryCushion:
     def offer(self, piece: bytes, *, now: float, pi_left_s: float) -> list[bytes]:
         """The pieces to send now, in order: `[]` while holding."""
         self.last_hold = None
-        if not self.enabled:
-            return [piece]
         first = not self._offered
         self._offered = True
         pi_left = max(0.0, pi_left_s)
+        if self._await_after is not None:
+            # BRIEF 694 (1): a cut head, by rule. Held until the next chunk
+            # has ARRIVED; then it and everything held go together.
+            if not self._held:
+                if self.enabled:
+                    in_hand = pi_left + len(piece) / self._bytes_per_s
+                    need = self.need_s(now)
+                    if in_hand + 1e-9 < need:
+                        self._note(CUSHION_DRY, now + in_hand, need - in_hand)
+                self.holds += 1
+                self._hold_started = now
+            self._held.append(piece)
+            self._held_bytes += len(piece)
+            if len(self._arrivals) > self._await_after:
+                self._await_after = None
+                # A Pi still playing is never held from (675); a dry one is
+                # held on until what is in hand reaches the chunk after.
+                if not self.enabled or pi_left > 0.0 or (
+                        self._held_bytes / self._bytes_per_s + 1e-9 >= self.need_s(now)):
+                    return self._release(now)
+            return []
+        if not self.enabled:
+            return self._release(now) + [piece] if self._held else [piece]
+        if first and self.wait_next and not self._held:
+            # BRIEF 694 (1): an untrimmed first piece goes at once.
+            return [piece]
         if not self._held:
             in_hand = pi_left + len(piece) / self._bytes_per_s
             need = self.need_s(now)
@@ -197,16 +283,19 @@ class DryCushion:
     def flush(self, now: float | None = None) -> list[bytes]:
         """The stream ended: whatever is held goes, nothing is kept."""
         self.last_hold = None
+        self._await_after = None
         return self._release(now)
 
     def drop(self) -> None:
         """A cancel: what is held was never the Pi's."""
         self._held.clear()
         self._held_bytes = 0
+        self._await_after = None
 
     def close(self) -> None:
-        """The clause is over: its measured rate becomes the next prior."""
-        if len(self._arrivals) >= 2:
+        """The clause is over: its measured interval becomes the next prior.
+        A clause with no non-burst gap measured nothing and leaves it."""
+        if self._gaps:
             set_last_interval(self.interval())
 
     @property

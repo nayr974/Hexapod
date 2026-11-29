@@ -358,7 +358,7 @@ def test_a_first_chunk_is_held_on_a_pi_that_will_run_dry_before_the_next() -> No
     Pi with 0.5 s in hand reaches chunk 1: sent at once. Mid-clause, a Pi
     still playing is never held from (675's rule)."""
     cushion.set_last_interval(0.9)
-    gate = cushion.DryCushion(bytes_per_s=2 * RATE)
+    gate = cushion.DryCushion(bytes_per_s=2 * RATE, wait_next=False)
     gate.arrived(len(silence(CHUNK_S)), 10.0)
     assert gate.offer(silence(CHUNK_S), now=10.0, pi_left_s=0.1) == [], "will be dry: held"
     gate.arrived(len(silence(CHUNK_S)), 10.9)
@@ -370,19 +370,19 @@ def test_a_first_chunk_is_held_on_a_pi_that_will_run_dry_before_the_next() -> No
     assert held[1] == pytest.approx(10.0) and held[2] == pytest.approx(0.9)
     assert gate.rows(9.0) == [["dry", 1740.0, 160.0], ["hold", 1000.0, 900.0]]
 
-    gate = cushion.DryCushion(bytes_per_s=2 * RATE)
+    gate = cushion.DryCushion(bytes_per_s=2 * RATE, wait_next=False)
     gate.arrived(len(silence(CHUNK_S)), 10.0)
     assert gate.offer(silence(CHUNK_S), now=10.0, pi_left_s=0.5), "enough in hand: sent"
     assert gate.events == [], "nothing held, nothing predicted"
 
-    gate = cushion.DryCushion(bytes_per_s=2 * RATE)
+    gate = cushion.DryCushion(bytes_per_s=2 * RATE, wait_next=False)
     gate.arrived(len(silence(CHUNK_S)), 10.0)
     assert gate.offer(silence(CHUNK_S), now=10.0, pi_left_s=0.5)
     gate.arrived(len(silence(CHUNK_S)), 10.9)
     assert gate.offer(silence(0.1), now=10.9, pi_left_s=0.05), "mid-clause: never held"
     assert [e[0] for e in gate.events] == [cushion.CUSHION_DRY], "but the dry is logged"
 
-    off = cushion.DryCushion(bytes_per_s=2 * RATE, first_chunk=False)
+    off = cushion.DryCushion(bytes_per_s=2 * RATE, first_chunk=False, wait_next=False)
     off.arrived(len(silence(CHUNK_S)), 10.0)
     assert off.offer(silence(CHUNK_S), now=10.0, pi_left_s=0.1), "675's rule exactly"
     assert cushion.first_chunk_enabled({}) is True, "decision 220: on"
@@ -438,10 +438,13 @@ async def test_a_dry_pi_holds_clause_ones_first_chunk_until_the_next_is_reachabl
 
 
 @asyncio_test
-async def test_a_pi_with_enough_in_hand_is_not_held_from(monkeypatch):
+async def test_a_pi_with_enough_in_hand_plays_through_the_hand_over(monkeypatch):
     """Clause 1's first chunk arrives 0.05 s after its request, with most of
-    clause 0 still to play: it goes the moment it arrives."""
+    clause 0 still to play. Brief 694 (1): its head was CUT, so what is left
+    waits for chunk 1 by rule -- and costs the listener nothing, because the
+    Pi still has clause 0 and its pause in hand: no gap anywhere."""
     tts, pi, clauses = await _two_clause_reply(monkeypatch, _clause_one(0.05))
     one = tts.arrivals[1]
-    assert pi.sent_between(one[0] - 0.002, one[0] + 0.03) > 0.1, "sent on arrival"
-    assert [e for e in clauses[1]["cushion"] if e[0] == "hold"] == []
+    assert pi.sent_between(one[0] - 0.002, one[1] - 0.005) == 0.0, "waits for chunk 1"
+    assert pi.sent_between(one[1] - 0.002, one[1] + 0.03) > 0.1, "goes with chunk 1"
+    assert pi.gaps() == [], f"the Pi ran dry: {pi.gaps()}"

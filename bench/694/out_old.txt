@@ -1,0 +1,3 @@
+arm=old RECENT=None replies=99 dries=79 per_reply=0.80 replies_with=60 (61%) median_dry_ms=181 total_dry_s=15.5
+  first_delta_to_first_audible: as stored median 1173 (n=98); this arm median 1226 (n=98)
+  dry ended by piece: [(1, 33), (2, 30), (3, 16)]

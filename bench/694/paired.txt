@@ -1,0 +1,6 @@
+new - old median 0 mean 224 n 98 later 43 earlier 0
+notrim - old median 60 mean 105 n 98 later 53 earlier 9
+new - notrim median 0 mean 119 n 98 later 46 earlier 16
+old mean 1232 p90 1791
+new mean 1456 p90 2205
+notrim mean 1337 p90 1932

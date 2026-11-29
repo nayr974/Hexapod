@@ -1,0 +1,15 @@
+run, c0 first byte->last chunk ms, reissued call ms, lands vs reply FINAL old ms, new ms, folds
+('rb24d132e912b', 1672, 1442, 1385, 3057, 0)
+('rdfdefd45c70c', 1288, 1248, 866, 2154, 0)
+('r054caa3d869c', 3, 524, -174, -171, 0)
+('re9eeac9f953e', 350, 691, 325, 675, 0)
+('r57e481e19fd2', 1, 409, -823, -821, 0)
+('rd5a2c3e47ab9', 888, 987, -3918, -3029, 0)
+('rb75cf7c4dd7b', 2, 409, 93, 95, 0)
+('r4a7d0dde6aec', 574, 906, -83, 490, 0)
+('r6d99f4dbb3a6', 1, 386, -1231, -1230, 0)
+('reb3b2febcba9', 2, 408, -1710, -1709, 0)
+('r51803e3e0486', 1327, 1158, 639, 1965, 0)
+('r218572883653', 748, 902, -44, 704, 0)
+n 12 shift median 462 min 1 max 1672
+in time (before FINAL) old 7 new 5 of 12

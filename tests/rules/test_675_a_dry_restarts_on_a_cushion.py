@@ -157,16 +157,14 @@ async def test_a_one_second_dry_is_followed_by_a_release_that_survives_two_arriv
     assert gaps, "the scripted stall is a dry the listener hears"
     first_end, first_len = gaps[0]
     assert first_len >= 0.95, f"the scripted dry itself: {gaps}"
-    # The restart is whatever ended the first gap; the next two arrivals after
-    # it must land before the speaker runs out again.
-    restart = first_end + first_len
-    later = [a for a in tts.arrivals if a > restart + 0.005]
-    assert len(later) >= 2, (restart, tts.arrivals)
-    survive_until = later[1] + 0.005
-    second = [g for g in gaps[1:] if g[0] < survive_until]
+    # The restart is whatever ended the first gap. BRIEF 694 (2): the cushion
+    # waits until what is in hand covers the clause's SLOWEST recent gap (the
+    # stall itself among them), so the speaker never runs out again inside
+    # the clause; pre-694 a mean let it restart on less.
+    second = [g for g in gaps[1:] if g[0] < tts.arrivals[-1] + 0.005]
     assert not second, (
-        f"the restart after the dry ran out again before the next two "
-        f"arrivals: gaps {[(round(s - pi.started(), 3), round(d, 3)) for s, d in gaps]}, "
+        f"the restart after the dry ran out again inside the clause: "
+        f"gaps {[(round(s - pi.started(), 3), round(d, 3)) for s, d in gaps]}, "
         f"arrivals {[round(a - pi.started(), 3) for a in tts.arrivals]}"
     )
 
@@ -209,8 +207,10 @@ def test_the_rule_is_the_arrival_rate_and_nothing_padded() -> None:
     gate.arrived(len(silence(CHUNK_S)), 0.0)
     assert gate.offer(silence(CHUNK_S), now=0.0, pi_left_s=0.0), "0.64 s reaches 0.64 s"
 
+    # A first piece is held only under 675b's estimate, which since brief 694
+    # is the way back (`wait_next=False`); 694 sends an uncut one at once.
     cushion.set_last_interval(0.46)
-    gate = cushion.DryCushion(bytes_per_s=2 * RATE)
+    gate = cushion.DryCushion(bytes_per_s=2 * RATE, wait_next=False)
     gate.arrived(len(silence(CHUNK_S)), 0.0)
     assert gate.offer(silence(0.24), now=0.0, pi_left_s=0.0) == [], "0.24 s < 0.46 s"
     assert gate.offer(silence(0.01), now=0.0, pi_left_s=0.0) == [], "still holding"
@@ -220,13 +220,13 @@ def test_the_rule_is_the_arrival_rate_and_nothing_padded() -> None:
 
     # The prior is the measured rate, so a head that reaches a 0.46 s arrival
     # goes at once even though it is shorter than its own 0.64 s chunk.
-    gate = cushion.DryCushion(bytes_per_s=2 * RATE)
+    gate = cushion.DryCushion(bytes_per_s=2 * RATE, wait_next=False)
     gate.arrived(len(silence(CHUNK_S)), 0.0)
     assert gate.offer(silence(0.50), now=0.0, pi_left_s=0.0), "0.50 s reaches 0.46 s"
 
     # Brief 675b: a clause's FIRST piece is held on a Pi that will run dry
     # (`test_675b_*`); this is 675's rule, the first-chunk switch off.
-    gate = cushion.DryCushion(bytes_per_s=2 * RATE, first_chunk=False)
+    gate = cushion.DryCushion(bytes_per_s=2 * RATE, first_chunk=False, wait_next=False)
     gate.arrived(len(silence(CHUNK_S)), 0.0)
     assert gate.offer(silence(0.01), now=0.0, pi_left_s=0.2), "not dry: never held"
 

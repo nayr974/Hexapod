@@ -1,0 +1,3 @@
+arm=notrim RECENT=4 replies=99 dries=18 per_reply=0.18 replies_with=17 (17%) median_dry_ms=538 total_dry_s=10.1
+  first_delta_to_first_audible: as stored median 1173 (n=98); this arm median 1315 (n=98)
+  dry ended by piece: [(1, 7), (2, 8), (3, 3)]
