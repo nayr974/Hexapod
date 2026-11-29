@@ -32,6 +32,8 @@ from brain.gateway_voice.vad import ScriptedVad
 from brain.gateway_voice.vadratio import VAD_TURNS, VadTurnRatio
 from brain.turn import ManualClock
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 SR = 16000
 
 

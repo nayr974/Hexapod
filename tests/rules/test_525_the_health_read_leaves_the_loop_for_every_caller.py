@@ -25,6 +25,8 @@ from brain.store import Store
 from brain.store import read_ahead as ra
 from brain.store.read_ahead import ReadAhead
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 OFFLINE = "http://127.0.0.1:1/v1"
 

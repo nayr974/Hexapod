@@ -19,6 +19,7 @@ from brain.app import MODELS_LOCK_TIER_A_LABEL
 
 from brain import app as brain_app
 from brain import row_keys as rk
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 EXAMPLE = (REPO / "deploy/brain.env.example").read_text(encoding="utf-8")

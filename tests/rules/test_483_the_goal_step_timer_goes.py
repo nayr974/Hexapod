@@ -37,6 +37,7 @@ from mind.common import epoch
 
 from mind import goals
 from tests.rules import relief_bench
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 from tests.rules.test_inner_life_research import ScriptedGateway
 
 BIRDS = "Learn the birds that come to his feeder"

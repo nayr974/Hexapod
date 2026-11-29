@@ -38,6 +38,7 @@ from brain.context import (
 from brain.store import Store
 
 from tests.conftest import OFFLINE_TIER_A
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"

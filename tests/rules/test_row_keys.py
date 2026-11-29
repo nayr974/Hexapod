@@ -67,6 +67,8 @@ from perception.people import PeopleModel, PersonEntity, PersonsStage
 from perception.room import RoomStage
 from perception.tick import LogLedger, PerceptionTick
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 #: **A WHOLE-TREE ARM, AND THEREFORE ALWAYS IN `make precheck`'s SET** (brief
 #: 340). This file's population is the TREE and not the span: a change ANYWHERE
 #: is its input, so no span `tools/span_tests.py` computes ever reaches it, and

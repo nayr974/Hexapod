@@ -24,6 +24,8 @@ import pathlib
 from brain.app import Brain, Config
 from brain.gateway import GatewayConfig, ModelGateway, TierConfig
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 REPO = pathlib.Path(__file__).resolve().parents[1]
 
 #: An address nothing answers on: this test never starts an engine. Every gateway

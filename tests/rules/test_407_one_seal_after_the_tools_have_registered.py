@@ -34,6 +34,7 @@ from brain.integrations.supervisor import BOOT_LATE, BOOT_NO_FAMILY, BOOT_REGIST
 from brain.tools import ToolRegistry
 
 from tests.conftest import OFFLINE_TIER_A
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 from tests.test_prefix_warm import tool
 
 REPO = pathlib.Path(__file__).resolve().parents[2]

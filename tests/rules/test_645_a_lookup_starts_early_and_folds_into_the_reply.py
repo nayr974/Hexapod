@@ -36,6 +36,8 @@ from brain.tools import web as web_tool
 from brain.turn import ManualClock, RunEngine
 from brain.turn.turns import Turn
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 try:  #: absent on the pre-645 tree, where every arm then fails by assertion
     from brain.turn import late_context as late_mod
 except ImportError:  # pragma: no cover - the fail-first run only

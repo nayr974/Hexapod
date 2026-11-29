@@ -103,6 +103,7 @@ from perception.pixel_scale import DECODED_H, DECODED_W
 from body import frames as bframes
 from brain import row_keys as bk
 from perception import gaze as pgaze
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 SCHEMA = json.loads(

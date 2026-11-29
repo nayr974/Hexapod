@@ -32,6 +32,8 @@ from brain.gateway_voice.ingest import (
 )
 from brain.gateway_voice.session import VoiceSession
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 
 

@@ -56,6 +56,7 @@ from mind.common import write_state
 
 from mind import curiosity, goals, intentions, preoccupation
 from tests.conftest import OFFLINE_TIER_A
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 from tests.test_prefix_warm import tool
 
 REPO = pathlib.Path(__file__).resolve().parents[2]

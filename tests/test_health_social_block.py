@@ -35,6 +35,8 @@ from brain.social import rows
 from brain.social import scene as scene_mod
 from brain.store import Store
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 REPO = pathlib.Path(__file__).resolve().parents[1]
 
 #: An address nothing answers on: this test starts no engine and no brain.

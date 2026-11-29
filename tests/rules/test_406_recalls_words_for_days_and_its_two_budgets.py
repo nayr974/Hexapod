@@ -37,6 +37,7 @@ from mind.common import DEFAULT_TZ
 
 from mind import episodic
 from tests.conftest import OFFLINE_TIER_A
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 from tests.rules.test_tool_loop import ScriptedGateway, call, make_engine, text, tool
 
 aio = pytest.mark.asyncio

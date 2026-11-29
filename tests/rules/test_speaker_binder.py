@@ -35,6 +35,8 @@ from brain.tools.config import ToolsConfig
 from brain.turn import ManualClock, RunEngine, Turn
 from brain.turn import binder as binder_mod
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 pytestmark = pytest.mark.asyncio
 
 REPO = pathlib.Path(__file__).resolve().parents[2]

@@ -45,6 +45,7 @@ from mind import agenda, residents
 from tests.contract.test_490_periodic_ticks_hold_no_loop import ReadSpy
 from tests.rules import test_364_what_it_wants_to_say_is_deliberated as t364
 from tests.rules import test_380_a_scene_event_reaches_the_mind as t380
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 #: How long the double's read waits for the loop before it records that the
 #: loop never ticked. A bound on the FAILING path only: a passing arm is

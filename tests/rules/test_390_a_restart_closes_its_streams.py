@@ -32,6 +32,8 @@ from brain.console.events import EventBus, sse_stream
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 DRAIN_S = 0.5
 
 

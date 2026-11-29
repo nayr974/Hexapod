@@ -51,6 +51,8 @@ from brain.store import Store
 from brain.turn import ManualClock, RunEngine
 from mind.common import read_state, write_state
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"
 #: HIS session, which is the one the prompt is built for. The pass's own

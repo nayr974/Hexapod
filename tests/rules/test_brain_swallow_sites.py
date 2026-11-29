@@ -27,6 +27,8 @@ from brain.turn import gates as gates_mod
 from brain.turn.gates import MODE_ENFORCE, MODE_OFF, GateConfig, GateStack
 from brain.voice_admission import SWALLOW_EVERY_S, VoiceAdmission
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 
 class Recorder(list):
     def __call__(self, site: str, exc: BaseException) -> None:

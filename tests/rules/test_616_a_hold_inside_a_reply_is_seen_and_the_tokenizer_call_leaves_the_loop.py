@@ -37,6 +37,7 @@ from brain.app import Brain, Config
 from brain.scheduler.hold import SpeechHold
 
 from tests.conftest import OFFLINE_TIER_A
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 #: The bound on a wait for something the code under test must produce. Only
 #: the pre-616 tree ever reaches it (nothing is produced there).

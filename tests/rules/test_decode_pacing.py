@@ -62,6 +62,8 @@ from brain.turn.rows import COMMIT_TO_SUBMIT_EVENT, TURN_REQUEST_EVENT
 from brain.turn.turn_route import MERGE_WINDOW_S
 from brain.turn.turns import Run
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 #: Not a module-level mark: this file has synchronous unit tests over
 #: `pacing.py` beside the engine's async ones, and `asyncio_mode = "strict"`
 #: warns on every sync test a blanket mark touches.

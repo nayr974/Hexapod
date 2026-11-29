@@ -24,6 +24,8 @@ from brain.context.align import ALIGN_HEAD, ALIGN_SLACK, ElasticSpan, PrefixAlig
 from brain.context.assembly import ContextAssembler
 from brain.row_keys import HEALTH_CONTEXT_SEAL_KEYS
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 HEAD = 34
 

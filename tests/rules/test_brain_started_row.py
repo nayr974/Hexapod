@@ -46,6 +46,8 @@ from brain.app import (
     tree_provenance,
 )
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 
 #: The served boot identity: since 435 the FP8-engram snapshot (434's arm E),

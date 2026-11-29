@@ -72,6 +72,8 @@ from brain.context import (
     tier_a_counter,
 )
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"
 #: TASK 153 C: **`TIER_A_BASE` IS GONE AND NOTHING REPLACES IT AS A LITERAL.**

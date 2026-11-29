@@ -59,6 +59,7 @@ from brain.tools import Tool, ToolRegistry
 from brain.turn import ManualClock, RunEngine, Turn
 
 from tests.conftest import OFFLINE_TIER_A
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"

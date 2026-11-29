@@ -28,6 +28,7 @@ from brain.tools import camera as camera_tool
 from brain.tools.config import ToolsConfig
 
 from brain import speech_onset
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 pytestmark = pytest.mark.asyncio
 

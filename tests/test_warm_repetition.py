@@ -7,6 +7,7 @@ from brain.context import ContextAssembler
 from brain.gateway import UsageDelta
 
 from tests.conftest import OFFLINE_TIER_A
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 
 class Gateway:

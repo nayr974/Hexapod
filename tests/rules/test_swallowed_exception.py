@@ -43,6 +43,7 @@ from brain.app import Brain, Config, build_swallowed_exception_row, swallow_sha8
 from brain.store import Store
 
 from tests.conftest import OFFLINE_TIER_A
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 from tests.rules.test_history import PROMPTS, SESSION, assembler, say, stub_tokens
 
 #: The exception the two handlers actually swallowed, verbatim, and the first

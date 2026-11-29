@@ -56,6 +56,8 @@ from brain.tools.registry import Tool, ToolRegistry
 from brain.turn.engine import RunEngine
 from brain.turn.turns import Run, Turn
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"
 SESSION = "reachy"

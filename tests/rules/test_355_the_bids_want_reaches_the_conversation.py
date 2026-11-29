@@ -43,6 +43,7 @@ from brain.social import perform as perform_mod
 from brain.store import Store
 
 from mind import agenda, cooling, loom, residents
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 from .test_context import PROMPTS, stub_tokens
 from .test_social_l4 import SESSION, _SubmitEngine

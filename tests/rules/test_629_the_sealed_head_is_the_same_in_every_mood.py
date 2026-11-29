@@ -24,6 +24,7 @@ from brain.store import Store
 from mind.common import write_state
 
 from mind import mood
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"

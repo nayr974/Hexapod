@@ -37,6 +37,7 @@ from brain.turn import binder as binder_mod
 
 from perception import track as track_mod
 from tests.conftest import OFFLINE_TIER_A
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 from tests.rules.test_speaker_binder import (
     EPOCH,
     bindings,

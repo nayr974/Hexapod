@@ -31,6 +31,7 @@ from brain.engine_reverify import (
 )
 
 from brain import row_keys as bk
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 UTC = datetime.UTC
 _SEED = datetime.datetime.now(UTC).replace(microsecond=0)

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import os
 import pathlib
 import re
 from collections.abc import Mapping
@@ -71,13 +72,51 @@ class BootstrapFile:
 #: the gaze and onset files go.
 OVERRIDE_DIRNAME = "prompts"
 STATE_DIR = "~/.local/state/hexapod"
+#: The production spelling, kept when a test repoints `STATE_DIR`: what the
+#: under-test refusal compares against.
+STATE_DIR_LIVE = STATE_DIR
+
+
+#: Where `override_root` points under a test run instead of the live state
+#: dir: a path that never exists, so `load_bootstrap` reads the tree copy and
+#: a console write there fails rather than editing the box's own prompts.
+UNDER_TEST_ROOT = pathlib.Path("/nonexistent-hexapod-under-test") / OVERRIDE_DIRNAME
+
+
+def _live_state_dirs() -> list[pathlib.Path]:
+    """The live state dir as `HOME` spells it now, and as the passwd entry
+    does, so a test that moves `HOME` cannot slip past the refusal."""
+    out = [pathlib.Path(STATE_DIR_LIVE).expanduser()]
+    try:
+        import pwd
+
+        home = pwd.getpwuid(os.getuid()).pw_dir
+        out.append(pathlib.Path(home) / STATE_DIR_LIVE.removeprefix("~/"))
+    except (ImportError, KeyError):  # pragma: no cover - no passwd entry
+        pass
+    return [p.resolve() for p in out]
 
 
 def override_root(state_dir: str | pathlib.Path | None = None) -> pathlib.Path:
-    """`<state>/prompts`, expanded. One spelling, because three will read it."""
+    """`<state>/prompts`, expanded. One spelling, because three will read it.
+
+    **UNDER A TEST RUN IT IS NEVER THE LIVE ONE** (land 664, 662d's way:
+    `camera_heal.under_test`, unliftable). gx10-1 carries Ryan's live SOUL
+    override there, and a test that assembled a prompt on its own fixture
+    soul read it instead. Under test a root inside the live state dir is
+    answered with `UNDER_TEST_ROOT`, which does not exist, so the tree copy is
+    used. **Off test nothing changes**: the same path as before is returned.
+    """
     base = pathlib.Path(state_dir).expanduser() if state_dir is not None \
         else pathlib.Path(STATE_DIR).expanduser()
-    return base / OVERRIDE_DIRNAME
+    root = base / OVERRIDE_DIRNAME
+    from ..body import camera_heal
+
+    if camera_heal.under_test():
+        resolved = root.resolve()
+        if any(resolved.is_relative_to(live) for live in _live_state_dirs()):
+            return UNDER_TEST_ROOT
+    return root
 
 
 def _digest(text: str) -> tuple[str, int]:

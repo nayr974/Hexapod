@@ -17,6 +17,8 @@ from brain.context import ContextAssembler
 from brain.context.align import resolve_block_size
 from brain.context.history import HISTORY_SPAN_TOKENS, SessionHistory, history_ceiling
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "brain" / "prompts"
 

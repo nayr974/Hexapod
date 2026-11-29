@@ -29,6 +29,7 @@ import pytest
 from brain.app import Brain, Config
 from brain.context import ContextAssembler
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 from tests.test_prefix_warm import REPO, WarmGateway
 
 

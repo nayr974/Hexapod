@@ -29,6 +29,8 @@ from brain.gateway_voice import second_pass as sp
 from brain.gateway_voice.config import VoiceConfig
 from brain.gateway_voice.session import VoiceSession
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LIVE = "reachy"
 SPOKEN = "turn the lights down a bit"

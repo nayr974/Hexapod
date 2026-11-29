@@ -53,6 +53,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from brain import SERVICE_RESTART_CLOSE_CODE
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 BRAIN_UNIT = REPO / "deploy" / "brain.service"

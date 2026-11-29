@@ -48,6 +48,8 @@ from brain.social import rows as social_rows
 from brain.social import submit as submit_mod
 from brain.store import Store
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 SESSION = "reachy"
 TTS = "http://127.0.0.1:1/"
 

@@ -40,6 +40,7 @@ from mind.candidates import Candidate
 from mind.common import epoch, write_state
 
 from mind import agenda, cooling, goals, subject
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"

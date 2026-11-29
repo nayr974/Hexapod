@@ -57,6 +57,8 @@ from roonapi import roonapi as roonapi_mod
 from roonapi.roonapi import RoonApi
 from roonapi.roonapisocket import RoonApiWebSocket
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 TOKEN = "tok-393"
 
 

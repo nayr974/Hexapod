@@ -25,6 +25,8 @@ from brain.gateway_voice.config import VoiceConfig
 from brain.gateway_voice.session import VoiceSession
 from brain.row_keys import MARKS_CLIP_PATH
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 LIVE = "reachy"
 
 

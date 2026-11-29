@@ -35,6 +35,8 @@ from brain.turn import DropEveryTurn, ManualClock, RunEngine
 from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 SCHEMA_PATH = (
     REPO

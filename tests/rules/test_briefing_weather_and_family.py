@@ -37,6 +37,8 @@ from brain.integrations.secrets import IntegrationEnv
 from brain.store import Store
 from brain.tools import ToolRegistry
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 pytestmark = pytest.mark.asyncio
 
 TZ = ZoneInfo("America/Vancouver")

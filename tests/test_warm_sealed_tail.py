@@ -76,6 +76,8 @@ from brain.row_keys import (
 )
 from brain.store import Store
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 REPO = pathlib.Path(__file__).resolve().parents[1]
 TIER_A = "http://tier-a.test"
 

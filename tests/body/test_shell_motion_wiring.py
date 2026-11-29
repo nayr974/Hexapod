@@ -38,18 +38,47 @@ class Sink:
         self.sends += 1
 
 
+def _no_daemon(url, *, timeout):
+    """The motor-error watch's connect, refused without a socket.
+
+    `Config.daemon_base` defaults to the Pi daemon's `http://127.0.0.1:8000`
+    (`body/shell/config.py`), and with motion on `BodyShell.start()` starts a
+    `MotorErrorWatch` that dials `ws://127.0.0.1:8000/logs/ws/daemon` on its own
+    thread with the REAL `wsclient.connect`. Under the suite's outbound guard
+    that dial raises `OutboundSocketBlocked` (a BaseException, so the watch's
+    `except Exception` does not count it) and the thread dies as a
+    PytestUnhandledThreadExceptionWarning in every test that starts the shell;
+    on a box where something serves :8000 it would reach it. Nothing in this
+    file is about the daemon's log stream (`tests/rules/test_655_*` owns
+    that), so the watch is handed a connect that refuses the way a down
+    daemon does.
+    """
+    raise ConnectionRefusedError(f"no daemon under test ({url})")
+
+
 def shell(*, motion=True, sink=None, factory=None, seam_error=None,
           **cfg_kwargs) -> BodyShell:
     cfg = configmod.Config(
         brain_url="", motion_enabled=motion, tick_s=0.01, **cfg_kwargs
     )
-    return BodyShell(
+    app = BodyShell(
         cfg,
         robot_sink=sink,
         head_pose_factory=factory,
         motion_seam_error=seam_error,
         install_logging=False,
     )
+    if app.motor_errors is not None:
+        app.motor_errors._connect = _no_daemon
+    return app
+
+
+def test_the_shell_under_test_never_dials_the_daemon() -> None:
+    """The motor-error watch built by `shell()` cannot reach :8000."""
+    app = shell(sink=Sink())
+    assert app.motor_errors is not None
+    assert app.motor_errors._connect is _no_daemon
+    assert app.motor_errors._connect is not wsclient.connect
 
 
 # ==========================================================================

@@ -34,6 +34,8 @@ from brain.context import ContextAssembler
 from brain.context.tokenizer import tier_a_counter
 from brain.gateway import UsageDelta
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 
 

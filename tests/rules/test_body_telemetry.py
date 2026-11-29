@@ -47,6 +47,7 @@ from brain.body.telemetry import (
 from brain.store import Store, StoreClient, StoreServer
 
 from body import frames as body_frames
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 from tests.rules.telemetry_harness import dispatch
 
 REPO = pathlib.Path(__file__).resolve().parents[2]

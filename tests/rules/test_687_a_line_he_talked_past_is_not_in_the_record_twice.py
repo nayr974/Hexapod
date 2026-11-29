@@ -47,6 +47,7 @@ from brain.turn import ManualClock, Turn
 
 from brain import row_keys as rk
 from mind import becoming, common, daynotes, interests, pages, people, subject
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 from tests.rules.test_promise_history_cut import assembler, stub_tokens
 from tests.rules.test_turn_route import HeldGateway, make_engine, turns_of
 

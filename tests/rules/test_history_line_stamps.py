@@ -16,6 +16,8 @@ from brain.context import DEFAULT_TZ, ContextAssembler, HistorySource
 from brain.context import history as H
 from brain.store import Store
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"
 

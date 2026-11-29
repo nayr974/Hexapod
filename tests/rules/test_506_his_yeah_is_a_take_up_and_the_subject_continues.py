@@ -40,6 +40,7 @@ from brain.store import Store
 from mind.common import epoch
 
 from mind import goals, reach_out, subject
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 from tests.rules.test_404_what_is_on_its_mind_reaches_the_prompt import PROMPTS
 from tests.rules.test_492_a_goal_step_is_carried_out import SOURCE, seeded_wall
 from tests.rules.test_499_what_it_found_reaches_him import (

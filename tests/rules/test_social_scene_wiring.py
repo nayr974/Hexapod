@@ -25,6 +25,8 @@ from brain.row_keys import ROOM_STATE_KEY
 from brain.social.scene import SceneFeed, SceneTask, register
 from brain.store import Store
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 PERCEPTION = "perception.room"
 
 

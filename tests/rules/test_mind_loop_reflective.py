@@ -20,6 +20,7 @@ from brain.store import Store
 from mind.common import iso, read_state
 
 from mind import belief, loom, predict, preoccupation, replay, residents, reverie
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 pytestmark = pytest.mark.asyncio
 

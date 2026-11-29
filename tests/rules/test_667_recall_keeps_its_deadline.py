@@ -39,6 +39,7 @@ from brain.turn import ManualClock, RunEngine
 from brain.turn import late_context as late_mod
 from brain.turn.turns import Turn
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 from tests.rules.test_tool_loop import Sink
 
 SESSION = "reachy"

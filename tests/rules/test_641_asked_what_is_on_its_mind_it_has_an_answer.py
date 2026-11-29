@@ -35,6 +35,7 @@ from brain.turn import ManualClock, RunEngine
 from brain.turn.turns import Turn
 
 from mind import agenda, curiosity
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"

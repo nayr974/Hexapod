@@ -45,6 +45,7 @@ from mind.common import epoch
 
 from body import frames as bframes
 from tests.body.test_shell_eyes import FakePort, settle, started
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 #: Read off the modules rather than imported by name, so on the pre-356 tree
 #: every test below COLLECTS and fails on its own assertion.

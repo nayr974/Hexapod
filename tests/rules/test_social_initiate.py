@@ -23,6 +23,8 @@ from brain.social import scene as scene_mod
 from brain.store import Store
 from mind.common import iso, write_state
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 BASE_WALL = 1_791_000_000.0
 
 

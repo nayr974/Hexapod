@@ -40,6 +40,8 @@ from brain.gateway import GatewayConfig, ModelGateway, TierConfig
 from brain.scheduler.hold import SpeechHold
 from brain.store import Store
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 SESSION = "reachy"
 
 #: (reply, gap) seconds, exchange by exchange, from the stretch named above.

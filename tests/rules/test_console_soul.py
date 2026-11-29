@@ -18,6 +18,8 @@ import pytest
 from brain.console import soul as soulmod
 from brain.context import bootstrap as bootstrapmod
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 
 @pytest.fixture
 def roots(tmp_path):

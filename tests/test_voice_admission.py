@@ -9,6 +9,7 @@ from brain.gateway import UsageDelta
 from brain.speech_onset import OnsetWriter, set_writer
 
 from tests.conftest import OFFLINE_TIER_A
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 
 @pytest.fixture

@@ -27,6 +27,7 @@ from mind.common import epoch, read_state, write_state
 from mind.vitals import Reading
 
 from mind import soma, vitals
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 TZ = ZoneInfo("America/Vancouver")
 

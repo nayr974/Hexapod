@@ -47,6 +47,7 @@ from brain.context.history import LAYOUT_PER_TURN, is_bare_promise, opens_with_p
 from brain.store import Store
 
 from brain import row_keys
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"

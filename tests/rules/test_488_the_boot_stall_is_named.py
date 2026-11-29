@@ -22,6 +22,7 @@ import time
 import pytest
 
 from tests.conftest import OFFLINE_TIER_A
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 
 def _holds_the_loop(seconds: float) -> None:

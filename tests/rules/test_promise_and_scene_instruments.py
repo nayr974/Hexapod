@@ -74,6 +74,7 @@ from brain.turn.rows import TURN_REQUEST_ROOM_BLOCK, TURN_REQUEST_WRITES, digest
 from brain.turn.turns import Run, Turn
 
 from brain import row_keys
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"

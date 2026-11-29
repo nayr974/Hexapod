@@ -41,6 +41,7 @@ from brain.social import last_bid, rows
 from brain.social import moment as moment_mod
 
 from mind import residents
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 from .test_355_the_bids_want_reaches_the_conversation import _his_turn, _Loop, _reply
 from .test_367_a_bid_knows_what_caused_it import WHO, _candidate, rig
