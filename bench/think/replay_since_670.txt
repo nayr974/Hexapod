@@ -1,0 +1,7 @@
+texts: 187 (174 voiced since 670, 11 more rung-4 remark rows, 2 from 398's retry path); chunk sizes 1, 7, whole
+byte-identical: 184 of 184 non-leak texts at all three sizes
+leaks held (output ''): 3 of 3
+  2026-11-29T06:53:35.475Z rcf0dbccc5f17 "Ryan's been here the whole time, this isn't an arrival — I'll just kee"
+  2026-11-29T20:58:34.123Z rc823f8aec7d0 "Ryan's been in and out of frame all afternoon, I've said it twice alre"
+  2026-11-29T21:15:06.364Z r049efd8a0dd0 "Ryan's just testing whether I'm listening, so I'll keep it short and p"
+differ: 0

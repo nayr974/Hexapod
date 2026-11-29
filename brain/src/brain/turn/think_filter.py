@@ -107,6 +107,13 @@ HEAD_CLAUSE_MIN_WORDS = 4
 #: decided at its first sentence: its planning shows in the second. Held to
 #: `HEAD_DECIDE_WORDS` words, `HEAD_DECIDE_CHARS` or the stream's end.
 _OBLIGATION_HEAD_RE = re.compile(r"^I (?:need to|should|have to|must)\b", re.IGNORECASE)
+#: A head whose subject is the listener ("Ryan's just testing whether I'm
+#: listening, so I'll keep it short and playful.", 2026-11-29 21:15Z, spoken
+#: in full) is not decided at its first clause mark either: its narration
+#: comes first and its plan only after the comma. Held as an obligation head
+#: is. The vocative ("Ryan, ...", "Ryan.", "Ryan \u2014 ...") is not one.
+_LISTENER_HEAD_RE = re.compile(
+    r"^(?:ryan|he|she|user|hes)(?:['\u2019]s)?(?=\s+[A-Za-z])", re.IGNORECASE)
 
 _LISTENER = r"(?:the user|the person|ryan|he|she)"
 _SPEECH_VERB = (
@@ -134,6 +141,23 @@ _REASONING_HEAD = [
     #: or the robot telling itself it has or should use a tool.
     re.compile(r"\b[a-z]+_[a-z]+(?:_[a-z]+)*\b"),
     re.compile(r"\b(?:I have an? [\w-]+ tool|tool available|I should use (?:it|the|that))\b",
+               re.IGNORECASE),
+    #: The listener narrated as the subject, then the robot planning its own
+    #: reply ("Ryan's just testing whether I'm listening, so I'll keep it
+    #: short"): neither half alone, both in one head.
+    re.compile(r"^" + _LISTENER + r"(?:['\u2019]s|\s+is|\s+was|\s+has)?\s+[a-z][^\n]*?"
+               r"(?:\bI(?:['\u2019]ll| will| should| want to| need to| can| could|"
+               r"['\u2019]m going to)\s+(?:just\s+)?(?:riff|respond|reply|answer|acknowledge|"
+               r"mirror|tease|nudge|play along|match (?:his|her|the) (?:energy|tone|vibe|mood)|"
+               r"stay (?:warm|light|brief|short|playful))\b|"
+               r"\bkeep (?:it|this|things|my (?:reply|answer))\s+"
+               r"(?:short|brief|light|playful|warm|simple|casual|quick|to one)\b|"
+               #: ... or talking about the turn itself (06:53:35Z and 20:58:34Z
+               #: 11-29, both spoken: "this isn't an arrival", "in and out of frame").
+               #: Not "greet him": a read-back of the inner directive is 398's guard's
+               #: to refuse and retry (`turn/directive_echo.py`), after this filter.
+               r"\b(?:arrival|in (?:and out of )?frame|"
+               r"the thread|the vibe|one sentence|asked anything|bantering)\b)",
                re.IGNORECASE),
 ]
 
@@ -168,7 +192,7 @@ def _head_state(head: str) -> str:
     if s[-1].isalpha():
         return "hold"  # never decide on half a word ("the us" is not "the user")
     words = len(s.split())
-    if _OBLIGATION_HEAD_RE.match(s):
+    if _OBLIGATION_HEAD_RE.match(s) or _LISTENER_HEAD_RE.match(s):
         return ("decide" if words >= HEAD_DECIDE_WORDS or len(s) >= HEAD_DECIDE_CHARS
                 else "hold")
     if (_SENTENCE_END_RE.search(s) or words >= HEAD_DECIDE_WORDS
