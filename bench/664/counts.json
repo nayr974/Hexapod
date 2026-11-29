@@ -1,0 +1,263 @@
+{
+ "n_items": 549,
+ "n_items_born_after_654": 96,
+ "by_kind": {
+  "idea": 204,
+  "question": 154,
+  "finding": 95,
+  "thing to bring up": 93,
+  "body beat": 3
+ },
+ "by_kind_after": {
+  "idea": 40,
+  "question": 31,
+  "finding": 16,
+  "thing to bring up": 8,
+  "body beat": 1
+ },
+ "by_faculty": {
+  "goals": 115,
+  "inner_life WONDER": 100,
+  "subconscious CONNECT": 84,
+  "notice (scene pass)": 66,
+  "loom": 48,
+  "inner_life IDEA": 31,
+  "page cards": 26,
+  "preoccupation": 23,
+  "reverie": 18,
+  "seen_activity": 9,
+  "note_curiosity tool (reachy-iv)": 9,
+  "subconscious WONDER": 6,
+  "rituals": 3,
+  "live (his question / tool)": 3,
+  "afterthought": 3,
+  "correspond (night note)": 1,
+  "relief": 1,
+  "expectation": 1,
+  "intentions": 1,
+  "deliberation reaction (mind.say)": 1
+ },
+ "by_faculty_after": {
+  "subconscious CONNECT": 25,
+  "goals": 18,
+  "page cards": 13,
+  "inner_life WONDER": 12,
+  "inner_life IDEA": 7,
+  "loom": 4,
+  "preoccupation": 4,
+  "afterthought": 3,
+  "notice (scene pass)": 2,
+  "note_curiosity tool (reachy-iv)": 2,
+  "live (his question / tool)": 2,
+  "reverie": 1,
+  "deliberation reaction (mind.say)": 1,
+  "subconscious WONDER": 1,
+  "rituals": 1
+ },
+ "by_end": {
+  "expired": 194,
+  "still held": 128,
+  "withdrawn": 65,
+  "raised": 58,
+  "resolved (record closed)": 47,
+  "left with no row": 29,
+  "merged": 28
+ },
+ "by_end_after": {
+  "still held": 46,
+  "expired": 29,
+  "raised": 9,
+  "resolved (record closed)": 8,
+  "merged": 3,
+  "left with no row": 1
+ },
+ "by_end_detail": {
+  "expired": 194,
+  "still held": 128,
+  "raised": 58,
+  "resolved (record closed)": 47,
+  "withdrawn (record archived: over the durable budget (8))": 30,
+  "left with no row": 29,
+  "merged (a newer finding of the same goal)": 28,
+  "withdrawn (record archived: expired)": 18,
+  "withdrawn (record archived: ephemeral untouched 3 h)": 6,
+  "withdrawn (record archived: over the reflective budget (10))": 4,
+  "withdrawn (record retracted)": 4,
+  "withdrawn (record archived: over the ephemeral budget (10))": 2,
+  "withdrawn (record archived: gap filled)": 1
+ },
+ "by_bin": {
+  "answerable": 203,
+  "vague": 138,
+  "near-duplicate": 91,
+  "system words": 87,
+  "about itself": 24,
+  "stale": 6
+ },
+ "minted_before": 470,
+ "minted_after": 79,
+ "bin_share": {
+  "answerable": {
+   "before": [
+    165,
+    35.1
+   ],
+   "after": [
+    38,
+    48.1
+   ]
+  },
+  "vague": {
+   "before": [
+    123,
+    26.2
+   ],
+   "after": [
+    15,
+    19.0
+   ]
+  },
+  "system words": {
+   "before": [
+    77,
+    16.4
+   ],
+   "after": [
+    10,
+    12.7
+   ]
+  },
+  "near-duplicate": {
+   "before": [
+    76,
+    16.2
+   ],
+   "after": [
+    15,
+    19.0
+   ]
+  },
+  "about itself": {
+   "before": [
+    24,
+    5.1
+   ],
+   "after": [
+    0,
+    0.0
+   ]
+  },
+  "stale": {
+   "before": [
+    5,
+    1.1
+   ],
+   "after": [
+    1,
+    1.3
+   ]
+  }
+ },
+ "bin_by_faculty": {
+  "goals": {
+   "answerable": 51,
+   "near-duplicate": 47,
+   "system words": 1,
+   "about itself": 5,
+   "vague": 10,
+   "stale": 1
+  },
+  "inner_life WONDER": {
+   "answerable": 71,
+   "system words": 6,
+   "near-duplicate": 18,
+   "vague": 1,
+   "stale": 3,
+   "about itself": 1
+  },
+  "subconscious CONNECT": {
+   "answerable": 57,
+   "vague": 23,
+   "system words": 1,
+   "near-duplicate": 3
+  },
+  "notice (scene pass)": {
+   "vague": 49,
+   "near-duplicate": 17
+  },
+  "loom": {
+   "system words": 33,
+   "vague": 10,
+   "about itself": 4,
+   "near-duplicate": 1
+  },
+  "inner_life IDEA": {
+   "system words": 28,
+   "answerable": 1,
+   "stale": 1,
+   "near-duplicate": 1
+  },
+  "page cards": {
+   "vague": 16,
+   "system words": 7,
+   "near-duplicate": 3
+  },
+  "preoccupation": {
+   "system words": 9,
+   "about itself": 5,
+   "vague": 9
+  },
+  "reverie": {
+   "vague": 9,
+   "system words": 2,
+   "about itself": 7
+  },
+  "seen_activity": {
+   "answerable": 9
+  },
+  "note_curiosity tool (reachy-iv)": {
+   "answerable": 8,
+   "about itself": 1
+  },
+  "subconscious WONDER": {
+   "vague": 6
+  },
+  "rituals": {
+   "answerable": 3
+  },
+  "live (his question / tool)": {
+   "vague": 1,
+   "answerable": 1,
+   "near-duplicate": 1
+  },
+  "afterthought": {
+   "answerable": 1,
+   "vague": 2
+  },
+  "correspond (night note)": {
+   "vague": 1
+  },
+  "relief": {
+   "about itself": 1
+  },
+  "expectation": {
+   "vague": 1
+  },
+  "intentions": {
+   "stale": 1
+  },
+  "deliberation reaction (mind.say)": {
+   "answerable": 1
+  }
+ },
+ "median_age_h_by_kind": {
+  "thing to bring up": 0.2,
+  "idea": 38.0,
+  "question": 48.2,
+  "finding": 178.4,
+  "body beat": 290.9
+ },
+ "creates_total": 12346,
+ "items_created_more_than_5x": 76,
+ "loom_stored_subject_is_key": 214
+}
