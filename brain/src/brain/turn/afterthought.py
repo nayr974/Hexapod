@@ -44,7 +44,16 @@ _mark_raised` records its raise.
 
 WHEN. Only after the reply's audio has ended (`wait_to_start`, 598's hold),
 with no onset of his since the reply, nobody resting, the conversation open
-and him in view (643: nothing to an empty room). His onset before its first
+and him in view (643: nothing to an empty room). BRIEF 660 (ADDED; planning's
+ruling): a CORRECTION is offered as soon as the check has answered, while
+the reply still plays -- the check itself starts at the reply's last
+synthesised chunk (675b) -- so its words are written and its first clause
+voiced before the reply's audio ends. It alone passes the three speaking
+gates (`moment.corrects_the_reply`, `submit.pre_checks(correction=)`, the
+gateway's `HOLD_EXEMPT_CORRECTION`, stamped by the engine on its follow-up's
+requests through `corrects`), and 663's presynth starts its clause 0 for it
+while the reply holds the floor (`is_correction_run`). An undone act still
+waits for the audio's end. His onset before its first
 word withdraws it (`on_onset`: the item leaves the agenda) and its result goes
 back to `kept`, so it rides his turn's tail when he is on the subject.
 
@@ -59,6 +68,21 @@ of its own. What was folded, put in a tail or already told is never offered:
 only `pending` and `kept` results are read, and an offered one is `offered`.
 No counter, timer or cap beyond the origin's shelf life (decisions 83, 187).
 
+BRIEF 660 (his words: "Let's put corrections live, but then let's see if we
+can improve on the bad ones"; run 3's twenty pairs, `docs/results/
+646-afterthought.md`). THE CHECK: an addition or a question names the words
+of his turn or the reply it bears on (`bears_on`, held to those words by
+`bears_on_exchange`), else it is none; a correction names the reply's own
+statement that is wrong, never banter; nothing at all is offered, or asked,
+in the exchange after his denial or rebuff (654's `cooling.declined`:
+`DECLINED`). THE WORDS: the frame, the phrase and the directive say it speaks
+TO him, never of checking, looking up or its memory, and says a thing once.
+THE DROP: a follow-up whose opening repeats the reply is cut to what it adds
+(`edit_follow_up`, at the remark hold's terminal), a sentence said twice is
+said once, and one that speaks of him in the third person is not spoken
+(`DROP_THIRD_PERSON`). Additions and questions stay unspoken (decision 260,
+until his reading of `docs/results/660-follow-ups.md`).
+
 Decision 220: it lands live; there is no switch. Synchronous entries never
 raise into the turn.
 """
@@ -68,6 +92,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import contextvars
+import dataclasses
 import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -91,7 +116,9 @@ PRIORITY = 0
 #: 645's measured Tier B short `complete_json`: median 0.77 s, p90 1.17 s.
 DEADLINE_S = 4.0
 #: `{"kind": "correction", "gist": "<two sentences>", "agenda_item": false}`.
-MAX_TOKENS = 160
+#: BRIEF 660: 240 with `bears_on`, a quote beside the gist: at 160 one check
+#: of 100 on its bench came back cut inside the JSON (turn 7999, `BadJson`).
+MAX_TOKENS = 240
 TEMPERATURE = 0.0
 TEXT_CHARS = 600
 GIST_CHARS = 240
@@ -148,16 +175,22 @@ CLOSED = "conversation_closed"
 WITHDRAWN = "withdrawn"
 EXPIRED = "expired"
 ABORTED = "aborted"
+#: BRIEF 660: his turn was a denial or a rebuff (`cooling.declined`, 654's
+#: outcome): nothing is offered in that exchange and no check is spent on it.
+DECLINED = "declined"
 
 SYSTEM = (
     "You are the quick second thought of a small robot on a desk, just after it "
     "replied to the person it is talking with. Decide whether there is ONE thing "
     "worth adding to what it just said, and of what kind:\n"
-    "- correction: the reply said something that a result below contradicts;\n"
-    "- addition: a result or a memory below answers what the person asked more "
-    "fully than the reply did;\n"
+    "- correction: a statement the reply made that a result below, or the record "
+    "(what the person said, what is known), shows is wrong. Never a joke, banter, a "
+    "quip, a pun or a matter of taste, and never the person's own words;\n"
+    "- addition: a result or a memory below answers what the person just asked or "
+    "said more fully than the reply did. Something only loosely related, or a "
+    "memory about another subject, is none;\n"
     "- question: something the robot now wants to ask the person about what they "
-    "said;\n"
+    "just said;\n"
     "- undone_act: the reply says, as already done, an act that one of the robot's "
     "tools below does (forgetting, remembering, marking, setting or cancelling "
     "something), and the tool calls below show no call of that tool; tool: that "
@@ -170,18 +203,23 @@ SYSTEM = (
     "would mean it (what is true, what to add, what to ask); empty for none. Say "
     "what a result found as fact; never say that anything was looked up.\n"
     "agenda_item: true only for a question that IS the agenda item shown below.\n"
-    "tool: for undone_act the tool's name, else empty.")
+    "tool: for undone_act the tool's name, else empty.\n"
+    "bears_on: for a correction, the reply's wrong statement, quoted exactly from "
+    "the reply; for an addition or a question, the words of the person's turn or "
+    "of the reply it bears on, quoted exactly; empty for none and undone_act. "
+    "Something that bears on no words just said is none.")
 
 
 def schema() -> dict[str, Any]:
     return {
         "type": "object",
         "additionalProperties": False,
-        "required": ["kind", "gist", "agenda_item", "tool"],
+        "required": ["kind", "gist", "agenda_item", "tool", "bears_on"],
         "properties": {"kind": {"type": "string", "enum": list(KINDS)},
                        "gist": {"type": "string"},
                        "agenda_item": {"type": "boolean"},
-                       "tool": {"type": "string"}},
+                       "tool": {"type": "string"},
+                       "bears_on": {"type": "string"}},
     }
 
 
@@ -191,10 +229,36 @@ class Verdict:
     gist: str = ""
     agenda_item: bool = False
     tool: str = ""
+    #: BRIEF 660: the words of his turn or the reply this bears on (for a
+    #: correction, the reply's statement that is wrong).
+    bears_on: str = ""
+
+
+#: BRIEF 660: a quote bears on the exchange when at least this share of its
+#: content words (`cooling.tokens`) are words of his turn or of the reply (for
+#: a correction, of the reply alone). A quote is copied, so a real one scores
+#: 1.0; run 3's #2 ("the mouse charger, the green glow" on an octopus reply)
+#: scores 0.
+BEARS_SHARE = 0.6
+BEARS_CHARS = 200
+
+
+def bears_on_exchange(quote: str, heard: str, said: str, *, reply_only: bool = False) -> bool:
+    """Is `quote` words of his turn or of the reply (the reply alone with
+    `reply_only`)? PURE."""
+    from mind.cooling import tokens
+
+    own = tokens(str(quote or ""))
+    if not own:
+        return False
+    pool = tokens(str(said or ""))
+    if not reply_only:
+        pool |= tokens(str(heard or ""))
+    return len(own & pool) / len(own) >= BEARS_SHARE
 
 
 def validate(reply: Any, calls: Sequence[str] | None = None,
-             acts: Sequence[str] = ()) -> Verdict:
+             acts: Sequence[str] = (), heard: str = "", said: str = "") -> Verdict:
     """The answer; `none` for anything that is not a usable one (the default
     on any doubt).
 
@@ -214,7 +278,14 @@ def validate(reply: Any, calls: Sequence[str] | None = None,
         if calls is None or tool not in tuple(acts) or tool in tuple(calls):
             return Verdict(NONE)
         return Verdict(UNDONE_ACT, gist[:GIST_CHARS], False, tool)
-    return Verdict(str(kind), gist[:GIST_CHARS], reply.get("agenda_item") is True)
+    #: BRIEF 660 (2): it bears on what was just said, or it is none: a
+    #: correction on the reply's own statement, an addition or a question on
+    #: words of his turn or the reply.
+    bears = " ".join(str(reply.get("bears_on") or "").split()).strip()
+    if not bears_on_exchange(bears, heard, said, reply_only=kind == CORRECTION):
+        return Verdict(NONE)
+    return Verdict(str(kind), gist[:GIST_CHARS], reply.get("agenda_item") is True,
+                   bears_on=bears[:BEARS_CHARS])
 
 
 def _clip(text: str, n: int = TEXT_CHARS) -> str:
@@ -253,16 +324,21 @@ LEADS: dict[str, str] = {
                  "and what is right, beginning as a correction does "
                  "(\"actually, ...\")"),
     ADDITION: "it adds to what you just said (\"oh, and ...\")",
-    QUESTION: "a question to him about what he just said",
+    QUESTION: "a question you ask him about what he just said",
     UNDONE_ACT: ("you said it was done and it was not: no call was made. Either "
                  "make that call now, with the arguments you choose, and say it is "
                  "done once it returned, or say plainly that you have not done it"),
 }
 PHRASE = ("{exchange}A follow-up to what you just said to him, said as its "
           "continuation, in one or two sentences, never a new opening, never a "
-          "greeting and never a list -- {lead}: {gist} What you worked out yourself "
-          "is your own thought, never his words; and never mention looking anything "
-          "up or searching (saying you were wrong is fine).")
+          "greeting and never a list -- {lead}: {gist}{bears} Say it to him: call him "
+          "\u201cyou\u201d, never \u201che\u201d, \u201chim\u201d or his name as "
+          "if he were not there. Say each thing once, and do not say again what you "
+          "already said. What you worked out yourself is your own thought, never his "
+          "words; and never mention looking anything up or searching, and never "
+          "speak of checking, of looking into anything or of your memory, notes or "
+          "records: say what is so (saying you were wrong is fine).")
+BEARS = " It bears on these words: \u201c{bears}\u201d."
 EXCHANGE = "He just said: \u201c{heard}\u201d You replied, aloud: \u201c{said}\u201d "
 
 #: THE EXCHANGE AN OFFER CONTINUES, by the reply's run: his turn and the reply
@@ -276,6 +352,31 @@ _SPOKEN: dict[str, tuple[str, str]] = {}
 #: claimed. Read by `l4.directive_for` (the follow-up's directive) and taken
 #: at the offer's settle, as `_SPOKEN` is.
 _UNDONE: dict[str, str] = {}
+#: BRIEF 660: what an offer bears on, by its reply's run (`bears_on_of`).
+_BEARS: dict[str, str] = {}
+#: BRIEF 660 (ADDED): each standing offer's kind, by its agenda item id
+#: (`is_correction_offer`), and the remark runs that speak a correction
+#: (`is_correction_run`, read by the voice's presynth).
+_KINDS: dict[str, str] = {}
+_CORRECTION_RUNS: dict[str, None] = {}
+CORRECTION_RUNS_KEPT = 64
+
+
+def is_correction_offer(agenda_id: str) -> bool:
+    """BRIEF 660: is this agenda item an afterthought CORRECTION standing?"""
+    return _KINDS.get(str(agenda_id or "")) == CORRECTION
+
+
+def note_correction_run(run_id: str) -> None:
+    """BRIEF 660: this remark run speaks a correction (the engine, once per run)."""
+    _CORRECTION_RUNS[str(run_id)] = None
+    while len(_CORRECTION_RUNS) > CORRECTION_RUNS_KEPT:
+        _CORRECTION_RUNS.pop(next(iter(_CORRECTION_RUNS)))
+
+
+def is_correction_run(run_id: str | None) -> bool:
+    """BRIEF 660: does this run speak an afterthought correction?"""
+    return str(run_id or "") in _CORRECTION_RUNS
 
 
 def undone_act_of(agenda_id: str) -> str:
@@ -288,14 +389,22 @@ def exchange_of(run_id: str) -> tuple[str, str] | None:
     return _SPOKEN.get(str(run_id or ""))
 
 
-def phrase(kind: str, gist: str, heard: str = "", said: str = "") -> str:
+def bears_on_of(run_id: str) -> str:
+    """BRIEF 660: the words an offer of this reply's run bears on, or ""."""
+    return _BEARS.get(str(run_id or ""), "")
+
+
+def phrase(kind: str, gist: str, heard: str = "", said: str = "", bears: str = "") -> str:
     """What the words job is handed for an afterthought (`moment._want_subject`):
-    the exchange it continues, then the follow-up's kind and gist."""
+    the exchange it continues, then the follow-up's kind, gist and the words it
+    bears on."""
     lead = LEADS.get(str(kind or ""), LEADS[ADDITION])
     exchange = (EXCHANGE.format(heard=_clip(heard), said=_clip(said))
                 if str(heard or "").strip() and str(said or "").strip() else "")
+    quote = " ".join(str(bears or "").split())
     return PHRASE.format(exchange=exchange, lead=lead,
-                         gist=" ".join(str(gist or "").split()))
+                         gist=" ".join(str(gist or "").split()),
+                         bears=BEARS.format(bears=quote) if quote else "")
 
 
 # ------------------------------------------------------------------ the drop
@@ -311,7 +420,13 @@ DROP_TAG_ALONE = "tag_alone"
 DROP_GREETING = "greeting"
 DROP_FAREWELL = "farewell"
 DROP_REPEAT = "repeat"
-DROP_REASONS = (DROP_EMPTY, DROP_TAG_ALONE, DROP_GREETING, DROP_FAREWELL, DROP_REPEAT)
+#: BRIEF 660 (run 3's #17, "a thing he won't touch"): thinking aloud ABOUT him
+#: rather than speaking to him -- "he", "him" or "his" with nobody else of
+#: that pronoun in the exchange, "the person" or "the user", or his name used
+#: other than to address him.
+DROP_THIRD_PERSON = "third_person"
+DROP_REASONS = (DROP_EMPTY, DROP_TAG_ALONE, DROP_GREETING, DROP_FAREWELL,
+                DROP_THIRD_PERSON, DROP_REPEAT)
 #: THE OVERLAP RULE: a follow-up is a repeat when at least this share of its
 #: content words (`cooling.tokens`: three letters or more, the stop list out,
 #: emotion tags stripped first) are words of the reply it follows. Run 3's
@@ -328,7 +443,35 @@ FAREWELLS = ("bye", "goodbye", "good night", "goodnight", "night", "see you", "l
 DROP_EVENT = "afterthought.dropped"
 
 
-def drop_reason(text: str, reply: str) -> str:
+_HE = r"\b(?:he|him|his|himself|he's|he'd|he'll)\b"
+_THE_PERSON = r"\bthe (?:person|user)\b"
+
+
+def _plain(text: str) -> str:
+    return str(text or "").replace("\u2019", "'").replace("\u2018", "'").lower()
+
+
+def third_person(speech: str, *, context: str = "", who: str = "") -> bool:
+    """BRIEF 660: does this line speak of him in the third person? PURE.
+    `context` is the exchange (his turn and the reply): a "he" the exchange
+    already used is somebody else."""
+    import re
+
+    low = _plain(speech)
+    if re.search(_THE_PERSON, low):
+        return True
+    if re.search(_HE, low) and not re.search(_HE, _plain(context)):
+        return True
+    name = str(who or "").strip()
+    if name and name.lower() not in ("unknown", "someone", "person"):
+        #: His name, not as an address ("Ryan, ..." / "..., Ryan."): followed
+        #: by a word, as in "Ryan has been joking".
+        if re.search(rf"\b{re.escape(name.lower())}\b(?!\s*(?:[,.!?;:\u2014-]|$))", low):
+            return True
+    return False
+
+
+def drop_reason(text: str, reply: str, *, who: str = "", heard: str = "") -> str:
     """Why this follow-up is not spoken, or "" when it may be. PURE."""
     import re
 
@@ -349,11 +492,89 @@ def drop_reason(text: str, reply: str) -> str:
             return DROP_GREETING
         if any(line == f or line.startswith(f + " ") for f in FAREWELLS):
             return DROP_FAREWELL
+    reply_speech = parse_reply(str(reply or ""), head=True)[0]
+    if third_person(speech, context=f"{heard or ''} {reply_speech}", who=who):
+        return DROP_THIRD_PERSON
     own = tokens(speech)
-    said = tokens(parse_reply(str(reply or ""), head=True)[0])
+    said = tokens(reply_speech)
     if own and len(own & said) / len(own) >= REPEAT_SHARE:
         return DROP_REPEAT
     return ""
+
+
+#: BRIEF 660 (4): what the cut did, on the `afterthought.trimmed` row.
+CUT_SAID_TWICE = "said_twice"
+CUT_REPEAT_OPENING = "repeat_opening"
+TRIM_EVENT = "afterthought.trimmed"
+
+
+def _norm(text: str) -> str:
+    import re
+
+    return " ".join(re.findall(r"[a-z0-9']+", _plain(text)))
+
+
+def edit_follow_up(text: str, reply: str) -> tuple[str, tuple[str, ...]]:
+    """BRIEF 660 (4), run 3's #19 and #14: the follow-up with a sentence said
+    twice said once, and an opening that repeats the reply cut to what it
+    adds. Returns the text to speak ("" when nothing is left after the
+    repeat) and what was cut. PURE; a text with nothing to cut is returned
+    as it came.
+
+    An opening sentence repeats the reply when its words are a run of the
+    reply's words, or every content word of it (two or more) is the reply's:
+    a correction that changes a figure ("five, not six") keeps its new word
+    and is never cut."""
+    import re
+
+    from mind.cooling import tokens
+
+    from ..context.emotion_tags import parse_reply
+
+    raw = " ".join(str(text or "").split())
+    if not raw:
+        return "", ()
+    parts = [p for p in re.split(r"(?<=[.!?\u2026])\s+", raw) if p.strip()]
+    said = parse_reply(str(reply or ""), head=True)[0]
+    said_line = f" {_norm(said)} "
+    said_words = tokens(said)
+    cuts: list[str] = []
+    seen: set[str] = set()
+    once: list[str] = []
+    for part in parts:
+        line = _norm(parse_reply(part, head=True)[0])
+        if line and line in seen:
+            if CUT_SAID_TWICE not in cuts:
+                cuts.append(CUT_SAID_TWICE)
+            continue
+        if line:
+            seen.add(line)
+        once.append(part)
+
+    def repeats(part: str) -> bool | None:
+        """True a repeat, False not, None a tag alone (neither)."""
+        speech = parse_reply(part, head=True)[0]
+        line = _norm(speech)
+        if not line:
+            return None
+        if f" {line} " in said_line:
+            return True
+        own = tokens(speech)
+        return len(own) >= 2 and own <= said_words
+
+    start = 0
+    for i, part in enumerate(once):
+        verdict = repeats(part)
+        if verdict is False:
+            break
+        if verdict:
+            start = i + 1
+    if start:
+        cuts.append(CUT_REPEAT_OPENING)
+        once = once[start:]
+    if not cuts:
+        return str(text or ""), ()
+    return " ".join(once).strip(), tuple(cuts)
 
 
 #: A remark run's drop, by its run id: the words job reads it at the terminal
@@ -427,6 +648,8 @@ class _Offer:
     at: float
     lookups: list[Any] = field(default_factory=list)
     kind: str = ""
+    #: BRIEF 660: whom it is said to, for the third-person drop.
+    who: str = ""
 
 
 class Afterthought:
@@ -467,7 +690,7 @@ class Afterthought:
             "exchanges": 0, "checked": 0, "asked_again": 0, OFFERED: 0, RAISED_HELD: 0,
             NOT_LIVE: 0,
             NOTHING: 0, FAILED: 0, NOBODY: 0, RESTING: 0, CLOSED: 0, WITHDRAWN: 0,
-            EXPIRED: 0, ABORTED: 0, "told": 0}
+            EXPIRED: 0, ABORTED: 0, DECLINED: 0, "told": 0, "trimmed": 0}
         for kind in (CORRECTION, ADDITION, QUESTION, UNDONE_ACT):
             self.counters[kind] = 0
 
@@ -607,6 +830,13 @@ class Afterthought:
             refused = await asyncio.to_thread(self._may_offer, self.now())
             if refused:
                 return self._done(row, refused)
+            from mind.cooling import declined
+
+            if declined(ex.heard):
+                #: BRIEF 660 (2), run 3's #19: after his "I don't know what
+                #: you're talking about" (654's denial or rebuff) nothing is
+                #: offered in this exchange, and no check is spent on it.
+                return self._done(row, DECLINED)
             landed, flying = self._results(ex.run_id)
             agenda_row = await asyncio.to_thread(self._agenda_next)
             t0 = time.monotonic()
@@ -642,18 +872,24 @@ class Afterthought:
             row["gist"] = verdict.gist
             if verdict.tool:
                 row["tool"] = verdict.tool
+            if verdict.bears_on:
+                row["bears_on"] = verdict.bears_on
             if verdict.kind not in LIVE_KINDS:
                 #: Decision 260: recorded and never offered; its result stays
                 #: kept. `text` and `would_drop` are the CHECK's gist, not a
                 #: worded line: no Tier A words call is spent on a kind that is
                 #: never spoken, so `would_drop` is the drop's verdict on the gist.
                 row["text"] = verdict.gist
-                row["would_drop"] = drop_reason(verdict.gist, ex.said)
+                row["would_drop"] = drop_reason(verdict.gist, ex.said, who=ex.who,
+                                                heard=ex.heard)
                 return self._done(row, NOT_LIVE)
-            #: It is offered only after the reply's audio has ended.
-            from ..scheduler.hold import wait_to_start
+            #: It is offered only after the reply's audio has ended -- BRIEF
+            #: 660 (planning's ruling): except a correction, offered now, while
+            #: the reply plays, so its words are ready before the reply ends.
+            if verdict.kind != CORRECTION:
+                from ..scheduler.hold import wait_to_start
 
-            await wait_to_start(self._hold())
+                await wait_to_start(self._hold())
             if gen != self._gen:
                 return self._done(row, WITHDRAWN)
             if self.now() - ex.at >= self.shelf_s:
@@ -708,9 +944,9 @@ class Afterthought:
             raise
         except Exception as exc:  # noqa: BLE001 - a failed check is none
             return Verdict(NONE), f"{type(exc).__name__}: {exc}"[:200]
-        verdict = validate(reply, ex.calls, ex.acts)
+        verdict = validate(reply, ex.calls, ex.acts, heard=ex.heard, said=ex.said)
         if verdict.agenda_item and (verdict.kind != QUESTION or agenda_row is None):
-            verdict = Verdict(verdict.kind, verdict.gist, False)
+            verdict = dataclasses.replace(verdict, agenda_item=False)
         return verdict, None
 
     # -- the agenda ---------------------------------------------------------
@@ -738,7 +974,7 @@ class Afterthought:
             #: 641's one queue: the question it already holds is that item.
             self._open_now(now)
             return _Offer(ident=f"{HELD_PREFIX}{agenda_row.get('id')}", run_id=ex.run_id,
-                          at=now)
+                          at=now, who=ex.who)
         item = agenda.Item(
             subject=verdict.gist, origin=ORIGIN, value_asked=VALUE_BY_KIND[verdict.kind],
             best_moment=agenda.MOMENT_ANY, why=verdict.kind, topic_key=topic_key(),
@@ -749,6 +985,9 @@ class Afterthought:
         if ref is None:
             return None
         _SPOKEN[ex.run_id] = (ex.heard, ex.said)
+        if verdict.bears_on:
+            _BEARS[ex.run_id] = verdict.bears_on
+        _KINDS[item.ident()] = verdict.kind
         if verdict.kind == UNDONE_ACT:
             _UNDONE[item.ident()] = verdict.tool
         taken = []
@@ -758,7 +997,7 @@ class Afterthought:
                     taken.append(lookup)
         self._open_now(now)
         return _Offer(ident=item.ident(), run_id=ex.run_id, at=now, lookups=taken,
-                      kind=verdict.kind)
+                      kind=verdict.kind, who=ex.who)
 
     def _open_now(self, now: float) -> None:
         """A `noticed` opening, so the gate is asked now (592's way)."""
@@ -797,14 +1036,18 @@ class Afterthought:
                         lookup.state = _late.TOLD
                 self.counters["told"] += 1
                 _SPOKEN.pop(offer.run_id, None)
+                _BEARS.pop(offer.run_id, None)
                 _UNDONE.pop(offer.ident, None)
+                _KINDS.pop(offer.ident, None)
                 continue
             present = any(str(r.get("id")) == offer.ident for r in state.get("items") or ())
             if not onset and present and now - offer.at < self.shelf_s:
                 keep.append(offer)
                 continue
             _SPOKEN.pop(offer.run_id, None)
+            _BEARS.pop(offer.run_id, None)
             _UNDONE.pop(offer.ident, None)
+            _KINDS.pop(offer.ident, None)
             if present:
                 changed = agenda.drop(state, offer.ident) or changed
             for lookup in offer.lookups:
@@ -838,6 +1081,17 @@ class Afterthought:
 
     # -- the drop -----------------------------------------------------------
 
+    def corrects(self, turn: Any) -> bool:
+        """BRIEF 660: is this remark turn a CORRECTION's follow-up (the newest
+        offer a correction, its directive the afterthought's)? Its requests
+        pass the gateway's speech hold (`HOLD_EXEMPT_CORRECTION`)."""
+        try:
+            offer = self.offers[-1] if self.offers else None
+            return (offer is not None and offer.kind == CORRECTION
+                    and self.is_follow_up(turn) and not self.is_undone_follow_up(turn))
+        except Exception:  # noqa: BLE001 - not known is not a correction
+            return False
+
     def is_follow_up(self, turn: Any) -> bool:
         """Is this remark turn an afterthought's follow-up (its directive)?"""
         from ..social.submit import AFTERTHOUGHT_DIRECTIVE
@@ -860,33 +1114,67 @@ class Afterthought:
         offer's item, so it is never retried. Never raises."""
         try:
             offer = self.offers[-1] if self.offers else None
-            said = (exchange_of(offer.run_id) or ("", ""))[1] if offer else ""
-            reason = drop_reason(text, said)
+            heard, said = (exchange_of(offer.run_id) or ("", "")) if offer else ("", "")
+            reason = drop_reason(text, said, who=offer.who if offer else "", heard=heard)
             if reason == DROP_REPEAT and offer is not None and offer.kind == UNDONE_ACT:
                 #: BRIEF 670: "now it really is gone" after the call shares the
                 #: claim's words and is the point; nothing of it is suppressed.
                 reason = ""
             if not reason:
                 return ""
-            _DROPPED[str(run_id)] = reason
-            self.counters[f"dropped_{reason}"] = self.counters.get(f"dropped_{reason}", 0) + 1
-            row = {"event": DROP_EVENT, "run_id": str(run_id), "reason": reason,
-                   "for_run": offer.run_id if offer else "", "chars": len(str(text or ""))}
-            self.store.append("ledger", {"source": LEDGER_SOURCE, "json": row}, writer=WRITER)
-            if offer is not None:
-                self.offers.remove(offer)
-                self._side_task(asyncio.to_thread(self._retire, offer))
+            self._drop(run_id, offer, reason, text)
             return reason
         except Exception:  # noqa: BLE001 - a guard that cannot judge lets it pass
             log.warning("afterthought: the follow-up was not judged", exc_info=True)
             return ""
+
+    def _drop(self, run_id: str, offer: _Offer | None, reason: str, text: str) -> None:
+        """A follow-up not spoken: its row, and its item retired."""
+        _DROPPED[str(run_id)] = reason
+        self.counters[f"dropped_{reason}"] = self.counters.get(f"dropped_{reason}", 0) + 1
+        row = {"event": DROP_EVENT, "run_id": str(run_id), "reason": reason,
+               "for_run": offer.run_id if offer else "", "chars": len(str(text or ""))}
+        self.store.append("ledger", {"source": LEDGER_SOURCE, "json": row}, writer=WRITER)
+        if offer is not None:
+            self.offers.remove(offer)
+            self._side_task(asyncio.to_thread(self._retire, offer))
+
+    def edit(self, run_id: str, text: str) -> str:
+        """BRIEF 660 (4): the remark hold's cut at its terminal
+        (`gates.RemarkHold.edit`), BEFORE the guard: a sentence said twice
+        said once, an opening that repeats the reply cut to what it adds
+        (`edit_follow_up`). A cut is counted on an `afterthought.trimmed` row;
+        nothing left is a drop (`repeat`). An undone act's continuation is not
+        cut (670: its words are the claim's on purpose). Never raises: a cut
+        that cannot be made leaves the text as it came."""
+        try:
+            offer = self.offers[-1] if self.offers else None
+            if offer is None or offer.kind == UNDONE_ACT:
+                return text
+            said = (exchange_of(offer.run_id) or ("", ""))[1]
+            out, cuts = edit_follow_up(text, said)
+            if not cuts:
+                return text
+            self.counters["trimmed"] += 1
+            self.store.append("ledger", {"source": LEDGER_SOURCE, "json": {
+                "event": TRIM_EVENT, "run_id": str(run_id), "for_run": offer.run_id,
+                "cuts": list(cuts), "chars": len(str(text or "")), "kept_chars": len(out)}},
+                writer=WRITER)
+            if not out.strip():
+                self._drop(run_id, offer, DROP_REPEAT, text)
+            return out
+        except Exception:  # noqa: BLE001 - an uncut follow-up is the hold as it was
+            log.warning("afterthought: the follow-up was not cut", exc_info=True)
+            return text
 
     def _retire(self, offer: _Offer) -> None:
         """A dropped follow-up's item leaves the agenda: never retried."""
         from mind import agenda
 
         _SPOKEN.pop(offer.run_id, None)
+        _BEARS.pop(offer.run_id, None)
         _UNDONE.pop(offer.ident, None)
+        _KINDS.pop(offer.ident, None)
         state = agenda.load(self.store, now=self.now())
         if agenda.drop(state, offer.ident):
             agenda.save(self.store, state)
@@ -909,7 +1197,9 @@ def _agenda_text(row: Mapping[str, Any] | None) -> str:
 __all__ = [
     "ADDITION", "CONSUMER", "CORRECTION", "KINDS", "LEDGER_EVENT", "NONE", "ORIGIN",
     "QUESTION", "SYSTEM", "UNDONE_ACT", "UNDONE_EVENT", "VALUE_BY_KIND", "drop_reason",
-    "dropped", "exchange_of", "undone_act_of",
+    "bears_on_exchange", "bears_on_of", "dropped", "edit_follow_up", "exchange_of",
+    "is_correction_offer", "is_correction_run", "note_correction_run",
+    "third_person", "undone_act_of",
     "Afterthought", "Verdict",
     "phrase", "room_in_view", "schema", "topic_key", "user_message", "validate",
 ]

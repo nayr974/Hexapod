@@ -2081,7 +2081,7 @@ class RemarkHold(SilenceHold):
     with no predicate speaks NOTHING, because no predicate is not a pass.
     """
 
-    __slots__ = ("guard", "speak", "withheld")
+    __slots__ = ("edit", "guard", "speak", "withheld")
 
     #: Read by `engine._flush_hold`: this hold is not flushed by a mid-run
     #: event. The ToolCallDelta branch flushes the ordinary head-hold on
@@ -2103,6 +2103,10 @@ class RemarkHold(SilenceHold):
         #: set by the engine on that run's hold only: the reply's text in, a
         #: reason out ("" speaks). None on every other remark.
         self.guard: Any = None
+        #: BRIEF 660: the follow-up's cut (`Afterthought.edit`), before the
+        #: guard: the reply's text in, the text to speak out. None on every
+        #: other remark.
+        self.edit: Any = None
 
     def feed(self, text: str) -> str:
         """Hold. Always, to the terminal, with no cap and no fail-open."""
@@ -2124,10 +2128,21 @@ class RemarkHold(SilenceHold):
         if contains_sentinel(held):
             self._declined = True
             return "", True
+        held = self._edited(held)
         if held and self._speakable(held) and not self._dropped(held):
             return held, False
         self.withheld = held
         return "", False
+
+    def _edited(self, text: str) -> str:
+        """BRIEF 660: the follow-up's cut, when this hold carries one."""
+        if self.edit is None or not text:
+            return text
+        try:
+            out = self.edit(text)
+        except Exception:  # noqa: BLE001 - an unreadable cut cuts nothing
+            return text
+        return out if isinstance(out, str) else text
 
     def _dropped(self, text: str) -> bool:
         """BRIEF 646: the follow-up's drop, when this hold carries one."""

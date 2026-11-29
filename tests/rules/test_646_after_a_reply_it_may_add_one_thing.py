@@ -94,8 +94,9 @@ def contradiction(req):
     text = prompt(req)
     said = text.split("The robot replied:", 1)[1].split("\n", 1)[0]
     if "closes at five" in text.split("Found for this exchange", 1)[1] and "six" in said:
+        #: BRIEF 660: a correction names the reply's statement it corrects.
         return {"kind": "correction", "gist": "The shop on Elm closes at five, not six.",
-                "agenda_item": False}
+                "agenda_item": False, "bears_on": said.strip().strip('"')}
     return {"kind": "none", "gist": "", "agenda_item": False}
 
 
@@ -239,13 +240,17 @@ async def test_an_uncontradicted_reply_yields_none_and_nothing_is_offered(store)
 # ======================================================================
 
 
-async def test_it_is_offered_only_after_the_replys_audio_has_ended(store):
+async def test_a_correction_is_offered_while_the_reply_plays(store):
+    """BRIEF 660 (planning's ruling) replaced 646's wait for the reply's last
+    audio for a CORRECTION: it is offered as soon as the check answers, so its
+    words are ready before the reply ends (`test_660_a_correction_is_ready_
+    before_the_reply_ends.py` holds the three speaking gates)."""
     hold = Hold(speaking=True)
     engine, gateway, after = shop_rig(store, reply="It closes at six today.", hold=hold)
     await his_turn(engine, ASKED)
     await waiting_or_done(hold, after)
     assert len(gateway.checks) == 1, "the check ran behind the voice"
-    assert items(store) == [] and openings(store) == [], "nothing while it speaks"
+    assert len(items(store)) == 1 and len(openings(store)) == 1, "offered while it speaks"
     hold.end()
     await after.drain()
     assert len(items(store)) == 1 and len(openings(store)) == 1
@@ -259,7 +264,9 @@ async def test_his_onset_before_its_first_word_withdraws_it_and_the_result_is_ke
     assert after.on_onset()
     hold.end()
     await after.drain()
-    assert items(store) == [] and openings(store) == []
+    #: BRIEF 660: a correction's offer (and its opening) stands from the check;
+    #: his onset takes the item off the agenda and the result back to kept.
+    assert items(store) == []
     assert the_lookup(engine).state == KEPT
 
 
@@ -318,7 +325,8 @@ async def test_a_folded_result_is_not_offered_again(store):
 
     async def check(req):
         if FORECAST in prompt(req):
-            return {"kind": "addition", "gist": f"{FORECAST}.", "agenda_item": False}
+            return {"kind": "addition", "gist": f"{FORECAST}.", "agenda_item": False,
+                    "bears_on": "the ridge trail for tomorrow's hike"}
         return {"kind": "none", "gist": "", "agenda_item": False}
 
     checker = Check(gateway.passes, judge=gateway.judge, check=check)
@@ -468,7 +476,7 @@ async def test_a_lookup_landing_after_none_asks_the_check_once_more(store):
         if FORECAST in prompt(req):
             #: A correction (decision 260: the one kind that is live).
             return {"kind": "correction", "gist": "Rain from noon on the ridge, not sun.",
-                    "agenda_item": False}
+                    "agenda_item": False, "bears_on": "It's a lovely trail"}
         go.set()
         return {"kind": "none", "gist": "", "agenda_item": False}
 
@@ -705,7 +713,8 @@ def _follow_up_rig(store, follow_up: str):
                     judge=judged(memory="the stories"),
                     check=lambda req: {"kind": "correction",
                                        "gist": "Bioware is the new one, not fireware.",
-                                       "agenda_item": False})
+                                       "agenda_item": False,
+                                       "bears_on": "I've got the fireware one"})
     engine, sink = engine_for(store, gateway, [memory_tool([f"ryan · {SHOP}"], [])],
                               recall=quick_recall([]))
     engine.history_gate = lambda sid: everything_landed(engine)
@@ -763,7 +772,8 @@ async def test_an_addition_or_question_is_recorded_and_never_spoken(store, kind)
             "question": "Do you need it before Sunday?"}[kind]
     engine, gateway, after = shop_rig(
         store, reply="It closes at five today.",
-        check=lambda req: {"kind": kind, "gist": gist, "agenda_item": False})
+        check=lambda req: {"kind": kind, "gist": gist, "agenda_item": False,
+                           "bears_on": "the hardware shop on Elm"})
     await his_turn(engine, ASKED)
     await after.drain()
     assert len(gateway.checks) == 1, "still judged"
@@ -780,7 +790,7 @@ async def test_a_not_live_kind_records_what_the_drop_would_have_done(store):
     engine, _gateway, after = shop_rig(
         store, reply="It closes at five today.",
         check=lambda req: {"kind": "addition", "gist": "It closes at five today.",
-                           "agenda_item": False})
+                           "agenda_item": False, "bears_on": "the hardware shop on Elm"})
     await his_turn(engine, ASKED)
     await after.drain()
     (row,) = rows(store)

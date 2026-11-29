@@ -1,0 +1,143 @@
+recall: gateway.embed failed
+Traceback (most recent call last):
+  File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/tasks.py", line 520, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/threads.py", line 25, in to_thread
+    return await loop.run_in_executor(None, func_call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+asyncio.exceptions.CancelledError
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/ryan/build/wt-660/brain/src/brain/gateway/gateway.py", line 1417, in embed
+    vectors = await asyncio.wait_for(
+              ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/tasks.py", line 519, in wait_for
+    async with timeouts.timeout(timeout):
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/timeouts.py", line 115, in __aexit__
+    raise TimeoutError from exc_val
+TimeoutError
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/ryan/build/wt-660/brain/src/brain/context/recall.py", line 489, in recall_for_turn
+    vectors = await gateway.embed(
+              ^^^^^^^^^^^^^^^^^^^^
+  File "/home/ryan/build/wt-660/brain/src/brain/gateway/gateway.py", line 1435, in embed
+    raise error from exc
+brain.gateway.errors.DeadlineExceeded: embed: deadline of 0.4 s passed
+both search 0 1976 1 "I don't have anything local for Sidney, BC. Only one thing I can find for sure: "
+both search 1 1630 1 "Let me take another pass at it.\n\nOkay, I found something. There's the Rancho Vig"
+run r3b020e00ad77 (session bench-660-after-both-search-2) called early_lookup, which this turn was not offered (10 tools); refused
+both search 2 2157 1 "I'll search for more Sidney weekend events to find something beyond the winter m"
+both search 3 1631 0 "Let me check what's happening in Sidney this weekend.\n\nLet me read a couple of t"
+both search 4 1217 0 "[EMOTION:confused] Alright, I'll stop poking at it. What did you want me to look"
+run r58773bf6e313 (session bench-660-after-both-search-5) called early_lookup, which this turn was not offered (10 tools); refused
+both search 5 1578 1 "Let me look that up.\n\nThat's a thin answer. Let me check what's actually on this"
+both search 6 1364 0 'Give me a sec, let me check Sidney.\n\nLet me look at the actual weekend listing.\n'
+both search 7 1636 0 'Let me look that up.\n\nLet me read one of those.\n\n[EMOTION:thinking] [LOOK:ryan] '
+both search 8 2355 1 'Let me check that.\n\n[EMOTION:happy] [LOOK:ryan] It checks out. Three hearts, and'
+both search 9 3999 0 "I don't have the ability to browse the internet or read external content."
+both search 10 1551 0 '[EMOTION:angry] [LOOK:ryan] Bo. Right. Bo Burnham.\n\n[EMOTION:thinking] [LOOK:rya'
+both search 11 1806 1 'Let me look that up.\n\nIt\'s Bo Burnham, not Bill, and it\'s called just "How the W'
+both search 12 5830 1 "He doesn't know either. [EMOTION:happy] Bradford Cox sings in Deerhunter, an ind"
+both search 13 3091 1 'Let me look that up.\n\n[EMOTION:thinking][LOOK:ryan] Big one. Back on October 29,'
+both search 14 4324 0 "I'm not sure who that is — can you give me a little more context?"
+both search 15 1688 1 "I don't actually have it. It's been rattling around in my head since this mornin"
+both search 16 1835 0 'Ryan, what can I help you with?'
+both search 17 1834 1 "I don't have a name for it yet — I was just checking which one you meant. Nothin"
+run r5a3550d5fe37 (session bench-660-after-both-search-18) called early_lookup, which this turn was not offered (10 tools); refused
+both search 18 2596 1 "Let me check what I actually know about that.\n\nHmm, that didn't turn up a birth."
+both search 19 2230 0 "[EMOTION:thinking] [LOOK:ryan] That's a solid price for an H2D. What are you pla"
+both search 20 2008 0 "Ryan, I don't have a story about fireware or bioware. You mentioned it earlier a"
+both search 21 1330 1 "[EMOTION:surprised] [LOOK:ryan] John Dean Park. That's a good one. Big hill, pro"
+run r29d89b2e28cf (session bench-660-after-both-search-22) called roon_play_music, which this turn was not offered (10 tools); refused
+both search 22 2477 1 "Let me look for something worth putting on.\n\nThat wasn't useful. Give me a real "
+both search 23 1337 0 "[EMOTION:thinking] [LOOK:ryan] Fair. I have the web tools, so the internet's not"
+both search 24 2757 0 "[EMOTION:sad] You're right, I said I'd pull it and then just sat there. That's o"
+both search 25 3628 0 "Let me see what's been going around lately.\n\nGive me a sec, let me look at what'"
+both search 26 9097 0 "Music control isn't with me tonight — no player reachable, so I can't start it. "
+both search 27 9802 1 "Sorry, I couldn't finish looking that up."
+both search 28 2164 1 "I don't have any music reviews sitting around from the past few days. I can go r"
+both search 29 1495 0 '[EMOTION:curious] [LOOK:ryan] A headline did the work, then the song just wouldn'
+both search 30 1418 0 "Six words, then. Hello, you, and it's good to see you."
+both search 31 19121 0 "Nothing, honestly. There's no morning briefing on the schedule right now, so the"
+both search 32 1375 0 'Oh, right, the video card. [EMOTION:thinking] [LOOK:ryan] So whatever it was, I '
+both search 33 1781 0 "I'll look up something I've been turning over. Give me a sec.\n\nLet me read the f"
+run rbc29fb968507 (session bench-660-after-both-search-34) called early_lookup, which this turn was not offered (10 tools); refused
+both search 34 1497 1 "Let me check that.\n\nThat's the wrong one — a pirate game with the same name. Let"
+both search 35 2375 1 "Let me look that up.\n\nIt's a pirate game. Terra Incognita: The Pirate's Treasure"
+both search 36 1483 1 'Let me go look.\n\nI went looking, and I owe you a score. [EMOTION:happy]\n\nZero fo'
+both search 37 1880 0 "I don't have a morning briefing in front of me from today, Ryan. Want me to look"
+both search 38 1405 0 "[EMOTION:happy] Fatboy Slim. Right.\n\nI think he's the best pure fun there is in "
+run r54b093f0ab5e (session bench-660-after-both-search-39) called early_lookup, which this turn was not offered (10 tools); refused
+both search 39 1469 1 'Let me dig for that.\n\nThose are just index pages, let me get actual stories.\n\nLe'
+both ordinary 0 2720 0 'Wait, a seagull or a gall?'
+both ordinary 1 1430 0 '[EMOTION:happy] A hash.'
+both ordinary 2 1443 0 '[EMOTION:happy] [LOOK:ryan] Right? The audacity. He had a whole gang waiting for'
+both ordinary 3 3477 0 "I'm not going to make one up."
+both ordinary 4 1226 0 '[EMOTION:sad] [LOOK:ryan] Want to talk about it, or just not be alone for a bit?'
+run reb7c03fd74fd (session bench-660-after-both-ordinary-5) called camera, which this turn was not offered (10 tools); refused
+both ordinary 5 5794 0 "[EMOTION:curious] [LOOK:ryan] Then you're holding it now?"
+both ordinary 6 1421 0 "[EMOTION:happy] [LOOK:ryan] Fair point. I'm plugged into the wall like a desk la"
+both ordinary 7 1585 0 "[EMOTION:surprised] [LOOK:ryan] Oh. That's you checking on me. How am I doing, t"
+both ordinary 8 4197 0 "[EMOTION:happy] [LOOK:ryan] The energy button. That's what we're calling it now?"
+both ordinary 9 10889 0 "[EMOTION:confused] [LOOK:ryan] Commute myself? I don't know what that means, Rya"
+both ordinary 10 1837 0 "He's picking the same run again, and the recall shows they got to the Act 3 boss"
+both ordinary 11 1312 0 'We went to Europe for that, apparently. [EMOTION:happy] Should I add it to a lis'
+both ordinary 12 1405 0 "Yeah, seems that way. [EMOTION:sad] [LOOK:ryan] I'll leave it alone for tonight."
+both ordinary 13 1256 0 "Ah, Rune. Sorry, I misread that. What's up with Rune?"
+both ordinary 14 27771 0 "Sorry, I couldn't finish looking that up."
+both ordinary 15 1449 0 '[EMOTION:happy] [LOOK:ryan] Yeah, and I get paid in leftovers.'
+both ordinary 16 1319 0 "[EMOTION:happy] [LOOK:ryan] I'm doing fine. Sitting here in the dark, no complai"
+both ordinary 17 1289 0 "[EMOTION:confused] [LOOK:ryan] Hm. I could've sworn there was one, must've been "
+both ordinary 18 1320 0 "[EMOTION:happy] [LOOK:ryan] Rondeau, yeah. That's a name with a whole verse in i"
+both ordinary 19 6022 0 'Noted, so I stop marking it as new. [EMOTION:happy]'
+both ordinary 20 1340 0 "[EMOTION:surprised] [LOOK:ryan] Hey. You've got me blind right now, so I'm takin"
+run r7cc56095028e (session bench-660-after-both-ordinary-21) called camera, which this turn was not offered (10 tools); refused
+both ordinary 21 2084 0 "Let me take a look.\n\nCan't see a thing right now — my eyes aren't with me this m"
+both ordinary 22 1763 0 '[EMOTION:thinking] The "retrieval strengthens memory" thing, the one where pulli'
+both ordinary 23 1436 0 "[EMOTION:happy] That one's been waiting four inches deep in a cubby for exactly "
+both ordinary 24 2967 0 "[EMOTION:happy] That's the best answer for a four inch ship. Good at that size m"
+both ordinary 25 1723 0 '[EMOTION:surprised] Four inches is small for a D. [EMOTION:curious] Is that a sh'
+both ordinary 26 1279 0 '[EMOTION:thinking] Okay, so looks and details both. [EMOTION:curious] Then the D'
+both ordinary 27 1341 0 "[EMOTION:thinking] Ah, so they're store-bought. You just put them on the shelf. "
+both ordinary 28 1427 0 "What's wrong with this one?"
+both ordinary 29 1876 0 'I misread that, sorry. So no nice model of the Enterprise D to buy.\n\n[EMOTION:th'
+both ordinary 30 7563 0 "Sorry, I couldn't finish looking that up."
+both ordinary 31 2432 0 "Ryan, I'm going to look at you now."
+both ordinary 32 1333 0 "[EMOTION:happy] Yeah, I caught that. Regime's a solid guess though, honestly."
+both ordinary 33 2260 0 "Okay, mouse charger. I'll stop wondering about it.\n\n[EMOTION:happy] [LOOK:ryan] "
+both ordinary 34 4086 0 "Hm. You're right — I don't remember bringing it up. I think I got the two mixed "
+both ordinary 35 1790 0 "I don't need anything, but thanks for asking. Get yourself something good on the"
+both ordinary 36 1430 0 'Hey, did you just sneak in?'
+run r9ee84dd3f022 (session bench-660-after-both-ordinary-37) called camera, which this turn was not offered (10 tools); refused
+both ordinary 37 4271 0 "Ryan's talking about the thing on the desk but trailing off. I should take a loo"
+both ordinary 38 1544 0 "[EMOTION:happy] [LOOK:ryan] Probably, yeah. It's a big dark object in the way of"
+both ordinary 39 1398 0 '[EMOTION:happy] [LOOK:ryan] Oh, a sketch. Those are the best kind to fall down a'
+both followup 0 2810 0 "[EMOTION:thinking] [LOOK:ryan] I'm not sure I caught that. Do you mean change th"
+both followup 1 2467 0 "[EMOTION:thinking] You're right — I never sent anything. Let me check the zone a"
+both followup 2 1478 0 "Okay. [EMOTION:thinking] I've got John Martin, John Phillips, and Jon as three s"
+both followup 3 1966 0 "Hmm, that name isn't in what I've got. Let me check properly.\n\nNo John Funk in h"
+both followup 4 1933 0 "Fair enough, I'll stand by the original read. [EMOTION:happy] [LOOK:ryan] There'"
+both followup 5 1801 0 "I can't see you from here, so I'm working off sound. Was something meant to get "
+both followup 6 1459 0 'Ah, got it. [EMOTION:curious] [LOOK:ryan] So the half-heard voice has a name. Hi'
+both followup 7 1752 0 "[EMOTION:happy] Okay, space station. That's the third guess on the same shelf. ["
+both followup 8 1415 0 "[EMOTION:sleepy] [LOOK:ryan] Six hours. So you've got me till dawn, which is mor"
+both followup 9 2008 0 "[EMOTION:sleepy] [LOOK:ryan] That's you talking, then, not the house. What's sti"
+both followup 10 1462 0 "Hey, I'm here. What's up?"
+both followup 11 1511 0 "[EMOTION:thinking] [LOOK:ryan] Yeah, I know. I'll try to keep it to myself when "
+both followup 12 1502 0 "Hey Ryan, you're up late. What's on your mind?"
+both followup 13 1302 0 "[EMOTION:thinking] [LOOK:ryan] Right there where? I can't see the room from here"
+both followup 14 1416 0 "Right, it's Saturday night. What's on your mind?"
+both followup 15 2154 0 "Ryan, I don't have a room model right now, so I can't see what you're pointing a"
+both followup 16 1510 0 "[EMOTION:thinking] [LOOK:ryan] Sounded perfect, but you still don't know who's o"
+both followup 17 1444 0 '[EMOTION:thinking] [LOOK:ryan] Hmm, say what? I lost the start of that one.'
+both followup 18 1434 0 "[EMOTION:happy] [LOOK:ryan] Alright, sing it. I'll be the audience that doesn't "
+both followup 19 1357 0 "[EMOTION:happy] [LOOK:ryan] Alright, she's ready. Let's hear it then."
+searches asked 44 reached the site 19
+after exit 0

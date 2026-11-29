@@ -35,8 +35,20 @@ gap between deltas, the whole reply's time, requests, folds, what the late
 row recorded (lookups and their states), searches made against the cache,
 the post-fold request's uncached tokens and time to first token, the reply.
 
+BRIEF 660 (1), THE BENCH TELLS THE TRUTH: `--memory as_of` (the default)
+replays each turn on its OWN store, built from the dump with only the rows
+older than that turn (`make_copy.build_copy(before=<its ts>)`), so a deeper
+lookup cannot find what happened after it; `--memory today` is the master
+copy every turn shared before 660 (run 3's bench), for the comparison.
+`--session-prefix` names the bench sessions (never `reachy`); `--all-kinds`
+words an addition or a question as a correction is (decision 260 keeps them
+unspoken live; the bench writes them out for his reading), and every
+follow-up is recorded as he would hear it through THIS tree's own cut and
+drop (`heard_as`).
+
 Usage: arms.py DUMP.json MASTER.db OUT.jsonl [--arms today,early,fold]
                [--limit N] [--tier-b-url URL] [--tier-b-key-env NAME] [--dry]
+               [--memory as_of|today] [--session-prefix P] [--all-kinds]
 --dry: no ssh, no engine, no network: a scripted Tier A, a judgement that
 looks up the search population, a synthetic search route.
 """
@@ -64,6 +76,11 @@ from brain.tools import web as web_tool
 from brain.turn import RunEngine
 from brain.turn import late_context as late_mod
 from brain.turn.turns import Turn
+
+try:  #: run as a script (`tests/bench645` on sys.path) or imported as a module
+    from make_copy import build_copy
+except ImportError:  # pragma: no cover
+    from tests.bench645.make_copy import build_copy
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 ARMS = ("today", "early", "fold", "afterthought", "both")
@@ -155,7 +172,8 @@ class DryGateway:
     async def _run(self, req):
         session = str((req.tags or {}).get("session") or "")
         reply = self.replies.get(session, "All right.")
-        if "A follow-up to what you just said" in json.dumps(req.messages):
+        if "A follow-up to what you just said" in json.dumps(req.messages) or \
+                "continues that answer" in json.dumps(req.messages):
             #: BRIEF 646: the dry words job's follow-up.
             reply = "Oh, and one more thing."
         for k, part in enumerate(reply.replace(". ", ".\n").splitlines()):
@@ -172,12 +190,15 @@ class DryGateway:
         content = req.messages[-1]["content"]
         if req.schema_name == "afterthought":
             #: BRIEF 646's dry check: an addition when a result is in, else none.
+            heard = content.split("The person said:", 1)[-1].split("\n", 1)[0].strip(' "')
             found = content.split("Found for this exchange", 1)[-1]
             line = next((ln.strip("- ") for ln in found.splitlines()[1:]
                          if ln.startswith("- ")), "")
             if line:
-                return {"kind": "addition", "gist": line[:120], "agenda_item": False}
-            return {"kind": "none", "gist": "", "agenda_item": False}
+                return {"kind": "addition", "gist": line[:120], "agenda_item": False,
+                    "tool": "", "bears_on": heard[:80]}
+            return {"kind": "none", "gist": "", "agenda_item": False, "tool": "",
+                    "bears_on": ""}
         heard = content.rsplit("latest turn:", 1)[-1].strip(' "')
         earlier = [ln.split(":", 1)[1].strip() for ln in content.splitlines()
                    if ln.startswith("- the person:")]
@@ -345,6 +366,20 @@ def first_sentence_at(deltas, t0) -> int | None:
     return None
 
 
+def heard_as(after_mod, text: str, said: str, *, who: str = "", heard: str = "") -> dict:
+    """BRIEF 660: the follow-up as he would hear it through THIS tree's own
+    cut (`edit_follow_up`, absent before 660) and drop (`drop_reason`)."""
+    edit = getattr(after_mod, "edit_follow_up", None)
+    out, cuts = edit(text, said) if edit is not None else (text, ())
+    try:
+        reason = after_mod.drop_reason(out, said, who=who, heard=heard)
+    except TypeError:
+        reason = after_mod.drop_reason(out, said)
+    if edit is not None and str(text or "").strip() and not str(out or "").strip():
+        reason = "repeat"
+    return {"would_hear": "" if reason else out, "drop": reason, "cuts": list(cuts)}
+
+
 async def afterthought_of(after, engine, store, stamps, session, *,
                           his_turn_at: float) -> dict | None:
     """BRIEF 646: the check's record for this turn; for a yes, the item's
@@ -401,6 +436,8 @@ async def afterthought_of(after, engine, store, stamps, session, *,
     await engine.settle(timeout_s=300.0)
     rec["follow_up"] = "".join(text for _t, text in stamps.t.get(run_id or "", []))
     rec["follow_up_state"] = stamps.states.get(run_id or "")
+    heard, said = after_mod.exchange_of(str(rec.get("run_id") or "")) or ("", "")
+    rec.update(heard_as(after_mod, rec["follow_up"], said, who="Ryan", heard=heard))
     after.on_onset()
     await after.drain()
     return rec
@@ -408,9 +445,12 @@ async def afterthought_of(after, engine, store, stamps, session, *,
 
 async def one_arm(arm, dump, master, out, args, cache) -> None:
     work = pathlib.Path(tempfile.mkdtemp(prefix=f"b645-{arm}-", dir=str(out.parent)))
-    db = work / "arm.db"
-    shutil.copyfile(master, db)
-    db.chmod(0o600)
+    shared = None
+    if args.memory == "today":
+        #: Run 3's bench: one copy of today's rows for every turn.
+        shared = work / "arm.db"
+        shutil.copyfile(master, shared)
+        shared.chmod(0o600)
     port = str((dump.get("tier_a") or {}).get("--port") or "")
     model = str((dump.get("tier_a") or {}).get("--served-model-name") or "")
     if args.dry:
@@ -436,112 +476,139 @@ async def one_arm(arm, dump, master, out, args, cache) -> None:
     sends = SendStamps(gateway)
     sends.wrap()
     rows = []
-    with Store.open(db) as store:
-        from brain.context.recall import recall_for_turn
-
-        asm = ContextAssembler(REPO / "prompts", count_tokens=approx_tokens,
-                               live=LiveBlockSource(store), history=HistorySource(store))
-        asm.align(approx_tokens)
-        cls = EarlyOnly if arm in ("early", "afterthought") else RunEngine
-        engine = cls(store=store, gateway=gateway, assembler=asm, broadcast=stamps,
-                     tools=registry, recall=recall_for_turn, priority=PRIORITY,
-                     merge_window_s=0.0)
-        late = late_mod.LateContext(gateway) if arm != "today" else None
-        engine.late_context = late
-        if args.dry:
-            gateway.late = late
-        after = None
-        if arm in AFTER_ARMS:
-            from brain.turn import afterthought as after_mod
-
-            #: The bench has no room, no rest and no social layer: somebody is
-            #: in view, awake, in an open conversation, the reply's audio over.
-            after = after_mod.Afterthought(
-                store, gateway, late, hold=lambda: None, resting=lambda: False,
-                in_view=lambda _wall: True, in_conversation=lambda: True)
-            engine.afterthought = after
-            engine.exchange_done = after.exchange
-        for population, items in dump["populations"].items():
-            if args.populations and population not in args.populations.split(","):
-                continue
-            for i, item in enumerate(items[: args.limit or None]):
-                session = f"{BENCH_PREFIX}-{arm}-{population}-{i}"
-                assert session != "reachy"
-                seed(store, session, item.get("before") or ())
-                if args.dry:
-                    gateway.replies[session] = item.get("reply") or "All right."
-                    gateway.population = population
-                if after is not None:
-                    after.session_id = session
-                    after.last = None
-                ledger_mark = len(getattr(gateway, "ledger", ()) or ())
-                DRY_STREAMING.clear()
-                asked0, reached0 = cache.asked, cache.reached
-                t0 = time.monotonic()
-                run_id, _adm = await engine.submit(Turn(text=item["text"], session_id=session,
-                                                        via="voice", speaker="Ryan"))
-                await engine.settle(timeout_s=300.0)
-                t_end = time.monotonic()
-                follow = await afterthought_of(after, engine, store, stamps, session,
-                                               his_turn_at=t0) \
-                    if after is not None else None
-                windows = []
-                if late is not None:
-                    #: Nothing of this turn may still be out when the next starts.
-                    outs = [x.task for x in late.holding.every() if x.task is not None]
-                    with contextlib.suppress(Exception):
-                        await asyncio.wait_for(asyncio.gather(*outs, return_exceptions=True),
-                                               LANDING_WAIT_S)
-                    late.on_onset()
-                deltas = stamps.t.get(run_id or "", [])
-                if late is not None:
-                    windows = [lookup_window(x, deltas, t0)
-                               for x in late.holding.of_run(run_id or "")]
-                gaps = [int((b[0] - a[0]) * 1000) for a, b in zip(deltas, deltas[1:], strict=False)]
-                calls = [r for r in list(getattr(gateway, "ledger", ()) or ())[ledger_mark:]
-                         if run_id in ((r.get("tags") or {}).get("run_id"),
-                                       (r.get("tags") or {}).get("for_run"))]
-                late_row = next((r["json"] for r in store.query(
-                    "ledger", where={"source": "gateway"}, order="id desc", limit=50)
-                    if isinstance(r["json"], dict) and r["json"].get("run_id") == run_id
-                    and r["json"].get("event") == late_mod.LEDGER_EVENT), None)
-                reply = "".join(text for _t, text in deltas)
-                post = [c for c in calls if c.get("method") == "stream_turn"][1:]
-                rows.append({
-                    "arm": arm, "population": population, "i": i, "turn_id": item["id"],
-                    "text": item["text"], "reply": reply, "reply_then": item.get("reply"),
-                    "state": stamps.states.get(run_id or ""),
-                    "first_delta_ms": int((deltas[0][0] - t0) * 1000) if deltas else None,
-                    "first_sentence_ms": first_sentence_at(deltas, t0),
-                    "max_gap_ms": max(gaps) if gaps else 0,
-                    "reply_ms": int((t_end - t0) * 1000),
-                    "requests": len([c for c in calls if c.get("method") == "stream_turn"]),
-                    "tier_b_calls": len([c for c in calls if c.get("tier") == "b"]),
-                    "post_requests": [{"prompt": c.get("prompt_tokens"),
-                                       "cached": c.get("cached_tokens"),
-                                       "ttft_ms": c.get("ttft_ms")} for c in post],
-                    "searches_asked": cache.asked - asked0,
-                    "searches_reached_site": cache.reached - reached0,
-                    "late": late_row,
-                    "lookup_windows": windows,
-                    #: The first sentence completed by text written after the
-                    #: first request that carried a result (a tool's or a
-                    #: fold's): the earliest sentence that CAN carry the fact.
-                    "result_sentence_ms": after_result_sentence(
-                        deltas, sends.sent.get(run_id or "", []), t0),
-                    "request_sent_ms": [int((t - t0) * 1000)
-                                        for t in sends.sent.get(run_id or "", [])],
-                    #: BRIEF 646: the check's verdict, the decider's price and
-                    #: the follow-up as the words job wrote it.
-                    "afterthought": follow,
-                })
-                print(arm, population, i, rows[-1]["first_delta_ms"],
-                      (late_row or {}).get("folds"), repr(reply[:80]), flush=True)
-        await engine.aclose()
+    for population, items in dump["populations"].items():
+        if args.populations and population not in args.populations.split(","):
+            continue
+        for i, item in enumerate(items[: args.limit or None]):
+            session = f"{args.session_prefix}-{arm}-{population}-{i}"
+            assert session != "reachy" and session.startswith("bench-")
+            if shared is not None:
+                db, copied = shared, {"before": None}
+            else:
+                #: BRIEF 660 (1): this turn's own store, rows older than it.
+                db = work / f"turn-{population}-{i}.db"
+                copied = build_copy(dump, db, before=str(item.get("ts") or ""))
+            with Store.open(db) as store:
+                row = await one_turn(arm, store, gateway, registry, stamps, sends, cache,
+                                     args, session, population, i, item)
+            row["memory_copy"] = copied
+            rows.append(row)
+            if shared is None:
+                for leftover in work.glob(f"turn-{population}-{i}.db*"):
+                    leftover.unlink()
+    await gateway.aclose()
     with open(out, "a") as fh:
         for row in rows:
             fh.write(json.dumps(row, default=str) + "\n")
     shutil.rmtree(work)
+
+
+async def one_turn(arm, store, gateway, registry, stamps, sends, cache, args, session,
+                   population, i, item) -> dict:
+    """One replayed turn on its own engine over `store`."""
+    from brain.context.recall import recall_for_turn
+
+    asm = ContextAssembler(REPO / "prompts", count_tokens=approx_tokens,
+                           live=LiveBlockSource(store), history=HistorySource(store))
+    asm.align(approx_tokens)
+    cls = EarlyOnly if arm in ("early", "afterthought") else RunEngine
+    engine = cls(store=store, gateway=gateway, assembler=asm, broadcast=stamps,
+                 tools=registry, recall=recall_for_turn, priority=PRIORITY,
+                 merge_window_s=0.0)
+    late = late_mod.LateContext(gateway) if arm != "today" else None
+    engine.late_context = late
+    if args.dry:
+        gateway.late = late
+    after = None
+    if arm in AFTER_ARMS:
+        from brain.turn import afterthought as after_mod
+
+        if args.all_kinds:
+            #: The bench words every kind (decision 260 keeps additions and
+            #: questions unspoken live; his reading needs them written out).
+            after_mod.LIVE_KINDS = frozenset(k for k in after_mod.KINDS
+                                             if k != after_mod.NONE)
+        #: The bench has no room, no rest and no social layer: somebody is
+        #: in view, awake, in an open conversation, the reply's audio over.
+        after = after_mod.Afterthought(
+            store, gateway, late, hold=lambda: None, resting=lambda: False,
+            in_view=lambda _wall: True, in_conversation=lambda: True)
+        engine.afterthought = after
+        engine.exchange_done = after.exchange
+        after.session_id = session
+    seed(store, session, item.get("before") or ())
+    if args.dry:
+        gateway.replies[session] = item.get("reply") or "All right."
+        gateway.population = population
+    ledger_mark = len(getattr(gateway, "ledger", ()) or ())
+    DRY_STREAMING.clear()
+    asked0, reached0 = cache.asked, cache.reached
+    t0 = time.monotonic()
+    run_id, _adm = await engine.submit(Turn(text=item["text"], session_id=session,
+                                            via="voice", speaker="Ryan"))
+    await engine.settle(timeout_s=300.0)
+    t_end = time.monotonic()
+    follow = await afterthought_of(after, engine, store, stamps, session,
+                                   his_turn_at=t0) \
+        if after is not None else None
+    windows = []
+    if late is not None:
+        #: Nothing of this turn may still be out when the next starts.
+        outs = [x.task for x in late.holding.every() if x.task is not None]
+        with contextlib.suppress(Exception):
+            await asyncio.wait_for(asyncio.gather(*outs, return_exceptions=True),
+                                   LANDING_WAIT_S)
+        late.on_onset()
+    deltas = stamps.t.get(run_id or "", [])
+    if late is not None:
+        windows = [lookup_window(x, deltas, t0)
+                   for x in late.holding.of_run(run_id or "")]
+    gaps = [int((b[0] - a[0]) * 1000) for a, b in zip(deltas, deltas[1:], strict=False)]
+    calls = [r for r in list(getattr(gateway, "ledger", ()) or ())[ledger_mark:]
+             if run_id in ((r.get("tags") or {}).get("run_id"),
+                           (r.get("tags") or {}).get("for_run"))]
+    late_row = next((r["json"] for r in store.query(
+        "ledger", where={"source": "gateway"}, order="id desc", limit=50)
+        if isinstance(r["json"], dict) and r["json"].get("run_id") == run_id
+        and r["json"].get("event") == late_mod.LEDGER_EVENT), None)
+    reply = "".join(text for _t, text in deltas)
+    post = [c for c in calls if c.get("method") == "stream_turn"][1:]
+    row = {
+        "arm": arm, "population": population, "i": i, "turn_id": item["id"],
+        "turn_ts": item.get("ts"),
+        "text": item["text"], "reply": reply, "reply_then": item.get("reply"),
+        "state": stamps.states.get(run_id or ""),
+        "first_delta_ms": int((deltas[0][0] - t0) * 1000) if deltas else None,
+        "first_sentence_ms": first_sentence_at(deltas, t0),
+        "max_gap_ms": max(gaps) if gaps else 0,
+        "reply_ms": int((t_end - t0) * 1000),
+        "requests": len([c for c in calls if c.get("method") == "stream_turn"]),
+        "tier_b_calls": len([c for c in calls if c.get("tier") == "b"]),
+        "post_requests": [{"prompt": c.get("prompt_tokens"),
+                           "cached": c.get("cached_tokens"),
+                           "ttft_ms": c.get("ttft_ms")} for c in post],
+        "searches_asked": cache.asked - asked0,
+        "searches_reached_site": cache.reached - reached0,
+        "late": late_row,
+        "lookup_windows": windows,
+        #: The first sentence completed by text written after the
+        #: first request that carried a result (a tool's or a
+        #: fold's): the earliest sentence that CAN carry the fact.
+        "result_sentence_ms": after_result_sentence(
+            deltas, sends.sent.get(run_id or "", []), t0),
+        "request_sent_ms": [int((t - t0) * 1000)
+                            for t in sends.sent.get(run_id or "", [])],
+        #: BRIEF 646: the check's verdict, the decider's price and
+        #: the follow-up as the words job wrote it.
+        "afterthought": follow,
+        #: BRIEF 660: the held memory results' text, for the provenance read.
+        "held": [{"source": x.source, "state": x.state, "text": (x.text or "")[:600]}
+                 for x in (late.holding.of_run(run_id or "") if late is not None else ())],
+    }
+    print(arm, population, i, row["first_delta_ms"],
+          (late_row or {}).get("folds"), repr(reply[:80]), flush=True)
+    await engine.aclose()
+    return row
 
 
 async def main() -> None:
@@ -557,6 +624,10 @@ async def main() -> None:
     ap.add_argument("--tier-b-model", default="tier-b")
     ap.add_argument("--tier-b-key-env", default="")
     ap.add_argument("--dry", action="store_true")
+    #: BRIEF 660 (1).
+    ap.add_argument("--memory", choices=("as_of", "today"), default="as_of")
+    ap.add_argument("--session-prefix", default=BENCH_PREFIX)
+    ap.add_argument("--all-kinds", action="store_true")
     args = ap.parse_args()
     dump = json.load(open(args.dump))
     out = pathlib.Path(args.out)

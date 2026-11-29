@@ -639,14 +639,30 @@ CAUSE_FRAME = (
 #: and the frames after it, byte for byte. The robot is not speaking first:
 #: it has just answered him, and this continues that answer.
 AFTERTHOUGHT_ORIGIN = "afterthought"
+#: BRIEF 660 (run 3's #17, #10, #14): it speaks TO him, never of checking,
+#: looking up or its memory, and says a thing once.
 AFTERTHOUGHT_FRAME = (
     "You have just finished answering him, and what you say now continues that "
-    "answer: one or two sentences, no greeting, no farewell, no emotion tag alone, "
-    "not a new subject. If it is a correction, say plainly what was wrong and what "
-    "is right. And never mention a lookup or a search: say what you know. If it is "
-    "no longer worth adding, reply exactly STAY_SILENT."
+    "answer, spoken to him: call him \u201cyou\u201d, never \u201che\u201d, "
+    "\u201chim\u201d or his name as if he were not there, and never think aloud "
+    "about him. One or two sentences, no greeting, no farewell, no emotion tag "
+    "alone, not a new subject, and say each thing once: never say again what you "
+    "already said. If it is a correction, say plainly what was wrong and what is "
+    "right. And never mention a lookup or a search, and never speak of checking, "
+    "of looking anything up or of your memory or notes: say what you know. If it "
+    "is no longer worth adding, reply exactly STAY_SILENT."
     "\n\nWhat to add, and the exchange it continues:\n  \u201c{subject}\u201d"
 )
+
+
+def _is_correction(origin: str, agenda_id: str) -> bool:
+    """BRIEF 660: is this want an afterthought CORRECTION, by its agenda item
+    (never by its words)?"""
+    if str(origin or "") != AFTERTHOUGHT_ORIGIN or not agenda_id:
+        return False
+    from ..turn.afterthought import is_correction_offer
+
+    return is_correction_offer(agenda_id)
 
 
 def directive_for(origin: str, agenda_id: str = "") -> str:
@@ -942,7 +958,9 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
         hold=hold,
         tts_ok=tts_ok, session_id=session_id, agenda_id=agenda_id, why=why,
         system_context=frame, now=at,
-        directive=directive_for(origin, agenda_id))
+        directive=directive_for(origin, agenda_id),
+        #: BRIEF 660: an afterthought CORRECTION passes the speaking door.
+        correction=_is_correction(origin, agenda_id))
     if not sent.get("delivered"):
         #: E2's own refusal, carried through with ITS reason rather than renamed:
         #: `resting`, `speaking`, `run_in_flight`, `tts_down`, `busy`. A census that

@@ -18,7 +18,13 @@ The three populations of spec section 10, newest first, his turns only
 Each carries the eight turns before it in its session (the history the bench
 seeds into a bench session of its own) and the reply the robot gave.
 
+BRIEF 660: `--turns-of RUN.jsonl` dumps the SAME populations an earlier run
+replayed (its rows' `population`, `i` and `turn_id`, in that order), each turn
+read by its id (the primary key), so a corrected bench is run on the turns the
+earlier one was.
+
 Usage: dump.py OUT.json [--days 30] [--search 40] [--ordinary 40] [--followup 20]
+       dump.py OUT.json --turns-of RUN.jsonl
        dump.py OUT.json --dry      (a synthetic dump, no ssh, for the dry run)
 """
 import argparse
@@ -57,6 +63,22 @@ def reply(r):
                     (r["run_id"],)).fetchone()
     return got["text"] if got else ""
 pops = {"search": [], "ordinary": [], "followup": []}
+wanted = json.loads(sys.argv[5]) if len(sys.argv) > 5 else None
+if wanted is not None:
+    his = []
+    for pop, ids in wanted.items():
+        for tid in ids:
+            got = c.execute("select id, ts, session_id, turn_seq, role, text, source, run_id "
+                            "from turns where id=?", (int(tid),)).fetchone()
+            if got is None:
+                print("no turn", tid, file=sys.stderr)
+                continue
+            r = got
+            item = {"id": r["id"], "ts": r["ts"], "text": r["text"], "run_id": r["run_id"],
+                    "tools": tools_of(r["run_id"]) if r["run_id"] else []}
+            item["before"] = before(r)
+            item["reply"] = reply(r) if r["run_id"] else ""
+            pops.setdefault(pop, []).append(item)
 for r in his:
     words = len(r["text"].split())
     names = tools_of(r["run_id"])
@@ -140,12 +162,23 @@ def main() -> None:
     ap.add_argument("--ordinary", type=int, default=40)
     ap.add_argument("--followup", type=int, default=20)
     ap.add_argument("--dry", action="store_true")
+    ap.add_argument("--turns-of", default="", help="an earlier run's JSONL: its turns")
     a = ap.parse_args()
     if a.dry:
         dry(a.out)
         return
-    cmd = ["ssh", "ryan@192.168.88.1",
-           f"timeout 120 python3 - {a.days} {a.search} {a.ordinary} {a.followup}"]
+    remote = f"timeout 120 python3 - {a.days} {a.search} {a.ordinary} {a.followup}"
+    if a.turns_of:
+        wanted: dict = {}
+        rows = [json.loads(line) for line in open(a.turns_of) if line.strip()]
+        for row in sorted(rows, key=lambda r: (r["population"], int(r["i"]))):
+            ids = wanted.setdefault(row["population"], [])
+            if int(row["turn_id"]) not in ids:
+                ids.append(int(row["turn_id"]))
+        #: Digits, commas and brackets only, single-quoted for the remote shell.
+        arg = json.dumps(wanted, separators=(",", ":"))
+        remote += f" '{arg}'"
+    cmd = ["ssh", "ryan@192.168.88.1", remote]
     got = subprocess.run(cmd, input=REMOTE, capture_output=True, text=True, timeout=180)
     if got.returncode != 0:
         sys.exit(f"dump failed ({got.returncode}): {got.stderr[-2000:]}")

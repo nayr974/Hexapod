@@ -937,6 +937,9 @@ class RunEngine:
         #: the inner life's directive on `reachy-iv` is in the vote of a reply
         #: on `reachy`.
         self._guarded: dict[str, bool] = {}
+        #: BRIEF 660: is this run an afterthought correction's follow-up?
+        #: Decided once per run (`_corrects`).
+        self._correcting: dict[str, bool] = {}
         self.recent_directives = directive_echo.RecentDirectives()
         self._sessions: dict[str, _Session] = {}
         self._admit = asyncio.Lock()
@@ -5049,6 +5052,9 @@ class RunEngine:
                 try:
                     if self.afterthought.is_follow_up(run.turn):
                         hold.guard = functools.partial(self.afterthought.guard, run.run_id)
+                        #: BRIEF 660: and its cut, before the guard.
+                        if hasattr(hold, "edit") and hasattr(self.afterthought, "edit"):
+                            hold.edit = functools.partial(self.afterthought.edit, run.run_id)
                 except Exception:  # noqa: BLE001 - no guard is the hold as it was
                     log.debug("afterthought: no guard for %s", run.run_id, exc_info=True)
             self._holds[run.run_id] = hold
@@ -5463,8 +5469,35 @@ class RunEngine:
             # TASK 94 A.1. Empty with the knobs unset; see `self.sampling`.
             **self.sampling.as_request_kwargs(),
             ledger_extra=self._finish_probe(run, run.requests_sent),
-            tags={"consumer": "turn", "run_id": run.run_id, "session": run.session_id},
+            tags={"consumer": "turn", "run_id": run.run_id, "session": run.session_id,
+                  **self._correction_tags(run)},
         )
+
+    def _correction_tags(self, run: Run) -> dict[str, str]:
+        """BRIEF 660 (planning's ruling): a correction's follow-up passes the
+        gateway's speech hold (`gateway.HOLD_EXEMPT_CORRECTION`); every other
+        request is tagged as before. Decided once per run."""
+        decided = self._correcting.get(run.run_id)
+        if decided is None:
+            decided = False
+            after = self.afterthought
+            if after is not None and run.turn.trigger == SOCIAL_TRIGGER:
+                try:
+                    decided = bool(after.corrects(run.turn))
+                except Exception:  # noqa: BLE001 - not known is not exempt
+                    decided = False
+            if decided:
+                from .afterthought import note_correction_run
+
+                note_correction_run(run.run_id)
+            if len(self._correcting) > 256:
+                self._correcting.clear()
+            self._correcting[run.run_id] = decided
+        if not decided:
+            return {}
+        from ..gateway.gateway import HOLD_EXEMPT_CORRECTION, HOLD_EXEMPT_TAG
+
+        return {HOLD_EXEMPT_TAG: HOLD_EXEMPT_CORRECTION}
 
     # ------------------------------------------ task 73 Part A: the record
 
