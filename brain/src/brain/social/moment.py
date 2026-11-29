@@ -1283,6 +1283,10 @@ class Moment:
         self._store = store
         #: BRIEF 557: the tick's reads, taken ahead from the first prefetch.
         hold_tick_reads(store)
+        #: BRIEF 632: `mind.engagement`'s state, held HERE and nowhere else (the
+        #: gate reads it, `MomentTask._fold_engagement` folds into it off the
+        #: loop). None until the first fold loads it: the level is then 0.
+        self.engagement: dict[str, Any] | None = None
         self._relay = relay
         #: **TASK 171: AN OBJECT WITHOUT `depth` IS REFUSED HERE, AT BOOT.**
         #: `None` is still accepted and still reads awake (`rest_factor`'s own
@@ -1482,6 +1486,12 @@ class Moment:
         self._restless_read = self._restless_level()
 
     # ---- the readings ------------------------------------------------
+
+    def engagement_level(self) -> float:
+        """BRIEF 632: the level of the person it is talking with, now (wall)."""
+        from mind import engagement as engagement_mod
+
+        return engagement_mod.level_of(getattr(self, "engagement", None), self._wall())
 
     def rest_factor(self) -> float:
         """`1 - depth` from the in-process scalar, or 1.0 when there is none.
@@ -3383,6 +3393,12 @@ class MomentTask:
         #: queue where it is -- a held want flushed at an occasion that cannot
         #: offer it would be taken and never re-held. An obligation's own
         #: occasion is a full one.
+        #: **BRIEF 632 (rider 2): A TURN OF TOPIC WAITS FOR THE LULL.** The pause
+        #: after its reply (`pause_after_speech`, wordless by 455) is a FULL
+        #: occasion while the level is raised and nothing of its own was said
+        #: for that reply (660's afterthought); the lowered bar then decides,
+        #: and what it says there is said as a change of subject.
+        openings = self._lulls(openings)
         full = any(_full_occasion(o) for _row_id, o in openings)
         queued = ([c for c in (from_row(e) for e in self._moment.flush_held()) if c]
                   if (full or obligations) and not ahead else [])
@@ -3472,6 +3488,10 @@ class MomentTask:
                     mull_wants = list((getattr(candidate, "meta", None) or {})
                                       .get("wants") or ())
                 if decision is not None:
+                    spoken = int(decision.get("rung") or 0) in (rows.RUNG_WORDS, rows.RUNG_OPEN)
+                    if ((opening or {}).get(LULL_KEY) and spoken
+                            and not getattr(candidate, "obligation", False)):
+                        decision[TOPIC_TURN_KEY] = True
                     decisions.append(decision)
             chosen, passed_over = _chosen_and_passed(weighed)
             #: **BRIEF 453: COUNTED OFF THE GATE'S OWN DECISIONS.** `_decide`
@@ -3522,6 +3542,29 @@ class MomentTask:
                 welcome=welcomes, mull=mull,
                 chosen=chosen, passed_over=passed_over))
         return decisions
+
+    def _lulls(self, openings: list[tuple[int, dict[str, Any]]]
+               ) -> list[tuple[int, dict[str, Any]]]:
+        """BRIEF 632 (rider 2): each pause after its reply marked a lull
+        (`LULL_KEY`, a full occasion) when `mind.engagement.lull_open` and no
+        afterthought waits on the agenda. Every other opening as it was."""
+        if not any(str(o.get("kind") or "") == rows.OPENING_PAUSE_AFTER_SPEECH
+                   for _r, o in openings):
+            return openings
+        from mind.agenda import AFTERTHOUGHT_ORIGIN
+
+        from mind import engagement as engagement_mod
+
+        state = getattr(self._moment, "engagement", None)
+        open_ = engagement_mod.lull_open(state, self._moment._wall())
+        if open_ and any(str(r.get("origin") or "") == AFTERTHOUGHT_ORIGIN
+                         for r in self._agenda_rows()):
+            open_ = False
+        if not open_:
+            return openings
+        return [(r, dict(o, **{LULL_KEY: True})
+                 if str(o.get("kind") or "") == rows.OPENING_PAUSE_AFTER_SPEECH else o)
+                for r, o in openings]
 
     def _price(self, candidate: Any, *, episode: str, present: list[str],
                opening: dict[str, Any] | None,
@@ -4328,6 +4371,8 @@ class MomentTask:
         from ..store.read_ahead import ReadAhead
         ahead = self._store
         if not isinstance(ahead, ReadAhead):
+            #: BRIEF 632: a plain store folds the level here, before the tick.
+            await asyncio.to_thread(self._fold_engagement)
             return self.tick()
         before = getattr(self, "_before_tick", None)
 
@@ -4371,6 +4416,28 @@ class MomentTask:
         except Exception:  # noqa: BLE001 - the tick's own read will say
             log.warning("moment: the key migrations' cursor could not be placed "
                         "ahead of the tick", exc_info=True)
+        self._fold_engagement()
+
+    def _fold_engagement(self) -> list[dict[str, Any]]:
+        """BRIEF 632: his new turns, its own lines, 628's judgements, the mute
+        and rest into `mind.engagement`, OFF THE LOOP (the prefetch's worker
+        thread, before the tick). Each move a ledger row. Never raises."""
+        try:
+            from mind.interests import live_session
+
+            from mind import engagement as engagement_mod
+
+            state = self._moment.engagement
+            if state is None:
+                state = engagement_mod.load(self._store)
+                self._moment.engagement = state
+            muted, _unmuted = self._mute_reading()
+            return engagement_mod.fold(
+                self._store, state, now=self._moment._wall(), session=live_session(),
+                muted=bool(muted), resting=self._moment.quiet())
+        except Exception:  # noqa: BLE001 - the level never costs a tick
+            log.warning("moment: the engagement fold failed", exc_info=True)
+            return []
 
     async def _perform(self, decision: dict[str, Any]) -> dict[str, Any]:
         """One decision through E3.1's `perform`, which is the ONE performer.
@@ -5617,8 +5684,17 @@ WORDLESS_OCCASION_RUNGS: frozenset[int] = frozenset(
     r for r, k in rows.KIND_FOR_RUNG.items() if k in (rows.ACT_GLANCE, rows.ACT_EMOTION))
 
 
+#: BRIEF 632 (rider 2): the mark a lull's pause carries (`MomentTask._lulls`),
+#: and the decision key that has its words said as a change of subject.
+LULL_KEY = "lull"
+TOPIC_TURN_KEY = "topic_turn"
+
+
 def _full_occasion(opening: Mapping[str, Any] | None) -> bool:
-    """BRIEF 455 (3): may the gate offer speech at this occasion?"""
+    """BRIEF 455 (3): may the gate offer speech at this occasion? BRIEF 632:
+    a lull's pause may (`LULL_KEY`)."""
+    if (opening or {}).get(LULL_KEY):
+        return True
     return str((opening or {}).get("kind") or "") not in rows.WORDLESS_OPENINGS
 
 
@@ -6038,6 +6114,31 @@ POST_UNMUTE_DAMPER = 10.0
 W_HIS_TURN = 22.0
 HIS_TURN_FADE_S = 120.0
 
+#: BRIEF 632: the name of the level's term on the floor (`pressures`).
+ENGAGEMENT_TERM = "engagement"
+
+
+def _engagement_of(moment: Any) -> float:
+    """BRIEF 632: the moment's level, 0.0 for a double that holds none."""
+    reader = getattr(moment, "engagement_level", None)
+    try:
+        return float(reader()) if callable(reader) else 0.0
+    except Exception:  # noqa: BLE001 - a reading never costs a decision
+        log.warning("gate: the engagement level could not be read", exc_info=True)
+        return 0.0
+
+
+def _bar_factor(level: float) -> float:
+    from mind.engagement import bar_factor
+
+    return bar_factor(level)
+
+
+def _his_turn_factor(level: float) -> float:
+    from mind.engagement import his_turn_factor
+
+    return his_turn_factor(level)
+
 #: BRIEF 481: the want key the stimulation need rides under on the mull.
 MULL_WANT_RESTLESS = "restless"
 #: **BRIEF 481 (1): THE MULL HAS ITS OWN OCCASION.** The mull is the robot's
@@ -6202,9 +6303,22 @@ class Gate:
         #: the reply's exchange still going, decided while the reply plays.
         speaking = bool(speaking) and not corrects_the_reply(candidate)
 
+        #: **BRIEF 632: A LIVELY EXCHANGE LOWERS THE BAR FOR SPEAKING UP.** The
+        #: level of the person it is talking with (`mind.engagement`) is ONE
+        #: factor, `bar_factor`, on the bar of a SPOKEN rung the ROBOT starts:
+        #: his turn's damper and the rung's floor. Not on an obligation, an
+        #: afterthought (the reply's exchange still going), a wordless rung or
+        #: the mull; never on the hard gates (mute, rest, speaking).
+        engagement = _engagement_of(self._moment)
+        starts = (rung in (rows.RUNG_WORDS, rows.RUNG_OPEN)
+                  and not getattr(candidate, "obligation", False)
+                  and not continues_exchange(candidate))
+        bar_factor = _bar_factor(engagement) if starts else 1.0
+        #: Planning's ruling (a): his turn's damper by `1 - level`.
+        his_factor = _his_turn_factor(engagement) if starts else 1.0
         damper_total, damper_why = self._dampers(
             now=now, muted=muted, unmuted_at=unmuted_at, speaking=speaking,
-            his_turn=not continues_exchange(candidate))
+            his_turn=not continues_exchange(candidate), his_scale=his_factor)
         #: **TASK 139.2: THIS WAS THE LITERAL `0.0`.** D1 built the pressure, design
         #: 3.4 says "wants below threshold accumulate rather than vanish", and the one
         #: production call passed zero, so the whole mechanism reached no decision on
@@ -6306,6 +6420,9 @@ class Gate:
                                     if rung in (rows.RUNG_WORDS, rows.RUNG_OPEN)
                                     else (0.0, []))
         floor += subject_p
+        #: BRIEF 632: the level's cut, as a (negative) term of the floor.
+        engagement_cut = floor * (1.0 - bar_factor)
+        floor -= engagement_cut
         #: BRIEF 387: AND NONE IN THE FIRST MINUTE AFTER BOOT. A rule, not a
         #: price: refused as `booting`, ahead of the economics, so it banks no
         #: pressure and epsilon cannot override it. A want pays none.
@@ -6406,7 +6523,11 @@ class Gate:
                 "recent_act": round(recent_added, 4),
                 (bar_by or "origin_bar"): round(bar, 4),
                 SUBJECT_HELD_BY: round(subject_p, 4),
+                ENGAGEMENT_TERM: round(-engagement_cut, 4),
             },
+            #: BRIEF 632: the level it was priced at and the factor on its bar.
+            "engagement": round(engagement, 4), "bar_factor": round(bar_factor, 4),
+            "his_turn_factor": round(his_factor, 4),
         }
         return decision
 
@@ -6503,7 +6624,8 @@ class Gate:
         return cause
 
     def _dampers(self, *, now: float, muted: bool, unmuted_at: float | None,
-                 speaking: bool, his_turn: bool = True) -> tuple[float, str]:
+                 speaking: bool, his_turn: bool = True,
+                 his_scale: float = 1.0) -> tuple[float, str]:
         """The dampers this gate applies, and the one that gets the blame.
 
         `mind/gate.py`'s `dampers` is the mind loop's, keyed to its own state
@@ -6538,7 +6660,8 @@ class Gate:
         #: every want is priced -- a mull included -- and a door inside one
         #: faculty is the second decider 83 removed.
         #: BRIEF 646: not on an afterthought (`continues_exchange`).
-        his = self._his_turn_damper(now) if his_turn else 0.0
+        #: BRIEF 632: times `1 - level` on a spoken rung it starts (ruling (a)).
+        his = self._his_turn_damper(now) * float(his_scale) if his_turn else 0.0
         if his > 0.0:
             total += his
             why = why or "his_turn"

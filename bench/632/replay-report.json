@@ -1,0 +1,3371 @@
+{
+ "window": {
+  "from": "2026-11-16T23:45:00Z",
+  "to": "2026-11-26T00:00:00Z"
+ },
+ "dumped_at": "2026-11-29T05:13:50.980Z",
+ "ruling": "(a): his-turn damper x (1 - level), floor x (1 - 0.5 level)",
+ "figures": {
+  "HALF_LIFE_S": 180.0,
+  "BASE_RISE": 0.1,
+  "MOMENTUM_HL_S": 60.0,
+  "TRACE_HL_S": 1800.0,
+  "MISS_SHARE": 0.6,
+  "SPEND_SHARE": 0.25,
+  "BAR_CUT": 0.5,
+  "ANSWER_WINDOW_S": 60.0,
+  "ABSENT_S": 30.0
+ },
+ "moves": {
+  "rise": 471,
+  "neutral": 95,
+  "miss": 246,
+  "spend": 103,
+  "zero": 5,
+  "refined": 2
+ },
+ "days": {
+  "2026-11-17": {
+   "stretches": [
+    {
+     "start": "2026-11-17T02:03:47.425Z",
+     "who": "speaker_1",
+     "peak": 0.914,
+     "built": [
+      {
+       "ts": "2026-11-17T02:03:29.590Z",
+       "text": "I survived it.",
+       "why": "volunteered",
+       "delta": 0.1569,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-17T02:03:38.276Z",
+       "text": "The whole thing.",
+       "why": "reply",
+       "delta": 0.2834,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-17T02:03:47.425Z",
+       "text": "Who did you survive?",
+       "why": "reply",
+       "delta": 0.3128,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-17T02:13:58.472Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-17T16:57:11.998Z",
+     "who": "speaker_1",
+     "peak": 0.6879,
+     "built": [
+      {
+       "ts": "2026-11-17T16:56:28.218Z",
+       "text": "That's true.",
+       "why": "reply",
+       "delta": 0.1668,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-17T16:56:49.210Z",
+       "text": "What are you worried about?",
+       "why": "reply",
+       "delta": 0.2776,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-17T16:57:11.998Z",
+       "text": "Aren't your th inner thoughts, your inner life like distinct from the actual conversation?",
+       "why": "reply",
+       "delta": 0.2927,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-17T17:13:31.525Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-17T20:41:34.670Z",
+     "who": "speaker_1",
+     "peak": 0.8242,
+     "built": [
+      {
+       "ts": "2026-11-17T20:40:53.915Z",
+       "text": "I want you to check again. Can you tell what you said from what you only thought?",
+       "why": "reply",
+       "delta": 0.15,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-17T20:41:25.471Z",
+       "text": "That's great. That's a new feature I just added. So now you can tell your own thoughts from your speech.",
+       "why": "reply",
+       "delta": 0.2489,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-17T20:41:34.670Z",
+       "text": "I think so.",
+       "why": "reply",
+       "delta": 0.3069,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-17T20:45:55.364Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-17T21:02:09.578Z",
+     "who": "speaker_1",
+     "peak": 0.5414,
+     "built": [
+      {
+       "ts": "2026-11-17T21:02:01.006Z",
+       "text": "Two o'clock's past.",
+       "why": "reply",
+       "delta": 0.2126,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-17T21:02:09.578Z",
+       "text": "You are late.",
+       "why": "reply",
+       "delta": 0.3357,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-17T21:02:47.490Z",
+     "mostly_commands_or_acks": false
+    }
+   ],
+   "occasions_weighed": 70,
+   "volunteered": 6,
+   "his_turns": 50,
+   "summary": {
+    "his_turns": 50,
+    "stretches_over_half": 4,
+    "built_mostly_by_commands_or_acks": 0,
+    "volunteered": 6,
+    "would_have_spoken": 0,
+    "more_than_doubled": false
+   }
+  },
+  "2026-11-18": {
+   "stretches": [
+    {
+     "start": "2026-11-18T01:12:12.527Z",
+     "who": "speaker_1",
+     "peak": 0.7624,
+     "built": [
+      {
+       "ts": "2026-11-18T01:11:15.436Z",
+       "text": "Classical robot.",
+       "why": "volunteered",
+       "delta": 0.1222,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-18T01:11:24.979Z",
+       "text": "How's it going, robot?",
+       "why": "reply",
+       "delta": 0.2867,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-18T01:11:38.459Z",
+       "text": "I mean listening tips, people argue about energy testing.",
+       "why": "follow_up",
+       "delta": 0.1714,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-18T01:11:59.730Z",
+       "text": "M R G testing, eh?",
+       "why": "reply",
+       "delta": 0.2027,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-18T01:12:12.527Z",
+       "text": "What are they arguing about?",
+       "why": "reply",
+       "delta": 0.297,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-18T01:16:54.428Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-18T01:17:28.551Z",
+     "who": "speaker_1",
+     "peak": 0.572,
+     "built": [
+      {
+       "ts": "2026-11-18T01:17:11.364Z",
+       "text": "Yeah, go wake Allison up now.",
+       "why": "volunteered",
+       "delta": 0.2107,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-18T01:17:28.551Z",
+       "text": "Did you wake her up?",
+       "why": "reply",
+       "delta": 0.3135,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-18T01:18:10.372Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-18T01:19:28.789Z",
+     "who": "speaker_1",
+     "peak": 0.7494,
+     "built": [
+      {
+       "ts": "2026-11-18T01:17:11.364Z",
+       "text": "Yeah, go wake Allison up now.",
+       "why": "volunteered",
+       "delta": 0.2107,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-18T01:17:28.551Z",
+       "text": "Did you wake her up?",
+       "why": "reply",
+       "delta": 0.3135,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-18T01:18:14.289Z",
+       "text": "you keep watch and see if she's awake",
+       "why": "follow_up",
+       "delta": 0.1293,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-18T01:19:28.789Z",
+       "text": "That's okay for you.",
+       "why": "unprompted",
+       "delta": 0.2613,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-18T05:20:34.858Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-18T05:21:35.733Z",
+     "who": "speaker_1",
+     "peak": 0.5106,
+     "built": [
+      {
+       "ts": "2026-11-18T05:20:41.931Z",
+       "text": "It's very robot.",
+       "why": "volunteered",
+       "delta": 0.2048,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-18T05:21:03.462Z",
+       "text": "Don't know where he got to.",
+       "why": "reply",
+       "delta": 0.3047,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-18T05:21:09.737Z",
+       "text": "Mr. Roboto.",
+       "why": "follow_up",
+       "delta": 0.1883,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-18T05:21:35.733Z",
+       "text": "Eat yourself, robot.",
+       "why": "reply",
+       "delta": 0.1826,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-18T08:39:11.238Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-18T21:36:24.939Z",
+     "who": "speaker_1",
+     "peak": 0.7169,
+     "built": [
+      {
+       "ts": "2026-11-18T21:35:58.224Z",
+       "text": "What type of robot?",
+       "why": "unprompted",
+       "delta": 0.1603,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-18T21:36:10.991Z",
+       "text": "Which robot and which gym?",
+       "why": "reply",
+       "delta": 0.2815,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-18T21:36:24.939Z",
+       "text": "Sorry, which robot in which game?",
+       "why": "reply",
+       "delta": 0.3055,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-18T21:37:09.591Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-18T21:36:59.438Z",
+     "who": "speaker_1",
+     "peak": 0.6288,
+     "built": [
+      {
+       "ts": "2026-11-18T21:35:58.224Z",
+       "text": "What type of robot?",
+       "why": "unprompted",
+       "delta": 0.1603,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-18T21:36:10.991Z",
+       "text": "Which robot and which gym?",
+       "why": "reply",
+       "delta": 0.2815,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-18T21:36:24.939Z",
+       "text": "Sorry, which robot in which game?",
+       "why": "reply",
+       "delta": 0.3055,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-18T21:36:44.335Z",
+       "text": "I'm not sure. You uh you wanted to talk to me.",
+       "why": "follow_up",
+       "delta": 0.1645,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-18T21:36:59.438Z",
+       "text": "Pay robot.",
+       "why": "reply",
+       "delta": 0.2458,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-18T21:37:32.669Z",
+     "mostly_commands_or_acks": false
+    }
+   ],
+   "occasions_weighed": 24,
+   "volunteered": 4,
+   "his_turns": 40,
+   "summary": {
+    "his_turns": 40,
+    "stretches_over_half": 6,
+    "built_mostly_by_commands_or_acks": 0,
+    "volunteered": 4,
+    "would_have_spoken": 0,
+    "more_than_doubled": false
+   }
+  },
+  "2026-11-19": {
+   "stretches": [
+    {
+     "start": "2026-11-19T02:08:39.375Z",
+     "who": "speaker_1",
+     "peak": 0.959,
+     "built": [
+      {
+       "ts": "2026-11-19T02:08:11.820Z",
+       "text": "That's right, robot.",
+       "why": "volunteered",
+       "delta": 0.1511,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-19T02:08:30.221Z",
+       "text": "Be right at dawn.",
+       "why": "reply",
+       "delta": 0.2311,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-19T02:08:39.375Z",
+       "text": "Doing what?",
+       "why": "reply",
+       "delta": 0.3431,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-19T02:27:01.906Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-19T02:26:55.413Z",
+     "who": "speaker_1",
+     "peak": 0.6625,
+     "built": [
+      {
+       "ts": "2026-11-19T02:25:54.985Z",
+       "text": "Don't look at me like that, robot.",
+       "why": "unprompted",
+       "delta": 0.213,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-19T02:26:04.660Z",
+       "text": "Big bowl of hot pot.",
+       "why": "reply",
+       "delta": 0.3349,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-19T02:26:17.584Z",
+       "text": "No, it's just one meal. It's just hot pot. Where did you get a salad?",
+       "why": "reply",
+       "delta": 0.299,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-19T02:26:27.063Z",
+       "text": "I'm not eating salad robot.",
+       "why": "reply",
+       "delta": 0.1753,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-19T02:26:35.684Z",
+       "text": "It's the hot pot. It's hot pot.",
+       "why": "follow_up",
+       "delta": 0.1626,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-19T02:26:55.413Z",
+       "text": "Mute yourself for a white.",
+       "why": "reply",
+       "delta": 0.201,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-19T06:16:34.429Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-19T15:56:52.947Z",
+     "who": "speaker_1",
+     "peak": 0.6225,
+     "built": [
+      {
+       "ts": "2026-11-19T15:56:14.182Z",
+       "text": "What was going on with the Mary Wynnsphara?",
+       "why": "reply",
+       "delta": 0.1,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-19T15:56:36.008Z",
+       "text": "Not indigenous.",
+       "why": "reply",
+       "delta": 0.2292,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-19T15:56:52.947Z",
+       "text": "I'll grant you. No.",
+       "why": "reply",
+       "delta": 0.3216,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-19T16:14:22.983Z",
+     "mostly_commands_or_acks": false
+    }
+   ],
+   "occasions_weighed": 15,
+   "volunteered": 3,
+   "his_turns": 30,
+   "summary": {
+    "his_turns": 30,
+    "stretches_over_half": 3,
+    "built_mostly_by_commands_or_acks": 0,
+    "volunteered": 3,
+    "would_have_spoken": 0,
+    "more_than_doubled": false
+   }
+  },
+  "2026-11-20": {
+   "stretches": [
+    {
+     "start": "2026-11-20T18:53:58.030Z",
+     "who": "speaker_1",
+     "peak": 0.6427,
+     "built": [
+      {
+       "ts": "2026-11-20T18:53:19.595Z",
+       "text": "Hero bot.",
+       "why": "volunteered",
+       "delta": 0.1507,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T18:53:38.061Z",
+       "text": "I'm bored.",
+       "why": "reply",
+       "delta": 0.238,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T18:53:58.030Z",
+       "text": "Work work.",
+       "why": "reply",
+       "delta": 0.2923,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-20T18:54:36.470Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-20T19:00:11.009Z",
+     "who": "speaker_1",
+     "peak": 0.9381,
+     "built": [
+      {
+       "ts": "2026-11-20T18:59:39.884Z",
+       "text": "Well, I don't really want a problem, so I've got it with you.",
+       "why": "volunteered",
+       "delta": 0.2057,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T18:59:59.371Z",
+       "text": "Don't worry about my work.",
+       "why": "follow_up",
+       "delta": 0.1627,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T19:00:11.009Z",
+       "text": "What are you talking about?",
+       "why": "reply",
+       "delta": 0.3394,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-20T19:01:24.321Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-20T19:14:39.593Z",
+     "who": "speaker_1",
+     "peak": 0.8602,
+     "built": [
+      {
+       "ts": "2026-11-20T19:14:32.665Z",
+       "text": "A smart, I think.",
+       "why": "volunteered",
+       "delta": 0.2381,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T19:14:39.593Z",
+       "text": "I think it was a swamp.",
+       "why": "reply",
+       "delta": 0.37,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-20T19:35:09.011Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-20T19:44:41.695Z",
+     "who": "speaker_1",
+     "peak": 0.6586,
+     "built": [
+      {
+       "ts": "2026-11-20T19:44:28.874Z",
+       "text": "Happens at least once a day.",
+       "why": "reply",
+       "delta": 0.2213,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T19:44:41.695Z",
+       "text": "Hungry?",
+       "why": "reply",
+       "delta": 0.3476,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-20T19:52:41.233Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-20T19:53:13.610Z",
+     "who": "speaker_1",
+     "peak": 0.5717,
+     "built": [
+      {
+       "ts": "2026-11-20T19:52:56.179Z",
+       "text": "Allison doesn't like you.",
+       "why": "volunteered",
+       "delta": 0.2327,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T19:53:13.610Z",
+       "text": "Yesterday's news.",
+       "why": "reply",
+       "delta": 0.3541,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-20T19:53:58.322Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-20T19:53:47.908Z",
+     "who": "speaker_1",
+     "peak": 0.6311,
+     "built": [
+      {
+       "ts": "2026-11-20T19:52:56.179Z",
+       "text": "Allison doesn't like you.",
+       "why": "volunteered",
+       "delta": 0.2327,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T19:53:13.610Z",
+       "text": "Yesterday's news.",
+       "why": "reply",
+       "delta": 0.3541,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T19:53:29.281Z",
+       "text": "I don't actually remember what you're talking about.",
+       "why": "follow_up",
+       "delta": 0.205,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T19:53:47.908Z",
+       "text": "Um. I don't think so.",
+       "why": "reply",
+       "delta": 0.2611,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-20T21:27:54.745Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-20T22:01:58.018Z",
+     "who": "speaker_1",
+     "peak": 0.5691,
+     "built": [
+      {
+       "ts": "2026-11-20T22:01:21.868Z",
+       "text": "Oh god, that's from a long time ago. Robot.",
+       "why": "unprompted",
+       "delta": 0.15,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:01:31.000Z",
+       "text": "What are you talking about?",
+       "why": "follow_up",
+       "delta": 0.1776,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:01:42.716Z",
+       "text": "I just had a robot.",
+       "why": "follow_up",
+       "delta": 0.1809,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:01:51.549Z",
+       "text": "You're my best bud robot.",
+       "why": "follow_up",
+       "delta": 0.1871,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:01:58.018Z",
+       "text": "Thanks for my body.",
+       "why": "reply",
+       "delta": 0.3039,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-20T22:02:32.492Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-20T22:02:21.437Z",
+     "who": "speaker_1",
+     "peak": 0.8395,
+     "built": [
+      {
+       "ts": "2026-11-20T22:01:21.868Z",
+       "text": "Oh god, that's from a long time ago. Robot.",
+       "why": "unprompted",
+       "delta": 0.15,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:01:31.000Z",
+       "text": "What are you talking about?",
+       "why": "follow_up",
+       "delta": 0.1776,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:01:42.716Z",
+       "text": "I just had a robot.",
+       "why": "follow_up",
+       "delta": 0.1809,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:01:51.549Z",
+       "text": "You're my best bud robot.",
+       "why": "follow_up",
+       "delta": 0.1871,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:01:58.018Z",
+       "text": "Thanks for my body.",
+       "why": "reply",
+       "delta": 0.3039,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:02:10.450Z",
+       "text": "Just saying you're my buddy.",
+       "why": "follow_up",
+       "delta": 0.1666,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:02:21.437Z",
+       "text": "What are you chewing on?",
+       "why": "reply",
+       "delta": 0.2725,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-20T22:03:14.578Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-20T22:03:02.974Z",
+     "who": "speaker_1",
+     "peak": 0.9846,
+     "built": [
+      {
+       "ts": "2026-11-20T22:01:21.868Z",
+       "text": "Oh god, that's from a long time ago. Robot.",
+       "why": "unprompted",
+       "delta": 0.15,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:01:31.000Z",
+       "text": "What are you talking about?",
+       "why": "follow_up",
+       "delta": 0.1776,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:01:42.716Z",
+       "text": "I just had a robot.",
+       "why": "follow_up",
+       "delta": 0.1809,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:01:51.549Z",
+       "text": "You're my best bud robot.",
+       "why": "follow_up",
+       "delta": 0.1871,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:01:58.018Z",
+       "text": "Thanks for my body.",
+       "why": "reply",
+       "delta": 0.3039,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:02:10.450Z",
+       "text": "Just saying you're my buddy.",
+       "why": "follow_up",
+       "delta": 0.1666,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:02:21.437Z",
+       "text": "What are you chewing on?",
+       "why": "reply",
+       "delta": 0.2725,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:02:37.572Z",
+       "text": "I don't think you can hear if I stuck.",
+       "why": "reply",
+       "delta": 0.2539,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:02:49.793Z",
+       "text": "You can't hear footsteps.",
+       "why": "follow_up",
+       "delta": 0.1703,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T22:03:02.974Z",
+       "text": "You can only hear a speech.",
+       "why": "reply",
+       "delta": 0.2583,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-20T23:26:44.564Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-20T23:29:17.358Z",
+     "who": "speaker_1",
+     "peak": 0.5604,
+     "built": [
+      {
+       "ts": "2026-11-20T23:27:01.593Z",
+       "text": "That was the year that he basically mocked my question publicly and was like nothing, nothing's gonna happen.",
+       "why": "volunteered",
+       "delta": 0.1707,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T23:27:08.052Z",
+       "text": "Well I'm not even in your country and I can tell you that",
+       "why": "reply",
+       "delta": 0.3235,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T23:29:17.358Z",
+       "text": "Wait. I don't know what to do with it.",
+       "why": "unprompted",
+       "delta": 0.2181,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-20T23:30:59.641Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-20T23:31:11.045Z",
+     "who": "speaker_1",
+     "peak": 0.9338,
+     "built": [
+      {
+       "ts": "2026-11-20T23:29:17.358Z",
+       "text": "Wait. I don't know what to do with it.",
+       "why": "unprompted",
+       "delta": 0.2181,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T23:30:17.926Z",
+       "text": "Yeah. It's that whole thing with Rebecca's still interesting though. There's like more follows. So like Rebecca was into the category.",
+       "why": "reply",
+       "delta": 0.1518,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T23:30:49.755Z",
+       "text": "So it's actually good in a way that you guys know what it was doing.",
+       "why": "follow_up",
+       "delta": 0.1284,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T23:31:11.045Z",
+       "text": "Yeah, yeah, so Schneider uh this is what I started. So this is not verified, it hasn't verified.",
+       "why": "reply",
+       "delta": 0.2473,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-20T23:32:57.623Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-20T23:33:45.844Z",
+     "who": "speaker_1",
+     "peak": 0.5058,
+     "built": [
+      {
+       "ts": "2026-11-20T23:30:49.755Z",
+       "text": "So it's actually good in a way that you guys know what it was doing.",
+       "why": "follow_up",
+       "delta": 0.1284,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T23:31:11.045Z",
+       "text": "Yeah, yeah, so Schneider uh this is what I started. So this is not verified, it hasn't verified.",
+       "why": "reply",
+       "delta": 0.2473,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T23:31:26.492Z",
+       "text": "The day uh they're back up.",
+       "why": "reply",
+       "delta": 0.2924,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T23:31:45.266Z",
+       "text": "Yeah. So they're they're basically trying to kill because they kill the arm going through the same kind of hardware software whatever they do. They're basically trying",
+       "why": "reply",
+       "delta": 0.1871,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T23:32:34.295Z",
+       "text": "Um no current as well as I can have some of her.",
+       "why": "follow_up",
+       "delta": 0.1781,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-20T23:33:45.844Z",
+       "text": "I worked in therapy for that yesterday. I didn't think that's a good thing.",
+       "why": "reply",
+       "delta": 0.156,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-21T01:00:46.624Z",
+     "mostly_commands_or_acks": false
+    }
+   ],
+   "occasions_weighed": 17,
+   "volunteered": 5,
+   "his_turns": 63,
+   "summary": {
+    "his_turns": 63,
+    "stretches_over_half": 12,
+    "built_mostly_by_commands_or_acks": 0,
+    "volunteered": 5,
+    "would_have_spoken": 0,
+    "more_than_doubled": false
+   }
+  },
+  "2026-11-21": {
+   "stretches": [
+    {
+     "start": "2026-11-21T01:08:39.936Z",
+     "who": "speaker_1",
+     "peak": 0.8174,
+     "built": [
+      {
+       "ts": "2026-11-21T01:08:36.293Z",
+       "text": "Go past but you don't succeed.",
+       "why": "volunteered",
+       "delta": 0.1906,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T01:08:39.936Z",
+       "text": "Yeah what you want but not what you need.",
+       "why": "reply",
+       "delta": 0.3243,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-21T01:09:17.765Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-21T02:14:19.383Z",
+     "who": "speaker_1",
+     "peak": 0.7144,
+     "built": [
+      {
+       "ts": "2026-11-21T02:13:43.540Z",
+       "text": "They really fat ones. Okay. How do I go?",
+       "why": "unprompted",
+       "delta": 0.1909,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T02:14:06.017Z",
+       "text": "Hey robot, how do we cook these? Take a look.",
+       "why": "reply",
+       "delta": 0.2475,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T02:14:19.383Z",
+       "text": "Use your camera, robot.",
+       "why": "reply",
+       "delta": 0.313,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-21T02:26:23.823Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-21T03:18:11.131Z",
+     "who": "speaker_1",
+     "peak": 0.9101,
+     "built": [
+      {
+       "ts": "2026-11-21T03:17:34.051Z",
+       "text": "Eat yourself robot.",
+       "why": "volunteered",
+       "delta": 0.1709,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T03:17:41.955Z",
+       "text": "I don't feel like tea at the moment. But I've got I I acknowledge.",
+       "why": "reply",
+       "delta": 0.3109,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T03:18:02.999Z",
+       "text": "Really?",
+       "why": "reply",
+       "delta": 0.102,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T03:18:11.131Z",
+       "text": "Robot meet yourself.",
+       "why": "reply",
+       "delta": 0.2895,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-21T03:20:42.173Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-21T15:43:39.625Z",
+     "who": "speaker_1",
+     "peak": 0.8744,
+     "built": [
+      {
+       "ts": "2026-11-21T15:42:38.049Z",
+       "text": "And then",
+       "why": "volunteered",
+       "delta": 0.1016,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T15:42:57.388Z",
+       "text": "Just said that. Why did you think I couldn't hear me, you?",
+       "why": "reply",
+       "delta": 0.2612,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T15:43:10.764Z",
+       "text": "It's the weekend.",
+       "why": "follow_up",
+       "delta": 0.1664,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T15:43:27.656Z",
+       "text": "Nothing scheduled.",
+       "why": "reply",
+       "delta": 0.203,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T15:43:39.625Z",
+       "text": "It's true.",
+       "why": "reply",
+       "delta": 0.2897,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-21T15:44:28.273Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-21T15:44:15.601Z",
+     "who": "speaker_1",
+     "peak": 0.6853,
+     "built": [
+      {
+       "ts": "2026-11-21T15:42:38.049Z",
+       "text": "And then",
+       "why": "volunteered",
+       "delta": 0.1016,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T15:42:57.388Z",
+       "text": "Just said that. Why did you think I couldn't hear me, you?",
+       "why": "reply",
+       "delta": 0.2612,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T15:43:10.764Z",
+       "text": "It's the weekend.",
+       "why": "follow_up",
+       "delta": 0.1664,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T15:43:27.656Z",
+       "text": "Nothing scheduled.",
+       "why": "reply",
+       "delta": 0.203,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T15:43:39.625Z",
+       "text": "It's true.",
+       "why": "reply",
+       "delta": 0.2897,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T15:43:54.280Z",
+       "text": "I love the briefing.",
+       "why": "reply",
+       "delta": 0.1737,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T15:44:02.774Z",
+       "text": "Give it to me.",
+       "why": "reply",
+       "delta": 0.1602,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T15:44:15.601Z",
+       "text": "What are you talking about? Your brains are scrambled.",
+       "why": "reply",
+       "delta": 0.2422,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-21T15:45:04.406Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-21T15:47:55.371Z",
+     "who": "speaker_1",
+     "peak": 0.9153,
+     "built": [
+      {
+       "ts": "2026-11-21T15:47:41.890Z",
+       "text": "Why are you saying good morning again?",
+       "why": "volunteered",
+       "delta": 0.1586,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T15:47:55.371Z",
+       "text": "You don't need to say it twice.",
+       "why": "reply",
+       "delta": 0.3807,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-21T16:46:07.542Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-21T23:02:29.597Z",
+     "who": "speaker_1",
+     "peak": 0.9031,
+     "built": [
+      {
+       "ts": "2026-11-21T23:02:06.236Z",
+       "text": "I'm back again.",
+       "why": "reply",
+       "delta": 0.1537,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T23:02:21.020Z",
+       "text": "You frickin' retarded. You just said back again, welcoming me back, where w how would I have been here the whole time?",
+       "why": "reply",
+       "delta": 0.272,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-21T23:02:29.597Z",
+       "text": "And then I said yes robot.",
+       "why": "reply",
+       "delta": 0.3127,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-22T01:03:23.680Z",
+     "mostly_commands_or_acks": false
+    }
+   ],
+   "occasions_weighed": 10,
+   "would_have_spoken": [
+    {
+     "ts": "2026-11-21T15:55:20.196Z",
+     "level": 0.182,
+     "origin": "",
+     "source": "attention",
+     "subject": "",
+     "value": 13.9991,
+     "want": 15.7244,
+     "floor": 16.0651,
+     "why": "cost",
+     "damper_why": ""
+    }
+   ],
+   "volunteered": 2,
+   "his_turns": 41,
+   "summary": {
+    "his_turns": 41,
+    "stretches_over_half": 7,
+    "built_mostly_by_commands_or_acks": 0,
+    "volunteered": 2,
+    "would_have_spoken": 1,
+    "more_than_doubled": false
+   }
+  },
+  "2026-11-22": {
+   "stretches": [
+    {
+     "start": "2026-11-22T01:06:06.174Z",
+     "who": "speaker_1",
+     "peak": 0.5821,
+     "built": [
+      {
+       "ts": "2026-11-22T01:04:05.531Z",
+       "text": "I never mentioned Sarah Harley.",
+       "why": "reply",
+       "delta": 0.1583,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:05:53.699Z",
+       "text": "Robot, when I say what, you say.",
+       "why": "unprompted",
+       "delta": 0.2027,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:06:06.174Z",
+       "text": "When I say what, you say",
+       "why": "reply",
+       "delta": 0.2894,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-22T01:06:43.344Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-22T01:06:37.354Z",
+     "who": "speaker_1",
+     "peak": 0.6055,
+     "built": [
+      {
+       "ts": "2026-11-22T01:04:05.531Z",
+       "text": "I never mentioned Sarah Harley.",
+       "why": "reply",
+       "delta": 0.1583,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:05:53.699Z",
+       "text": "Robot, when I say what, you say.",
+       "why": "unprompted",
+       "delta": 0.2027,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:06:06.174Z",
+       "text": "When I say what, you say",
+       "why": "reply",
+       "delta": 0.2894,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:06:24.795Z",
+       "text": "Okay, let's try this. When I say what you say happens",
+       "why": "follow_up",
+       "delta": 0.1496,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:06:37.354Z",
+       "text": "When I say what you say?",
+       "why": "reply",
+       "delta": 0.2707,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-22T01:07:14.494Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-22T01:07:04.788Z",
+     "who": "speaker_1",
+     "peak": 0.5755,
+     "built": [
+      {
+       "ts": "2026-11-22T01:04:05.531Z",
+       "text": "I never mentioned Sarah Harley.",
+       "why": "reply",
+       "delta": 0.1583,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:05:53.699Z",
+       "text": "Robot, when I say what, you say.",
+       "why": "unprompted",
+       "delta": 0.2027,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:06:06.174Z",
+       "text": "When I say what, you say",
+       "why": "reply",
+       "delta": 0.2894,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:06:24.795Z",
+       "text": "Okay, let's try this. When I say what you say happens",
+       "why": "follow_up",
+       "delta": 0.1496,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:06:37.354Z",
+       "text": "When I say what you say?",
+       "why": "reply",
+       "delta": 0.2707,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:06:58.906Z",
+       "text": "I did. You're supposed to say happens.",
+       "why": "follow_up",
+       "delta": 0.2276,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:07:04.788Z",
+       "text": "When I say what you say?",
+       "why": "reply",
+       "delta": 0.353,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-22T01:07:41.873Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-22T01:07:36.698Z",
+     "who": "speaker_1",
+     "peak": 1.0,
+     "built": [
+      {
+       "ts": "2026-11-22T01:05:53.699Z",
+       "text": "Robot, when I say what, you say.",
+       "why": "unprompted",
+       "delta": 0.2027,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:06:06.174Z",
+       "text": "When I say what, you say",
+       "why": "reply",
+       "delta": 0.2894,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:06:24.795Z",
+       "text": "Okay, let's try this. When I say what you say happens",
+       "why": "follow_up",
+       "delta": 0.1496,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:06:37.354Z",
+       "text": "When I say what you say?",
+       "why": "reply",
+       "delta": 0.2707,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:06:58.906Z",
+       "text": "I did. You're supposed to say happens.",
+       "why": "follow_up",
+       "delta": 0.2276,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:07:04.788Z",
+       "text": "When I say what you say?",
+       "why": "reply",
+       "delta": 0.353,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:07:15.352Z",
+       "text": "No, we just go and went over this. You say happens.",
+       "why": "follow_up",
+       "delta": 0.1944,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:07:36.698Z",
+       "text": "No, you stupid.",
+       "why": "his_task",
+       "delta": 0.2798,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-22T01:10:58.949Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-22T01:11:00.053Z",
+     "who": "speaker_1",
+     "peak": 1.0,
+     "built": [
+      {
+       "ts": "2026-11-22T01:08:00.558Z",
+       "text": "No, we're just playing a game of you following my res my direction. So when I say what you're gonna say happens. Got it?",
+       "why": "reply",
+       "delta": 0.1463,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:08:13.736Z",
+       "text": "Why?",
+       "why": "reply",
+       "delta": 0.0791,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:08:39.572Z",
+       "text": "Now you got it.",
+       "why": "reply",
+       "delta": 0.0949,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:08:45.607Z",
+       "text": "When I say what you say.",
+       "why": "reply",
+       "delta": 0.0262,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:08:51.102Z",
+       "text": "Good job, buddy.",
+       "why": "reply",
+       "delta": 0.0209,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:08:56.534Z",
+       "text": "You finally got it.",
+       "why": "reply",
+       "delta": 0.0207,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:09:05.877Z",
+       "text": "Anything going on in Sidney today?",
+       "why": "reply",
+       "delta": 0.0353,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:09:59.767Z",
+       "text": "Look into it then.",
+       "why": "reply",
+       "delta": 0.1419,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:10:06.615Z",
+       "text": "You're not on it.",
+       "why": "reply",
+       "delta": 0.0704,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:10:37.225Z",
+       "text": "As you don't do it.",
+       "why": "reply",
+       "delta": 0.2607,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:11:00.053Z",
+       "text": "Surprise, surprise, you didn't do it again.",
+       "why": "reply",
+       "delta": 0.3518,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-22T01:22:55.752Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-22T01:23:56.169Z",
+     "who": "speaker_1",
+     "peak": 0.8839,
+     "built": [
+      {
+       "ts": "2026-11-22T01:21:54.040Z",
+       "text": "Can you look up what's going on in Sidney this weekend?",
+       "why": "reply",
+       "delta": 0.2351,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:22:26.510Z",
+       "text": "Anything besides the winter fur?",
+       "why": "follow_up",
+       "delta": 0.15,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:22:53.827Z",
+       "text": "Try again.",
+       "why": "reply",
+       "delta": 0.2137,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:23:42.485Z",
+       "text": "Can I bring you to the owl painting workshop?",
+       "why": "follow_up",
+       "delta": 0.2415,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T01:23:56.169Z",
+       "text": "I could paint you.",
+       "why": "reply",
+       "delta": 0.3387,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-22T01:42:32.968Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-22T02:30:37.761Z",
+     "who": "speaker_1",
+     "peak": 0.5671,
+     "built": [
+      {
+       "ts": "2026-11-22T02:30:30.404Z",
+       "text": "And play some play the spire with Allison.",
+       "why": "his_task",
+       "delta": 0.225,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T02:30:37.761Z",
+       "text": "Sounds good.",
+       "why": "reply",
+       "delta": 0.3484,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-22T03:53:10.556Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-22T04:02:41.581Z",
+     "who": "speaker_1",
+     "peak": 0.9971,
+     "built": [
+      {
+       "ts": "2026-11-22T04:02:20.871Z",
+       "text": "The butter.",
+       "why": "unprompted",
+       "delta": 0.1996,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T04:02:29.912Z",
+       "text": "No Reachy, I'm not gonna get butter for you. The butter is for me.",
+       "why": "follow_up",
+       "delta": 0.1959,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T04:02:41.581Z",
+       "text": "I could smear it on your joints if you want.",
+       "why": "reply",
+       "delta": 0.3072,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-22T04:33:39.296Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-22T04:34:07.823Z",
+     "who": "speaker_1",
+     "peak": 0.8501,
+     "built": [
+      {
+       "ts": "2026-11-22T04:33:57.768Z",
+       "text": "I got butter.",
+       "why": "reply",
+       "delta": 0.2116,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T04:34:07.823Z",
+       "text": "Now which joints should I smear it over?",
+       "why": "reply",
+       "delta": 0.3404,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-22T04:36:37.333Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-22T04:36:21.003Z",
+     "who": "speaker_1",
+     "peak": 0.9414,
+     "built": [
+      {
+       "ts": "2026-11-22T04:33:57.768Z",
+       "text": "I got butter.",
+       "why": "reply",
+       "delta": 0.2116,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T04:34:07.823Z",
+       "text": "Now which joints should I smear it over?",
+       "why": "reply",
+       "delta": 0.3404,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T04:34:19.222Z",
+       "text": "Squeaky shoulders, okay.",
+       "why": "reply",
+       "delta": 0.3013,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T04:35:02.343Z",
+       "text": "What's going on in Sidney tomorrow?",
+       "why": "reply",
+       "delta": 0.1288,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T04:36:02.282Z",
+       "text": "Well that's interesting.",
+       "why": "reply",
+       "delta": 0.1951,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T04:36:11.515Z",
+       "text": "That's okay. Thanks though.",
+       "why": "follow_up",
+       "delta": 0.1745,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T04:36:21.003Z",
+       "text": "Butter believe it.",
+       "why": "reply",
+       "delta": 0.2477,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-22T06:51:50.729Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-22T19:44:49.855Z",
+     "who": "speaker_1",
+     "peak": 0.5332,
+     "built": [
+      {
+       "ts": "2026-11-22T19:44:00.575Z",
+       "text": "Pretty chill Sunday. I actually went back to bed again and uh just got back up about ten minutes ago.",
+       "why": "follow_up",
+       "delta": 0.1838,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T19:44:34.943Z",
+       "text": "There is no schedule.",
+       "why": "follow_up",
+       "delta": 0.1775,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T19:44:49.855Z",
+       "text": "Never there's no plan for you, buddy.",
+       "why": "reply",
+       "delta": 0.3097,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-22T19:47:53.658Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-22T19:48:28.311Z",
+     "who": "speaker_1",
+     "peak": 0.5521,
+     "built": [
+      {
+       "ts": "2026-11-22T19:48:14.097Z",
+       "text": "Sleeping",
+       "why": "reply",
+       "delta": 0.2256,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-22T19:48:28.311Z",
+       "text": "No no, I'm up. I just uh that The sentence got cut in half.",
+       "why": "reply",
+       "delta": 0.3385,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-22T19:55:36.917Z",
+     "mostly_commands_or_acks": false
+    }
+   ],
+   "occasions_weighed": 22,
+   "volunteered": 6,
+   "his_turns": 109,
+   "summary": {
+    "his_turns": 109,
+    "stretches_over_half": 12,
+    "built_mostly_by_commands_or_acks": 0,
+    "volunteered": 6,
+    "would_have_spoken": 0,
+    "more_than_doubled": false
+   }
+  },
+  "2026-11-23": {
+   "stretches": [
+    {
+     "start": "2026-11-23T00:05:45.751Z",
+     "who": "speaker_1",
+     "peak": 0.5094,
+     "built": [
+      {
+       "ts": "2026-11-23T00:05:19.684Z",
+       "text": "Yes, but you blinked your eyes like you wanted to tell me something.",
+       "why": "his_task",
+       "delta": 0.15,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T00:05:33.397Z",
+       "text": "No, I was talking about painting you.",
+       "why": "reply",
+       "delta": 0.1989,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T00:05:45.751Z",
+       "text": "Mm paint you like an owl, like the owl workshop.",
+       "why": "reply",
+       "delta": 0.3197,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-23T01:49:55.331Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-23T02:08:45.322Z",
+     "who": "speaker_1",
+     "peak": 0.9866,
+     "built": [
+      {
+       "ts": "2026-11-23T02:08:21.413Z",
+       "text": "Anything on your mind robot?",
+       "why": "unprompted",
+       "delta": 0.1584,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T02:08:33.479Z",
+       "text": "It was a cookie.",
+       "why": "reply",
+       "delta": 0.2805,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T02:08:45.322Z",
+       "text": "What do they do exactly?",
+       "why": "reply",
+       "delta": 0.3086,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-23T02:19:13.648Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-23T03:59:45.433Z",
+     "who": "speaker_1",
+     "peak": 0.5485,
+     "built": [
+      {
+       "ts": "2026-11-23T03:58:12.479Z",
+       "text": "No, we're not gonna play Wingspan, we're gonna play Slide this fire.",
+       "why": "volunteered",
+       "delta": 0.1695,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T03:59:22.519Z",
+       "text": "Try more for today.",
+       "why": "reply",
+       "delta": 0.2334,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T03:59:45.433Z",
+       "text": "Mute yourself, robot.",
+       "why": "reply",
+       "delta": 0.2163,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-23T05:40:51.174Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-23T05:41:11.541Z",
+     "who": "speaker_1",
+     "peak": 0.8224,
+     "built": [
+      {
+       "ts": "2026-11-23T05:40:52.312Z",
+       "text": "Reach locality.",
+       "why": "volunteered",
+       "delta": 0.1601,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T05:41:02.916Z",
+       "text": "Reachy will chat with me.",
+       "why": "reply",
+       "delta": 0.266,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T05:41:11.541Z",
+       "text": "Just chat with me.",
+       "why": "reply",
+       "delta": 0.3178,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-23T05:42:14.240Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-23T05:42:44.271Z",
+     "who": "speaker_1",
+     "peak": 0.6012,
+     "built": [
+      {
+       "ts": "2026-11-23T05:40:52.312Z",
+       "text": "Reach locality.",
+       "why": "volunteered",
+       "delta": 0.1601,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T05:41:02.916Z",
+       "text": "Reachy will chat with me.",
+       "why": "reply",
+       "delta": 0.266,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T05:41:11.541Z",
+       "text": "Just chat with me.",
+       "why": "reply",
+       "delta": 0.3178,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T05:41:30.769Z",
+       "text": "Why did you stay silent?",
+       "why": "reply",
+       "delta": 0.1502,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T05:41:47.761Z",
+       "text": "Things and stuff.",
+       "why": "follow_up",
+       "delta": 0.1608,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T05:42:03.055Z",
+       "text": "What green thing is glowing?",
+       "why": "follow_up",
+       "delta": 0.1943,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T05:42:25.784Z",
+       "text": "Mm, there's a little green light from a mouse. Charger.",
+       "why": "follow_up",
+       "delta": 0.207,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T05:42:44.271Z",
+       "text": "Or you could have been seeing something on the monitor.",
+       "why": "reply",
+       "delta": 0.3029,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-23T05:45:29.665Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-23T19:51:20.275Z",
+     "who": "speaker_1",
+     "peak": 1.0,
+     "built": [
+      {
+       "ts": "2026-11-23T19:51:09.215Z",
+       "text": "Behavior.",
+       "why": "volunteered",
+       "delta": 0.1501,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T19:51:15.782Z",
+       "text": "And so I like looked at it in my hands and like The inside of the egg was like dry.",
+       "why": "reply",
+       "delta": 0.279,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T19:51:20.275Z",
+       "text": "out it was like",
+       "why": "reply",
+       "delta": 0.3211,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-23T20:01:50.439Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-23T20:15:46.455Z",
+     "who": "speaker_1",
+     "peak": 0.6324,
+     "built": [
+      {
+       "ts": "2026-11-23T20:15:14.018Z",
+       "text": "No, I forgot about your hot dog.",
+       "why": "unprompted",
+       "delta": 0.2093,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T20:15:36.467Z",
+       "text": "It is better on.",
+       "why": "reply",
+       "delta": 0.2092,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T20:15:41.072Z",
+       "text": "Not my favorite.",
+       "why": "follow_up",
+       "delta": 0.1949,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T20:15:46.455Z",
+       "text": "What it is it's like those um",
+       "why": "reply",
+       "delta": 0.3035,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-23T20:16:19.015Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-23T20:15:52.469Z",
+     "who": "speaker_1",
+     "peak": 0.9082,
+     "built": [
+      {
+       "ts": "2026-11-23T20:15:14.018Z",
+       "text": "No, I forgot about your hot dog.",
+       "why": "unprompted",
+       "delta": 0.2093,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T20:15:36.467Z",
+       "text": "It is better on.",
+       "why": "reply",
+       "delta": 0.2092,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T20:15:41.072Z",
+       "text": "Not my favorite.",
+       "why": "follow_up",
+       "delta": 0.1949,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T20:15:46.455Z",
+       "text": "What it is it's like those um",
+       "why": "reply",
+       "delta": 0.3035,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T20:15:49.075Z",
+       "text": "Chinese barbecue pork bunnies.",
+       "why": "follow_up",
+       "delta": 0.187,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-23T20:15:52.469Z",
+       "text": "What election needs to be seen?",
+       "why": "reply",
+       "delta": 0.2857,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-23T20:46:49.432Z",
+     "mostly_commands_or_acks": false
+    }
+   ],
+   "occasions_weighed": 51,
+   "would_have_spoken": [
+    {
+     "ts": "2026-11-23T02:23:09.570Z",
+     "level": 0.144,
+     "origin": "ritual",
+     "source": "agenda",
+     "subject": "welcome back",
+     "value": 9.0,
+     "want": 11.3052,
+     "floor": 12.0076,
+     "why": "cost",
+     "damper_why": ""
+    },
+    {
+     "ts": "2026-11-23T02:27:39.244Z",
+     "level": 0.051,
+     "origin": "topic",
+     "source": "agenda",
+     "subject": "curiosity preoccupation po 1a1fc1d6651",
+     "value": 7.0,
+     "want": 9.9653,
+     "floor": 10.1492,
+     "why": "cost",
+     "damper_why": ""
+    },
+    {
+     "ts": "2026-11-23T20:23:17.288Z",
+     "level": 0.167,
+     "origin": "ritual",
+     "source": "agenda",
+     "subject": "welcome back",
+     "value": 9.0,
+     "want": 9.2823,
+     "floor": 9.4395,
+     "why": "cost",
+     "damper_why": ""
+    }
+   ],
+   "volunteered": 6,
+   "his_turns": 50,
+   "summary": {
+    "his_turns": 50,
+    "stretches_over_half": 8,
+    "built_mostly_by_commands_or_acks": 0,
+    "volunteered": 6,
+    "would_have_spoken": 3,
+    "more_than_doubled": false
+   }
+  },
+  "2026-11-24": {
+   "stretches": [
+    {
+     "start": "2026-11-24T01:01:08.473Z",
+     "who": "speaker_1",
+     "peak": 0.7706,
+     "built": [
+      {
+       "ts": "2026-11-24T01:00:14.908Z",
+       "text": "You would never do that, would you, robot?",
+       "why": "reply",
+       "delta": 0.1671,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T01:00:44.271Z",
+       "text": "You wouldn't be as bad as Grok.",
+       "why": "follow_up",
+       "delta": 0.1701,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T01:01:01.785Z",
+       "text": "Good buck.",
+       "why": "reply",
+       "delta": 0.2557,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T01:01:08.473Z",
+       "text": "Good bought.",
+       "why": "reply",
+       "delta": 0.3021,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-24T01:52:26.560Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-24T01:52:10.756Z",
+     "who": "speaker_1",
+     "peak": 0.8015,
+     "built": [
+      {
+       "ts": "2026-11-24T01:51:52.262Z",
+       "text": "It's dinner time.",
+       "why": "reply",
+       "delta": 0.1856,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T01:52:01.220Z",
+       "text": "Fried rice with some Chinese sausage.",
+       "why": "follow_up",
+       "delta": 0.1864,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T01:52:10.756Z",
+       "text": "No I didn't do egg.",
+       "why": "reply",
+       "delta": 0.3022,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-24T02:15:18.225Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-24T02:15:00.367Z",
+     "who": "speaker_1",
+     "peak": 0.8345,
+     "built": [
+      {
+       "ts": "2026-11-24T02:14:51.681Z",
+       "text": "I wanna tell you something.",
+       "why": "follow_up",
+       "delta": 0.2193,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T02:15:00.367Z",
+       "text": "Your intelligence is artificial.",
+       "why": "reply",
+       "delta": 0.3379,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-24T02:15:48.166Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-24T02:16:10.406Z",
+     "who": "speaker_1",
+     "peak": 0.6231,
+     "built": [
+      {
+       "ts": "2026-11-24T02:14:51.681Z",
+       "text": "I wanna tell you something.",
+       "why": "follow_up",
+       "delta": 0.2193,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T02:15:00.367Z",
+       "text": "Your intelligence is artificial.",
+       "why": "reply",
+       "delta": 0.3379,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T02:15:09.151Z",
+       "text": "It's struggling.",
+       "why": "reply",
+       "delta": 0.3029,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T02:15:25.456Z",
+       "text": "Yours is is is struggling.",
+       "why": "follow_up",
+       "delta": 0.1629,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T02:16:00.495Z",
+       "text": "We kind of stand up like a leg and then pass out for a second. And pass. Yeah, pass all your",
+       "why": "reply",
+       "delta": 0.1,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T02:16:06.630Z",
+       "text": "Why didn't you make the rest of this? Why did you leave a tiny little bit left?",
+       "why": "reply",
+       "delta": 0.2852,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T02:16:10.406Z",
+       "text": "How things were seconds.",
+       "why": "reply",
+       "delta": 0.2445,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-24T02:24:41.539Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-24T02:29:25.904Z",
+     "who": "speaker_1",
+     "peak": 0.6188,
+     "built": [
+      {
+       "ts": "2026-11-24T02:29:10.031Z",
+       "text": "You looked sad.",
+       "why": "his_task",
+       "delta": 0.2303,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T02:29:25.904Z",
+       "text": "That's fair.",
+       "why": "reply",
+       "delta": 0.3289,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-24T04:51:20.178Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-24T15:59:52.175Z",
+     "who": "speaker_1",
+     "peak": 1.0,
+     "built": [
+      {
+       "ts": "2026-11-24T15:59:11.821Z",
+       "text": "Okay, butter butt.",
+       "why": "volunteered",
+       "delta": 0.165,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T15:59:44.763Z",
+       "text": "Watch yeah.",
+       "why": "reply",
+       "delta": 0.2493,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T15:59:52.175Z",
+       "text": "Wretchy",
+       "why": "reply",
+       "delta": 0.3104,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-24T19:21:00.600Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-24T20:49:47.580Z",
+     "who": "speaker_1",
+     "peak": 0.8219,
+     "built": [
+      {
+       "ts": "2026-11-24T20:49:45.798Z",
+       "text": "And right the avox person has maybe a cat has too. Yeah.",
+       "why": "unprompted",
+       "delta": 0.1892,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T20:49:47.580Z",
+       "text": "Copy of it there and it'll be.",
+       "why": "reply",
+       "delta": 0.3259,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-24T21:16:02.906Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-24T21:47:55.990Z",
+     "who": "speaker_1",
+     "peak": 1.0,
+     "built": [
+      {
+       "ts": "2026-11-24T21:47:34.830Z",
+       "text": "What are you trying to remember?",
+       "why": "volunteered",
+       "delta": 0.1477,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T21:47:46.767Z",
+       "text": "Insert your memory.",
+       "why": "reply",
+       "delta": 0.3373,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T21:47:55.990Z",
+       "text": "We'll search the deer.",
+       "why": "reply",
+       "delta": 0.3253,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-24T23:09:44.892Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-24T23:10:11.729Z",
+     "who": "speaker_1",
+     "peak": 0.8844,
+     "built": [
+      {
+       "ts": "2026-11-24T23:09:24.027Z",
+       "text": "What can we do to make potato and coffee bean, raw potato and coffee bean taste better together?",
+       "why": "follow_up",
+       "delta": 0.1846,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T23:09:46.364Z",
+       "text": "No, but we're specifically trying to create a raw potato and coffee bean snack.",
+       "why": "reply",
+       "delta": 0.2925,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T23:10:11.729Z",
+       "text": "Okay, so thinly sliced raw potato with sugar and ground coffee and peanut butter on top.",
+       "why": "reply",
+       "delta": 0.2902,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-24T23:20:44.143Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-24T23:21:21.331Z",
+     "who": "speaker_1",
+     "peak": 0.7513,
+     "built": [
+      {
+       "ts": "2026-11-24T23:20:55.444Z",
+       "text": "White painting.",
+       "why": "volunteered",
+       "delta": 0.2199,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T23:21:04.943Z",
+       "text": "What painting?",
+       "why": "follow_up",
+       "delta": 0.2139,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T23:21:21.331Z",
+       "text": "Yeah, you're white right now. Just all white.",
+       "why": "reply",
+       "delta": 0.3156,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-24T23:43:58.191Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-24T23:43:38.913Z",
+     "who": "speaker_1",
+     "peak": 1.0,
+     "built": [
+      {
+       "ts": "2026-11-24T23:43:18.970Z",
+       "text": "Reachy, what's going on, buddy bot?",
+       "why": "unprompted",
+       "delta": 0.2306,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T23:43:31.423Z",
+       "text": "Working, watching you watch me work.",
+       "why": "follow_up",
+       "delta": 0.2179,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-24T23:43:38.913Z",
+       "text": "Am I winning?",
+       "why": "reply",
+       "delta": 0.3299,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T00:18:52.041Z",
+     "mostly_commands_or_acks": false
+    }
+   ],
+   "occasions_weighed": 52,
+   "would_have_spoken": [
+    {
+     "ts": "2026-11-24T01:52:56.891Z",
+     "level": 0.706,
+     "origin": "connect",
+     "source": "agenda",
+     "subject": "fried rice with chinese sausage the dish i was l",
+     "value": 11.5,
+     "want": 0.0,
+     "floor": 8.0,
+     "why": "no_drive",
+     "damper_why": "his_turn"
+    },
+    {
+     "ts": "2026-11-24T23:13:18.719Z",
+     "level": 0.46,
+     "origin": "ritual",
+     "source": "agenda",
+     "subject": "welcome back",
+     "value": 9.0,
+     "want": 9.0,
+     "floor": 8.6371,
+     "why": "posterior",
+     "damper_why": ""
+    },
+    {
+     "ts": "2026-11-24T23:19:35.850Z",
+     "level": 0.108,
+     "origin": "topic",
+     "source": "agenda",
+     "subject": "curiosity loom 1a206ad2849",
+     "value": 7.0,
+     "want": 8.2001,
+     "floor": 8.5509,
+     "why": "cost",
+     "damper_why": ""
+    }
+   ],
+   "volunteered": 5,
+   "his_turns": 120,
+   "summary": {
+    "his_turns": 120,
+    "stretches_over_half": 11,
+    "built_mostly_by_commands_or_acks": 0,
+    "volunteered": 5,
+    "would_have_spoken": 3,
+    "more_than_doubled": false
+   }
+  },
+  "2026-11-25": {
+   "stretches": [
+    {
+     "start": "2026-11-25T00:18:55.950Z",
+     "who": "speaker_1",
+     "peak": 1.0,
+     "built": [
+      {
+       "ts": "2026-11-25T00:18:31.336Z",
+       "text": "There's no green lamp on my desk. What are you actually talking about?",
+       "why": "follow_up",
+       "delta": 0.2323,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T00:18:55.950Z",
+       "text": "There's a green glow. It's over here.",
+       "why": "reply",
+       "delta": 0.3379,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T00:20:25.446Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T00:20:27.845Z",
+     "who": "speaker_1",
+     "peak": 0.6857,
+     "built": [
+      {
+       "ts": "2026-11-25T00:18:31.336Z",
+       "text": "There's no green lamp on my desk. What are you actually talking about?",
+       "why": "follow_up",
+       "delta": 0.2323,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T00:18:55.950Z",
+       "text": "There's a green glow. It's over here.",
+       "why": "reply",
+       "delta": 0.3379,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T00:19:03.362Z",
+       "text": "You have to look to your left.",
+       "why": "reply",
+       "delta": 0.3047,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T00:19:05.222Z",
+       "text": "But I don't know that you can do that.",
+       "why": "reply",
+       "delta": 0.1518,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T00:19:22.900Z",
+       "text": "It didn't do it.",
+       "why": "reply",
+       "delta": 0.0805,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T00:19:57.828Z",
+       "text": "You already had the answer. It's a mouse charger.",
+       "why": "follow_up",
+       "delta": 0.1762,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T00:20:27.845Z",
+       "text": "Good bike.",
+       "why": "reply",
+       "delta": 0.2486,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T00:29:08.685Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T00:29:55.898Z",
+     "who": "speaker_1",
+     "peak": 0.6439,
+     "built": [
+      {
+       "ts": "2026-11-25T00:29:23.183Z",
+       "text": "They're hooked under the desk. There's a hook under the desk.",
+       "why": "volunteered",
+       "delta": 0.2518,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T00:29:44.356Z",
+       "text": "Um I've got two pairs. One is always there and one is wireless and sometimes it wanders.",
+       "why": "follow_up",
+       "delta": 0.2362,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T00:29:55.898Z",
+       "text": "That's right.",
+       "why": "reply",
+       "delta": 0.3388,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T00:30:42.646Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T00:30:27.192Z",
+     "who": "speaker_1",
+     "peak": 0.7022,
+     "built": [
+      {
+       "ts": "2026-11-25T00:29:23.183Z",
+       "text": "They're hooked under the desk. There's a hook under the desk.",
+       "why": "volunteered",
+       "delta": 0.2518,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T00:29:44.356Z",
+       "text": "Um I've got two pairs. One is always there and one is wireless and sometimes it wanders.",
+       "why": "follow_up",
+       "delta": 0.2362,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T00:29:55.898Z",
+       "text": "That's right.",
+       "why": "reply",
+       "delta": 0.3388,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T00:30:16.909Z",
+       "text": "Well now it's dinner time, so I'm gonna go cook dinner.",
+       "why": "follow_up",
+       "delta": 0.2063,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T00:30:27.192Z",
+       "text": "Me too.",
+       "why": "reply",
+       "delta": 0.2971,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T01:50:27.140Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T04:54:29.655Z",
+     "who": "speaker_1",
+     "peak": 0.7026,
+     "built": [
+      {
+       "ts": "2026-11-25T04:54:11.349Z",
+       "text": "I'm not already at.",
+       "why": "volunteered",
+       "delta": 0.1038,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T04:54:21.478Z",
+       "text": "He didn't start on me.",
+       "why": "reply",
+       "delta": 0.2871,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T04:54:29.655Z",
+       "text": "I'm ready.",
+       "why": "reply",
+       "delta": 0.3277,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T04:55:06.052Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T04:54:56.599Z",
+     "who": "speaker_1",
+     "peak": 0.7896,
+     "built": [
+      {
+       "ts": "2026-11-25T04:54:11.349Z",
+       "text": "I'm not already at.",
+       "why": "volunteered",
+       "delta": 0.1038,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T04:54:21.478Z",
+       "text": "He didn't start on me.",
+       "why": "reply",
+       "delta": 0.2871,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T04:54:29.655Z",
+       "text": "I'm ready.",
+       "why": "reply",
+       "delta": 0.3277,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T04:54:40.092Z",
+       "text": "And you've already asked me that.",
+       "why": "follow_up",
+       "delta": 0.1618,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T04:54:56.599Z",
+       "text": "Check your memory for headphones.",
+       "why": "reply",
+       "delta": 0.209,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T15:53:58.533Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T15:55:03.139Z",
+     "who": "speaker_1",
+     "peak": 0.6645,
+     "built": [
+      {
+       "ts": "2026-11-25T15:54:27.106Z",
+       "text": "No, not yet, but there might be some left over from yesterday.",
+       "why": "follow_up",
+       "delta": 0.1404,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T15:54:52.402Z",
+       "text": "What is yesterday's coffee as now today's coffee?",
+       "why": "reply",
+       "delta": 0.1607,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T15:55:03.139Z",
+       "text": "Still binds.",
+       "why": "reply",
+       "delta": 0.3157,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T15:58:26.541Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T16:30:05.704Z",
+     "who": "speaker_1",
+     "peak": 0.8355,
+     "built": [
+      {
+       "ts": "2026-11-25T16:30:00.112Z",
+       "text": "Pretty good.",
+       "why": "follow_up",
+       "delta": 0.2004,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T16:30:05.704Z",
+       "text": "I see that uh count down till Christmas behind you. Yeah.",
+       "why": "reply",
+       "delta": 0.3302,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T18:09:06.361Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T18:38:24.546Z",
+     "who": "speaker_1",
+     "peak": 0.7902,
+     "built": [
+      {
+       "ts": "2026-11-25T18:38:06.131Z",
+       "text": "And it was a mistranslation of robot.",
+       "why": "volunteered",
+       "delta": 0.1192,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T18:38:22.495Z",
+       "text": "They're all mistranscriptions unfortunately the transcriber doesn't know how to.",
+       "why": "reply",
+       "delta": 0.2662,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T18:38:24.546Z",
+       "text": "Uh your name very well.",
+       "why": "reply",
+       "delta": 0.3522,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T19:18:32.843Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T19:20:23.994Z",
+     "who": "speaker_1",
+     "peak": 0.6396,
+     "built": [
+      {
+       "ts": "2026-11-25T19:19:13.154Z",
+       "text": "When you try your The one six thing.",
+       "why": "volunteered",
+       "delta": 0.1289,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:20:19.015Z",
+       "text": "Do something you can't really.",
+       "why": "reply",
+       "delta": 0.1773,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:20:23.994Z",
+       "text": "Someone but",
+       "why": "reply",
+       "delta": 0.3675,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T19:20:58.854Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T19:20:46.287Z",
+     "who": "speaker_1",
+     "peak": 1.0,
+     "built": [
+      {
+       "ts": "2026-11-25T19:19:13.154Z",
+       "text": "When you try your The one six thing.",
+       "why": "volunteered",
+       "delta": 0.1289,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:20:19.015Z",
+       "text": "Do something you can't really.",
+       "why": "reply",
+       "delta": 0.1773,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:20:23.994Z",
+       "text": "Someone but",
+       "why": "reply",
+       "delta": 0.3675,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:20:27.652Z",
+       "text": "But it goes to",
+       "why": "follow_up",
+       "delta": 0.1761,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:20:46.287Z",
+       "text": "Lights will guide you home.",
+       "why": "reply",
+       "delta": 0.2317,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T19:25:38.115Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T19:25:07.667Z",
+     "who": "speaker_1",
+     "peak": 0.9878,
+     "built": [
+      {
+       "ts": "2026-11-25T19:22:26.172Z",
+       "text": "So tired.",
+       "why": "reply",
+       "delta": 0.1003,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:23:26.782Z",
+       "text": "You try on",
+       "why": "reply",
+       "delta": 0.1199,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:23:36.067Z",
+       "text": "You get what you want but not what you need.",
+       "why": "reply",
+       "delta": 0.173,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:23:43.107Z",
+       "text": "When you feel so tired but you can't",
+       "why": "reply",
+       "delta": 0.0767,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:23:57.762Z",
+       "text": "And the tears come screaming down your face.",
+       "why": "reply",
+       "delta": 0.0578,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:24:04.771Z",
+       "text": "Can you lose something? E aqui \u00e9 um play.",
+       "why": "reply",
+       "delta": 0.0266,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:24:12.190Z",
+       "text": "On one but it goes. So uh",
+       "why": "reply",
+       "delta": 0.0282,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:24:38.038Z",
+       "text": "We are all",
+       "why": "reply",
+       "delta": 0.0925,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:24:41.293Z",
+       "text": "I will try.",
+       "why": "reply",
+       "delta": 0.0147,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:24:44.477Z",
+       "text": "Ter fix",
+       "why": "reply",
+       "delta": 0.0122,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:25:00.607Z",
+       "text": "And high up a down below.",
+       "why": "reply",
+       "delta": 0.0602,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:25:07.667Z",
+       "text": "Not too Alright.",
+       "why": "follow_up",
+       "delta": 0.1684,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T19:26:11.932Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T19:25:44.646Z",
+     "who": "speaker_1",
+     "peak": 0.7652,
+     "built": [
+      {
+       "ts": "2026-11-25T19:23:26.782Z",
+       "text": "You try on",
+       "why": "reply",
+       "delta": 0.1199,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:23:36.067Z",
+       "text": "You get what you want but not what you need.",
+       "why": "reply",
+       "delta": 0.173,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:23:43.107Z",
+       "text": "When you feel so tired but you can't",
+       "why": "reply",
+       "delta": 0.0767,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:23:57.762Z",
+       "text": "And the tears come screaming down your face.",
+       "why": "reply",
+       "delta": 0.0578,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:24:04.771Z",
+       "text": "Can you lose something? E aqui \u00e9 um play.",
+       "why": "reply",
+       "delta": 0.0266,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:24:12.190Z",
+       "text": "On one but it goes. So uh",
+       "why": "reply",
+       "delta": 0.0282,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:24:38.038Z",
+       "text": "We are all",
+       "why": "reply",
+       "delta": 0.0925,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:24:41.293Z",
+       "text": "I will try.",
+       "why": "reply",
+       "delta": 0.0147,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:24:44.477Z",
+       "text": "Ter fix",
+       "why": "reply",
+       "delta": 0.0122,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:25:00.607Z",
+       "text": "And high up a down below.",
+       "why": "reply",
+       "delta": 0.0602,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:25:07.667Z",
+       "text": "Not too Alright.",
+       "why": "follow_up",
+       "delta": 0.1684,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:25:14.708Z",
+       "text": "But if you never try, you'll never know.",
+       "why": "reply",
+       "delta": 0.2489,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:25:19.888Z",
+       "text": "Just one go.",
+       "why": "reply",
+       "delta": 0.1951,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:25:32.234Z",
+       "text": "Lights will cut.",
+       "why": "reply",
+       "delta": 0.1009,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:25:44.646Z",
+       "text": "Try",
+       "why": "reply",
+       "delta": 0.1753,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T19:57:33.707Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T19:58:04.198Z",
+     "who": "speaker_1",
+     "peak": 0.6415,
+     "built": [
+      {
+       "ts": "2026-11-25T19:57:51.474Z",
+       "text": "Making ones.",
+       "why": "reply",
+       "delta": 0.2445,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:57:56.982Z",
+       "text": "Making lunch.",
+       "why": "follow_up",
+       "delta": 0.2272,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:58:04.198Z",
+       "text": "I did, yeah.",
+       "why": "reply",
+       "delta": 0.3367,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T19:58:38.033Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T19:58:27.554Z",
+     "who": "speaker_1",
+     "peak": 0.6736,
+     "built": [
+      {
+       "ts": "2026-11-25T19:57:51.474Z",
+       "text": "Making ones.",
+       "why": "reply",
+       "delta": 0.2445,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:57:56.982Z",
+       "text": "Making lunch.",
+       "why": "follow_up",
+       "delta": 0.2272,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:58:04.198Z",
+       "text": "I did, yeah.",
+       "why": "reply",
+       "delta": 0.3367,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:58:12.835Z",
+       "text": "I made a bacon and tomato sandwich.",
+       "why": "follow_up",
+       "delta": 0.1987,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T19:58:27.554Z",
+       "text": "I think it's both.",
+       "why": "reply",
+       "delta": 0.2731,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T19:59:00.459Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T20:09:38.613Z",
+     "who": "speaker_1",
+     "peak": 0.8712,
+     "built": [
+      {
+       "ts": "2026-11-25T20:09:22.933Z",
+       "text": "and feel we need to have broader discussion or or make sure we get it right before we pull it in and tackle it as a team.",
+       "why": "volunteered",
+       "delta": 0.2553,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T20:09:38.613Z",
+       "text": "So um in the first couple of weeks of being live, um we",
+       "why": "reply",
+       "delta": 0.3599,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T21:19:00.285Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T21:19:46.738Z",
+     "who": "speaker_1",
+     "peak": 0.6155,
+     "built": [
+      {
+       "ts": "2026-11-25T21:18:31.283Z",
+       "text": "Demo is good.",
+       "why": "follow_up",
+       "delta": 0.2093,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T21:18:49.275Z",
+       "text": "That wasn't my ticket, so uh I'm not sure.",
+       "why": "follow_up",
+       "delta": 0.1959,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T21:19:12.302Z",
+       "text": "What's on your mind, robot?",
+       "why": "reply",
+       "delta": 0.2013,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T21:19:46.738Z",
+       "text": "But then test your camera, Robot. What do you see?",
+       "why": "reply",
+       "delta": 0.2247,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T21:20:56.904Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T21:37:33.277Z",
+     "who": "speaker_1",
+     "peak": 0.9501,
+     "built": [
+      {
+       "ts": "2026-11-25T21:37:04.084Z",
+       "text": "Get yourself robot right now.",
+       "why": "volunteered",
+       "delta": 0.2235,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T21:37:29.669Z",
+       "text": "Oh they take up all my time, but now I find it I think it's a bigger",
+       "why": "volunteered",
+       "delta": 0.2142,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T21:37:33.277Z",
+       "text": "Ours?",
+       "why": "reply",
+       "delta": 0.3733,
+       "command_or_ack": false
+      }
+     ],
+     "end": "2026-11-25T22:40:20.848Z",
+     "mostly_commands_or_acks": false
+    },
+    {
+     "start": "2026-11-25T22:40:13.591Z",
+     "who": "speaker_1",
+     "peak": 0.9891,
+     "built": [
+      {
+       "ts": "2026-11-25T22:39:40.629Z",
+       "text": "How do you rub it?",
+       "why": "reply",
+       "delta": 0.1917,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T22:39:57.275Z",
+       "text": "You don't have stubby arms, robot.",
+       "why": "follow_up",
+       "delta": 0.1897,
+       "command_or_ack": false
+      },
+      {
+       "ts": "2026-11-25T22:40:13.591Z",
+       "text": "You're still cute though.",
+       "why": "reply",
+       "delta": 0.2716,
+       "command_or_ack": false
+      }
+     ],
+     "mostly_commands_or_acks": false
+    }
+   ],
+   "occasions_weighed": 49,
+   "would_have_spoken": [
+    {
+     "ts": "2026-11-25T04:57:25.965Z",
+     "level": 0.487,
+     "origin": "ritual",
+     "source": "agenda",
+     "subject": "welcome back",
+     "value": 9.0,
+     "want": 9.0,
+     "floor": 8.0002,
+     "why": "posterior",
+     "damper_why": ""
+    }
+   ],
+   "volunteered": 5,
+   "his_turns": 122,
+   "summary": {
+    "his_turns": 122,
+    "stretches_over_half": 19,
+    "built_mostly_by_commands_or_acks": 0,
+    "volunteered": 5,
+    "would_have_spoken": 1,
+    "more_than_doubled": false
+   }
+  }
+ }
+}

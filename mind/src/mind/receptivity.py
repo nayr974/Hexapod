@@ -98,7 +98,15 @@ def empty() -> dict[str, Any]:
             for kind in KINDS}
 
 
-def update(counts: dict[str, Any], *, verdict: str, context: str = "") -> dict[str, Any]:
+#: BRIEF 632: the context cell an outcome of a bid made at a raised engagement
+#: level is filed under, ALONE: it never moves the person's own counts, so a
+#: warm answer inside a lively exchange does not teach the quiet room that
+#: being approached is welcome (the design's refusal stands).
+ENGAGED_CELL = "engaged"
+
+
+def update(counts: dict[str, Any], *, verdict: str, context: str = "",
+           cell_only: bool = False) -> dict[str, Any]:
     """One outcome into one posterior's counts. `neutral` CHANGES NOTHING.
 
     design 3.4 scores an outcome `positive`, `neutral` or `negative`, and only the two
@@ -108,13 +116,14 @@ def update(counts: dict[str, Any], *, verdict: str, context: str = "") -> dict[s
     counting it as a loss would teach the robot to go quiet in front of somebody who simply
     did not react, which is the opposite of what Ryan asked for.
     """
-    if verdict == POSITIVE:
-        counts["wins"] = float(counts.get("wins") or 0.0) + 1.0
-    elif verdict == NEGATIVE:
-        counts["losses"] = float(counts.get("losses") or 0.0) + 1.0
-    else:
+    if verdict not in (POSITIVE, NEGATIVE):
         return counts
-    counts["rows"] = int(counts.get("rows") or 0) + 1
+    if not cell_only:
+        if verdict == POSITIVE:
+            counts["wins"] = float(counts.get("wins") or 0.0) + 1.0
+        else:
+            counts["losses"] = float(counts.get("losses") or 0.0) + 1.0
+        counts["rows"] = int(counts.get("rows") or 0) + 1
     if context:
         cell = counts.setdefault("cells", {}).setdefault(
             str(context), {"wins": 0.0, "losses": 0.0, "rows": 0})
@@ -394,8 +403,12 @@ def fold(store: Any, *, now: float) -> dict[str, Any]:
                     if not isinstance(counts.get(missing), dict):
                         counts[missing] = empty()[missing]
                 counts_by_person[person] = counts
-            update(counts[kind], verdict=verdict,
-                   context=_cell(payload.get("rung")))
+            if payload.get("engaged"):
+                #: BRIEF 632: its own cell, and nothing else.
+                update(counts[kind], verdict=verdict, context=ENGAGED_CELL, cell_only=True)
+            else:
+                update(counts[kind], verdict=verdict,
+                       context=_cell(payload.get("rung")))
             folded += 1
         if len(found) < PAGE:
             break

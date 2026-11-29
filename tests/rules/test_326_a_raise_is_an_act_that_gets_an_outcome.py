@@ -788,8 +788,8 @@ def test_RUNG_0_AND_RUNG_2_ROWS_ARE_UNCHANGED_EXCEPT_THE_TWO_NEW_FIELDS(
             "level": True, "origin": "",
         }
         assert {k: v for k, v in row.items()
-                if k not in ("window_from", "verdict_by")} == pre326
-        assert set(pre326) == rows.OUTCOME_KEYS - {"window_from", "verdict_by"}
+                if k not in ("window_from", "verdict_by", "engaged")} == pre326
+        assert set(pre326) == rows.OUTCOME_KEYS - {"window_from", "verdict_by", "engaged"}
         assert rig.answerer.describe()["verdict_by_reply"] == 0
 
     #: AND THE SAME SEQUENCE WITH AN INATTENTIVE LEVEL STAYS NEGATIVE, which is

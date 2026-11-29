@@ -331,6 +331,8 @@ def test_A_FRAMES_ROW_IS_BYTE_IDENTICAL_WITH_window_s_FOUR(store):
         "origin": "",
         "window_from": rows.OUTCOME_FROM_ACT,
         "verdict_by": rows.OUTCOME_BY_LEVEL,
+        #: BRIEF 632: a frame is no bid at a lowered bar.
+        "engaged": False,
     }, sort_keys=True)
 
 
