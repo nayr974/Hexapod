@@ -3700,7 +3700,7 @@ class MomentTask:
         button and the double tap both go through it). `unmuted_at` is the
         row's `updated_at` when it reads unmuted, moved onto THIS task's clock
         (the gate's `now` is monotonic, the row's stamp is wall), so the gate's
-        1800 s post-unmute damper can fire; None when there is no row, the row
+        post-unmute damper can fade from it (brief 695); None when there is no row, the row
         reads muted, or the stamp cannot be read. An unreadable row is not a
         mute (the fail-open every mute reader takes). Never raises.
         """
@@ -6130,11 +6130,30 @@ RECENT_ACT_COST = 5.0
 RECENT_ACT_READ: tuple[tuple[Any, ...], dict[str, Any]] = (
     ("ledger",), {"where": {"source": rows.SOURCE}, "order": "id desc", "limit": 40})
 
-#: Mute is a STATE and not an exception, with a damper that outlives it: for this
-#: long after an unmute the robot stays quieter than usual, because the unmute is
-#: not an invitation (design 7: "post-unmute 10 for 1800 s").
-POST_UNMUTE_DAMPER_S = 1800.0
+#: Mute is a STATE and not an exception, with a damper that outlives it: after
+#: an unmute the robot stays quieter than usual, because the unmute is not an
+#: invitation (design 7: "post-unmute 10 for 1800 s"). `POST_UNMUTE_DAMPER` is
+#: also the WHILE-MUTED damper, flat for as long as the mute stands.
+#:
+#: **BRIEF 695: THE QUIET AFTER AN UNMUTE FADES** (Ryan: "Make it fade."). It
+#: was the flat 10.0 for 1,800 s and then nothing, and over 14 days 27 rung-4
+#: `no_drive` refusals came after an unmute (median 181 s after it, 11 s to
+#: 1,787 s). Now a pressure that HALVES, as told_silent's does
+#: (`half_life_scale` of the time since): `POST_UNMUTE_DAMPER` at the unmute,
+#: half every `POST_UNMUTE_HL_S` -- 5.0 at 2 min, 0.31 at 10 min -- with no
+#: cut-off instant, whichever way the mute ended (his leaving, the console or
+#: his voice: all are `state.mute`'s one row, whose `updated_at` is the unmute).
 POST_UNMUTE_DAMPER = 10.0
+POST_UNMUTE_HL_S = 120.0
+
+
+def post_unmute_damper(since_s: float) -> float:
+    """BRIEF 695: the post-unmute damper `since_s` after the unmute. Pure.
+
+    `POST_UNMUTE_DAMPER` halving every `POST_UNMUTE_HL_S`; the full weight at
+    or before the unmute (a stamp a hair ahead of the clock is not a fade)."""
+    return POST_UNMUTE_DAMPER * gate_math.half_life_scale(
+        POST_UNMUTE_HL_S, max(0.0, float(since_s)))
 
 #: **HIS TURN'S RECENCY, AS A FADING DAMPER** (task 202 step 2; RYAN-DECISIONS
 #: 85, "let's go with your recommendation for 85"). It replaces the inner
@@ -6717,11 +6736,17 @@ class Gate:
             #: available and only speech, which this task cannot reach, is blocked.
             total += POST_UNMUTE_DAMPER
             why = "muted"
-        elif unmuted_at is not None and (now - unmuted_at) < POST_UNMUTE_DAMPER_S:
-            #: The unmute is not an invitation: for half an hour afterwards the
-            #: robot stays quieter than usual.
-            total += POST_UNMUTE_DAMPER
-            why = "post_unmute"
+        elif unmuted_at is not None:
+            #: The unmute is not an invitation, and the quiet after it FADES
+            #: (brief 695): `POST_UNMUTE_DAMPER` halving every
+            #: `POST_UNMUTE_HL_S` from the unmute, no window and no cut-off.
+            post = post_unmute_damper(now - unmuted_at)
+            total += post
+            #: Blamed while the decision row shows it (`dampers` is kept to 4
+            #: places), so a refusal hours later is not put on an unmute whose
+            #: share of the arithmetic has faded to nothing.
+            if round(post, 4) > 0.0:
+                why = "post_unmute"
         if speaking:
             total += gate_math.W_CONVERSING
             why = why or "speaking"
@@ -7283,8 +7308,9 @@ class Gate:
             #:
             #: **MUTE DOES NOT COME BACK AS A VETO WITH THE WIDENING.** The plan's
             #: "mute blocks rungs 4-5" is struck: RYAN-DECISIONS 27 makes mute a
-            #: stop-LISTENING state and 137's ruling kept it as the 1800 s
-            #: post-unmute damper above, nothing more. A muted robot may remark, and
+            #: stop-LISTENING state and 137's ruling kept it as the
+            #: post-unmute damper above (fading since 695), nothing more. A
+            #: muted robot may remark, and
             #: a test drives exactly that through this gate to the words job.
             return "rung_not_built"
         #: BRIEF 690 (4): NOT RE-DECIDED WHILE ITS WORDS CALL IS IN FLIGHT --

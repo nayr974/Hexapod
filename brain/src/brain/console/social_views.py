@@ -121,6 +121,9 @@ OPENNESS_EVENT = "social.openness"
 #: exchange, and one row per thing that moved it.
 ENGAGEMENT_STATE = "mind.engagement"
 ENGAGEMENT_EVENT = "social.engagement"
+#: BRIEF 695: `body/mute.py:MUTE_STATE_KEY`, the mute's one row; its
+#: `updated_at`, when it reads unmuted, is the unmute the damper fades from.
+MUTE_STATE = "mute"
 
 #: `rows.ADDRESSING_KEY` (the state key and the transition row's event are one
 #: literal on purpose), `question_floor.LEFT_STATE_KEY` (and its event),
@@ -678,6 +681,31 @@ def _declines(row: Mapping[str, Any] | None, now: float) -> dict[str, Any] | Non
             "last_age_s": _age(body.get("last"), now)}
 
 
+def _unmute_damper(row: Mapping[str, Any] | None, now: float) -> dict[str, Any]:
+    """BRIEF 695: the mute's dampers, with the gate's own two numbers and
+    arithmetic (`moment.post_unmute_damper`, not a copy): flat
+    `POST_UNMUTE_DAMPER` while muted; after an unmute, that halving every
+    `POST_UNMUTE_HL_S` from `state.mute.updated_at`. No row: no damper."""
+    from brain.body.mute import muted_from_row
+    from brain.social import moment as moment_mod
+
+    out: dict[str, Any] = {"weight": moment_mod.POST_UNMUTE_DAMPER,
+                           "half_life_s": moment_mod.POST_UNMUTE_HL_S,
+                           "muted": None, "since_unmute_s": None, "now": 0.0}
+    if not row:
+        return out
+    muted = muted_from_row(row) is True
+    out["muted"] = muted
+    if muted:
+        out["now"] = moment_mod.POST_UNMUTE_DAMPER
+        return out
+    since = _age(row.get("updated_at"), now)
+    if since is not None:
+        out["since_unmute_s"] = since
+        out["now"] = round(moment_mod.post_unmute_damper(since), 4)
+    return out
+
+
 def _last_bid(row: Mapping[str, Any] | None, now: float) -> dict[str, Any] | None:
     """`state.social.last_bid` (`last_bid.record`): the last delivered act and
     whether his turn took it up."""
@@ -764,7 +792,7 @@ def speaking_up(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAU
     now = _now(now)
     absent: dict[str, str] = {}
     states = _states(store, (MOMENT_STATE, DECLINES_STATE, LAST_BID_STATE, OWN_LINE_STATE,
-                             ENGAGEMENT_STATE), absent)
+                             ENGAGEMENT_STATE, MUTE_STATE), absent)
     for key, why in (
             (MOMENT_STATE, "the one decider of its own acts has written no state "
                            "in this store (it runs only where BRAIN_SOCIAL_MOMENT is on)"),
@@ -819,6 +847,8 @@ def speaking_up(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAU
         #: BRIEF 632: the level, its trace, the factor on the bar, the last
         #: thing that moved it, and each move.
         "engagement": _engagement(states.get(ENGAGEMENT_STATE), now),
+        #: BRIEF 695: the mute's damper on the gate, its two numbers and now.
+        "unmute_damper": _unmute_damper(states.get(MUTE_STATE), now),
         "engagement_moves": _events(store, (ENGAGEMENT_EVENT,), limit, absent,
                                     "engagement_moves"),
         "decisions": decisions,
