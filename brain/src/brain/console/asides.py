@@ -63,6 +63,8 @@ ASIDE_EVENTS = (LIVELINESS_EVENT, AFTERTHOUGHT_EVENT, REMARK_EVENT)
 ENGAGEMENT_SOURCE, ENGAGEMENT_EVENT = "social", "social.engagement"
 CHECK_SOURCE, CHECK_EVENT = "gateway", "afterthought"
 DROP_EVENT = "afterthought.dropped"
+#: BRIEF 693b: an offer's end (`afterthought.SETTLED_EVENT`), how and why.
+SETTLED_EVENT = "afterthought.settled"
 ACT_SOURCE, ACT_EVENT = "social", "social.act"
 #: `agenda.AFTERTHOUGHT_ORIGIN`: the origin of an afterthought's follow-up.
 AFTERTHOUGHT_ORIGIN = "afterthought"
@@ -290,15 +292,28 @@ def check_fate(check: Mapping[str, Any], *, dropped: Mapping[str, Any] | None = 
     return outcome or "?"
 
 
+def reply_cost_words(check: Mapping[str, Any]) -> str:
+    """BRIEF 693b (2): an addition's reply term in words ("after a 15.3 s
+    reply its bar is +9.4"), or "" when the row carries none. PURE."""
+    seconds, cost = check.get("reply_s"), check.get("reply_cost")
+    if not isinstance(seconds, (int, float)) or isinstance(seconds, bool) \
+            or not isinstance(cost, (int, float)) or isinstance(cost, bool):
+        return ""
+    return f"after a {float(seconds):.1f} s reply its bar is +{float(cost):.1f}"
+
+
 def afterthought_line(check: Mapping[str, Any], fate: str) -> str | None:
     """The line for one check, or None for a check that did not answer (no
-    kind) or answered none (a faint mark instead). PURE."""
+    kind) or answered none (a faint mark instead). PURE. BRIEF 693b: an
+    addition's line says what the reply's seconds added to its bar."""
     kind = str(check.get("kind") or "")
     if not kind or kind == "none":
         return None
     bears = _quote(check.get("bears_on") or "")
     on = f" on “{bears}”" if bears else ""
-    return f"after the reply · {kind.replace('_', ' ')}{on} · {fate}"
+    cost = reply_cost_words(check)
+    return (f"after the reply · {kind.replace('_', ' ')}{on} · {fate}"
+            + (f" · {cost}" if cost else ""))
 
 
 # ----------------------------------------------------------------- the remarks
@@ -458,6 +473,19 @@ def _drop_for(store: Any, reply_run: str) -> dict[str, Any] | None:
     return None
 
 
+def _settled_for(store: Any, agenda_id: str) -> dict[str, Any] | None:
+    """BRIEF 693b: the `afterthought.settled` row of an offer that ended
+    unsaid (withdrawn or expired), or None."""
+    if not agenda_id:
+        return None
+    for r in _query(store, "ledger", where={"source": CHECK_SOURCE, "event": SETTLED_EVENT},
+                    order="id desc", limit=CHECK_SCAN):
+        body = _json(r)
+        if str(body.get("agenda_id") or "") == agenda_id and body.get("outcome") != "told":
+            return r
+    return None
+
+
 def _follow_up_for(store: Any, check: Mapping[str, Any]) -> dict[str, Any] | None:
     """The follow-up's own `social.act` row: an afterthought origin whose cause
     is the reply's run (its item's `event_id`) or the check's agenda item."""
@@ -505,22 +533,28 @@ def afterthought_entry(store: Any, check: Mapping[str, Any]) -> dict[str, Any] |
     reply_run = str(info.get("run_id") or "")
     reply = _run_turn(store, reply_run, "assistant")
     rows: list[Any] = [check]
-    dropped = act = None
+    dropped = act = settled = None
     delay = None
     if kind != "none" and str(info.get("outcome") or "") in ("offered", "raised_held"):
         dropped = _drop_for(store, reply_run)
         if dropped is None:
             act = _follow_up_for(store, check)
             delay = _delay(reply, act, store)
-        rows += [r for r in (dropped, act) if r is not None]
+        if dropped is None and act is None:
+            #: BRIEF 693b: an offer that ended unsaid says how.
+            settled = _settled_for(store, str(info.get("agenda_id") or ""))
+        rows += [r for r in (dropped, act, settled) if r is not None]
     fate = check_fate(info, dropped=_json(dropped) if dropped else None,
                       act=_json(act) if act else None, delay_s=delay)
+    if settled is not None:
+        fate = _CHECK_FATE.get(str(_json(settled).get("outcome") or ""), fate)
     line = afterthought_line(info, fate)
     fields = {"kind": kind, "bears_on": info.get("bears_on") or None,
               "outcome": info.get("outcome"), "fate": fate if kind != "none" else None,
               "delay_s": delay, "reply_run": reply_run,
               "drop_reason": _json(dropped).get("reason") if dropped else None,
-              "follow_up_run": (_json(act).get("parts") or [None])[0] if act else None}
+              "follow_up_run": (_json(act).get("parts") or [None])[0] if act else None,
+              "reply_s": info.get("reply_s"), "reply_cost": info.get("reply_cost")}
     return _entry(AFTERTHOUGHT_EVENT, row=check, key=f"at:{reply_run or check.get('id')}",
                   anchor=reply, line=line, fields=fields, rows=rows,
                   faint=kind == "none", session=info.get("session_id"))
@@ -556,7 +590,7 @@ def wanted(source: Any, body: Mapping[str, Any]) -> bool:
     event = body.get("event")
     if source == ENGAGEMENT_SOURCE and event == ENGAGEMENT_EVENT:
         return True
-    if source == CHECK_SOURCE and event in (CHECK_EVENT, DROP_EVENT):
+    if source == CHECK_SOURCE and event in (CHECK_EVENT, DROP_EVENT, SETTLED_EVENT):
         return True
     if source == ACT_SOURCE and event == ACT_EVENT:
         return body.get("rung") in SPOKEN_RUNGS
@@ -575,6 +609,9 @@ def entry_for(store: Any, row: Mapping[str, Any]) -> dict[str, Any] | None:
         return afterthought_entry(store, row)
     if source == CHECK_SOURCE and event == DROP_EVENT:
         check = _check_for(store, str(body.get("for_run") or ""))
+        return afterthought_entry(store, check) if check else None
+    if source == CHECK_SOURCE and event == SETTLED_EVENT:
+        check = _check_for(store, str(body.get("agenda_id") or ""))
         return afterthought_entry(store, check) if check else None
     if source == ACT_SOURCE and event == ACT_EVENT:
         if str(body.get("origin") or "") == AFTERTHOUGHT_ORIGIN:

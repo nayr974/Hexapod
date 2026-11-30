@@ -150,6 +150,36 @@ ORIGIN = AFTERTHOUGHT_ORIGIN
 #: a question under the rung, raised only on pressure.
 VALUE_BY_KIND: dict[str, float] = {CORRECTION: 11.0, ADDITION: 9.0, QUESTION: 7.0,
                                    UNDONE_ACT: 11.0}
+#: BRIEF 693b (2): AN ADDITION COSTS MORE AFTER A LONG REPLY. The bar an
+#: ADDITION must clear rises with the seconds the reply just spoke: a term
+#: on the decider's own floor (`moment.Gate.price`, `pressures["reply"]`, the
+#: arithmetic every other term of the floor uses), `REPLY_SLOPE` per second
+#: past `REPLY_MEDIAN_S`, nothing at or under it. No count. The two figures
+#: are gx10-1's replies since 693 went live (11-29 22:24Z), per turn: median
+#: 11.6 s, p90 21.2 s. At the median the floor is rung 4's 5.0 as today; at
+#: the p90 it is 5.0 + 2.7 x 9.6 = 30.9. Against an addition's 9.0 (no gain:
+#: it names nobody) under the shared welcome prior Beta(4, 4), the act is
+#: P(welcome > floor / (9 + floor)): 0.79 at or under the median (today's),
+#: 0.51 at 13 s, 0.27 at 15 s, 0.11 at 18 s, 0.05 at the p90. A CORRECTION
+#: (and an undone act, a correction of its own kind) pays none.
+REPLY_MEDIAN_S = 11.6
+REPLY_P90_S = 21.2
+REPLY_SLOPE = 2.7
+
+
+def reply_cost(kind: str, reply_s: float | None) -> float:
+    """BRIEF 693b (2): what an ADDITION adds to its floor after a reply of
+    `reply_s` seconds; 0 for every other kind and for a reply whose seconds
+    are not known (a web turn, no audio). PURE."""
+    if str(kind or "") != ADDITION or reply_s is None:
+        return 0.0
+    try:
+        seconds = float(reply_s)
+    except (TypeError, ValueError):
+        return 0.0
+    return round(REPLY_SLOPE * max(0.0, seconds - REPLY_MEDIAN_S), 4)
+
+
 #: DECISION 260 (Ryan, on the bench's twenty pairs): only a correction was
 #: live. BRIEF 660, his word on the ten: "turn on additions". A correction and
 #: an addition are offered and spoken (an addition after the reply's audio has
@@ -183,6 +213,18 @@ EXPIRED = "expired"
 ABORTED = "aborted"
 #: BRIEF 693 (c): an addition whose words are his own turn's (`restates_him`).
 RESTATES_HIM = "restates_him"
+#: BRIEF 693b: AN OFFER ALWAYS LEAVES A ROW WITH ITS REASON. Every offer that
+#: ends -- said, withdrawn by his onset, past its shelf, gone from the agenda
+#: unraised -- writes one `afterthought.settled` row (`_settle`): its item, its
+#: kind, how it ended and why. The decider's own verdict on it, at each
+#: occasion that weighed it, is `social.afterthought` (`moment`).
+SETTLED_EVENT = "afterthought.settled"
+#: How an offer ended, on that row (`outcome`), with its `reason`.
+TOLD = "told"
+SETTLE_REASONS = {TOLD: "raised", WITHDRAWN: "his_onset", EXPIRED: "shelf"}
+#: An offer that left the agenda unraised before its shelf (the agenda's own
+#: sweep, a source closed): ended as `expired`, with this reason.
+GONE_REASON = "gone_from_agenda"
 #: BRIEF 660: his turn was a denial or a rebuff (`cooling.declined`, 654's
 #: outcome): nothing is offered in that exchange and no check is spent on it.
 DECLINED = "declined"
@@ -368,6 +410,29 @@ _BEARS: dict[str, str] = {}
 _KINDS: dict[str, str] = {}
 _CORRECTION_RUNS: dict[str, None] = {}
 CORRECTION_RUNS_KEPT = 64
+#: BRIEF 693b (2): each standing offer's reply seconds and what they add to
+#: its floor, by its agenda item id (`reply_cost_of`, read by the decider).
+_REPLY: dict[str, tuple[float | None, float]] = {}
+
+
+def shelf_life_s() -> float:
+    """The origin's shelf life (`agenda.SHELF_LIFE_S`), the one bound on an
+    afterthought's wait (no timer or cap beyond it, decisions 83 and 187)."""
+    from mind import agenda
+
+    return float(agenda.SHELF_LIFE_S.get(ORIGIN, 60.0))
+
+
+def offer_stands(agenda_id: str) -> bool:
+    """BRIEF 693b: is this agenda item an afterthought offer still standing
+    (not said, withdrawn, expired or dropped)?"""
+    return str(agenda_id or "") in _KINDS
+
+
+def reply_cost_of(agenda_id: str) -> tuple[float | None, float]:
+    """BRIEF 693b (2): `(the reply's seconds, the floor's reply term)` of a
+    standing offer; `(None, 0.0)` for anything else."""
+    return _REPLY.get(str(agenda_id or ""), (None, 0.0))
 
 
 def is_correction_offer(agenda_id: str) -> bool:
@@ -695,6 +760,8 @@ class _Exchange:
     #: BRIEF 693: when the answer's audio ended (`wait_to_start` returned);
     #: None while it may still play (the answer's end is then `at`).
     ended_at: float | None = None
+    #: BRIEF 693b (2): the seconds the answer's audio ran (an addition's).
+    reply_s: float | None = None
 
 
 @dataclass(eq=False)
@@ -723,7 +790,11 @@ class Afterthought:
                  #: pass it (`tests/bench645/arms.py`) run unchanged.
                  in_conversation: Callable[[], bool] | None = None,
                  now: Callable[[], float] = time.time,
-                 session_id: str = "reachy") -> None:
+                 session_id: str = "reachy",
+                 #: BRIEF 693b (2): the seconds a reply's audio ran, by its run
+                 #: (`speech_outcome.RECORDER.audio_s`: the PCM sent for it);
+                 #: None when not known.
+                 spoken_s: Callable[[str], float | None] | None = None) -> None:
         self.store = store
         self.gateway = gateway
         self.late = late
@@ -731,6 +802,7 @@ class Afterthought:
         self._resting = resting or (lambda: False)
         self._in_view = in_view or (lambda wall: room_in_view(store, wall))
         del in_conversation
+        self._spoken_s = spoken_s or _recorded_spoken_s
         self.now = now
         self.session_id = session_id
         self.task: asyncio.Task[Any] | None = None
@@ -755,9 +827,7 @@ class Afterthought:
 
     @property
     def shelf_s(self) -> float:
-        from mind import agenda
-
-        return float(agenda.SHELF_LIFE_S.get(ORIGIN, 60.0))
+        return shelf_life_s()
 
     # -- the entries --------------------------------------------------------
 
@@ -953,6 +1023,12 @@ class Afterthought:
 
                 await wait_to_start(self._hold())
                 ex.ended_at = self.now()
+            #: BRIEF 693b (2): an addition's floor rises with the seconds the
+            #: reply spoke (`reply_cost`), on its row and the decider's.
+            if verdict.kind == ADDITION:
+                ex.reply_s = self._reply_seconds(ex.run_id)
+                row["reply_s"] = None if ex.reply_s is None else round(ex.reply_s, 2)
+                row["reply_cost"] = reply_cost(ADDITION, ex.reply_s)
             if gen != self._gen:
                 return self._done(row, WITHDRAWN)
             if self.now() - ex.at >= self.shelf_s:
@@ -1051,6 +1127,7 @@ class Afterthought:
         if verdict.bears_on:
             _BEARS[ex.run_id] = verdict.bears_on
         _KINDS[item.ident()] = verdict.kind
+        _REPLY[item.ident()] = (ex.reply_s, reply_cost(verdict.kind, ex.reply_s))
         if verdict.kind == UNDONE_ACT:
             _UNDONE[item.ident()] = verdict.tool
         taken = []
@@ -1092,6 +1169,8 @@ class Afterthought:
             return list(offers)
         changed = False
         keep: list[_Offer] = []
+        #: BRIEF 693b: each offer that ends here, how and why (its row).
+        ended: list[tuple[_Offer, str, str]] = []
         for offer in offers:
             if agenda.was_raised(state, offer.ident):
                 for lookup in offer.lookups:
@@ -1102,6 +1181,8 @@ class Afterthought:
                 _BEARS.pop(offer.run_id, None)
                 _UNDONE.pop(offer.ident, None)
                 _KINDS.pop(offer.ident, None)
+                _REPLY.pop(offer.ident, None)
+                ended.append((offer, TOLD, SETTLE_REASONS[TOLD]))
                 continue
             present = any(str(r.get("id")) == offer.ident for r in state.get("items") or ())
             if not onset and present and now - offer.at < self.shelf_s:
@@ -1111,6 +1192,10 @@ class Afterthought:
             _BEARS.pop(offer.run_id, None)
             _UNDONE.pop(offer.ident, None)
             _KINDS.pop(offer.ident, None)
+            _REPLY.pop(offer.ident, None)
+            ending = WITHDRAWN if onset else EXPIRED
+            ended.append((offer, ending, SETTLE_REASONS[ending]
+                          if onset or present else GONE_REASON))
             if present:
                 changed = agenda.drop(state, offer.ident) or changed
             for lookup in offer.lookups:
@@ -1119,7 +1204,28 @@ class Afterthought:
             self.counters[WITHDRAWN if onset else EXPIRED] += 1
         if changed:
             agenda.save(self.store, state)
+        for offer, ending, reason in ended:
+            self._settled_row(offer, ending, reason, now)
         return keep
+
+    def _settled_row(self, offer: _Offer, outcome: str, reason: str, now: float) -> None:
+        """BRIEF 693b: one offer's end, on its own row. Never raises."""
+        try:
+            self.store.append("ledger", {"source": LEDGER_SOURCE, "json": {
+                "event": SETTLED_EVENT, "run_id": offer.run_id, "agenda_id": offer.ident,
+                "kind": offer.kind, "outcome": outcome, "reason": reason,
+                "age_s": round(max(0.0, now - offer.at), 2)}}, writer=WRITER)
+        except Exception:  # noqa: BLE001 - a record never costs the exchange
+            log.warning("afterthought: the settled row was not stored", exc_info=True)
+
+    def _reply_seconds(self, run_id: str) -> float | None:
+        """BRIEF 693b (2): the seconds the reply of `run_id` spoke, or None."""
+        try:
+            got = self._spoken_s(run_id)
+            return None if got is None or float(got) <= 0.0 else float(got)
+        except Exception:  # noqa: BLE001 - an unknown length costs nothing
+            log.debug("afterthought: the reply's seconds were not read", exc_info=True)
+            return None
 
     # -- the record ---------------------------------------------------------
 
@@ -1238,6 +1344,7 @@ class Afterthought:
         _BEARS.pop(offer.run_id, None)
         _UNDONE.pop(offer.ident, None)
         _KINDS.pop(offer.ident, None)
+        _REPLY.pop(offer.ident, None)
         state = agenda.load(self.store, now=self.now())
         if agenda.drop(state, offer.ident):
             agenda.save(self.store, state)
@@ -1248,6 +1355,14 @@ class Afterthought:
     def health(self) -> dict[str, Any]:
         return {"in_flight": bool(self.task is not None and not self.task.done()),
                 "offers": len(self.offers), **self.counters}
+
+
+def _recorded_spoken_s(run_id: str) -> float | None:
+    """BRIEF 693b (2): the PCM seconds sent for this run's reply
+    (`speech_outcome.RECORDER`), or None."""
+    from ..mind_loop import speech_outcome
+
+    return speech_outcome.RECORDER.audio_s(run_id)
 
 
 def _agenda_text(row: Mapping[str, Any] | None) -> str:
@@ -1263,6 +1378,8 @@ __all__ = [
     "bears_on_exchange", "bears_on_of", "dropped", "edit_follow_up",
     "exchange_closed", "exchange_of", "restates_him",
     "is_correction_offer", "is_correction_run", "note_correction_run",
+    "offer_stands", "reply_cost", "reply_cost_of", "REPLY_MEDIAN_S", "REPLY_P90_S",
+    "REPLY_SLOPE", "SETTLED_EVENT",
     "third_person", "undone_act_of",
     "Afterthought", "Verdict",
     "phrase", "room_in_view", "schema", "topic_key", "user_message", "validate",

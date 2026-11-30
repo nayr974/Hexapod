@@ -107,9 +107,16 @@ UNDONE_ACT_DIRECTIVE = (
 #: Every refusal this module can return, so a census can enumerate them rather
 #: than discovering them. The order is the order they are checked in.
 REFUSALS: tuple[str, ...] = (
-    "knob_off", "no_engine", "resting", "speaking", "run_in_flight", "tts_down",
-    "busy", "dropped",
+    "knob_off", "no_engine", "resting", "his_turn", "speaking", "run_in_flight",
+    "tts_down", "busy", "dropped", "withdrawn",
 )
+#: BRIEF 693b: `his_turn` is the hold shut by HIS voice turn (the task-57
+#: admission: his onset, his run in flight), named apart from `speaking` (the
+#: robot's own audio). Every live `speaking` refusal of an afterthought since
+#: 693 was his onset (11-30 00:50:11.5, 04:42:41.1, 04:43:00.5Z: 0.19, 0.04
+#: and 0.10 s after his first voiced frame, the reply's audio over 3.4 to
+#: 4.4 s before). `withdrawn`: a follow-up that waited for the robot's own
+#: audio and whose offer his onset withdrew meanwhile.
 
 
 def runs_in_flight(store: Any, *, session_id: str = "reachy",
@@ -161,6 +168,8 @@ def pre_checks(store: Any, *, enabled: bool, engine: Any, asleep: bool = False,
     request on the voice box and asking it while resting would be traffic nobody
     needed.
     """
+    shut = hold is not None and _held(hold)
+    his = shut and _his_turn(hold)
     checks: dict[str, bool] = {
         #: True means OPEN (this door is not in the way).
         "knob_off": bool(enabled),
@@ -177,8 +186,11 @@ def pre_checks(store: Any, *, enabled: bool, engine: Any, asleep: bool = False,
         #: about the same robot. `rest_factor` still travels for the ROW.
         "resting": not asleep,
         #: `held()` IS TRUE WHEN SHUT. Inverted here, once, with the name saying
-        #: which way it reads.
-        "speaking": bool(correction) or not (hold is not None and _held(hold)),
+        #: which way it reads. BRIEF 693b: shut by HIS turn it is `his_turn`,
+        #: and no remark passes it, a correction included; shut by the robot's
+        #: own audio it is `speaking`, which a correction passes (660).
+        "his_turn": not his,
+        "speaking": bool(correction) or not (shut and not his),
         "run_in_flight": not runs_in_flight(
             store, session_id=session_id, now=now),
     }
@@ -193,6 +205,20 @@ def pre_checks(store: Any, *, enabled: bool, engine: Any, asleep: bool = False,
         #: would read as "TTS is down" in a census.
         checks["tts_down"] = True
     return {"open": first is None, "refusal": first, "checks": checks}
+
+
+def _his_turn(hold: Any) -> bool:
+    """BRIEF 693b: is the hold shut by his voice turn (`SpeechHold.holder`)?
+    A hold that cannot say is the robot's own (today's reading)."""
+    holder = getattr(hold, "holder", None)
+    if not callable(holder):
+        return False
+    try:
+        from ..scheduler.hold import HOLDER_HIS_TURN
+
+        return str(holder() or "") == HOLDER_HIS_TURN
+    except Exception:  # noqa: BLE001 - an unreadable holder names nobody
+        return False
 
 
 def _held(hold: Any) -> bool:
@@ -262,7 +288,14 @@ async def submit(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                  #: BRIEF 646: an afterthought's own (`AFTERTHOUGHT_DIRECTIVE`).
                  directive: str = DIRECTIVE,
                  #: BRIEF 660: an afterthought correction (`pre_checks`).
-                 correction: bool = False) -> dict[str, Any]:
+                 correction: bool = False,
+                 #: BRIEF 693b: an afterthought's follow-up WAITS for the
+                 #: robot's own audio to end instead of being refused
+                 #: `speaking`: up to `wait_s` (its offer's shelf), `waiting()`
+                 #: called once as it starts, and refused `withdrawn` when
+                 #: `stands()` says its offer is gone after the wait.
+                 wait_s: float = 0.0, waiting: Callable[[], Any] | None = None,
+                 stands: Callable[[], bool] | None = None) -> dict[str, Any]:
     """Say something first, or say why not. Never raises.
 
     Returns a row with `delivered`, a `reason` on every refusal, and the
@@ -285,11 +318,34 @@ async def submit(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     #: `app.py` passed the wrong object left no row that could have shown it.
     #: A number, ours, on every attempt -- delivered or refused.
     factor = round(float(rest_factor), 4)
+    waited: float | None = None
+    if not gate["open"] and gate["refusal"] == "speaking" and wait_s > 0.0:
+        from ..scheduler.hold import until_released
+
+        started = time.monotonic()
+        if callable(waiting):
+            try:
+                waiting()
+            except Exception:  # noqa: BLE001 - a signal never costs the remark
+                log.warning("submit: the wait could not be announced", exc_info=True)
+        await until_released(hold, float(wait_s))
+        waited = round(time.monotonic() - started, 3)
+        at = time.time() if now is None else max(float(now), time.time())
+        if callable(stands) and not stands():
+            return _record(store, {"delivered": False, "reason": "withdrawn",
+                                   "checks": gate["checks"], "run_id": None,
+                                   "admission": None, "agenda_id": agenda_id, "why": why,
+                                   "rest_factor": factor, "waited_s": waited})
+        gate = await asyncio.to_thread(pre_checks, store, enabled=enabled, engine=engine,
+                                       asleep=asleep, hold=hold, tts_ok=tts_ok,
+                                       session_id=session_id, now=at,
+                                       correction=correction)
+    extra = {} if waited is None else {"waited_s": waited}
     if not gate["open"]:
         return _record(store, {"delivered": False, "reason": gate["refusal"],
                                "checks": gate["checks"], "run_id": None,
                                "admission": None, "agenda_id": agenda_id, "why": why,
-                               "rest_factor": factor})
+                               "rest_factor": factor, **extra})
 
     #: TASK 138 E3: L4 supplies the DELIBERATION FRAME here. E2's `DIRECTIVE` is the
     #: fixed marker standing where a person's turn goes; this is the system-position
@@ -317,7 +373,7 @@ async def submit(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
         "delivered": delivered,
         "reason": "" if delivered else (name or "busy"),
         "checks": gate["checks"], "run_id": run_id, "admission": name,
-        "agenda_id": agenda_id, "why": why, "rest_factor": factor,
+        "agenda_id": agenda_id, "why": why, "rest_factor": factor, **extra,
     })
 
 
@@ -346,6 +402,9 @@ def _record(store: Any, row: dict[str, Any]) -> dict[str, Any]:
         "rest_factor": row.get("rest_factor"),
         "shut": [name for name, open_ in (row["checks"] or {}).items() if not open_],
     }
+    if row.get("waited_s") is not None:
+        #: BRIEF 693b: how long a follow-up waited for the robot's own audio.
+        payload["waited_s"] = row["waited_s"]
     try:
         store.append("ledger", {"source": rows.SOURCE, "json": payload}, writer=WRITER)
     except Exception:  # noqa: BLE001 - a row never costs the remark

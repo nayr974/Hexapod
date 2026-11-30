@@ -424,7 +424,9 @@ async def test_an_offered_addition_is_refused_at_the_decider_while_speaking(stor
 
 async def test_an_offered_addition_is_refused_at_submit_while_speaking(store, monkeypatch):
     """Gate 2: `l4.words` names it no correction, so `submit.pre_checks`
-    refuses it `speaking`."""
+    shuts the `speaking` door on it. BRIEF 693b: it then WAITS for the
+    robot's own audio to end (a hold that gives no release signal is not
+    waited on) and is asked once more; still held, it is refused `speaking`."""
     from brain.social import l4
     from brain.social import submit as submit_mod
 
@@ -446,7 +448,8 @@ async def test_an_offered_addition_is_refused_at_submit_while_speaking(store, mo
     out = await l4.words(object(), store, enabled=True, rest_factor=1.0, hold=Speaking(),
                          tts_ok=lambda: True, session_id=SESSION, agenda_id=row["id"],
                          why="addition", subject="x", origin=ORIGIN)
-    assert seen == ["speaking"], (seen, out)
+    assert seen == ["speaking", "speaking"], (seen, out)
+    assert out["reason"] == "speaking", out
 
 
 async def test_an_offered_additions_follow_up_is_held_by_the_gateway(store):

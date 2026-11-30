@@ -273,6 +273,18 @@ class SpeechOutcomeRecorder:
         except Exception:  # noqa: BLE001
             return None
 
+    def audio_s(self, run_id: str | None) -> float | None:
+        """BRIEF 693b (2): the seconds of PCM sent for this run's reply so far
+        (`note_audio_ms`), or None when none was. Never raises."""
+        try:
+            with self._lock:
+                state = self._runs.get(str(run_id or ""))
+                if state is None or not state.audio_ms:
+                    return None
+                return state.audio_ms / 1000.0
+        except Exception:  # noqa: BLE001
+            return None
+
     def audio_opened(self, run_id: str | None) -> bool:
         """BRIEF 693: has an `audio.start` been seen for this run? Never raises."""
         try:

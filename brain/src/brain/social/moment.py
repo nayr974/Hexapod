@@ -1116,6 +1116,28 @@ def choice_of(candidate: Any, decision: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
+def afterthought_decision_row(*, ts: str, occasion: str, candidate: Any,
+                              decision: Mapping[str, Any]) -> dict[str, Any]:
+    """BRIEF 693b: `social.afterthought`, the gate's verdict on one
+    afterthought offer at one occasion: its item and kind, acted or the
+    refusal and the damper blamed, the want against the floor, and the
+    floor's rung and reply terms. Pure."""
+    meta = getattr(candidate, "meta", None) or {}
+    pressures = decision.get("pressures") if isinstance(decision.get("pressures"),
+                                                         Mapping) else {}
+    return {"event": rows.AFTERTHOUGHT_DECISION, "ts": ts, "occasion": occasion,
+            "agenda_id": str(meta.get("agenda_id") or ""),
+            "kind": str(getattr(candidate, "why", "") or ""),
+            "act": bool(decision.get("act")), "why": decision.get("why"),
+            "damper_why": decision.get("damper_why") or "",
+            "dampers": decision.get("dampers"), "value": decision.get("value"),
+            "pressure": decision.get("pressure"), "want": decision.get("want"),
+            "floor": decision.get("floor"), "welcome": decision.get("welcome"),
+            "held_by": decision.get("held_by") or "",
+            "rung_cost": pressures.get("rung_cost"),
+            "reply_s": decision.get("reply_s"), "reply_cost": decision.get("reply_cost")}
+
+
 def best_first(priced: Sequence[tuple[Any, Mapping[str, Any] | None]]) -> list[Any]:
     """BRIEF 505 (1): the occasion's candidates, the most want after its
     pressures first (`want - floor`, the gate's own `price`); ties and an
@@ -3540,6 +3562,13 @@ class MomentTask:
                         decision[TOPIC_TURN_KEY] = True
                     decisions.append(decision)
             chosen, passed_over = _chosen_and_passed(weighed)
+            #: BRIEF 693b: AN OFFER ALWAYS LEAVES A ROW WITH ITS REASON: the
+            #: gate's verdict on each afterthought this occasion weighed.
+            for candidate, gated in weighed:
+                if continues_exchange(candidate):
+                    self._append(afterthought_decision_row(
+                        ts=_iso(self._moment.wall_now()), occasion=episode,
+                        candidate=candidate, decision=gated))
             #: **BRIEF 453: COUNTED OFF THE GATE'S OWN DECISIONS.** `_decide`
             #: returns None for every refusal (held or dropped), so counting
             #: what it returned gave `refused == {}` on all 4,870 live rows and
@@ -4529,21 +4558,28 @@ class MomentTask:
         #: (`aclose`); the follow settles on the speech outcome alone, his onset
         #: only marking it (`l4.on_onset`).
         voiced_at = asyncio.Event()
+        #: BRIEF 693b: an afterthought's follow-up waiting at the submit for
+        #: the robot's own audio to end (`submit`'s `wait_s`): the loop does
+        #: not wait with it, and the reply window opens only when it is voiced.
+        floor_at = asyncio.Event()
 
         def voiced(text: str) -> None:
             if not voiced_at.is_set():
                 voiced_at.set()
                 self._note_spoke(decision, {"performed": True, "words": {"text": text}})
 
-        task = asyncio.ensure_future(self._perform_to_end(decision, voiced, voiced_at))
+        task = asyncio.ensure_future(self._perform_to_end(decision, voiced, voiced_at,
+                                                          floor_at.set))
         waiting = asyncio.ensure_future(voiced_at.wait())
+        holding = asyncio.ensure_future(floor_at.wait())
         try:
-            await asyncio.wait([task, waiting], return_when=asyncio.FIRST_COMPLETED)
+            await asyncio.wait([task, waiting, holding], return_when=asyncio.FIRST_COMPLETED)
         except asyncio.CancelledError:
             task.cancel()
             raise
         finally:
             waiting.cancel()
+            holding.cancel()
         if task.done():
             return task.result()
         settling = getattr(self, "_settling", None)
@@ -4556,7 +4592,7 @@ class MomentTask:
                 "settling": True}
 
     async def _perform_to_end(self, decision: dict[str, Any], voiced: Any,
-                              voiced_at: Any) -> dict[str, Any]:
+                              voiced_at: Any, waiting: Any = None) -> dict[str, Any]:
         """BRIEF 693 (b): perform, then what follows it, on its own task once
         the line is voiced (`_perform`). Its result is perform's."""
         import asyncio
@@ -4600,7 +4636,7 @@ class MomentTask:
                 #: freshest that exists: the scene row is only re-read on the next
                 #: tick, so there is no newer answer to prefer.
                 present=self._present_keys,
-                voiced=voiced,
+                voiced=voiced, waiting=waiting,
                 now=self._moment._wall())
         finally:
             #: BRIEF 690 (2)-(4): the want is no longer in flight; nothing
@@ -5757,6 +5793,28 @@ def continues_exchange(candidate: Any) -> bool:
     return str(meta.get("origin") or "") == AFTERTHOUGHT_ORIGIN
 
 
+#: BRIEF 693b (2): the name of the reply's term of the floor (`pressures`,
+#: `held_by`).
+REPLY_HELD_BY = "reply"
+
+
+def _reply_term(candidate: Any) -> tuple[float | None, float]:
+    """BRIEF 693b (2): `(the reply's seconds, its floor term)` for an
+    afterthought want (`afterthought.reply_cost_of`, by its agenda item);
+    `(None, 0.0)` for every other want. Never raises."""
+    if not continues_exchange(candidate):
+        return None, 0.0
+    try:
+        from ..turn.afterthought import reply_cost, reply_cost_of
+
+        meta = getattr(candidate, "meta", None) or {}
+        reply_s, _stored = reply_cost_of(str(meta.get("agenda_id") or ""))
+        return reply_s, reply_cost(str(getattr(candidate, "why", "") or ""), reply_s)
+    except Exception:  # noqa: BLE001 - an unread length costs nothing
+        log.debug("gate: the reply's seconds were not read", exc_info=True)
+        return None, 0.0
+
+
 def corrects_the_reply(candidate: Any) -> bool:
     """BRIEF 660 (planning's ruling): is this want an afterthought CORRECTION
     (an agenda item of origin `afterthought`, kind `correction`)? The one want
@@ -6721,6 +6779,13 @@ class Gate:
                                     if rung in (rows.RUNG_WORDS, rows.RUNG_OPEN)
                                     else (0.0, []))
         floor += subject_p
+        #: **BRIEF 693b (2): AN ADDITION COSTS MORE AFTER A LONG REPLY.** The
+        #: seconds the reply it follows spoke raise its floor
+        #: (`afterthought.reply_cost`: nothing to the median reply, 2.7 a
+        #: second past it), an ordinary term of the floor; a correction pays
+        #: none. Named `held_by` "reply" when it is what held the bid.
+        reply_s, reply_added = _reply_term(candidate)
+        floor += reply_added
         #: BRIEF 632: the level's cut, as a (negative) term of the floor.
         engagement_cut = floor * (1.0 - bar_factor)
         floor -= engagement_cut
@@ -6764,6 +6829,11 @@ class Gate:
         if (not held_by and refusal in ("cost", "posterior") and subject_p > 0.0
                 and act_p > bare and benefit > bare * (1.0 - welcome)):
             held_by = SUBJECT_HELD_BY
+        #: BRIEF 693b (2): and the reply's seconds, by the same test.
+        bare = floor - reply_added
+        if (not held_by and refusal in ("cost", "posterior") and reply_added > 0.0
+                and act_p > bare and benefit > bare * (1.0 - welcome)):
+            held_by = REPLY_HELD_BY
         #: BRIEF 505 (2): and a wordless rung's own acts this episode.
         bare = floor - episode_added
         if (not held_by and refusal in ("cost", "posterior") and episode_added > 0.0
@@ -6835,6 +6905,12 @@ class Gate:
             "engagement": round(engagement, 4), "bar_factor": round(bar_factor, 4),
             "his_turn_factor": round(his_factor, 4),
         }
+        if continues_exchange(candidate):
+            #: BRIEF 693b (2): the reply's seconds and what they added (in
+            #: `floor`), on an afterthought's decision only.
+            decision["reply_s"] = reply_s
+            decision["reply_cost"] = round(reply_added, 4)
+            decision["pressures"][REPLY_HELD_BY] = round(reply_added, 4)
         return decision
 
     def _commit(self, candidate: Any, decision: dict[str, Any]) -> dict[str, Any]:

@@ -1289,6 +1289,13 @@ L4_ROW_KEYS = frozenset({
 #: 1 only in this task (design 3.4); a rung is a NUMBER so D3's rungs 2 and 3
 #: extend the vocabulary without renaming these.
 ACT = "social.act"
+#: BRIEF 693b: THE DECIDER'S VERDICT ON AN AFTERTHOUGHT OFFER, one row per
+#: occasion that weighed it (`moment.afterthought_decision_row`): acted or
+#: refused, and why, with its floor and the reply's term of it. Before it the
+#: occasion row named only the best candidate, and an addition refused under
+#: the mute damper left no row naming it (11-29 22:53:29Z, 23:29:52Z,
+#: 23:42:12Z, 23:48:29Z).
+AFTERTHOUGHT_DECISION = "social.afterthought"
 #: The act row's keys, DECLARED (task 138 E3.1). Every other row in this module has a
 #: key set and this one did not, which a test discovered by naming a constant that was
 #: not there. It matters more now than it did: `perform` writes an act row for a

@@ -1394,6 +1394,10 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 #: the reply window there, before the first PCM, as it did
                 #: when this job returned at the FINAL.
                 voiced: Any = None,
+                #: BRIEF 693b: called once when an afterthought's follow-up
+                #: starts waiting for the robot's own audio to end (`submit`'s
+                #: `wait_s`), so the moment task goes on ticking meanwhile.
+                waiting: Any = None,
                 now: float | None = None) -> dict[str, Any]:
     """One remark, or the reason there was none. ONE Tier A call. Never raises.
 
@@ -1442,6 +1446,15 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
            #: The ruling: a ritual's greeting is exempt from the item check.
            "greeting": str(origin or "") in GREETING_ORIGINS}
 
+    follow_wait: dict[str, Any] = {}
+    if str(origin or "") == AFTERTHOUGHT_ORIGIN and agenda_id \
+            and not _is_correction(origin, agenda_id):
+        from ..turn import afterthought as after_mod
+
+        follow_wait = {"wait_s": float(after_mod.shelf_life_s()),
+                       "waiting": waiting if callable(waiting) else None,
+                       "stands": lambda: after_mod.offer_stands(agenda_id)}
+
     async def ask(system_context: str) -> dict[str, Any]:
         """One words call: submitted, awaited, and its terminal as read."""
         sent = await submit_mod.submit(
@@ -1451,7 +1464,11 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
             system_context=system_context, now=at,
             directive=directive_for(origin, agenda_id),
             #: BRIEF 660: an afterthought CORRECTION passes the speaking door.
-            correction=_is_correction(origin, agenda_id))
+            correction=_is_correction(origin, agenda_id),
+            #: BRIEF 693b: any other follow-up WAITS at it for the robot's
+            #: own audio to end, up to its offer's shelf, and is refused only
+            #: by his turn or its offer's withdrawal.
+            **follow_wait)
         if not sent.get("delivered"):
             #: E2's own refusal, carried through with ITS reason rather than
             #: renamed: `resting`, `speaking`, `run_in_flight`, `tts_down`,
