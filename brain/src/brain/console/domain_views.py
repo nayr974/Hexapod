@@ -45,7 +45,8 @@ from typing import Any
 #: there is a NameError here, which is the whole point of not copying it.
 from mind.becoming import OPINION_SENTENCE_FIELD
 from mind.belief import SENTENCE_FIELD as BELIEF_SENTENCE_FIELD
-from mind.belief import cell_sentence as belief_cell_sentence
+from mind.belief import console_detail as belief_console_detail
+from mind.belief import console_line as belief_console_line
 from mind.goals import ARCHIVE_MEMBER as GOALS_ARCHIVE
 from mind.goals import ITEMS_MEMBER as GOALS_ITEMS
 from mind.goals import SENTENCE_FIELD as GOAL_SENTENCE_FIELD
@@ -179,19 +180,16 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
              "scan": CURIOSITY_PREFIX + _LOOM_SPEC.prefix,
              "summary": faculty_views.reflective_summary,
              "what": "what it worked out for itself from moments it lived"},
-    #: WAS `items: "beliefs"`; `mind/belief.py:115` writes `conjectures`, and a
-    #: DICT keyed by cell rather than a list.
-    "belief": {"key": "mind.belief", "items": "conjectures",
+    #: BRIEF 713 (4): THE BELIEFS, NOT THE TALLY. `mind.belief`'s `beliefs`
+    #: (a dict keyed by belief) are the WHEN/THEN beliefs it holds; the
+    #: `conjectures` beside them are the rhythm tally and are not beliefs.
+    #: The line is the mind's own (`mind.belief.console_line`): its situation,
+    #: outcome, confirmations, tested misses and last test.
+    "belief": {"key": "mind.belief", "items": "beliefs",
                "says": (BELIEF_SENTENCE_FIELD,),
-               #: **THE MIND'S OWN ACCESSOR, CALLED -- NOT A COPY OF ITS
-               #: RULE.** A conjecture's sentence is its verdict until it
-               #: graduates and its KEY before that, and
-               #: `mind.belief.cell_sentence` is the one place that `or`
-               #: lives (`graduations()` calls the same function). A
-               #: console that reimplemented it would be two spellings of
-               #: one rule, which is how `pcm_sec` happened.
-               "sentence": belief_cell_sentence,
-               "what": "what it takes to be so"},
+               "sentence": belief_console_line,
+               "detail": belief_console_detail,
+               "what": "what it thinks follows from what"},
     #: **TASK 324: `goals` IS BACK, BECAUSE IT HAS A WRITER.** The comment that
     #: stood here said "nothing in this store writes `mind.goals` or
     #: `mind.interests` ... a whitelisted name that can never fill is worse

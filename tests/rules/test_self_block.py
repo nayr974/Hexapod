@@ -223,7 +223,10 @@ def test_the_order_is_section_sixes_order():
         *(f"§6 line {n}" for n in (3, 4, 5, 7, 8, 11)),
         #: BRIEF 450: the `Interests:` line, after the goal line; it renders
         #: nothing here (no `mind.interests` row).
-        "brief 450", "brief 449", "§6 line 13",
+        "brief 450", "brief 449",
+        #: BRIEF 713: the belief line, after `Questions settled`; it renders
+        #: nothing here (no `mind.belief` row).
+        "brief 713", "§6 line 13",
         "brief 392", "brief 456", "task 170 step 2",
     ]
     assert "social.last_bid" not in rows

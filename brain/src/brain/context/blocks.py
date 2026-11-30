@@ -1149,7 +1149,10 @@ SELF_EXTRA_KEYS: tuple[str, ...] = ("mind.people", "room_now", REACH_OUT_STATE_K
                                     "mind.intentions",
                                     #: BRIEF 633 (1): 632's level, for the
                                     #: mood line's clause on the talk.
-                                    "mind.engagement")
+                                    "mind.engagement",
+                                    #: BRIEF 713 (3): the beliefs, for the
+                                    #: line whose situation is present.
+                                    "mind.belief")
 
 
 def render_self(state: Mapping[str, Any], *, now: float,

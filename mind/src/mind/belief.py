@@ -1,5 +1,11 @@
 """The hypothesis ledger: one Beta per (time-of-day, event), and an honest bar.
 
+**BRIEF 713: AND THE BELIEFS.** The tally below is what this faculty was, and
+nothing followed from it. What it holds now as BELIEFS is the WHEN/THEN
+section at the end (`observe`): held from a first confirmation, weakened only
+by a tested miss, shown in the Self block while its situation is present, and
+a broken confident one is an event. The tally's prose below is its own.
+
 `docs/rules/mind-faculties.md` s10.4 (`beliefs.py`, `inner_voice.py:920-924`).
 No model runs here. Every 900 s the faculty tiles one window of the predict
 vocabulary, adds a success or a failure to a Beta per `<bucket>:<event>` and a
@@ -30,12 +36,16 @@ from typing import Any
 from . import predict
 from .common import (
     DEFAULT_TZ,
+    HIS_SOURCES,
     StoreLike,
     append_ledger,
     as_float,
+    epoch,
+    is_his_words,
     iso,
     local_date,
     local_dt,
+    read_room,
     read_state,
     row_writer,
     save_guarded,
@@ -204,8 +214,12 @@ def tally(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ) -> dict[str, An
     state["conjectures"] = conjectures
     state["marginals"] = marginals
     state["last_tally_at"] = now
+    #: BRIEF 713: the same window put to the beliefs (events written by `tick`).
+    events = observe(state, {"band": bucket, "room": room_of(store, t0, now),
+                             "outcomes": outcomes_of(store, t0, now)}, now)
     save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     return {
+        "events": events,
         "bucket": bucket,
         "t0": t0,
         "t1": now,
@@ -319,6 +333,10 @@ def tick(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ) -> dict[str, Any
     if "skipped" in out["tally"]:
         return out
     out.update(review(store, now))
+    #: BRIEF 713: a belief first held, and a confident one broken, one row each.
+    for event in out["tally"].pop("events", None) or ():
+        append_ledger(store, LEDGER_SOURCE,
+                      {**event, "family": FAMILY, "at": iso(now)}, writer=WRITER)
     append_ledger(
         store,
         LEDGER_SOURCE,
@@ -380,6 +398,318 @@ def _stamp_nightly(store: StoreLike, day: date, result: Mapping[str, Any]) -> di
     return row
 
 
+
+# ---------------------------------------------------------------- BRIEF 713
+#
+# A BELIEF IS WHEN A SITUATION THEN AN OUTCOME, AND IT IS WEAKENED ONLY WHEN IT
+# WAS TESTED. The conjectures above are a rhythm tally: every window adds a
+# success or a failure to every cell, so an hour with nobody home "fails"
+# `we talk`, and nothing reads them (the console alone). A belief here is
+# held from its FIRST confirmation; each ARISING of its situation is one test
+# (an episode, from the window the situation is first present to the window
+# it is recognisably gone): the outcome following confirms it once, the
+# episode closing without it is one miss. A window whose situation cannot be
+# read (the room row stale or blind) tests nothing. Time without the
+# situation changes nothing, until `UNTESTED_S` has passed; then its evidence
+# halves every `HALF_LIFE_S`, so its confidence drifts toward the middle and
+# nothing is believed firmly for ever on old evidence. No clock drops one.
+# It is never a counter that gates behaviour: it is a line in the Self block
+# while its situation is present, and a BROKEN confident belief is one
+# `belief.broken` ledger row the subconscious reads as a departure.
+
+#: The bands are `BUCKETS`' names; the room is read off `room_now`.
+HERE = "here"
+EMPTY = "empty"
+ROOMS = (HERE, EMPTY)
+#: The outcomes it can recognise: his words (`common.is_his_words`, the live
+#: session), a scrobbled start of play, and neither.
+TALK = "talk"
+MUSIC = "music"
+QUIET = "quiet"
+PHRASE = {TALK: "we talk", MUSIC: "music comes on", QUIET: "it stays quiet"}
+#: The outcomes seen as they happen; QUIET is known only when the episode ends.
+EVENT_OUTCOMES = (TALK, MUSIC)
+BELIEFS = "beliefs"
+EPISODES = "episodes"
+#: Held at first confirmation at (1 + 1) / (1 + 2) = 0.67: loosely.
+PRIOR = 1.0
+#: A miss on a belief held at or above this is a BROKEN belief.
+CONFIDENT_AT = 0.75
+#: "Untested for a long while": a week, then the evidence halves every two.
+UNTESTED_S = 7 * 86400.0
+HALF_LIFE_S = 14 * 86400.0
+#: The newest tests kept on the belief as its evidence.
+EVIDENCE_KEPT = 6
+#: The room row's freshness for a window (`brain.room_sight.ROOM_FRESH_S`).
+ROOM_FRESH_S = 360.0
+#: His turns read per pass (a window is fifteen minutes).
+TURN_SCAN = 40
+HELD_EVENT = "belief.held"
+BROKEN_EVENT = "belief.broken"
+CONFIRMED = "confirmed"
+MISSED = "missed"
+
+
+def _band_names() -> tuple[str, ...]:
+    return tuple(name for name, _start, _end in BUCKETS)
+
+
+def situation_key(situation: Mapping[str, Any]) -> str:
+    room = situation.get("room")
+    return f"{situation.get('band')}|{room}" if room else str(situation.get("band"))
+
+
+def belief_key(situation: Mapping[str, Any], outcome: str) -> str:
+    return f"{situation_key(situation)} -> {outcome}"
+
+
+def as_belief(thought: Any) -> dict[str, Any] | None:
+    """A thought in the WHEN/THEN form, or None: a thought that has no
+    situation the robot can recognise and no outcome it can recognise stays a
+    thought and is not a belief. PURE."""
+    if not isinstance(thought, Mapping):
+        return None
+    situation = thought.get("situation")
+    outcome = thought.get("outcome")
+    if not isinstance(situation, Mapping) or outcome not in PHRASE:
+        return None
+    band = situation.get("band")
+    room = situation.get("room")
+    if band not in _band_names() or (room is not None and room not in ROOMS):
+        return None
+    if set(situation) - {"band", "room"}:
+        return None
+    clean = {"band": band, **({"room": room} if room else {})}
+    return {"situation": clean, "outcome": outcome}
+
+
+def _loosen(b: Mapping[str, Any], now: float) -> float:
+    """The factor the evidence is held at now: 1 until `UNTESTED_S` after its
+    last test, then halving every `HALF_LIFE_S`. Never zero."""
+    idle = float(now) - as_float(b.get("last_test"), float(now)) - UNTESTED_S
+    return 1.0 if idle <= 0 else 0.5 ** (idle / HALF_LIFE_S)
+
+
+def confidence(b: Mapping[str, Any], now: float) -> float:
+    """How firmly it is held now, 0 to 1, the middle 0.5. PURE."""
+    f = _loosen(b, now)
+    c, m = as_float(b.get("confirmations")) * f, as_float(b.get("misses")) * f
+    return (c + PRIOR) / (c + m + 2 * PRIOR)
+
+
+def situation_clause(situation: Mapping[str, Any]) -> str:
+    """The situation as a bare clause: "someone's here in the evening"."""
+    band = f"in the {situation.get('band')}"
+    room = situation.get("room")
+    if room == HERE:
+        return f"someone's here {band}"
+    if room == EMPTY:
+        return f"the room's empty {band}"
+    return band
+
+
+def situation_words(situation: Mapping[str, Any]) -> str:
+    """The situation as the robot says it: "when someone's here in the evening"."""
+    clause = situation_clause(situation)
+    return f"when {clause}" if situation.get("room") else clause
+
+
+def sentence(b: Mapping[str, Any]) -> str:
+    """The belief in the robot's words: "<when>, <then>"."""
+    return f"{situation_words(b.get('situation') or {})}, {PHRASE.get(b.get('outcome'), '?')}"
+
+
+def _test(b: dict[str, Any], seen: str, now: float) -> None:
+    f = _loosen(b, now)
+    b["confirmations"] = round(as_float(b.get("confirmations")) * f, 6)
+    b["misses"] = round(as_float(b.get("misses")) * f, 6)
+    b["confirmations" if seen == CONFIRMED else "misses"] += 1.0
+    b["last_test"] = now
+    b["last_" + seen] = now
+    b["evidence"] = [*list(b.get("evidence") or [])[-(EVIDENCE_KEPT - 1):],
+                     {"seen": seen, "at": iso(now)}]
+
+
+def _confirm(beliefs: dict[str, Any], situation: Mapping[str, Any], outcome: str,
+             now: float, events: list[dict[str, Any]]) -> None:
+    shaped = as_belief({"situation": situation, "outcome": outcome})
+    if shaped is None:
+        return
+    key = belief_key(shaped["situation"], outcome)
+    b = beliefs.get(key)
+    if b is None:
+        b = {**shaped, "confirmations": 0.0, "misses": 0.0, "first_at": now, "broken": False}
+        _test(b, CONFIRMED, now)
+        beliefs[key] = b
+        events.append({"event": HELD_EVENT, "belief": key, "words": sentence(b)})
+        return
+    b = dict(b)
+    _test(b, CONFIRMED, now)
+    b["broken"] = False
+    beliefs[key] = b
+
+
+def _miss(beliefs: dict[str, Any], key: str, now: float,
+          events: list[dict[str, Any]]) -> None:
+    b = dict(beliefs[key])
+    before = confidence(b, now)
+    _test(b, MISSED, now)
+    if before >= CONFIDENT_AT and not b.get("broken"):
+        b["broken"] = True
+        b["broken_at"] = now
+        events.append({"event": BROKEN_EVENT, "belief": key, "words": sentence(b),
+                       "confidence": round(before, 4),
+                       "situation": dict(b.get("situation") or {}),
+                       "outcome": b.get("outcome")})
+    beliefs[key] = b
+
+
+def _situations(facts: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    band = facts.get("band")
+    if band not in _band_names():
+        return {}
+    out = [{"band": band}]
+    if facts.get("room") in ROOMS:
+        out.append({"band": band, "room": facts["room"]})
+    return {situation_key(s): s for s in out}
+
+
+def _gone(situation: Mapping[str, Any], facts: Mapping[str, Any]) -> bool:
+    """Recognisably absent in this window (a stale room proves nothing)."""
+    if situation.get("band") != facts.get("band"):
+        return True
+    room = situation.get("room")
+    return bool(room) and facts.get("room") in ROOMS and facts.get("room") != room
+
+
+def observe(state: dict[str, Any], facts: Mapping[str, Any], now: float) -> list[dict[str, Any]]:
+    """One window's facts (`band`, `room`: here, empty or None, `outcomes`)
+    put to the beliefs in `state`, in place. Returns the events (held,
+    broken). PURE over `state`."""
+    beliefs = dict(state.get(BELIEFS) or {})
+    episodes = dict(state.get(EPISODES) or {})
+    events: list[dict[str, Any]] = []
+    outcomes = {o for o in facts.get("outcomes") or () if o in EVENT_OUTCOMES}
+    present = _situations(facts)
+    for skey, situation in present.items():
+        ep = dict(episodes.get(skey) or {"situation": situation, "since": now, "saw": []})
+        for outcome in sorted(outcomes):
+            if outcome not in ep["saw"]:
+                ep["saw"] = [*ep["saw"], outcome]
+                _confirm(beliefs, situation, outcome, now, events)
+        episodes[skey] = ep
+    for skey, ep in list(episodes.items()):
+        if skey in present or not _gone(ep.get("situation") or {}, facts):
+            continue
+        situation = ep.get("situation") or {}
+        saw = set(ep.get("saw") or ())
+        if not saw:
+            _confirm(beliefs, situation, QUIET, now, events)
+        for key, b in list(beliefs.items()):
+            if situation_key(b.get("situation") or {}) != skey:
+                continue
+            if b.get("outcome") == QUIET and saw:
+                _miss(beliefs, key, now, events)
+            elif b.get("outcome") in EVENT_OUTCOMES and b["outcome"] not in saw:
+                _miss(beliefs, key, now, events)
+        del episodes[skey]
+    state[BELIEFS] = beliefs
+    state[EPISODES] = episodes
+    return events
+
+
+def room_of(store: StoreLike, t0: float, t1: float) -> str | None:
+    """Someone here in `[t0, t1)`, the room empty, or None (unreadable)."""
+    room = read_room(store)
+    if not isinstance(room, Mapping):
+        return None
+    ts = epoch(room.get("ts"))
+    if ts is None or t1 - ts > ROOM_FRESH_S or room.get("camera_ok") is False:
+        return None
+    if as_float(room.get("people")) > 0 or as_float(room.get("n_present")) > 0:
+        return HERE
+    last = epoch(room.get("last_present_ts"))
+    return HERE if last is not None and last >= t0 else EMPTY
+
+
+def outcomes_of(store: StoreLike, t0: float, t1: float) -> set[str]:
+    """What followed in `[t0, t1)`: his words on the live session, a start of
+    play. Never the robot's own turns, an overheard line or a bench session."""
+    from .interests import live_session
+
+    out: set[str] = set()
+    try:
+        rows = store.query("turns", where={"role": "user", "session_id": live_session(),
+                                           "source": list(HIS_SOURCES)},
+                           order="id desc", limit=TURN_SCAN)
+    except Exception:  # noqa: BLE001 - a read never costs the pass
+        rows = []
+    for row in rows:
+        at = epoch(row.get("ts"))
+        if at is not None and t0 <= at < t1 and is_his_words(row):
+            out.add(TALK)
+            break
+    if any(t0 <= at < t1 for at in predict.music_starts(store)):
+        out.add(MUSIC)
+    return out
+
+
+def self_line(row: Mapping[str, Any] | None, *, now: float, room: str | None,
+              tz: str = DEFAULT_TZ) -> str:
+    """BRIEF 713 (3): one line, only for a belief whose situation is present
+    now and which leans toward its outcome, marked as what it thinks."""
+    beliefs = (row or {}).get(BELIEFS) if isinstance(row, Mapping) else None
+    if not isinstance(beliefs, Mapping):
+        return ""
+    band = bucket_of(now, tz=tz)
+    best: tuple[float, int, float] | None = None
+    pick: Mapping[str, Any] | None = None
+    for b in beliefs.values():
+        if not isinstance(b, Mapping) or as_belief(b) is None:
+            continue
+        situation = b["situation"]
+        if situation.get("band") != band:
+            continue
+        if situation.get("room") and situation.get("room") != room:
+            continue
+        c = confidence(b, now)
+        if c <= 0.5:
+            continue
+        rank = (round(c, 6), len(situation), as_float(b.get("confirmations")))
+        if best is None or rank > best:
+            best, pick = rank, b
+    if pick is None:
+        return ""
+    lead = "I think" if best[0] >= CONFIDENT_AT else "I half think"
+    return (f"{lead} that {sentence(pick)} -- what I think, not something I know; "
+            "never tell him it as a fact or correct him with it.")
+
+
+def console_line(b: Mapping[str, Any], key: str = "") -> str:
+    """BRIEF 713 (4): the console's line for one belief."""
+    del key
+    last = as_float(b.get("last_test"))
+    when = iso(last)[:16].replace("T", " ") + " UTC" if last else "never"
+    confirmed = int(round(as_float(b.get("confirmations"))))
+    missed = int(round(as_float(b.get("misses"))))
+    return (f"WHEN {situation_clause(b.get('situation') or {})} THEN "
+            f"{PHRASE.get(b.get('outcome'), '?')}: confirmed {confirmed}, "
+            f"missed {missed}, last tested {when}"
+            + ("; broken" if b.get("broken") else ""))
+
+
+def console_detail(key: str | None, b: Mapping[str, Any], now: float) -> dict[str, Any]:
+    """The belief's fields beside its line, for the console's page."""
+    del key
+    return {"situation": situation_clause(b.get("situation") or {}),
+            "outcome": PHRASE.get(b.get("outcome"), "?"),
+            "confirmations": round(as_float(b.get("confirmations")), 3),
+            "misses": round(as_float(b.get("misses")), 3),
+            "last_test": iso(as_float(b.get("last_test"))) if b.get("last_test") else None,
+            "confidence": round(confidence(b, now), 3),
+            "broken": bool(b.get("broken"))}
+
+
 def register_faculties() -> None:
     from .nightly import Faculty, register
 
@@ -394,6 +724,27 @@ def register_faculties() -> None:
 
 
 __all__ = [
+    "BROKEN_EVENT",
+    "CONFIDENT_AT",
+    "EMPTY",
+    "HALF_LIFE_S",
+    "HELD_EVENT",
+    "HERE",
+    "MUSIC",
+    "PHRASE",
+    "QUIET",
+    "TALK",
+    "UNTESTED_S",
+    "as_belief",
+    "belief_key",
+    "confidence",
+    "console_detail",
+    "console_line",
+    "observe",
+    "self_line",
+    "sentence",
+    "situation_clause",
+    "situation_words",
     "BASE_HI",
     "BASE_LO",
     "BUCKETS",

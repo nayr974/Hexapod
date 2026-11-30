@@ -486,6 +486,11 @@ def classify_ledger(row: Mapping[str, Any], *, now: float) -> Event | None:
         if not label.strip():
             return None
         return ev(EV_LABEL, f"something new to the room: {label}", labels=(label,))
+    #: BRIEF 713 (3): a confident belief broken -- the situation arose and
+    #: what it expected of him did not follow -- is a departure, read as one.
+    if source == "belief" and event == "belief.broken":
+        words = str(body.get("words") or "").strip()
+        return ev(EV_DEVIATION, f"expected and did not happen: {words}") if words else None
     if source == "rhythm" and event == "deviation":
         return ev(EV_DEVIATION, f"expected and not happening: {body.get('kind') or 'a habit'}")
     if source == "soma" and event == "beat":

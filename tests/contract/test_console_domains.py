@@ -119,16 +119,18 @@ def test_a_dict_keyed_by_id_is_a_collection_too(seeded):
     from mind.residents import write_state
 
     write_state(seeded, STATE,
-                #: `verdict`, NOT `text` (`belief.py:225`).
-                {"conjectures": {"cell-a": {"verdict": HIS_WORDS, "strength": 0.4},
-                                 "cell-b": {"verdict": "another", "strength": 0.2}},
+                #: BRIEF 713: the beliefs, a dict keyed by belief.
+                {"beliefs": {"cell-a": {"situation": {"band": "evening"},
+                                        "outcome": "talk", "words": HIS_WORDS},
+                             "cell-b": {"situation": {"band": "night"},
+                                        "outcome": "quiet"}},
                  "ts": "2026-09-25T10:00:00Z"},
                 writer="test-b5")
 
     body = domain_views.mind_domain(seeded, "belief")
     assert (body["total"], body["returned"]) == (2, 2)
-    assert "belief.conjectures" not in body["absent"]
-    assert HIS_WORDS in repr(body), "262: the words reach the response"
+    assert "belief.beliefs" not in body["absent"]
+    assert "in the evening THEN we talk" in repr(body), "262: the words reach the response"
     #: **REVERSED BY THE 262 AMENDMENT.** This read `"cell-a" not in
     #: repr(body), "the keys are ids and stay out"`. The key is carried now:
     #: a belief cell's key names its bucket and event, it IS the sentence

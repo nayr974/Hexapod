@@ -93,6 +93,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from mind import agenda as _agenda
+from mind import belief as _belief
 from mind import correspond as _correspond
 from mind import engagement as _engagement
 from mind import goals as _goals
@@ -906,6 +907,32 @@ def _interests(ctx: Ctx) -> str:
     return _text(row.get("line")) if row is not None else ""
 
 
+#: BRIEF 713 (3): the belief faculty's row.
+BELIEF_KEY = _belief.STATE
+
+
+def _room_now(ctx: Ctx) -> str | None:
+    """Someone here, the room empty, or None when the room row is not fresh."""
+    room = ctx.row(ROOM_KEY)
+    stamp = as_epoch((room or {}).get("ts"))
+    if room is None or not stamp or ctx.now - stamp > ROOM_FRESH_S \
+            or room.get("camera_ok") is False:
+        return None
+    try:
+        people = float(room.get("people") or 0) + float(room.get("n_present") or 0)
+    except (TypeError, ValueError):
+        return None
+    return _belief.HERE if people > 0 else _belief.EMPTY
+
+
+def _belief_line(ctx: Ctx) -> str:
+    """BRIEF 713 (3): one belief whose situation is present now, in the
+    robot's words, marked as what it thinks and never stated as fact
+    (`mind.belief.self_line`, the one owner of the wording)."""
+    return _belief.self_line(ctx.row(BELIEF_KEY), now=ctx.now, room=_room_now(ctx),
+                             tz=ctx.tz)
+
+
 #: BRIEF 456 (4): the night's note, `mind.correspond`'s one state row.
 CORRESPOND_KEY = _correspond.STORE_KEY
 
@@ -1003,6 +1030,9 @@ LINES: tuple[LineSpec, ...] = (
     #: tracking for someone else (`_cap_lines` drops from the end).
     LineSpec("interests", "brief 450", (INTERESTS_KEY,), _interests),
     LineSpec("settled", "brief 449", (CURIOSITY_KEY,), _settled),
+    #: BRIEF 713 (3): what it thinks of the situation it is in, below what
+    #: it works toward and is drawn to (`_cap_lines` drops from the end).
+    LineSpec("belief", "brief 713", (BELIEF_KEY, ROOM_KEY), _belief_line),
     LineSpec("intent", "§6 line 13", (DURABLE_INTENT_KEY,), _intent),
     #: BRIEF 392: above the briefing, so the budget drops the news first.
     LineSpec("last_seen", "brief 392", (PEOPLE_KEY, ROOM_KEY), _last_seen),

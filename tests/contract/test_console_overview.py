@@ -1220,7 +1220,7 @@ def test_the_kinds_of_thought_are_counted_as_their_own_pages_count_them(seeded):
         "goals": {"goals": [{"title": "g1", "status": "active"}],
                   "archived": [{"title": "g0", "status": "done"},
                                {"title": "g-1", "status": "dropped"}]},
-        "belief": {"conjectures": {}},
+        "belief": {"beliefs": {}},
         "intentions": {"intentions": [{"do": "x"}, {"do": "y"}, {"do": "z"}]},
     }
     for name, payload in rows.items():
@@ -1241,7 +1241,7 @@ def test_the_kinds_of_thought_are_counted_as_their_own_pages_count_them(seeded):
                 writer="test-649")
     got = overview_views.overview(seeded)
     assert got["think"]["beliefs_n"] is None
-    assert "conjectures" in got["absent"]["think.beliefs_n"]
+    assert "beliefs" in got["absent"]["think.beliefs_n"]
     assert domain_views.domain_population("curiosity", {"items": [1, 2]}) is None, (
         "a scan-served domain's items are not on its row")
 

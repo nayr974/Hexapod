@@ -80,79 +80,42 @@ def test_262c_C_AN_INTENTION_SHOWS_WHAT_IT_MEANS_TO_DO(seeded):
     assert item["says_field"] == "do"
 
 
-def _writer_built_conjectures(store, now: float) -> dict:
-    """Cells written by `belief.tally` itself.
+def _writer_built_beliefs(store, now: float) -> dict:
+    """BRIEF 713: beliefs put by `belief.observe` itself (one evening with
+    his words, then the night that closes it), saved with belief's STATE."""
+    state = belief.load(store)
+    belief.observe(state, {"band": "evening", "room": belief.HERE,
+                           "outcomes": {belief.TALK}}, now)
+    belief.observe(state, {"band": "night", "room": belief.EMPTY, "outcomes": set()},
+                   now + 6 * 3600.0)
+    common.write_state(store, belief.STATE, state, writer=belief.WRITER)
+    return state["beliefs"]
 
-    `predict.truth` always reports `exchange` and `quiet` observable, so one
-    `tally` call writes two EARNING cells with no store rows at all — and an
-    EARNING cell is precisely the un-graduated case, the one whose sentence
-    is its KEY.
-    """
-    belief.tally(store, now)
-    return belief.load(store).get("conjectures") or {}
 
-
-def test_262c_D1_AN_UNGRADUATED_CONJECTURE_SHOWS_ITS_KEY(seeded):
-    """**THE FALLBACK, AND THE MIND OWNS IT.** A cell carries no `verdict`
-    until it graduates, and `mind.belief.cell_sentence` has always rendered
-    such a cell as its KEY (`belief.py:262` called it inline before this
-    amendment lifted it). The console is asserted EQUAL to that function
-    rather than reproducing the `or`: two spellings of one rule is how
-    `pcm_sec` happened.
-    """
-    cells = _writer_built_conjectures(seeded, 1_700_000_000.0)
-    assert cells, "belief.tally wrote no conjecture"
-    assert not any(c.get("verdict") for c in cells.values()), (
-        "this fixture is meant to be un-graduated")
-
+def test_262c_D1_A_BELIEF_SHOWS_THE_MINDS_OWN_LINE(seeded):
+    """BRIEF 713 (4), replacing 262c's ungraduated-conjecture arm: the
+    console lists the BELIEFS, each by `mind.belief.console_line` (its
+    situation, outcome, confirmations, tested misses and last test), never a
+    second spelling of that line here."""
+    held = _writer_built_beliefs(seeded, 1_700_000_000.0)
+    assert held, "belief.observe held no belief"
     items = domain_views.mind_domain(seeded, "belief")["items"]
-    assert items, "the writer's conjectures did not reach the route"
     assert {i["text"] for i in items} == {
-        belief.cell_sentence(c, k) for k, c in cells.items()}
-    #: and that IS the key, said plainly rather than left to the equality
-    assert {i["text"] for i in items} <= set(cells)
-    #: **`says_field` NAMES THE ACCESSOR, NOT A FIELD, AND THAT IS THE
-    #: TRUTHFUL ANSWER HERE.** Belief's sentence does not come out of a key
-    #: this module read; it comes out of `mind.belief.cell_sentence`, which
-    #: decided between the verdict and the key by its own rule. Reporting
-    #: `verdict` or `<the item's key>` would be this module INFERRING which
-    #: branch the mind took -- the text and `item_key` below are the
-    #: readings, and they are asserted instead.
+        belief.console_line(b, k) for k, b in held.items()}
     assert all(i["says_field"] == "<the writer's own accessor>" for i in items)
-    assert all(i["item_key"] in cells for i in items)
+    assert all(i["item_key"] in held for i in items)
+    assert all({"situation", "outcome", "confirmations", "misses", "last_test"} <= set(i)
+               for i in items)
 
 
-def test_262c_D2_A_GRADUATED_CONJECTURE_SHOWS_ITS_VERDICT(seeded):
-    """The other branch. The cell is `belief.tally`'s and the verdict string
-    is `belief.verdict_text`'s — the writer's own renderer, not a literal
-    typed here — and it is placed through `common.write_state` (a seed's write; belief's own
-    writers are guarded since 552) with belief's own
-    STATE and WRITER constants. Driving a real graduation needs 48 samples
-    whose conditional rate differs from the base by 0.25 across two
-    time-of-day buckets; that is a `belief` test's job, and what this arm
-    owns is only that the CONSOLE reads a filled `verdict` instead of the key.
-    """
-    cells = _writer_built_conjectures(seeded, 1_700_000_000.0)
-    key = sorted(cells)[0]
-    bucket, _, event = key.partition(":")
-    said = belief.verdict_text(bucket or "day", event or "exchange",
-                               {"cond": 0.9, "base": 0.4, "alpha": 45.0,
-                                "samples": 50.0})
-    cells[key]["verdict"] = said
-    cells[key]["status"] = belief.GRADUATED
-    state = belief.load(seeded)
-    state["conjectures"] = cells
-    common.write_state(seeded, belief.STATE, state, writer=belief.WRITER)
-
-    items = domain_views.mind_domain(seeded, "belief")["items"]
-    shown = {i["text"] for i in items}
-    assert said in shown, "the graduated cell still shows its key"
-    assert said == belief.cell_sentence(cells[key], key)
-    verdict_items = [i for i in items if i["text"] == said]
-    assert verdict_items[0]["says_field"] == "<the writer's own accessor>"
-    #: the discriminator between the two branches is the TEXT, which is the
-    #: thing that actually differs: the verdict here, the key in D1.
-    assert verdict_items[0]["text"] != verdict_items[0]["item_key"]
+def test_262c_D2_THE_TALLY_IS_NOT_LISTED_AS_BELIEFS(seeded):
+    """BRIEF 713 (1): the rhythm tally's conjectures sit on the same row and
+    are not beliefs, so the page does not list them."""
+    belief.tally(seeded, 1_700_000_000.0)
+    assert belief.load(seeded).get("conjectures")
+    body = domain_views.mind_domain(seeded, "belief")
+    assert not any(":" in str(i.get("item_key")) and "->" not in str(i.get("item_key"))
+                   for i in body["items"])
 
 
 def test_262c_E_EVERY_SERVED_DOMAIN_DECLARES_ITS_SENTENCE_FIELD():
@@ -306,9 +269,9 @@ def test_262c_K_AN_EMPTY_CONTAINER_IS_NOT_A_MISSING_ONE(seeded):
     second.
     """
     seeded.set("state", "mind.belief",
-               {"json": {"conjectures": {}, "ts": "2026-10-23T08:00:00Z"}},
+               {"json": {"beliefs": {}, "ts": "2026-10-23T08:00:00Z"}},
                writer="test-262c")
-    said = domain_views.mind_domain(seeded, "belief")["absent"]["belief.conjectures"]
+    said = domain_views.mind_domain(seeded, "belief")["absent"]["belief.beliefs"]
     assert "EMPTY" in said, said
     assert "carries no" not in said, said
 
