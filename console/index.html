@@ -5355,6 +5355,16 @@ function worthLine(w) {
   if (w.eyes_only) parts.push("only its eyes saw it: asked as a check");
   return el("div", { class: "dim2" }, "worth ×" + num(w.product) + " · " + parts.join(" · "));
 }
+//: BRIEF 712: the recent yield of the record an item stands on: how new its
+//: last passes were and the factor that puts on the value, beside the worth.
+function yieldLine(y) {
+  const since = y.since_new === y.passes ? "no pass found anything new"
+    : y.since_new === 0 ? "its last pass found something new"
+    : y.since_new + " pass" + (y.since_new === 1 ? "" : "es") + " since it found something new";
+  return el("div", { class: "dim2" }, "yield ×" + num(y.factor) + " · " + since
+    + (isNum(y.last_new) ? " (newness " + num(y.last_new) + ")" : "")
+    + " · " + num(y.passes) + " passes kept");
+}
 function agendaBody(d) {
   const v = viewOf(d);
   if (!v) return el("div", null, agendaOff(d) ? offLine(AGENDA_SWITCH) : null, unserved(d));
@@ -5388,7 +5398,8 @@ function agendaBody(d) {
               + (it.thing ? " (" + it.thing + ")" : "")
               + (it.look ? " · look: " + (LOOK_WORDS[it.look.outcome] || num(it.look.outcome))
                 + (it.look.seen ? " — " + it.look.seen : "") : "")) : null,
-            it.worth ? worthLine(it.worth) : null)
+            it.worth ? worthLine(it.worth) : null,
+            it.yield ? yieldLine(it.yield) : null)
         : c === "from" ? el("td", null, badge(num(it.origin)))
         : c === "for" ? el("td", { class: "dim" }, it.target || "anyone")
         : c === "when" ? el("td", { class: "dim" }, num(it.best_moment))
@@ -5416,6 +5427,12 @@ function agendaBody(d) {
       + "nothing), by whether it joins something it already holds (one Tier B question, ×0.8 to ×1.2, "
       + "never a veto) and, for a passing moment, by a shelf life (×0.6, half-life 12 h, let go at a "
       + "day; weak evidence). Nothing is deleted: a faded question is still a row and still a thought."),
+    el("p", { class: "note dim2" }, "A worked record's value also follows what its passes find (712): "
+      + "each pass is new or not against what the record already holds (its words, and a finding within "
+      + "0.88 cosine of one it holds is not new); the best recent one, halved every two passes since, "
+      + "gives ×0.25 to ×1. Passes that find nothing fade it to a quarter, never off; one new finding "
+      + "restores it; a well-worked subject's findings read less new, so it tapers by itself. The same "
+      + "factor scales its spend in the taste."),
     el("h3", null, "close looks before asking about a thing (" + (v.looks || []).length + ")"),
     (v.looks || []).length ? table(["at", "thing", "found", "what it saw"], v.looks, (x, c) =>
       c === "at" ? el("td", { class: "dim" }, agoS(x.age_s))

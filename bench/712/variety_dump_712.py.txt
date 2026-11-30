@@ -1,0 +1,38 @@
+# BRIEF 712: the variety reading's raw read, gx10-1, READ-ONLY (708 part 3's rows plus the
+# inner life's passes). Run:
+#   ssh ryan@192.168.88.1 'timeout 120 python3 -' < bench/712/variety_dump_712.py.txt > bench/712/variety_raw_712.json
+# Indexed reads only: ledger by (source, event, id) and (source, ts); turns by ts.
+import json, sqlite3, sys
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True, timeout=60)
+c.execute("pragma query_only=1")
+now = c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0]
+FROM = c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days')").fetchone()[0]
+
+
+def events(source, name, keep):
+    out = []
+    for i, ts, j in c.execute(
+            "select id, ts, json from ledger where source=? and json_extract(json,'$.event')=? "
+            "and ts >= ? and ts < ? order by id", (source, name, FROM, now)):
+        d = json.loads(j)
+        row = {k: d.get(k) for k in keep}
+        row["_id"], row["_ts"] = i, ts
+        out.append(row)
+    return out
+
+
+acts = events("social", "social.act", ("ts", "rung", "origin", "cause", "delivered", "parts"))
+for a in acts:
+    a["cause"] = {"kind": (a.get("cause") or {}).get("kind")}
+passes = events("route", "mind.inner_life", ("at", "trigger", "why", "run_id", "state"))
+work = events("social", "topic.work", ("topic", "state", "writer", "kind"))
+steps = events("becoming", "goals.step", ("at", "goal", "by"))
+turns = []
+for i, ts, sess, role, src, run, text in c.execute(
+        "select id, ts, session_id, role, source, run_id, text from turns where ts >= ? and ts < ? "
+        "order by id", (FROM, now)):
+    if sess == "reachy" and role == "assistant" and src != "overheard" and run:
+        turns.append({"run_id": run, "text": text})
+json.dump({"source": "gx10-1 hexapod.db, mode=ro", "read_at": now,
+           "window": {"from": FROM, "to": now}, "acts": acts, "passes": passes,
+           "topic_work": work, "goal_steps": steps, "turns": turns}, sys.stdout)

@@ -4249,12 +4249,18 @@ class MomentTask:
         from mind import worth
 
         worth_state = worth.read(self._store)
+        #: BRIEF 712: AND THE RECENT-YIELD ROW, once a tick (each worked
+        #: record's yield and factor, `mind.recent_yield`).
+        from mind import recent_yield
+
+        yield_state = recent_yield.read(self._store)
         out: list[Any] = []
         for row in due:
             mult = agenda.cooling_factor(state, row, now=wall)
             candidate = agenda.to_candidate(row, now=wall, cooling_mult=mult,
                                             gains=gains,
-                                            worth_of=worth.factor(row, worth_state, now=wall))
+                                            worth_of=worth.factor(row, worth_state, now=wall),
+                                            yield_of=recent_yield.of_item(row, yield_state))
             if candidate is None:
                 continue
             if mult < 1.0:
@@ -6109,6 +6115,7 @@ def tick_state_keys() -> tuple[str, ...]:
         motive_gains,
         people,
         reach_out,
+        recent_yield,
         rhythm,
         route,
         spent,
@@ -6137,7 +6144,9 @@ def tick_state_keys() -> tuple[str, ...]:
                 #: readings (`mind.spent`); the agenda and the goals are above.
                 NEED_STATE, spent.STATE,
                 #: BRIEF 711: each kind's standing and each record's joins.
-                worth.STATE)))
+                worth.STATE,
+                #: BRIEF 712: each worked record's recent yield.
+                recent_yield.STATE)))
 
 
 
@@ -6983,6 +6992,8 @@ class Gate:
             #: shelf, the joins score, the kind's standing), for the row; the
             #: affect above multiplies after it.
             "worth": dict((getattr(candidate, "meta", None) or {}).get("worth") or {}) or None,
+            #: BRIEF 712: the record's recent yield already inside `value`.
+            "yield": dict((getattr(candidate, "meta", None) or {}).get("yield") or {}) or None,
             #: ON THE DECISION so a census can tell a want that cleared on its own
             #: value from one that cleared because it had been asking for ten minutes
             #: -- the two are the same `act` row otherwise.

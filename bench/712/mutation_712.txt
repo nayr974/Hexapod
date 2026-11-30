@@ -1,0 +1,7 @@
+BRIEF 712 mutation check (tests/rules/test_712_interest_follows_what_is_new.py, 12 tests), each
+mutation applied to mind/src/mind/recent_yield.py alone and the file restored (cmp equal) after:
+M1 factor_of returns 1.0 (the yield scales nothing): 8 failed, 4 passed
+M2 weight returns 1.0 for every new entry (newness not graded): 1 failed, 11 passed
+M3 refined never clears `new` at NEAR_BAR (no nearness veto): 1 failed, 11 passed
+M4 passes_as_offers returns {} (a pass is not an offer to the bar): 1 failed, 11 passed
+restored: 12 passed

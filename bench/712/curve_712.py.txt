@@ -1,0 +1,110 @@
+"""BRIEF 712 (3): the curve on the ten most-worked records of the last fourteen days.
+
+PYTHONPATH=brain/src:mind/src python bench/712/curve_712.py.txt bench/712/curve_raw_712.json > bench/712/curve_712.out.json
+
+Each record's passes (bench/712/curve_dump_712.py.txt's rule) are replayed in order through
+the code that now runs (`mind.recent_yield`: `novelty`, `noted`, `refined`, `reading`):
+  * a DETAIL's words are its `curiosity.finding` row's (same key, stamped within 2 s);
+    newness is against the question and every earlier finding's words; its nearness is
+    bge-small's cosine to the record's earlier findings (the vectors `finding_vectors` holds);
+  * a join (loom, reverie) has no words on the ledger: its own `topic.work` state decides
+    new, at newness `TYPICAL_NEW` (marked `words: none`);
+  * a "working <key>" pass with no `topic.work` row on its key in the 30 s before it is a
+    pass that found nothing.
+VALUE BEFORE is 369's `min(7, 3 + work)`; AFTER is that times the factor (the crossing's other
+factors -- cooling, gain, 711's worth, the affect -- are the same either side and left out).
+TASTE is 707's of (work passes, reinforcements = re-derivations and joins, days), before and
+with the spend scaled by the factor.
+"""
+import collections, datetime as dt, json, re, sys
+
+from brain.gateway.embed import BgeSmallEmbedder
+from mind import recent_yield as ry
+from mind import spent, topics
+
+raw = json.load(open(sys.argv[1]))
+
+
+def ep(ts):
+    return dt.datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp()
+
+
+E = BgeSmallEmbedder()
+out = []
+for key in raw["top"]:
+    if not key.startswith("curiosity."):
+        continue
+    row = raw["rows"].get(key) or {}
+    finds = sorted((f for f in raw["finds"] if f["key"] == key), key=lambda f: f["_id"])
+    events = []
+    for w in raw["work"]:
+        if w["topic"] == key:
+            events.append((ep(w["_ts"]), "work", w))
+    for p in raw["passes"]:
+        m = re.match(r"(working|look) (\S+)", p["why"])
+        if m and m.group(2) == key:
+            events.append((ep(p["_ts"]), "pass", p))
+    events.sort(key=lambda e: e[0])
+    held = topics.words(row.get("question") or (finds[0]["question"] if finds else ""))
+    entries, vecs, texts = [], [], []
+    work_n, reinforced, days = 0, int(row.get("times") or 1) - 1, set()
+    curve, last_pass_t = [], None
+    for i, (t, what, ev) in enumerate(events):
+        if what == "pass":
+            if any(w == "work" and t - 30 <= tt <= t for tt, w, e in events[:i]):
+                continue
+            entries = ry.noted(entries, pass_id=f"p{t}", novelty=0.0, new=False, now=t,
+                               by=ry.BY_EMPTY)
+            kind, novel, near, words = "worked, wrote nothing", 0.0, None, "-"
+        else:
+            if ev["state"] == "same_pass":
+                continue
+            f = next((f for f in finds if abs(ep(f["_ts"]) - t) <= 2.0), None)
+            new = ev["state"] == "work"
+            near = None
+            if f is not None:
+                novel = ry.novelty(held, f["finding"])
+                v = E.encode([f["finding"]])[0]
+                if vecs:
+                    near = max(sum(a * b for a, b in zip(v, u)) for u in vecs)
+                vecs.append(v)
+                held |= topics.words(f["finding"])
+                words = "finding"
+            else:
+                novel, words = (ry.TYPICAL_NEW if new else 0.0), "none"
+            entries = ry.noted(entries, pass_id=f"w{t}", novelty=novel, new=new, now=t,
+                               by=ry.BY_WORK)
+            if near is not None:
+                entries = ry.refined(entries, pass_id=f"w{t}", cosine=near)
+            if entries[-1]["new"]:
+                work_n += 1
+            else:
+                reinforced += 1
+            kind = ev["state"] + (" (" + ev.get("writer", "") + ")")
+        days.add(dt.datetime.fromtimestamp(t).date())
+        got = ry.reading(entries)
+        hist = {"passes": work_n, "steps": 0, "reinforced": reinforced, "days": len(days)}
+        before = min(topics.VALUE_CAP, topics.VALUE_BASE + topics.VALUE_PER_WORK * work_n)
+        curve.append({"n": len(curve) + 1, "at": dt.datetime.fromtimestamp(t, dt.timezone.utc).isoformat()[:19] + "Z",
+                      "pass": kind, "words": words, "new": entries[-1]["new"],
+                      "newness": round(novel, 3), "near": None if near is None else round(near, 3),
+                      "yield": got["yield"], "factor": got["factor"],
+                      "value_before": before, "value_after": round(before * got["factor"], 3),
+                      "taste_before": round(spent.taste_of_history(hist), 4),
+                      "taste_after": round(spent.taste_of_history(hist, yield_factor=got["factor"]), 4)})
+    if not curve:
+        continue
+    newness = [c["newness"] for c in curve if c["new"] and c["words"] == "finding"]
+    out.append({"record": key, "question": (row.get("question") or "")[:160], "passes": len(curve),
+                 "new_passes": sum(1 for c in curve if c["new"]),
+                 "first_new_newness": newness[0] if newness else None,
+                 "last_new_newness": newness[-1] if newness else None,
+                 "value_before_last": curve[-1]["value_before"],
+                 "value_after_last": curve[-1]["value_after"],
+                 "value_after_max": max(c["value_after"] for c in curve),
+                 "taste_before_last": curve[-1]["taste_before"],
+                 "taste_after_last": curve[-1]["taste_after"], "curve": curve})
+print(json.dumps({"window": raw["window"], "read_at": raw["read_at"],
+                  "constants": {"TYPICAL_NEW": ry.TYPICAL_NEW, "MEMORY_PASSES": ry.MEMORY_PASSES,
+                                "FLOOR": ry.FLOOR, "STRENGTH": ry.STRENGTH, "NEAR_BAR": ry.NEAR_BAR},
+                  "records": out}, indent=1))

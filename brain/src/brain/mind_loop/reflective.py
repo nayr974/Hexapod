@@ -1152,6 +1152,10 @@ class ReflectiveJobs:
             from ..context import findings
 
             await findings.embed_rows(self.store, self.gateway, [int(out["row"])])
+            #: BRIEF 712 (1): and its nearness to what the goal already held.
+            from . import yield_near
+
+            await asyncio.to_thread(yield_near.refine_rows, self.store, [int(out["row"])])
         return RAN, out
 
     async def run_asked(

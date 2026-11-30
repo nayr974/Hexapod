@@ -196,11 +196,14 @@ def spent(history: Mapping[str, Any]) -> float:
             + ENGAGED_W * (as_int(history.get("engaged")) > 0))
 
 
-def taste_of_history(history: Mapping[str, Any]) -> float:
+def taste_of_history(history: Mapping[str, Any], *, yield_factor: float = 1.0) -> float:
     """The taste of what it has spent itself on: 0 for no history, rising
     toward 1 with spend and never reaching it; less `UNANSWERED_DROP` when he
-    left it unanswered, the only way below 0. Pure."""
-    x = spent(history) / SPENT_SCALE
+    left it unanswered, the only way below 0. BRIEF 712: the SPEND is scaled
+    by the record's recent yield (`recent_yield.factor_of`, a quarter to 1),
+    never the unanswered drop, so effort that found nothing fades toward
+    neutral and never below it. Pure."""
+    x = spent(history) * max(0.0, float(yield_factor)) / SPENT_SCALE
     return x / (1.0 + x) - UNANSWERED_DROP * (as_int(history.get("engaged")) < 0)
 
 
@@ -255,18 +258,25 @@ def record_reading(kind: str, key: str, *, read_row: Callable[[str], Any],
     its taste, and where it came from. `read_row(key)` reads a curiosity row
     (following `merged_into` is the caller's). A record that cannot be read
     is `SOURCE_FAULT` at 0. Pure but for `read_row`."""
+    from . import recent_yield
+
+    record: Mapping[str, Any] | None = None
     if kind == KIND_CURIOSITY:
         row = read_row(key)
+        record = row if isinstance(row, Mapping) else None
         history = curiosity_history(row, now=now) if isinstance(row, Mapping) else None
     else:
-        goal = find_goal(goals_state, key)
-        history = goal_history(goal, now=now) if goal is not None else None
+        record = find_goal(goals_state, key)
+        history = goal_history(record, now=now) if record is not None else None
     if history is None:
         return {"taste": 0.0, "source": SOURCE_FAULT, "of": key}
     history["engaged"] = engagement(agenda_state, family=family or (
         key if kind == KIND_CURIOSITY else ""), topic_key=topic_key)
-    return {"taste": round(taste_of_history(history), 4), "source": SOURCE_RECORD,
-            "of": key, "spent": round(spent(history), 4), "history": history}
+    #: BRIEF 712 (2): its part in the taste follows its recent yield.
+    got = recent_yield.read_of_row(record)
+    return {"taste": round(taste_of_history(history, yield_factor=got["factor"]), 4),
+            "source": SOURCE_RECORD, "of": key, "spent": round(spent(history), 4),
+            "history": history, "yield": got}
 
 
 def opinion_reading(nearest: tuple[str, float] | None,

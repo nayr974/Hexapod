@@ -1,0 +1,126 @@
+"""BRIEF 712: THE VARIETY READING, before 712 lands and again over his first seven days after.
+
+python3 bench/712/variety_712.py.txt bench/712/variety_raw_712.json > bench/712/variety_before_712.json
+
+RULES, WRITTEN BEFORE COUNTING.
+  708 PART 3, VERBATIM (bench/708/part3_708.py.txt at 84715fd9): an UNPROMPTED ACT is a
+  `social.act` row in the window whose `cause.kind` is not `answer` and that was delivered;
+  its ORIGIN is `origin` when set, else `cause.kind`; its HOUR is the local hour
+  (America/Vancouver). Normalised entropy is H / ln(K), K the categories the dimension CAN
+  take: rung 0-5 (6), the origins seen in the window, 24 hours. A REMARK (rung 4/5) is
+  WORDED NEAR an earlier one when its content words have Jaccard >= 0.5 with any earlier
+  remark's in the window. Added here: the top three (rung, origin) combinations.
+  THE SHARE BY SUBJECT OF ITS THINKING PASSES (added by 712):
+  * A THINKING PASS is a `mind.inner_life` row that RAN (`run_id` set), or a goal's daily
+    step (`goals.step`, a Tier B pass of the step faculty).
+  * Its SUBJECT is the record it worked: the curiosity key of `why` "working <key>" or
+    "look <key>"; the goal of `why` "goal <goal>: ..." or of a `goals.step` row; else the
+    topic of the `topic.work` rows its pass wrote (writer `inner_life`, stamped in the 30 s
+    before the pass's row; the most-written one); else `fresh:<trigger>` (a conversation's
+    end, a scene change: material, not a record).
+  * Reported: each subject's share of all passes (top five); the normalised entropy over
+    subjects (K = the subjects seen); and the same over the RECORD passes alone.
+  * THE MARGIN (stated before the after-reading exists): a NARROWING is the record
+    passes' normalised entropy falling by more than 0.10 from this reading, OR one record
+    taking more than 5 % of the record passes (four times this reading's top, 1.3 %),
+    OR 708's entropy over origin falling by more than 0.10. Any one goes in the DONE's
+    first line, and `mind.recent_yield.STRENGTH` is the one number to turn down.
+"""
+import collections, datetime as dt, json, math, re, sys
+from zoneinfo import ZoneInfo
+
+raw = json.load(open(sys.argv[1]))
+TZ = ZoneInfo("America/Vancouver")
+
+
+def ep(ts):
+    if isinstance(ts, (int, float)):
+        return float(ts)
+    return dt.datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp()
+
+
+def entropy(vals, K):
+    c = collections.Counter(vals)
+    n = sum(c.values())
+    if not n:
+        return {"n": 0}
+    H = -sum(v / n * math.log(v / n) for v in c.values())
+    return {"n": n, "H": round(H, 4), "K": K,
+            "normalised": round(H / math.log(K), 4) if K > 1 else None,
+            "top": [(k, v, round(v / n, 4)) for k, v in c.most_common(5)]}
+
+
+W0, W1 = ep(raw["window"]["from"]), ep(raw["window"]["to"])
+acts = [a for a in raw["acts"] if W0 <= ep(a["_ts"]) < W1
+        and (a.get("cause") or {}).get("kind") != "answer" and a.get("delivered")]
+acts.sort(key=lambda a: ep(a["_ts"]))
+
+
+def origin(a):
+    return a.get("origin") or (a.get("cause") or {}).get("kind") or "-"
+
+
+def hour(a):
+    return dt.datetime.fromtimestamp(ep(a["_ts"]), TZ).hour
+
+
+seen = {origin(a) for a in acts}
+variety = {"rung": entropy([a["rung"] for a in acts], 6),
+           "origin": entropy([origin(a) for a in acts], max(2, len(seen))),
+           "hour": entropy([hour(a) for a in acts], 24),
+           "rung_origin_top3": collections.Counter(
+               f"rung {a['rung']} / {origin(a)}" for a in acts).most_common(3)}
+STOP = set("the and you your for that this with have has had was were are not but what "
+           "about just like its it's i'm i've you're there their they them then than "
+           "when from into out one all any can could would should will did does been "
+           "being some more much very also how why who our ours his her him she he me "
+           "my mine we us of on in at to is be do so if or an a as by no yes ok okay "
+           "still here now well get got think know".split())
+
+
+def words(t):
+    return {w for w in re.findall(r"[a-z']+", (t or "").lower()) if len(w) >= 3} - STOP
+
+
+by_run = {t["run_id"]: t for t in raw["turns"]}
+remarks = [" ".join(by_run[p]["text"] or "" for p in (a.get("parts") or []) if p in by_run)
+           for a in acts if a["rung"] in (4, 5)]
+near = 0
+for i, txt in enumerate(remarks):
+    w = words(txt)
+    if w and any(len(w & words(t0)) / len(w | words(t0)) >= 0.5 for t0 in remarks[:i] if words(t0)):
+        near += 1
+with_text = sum(1 for r in remarks if r.strip())
+variety["remarks"] = {"remarks": len(remarks), "with_text": with_text, "near_earlier": near,
+                      "share": round(near / max(1, with_text), 4)}
+
+work = sorted(((ep(w["_ts"]), w["topic"]) for w in raw["topic_work"]
+               if w.get("writer") == "inner_life"), key=lambda x: x[0])
+subjects = []
+for p in raw["passes"]:
+    if not p.get("run_id"):
+        continue
+    t, why = ep(p["_ts"]), str(p.get("why") or "")
+    m = re.match(r"(working|look) (curiosity\.\S+)", why)
+    g = re.match(r"goal (.+?): ", why)
+    if m:
+        subjects.append(m.group(2))
+    elif g:
+        subjects.append("goal:" + g.group(1))
+    else:
+        wrote = collections.Counter(k for ts, k in work if t - 30.0 <= ts <= t)
+        subjects.append(wrote.most_common(1)[0][0] if wrote
+                        else "fresh:" + str(p.get("trigger") or "-"))
+for s in raw["goal_steps"]:
+    subjects.append("goal:" + str(s.get("goal") or ""))
+records = [s for s in subjects if not s.startswith("fresh:")]
+passes = {"all": entropy(subjects, max(2, len(set(subjects)))),
+          "records": entropy(records, max(2, len(set(records)))),
+          "record_share_of_all": round(len(records) / max(1, len(subjects)), 4),
+          "distinct_records": len(set(records))}
+print(json.dumps({"window": raw["window"], "read_at": raw["read_at"],
+                  "unprompted_acts": len(acts), "variety_708": variety,
+                  "thinking_passes": passes,
+                  "margin": {"records_normalised_entropy_fall": 0.10,
+                             "one_record_share_of_record_passes": 0.05,
+                             "origin_normalised_entropy_fall": 0.10}}, indent=1, default=str))
