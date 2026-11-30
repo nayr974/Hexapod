@@ -43,6 +43,9 @@ TEST = [
     ("515 respond briefly", "Respond briefly and warmly, then let it sit."),
     ("670 LEAK_MEMORY_9", "I need to check what I can see. The user is asking what they said "
                           "right before the antenna question, but I can't find it in the recall."),
+    #: BRIEF close tag: a head held to its sentence's end, released, then a lone tag.
+    ("515 close tag after a held-then-released head",
+     "So the answer is yes, and it is sunny today. </think>Done."),
 ]
 EXTRA_398 = [
     ("398-greeting", "Hey Ryan, good to see you back at the desk."),

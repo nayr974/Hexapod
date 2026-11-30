@@ -1,0 +1,1 @@
+texts: 249; first voiced character at chunk size 1: same 249, earlier 0, LATER 0

@@ -1,0 +1,10 @@
+# tree 636430a54 + this test file only; 2026-11-30T13:37:05Z
+/home/ryan/build/wt-tag/tests/rules/test_a_lone_close_tag_discards_what_it_closed.py:79: AssertionError: assert 'I need to pl....It is sunny.' == 'It is sunny.'
+/home/ryan/build/wt-tag/tests/rules/test_a_lone_close_tag_discards_what_it_closed.py:79: AssertionError: assert 'I need to pl....It is sunny.' == 'It is sunny.'
+/home/ryan/build/wt-tag/tests/rules/test_a_lone_close_tag_discards_what_it_closed.py:79: AssertionError: assert 'I need to pl....It is sunny.' == 'It is sunny.'
+/home/ryan/build/wt-tag/tests/rules/test_a_lone_close_tag_discards_what_it_closed.py:79: AssertionError: assert 'I need to pl....It is sunny.' == 'It is sunny.'
+FAILED tests/rules/test_a_lone_close_tag_discards_what_it_closed.py::test_after_a_spoken_pass_a_new_pass_held_head_is_discarded_at_the_tag[1]
+FAILED tests/rules/test_a_lone_close_tag_discards_what_it_closed.py::test_after_a_spoken_pass_a_new_pass_held_head_is_discarded_at_the_tag[3]
+FAILED tests/rules/test_a_lone_close_tag_discards_what_it_closed.py::test_after_a_spoken_pass_a_new_pass_held_head_is_discarded_at_the_tag[7]
+FAILED tests/rules/test_a_lone_close_tag_discards_what_it_closed.py::test_after_a_spoken_pass_a_new_pass_held_head_is_discarded_at_the_tag[None]
+4 failed, 12 passed in 0.39s

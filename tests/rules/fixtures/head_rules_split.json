@@ -9220,5 +9220,11 @@
 "source": "test",
 "text": "I need to check what I can see. The user is asking what they said right before the antenna question, but I can't find it in the recall.",
 "asked": null
+},
+{
+"id": "515 close tag after a held-then-released head",
+"source": "test",
+"text": "So the answer is yes, and it is sunny today. </think>Done.",
+"asked": null
 }
 ]

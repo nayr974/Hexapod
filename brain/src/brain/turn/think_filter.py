@@ -29,10 +29,13 @@ THE FORMS HANDLED, every one the brief lists:
   spoken. A tag split across deltas is held (at most one tag's length) until
   it is whole.
 * `<think>` never closed: thinking to its end; nothing after it is spoken.
-* `</think>` alone: when nothing has been spoken yet, everything before it was
-  thinking (DeepSeek's `48273.</think>The calibration ...`, task 26); after
-  speech has gone out the tag itself is dropped (released text cannot be
-  recalled).
+* `</think>` alone: whatever before it is not yet released (the held head)
+  was thinking and is discarded; what was released stays spoken (it cannot be
+  recalled) and only the tag goes. Once a head is released nothing after it
+  is held, so then the discard is empty: DeepSeek's `48273.</think>The
+  calibration ...` (task 26) voices "48273." and the answer at every size.
+  A pass the engine asked for (`new_pass`) holds a fresh head after speech:
+  that head is discarded at the tag (BRIEF close tag).
 * `Thinking:` / `Reasoning:` at the head: thinking to its end.
 * NO TAG: the head of the reply is classified before a byte of it leaves --
   the listener narrated in the third person ("Ryan says", "He's just said"),
@@ -649,13 +652,17 @@ class ThinkFilter:
                     self._in_span = False
                 continue
             if closing:
-                # A `</think>` with no opener: what came before it was thinking,
-                # if none of it has been spoken; otherwise only the tag goes.
+                # A `</think>` with no opener: what came before it and was NOT
+                # yet released was thinking, and is discarded; what was released
+                # stays spoken, and only the tag goes.
                 #: BRIEF prefix: what came before it is read first, so a head
                 #: past its decision point is spoken as a split stream speaks it.
+                #: BRIEF close tag: "not yet released" is the held head
+                #: (`not _head_done`), not "nothing spoken yet": a pass the
+                #: engine asked for (`new_pass`) holds a fresh head after speech.
                 self._note(FORM_CLOSE_ONLY)
                 out += self._plain(before)
-                if self._to_end or not self._spoken_any:
+                if self._to_end or not self._head_done:
                     self.thinking.append("".join(self._head))
                     self._head, self._head_done, self._to_end = [], False, False
                     self._suspect = False  # what follows the tag is the answer
