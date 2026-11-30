@@ -1,0 +1,71 @@
+# The four turns' rows, as the store holds them, for
+# tests/rules/test_heard_a_line_that_was_heard_is_not_called_unheard.py.
+# Run: ssh ryan@192.168.88.1 'timeout 120 python3 -' < bench/heard/shapes_query.py.txt > bench/heard/shapes.jsonl
+# Read-only, indexed: turns by primary key / turns_ts / turns_run, ledger by
+# ledger_source_ts then filtered on run_id.
+import datetime as dt
+import json
+import sqlite3
+
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+
+
+def iso(s):
+    return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def window(t, lo_s, hi_s):
+    f = "%Y-%m-%dT%H:%M:%S"
+    return ((t + dt.timedelta(seconds=lo_s)).strftime(f),
+            (t + dt.timedelta(seconds=hi_s)).strftime(f))
+
+
+for tid in (46268, 47117, 47287, 47306):
+    cols = ["id", "ts", "session_id", "role", "source", "run_id", "speech_outcome",
+            "spoken_ms", "chunks"]
+    turn = dict(zip(cols, c.execute(
+        f"SELECT {', '.join(cols)} FROM turns WHERE id = ?", (tid,)).fetchone()))
+    run = turn["run_id"]
+    t = iso(turn["ts"])
+    lo, hi = window(t, -10, 60)
+    marks, trace, l4, speaker, submit = [], None, None, None, None
+    for src in ("gateway", "social"):
+        for lid, lts, j in c.execute(
+                "SELECT id, ts, json FROM ledger WHERE source = ? AND ts BETWEEN ? AND ? "
+                "ORDER BY id", (src, lo, hi)):
+            if run not in (j or ""):
+                continue
+            d = json.loads(j)
+            ev = d.get("event")
+            if ev == "speech_outcome_set":
+                marks.append({"ledger_id": lid, "ts": lts, "outcome": d["outcome"],
+                              "why": d["why"], "spoken_ms": d["spoken_ms"],
+                              "chunks": d["chunks"]})
+            elif ev == "tts_trace":
+                trace = {"ledger_id": lid, "ts": lts, "t0_ts": d["t0_ts"],
+                         "reason": d["reason"], "driven": d["driven"],
+                         "audio_seconds": d["totals"]["audio_seconds"],
+                         "clauses": [{k: cl.get(k) for k in (
+                             "index", "chars", "t_request_ms", "t_first_chunk_ms",
+                             "t_last_chunk_ms", "t_end_ms", "audio_seconds")}
+                             for cl in d["clauses"]]}
+            elif ev == "body.speaker":
+                speaker = {"ledger_id": lid, "ts": lts, "played_s": d["played_s"],
+                           "end_reason": d["end_reason"]}
+            elif ev == "social.l4" and d.get("run_id") == run:
+                l4 = {"ledger_id": lid, "ts": lts, "row_ts": d["ts"], "job": d["job"],
+                      "outcome": d["outcome"], "reason": d["reason"],
+                      "charged": d["charged"], "origin": d["origin"], "who": d["who"],
+                      "note_chars": d["note_chars"]}
+            elif ev == "social.submit":
+                submit = {"ledger_id": lid, "ts": lts, "agenda_id": d.get("agenda_id"),
+                          "why": d.get("why")}
+    lo2, hi2 = window(t, 0, 120)
+    answer = c.execute(
+        "SELECT id, ts, source, role FROM turns WHERE ts BETWEEN ? AND ? "
+        "AND session_id = ? AND role = 'user' AND id > ? ORDER BY id LIMIT 1",
+        (lo2, hi2, turn["session_id"], tid)).fetchone()
+    print(json.dumps({"turn": turn, "marks": marks, "trace": trace, "l4": l4,
+                      "speaker": speaker, "submit": submit,
+                      "answer": dict(zip(("id", "ts", "source", "role"), answer))
+                      if answer else None}))

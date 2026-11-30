@@ -1,0 +1,14 @@
+box clock: 2026-11-30T18:14:41Z
+Q_L4: SELECT id, ts, json FROM ledger WHERE source = 'social' AND json_extract(json, '$.event') = 'social.l4' AND ts >= ? ORDER BY id
+Q_TURN: SELECT id, ts, speech_outcome, spoken_ms FROM turns WHERE run_id = ? AND role = 'assistant' ORDER BY id DESC LIMIT 1
+Q_SUBMIT: SELECT id, ts, json FROM ledger WHERE source = 'social' AND json_extract(json, '$.event') = 'social.submit' AND ts >= ? ORDER BY id
+l4 words rows since 693, by (outcome, reason): {"barged/barged": 1, "dropped_unspeakable/off_item": 1, "error/call_failed": 1, "error/no_audio": 5, "error/no_outcome": 4, "refused/pressure": 1, "refused/speaking": 7, "spoken/": 4}
+A. settled error while speech_outcome spoken: 7
+{"l4_ledger_id": 7886899, "l4_ts": "2026-11-29T22:24:58.091Z", "reason": "no_outcome", "turn_id": 46268, "spoken_ms": 6740, "agenda_id": "curiosity:id:Ryan:curiosity whether the goose and sandwich story h", "raised_again": 0, "again": []}
+{"l4_ledger_id": 7919237, "l4_ts": "2026-11-30T03:19:28.990Z", "reason": "no_outcome", "turn_id": 47005, "spoken_ms": 9070, "agenda_id": "curiosity:id:Ryan:curiosity of the things i have written down abou", "raised_again": 1, "again": [{"ledger_id": 7928388, "ts": "2026-11-30T04:43:44.177Z", "run_id": "r2c62e5a25773", "delivered": true, "speech_outcome": "spoken"}]}
+{"l4_ledger_id": 7928422, "l4_ts": "2026-11-30T04:43:48.346Z", "reason": "no_outcome", "turn_id": 47102, "spoken_ms": 9180, "agenda_id": "connect:-:he clarifies it is the sequel slay the spire 2", "raised_again": 0, "again": []}
+{"l4_ledger_id": 7929781, "l4_ts": "2026-11-30T04:50:58.933Z", "reason": "no_outcome", "turn_id": 47117, "spoken_ms": 12120, "agenda_id": "curiosity:id:Ryan:curiosity does the empty room get narrated by an", "raised_again": 0, "again": []}
+{"l4_ledger_id": 7964324, "l4_ts": "2026-11-30T16:14:01.921Z", "reason": "no_audio", "turn_id": 47287, "spoken_ms": 7910, "agenda_id": "curiosity:id:Ryan:curiosity whether he turned his head toward the ", "raised_again": 0, "again": []}
+{"l4_ledger_id": 7972613, "l4_ts": "2026-11-30T17:22:54.134Z", "reason": "no_audio", "turn_id": 47306, "spoken_ms": 7510, "agenda_id": "curiosity:id:Ryan:curiosity does the overheating right antenna mot", "raised_again": 0, "again": []}
+{"l4_ledger_id": 7975843, "l4_ts": "2026-11-30T17:51:13.877Z", "reason": "no_audio", "turn_id": 47316, "spoken_ms": 6090, "agenda_id": "curiosity:id:Ryan:curiosity did he lean back to listen to somethin", "raised_again": 0, "again": []}
+B. of those, wants raised again afterwards: 1

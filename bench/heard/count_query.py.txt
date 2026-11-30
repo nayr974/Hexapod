@@ -1,0 +1,67 @@
+# The count since 693 went live: unprompted lines l4 settled `error` while
+# their turn's speech_outcome is `spoken`, and how many of their wants were
+# raised again (a later social.submit for the same agenda_id).
+# Run: ssh ryan@192.168.88.1 'timeout 120 python3 -' < bench/heard/count_query.py.txt > bench/heard/count.txt
+# 693 (2c414e5ad) went live at the brain restart of 2026-11-29 22:24:24Z (the
+# live tree's `pull` to 2c414e5a at 22:24:23Z, `journalctl --user -u
+# brain.service`: Started 22:24:24); SINCE is that instant.
+# Read-only; indexed reads: ledger_source_event_id, turns_run.
+import json
+import sqlite3
+import subprocess
+
+SINCE = "2026-11-29T22:24:24"
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+print("box clock:", subprocess.run(["date", "-u", "+%FT%TZ"], capture_output=True,
+                                   text=True).stdout.strip())
+
+Q_L4 = ("SELECT id, ts, json FROM ledger WHERE source = 'social' "
+        "AND json_extract(json, '$.event') = 'social.l4' AND ts >= ? ORDER BY id")
+Q_TURN = ("SELECT id, ts, speech_outcome, spoken_ms FROM turns WHERE run_id = ? "
+          "AND role = 'assistant' ORDER BY id DESC LIMIT 1")
+Q_SUBMIT = ("SELECT id, ts, json FROM ledger WHERE source = 'social' "
+            "AND json_extract(json, '$.event') = 'social.submit' AND ts >= ? ORDER BY id")
+print("Q_L4:", Q_L4)
+print("Q_TURN:", Q_TURN)
+print("Q_SUBMIT:", Q_SUBMIT)
+
+words = [(i, ts, json.loads(j)) for i, ts, j in c.execute(Q_L4, (SINCE,))]
+words = [w for w in words if w[2].get("job") == "words"]
+submits = [(i, ts, json.loads(j)) for i, ts, j in c.execute(Q_SUBMIT, (SINCE,))]
+agenda_of = {s[2].get("run_id"): s[2].get("agenda_id") for s in submits if s[2].get("run_id")}
+
+by_outcome = {}
+for _i, _ts, d in words:
+    key = (d.get("outcome"), d.get("reason"))
+    by_outcome[key] = by_outcome.get(key, 0) + 1
+print("l4 words rows since 693, by (outcome, reason):", json.dumps(
+    {f"{k[0]}/{k[1]}": v for k, v in sorted(by_outcome.items(), key=str)}))
+
+wrong = []
+for lid, ts, d in words:
+    if d.get("outcome") != "error" or not d.get("run_id"):
+        continue
+    turn = c.execute(Q_TURN, (d["run_id"],)).fetchone()
+    if not turn or turn[2] != "spoken":
+        continue
+    wrong.append((lid, ts, d, turn))
+print("A. settled error while speech_outcome spoken:", len(wrong))
+raised = 0
+for lid, ts, d, turn in wrong:
+    agenda = agenda_of.get(d["run_id"])
+    again = [(i, sts, s) for i, sts, s in submits
+             if i > lid and agenda and s.get("agenda_id") == agenda
+             and s.get("run_id") != d["run_id"]]
+    spoken_again = []
+    for _i, _sts, s in again:
+        t2 = c.execute(Q_TURN, (s.get("run_id"),)).fetchone() if s.get("run_id") else None
+        spoken_again.append(t2[2] if t2 else None)
+    if again:
+        raised += 1
+    print(json.dumps({"l4_ledger_id": lid, "l4_ts": ts, "reason": d.get("reason"),
+                      "turn_id": turn[0], "spoken_ms": turn[3], "agenda_id": agenda,
+                      "raised_again": len(again),
+                      "again": [{"ledger_id": i, "ts": sts, "run_id": s.get("run_id"),
+                                 "delivered": s.get("delivered"), "speech_outcome": so}
+                                for (i, sts, s), so in zip(again, spoken_again)]}))
+print("B. of those, wants raised again afterwards:", raised)

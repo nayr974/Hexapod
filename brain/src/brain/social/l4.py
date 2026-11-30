@@ -968,7 +968,9 @@ UNHEARD: frozenset[str] = frozenset({OUTCOME_ABORTED, OUTCOME_ERROR, OUTCOME_ECH
 #: played; `cut` or `cancelled` by a barge is `barged` with what was heard, by
 #: anything else an `error` (`audio_cut`); a `silent` with no audio opened for
 #: `NO_AUDIO_GRACE_S` (the terminal writes `silent` 0.41-0.59 s before a
-#: driven reply's first PCM, task 75) an `error` (`no_audio`). NEITHER by the
+#: driven reply's first PCM, task 75; 3.2 and 4.0 s on 47287 and 47306) an
+#: `error` (`no_audio`), counted only once the gateway is not producing it
+#: (`SpeechOutcomeRecorder.producing`). NEITHER by the
 #: audio's EXPECTED END -- its first audio plus the clauses' audio sent so far
 #: (`SpeechOutcomeRecorder.expected_end`) -- plus `AUDIO_END_MARGIN_S`, or by
 #: `AUDIO_FOLLOW_S` with no audio at all, is an `error` (`no_outcome`),
@@ -1354,16 +1356,22 @@ async def _follow(store: Any, run_id: str, recorder: Any, onset: Any) -> dict[st
                     **heard_of(trace, spoken_ms=turn.get("spoken_ms"),
                                spoken_chars=mark.get("spoken_chars"))}
         opened = recorder.audio_opened(run_id)
-        if said == "silent" and not opened:
+        #: A HEARD LINE IS NOT CALLED UNHEARD: no deadline while the gateway
+        #: is producing this run's audio (turns 46268, 47117, 47287, 47306:
+        #: `spoken`, settled `error` by these timers mid-production), and the
+        #: outer bound runs from its last production, not the FINAL.
+        producing = bool(getattr(recorder, "producing", lambda _r: False)(run_id))
+        progress = getattr(recorder, "last_progress", lambda _r: None)(run_id)
+        if said == "silent" and not opened and not producing:
             silent_since = now if silent_since is None else silent_since
             if now - silent_since >= NO_AUDIO_GRACE_S:
                 return {"outcome": OUTCOME_ERROR, "reason": NO_AUDIO_REASON,
                         **heard_of(None)}
         else:
             silent_since = None
-        expected = recorder.expected_end(run_id) if opened else None
+        expected = recorder.expected_end(run_id) if opened and not producing else None
         if (expected is not None and now >= expected + AUDIO_END_MARGIN_S) or (
-                expected is None and now - started >= AUDIO_FOLLOW_S):
+                expected is None and now - max(started, progress or 0.0) >= AUDIO_FOLLOW_S):
             return {"outcome": OUTCOME_ERROR, "reason": NO_OUTCOME_REASON,
                     **heard_of(None)}
         await asyncio.sleep(ONSET_POLL_S if onset.is_set() else AUDIO_POLL_S)

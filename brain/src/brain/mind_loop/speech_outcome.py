@@ -182,7 +182,7 @@ class _Audio:
     """One run's audio, as this process saw it."""
 
     __slots__ = ("audio_ms", "chunks", "marked", "opened", "opened_at", "over",
-                 "over_waiters", "pending", "terminal")
+                 "over_waiters", "pending", "producing", "progress_at", "terminal")
 
     def __init__(self) -> None:
         #: An `audio.start` has been seen for this run. Sticky: it is the
@@ -216,6 +216,15 @@ class _Audio:
         #: audio's expected end (`expected_end`).
         self.opened_at: float | None = None
         self.audio_ms = 0
+        #: A HEARD LINE IS NOT CALLED UNHEARD: the gateway is producing this
+        #: run's audio (a clause requested and not yet ended, `note_producing`),
+        #: and when it last produced (a clause's start or end, or audio counted),
+        #: monotonic. Turns 46268 and 47117 were given up 3 s after their first
+        #: PCM with clause 0 still going out; 47287 and 47306 2 s after the
+        #: terminal's `silent` with clause 0 requested and its first chunk 3.2
+        #: and 4.0 s away. No deadline runs while this is set.
+        self.producing = False
+        self.progress_at: float | None = None
 
 
 class SpeechOutcomeRecorder:
@@ -257,19 +266,57 @@ class SpeechOutcomeRecorder:
             with self._lock:
                 state = self._state(rid)
                 state.audio_ms = max(state.audio_ms, int(ms or 0))
+                state.progress_at = time.monotonic()
         except Exception:  # noqa: BLE001 - a count never breaks a reply
             log.exception("speech outcome: counting audio failed")
 
+    def note_producing(self, observer: Any, on: bool, *, run_id: str | None = None) -> None:
+        """A heard line is not called unheard: one of this run's clauses is
+        being produced (`on`, `VoiceSession._speak`'s start) or has ended
+        however it ended (its `finally`). Writes nothing. Never raises."""
+        try:
+            rid = self._run_id(observer, run_id)
+            if not rid:
+                return
+            with self._lock:
+                state = self._state(rid)
+                state.producing = bool(on)
+                state.progress_at = time.monotonic()
+        except Exception:  # noqa: BLE001 - a note never breaks a reply
+            log.exception("speech outcome: noting production failed")
+
+    def producing(self, run_id: str | None) -> bool:
+        """Is the gateway producing this run's audio now? Never raises."""
+        try:
+            with self._lock:
+                state = self._runs.get(str(run_id or ""))
+                return bool(state is not None and state.producing)
+        except Exception:  # noqa: BLE001
+            return False
+
+    def last_progress(self, run_id: str | None) -> float | None:
+        """When the gateway last produced this run's audio (monotonic), or
+        None. Never raises."""
+        try:
+            with self._lock:
+                state = self._runs.get(str(run_id or ""))
+                return None if state is None else state.progress_at
+        except Exception:  # noqa: BLE001
+            return None
+
     def expected_end(self, run_id: str | None) -> float | None:
         """BRIEF 693 (b): when this run's audio should end (monotonic): its
-        first audio plus the clauses' audio sent so far. None before it opens.
-        Never raises."""
+        first audio plus the clauses' audio sent so far, and never before the
+        gateway last produced it (`progress_at`: a voice slower than real
+        time, 47306's 0.42 audio s per wall s, sends its end later than its
+        first audio plus its length). None before it opens. Never raises."""
         try:
             with self._lock:
                 state = self._runs.get(str(run_id or ""))
                 if state is None or state.opened_at is None:
                     return None
-                return state.opened_at + state.audio_ms / 1000.0
+                return max(state.opened_at + state.audio_ms / 1000.0,
+                           state.progress_at or 0.0)
         except Exception:  # noqa: BLE001
             return None
 

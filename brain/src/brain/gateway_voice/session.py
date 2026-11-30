@@ -2768,6 +2768,12 @@ class VoiceSession:
         # this coroutine, so a second session's clause cannot land in this row.
         trace = self._trace_clause_start(item)
         token = current_trace.set(trace) if trace is not None else None
+        if self._observer is not None:
+            #: A heard line is not called unheard: this run's audio is being
+            #: produced, from the clause's request (its first PCM may be seconds
+            #: away) to its `finally` below (`l4._follow` sets no deadline
+            #: meanwhile).
+            RECORDER.note_producing(self._observer, True, run_id=self._speech_run_id())
         index = self._clause_index
         if index == 1 and trace is not None:
             # BRIEF 679 (2): request 2's first delta and clause 1's first
@@ -2894,6 +2900,9 @@ class VoiceSession:
                 return
         finally:
             cushion.close()
+            if self._observer is not None:
+                RECORDER.note_producing(self._observer, False,
+                                        run_id=self._speech_run_id())
             if adopted is not None:
                 # BRIEF 663: however this clause ended -- spoken, barged,
                 # failed -- the pre-attach synthesis it adopted stops with it.
