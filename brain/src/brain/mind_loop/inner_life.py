@@ -830,6 +830,11 @@ def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
         "  IDEA <the thing you want to raise, as ONE sentence you could say to "
         "him> | <moment>   something to raise later, and when it fits\n"
         f"      the moments are: {_moments()}\n"
+        #: BRIEF 686 (2): what it notices about itself, with what it did.
+        "  SELF <one sentence about what you are like> | <the turn, tool or "
+        "ledger rows of what you did, said aloud or felt that show it>   "
+        "something you have noticed about yourself; never a fact, a memory or "
+        "the name of a thing\n"
         "  RESOLVE <curiosity> | <source>   a question you answered, WITH where\n"
         "  DETAIL <curiosity> | <what you found> | <source>   something "
         "LEARNED about an open question, which keeps it open\n"
@@ -2972,6 +2977,16 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                 store, text[:1000], now=now, source=f"{SOURCE}_{kind.lower()}",
                 significance="normal",
             )
+        elif kind == "SELF":
+            #: BRIEF 686 (2): offered to the self-ledger; the soul is edited
+            #: only at night, by the soul faculty, and never by this pass.
+            from mind import selfhood
+
+            offered = selfhood.offer(store, text, origin=selfhood.ORIGIN_INNER, now=now,
+                                     refs=selfhood.parse_refs(str(effect.get("refs") or "")))
+            if offered.get("outcome") == "refused":
+                drop("self_refused")
+                continue
         elif kind == "WONDER" and _wonder_intended(store, text, now=now, run_id=run_id):
             #: BRIEF 445 (4): "when X, do Y" is a plan, not a question; it is
             #: counted as the WONDER it was and written to intentions.

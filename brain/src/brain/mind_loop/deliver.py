@@ -305,8 +305,12 @@ SELF_EFFECT_KINDS = ("GOAL", "NOTE", "REFLECT", "REMEMBER")
 #: SCENE pass may write when what he just did is worth a word, applied as ONE
 #: agenda item of origin `reaction` (`inner_life.apply_effects`). Its shape is
 #: free text, like NOTE; outside a scene pass it is dropped by name.
+#:
+#: BRIEF 686 (2) adds `SELF <one sentence about what it is like> | <rows>`:
+#: something the robot has noticed about itself, offered to its self-ledger
+#: (`mind.selfhood.offer`), never written to the soul by the pass.
 INNER_LIFE_KINDS = (*SELF_EFFECT_KINDS, "FEEL", "WONDER", "IDEA", "RESOLVE", "DETAIL",
-                    "REACT")
+                    "REACT", "SELF")
 
 
 def effect_re(kinds: tuple[str, ...]) -> re.Pattern[str]:
@@ -434,6 +438,17 @@ def parse_self_effect(kind: str, rest: str) -> dict[str, Any] | None:
             return None
         return {"kind": "DETAIL", "key": key.strip()[:200],
                 "text": text.strip()[:1000], "source": source.strip()[:500]}
+    if kind == "SELF":
+        #: BRIEF 686 (2): `SELF <sentence>` or `SELF <sentence> | <rows>`. The
+        #: rows are after the LAST bar (`turn 12, tool 4, ledger 88`); with no
+        #: bar the noticing rests on nothing yet, which is allowed: it is kept
+        #: at no strength and stands only once lived rows come in.
+        sentence, sep, refs = rest.rpartition("|")
+        if not sep:
+            sentence, refs = rest, ""
+        if not sentence.strip():
+            return None
+        return {"kind": "SELF", "text": sentence.strip()[:300], "refs": refs.strip()[:300]}
     if kind == "WONDER":
         #: BRIEF 697c (2): `WONDER <question> | <line to him, or NONE>`. The
         #: line is after the LAST bar; with no bar there is no line, and the
