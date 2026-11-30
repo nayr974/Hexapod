@@ -2279,6 +2279,9 @@ class Moment:
             return
         self._view_noted = token
         wall = self._wall()
+        #: BRIEF 702c: the names the thing may have been held under, taken
+        #: here from the payload this verdict was read on (no store read).
+        names = self._former_names(subject) if why == "object" else ()
         if self._in_served_tick():
             #: BRIEF 557 (follow-up): THE ARM IS MADE AFTER THE TICK, OFF THE
             #: LOOP. Its reads are under keys built from the label (the
@@ -2288,9 +2291,37 @@ class Moment:
             #: on the loop 557's guard named. `MomentTask._tick_read_ahead`
             #: runs it on a worker thread as soon as the tick returns, at the
             #: tick's own instant (`wall`).
-            self._after_tick_calls().append(lambda: self._arm_view(why, subject, wall))
+            self._after_tick_calls().append(
+                lambda: self._arm_view(why, subject, wall, names))
             return
-        self._arm_view(why, subject, wall)
+        self._arm_view(why, subject, wall, names)
+
+    def _former_names(self, subject: str | None) -> tuple[str, ...]:
+        """BRIEF 702c: A THING KNOWN BY A FORMER NAME IS NOT NEW TO THE ROOM.
+        The other names `subject` may have been held under, from the room
+        payload last seen (`_room_seen`): each object's name history
+        (`room_now.objects[].names`) and the live alias table
+        (`room_now.object_aliases`; the fixed entries when it carries none),
+        through `mind.labels.former_names`. Never raises; () when unreadable."""
+        if not subject:
+            return ()
+        try:
+            from mind.labels import former_names, resolve
+
+            from ..row_keys import ROOM_OBJECT_ALIASES, ROOM_OBJECT_NAMES
+        except Exception:
+            return ()
+        room = getattr(self, "_room_seen", None)
+        room = room if isinstance(room, dict) else {}
+        aliases = room.get(ROOM_OBJECT_ALIASES)
+        want = resolve(subject, aliases)
+        history: list[object] = []
+        for entry in room.get("objects") or ():
+            if (isinstance(entry, dict)
+                    and resolve(entry.get("label"), aliases) == want):
+                history.extend(n for n in entry.get(ROOM_OBJECT_NAMES) or ()
+                               if isinstance(n, str))
+        return former_names(subject, aliases=aliases, names=history)[1:]
 
     def _in_served_tick(self) -> bool:
         """BRIEF 557: is this the social moment's tick, served on the loop?"""
@@ -2311,7 +2342,8 @@ class Moment:
         calls, self._after_tick = self._after_tick_calls(), []
         return calls
 
-    def _arm_view(self, why: str, subject: str | None, wall: float) -> None:
+    def _arm_view(self, why: str, subject: str | None, wall: float,
+                  names: tuple[str, ...] = ()) -> None:
         """`_note_view`'s arm: its label reads and the compare-and-set. On a
         worker thread after a served tick (BRIEF 557), inline otherwise."""
         try:
@@ -2343,7 +2375,8 @@ class Moment:
             #: (30 days), so a long absence makes the label new again, and the
             #: question names the gap ("... in here since <month> <day>.").
             #: The 3 h window stays the re-arm rule for an OPEN row only.
-            held = residents.label_held_before(self._store, what, wall)
+            #: BRIEF 702c: under any name the thing was held by (`names`).
+            held = residents.label_held_before(self._store, what, wall, names=names)
             if held is not False:
                 row = residents.open_row(
                     self._store, f"{residents.CURIOSITY_PREFIX}{arm_id}")
@@ -2358,7 +2391,8 @@ class Moment:
                 question = str(row.get("question") or question)
             else:
                 question = residents.new_label_question(
-                    what, residents.label_last_seen(self._store, what, wall))
+                    what, residents.label_last_seen(self._store, what, wall,
+                                                    names=names))
         try:
             #: **BRIEF 295 STEP 1: THE GLANCE SAYS SO ON ITS OWN ROW.** The
             #: kind comes from `residents.VIEW_KINDS`, which owns the map
