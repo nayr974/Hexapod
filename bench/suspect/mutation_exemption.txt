@@ -1,0 +1,4 @@
+mutation never_exempt: 10 failed, 59 passed, 67 warnings in 1.11s
+mutation always_exempt: 21 failed, 48 passed, 67 warnings in 1.13s
+mutation engine_no_turn: 1 failed, 68 passed, 67 warnings in 1.05s
+mutation exempt_own_thinking: 3 failed, 66 passed, 67 warnings in 1.03s

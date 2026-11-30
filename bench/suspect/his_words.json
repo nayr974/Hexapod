@@ -1,0 +1,200 @@
+{
+ "cols": [
+  "id",
+  "ts",
+  "writer",
+  "session_id",
+  "turn_seq",
+  "role",
+  "text",
+  "speaker",
+  "speaker_epoch",
+  "source",
+  "run_id",
+  "speech_outcome",
+  "spoken_ms",
+  "chunks",
+  "source_proposal_run",
+  "superseded_by"
+ ],
+ "user_rows": 7031,
+ "assistant_rows": 10057,
+ "now": "2026-11-30T11:46:56.191Z",
+ "his": {
+  "room model": {
+   "count": 0,
+   "examples": []
+  },
+  "recall (noun)": {
+   "count": 1,
+   "examples": [
+    "Yes, the recall memory tool tool."
+   ]
+  },
+  "recall (any)": {
+   "count": 3,
+   "examples": [
+    "you do have an active recall or search memory search tool.",
+    "Yes, the recall memory tool tool.",
+    "But what did you recall?"
+   ]
+  },
+  "mood line": {
+   "count": 0,
+   "examples": []
+  },
+  "the mood": {
+   "count": 0,
+   "examples": []
+  },
+  "mood (any)": {
+   "count": 0,
+   "examples": []
+  },
+  "wake (noun)": {
+   "count": 0,
+   "examples": []
+  },
+  "camera-presence": {
+   "count": 0,
+   "examples": []
+  },
+  "block": {
+   "count": 227,
+   "examples": [
+    "I am filling the conversation history on purpose, so this message is long and the answer must be short. Do not explain, do not elaborate, do not use a tool, and",
+    "I am filling the conversation history on purpose, so this message is long and the answer must be short. Do not explain, do not elaborate, do not use a tool, and",
+    "I am filling the conversation history on purpose, so this message is long and the answer must be short. Do not explain, do not elaborate, do not use a tool, and",
+    "I am filling the conversation history on purpose, so this message is long and the answer must be short. Do not explain, do not elaborate, do not use a tool, and",
+    "I am filling the conversation history on purpose, so this message is long and the answer must be short. Do not explain, do not elaborate, do not use a tool, and",
+    "I am filling the conversation history on purpose, so this message is long and the answer must be short. Do not explain, do not elaborate, do not use a tool, and"
+   ]
+  },
+  "prompt": {
+   "count": 1,
+   "examples": [
+    "Doesn't it tell you in your prompt like what you were supposed to what you were thinking?"
+   ]
+  },
+  "context": {
+   "count": 1,
+   "examples": [
+    "I don't really get this one in the context of unless you're changing."
+   ]
+  },
+  "open question": {
+   "count": 0,
+   "examples": []
+  },
+  "conversation log/history": {
+   "count": 228,
+   "examples": [
+    "I am filling the conversation history on purpose, so this message is long and the answer must be short. Do not explain, do not elaborate, do not use a tool, and",
+    "I am filling the conversation history on purpose, so this message is long and the answer must be short. Do not explain, do not elaborate, do not use a tool, and",
+    "I am filling the conversation history on purpose, so this message is long and the answer must be short. Do not explain, do not elaborate, do not use a tool, and",
+    "I am filling the conversation history on purpose, so this message is long and the answer must be short. Do not explain, do not elaborate, do not use a tool, and",
+    "I am filling the conversation history on purpose, so this message is long and the answer must be short. Do not explain, do not elaborate, do not use a tool, and",
+    "I am filling the conversation history on purpose, so this message is long and the answer must be short. Do not explain, do not elaborate, do not use a tool, and"
+   ]
+  },
+  "the log": {
+   "count": 1,
+   "examples": [
+    "Can't you see the log?"
+   ]
+  },
+  "Now block": {
+   "count": 0,
+   "examples": []
+  },
+  "Self block": {
+   "count": 0,
+   "examples": []
+  },
+  "stance": {
+   "count": 0,
+   "examples": []
+  },
+  "need lane": {
+   "count": 0,
+   "examples": []
+  },
+  "soma": {
+   "count": 0,
+   "examples": []
+  },
+  "on my mind": {
+   "count": 0,
+   "examples": []
+  },
+  "people I know": {
+   "count": 0,
+   "examples": []
+  },
+  "looked up for this turn": {
+   "count": 0,
+   "examples": []
+  },
+  "working toward": {
+   "count": 0,
+   "examples": []
+  },
+  "holding an intent": {
+   "count": 0,
+   "examples": []
+  },
+  "questions settled": {
+   "count": 0,
+   "examples": []
+  },
+  "his question / Ryan's question": {
+   "count": 0,
+   "examples": []
+  },
+  "curiosity thread": {
+   "count": 0,
+   "examples": []
+  },
+  "search": {
+   "count": 16,
+   "examples": [
+    "Have you used the web search tool",
+    "Mm yes, most of it should be contextual but I think you should get a memory search tool.",
+    "I search out",
+    "Reachy, search my music library for the artist Ninajirachi and tell me what you find. Do not play anything.",
+    "Reachy, search my music library for the artist Ninajirachi and tell me what you find. Do not play anything.",
+    "Reachy, search my music library for the artist Ninajirachi and tell me what you find. Do not play anything."
+   ]
+  }
+ },
+ "assistant_rows_using": {
+  "room model": 227,
+  "recall (noun)": 72,
+  "recall (any)": 169,
+  "mood line": 23,
+  "the mood": 43,
+  "mood (any)": 126,
+  "wake (noun)": 58,
+  "camera-presence": 9,
+  "block": 57,
+  "prompt": 52,
+  "context": 88,
+  "open question": 77,
+  "conversation log/history": 3,
+  "the log": 38,
+  "Now block": 2,
+  "Self block": 1,
+  "stance": 20,
+  "need lane": 0,
+  "soma": 0,
+  "on my mind": 7,
+  "people I know": 1,
+  "looked up for this turn": 0,
+  "working toward": 2,
+  "holding an intent": 1,
+  "questions settled": 0,
+  "his question / Ryan's question": 10,
+  "curiosity thread": 2,
+  "search": 484
+ }
+}

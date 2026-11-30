@@ -1,0 +1,16 @@
+# BRIEF suspect (b): the rows machinery_heads.py.txt found that were voiced
+# or cut, each whole with his turn before it (same session, by turn_seq).
+# Read-only; reads by primary key and the session's turn_seq.
+import sqlite3, json
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+c.execute("pragma query_only=1")
+IDS = (3500, 4296, 4298, 6480, 10223, 12664, 13110, 38048, 44882, 46183)
+out = []
+for i in IDS:
+    ts, sid, seq, so, text = c.execute(
+        "select ts, session_id, turn_seq, speech_outcome, text from turns where id = ?", (i,)).fetchone()
+    prev = c.execute("select ts, source, text from turns where session_id = ? and turn_seq < ? "
+                     "and role = 'user' order by turn_seq desc limit 1", (sid, seq)).fetchone()
+    out.append({"id": i, "ts": ts, "outcome": so, "text": text,
+                "his_before": {"ts": prev[0], "source": prev[1], "text": prev[2]} if prev else None})
+print(json.dumps(out, indent=1, ensure_ascii=False))

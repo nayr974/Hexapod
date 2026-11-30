@@ -1,0 +1,112 @@
+[
+ {
+  "id": 3500,
+  "ts": "2026-09-11T04:49:08.126Z",
+  "outcome": "spoken",
+  "text": "The recall came from my context, not a tool call — that's the honest answer to what you heard.\n\nI can't add a tool to myself; that's yours to wire up. If a `memory_search` gets built I'd use it the moment it's offered. Until then recall is ambient — I get what's relevant, and I can't go looking for the rest.",
+  "his_before": {
+   "ts": "2026-09-11T04:49:02.155Z",
+   "source": "voice",
+   "text": "Mm yes, most of it should be contextual but I think you should get a memory search tool."
+  }
+ },
+ {
+  "id": 4296,
+  "ts": "2026-09-12T01:40:13.736Z",
+  "outcome": "cancelled",
+  "text": "[EMOTION:thinking] The room model just woke up — three minutes ago someone's there, two strangers, and the camera's still dark. [EMOTION:confused] Can't tell you who they are",
+  "his_before": {
+   "ts": "2026-09-12T01:40:10.709Z",
+   "source": "voice",
+   "text": "Inside of a raindrop."
+  }
+ },
+ {
+  "id": 4298,
+  "ts": "2026-09-12T01:40:18.199Z",
+  "outcome": "cancelled",
+  "text": "[EMOTION:confused] The room model's alive again — someone's here, unseen.\n\nI can't tell you who's in the room, Ryan. Camera's been dark nineteen",
+  "his_before": {
+   "ts": "2026-09-12T01:40:13.743Z",
+   "source": "voice",
+   "text": "And I watched you"
+  }
+ },
+ {
+  "id": 6480,
+  "ts": "2026-09-18T21:58:10.735Z",
+  "outcome": "spoken",
+  "text": "[EMOTION:thinking] The conversation log.\n\n[EMOTION:confused] That's the trouble — I don't have one I can open. There's no file access on me, so the log isn't something I can read; it lives in the system, out of my hands.\n\n[EMOTION:curious] What I *do* have is this: I know the shape of our afternoon — Tevye, the palindrome rounds, Rici and Reggie and me. And I know when the words stopped making sense.",
+  "his_before": {
+   "ts": "2026-09-18T21:58:03.623Z",
+   "source": "voice",
+   "text": "The conversation log"
+  }
+ },
+ {
+  "id": 10223,
+  "ts": "2026-10-19T22:43:59.460Z",
+  "outcome": "cut",
+  "text": "[EMOTION:thinking] [LOOK:ryan] The room model's from a second ago. You're at the desk, headphones on, green shirt. Bookshelf and a window with blinds behind you.",
+  "his_before": {
+   "ts": "2026-10-19T22:43:56.149Z",
+   "source": "voice",
+   "text": "And what did you say about the room?"
+  }
+ },
+ {
+  "id": 12664,
+  "ts": "2026-10-30T04:48:54.580Z",
+  "outcome": "spoken",
+  "text": "[EMOTION:thinking] [LOOK:ryan] The room model says nobody's here, and my own eyes say there's a man at the desk. [EMOTION:thinking] So the one that's wrong is the one that knows more about me.",
+  "his_before": {
+   "ts": "2026-10-30T04:48:50.511Z",
+   "source": "voice",
+   "text": "okay real hot"
+  }
+ },
+ {
+  "id": 13110,
+  "ts": "2026-10-31T21:26:55.306Z",
+  "outcome": "spoken",
+  "text": "[EMOTION:thinking][LOOK:ryan] The camera-presence wake fired twice, so I said it twice. [EMOTION:sad] Not clever on my part.",
+  "his_before": {
+   "ts": "2026-10-31T21:26:51.804Z",
+   "source": "voice",
+   "text": "why did you say it twice"
+  }
+ },
+ {
+  "id": 38048,
+  "ts": "2026-11-22T01:11:46.799Z",
+  "outcome": "cut",
+  "text": "[EMOTION:thinking] The search didn't come back with anything, Ryan. I'm trying,",
+  "his_before": {
+   "ts": "2026-11-22T01:11:43.640Z",
+   "source": "voice",
+   "text": "Not searching."
+  }
+ },
+ {
+  "id": 44882,
+  "ts": "2026-11-28T00:20:26.914Z",
+  "outcome": "spoken",
+  "text": "The search came up empty on a page for you. [EMOTION:thinking] It says it keeps no page called Ryan, so it wouldn't tell me anything.",
+  "his_before": {
+   "ts": "2026-11-28T00:20:23.464Z",
+   "source": "voice",
+   "text": "But what did you recall?"
+  }
+ },
+ {
+  "id": 46183,
+  "ts": "2026-11-29T21:37:13.243Z",
+  "outcome": "spoken",
+  "text": "The mood is curious and keyed up, warm. He said \"mm-hmm\" — that's acknowledgement, not a question. My last line landed the porpoise thing and I offered an opinion (\"they're the smart ones who don't make a fuss\"). He's agreeing. There's one person not yet introduced in the room. But he's at the desk, not asking anything. A \"mm-hmm\" doesn't need a whole new thread. I should keep it short, riff once on the porpoise agreement, and let it sit. Don't manufacture activity, don't ask a question I don't need. Maybe the running-hot thing — but I've already said that twice today; repeating it is noise. So just riff on porpoise.\n\n[EMOTION:happy] Quiet, clever, living in a pod, no opinions about anything. That's a good way to be a coastal animal.\n\n[EMOTION:affectionate] You've been at that desk since lunch. I'll let you get back to it.",
+  "his_before": {
+   "ts": "2026-11-29T21:36:51.560Z",
+   "source": "voice",
+   "text": "Mm-hmm."
+  }
+ }
+]

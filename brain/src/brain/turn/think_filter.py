@@ -58,6 +58,23 @@ turn takes 676's answer-now step. The vocative ("Ryan, ...") is address;
 "He's right", "He's a ..." and "She ..." may be someone else and are spoken;
 398's read-back ("... I'm not meant to greet him") is left to 398's guard.
 
+BRIEF suspect (turn 46179, 2026-11-29T21:32:18Z, spoken whole but its first
+sentence: "Given the mood and the recall, this is a direct question to me."
+and a paragraph of planning before the answer). ONCE A HEAD SENTENCE HAS BEEN
+DROPPED, what follows is read as SUSPECT, by paragraph, until speech to him:
+a sentence that addresses him (second person, a vocative) is speech and so is
+all after it; a sentence that talks about the turn itself (`_TURN_TALK_RE`, a
+machinery noun, a plan, a listener-subject narration, his line read back as
+"Ryan: ...") is dirty. Before the first address everything through the last
+dirty sentence goes; a paragraph with no address and a dirty sentence goes
+whole and the reader stays suspect; a clean one is speech and ends it.
+A head whose subject is the robot's OWN MACHINERY -- a noun the prompt uses
+and he does not (`MACHINERY_NOUNS`, from `prompts/` and the context's block
+headers; bench/suspect/his_words.json) -- or its own thinking about his turn
+("I'm thinking about what Ryan's question ...") is held to its sentence's end
+and dropped as narration is, unless it addresses him. "The search came back
+empty" is not one: he says "search", and the report may be owed him.
+
 Inner-life passes and goal steps are not filtered (`filtered_trigger`): only
 a reply that is spoken.
 """
@@ -221,6 +238,82 @@ _DIRECTIVE_READ_BACK_RE = re.compile(
 _NARRATION_END_RE = re.compile(r"[.!?]+(?=\s)|\n|\s(?=\[)")
 _NARRATION_END_FINAL_RE = re.compile(r"[.!?]+(?=\s|$)|\n|\s(?=\[)")
 
+#: BRIEF suspect: the forms on the `reply_thinking` row.
+FORM_MACHINERY = "machinery"
+FORM_SUSPECT = "suspect"
+#: BRIEF suspect (b): the robot's own machinery, as the PROMPT names it and HE
+#: does not. Each is a block header or line label of the turn's context or a
+#: noun of `prompts/AGENTS.md`/`TOOLS.md`; each is used 0 times in his 7,031
+#: voice/web rows on gx10-1 (2026-11-30, `bench/suspect/his_words.json`)
+#: except "prompt" (once: "Doesn't it tell you in your prompt ..."; the brief
+#: names it). Left out because HE uses them: "search" (16), "the log" (1),
+#: "context" (1), "conversation log" (he said it, row 6480).
+MACHINERY_NOUNS: tuple[tuple[str, str], ...] = (
+    ("room model", "blocks.py ROOM_HEADER '## Room model (live)'; AGENTS.md, TOOLS.md"),
+    ("recall", "recall.py '## Recall'; AGENTS.md 'Recall runs for you automatically'"),
+    ("mood line", "AGENTS.md 'your mood line'; Self block line 1 'Mood:' (mind/mood.py)"),
+    ("the mood", "Self block line 1 'Mood: ...', read as the turn's mood"),
+    ("stance", "Self block line 2 'Stance:' (self_block.py)"),
+    ("wake", "AGENTS.md 'Arrival wake', 'tagged wake'"),
+    ("camera-presence", "AGENTS.md '[camera-presence] <name> just arrived'"),
+    ("prompt", "the brief; he has said it once"),
+    ("open question", "AGENTS.md '## Curiosity' 'real open questions'; TOOLS.md"),
+    ("block", "TOOLS.md 'Room model block'; blocks.py '## Now', '## Self (live)'"),
+)
+_MACHINERY_NOUN = (
+    r"(?:room model|mood line|stance line|open questions?|"
+    r"camera[- ]presence(?:\s+wake)?|(?:arrival|presence|tagged)\s+wake|prompt|"
+    r"(?:now|self|live|recall|room model)\s+block)")
+#: Anywhere in a suspect sentence (quotes removed).
+_MACHINERY_ANY_RE = re.compile(
+    r"\b" + _MACHINERY_NOUN + r"\b|\bthe\s+(?:recall|mood)\b(?!\s*_?memory)(?!\s+for\b)|"
+    r"\b(?:the|a|this|that)\s+wake\b(?!\s+up)|\b(?:the|this|that)\s+block\b|"
+    r"^mood\s*:", re.IGNORECASE)
+#: As the head's subject: the noun first, after at most an article.
+_MACHINERY_HEAD_RE = re.compile(
+    r"^(?:(?:the|my|no|your)\s+)?(?:live\s+)?" + _MACHINERY_NOUN + r"\b|"
+    r"^the\s+(?:recall|mood)\b(?!\s*_?memory)(?!\s+(?:for|to)\b)|"
+    r"^mood\s*:|^recall\s+(?:shows|says|has|is|came)\b|"
+    r"^the\s+wake\b(?!\s+up)", re.IGNORECASE)
+#: A machinery head's possible first words: held a word or two to see.
+_MACHINERY_LEADS: tuple[tuple[str, ...], ...] = (
+    ("room", "model"), ("live", "room", "model"), ("mood",), ("stance",), ("recall",),
+    ("open", "question"), ("open", "questions"), ("camera-presence",), ("camera", "presence"),
+    ("arrival", "wake"), ("presence", "wake"), ("tagged", "wake"), ("prompt",),
+    ("now", "block"), ("self", "block"))
+#: Its own thinking about his turn ("I'm thinking about what Ryan's question
+#: ..." none 77): the subject is the robot's deliberation over what he said.
+_OWN_THINKING_RE = (
+    r"^I(?:['\u2019]m| am) (?:thinking about|trying to (?:work out|figure out)|"
+    r"working out|figuring out|wondering) (?:what|why|how|whether)\b[^.!?\n]{0,12}?"
+    r"\b(?:{listener}|he|his|him|the user|just happened)\b")
+#: Planning's exemption to (b): HIS question about the robot's own behaviour
+#: ("why did you say it twice", gx10-1 13110; "what happened there", "how did
+#: you know"). A machinery head answering it is the honest answer he asked for.
+_HIS_WHY_RE = re.compile(
+    r"\b(?:why|how)\b[^.!?\n]*\b(?:you|your|you['\u2019](?:re|ve|d))\b|"
+    r"\bwhat\s+(?:just\s+)?happened\b|\bwhat\s+(?:did|were|was|are)\s+you\b",
+    re.IGNORECASE)
+#: BRIEF suspect (a): a sentence about THE TURN ITSELF: his question, the
+#: reply, "to me", what to say, how to read him.
+_TURN_TALK_RE = re.compile(
+    r"\b(?:this|his|that|my|your)\s+question\b|"
+    r"\b(?:a|the)\s+(?:direct\s+)?question\s+(?:to|for|at)\s+me\b|"
+    r"\b(?:question|directed|addressed|aimed|talking|speaking)\b[^.!?\n]{0,30}\bto me\b|"
+    r"\b(?:the|my|his|a|this)\s+(?:direct\s+)?(?:reply|response)\b|"
+    r"\bwhat to (?:say|reply|answer)\b|\bhow to (?:reply|respond|answer|play)\b|"
+    r"\bthe\s+(?:\w+\s+)?answer to\b|"
+    r"\b(?:right|safest|best|honest|likeliest)\s+(?:interpretation|reading)\b|"
+    r"\bkeep (?:it|this|things|my (?:reply|answer))\s+(?:short|brief|light|playful|warm|"
+    r"simple|casual|quick|to one)\b|\bone (?:short )?sentence\b|"
+    r"\bno tool (?:needed|call)\b|\bin character\b", re.IGNORECASE)
+#: His line read back under his label (692's form, not at the head).
+_LABEL_RE = r"^(?i:{listener})\s*:"
+_MACHINERY_FIRST = frozenset(w for p in _MACHINERY_LEADS for w in p[:1]) | {"my", "no", "your"}
+#: How long a suspect paragraph is held while it is read.
+SUSPECT_DECIDE_CHARS = 480
+_PARA_RE = re.compile(r"\n[ \t]*\n")
+
 
 def listener_name(label: str | None) -> str:
     """BRIEF sixteen: the turn's listener for the filter. A bound name, else
@@ -266,6 +359,88 @@ def narrates(sentence: str, listener: str) -> bool:
     return p is not None and p.group("w").lower() not in _PRONOUN_SPEECH_WORDS
 
 
+def _bare(sentence: str) -> str:
+    """A sentence with its tags and quoted words taken out."""
+    return _QUOTED_RE.sub(" ", re.sub(r"\[[^\]\n]{0,40}\]", " ", sentence)).strip()
+
+
+def addresses(sentence: str, listener: str) -> bool:
+    """BRIEF suspect: is this sentence said TO him -- second person outside
+    quotes, or his name as a vocative ("Ryan, ...", "..., Ryan.")?"""
+    bare = _bare(sentence)
+    if _ADDRESS_RE.search(bare):
+        return True
+    return bool(re.search(r"\b(?i:" + re.escape(listener) + r")\b(?!['\u2019])"
+                          r"(?=\s*(?:[,!?\u2014\u2013]|\.(?:\s|$)|$))", bare))
+
+
+def his_why(asked: str | None) -> bool:
+    """Planning's exemption: is his turn a question about the robot's own doing?"""
+    return bool(asked and _HIS_WHY_RE.search(asked))
+
+
+def machinery_head(sentence: str, listener: str, asked: str | None = None) -> bool:
+    """BRIEF suspect (b): is this head sentence's subject the robot's own
+    machinery (`MACHINERY_NOUNS`) or its own thinking about his turn, and
+    not said to him? `asked`, his turn's words: a machinery noun answering
+    his question about the robot's own doing (`his_why`) is not one; its
+    own thinking always is."""
+    s = _LEADING_TAGS_RE.sub("", sentence, count=1)
+    own = re.compile(_OWN_THINKING_RE.replace("{listener}", re.escape(listener)), re.IGNORECASE)
+    if not (own.match(s) or (_MACHINERY_HEAD_RE.match(s) and not his_why(asked))):
+        return False
+    return not addresses(s, listener)
+
+
+def _machinery_lead(s: str) -> bool:
+    """Could this head, word by word, still become a machinery head?"""
+    words = re.findall(r"[a-z][a-z-]*", s.lower())
+    if s[-1:].isalpha() and words:
+        words = words[:-1]  # the last word is not complete yet
+    if words and words[0] in ("the", "my", "no", "your"):
+        words = words[1:]
+    if not words:
+        return True
+    return any(tuple(words[:len(p)]) == p[:len(words)] and len(words) <= len(p)
+               for p in _MACHINERY_LEADS)
+
+
+def suspect_dirty(sentence: str, listener: str) -> bool:
+    """BRIEF suspect (a): read after a dropped head, does this sentence talk
+    about the turn itself, the machinery, or narrate him at its head?"""
+    s = _LEADING_TAGS_RE.sub("", sentence, count=1).strip()
+    if not s:
+        return False
+    bare = _bare(s)
+    return bool(
+        (_listener_start(s, listener) and narrates(s, listener))
+        or re.match(_LABEL_RE.replace("{listener}", re.escape(listener)), s)
+        or _MACHINERY_ANY_RE.search(bare) or _TURN_TALK_RE.search(bare)
+        or machinery_head(s, listener))  # no exemption after a drop
+
+
+def _open_quote(text: str) -> bool:
+    """Is a double quote open at the end of `text`?"""
+    return text.count('"') % 2 == 1 or text.count("\u201c") > text.count("\u201d")
+
+
+def _sentences(para: str, *, final: bool) -> list[int]:
+    """The ends of the complete sentences of `para`, in order."""
+    ends, at = [], 0
+    while at < len(para):
+        end = _sentence_end(para[at:], final=final)
+        if end is None:
+            break
+        if _open_quote(para[:at + end]) and at + end < len(para):
+            at += end  # inside his quoted words ("Bacon and tomato. That's ..."): read on
+            continue
+        ends.append(at + end)
+        at += end
+    if final and (not ends or ends[-1] < len(para)) and para[ends[-1] if ends else 0:].strip():
+        ends.append(len(para))
+    return ends
+
+
 def filtered_trigger(trigger: str) -> bool:
     """Is this run's reply spoken, and therefore filtered? (515.)"""
     return trigger in SPOKEN_TRIGGERS
@@ -279,7 +454,7 @@ def is_reasoning_head(head: str) -> bool:
     return any(rx.search(s) for rx in _REASONING_HEAD)
 
 
-def _head_state(head: str, listener: str | None = None) -> str:
+def _head_state(head: str, listener: str | None = None, asked: str | None = None) -> str:
     """'speech', 'hold' or 'decide' for a head not yet released."""
     s = _LEADING_TAGS_RE.sub("", head, count=1)
     if not s:
@@ -292,6 +467,13 @@ def _head_state(head: str, listener: str | None = None) -> str:
             return "hold"
         return "speech"  # a quote, a digit, an ellipsis: not a planning head
     first = m.group(1).lower().replace("\u2019", "'")
+    if listener and machinery_head(s, listener, asked):
+        #: BRIEF suspect (b): a machinery head is held to its sentence's end.
+        end = _sentence_end(s)
+        return "decide" if end is not None or len(s) >= NARRATION_DECIDE_CHARS else "hold"
+    if (listener and first not in HEAD_STARTERS and first in _MACHINERY_FIRST
+            and _machinery_lead(s)):
+        return "hold"
     if first not in HEAD_STARTERS and not (
             listener and first in (listener.lower(), listener.lower() + "'s")):
         return "speech"
@@ -331,6 +513,9 @@ class ThinkFilter:
     #: BRIEF sixteen: the turn's listener by name (`listener_name`); None, the
     #: bare filter, reads no narration.
     listener: str | None = None
+    #: BRIEF suspect: his turn's words, as the engine holds them (`Turn.text`
+    #: on his voice or web turn), for planning's exemption (`his_why`).
+    asked: str | None = None
     thinking: list[str] = field(default_factory=list)
     forms: list[str] = field(default_factory=list)
     #: Text not yet scanned for a tag (a partial tag at the end of a feed).
@@ -346,6 +531,9 @@ class ThinkFilter:
     _pass_at: int = 0
     #: BRIEF sixteen: a narrating sentence was just dropped.
     _narrated: bool = False
+    #: BRIEF suspect: a head sentence was dropped; what follows is read as
+    #: suspect, by paragraph, until speech to him (`_suspect_read`).
+    _suspect: bool = False
 
     # -- the public surface ----------------------------------------------
 
@@ -364,7 +552,7 @@ class ThinkFilter:
         out: list[str] = []
         #: A dropped narrating sentence leaves a new head, decided in turn.
         while self._head and not self._head_done and not self._to_end:
-            out += self._decide()
+            out += self._suspect_read(final=True) if self._suspect else self._decide()
         return [p for p in out if p]
 
     def flush_pieces(self) -> list[str]:
@@ -385,13 +573,14 @@ class ThinkFilter:
         with it (a request's text does not continue into the next)."""
         self._carry, self._head = "", []
         self._head_done = self._in_span = self._to_end = self._narrated = False
+        self._suspect = False
         self._pass_at = len(self.thinking)
 
     def restart(self) -> None:
         """A new attempt of the same run (398's retry): keep the record only."""
         self._carry, self._head = "", []
         self._head_done = self._in_span = self._to_end = self._spoken_any = False
-        self._narrated = False
+        self._narrated = self._suspect = False
         self._pass_at = len(self.thinking)
 
     @property
@@ -438,6 +627,7 @@ class ThinkFilter:
                 if self._to_end or not self._spoken_any:
                     self.thinking.append("".join(self._head) + before)
                     self._head, self._head_done, self._to_end = [], False, False
+                    self._suspect = False  # what follows the tag is the answer
                 else:
                     out += self._plain(before)
                 continue
@@ -458,6 +648,9 @@ class ThinkFilter:
         if self._head_done:
             self._spoken_any = True
             return [text]
+        if self._suspect:
+            self._head.append(text)
+            return self._suspect_read(final=False)
         if self._narrated and not self._head:
             #: BRIEF sixteen: the space after a dropped sentence is not spoken.
             text = text.lstrip()
@@ -465,7 +658,7 @@ class ThinkFilter:
                 return []
             self._narrated = False
         self._head.append(text)
-        state = _head_state("".join(self._head), self.listener)
+        state = _head_state("".join(self._head), self.listener, self.asked)
         if state == "hold":
             return []
         if state == "speech":
@@ -488,16 +681,67 @@ class ThinkFilter:
             lead = _LEADING_TAGS_RE.match(head).end()
             s = head[lead:]
             end = _sentence_end(s, final=True) or len(s)
-            if _listener_start(s, self.listener) and narrates(s[:end], self.listener):
-                #: BRIEF sixteen: the sentence narrates him: thinking. Its
-                #: leading tags stay; what follows is a new head.
-                self._note(FORM_NARRATION)
+            narration = _listener_start(s, self.listener) and narrates(s[:end], self.listener)
+            if narration or machinery_head(s[:end], self.listener, self.asked):
+                #: BRIEF sixteen: the sentence narrates him: thinking. BRIEF
+                #: suspect (b): so is one whose subject is its own machinery.
+                #: Its leading tags stay; what follows is read as suspect.
+                self._note(FORM_NARRATION if narration else FORM_MACHINERY)
                 self.thinking.append(s[:end])
                 self._head_done, self._narrated = False, not head[:lead]
+                self._suspect = True
                 rest = head[:lead] + s[end:].lstrip()
                 return self._plain(rest) if rest else []
         self._spoken_any = self._spoken_any or bool(head)
         return pieces
+
+    def _suspect_read(self, *, final: bool) -> list[str]:
+        """BRIEF suspect (a): the held text after a dropped head, read by
+        paragraph. Released from the first sentence said to him (what is
+        before it through its last dirty sentence goes), or a paragraph with
+        nothing dirty; a paragraph with no address and something dirty goes
+        whole and the reading goes on. `final`: the request or reply ended."""
+        buf = "".join(self._head).lstrip()
+        self._head = []
+        while buf:
+            m = _PARA_RE.search(buf)
+            para = buf[:m.start()] if m else buf
+            complete = m is not None or final
+            ends = _sentences(para, final=complete)
+            cut, at = 0, 0
+            for end in ends:
+                sentence = para[at:end]
+                if is_reasoning_head(_LEADING_TAGS_RE.sub("", sentence, count=1)):
+                    cut = end  # a plan, even one with "you" in it
+                elif addresses(sentence, self.listener or DEFAULT_LISTENER):
+                    return self._suspect_release(buf, cut)
+                elif suspect_dirty(sentence, self.listener or DEFAULT_LISTENER):
+                    cut = end
+                at = end
+            if not complete and (cut or len(para) < SUSPECT_DECIDE_CHARS):
+                #: Held: the paragraph is still arriving. A clean one is
+                #: released at `SUSPECT_DECIDE_CHARS`; a dirty one never is.
+                self._head = [buf]
+                return []
+            if not cut:
+                return self._suspect_release(buf, 0)
+            self._suspect_drop(buf[:m.end()] if m else buf)
+            buf = buf[m.end():] if m else ""
+        return []
+
+    def _suspect_drop(self, text: str) -> None:
+        if text.strip():
+            self._note(FORM_SUSPECT)
+            self.thinking.append(text)
+
+    def _suspect_release(self, buf: str, cut: int) -> list[str]:
+        """Speech to him: the reading ends, and the rest leaves as it came."""
+        if cut:
+            self._suspect_drop(buf[:cut])
+            buf = buf[cut:].lstrip()
+        self._suspect, self._head, self._head_done = False, [], True
+        self._spoken_any = self._spoken_any or bool(buf)
+        return [buf] if buf else []
 
     def _note(self, form: str) -> None:
         if form not in self.forms:
@@ -505,8 +749,9 @@ class ThinkFilter:
 
 
 __all__ = [
-    "CLOSE_TAG", "DEFAULT_LISTENER", "FORM_CLOSE_ONLY", "FORM_NARRATION", "FORM_PREFIX",
-    "FORM_TAG_PAIR", "FORM_UNCLOSED", "FORM_UNTAGGED", "HEAD_STARTERS", "OPEN_TAG",
-    "SPOKEN_TRIGGERS", "THINKING_EVENT", "THINKING_ROW_MAX_CHARS", "ThinkFilter",
-    "filtered_trigger", "is_reasoning_head", "listener_name", "narrates",
+    "CLOSE_TAG", "DEFAULT_LISTENER", "FORM_CLOSE_ONLY", "FORM_MACHINERY", "FORM_NARRATION",
+    "FORM_PREFIX", "FORM_SUSPECT", "FORM_TAG_PAIR", "FORM_UNCLOSED", "FORM_UNTAGGED",
+    "HEAD_STARTERS", "MACHINERY_NOUNS", "OPEN_TAG", "SPOKEN_TRIGGERS", "SUSPECT_DECIDE_CHARS",
+    "THINKING_EVENT", "THINKING_ROW_MAX_CHARS", "ThinkFilter", "addresses", "filtered_trigger",
+    "his_why", "is_reasoning_head", "listener_name", "machinery_head", "narrates", "suspect_dirty",
 ]

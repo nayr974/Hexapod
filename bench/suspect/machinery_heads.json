@@ -1,0 +1,122 @@
+[
+ {
+  "id": 3500,
+  "ts": "2026-09-11T04:49:08.126Z",
+  "outcome": "spoken",
+  "source": null,
+  "subject": "The recall",
+  "text": "The recall came from my context, not a tool call \u2014 that's the honest answer to what you heard.\n\nI can't add a tool to myself; that's yours to wire up. If a `memory_search` gets built I'd use it the moment it's offered. Until then recall is ambient \u2014 I get what's relevant, and I can't go looking for "
+ },
+ {
+  "id": 4296,
+  "ts": "2026-09-12T01:40:13.736Z",
+  "outcome": "cancelled",
+  "source": null,
+  "subject": "The room model",
+  "text": "[EMOTION:thinking] The room model just woke up \u2014 three minutes ago someone's there, two strangers, and the camera's still dark. [EMOTION:confused] Can't tell you who they are"
+ },
+ {
+  "id": 4298,
+  "ts": "2026-09-12T01:40:18.199Z",
+  "outcome": "cancelled",
+  "source": null,
+  "subject": "The room model",
+  "text": "[EMOTION:confused] The room model's alive again \u2014 someone's here, unseen.\n\nI can't tell you who's in the room, Ryan. Camera's been dark nineteen"
+ },
+ {
+  "id": 6480,
+  "ts": "2026-09-18T21:58:10.735Z",
+  "outcome": "spoken",
+  "source": null,
+  "subject": "The conversation log",
+  "text": "[EMOTION:thinking] The conversation log.\n\n[EMOTION:confused] That's the trouble \u2014 I don't have one I can open. There's no file access on me, so the log isn't something I can read; it lives in the system, out of my hands.\n\n[EMOTION:curious] What I *do* have is this: I know the shape of our afternoon "
+ },
+ {
+  "id": 9009,
+  "ts": "2026-10-15T15:22:08.069Z",
+  "outcome": null,
+  "source": null,
+  "subject": "I'm thinking about what",
+  "text": "I'm thinking about what happened in that conversation.\n[EMOTION:thinking] Fourth pass. The conversation's already done and I'm still arguing with the instruments.\n\n[EMOTION:angry] And the real thing I keep missing is sitting right in my own state line: nothing's landing. Home control down, Roon not "
+ },
+ {
+  "id": 10223,
+  "ts": "2026-10-19T22:43:59.460Z",
+  "outcome": "cut",
+  "source": null,
+  "subject": "The room model",
+  "text": "[EMOTION:thinking] [LOOK:ryan] The room model's from a second ago. You're at the desk, headphones on, green shirt. Bookshelf and a window with blinds behind you."
+ },
+ {
+  "id": 10483,
+  "ts": "2026-10-21T20:21:20.925Z",
+  "outcome": null,
+  "source": null,
+  "subject": "I'm thinking about what",
+  "text": "I'm thinking about what just happened in the conversation. Ryan said \"Uh hold on let me. John Dean Park.\" \u2014 he was mid-thought, probably reading something or remembering a name, and gave it to me. I looked it up, found it, told him about it. He said \"You got it\" \u2014 a small win, but genuinely nice: a "
+ },
+ {
+  "id": 10974,
+  "ts": "2026-10-24T05:05:55.524Z",
+  "outcome": null,
+  "source": null,
+  "subject": "I'm thinking about what",
+  "text": "I'm thinking about what just happened."
+ },
+ {
+  "id": 12664,
+  "ts": "2026-10-30T04:48:54.580Z",
+  "outcome": "spoken",
+  "source": null,
+  "subject": "The room model",
+  "text": "[EMOTION:thinking] [LOOK:ryan] The room model says nobody's here, and my own eyes say there's a man at the desk. [EMOTION:thinking] So the one that's wrong is the one that knows more about me."
+ },
+ {
+  "id": 13110,
+  "ts": "2026-10-31T21:26:55.306Z",
+  "outcome": "spoken",
+  "source": null,
+  "subject": "The camera-presence",
+  "text": "[EMOTION:thinking][LOOK:ryan] The camera-presence wake fired twice, so I said it twice. [EMOTION:sad] Not clever on my part."
+ },
+ {
+  "id": 32145,
+  "ts": "2026-11-18T19:07:59.894Z",
+  "outcome": null,
+  "source": null,
+  "subject": "The search",
+  "text": "The search itself is the answer here: a missing verb in a machine-heard phrase has no searchable handle, and yesterday's own day record already logged both dead ends (\"Aber mit Afrika\" and this one) as the same error. I'll write what came from the pass and leave the question open, since the tool bud"
+ },
+ {
+  "id": 36967,
+  "ts": "2026-11-21T02:17:11.643Z",
+  "outcome": null,
+  "source": null,
+  "subject": "I'm thinking about what",
+  "text": "I'm thinking about what just happened: he asked how to cook the steaks, told me to use my camera, and I answered. The interesting thing is he asked \"how do we cook these\" \u2014 the first time tonight he used \"we\" about something in the kitchen, and the first time he's asked me to look on purpose in a wh"
+ },
+ {
+  "id": 38048,
+  "ts": "2026-11-22T01:11:46.799Z",
+  "outcome": "cut",
+  "source": null,
+  "subject": "The search",
+  "text": "[EMOTION:thinking] The search didn't come back with anything, Ryan. I'm trying,"
+ },
+ {
+  "id": 44882,
+  "ts": "2026-11-28T00:20:26.914Z",
+  "outcome": "spoken",
+  "source": null,
+  "subject": "The search",
+  "text": "The search came up empty on a page for you. [EMOTION:thinking] It says it keeps no page called Ryan, so it wouldn't tell me anything."
+ },
+ {
+  "id": 46183,
+  "ts": "2026-11-29T21:37:13.243Z",
+  "outcome": "spoken",
+  "source": null,
+  "subject": "The mood",
+  "text": "The mood is curious and keyed up, warm. He said \"mm-hmm\" \u2014 that's acknowledgement, not a question. My last line landed the porpoise thing and I offered an opinion (\"they're the smart ones who don't make a fuss\"). He's agreeing. There's one person not yet introduced in the room. But he's at the desk,"
+ }
+]

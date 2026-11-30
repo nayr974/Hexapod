@@ -36,7 +36,8 @@ from tests.rules.test_676_a_turn_of_his_never_ends_in_silence import (
 NARRATED = {
     "6": ("Ryan's sentence trailed off, so he's groping for a word. No room model to lean on. "
           "[EMOTION:curious] Those what? Take your time",
-          "No room model to lean on. [EMOTION:curious] Those what? Take your time"),
+          #: BRIEF suspect: after the dropped head, "No room model ..." is machinery.
+          "[EMOTION:curious] Those what? Take your time"),
     "101": ("Ryan's right — the weather's already had its say tonight. Fair point. A joke "
             "it is, then, and a sleepy one at three in the morning.\n\n[EMOTION:sleepy] "
             "[LOOK:ryan] Fair. Weather's covered. Here's the joke: what do you call a robot "

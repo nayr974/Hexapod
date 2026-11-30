@@ -1,0 +1,22 @@
+# BRIEF suspect (b): every assistant row on gx10-1 whose FIRST sentence (tags
+# stripped) has a candidate machinery noun as its subject, or the robot's own
+# thinking about his turn. Read-only, on the `turns_ts` index. Prints each row's
+# speech_outcome and first 300 chars, for the hand verdict on the line.
+import sqlite3, json, re
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+c.execute("pragma query_only=1")
+TAGS = re.compile(r"^(?:\s*\[[^\]\n]{0,40}\])*\s*")
+HEAD = re.compile(
+    r"^(?:(?:the|my|your|no|a|this)\s+)?(?:live\s+)?"
+    r"(?:room model|recall|mood(?: line)?|stance|(?:arrival |presence |tagged )?wake|camera[- ]presence|prompt|"
+    r"open questions?|conversation (?:log|history)|(?:\"?now\"?|self) block|context|log|search|lookup|memory)\b"
+    r"|^I(?:'m|’m| am) (?:thinking about|trying to (?:work out|figure out)|working out|figuring out) what\b",
+    re.IGNORECASE)
+out = []
+for i, ts, so, src, t in c.execute(
+        "select id, ts, speech_outcome, source, text from turns where ts >= '2000' and role = 'assistant' order by ts"):
+    s = TAGS.sub("", t or "", count=1)
+    m = HEAD.match(s)
+    if m:
+        out.append({"id": i, "ts": ts, "outcome": so, "source": src, "subject": m.group(0), "text": (t or "")[:300]})
+print(json.dumps(out, indent=1))

@@ -4990,7 +4990,10 @@ class RunEngine:
         """
         if run.run_id in self._thinks:
             return self._thinks[run.run_id]
-        think = (ThinkFilter(listener=self._listener_for(run))
+        #: BRIEF suspect: his words, already on the run (`Turn.text`), on his
+        #: own voice or web turn only; no read.
+        asked = run.turn.text if run.turn.trigger in ("voice", "web") else None
+        think = (ThinkFilter(listener=self._listener_for(run), asked=asked)
                  if filtered_trigger(run.turn.trigger) else None)
         self._thinks[run.run_id] = think
         return think
