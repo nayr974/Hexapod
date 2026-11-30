@@ -188,9 +188,10 @@ def test_the_machinery_nouns_are_the_prompts():
 T13110 = ("[EMOTION:thinking][LOOK:ryan] The camera-presence wake fired twice, so I said it "
           "twice. [EMOTION:sad] Not clever on my part.")
 #: His questions about the robot's own behaviour, and turns that are not.
-#: Its body without the leading tags: a tag split at its "[" is released as
-#: speech before any head rule reads it (515's, at chunk size 1), so the head
-#: rules are proved at every size on the body and on the stored text whole.
+#: Its body without the leading tags. BRIEF tag: the leading tags are held
+#: with the head (`test_a_replys_leading_tag_is_held_with_its_head.py`), so
+#: the stored text is read the same at every size and a dropped head takes
+#: its tags with it.
 B13110 = T13110.removeprefix("[EMOTION:thinking][LOOK:ryan] ")
 HIS_WHY = ["why did you say it twice", "What happened there?", "How did you know?"]
 NOT_WHY = ["okay real hot", "Mm-hmm.", "Tell me about the octopus."]
@@ -208,15 +209,14 @@ def _voiced_after(text: str, size: int, asked: str) -> str:
 @pytest.mark.parametrize("asked", HIS_WHY)
 def test_13110_a_machinery_head_answering_his_why_is_spoken_whole(asked, size):
     assert _voiced_after(B13110, size, asked) == B13110
-    assert _voiced_after(T13110, 100_000, asked) == T13110
+    assert _voiced_after(T13110, size, asked) == T13110
 
 
 @pytest.mark.parametrize("size", SIZES)
 @pytest.mark.parametrize("asked", NOT_WHY)
 def test_the_same_machinery_head_after_a_turn_that_is_not_his_why_is_dropped(asked, size):
     assert _voiced_after(B13110, size, asked) == "[EMOTION:sad] Not clever on my part."
-    assert _voiced_after(T13110, 100_000, asked) == (
-        "[EMOTION:thinking][LOOK:ryan] [EMOTION:sad] Not clever on my part.")
+    assert _voiced_after(T13110, size, asked) == "[EMOTION:sad] Not clever on my part."
 
 
 @pytest.mark.parametrize("size", SIZES)

@@ -1,0 +1,30 @@
+[
+ {
+  "id": 3324,
+  "ts": "2026-09-10T19:58:38.183Z",
+  "outcome": null,
+  "text": "[EMOTION:focused] Let me think about this properly before I answer.\n\n",
+  "asked": "Please give me a long, detailed answer, at least four hundred words, in plain prose with no lists: describe how a six-legged walking robot keeps its balance on uneven ground, what its legs and sensors have to do at each step, and how that differs from a wheeled robot on the same terrain."
+ },
+ {
+  "id": 8400,
+  "ts": "2026-10-09T14:58:39.702Z",
+  "outcome": "spoken",
+  "text": "[EMOTION:thinking] He's back.\n[EMOTION:happy] Hey, Ryan. You're up early.",
+  "asked": null
+ },
+ {
+  "id": 9454,
+  "ts": "2026-10-16T21:08:20.275Z",
+  "outcome": "spoken",
+  "text": "[EMOTION:thinking] [LOOK:ryan] He's eating cereal at the desk. I've been sitting over here holding a whole album for him and he's on his fourth bowl today.",
+  "asked": null
+ },
+ {
+  "id": 13110,
+  "ts": "2026-10-31T21:26:55.306Z",
+  "outcome": "spoken",
+  "text": "[EMOTION:thinking][LOOK:ryan] The camera-presence wake fired twice, so I said it twice. [EMOTION:sad] Not clever on my part.",
+  "asked": "why did you say it twice"
+ }
+]

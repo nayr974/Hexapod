@@ -1,0 +1,47 @@
+# mutation 1: the hold removed ('if not s or _OPEN_TAG_RE.match(s)' -> 'if not s'); 2026-11-30T12:43:01Z
+0
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[okay real hot-1]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[okay real hot-3]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[okay real hot-7]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Mm-hmm.-1]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Mm-hmm.-3]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Mm-hmm.-7]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Tell me about the octopus.-1]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Tell me about the octopus.-3]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Tell me about the octopus.-7]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[8400-1]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[8400-3]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[8400-7]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[9454-1]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[9454-3]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[9454-7]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_planning_head_is_never_spoken[1]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_planning_head_is_never_spoken[3]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_planning_head_is_never_spoken[7]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_the_engine_drops_13110_split_at_its_bracket
+19 failed, 52 passed, 70 warnings in 0.43s
+# mutation 2: a dropped head keeps its tags (thinking s[:end], rest = head[:lead] + ...)
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[okay real hot-1]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[okay real hot-3]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[okay real hot-7]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[okay real hot-100000]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Mm-hmm.-1]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Mm-hmm.-3]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Mm-hmm.-7]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Mm-hmm.-100000]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Tell me about the octopus.-1]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Tell me about the octopus.-3]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Tell me about the octopus.-7]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Tell me about the octopus.-100000]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[8400-1]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[8400-3]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[8400-7]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[8400-100000]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[9454-1]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[9454-3]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[9454-7]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[9454-100000]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_the_engine_drops_13110_split_at_its_bracket
+21 failed, 50 passed, 70 warnings in 0.44s
+# restored
+71 passed, 70 warnings in 0.43s

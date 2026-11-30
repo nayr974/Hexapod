@@ -75,6 +75,14 @@ headers; bench/suspect/his_words.json) -- or its own thinking about his turn
 and dropped as narration is, unless it addresses him. "The search came back
 empty" is not one: he says "search", and the report may be owed him.
 
+BRIEF tag (13110's stored text, dropped only when it arrived whole): a reply's
+LEADING TAGS are held with its head, so every head rule reads the text after
+them at any chunking; split at its "[" the tag was released as speech before
+any rule read it. A dropped head takes its tags with it; a released head
+releases them first, where they were. An unclosed "[" is held at most 41
+characters ("[" and `_TAG_BODY_MAX`), to a newline or to the end, then
+released as before.
+
 Inner-life passes and goal steps are not filtered (`filtered_trigger`): only
 a reply that is spoken.
 """
@@ -122,7 +130,15 @@ HEAD_STARTERS: frozenset[str] = frozenset({
 HEAD_DECIDE_WORDS = 12
 HEAD_DECIDE_CHARS = 160
 
-_LEADING_TAGS_RE = re.compile(r"^(?:\s*\[[^\]\n]{0,40}\])*\s*")
+#: A tag's body: at most this many characters between "[" and "]", no newline.
+_TAG_BODY_MAX = 40
+_LEADING_TAGS_RE = re.compile(rf"^(?:\s*\[[^\]\n]{{0,{_TAG_BODY_MAX}}}\])*\s*")
+#: BRIEF tag: a leading tag not yet closed ("[", "[EMOTION:thi"): held with
+#: the head, so every head rule reads the text after it at any chunking. An
+#: unclosed "[" is held at most "[" and `_TAG_BODY_MAX` characters, or to a
+#: newline, the stream's or request's end; then it is not a tag, and is
+#: released as before.
+_OPEN_TAG_RE = re.compile(rf"^\[[^\]\n]{{0,{_TAG_BODY_MAX}}}$")
 _FIRST_WORD_RE = re.compile(r"^([A-Za-z][A-Za-z'\u2019]*)(?=[^A-Za-z'\u2019])")
 _SENTENCE_END_RE = re.compile(r"[.!?\n](?:\s|$)")
 _CLAUSE_MARK_RE = re.compile("[,;:\u2014\u2013]")
@@ -457,8 +473,8 @@ def is_reasoning_head(head: str) -> bool:
 def _head_state(head: str, listener: str | None = None, asked: str | None = None) -> str:
     """'speech', 'hold' or 'decide' for a head not yet released."""
     s = _LEADING_TAGS_RE.sub("", head, count=1)
-    if not s:
-        return "hold"
+    if not s or _OPEN_TAG_RE.match(s):
+        return "hold"  # BRIEF tag: a leading tag is held with its head
     m = _FIRST_WORD_RE.match(s)
     if m is None:
         if s[0].isalpha():
@@ -685,12 +701,13 @@ class ThinkFilter:
             if narration or machinery_head(s[:end], self.listener, self.asked):
                 #: BRIEF sixteen: the sentence narrates him: thinking. BRIEF
                 #: suspect (b): so is one whose subject is its own machinery.
-                #: Its leading tags stay; what follows is read as suspect.
+                #: BRIEF tag: its leading tags go with it; what follows is
+                #: read as suspect.
                 self._note(FORM_NARRATION if narration else FORM_MACHINERY)
-                self.thinking.append(s[:end])
-                self._head_done, self._narrated = False, not head[:lead]
+                self.thinking.append(head[:lead] + s[:end])
+                self._head_done, self._narrated = False, True
                 self._suspect = True
-                rest = head[:lead] + s[end:].lstrip()
+                rest = s[end:].lstrip()
                 return self._plain(rest) if rest else []
         self._spoken_any = self._spoken_any or bool(head)
         return pieces

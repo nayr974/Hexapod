@@ -1,0 +1,50 @@
+# tree 5d30c869b + this test file only; 2026-11-30T12:42:29Z
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:93: AssertionError: assert '[EMOTION:thi...r on my part.' == '[EMOTION:sad...r on my part.'
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:93: AssertionError: assert '[EMOTION:thi...r on my part.' == '[EMOTION:sad...r on my part.'
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:93: AssertionError: assert '[EMOTION:thi...r on my part.' == '[EMOTION:sad...r on my part.'
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:93: AssertionError: assert '[EMOTION:thi...r on my part.' == '[EMOTION:sad...r on my part.'
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:93: AssertionError: assert '[EMOTION:thi...r on my part.' == '[EMOTION:sad...r on my part.'
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:93: AssertionError: assert '[EMOTION:thi...r on my part.' == '[EMOTION:sad...r on my part.'
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:93: AssertionError: assert '[EMOTION:thi...r on my part.' == '[EMOTION:sad...r on my part.'
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:93: AssertionError: assert '[EMOTION:thi...r on my part.' == '[EMOTION:sad...r on my part.'
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:93: AssertionError: assert '[EMOTION:thi...r on my part.' == '[EMOTION:sad...r on my part.'
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:93: AssertionError: assert '[EMOTION:thi...r on my part.' == '[EMOTION:sad...r on my part.'
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:93: AssertionError: assert '[EMOTION:thi...r on my part.' == '[EMOTION:sad...r on my part.'
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:93: AssertionError: assert '[EMOTION:thi...r on my part.' == '[EMOTION:sad...r on my part.'
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:107: assert "[EMOTION:thi...'re up early." == "[EMOTION:hap...'re up early."
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:107: assert "[EMOTION:thi...'re up early." == "[EMOTION:hap...'re up early."
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:107: assert "[EMOTION:thi...'re up early." == "[EMOTION:hap...'re up early."
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:107: assert "[EMOTION:thi...'re up early." == "[EMOTION:hap...'re up early."
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:107: assert '[EMOTION:thi...h bowl today.' == "I've been si...h bowl today."
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:107: assert '[EMOTION:thi...h bowl today.' == "I've been si...h bowl today."
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:107: assert '[EMOTION:thi...h bowl today.' == "I've been si...h bowl today."
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:107: assert '[EMOTION:thi...h bowl today.' == "I've been si...h bowl today."
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:113: AssertionError: assert '[EMOTION:foc...I answer.\n\n' == ''
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:113: AssertionError: assert '[EMOTION:foc...I answer.\n\n' == ''
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:113: AssertionError: assert '[EMOTION:foc...I answer.\n\n' == ''
+/home/ryan/build/wt-tag/tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py:158: AssertionError: assert '[EMOTION:thi...r on my part.' == '[EMOTION:sad...r on my part.'
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[okay real hot-1]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[okay real hot-3]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[okay real hot-7]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[okay real hot-100000]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Mm-hmm.-1]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Mm-hmm.-3]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Mm-hmm.-7]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Mm-hmm.-100000]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Tell me about the octopus.-1]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Tell me about the octopus.-3]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Tell me about the octopus.-7]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_13110_dropped_after_a_turn_that_is_not_his_why_takes_its_tags[Tell me about the octopus.-100000]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[8400-1]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[8400-3]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[8400-7]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[8400-100000]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[9454-1]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[9454-3]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[9454-7]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_narration_head_goes_with_its_tags[9454-100000]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_planning_head_is_never_spoken[1]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_planning_head_is_never_spoken[3]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_a_tagged_planning_head_is_never_spoken[7]
+FAILED tests/rules/test_a_replys_leading_tag_is_held_with_its_head.py::test_the_engine_drops_13110_split_at_its_bracket
+24 failed, 47 passed, 70 warnings in 0.45s
