@@ -95,10 +95,11 @@ def test_a_want_from_a_much_worked_topic_is_readier_than_one_minted_today(store)
     _g, new = _decide(store, _agenda_want(store, origin="topic",
                                           subject="curiosity.minted-today",
                                           store_key="curiosity.minted-today", value=3.98))
-    assert worked["gain_terms"]["taste_source"] == "record"
-    assert worked["gain_terms"]["taste_of"] == "curiosity.worked-on"
-    assert worked["gain_terms"]["taste"] > 1.0 == new["gain_terms"]["taste"], (worked, new)
-    assert worked["gain"] > new["gain"]
+    assert worked["affect"]["taste_source"] == "record"
+    assert worked["affect"]["taste_of"] == "curiosity.worked-on"
+    assert worked["affect"]["taste"] > 1.0 == new["affect"]["taste"], (worked, new)
+    #: BRIEF 698b: the product scales the value, not the gain.
+    assert worked["affect"]["value"] > new["affect"]["value"]
     assert worked["act"] is True and new["act"] is False, (worked, new)
 
 
@@ -137,8 +138,8 @@ def test_a_goal_and_a_finding_are_read_by_the_goals_id(store):
         "steps_done": [{"at": iso(DAY - 3600.0)}]}]}, writer="test")
     _g, d = _decide(store, _agenda_want(store, origin="goal", subject="found it",
                                         store_key=goals.finding_key("g1", 1)))
-    assert d["gain_terms"]["taste_source"] == "record"
-    assert d["gain_terms"]["taste_of"] == "g1"
+    assert d["affect"]["taste_source"] == "record"
+    assert d["affect"]["taste_of"] == "g1"
 
 
 # ---------------------------------------- "ryan" matches nothing by itself
@@ -158,10 +159,10 @@ def test_ryan_in_a_subject_matches_nothing_by_itself(store):
     _g, topic = _decide(store, _agenda_want(store, origin="topic",
                                             subject="curiosity.find-out-if-ryan-plays",
                                             store_key="curiosity.find-out-if-ryan-plays"))
-    assert topic["gain_terms"]["taste_source"] == "record"
+    assert topic["affect"]["taste_source"] == "record"
     _g, remark = _decide(store, _agenda_want(store, origin="ritual", subject="ryan"))
-    assert remark["gain_terms"]["taste_source"] == "unmeasured"
-    assert remark["gain_terms"]["taste"] == pytest.approx(1.0)
+    assert remark["affect"]["taste_source"] == "unmeasured"
+    assert remark["affect"]["taste"] == pytest.approx(1.0)
 
 
 # --------------------------- (2) its opinions, by meaning, made at minting
@@ -216,7 +217,7 @@ async def test_an_embedding_is_made_at_minting_and_the_gate_makes_no_call(store,
     for cls in (embed_mod.BgeSmallEmbedder, embed_mod.HashEmbedder):
         monkeypatch.setattr(cls, "encode", refuse)
     _g, d = _decide(store, cand)
-    terms = d["gain_terms"]
+    terms = d["affect"]
     assert terms["taste_source"] == "opinion" and terms["taste_of"] == "the headphones"
     assert terms["taste_similarity"] == pytest.approx(0.9, abs=1e-3)
     assert terms["taste"] == pytest.approx(1.0 + 0.5 * 0.4 * (-0.7 * 0.5))
@@ -251,8 +252,8 @@ def test_a_want_with_no_source_is_one_and_says_none(store):
     bare = Candidate(source="mull", target=WHO, value=3.95, lowest_rung=rows.RUNG_WORDS,
                      why="mull")
     _g, d = _decide(store, bare)
-    assert d["gain_terms"]["taste"] == pytest.approx(1.0)
-    assert d["gain_terms"]["taste_source"] == "none"
+    assert d["affect"]["taste"] == pytest.approx(1.0)
+    assert d["affect"]["taste_source"] == "none"
     from mind import spent
 
     held = {"the dark": OPINIONS["opinions"]["the dark"]}
@@ -261,8 +262,8 @@ def test_a_want_with_no_source_is_one_and_says_none(store):
     assert spent.opinion_reading(("the dark", spent.OPINION_BAR), held)["source"] == "opinion"
     _g, gone = _decide(store, _agenda_want(store, origin="topic", subject="curiosity.gone",
                                            store_key="curiosity.gone"))
-    assert gone["gain_terms"]["taste_source"] == "no source"
-    assert gone["gain_terms"]["taste"] == pytest.approx(1.0)
+    assert gone["affect"]["taste_source"] == "no source"
+    assert gone["affect"]["taste"] == pytest.approx(1.0)
 
 
 def test_the_row_and_speaking_up_show_the_taste_and_where_it_came_from(store):
@@ -272,11 +273,11 @@ def test_the_row_and_speaking_up_show_the_taste_and_where_it_came_from(store):
                         store_key="curiosity.worked-on", value=9.0)
     _g, d = _decide(store, cand)
     choice = moment_mod.choice_of(cand, d)
-    assert choice["gain_terms"]["taste_of"] == "curiosity.worked-on"
+    assert choice["affect"]["taste_of"] == "curiosity.worked-on"
     _standing, sentence = social_views.decision_sentence(
         "social.initiate", {"event": "social.initiate", "opening": "social.opening",
                             "decided": 1, "chosen": choice})
-    taste = d["gain_terms"]["taste"]
+    taste = d["affect"]["taste"]
     assert f"taste {taste:.2f} (record curiosity.worked-on)" in sentence, sentence
 
 

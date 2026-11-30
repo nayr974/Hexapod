@@ -1,0 +1,418 @@
+"""BRIEF 698b: the replay before it lands. Run from the worktree root:
+
+UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1 \
+PYTHONPATH=brain/src:mind/src:body/src:perception/src:. \
+uv run python bench/698b/replay_698b.py.txt > bench/698b/replay_698b.out.json
+
+Inputs: bench/698/raw_698.json (696's window, its occasion rows) and
+bench/698b/raw_698b.json (bench/698b/dump_698b.py.txt, gx10-1 read-only, read
+fresh: the last seven days' rung-4 occasions, the mood history, perception's
+person.enter / leave / identity_resolved / tick_started / tick_stopped rows, the
+presence_sample rows 705 writes, his words (`turns`, role user, voice / web), and
+the curiosity / goals / opinions / need rows).
+
+THREE ARMS per record, each through the code's own functions (`moment.affect_terms`,
+`moment.felt_drive`, `drives.social_level`, `mind.spent`), no second arithmetic:
+  without  no affect at all: the flat gain 0.25 at an aimed present person;
+  before   LIVE today (698): gain 0.25 x product at an aimed present person only;
+  after    698b: the product on the VALUE of every want while a known person is
+           present (the occasion's `who` an `id:` / `anon:` key, 696's population),
+           exempt an obligation and an afterthought correction (every one counted as
+           of its own reply: the row cannot say whether its reply was still the
+           newest); a drive zero at its own value stays zero; gain flat 0.25 aimed.
+The product's inputs AS LIVE:
+  mood   the mood-history row's readiness at the occasion (the only mood on record:
+         703 B went live at 17:34Z on the read day, so nearly every row is pre-703 B);
+  need   705's connection level, recomputed: `drives.social_level` (circadian on, as
+         gx10-1's BRAIN_REST_CIRCADIAN=1) over presence samples REBUILT from
+         perception's person rows (a key enters / leaves / is renamed; a perception
+         stop or start empties the room and a stopped perception writes nothing, as
+         `sample_presence` writes nothing for "no perception publishing"), one a
+         minute and at each change, and his last words (role user, voice / web, not
+         superseded) before the occasion. Checked against the 705 presence_sample rows
+         gx10-1 wrote on the read day (`presence_check`). `acted_at` from the need row
+         (before both windows, ramp 1);
+  taste  707's: a record's history as of the occasion (`spent.record_reading`), else
+         the nearest opinion by meaning at `spent.OPINION_BAR` (bge-small, CPU), else
+         none -- bench/707/replay_707.py.txt's reading exactly.
+Pricing: 696's population rule. The 96 are priced by 696's `_passes` at cost 5; a
+seven-day row priced at 8 (before 696 went live, `rung_cost` read off the row) is
+repriced to 5 exactly, through its own engagement cut; a row at 5 is compared as it
+was. The aim of a row with no `gain` field is told as 698 told it (`lo`: aimed only
+when the ratio says 0.25; `hi`: every row whose gain cannot be told is aimed).
+`share_alt`: the after arm at AFFECT_SHARE = 1.0 (the design's full swing).
+"""
+import bisect, collections, datetime as dt, json, pathlib, sys
+from brain.gateway.embed import BgeSmallEmbedder
+from brain.social import moment
+from mind import drives, spent
+from tests.rules.test_696_a_remark_costs_five import _population, _passes
+
+COST = 5.0
+COST_THEN = 8.0
+SHARE_LIVE = moment.AFFECT_SHARE
+SHARE_ALT = 1.0
+raw96 = json.loads(pathlib.Path("bench/698/raw_698.json").read_text())
+raw = json.loads(pathlib.Path("bench/698b/raw_698b.json").read_text())
+cur = raw["curiosity"]
+goals = (raw["state"]["mind.goals"] or {}).get("json")
+held = spent.opinions_of((raw["state"]["mind.opinions"] or {}).get("json"))
+acted = dict(((raw["state"]["mind.need_lane"] or {}).get("json") or {}).get("acted_at") or {})
+hist = raw["mood_history"]
+hist_ts = [h["ts"] for h in hist]
+
+
+def epoch(ts):
+    return dt.datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp()
+
+
+# ------------------------------------------------------------ presence, rebuilt
+events = sorted(raw["presence"], key=lambda r: r["id"])
+roster, running, samples, last_emit = set(), True, [], None
+KNOWN = moment.KNOWN_PREFIXES
+known_at = []  # (t, any known key on the roster)
+
+
+def emit(t):
+    samples.append(drives.PresenceSample(ts=t, present=bool(roster), deep_focus=None,
+                                         camera_ok=True))
+    known_at.append((t, any(k.startswith(KNOWN) for k in roster)))
+
+
+t0 = epoch(events[0]["ts"])
+for ev in events:
+    t = epoch(ev.get("at") or ev["ts"])
+    if running and last_emit is not None:
+        m = last_emit + 60.0
+        while m < t:
+            emit(m)
+            m += 60.0
+    kind, key = ev["event"], ev.get("key")
+    if kind == "tick_stopped":
+        roster.clear()
+        running = False
+        last_emit = None
+        continue
+    if kind == "tick_started":
+        roster.clear()
+        running = True
+    elif kind == "person.enter" and key:
+        roster.discard(ev.get("retired_from"))
+        roster.add(key)
+    elif kind == "person.leave" and key:
+        roster.discard(key)
+    elif kind == "person.identity_resolved" and key and ev.get("was_key") in roster:
+        roster.discard(ev["was_key"])
+        roster.add(key)
+    if running:
+        emit(t)
+        last_emit = t
+end = epoch(raw["read_at"])
+if running and last_emit is not None:
+    m = last_emit + 60.0
+    while m < end:
+        emit(m)
+        m += 60.0
+samples.sort(key=lambda s: s.ts)
+sample_ts = [s.ts for s in samples]
+known_ts = [k[0] for k in known_at]
+
+# His words, non-superseded, voice / web.
+his = sorted(epoch(h["ts"]) for h in raw["his_words"] if not h["superseded"])
+
+#: The check: the rebuilt presence against the presence_sample rows gx10-1 wrote.
+agree = total = 0
+for ps in raw["presence_samples"]:
+    if ps.get("present") is None:
+        continue
+    t = epoch(ps["ts"])
+    i = bisect.bisect_right(sample_ts, t) - 1
+    if i < 0 or t - sample_ts[i] > 90.0:
+        continue
+    total += 1
+    agree += samples[i].present is bool(ps["present"])
+presence_check = {"live_samples": len(raw["presence_samples"]), "compared": total,
+                  "agree": agree, "agree_pct": round(100.0 * agree / max(1, total), 1)}
+
+
+def connection_at(t):
+    lo = bisect.bisect_left(sample_ts, t - drives.SOCIAL_LOOKBACK_S - drives.SOCIAL_LEAD_S - 3600)
+    hi = bisect.bisect_right(sample_ts, t)
+    j = bisect.bisect_right(his, t) - 1
+    last = his[j] if j >= 0 else 0.0
+    return drives.social_level(samples[lo:hi], t, last_exchange_ts=last, circadian=True)
+
+
+def known_present_at(t):
+    i = bisect.bisect_right(known_ts, t) - 1
+    return i >= 0 and known_at[i][1] and t - known_ts[i] <= 120.0
+
+
+# ------------------------------------------------------------ taste (707's)
+emb = BgeSmallEmbedder()
+emb.load()
+okeys = list(held)
+ov = emb.encode([str(held[k].get("target") or k) for k in okeys]) if okeys else []
+_vec_cache = {}
+
+
+def follow(key):
+    for _ in range(4):
+        nxt = (cur.get(key) or {}).get("merged_into")
+        if not nxt:
+            break
+        key = nxt
+    return key
+
+
+def taste_of(c, at):
+    meta = {"store_key": c.get("store_key") or "", "origin": c.get("origin") or "",
+            "subject": c.get("subject") or ""}
+    rec = spent.record_of(meta, {"subject": c.get("subject") or "",
+                                 "origin": c.get("origin") or ""})
+    if rec is not None:
+        key = follow(rec[1]) if rec[0] == "curiosity" else rec[1]
+        return spent.record_reading(rec[0], key, read_row=cur.get, goals_state=goals,
+                                    agenda_state=None, now=at)
+    text = str(c.get("subject") or "").strip()
+    if c.get("source") != "agenda" or not text or not okeys:
+        return {"taste": 0.0, "source": spent.SOURCE_NONE}
+    if text not in _vec_cache:
+        _vec_cache[text] = emb.encode([text])[0]
+    v = _vec_cache[text]
+    best = max(((sum(a * b for a, b in zip(v, o)), k) for o, k in zip(ov, okeys)))
+    return spent.opinion_reading((best[1], best[0]), held)
+
+
+# ------------------------------------------------------------ the arms
+def gain_then(c):
+    """The gain the row was priced with: its own field, else 698's inference."""
+    if "gain" in c and c["gain"] is not None:
+        return float(c["gain"])
+    want, base = float(c["want"]), float(c["value"]) - float(c["dampers"])
+    if want <= 0.0:
+        return 0.0
+    if base > 0.0 and want / base < 1.25 - 1e-6:
+        return 0.0
+    if base > 0.0 and abs(want / base - 1.25) <= 1e-6:
+        return 0.25
+    return None
+
+
+def exempt(c):
+    if str(c.get("candidate_why") or "") == "obligation":
+        return moment.AFFECT_OBLIGATION
+    if c.get("origin") == "afterthought" and c.get("candidate_why") == "correction":
+        return moment.AFFECT_CORRECTION
+    return ""
+
+
+def product(feel, reading, share):
+    old = moment.AFFECT_SHARE
+    moment.AFFECT_SHARE = share
+    try:
+        return moment.affect_terms(**feel, taste=reading)
+    finally:
+        moment.AFFECT_SHARE = old
+
+
+def arms(c, feel, reading, *, known, passes):
+    """{arm_bound: passes} for one record: without, before, after, alt."""
+    terms = product(feel, reading, SHARE_LIVE)
+    alt = product(feel, reading, SHARE_ALT)
+    g = gain_then(c)
+    v, d, want = float(c["value"]), float(c["dampers"]), float(c["want"])
+    out = {}
+    for bound, aims in (("lo", (g is not None and g > 0.0,)),
+                        ("hi", (True,) if g is None else (g > 0.0,))):
+        res = collections.defaultdict(list)
+        for aimed in aims:
+            g0 = 0.0 if g is None and not aimed else (0.25 if g is None else g)
+            drive = want / (1.0 + g0) if want > 0.0 else 0.0
+            p = max(0.0, drive - (v - d)) if drive > 0.0 else 0.0
+            flat_g = 0.25 if aimed else 0.0
+            res["without"].append(passes((1 + flat_g) * drive))
+            res["before"].append(passes((1 + (0.25 * terms["product"] if aimed else 0.0)) * drive))
+            for arm, t in (("after", terms), ("alt", alt)):
+                f = t["product"] if (known and not exempt(c)) else 1.0
+                if drive <= 0.0:
+                    fd = 0.0
+                else:
+                    fd = moment.felt_drive(value=v, factor=f, pressure=p, damper_total=d)
+                res[arm].append(passes((1 + flat_g) * fd))
+        for arm, vals in res.items():
+            out[f"{arm}_{bound}"] = (max(vals) if bound == "hi" else min(vals))
+    return out, terms, g
+
+
+ARMS = [f"{a}_{b}" for a in ("without", "before", "after", "alt") for b in ("lo", "hi")]
+
+
+def feel_at(at):
+    h = hist[bisect.bisect_right(hist_ts, dt.datetime.fromtimestamp(at, dt.timezone.utc)
+                                 .strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z") - 1]
+    conn = connection_at(at)
+    return h, conn, dict(mood={"stance": {"vector": {"readiness": h["r"]}}},
+                         need={"levels": {"connection": conn}, "acted_at": acted}, now=at)
+
+
+# ------------------------------------------------------------ 696's 96
+by_id = {o["id"]: o for o in raw96["occasions"]}
+occ96 = []
+for occ in _population():
+    oid = occ[0]["id"]
+    at = epoch(occ[0]["ts"])
+    h, conn, feel = feel_at(at)
+    recs = []
+    for r in occ:
+        c = by_id[oid][r["slot"]]
+        reading = taste_of(c, at)
+        res, terms, g = arms(c, feel, reading, known=True,
+                             passes=lambda w, r=r: _passes({**r, "want": w}, COST))
+        recs.append({"slot": r["slot"], "origin": c.get("origin"), "gain_then": g,
+                     "taste_source": reading["source"], "taste": terms["taste"],
+                     "product": terms["product"], "exempt": exempt(c),
+                     "flat_check": _passes(r, COST), **res})
+    occ96.append({"id": oid, "ts": occ[0]["ts"], "who": occ[0]["who"], "readiness": h["r"],
+                  "connection": round(conn, 4), "night": terms["night"], "records": recs,
+                  **{k: any(x[k] for x in recs) for k in ARMS}})
+assert len(occ96) == 96
+assert sum(o["without_lo"] for o in occ96) == 54 == sum(o["without_hi"] for o in occ96) \
+    == sum(any(x["flat_check"] for x in o["records"]) for o in occ96)
+
+# ------------------------------------------------------------ the seven days
+first5 = min((o["ts"] for o in raw["occasions"] for s in ("chosen", "passed_over")
+              if (o[s] or {}).get("rung") == 4
+              and ((o[s] or {}).get("pressures") or {}).get("rung_cost") == COST), default=None)
+
+
+def floor_at_5(c, ts):
+    pr = c.get("pressures") or {}
+    rc, floor = float(pr.get("rung_cost") or 0.0), float(c["floor"])
+    if first5 is not None and ts >= first5:
+        return floor
+    eng = float(pr.get("engagement") or 0.0)
+    pre = floor - eng
+    bf = floor / pre if pre > 0 else 1.0
+    return (pre - rc + COST * rc / COST_THEN) * bf
+
+
+def passes_row(c, ts, want, floor=None):
+    floor = floor_at_5(c, ts) if floor is None else floor
+    w = float(c.get("welcome") or 0.5)
+    return want > 0.0 and want > floor and want * w > floor * (1.0 - w)
+
+
+week = []
+excluded = collections.Counter()
+for o in raw["occasions"]:
+    who = str(o["who"] or "")
+    at = epoch(o["ts"])
+    by_rule = who.startswith(("id:", "anon:"))
+    by_room = known_present_at(at)
+    if not by_rule and not by_room:
+        excluded["no known person (who, or person rows)"] += 1
+        continue
+    recs = []
+    for slot in ("chosen", "passed_over"):
+        c = o[slot]
+        if not c or c.get("rung") != 4:
+            continue
+        if c.get("damper_why") in ("muted", "told_silent"):
+            excluded[f"record {c.get('damper_why')}"] += 1
+            continue
+        if o.get("rest_factor") != 1.0 or c.get("why") == "resting":
+            excluded["record resting"] += 1
+            continue
+        if slot == "passed_over" and c.get("why") not in ("cost", "posterior", "no_drive"):
+            excluded[f"record passed_over {c.get('why')}"] += 1
+            continue
+        recs.append((slot, c))
+    if not recs:
+        excluded["occasion with no record left"] += 1
+        continue
+    h, conn, feel = feel_at(at)
+    out = []
+    for slot, c in recs:
+        reading = taste_of(c, at)
+        res, terms, g = arms(c, feel, reading, known=True,
+                             passes=lambda w, c=c: passes_row(c, o["ts"], w))
+        out.append({"slot": slot, "origin": c.get("origin"), "gain_then": g,
+                    "taste_source": reading["source"], "taste": terms["taste"],
+                    "product": terms["product"], "exempt": exempt(c),
+                    "acted_then": slot == "chosen" and c.get("why") == "act",
+                    "reproduces": passes_row(c, o["ts"], float(c["want"]), float(c["floor"]))
+                    == (slot == "chosen" and c.get("why") == "act"), **res})
+    week.append({"id": o["id"], "ts": o["ts"], "who": o["who"], "by_rule": by_rule,
+                 "by_room": by_room, "readiness": h["r"], "connection": round(conn, 4),
+                 "night": terms["night"], "records": out,
+                 **{k: any(x[k] for x in out) for k in ARMS}})
+
+
+# ------------------------------------------------------------ tables
+def band_r(r):
+    return "flat (<= -0.33)" if r <= -0.33 else "keyed up (>= 0.33)" if r >= 0.33 else "middle"
+
+
+def band_n(n):
+    return "need above the gate floor (> 0.30)" if n > 0.30 else "no need term (<= 0.30)"
+
+
+def table(rows_, key):
+    t = collections.OrderedDict()
+    for o in sorted(rows_, key=lambda o: o["ts"]):
+        e = t.setdefault(key(o), {"occasions": 0, **{k: 0 for k in ARMS}})
+        e["occasions"] += 1
+        for k in ARMS:
+            e[k] += o[k]
+    return t
+
+
+def taste_table(rows_):
+    """By taste source, over RECORDS (an occasion's two can differ): records that
+    pass in each arm."""
+    t = collections.OrderedDict()
+    for o in rows_:
+        for x in o["records"]:
+            e = t.setdefault(x["taste_source"], {"records": 0, **{k: 0 for k in ARMS}})
+            e["records"] += 1
+            for k in ARMS:
+                e[k] += x[k]
+    return dict(sorted(t.items()))
+
+
+def summary(rows_):
+    recs = [x for o in rows_ for x in o["records"]]
+    return {
+        "occasions": len(rows_), "records": len(recs),
+        "totals": table(rows_, lambda o: "all")["all"],
+        "by_readiness": table(rows_, lambda o: band_r(o["readiness"])),
+        "by_connection_need": table(rows_, lambda o: band_n(o["connection"])),
+        "by_taste_source": taste_table(rows_),
+        "readiness_range": [min(o["readiness"] for o in rows_), max(o["readiness"] for o in rows_)],
+        "connection_range": [min(o["connection"] for o in rows_), max(o["connection"] for o in rows_)],
+        "product_range": [min(x["product"] for x in recs), max(x["product"] for x in recs)],
+        "night_occasions": sum(o["night"] for o in rows_),
+        "exempt_records": dict(collections.Counter(x["exempt"] for x in recs if x["exempt"])),
+        "ambiguous_aim_records": sum(x["gain_then"] is None for x in recs),
+    }
+
+
+week_rule = [o for o in week if o["by_rule"]]
+week_room = [o for o in week if not o["by_rule"] and o["by_room"]]
+week_recs = [x for o in week_rule for x in o["records"]]
+out = {
+    "cost": COST, "share_live": SHARE_LIVE, "share_alt": SHARE_ALT,
+    "read_at": raw["read_at"], "week_from": raw["week_from"], "cost_5_from": first5,
+    "presence_check": presence_check, "rebuilt_samples": len(samples),
+    "his_words": len(his),
+    "s96": summary(occ96),
+    "week_by_696_rule": summary(week_rule),
+    "week_by_696_rule_reproduces": {
+        "records": len(week_recs), "reproduced": sum(x["reproduces"] for x in week_recs),
+        "acted_then_occasions": sum(any(x["acted_then"] for x in o["records"]) for o in week_rule)},
+    "week_who_none_known_by_person_rows": summary(week_room) if week_room else None,
+    "week_excluded": dict(excluded),
+}
+print(json.dumps({"summary": out, "occasions_96": occ96, "occasions_week": week}, indent=1))
+print("done", file=sys.stderr)

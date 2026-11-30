@@ -1092,8 +1092,8 @@ def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None
 #: BRIEF 505 (4): the decision fields `choice_of` carries beside its offer's.
 CHOICE_FIELDS = ("rung", "value", "want", "floor", "dampers", "damper_why",
                  "welcome", "why", "held_by", "pressures",
-                 #: BRIEF 698: the gain and its three affect terms.
-                 "gain", "gain_terms")
+                 #: BRIEF 698b: the flat gain and the ONE affect term.
+                 "gain", "affect")
 
 
 def choice_of(candidate: Any, decision: Mapping[str, Any]) -> dict[str, Any]:
@@ -6368,6 +6368,9 @@ def post_unmute_damper(since_s: float) -> float:
 #: `act_probability` multiplies the drive, so no drive is refused at every
 #: mood; absent and any rest depth stay 0. ONE NUMBER: his next word on it is
 #: `AFFECT_SHARE` (1.0 is the design's full effect, 0.0 the flat gain).
+#: BRIEF 698b MOVED THE PRODUCT from this gain to every want's VALUE while a
+#: known person is present (`affect_why`, `felt_drive`); the gain is the flat
+#: `GAIN_PRESENT` again and the terms and ranges above stand.
 GAIN_PRESENT = 0.25
 AFFECT_SHARE = 0.5
 #: A want toward a present person is the connection lane's (`LANE_OF_DRIVE`).
@@ -6375,6 +6378,9 @@ GAIN_DRIVE = "social"
 #: `residents.NEED_STATE`, the row the router read the need through
 #: (`route_effects.context_for`), held per tick.
 NEED_STATE = "mind.need_lane"
+#: BRIEF 698b: `residents.DRIVES_STATE`, whose `social_sources` (705) is the
+#: need's source on the row.
+DRIVES_STATE = "mind.drives"
 #: **BRIEF 707: TASTE COMES FROM WHAT IT HAS SPENT ITSELF ON, AND FROM ITS
 #: OPINIONS** (`mind/spent.py`). The appraiser stays retired (decisions 49,
 #: 71, 173), so the term no longer reads `mind.appraisal` or `mind.taste`:
@@ -6389,12 +6395,14 @@ TASTE_NO_SOURCE = "no source"
 
 
 def affect_terms(*, mood: Mapping[str, Any] | None, need: Mapping[str, Any] | None,
-                 now: float, taste: Mapping[str, Any] | None = None) -> dict[str, Any]:
+                 now: float, taste: Mapping[str, Any] | None = None,
+                 need_sources: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """BRIEF 698: the gain's three terms, each `1 + AFFECT_SHARE x` its
     `mind/gate.py` term, and their product. `now` is wall seconds (the need's
     `acted_at` is). BRIEF 707: `taste` is the want's reading (`mind.spent`:
     `{taste, source, of}`); None is a want with no source of taste, `none`.
-    Pure; an absent row is 1.0."""
+    BRIEF 698b: `need_sources` is the drives row's `social_sources` (705),
+    shown as the need's source. Pure; an absent row is 1.0."""
     from mind.common import DEFAULT_TZ, quiet_hours
 
     from mind import mood as mood_mod
@@ -6423,7 +6431,14 @@ def affect_terms(*, mood: Mapping[str, Any] | None, need: Mapping[str, Any] | No
     out: dict[str, Any] = {
         **{k: round(v, 4) for k, v in terms.items()}, "product": round(product, 6),
         "readiness": round(readiness, 4), "share": AFFECT_SHARE, "night": night,
-        "taste_source": str(reading.get("source") or spent.SOURCE_NONE)}
+        #: BRIEF 698b: whether the readiness was a mood row's (703 B's mood).
+        "mood_source": (MOOD_SOURCE_ROW if isinstance(mood, Mapping) and mood
+                        else MOOD_SOURCE_NONE),
+        "taste_source": str(reading.get("source") or spent.SOURCE_NONE),
+        #: BRIEF 698b: the connection level the need term read, and what that
+        #: level was read from (705's presence samples; 0 is an empty read).
+        "connection": round(float((need.get("levels") or {}).get("connection") or 0.0), 4),
+        "need_source": need_source(need_sources)}
     #: BRIEF 707: what the taste came from: the record's key or the opinion's
     #: (identifiers, the robot's own), with the cosine for an opinion.
     if reading.get("of"):
@@ -6431,6 +6446,83 @@ def affect_terms(*, mood: Mapping[str, Any] | None, need: Mapping[str, Any] | No
     if reading.get("similarity") is not None:
         out["taste_similarity"] = reading["similarity"]
     return out
+
+
+#: BRIEF 698b: the need's source as the row and Speaking up name it.
+MOOD_SOURCE_ROW = "mood"
+MOOD_SOURCE_NONE = "no mood row"
+NEED_SOURCE_PRESENCE = "presence"
+NEED_SOURCE_EMPTY = "no presence samples"
+NEED_SOURCE_UNREAD = "unread"
+
+
+def need_source(sources: Mapping[str, Any] | None) -> str:
+    """BRIEF 698b: `presence` when 705's drives row walked any presence
+    sample, `no presence samples` on an empty read (the level is 0 by
+    absence), `unread` with no `social_sources` at all. Pure."""
+    if not isinstance(sources, Mapping) or "samples" not in sources:
+        return NEED_SOURCE_UNREAD
+    try:
+        return NEED_SOURCE_PRESENCE if int(sources.get("samples") or 0) > 0 \
+            else NEED_SOURCE_EMPTY
+    except (TypeError, ValueError):
+        return NEED_SOURCE_UNREAD
+
+
+#: **BRIEF 698b: HOW IT FEELS SCALES EVERY REMARK** (Ryan: "Mood should scale
+#: every remark."). `affect_terms`' product (mood, need and taste at
+#: `AFFECT_SHARE`, rule 140's night clamp inside it) MULTIPLIES THE VALUE of
+#: every want of its own while a known person is present, aimed or not. It
+#: replaces 698's aimed-only gain, which is the flat `GAIN_PRESENT` again, so
+#: the product is applied ONCE. A known person is a roster key the robot holds
+#: a face for, `id:` or `anon:` (696's population; a raw `tr:` track is not).
+#: Exempt: an obligation (what it owes him is not a matter of mood: its value
+#: and its cost of 8 stand) and a correction of its own reply
+#: (`corrects_its_own_reply`, it starts nothing). Absent and resting stay as
+#: they are (no known person; any rest depth: neither is scaled). It scales a
+#: want and never supplies one: a drive the dampers zero at the want's own
+#: value stays zero at every mood (`felt_drive`).
+KNOWN_PREFIXES = ("id:", "anon:")
+AFFECT_APPLIED = "known person present"
+AFFECT_NO_KNOWN = "no known person present"
+AFFECT_OBLIGATION = "obligation"
+AFFECT_CORRECTION = "correction of its own reply"
+AFFECT_RESTING = "resting"
+
+
+def known_present(present: Sequence[Any] | None) -> bool:
+    """BRIEF 698b: is a known person (`KNOWN_PREFIXES`) on the roster? Pure."""
+    return any(isinstance(k, str) and k.startswith(KNOWN_PREFIXES)
+               and len(k) > len(k.split(":", 1)[0]) + 1 for k in (present or ()))
+
+
+def affect_why(candidate: Any, present: Sequence[Any] | None, *, own: bool,
+               resting: bool = False) -> str:
+    """BRIEF 698b: why the product does or does not scale this want's value:
+    `AFFECT_APPLIED`, or the exemption (`AFFECT_OBLIGATION`,
+    `AFFECT_CORRECTION`, `AFFECT_RESTING`, `AFFECT_NO_KNOWN`), in that order.
+    `own` is `corrects_its_own_reply(candidate)`, read once by the caller;
+    `resting` is any rest depth. Pure."""
+    if getattr(candidate, "obligation", False):
+        return AFFECT_OBLIGATION
+    if own:
+        return AFFECT_CORRECTION
+    if resting:
+        return AFFECT_RESTING
+    return AFFECT_APPLIED if known_present(present) else AFFECT_NO_KNOWN
+
+
+def felt_drive(*, value: float, factor: float, pressure: float,
+               damper_total: float) -> float:
+    """BRIEF 698b: the drive with the want's value scaled by `factor`. A
+    drive that is zero at the want's own value is zero at every factor: the
+    damper invariant (`gate.drive_net`) holds at every mood. Pure."""
+    bare = gate_math.drive_net(bid_value=value, pressure=pressure,
+                               damper_total=damper_total)
+    if bare <= 0.0:
+        return 0.0
+    return gate_math.drive_net(bid_value=value * float(factor), pressure=pressure,
+                               damper_total=damper_total)
 
 #: **HIS TURN'S RECENCY, AS A FADING DAMPER** (task 202 step 2; RYAN-DECISIONS
 #: 85, "let's go with your recommendation for 85"). It replaces the inner
@@ -6706,12 +6798,21 @@ class Gate:
         from mind.candidates import pressure_key
         key = pressure_key(candidate)
         pressure = self._moment.pressure_of(key, now=now)
-        drive = gate_math.drive_net(bid_value=value, pressure=pressure,
-                                    damper_total=damper_total)
+        #: **BRIEF 698b: HOW IT FEELS SCALES EVERY REMARK.** The affect product
+        #: multiplies this want's VALUE while a known person is present, aimed
+        #: or not; an obligation and a correction of its own reply are exempt
+        #: (`affect_why`). A drive zero at the want's own value stays zero.
+        affect = dict(self._affect(candidate))
+        affect["why"] = affect_why(candidate, present, own=own, resting=depth > 0.0)
+        affect["applied"] = affect["why"] == AFFECT_APPLIED
+        affect["factor"] = float(affect["product"]) if affect["applied"] else 1.0
+        affect["value"] = round(value * affect["factor"], 4)
+        drive = felt_drive(value=value, factor=affect["factor"], pressure=pressure,
+                           damper_total=damper_total)
         #: THE CLAMP IS ON THE GAIN AND THE max IS ALREADY INSIDE `drive_net`, so
         #: a dominating damper zeroes the drive at every gain -- the invariant a
         #: gain-first mutant breaks.
-        gain = 0.0 if depth > 0.0 else self._gain(who, present, candidate)
+        gain = 0.0 if depth > 0.0 else self._gain(who, present)
         act_p = gate_math.act_probability(drive=drive, gains_total=gain,
                                           act_mult=1.0)
 
@@ -6862,9 +6963,13 @@ class Gate:
             "who": who, "rung": rung, "value": round(value, 4),
             "dampers": round(damper_total, 4), "damper_why": damper_why,
             "drive": round(drive, 4), "gain": round(gain, 4),
-            #: BRIEF 698: the gain's three terms and their product (`gain` is
-            #: `GAIN_PRESENT` x product at a present person, else 0).
-            "gain_terms": dict(self._affect(candidate)),
+            #: BRIEF 698b: the ONE affect term. Its mood, need and taste factors
+            #: and their `product` (`affect_terms`: readiness, share, night,
+            #: taste_source / taste_of), `why` it applied or not, `applied`,
+            #: the `factor` the value was multiplied by (the product, or 1.0)
+            #: and the `value` it made; `value` above is the want's own.
+            #: `gain` is the flat `GAIN_PRESENT` at an aimed present person.
+            "affect": affect,
             #: ON THE DECISION so a census can tell a want that cleared on its own
             #: value from one that cleared because it had been asking for ten minutes
             #: -- the two are the same `act` row otherwise.
@@ -7528,20 +7633,20 @@ class Gate:
                         exc_info=True)
             return PRIOR_ALPHA, PRIOR_BETA
 
-    def _gain(self, who: Any, present: list[str], candidate: Any = None) -> float:
+    def _gain(self, who: Any, present: list[str]) -> float:
         """The gain, which is applied AFTER the drive's own max.
 
         A stranger sits on the shared prior, so `who` being unknown changes
         nothing here; the only thing presence buys is the availability penalty's
         absence, and that penalty lives in the candidate's value rather than here.
 
-        BRIEF 698: at a present person, `GAIN_PRESENT` times the affect terms'
-        product (`affect_terms`, at `AFFECT_SHARE`); 0 otherwise, as before.
-        BRIEF 707: the taste term is this candidate's own.
+        BRIEF 698b: the flat `GAIN_PRESENT` at a present person, 0 otherwise.
+        698's affect product on this gain is REPLACED by the product on every
+        want's value (`price`, `affect_why`), so it is applied once.
         """
         if who is None or who not in present:
             return 0.0
-        return GAIN_PRESENT * float(self._affect(candidate)["product"])
+        return GAIN_PRESENT
 
     def _affect(self, candidate: Any = None) -> dict[str, Any]:
         """BRIEF 698: `affect_terms` over the mood and need rows, ONE READ PER
@@ -7558,7 +7663,7 @@ class Gate:
 
             rows_read: dict[str, Any] = {}
             for name in (mood_mod.STATE, NEED_STATE, agenda.STATE, spent.STATE,
-                         subject.GOALS_STATE):
+                         subject.GOALS_STATE, DRIVES_STATE):
                 try:
                     rows_read[name] = read_state(self._store, name)
                 except Exception:  # noqa: BLE001 - a reading never costs a decision
@@ -7575,8 +7680,11 @@ class Gate:
             ((getattr(candidate, "meta", None) or {}).get("agenda_id")) or "")
         if key not in tastes:
             tastes[key] = self._taste_of(candidate, rows_read)
+        drives = rows_read.get(DRIVES_STATE)
         return affect_terms(mood=rows_read[mood_mod.STATE], need=rows_read[NEED_STATE],
-                            taste=tastes[key], now=self._wall())
+                            taste=tastes[key], now=self._wall(),
+                            need_sources=(drives.get("social_sources")
+                                          if isinstance(drives, Mapping) else None))
 
     def _taste_of(self, candidate: Any, rows_read: Mapping[str, Any]) -> dict[str, Any]:
         """BRIEF 707: this want's taste (`mind.spent`). From its record by the

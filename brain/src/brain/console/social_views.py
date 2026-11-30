@@ -525,37 +525,53 @@ STANDINGS = ("acted", "held", "declined", "outcome", "idle")
 TASTE_OF_CHARS = 60
 
 
+def _whence(source: str, of: str) -> str:
+    """BRIEF 707: the taste says where it came from: its record (by key), the
+    opinion it was matched to, `none`, `unmeasured`, or the fault `no source`."""
+    source, of = source[:16], of[:TASTE_OF_CHARS]
+    if of and source == "opinion":
+        of = f"\u201c{of}\u201d"
+    return f" ({source} {of})" if source and of else f" ({source})" if source else ""
+
+
 def _arithmetic(choice: Any) -> str:
-    """BRIEF 698: one choice of an occasion row (`moment.choice_of`) as the
-    gate weighed it: value, want and floor, and the gain as `GAIN_PRESENT`
-    times the mood, need and taste terms and their product. "" for a choice
-    with no numbers; a row from before 698 has no terms and shows none."""
+    """BRIEF 698b: one choice of an occasion row (`moment.choice_of`) as the
+    gate weighed it: the value before and after the affect product, want and
+    floor, the product's mood, need and taste terms with the need's and the
+    taste's sources, and why it applied (or which exemption held). A row from
+    698 to 698b carries `gain_terms` and shows them as the gain they were; a
+    row from before 698 has no terms and shows none. "" with no numbers."""
     if not isinstance(choice, Mapping):
         return ""
     value, want, floor = (_num(choice.get(k)) for k in ("value", "want", "floor"))
     if value is None or floor is None:
         return ""
-    text = f"value {value:g}" + (f", want {want:g}" if want is not None else "") \
-        + f", floor {floor:g}"
-    terms = choice.get("gain_terms") if isinstance(choice.get("gain_terms"), Mapping) else {}
+    affect = choice.get("affect") if isinstance(choice.get("affect"), Mapping) else None
+    old = choice.get("gain_terms") if isinstance(choice.get("gain_terms"), Mapping) else {}
+    terms = affect if affect is not None else old
     nums = [_num(terms.get(k)) for k in ("mood", "need", "taste", "product")]
+    felt = _num(affect.get("value")) if affect is not None else None
+    text = f"value {value:g}" + (f" -> {felt:g}" if felt is not None else "") \
+        + (f", want {want:g}" if want is not None else "") + f", floor {floor:g}"
     gain = _num(choice.get("gain"))
-    if all(n is not None for n in nums):
+    if not all(n is not None for n in nums):
+        return text
+    mood, need, taste, product = nums
+    whence = _whence(str(terms.get("taste_source") or ""), str(terms.get("taste_of") or ""))
+    if affect is None:
         from brain.social import moment as moment_mod
 
-        mood, need, taste, product = nums
-        #: BRIEF 707: the taste says where it came from: its record (by key),
-        #: the opinion it was matched to, `none`, `unmeasured`, or the fault
-        #: `no source`. A row from before 707 shows its own source.
-        source = str(terms.get("taste_source") or "")[:16]
-        of = str(terms.get("taste_of") or "")[:TASTE_OF_CHARS]
-        if of and source == "opinion":
-            of = f"\u201c{of}\u201d"
-        whence = f" ({source} {of})" if source and of else f" ({source})" if source else ""
-        text += (f", gain {gain:.3g}" if gain is not None else "") + (
+        return text + (f", gain {gain:.3g}" if gain is not None else "") + (
             f" ({moment_mod.GAIN_PRESENT:g} x mood {mood:.2f} x need {need:.2f}"
             f" x taste {taste:.2f}{whence} = {product:.2f}, at a present person)")
-    return text
+    need_from = str(affect.get("need_source") or "")[:24]
+    why = str(affect.get("why") or "")[:32]
+    applied = bool(affect.get("applied"))
+    return text + (f", gain {gain:.3g}" if gain is not None else "") + (
+        f", felt x{product:.2f} (mood {mood:.2f} x need {need:.2f}"
+        + (f" ({need_from})" if need_from else "")
+        + f" x taste {taste:.2f}{whence}"
+        + (f"; {why}" if applied else f"; not applied: {why}") + ")")
 
 
 def decision_sentence(event: str, body: Mapping[str, Any]) -> tuple[str, str]:

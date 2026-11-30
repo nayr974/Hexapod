@@ -8,6 +8,11 @@ the share of each term's designed excursion from 1.0 is one number
 (`moment.AFFECT_SHARE`, 0.5). Absent and resting stay 0; a want with no
 drive is refused at every mood (a gain times zero drive is zero).
 
+BRIEF 698b moved the product from the aimed gain to every want's VALUE while
+a known person is present (`tests/rules/test_698b_...`): the gain is the flat
+0.25 again and the row's one affect term is `affect`. The terms, ranges and
+night clamp here stand; an aimed remark's want is value x product x 1.25.
+
 Every store here is a real `Store` under tmp_path; the rows are written by
 `mind.common.write_state`, the writer the mind uses.
 """
@@ -94,39 +99,42 @@ def test_each_terms_designed_and_halved_range():
 
 
 def test_at_the_top_of_readiness_a_want_that_just_fails_flat_is_afforded(store):
-    """3.95 x 1.25 = 4.94 fails a floor of 5; at readiness +1 the gain is
-    0.25 x 1.25 and 3.95 x 1.3125 = 5.18 clears it."""
+    """3.95 x 1.25 = 4.94 fails a floor of 5; at readiness +1 the value is
+    x1.25 (698b) and 3.95 x 1.25 x 1.25 = 6.17 clears it."""
     flat = _remark(store, 3.95)
     assert flat["gain"] == pytest.approx(0.25) and flat["act"] is False, flat
     _feel(store, readiness=1.0)
     keyed = _remark(store, 3.95)
-    assert keyed["gain"] == pytest.approx(0.25 * 1.25)
+    assert keyed["gain"] == pytest.approx(0.25)
+    assert keyed["affect"]["factor"] == pytest.approx(1.25)
     assert keyed["act"] is True, keyed
 
 
 def test_it_is_at_half_strength_and_not_full(store):
-    """3.75 would clear the floor at the design's full mood term (x 1.5:
-    3.75 x 1.375 = 5.16) and is refused at half (3.75 x 1.3125 = 4.92)."""
+    """3.0 would clear the floor at the design's full mood term (x 1.5:
+    3.0 x 1.5 x 1.25 = 5.63) and is refused at half (3.0 x 1.25 x 1.25 =
+    4.69). BRIEF 698b: on the value, the gain flat."""
     _feel(store, readiness=1.0)
-    d = _remark(store, 3.75)
-    assert 3.75 * (1.0 + 0.25 * (1.0 + gate_math.mood_gain(1.0))) > FLOOR
+    d = _remark(store, 3.0)
+    assert 3.0 * (1.0 + gate_math.mood_gain(1.0)) * 1.25 > FLOOR
     assert d["act"] is False and d["why"] == "cost", d
 
 
 def test_at_the_bottom_of_readiness_a_want_that_just_passes_flat_is_refused(store):
-    """4.05 x 1.25 = 5.06 clears 5; at readiness -1, 4.05 x 1.1875 = 4.81."""
+    """4.05 x 1.25 = 5.06 clears 5; at readiness -1 (698b, on the value),
+    4.05 x 0.75 x 1.25 = 3.80."""
     assert _remark(store, 4.05)["act"] is True
     _feel(store, readiness=-1.0)
     flat_mood = _remark(store, 4.05)
-    assert flat_mood["gain"] == pytest.approx(0.25 * 0.75)
+    assert flat_mood["affect"]["factor"] == pytest.approx(0.75)
     assert flat_mood["act"] is False and flat_mood["why"] == "cost", flat_mood
 
 
 def test_its_wish_for_company_makes_it_readier(store):
-    """The connection need at 1.0: 3.95 x (1 + 0.25 x 1.1575) = 5.09."""
+    """The connection need at 1.0: 3.95 x 1.1575 x 1.25 = 5.72 (698b)."""
     _feel(store, connection=1.0)
     d = _remark(store, 3.95)
-    assert d["gain_terms"]["need"] == pytest.approx(1.1575)
+    assert d["affect"]["need"] == pytest.approx(1.1575)
     assert d["act"] is True, d
 
 
@@ -159,18 +167,18 @@ def test_the_taste_term_is_rule_139s_at_half():
 def test_the_row_carries_the_three_terms_and_the_console_shows_them(store):
     _feel(store, readiness=0.4, connection=0.8)
     d = _remark(store, 9.0)
-    terms = d["gain_terms"]
+    terms = d["affect"]
     assert set(terms) >= {"mood", "need", "taste", "product", "readiness"}
     assert terms["product"] == pytest.approx(terms["mood"] * terms["need"] * terms["taste"],
                                              abs=1e-3)
     choice = moment_mod.choice_of(candidate(value=9.0, rung=rows.RUNG_WORDS), d)
-    assert choice["gain_terms"] == terms and choice["gain"] == d["gain"]
+    assert choice["affect"] == terms and choice["gain"] == d["gain"]
     _standing, sentence = social_views.decision_sentence(
         "social.initiate", {"event": "social.initiate", "opening": "social.opening",
                             "decided": 1, "chosen": choice})
     for word in ("value 9", "floor 5", f"mood {terms['mood']:.2f}",
                  f"need {terms['need']:.2f}", f"taste {terms['taste']:.2f}",
-                 f"= {terms['product']:.2f}"):
+                 f"x{terms['product']:.2f}"):
         assert word in sentence, sentence
 
 
@@ -218,8 +226,8 @@ def test_a_want_with_no_source_of_taste_is_one_and_says_none(store):
     """BRIEF 707: the appraiser stays retired and is no longer read; a want
     with neither a record nor an opinion reading is 1.0 and says `none`."""
     d = _remark(store, 3.95)
-    assert d["gain_terms"]["taste"] == pytest.approx(1.0)
-    assert d["gain_terms"]["taste_source"] == "none"
+    assert d["affect"]["taste"] == pytest.approx(1.0)
+    assert d["affect"]["taste_source"] == "none"
 
 
 def test_speaking_up_says_where_the_taste_came_from(store):
