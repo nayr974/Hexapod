@@ -356,6 +356,22 @@ def _worth(row: Mapping[str, Any], worth_state: Mapping[str, Any] | None,
             "half_life_s": worth.PASSING_HALF_LIFE_S if got["kind"] == worth.PASSING else None}
 
 
+#: BRIEF 711: how many brush-offs the page's damping line is stated for.
+DAMPING_BRUSH_OFFS = 2
+
+
+def _damping() -> dict[str, Any]:
+    """BRIEF 711: the standing a kind reaches after `DAMPING_BRUSH_OFFS`
+    brush-offs and nothing else, computed by `worth.standing` over the
+    welcome prior (`receptivity.PRIOR_ALPHA`/`PRIOR_BETA`), never typed."""
+    from mind import receptivity, worth
+
+    kind = worth.KINDS[0]
+    got = worth.standing({worth.KINDS_KEY: {kind: {"losses": float(DAMPING_BRUSH_OFFS)}}}, kind)
+    return {"brush_offs": DAMPING_BRUSH_OFFS, "factor": got["factor"], "mean": got["mean"],
+            "prior_alpha": receptivity.PRIOR_ALPHA, "prior_beta": receptivity.PRIOR_BETA}
+
+
 def _kinds(worth_state: Mapping[str, Any] | None) -> list[dict[str, Any]]:
     """BRIEF 711 (c): each kind's learned standing for him, with its evidence."""
     from mind import worth
@@ -514,6 +530,8 @@ def agenda(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAULT,
         "looks": _looks(state, now, limit) if isinstance(state, Mapping) else [],
         #: BRIEF 711 (c): each kind's standing for him.
         "kinds": _kinds(worth_state),
+        #: BRIEF 711: what two brush-offs do to a kind, from the code's own prior.
+        "kinds_damping": _damping(),
         "raised": _events(store, AGENDA_RAISE_EVENTS, limit, absent, "raised"),
         "lifecycle": _events(store, AGENDA_LIFE_EVENTS, limit, absent, "lifecycle"),
         "say": _events(store, (SAY_EVENT,), limit, absent, "say"),

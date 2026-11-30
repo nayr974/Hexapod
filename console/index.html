@@ -5407,6 +5407,10 @@ function agendaBody(d) {
         : c === "brushed off" ? el("td", { class: "mono" }, num(k.losses))
         : el("td", { class: "dim2" }, "welcome prior 4/4; mean " + num(k.mean)))
       : el("p", { class: "note dim2" }, "No kind read."),
+    v.kinds_damping ? el("p", { class: "note dim2" }, (d => d.brush_offs + " brush-offs and nothing else move a "
+      + "kind to ×" + num(d.factor) + ": the welcome prior Beta(" + num(d.prior_alpha) + ", " + num(d.prior_beta)
+      + ") counts as " + num(d.prior_alpha + d.prior_beta) + " responses already heard, so the mean falls only to "
+      + num(d.mean) + " and the standing (0.5 + mean) moves slowly.")(v.kinds_damping)) : null,
     el("p", { class: "note dim2" }, "A question's value is scaled before the affect does: by its kind's "
       + "standing (0.5 + the welcome mean: his answers raise it, a brush-off lowers it, silence moves "
       + "nothing), by whether it joins something it already holds (one Tier B question, ×0.8 to ×1.2, "

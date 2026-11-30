@@ -335,3 +335,21 @@ def test_the_wanting_page_shows_kind_shelf_joins_and_the_kinds_standing(store):
     assert {k["kind"] for k in got["kinds"]} == set(worth.KINDS)
     #: no four-question scale anywhere on the row
     assert not {"answer_now", "worth_keeping", "only_he_knows"} & set(w)
+
+
+def test_the_wanting_page_states_what_two_brush_offs_do_from_the_prior(store, monkeypatch):
+    """The damping line is computed from the welcome prior, never typed: two
+    brush-offs on Beta(4, 4) give a mean of 4/10, a standing of x0.9; and a
+    different prior gives a different figure."""
+    from brain.console import social_views
+
+    now = time.time()
+    got = social_views.agenda(store, now=now)["kinds_damping"]
+    a, b = receptivity.PRIOR_ALPHA, receptivity.PRIOR_BETA
+    assert got["brush_offs"] == 2
+    assert got["factor"] == pytest.approx(0.5 + a / (a + b + 2))
+    assert got["factor"] == pytest.approx(0.9)
+    monkeypatch.setattr(receptivity, "PRIOR_ALPHA", 2.0)
+    monkeypatch.setattr(receptivity, "PRIOR_BETA", 2.0)
+    moved = social_views.agenda(store, now=now)["kinds_damping"]
+    assert moved["factor"] == pytest.approx(0.5 + 2.0 / 6.0, abs=1e-4)
