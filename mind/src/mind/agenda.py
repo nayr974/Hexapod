@@ -262,8 +262,13 @@ SHELF_LIFE_S: dict[str, float] = {
     #: it is about nothing, is dropped, and its result stays kept for his next
     #: turn (`brain.turn.afterthought`, its one writer).
     "afterthought": 60.0,
+    #: BRIEF 686 (7): A DAY. A sentence that entered or left its soul is
+    #: something it may say once that day or not at all (`selfhood._mint`).
+    "self": DAY_S,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
+#: BRIEF 686 (7): the origin of what it may say of its own soul changing.
+SELF_ORIGIN = "self"
 #: BRIEF 646: the cooling key every afterthought carries (`Item.topic_key`):
 #: ONE topic, so a follow-up he leaves unanswered cools the next follow-up
 #: whatever it is about. Spelled here, its one speller; the writer
@@ -306,6 +311,9 @@ ORIGINS: tuple[str, ...] = (*SHELF_LIFE_S,)
 #: to drop (6, 5, 4). Nothing is below 4 or above 12, so no origin can quietly
 #: outrank an obligation.
 VALUE_BY_ORIGIN: dict[str, float] = {
+    #: BRIEF 686 (7): LOW, reverie's 4: the robot's own reflection about
+    #: itself, the kind it can most afford to drop.
+    "self": 4.0,
     "intention": 12.0,
     "ritual": 9.0,
     "spool": 7.0,

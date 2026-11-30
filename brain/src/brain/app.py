@@ -2762,6 +2762,10 @@ class Brain:
             history_fold_backstop_blocks=cfg.history_fold_backstop_blocks,
             on_history_reseed=self._on_history_reseed,
         )
+        # BRIEF 686 (5): THE SOUL AS LOADED IS SEEDED ONCE into the robot's
+        # self-ledger, every sentence an observation of origin `seed`; a text
+        # that moved on disk since is noted as his hand. Never fatal.
+        self._seed_soul()
         # Task 14 Part E.2: `per_turn` needs one event the process did not have
         # -- "a turn became terminal" -- and the store already fires one.
         # `spend_down` registers nothing and is byte for byte what it was.
@@ -5699,6 +5703,13 @@ class Brain:
         """
         aligned = self.assembler.align(self.prefix_token_counter(specs))
         self.aligned = aligned
+        #: BRIEF 686 (4): the room the seal gives the soul, as measured.
+        head = getattr(self.assembler, "bootstrap_aligned", None)
+        if head is not None and getattr(self, "store", None) is not None:
+            with contextlib.suppress(Exception):
+                from mind import selfhood
+
+                selfhood.set_room(self.store, int(head.padding_tokens))
         # What the seal was computed with. `_on_tools_changed` compares
         # against it, so a family that re-registers the same tools -- which is
         # what a healthy integration probe does every ten seconds -- moves
@@ -8037,6 +8048,21 @@ class Brain:
 
     async def warm_resealed_prefix(self) -> dict[str, Any]:
         return await self.warm_prefix(repeat=True)
+
+    def _seed_soul(self) -> None:
+        """BRIEF 686 (5): `mind.selfhood.seed` on the SOUL the assembler loaded."""
+        store = getattr(self, "store", None)
+        assembler = getattr(self, "assembler", None)
+        soul = next((f for f in getattr(assembler, "files", ()) or () if f.name == "SOUL"), None)
+        if store is None or soul is None:
+            return
+        try:
+            from mind import selfhood
+
+            out = selfhood.seed(store, soul.text, now=time.time())
+            log.info("soul: %s", out)
+        except Exception:  # noqa: BLE001 - the soul stands as loaded either way
+            log.warning("soul: the self-ledger could not be seeded", exc_info=True)
 
     async def rewarm_prefix(self) -> Any:
         """The 04:00 job's callable: rebuild the prelude, re-pad, re-warm.

@@ -196,3 +196,45 @@ def write_override(text: str, state_dir: str | pathlib.Path | None = None,
     return {"written": True, "sha256": sha, "bytes": len(raw), "kept": kept,
             "note": "stored; the bootstrap is read once at boot, so this "
                     "takes effect on the next brain restart"}
+
+
+# ================================================== BRIEF 686: a living soul
+
+def reseal(store: Any, state_dir: str | pathlib.Path | None = None,
+           *, now: float | None = None) -> dict[str, Any]:
+    """The 04:00 rebuild's soul step: every APPROVED change the robot's soul
+    faculty proposed (`mind.selfhood.apply_approved`), written by THIS
+    module's one writer, so the copy before is kept beside it exactly as his
+    own edits are. A write refused for its size leaves the old soul standing.
+    """
+    import time
+
+    from mind import selfhood
+
+    try:
+        return selfhood.apply_approved(
+            store, lambda text: write_override(text, state_dir),
+            now=time.time() if now is None else now)
+    except SoulWriteError as exc:
+        return {"applied": 0, "why": exc.message}
+
+
+def note_put(store: Any, text: str, *, now: float | None = None) -> dict[str, Any]:
+    """His PUT, told to the self-ledger: the sentences he wrote are HIS and
+    the robot never changes or drops them (brief 686 (6))."""
+    import time
+
+    from mind import selfhood
+
+    return selfhood.note_hand_edit(store, text, now=time.time() if now is None else now)
+
+
+def restore(store: Any, n: int, state_dir: str | pathlib.Path | None = None,
+            *, now: float | None = None) -> dict[str, Any]:
+    """Any kept version back, by his hand (brief 686 (6))."""
+    import time
+
+    from mind import selfhood
+
+    return selfhood.restore(store, n, lambda text: write_override(text, state_dir),
+                            now=time.time() if now is None else now)

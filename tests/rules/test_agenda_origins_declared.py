@@ -278,6 +278,9 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
         #: BRIEF 646: the fifteenth writer, ONE site -- `Afterthought._offer`,
         #: the one thing a reply's afterthought check adds.
         "afterthought": ["brain/turn/afterthought.py"],
+        #: BRIEF 686 (7): the sixteenth writer, ONE site -- `selfhood._mint`,
+        #: a sentence that entered or left its soul.
+        "self": ["mind/selfhood.py"],
     }, found
 
     #: ONE SITE PER ORIGIN, asserted separately, because the file-level
@@ -295,7 +298,7 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
         #: BRIEF 492: the third is a goal's finding (`goals._offer_finding`).
         "goal": 3,
         "relief": 1, "deliberation": 1, "reaction": 1, "curiosity": 1,
-        "connect": 1, "night": 1, "notice": 1, "afterthought": 1}, found
+        "connect": 1, "night": 1, "notice": 1, "afterthought": 1, "self": 1}, found
 
     #: THE PLANTED WRITER, so a walk that matched nothing cannot read as a clean
     #: tree. Five instruments on these boxes in one night reported "no output".

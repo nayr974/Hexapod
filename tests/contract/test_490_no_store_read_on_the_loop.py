@@ -170,6 +170,12 @@ ARMS: tuple[tuple[str, str, str, Any], ...] = (
     ("GET", "/api/perception/person", "/api/perception/person", None),
     ("GET", "/api/perception/person", "/api/perception/person?key=id:ryan", None),
     ("GET", "/api/perception/faults", "/api/perception/faults", None),
+    #: BRIEF 686: the soul's three depths, his reading, the freeze, a restore.
+    ("GET", "/api/soul/self", "/api/soul/self", None),
+    ("POST", "/api/soul/proposals/{n}/approve", "/api/soul/proposals/1/approve", {}),
+    ("POST", "/api/soul/proposals/{n}/decline", "/api/soul/proposals/1/decline", {}),
+    ("POST", "/api/soul/freeze", "/api/soul/freeze", {"frozen": False}),
+    ("POST", "/api/soul/restore", "/api/soul/restore", {"version": 1}),
 )
 
 #: CONTRACT ROUTES WITH NO ARM, each with why. Not "it was fast": a route

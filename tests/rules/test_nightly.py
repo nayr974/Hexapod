@@ -633,6 +633,10 @@ RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
     # (music-scrobble.py:23-45) is a `roon.sh` subprocess deadline.
     "briefing": (120.0, "no rule (s21's 60 s is the digest call)"),
     "music": (60.0, "no rule (s22's 30 s is the roon subprocess)"),
+    # BRIEF 686. No rule: the soul's nightly edit is up to two 120 s calls per
+    # change and saves each proposal as it is made, so it takes s1's window
+    # ceiling.
+    "soul": (1800.0, "no rule (brief 686: s1's 1800 s window ceiling)"),
 }
 
 

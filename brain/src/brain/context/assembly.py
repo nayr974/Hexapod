@@ -1118,6 +1118,10 @@ class ContextAssembler:
         self.prompts = prompts if prompts is not None else PromptRing()
         self.reseeds: list[HistoryReseed] = []
         self.log = logger or _LOG
+        #: BRIEF 686: the state dir the identity files are re-read from at
+        #: night (`reload_bootstrap`); None is the default one. A test names
+        #: its own.
+        self.state_dir: str | pathlib.Path | None = None
         self.files = _bootstrap.load_bootstrap(self.prompts_root, session_type)
         #: BRIEF 430: the bootstrap's `{{name}}` values, read ONCE by the caller
         #: at boot (`Brain.start`) and rendered here, so they are fixed for the
@@ -1182,6 +1186,27 @@ class ContextAssembler:
     def _set_elastic(self, drop: int) -> None:
         self.elastic_drop = drop
         self.bootstrap_prefix = _bootstrap.render_bootstrap(self.files, self.prompt_vars, drop)
+
+    def reload_bootstrap(self) -> bool:
+        """BRIEF 686: THE IDENTITY FILES READ AGAIN, AT NIGHT. Called by the
+        04:00 rebuild before it re-seals (`prelude.rebuild_prelude_and_rewarm`),
+        so a soul the robot changed at night (or one he saved that day) is
+        sealed then and never in his day. True when a file's bytes moved.
+
+        THE SEALED TEXT DOES NOT MOVE HERE: `prefix` is the installed
+        alignment's text until the rebuild installs the new seals in one step,
+        so a turn between the two is served the old soul whole.
+        """
+        files = _bootstrap.load_bootstrap(self.prompts_root, self.session_type,
+                                          state_dir=self.state_dir)
+        if [(f.name, f.sha256) for f in files] == [(f.name, f.sha256) for f in self.files]:
+            return False
+        self.files = files
+        self.elastic = self._elastic_span()
+        self.bootstrap_prefix = _bootstrap.render_bootstrap(self.files, self.prompt_vars,
+                                                            self.elastic_drop)
+        self._static_piece_cache = None
+        return True
 
     def seal_health(self) -> dict[str, object]:
         """`/health.context.seal` (BRIEF 436; keys `HEALTH_CONTEXT_SEAL_KEYS`)."""
