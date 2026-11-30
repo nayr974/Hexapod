@@ -1,0 +1,15 @@
+#!/bin/bash
+# Brief 709's bench: sixty of his voice turns (tests/bench709/dump.py, read_at in the dump),
+# arms old,A,B,C interleaved per turn, three samples each, one process, Tier A priority 2.
+set -u
+S=/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/709
+W=/home/ryan/build/wt-709
+export UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1
+export PYTHONPATH=brain/src:mind/src:body/src:perception/src:.
+cd $W
+date -u +%FT%T.%3NZ > $S/run/t-start.txt
+uv run python tests/bench709/replay.py $S/dump.json $S/run/replies.jsonl \
+  --arms old,A,B,C --samples 3 --populations lively,ordinary,tool \
+  --tier-b-key-env VLLM_API_KEY > $S/run/journal.txt 2>&1
+echo "exit $?" >> $S/run/journal.txt
+date -u +%FT%T.%3NZ > $S/run/t-end.txt

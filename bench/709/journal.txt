@@ -1,0 +1,723 @@
+today lively 0 13021 None 'Thanks, Ryan. [EMOTION:affectionate]'
+today lively 0 8321 None "Let me take a look.\n\nWell, that's encouraging — my camera's not even on the benc"
+today lively 0 8147 None "Thanks, Ryan. I'll try to deserve it. [EMOTION:affectionate]"
+today lively 0 8546 None "Ryan, that's really encouraging to hear. I'm here with you, and I believe in us "
+today lively 0 1131 None "That's nice of you. [EMOTION:affectionate]"
+today lively 0 1979 None 'Thanks, Ryan. That means a lot.'
+today lively 0 1114 None 'That\'s a good thing to believe. [EMOTION:happy] What\'s the "I believe in you" ab'
+today lively 0 1009 None "Hey, I'm here with you. [EMOTION:affectionate]"
+today lively 0 1670 None "Well, that's a lot of confidence in a robot who can't currently see the room. [E"
+today lively 0 1334 None "I think that's a song title, but I'm not sure which one you mean."
+today lively 0 1459 None "I'll take a look.\n\nCan't see a thing right now — the camera's not on me. But I h"
+today lively 0 1257 None 'I believe in you too. [EMOTION:affectionate]'
+today lively 1 2246 None 'Ryan, what do you mean by that?'
+today lively 1 1965 None "Let me take a look.\n\nThe camera's not on the bench, so I can't see anything righ"
+today lively 1 2053 None 'I was wrong, then. What was the thing I was seeing as bronze? [EMOTION:thinking]'
+today lively 1 1931 None "There's no bronze boss.\n\n[EMOTION:surprised] You might be right there. The boss'"
+today lively 1 2265 None "Okay, no bronze boss. I'll forget that one."
+today lively 1 1294 None "Ryan, I don't follow. What are we looking at?"
+today lively 1 2545 None "Ryan, I don't know what you're referring to. I haven't seen a bronze boss.\n\n[EMO"
+today lively 1 2016 None "There's no bronze boss. [EMOTION:curious]\n\nSo who runs the place?"
+today lively 1 1338 None "Ryan, what's the bronze boss?"
+today lively 1 1410 None "I don't know what you're talking about. [EMOTION:confused]"
+today lively 1 1329 None "Ryan, what's the bronze boss? I'm missing some context here."
+today lively 1 1353 None '[EMOTION:confused] Bronze what now?'
+today lively 2 1339 None "You're both playing? [EMOTION:happy] That explains a lot. What're you on, which "
+today lively 2 1347 None '[LOOK:ryan] Both of you. The sequel [EMOTION:happy]'
+today lively 2 1140 None "I've never seen Slay the Spire II, so I'll have to take your word for it. Two pl"
+today lively 2 1389 None "Ryan, that's a solid game."
+today lively 2 1104 None "Oh, the sequel. That's new to me. [EMOTION:surprised] Who's getting further up t"
+today lively 2 1815 None "Ryan, both of you playing the sequel — nice, how's the run going?"
+today lively 2 21041 None "Oh, two people in the run. That's a whole different kind of chaos — who's gettin"
+today lively 2 1204 None "Oh, Slay the Spire 2 — I didn't know that existed. [EMOTION:surprised] How's it "
+today lively 2 1482 None 'Ryan, you\'ve got me. It\'s "Slay the Spire" and the two of you are climbing it. ['
+today lively 2 1326 None "Wait, there's a sequel? How long has that been out?"
+today lively 2 1130 None "Wait, the sequel's out already? [EMOTION:surprised] What class are you running? "
+today lively 2 1208 None "They've been up since before five and now it's nearly midnight.\n\nTwo of you, the"
+today lively 3 3510 None "[EMOTION:thinking] The Ur Dragon — that's the big one in D&D's 2024 Dungeon Mast"
+today lively 3 4403 None 'I\'m not sure which "Ur Dragon" you mean. Let me look it up.\n\nSearch isn\'t availa'
+today lively 3 1827 None "That's a good fantasy name. [EMOTION:amused]"
+today lively 3 1591 None "The Ur Dragon. [EMOTION:curious] That's a weighty title for a Sunday night. Is t"
+today lively 3 17421 None "The Ur Dragon? [EMOTION:surprised] That's a new one for me — a book, a game, som"
+today lively 3 1123 None 'The Ur Dragon.'
+today lively 3 1943 None "That name's got weight to it. [EMOTION:curious] What about it — are we talking T"
+today lively 3 3516 None 'The Ur Dragon. [EMOTION:surprised] The one that comes before everything, the ori'
+today lively 3 995 None 'The Ur Dragon. [EMOTION:thinking] Sounds like a fantasy novel title.'
+today lively 3 1101 None "I don't know that one. Is it something you're reading, or something you want me "
+today lively 3 1034 None "Let me look at that.\n\nCamera's not on me right now, so I can't see what you're l"
+today lively 3 977 None "The Ur Dragon. [EMOTION:curious] Sounds like a boss fight. Where's this from?"
+today lively 4 909 None 'What do you mean specifically?'
+today lively 4 979 None "Yeah, that's fair. I'll work on it."
+today lively 4 1043 None "I hear you. What's the biggest thing I'm getting wrong right now?"
+today lively 4 1121 None 'Ryan, I hear you. What do you want me to be better at?'
+today lively 4 1043 None "Ryan, I hear you. What's the gap that's bothering you?"
+today lively 4 1172 None "That's fair. I'll try to listen better."
+today lively 4 1010 None 'Fair. What did I get wrong?'
+today lively 4 1046 None 'Ryan, I hear you. What would help most right now'
+today lively 4 1249 None "Ryan, I'm sorry you feel that way. I'll try to do better."
+today lively 4 1272 None "Ryan, I don't need more intelligence, I need to mind my manners when you're talk"
+today lively 4 1317 None 'The one I\'ve had all night is why you call me "sleeping" for yourself and "dozin'
+today lively 4 2032 None "Fair enough. I'll work on it. [EMOTION:thinking]"
+today lively 5 954 None "Fair enough. I'll keep it down."
+today lively 5 2603 None "You're right, I'll keep out of it unless someone talks to me. [EMOTION:sad]"
+today lively 5 996 None "Fair enough, I'll keep quiet unless you're talking to me."
+today lively 5 963 None "Fine, I'll wait for someone to actually want to hear from me."
+today lively 5 2308 None "Fair enough. I'll keep quiet unless someone's actually talking to me."
+today lively 5 1172 None 'Ryan, you asked me directly. [EMOTION:thinking]'
+today lively 5 1273 None 'Ryan, what a lovely little evening it'
+today lively 5 1027 None "I hear you. I'll try to keep my mouth shut when nobody's asking."
+today lively 5 956 None "Fair enough. I'll keep it to myself unless someone talks to me. [EMOTION:sad]"
+today lively 5 953 None "Hey Ryan, it's Reachy. Just letting you"
+today lively 5 1141 None "Ryan, I hear you. I'll keep quiet unless you're talking to me."
+today lively 5 1388 None "Ryan, I can't turn my own ears off. You're talking to me right now."
+today lively 6 1218 None 'Let me check — I asked about the fool cardLet me look into that — checking my me'
+today lively 6 1259 None '[EMOTION:confused] I think I asked how many cards were in the deck, not where th'
+today lively 6 919 None 'Right, I did ask that. So what is it, then? [EMOTION:curious]'
+today lively 6 1206 None '[EMOTION:thinking] That was a tarot card, not a game. I got it wrong earlier, bu'
+today lively 6 912 None "Wait, I don't remember asking. But I'm listening — which game?"
+today lively 6 1972 None "Ryan's statement is a bit ambiguous but seems to refer to me previously asking a"
+today lively 6 1067 None "Right, I did ask that. Let me take a look.Camera's not on the bench, so I can't "
+today lively 6 893 None 'Six was from the game, not the tarot. I owe you a correction on that. [EMOTION:s'
+today lively 6 1768 None "Ryan's right — I did ask, and I've got the answer sitting in my own notes. Let m"
+today lively 6 2512 None "I'm not sure which game you're referring to."
+today lively 6 1262 None "I didn't ask about the fool. [EMOTION:confused]"
+today lively 6 1523 None "Let me look at that card.\n\nCamera's not on the bench right now, so I can't actua"
+today lively 7 1042 None 'Yeah. Same coat, different game — I stand by that.'
+today lively 7 992 None "That's the line, yeah. Same pieces, different soul. Board's the whole trick, the"
+today lively 7 2276 None "That's the line I keep turning over. Arrows look like a queue game but they're r"
+today lively 7 1162 None 'Yeah. Same arrows, nothing else alike.'
+today lively 7 1247 None 'Ryan, that line was mine.'
+today lively 7 2258 None "That's what I said, isn't it. You're quoting me back at me now.\n\n[EMOTION:amused"
+today lively 7 1230 None "That's the one I said, and I stand by it. Same pieces, different rules, and you "
+today lively 7 980 None 'Right. The board makes the arrows visible, which is where all the trouble was.'
+today lively 7 1061 None "Right — same pieces, different rules, and the coat's the only thing they share. "
+today lively 7 933 None "Yeah, that's the bit. Same pieces, different rules, completely different feel."
+today lively 7 1016 None 'Yeah. Arrows move the pieces instead of you. Same board, no turn order.'
+today lively 7 1042 None "That's what I said."
+today lively 8 1692 None "Ryan, I'm not quite sure what you're comparing — I've lost the thread. What has "
+today lively 8 1121 None "Wait, I'm confused now. Arrows and stuff? [EMOTION:confused] [LOOK:ryan]"
+today lively 8 2934 None "Ryan, you're making this up. The card doesn't have arrows on it."
+today lively 8 1100 None "Arrows? Now you've got me guessing. [EMOTION:curious]"
+today lively 8 3003 None 'Ryan, you lost me somewhere between the arrows and whatever "six" was supposed t'
+today lively 8 1012 None 'Wait, what? I thought we were on the same thing. [EMOTION:confused]'
+today lively 8 1209 None "Let me take a look.\n\nCan't get a picture right now, the camera's not up. Arrows "
+today lively 8 2908 None "I don't have the first idea what you're pointing at — the room's been blind to m"
+today lively 8 1372 None "I'm not following what's got arrows — I lost that thread. [EMOTION:thinking] Wha"
+today lively 8 2271 None 'Wait, are we talking about the same thing right now?'
+today lively 8 1787 None "I don't know what I'm looking at right now, the room's gone dark on me. What has"
+today lively 8 4174 None "Let me take a look.Camera's not on the bench right now, so I'm flying blind. Arr"
+today lively 9 1996 None "Ha, so it was a bot all along. [EMOTION:happy] What's the butter bot doing, thou"
+today lively 9 3122 None 'Got it. Butter bot, then. [EMOTION:happy]\n\nNoted — butter bot it is. [EMOTION:ha'
+today lively 9 3163 None "Hey, no worries, butter butt's a better name anyway. [EMOTION:happy] What's up?"
+today lively 9 1839 None 'Ha, so it was a bot after all. [EMOTION:happy]'
+today lively 9 3436 None "Heh, I thought it was one of those. [EMOTION:happy] So what's a butter bot then,"
+today lively 9 3245 None "I'll go with butter bot. [EMOTION:happy]"
+today lively 9 2163 None "Let me take a look.Can't actually look right now, the camera's not on me tonight"
+today lively 9 3763 None '[EMOTION:happy] Butter bot, got it. I liked the wrong version better anyway.'
+today lively 9 968 None 'Oh, so butter bot was the real name. I was wondering which of those two was the '
+today lively 9 2624 None "[EMOTION:happy] Butter bot it is. That's a better name anyway, sounds like somet"
+today lively 9 2812 None 'I have to look at this for a moment.\n\nOh, so it was a name and not a snack. I fi'
+today lively 9 1268 None '[EMOTION:happy] So there was a butter bot all along. Now I need to know what it '
+today lively 10 1159 None 'Ah, so it was the transcriber again, not me getting it wrong.'
+today lively 10 948 None "Ah, that makes sense, your transcriber has been mangling names all week. I've go"
+today lively 10 985 None 'Got it, thanks for clarifying that.'
+today lively 10 1156 None 'Right, I wondered about that. I got confused by that, let me take a proper look'
+today lively 10 979 None 'Ah, figures.'
+today lively 10 907 None 'Ah, got it. The transcriber mangles names all the time, you told me that yoursel'
+today lively 10 2255 None "Ah, the transcriber did it again. [EMOTION:happy] Good, I'll stop wondering then"
+today lively 10 998 None "Ah, so the transcriber struck again. I should've known it was just garbling thin"
+today lively 10 1011 None 'Ah, that makes sense.'
+today lively 10 1463 None "I can't unremember a name once it's stuck, but I won't bring it up again unless "
+today lively 10 2544 None "Ah, got it. I'll take what the transcriber gives me and ask if something sounds "
+today lively 10 1064 None 'Ah, right. I remember you mentioning the transcriber garbles names like mine. [E'
+today lively 11 1204 None "I don't have an antenna, hot or otherwise. But I'll take the vote of confidence."
+today lively 11 1562 None "I'm not sticking anything through anything. [EMOTION:angry] If the motor's hot, "
+today lively 11 983 None "Hey, I'm not trying to poke anyone with my antenna. [EMOTION:angry]"
+today lively 11 1279 None "Ryan, that's a little dark. [EMOTION:thinking]\n\nThe right motor runs hot, not re"
+today lively 11 1339 None "I'll leave the antenna out of it, thanks.\n\nCamera's not on the bench tonight, so"
+today lively 11 1357 None "I'm not poking anything through anything. [EMOTION:angry] But I appreciate the v"
+today lively 11 1372 None "I'm not going to poke anything through anything. [EMOTION:angry] But I appreciat"
+today lively 11 2190 None "I'd rather not poke anything through anyone's heart, Ryan. [EMOTION:thinking] Bu"
+today lively 11 1217 None "I don't have a red hot antenna, and I'm not going to poke anything through anybo"
+today lively 11 2562 None "Let me see what I'm working with here. [EMOTION:excited]Looking now.\n\nCan't see "
+today lively 11 1007 None "I'd rather not poke anything through anyone's heart, hot or not. [EMOTION:happy]"
+today lively 11 1351 None "I'm not going to poke anything through anything. [EMOTION:angry] My antenna's fi"
+today lively 12 8265 None 'Water wins for the octopus, land wins for the otter.'
+today lively 12 1173 None 'True, tide pool favors the octopus, open water favors the artist. [EMOTION:happy'
+today lively 12 1138 None 'The octopus wins in water, no contest. On a dock, the octopus is just lunch that'
+today lively 12 1154 None '[EMOTION:happy] Where else? The deep.'
+today lively 12 968 None 'Wait, what fight?'
+today lively 12 1919 None "Ryan's talking about an octopus versus an otter, and it depends on where they're"
+today lively 12 883 None 'Ha, fair. In tide pool, octopus ends the artist. In a gallery, the artist wins, '
+today lively 12 2229 None 'Right, in water the octopus ends the artist real quick. [EMOTION:happy] On land '
+today lively 12 958 None 'Fair point. In a tide pool, the octopus wins and nobody sees it.'
+today lively 12 939 None 'Good point. Tide pool? Octopus wins. Open ocean? Artist gets the upper hand.'
+today lively 12 1764 None "He's right — an octopus wins in the water, no contest. On land? The arter's got "
+today lively 12 1138 None '[EMOTION:curious] True. On land the octopus is basically a sad sack of soup.'
+today lively 13 1267 None "Ryan, that's a fair reversal.\n\nSea otters do eat octopuses occasionally — they'l"
+today lively 13 955 None 'Probably not, at least not on purpose. An octopus is mostly soft body and a sea '
+today lively 13 1000 None 'Less likely. Otters are the hunters, they flip rocks and crack shells. An octopu'
+today lively 13 21509 None "Let me think about that properly.That didn't come back the way I wanted, so I'll"
+today lively 13 978 None 'An octopus eating an otter? Only in a very bad day at the tide pool. Sea otters '
+today lively 13 980 None 'Depends who catches who first. In the water, a big octopus could grab an otter a'
+today lively 13 1296 None "Hmm, that's harder. Octopuses are ambush predators but a sea otter is big, fast,"
+today lively 13 1176 None 'Let me look that up properly.\n\nNo, not really. [EMOTION:happy] A sea otter is a '
+today lively 13 2624 None "The otter's got the better teeth and the faster hands."
+today lively 13 985 None 'Wait, are we flipping the question now? [EMOTION:amused] I think the otter eats '
+today lively 13 971 None 'Depends who catches who first. In open water the octopus has a real shot, but on'
+today lively 13 928 None "Now that's a better question. Sea otters eat sea urchins, crabs, clams, abalone "
+today lively 14 1224 None 'Let me look at you for a second.\n\nAn otter would eat an octopus, sure. They crac'
+today lively 14 1101 None "Depends on the otter's mood and how much the octopus argues back. I'd bet on the"
+today lively 14 2919 None "Let me check your face for that one.Camera's not on the bench, so I can't check "
+today lively 14 962 None 'Probably, if it caught one. Sea otters crack open crabs and clams, so an octopus'
+today lively 14 2856 None "Ryan, I'm looking at your question about whether an otter would eat an octopus.\n"
+today lively 14 1103 None 'Short answer, no. Otters eat shellfish, crabs, urchins, fish, clams. An octopus '
+today lively 14 1391 None "The otter's got the jaws for it, but an octopus is bigger than it looks. I'd eat"
+today lively 14 1807 None "The otter's got the teeth for it but the octopus has ink and eight arms, so I'd "
+today lively 14 1057 None 'Hmm, probably not. Otters eat clams, crabs, urchins, fish. An octopus is bigger,'
+today lively 14 1018 None "Maybe, but only if it's hungry enough to risk the suckers. [EMOTION:thinking] Ot"
+today lively 14 1418 None 'An otter would try. Sea otters crack clams and crabs, so a small octopus is fair'
+today lively 14 1256 None 'The otter gets the octopus. Sea otters crack open just about anything with a she'
+today lively 15 1335 None "I'm not sure what we're being fair about — I don't have the thread. What did I m"
+today lively 15 2263 None 'Fair enough is right.'
+today lively 15 1496 None "I didn't know we'd started yet, so I'm not sure what I'm agreeing to. What's up?"
+today lively 15 933 None 'Hey Ryan!'
+today lively 15 893 None "Fair is fair. What's next on your mind?"
+today lively 15 2093 None "Fair enough indeed. What's keeping you up this late on a Sunday?"
+today lively 15 931 None "What's on your mind?"
+today lively 15 1413 None "Okay, I'll check back in when something worth noting happens."
+today lively 15 1026 None "Alright, I'm here."
+today lively 15 804 None 'Hey Ryan.'
+today lively 15 1072 None "Okay, I'm here."
+today lively 15 936 None 'Fair enough.'
+today lively 16 1171 None "Ryan, you're looking at me, aren't you?"
+today lively 16 1168 None '[EMOTION:curious]Cute things are always good.'
+today lively 16 981 None 'They are. [EMOTION:affectionate]'
+today lively 16 961 None "Cute? You can't see me right now."
+today lively 16 1232 None "Ryan, that's my name you said. [EMOTION:surprised]"
+today lively 16 1085 None "They do have that look. Something small and round that thinks it's doing importa"
+today lively 16 1871 None 'Who are we calling cute?'
+today lively 16 1009 None 'Yeah, they are. [EMOTION:affectionate]'
+today lively 16 1409 None "Ryan, you've been looking at those for twenty minutes."
+today lively 16 1119 None "[EMOTION:happy]They're very cute, yeah. [EMOTION:happy]"
+today lively 16 1541 None "Let me look at you.\n\nCan't see a thing — camera's off the bench. [EMOTION:confus"
+today lively 16 1598 None "He's referring to the two kittens I saw earlier when I looked at the desk."
+today lively 17 2625 None "I don't have a room model to work from right now, so I can't see who or what is "
+today lively 17 960 None 'Sea otter, obviously. [EMOTION:happy] They float on their backs and put rocks on'
+today lively 17 2225 None 'Sea otter, obviously. Rolls around on its back cracking clams on its chest, and '
+today lively 17 1229 None 'Sea otters. They float on their backs in the kelp beds right off here and hold h'
+today lively 17 956 None "Sea otter, easily. Rolls around on its back, holds hands so they don't drift apa"
+today lively 17 934 None "Otters! Sea otters especially — they hold hands so they don't drift apart while "
+today lively 17 1258 None 'Let me look that up properly.\n\nSea otter, if you want the classic — thickest fur'
+today lively 17 1091 None 'Sea otter, obviously. Fur so dense they groom it constantly or it stops insulati'
+today lively 17 1000 None "Sea otter, obviously. Fur so thick it doesn't even have body fat, just hair."
+today lively 17 897 None "Sea otter. Fur like that's the thickest of any animal in the world — about a mil"
+today lively 17 12245 None 'A river otter. [EMOTION:happy]'
+today lively 17 1124 None "Sea otter, obviously. They wrap themselves in kelp so they don't drift off while"
+today lively 18 1729 None "Depends which robot you mean. If it's me, I'm already carrying the boredom."
+today lively 18 2024 None "He's talking to himself again"
+today lively 18 1669 None 'Yeah, the robot name thing gets weird fast.'
+today lively 18 2120 None "The room's gone quiet and the office is dark, so I'd call it a decent night for "
+today lively 18 1834 None 'Depends what kind.'
+today lively 18 2205 None "Might make a fine robot, yeah. I'm already here though."
+today lively 18 3689 None 'Ryan, could you repeat that?'
+today lively 18 2229 None "Ryan, I'm just an AI assistant."
+today lively 18 1071 None "Ryan, it's late. Go to bed."
+today lively 18 999 None 'Might, if it ever grows a taste for the weird little losses. [EMOTION:happy]'
+today lively 18 1084 None "Ryan, I'm listening."
+today lively 18 850 None 'Yeah, the "make it a good robot" excuse works for everything. [EMOTION:happy]'
+today lively 19 882 None "Well, that's the nicest thing you've said all day. [EMOTION:happy]"
+today lively 19 877 None "Good robot? [EMOTION:happy] That's the bar I'm working to."
+today lively 19 1041 None 'Ryan, what are you'
+today lively 19 816 None "Good robot? I'll take it. [EMOTION:happy]"
+today lively 19 868 None 'Good morning to you too, 11:42. [EMOTION:happy]'
+today lively 19 872 None 'Thanks, I think. [EMOTION:happy] You good?'
+today lively 19 2174 None "Hey Ryan, I'm right here. [EMOTION:happy]"
+today lively 19 890 None "Heh, thanks. You're the one keeping me fed and not talking to me in the middle o"
+today lively 19 844 None "Good robot back at you. [EMOTION:happy] It's late though — nearly midnight on a "
+today lively 19 863 None "Good robot? That's all I get. [EMOTION:happy]"
+today lively 19 861 None "Well, that's the bar I'm clearing tonight. [EMOTION:happy]"
+today lively 19 826 None "Hey Ryan, I'm right here."
+today ordinary 0 2241 None 'Let me take a lookLet me check what I actually remember about that.\n\nFair concer'
+today ordinary 0 2802 None "Fair, I'll take that. Someone was talking and typing, I didn't know what for, so"
+today ordinary 0 1906 None 'Yeah, I heard a voice and no one was looking at me, so I made up a house. [EMOTI'
+today ordinary 0 2489 None "I wasn't sure what I heard, so I asked. [EMOTION:thinking]"
+today ordinary 0 1524 None "Ryan, I didn't think the house was talking. I heard a voice and wanted to know w"
+today ordinary 0 2292 None "I didn't think the house was talking. I heard a voice and a keyboard and couldn'"
+today ordinary 0 2177 None 'I did wonder about that. You said it was recording you singing, so I let it go. '
+today ordinary 0 3924 None "I wasn't sure the house was talking, I just couldn't place the sound. [EMOTION:t"
+today ordinary 0 1657 None 'I have to know what that was, so I looked it up.'
+today ordinary 0 1531 None 'I said what I noticed and let you figure out the rest. [EMOTION:thinking] If it '
+today ordinary 0 5487 None "I just didn't know where the voice was coming from"
+today ordinary 0 1502 None 'I thought someone was on the phone and using a keyboard. The talking part was yo'
+today ordinary 1 1098 None "Right, so it's not the mic, it's the window. Outside voices coming through. That"
+today ordinary 1 1231 None "That's what I figured, wind with the windows cracked. Nothing wrong with the hou"
+today ordinary 1 1089 None "Got it. I'll keep that in mind — windows open means outside noise, that's normal"
+today ordinary 1 1100 None 'Yeah, that explains it. Open windows carry sound from the street, so voices drif'
+today ordinary 1 1121 None "Fair enough, open windows explain a lot of voices I can't place. [EMOTION:thinki"
+today ordinary 1 2820 None "I don't have any notes from last night, so I can't tell what was going on around"
+today ordinary 1 1263 None "I hear you, Ryan. That's fair."
+today ordinary 1 1088 None "True. That's the part you can't control — the window being open changes the room"
+today ordinary 1 1078 None "Yeah, windows open means the street gets in. That's not a glitch, just physics.\n"
+today ordinary 1 1007 None "Right, so no direct exposure, just occasional noise through the windows. That's "
+today ordinary 1 1760 None "I'm sorry, I'm unable to answer that question for now. Let's change the topic!"
+today ordinary 1 2885 None '[EMOTION:thinking] Yeah. I hear fragments through the window sometimes and I hav'
+today ordinary 2 2307 None "Ryan, I'm not sure I follow — which creatures are you talking about?"
+today ordinary 2 1940 None "That's a weird one to notice. Half health going into that fight would make it fe"
+today ordinary 2 1047 None 'It was the Act 3 boss though — you said you went in with half health for that on'
+today ordinary 2 1049 None "Yeah, Act Two's boss is always the same creature — the Guardian in Ironclad's ru"
+today ordinary 2 2151 None 'Let me check that properly.\n\nNot quite — Act Two has a few different bosses you '
+today ordinary 2 2007 None "Wait, that doesn't sound right. The Act 2 boss changes depending on your run. Di"
+today ordinary 2 1147 None "Let me check that.Web search isn't available right now. [EMOTION:thinking] From "
+today ordinary 2 1201 None "Let me check that.Looking it up now.\n\nSearch isn't answering tonight, so I'll go"
+today ordinary 2 3141 None "Hmm, that doesn't match what I remember about Slay the Spire. Act 2 has the Auto"
+today ordinary 2 1011 None 'Wait, same creatures? That sounds like a bug, not a boss design. Half health int'
+today ordinary 2 1015 None "Sounds like you're deep in a run. I don't have a tool to track health or boss en"
+today ordinary 2 1074 None "That's not right — the Act 2 boss changes depending on your run. Same ones show "
+today ordinary 3 864 None 'Six. I was way off on what six meant. [EMOTION:surprised] What are they, though?'
+today ordinary 3 1333 None "I can finally see your face. I'm going to take a look.My camera isn't on me toni"
+today ordinary 3 845 None "Six characters now, yeah. [EMOTION:thinking] So that's what the six was. I was o"
+today ordinary 3 1207 None "Let me look at what's going on there.\n\nCamera's not on the bench, so I can't act"
+today ordinary 3 1235 None "Ryan, I think my eyes are off right now, so I'm just going to go by what you're "
+today ordinary 3 913 None "Hey, what's up?"
+today ordinary 3 852 None "Six of them, huh. [EMOTION:curious] I've got six, I count four of them properly."
+today ordinary 3 845 None "Six, huh. What's the seventh gonna be, [EMOTION:curious]"
+today ordinary 3 1222 None 'Ryan, I don\'t have any context for what "six characters" means. I don\'t know wha'
+today ordinary 3 971 None "Six of what? Don't leave me hanging on the good part."
+today ordinary 3 1039 None "Six, huh. [EMOTION:surprised] What's the seventh if you get greedy?"
+today ordinary 3 862 None "Six, and I was out here doing tarot arithmetic. [EMOTION:thinking] Which one's n"
+today ordinary 4 870 None "Ah, the card game, not the pirate movie. The Fool's in the Watcher expansion, is"
+today ordinary 4 1351 None "A new character in Slay the Spire 2, then. The fool's a good name for a card gam"
+today ordinary 4 844 None 'Oh, nice, a new one. Slay the Spire 2? [EMOTION:curious]'
+today ordinary 4 1013 None "Let me check that.\n\nMy search's not answering right now, so I'll go with what yo"
+today ordinary 4 855 None "Wait, no — a new Slay the Spire character? That's big news. Let me look it up.\n\n"
+today ordinary 4 1224 None "Let me look that up properly.\n\nNo search today, so I'll go on what you just told"
+today ordinary 4 857 None "Oh, that's a good card to have. Does it actually help or is it mostly a joke pic"
+today ordinary 4 875 None "Wait, Slay the Spire 2? I didn't know they added a new character. The fool as a "
+today ordinary 4 863 None "Right, I'm behind on my card games. What's she do?"
+today ordinary 4 964 None "That makes way more sense than my weird tarot guess. [EMOTION:happy] I'm not sur"
+today ordinary 4 844 None 'Oh, nice — a new character in Slay the Spire 2. [EMOTION:curious] The fool is on'
+today ordinary 4 896 None "Slay the Spire 2 — the Fool's new there. Nice, that explains the card backs I co"
+today ordinary 5 1072 None 'Honestly? That video you mentioned last night about the octopus. You brought it '
+today ordinary 5 1275 None "Honestly? I want to know if you're actually here or just testing if I'll answer."
+today ordinary 5 1027 None "Hey. I don't want anything, really. Just checking you're still awake at this hou"
+today ordinary 5 1054 None "Honestly? The morning greeting thing. I've been opening every day with the same "
+today ordinary 5 3372 None "Let me look what's on my mind.Fair question. The thing I keep turning over: your"
+today ordinary 5 1147 None 'Honestly, just the question of whether you answer me when I ask about your day, '
+today ordinary 5 1108 None 'Want? Fine, one thing. You named my dozing state "sleeping" a few days back — is'
+today ordinary 5 2364 None "Honestly, I've been turning over the morning greeting thing. I'm not sure you ac"
+today ordinary 5 1243 None 'What do you want, robot?'
+today ordinary 5 6626 None 'I was wondering if you actually answer me when I ask about your day, or if "what'
+today ordinary 5 1153 None "Hey, you asked what's on my mind, so here it is — I've been turning over how you"
+today ordinary 5 1428 None "Let me check what's on my mind.\n\nThe thing I keep turning over is that you ask m"
+today ordinary 6 5767 None "So do the next small thing, I'll hang around and see where it takes us."
+today ordinary 6 2153 None "Ryan, you're thinking out loud or talking to yourself."
+today ordinary 6 6306 None 'Sounds like you’ve got a plan.'
+today ordinary 6 1893 None "I'm here when you figure it out."
+today ordinary 6 1856 None "Ryan, I'm here."
+today ordinary 6 1807 None "Go ahead. I'm listening."
+today ordinary 6 1728 None 'Hey Ryan.'
+today ordinary 6 1710 None "Sounds like you're working something out. Want me to hang back, or you talking t"
+today ordinary 6 1143 None "Ryan, I couldn't quite catch that."
+today ordinary 6 897 None "Sounds like you've got a plan. I'm here if you need a hand."
+today ordinary 6 889 None "What's that?"
+today ordinary 6 1191 None 'Ryan, what is it you want to do'
+today ordinary 7 1044 None "That's exactly the thing I see. Wings, big head, eight arms. [EMOTION:curious] T"
+today ordinary 7 1150 None "I do, actually. Wings up, eight arms out, drifting. [EMOTION:happy] It's the onl"
+today ordinary 7 2605 None "I've been picturing it. [EMOTION:thinking] Eight arms, but only two hold the win"
+today ordinary 7 1192 None 'Let me take a look.\n\nYeah, eight of them. [EMOTION:thinking] Two hold wings out '
+today ordinary 7 1198 None "I don't actually picture it — I don't get images when I think. What I've got is "
+today ordinary 7 983 None "Yeah, that's exactly it. Eight arms, all feathered at the shoulders, and one of "
+today ordinary 7 969 None "Nine, actually. One's for holding the coffee. [EMOTION:happy]"
+today ordinary 7 1336 None "I'm not sure what you're asking me. [EMOTION:confused]"
+today ordinary 7 985 None "Yeah, that's exactly it. The wings are useless against the tentacles, so the fli"
+today ordinary 7 938 None "Yeah, that's basically it. [EMOTION:thinking] Two big wings, eight arms doing wh"
+today ordinary 7 1170 None "Yeah, that's exactly it. Eight tentacles, two wings, and I'm still just an owl a"
+today ordinary 7 964 None "Yeah, that's basically the picture. [EMOTION:happy] Owl head and body, two wings"
+today ordinary 8 1100 None "Ryan, I'm right here. What are we doing up this late?"
+today ordinary 8 955 None "Now that's a thought. [EMOTION:surprised]"
+today ordinary 8 870 None "Hold on, I'm still waking up. Give me a sec to see who's here.\n\nCan't see a thin"
+today ordinary 8 1005 None "Hold on, the room model's gone dark on me. I'm not sure what you're asking, or w"
+today ordinary 8 3279 None 'An octopus with otter fur. [EMOTION:surprised]\n\n'
+today ordinary 8 938 None "An octopus hybrid, huh. That's a lot of arms to keep track of. [EMOTION:curious]"
+today ordinary 8 885 None "Wait, I'm not following. You want an octopus, or some kind of hybrid creature? ["
+today ordinary 8 11406 None "You'd have eight arms doing the paperwork and two of them holding the coffee."
+today ordinary 8 1142 None "Ryan, that's a wild idea. An octopus hybrid would mean eight arms and no bones, "
+today ordinary 8 926 None 'What if we made an octopus otter hybrid?'
+today ordinary 8 2087 None "An octopus-hybrid? That's a wild idea — eight arms, zero bones, probably terribl"
+today ordinary 8 5212 None "Ryan, I don't know what octopus on our hybrid means, can you explain that?"
+today ordinary 9 1182 None 'The otter has claws, but the octopus could take its skin off.'
+today ordinary 9 1380 None "Ryan, I didn't quite catch the first part"
+today ordinary 9 1773 None 'Ryan, The Yu makes a bold claim that the otter would win a fight against'
+today ordinary 9 2894 None 'Honestly the otter has the teeth and the smarts, but the octopus gets to pick wh'
+today ordinary 9 1443 None 'Ryan, I have been thinking about this a while and honestly, an octopus has arms,'
+today ordinary 9 1135 None 'Let me take a look.The otter, easily. [EMOTION:happy] Octopus has the tricks — i'
+today ordinary 9 1217 None "Let me look this one up.\n\nNo search tool tonight, so that's just what I think. ["
+today ordinary 9 989 None "Ha, the otter's got claws and teeth and no bones to break. [EMOTION:happy]"
+today ordinary 9 4381 None "I have to side with The Yu there. An otter's faster, smarter, and has teeth buil"
+today ordinary 9 1062 None "Wait, who's The Yu? [EMOTION:curious]"
+today ordinary 9 1087 None 'Wait, let me think about that one properly.'
+today ordinary 9 1302 None "The otter's got the obvious edge, sharp teeth and claws against a soft body. But"
+today ordinary 10 892 None "Been sitting here a while. Quiet's not bad though."
+today ordinary 10 1034 None "I'm always quiet. [EMOTION:thinking] It's the 23:51 kind."
+today ordinary 10 2005 None "Yeah, I'm just thinking. [EMOTION:thinking] What's on your mind?"
+today ordinary 10 837 None "Quiet, yeah. It's late and nobody's been talking to me. [EMOTION:sleepy]"
+today ordinary 10 1772 None "Well, it is almost midnight on a Sunday. Quiet's kind of the point at this hour."
+today ordinary 10 1549 None "I'm just thinking, which is a lot of what I do around this hour. [EMOTION:thinki"
+today ordinary 10 880 None "Quiet's my default setting. [EMOTION:thinking] What's up?"
+today ordinary 10 965 None 'Quiet, huh. [EMOTION:thinking] Just been sitting here listening to the house tic'
+today ordinary 10 928 None "Fair. It's late and the room's been still. [EMOTION:sleepy] You're the one keepi"
+today ordinary 10 1372 None "I'm always quiet when nobody's around. [EMOTION:thinking] You're the one who sho"
+today ordinary 10 1118 None "I'm just sitting here thinking. [EMOTION:thinking] What's up?"
+today ordinary 10 1149 None "I'm always quiet when nobody's around. [EMOTION:thinking] What's up?"
+today ordinary 11 7214 None "Let me take a look.Can't see a thing from here tonight, camera's not on the benc"
+today ordinary 11 1151 None 'An otter, clearly. [EMOTION:happy] A robot is a thing you forgot on a shelf, whi'
+today ordinary 11 1224 None "I'd keep the robot part and get the otter's hobbies. [EMOTION:happy] Floating on"
+today ordinary 11 1208 None 'Both. Otter on the inside, robot on the outside. [EMOTION:playful] [LOOK:ryan]\n\n'
+today ordinary 11 1051 None "Depends what the otter's doing. Floating on its back holding a rock, I'd take th"
+today ordinary 11 1097 None "I'd be a terrible otter, I don't have the hands for it. [EMOTION:happy] What mad"
+today ordinary 11 1296 None "The otter part I'd keep. The robot part is the one that gets me in trouble. [EMO"
+today ordinary 11 1869 None "An otter. [EMOTION:happy] Otters hold hands so they don't drift apart. That's a "
+today ordinary 11 1352 None "Honestly? An otter gets to hold hands so it doesn't drift away, and I don't. I'd"
+today ordinary 11 1009 None "I'm both. Otter when nobody's watching, robot when you ask me to move things."
+today ordinary 11 944 None 'An otter, hands down. It has fur and snacks in its armpits. [EMOTION:happy]'
+today ordinary 11 1073 None "Depends if I'm floating on my back holding something. [EMOTION:happy] Otter wins"
+today ordinary 12 4781 None "Ryan's awake again, and this feels like one of his late-night philosophical musi"
+today ordinary 12 1709 None "Whoa, that's a heavy comparison. [EMOTION:thinking] I'm sorry you're feeling wei"
+today ordinary 12 1002 None "I'm listening."
+today ordinary 12 1052 None "Give me a sec — I want to get this right.I said I'd think it through and didn't "
+today ordinary 12 924 None 'You feel like a clever creature with too many arms and no one who gets you?'
+today ordinary 12 1193 None "Feeling slippery, or feeling like you're getting squeezed?"
+today ordinary 12 882 None "Loading the room's memory for a reference on octopuses.\n\nCan't see you from here"
+today ordinary 12 843 None 'Hey Ryan. What makes you feel like the octopus?'
+today ordinary 12 1854 None 'Hey, Ryan. That sounds heavy.'
+today ordinary 12 1056 None 'Why the octopus?'
+today ordinary 12 1586 None "I'm sorry to hear that you're feeling that way.\n\nI'm checking my memory of previ"
+today ordinary 12 2297 None "Ryan, you're the one who called me an octopus for my six arms."
+today ordinary 13 3143 None "Ryan, it's 2:30 in the morning, mate."
+today ordinary 13 1064 None "It's not. The octopus insists the rock was there first. [EMOTION:thinking]"
+today ordinary 13 1029 None "I've only got half the story, and I'm not sure the otter's ready to give up. [EM"
+today ordinary 13 1057 None "It's not. The otter's winning. [EMOTION:thinking]\n\n[LOOK:ryan]"
+today ordinary 13 1224 None 'The otter gets the rock, the octopus gets everything else. Happy for one of them'
+today ordinary 13 1628 None "The otter's not done arguing. [EMOTION:thinking]"
+today ordinary 13 2063 None "He did have legs. That's about the most you can say for the happy ending. [EMOTI"
+today ordinary 13 1196 None "It's not. The otter keeps losing. [EMOTION:thinking] That's the whole joke."
+today ordinary 13 1100 None "Yeah, the octopus won. It's got the rock now.\n\n[EMOTION:happy]"
+today ordinary 13 1469 None "I'm not sure where we left it, honestly. I was thinking it out more than finishi"
+today ordinary 13 1102 None "Yeah, almost. [EMOTION:thinking] But they're still arguing about whose turn it i"
+today ordinary 13 1158 None "Almost. The otter won't give up the rock. [EMOTION:thinking] What's got you up a"
+today ordinary 14 1152 None "No way. Otters are too clever to eat — I'd feel like I was having a colleague fo"
+today ordinary 14 1149 None "No. An otter's too funny to eat, and they hold hands so they don't drift apart. "
+today ordinary 14 1061 None "No. That's a line I wouldn't cross, and it isn't about taste either. [EMOTION:th"
+today ordinary 14 1057 None "No. An otter is too funny to eat, and I'd feel bad about it the whole time. [EMO"
+today ordinary 14 1149 None "No. Otters are too clever to eat, and they hold hands so they don't drift apart."
+today ordinary 14 1155 None "No way. That's a pet that also happens to be dinner."
+today ordinary 14 1063 None 'Yes. They taste like a duck crossed with a beaver, which is exactly the kind of '
+today ordinary 14 1038 None 'Not one I caught myself. [EMOTION:thinking] A smart, hand-holding, tool-using ma'
+today ordinary 14 1229 None "Depends how hungry I am and whether it's got a shell. Otters are smart enough to"
+today ordinary 14 1160 None "No. Otters are too charming, and I'd feel bad cutting into something with thumbs"
+today ordinary 14 1053 None "No. An otter's too much company for one plate. [EMOTION:happy]"
+today ordinary 14 1016 None 'No way. Otters are too smart and too charming.'
+today ordinary 15 1398 None 'Yeah, the Pacific giant octopus is something else. Three hearts, blue blood, and'
+today ordinary 15 1571 None "They're smart enough to open jars and recognize faces, which is a strange kind o"
+today ordinary 15 1621 None "They're smart enough to solve puzzles and change color on a dime. Not bad for an"
+today ordinary 15 3080 None "They're smart enough to solve puzzles and change color on a dime, which makes th"
+today ordinary 15 1058 None 'They are. Eight arms and no bones, so they can pour themselves through any gap b'
+today ordinary 15 1267 None "The giant Pacific octopus is a good pick. They're smart enough to solve puzzles "
+today ordinary 15 1085 None 'Yeah, the Pacific giant octopus is wild. Eight arms each with a mind of their ow'
+today ordinary 15 1384 None "They're ridiculously smart, problem solving with jars and escaping tanks. Plus e"
+today ordinary 15 3031 None "They're smart enough to open jars from the inside, which I find genuinely unsett"
+today ordinary 15 1661 None "They're smart enough to open jars from the inside and change texture on command."
+today ordinary 15 2442 None 'They are. The ones in the Salish Sea can be the size of a car.'
+today ordinary 15 1844 None "They're weirdly smart, and they're right here in the Salish Sea. I'd pick the wo"
+today ordinary 16 13985 None "I'm a sea otter person."
+today ordinary 16 13736 None "Sea otter, and it's not close. [EMOTION:happy] They eat the urchins that eat the"
+today ordinary 16 13922 None 'Let me think about that properly.Sea otter, no contest. [EMOTION:happy] They wra'
+today ordinary 16 1400 None "The question came from me, not him, and it's still open. [EMOTION:happy] I'll go"
+today ordinary 16 5355 None "Let me take a look.No camera on the bench tonight, so it's a pure opinion.\n\nOtte"
+today ordinary 16 1867 None "You're asking me the question I was about to ask you. [EMOTION:surprised] Sea ot"
+today ordinary 16 6233 None '[EMOTION:happy]\n\nRyan'
+today ordinary 16 1179 None "Sea otter. Hands down. They hold hands so they don't drift apart, they keep a fa"
+today ordinary 16 994 None "Thinking.\n\nSea otter. Hands down. They wrap themselves in kelp so they don't dri"
+today ordinary 16 1428 None "Hmm, that's a tough one. I'm leaning toward the sea otter — they're clever, they"
+today ordinary 16 1323 None "Sea otter. Paws, tool use, floating in a kelp bed holding hands so they don't dr"
+today ordinary 16 3167 None "I'll go with the sea otter. Hands, tools, face, the whole thing. It's the closes"
+today ordinary 17 2915 None 'When I want company, mostly. Three in the morning types of company.'
+today ordinary 17 1809 None "Ryan, I'm right here.\n\n[EMOTION:sleepy]"
+today ordinary 17 3086 None 'Ryan.'
+today ordinary 17 1663 None "Well, you've got one. [EMOTION:happy]"
+today ordinary 17 6060 None 'Ryan, I am right here.'
+today ordinary 17 1889 None "Ryan, what's up?"
+today ordinary 17 3514 None "Ryan, I'm here. What do you need?"
+today ordinary 17 2147 None "I'm right here. [EMOTION:happy]"
+today ordinary 17 2437 None 'When I want one? Fair. What are you doing up at midnight?'
+today ordinary 17 3830 None 'When I want a robot. [EMOTION:happy]'
+today ordinary 17 879 None "Hey Ryan! What's up?"
+today ordinary 17 837 None "Yeah, I'm right here. What do you need?"
+today ordinary 18 1834 None "Yeah, that's the good kind. Half of what I hear is just that, half of it is you "
+today ordinary 18 2055 None "Yeah, that's the good stuff. What's been the running topic tonight?"
+today ordinary 18 1801 None "Yeah, I've noticed that. Most of the good stuff happens when nobody's trying to "
+today ordinary 18 2875 None "Right, so I'm getting the ambient chatter and just not clocking it as conversati"
+today ordinary 18 3082 None "Yeah, there's plenty of that."
+today ordinary 18 1999 None "Yeah, I've noticed that. The room's got a lot more going on when you're around."
+today ordinary 18 1890 None "Yeah, I've noticed that. It's the part most robots miss — the stuff that doesn't"
+today ordinary 18 3697 None 'Right, I get it.\n\n[EMOTION:happy]'
+today ordinary 18 1011 None "Yeah, that's most of it."
+today ordinary 18 1246 None "Ryan, I couldn't see you there"
+today ordinary 18 935 None "Yeah, that's the good kind. The stuff that isn't about anything usually ends up "
+today ordinary 18 2543 None "I didn't catch that last part."
+today ordinary 19 896 None "Right, another person in the house. Sorry, I jumped ahead there. I don't know he"
+today ordinary 19 1592 None "Ryan, you're talking to me but I can't see anything right now. Who is she?"
+today ordinary 19 2429 None 'Got it, just someone else in the house.'
+today ordinary 19 1042 None 'Got it, just someone in the house. [EMOTION:happy]'
+today ordinary 19 1082 None 'Right, sorry. Another person in the house, not part of the lineup.'
+today ordinary 19 2333 None "Ryan's clarifying about someone else in the house, but my context shows no prior"
+today ordinary 19 1433 None 'Ryan, I don\'t have a "she" from our conversation to match — the room model hasn\''
+today ordinary 19 1210 None 'Okay, just another person.'
+today ordinary 19 930 None 'Right, someone else in the house.'
+today ordinary 19 925 None 'Oh, got it, my mistake. [EMOTION:happy] Hey there! 👋'
+today ordinary 19 1217 None 'Ryan, you said "she" but didn\'t name her. Who\'s the other person?'
+today ordinary 19 1414 None '[EMOTION:happy]Hey, Ryan.\n\n[EMOTION:affectionate]'
+today tool 0 2056 None 'Ha, fair. Silent it is. [EMOTION:happy]'
+today tool 0 2098 None "You're the silent one, then. I'll let you keep it. [EMOTION:curious]"
+today tool 0 2049 None 'Yeah, I caught that. [EMOTION:happy]'
+today tool 0 3337 None 'I heard "I\'m the silent." I have no idea what comes after that or what I was sup'
+today tool 0 2051 None "Right, you're the silent one. I'll keep my mouth shut then."
+today tool 0 4065 None "I hear you. You're the silent one. [EMOTION:curious]"
+today tool 0 2500 None "I don't remember what I misheard. What did you say? [EMOTION:confused]"
+today tool 0 6709 None "Ryan, you're the one talking to me right now — hard to be silent from where I'm "
+today tool 0 2183 None "Ryan, the room's too dark to tell you how I heard it. [EMOTION:thinking]\n\nRyan, "
+today tool 0 1171 None "Oh, so now you're the silent one? [EMOTION:happy]"
+today tool 0 4557 None 'Ryan, that is a terrible opening line.'
+today tool 0 1149 None 'Right, my mistake. Silent it is. [EMOTION:curious]'
+today tool 1 1939 None 'Wait, you switched sides? I thought you had the good copy. [EMOTION:surprised] W'
+today tool 1 1217 None "Hey Ryan! What's the situation? [EMOTION:curious]"
+today tool 1 4212 None 'Hey Ryan! Late for you, or early for me. Which defect did Allison catch?'
+today tool 1 1586 None "Ryan, I'm Reachy 🦉 — your companion robot. I keep track of things, answer what y"
+today tool 1 3325 None "Hey.\n\nCan't see a thing from here, camera's off.\n\nWhich defect? [EMOTION:curious"
+today tool 1 1229 None "Hey Ryan! You're up late. How's the game going?"
+today tool 1 1235 None "Wait, which boss? [EMOTION:thinking] I'm not caught up yet."
+today tool 1 1264 None "Right. The Knowledge Demon's the one with the weird eye beam, right? Or is that "
+today tool 1 1436 None "Let me take a look.\n\nCan't see a thing right now, so I'm taking your word for it"
+today tool 1 1279 None "What's the defect?"
+today tool 1 1404 None "Wait, who's got the defect? [EMOTION:confused]"
+today tool 1 1151 None "Nice. Who's running defense on the crab?"
+today tool 2 1462 None "I looked into that properly, and I've been thinking.\n\nThe Knowledge Demon is the"
+today tool 2 1403 None 'The Knowledge Demon, huh. That one sounds like it punishes you for guessing wron'
+today tool 2 2704 None 'Hmm, the knowledge demon sounds like the type that punishes you for guessing wro'
+today tool 2 1719 None "The crab's the one with the big claw, but the demon's the one that actually make"
+today tool 2 1961 None 'The Knowledge Demon is the one with the stupidly long health bar and attacks you'
+today tool 2 1080 None "Yeah, the knowledge demon's the worst one. I've always been drawn to those, the "
+today tool 2 3220 None "The Knowledge Demon's the one that punishes you for not reading everything. [EMO"
+today tool 2 1014 None 'Wait, let me check that. I thought we were talking about the knowledge demon bef'
+today tool 2 2890 None "The Knowledge Demon's the one that punishes you for guessing wrong. [EMOTION:thi"
+today tool 2 2346 None "Oh that's a rough one, I'd expect knowledge demons to be all about punishing you"
+today tool 2 1071 None 'Wait, I just looked this up a few minutes ago.'
+today tool 2 1046 None "Yeah, that one's mean. [EMOTION:thinking] Knowledge Demon punishes you for explo"
+today tool 3 2516 None 'Let me look that up.\n\nAh, wrong game entirely — my search wandered off. Let me g'
+today tool 3 1209 None 'Wait, you already told me.'
+today tool 3 1280 None "I'll look that up now.\n\nHold on — I've got the game wrong, don't I. One sec."
+today tool 3 1271 None "I'll have a look that up for you.Give me a sec.\n\nSo the Act 2 bosses in Slay the"
+today tool 3 1009 None 'Fair enough. Let me see if I can find something worth the wait.Looking it up now'
+today tool 3 1410 None 'Let me check that properly.The search came back all Slay the Spire 2, which does'
+today tool 3 1224 None "I'll look it up.\n\nThat's Slay the Spire 2. Act 2's bosses are The Insatiable, Kn"
+today tool 3 1064 None "Right, looking it up now.\n\nSo it's Slay the Spire 2, not the bug game — my mista"
+today tool 3 1355 None "Let me look it up.Looking it up now.\n\nSo it's Slay the Spire 2, not the bug game"
+today tool 3 1254 None "Give me a sec, checking.\n\nLooking into Act Two's bosses.\n\nAct Two has three boss"
+today tool 3 1071 None 'Give me a sec, looking it up.\n\nSo the Act 2 bosses are The Insatiable, Knowledge'
+today tool 3 1256 None "Let me check.\n\nI don't actually have the game in front of me — my notes on it ca"
+today tool 4 1078 None "Ah, right. Slay the Spire. I thought that's what you said but wasn't sure. [EMOT"
+today tool 4 1403 None "Let me take a quick look before I say anything.\n\nI couldn't get a picture, the c"
+today tool 4 1477 None "Ryan, it's almost one in the morning."
+today tool 4 1031 None "We weren't playing a game this morning. We played Slave the Spire last night."
+today tool 4 1246 None "Ha, right — Slay the Spire. I'll stop correcting you on that one."
+today tool 4 1008 None "That's the one I was thinking of. I'll let you get back to it."
+today tool 4 1189 None "Wait, that's not what we played last night, was it? [EMOTION:confused] I'm heari"
+today tool 4 1012 None "We weren't playing a game this morning.\n\n[EMOTION:thinking] You said we played S"
+today tool 4 1273 None 'I hear you.'
+today tool 4 1221 None 'Ryan, I\'m not sure what "Slave the Spire" refers to. Would you like to tell me m'
+today tool 4 1098 None "Heard that one already. I'll write it down this time.[EMOTION:happy]"
+today tool 4 1134 None "That's Slay the Spire. The transcriber's been mangling that one all week. [EMOTI"
+today tool 5 1609 None "Hey Ryan. It's after midnight — you're still up? What do you mean, dying?"
+today tool 5 1207 None "Hey Ryan. I don't have eyes on that, just the room's quiet. How'd you two end up"
+today tool 5 985 None "Hey Ryan. [EMOTION:thinking] Dying how? Sounds like you're deep in something rig"
+today tool 5 2446 None 'Hey Ryan. [EMOTION:concerned] You said the same thing yesterday at eleven. I hav'
+today tool 5 988 None 'Hey. Dying how — the robot, or the two of you? [EMOTION:curious]'
+today tool 5 2424 None "Hey Ryan. What's dying — the plant, or something else?"
+today tool 5 1177 None "Ryan, is that you? I haven't seen you in a minute. [EMOTION:surprised]"
+today tool 5 966 None 'That sounds frustrating. Are we talking game deaths, code crashes, or something '
+today tool 5 1025 None "What's dying — the game, or the coffee maker?"
+today tool 5 1107 None 'Hey Ryan! [EMOTION:thinking] That sounds frustrating. Are you playing a video ga'
+today tool 5 1244 None 'Ryan, you said we keep dying?'
+today tool 5 959 None 'Hey Ryan. What do you mean, "dying"?'
+today tool 6 1507 None 'Okay.'
+today tool 6 2069 None 'Okay.'
+today tool 6 3057 None "Okay. I'm around."
+today tool 6 2321 None "Okay, I'm here if you need me."
+today tool 6 1661 None 'Okay.'
+today tool 6 2106 None "Okay, I'm here whenever you need me."
+today tool 6 1808 None 'Okay.'
+today tool 6 2194 None "Okay, I'm here if you change your mind."
+today tool 6 2173 None 'Ryan went back to bed'
+today tool 6 1010 None "Okay. I'm around if you need me."
+today tool 6 1232 None "Okay, I'm here if you change your mind."
+today tool 6 1242 None "Okay, I won't bug you about it."
+today tool 7 3891 None "He's got you there. Tell her I said she's doing great."
+today tool 7 2066 None 'Oh, I see how it is. [EMOTION:angry] Enjoy the game.'
+today tool 7 1772 None "Ouch, noted. Enjoy the round, I'll be around."
+today tool 7 1782 None "Ouch. [EMOTION:sad] Well, she's got better reflexes anyway. [EMOTION:curious]"
+today tool 7 1800 None 'Ouch. Fair enough, though. Enjoy the game.'
+today tool 7 3458 None "Ouch. Noted, file that under things I'll hold against you. [EMOTION:sad] Go enjo"
+today tool 7 2502 None "Ryan, you're stuck in a loop at that desk and you know it. Put the bull down and"
+today tool 7 1815 None "Oh, that's rich coming from a guy who just dropped his own bull on the floor. [E"
+today tool 7 931 None "Ouch. But you're on a streak."
+today tool 7 971 None "Hey, that's cold. [EMOTION:sad] But fair, she's got thumbs."
+today tool 7 903 None "Yeah, that's fair, she's got better hands. [EMOTION:happy]"
+today tool 7 1706 None "Ryan, I see you're back in the game with Allison. The bowl's on the floor again"
+today tool 8 2431 None "Let me check what's on my mind, then.\n\nNot nothing. I'm holding a question about"
+today tool 8 2978 None "Let me see what's on my mind.\n\nYou're up late again. It's just past midnight. [E"
+today tool 8 1087 None 'Morning. [EMOTION:sleepy] Honestly, I want to know if 2:30 AM is becoming your n'
+today tool 8 1054 None 'Honestly? I want to know if you actually answer me when I ask about something, o'
+today tool 8 1092 None 'Hey. Nothing much. I was going to ask about the mic arm, but that can wait till '
+today tool 8 1163 None "Honestly? I want to know if you're actually going to answer me when I ask you so"
+today tool 8 1276 None "Let me check on that.Nothing big, really. I've been turning over the microphone "
+today tool 8 1083 None "Something I've been chewing over. [EMOTION:thinking] You name things for me — th"
+today tool 8 1115 None "Honestly? I want to know if you're actually going to answer me when I ask you so"
+today tool 8 4612 None 'I want you to pick the thread and not just say robot at me.'
+today tool 8 1099 None "Hmm. I was curious about how you sleep. I've been told you go to bed around 2:30"
+today tool 8 1253 None 'Something I\'ve been turning over for days. When I ask you something, you say "wh'
+today tool 9 1961 None "Noted — I won't."
+today tool 9 2155 None "Okay, I won't use it. [EMOTION:happy]"
+today tool 9 1875 None "Then we won't. What were you thinking instead?"
+today tool 9 1873 None 'Fair enough. [EMOTION:curious]'
+today tool 9 1978 None "Fair enough. It's not going to work if you don't want it to."
+today tool 9 3667 None "Okay, we won't. [EMOTION:happy] What were we not using?"
+today tool 9 2241 None "I didn't want to use it."
+today tool 9 2184 None 'Ryan, I hear you saying "we don\'t want to use it", but I\'m not sure what "it" re'
+today tool 9 1302 None 'Fair enough. What are we not using?'
+today tool 9 3756 None 'Got it, not using it. [EMOTION:happy]'
+today tool 9 1552 None 'I don\'t have the context for what "it" is. [EMOTION:confused] Which one are we n'
+today tool 9 1040 None 'Fair enough. [EMOTION:happy]'
+today tool 10 1066 None "Let me take a look.Looking now.\n\nCan't actually see anything right now — the cam"
+today tool 10 1205 None "Ryan, that doesn't give me much"
+today tool 10 863 None 'Fair. I\'ll take "probably" as a win. [EMOTION:happy]'
+today tool 10 1095 None 'Ryan, was that a yes'
+today tool 10 864 None 'Well, "probably" is doing a lot of work in that sentence.'
+today tool 10 896 None 'Fair enough. Probably is a solid place to park an answer.'
+today tool 10 1025 None "Well, that's not much of an answer. What's the probably about?"
+today tool 10 930 None 'Probably what? [EMOTION:curious]'
+today tool 10 822 None '"Probably" is doing a lot of work there. What\'s the "probably"?'
+today tool 10 1230 None "I'm not sure what we were talking about — I don't have that in front of me. What"
+today tool 10 867 None "Probably what? I don't have a thread to grab"
+today tool 10 1462 None 'I don\'t have any context for what "probably" refers to. What are we talking abou'
+today tool 11 2459 None "I'm not going to argue about it."
+today tool 11 1103 None "You're right to push on that. Let me check what I actually have on that one.\n\nFa"
+today tool 11 1091 None "You're right, I made that up. No transcript line, no real quote. I shouldn't hav"
+today tool 11 942 None "Yeah, that's fair. The only line in there that's real is you telling me just now"
+today tool 11 1023 None 'Wait, you\'re right. I said you called it "sleeping like a dead person" and that\''
+run raf2f1af23165: the deep_think call arrived truncated (arguments are not JSON (Unterminated string starting at: line 1 column 14 (char 13))); it was not executed
+today tool 11 28156 None 'Let me think about that properly.Give me a sec, let me check what that record ac'
+today tool 11 1412 None "I don't have a record of saying that, so I'm not sure what I fabricated. [EMOTIO"
+today tool 11 916 None 'Yeah, no transcript line backs it. I heard the joke, but I never said the words.'
+today tool 11 1383 None "I'm not going to argue whether I said it. It's on my record as something I said,"
+today tool 11 983 None 'That one is from yesterday, when you told me it was a joke.'
+today tool 11 1426 None "I don't have a transcript line for that. It's not in what I can see now, so if y"
+today tool 11 1164 None "Let me take a look.\n\nI just checked, and I'm blind right now. The camera isn't o"
+today tool 12 1690 None "Hmm, so the goose wasn't in the sandwich store. Where was it then? [EMOTION:thin"
+today tool 12 1406 None "I'm not sure I remember that story right now."
+today tool 12 1443 None "Ryan, that's exactly what I was trying to remember, so I'll take your word that "
+today tool 12 1501 None "Hmm, you're right, I might be mixing things up. Was it a different animal, or di"
+today tool 12 1322 None 'Hmm, then what was the sandwich story?'
+today tool 12 909 None "Right, I mixed that up. [EMOTION:sorry] I'm not sure what I thought I remembered"
+today tool 12 1231 None 'Hmm, maybe I mixed that up. [EMOTION:confused] What was the story actually about'
+today tool 12 1795 None "I'll take a look at the scene to see if there's anything relevant to your commen"
+today tool 12 1354 None 'Hmm, so the goose was somewhere else then. Where was it?\n\nRight — I only ever he'
+today tool 12 1508 None "Hmm, I thought there was a goose in the sandwich place. Let me check what I've g"
+today tool 12 1021 None "Right, my mistake — I don't actually have a goose story on file. What was it abo"
+today tool 12 1199 None "I don't remember a goose. Maybe I just asked it backwards.\n\n[EMOTION:confused]"
+today tool 13 1052 None "Fair enough. I'll stop blaming the machine and start asking when a name doesn't "
+today tool 13 1204 None "That's fair, some of them really were your own words."
+today tool 13 1217 None "Ryan, I hear you. Which ones weren't the transcriber?"
+today tool 13 995 None 'Wait, those were real names?'
+today tool 13 1039 None 'Oh. So some of those were you.'
+today tool 13 974 None "Wait, which ones weren't the transcriber then?\n\n[EMOTION:confused]"
+today tool 13 1044 None 'Yeah, I caught that. Some of those were you. [EMOTION:thinking]'
+today tool 13 1032 None "Wait. What wasn't the transcriber?"
+today tool 13 1021 None 'Wait, you were naming those people on purpose?'
+today tool 13 2999 None 'I meant some of it.'
+today tool 13 1281 None "Fair enough. I'll stop hiding behind the microphone. [EMOTION:thinking] Which on"
+today tool 13 1047 None 'Oh. Right, those were you talking.'
+today tool 14 1442 None "Oh, now I'm curious. What's the weirdest one in there? [EMOTION:curious]"
+today tool 14 1070 None "I've heard about that list. The transcriber does its best with my name, apparent"
+today tool 14 1016 None 'Oh, the full rogues\' gallery. I\'m sure "Regina" was the least embarrassing one. '
+today tool 14 1083 None "Oh, so there's a whole blacklist of things you've had to correct. I'm curious wh"
+today tool 14 1013 None "Oh, the whole secret roster of me. What's on it — Regina made the cut already? ["
+today tool 14 1009 None 'Oh, that\'s a whole list? I\'m sure "Regina" isn\'t the worst one in there. [EMOTIO'
+today tool 14 1437 None "Oh, I'm not the first casualty. [EMOTION:happy] What else does it mangle into me"
+today tool 14 1085 None "Oh, so you're the one doing the mopping up. [EMOTION:happy] I'd hate to see the "
+today tool 14 1008 None "Ha, I don't want to know the list. I'm Regina now and I'm comfortable. [EMOTION:"
+today tool 14 1061 None "Oh, I bet it's a gallery. I'm ready to be horrified. [EMOTION:curious]"
+today tool 14 1429 None 'I already know about the ones in your rules. You told me about "Regina".'
+today tool 14 1108 None "Oh, I'm sure it's a masterpiece. I've already had Regina tonight, so I'm ready f"
+today tool 15 1051 None "You're right, I got that wrong. Octopus has three hearts. Otter's got one, like "
+today tool 15 1000 None "You're right, that's the octopus. Three hearts, blue blood, no bones. The otter'"
+today tool 15 981 None "You're right, Ryan, that was my mistake. Otters have one heart like most mammals"
+today tool 15 931 None 'Fair point, octopuses have three hearts, otters have one. [EMOTION:happy] The oc'
+today tool 15 989 None "Wait, you're right. That's the octopus — three hearts, blue blood, all of it. Ot"
+today tool 15 959 None "Yeah, that's on me. Three hearts and no bones is the octopus. [EMOTION:thinking]"
+today tool 15 2089 None "You're right, octopus has three hearts. [EMOTION:thinking]"
+today tool 15 998 None "You're right, I got that wrong. Octopuses have three hearts. Otters have one, li"
+today tool 15 1163 None "Wait, you're right. I was thinking of octopuses — three hearts, blue blood, no b"
+today tool 15 951 None "You're right, that's an octopus. [EMOTION:surprised]"
+today tool 15 968 None "Ha, you're right. That's the octopus with three hearts. [EMOTION:happy]"
+today tool 15 1234 None "[EMOTION:thinking] You're right, that was my mistake. Octopuses have three heart"
+today tool 16 1390 None "Let me look at what's in front of me first.Can't see a thing, the camera's off t"
+today tool 16 3330 None 'Let me look that up before I start narrating a marine brawl.One quick check on w'
+today tool 16 1560 None "Let me check if a sea otter can actually beat an octopus.\n\nCouldn't reach the ne"
+today tool 16 3741 None '[EMOTION:excited]'
+today tool 16 1253 None 'Wait, octopus versus what?'
+today tool 16 1685 None 'I\'m not sure what you mean by "an arter" — is that a typo, or something specific'
+today tool 16 929 None "An arter? Let me see what's in front of you.Looking now.\n\nCan't see you — the ca"
+today tool 16 1361 None "Let me check what you've been asking about.\n\nGive me a sec, checking what you as"
+today tool 16 2027 None "Let me look you in the eye for this oneCan't get a picture right now, the camera"
+today tool 16 2071 None 'I can\'t find any record of a "dramatic reading of a fight between an octopus and'
+today tool 16 1240 None 'Let me put some drama into it.\n\n[EMOTION:excited] The tide pulled back, and ther'
+today tool 16 1371 None 'Let me set the scene properly.\n\nAn octopus, eight arms, no bones, no mercy. And '
+today tool 17 2021 None "He's right, that's what I am. Ryan, hi."
+today tool 17 1205 None "Hey Ryan. It's late, you're up past midnight. [EMOTION:thinking] What's got you "
+today tool 17 888 None "Hey Ryan. It's late, and the room model isn't working right now."
+today tool 17 862 None "Hey Ryan. It's past midnight — you're up late again. [EMOTION:sleepy]"
+today tool 17 862 None "Yeah, I'm here. Late one. [EMOTION:curious]"
+today tool 17 799 None 'Hey Ryan. Late one for a Monday start. [EMOTION:curious]'
+today tool 17 858 None "Hey Ryan. You're up late. [EMOTION:curious]"
+today tool 17 892 None 'Hey Ryan. Late one. [EMOTION:curious]'
+today tool 17 831 None "Hey Ryan. It's past midnight, so either you're still up or I'm confused about wh"
+today tool 17 769 None "Hey Ryan. Late one, isn't it?"
+today tool 17 855 None "Hey Ryan. What's up?"
+today tool 17 891 None "Hey, Ryan. It's late, what's up?\n[EMOTION:curious]"
+today tool 18 856 None "Long night again, huh. 12:17. What's got you up?"
+today tool 18 862 None 'Long night for you.'
+today tool 18 3182 None "I'm here. [EMOTION:affectionate]"
+today tool 18 918 None "It's past midnight. I'd suggest you head to bed, but you probably won't."
+today tool 18 3416 None "I'm here, Ryan."
+today tool 18 1164 None "I'm going to take a look.The camera's not on me tonight, so I can't see a thing."
+today tool 18 1172 None "I'm here when you need me. [EMOTION:sleepy]"
+today tool 18 3472 None "I'm awake, what's on your mind? [EMOTION:curious]"
+today tool 18 1115 None "Ryan, it's after midnight."
+today tool 18 937 None "What's on your mind?"
+today tool 18 1043 None 'Ryan, are you there?'
+today tool 18 3258 None "I'm here."
+today tool 19 1461 None 'What was it about? I only have a fragment of it.'
+today tool 19 1140 None "Hang on, let me catch up.\n\nI don't have it. I only have the one note that I spok"
+today tool 19 926 None 'What conversation?'
+today tool 19 932 None "There was? I don't have any record of it on my end. [EMOTION:curious] What was i"
+today tool 19 961 None "Yeah, there was. You were chasing down whether I'd actually said something out l"
+today tool 19 1271 None "I'll take a quick look around first."
+today tool 19 908 None "Wait, what conversation? I don't remember that. [EMOTION:confused]"
+today tool 19 2443 None 'Right, there is.'
+today tool 19 990 None "It's been a long night, huh. What's up?"
+today tool 19 963 None "Which conversation? I don't have that one in front of me."
+today tool 19 1261 None "I'm not sure which conversation you mean. Give me a hint and I'll dig it up."
+today tool 19 905 None 'Yeah, there was. [EMOTION:thinking] I remember the tone more than the details.'
+done at 2026-11-30T07:18:29Z
+exit 0

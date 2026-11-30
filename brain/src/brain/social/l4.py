@@ -31,6 +31,7 @@ armed on its own measure.
 from __future__ import annotations
 
 import asyncio
+import functools
 import logging
 import time
 from collections.abc import Mapping
@@ -211,6 +212,22 @@ def _answered_lines(store: Any) -> list[tuple[float, float]]:
 LINE_MATCH_S = 5.0
 
 
+#: **BRIEF 709 (3): A LINE IN FLIGHT WEIGHS ON THE NEXT.** Two lull remarks
+#: ran together on 11-30 04:43 ("Changing the subject on you ..." then, 3.6 s
+#: later, "On another subject ..."): one occasion decided both at 04:43:39.85
+#: (the gate's own floor terms carried the first, `episode_said` 6.0, but the
+#: second's welcome draw of 0.89 cleared any floor), and since 693 (b) the
+#: loop performs the next decision at the first line's FINAL, while its audio
+#: plays. The words job's own pressure (`L4_W` per admitted call) is what
+#: spaces two lines, and it read 0.0: the first call's row is written only
+#: when its audio has ended (693 (b)'s follow), after the second was asked.
+#: So an admitted words call is weighed from its admission (`at`, the stamp
+#: its row will carry) until its row is written: the same `L4_W` and
+#: `L4_HL_S`, no count. Process memory, by call; a row already written for
+#: the stamp is not weighed twice.
+_WORDS_IN_FLIGHT: dict[int, float] = {}
+
+
 def pressure_of(store: Any, job: str, *, now: float | None = None) -> float:
     """BRIEF 484 (11): what this job's admitted calls weigh on its next, at `now`.
 
@@ -232,6 +249,10 @@ def pressure_of(store: Any, job: str, *, now: float | None = None) -> float:
         log.warning("l4: the pressure could not be read", exc_info=True)
         return L4_UNREADABLE
     lines = _answered_lines(store) if job == rows.L4_WORDS else []
+    if job == rows.L4_WORDS:
+        written = set(stamps)
+        flying = [t for t in list(_WORDS_IN_FLIGHT.values()) if t not in written]
+        stamps = sorted([*stamps, *flying], reverse=True)
     total = 0.0
     for stamp in stamps:
         answered = next((ans for line_at, ans in lines
@@ -1348,7 +1369,7 @@ async def _follow(store: Any, run_id: str, recorder: Any, onset: Any) -> dict[st
         await asyncio.sleep(ONSET_POLL_S if onset.is_set() else AUDIO_POLL_S)
 
 
-async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
+async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 #: TASK 171 / DECISION 69: forwarded to `submit`, never
                 #: re-derived from `rest_factor` here.
                 asleep: bool = False,
@@ -1398,7 +1419,10 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 #: starts waiting for the robot's own audio to end (`submit`'s
                 #: `wait_s`), so the moment task goes on ticking meanwhile.
                 waiting: Any = None,
-                now: float | None = None) -> dict[str, Any]:
+                now: float | None = None,
+                #: BRIEF 709 (3): the caller's token for the in-flight table
+                #: (`words`), so the call weighs on the next from its admission.
+                flight: Any = None) -> dict[str, Any]:
     """One remark, or the reason there was none. ONE Tier A call. Never raises.
 
     **ONE CALL, ruled 2026-10-03.** The remark turn IS the deliberation: E2's
@@ -1420,6 +1444,9 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     if not gate["open"]:
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=False,
                        reason=gate["refusal"], who=who, outcome=OUTCOME_REFUSED)
+    #: BRIEF 709 (3): admitted, so in flight until this call's row is written.
+    if flight is not None:
+        _WORDS_IN_FLIGHT[id(flight)] = at
 
     from . import submit as submit_mod
 
@@ -1624,6 +1651,17 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
 
 
 # ------------------------------------------------------------------- the row
+
+
+@functools.wraps(_words)
+async def words(*args: Any, **kwargs: Any) -> dict[str, Any]:
+    """`_words`, with the call held in flight (`_WORDS_IN_FLIGHT`) from its
+    admission to its return, so a second words call in between reads it."""
+    flight: dict[str, Any] = {}
+    try:
+        return await _words(*args, flight=flight, **kwargs)
+    finally:
+        _WORDS_IN_FLIGHT.pop(id(flight), None)
 
 
 def _record(store: Any, job: str, gate: Mapping[str, Any], *, admitted: bool,

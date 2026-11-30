@@ -1,0 +1,5 @@
+tree: w709 on 625b2499b (693c on 693b), uncommitted 709 changes; harness tests/bench709/replay.py; scorer tests/bench709/score.py
+dump: tests/bench709/dump.py $S/dump.json (26 MB, not kept; populations.json is its selection, no history rows), read_at 2026-11-30T06:14:30.950Z, since 2026-11-29T07:03:42.187Z, his voice turns 105, state 3515, ledger 38748; Tier A port 18300 qwen3.8-flash-next pid 896916, priority 2
+unit: systemd-run --user --unit=bench709 --collect -p WorkingDirectory=/home/ryan/build/wt-709 -p EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env -p EnvironmentFile=-/home/ryan/.config/hexapod/speech-box.env /bin/bash bench709.sh
+start 2026-11-30T06:26:35.077Z end 2026-11-30T07:18:29.198Z; 720 replies, exit 0
+lull rows: ssh ryan@192.168.88.1 read-only, ledger source=social ts 04:43:28-04:44:05Z 2026-11-30 (ledger_source_ts)

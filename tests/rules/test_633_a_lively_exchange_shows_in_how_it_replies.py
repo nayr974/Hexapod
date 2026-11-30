@@ -149,13 +149,15 @@ def test_the_clause_differs_in_the_three_states_and_states_only_the_fact():
         assert ":" not in text and '"' not in text
 
 
-#: The sealed exceptions, each in the same sentence as the rule it relaxes.
-AGENTS_RULE = ("one plain sentence with a subject and a verb, then stop; a second "
-               "sentence only when it adds something, or, when your mood line says "
-               "the talk is lively, one that moves it forward.")
+#: The sealed exceptions, each in the same sentence as the rule it relaxes
+#: (reworded by 709: the exception is exactly one further sentence).
+AGENTS_RULE = ("one plain sentence with a subject and a verb, then stop: that is the "
+               "whole reply. When your mood line says the talk is lively, the reply may "
+               "go on by exactly one sentence that moves the talk forward, and then it "
+               "stops; nothing else is added.")
 MIND_RULE = ("I bring one of these in only where it bears on his turn, or, when my "
-             "mood line says the talk is lively, after answering where it touches "
-             "what he just said.")
+             "mood line says the talk is lively, in exactly one sentence after "
+             "answering, where it touches what he just said, and nothing after it.")
 
 
 def test_each_rule_carries_its_lively_exception_in_the_same_sentence():

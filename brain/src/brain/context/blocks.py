@@ -1832,6 +1832,11 @@ _STOP = frozenset(
 #: tail clause saying the opposite, moved nothing. The tail's mood line now only
 #: states the fact (`mind.engagement.TALK_CLAUSES`), so the head is the same
 #: bytes in every state of the talk.
+#: **BRIEF 709 (1): THE EXCEPTION IS EXACTLY ONE SENTENCE.** 633's "after
+#: answering" read as leave to go on, at any length (his ordinary replies ran
+#: as long as his lively ones after 693); the lively exception is now one
+#: sentence after the answer and nothing after it, the wording planning took
+#: from `bench/709/` (candidate B), sealed once at this landing.
 #: **BRIEF 641 (1), decision 241: HIS ASKING IS HIS TURN BEARING ON THESE.**
 #: Asked "what's on your mind?" the robot deflected, because nothing here
 #: excepted his asking; the clause after the first sentence (`ON_MY_MIND_ASKED`)
@@ -1843,8 +1848,8 @@ ON_MY_MIND_ASKED = (
 ON_MY_MIND_INSTRUCTION = (
     "This is background, not something to say: my reply answers what he just "
     "said, and I bring one of these in only where it bears on his turn, or, "
-    "when my mood line says the talk is lively, after answering where it "
-    "touches what he just said. "
+    "when my mood line says the talk is lively, in exactly one sentence after "
+    "answering, where it touches what he just said, and nothing after it. "
     + ON_MY_MIND_ASKED + " An "
     "intention here reminds me what I meant to do; it is not permission to do "
     "it now. A question or goal here I may raise once, briefly, when my Self "

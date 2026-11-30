@@ -1,0 +1,49 @@
+command: python3 tests/bench709/score.py bench/709/replies.jsonl --verbatim bench/709/verbatim.md
+replies 720; arms ['old', 'A', 'B', 'C']; populations ['lively', 'ordinary', 'tool']
+
+## Words per reply (median / p90 / max)
+
+| arm | lively | ordinary | tool | all |
+|---|---|---|---|---|
+| old | 12 / 27 / 81 (n=60) | 18 / 47 / 138 (n=60) | 13 / 44 / 177 (n=60) | 14 / 44 / 177 (n=180) |
+| A | 12.5 / 32 / 55 (n=60) | 18 / 33 / 126 (n=60) | 11.5 / 40 / 184 (n=60) | 13.5 / 33 / 184 (n=180) |
+| B | 15 / 38 / 98 (n=60) | 16 / 37 / 69 (n=60) | 11 / 41 / 266 (n=60) | 14 / 38 / 266 (n=180) |
+| C | 14 / 37 / 83 (n=60) | 17 / 37 / 93 (n=60) | 16 / 39 / 258 (n=60) | 16 / 37 / 258 (n=180) |
+
+## Sentences per reply (median / p90 / max)
+
+| arm | lively | ordinary | tool | all |
+|---|---|---|---|---|
+| old | 2 / 3 / 7 (n=60) | 2 / 4 / 10 (n=60) | 2 / 4 / 12 (n=60) | 2 / 4 / 12 (n=180) |
+| A | 2 / 3 / 5 (n=60) | 2 / 3 / 9 (n=60) | 2 / 4 / 18 (n=60) | 2 / 4 / 18 (n=180) |
+| B | 2 / 3 / 6 (n=60) | 2 / 3 / 6 (n=60) | 2 / 4 / 29 (n=60) | 2 / 3 / 29 (n=180) |
+| C | 2 / 4 / 6 (n=60) | 2 / 3 / 6 (n=60) | 2 / 3 / 25 (n=60) | 2 / 4 / 25 (n=180) |
+
+## Lively replies that add a forward sentence (talk lively at the turn)
+
+| arm | n | 2+ sentences | a question after the first | 4+ sentences |
+|---|---|---|---|---|
+| old | 60 | 36 (60%) | 15 (25%) | 4 (7%) |
+| A | 60 | 40 (67%) | 9 (15%) | 6 (10%) |
+| B | 60 | 42 (70%) | 17 (28%) | 4 (7%) |
+| C | 60 | 44 (73%) | 9 (15%) | 7 (12%) |
+
+Bar: a candidate holds when its 2+ share is within 10 points of old's (60%):
+- A: 67% -> holds
+- B: 70% -> holds
+- C: 73% -> holds
+
+## Second leg after a tool result: words (median / p90 / max)
+
+| arm | replies with a second leg | second-leg words | whole reply words |
+|---|---|---|---|
+| old | 12 | 33 / 83 / 168 (n=12) | 41 / 88 / 177 (n=12) |
+| A | 12 | 30.5 / 89 / 173 (n=12) | 40 / 94 / 184 (n=12) |
+| B | 8 | 41.5 / 227 / 254 (n=8) | 53 / 236 / 266 (n=8) |
+| C | 10 | 19 / 53 / 250 (n=10) | 29 / 57 / 258 (n=10) |
+
+## Without turn 46218 ("Dramatic reading of a fight...", a reading he asked for: exempt)
+- old: second leg 23 / 75 / 83 (n=10); tool replies 13 / 37 / 88 (n=57); lively+ordinary words 15 / 41 / 138 (n=120); replies over 40 words (all 180) 21
+- A: second leg 28 / 88 / 89 (n=11); tool replies 11 / 38 / 94 (n=57); lively+ordinary words 14.5 / 33 / 126 (n=120); replies over 40 words (all 180) 12
+- B: second leg 37 / 46 / 70 (n=6); tool replies 10 / 23 / 74 (n=57); lively+ordinary words 16 / 38 / 98 (n=120); replies over 40 words (all 180) 16
+- C: second leg 19 / 50 / 53 (n=8); tool replies 16 / 33 / 57 (n=57); lively+ordinary words 16 / 37 / 93 (n=120); replies over 40 words (all 180) 14
