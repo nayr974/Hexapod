@@ -150,7 +150,10 @@ VALUE_ALONE_UNREACHABLE: set[str] = set()
 #: 5.0): decision 83 still holds by arithmetic, the inner voice does not speak
 #: by itself. The s7d table measures the integral at its registered 8.0
 #: (`test_social_pressure.S7D_FLOOR`), so it is not degenerate for this.
-NEEDS_PRESSURE = {"agenda:deliberation", "agenda:relief"}
+#: **BRIEF 686: `agenda:self` JOINS THEM**, 4.0 by declaration (reverie's):
+#: what it may say of a sentence that entered or left its soul is raised
+#: through the one decider on pressure, never on arrival.
+NEEDS_PRESSURE = {"agenda:deliberation", "agenda:relief", "agenda:self"}
 
 
 

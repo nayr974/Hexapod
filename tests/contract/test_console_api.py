@@ -133,6 +133,13 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     # `git pull` alone, so a write into `prompts/` would dirty it.
     ("GET", "/api/soul"),
     ("PUT", "/api/soul"),
+    # Brief 686: the soul as a view over what it noticed of itself, his
+    # reading of a held change, the freeze, a restore.
+    ("GET", "/api/soul/self"),
+    ("POST", "/api/soul/proposals/{n}/approve"),
+    ("POST", "/api/soul/proposals/{n}/decline"),
+    ("POST", "/api/soul/freeze"),
+    ("POST", "/api/soul/restore"),
     ("POST", "/api/robot/{action}"),
     ("POST", "/api/voice/clone"),
     ("PUT", "/api/voice/settings"),

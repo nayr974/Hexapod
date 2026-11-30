@@ -90,6 +90,8 @@ ENGINE_MODULES = (
     # Task 20 Part C: the two weekly jobs.
     "eras",
     "reflect",
+    # BRIEF 686: the soul's nightly edit, after everything it reads.
+    "selfhood",
 )
 
 #: `docs/rules/mind-faculties.md` s1.2 and s4.4. Gaps in the numbering are

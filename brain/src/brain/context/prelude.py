@@ -673,6 +673,19 @@ async def rebuild_prelude_and_rewarm(
         log.warning("prelude: rebuild failed (%s); keeping the previous prelude", exc)
         tokens_after = tokens_before
 
+    #: BRIEF 686: THE SOUL'S NIGHT. What the robot's soul faculty proposed and
+    #: was approved is written now (`console.soul.reseal`), and the identity
+    #: files are read again, so the re-seal below carries them. Never in his
+    #: day: this is the 04:00 rebuild.
+    soul_resealed: dict[str, Any] | None = None
+    try:
+        soul_resealed = await _soul_night(app_state, assembler)
+    except Exception as exc:  # noqa: BLE001 - the old soul stands
+        log.warning("prelude: the soul's re-seal failed (%s); the old soul stands", exc)
+    if soul_resealed:
+        log.info("prelude: soul -- %d change(s) applied, files %s", soul_resealed.get("applied", 0),
+                 "re-read" if soul_resealed.get("reloaded") else "unchanged")
+
     aligned_ok, prefix_after, padding_after = False, prefix_before, padding_before
     try:
         aligned = await _realign(app_state, assembler, log, text)
@@ -710,6 +723,27 @@ async def rebuild_prelude_and_rewarm(
         aligned=aligned_ok, warmed=bool(warm_result and warm_result.get("ok")),
         warm=warm_result, ms=int((time.monotonic() - t0) * 1000), error=error,
     )
+
+
+async def _soul_night(app_state: Any, assembler: Any) -> dict[str, Any] | None:
+    """BRIEF 686: apply the approved soul changes, then re-read the files.
+    None for a stand-in with no store or no reload (a scheduler test's)."""
+    reload = getattr(assembler, "reload_bootstrap", None)
+    store = getattr(app_state, "store", None)
+    if not callable(reload) or store is None:
+        return None
+    from mind import selfhood
+
+    from ..console import soul as soulmod
+
+    head = getattr(assembler, "bootstrap_aligned", None)
+    if head is not None:
+        await asyncio.to_thread(selfhood.set_room, store, int(head.padding_tokens))
+    out = await asyncio.to_thread(soulmod.reseal, store,
+                                  state_dir=getattr(assembler, "state_dir", None))
+    out = dict(out or {})
+    out["reloaded"] = bool(reload())
+    return out
 
 
 async def _realign(app_state: Any, assembler: Any, log: logging.Logger,

@@ -199,8 +199,9 @@ def test_the_frame_says_how_much_room_and_to_leave_the_last_for_the_kept_lines()
     assert "1,024 tokens" in line
     #: the kept lines, named from the parser: those this frame offers
     named = set(re.findall(r"\b[A-Z]{4,}\b", line))
+    #: BRIEF 686: and SELF, what it notices about itself.
     assert named == {"FEEL", "NOTE", "REFLECT", "REMEMBER", "WONDER", "IDEA",
-                     "RESOLVE", "DETAIL", "THOUGHT"}
+                     "SELF", "RESOLVE", "DETAIL", "THOUGHT"}
     assert named <= {*deliver.INNER_LIFE_KINDS, "THOUGHT"}
     mind = SimpleNamespace(engine=engine, config=SimpleNamespace(), store=None)
     faculty = il.InnerLife.__new__(il.InnerLife)
