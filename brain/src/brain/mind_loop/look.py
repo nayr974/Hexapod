@@ -48,9 +48,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import re
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from mind.common import read_state, write_state
@@ -64,6 +65,8 @@ from ..row_keys import (
     LOOK_GUARD_STATE,
     LOOK_GUARD_TRIPPED,
     LOOK_MS,
+    LOOK_OBJECTS,
+    LOOK_OBJECTS_REFUSED,
     LOOK_TIER,
 )
 
@@ -78,7 +81,10 @@ TIER = "a"
 PRIORITY = AMBIENT_PRIORITY
 #: Nobody waits on it; the bound only keeps a wedged call from holding a pass.
 DEADLINE_S = 20.0
-MAX_TOKENS = 160
+#: BRIEF 702b (2): 160 bought "a few short sentences"; the same call now
+#: also lists up to `MAX_LOOK_OBJECTS` names of one to three words (about five
+#: tokens each with the separator), so the bound grows by that list's worth.
+MAX_TOKENS = 200
 TEMPERATURE = 0.2
 ONSET_POLL_S = 0.05
 #: After `abort_ambient`, how long the closed call is given to unwind before
@@ -87,12 +93,25 @@ CLOSE_GRACE_S = 0.5
 
 #: BRIEF 613: "Two to four short sentences" was a count nothing keeps (the
 #: look is bounded by `MAX_TOKENS` alone), so it is said as advice.
+#: BRIEF 702b (2): THE SAME CALL NAMES THE THINGS. After the account, one
+#: last line lists the objects in view worth knowing as names an object
+#: detector can be given (`OBJECTS_PREFIX`), at most `MAX_LOOK_OBJECTS`
+#: (clipped there by `split_objects`; brief 613's registry holds the two
+#: equal). The names go to perception's trial tier and are only ever
+#: PROPOSALS: the detector confirms or never promotes them.
+MAX_LOOK_OBJECTS = 8
+OBJECTS_PREFIX = "Objects:"
 LOOK_SYSTEM = (
     "You are the eyes of a small robot on a desk. Say plainly what is in the "
     "image: who is there and what each person is doing, then the things in view. "
     "A few short sentences, no preamble. Where you cannot tell, say "
     "\"cannot tell\". Never guess: do not name a person, an object or an action "
-    "you do not see, and never give anyone a name."
+    "you do not see, and never give anyone a name. "
+    f"Then end with one line that starts \"{OBJECTS_PREFIX}\" and lists, "
+    f"separated by semicolons, at most {MAX_LOOK_OBJECTS} things in view worth knowing, "
+    "each as a name an object detector could be given: a plain noun, with one "
+    "distinguishing word only where two things in view would share it "
+    "(\"desk lamp; floor lamp\"). Never a person, a body part, an activity or the robot."
 )
 LOOK_QUESTION = "What is in this frame?"
 
@@ -143,12 +162,91 @@ class Look:
     error: str | None = None
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
+    #: BRIEF 702b (2): the validated names, and how many the boundary refused.
+    objects: list[str] = field(default_factory=list)
+    objects_refused: int = 0
 
     def row(self) -> dict[str, Any]:
         return {LOOK_TIER: TIER, LOOK_CANCELLED: self.cancelled, LOOK_MS: self.ms,
                 "close_ms": self.close_ms, "ok": self.ok, "error": self.error,
                 "text": self.text, "prompt_tokens": self.prompt_tokens,
-                "completion_tokens": self.completion_tokens}
+                "completion_tokens": self.completion_tokens,
+                LOOK_OBJECTS: list(self.objects), LOOK_OBJECTS_REFUSED: self.objects_refused}
+
+
+# ---------------------------------------------------- BRIEF 702b: the names
+
+#: The boundary's word lists. A name is refused when it is, or is about, a
+#: PERSON, a BODY PART on its own (or someone's: "his hand"; "lamp arm" is an
+#: object), an ACTIVITY, or THE ROBOT itself.
+PERSON_WORDS = frozenset((
+    "person people man men woman women boy girl child children kid kids baby guy "
+    "lady someone somebody human user ryan he she him her they them me you i "
+    "self myself yourself owner operator stranger visitor face").split())
+BODY_WORDS = frozenset((
+    "hand hands arm arms finger fingers head face hair eye eyes ear ears nose "
+    "mouth lip lips leg legs foot feet knee shoulder shoulders neck chest back "
+    "skin beard thumb wrist elbow body torso").split())
+OWNERS = frozenset("his her their my your our someone's person's man's woman's left right".split())
+ACTIVITY_WORDS = frozenset((
+    "reading typing sitting standing talking walking working eating drinking "
+    "sleeping looking watching playing writing listening speaking smiling "
+    "holding using gaming cooking cleaning resting thinking waving pointing "
+    "activity action motion movement gesture").split())
+ROBOT_WORDS = frozenset("robot robots hexapod reachy itself".split())
+#: The longest name taken: a noun and one distinguishing word, with room for
+#: a compound noun ("game controller").
+MAX_NAME_WORDS = 3
+MAX_NAME_CHARS = 40
+_NAME_RE = re.compile(r"^[a-z][a-z0-9'\-]*(?: [a-z0-9][a-z0-9'\-]*)*$")
+
+
+def valid_object_name(raw: Any) -> str | None:
+    """A detector name, or None. The look's boundary (brief 702b (2)).
+
+    A short noun phrase of lowercase ASCII words; never a person, a body part,
+    an activity or the robot. Articles and a trailing full stop are dropped.
+    """
+    if not isinstance(raw, str):
+        return None
+    words = raw.strip().strip(".").lower().replace("_", " ").split()
+    while words and words[0] in ("a", "an", "the", "some", "two", "three", "several"):
+        words = words[1:]
+    name = " ".join(words)
+    if (not name or len(name) > MAX_NAME_CHARS or len(words) > MAX_NAME_WORDS
+            or not _NAME_RE.match(name)):
+        return None
+    if any(w in PERSON_WORDS or w in ROBOT_WORDS or w in ACTIVITY_WORDS for w in words):
+        return None
+    if words[-1] in BODY_WORDS and (len(words) == 1 or words[0] in OWNERS):
+        return None
+    return name
+
+
+def split_objects(text: str) -> tuple[str, list[str], int]:
+    """The account without its `Objects:` line, the valid names (at most
+    `MAX_LOOK_OBJECTS`, first-named first, no repeats), and how many refused."""
+    lines = text.rstrip().splitlines()
+    idx = None
+    for i in range(len(lines) - 1, -1, -1):
+        if lines[i].strip().lower().startswith(OBJECTS_PREFIX.lower()):
+            idx = i
+            break
+    if idx is None:
+        return text.strip(), [], 0
+    listed = lines[idx].strip()[len(OBJECTS_PREFIX):]
+    account = "\n".join(lines[:idx] + lines[idx + 1:]).strip()
+    names: list[str] = []
+    refused = 0
+    for part in re.split(r"[;,]", listed):
+        if not part.strip():
+            continue
+        name = valid_object_name(part)
+        if name is None:
+            refused += 1
+        elif name not in names:
+            names.append(name)
+    return account, names[:MAX_LOOK_OBJECTS], refused
 
 
 def messages(frame_url: str) -> list[dict[str, Any]]:
@@ -229,7 +327,8 @@ async def look(gateway: Any, frame_url: str, *,
     except Exception as exc:  # noqa: BLE001 - a failed look is the small model's eye
         out.error = f"{type(exc).__name__}: {exc}"
         return out
-    out.text = str(getattr(got, "text", "") or "").strip()
+    out.text, out.objects, out.objects_refused = split_objects(
+        str(getattr(got, "text", "") or ""))
     usage = getattr(got, "usage", None)
     out.prompt_tokens = getattr(usage, "prompt_tokens", None)
     out.completion_tokens = getattr(usage, "completion_tokens", None)
@@ -316,7 +415,8 @@ def rearm(store: Any) -> None:
 
 
 __all__ = [
-    "CONSUMER", "DEADLINE_S", "EVICTED", "KEPT", "LOOK_SYSTEM", "Look", "OFF_CONVERSATION",
-    "OFF_GUARD", "OFF_ONSET", "check_warm", "guard_tripped", "look", "messages",
-    "note_look", "rearm", "warm_point", "why_not_tier_a",
+    "CONSUMER", "DEADLINE_S", "EVICTED", "KEPT", "LOOK_SYSTEM", "Look", "MAX_LOOK_OBJECTS",
+    "OBJECTS_PREFIX", "OFF_CONVERSATION", "OFF_GUARD", "OFF_ONSET", "check_warm",
+    "guard_tripped", "look", "messages", "note_look", "rearm", "split_objects",
+    "valid_object_name", "warm_point", "why_not_tier_a",
 ]

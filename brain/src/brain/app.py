@@ -148,6 +148,10 @@ from .row_keys import (
     SWALLOWED_SOURCE,
     SWALLOWED_WRITER,
     SYSTEM_SHA,
+    VOCAB_CHANGES_LAST_HOUR,
+    VOCAB_SIZE,
+    VOCAB_STATE_KEY,
+    VOCAB_TIERS,
     WARM_SEALED_TAIL,
     WARM_TAIL_FALLBACK,
     system_sha,
@@ -260,6 +264,26 @@ DEFAULT_PROMPTS_ROOT = "prompts"
 #: know. The tier MODEL NAMES (`tier_a_model`) keep theirs for the same reason
 #: the gateway's do: nothing can be reached by a model name, and a wrong one
 #: fails on the first call with the engine's own message.
+
+
+
+def objects_list_health(store: Any) -> dict[str, Any] | None:
+    """BRIEF 702b (5): `/health.perception.objects_list`, the detector's
+    list size and its changes in the last hour, read off perception's
+    `state.perception.objects.vocabulary` (one keyed read). None with no
+    row: the baked detector writes none."""
+    try:
+        got = store.get("state", VOCAB_STATE_KEY) if store is not None else None
+    except Exception:  # noqa: BLE001 - the surface must not fail
+        return None
+    body = got.get("json") if isinstance(got, dict) else None
+    if not isinstance(body, dict):
+        return None
+    tiers = body.get(VOCAB_TIERS) if isinstance(body.get(VOCAB_TIERS), dict) else {}
+    return {"size": body.get(VOCAB_SIZE),
+            "changes_last_hour": body.get(VOCAB_CHANGES_LAST_HOUR),
+            "tiers": {k: len(v) for k, v in tiers.items() if isinstance(v, dict)},
+            "at": body.get("at")}
 
 
 class BrainUnconfigured(ValueError):
@@ -8535,10 +8559,11 @@ class Brain:
         #: Through the one declared reader of the row (`gates.read_room`,
         #: `tests/rules/test_gates_room_age.py`), never a third spelling.
         row = read_room(self.store)
+        objects_list = objects_list_health(self.store)
         if not isinstance(row, dict):
-            return {"anon_suppressed": None, "room_ts": None}
+            return {"anon_suppressed": None, "room_ts": None, "objects_list": objects_list}
         return {"anon_suppressed": row.get(ROOM_ANON_SUPPRESSED),
-                "room_ts": row.get(ROOM_TS)}
+                "room_ts": row.get(ROOM_TS), "objects_list": objects_list}
 
     def _subconscious_health(self) -> dict[str, Any]:
         """BRIEF 457 (7): `/health.subconscious`. Never raises."""

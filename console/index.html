@@ -6161,6 +6161,42 @@ function comingsBody(d) {
     absentList(v));
 }
 
+// ---- World: what the detector looks for (BRIEF 702b (5))
+//: `state.perception.objects.vocabulary`: the standing set (rebuilt each
+//: night), the names confirmed in about the last two hours, and the names the
+//: look has just proposed and the detector has not yet confirmed. Each name
+//: with how often it was confirmed, when, and where it came from.
+function vocabBody(v) {
+  if (!v) return el("p", { class: "note bad" }, "the route could not be read");
+  const s = v.summary || {}, tiers = v.tiers || {};
+  const tierTable = rows => table(["name", "source", "confirmed", "last", "trial", "aliases"], rows || [], (x, c) =>
+    c === "name" ? el("td", null, x.name)
+      : c === "source" ? el("td", { class: "dim" }, x.source || "—")
+      : c === "confirmed" ? el("td", { class: "mono" }, num(x.confirmations))
+      : c === "last" ? el("td", { class: "dim" }, ageOr(x.last_confirmed_age_s))
+      : c === "trial" ? el("td", { class: "mono dim" }, x.trial ? x.trial[0] + " of " + x.trial[1] : "—")
+      : el("td", { class: "wrap dim2" }, (x.aliases || []).join(", ") || "—"));
+  return el("div", null,
+    el("div", { class: "tiles" },
+      tile("names looked for", num(s.size)), tile("standing", num(s.standing)),
+      tile("recent", num(s.recent)), tile("on trial", num(s.trial)),
+      tile("changes, last hour", num(s.changes_last_hour)), tile("row", ageOr(v.age_s))),
+    v.standing ? el("p", { class: "note dim2" }, "The standing set was rebuilt " + (v.standing.at || "—")
+      + ": " + (v.standing.entered || []).length + " entered, " + (v.standing.left || []).length + " left.")
+      : el("p", { class: "note dim2" }, "No nightly rebuild yet: the standing set is the seed list."),
+    el("h3", null, "standing"), tierTable(tiers.standing),
+    el("h3", null, "recent (confirmed in about the last two hours)"), tierTable(tiers.recent),
+    el("h3", null, "on trial (proposed by the look, not yet confirmed)"), tierTable(tiers.trial),
+    absentList(v));
+}
+//: Drawn under the Objects page (the objects are the things; this is the
+//: list of names the detector looks for them by).
+const VOCAB = {
+  route: "/api/perception/vocabulary",
+  load: () => api("/api/perception/vocabulary" + qs({ limit: 96, days: 1 })),
+  body: vocabBody
+};
+
 // ---- World: music
 //: What the scrobbler heard playing (`state.mind.music`, its `scrobble` rows)
 //: and whether the music service is reachable. A day here is the robot's own,
@@ -6873,7 +6909,11 @@ const DOMAINS = [
             o.map_bearing_deg === null || o.map_bearing_deg === undefined ? "—" : o.map_bearing_deg + "°");
           return el("td", { class: "dim" },
             o.last_seen_age_s === null || o.last_seen_age_s === undefined ? "—" : agoS(o.last_seen_age_s));
-        }), { fig: "objects" })],
+        }), { fig: "objects",
+        //: BRIEF 702b (5): the three tiers of names the detector looks for.
+        more: (root, isLive) => {
+          root.appendChild(bodyCard("World › What it looks for", VOCAB, isLive));
+        } })],
       //: BRIEF 649: also Settings › People (the gallery and the box that names
       //: a face), drawn under the table by the same view.
       ["People", Object.assign(listRows("/api/state/entities", { where: '{"kind":"person"}', limit: 50 }, r => r.rows,

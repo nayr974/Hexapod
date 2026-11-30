@@ -360,6 +360,43 @@ OBJECT_MATCH_SIZE_RATIO = 1.774
 
 
 # =========================================================================
+# BRIEF 702b: THE SIGHTING, ADMIT AND FORGET NUMBERS, RE-DERIVED FOR YOLOE-26 s
+# =========================================================================
+#
+# Scores differ between models, so the numbers above were re-derived on the
+# recorded sequences for the new detector and NOT carried: 702's 133 frames
+# (every 8th fresh frame of `34-c3-one-person` and `34-c3-enter-dwell-leave`,
+# the 1 fps cadence), perception's own `ObjectDetector` through the 160-slot
+# class input with the fixed 40, beside the live YOLO-World plan's 702 run on
+# the same frames (`bench/702b/scripts/rederive.py.txt` ->
+# `bench/702b/raw/rederive.json`). What came out, each one stated:
+#
+# * SIGHTING (`OBJECT_SIGHTING_SCORE`, the detector's score threshold): on the
+#   634 boxes BOTH models found (same label, IoU >= 0.5, same frame), the live
+#   model's 0.35 passes 55.7% of them, and the YOLOE score at that same
+#   quantile is 0.317; the median per-box ratio YOLOE/live is 1.019. Carried
+#   UP to the grid's 0.05 step so the new threshold is never looser than the
+#   old: **0.35**. At it YOLOE keeps 0.651 of its boxes into the next tick
+#   against the live model's 0.555.
+# * ADMIT (`OBJECT_SIGHTING_BOOST` 0.25, `OBJECT_ADMIT_TH` 0.35: two sightings
+#   within 9 ticks): YOLOE at 0.35 admits 50 objects from 673 boxes (7.43 per
+#   100 boxes) against the live model's 47 from 456 (10.31), each admitted
+#   object carrying 11.86 boxes against 8.66 -- more boxes, FEWER objects per
+#   box. The two-sighting rule admits no more per box than it did, so it
+#   stands: **0.25 and 0.35**.
+# * FORGET (`OBJECT_FORGET_TH` 0.10: an admitted object is under it 15 ticks
+#   after its last sighting at the least): of the gaps between sightings of
+#   an admitted object, YOLOE's run past 15 ticks 4 times in 543 (0.7%), the
+#   live model's 9 in 360 (2.5%); p90 gap 1 tick against 5. It forgets a
+#   present object less often than the old model did at the same line, so
+#   the line stands: **0.10**.
+#
+# Beside the runs: the live perception unit, the Tier A engine, and 661b-2's
+# gate unit (`gates-bd8405780f`), all on gx10-1 (`bench/702b/raw/sequences.json`).
+OBJECT_SIGHTING_SCORE = 0.35
+
+
+# =========================================================================
 # VIEWPOINTS -- the seam, and the caller that filled it (task 38 E.2)
 # =========================================================================
 
@@ -626,7 +663,7 @@ def object_is_located(persistence: float) -> bool:
 
 
 __all__ = [
-    "IN_VIEW_GRACE_S",
+    "IN_VIEW_GRACE_S", "OBJECT_SIGHTING_SCORE",
     "OBJECT_ADMIT_TH", "OBJECT_BOOST_ONCE_PER_FRAME", "OBJECT_FORGET_TH",
     "OBJECT_LEAVE_HEAD_POSITIONS", "OBJECT_MATCH_BEARING_DEG",
     "OBJECT_MATCH_BEARING_RAD", "OBJECT_MATCH_SIZE_RATIO",

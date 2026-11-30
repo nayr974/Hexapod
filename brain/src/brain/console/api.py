@@ -1620,6 +1620,15 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         `present_s` and the room's roster."""
         return await _social_view(request, world_views.comings)
 
+    @router.get("/perception/vocabulary",
+                summary="what the object detector looks for: three tiers of names")
+    async def perception_vocabulary(request: Request) -> dict[str, Any]:
+        """`?limit=&days=`. BRIEF 702b (5): `state.perception.objects.vocabulary`,
+        each tier's names (standing, recent, trial) with each name's evidence
+        and source, the aliases, the list's size and its changes in the last
+        hour, and the nightly's standing rebuild."""
+        return await _social_view(request, world_views.vocabulary)
+
     @router.get("/mind/music", summary="what it heard playing: now, today, last night")
     async def mind_music(request: Request) -> dict[str, Any]:
         """`?limit=&days=`. `state.mind.music` through the scrobbler's own

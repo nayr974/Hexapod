@@ -106,6 +106,8 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", "/api/perception/scene"),
     ("GET", "/api/perception/identities"),
     ("GET", "/api/perception/comings"),
+    # BRIEF 702b: the three tiers of names the object detector looks for.
+    ("GET", "/api/perception/vocabulary"),
     ("GET", "/api/mind/music"),
     ("GET", "/api/tools/usage"),
     ("GET", "/api/health"),

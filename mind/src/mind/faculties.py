@@ -87,6 +87,8 @@ ENGINE_MODULES = (
     # BRIEF 381: what is usual -- the seen-activity ledger's nightly fold,
     # deterministic, beside rhythm's.
     "seen_activity",
+    # BRIEF 702b: the detector's standing set of object names, deterministic.
+    "standing_objects",
     # Task 20 Part C: the two weekly jobs.
     "eras",
     "reflect",
@@ -100,6 +102,9 @@ ORDER: dict[str, int] = {
     "opinions": 10,
     # 03:05 -- object facts, independent of the digest.
     "things": 20,
+    #: BRIEF 702b: the standing object names, from perception's day of
+    #: evidence; deterministic, depends on nothing the night writes.
+    "standing_objects": 21,
     # 03:15 -- the comprehension. Everything below reads its digest.
     "becoming": 30,
     # becoming's RUN_ORDER, as peers with explicit deps.

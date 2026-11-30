@@ -633,6 +633,8 @@ RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
     # (music-scrobble.py:23-45) is a `roon.sh` subprocess deadline.
     "briefing": (120.0, "no rule (s21's 60 s is the digest call)"),
     "music": (60.0, "no rule (s22's 30 s is the roon subprocess)"),
+    # BRIEF 702b: deterministic, one row read and one written; no model call.
+    "standing_objects": (60.0, "no rule (702b: a deterministic fold, no model call)"),
 }
 
 
