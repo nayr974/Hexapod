@@ -739,6 +739,17 @@ and the lever left is the shape of the result. A second-listen transcript with a
 letter outside the Latin script is refused and the first listen stands, as on a missed
 deadline (710): the second listen's model is multilingual and had answered in Cyrillic
 eleven times in fourteen days, mostly on a name said to the robot.
+
+A subconscious feeling's cause is keyed on what the thought is about (who and the
+act), so momentum builds on one thing seen again and not across every thought of a
+tag, and a thought filed as a duplicate refreshes its episode and pushes nothing (703
+B): replayed over four days the subconscious's share of fast valence falls from 52.6
+to 42.4 percent with each day's shape kept. The thinking filter was widened after 701
+showed 23 of 300 raw replies opening as planning or narration: a head that narrates
+him in the third person is dropped, what follows a dropped head is suspect until a
+sentence addresses him, and a head naming the robot's own machinery is dropped unless
+his turn asked about its workings. The voice's static cache is 1,024 and not 4,096
+(704, option 1): the same audio byte for byte at 42 ms a step against 51.
 A wordless act of the robot's own (a glance, a flash of the eyes, a small sound) is
 told to his next turn in a slot of its own just above his words: the act as he saw it,
 the reason in the robot's own words (a curiosity's own question, the opening it was
@@ -1039,14 +1050,16 @@ which is sent the mood whenever it changes and shows the change as one low gestu
 that fades, 5.1) and *gain* (the multiplier at the
 gate). Feelings never fire behaviour directly.
 
-As built today the second channel is narrower than this section describes: at the
-social gate the gain is a flat 0.25 for a want whose person is present and nothing
-otherwise (`brain/src/brain/social/moment.py`, `Gate._gain`). Readiness, the needs and
-taste are computed (`mind/src/mind/gate.py`: `mood_gain`, `need_gain`, `taste_gain`)
-and reach only the worth of the subconscious's notices and the older router the social
-gate replaced; the stimulation need enters as value (the mull, the activity picker),
-not as gain. Where 3.5, 5.1 and 5.2 say affect or the needs scale the gate, read this
-paragraph: wiring them into the gate is designed, not done, and is Ryan's to rule.
+As built the second channel is live and small. At the social gate the gain is 0.25
+times three affect terms for a want whose person is present, and nothing otherwise or
+at any rest depth (`brain/src/brain/social/moment.py`, `Gate._gain`; 698, on Ryan's
+ruling of half the designed effect): mood 0.75 to 1.25, need 1.0 to 1.16, taste 0.85 to
+1.15, the product capped at 1.0 in quiet hours. Because it reaches only a want aimed at
+a person it moved one or two of 54 decisions on replay; whether affect should scale
+every want while someone is present is Ryan's to rule (replayed: 54 to 50). The need's
+input was repaired in 705 and taste's source is 707 (what a record has had spent on
+it, or the nearest opinion by meaning). The stimulation need still enters as value
+(the mull, the activity picker), not as gain.
 
 <a id="s5-1"></a>
 **5.1 Mood.** Core affect (valence and arousal) decays toward a circadian
