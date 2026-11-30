@@ -63,6 +63,7 @@ from typing import Any
 
 from .onnx_runtimes import DEFAULT_MODEL_DIR, Runner, build_runner
 from .persistence import OBJECT_SIGHTING_SCORE
+from .vocabulary import FIXED_ALIASES, label_of
 
 log = logging.getLogger(__name__)
 
@@ -91,7 +92,9 @@ IGNORED_CLASSES = frozenset({"person"})
 #: -> `bottle`" (`room_model.py:311-353`). CARRY, applied after the name is
 #: normalised, so the vocabulary's "water bottle" and a model that says
 #: "water_bottle" land on the same row.
-ALIASES = {"laptop": "screen", "monitor": "screen", "water_bottle": "bottle"}
+#: BRIEF 702b (d): DERIVED from `vocabulary.FIXED_ALIASES`, the one alias
+#: table, in the label spelling; the same three entries as before.
+ALIASES = {label_of(k): label_of(v) for k, v in FIXED_ALIASES.items()}
 
 #: The letterbox pad value ultralytics' own `LetterBox` uses, and therefore the
 #: value the exported graph was calibrated against.

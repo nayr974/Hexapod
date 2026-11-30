@@ -130,6 +130,22 @@ CHANGES_WINDOW_S = 3600.0
 #: Evidence kept for the nightly: the last day of confirmed hours.
 DAY_S = 86400.0
 
+#: BRIEF 702b (d): THE FIXED ALIASES OF TODAY ARE ENTRIES IN THE SAME TABLE.
+#: rules 11's "aliases `laptop`/`monitor` -> `screen`, `water_bottle` ->
+#: `bottle`", in the LIST's spelling, seeded into every `TierBook.aliases` and
+#: so published on the state row and `room_now.object_aliases` beside the
+#: joins the book makes. `detect_objects.ALIASES` is DERIVED from this (the
+#: label spelling), so there is one table and not two.
+FIXED_ALIASES: dict[str, str] = {"laptop": "screen", "monitor": "screen",
+                                 "water bottle": "bottle"}
+
+
+def label_of(name: str) -> str:
+    """A list spelling as the object model's label: words joined by `_`
+    (`detect_objects.normalise`'s first half; the alias half is the book's)."""
+    return "_".join(str(name).strip().lower().split())
+
+
 _NAME = re.compile(r"^[a-z][a-z0-9'\-]*(?: [a-z0-9][a-z0-9'\-]*)*$")
 
 
@@ -243,8 +259,9 @@ class TierBook:
         self._wall = wall
         self.similar = similar or (lambda _a, _b: None)
         self.records: dict[str, NameRecord] = {}
-        #: alias -> the name it is joined under.
-        self.aliases: dict[str, str] = {}
+        #: alias -> the name it is joined under. BRIEF 702b (d): seeded with
+        #: the fixed aliases of today, so they are entries in this one table.
+        self.aliases: dict[str, str] = dict(FIXED_ALIASES)
         #: Joins that would move a standing name, held for the nightly.
         self.pending: list[list[str]] = []
         self.flips: dict[tuple[str, str], int] = {}
@@ -277,6 +294,37 @@ class TierBook:
             seen.add(name)
             name = self.aliases[name]
         return name
+
+    def label(self, raw: str) -> str:
+        """BRIEF 702b (d): the object model's label for a detection's list
+        spelling -- through the alias table, so an alias's box carries the
+        confirmed name (`raw_label` keeps the list's own spelling)."""
+        return label_of(self.resolve(" ".join(str(raw).replace("_", " ").split())))
+
+    def label_aliases(self) -> dict[str, str]:
+        """The alias table in the label spelling: every alias -> the name it
+        resolves to. What `room_now.object_aliases` carries for the brain."""
+        out: dict[str, str] = {}
+        for alias in self.aliases:
+            a, to = label_of(alias), self.label(alias)
+            if a != to:
+                out[a] = to
+        return out
+
+    def label_tiers(self) -> dict[str, str]:
+        """Each listed label's tier, the steadiest when two names share a
+        label (a fixed alias's `monitor` and a tried `screen`): standing over
+        recent over trial. An object whose label is absent here or `trial`
+        carries a name the detector has not confirmed."""
+        rank = {STANDING: 0, RECENT: 1, TRIAL: 2}
+        out: dict[str, str] = {}
+        for name, rec in self.records.items():
+            if rec.tier is None:
+                continue
+            lab = self.label(name)
+            if lab not in out or rank[rec.tier] < rank[out[lab]]:
+                out[lab] = rec.tier
+        return out
 
     # ---- the look's names -------------------------------------------
 
@@ -391,7 +439,10 @@ class TierBook:
         wall = self._wall()
         a = self.records.get(alias)
         k = self.records.get(keep)
-        if k is None:
+        if k is None or keep == alias or self.resolve(keep) == alias:
+            # BRIEF 702b (d): a join that would make a cycle with an entry
+            # already in the table (a fixed alias `monitor` -> `screen` and
+            # a proposed `screen`) joins nothing.
             return
         self.aliases[alias] = keep
         if alias not in k.aliases:
@@ -453,7 +504,7 @@ class TierBook:
             if self.similar(name, name) is None:
                 continue                      # not encoded yet: the worker is on it
             near = self._near(name)
-            if near is not None:
+            if near is not None and self.resolve(near) != name:
                 self.join(near, name)
                 continue
             self._move(self.records[name], TRIAL, wall)
@@ -719,7 +770,9 @@ def cosine(cache: Any) -> Callable[[str, str], float | None]:
 __all__ = [
     "CONFIRM_SCORE", "FLIP_IOU", "FLIP_TICKS", "MAX_LOOK_OBJECTS", "NEAR_TEXT_COS",
     "PROMOTE_TICKS", "RECENT", "RECENT_HOLD_TICKS", "RETRY_BASE_S",
-    "RETRY_COST_HALF_LIFE_S", "SLOTS", "SLOT_SHARES", "STANDING", "STANDING_ENTER_HOURS",
+    "FIXED_ALIASES", "RETRY_COST_HALF_LIFE_S", "SLOTS", "SLOT_SHARES", "STANDING",
+    "STANDING_ENTER_HOURS",
     "STANDING_KEEP_HOURS", "TIERS", "TRIAL", "TRIAL_TICKS", "NameRecord", "TierBook",
     "VocabularyWorker", "clean_name", "cosine",
+    "label_of",
 ]

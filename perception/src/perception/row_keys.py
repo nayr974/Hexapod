@@ -808,6 +808,10 @@ STAGE_BLIND = "stage.blind"
 #: NOT in `ROOM_EVENT_TYPES`: this is an instrument, and ROOM.md does not need
 #: a line saying the robot forgot a lamp and minted it again.
 OBJECT_RE_MINT = "object.re_mint"
+#: BRIEF 702b (a): a thing's label changed and no key was minted --
+#: `{key, from, to, names, why}` (`why`: `alias` or `outcounted`), source
+#: `perception`, written by `objects.ObjectModel._vote`.
+OBJECT_RENAME = "object.rename"
 
 #: The COUNTER's name -- a field of `objects.ObjectCounters`, so it rides
 #: `tick_summary.stage_counters.objects` (`tick.stage_counters` collects every
@@ -1418,6 +1422,7 @@ PERCEPTION_EVENTS: frozenset[str] = frozenset({
     # is what forbids the bare string in a registered file.
     FACES_ZERO_FACE, FACES_EMBED_DIVERGENCE,
     OBJECT_ENTER, OBJECT_LEAVE, OBJECTS_REHYDRATED, OBJECT_RE_MINT,
+    OBJECT_RENAME,
     STAGE_BLIND,
     SCENE_LIGHTING_CHANGE,
     SEV_EVENT, SEV_DROPPED, SEV_SILENT, SEV_RECOVERED,
@@ -1784,6 +1789,11 @@ ROOM_WRITER = "writer"
 #: anon_suppressed_record`: n, ticks, by_key, last). Read by the brain's
 #: `/health.perception.anon_suppressed`.
 ROOM_ANON_SUPPRESSED = "anon_suppressed"
+#: BRIEF 702b (d): the one alias table, label spelling (every alias -> its
+#: confirmed name: the fixed entries and the detector list's joins), for the
+#: room line (`brain/context/blocks.py`) and the look-at route
+#: (`brain/console/perception_views.py:object_bearing`).
+ROOM_OBJECT_ALIASES = "object_aliases"
 
 ROOM_NOW_WRITES: frozenset[str] = frozenset({
     ROOM_TS, ROOM_CAMERA_OK, ROOM_PEOPLE, ROOM_UNKNOWNS, ROOM_LAST_PRESENT_TS,
@@ -1791,6 +1801,7 @@ ROOM_NOW_WRITES: frozenset[str] = frozenset({
     ROOM_FRAME_AGE_S, ROOM_LAST_FRAME_TS, ROOM_N_PRESENT, ROOM_IDENTITY_STATES,
     ROOM_ROSTER, ROOM_ROSTER_FRAME, ROOM_EVENTS, ROOM_LIGHTING, ROOM_GIST,
     ROOM_OBJECTS, ROOM_WRITER, ROOM_DOING, ROOM_ANON_SUPPRESSED,
+    ROOM_OBJECT_ALIASES,
 })
 
 #: Who names what, so the list can be audited rather than trusted:
@@ -1812,6 +1823,7 @@ ROOM_NOW_READS: frozenset[str] = frozenset({
     ROOM_LAST_FRAME_TS, ROOM_LAST_PRESENT_TS, ROOM_N_PRESENT,
     ROOM_IDENTITY_STATES, ROOM_ROSTER, ROOM_ROSTER_FRAME, ROOM_EVENTS,
     ROOM_LIGHTING, ROOM_GIST, ROOM_OBJECTS, ROOM_DOING, ROOM_ANON_SUPPRESSED,
+    ROOM_OBJECT_ALIASES,
 })
 
 
@@ -1959,18 +1971,27 @@ OBJECT_BEARING_DEG = "bearing_deg"
 #: way the camera one does. `ROSTER_FRAME` is the frame `bearing_rad` is in --
 #: always `head_camera` -- and is written out now rather than assumed, because
 #: a row carrying TWO angles has to say which is which.
+#: BRIEF 702b (a): the thing's names, most sighted first (the label leads).
+ROOM_OBJECT_NAMES = "names"
+#: BRIEF 702b (c): whether it is a NEW THING -- minted where no admitted thing
+#: was known, never renamed, its name not a trial name. The curiosity a new
+#: object raises reads it (`brain/social/moment.py:interesting_view`).
+ROOM_OBJECT_THING_NEW = "thing_new"
 ROOM_OBJECTS_WRITES: frozenset[str] = frozenset({
     OBJECT_KEY, OBJECT_LABEL, OBJECT_CONFIDENCE, OBJECT_BEARING_RAD,
     OBJECT_BEARING_DEG, ROSTER_FRAME,
     ROSTER_YAW_DEG, ROSTER_YAW_FRAME, ROSTER_HEAD_YAW_DEG, ROSTER_POSE_AGE_S,
     # BRIEF 639c: which pose the compensation used, as on `roster[]`.
     ROSTER_POSE_SOURCE,
+    # BRIEF 702b PART B.
+    ROOM_OBJECT_NAMES, ROOM_OBJECT_THING_NEW,
 })
 
 #: `console/perception_views.py:room` marks each durable `entities` object row
 #: with what the live snapshot still admits; `mind/mood.py` reads the classes.
 ROOM_OBJECTS_READS: frozenset[str] = frozenset({
     OBJECT_KEY, OBJECT_LABEL, OBJECT_CONFIDENCE, OBJECT_BEARING_RAD,
+    ROOM_OBJECT_THING_NEW,
 })
 
 
@@ -3082,3 +3103,7 @@ VOCAB_CHANGES_LAST_HOUR = "changes_last_hour"
 VOCAB_DAY = "day"
 #: The nightly's row (`mind/standing_objects.py`): the standing set it rebuilt.
 STANDING_STATE_KEY = "mind.objects.standing"
+#: BRIEF 702b PART B (a): the history of names of the things with more than
+#: one, carried across a restart: `{at, things: {key: {label, names,
+#: renames}}}`.
+OBJECT_NAMES_STATE_KEY = "perception.objects.names"

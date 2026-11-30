@@ -109,15 +109,16 @@ reason: `blocks.py:282-305` reads them as metres in the map frame.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import logging
 import math
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from .body_pose import SOURCE_SENT, FramePose
-from .detect_objects import DEFAULT_IMGSZ, ObjectDetection, ObjectDetector
+from .detect_objects import DEFAULT_IMGSZ, ObjectDetection, ObjectDetector, normalise
 from .ingest_head import FrameSlot
 from .persistence import (
     OBJECT_ADMIT_TH,
@@ -134,7 +135,7 @@ from .persistence import (
     object_should_leave,
     sight_object,
 )
-from .pixel_scale import DECODED_W
+from .pixel_scale import DECODED_W, HFOV_DEG
 from .room import (
     BODY_FRAME,
     ENTITY_SOURCE,
@@ -146,12 +147,21 @@ from .room import (
 from .row_keys import (
     OBJECT_ENTER,
     OBJECT_LEAVE,
+    OBJECT_NAMES_STATE_KEY,
     OBJECT_RE_MINT,
+    OBJECT_RENAME,
     OBJECTS_REHYDRATED,
     STAGE_BLIND,
 )
+from .vocabulary import (
+    FLIP_IOU,
+    SLOT_SHARES,
+    TRIAL,
+    TierBook,
+    VocabularyWorker,
+    cosine,
+)
 from .vocabulary import POLL_S as VOCAB_POLL_S
-from .vocabulary import SLOT_SHARES, TRIAL, TierBook, VocabularyWorker, cosine
 
 log = logging.getLogger(__name__)
 
@@ -212,6 +222,60 @@ OBJECT_WRITER = "perception.objects"
 #: `RoomStage`'s own 5 s heartbeat, which is what carries the decayed
 #: confidence.
 ENTITY_HEARTBEAT_S = HEARTBEAT_S
+
+# =========================================================================
+# BRIEF 702b PART B: AN OBJECT IS A THING IN A PLACE, NOT A LABEL
+# =========================================================================
+#
+# With the list changing under it (part A's three tiers), a label is no longer
+# an identity. So:
+#
+# * (a) THE MATCHER FINDS A THING BY ITS PLACE. A detection with no match of
+#   its own label lands on an entity of ANOTHER label when it is the same
+#   thing in the same place: the bearing-and-size clause (the body-frame angle
+#   within `OBJECT_MATCH_BEARING_DEG`, the width within
+#   `OBJECT_MATCH_SIZE_RATIO`, both MEASURED for task 36) AND the box's IoU
+#   at `RENAME_IOU` -- 702's own flip definition (`vocabulary.FLIP_IOU`, "a
+#   box whose best IoU >= 0.5 match on the next tick carries the other name")
+#   -- which is waived only when the head has moved between the two sightings
+#   (the camera boxes are then in two frames and the body angle is the only
+#   comparison). A rehydrated row, which has no width, is never renamed until
+#   it is seen once under its own name. The label is an ATTRIBUTE with its
+#   history (`ObjectEntity.names`, sightings under each; `renames`), the
+#   leader is the label, and a name overtakes only by out-counting it -- or at
+#   once when the old name is an alias of the new one (`resolve_label`, the
+#   book's table). A rename writes one `object.rename` row and mints NOTHING;
+#   the key keeps the name it was minted under, as identity and never as label
+#   (`obj:<first name>:<n>`, the format every existing row already carries).
+#   Two boxes of two names on one frame at `RENAME_IOU` are one thing named
+#   twice: the second is a vote for the first's entity, never a key.
+# * (b) A MISS COUNTS ONLY WHEN IT WAS LOOKED FOR (`ObjectModel.looked_for`,
+#   set by the stage): an entity decays, and its viewpoint counter moves, only
+#   on ticks when its name (its label, an alias of it, or any name in its
+#   history) was on the detector's list AND its place was in view (its body
+#   angle inside the camera's half field, `VIEW_HALF_FOV_DEG`, of the head's
+#   last read yaw). No pose, either side, is the old arm: in view. No list (a
+#   baked detector, no detector) is the old arm: looked for.
+# * (c) NEW MEANS A NEW THING: `ObjectEntity.thing_new` is what `room_now`
+#   says of each object -- minted at a place where no admitted thing was known
+#   (`_dropped`, the admitted things this process let go), never renamed, and
+#   its name not a TRIAL name (the stage asks the book). The brain's
+#   curiosity reads it (`brain/social/moment.py:interesting_view`).
+RENAME_IOU = FLIP_IOU
+#: The camera's half field: an object's place is in view within it.
+VIEW_HALF_FOV_DEG = HFOV_DEG / 2.0
+#: How old the head pose read on the detect path may be and still say where
+#: the head is looking: two detector periods. Older, and in-view is unknown,
+#: which is the old arm (the object is charged).
+VIEW_POSE_MAX_S = 2.0
+#: How many let-go admitted things the model remembers the places of.
+DROPPED_PLACES = 256
+#: The history of names is carried across a restart in one `state` row,
+#: written at most this often, for at most this many things (the newest).
+NAMES_PERSIST_S = 60.0
+NAMES_KEEP = 1000
+#: Renames kept per thing.
+RENAMES_KEEP = 20
 
 #: The bearing bucket the signature uses. `room_renderer`'s off-camera recall
 #: speaks in 15/50/105/165-degree buckets (rules 9), so a bearing change below a
@@ -373,8 +437,27 @@ class ObjectEntity:
     #: (the fallback, marked) or None (no pose, or a rehydrated row, whose
     #: `entities` columns do not say).
     head_pose_source: str | None = None
+    #: BRIEF 702b (a): the names this thing was detected under, sightings
+    #: under each; `label` is the leader. A rename never mints.
+    names: dict[str, int] = field(default_factory=dict)
+    #: `[iso, from, to]`, the newest `RENAMES_KEEP`.
+    renames: list[list[Any]] = field(default_factory=list)
+    #: BRIEF 702b (c): minted where an admitted thing had been let go.
+    known_place: bool = False
+    #: BRIEF 702b (c): came back from `entities`, so known before this run.
+    carried: bool = False
+
+    @property
+    def thing_new(self) -> bool:
+        """BRIEF 702b (c): a thing at a place where none was known: never
+        carried from the store, not minted at a let-go thing's place, and
+        never renamed (a new word for it is not a new thing). The stage adds
+        the last clause, that its name is not a trial name."""
+        return not (self.carried or self.known_place or self.renames)
 
     def __post_init__(self) -> None:
+        if not self.names:
+            self.names = {self.label: max(0, int(self.sightings))}
         if self.bearing is None:
             if self.bbox is None:
                 raise ValueError("an ObjectEntity needs a bearing or a bbox")
@@ -435,6 +518,7 @@ class ObjectEntity:
             "width_deg": (None if self.width is None
                           else round(self.width * 180.0 / 3.141592653589793, 2)),
             "rehydrated": self.rehydrated,
+            "names": dict(self.names),
         }
 
 
@@ -486,6 +570,8 @@ class ObjectCounters:
     blind_rows: int = 0
     #: BRIEF 702b: new lists written into the detector between ticks.
     vocabulary_sets: int = 0
+    #: BRIEF 702b (a): things renamed, never minted (`object.rename`).
+    renames: int = 0
 
 
 class ObjectModel:
@@ -534,6 +620,21 @@ class ObjectModel:
         #: freshly adopted row is LIVE, so `held` is true for a rehydration
         #: re-mint and for a matcher refusal alike.
         self._sighted_labels: set[str] = set()
+        #: BRIEF 702b (b): the stage's "was this thing looked for on this
+        #: tick" -- its name on the list AND its place in view. None is the
+        #: pre-702b arm: every entity is charged every tick.
+        self.looked_for: Callable[[ObjectEntity], bool] | None = None
+        #: BRIEF 702b (a): a label through the book's alias table.
+        self.resolve_label: Callable[[str], str] = lambda label: label
+        self.wall: Callable[[], float] = time.time
+        self.renames = 0
+        self.rename_events: list[dict[str, Any]] = []
+        #: Two names on one box on one frame, counted as one thing's votes.
+        self.same_frame_votes = 0
+        #: Entity-ticks whose decay was withheld: not looked for.
+        self.misses_withheld = 0
+        #: BRIEF 702b (c): the admitted things let go, newest last.
+        self._dropped: list[ObjectEntity] = []
 
     def _mint(self, label: str, now: float | None = None) -> str:
         """A new key for `label` -- and the RE-MINT record when that is what it
@@ -653,6 +754,10 @@ class ObjectModel:
             head_yaw_deg=head_yaw_deg, head_pose_age_s=head_pose_age_s,
             left_before=persistence < OBJECT_FORGET_TH,
         )
+        #: BRIEF 702b (a): a carried row is a thing whose one name is its
+        #: label until the names row says otherwise (`ObjectsStage`).
+        entity.names = {label: 0}
+        entity.carried = True
         self.entities[key] = entity
         # TASK 151 STEP 4. A ROW THAT CAME BACK IS A KEY THIS MODEL HOLDS, so
         # the next mint for this label is a re-mint and must count as one. This
@@ -746,8 +851,16 @@ class ObjectModel:
         #: This frame's detection, in the body frame, with THIS tick's pose.
         det_body_deg = body_frame_yaw_deg(head_yaw_deg, bearing)
         candidates: list[tuple[float, ObjectEntity]] = []
+        #: BRIEF 702b (a): the same thing under another name.
+        renamed: list[tuple[float, ObjectEntity]] = []
         for entity in self.entities.values():
-            if entity.label != det.label or entity.key in claimed:
+            if entity.key in claimed:
+                continue
+            if entity.label != det.label:
+                delta = self._same_thing(entity, det, bearing_deg, width,
+                                         det_body_deg, head_yaw_deg)
+                if delta is not None:
+                    renamed.append((delta, entity))
                 continue
             #: The entity, in the body frame, with the pose of the sighting its
             #: bearing came from -- not this tick's.
@@ -764,6 +877,7 @@ class ObjectModel:
                         and iou(entity.bbox, det.bbox) >= OBJECT_MATCH_IOU)
             if same_place or same_box:
                 candidates.append((delta, entity))
+        candidates = candidates or renamed
         if not candidates:
             return None
         # Nearest in bearing wins, which is rules 4's "the greedy sort takes
@@ -774,6 +888,74 @@ class ObjectModel:
         # the same number, so the ordering does not change with the pose.
         candidates.sort(key=lambda pair: pair[0])
         return candidates[0][1]
+
+    def _same_thing(self, entity: ObjectEntity, det: ObjectDetection,
+                    bearing_deg: float, width: float, det_body_deg: float | None,
+                    head_yaw_deg: float | None) -> float | None:
+        """BRIEF 702b (a): is `det`, under another name, `entity`'s thing in
+        `entity`'s place? The bearing delta when it is, else None.
+
+        The bearing-and-size clause, with a width on BOTH sides (a rehydrated
+        row has none and is never renamed blind), AND the box at `RENAME_IOU`
+        unless the head moved between the two sightings."""
+        if entity.width is None or entity.width <= 0.0 or width <= 0.0:
+            return None
+        entity_body_deg = body_frame_yaw_deg(entity.head_yaw_deg, entity.bearing_rad)
+        if det_body_deg is None or entity_body_deg is None:
+            delta = abs(math.degrees(entity.bearing_rad) - bearing_deg)
+            head_moved = False
+        else:
+            delta = abs(entity_body_deg - det_body_deg)
+            head_moved = abs(float(entity.head_yaw_deg) - float(head_yaw_deg)
+                             ) > OBJECT_MATCH_BEARING_DEG
+        if delta > OBJECT_MATCH_BEARING_DEG or not self._same_size(entity, width):
+            return None
+        if not head_moved and (entity.bbox is None
+                               or iou(entity.bbox, det.bbox) < RENAME_IOU):
+            return None
+        return delta
+
+    def _place_known(self, det: ObjectDetection, frame_wh: tuple[int, int],
+                     head_yaw_deg: float | None) -> bool:
+        """BRIEF 702b (c): was an admitted thing let go at this place?"""
+        bearing, width = bearing_and_width(det.bbox, float(frame_wh[0]))
+        det_body_deg = body_frame_yaw_deg(head_yaw_deg, bearing)
+        bearing_deg = math.degrees(bearing)
+        for entity in self._dropped:
+            if entity.label == det.label:
+                entity_body_deg = body_frame_yaw_deg(entity.head_yaw_deg,
+                                                     entity.bearing_rad)
+                delta = (abs(math.degrees(entity.bearing_rad) - bearing_deg)
+                         if det_body_deg is None or entity_body_deg is None
+                         else abs(entity_body_deg - det_body_deg))
+                if ((delta <= OBJECT_MATCH_BEARING_DEG and self._same_size(entity, width))
+                        or (entity.bbox is not None
+                            and iou(entity.bbox, det.bbox) >= OBJECT_MATCH_IOU)):
+                    return True
+            elif self._same_thing(entity, det, bearing_deg, width, det_body_deg,
+                                  head_yaw_deg) is not None:
+                return True
+        return False
+
+    def _vote(self, entity: ObjectEntity, name: str) -> None:
+        """BRIEF 702b (a): one sighting of `entity` under `name`. The name
+        leads -- and the label changes, minting nothing -- when it out-counts
+        the label, or at once when the label is an alias of it."""
+        entity.names[name] = entity.names.get(name, 0) + 1
+        old = entity.label
+        if name == old:
+            return
+        if self.resolve_label(old) == name or entity.names[name] > entity.names.get(old, 0):
+            entity.label = name
+            at = _iso(self.wall())
+            entity.renames = (entity.renames + [[at, old, name]])[-RENAMES_KEEP:]
+            self.renames += 1
+            self._keys_per_label[name] = self._keys_per_label.get(name, 0) + 1
+            self.rename_events.append({
+                "event": OBJECT_RENAME, "key": entity.key, "from": old, "to": name,
+                "names": dict(entity.names),
+                "why": ("alias" if self.resolve_label(old) == name else "outcounted"),
+            })
 
     @staticmethod
     def _same_size(entity: ObjectEntity, width: float) -> bool:
@@ -805,8 +987,18 @@ class ObjectModel:
         """
         boosted: set[str] = set()
         claimed: set[str] = set()
+        #: BRIEF 702b (a): the boxes this frame has landed, and on what.
+        landed: list[tuple[tuple[float, float, float, float], ObjectEntity]] = []
         for det in detections:
             entity = self._match(det, frame_wh, claimed, head_yaw_deg)
+            if entity is None:
+                twin = next((e for box, e in landed if e.label != det.label
+                             and iou(box, det.bbox) >= RENAME_IOU), None)
+                if twin is not None:
+                    # One thing named twice on one frame: a vote, not a key.
+                    self.same_frame_votes += 1
+                    self._vote(twin, det.label)
+                    continue
             boost = not (OBJECT_BOOST_ONCE_PER_FRAME and det.label in boosted)
             boosted.add(det.label)
             if entity is None:
@@ -823,15 +1015,18 @@ class ObjectModel:
                     head_yaw_deg=head_yaw_deg,
                     head_pose_age_s=head_pose_age_s,
                     head_pose_source=head_pose_source,
+                    known_place=self._place_known(det, frame_wh, head_yaw_deg),
                 )
                 self.entities[entity.key] = entity
             else:
                 entity.see(det, now, frame_wh, head_yaw_deg=head_yaw_deg,
                            head_pose_age_s=head_pose_age_s,
                            head_pose_source=head_pose_source)
+                self._vote(entity, det.label)
                 if boost:
                     entity.persistence = sight_object(entity.persistence)
             claimed.add(entity.key)
+            landed.append((det.bbox, entity))
             #: TASK 151 STEP 4. This process has now SEEN this label, whether
             #: the detection landed on a new key or an existing one. Recorded
             #: after the mint above, so a re-mint on this same detection still
@@ -873,6 +1068,9 @@ class ObjectModel:
         """
         self.viewpoint += 1
         for entity in self.entities.values():
+            # BRIEF 702b (b): a viewpoint that did not look for it is no miss.
+            if self.looked_for is not None and not self.looked_for(entity):
+                continue
             entity.head_positions_since_seen += 1
         return self.viewpoint
 
@@ -885,6 +1083,12 @@ class ObjectModel:
         self.last_tick = now
         dropped: list[str] = []
         for key, entity in list(self.entities.items()):
+            # BRIEF 702b (b): A MISS COUNTS ONLY WHEN IT WAS LOOKED FOR. A
+            # thing whose name was off the list, or whose place was out of
+            # view, is not a thing gone: it keeps what it had.
+            if self.looked_for is not None and not self.looked_for(entity):
+                self.misses_withheld += 1
+                continue
             entity.persistence = decay(entity.persistence, dt, OBJECT_TTL_S)
             if entity.persistence >= OBJECT_FORGET_TH:
                 continue
@@ -908,6 +1112,8 @@ class ObjectModel:
                 #: stood here; `bump_viewpoint` is the call that falsifies it.
                 del self.entities[key]
                 dropped.append(key)
+                # BRIEF 702b (c): its place is remembered as a known one.
+                self._dropped = (self._dropped + [entity])[-DROPPED_PLACES:]
                 if entity.left_before and entity.sightings == 0:
                     #: BRIEF 414 (4): A RE-LEAVE WRITES NOTHING. On 2026-11-08
                     #: every perception restart (00:18, 03:07 ... 12:00, 12:33,
@@ -1004,6 +1210,19 @@ class ObjectsStage:
         self.write_entities = entities
         self.heartbeat_s = float(heartbeat_s)
         self.model = ObjectModel()
+        #: BRIEF 702b PART B: the model asks the stage what was looked for
+        #: and what a label resolves to; see the block above `RENAME_IOU`.
+        self.model.looked_for = self._looked_for
+        self.model.resolve_label = self._resolve_label
+        self.model.wall = wall
+        self._listed_labels: frozenset[str] | None = None
+        self._listed_from: tuple[str, ...] | None = None
+        self._label_aliases: dict[str, str] = {}
+        self._label_tiers: dict[str, str] = {}
+        #: `(head yaw deg, wall)` read on the detect path, or None.
+        self._view_head: tuple[float, float] | None = None
+        self._names_saved_at: float | None = None
+        self._names_dirty = False
         self.counters = ObjectCounters()
         self.last: list[ObjectDetection] = []
         self.last_run_at: float | None = None
@@ -1142,6 +1361,7 @@ class ObjectsStage:
             self._written[entity.key] = self._mark_of(entity.label, entity.bearing_rad)
             self._written_at[entity.key] = now
             self._written_located[entity.key] = object_is_located(persistence)
+        self._names_restore()
         self.rehydrated_at = _iso(wall)
         self._record_rehydration()
 
@@ -1176,6 +1396,11 @@ class ObjectsStage:
         if not self._rehydrated:
             self._rehydrate_once()
         now = self._clock()
+        # BRIEF 702b (b): the list as the detector now holds it, before the
+        # model is charged for this tick (`_looked_for`).
+        classes = getattr(self.detector, "classes", None)
+        if classes is not None and tuple(classes) != self._listed_from:
+            self._refresh_list()
         # The model ages on EVERY tick, detector or not -- caveat 8's rule, the
         # same one `FaceStage` and the tracker keep: a frozen camera must decay
         # the room, not hold it.
@@ -1216,6 +1441,11 @@ class ObjectsStage:
         if self.book is not None:
             # BRIEF 702b (4b): a miss counts only for a name that WAS on the list.
             self.book.observe(found, list(self.detector.classes))
+            # BRIEF 702b (d): an alias's box carries the confirmed name.
+            found = [d if d.label == self.book.label(d.raw_label)
+                     else dataclasses.replace(d, label=self.book.label(d.raw_label))
+                     for d in found]
+        self._refresh_list()
         self.last = found
         self.last_run_at = now
         self._last_etag = etag
@@ -1232,6 +1462,7 @@ class ObjectsStage:
         # entity the detection lands on. `entity_rows` no longer reads a pose
         # of its own, so this is the only place a pose enters an object row.
         head, head_age = self._head_pose(self._wall())
+        self._view_head = None if head is None else (float(head.yaw_deg), self._wall())
         self.model.sight(found, now, (int(w), int(h)),
                          head_yaw_deg=None if head is None else head.yaw_deg,
                          head_pose_age_s=None if head is None else head_age,
@@ -1247,6 +1478,114 @@ class ObjectsStage:
         self._drain_events()
         if self.write_entities:
             self._write_entities()
+
+    # ---- BRIEF 702b PART B: what was looked for, and the names ---------
+
+    def _refresh_list(self) -> None:
+        """The labels the detector's list covers (each name's own label and
+        the label it resolves to), the alias table and each label's tier.
+        Once a detect, between ticks: a dict pass over the list."""
+        classes = getattr(self.detector, "classes", None)
+        if classes is None:
+            self._listed_labels = None
+            return
+        self._listed_from = tuple(classes)
+        labels = {normalise(n) for n in classes}
+        if self.book is not None:
+            labels |= {self.book.label(n) for n in classes}
+            self._label_aliases = self.book.label_aliases()
+            self._label_tiers = self.book.label_tiers()
+        self._listed_labels = frozenset(labels)
+
+    def _resolve_label(self, label: str) -> str:
+        return self._label_aliases.get(label, label)
+
+    def label_aliases(self) -> dict[str, str]:
+        """BRIEF 702b (d): the one alias table, label spelling: the fixed
+        entries and the book's joins. `room_now.object_aliases`."""
+        from .detect_objects import ALIASES
+
+        return {**ALIASES, **self._label_aliases}
+
+    def thing_new(self, entity: ObjectEntity) -> bool:
+        """BRIEF 702b (c): `ObjectEntity.thing_new`, and its name confirmed
+        (not a trial name; a stage with no book has no trial)."""
+        return entity.thing_new and self._label_tiers.get(entity.label) != TRIAL
+
+    def _looked_for(self, entity: ObjectEntity) -> bool:
+        """BRIEF 702b (b): on this tick, was this thing looked for? Its name
+        -- the label, what it resolves to, or a name in its history -- on the
+        detector's list, AND its place in view."""
+        listed = self._listed_labels
+        if listed is not None and not (
+                entity.label in listed or self._resolve_label(entity.label) in listed
+                or any(n in listed for n in entity.names)):
+            return False
+        return self._in_view(entity)
+
+    def _in_view(self, entity: ObjectEntity) -> bool:
+        """Its body-frame angle within the half field of the head's last read
+        yaw. No pose on either side, or a pose older than `VIEW_POSE_MAX_S`,
+        is the pre-702b arm: in view."""
+        if self._view_head is None:
+            return True
+        yaw, at = self._view_head
+        if self._wall() - at > VIEW_POSE_MAX_S:
+            return True
+        body = body_frame_yaw_deg(entity.head_yaw_deg, entity.bearing_rad)
+        if body is None:
+            return True
+        return abs(yaw - body) <= VIEW_HALF_FOV_DEG
+
+    def _names_restore(self) -> None:
+        """The history of names, carried across a restart from its row."""
+        getter = getattr(self.store, "get", None)
+        if not callable(getter):
+            return
+        try:
+            row = getter("state", OBJECT_NAMES_STATE_KEY)
+        except Exception:  # noqa: BLE001 -- a lost history costs only itself
+            return
+        payload = row.get("json") if isinstance(row, dict) else None
+        things = payload.get("things") if isinstance(payload, dict) else None
+        if not isinstance(things, dict):
+            return
+        for key, rec in things.items():
+            entity = self.model.entities.get(key)
+            if entity is None or not isinstance(rec, dict):
+                continue
+            names = rec.get("names")
+            if isinstance(names, dict):
+                entity.names = {str(k): int(v) for k, v in names.items()
+                                if isinstance(v, (int, float)) and not isinstance(v, bool)}
+                entity.names.setdefault(entity.label, 0)
+            renames = rec.get("renames")
+            if isinstance(renames, list):
+                entity.renames = [list(r) for r in renames if isinstance(r, list)][-RENAMES_KEEP:]
+
+    def _names_persist(self, *, force: bool = False) -> None:
+        """The things with more than one name, the newest `NAMES_KEEP`, in
+        one `state` row at most every `NAMES_PERSIST_S`."""
+        if not self._names_dirty or self.store is None:
+            return
+        wall = self._wall()
+        if (not force and self._names_saved_at is not None
+                and wall - self._names_saved_at < NAMES_PERSIST_S):
+            return
+        things = sorted((e for e in self.model.entities.values()
+                         if len(e.names) > 1 or e.renames),
+                        key=lambda e: -e.last_seen)[:NAMES_KEEP]
+        payload = {"at": _iso(wall), "things": {
+            e.key: {"label": e.label, "names": dict(e.names), "renames": e.renames}
+            for e in things}}
+        try:
+            self.store.set("state", OBJECT_NAMES_STATE_KEY, {"json": payload},
+                           writer=self.writer)
+            self._names_saved_at = wall
+            self._names_dirty = False
+        except Exception:  # noqa: BLE001
+            log.warning("perception.objects: the names row could not be written",
+                        exc_info=True)
 
     # ---- BRIEF 702b: the list the detector is given ------------------
 
@@ -1598,13 +1937,17 @@ class ObjectsStage:
         self.counters.re_mints = self.model.re_mints
         self.counters.re_mints_rehydrated = self.model.re_mints_rehydrated
         self.counters.releaves_suppressed = self.model.releaves_suppressed
+        self.counters.renames = self.model.renames
+        if self.model.rename_events:
+            self._names_dirty = True
         if self.store is None:
             self.model.enters.clear()
             self.model.leaves.clear()
             self.model.re_mint_events.clear()
+            self.model.rename_events.clear()
             return
         for event in (*self.model.enters, *self.model.leaves,
-                      *self.model.re_mint_events):
+                      *self.model.re_mint_events, *self.model.rename_events):
             if event["event"] == OBJECT_ENTER:
                 self.counters.admitted += 1
             try:
@@ -1615,6 +1958,8 @@ class ObjectsStage:
         self.model.enters.clear()
         self.model.leaves.clear()
         self.model.re_mint_events.clear()
+        self.model.rename_events.clear()
+        self._names_persist()
 
     # ---- the record --------------------------------------------------
 
@@ -1694,6 +2039,8 @@ class ObjectsStage:
         # the downtime to `restart` from here and not from the last heartbeat.
         with contextlib.suppress(Exception):
             self._blind_persist(self._wall(), force=True)
+        with contextlib.suppress(Exception):
+            self._names_persist(force=True)
         if self.worker is not None:
             with contextlib.suppress(Exception):
                 self.worker.close()
