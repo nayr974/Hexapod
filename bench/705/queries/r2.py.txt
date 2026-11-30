@@ -1,0 +1,16 @@
+import sqlite3, json, collections
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro",uri=True)
+print("== the drives' presence read: last 2000 perception rows by id desc (drives.read_presence_samples)")
+rows=c.execute("select id,ts,json from ledger where source='perception' order by id desc limit 2000").fetchall()
+print("n",len(rows),"id range",rows[-1][0],rows[0][0],"ts range",rows[-1][1],rows[0][1])
+ev=collections.Counter(); withp=0
+for i,ts,j in rows:
+    d=json.loads(j); ev[d.get("event")]+=1
+    if "present" in d: withp+=1
+print("rows with a 'present' key:",withp)
+print("events:",ev.most_common(30))
+print("== newest perception row with $.present, via the event index per event name")
+for (e,) in c.execute("select distinct json_extract(json,'$.event') from ledger where source='perception' and id>?",(rows[-1][0]-500000,)).fetchall()[:0]:
+    pass
+r=c.execute("select id,ts,substr(json,1,400) from ledger where source='perception' and json_extract(json,'$.present') is not null order by id desc limit 3").fetchall()
+print(r)

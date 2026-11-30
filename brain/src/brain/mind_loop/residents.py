@@ -671,7 +671,10 @@ def drives_tick(
     #: inside `tick` would put a number on the row that the level was not
     #: computed from.
     growth = drive_engine.read_growth(store)
-    levels = drive_engine.tick(store, now, tz=tz, circadian=circadian, growth=growth)
+    #: BRIEF 705: the presence samples, read once and used twice, growth's rule.
+    samples = drive_engine.read_presence_samples(store, now)
+    levels = drive_engine.tick(store, now, tz=tz, circadian=circadian, growth=growth,
+                               samples=samples)
     chronic = drive_engine.chronic(drive_engine.read_history(store, now), now)
     mult = circadian_mult_at(now, tz=tz) if circadian else 1.0
     row = {"ts": now, "levels": levels, "chronic": chronic, "circadian_mult": mult,
@@ -681,8 +684,65 @@ def drives_tick(
            #: number on purpose. `{goals: 0, curiosities: 0, newest_at: null}`
            #: is the empty read; anything else is a measurement. The same
            #: distinction 335 had to publish an `enabled` flag for.
-           "growth_sources": growth.as_row()}
+           "growth_sources": growth.as_row(),
+           #: BRIEF 705: THE CONNECTION NEED'S DENOMINATOR. `social` 0.0 with
+           #: `samples: 0` is an empty read (no presence evidence), never "he
+           #: was just here"; the level read 0.0 for eleven weeks and no surface
+           #: could tell the two apart.
+           "social_sources": drive_engine.presence_sources(samples)}
     write_state(store, DRIVES_STATE, row, writer=WRITER)
+    return row
+
+
+#: BRIEF 705: at least one presence sample a minute while nothing changes, and
+#: one at once on a change of presence or of the camera. The residents' tick is
+#: ten seconds (`loop.TICK_S`), so a flip is on the ledger within ten seconds.
+PRESENCE_SAMPLE_S = 60.0
+
+#: `present_now`'s reasons that are NO EVIDENCE: no room row, an unreadable one,
+#: or perception not publishing. No sample is written for them -- a gap in the
+#: samples is "not evidence of anything" (rule 100's thirty-minute cap) -- so a
+#: dead perception neither fills the need as an absence nor discharges it.
+NO_EVIDENCE_PREFIXES = ("no room row", "room row unreadable", "no perception publishing")
+
+
+def _last_sample(store: Any) -> dict[str, Any] | None:
+    try:
+        rows = store.query("ledger", where={"source": drive_engine.PRESENCE_SAMPLE_SOURCE,
+                                            "event": drive_engine.PRESENCE_SAMPLE_EVENT},
+                           order="id desc", limit=1)
+    except Exception:  # noqa: BLE001 - a read that fails writes a fresh sample
+        log.warning("presence sample: the last one could not be read", exc_info=True)
+        return None
+    payload = (rows[0].get("json") if rows else None)
+    return payload if isinstance(payload, dict) else None
+
+
+def sample_presence(store: Any, now: float) -> dict[str, Any] | None:
+    """BRIEF 705: the connection need's presence sample, or None when none is due.
+
+    `mind/drives.py:read_presence_samples` is the reader (rule 100) and nothing
+    wrote what it reads: gx10-1 held no perception row with `present` in
+    2,857,410. The verdict is `present_now`'s -- the one the brain already
+    gates on -- over `state.room_now`; a blind camera is `present: False` with
+    `camera_ok: False` (the robot cannot see him, which is what it believes).
+    """
+    presence = present_now(store, now)
+    if presence.why.startswith(NO_EVIDENCE_PREFIXES):
+        return None
+    camera_ok = presence.why != "camera dark"
+    last = _last_sample(store)
+    if last is not None:
+        same = (last.get(drive_engine.PRESENCE_SAMPLE_PRESENT) is presence.present
+                and last.get(ROOM_CAMERA_OK) is camera_ok)
+        last_at = epoch(last.get("ts"))
+        if same and last_at is not None and 0.0 <= now - last_at < PRESENCE_SAMPLE_S:
+            return None
+    row = {"event": drive_engine.PRESENCE_SAMPLE_EVENT, "ts": iso(now),
+           drive_engine.PRESENCE_SAMPLE_PRESENT: presence.present,
+           ROOM_CAMERA_OK: camera_ok, "why": presence.why,
+           "people": presence.people, ROOM_UNKNOWNS: presence.unknowns}
+    append_ledger(store, drive_engine.PRESENCE_SAMPLE_SOURCE, row, writer=WRITER)
     return row
 
 
@@ -808,6 +868,7 @@ __all__ = [
     "mark_lane_acted",
     "mine_utterances",
     "need_lane",
+    "sample_presence",
     "present_now",
     "read_curiosities",
     "record_push",

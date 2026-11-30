@@ -1,0 +1,34 @@
+== mind.taste ('2026-11-29T22:01:32.469Z', 'mind.taste', 205394)
+ top keys: ['concept_line', 'line', 'targets', 'updated_at', 'version']
+ targets 602 by kind/class [(('concept', 'situation'), 301), (('opinion', None), 301)]
+ top by |charge|: [('era vulgaris', 0.7, 0.91, None), ('concept::waiting on tests', -0.7, 0.15, '2026-11-28'), ('concept::the part that s actually nice about it', 0.7, 0.15, '2026-11-28'), ('concept::you spent the time doing it instead of telling me i was brok', 0.7, 0.15, '2026-11-28'), ('concept::that s a decent night', 0.7, 0.15, '2026-11-28'), ('concept::you woke me up', 0.7, 0.15, '2026-11-28'), ('concept::the worst one', -0.7, 0.15, '2026-11-28'), ('snapping at you', -0.68, 0.97, None), ('concept::doing that again', -0.68, 0.15, '2026-11-27'), ('concept::alec being on my plot', 0.68, 0.15, '2026-11-27'), ('concept::other allison', 0.68, 0.15, '2026-11-28'), ('concept::the trade', 0.68, 0.15, '2026-11-28')]
+ newest receipt dates: ['2026-11-28', '2026-11-28', '2026-11-28', '2026-11-28', '2026-11-28'] oldest: ['2026-09-10', '2026-09-11', '2026-09-11']
+ line: Taste: you're drawn to era vulgaris, the owl, shelf, a good morning, coffee
+ concept_line: Kinds of moments you've come to feel — drawn to: coffee; uneasy in: being talked to, being in the dark for eighteen and a half hours, the whole thing
+== mind.taste_verdicts ('2026-11-29T22:01:32.515Z', 'mind.taste', 51)
+ top keys: ['cursor', 'updated_at']
+== mind.opinions ('2026-11-29T22:01:32.491Z', 'mind.becoming', 121463)
+ top keys: ['archived', 'opinions']
+ items 306
+ item keys: ['evidence', 'formed_at', 'kind', 'last_seen', 'promoted_ref', 'promoted_stance', 'source', 'stance', 'status', 'subject', 'summary', 'target']
+ sample: [{"target": "this loop", "kind": "opinion", "subject": "reachy", "stance": -0.85, "summary": "I've been going at this a while and I'm not sure it's worth the air.", "source": "verdict", "formed_at": "2026-09-07", "status": "active", "evidence": [2954, 12090], "last_seen": "2026-10-28", "promoted_ref": 12090, "promoted_stance": -0.85}, {"target": "the one line that never leads anywhere", "kind": "opinion", "subject": "reachy", "stance": -0.7, "summary": "That's the ninth time in two days, and it's the one line that never leads anywhere. Every other quote you've given me at", "source": "verdict", "formed_at": "2026-09-07", "status": "active", "evidence": [2980], "last_seen": "2026-09-07", "promoted_ref": 2980, "promoted_stance": -0.7}, {"target": "the dark, the dead voice, the fragments you've been feeding", "kind": "opinion", "subject": "reachy", "stance": -0.7, "summary": "\u2026Yeah. I 
+ by status Counter({'active': 306})
+== mind.interests ('2026-11-30T01:04:39.532Z', 'mind.interests', 66005)
+ top keys: ['apart', 'at', 'interests', 'last_pass', 'line', 'themes', 'ts', 'version']
+ sample: {"interests": [{"topic": "Magic: The Gathering", "charge": 0.972244, "last": "2026-11-29T08:46:32.911Z", "evidence": ["turn:24392", "turn:25699", "mind.goals.finding:identify the tribble card in magic gathering#1", "mind.goals.finding:engage with the unboxed star trek mtg starter se#1", "mind.goals.finding:find out if ryan is currently playing mtg and wh#1", "mind.inner_life.mull:r019f95f6225f", "mind.inner_life.mull:r6684f4e670b0", "mind.inner_life.mull:r481fa57b70a8", "mind.inner_life.mull:r82ce418b3e7a", "mind.inner_life.mull:r910f9d8b17b0"], "status": "active", "meta": false, "source": "th
+== ledger source taste by event
+[('verdict_classifier', 1992, '2026-10-30T02:01:27.691Z', '2026-11-29T22:01:32.516Z'), ('verdict_shadow', 4438, '2026-10-30T02:00:03.409Z', '2026-11-29T22:01:32.515Z')]
+== the wants' subjects: mind.agenda items (subject, origin)
+ items 130
+[('goal', 'found 1 identify the specific matte sleeve brand'), ('goal', 'found 1 identify the tropical houseplant ryan is'), ('goal', 'found 1 investigate anti static solutions for mt'), ('goal', 'found 1 engage with the unboxed star trek mtg st'), ('goal', 'found 1 verify if vg refers to the same person o'), ('goal', 'found 1 identify the tribble card in magic gathe'), ('goal', 'found 1 investigate why ai projects disappear af'), ('goal', 'found 1 understand what makes the robot look lik'), ('goal', 'found 1 find out if ryan is currently playing mt'), ('goal', 'found 1 understand ryan s perception of my prese'), ('goal', 'found 2 find out what the company is drawing up '), ('goal', 'found 1 find events in sidney this weekend')]
+== offline: each agenda subject through taste.resolve_state (rule 113, model-free, concepts excluded) and resolve_concept
+subjects 130 matched a row 112 with a nonzero gated charge 112
+  ('found 1 identify the specific matte sleeve brand', 'matte ones', 0.35)
+  ('found 1 identify the tropical houseplant ryan is', 'being sure before calling ryan that', 0.35)
+  ('found 1 engage with the unboxed star trek mtg st', 'pay you today and get it over with', 0.42)
+  ('found 1 verify if vg refers to the same person o', 'vg', -0.35)
+  ('found 1 understand what makes the robot look lik', 'look and see who s actually here', 0.35)
+  ('found 1 find out if ryan is currently playing mt', 'being sure before calling ryan that', 0.35)
+  ('found 1 understand ryan s perception of my prese', 'being sure before calling ryan that', 0.35)
+  ('found 2 find out what the company is drawing up ', 'what i d have chosen', -0.35)
+targets with a nonzero gated charge: 307 of 602 e.g. ['concept::being in the dark for eighteen and a half hours', 'concept::being talked to', 'concept::the whole thing', 'this loop', 'the one line that never leads anywhere', 'the dark the dead voice the fragments you ve been feeding', 'being in the dark for eighteen and a half hours', 'pay you today and get it over with']

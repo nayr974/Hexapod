@@ -1,0 +1,25 @@
+import sqlite3, json, collections
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro",uri=True)
+print("== ledger source=appraiser: count, first, last")
+print(c.execute("select count(*),min(ts),max(ts),min(id),max(id) from ledger where source='appraiser'").fetchone())
+print("== appraiser rows by event since 2026-10-01")
+cnt=collections.Counter()
+for ts,j in c.execute("select ts,json from ledger where source='appraiser' and ts>='2026-10-01'"):
+    d=json.loads(j); cnt[(ts[:10],d.get("event"),d.get("origin"))]+=1
+for k,v in sorted(cnt.items()): print(k,v)
+print("== last 6 appraiser rows before 2026-11-01 (the retired appraiser's own)")
+for r in c.execute("select id,ts,substr(json,1,500) from ledger where source='appraiser' and ts<'2026-11-01' order by ts desc limit 6"): print(r)
+print("== model_gateway rows 2026-10-09T00..2026-10-12T23:59 tagged consumer appraiser, by hour and outcome")
+cnt=collections.Counter(); last=None; first_err=None; last_ok=None
+for i,ts,j in c.execute("select id,ts,json from ledger where source='model_gateway' and ts>='2026-10-09' and ts<'2026-10-13'"):
+    d=json.loads(j)
+    tags=d.get("tags") or {}
+    if (tags.get("consumer") if isinstance(tags,dict) else None)!="appraiser" and "appraiser" not in j: continue
+    ok = d.get("ok"); err=d.get("error") or d.get("status")
+    cnt[(ts[:13],str(ok),str(err)[:60])]+=1
+    if ok is True or (not d.get("error")): last_ok=(i,ts,j[:400])
+    elif first_err is None or ts<first_err[1]: pass
+    last=(i,ts,j[:600])
+for k,v in sorted(cnt.items()): print(k,v)
+print("last appraiser gateway row:",last)
+print("last ok-looking:",last_ok)

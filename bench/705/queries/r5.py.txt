@@ -1,0 +1,13 @@
+import sqlite3, json, collections, datetime as dt
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro",uri=True)
+def ep(s): return dt.datetime.fromisoformat(s.replace("Z","+00:00")).timestamp()
+print("== turns since 2026-11-28T00Z by role/source (what drives.read_last_exchange_ts takes as the last exchange: the newest row of ANY kind)")
+rows=c.execute("select ts,role,source,superseded_by from turns where ts>='2026-11-28T00:00:00Z' order by ts").fetchall()
+print(collections.Counter((r[1],r[2]) for r in rows).most_common())
+print("== the longest gaps between consecutive rows of ANY kind vs between HIS rows (role user, source voice/web, not superseded)")
+def gaps(seq):
+    g=[(ep(b)-ep(a),a,b) for a,b in zip(seq,seq[1:])]; return sorted(g,reverse=True)[:5]
+anyts=[r[0] for r in rows]; his=[r[0] for r in rows if r[1]=="user" and r[2] in ("voice","web") and r[3] is None]
+print("any:",[(round(g/60,1),a,b) for g,a,b in gaps(anyts)])
+print("his:",[(round(g/60,1),a,b) for g,a,b in gaps(his)])
+print("rows",len(anyts),"his",len(his))

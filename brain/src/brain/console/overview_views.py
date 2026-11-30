@@ -51,6 +51,9 @@ STATE_KEYS = (
     #: line the badge below would publish `null` with a reason that was false.
     "social.addressing",
     "mind.mood", "mind.drives", "mind.route", "mind.intent",
+    #: BRIEF 705: the appraisal and the need lane, each read for its AGE as
+    #: well as its value: a row older than its writer's period is STALE here.
+    "mind.appraisal", "mind.need_lane",
     "mind.preoccupation", "mind.rhythm_now", "mind.becoming",
     "mind.episodic", "mind.people", "mind.rest_beats",
     #: `mind.engagement` was here and is gone: nothing writes it, so it only
@@ -889,6 +892,36 @@ def overview(store: Any, *, now: float | None = None,
     put(feel, "feel", "vitals_degraded_n",
         len(vitals.get("degraded") or ()) if vitals.get("n") else None,
         "state mind.soma carries no `vitals`" if soma_row else no_soma)
+
+    #: BRIEF 705: THE SILENCE MADE LOUD. `state.mind.appraisal` was last
+    #: written 2026-10-10 and read as the appraiser's word for seven weeks; the
+    #: connection need read 0.0 for eleven weeks with nothing to say it had no
+    #: input. Each row's age beside its writer's period (`freshness`), STALE
+    #: past it; the need's level; and how many presence samples the drives row
+    #: walked (`social_sources`, 0 is an empty read).
+    from ..mind_loop import freshness
+
+    appraisal = state.get("mind.appraisal") or {}
+    need_row = state.get("mind.need_lane") or {}
+    marked = freshness.staleness(appraisal.get("ts"), now=now,
+                                 period_s=freshness.APPRAISAL_PERIOD_S)
+    no_appraisal = ("state mind.appraisal has no row: the appraiser (`mind_appraise`) "
+                    "has never written in this store")
+    put(feel, "feel", "appraisal_age_s", marked["age_s"], no_appraisal)
+    put(feel, "feel", "appraisal_stale", marked["stale"], no_appraisal)
+    marked = freshness.staleness(need_row.get("ts"), now=now,
+                                 period_s=freshness.NEED_LANE_PERIOD_S)
+    no_need = ("state mind.need_lane has no row: the residents' tick has not "
+               "elected a lane in this store")
+    put(feel, "feel", "need_age_s", marked["age_s"], no_need)
+    put(feel, "feel", "need_stale", marked["stale"], no_need)
+    put(feel, "feel", "connection", _num((need_row.get("levels") or {}).get("connection")),
+        "state mind.need_lane carries no `levels.connection`" if need_row else no_need)
+    social = drives.get("social_sources")
+    put(feel, "feel", "presence_samples_n",
+        _count(social.get("samples")) if isinstance(social, Mapping) else None,
+        "state mind.drives carries no `social_sources` (a row from before brief 705)"
+        if drives else "state mind.drives has no row yet")
 
     # ---- think ----------------------------------------------------------
     #: TASK 112 B.5. `mind.route` HAS a row and NOT a `route` field: its keys are

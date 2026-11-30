@@ -1,0 +1,96 @@
+== ledger source=appraiser: count, first, last
+(14042, '2026-09-06T23:18:39.089Z', '2026-11-30T00:52:12.362Z', 6004, 7904911)
+== appraiser rows by event since 2026-10-01
+('2026-10-01', 'appraisal', None) 134
+('2026-10-02', 'appraisal', None) 299
+('2026-10-03', 'appraisal', None) 201
+('2026-10-06', 'appraisal', None) 119
+('2026-10-08', 'appraisal', None) 35
+('2026-10-09', 'appraisal', None) 48
+('2026-10-10', 'appraisal', None) 17
+('2026-11-12', 'agenda.answered', 'attention') 2
+('2026-11-12', 'agenda.cooled', 'attention') 3
+('2026-11-12', 'subconscious.thought', 'subconscious') 408
+('2026-11-13', 'agenda.answered', 'attention') 1
+('2026-11-13', 'agenda.answered', 'connect') 1
+('2026-11-13', 'agenda.cooled', 'attention') 1
+('2026-11-13', 'subconscious.thought', 'subconscious') 606
+('2026-11-14', 'agenda.cooled', 'attention') 1
+('2026-11-14', 'subconscious.look', 'subconscious') 117
+('2026-11-14', 'subconscious.thought', 'subconscious') 295
+('2026-11-15', 'agenda.answered', 'attention') 1
+('2026-11-15', 'agenda.cooled', 'attention') 2
+('2026-11-15', 'subconscious.look', 'subconscious') 298
+('2026-11-15', 'subconscious.thought', 'subconscious') 359
+('2026-11-16', 'subconscious.look', 'subconscious') 236
+('2026-11-16', 'subconscious.thought', 'subconscious') 357
+('2026-11-17', 'agenda.answered', 'attention') 2
+('2026-11-17', 'agenda.answered', 'connect') 1
+('2026-11-17', 'agenda.cooled', 'attention') 2
+('2026-11-17', 'subconscious.look', 'subconscious') 300
+('2026-11-17', 'subconscious.thought', 'subconscious') 450
+('2026-11-18', 'agenda.cooled', 'attention') 1
+('2026-11-18', 'subconscious.look', 'subconscious') 256
+('2026-11-18', 'subconscious.thought', 'subconscious') 347
+('2026-11-19', 'agenda.answered', 'attention') 1
+('2026-11-19', 'agenda.answered', 'connect') 1
+('2026-11-19', 'subconscious.look', 'subconscious') 131
+('2026-11-19', 'subconscious.thought', 'subconscious') 186
+('2026-11-20', 'agenda.answered', 'connect') 1
+('2026-11-20', 'agenda.cooled', 'attention') 2
+('2026-11-20', 'subconscious.look', 'subconscious') 260
+('2026-11-20', 'subconscious.thought', 'subconscious') 362
+('2026-11-21', 'agenda.cooled', 'attention') 1
+('2026-11-21', 'subconscious.look', 'subconscious') 228
+('2026-11-21', 'subconscious.thought', 'subconscious') 317
+('2026-11-22', 'agenda.answered', 'connect') 1
+('2026-11-22', 'agenda.cooled', 'attention') 1
+('2026-11-22', 'subconscious.look', 'subconscious') 199
+('2026-11-22', 'subconscious.thought', 'subconscious') 318
+('2026-11-23', 'agenda.answered', 'connect') 1
+('2026-11-23', 'agenda.cooled', 'attention') 2
+('2026-11-23', 'subconscious.look', 'subconscious') 181
+('2026-11-23', 'subconscious.thought', 'subconscious') 262
+('2026-11-24', 'agenda.cooled', 'attention') 1
+('2026-11-24', 'subconscious.look', 'subconscious') 339
+('2026-11-24', 'subconscious.thought', 'subconscious') 533
+('2026-11-25', 'agenda.answered', 'attention') 1
+('2026-11-25', 'agenda.cooled', 'attention') 1
+('2026-11-25', 'subconscious.look', 'subconscious') 127
+('2026-11-25', 'subconscious.thought', 'subconscious') 479
+('2026-11-26', 'agenda.answered', 'attention') 1
+('2026-11-26', 'agenda.cooled', 'attention') 1
+('2026-11-26', 'subconscious.look', 'subconscious') 143
+('2026-11-26', 'subconscious.thought', 'subconscious') 492
+('2026-11-27', 'agenda.answered', 'attention') 2
+('2026-11-27', 'agenda.answered', 'connect') 1
+('2026-11-27', 'agenda.cooled', 'attention') 7
+('2026-11-27', 'subconscious.look', 'subconscious') 124
+('2026-11-27', 'subconscious.thought', 'subconscious') 492
+('2026-11-28', 'subconscious.look', 'subconscious') 199
+('2026-11-28', 'subconscious.thought', 'subconscious') 368
+('2026-11-29', 'agenda.answered', 'attention') 2
+('2026-11-29', 'agenda.answered', 'connect') 2
+('2026-11-29', 'agenda.cooled', 'attention') 2
+('2026-11-29', 'subconscious.look', 'subconscious') 315
+('2026-11-29', 'subconscious.thought', 'subconscious') 534
+('2026-11-30', 'subconscious.look', 'subconscious') 27
+('2026-11-30', 'subconscious.thought', 'subconscious') 41
+== last 6 appraiser rows before 2026-11-01 (the retired appraiser's own)
+(1470380, '2026-10-10T06:57:55.496Z', '{"event": "appraisal", "ts": 1791615475.4891374, "at": "2026-10-10T06:57:55.489Z", "present": true, "appraisal": {"salience": 0, "drive": "calm", "suggest": "hold", "impulse": "(appraiser unreachable \\u2014 holding)", "addressed": false, "felt_unnamed_gist": null, "felt_unnamed_conf": null, "instantiates_id": null, "instantiates_conf": null, "_latency_ms": null}, "route": "hold", "why": "appraiser unreachable", "tier": "a", "priority": 1, "timeout_s": 10.0, "max_tokens": 90, "ok": false, "error"')
+(1470293, '2026-10-10T06:57:35.494Z', '{"event": "appraisal", "ts": 1791615455.4871075, "at": "2026-10-10T06:57:35.487Z", "present": true, "appraisal": {"salience": 0, "drive": "calm", "suggest": "hold", "impulse": "(appraiser unreachable \\u2014 holding)", "addressed": false, "felt_unnamed_gist": null, "felt_unnamed_conf": null, "instantiates_id": null, "instantiates_conf": null, "_latency_ms": null}, "route": "hold", "why": "appraiser unreachable", "tier": "a", "priority": 1, "timeout_s": 10.0, "max_tokens": 90, "ok": false, "error"')
+(1467640, '2026-10-10T05:04:57.380Z', '{"event": "appraisal", "ts": 1791608690.5550756, "at": "2026-10-10T05:04:50.555Z", "present": true, "appraisal": {"salience": 1, "drive": "calm", "suggest": "hold", "impulse": "quiet desk, late hour, nothing new", "addressed": false, "felt_unnamed_gist": null, "felt_unnamed_conf": null, "instantiates_id": null, "instantiates_conf": null, "_latency_ms": 6813}, "route": "hold", "why": "", "tier": "a", "priority": 1, "timeout_s": 10.0, "max_tokens": 90, "latency_ms": 6813, "ok": true}')
+(1466276, '2026-10-10T04:41:22.902Z', '{"event": "appraisal", "ts": 1791607278.5190632, "at": "2026-10-10T04:41:18.519Z", "present": true, "appraisal": {"salience": 1, "drive": "calm", "suggest": "hold", "impulse": "heavy lids, still room \\u2014 nothing to do", "addressed": false, "felt_unnamed_gist": null, "felt_unnamed_conf": null, "instantiates_id": null, "instantiates_conf": null, "_latency_ms": 4269}, "route": "hold", "why": "", "tier": "a", "priority": 1, "timeout_s": 10.0, "max_tokens": 90, "latency_ms": 4269, "ok": true}')
+(1466011, '2026-10-10T04:37:42.804Z', '{"event": "appraisal", "ts": 1791607058.2876265, "at": "2026-10-10T04:37:38.287Z", "present": true, "appraisal": {"salience": 1, "drive": "calm", "suggest": "hold", "impulse": "quiet evening, nothing new \\u2014 just watching", "addressed": false, "felt_unnamed_gist": null, "felt_unnamed_conf": null, "instantiates_id": null, "instantiates_conf": null, "_latency_ms": 4506}, "route": "hold", "why": "", "tier": "a", "priority": 1, "timeout_s": 10.0, "max_tokens": 90, "latency_ms": 4506, "ok": true}')
+(1465167, '2026-10-10T04:25:21.967Z', '{"event": "appraisal", "ts": 1791606317.3367257, "at": "2026-10-10T04:25:17.336Z", "present": true, "appraisal": {"salience": 0, "drive": "calm", "suggest": "hold", "impulse": "quiet evening, drowsy presence, nothing to do", "addressed": false, "felt_unnamed_gist": null, "felt_unnamed_conf": null, "instantiates_id": null, "instantiates_conf": null, "_latency_ms": 4618}, "route": "hold", "why": "", "tier": "a", "priority": 1, "timeout_s": 10.0, "max_tokens": 90, "latency_ms": 4618, "ok": true}')
+== model_gateway rows 2026-10-09T00..2026-10-12T23:59 tagged consumer appraiser, by hour and outcome
+Traceback (most recent call last):
+  File "<stdin>", line 16, in <module>
+AttributeError: 'str' object has no attribute 'get'
+== model_gateway rows 2026-10-09T00..2026-10-12T23:59 tagged consumer appraiser, by hour and outcome
+Traceback (most recent call last):
+  File "<stdin>", line 7, in <module>
+AttributeError: 'str' object has no attribute 'get'
+== model_gateway rows 2026-10-09T00..2026-10-12T23:59 tagged consumer appraiser, by hour and outcome
+last appraiser gateway row: None
+last ok-looking: None

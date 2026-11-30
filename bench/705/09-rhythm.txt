@@ -1,0 +1,101 @@
+== state mind.rhythm_baseline
+2026-09-13T08:45:04.651Z 2026-10-12T20:29:58.624Z mind.rhythm
+keys ['cells_coarse', 'class_means', 'days_folded', 'updated', 'v']
+days_folded ['2026-09-11', '2026-10-09', '2026-10-10']
+updated None
+cells_coarse n 8
+sample cells {"wkdy:16": {"presence_p": 0.0, "n": 1, "music_p": 0.0, "music_n": 1, "heard_per_hr": 0.0, "heard_n": 1}, "wkdy:18": {"presence_p": 0.0, "n": 2, "music_p": 0.0, "music_n": 2, "heard_per_hr": 0.0, "heard_n": 2}, "wkdy:19": {"presence_p": 0.0, "n": 2, "music_p": 0.0, "music_n": 2, "heard_per_hr": 0.0, "heard_n": 2}, "wkdy:20": {"presence_p": 0.0, "n": 1, "music_p": 0.0, "music_n": 1, "heard_per_hr": 0.0, "heard_n": 1}, "wkdy:21": {"presence_p": 0.0, "n": 1, "music_p": 0.0, "music_n": 1, "heard_per_hr": 0.0, "heard_n": 1}, "wkdy:22": {"presence_p": 0.0, "n": 1, "music_p": 0.0, "music_n": 1, "heard_per_hr": 0.0, "heard_n": 1}}
+class_means {"wkdy": {"presence_p": 0.0, "n": 9, "music_p": 0.0, "music_n": 9, "heard_per_hr": 0.0, "heard_n": 9}, "wknd": {"presence_p": 0.0, "n": 1, "music_p": 0.0, "music_n": 1, "heard_per_hr": 0.0, "heard_n": 1}}
+mint stamps {'v': 1, 'updated': None}
+== state mind.rhythm_now
+('2026-09-06T22:36:27.896Z', '2026-11-30T01:50:09.055Z', '{"ts": 1796003409.0440936, "cell": "wknd:18", "expected": {"presence_p": 0.0, "music_p": 0.0, "heard_per_hr": 0.0, "n": 1, "music_n": 1, "class": "wknd", "source": "class-hour"}, "observed": {"present": false, "music_recent": false, "heard_30m": 0}, "deviations_raw": [], "deviations": [], "confidence": "class-hour", "v": 1}')
+== ledger source rhythm by event
+[('deviation', 245, '2026-10-19T16:29:36.151Z', '2026-11-28T02:38:15.417Z'), ('seen_activity.novel', 56, '2026-11-07T04:21:47.144Z', '2026-11-28T06:01:13.962Z'), ('seen_activity.retire_question', 3, '2026-11-08T12:34:22.647Z', '2026-11-08T12:34:22.648Z'), ('seen_activity.retract', 6, '2026-11-07T22:08:27.745Z', '2026-11-08T12:34:22.643Z')]
+== nightly job stamps for rhythm
+Traceback (most recent call last):
+  File "<stdin>", line 15, in <module>
+sqlite3.OperationalError: no such column: json
+== rhythm deviation rows by kind and confidence
+('presence_unexpected', None, None) 245
+one row: ('2026-11-28T02:38:15.417Z', '{"event": "deviation", "ts": 1795833495.4102762, "date": "2026-11-27", "kind": "presence_unexpected", "cell": "wkdy:19"}')
+== jobs rows for rhythm
+('mind_rhythm', '2026-11-30T01:51:09.212Z', 'success')
+('nightly:rhythm_fold@2026-09-09', '2026-09-10T19:33:18.375Z', 'success')
+('nightly:rhythm_fold@2026-09-10', '2026-09-11T08:45:04.376Z', 'success')
+('nightly:rhythm_fold@2026-09-11', '2026-09-12T08:45:07.419Z', 'success')
+('nightly:rhythm_fold@2026-09-12', '2026-09-13T08:45:04.784Z', 'success')
+('nightly:rhythm_fold@2026-09-13', '2026-09-14T08:45:04.988Z', 'success')
+('nightly:rhythm_fold@2026-09-14', '2026-09-15T08:45:04.646Z', 'success')
+('nightly:rhythm_fold@2026-09-15', '2026-09-16T08:45:04.629Z', 'success')
+('nightly:rhythm_fold@2026-09-16', '2026-09-17T08:45:05.028Z', 'success')
+('nightly:rhythm_fold@2026-09-17', '2026-09-18T08:45:05.337Z', 'success')
+('nightly:rhythm_fold@2026-09-18', '2026-09-19T08:45:06.130Z', 'success')
+('nightly:rhythm_fold@2026-09-19', '2026-09-20T08:45:05.613Z', 'success')
+('nightly:rhythm_fold@2026-09-20', '2026-09-21T08:45:05.174Z', 'success')
+('nightly:rhythm_fold@2026-09-21', '2026-09-22T08:58:08.233Z', 'success')
+('nightly:rhythm_fold@2026-09-22', '2026-09-23T08:45:06.066Z', 'success')
+('nightly:rhythm_fold@2026-09-23', '2026-09-24T08:45:06.420Z', 'success')
+('nightly:rhythm_fold@2026-09-24', '2026-09-25T08:45:06.544Z', 'success')
+('nightly:rhythm_fold@2026-09-25', '2026-09-26T08:45:07.279Z', 'success')
+('nightly:rhythm_fold@2026-09-26', '2026-09-27T08:45:07.242Z', 'success')
+('nightly:rhythm_fold@2026-09-27', '2026-09-28T08:45:05.103Z', 'success')
+('nightly:rhythm_fold@2026-09-28', '2026-09-29T08:45:04.149Z', 'success')
+('nightly:rhythm_fold@2026-09-29', '2026-09-30T08:45:04.711Z', 'success')
+('nightly:rhythm_fold@2026-09-30', '2026-10-01T08:45:05.200Z', 'success')
+('nightly:rhythm_fold@2026-10-01', '2026-10-02T08:45:05.558Z', 'success')
+('nightly:rhythm_fold@2026-10-02', '2026-10-03T08:45:05.189Z', 'success')
+('nightly:rhythm_fold@2026-10-03', '2026-10-04T08:45:04.529Z', 'success')
+('nightly:rhythm_fold@2026-10-04', '2026-10-05T08:45:04.988Z', 'success')
+('nightly:rhythm_fold@2026-10-05', '2026-10-06T08:45:05.049Z', 'success')
+('nightly:rhythm_fold@2026-10-06', '2026-10-07T08:45:05.476Z', 'success')
+('nightly:rhythm_fold@2026-10-07', '2026-10-08T08:45:05.781Z', 'success')
+('nightly:rhythm_fold@2026-10-08', '2026-10-09T08:45:06.141Z', 'success')
+('nightly:rhythm_fold@2026-10-11', '2026-10-12T20:29:58.674Z', 'success')
+('nightly:rhythm_fold@2026-10-12', '2026-10-13T08:45:05.221Z', 'success')
+('nightly:rhythm_fold@2026-10-13', '2026-10-14T08:45:05.740Z', 'success')
+('nightly:rhythm_fold@2026-10-14', '2026-10-15T08:45:22.271Z', 'success')
+('nightly:rhythm_fold@2026-10-15', '2026-10-16T08:45:29.703Z', 'success')
+('nightly:rhythm_fold@2026-10-16', '2026-10-17T08:45:40.041Z', 'success')
+('nightly:rhythm_fold@2026-10-17', '2026-10-18T21:19:38.113Z', 'success')
+('nightly:rhythm_fold@2026-10-18', '2026-10-19T08:45:30.534Z', 'success')
+('nightly:rhythm_fold@2026-10-19', '2026-10-20T08:45:26.207Z', 'success')
+('nightly:rhythm_fold@2026-10-20', '2026-10-21T08:45:24.874Z', 'success')
+('nightly:rhythm_fold@2026-10-21', '2026-10-22T08:45:25.138Z', 'success')
+('nightly:rhythm_fold@2026-10-22', '2026-10-23T08:45:23.167Z', 'success')
+('nightly:rhythm_fold@2026-10-23', '2026-10-24T08:45:30.287Z', 'success')
+('nightly:rhythm_fold@2026-10-24', '2026-10-25T08:45:05.807Z', 'success')
+('nightly:rhythm_fold@2026-10-25', '2026-10-26T08:45:30.522Z', 'success')
+('nightly:rhythm_fold@2026-10-26', '2026-10-27T08:45:25.263Z', 'success')
+('nightly:rhythm_fold@2026-10-27', '2026-10-28T08:45:25.325Z', 'success')
+('nightly:rhythm_fold@2026-10-28', '2026-10-29T08:45:21.525Z', 'success')
+('nightly:rhythm_fold@2026-10-29', '2026-10-30T08:45:24.832Z', 'success')
+('nightly:rhythm_fold@2026-10-30', '2026-10-31T08:45:34.026Z', 'success')
+('nightly:rhythm_fold@2026-10-31', '2026-11-01T08:45:37.864Z', 'success')
+('nightly:rhythm_fold@2026-11-01', '2026-11-02T08:45:25.288Z', 'success')
+('nightly:rhythm_fold@2026-11-02', '2026-11-03T08:45:39.045Z', 'success')
+('nightly:rhythm_fold@2026-11-03', '2026-11-04T08:45:24.747Z', 'success')
+('nightly:rhythm_fold@2026-11-04', '2026-11-05T08:45:51.545Z', 'success')
+('nightly:rhythm_fold@2026-11-05', '2026-11-06T08:45:28.646Z', 'success')
+('nightly:rhythm_fold@2026-11-06', '2026-11-07T08:45:04.295Z', 'success')
+('nightly:rhythm_fold@2026-11-07', '2026-11-08T08:45:15.171Z', 'success')
+('nightly:rhythm_fold@2026-11-08', '2026-11-09T08:45:14.309Z', 'success')
+('nightly:rhythm_fold@2026-11-09', '2026-11-10T08:45:36.769Z', 'success')
+('nightly:rhythm_fold@2026-11-10', '2026-11-11T08:45:30.810Z', 'success')
+('nightly:rhythm_fold@2026-11-11', '2026-11-12T08:45:33.819Z', 'success')
+('nightly:rhythm_fold@2026-11-12', '2026-11-13T08:45:51.014Z', 'success')
+('nightly:rhythm_fold@2026-11-13', '2026-11-14T08:45:40.350Z', 'success')
+('nightly:rhythm_fold@2026-11-14', '2026-11-15T08:45:34.209Z', 'success')
+('nightly:rhythm_fold@2026-11-15', '2026-11-16T08:45:45.743Z', 'success')
+('nightly:rhythm_fold@2026-11-16', '2026-11-17T08:45:54.333Z', 'success')
+('nightly:rhythm_fold@2026-11-17', '2026-11-18T08:45:47.692Z', 'success')
+('nightly:rhythm_fold@2026-11-18', '2026-11-19T08:45:52.300Z', 'success')
+('nightly:rhythm_fold@2026-11-19', '2026-11-20T08:45:56.188Z', 'success')
+('nightly:rhythm_fold@2026-11-20', '2026-11-21T08:45:55.313Z', 'success')
+('nightly:rhythm_fold@2026-11-21', '2026-11-22T08:45:47.612Z', 'success')
+('nightly:rhythm_fold@2026-11-22', '2026-11-23T08:45:48.554Z', 'success')
+('nightly:rhythm_fold@2026-11-23', '2026-11-24T08:45:46.436Z', 'success')
+('nightly:rhythm_fold@2026-11-24', '2026-11-25T08:45:48.836Z', 'success')
+('nightly:rhythm_fold@2026-11-25', '2026-11-26T08:45:53.665Z', 'success')
+('nightly:rhythm_fold@2026-11-26', '2026-11-27T08:45:49.933Z', 'success')
+('nightly:rhythm_fold@2026-11-27', '2026-11-28T08:45:51.970Z', 'success')
+('nightly:rhythm_fold@2026-11-28', '2026-11-29T08:45:53.680Z', 'success')
