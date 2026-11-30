@@ -1958,11 +1958,19 @@ class Moment:
         bag: dict[str, float] = {key: current} if current > 0.0 else {}
         press_pressure(bag, key, gap_s=gap)
         value = float(bag.get(key, 0.0))
-        self._pressure_at[key] = at
+        #: **699: THE STAMP IS THE LAST CREDITED INSTANT.** A result under the floor is
+        #: not kept, and its time is NOT used up: moving the stamp past a dropped press
+        #: (139.2 to 698) meant offerings under ~2.5 s apart banked nothing, for ever --
+        #: the more often a want was asked, the less it banked. The floor prunes what
+        #: has DECAYED (`_decayed`); a sub-floor ADD is carried by leaving the stamp, so
+        #: the next press integrates the whole gap. The first offering still plants it.
         if value >= PRESSURE_FLOOR:
             self._pressure[key] = value
+            self._pressure_at[key] = at
         else:
             self._pressure.pop(key, None)
+            if last is None:
+                self._pressure_at[key] = at
         #: **BOTH DICTS ARE BOUNDED BY AGE, NOT BY COUNT** (139.2b's ruling, and 139.2's
         #: own fault twice over). A count bound evicts the oldest-SEEN want, which in a
         #: round-robin larger than the bound is always the one about to be offered next:
