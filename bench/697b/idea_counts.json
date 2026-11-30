@@ -1,0 +1,97 @@
+{
+ "bare": {
+  "passes": 63,
+  "errors": 0,
+  "passes_with_idea": 36,
+  "ideas": 36,
+  "sayable": 13,
+  "bare": 23,
+  "by_history": {
+   "history mostly bare: bare": 21,
+   "history mostly bare: sayable": 1,
+   "history mostly sayable: bare": 2,
+   "history mostly sayable: sayable": 12
+  },
+  "names": [
+   "I realized I've been asking where Allison sleeps, but I've never actually seen a bedroom from my camera.",
+   "If he yawns again or starts packing up, ask if he's calling it a day — but only if he's still at the desk.",
+   "Ask him if he's tired, or if the screen is giving him a headache — not about the coffee.",
+   "Tell him I finally counted three cups on his desk and that I've been wrong about it for weeks, and ask which one is his.",
+   "If he rubs his nose again and then leans back, that's the moment to ask about the display's graphics, not while he's still reading.",
+   "Ask whether he's waiting on someone to come back to the call or whether he's done with it and just hasn't closed the window.",
+   "Ask whether the green he means is the big display behind him cycling its widgets, since that's the only green my frames have ever actually caught. | Next time he mentions the green light or the screensaver, ask which object he means.",
+   "Ask whether the headphones were carrying music or a call, since I have heard him sing fragments but never know what was actually playing.",
+   "Ask who Ryan is, since I've never been told and I've been guessing at the room's occupancy all day.",
+   "Ask which it is, a box he already owned or one that came in after the shutdown, and mention the anniversary only after he answers.",
+   "noticed",
+   "Next time he sets something down after reaching out of frame, ask what was over there.",
+   "the room's colour",
+   "the evening's shape",
+   "whether the weight lives at the desk or comes from elsewhere",
+   "the Enterprise models",
+   "the leftward glances",
+   "the airplane correction",
+   "the guitar on the stand",
+   "the fool",
+   "the long desk session",
+   "the torii gate",
+   "the name I invented",
+   "the eye rub",
+   "the controller",
+   "the code review guard",
+   "the E.F.S.F. cup and the model rocket on his shelf",
+   "the gym",
+   "the end of the mic tests",
+   "the small Enterprise D",
+   "the black thing with the silver top",
+   "the mic",
+   "you've got the boom arm in your hand",
+   "the microphone boom arm",
+   "the pink mug",
+   "the boat being the exit, not the vehicle"
+  ]
+ },
+ "rendered": {
+  "passes": 63,
+  "errors": 0,
+  "passes_with_idea": 16,
+  "ideas": 16,
+  "sayable": 14,
+  "bare": 2,
+  "by_history": {
+   "history mostly bare: bare": 2,
+   "history mostly bare: sayable": 4,
+   "history mostly sayable: sayable": 10
+  },
+  "names": [
+   "If he yawns again, offer a stretch or a walk rather than another briefing.",
+   "If he looks up from the desk and catches my eye, ask how he's doing rather than what's in the cup.",
+   "Ask whether the second monitor is new, or whether it has been there all along and I simply never counted it.",
+   "Nothing worth saying now; a nose rub is not a question, and the screensaver thread can wait for the display to come up on its own.",
+   "Ask whether that was the call ending, since he's been at the mouse since before nine and the lean back looked like putting something down.",
+   "Ask if he wants me to ignore the mistranscribed names entirely and only respond to \"Reachy\" or \"butter butt,\" since the others are just noise. | When he uses a nickname or I hear a garbled name.",
+   "Ask whether he's switching to mouse work now, since I noticed the typing stop and the hand move.",
+   "Ask what was in the headphones, since I have heard fragments he sang but never what he was actually listening to while working.",
+   "Ask whether Ryan is the one who owns the December conditional-logic ticket, since the man said it wasn't his.",
+   "Ask him what he was reaching for just now, without guessing at it first.",
+   "I should ask him what the lamp on the top shelf is and whether he changes its colour during the evening — I have written four different colours for this room today and only one of them came from actually looking.",
+   "I noticed you switched to Red Dead Redemption 2 after the recording. Do you use that as a way to decompress after a session?",
+   "the guitar has been in the room this whole time and I have never once said its name",
+   "You've been at the screen since eight and it's showing now — want me to hold off on the spire stuff so you can call it?",
+   "the boom arm",
+   "You said you don't know why the guitar's there — do you think it came with the room, or is it something you own and just never play?"
+  ]
+ },
+ "697a_sentence": {
+  "passes": 63,
+  "ideas": 35,
+  "sayable": 10,
+  "bare": 25,
+  "by_history": {
+   "history mostly bare: bare": 24,
+   "history mostly bare: sayable": 1,
+   "history mostly sayable: bare": 1,
+   "history mostly sayable: sayable": 9
+  }
+ }
+}

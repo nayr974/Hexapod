@@ -1007,6 +1007,59 @@ _SILENCE_LINES = frozenset({"STAY_SILENT", "HEARTBEAT_OK", "SAY: STAY_SILENT"})
 INNER_LIFE_ROW_SOURCE = "inner_life"
 
 
+#: **BRIEF 697 B (7), planning's added item: AN EARLIER IDEA LINE TEACHES ITS
+#: SHAPE.** 697 A found the IDEA pass copies the shape of the IDEA lines in its
+#: own history (bench/697a/idea_counts.json: 9 of 10 sayable when the history
+#: held sentences, 1 of 25 when it held bare noun phrases), so asking for a
+#: sentence changed little while the history held "IDEA the Enterprise models
+#: | ...". RENDERING ONLY: an earlier IDEA line is shown only when what is
+#: before its bar is a sentence (it ends . ? or !); any other is left out of
+#: the history the pass is shown. It was first shown in another form, "(a
+#: thing I meant to raise: <subject>)", and on bench/697b the pass copied THAT
+#: form in place of IDEA lines (42 such lines), so a bare line is not shown in
+#: any form. A line is judged by the words it is NAMED by (`idea_name`). No
+#: `turns` row is rewritten and no model call re-words one.
+_IDEA_LINE_RE = re.compile(r"^\s*IDEA\b(.*)$")
+_SENTENCE_END_RE = re.compile(r"[.?!][\"'\u201d\u2019)]*$")
+
+
+def idea_is_sentence(subject: str) -> bool:
+    """697 B (7): are an IDEA's name's words a sentence? Pure."""
+    return bool(_SENTENCE_END_RE.search(" ".join(str(subject or "").split())))
+
+
+def idea_name(body: str) -> str:
+    """697 B (7): the words an IDEA line is named by, as 697 A mints it
+    (`inner_life.idea_parts`, which this module is below): what is before the
+    bar, or, when a moment stands in the subject's slot ("noticed | Ask what
+    ..."; 43 of the 188 distinct IDEA lines in bench/697b's replayed
+    histories), what follows it, past a leading moment. Pure."""
+    from mind.agenda import RAISE_MOMENTS
+
+    head, sep, after = str(body or "").partition("|")
+    head, after = head.strip(), after.strip()
+    if sep and head.lower().strip(" :;,.-") in RAISE_MOMENTS and after:
+        first, _sp, rest = after.partition(" ")
+        if first.lower().strip(" :;,.-") in RAISE_MOMENTS and rest.strip():
+            return rest.strip(" :;,-")
+        return after
+    return head
+
+
+def idea_examples(text: str | None) -> str:
+    """697 B (7): an inner-life pass's output as its history shows it: each
+    IDEA line whose subject is not a sentence is left out. Pure; every other
+    line, and a text with no such line, is returned as it was."""
+    raw = str(text or "")
+    kept = []
+    for line in raw.split("\n"):
+        m = _IDEA_LINE_RE.match(line)
+        if m and not idea_is_sentence(idea_name(m.group(1))):
+            continue
+        kept.append(line)
+    return "\n".join(kept) if len(kept) != raw.count("\n") + 1 else raw
+
+
 def spoke_instead(text: str | None) -> bool:
     """BRIEF 465 (3): did an inner-life pass answer instead of thinking?
 
@@ -1740,7 +1793,8 @@ class SessionHistory:
                 self.superseded_cut += 1
                 entry = None
             else:
-                entry = self._entry(row_id, run, role, row)
+                entry = self._entry(row_id, run, role, row,
+                                    inner=role == "assistant" and self._pending_inner)
             if (entry is not None and role == "assistant"
                     and is_bare_promise(strip_unknown_brackets(str(row.get("text") or "")),
                                         calls.get(run) if run else None)):
@@ -1791,8 +1845,11 @@ class SessionHistory:
         return added
 
     def _entry(self, row_id: int, run: str | None, role: str,
-               row: Mapping[str, Any]) -> HistoryTurn | None:
-        text = _collapse(str(row.get("text") or ""))
+               row: Mapping[str, Any], *, inner: bool = False) -> HistoryTurn | None:
+        raw = str(row.get("text") or "")
+        #: BRIEF 697 B (7): an inner-life pass's earlier IDEA lines teach only
+        #: the sentence shape (`idea_examples`); rendering only.
+        text = _collapse(idea_examples(raw) if inner else raw)
         #: BRIEF 533: the label is `row_label`'s, the one labelling recall
         #: shares; the BODY and the rows left out are the history's own.
         head = row_label({**row, "role": role}, robot_label=self.robot_label)

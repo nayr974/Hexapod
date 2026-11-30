@@ -415,12 +415,15 @@ def near_open(store: StoreLike, question: str, *, now: float,
         expires = epoch(row.get("expires_at"))
         if expires is not None and now >= expires:
             continue
-        other = keywords(str(row.get("question") or ""))
-        if len(words & other) < NEAR_DUP_MIN_KEYWORDS:
-            continue
-        score = containment(words, other)
-        if score > REARM_OVERLAP and (best is None or score > best[1]):
-            best = (key, score)
+        #: BRIEF 697 B: a faculty arm's thought (`thought`) is a reading of
+        #: it beside the line to him it is asked by; the better one counts.
+        for text in (row.get("question"), row.get("thought")):
+            other = keywords(str(text or ""))
+            if len(words & other) < NEAR_DUP_MIN_KEYWORDS:
+                continue
+            score = containment(words, other)
+            if score > REARM_OVERLAP and (best is None or score > best[1]):
+                best = (key, score)
     return best
 
 

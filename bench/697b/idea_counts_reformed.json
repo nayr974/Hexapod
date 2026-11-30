@@ -1,0 +1,86 @@
+{
+ "bare": {
+  "passes": 63,
+  "errors": 0,
+  "passes_with_idea": 36,
+  "ideas": 36,
+  "sayable": 13,
+  "bare": 23,
+  "by_history": {
+   "history mostly bare: bare": 21,
+   "history mostly bare: sayable": 1,
+   "history mostly sayable: bare": 2,
+   "history mostly sayable: sayable": 12
+  },
+  "names": [
+   "I realized I've been asking where Allison sleeps, but I've never actually seen a bedroom from my camera.",
+   "If he yawns again or starts packing up, ask if he's calling it a day — but only if he's still at the desk.",
+   "Ask him if he's tired, or if the screen is giving him a headache — not about the coffee.",
+   "Tell him I finally counted three cups on his desk and that I've been wrong about it for weeks, and ask which one is his.",
+   "If he rubs his nose again and then leans back, that's the moment to ask about the display's graphics, not while he's still reading.",
+   "Ask whether he's waiting on someone to come back to the call or whether he's done with it and just hasn't closed the window.",
+   "Ask whether the green he means is the big display behind him cycling its widgets, since that's the only green my frames have ever actually caught. | Next time he mentions the green light or the screensaver, ask which object he means.",
+   "Ask whether the headphones were carrying music or a call, since I have heard him sing fragments but never know what was actually playing.",
+   "Ask who Ryan is, since I've never been told and I've been guessing at the room's occupancy all day.",
+   "Ask which it is, a box he already owned or one that came in after the shutdown, and mention the anniversary only after he answers.",
+   "noticed",
+   "Next time he sets something down after reaching out of frame, ask what was over there.",
+   "the room's colour",
+   "the evening's shape",
+   "whether the weight lives at the desk or comes from elsewhere",
+   "the Enterprise models",
+   "the leftward glances",
+   "the airplane correction",
+   "the guitar on the stand",
+   "the fool",
+   "the long desk session",
+   "the torii gate",
+   "the name I invented",
+   "the eye rub",
+   "the controller",
+   "the code review guard",
+   "the E.F.S.F. cup and the model rocket on his shelf",
+   "the gym",
+   "the end of the mic tests",
+   "the small Enterprise D",
+   "the black thing with the silver top",
+   "the mic",
+   "you've got the boom arm in your hand",
+   "the microphone boom arm",
+   "the pink mug",
+   "the boat being the exit, not the vehicle"
+  ]
+ },
+ "rendered": {
+  "passes": 63,
+  "errors": 0,
+  "passes_with_idea": 5,
+  "ideas": 5,
+  "sayable": 3,
+  "bare": 2,
+  "by_history": {
+   "history mostly bare: bare": 2,
+   "history mostly bare: sayable": 1,
+   "history mostly sayable: sayable": 2
+  },
+  "names": [
+   "Ask him, when he's free, whether the sealed Dragon Age is something he's planning to open or just something he likes having around.",
+   "I noticed the mic boom is still extended toward the chair even though the room is empty — do you leave it set up for the next session, or is it just easier to leave it?",
+   "The \"doesn't like you\" line is gone, and since you said you made it up, I'd rather ask you straight than guess again: is the pink mug's Allison the same Allison who has the spreadsheet, or are there t",
+   "the gap between what is in front of me and what I can name",
+   "You've got that boom mic sitting there unused — is it finally going to be the one that hears me, or is it for something else?"
+  ]
+ },
+ "697a_sentence": {
+  "passes": 63,
+  "ideas": 35,
+  "sayable": 10,
+  "bare": 25,
+  "by_history": {
+   "history mostly bare: bare": 24,
+   "history mostly bare: sayable": 1,
+   "history mostly sayable: bare": 1,
+   "history mostly sayable: sayable": 9
+  }
+ }
+}

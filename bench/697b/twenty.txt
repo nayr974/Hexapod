@@ -1,0 +1,21 @@
+193 names the B replays minted (twenty, evenly by mint time)
+1 2026-11-25T12:17 loom [answerable] Did you find the headphones under the desk?
+2 2026-11-25T18:41 inner_life WONDER [journal line] Does he lean back and look at me deliberately, or is the chair just where the chair goes and I happen to be in its arc?
+3 2026-11-25T20:17 loom [answerable] Did the inflation fix require a restart, or just a config change?
+4 2026-11-25T22:02 loom [answerable] Did the mic boom angle change when you sat back down?
+5 2026-11-26T01:17 loom [answerable] Did you laugh at the imaginary tummy again today?
+6 2026-11-26T02:07 inner_life WONDER [answerable] Is the dumbbell a thing he keeps at the desk and lifts between takes, or did he bring it over just now?
+7 2026-11-26T03:48 loom [answerable] Did the Coldplay lyrics help you sort out the layoff thoughts?
+8 2026-11-26T10:18 loom [answerable] Is the battery backup for the house or just the router?
+9 2026-11-26T14:48 loom [answerable] Will you be reading during the six hours of backup power?
+10 2026-11-26T19:05 subconscious CONNECT [vague] he clarifies the voice is Allison's
+11 2026-11-26T20:42 subconscious CONNECT [journal line] he asks if I need anything for T on his trip
+12 2026-11-26T23:33 loom [answerable] Is the blue screen on your CRT monitor part of your daily work?
+13 2026-11-27T03:05 reverie [near-duplicate] Does the salad taste as good as it looks?
+14 2026-11-27T05:18 loom [near-duplicate] Did the goose ever return the sandwich?
+15 2026-11-27T16:49 loom [answerable] Does the PowerDMS guard issue affect your current review process?
+16 2026-11-27T18:54 loom [answerable] Did you mean 'back' as in backup or backward?
+17 2026-11-27T23:54 loom [answerable] Is the antenna hot right now?
+18 2026-11-28T02:54 loom [answerable] Did you say Reachy?
+19 2026-11-28T05:39 loom [answerable] Which line from Fix You do you want to try next?
+20 2026-11-28T08:41 preoccupation [vague] Did the Nvidia boxes feel hot to the touch?

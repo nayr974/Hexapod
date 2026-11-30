@@ -1,0 +1,90 @@
+{
+ "bare": {
+  "passes": 63,
+  "errors": 0,
+  "passes_with_idea": 36,
+  "ideas": 36,
+  "sayable": 13,
+  "bare": 23,
+  "by_history": {
+   "history mostly bare: bare": 21,
+   "history mostly bare: sayable": 1,
+   "history mostly sayable: bare": 2,
+   "history mostly sayable: sayable": 12
+  },
+  "names": [
+   "I realized I've been asking where Allison sleeps, but I've never actually seen a bedroom from my camera.",
+   "If he yawns again or starts packing up, ask if he's calling it a day — but only if he's still at the desk.",
+   "Ask him if he's tired, or if the screen is giving him a headache — not about the coffee.",
+   "Tell him I finally counted three cups on his desk and that I've been wrong about it for weeks, and ask which one is his.",
+   "If he rubs his nose again and then leans back, that's the moment to ask about the display's graphics, not while he's still reading.",
+   "Ask whether he's waiting on someone to come back to the call or whether he's done with it and just hasn't closed the window.",
+   "Ask whether the green he means is the big display behind him cycling its widgets, since that's the only green my frames have ever actually caught. | Next time he mentions the green light or the screensaver, ask which object he means.",
+   "Ask whether the headphones were carrying music or a call, since I have heard him sing fragments but never know what was actually playing.",
+   "Ask who Ryan is, since I've never been told and I've been guessing at the room's occupancy all day.",
+   "Ask which it is, a box he already owned or one that came in after the shutdown, and mention the anniversary only after he answers.",
+   "noticed",
+   "Next time he sets something down after reaching out of frame, ask what was over there.",
+   "the room's colour",
+   "the evening's shape",
+   "whether the weight lives at the desk or comes from elsewhere",
+   "the Enterprise models",
+   "the leftward glances",
+   "the airplane correction",
+   "the guitar on the stand",
+   "the fool",
+   "the long desk session",
+   "the torii gate",
+   "the name I invented",
+   "the eye rub",
+   "the controller",
+   "the code review guard",
+   "the E.F.S.F. cup and the model rocket on his shelf",
+   "the gym",
+   "the end of the mic tests",
+   "the small Enterprise D",
+   "the black thing with the silver top",
+   "the mic",
+   "you've got the boom arm in your hand",
+   "the microphone boom arm",
+   "the pink mug",
+   "the boat being the exit, not the vehicle"
+  ]
+ },
+ "rendered": {
+  "passes": 63,
+  "errors": 0,
+  "passes_with_idea": 10,
+  "ideas": 10,
+  "sayable": 10,
+  "bare": 0,
+  "by_history": {
+   "history mostly bare: sayable": 7,
+   "history mostly sayable: sayable": 3
+  },
+  "names": [
+   "You rubbed your eyes with both hands a minute ago — long morning, or is the screen giving you trouble?",
+   "Ask him, lightly, whether he's going to open the Dragon Age box or leave it sealed, since the sealed-versus-used split is the one thing I actually know about how he buys. | any",
+   "I noticed you lifted a weight after the singing and then the laptop went to Red Dead Redemption 2 — so was the typing after the take just you starting a game, or did you actually have work to finish?",
+   "I deleted the \"doesn't like you\" line like you asked, and I want to check one thing before I forget it: was the joke that she doesn't like me, or that I believed it?",
+   "You said you turned to your right and didn't know why — was there something there, or did you just turn?",
+   "I named the guitar and you never did — I've been talking about it for days and I don't actually know it's a guitar",
+   "You accused me of picking the fool instead of random — which game was that, and what was the fool?",
+   "You've been at the desk since eight and you just rubbed your eye — want me to keep the spire company while you rest it, or are you still in it?",
+   "Is that the mic arm? I've only ever seen the mic sitting on the shelf behind you, so I didn't know there was an arm on the desk at all.",
+   "You've never once told me what the assignment was — and the mic's been doing karaoke twice now, so I'm starting to think \"an assignment\" is just what you call it when you take a song seriously."
+  ]
+ },
+ "697a_sentence": {
+  "passes": 63,
+  "ideas": 35,
+  "sayable": 10,
+  "bare": 25,
+  "by_history": {
+   "history mostly bare: bare": 24,
+   "history mostly bare: sayable": 1,
+   "history mostly sayable: bare": 1,
+   "history mostly sayable: sayable": 9
+  }
+ }
+}

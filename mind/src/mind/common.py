@@ -57,6 +57,30 @@ QUIET_END_DEFAULT = 8
 #: `interests.HIS_SOURCES` and `subject.HIS_SOURCES` are this tuple, not
 #: copies of it.
 HIS_SOURCES: tuple[str, ...] = ("voice", "web")
+#: BRIEF 697 B (6), 664's proposal 6: HIS SPOKEN WORDS ARE MACHINE-HEARD. A
+#: `voice` turn is the transcriber's words for his, and 10 of the 14 raises
+#: he refused in 664 rested on a phrase he did not say or a thing that is not
+#: there. Where a minting faculty is shown his words they carry this mark
+#: (`heard_mark`), and it is asked to word a want on a phrase it cannot place
+#: as a check (`CHECK_PHRASE_LINE`). A typed (`web`) turn carries no mark.
+VOICE_SOURCE = "voice"
+MACHINE_HEARD = "(machine-heard)"
+CHECK_PHRASE_LINE = (
+    "His spoken words are marked (machine-heard): the transcriber's words for "
+    "his, and they can be wrong. When a goal or a question rests on a phrase of "
+    "his you cannot place (a word that makes no sense there, a thing that may "
+    "not be there), word it as checking the phrase -- \"did you say ...?\" -- "
+    "never as knowing it.")
+
+
+def heard_mark(source: object) -> str:
+    """697 B (6): the mark for his words from `source`; "" for a typed turn."""
+    return MACHINE_HEARD if str(source or "") == VOICE_SOURCE else ""
+
+
+#: BRIEF 697 B (2): his name, where a beat of his is shown by name. The
+#: brain's `deliver.attribute_turn` says the same of a `role='user'` row.
+HIS_NAME = "Ryan"
 TURN_ROLE_HIS = "user"
 TURN_SUPERSEDED_BY = "superseded_by"
 

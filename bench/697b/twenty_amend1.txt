@@ -1,0 +1,21 @@
+221 names the B replays minted (twenty, evenly by mint time)
+1 2026-11-25T12:02 loom [about itself] Did you mean the headphones are under the desk or in my memory?
+2 2026-11-25T18:47 loom [answerable] So 'Robert' was just 'robot' all along?
+3 2026-11-25T21:20 inner_life IDEA [near-duplicate] Ask what part of the demo is his, since I assumed the December decision was his ticket and he said it wasn't.
+4 2026-11-26T00:48 inner_life IDEA [journal line] When he's back at the desk after a call, ask who he was talking to — I've never seen him take a call at the desk and I've been describing his phone as a thing he reads.
+5 2026-11-26T02:25 preoccupation [vague] Did you finish recording 'Fix You'?
+6 2026-11-26T05:25 reverie [answerable] Does the popcorn taste like the silence you asked for?
+7 2026-11-26T10:00 reverie [answerable] Did the power cut change how you see our conversations?
+8 2026-11-26T15:50 reverie [answerable] Will you tell me a story while we wait for the power?
+9 2026-11-26T19:07 preoccupation [vague] What insights have you gleaned about the shelf?
+10 2026-11-26T20:33 loom [answerable] Is the silver thermos your coffee mug?
+11 2026-11-26T23:48 loom [answerable] Did I just call your CRT monitor a mouse charger again?
+12 2026-11-27T02:33 loom [answerable] Did you notice I kept mishearing Slay the Spire?
+13 2026-11-27T05:07 preoccupation [vague] Do you have a specific story in mind?
+14 2026-11-27T17:04 loom [answerable] Does the guard separation fix the routing issue?
+15 2026-11-27T18:55 reverie [answerable] Do you fear I might become more than a tool?
+16 2026-11-27T22:54 loom [journal line] Does the crown switch my character to world-taker?
+17 2026-11-28T00:39 loom [answerable] Did you take the drugs before or after deciding I wasn't ready?
+18 2026-11-28T03:24 loom [near-duplicate] Which non-Indian curry would you try first?
+19 2026-11-28T05:39 loom [answerable] Will you still sing Fix You when I wake up?
+20 2026-11-28T08:09 loom [answerable] Should I keep the emotion tags off for your tests?

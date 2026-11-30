@@ -185,8 +185,11 @@ def reflect(store, spec, realization: str, *, at: float) -> dict[str, Any]:
     """One grounded loom/reverie pass, through `loom.apply` and its real gate."""
     cited = beat(store, "he talked about the consent story again", at=at - 60.0)
     pass_ = loom.Pass(spec=spec, system="s", user="u")
-    return loom.apply(store, at, {"realization": realization, "beat_ids": [cited],
-                                  "watch_terms": ["consent"]}, pass_)
+    #: 697 B: the line to him the arm is asked by, apart from the thought,
+    #: so what joins and what does not is the thought's, as it was.
+    return loom.apply(store, at, {"realization": realization,
+                                  residents.TO_HIM_FIELD: "Do you fancy a cuppa?",
+                                  "beat_ids": [cited], "watch_terms": ["consent"]}, pass_)
 
 
 # ------------------------------------------- (1) the DETAIL write works

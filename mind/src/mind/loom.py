@@ -113,17 +113,23 @@ WATCH_TERMS_MAX = 4
 #: exists"); 6.4 puts the Tier B consumers at priority 1.
 TIER = "b"
 PRIORITY = 1
-MAX_TOKENS = 220
+#: 697 B: 220 held one sentence, ids and terms; the call now also writes
+#: the line to him (at most `residents.TO_HIM_WORDS` words).
+MAX_TOKENS = 300
 TIMEOUT_S = 20.0
 
 SYSTEM = (
     "You are the quiet part of a robot's mind, looking for one connection "
-    "between things that have actually happened here. You are given numbered "
-    "beats: moments the robot marked and things the people here said or did. "
+    "between things that have actually happened here. "
+    #: BRIEF 697 B (2): the beats by who, and the sentence in its voice.
+    + residents.BEATS_ARE + " "
     "Answer with ONE realization in a sentence, the ids of the beats it rests "
     f"on, and up to {spelled(WATCH_TERMS_MAX)} watch terms -- concrete words from those beats that "
     "would tell you the thread is live again. Cite only ids you were given. "
-    "If nothing connects, answer with an empty realization."
+    "If nothing connects, answer with an empty realization. "
+    + residents.THOUGHT_LINE + " "
+    #: 697 B, planning's ruling: the line to him, asked separately.
+    + residents.TO_HIM_LINE
     #: BRIEF 449 RULING (11): a watch term the camera can see, when it can.
     + SEEABLE_WATCH_LINE
 )
@@ -131,9 +137,11 @@ SYSTEM = (
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["realization", "beat_ids", "watch_terms"],
+    "required": ["realization", "beat_ids", "watch_terms", residents.TO_HIM_FIELD],
     "properties": {
         "realization": {"type": "string"},
+        #: 697 B, planning's ruling: the line to him, or NONE.
+        residents.TO_HIM_FIELD: {"type": "string"},
         "beat_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 6},
         "watch_terms": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
     },
@@ -197,7 +205,8 @@ class Pass:
 
 
 def render(beats: Sequence[residents.Beat]) -> str:
-    return "\n".join(f"{b.id} ({b.source}): {b.text}" for b in beats)
+    #: BRIEF 697 B (2): by who, not by source name (`residents.render_beats`).
+    return residents.render_beats(beats)
 
 
 def prepare(store: StoreLike, now: float, spec: Spec = LOOM, *, session_id: str = "",
@@ -278,6 +287,21 @@ def apply(
         return _record(store, now, spec, {
             "armed": None, "why": residents.WHY_INNER_LIFE_ONLY,
             "beat_ids": [b.id for b in beats], **expired})
+    #: **697 B, PLANNING'S RULING: THE THOUGHT IS KEPT, THE ARM IS THE LINE TO
+    #: HIM.** The realization is the robot's own thought and is kept on this
+    #: pass's row whatever follows; the curiosity arm -- and so every agenda
+    #: item it becomes -- is minted ONLY from the line to him. NONE, or a line
+    #: `to_him_line` refuses (over the word limit, not said to him, a reading
+    #: of him), mints no arm: still a thought, not quieted.
+    #: The thought is still compared with the thoughts before it (the dedup,
+    #: join and re-arm below are unchanged); only what an arm is asked by is
+    #: the line.
+    thought = {"thought": realization}
+    line, not_said = residents.to_him_line(reply.get(residents.TO_HIM_FIELD))
+    if not line:
+        return _record(store, now, spec, {
+            "armed": None, "why": not_said, **thought,
+            "beat_ids": [b.id for b in beats], **expired})
     #: **RESULTS 309 OPTION 1: THE DEDUP AT THE ARM, BEFORE THE ROW EXISTS.**
     #:
     #: This faculty re-runs every `refractory_s` and arms a NEW curiosity each
@@ -297,7 +321,9 @@ def apply(
     #: The population is this faculty's OWN live arms (`spec.prefix`), not
     #: every curiosity: loom and reverie are different kinds of thought by
     #: design and a realization that echoes a wish is not a duplicate of it.
-    live = {key: str(row.get(residents.SENTENCE_FIELD) or "")
+    #: 697 B: thought against thought -- an arm keeps the realization it was
+    #: minted from beside the line to him it is asked by.
+    live = {key: str(row.get("thought") or row.get(residents.SENTENCE_FIELD) or "")
             for key, row in residents.live_arms(store, spec.prefix, now)}
     dup = cooling.near_duplicate(realization, live)
     if dup is not None:
@@ -307,7 +333,7 @@ def apply(
         state = topics.note_work(store, dup[0], realization, kind=topics.KIND_REFLECTION,
                                  now=now, writer=spec.name, joined=True)
         return _record(store, now, spec, {
-            "armed": None, "why": cooling.WHY_NEAR_DUPLICATE,
+            "armed": None, "why": cooling.WHY_NEAR_DUPLICATE, **thought,
             "duplicate_of": dup[0], "containment": round(dup[1], 4),
             "topic_state": state, **expired})
     #: BRIEF 369 (2): ONE TOPIC, ONE ROW. A realization that matches a LIVE
@@ -316,7 +342,7 @@ def apply(
     joined = topics.join(store, [realization], now=now, writer=spec.name)
     if joined is not None:
         return _record(store, now, spec, {
-            "armed": None, "why": topics.STATE_JOINED, "joined": joined["topic"],
+            "armed": None, "why": topics.STATE_JOINED, **thought, "joined": joined["topic"],
             "score": joined["score"], "topic_state": joined["work"], **expired})
     #: BRIEF 443 (2): A NEAR-DUPLICATE OF ANY OPEN ROW RE-ARMS IT. What reaches
     #: here scored under both bars above; more than half its words in an open
@@ -325,7 +351,7 @@ def apply(
     if near is not None and curiosity.rearm(store, near[0], now=now, origin=spec.name,
                                             writer=spec.writer, score=near[1]):
         return _record(store, now, spec, {
-            "armed": None, "why": curiosity.REARM_EVENT, "rearmed": near[0],
+            "armed": None, "why": curiosity.REARM_EVENT, **thought, "rearmed": near[0],
             "score": round(near[1], 4), "beat_ids": [b.id for b in beats], **expired})
     arm_id = f"{spec.prefix}{int(now * 1000):x}"
     key = residents.arm_curiosity(
@@ -337,7 +363,9 @@ def apply(
         #: members of `residents.CURIOSITY_KINDS`.
         kind=spec.name,
         arm_id=arm_id,
-        question=realization,
+        #: 697 B: asked by the line to him; the thought rides beside it.
+        question=line,
+        thought=realization,
         watch_terms=watch,
         refractory_s=spec.opportunity_refractory_s,
         expires_in_s=spec.arm_ttl_s,
@@ -351,6 +379,8 @@ def apply(
             "armed": key,
             "arm_id": arm_id,
             "realization": realization,
+            residents.TO_HIM_FIELD: line,
+            **thought,
             "watch_terms": watch,
             "beat_ids": [b.id for b in beats],
             "why": "",

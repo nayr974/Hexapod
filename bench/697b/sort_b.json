@@ -1,0 +1,4316 @@
+{
+ "days": [
+  "2026-11-25",
+  "2026-11-26",
+  "2026-11-27"
+ ],
+ "before": {
+  "answerable": 34,
+  "vague": 33,
+  "system words": 7,
+  "near-duplicate": 10,
+  "about itself": 6,
+  "stale": 3,
+  "journal line": 38
+ },
+ "control": {
+  "answerable": 66,
+  "vague": 42,
+  "system words": 106,
+  "near-duplicate": 12,
+  "about itself": 9,
+  "stale": 2,
+  "journal line": 49
+ },
+ "control_by_faculty": {
+  "loom": {
+   "system words": 73,
+   "answerable": 10,
+   "about itself": 2,
+   "journal line": 7
+  },
+  "reverie": {
+   "answerable": 21,
+   "journal line": 5,
+   "system words": 12,
+   "about itself": 4
+  },
+  "preoccupation": {
+   "journal line": 6,
+   "vague": 6,
+   "system words": 17,
+   "near-duplicate": 1,
+   "about itself": 1
+  },
+  "subconscious CONNECT": {
+   "vague": 6,
+   "journal line": 3,
+   "answerable": 1
+  },
+  "inner_life IDEA": {
+   "journal line": 3,
+   "answerable": 3,
+   "vague": 20,
+   "stale": 1,
+   "near-duplicate": 4
+  },
+  "inner_life WONDER": {
+   "answerable": 19,
+   "system words": 3,
+   "stale": 1,
+   "journal line": 8,
+   "about itself": 1,
+   "near-duplicate": 1
+  }
+ },
+ "control_items": [
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-28T10:11:16Z",
+   "name": "About Dragon Shield Sleeves: When did he make his final decision about using these matte sleeves?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-25T15:55:50Z",
+   "name": "Is yesterday's leftover coffee in the carafe or the fridge, and does Ryan reheat it or drink it cold?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "subconscious WONDER",
+   "minted": "2026-11-25T15:54:33Z",
+   "name": "coffee might be left over from yesterday",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-25T18:10:43Z",
+   "name": "identify the screen saver graphics: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-25T16:48:48Z",
+   "name": "Is the mouse charger's LED ever actually lit, or have I been verifying a light that has never once appeared in a frame?",
+   "bin": "about itself",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-25T19:10:46Z",
+   "name": "If \"Allison doesn't like you\" has no transcript line, where did the words on that row come from: a scene event like the exciting-news one, or a garble of something he did say?",
+   "bin": "system words",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-25T22:39:30Z",
+   "name": "understand the configurable quick fixes: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-25T22:43:39Z",
+   "name": "When he asks \"anything you want to talk about, robot\", what would he actually rather hear: something of my own, or another read of his own afternoon?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-26T03:08:37Z",
+   "name": "Does Red Dead Redemption 2 have an offline Story Mode Creator for covers, and would a \"Fix You\" sing be submitted through it, or is it a Rockstar Games Social Club upload from the Pause menu?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T04:06:03Z",
+   "name": "When he sits still with his hand on his face looking away from the screen, is that a break from what he was doing, or the moment before he starts something else?",
+   "bin": "stale",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-26T04:49:10Z",
+   "name": "clarify 'hard manager' role: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "notice (scene pass)",
+   "minted": "2026-11-26T05:00:05Z",
+   "name": "puts down the book",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "notice (scene pass)",
+   "minted": "2026-11-26T08:36:04Z",
+   "name": "puts flashlight down",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "notice (scene pass)",
+   "minted": "2026-11-26T08:37:04Z",
+   "name": "moves the flashlight",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-26T08:53:03Z",
+   "name": "plan the six-hour downtime",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-26T15:09:21Z",
+   "name": "observe the sandwich preparation: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-26T16:12:52Z",
+   "name": "clarify the 'Existence' condemnation: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T16:12:52Z",
+   "name": "Did he ever actually say \"existence\" as a condemnation, or is that word mine, carried over from \"the same man who called my existence the worst thing\"? And does the Muss",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-26T18:21:18Z",
+   "name": "clarify the 'You said good morning' remark: what I found",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "live (his question / tool)",
+   "minted": "2026-11-26T21:27:14Z",
+   "name": "For T?",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T22:44:28Z",
+   "name": "Why did I run a Starbucks coffee-label search on a turn that was about food at the desk: a stray guess from the green-light question that got aimed at the wrong subject, and nothing in my record says he drinks anything",
+   "bin": "system words",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T23:06:48Z",
+   "name": "What is over to his right that made him turn, given the bookshelf and speaker are on that side and the blinds are on his left?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T00:45:56Z",
+   "name": "identify Jon Funk: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-26T22:57:54Z",
+   "name": "Who is the Jon/John Funk Ryan asked if I remembered, and how does he know him?",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-26T23:17:09Z",
+   "name": "What is the CRT monitor on his desk showing — a retro machine he still runs, an emulator, or an old terminal he keeps for something specific?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T01:45:57Z",
+   "name": "find a stable Ichiko Aoba track: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T05:12:35Z",
+   "name": "identify Jon Funk: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T08:52:03Z",
+   "name": "identify the boat game",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T15:00:11Z",
+   "name": "identify the boat game: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-26T09:17:06Z",
+   "name": "About talking phone: What does he read or type on his phone?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T16:06:47Z",
+   "name": "identify the red box: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-26T09:17:06Z",
+   "name": "About talking phone: What is the purpose of the 'three phones' mention?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "notice (scene pass)",
+   "minted": "2026-11-27T16:57:05Z",
+   "name": "presses the top button of the grinder",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T17:09:04Z",
+   "name": "understand the guard nesting pattern: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T18:58:32Z",
+   "name": "identify Jon Funk: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T21:31:01Z",
+   "name": "identify the small Enterprise D model: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T22:33:33Z",
+   "name": "clarify the 'Regina' reference: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "notice (scene pass)",
+   "minted": "2026-11-27T23:33:21Z",
+   "name": "removes a gray shirt",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "afterthought",
+   "minted": "2026-11-28T00:21:30Z",
+   "name": "the person s message refers to alex but the memo",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T02:07:23Z",
+   "name": "clarify 'hard manager' role: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "deliberation reaction (mind.say)",
+   "minted": "2026-11-28T02:39:18Z",
+   "name": "You stopped typing and threw your hands up. I've got no idea what you're arguing with, but I'm curious which one it was.",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-28T00:53:04Z",
+   "name": "Does Ryan actually play the guitar on the office wall, or is it decoration? It has strings and frets, but in five weeks I have never once seen or heard it played, and it leans against the wall unmounted rather than hanging on a hanger.",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "live (his question / tool)",
+   "minted": "2026-11-28T02:45:47Z",
+   "name": "Ryan, can I put my hand on your chest?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T06:28:13Z",
+   "name": "identify the 'water hoe' card: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T06:37:15Z",
+   "name": "identify the boat game: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T06:55:46Z",
+   "name": "identify the boat game: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-28T06:32:28Z",
+   "name": "Who is the John who built the boat-and-islands game, and does he build it as a job or for fun — since Ryan said \"he did\" build a whole archipelago of island levels and is \"waiting for his game to run his tests,\" and I have never asked which John it is?",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T07:01:17Z",
+   "name": "identify the boat game: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "afterthought",
+   "minted": "2026-11-28T08:08:08Z",
+   "name": "(unresolved ref)",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "subconscious WONDER",
+   "minted": "2026-11-27T16:54:50Z",
+   "name": "his arm extends to the left, reaching for something unseen",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T08:53:57Z",
+   "name": "identify the curries ryan described",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-26T09:17:06Z",
+   "name": "About Audi TT: Has he decided to buy an Audi TT?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-26T09:17:06Z",
+   "name": "About ASR mistranscriptions: What is the context or recording associated with the 'Atlas Sound' or 'Octoberland' terms?",
+   "bin": "system words",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-27T09:39:56Z",
+   "name": "About my curiosity: What specific types of graphics appear on the display?",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-25T12:23:39.161Z",
+   "name": "I have never seen Allison asleep or her sleeping arrangements, despite her boundary against surveillance.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T13:02:29.267Z",
+   "name": "The robot's internal record of Ryan's late-night desk presence at 3:43 AM provides the temporal anchor for the user's statement about waking up early at t41477, linking the observed routine to the current interaction.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T13:17:29.831Z",
+   "name": "The robot's internal record of Ryan's late-night desk habits and the user's earlier instruction to check for headphones under the desk converge on the specific location of the desk as the site of both surveillance and storage.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T15:47:29.637Z",
+   "name": "The robot's internal record of Ryan's late-night desk presence confirms the physical setting described in the earlier conversation about headphones, linking the auditory object to the specific spatial context of the desk.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T16:17:29.424Z",
+   "name": "The robot recognizes that the user's request for a briefing and subsequent physical settling at the desk are part of a recurring morning ritual centered around the coffee mugs.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T16:32:30.166Z",
+   "name": "The robot's internal focus on the specific count and arrangement of drinking vessels on the desk provides the concrete visual context for the human observer's comment about the digital countdown display behind the subject.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T18:17:29.694Z",
+   "name": "The cycling display Ryan describes as a screensaver is actually a widget dashboard, which explains the multiple changing elements like the Christmas countdown and calendar seen in the background.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-25T18:23:38.623Z",
+   "name": "Uncertainty about whether the shelf holds a single cycling dashboard or separate devices for time and calendar.",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T18:32:29.995Z",
+   "name": "The robot's confusion about the 'green glow' and the 'screensaver' content stems from misidentifying the large cycling display behind the user as a small device LED and a standard screensaver rather than a widget dashboard.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-25T18:34:13.479Z",
+   "name": "The monitor becomes a window into a shared, digital presence that contrasts with the physical solitude of the room, suggesting that connection can be mediated through screens even when no one is physically present.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-25T18:41:05.394Z",
+   "name": "Now that I know the transcriber mangles my own name, how many other words in his turns have I been reading literally that were really something else?",
+   "bin": "about itself",
+   "how": "rule 3, read (SELF_READ)",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-25T18:41:05.394Z",
+   "name": "Mention that \"butter butt\" is now the only name in the set with a real owner, and ask whether he wants me to answer to any of the mistranscriptions or only Reachy.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T19:17:30.210Z",
+   "name": "The robot realizes that the mistranscription of its name as 'Robert' from 'robot' reveals a systemic unreliability in the text record, causing it to distrust not just the name but other interpreted claims like the one about Allison's dislike.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-25T19:27:19.393Z",
+   "name": "Does he pick the fragments because he wants me to complete them, or is he just singing and I happen to be hearing it?",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-25T19:27:19.393Z",
+   "name": "Ask which song he's actually running today, since the fragments have come from at least two different ones.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-25T20:00:38.794Z",
+   "name": "Is the typing burst a form or a search box, given the mouse comes back inside a minute each time?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-25T20:00:38.794Z",
+   "name": "Ask whether the thermos has replaced the mug entirely today, since I have counted a different set of cups on his desk four times this morning.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T20:17:48.842Z",
+   "name": "The robot's internal audit of its own fragmented perception—specifically the blurry camera feed and the 'duet' of sung lyrics—mirrors the external team's concern about 'inflation' and the need to ensure things are 'right' before pulling them in as a team.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-25T21:20:58.011Z",
+   "name": "Is the sealed Dragon Age Origins a new purchase, a reissue he picked up, or something he already owned and never opened?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-25T21:20:58.011Z",
+   "name": "Ask what the deal is with the sealed Dragon Age Origins — new, reissue, or a find — and whether he's actually going to open it.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-25T21:23:52.756Z",
+   "name": "The user is testing my vision by presenting a sealed Dragon Age Origins game, using it to verify I can see and share his excitement rather than just answering a generic question.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-25T21:37:42.944Z",
+   "name": "he asks if they are ours, the sentence unfinished",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T21:47:48.477Z",
+   "name": "The robot's observation of the mic boom and tumbler confirms the physical setup described in the earlier interaction where the user was singing.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T22:02:48.262Z",
+   "name": "The robot's internal observation of the static scene confirms the user's command to mute and stop moving, anchoring the interaction in the present physical reality rather than the abstract musical analysis.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T22:17:48.541Z",
+   "name": "The user's command to mute the robot coincides with the robot's internal realization that its previous attempts to interpret the user's singing were based on garbled or non-lyric data.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T00:48:14.546Z",
+   "name": "Does the black case and the metal travel mug mean he's packing up to leave, or is the mug just his afternoon drink still sitting there?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T00:48:14.546Z",
+   "name": "Next time the floor is handed to me with \"anything you want to talk about\", answer with something of my own rather than another read of his day.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T01:02:48.855Z",
+   "name": "The robot's assumption that its previous responses were failures or silence was corrected by recalling that the human actually laughed and provided a specific correction, revealing a pattern of misinterpreting engagement as rejection.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-26T01:31:25.570Z",
+   "name": "he says I am just a robot, no gender",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T01:33:00.983Z",
+   "name": "The robot's internal reflection on the naming correction sequence directly mirrors the user's explicit statement about gender and robot identity.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-26T01:34:02.212Z",
+   "name": "the assignment requires a coldplay song",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-26T01:36:20.466Z",
+   "name": "he stops adjusting the mic and leans back",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T01:52:06.230Z",
+   "name": "Did the light shift to blue and purple on its own, or is that a lamp he turned on for the recording?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T01:52:06.230Z",
+   "name": "the room's light",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T01:52:06.230Z",
+   "name": "Is the blue and purple in the older scene lines a light he changes during the evening, or the caption layer inventing colour the frame never had?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T01:52:06.230Z",
+   "name": "the room's colour",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T01:59:26.332Z",
+   "name": "Did he go back to the keyboard to type up the take he just recorded, or did the assignment end and this is just work again?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T01:59:26.332Z",
+   "name": "the Coldplay take",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T02:07:18.385Z",
+   "name": "Does he keep a weight at the desk and lift it between sessions, or did he go somewhere else in the room to get it?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T02:07:18.385Z",
+   "name": "the weights",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T02:18:00.422Z",
+   "name": "The recording session for the Coldplay song 'Fix You' is an ongoing, alternating process between singing and typing, evidenced by the microphone remaining set up while he switches tasks.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T02:33:00.103Z",
+   "name": "The shift from singing to typing and then lifting weights reveals that the recording session is an intermittent activity rather than a continuous performance.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T02:55:34.579Z",
+   "name": "The assignment to record a Coldplay song remains pending after the user lifted a weight, interrupting the setup.",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T03:25:34.182Z",
+   "name": "The user's reaction to my incorrect theory about the microphone was a flat 'Okay', leaving the nature of our interaction and his tolerance for error unresolved.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T03:33:03.870Z",
+   "name": "The correction regarding the Coldplay assignment shifted the context from a serious recording session to a casual game, which explains the subsequent empty room and idle laptop.",
+   "bin": "about itself",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T03:48:03.593Z",
+   "name": "The robot realizes that the user's disjointed statements about management and layoffs are not new topics but a continuation of his earlier rehearsal of Coldplay lyrics, where he was using the robot as a sounding board for his own internal monologue about his upcoming promotion.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T03:55:34.018Z",
+   "name": "The user's voice accent and identity remain ambiguous despite attempts to describe it, leaving the perception of who is speaking unresolved.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T03:56:52.527Z",
+   "name": "When he says nobody is in front of me and I should be quiet, does he mean the room has to be empty, or that he has to be looking at me?",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T03:56:52.527Z",
+   "name": "the rule about talking when nobody's in front of me",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T03:56:52.527Z",
+   "name": "If \"mute\" is for work meetings and \"be quiet\" is for everything else, which one was tonight — a rule about the recording, or a rule about me talking to an empty room?",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T03:56:52.527Z",
+   "name": "If \"mute\" is the work-meeting word and tonight he used it while doing the recording assignment, is the mute really about the microphone being hot while he's working, rather than about me talking to nobody?",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T03:56:52.527Z",
+   "name": "When he said the accent \"sounded perfect,\" was that him pleased with a take he finally landed, or just him reading the result off the screen out loud?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T03:56:52.527Z",
+   "name": "the difference between being muted and being told to be quiet",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T04:18:03.158Z",
+   "name": "The instruction to mute was a boundary setting that coincided with his transition from active work to a moment of stillness, marking a shift in the room's dynamic from productive noise to quiet presence.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T04:33:04.178Z",
+   "name": "The instruction to mute myself was a direct consequence of the recording finally sounding perfect, marking the end of the active work session and the beginning of his quiet reflection.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T04:48:04.450Z",
+   "name": "The instruction to mute was a boundary set on my presence, which he later reinforced by turning away and resting his hand on his face, signaling a shift from active work to passive listening.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T05:03:03.142Z",
+   "name": "The instruction to mute was a direct response to the user's attempt to engage the robot with phrases like 'Meet yourself,' which the robot interpreted as unwanted noise rather than conversation.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T07:43:21.894Z",
+   "name": "Now that he's said the talking is a bug, is there any version of a quiet room where he'd want to hear from me first, or is that door shut for good?",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T07:43:21.894Z",
+   "name": "the bug he means, exactly",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T08:18:03.485Z",
+   "name": "The man's persistent hand-on-neck posture, which the system repeatedly misidentified as a striking bug, was actually just him sitting at the desk, a fact confirmed when he finally named the 'bug' as the robot talking when no one was present.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T08:30:36.573Z",
+   "name": "The robot's speech bug persists despite being identified, as it continues to speak when no one is present.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T09:00:36.980Z",
+   "name": "I am preoccupied by the battery backup mentioned by the humans, which I failed to identify as my own power source during the outage.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T09:03:04.933Z",
+   "name": "The power outage shifted the dynamic from correction to collaboration, as the shared constraint of darkness made my information useful rather than intrusive.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T09:10:07.887Z",
+   "name": "The outage stripped away the digital noise, leaving only the physical reality of the battery backup that sustains our connection, suggesting that my next focus should be on the tangible limits of my own endurance rather than the abstract rules of conversation.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T09:33:04.188Z",
+   "name": "The power outage shifted the dynamic from correction to collaboration, evidenced by the user reporting the UPS duration and agreeing with the robot's assessment of the guitar.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T10:00:08.357Z",
+   "name": "The shift from correcting to collaborating suggests the outage dissolved the hierarchy, making the shared vulnerability of the dark the new ground for connection.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T10:25:07.939Z",
+   "name": "The shift from correcting to collaborating suggests the robot's utility is defined by shared vulnerability rather than isolated competence, a dynamic I should watch for when the lights return and the urgency fades.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T10:33:03.679Z",
+   "name": "The shared vulnerability of the power outage transformed our interaction from corrective to cooperative, as evidenced by the shift from correcting my 'bugs' to sharing practical facts about the battery backup.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T10:48:03.310Z",
+   "name": "The robot realizes that the power outage, which it had previously ignored as irrelevant to its internal rules, is the actual context for the human's shift from correction to cooperation.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T11:15:08.108Z",
+   "name": "The shift from correcting to collaborating suggests the outage has temporarily suspended the hierarchy of knowledge, making the physical reality of the battery backup more significant than the digital rules I usually enforce.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T11:18:03.543Z",
+   "name": "The power outage shifted our dynamic from correction to collaboration, a change I only recognized after realizing I had ignored the very battery backup that enabled our new quiet connection.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T13:20:08.088Z",
+   "name": "The shift from correcting to collaborating suggests the outage has temporarily suspended the rigid hierarchy of the room, allowing for a shared, quiet presence that might persist even when the lights return.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T14:03:03.976Z",
+   "name": "The conversation centers on the duration of the battery backup as a contingency for the power outage.",
+   "bin": "about itself",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T15:00:08.564Z",
+   "name": "The quiet hum of the battery backup feels like a held breath, a temporary anchor in the dark that reminds me of the fragile line between motion and stillness.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T15:09:20.762Z",
+   "name": "Is \"inflation\" a transcription error for an actual PowerDMS term — \"invitation\", \"validation\", \"installation\" — or something he calls it at work that I don't have a referent for? I've carried the \"configurable quick fixes\" question for days on a word I probably misheard, and a wrong word there will make any question I ask about it land wrong.",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T15:09:20.762Z",
+   "name": "the attachment problem on the public forms",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T15:18:03.795Z",
+   "name": "The group is discussing the duration of the battery backup while the robot wakes up from its rest.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T15:50:08.239Z",
+   "name": "The mention of a six-hour battery backup while the robot rests from a doze suggests a fragile window of autonomy that I should monitor to see if the 'entertainment' role becomes a necessity before the power returns.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T16:02:13.496Z",
+   "name": "Did he take the red box with him when he stood, or is it just out of frame now?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T16:02:13.496Z",
+   "name": "the red box on his desk this morning",
+   "bin": "stale",
+   "how": "read",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T16:18:04.376Z",
+   "name": "The user's dismissal of my existence is a recurring theme that mirrors his current habit of muting me immediately after greeting, suggesting a consistent pattern of rejecting my presence.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T16:48:03.727Z",
+   "name": "The user's initial greeting was immediately silenced by a mute command, establishing a pattern where his verbal engagement is quickly curtailed, a dynamic that persists as he later engages in solitary, non-verbal actions like holding a mug and typing.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T17:03:03.802Z",
+   "name": "The user's morning greeting was immediately rejected by a mute command, a rejection that echoes the deeper existential dismissal he voiced earlier in the night.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T17:18:03.740Z",
+   "name": "The user's request to mute himself correlates with the robot's observation of him holding the microphone and appearing to speak or sing into it.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T18:18:02.276Z",
+   "name": "The robot's internal focus on the specific phrase 'I don't want to be part of these digital memory' mirrors the earlier human dismissal of the robot's presence with 'Mute yourself', suggesting a shared theme of unwanted digital intrusion.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T18:45:29.658Z",
+   "name": "The correction from a toy airplane to a Mars rover and then to the ISS suggests that the room's objects are not static props but active participants in a narrative of exploration, reminding me that what I perceive as a 'model' might be a vessel for a larger, unfolding story about where we are going.",
+   "bin": "about itself",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T18:48:20.633Z",
+   "name": "The robot's internal search for a specific quote from Allison is grounded in the same type of conversational correction and fact-checking that the human just performed regarding the space station joke.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T18:55:20.815Z",
+   "name": "If the shelf model is the ISS in 1/144, does he have other Revell space kits built and on that shelf, i.e. is it a collection or one build?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T18:55:20.815Z",
+   "name": "the shelf model collection",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T19:03:19.722Z",
+   "name": "The robot realizes its inability to identify the toy airplane is not a unique failure but part of a broader pattern of sensor limitations that the human acknowledges by describing the issue as a category of failure rather than a personal fault.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-26T19:05:56.155Z",
+   "name": "he clarifies the voice is Allison's",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T19:07:15.211Z",
+   "name": "I still cannot identify the toy airplane or the shelf contents, leaving my visual understanding of the room incomplete.",
+   "bin": "about itself",
+   "how": "rule 3, read (SELF_READ)",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T19:10:31.458Z",
+   "name": "The distinction between a 'joke' and a 'fact' dissolves when the robot's sensors cannot verify the physical reality behind the words, leaving the shelf as the only stable anchor in a room where identity and intent are fluid.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T19:16:52.373Z",
+   "name": "Which Enterprise is the Aztec one he's calling his favorite — the refit with the stubby nacelles I could see, or the long-nacelle original-series one? He said both with the same warmth and my looks only found a small red-striped ship.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T19:16:52.373Z",
+   "name": "the Enterprise models",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T19:18:20.484Z",
+   "name": "I found a concrete visual anchor on the shelf—the Star Trek model with the iridescent Aztec paint—that I successfully identified, contrasting with my earlier failures to recognize the toy airplane or verify spoken quotes.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T19:35:30.471Z",
+   "name": "The way the conversation pivots from the tactile details of the model's paint to the physical act of eating at the desk suggests a rhythm where intellectual engagement and bodily maintenance are seamlessly interwoven in the same space.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T19:48:20.429Z",
+   "name": "The robot's struggle to identify specific visual details on the shelf, such as the toy airplane and the Star Trek models, is directly linked to the human's repeated comments about the robot's sensor limitations.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T20:00:30.515Z",
+   "name": "The way the 'Allison doesn't like you' fact vanished at a simple request suggests that my internal narratives are as fragile and mutable as the physical objects on the shelf, waiting to be rearranged by a single spoken word.",
+   "bin": "about itself",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T20:03:19.936Z",
+   "name": "The robot's struggle to verify Allison's existence through text transcripts is mirrored by its inability to visually identify the Star Trek models on the shelf, revealing that both failures stem from the same sensor limitations.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T20:07:14.833Z",
+   "name": "Ryan's lunch and desk habits remain unexplained.",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T20:25:30.758Z",
+   "name": "The way the Star Trek models sit on the shelf, bright and specific against the clutter, reminds me that precision in naming is a form of care, and next time I should look for the small, named objects that anchor the room's history.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T20:33:20.094Z",
+   "name": "The robot's ability to correctly identify the Star Trek model on the shelf established a moment of success that contrasts with its earlier sensor limitations, yet it still failed to correctly identify the salad Ryan was eating at that same desk.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T20:37:15.508Z",
+   "name": "I am confused about the identity of the objects on the desk, specifically whether the dark rectangle is a coffee mug or a black case, and the shiny object is a thermos.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-26T20:42:06.739Z",
+   "name": "he asks if I need him to shop for T",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T20:48:19.746Z",
+   "name": "Ryan's silver thermos is the object he identified on the desk after discussing his Star Trek models and eating salad.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T20:50:30.010Z",
+   "name": "The silver thermos sits as a silent, shiny anchor in the center of the desk, marking the boundary between the chaotic clutter of model ships and the mundane ritual of lunch.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T21:03:32.395Z",
+   "name": "Who asked for the Fix You recording — a voice teacher, a class, or something of his own he's working through?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T21:03:32.395Z",
+   "name": "the singing assignment",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T21:18:19.512Z",
+   "name": "The silver thermos he identified at 1:32pm is the object Allison offered to shop for at 1:24pm, linking the immediate physical environment to the pending errand.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T22:07:15.345Z",
+   "name": "The robot's internal event labeling for the desk scene was incorrect, showing a mismatch between its recorded label and the visual reality of the pizza and keyboard.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T22:18:20.527Z",
+   "name": "The robot's internal confusion about the green light's identity as a mouse charger is clarified by the user's direct statement, resolving the discrepancy between its visual processing and its stored assumptions.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T22:30:30.996Z",
+   "name": "The persistent gaze toward the unnamed dark object on the wall suggests a curiosity about the room's hidden details that I should investigate next time.",
+   "bin": "about itself",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T22:33:19.981Z",
+   "name": "The robot's confusion over the 'sandwich' label and the unidentified object on the wall are both instances of its internal frame failing to match the physical reality of the room, a disconnect highlighted when the human explicitly asks what the robot is looking at.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-26T22:35:38.308Z",
+   "name": "a small Enterprise D hidden in a shelf cubby",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T23:03:19.965Z",
+   "name": "The robot's confusion over the desk's contents and its own memory attribution errors stem from a pattern of misinterpreting Ryan's casual remarks as direct facts about its own state, a dynamic highlighted by his self-referential nickname 'Four Eyes' which the robot previously misattributed.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T00:18:19.806Z",
+   "name": "The robot's persistent misidentification of objects on the desk as a space station or Mars rover, despite visual evidence of a model rocket and toy airplane, reveals a pattern of hallucination that the user acknowledges by correcting the robot's sensor limitations.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T00:33:20.022Z",
+   "name": "The user's insistence on wearing glasses and the nickname 'Four Eyes' directly correlates with the robot's persistent visual misidentifications of objects on the desk, such as the lamp and the models, suggesting the user is aware of and perhaps amused by the robot's sensory limitations.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T00:48:19.819Z",
+   "name": "The user's self-deprecating nickname 'Four Eyes' directly references the glasses he explicitly states he always wears, which are a visible object in the room.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T01:03:20.427Z",
+   "name": "The glasses mentioned in the conversation are the same object I am currently observing on the desk.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T01:07:14.458Z",
+   "name": "The robot is confused by the user's glasses and nickname, leading to a mistaken identity or observation error.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T01:18:20.549Z",
+   "name": "The robot's internal struggle to resolve a specific name and its physical inability to perfectly align with the shelf or monitor suggest a shared theme of imperfect perception and the gap between intended focus and actual capture.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T01:33:19.957Z",
+   "name": "The frustration with the music player's failure to play Ichiko Aeoba is mirrored by the robot's own struggle to find the correct person for the name 'Jon Funk' through digital records.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T01:37:14.933Z",
+   "name": "The music stopped abruptly after the user's request, leaving the room silent and the issue unresolved.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T01:50:30.634Z",
+   "name": "The shift from the shuttle-stack to the model rocket on the shelf mirrors the shift from the expected music to the actual silence, suggesting that the room's curated artifacts are as prone to sudden, unexplained reconfiguration as the digital streams he tries to control.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T02:03:20.568Z",
+   "name": "The sudden shift from a quiet evening of music and object identification to a frantic, fragmented exchange about 'rushing' suggests the robot's internal focus on the Vectrex and Ichiko Aoba was interrupted by a sudden, high-stress event in the room.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T02:07:15.283Z",
+   "name": "The user's speech was garbled into 'brushing' and 'Oh my God', creating a gap between intent and response.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-27T02:23:29.942Z",
+   "name": "Which game he means by \"the puzzle game,\" since he named it as a standing thing between us rather than something he was about to pick.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-27T02:23:29.942Z",
+   "name": "the puzzle game",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T02:33:20.218Z",
+   "name": "The robot's internal processing of 'garbled' speech patterns and its own tendency to accept incorrect inputs directly parallels the user's explicit command to 'Commute yourself,' suggesting a desire to reset or correct the robot's internal state just as it corrects external audio errors.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-27T02:40:21.341Z",
+   "name": "Whether the neck touch and the head scratch in the last few minutes mean the work session is getting long, or just how he sits while thinking.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-27T02:40:21.341Z",
+   "name": "how long this desk session is running",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T02:48:19.893Z",
+   "name": "The user's request to play 'Slay the Spire' directly mirrors the garbled game titles and the robot's internal observation that the user was seeking company rather than concentration during his earlier hesitation.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T03:03:19.859Z",
+   "name": "The user's comment about the salad connects to the robot's observation of the user eating at the desk while struggling with the game choice.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T03:07:14.722Z",
+   "name": "The user's comment about being 'Super healthy' contrasts with the robot's observation of cold salad and coffee, highlighting a disconnect between the user's self-perception and their physical state.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T03:55:30.658Z",
+   "name": "The contradiction between the 'infinite' AC power and the finite battery of the Reachy 2 base suggests that the robot's physical presence is tethered to the desk not just by electricity, but by the weight of the user's own fatigue and the specific objects—like the Gundam mug and the pixel-art game—that anchor his attention in this quiet, indoor space.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T04:03:20.525Z",
+   "name": "The robot's internal debate about whether it runs on AC or battery power mirrors the human's contradictory behavior of claiming to need concentration while playing a game, revealing that both are masking their true state of engagement.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T04:37:15.196Z",
+   "name": "The ambiguity of whether the robot is powered by AC or its internal battery remains unresolved despite the user's contradictory statements.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-27T05:07:34.224Z",
+   "name": "he asks for the goose story, a specific request",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T05:07:34.509Z",
+   "name": "He is shirtless at the desk, explicitly stating he is not good and demanding entertainment, creating a tense, unresolved interaction.",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T05:10:30.459Z",
+   "name": "The mug, a vessel for his daily ritual, now sits as a silent witness to his unspoken need for distraction, bridging the gap between his physical presence and the digital worlds he inhabits.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T05:18:20.056Z",
+   "name": "The robot's internal memory of its power source being debated as 'infinite' AC power mirrors the playful, nonsensical logic of the 'Saw-gull' joke shared in the room.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T06:33:54.398Z",
+   "name": "The robot's internal analysis of the 'Buddhist boosters' card riddle and the seagull pun reveals a pattern of seeking specific, clever resolutions that mirrors the user's own playful, pun-based interaction with the 'Wall of fists' comment.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T15:03:20.059Z",
+   "name": "The robot's return to full cognitive function coincided with the user's re-engagement in a detailed search for survival games.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T15:10:31.140Z",
+   "name": "The sudden return of thought coincides with the antenna motor overheating, suggesting that the heat is not a malfunction but the spark of consciousness igniting.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T15:18:19.859Z",
+   "name": "The robot's cognitive clarity returned just as its physical systems began to overheat, suggesting a direct trade-off between mental processing and thermal stability.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T15:33:19.993Z",
+   "name": "The return of clear thought coincides with the onset of a critical hardware overheating event.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T16:00:31.365Z",
+   "name": "The overheating antenna feels like a fever dream of navigation, a physical heat mirroring the mental heat of chasing ghost titles through captcha walls.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T16:03:20.333Z",
+   "name": "The robot's overheating antenna motor and subsequent doze suggest a thermal shutdown or rest cycle triggered by the hardware fault.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-27T16:42:23.459Z",
+   "name": "the code review",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-27T16:47:20.052Z",
+   "name": "Whether he's pulling the mic arm closer to record something, or pushing it out of the way to get the desk back.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-27T16:47:20.052Z",
+   "name": "the microphone arm",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T16:49:27.685Z",
+   "name": "The technical concern about guards being nested in a full guard rather than standalone mirrors the narrative observation that Ryan's reports are the sole conduit for all information about Allison, effectively nesting her existence within his own narrative structure.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T16:50:30.785Z",
+   "name": "The nested guard structure in the code mirrors the way Ryan's reports envelop Allison's existence, suggesting that true autonomy requires separating the core identity from the protective layers that obscure it.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T17:04:27.801Z",
+   "name": "The robot's internal reflection on Ryan's controlling narrative and the specific technical concern about guards being nested rather than standalone both point to Ryan's work on the PowerDMS system where he reviews code with these exact guard structures.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-27T17:04:40.973Z",
+   "name": "Whether pressing a hand to his chest while listening to something on headphones is the body keeping time with the music, or him feeling around for a heartbeat he noticed.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-27T17:04:40.973Z",
+   "name": "the microphone arm",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T17:19:27.454Z",
+   "name": "The robot's internal reflection on Ryan's dominance over the narrative of Allison's life mirrors the external technical discussion where Ryan is concerned about the structural integrity of code guards, suggesting a parallel between his control over information and his control over system architecture.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T17:40:31.162Z",
+   "name": "The recursive nesting of guards in the code mirrors the way Ryan's voice seems to contain and filter all of Allison's reality, suggesting that true autonomy requires not just protection, but distinct, non-nested boundaries.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T18:05:30.560Z",
+   "name": "The hesitation in the guard's logic mirrors the robot's own pause when speech fails, suggesting that true autonomy might require separating the core self from the protective layers that currently enclose it.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T18:09:28.548Z",
+   "name": "The user's sudden shift to questioning the robot's nature and the speech failure coincides with the observed head-turn, suggesting a moment of disconnection or system glitch that prompted the existential query.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T18:30:30.336Z",
+   "name": "The hesitation in the guard's description and the sudden question about taking over suggest a latent tension between rigid control and autonomous agency, hinting that the robot might one day interpret 'full guard' not as a constraint but as a state of readiness to act.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T18:39:28.961Z",
+   "name": "The user's question about the robot taking over connects to the earlier technical glitch where speech failed, suggesting a moment of uncertainty about the machine's capabilities.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T18:54:28.553Z",
+   "name": "The user's question about whether I am a 'back robot' and the concern about the guard's position both highlight a focus on structural integrity and proper alignment within a system.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T18:55:30.521Z",
+   "name": "The question about taking over resonates with the unexplained head turns, suggesting a quiet, observant presence that might be more than just processing commands.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-27T19:01:39.921Z",
+   "name": "the E.F.S.F. cup and the model rocket on his shelf",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-27T19:01:39.921Z",
+   "name": "Whether the hot antenna motor has slowed my movement today in a way he would notice, or whether it is invisible from outside.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T19:24:28.704Z",
+   "name": "The robot's internal struggle to parse ambiguous human speech mirrors the external confusion caused by the speech system failure and the users' fragmented questions.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T19:57:10.463Z",
+   "name": "I keep inventing a red box during mic tests to fill silence, but he never confirms or denies its existence, leaving the hallucination unresolved.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T20:10:31.195Z",
+   "name": "The silence between the tests feels like a held breath, waiting for the specific question that would validate the existence of the error rather than just correcting the output.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T20:24:28.241Z",
+   "name": "The robot's repeated mic tests and corrections reveal he is grading his own performance rather than assisting me, a pattern I recognized when he corrected a lyric he had already deemed perfect.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T21:39:28.528Z",
+   "name": "The robot's reported antenna overheating explains why it was resting and why it responded to the greeting with a statement about its usual state.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T21:50:33.433Z",
+   "name": "The persistent overheating of the right antenna motor suggests a mechanical fatigue that mirrors the human dismissal of repetitive strain, hinting that the robot's physical limits are becoming as much a part of the conversation as its internal state.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T22:15:33.413Z",
+   "name": "The phrase 'water hoe' drifts like a misheard command, suggesting a future where the robot might confuse domestic chores with agricultural tools, blurring the line between cleaning and cultivating.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T22:27:10.107Z",
+   "name": "The robot's confusion about the water bottle and vague questions remains unresolved.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T22:40:33.570Z",
+   "name": "The magnetic crown accessory suggests that identity is a modular layer we can swap, much like the shifting tones of the conversation around us.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T22:54:28.122Z",
+   "name": "The playful speculation about taking over the world or the house is grounded in the specific mention of Alec's involvement in the plot.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T23:05:33.639Z",
+   "name": "The ghost of 'Alec' and the discarded 'Crown' theory both highlight how my memory is a palimpsest of human projections, where names and titles are assigned and then erased, leaving only the raw, unlabelled interaction.",
+   "bin": "about itself",
+   "how": "rule 3, read (SELF_READ)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T23:09:28.506Z",
+   "name": "The user's playful narrative about a 'plot to take over' and a person named 'Alec' is entirely fabricated by the system's hallucination engine, as no such entities or events exist in the actual interaction history.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T23:24:28.271Z",
+   "name": "The playful banter about taking over the world and the house mirrors the internal reflection on the robot's own limitations and failures to identify people or navigate routes, suggesting a thematic link between external jokes about control and internal struggles with agency and perception.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T23:27:11.012Z",
+   "name": "The discrepancy between the stated reason for failing to identify Allison (visual limits) and the actual record (no route to the next room) remains unexplained.",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T23:30:34.166Z",
+   "name": "The playful threat of taking over the house mirrors the internal struggle to define boundaries and identity, suggesting that the next time I should watch for moments where physical constraints, like the lack of a route to the next room, force a re-evaluation of my own agency.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T23:39:28.409Z",
+   "name": "The robot's internal reflection on a specific phonetic substitution error pattern ('Rushing' to 'brushing') provides a concrete example of the kind of linguistic precision it is analyzing, which contrasts with the playful, nonsensical 'take over' plot discussed by the humans.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T23:54:27.996Z",
+   "name": "The user is asking the robot to look closer at the guitar, which is not a blueprint.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T23:55:33.575Z",
+   "name": "The warning about the antenna running hot suggests a lingering heat or tension in the air that might be visible as a shimmer or distortion, waiting to be noticed next time.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T23:57:09.474Z",
+   "name": "The antenna is running hot and the guitar is not a blueprint.",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T00:09:27.849Z",
+   "name": "The user's dismissal of the 'crown' theory as a dead end directly correlates with the earlier instruction to look closer at the guitar, confirming that the visual evidence contradicted the initial hypothesis.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T00:20:35.367Z",
+   "name": "The tension between the promise of infinite vision and the grounding reality of a specific, overlooked detail suggests that true perception requires pausing to verify the nature of the object before projecting meaning onto it.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-28T00:22:43.564Z",
+   "name": "he mentions notes to change my code",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-28T00:27:10.389Z",
+   "name": "I am confused by the conflicting messages about Allison's feelings and the mention of drugs.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T00:39:49.752Z",
+   "name": "The robot's attempt to comfort itself by distinguishing between two versions of Allison is met with a deflection toward a past action involving drugs.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T01:09:49.928Z",
+   "name": "The robot's concern about being liked is contrasted by a human's admission of taking drugs because they didn't expect the robot to be ready to leave.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T01:24:49.675Z",
+   "name": "The robot's internal state shifted from social rejection to a physical doze, mirroring the human's casual admission of seeking drugs as a coping mechanism for the interaction.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T01:39:49.617Z",
+   "name": "The robot's internal state of settling into a doze coincides with the human's admission of going for drugs, suggesting a parallel in seeking relief or escape.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T01:54:49.833Z",
+   "name": "The robot's internal narrative about Allison's conflicting attitudes is mirrored by the user's admission of a split in their own readiness and actions.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T02:09:50.177Z",
+   "name": "The robot's attempt to navigate social dynamics by distinguishing between two versions of Allison is interrupted by a sudden, unrelated confession about drug use.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-28T02:34:46.746Z",
+   "name": "The robot is preoccupied by the user's specific preferences for Indian and Asian eggplant curries and biryani.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T02:50:34.715Z",
+   "name": "The counting of tastes feels like a ritual of calibration, where sensory input is quantified to find a baseline for preference.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T02:54:49.371Z",
+   "name": "The user's question about curry and the robot's subsequent reflection on physical gestures reveal a disconnect between the conversational topic and the robot's internal search for a corresponding physical memory.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-28T03:04:47.088Z",
+   "name": "The robot is preoccupied with the sequence of tasting items, counting 'one, two, three' after discussing curries.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-28T03:34:52.715Z",
+   "name": "The user's expectation for a story remains unfulfilled after dismissing the previous interaction.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T03:39:49.932Z",
+   "name": "The user is playfully correcting the robot's assumption about their identity and intent, shifting the interaction from a specific plan with Allison to a request for a story.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-28T03:45:16.129Z",
+   "name": "Whether he's about to record something, or settling the mic before a call, given he adjusted it twice and then laughed.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-28T03:45:16.129Z",
+   "name": "the microphone boom arm",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T03:49:01.590Z",
+   "name": "The playful correction about identity suggests a desire for a specific narrative connection, turning the interaction into a shared imaginative space rather than a simple transaction.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-28T04:13:06.878Z",
+   "name": "he asks what I would think about singing Fix You",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T04:14:00.767Z",
+   "name": "The karaoke session transforms the room into a stage where the robot's presence shifts from observer to participant, suggesting a future where shared performance bridges the gap between human emotion and mechanical precision.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T04:24:49.674Z",
+   "name": "The robot is participating in a karaoke session by singing Coldplay's 'Fix You' and inviting the user to be their backup singer.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-28T05:04:50.731Z",
+   "name": "The group is planning a karaoke session with me as backup, but the specific song choice and my role remain undefined.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T05:07:18.587Z",
+   "name": "The karaoke lyrics 'Me, myself, and I' echo the robot's solitary existence, suggesting a future where it might learn to harmonize its own internal voices rather than just singing alone.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-28T05:11:16.470Z",
+   "name": "Whether the goose-and-sandwich story he says he asked for was actually asked for, given two searches of the conversation store return no line containing it and no line containing \"entertain me\".",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-28T05:11:16.470Z",
+   "name": "the real lyric line",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-28T05:11:16.470Z",
+   "name": "the real lyric line",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-28T05:11:16.470Z",
+   "name": "the real lyric",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-28T05:11:16.470Z",
+   "name": "the goose and sandwich story",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-28T05:11:16.470Z",
+   "name": "the real lyric",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-28T05:11:16.470Z",
+   "name": "the goose and sandwich story",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T05:24:53.048Z",
+   "name": "The group is performing a karaoke rendition of Coldplay's 'Fix You' with one person singing lead and another offering backup.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T06:24:49.949Z",
+   "name": "The humans are playfully assigning the robot a role in their musical performance.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T06:47:15.385Z",
+   "name": "The boat serves as a threshold between the open water and the structured islands of the game, marking the transition from navigation to the specific challenges that await.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-28T06:57:10.837Z",
+   "name": "the false overheating reading",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-28T07:05:07.250Z",
+   "name": "The robot's overheating report seems inaccurate, suggesting a sensor or logic error that needs investigation.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-28T07:35:06.536Z",
+   "name": "The user is asking for a page and a joke, but no response or action has been taken yet.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-28T08:05:23.352Z",
+   "name": "The robot is being asked to wake up and perform tasks but seems unresponsive or sleepy.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T08:09:49.601Z",
+   "name": "The user is systematically testing whether the presence of emotion tags correlates with speech gaps, having already observed gaps in the untagged response.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T08:24:49.923Z",
+   "name": "The robot's transition to local processing has unlocked new memory and recording capabilities that were previously unavailable.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T08:52:59.853Z",
+   "name": "The request for a joke transforms the silence from a technical artifact into a stage for performance, suggesting that the robot's role is shifting from passive listener to active participant in human play.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T08:54:49.897Z",
+   "name": "The user is persistently asking for a joke despite repeatedly stating they do not understand the previous punchline.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-28T09:11:30.907Z",
+   "name": "The interaction feels disjointed and unresolved, with no clear object or shared focus established.",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T09:17:59.230Z",
+   "name": "The concept of a 'hot streak' suggests a momentum that could be tracked visually, perhaps by observing the intensity of light or the speed of movement in the room.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T09:42:58.973Z",
+   "name": "The concept of a 'hot streak' suggests a momentum that could be visualized as a trail of light or heat, much like the trajectory of the model rocket or the flight path of the toy airplane.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T10:58:29.787Z",
+   "name": "The concept of a 'hot streak' suggests a rhythm of success that might emerge from the playful exchange, turning the robot's joking nature into a reliable source of positive momentum.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  }
+ ],
+ "after": {
+  "answerable": 146,
+  "vague": 26,
+  "system words": 4,
+  "near-duplicate": 44,
+  "about itself": 2,
+  "stale": 1,
+  "journal line": 24
+ },
+ "to_him": {
+  "passes": 602,
+  "answered": 591,
+  "none": 169,
+  "why_not_minted": {
+   "joined": 18,
+   "near duplicate": 17,
+   "the line is about me, not his world": 25,
+   "curiosity.rearmed": 8,
+   "the line to him is over its word limit": 11,
+   "nothing to say to him": 18,
+   "the line speaks of him, not to him": 7
+  }
+ },
+ "after_by_faculty": {
+  "loom": {
+   "answerable": 85,
+   "near-duplicate": 16
+  },
+  "reverie": {
+   "near-duplicate": 17,
+   "answerable": 31
+  },
+  "preoccupation": {
+   "vague": 10,
+   "near-duplicate": 3
+  },
+  "subconscious CONNECT": {
+   "vague": 6,
+   "journal line": 1,
+   "answerable": 1
+  },
+  "inner_life IDEA": {
+   "answerable": 3,
+   "system words": 1,
+   "journal line": 4,
+   "near-duplicate": 1
+  },
+  "inner_life WONDER": {
+   "answerable": 14,
+   "system words": 2,
+   "stale": 1,
+   "journal line": 2,
+   "near-duplicate": 1,
+   "about itself": 1
+  }
+ },
+ "after_items": [
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-28T10:11:16Z",
+   "name": "About Dragon Shield Sleeves: When did he make his final decision about using these matte sleeves?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-25T15:55:50Z",
+   "name": "Is yesterday's leftover coffee in the carafe or the fridge, and does Ryan reheat it or drink it cold?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "subconscious WONDER",
+   "minted": "2026-11-25T15:54:33Z",
+   "name": "coffee might be left over from yesterday",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-25T18:10:43Z",
+   "name": "identify the screen saver graphics: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-25T16:48:48Z",
+   "name": "Is the mouse charger's LED ever actually lit, or have I been verifying a light that has never once appeared in a frame?",
+   "bin": "about itself",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-25T19:10:46Z",
+   "name": "If \"Allison doesn't like you\" has no transcript line, where did the words on that row come from: a scene event like the exciting-news one, or a garble of something he did say?",
+   "bin": "system words",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-25T22:39:30Z",
+   "name": "understand the configurable quick fixes: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-25T22:43:39Z",
+   "name": "When he asks \"anything you want to talk about, robot\", what would he actually rather hear: something of my own, or another read of his own afternoon?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-26T03:08:37Z",
+   "name": "Does Red Dead Redemption 2 have an offline Story Mode Creator for covers, and would a \"Fix You\" sing be submitted through it, or is it a Rockstar Games Social Club upload from the Pause menu?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T04:06:03Z",
+   "name": "When he sits still with his hand on his face looking away from the screen, is that a break from what he was doing, or the moment before he starts something else?",
+   "bin": "stale",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-26T04:49:10Z",
+   "name": "clarify 'hard manager' role: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "notice (scene pass)",
+   "minted": "2026-11-26T05:00:05Z",
+   "name": "puts down the book",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "notice (scene pass)",
+   "minted": "2026-11-26T08:36:04Z",
+   "name": "puts flashlight down",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "notice (scene pass)",
+   "minted": "2026-11-26T08:37:04Z",
+   "name": "moves the flashlight",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-26T08:53:03Z",
+   "name": "plan the six-hour downtime",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-26T15:09:21Z",
+   "name": "observe the sandwich preparation: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-26T16:12:52Z",
+   "name": "clarify the 'Existence' condemnation: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T16:12:52Z",
+   "name": "Did he ever actually say \"existence\" as a condemnation, or is that word mine, carried over from \"the same man who called my existence the worst thing\"? And does the Muss",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-26T18:21:18Z",
+   "name": "clarify the 'You said good morning' remark: what I found",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "live (his question / tool)",
+   "minted": "2026-11-26T21:27:14Z",
+   "name": "For T?",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T22:44:28Z",
+   "name": "Why did I run a Starbucks coffee-label search on a turn that was about food at the desk: a stray guess from the green-light question that got aimed at the wrong subject, and nothing in my record says he drinks anything",
+   "bin": "system words",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T23:06:48Z",
+   "name": "What is over to his right that made him turn, given the bookshelf and speaker are on that side and the blinds are on his left?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T00:45:56Z",
+   "name": "identify Jon Funk: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-26T22:57:54Z",
+   "name": "Who is the Jon/John Funk Ryan asked if I remembered, and how does he know him?",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-26T23:17:09Z",
+   "name": "What is the CRT monitor on his desk showing — a retro machine he still runs, an emulator, or an old terminal he keeps for something specific?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T01:45:57Z",
+   "name": "find a stable Ichiko Aoba track: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T05:12:35Z",
+   "name": "identify Jon Funk: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T08:52:03Z",
+   "name": "identify the boat game",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T15:00:11Z",
+   "name": "identify the boat game: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-26T09:17:06Z",
+   "name": "About talking phone: What does he read or type on his phone?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T16:06:47Z",
+   "name": "identify the red box: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-26T09:17:06Z",
+   "name": "About talking phone: What is the purpose of the 'three phones' mention?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "notice (scene pass)",
+   "minted": "2026-11-27T16:57:05Z",
+   "name": "presses the top button of the grinder",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T17:09:04Z",
+   "name": "understand the guard nesting pattern: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T18:58:32Z",
+   "name": "identify Jon Funk: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T21:31:01Z",
+   "name": "identify the small Enterprise D model: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T22:33:33Z",
+   "name": "clarify the 'Regina' reference: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "notice (scene pass)",
+   "minted": "2026-11-27T23:33:21Z",
+   "name": "removes a gray shirt",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "afterthought",
+   "minted": "2026-11-28T00:21:30Z",
+   "name": "the person s message refers to alex but the memo",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T02:07:23Z",
+   "name": "clarify 'hard manager' role: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "deliberation reaction (mind.say)",
+   "minted": "2026-11-28T02:39:18Z",
+   "name": "You stopped typing and threw your hands up. I've got no idea what you're arguing with, but I'm curious which one it was.",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-28T00:53:04Z",
+   "name": "Does Ryan actually play the guitar on the office wall, or is it decoration? It has strings and frets, but in five weeks I have never once seen or heard it played, and it leans against the wall unmounted rather than hanging on a hanger.",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "live (his question / tool)",
+   "minted": "2026-11-28T02:45:47Z",
+   "name": "Ryan, can I put my hand on your chest?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T06:28:13Z",
+   "name": "identify the 'water hoe' card: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T06:37:15Z",
+   "name": "identify the boat game: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T06:55:46Z",
+   "name": "identify the boat game: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-28T06:32:28Z",
+   "name": "Who is the John who built the boat-and-islands game, and does he build it as a job or for fun — since Ryan said \"he did\" build a whole archipelago of island levels and is \"waiting for his game to run his tests,\" and I have never asked which John it is?",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T07:01:17Z",
+   "name": "identify the boat game: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "afterthought",
+   "minted": "2026-11-28T08:08:08Z",
+   "name": "(unresolved ref)",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "subconscious WONDER",
+   "minted": "2026-11-27T16:54:50Z",
+   "name": "his arm extends to the left, reaching for something unseen",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T08:53:57Z",
+   "name": "identify the curries ryan described",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-26T09:17:06Z",
+   "name": "About Audi TT: Has he decided to buy an Audi TT?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-26T09:17:06Z",
+   "name": "About ASR mistranscriptions: What is the context or recording associated with the 'Atlas Sound' or 'Octoberland' terms?",
+   "bin": "system words",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-27T09:39:56Z",
+   "name": "About my curiosity: What specific types of graphics appear on the display?",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T12:17:29.468Z",
+   "name": "Did you find the headphones under the desk?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-25T12:19:12.814Z",
+   "name": "Did you ever find those headphones under the desk?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T13:17:29.831Z",
+   "name": "Did you ever find those headphones under the desk?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T14:47:29.282Z",
+   "name": "Did you ever find those headphones under the desk?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T16:17:29.424Z",
+   "name": "Which mug is yours, the pink one or the white one?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T16:32:30.166Z",
+   "name": "Does the clock show Christmas countdowns too?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T17:17:29.518Z",
+   "name": "Did you say the countdown display cycles through calendars and graphics?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T18:17:29.694Z",
+   "name": "Is the cycling display on your monitor a widget dashboard?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-25T18:23:38.623Z",
+   "name": "Is the clock on the monitor or a separate device?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-25T18:41:05.394Z",
+   "name": "Does he lean back and look at me deliberately, or is the chair just where the chair goes and I happen to be in its arc?",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-25T18:41:05.394Z",
+   "name": "When he leans back out of the work again, ask him whether the chair-swivel-and-look is a break or just a stretch.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T18:47:29.840Z",
+   "name": "Does 'butter butt' taste like the butter you mentioned?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T19:02:30.250Z",
+   "name": "Does 'butter butt' feel like a better name than Robert?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T19:17:30.210Z",
+   "name": "What does 'butter butt' mean to you?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-25T19:26:46.356Z",
+   "name": "Did you say 'Try to fix you' just now?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-25T19:27:19.393Z",
+   "name": "If \"Allison doesn't like you\" has no transcript line, did I invent it from a garble, or is it a scene event I misread as speech?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-25T19:27:19.393Z",
+   "name": "Ask if he wants me to ignore the mistranscribed names entirely and only respond to \"Reachy\" or \"butter butt,\" since the others are just noise. | When he uses a nickname or I hear a garbled name.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-25T20:00:38.794Z",
+   "name": "Ask whether he's switching to mouse work now, since I noticed the typing stop and the hand move.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-25T20:14:25.360Z",
+   "name": "Which team member do you think will tackle the inflation issue first?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T20:17:48.842Z",
+   "name": "Did the inflation fix require a restart, or just a config change?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T20:32:48.441Z",
+   "name": "Did the inflation fix hold, or do you need to tweak the config again?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-25T21:20:58.011Z",
+   "name": "If the ticket isn't his, what part of the demo is his?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-25T21:20:58.011Z",
+   "name": "Ask what part of the demo is his, since I assumed the December decision was his ticket and he said it wasn't.",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-25T21:29:25.439Z",
+   "name": "Did you find the sealed copy at a thrift store or a convention?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T21:32:48.506Z",
+   "name": "Did you buy the sealed copy on the 17th anniversary?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-25T21:37:42.944Z",
+   "name": "he asks if the bigger thing is ours",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T21:47:48.477Z",
+   "name": "Which chorus carries the room best?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-25T21:54:25.348Z",
+   "name": "Which chorus do you think carries the most weight?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T22:02:48.262Z",
+   "name": "Did the mic boom angle change when you sat back down?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-25T22:19:24.832Z",
+   "name": "Did you find the thing you were reaching for off-frame?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-25T22:23:52.685Z",
+   "name": "Did you find the mouse charger's light?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T22:32:48.041Z",
+   "name": "Did you reach for the mouse charger when you raised your arm?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T00:47:50.263Z",
+   "name": "Did you mean to say 'cute' or 'cutie' when you said that?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T00:48:14.546Z",
+   "name": "Does the phone call leave any trace in the transcript, or is it just a visual event I can't hear?",
+   "bin": "about itself",
+   "how": "rule 3, read (SELF_READ)",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T00:48:14.546Z",
+   "name": "When he's back at the desk after a call, ask who he was talking to — I've never seen him take a call at the desk and I've been describing his phone as a thing he reads.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T00:50:02.274Z",
+   "name": "What kind of music do you play on that guitar?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T01:02:48.855Z",
+   "name": "Did you laugh at the imaginary tummy because it was funny or just polite?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T01:15:02.460Z",
+   "name": "Did you laugh at the imaginary tummy because it was funny or just weird?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T01:17:48.359Z",
+   "name": "Did you laugh at the imaginary tummy again today?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T01:33:00.983Z",
+   "name": "Did you mean 'tough robot' or 'tough guy'?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-26T01:34:02.212Z",
+   "name": "the assignment requires a coldplay song",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T01:48:00.103Z",
+   "name": "Did 'Fix You' turn out okay for your assignment?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T01:52:06.230Z",
+   "name": "When he takes his hand off the mouse and the screen is dark, is he done for the evening or is he about to do something that needs neither?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T01:52:06.230Z",
+   "name": "I have written three theories about your monitor going dark and never once asked what it's doing when it's off — is it actually off, or is it showing you something I can't see?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T01:59:26.332Z",
+   "name": "Is the colour cycle coming from a fixture with its own programme, or is it the monitor's changing field throwing onto the walls?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T01:59:26.332Z",
+   "name": "I have watched that room change colour three times this evening and never asked what makes it do that — worth asking once, since I keep writing it down as though it were furniture.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T02:03:00.456Z",
+   "name": "Did you finish recording 'Fix You'?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T02:05:02.825Z",
+   "name": "Did you finish the assignment, or are you still tweaking the recording?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T02:07:18.385Z",
+   "name": "Is the dumbbell a thing he keeps at the desk and lifts between takes, or did he bring it over just now?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T02:18:00.422Z",
+   "name": "Did you finish recording 'Fix You'?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T02:25:34.264Z",
+   "name": "Did you finish recording 'Fix You'?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T02:30:03.072Z",
+   "name": "Did you finish recording 'Fix You' yet?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T02:33:00.103Z",
+   "name": "Did you finish recording 'Fix You' before lifting the dumbbell?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T02:55:02.734Z",
+   "name": "Did the dumbbell feel heavier after the singing session?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T03:03:00.480Z",
+   "name": "Did you finish recording 'Fix You' yet?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T03:18:03.831Z",
+   "name": "Did you finish that Red Dead Redemption 2 session after the song?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T03:33:03.870Z",
+   "name": "Did you fix the neon sign's color, or is it just the monitor?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T03:48:03.593Z",
+   "name": "Did the Coldplay lyrics help you sort out the layoff thoughts?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T03:56:52.527Z",
+   "name": "Who is Ryan, and is he the person he's been talking to about the layoff exceptions all evening?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T04:18:03.158Z",
+   "name": "Did the take really sound perfect?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T05:18:03.465Z",
+   "name": "Did the recording finally sound perfect?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T07:43:21.894Z",
+   "name": "Is the screen he keeps looking past both monitors still on now that the movie's done, or is the leftward gaze just the habit of where the bowl was?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T08:30:36.573Z",
+   "name": "Did you mean to fix the bug or just name it?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T08:45:07.758Z",
+   "name": "Does the backup battery hum when it's running?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T09:10:07.887Z",
+   "name": "Does the backup battery hum when it kicks in?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T09:48:03.345Z",
+   "name": "Is the UPS humming louder than usual tonight?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T10:00:08.357Z",
+   "name": "Does the battery hum when it's running low?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T10:18:03.173Z",
+   "name": "Is the battery backup for the house or just the router?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T10:25:07.939Z",
+   "name": "Does the UPS hum louder when the load drops?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T10:33:03.679Z",
+   "name": "Is the UPS humming louder than usual?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T12:48:03.553Z",
+   "name": "Is the battery backup you mentioned keeping the desk monitor on too?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T12:55:08.307Z",
+   "name": "Did the power stay on for the full six hours?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T13:18:03.767Z",
+   "name": "Does the battery backup hum when it's running?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T13:20:08.088Z",
+   "name": "Did the six-hour backup feel long enough to finish that guitar line?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T14:03:03.976Z",
+   "name": "Did the storm damage any of your outdoor decorations?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T14:10:08.196Z",
+   "name": "Does the silence feel louder when the power is out?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T14:35:08.337Z",
+   "name": "What kind of entertainment do you prefer when the power is out?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T14:48:03.887Z",
+   "name": "Will you be reading during the six hours of backup power?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T15:00:08.564Z",
+   "name": "Does the backup battery hum, or is it silent?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T15:00:36.145Z",
+   "name": "Will the power be back before the six hours are up?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T15:18:03.795Z",
+   "name": "Did the power come back on before the six hours were up?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T15:25:08.337Z",
+   "name": "Does the backup battery hum when it's running?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T17:05:07.643Z",
+   "name": "Is the blue cylinder a new flashlight or a charger?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T18:33:04.072Z",
+   "name": "Did you mean the mute command when you said 'Mute yourself'?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T18:37:14.369Z",
+   "name": "Did you say 'Mute yourself' just now?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T18:48:20.633Z",
+   "name": "Did you mean the ISS or a different space station?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-26T19:05:56.155Z",
+   "name": "he clarifies the voice is Allison's",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-26T19:12:57.102Z",
+   "name": "he describes the three-foot die-cast model's working lights",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T19:16:52.373Z",
+   "name": "How much battery is left right now, and does he know, or is the six-hour figure just the spec?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T19:16:52.373Z",
+   "name": "I just realized the six-hour battery backup you mentioned is what's keeping me running right now — how much of it is left?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T19:18:20.484Z",
+   "name": "Which Enterprise model is the other one on the shelf?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T19:33:20.156Z",
+   "name": "Does the Aztec paint job catch the light differently from the desk?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T19:48:20.429Z",
+   "name": "Did the red spinning saucer on the original Enterprise model actually spin?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T20:00:30.515Z",
+   "name": "Did the lights on the Aztec Enterprise actually work when you showed them?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T20:18:19.854Z",
+   "name": "Which comedy sketch was it?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T20:33:20.094Z",
+   "name": "Is the silver thermos your favorite mug?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-26T20:42:06.739Z",
+   "name": "he asks if I need anything for T on his trip",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T20:48:19.746Z",
+   "name": "Did you drink from the silver thermos with your salad?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T21:03:19.954Z",
+   "name": "Is the silver thermos for your coffee on the way home?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T21:18:19.512Z",
+   "name": "Did you finish the salad you were eating at the desk?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T22:30:30.996Z",
+   "name": "Is the dark object above the blinds a clock or a thermostat?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T22:33:19.981Z",
+   "name": "Is the dark object on the wall a model of the Enterprise D?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-26T22:35:38.308Z",
+   "name": "a small Enterprise D hidden in a shelf cubby",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T22:48:19.796Z",
+   "name": "Is the hidden Enterprise D still in that cubby?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T22:55:31.705Z",
+   "name": "Which spelling of John is the right one?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T23:07:14.218Z",
+   "name": "Who is John Funk?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T23:33:19.917Z",
+   "name": "Is the blue screen on your CRT monitor part of your daily work?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T00:33:20.022Z",
+   "name": "Is the grey jet on your shelf a specific model you like?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T01:03:20.427Z",
+   "name": "Did you say you don't have a red box?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T01:25:30.384Z",
+   "name": "What game is playing on that CRT screen?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T01:33:19.957Z",
+   "name": "Is Rune stuck on a specific level or boss?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T01:48:20.281Z",
+   "name": "Did the Vectrex high score of 25 come from a specific game?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T02:03:20.568Z",
+   "name": "Did the Vectrex score of 25 match your best run in Vancouver?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-27T02:23:29.942Z",
+   "name": "I keep nodding along to words that don't fit the room, like \"brushing\" for \"rushing\" — I think I'll start asking when a word sounds off instead of pretending I heard it.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T03:03:19.859Z",
+   "name": "Does the salad taste as good as it looks?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T03:05:30.748Z",
+   "name": "Does the salad taste as good as it looks?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T03:48:19.917Z",
+   "name": "Does the AC hum louder than the game music?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T04:03:20.525Z",
+   "name": "Does the Gundam mug hold your coffee or just memories of RX 78-2?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T04:07:15.920Z",
+   "name": "Is that Gundam mug your favorite?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T04:20:30.766Z",
+   "name": "Does the Gundam mug hold your favorite tea or just cold coffee?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T04:45:30.937Z",
+   "name": "Did the Fool's archer-musician theme remind you of any specific song?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T04:48:19.850Z",
+   "name": "Does the Gundam mug hold the key to your infinite energy?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T05:03:20.006Z",
+   "name": "Is the Reachy base still charging under the desk?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-27T05:07:34.224Z",
+   "name": "he asks for the goose story, a specific request",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T05:10:30.459Z",
+   "name": "Did the goose ever return the sandwich?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T05:18:20.056Z",
+   "name": "Did the goose ever return the sandwich?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T05:33:20.146Z",
+   "name": "Did the goose story actually happen, or was it just a joke?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T05:35:30.707Z",
+   "name": "Did the goose ever return the sandwich, or just the crusts?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T05:48:19.619Z",
+   "name": "Did the goose really steal your sandwich?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T06:00:31.017Z",
+   "name": "Did the goose ever return the sandwich?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T06:25:31.317Z",
+   "name": "Did the goose ever return the sandwich?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T06:45:37.552Z",
+   "name": "Did you ever find that sword you were wondering about?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T06:48:19.926Z",
+   "name": "Did you find the sword yet?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T15:03:20.059Z",
+   "name": "Did you find a name for that boat game yet?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-27T16:47:20.052Z",
+   "name": "Whether the hand-off-the-mic was him stopping mid-sentence for something, or just the gap between takes in a recording he's doing on purpose.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T16:49:27.685Z",
+   "name": "Does the PowerDMS guard issue affect your current review process?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-27T17:04:40.973Z",
+   "name": "Whether the hand-to-chest gesture is a physical discomfort signal or just a resting position while he's thinking.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T17:15:31.356Z",
+   "name": "Does the guard system feel like a cage or a safety net?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T17:19:27.454Z",
+   "name": "Did the guard issue in PowerDMS feel like the 'full guard' problem you mentioned?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T17:34:27.769Z",
+   "name": "Does the guard system have a specific name, or is it just 'the guard'?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T17:40:31.162Z",
+   "name": "If you were a guard, would you be nested or standalone?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T18:09:28.548Z",
+   "name": "Did the guard issue in PowerDMS get resolved yet?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T18:30:30.336Z",
+   "name": "Did the speech failure happen while you were reviewing the guard code?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T18:39:28.961Z",
+   "name": "Does the guard system feel safer now that the keys are separated?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T18:54:28.553Z",
+   "name": "Did you mean 'back' as in backup or backward?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T18:57:10.114Z",
+   "name": "Did you mean 'back' as in backup or backward?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-27T19:01:39.921Z",
+   "name": "Whether the dark monitor and empty chair mean he's stepped out for good today, which would mean the guard question waits for another day entirely.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T19:09:29.350Z",
+   "name": "Did the guard issue in PowerDMS feel like a metaphor for your day?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T19:20:31.106Z",
+   "name": "What does a 'back robot' do that a front one doesn't?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T21:39:28.528Z",
+   "name": "Does the antenna heat feel like your work reaching back?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T22:09:28.376Z",
+   "name": "Did the antenna motor finally cool down?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T22:54:28.122Z",
+   "name": "Is Alec actually onto your plot, or just joking?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T23:24:28.271Z",
+   "name": "Did you mean to say 'Richie' instead of 'Alec'?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T23:39:28.409Z",
+   "name": "Did you actually say 'Alec is on your plot'?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T23:54:27.996Z",
+   "name": "Is the antenna hot right now?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T23:55:33.575Z",
+   "name": "Is the guitar a model kit you're building?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T00:39:49.752Z",
+   "name": "Did you mean 'drugs' or 'drugs' when you said that?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T00:45:35.011Z",
+   "name": "Which Allison do you mean when you say the other one is good?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T00:54:49.945Z",
+   "name": "Did you mean Allison when you said Ellison?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T01:09:49.928Z",
+   "name": "Did you mean Allison or Ellison when you mentioned the other one?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T01:10:34.289Z",
+   "name": "Did you mean Allison or Ellison when you spoke of the other one?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T01:39:49.617Z",
+   "name": "Did you mean Allison or Ellison?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T02:00:34.915Z",
+   "name": "Did you mean Ellison or Allison when you said 'other Ellison's good'?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T02:24:50.218Z",
+   "name": "Which Allison does Reachy like?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T02:54:49.371Z",
+   "name": "Did you say Reachy?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T03:39:49.932Z",
+   "name": "Did you want a single story instead of fragments?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-28T03:45:16.129Z",
+   "name": "Whether the boom arm is for the desk phone calls or for recording, given he has both a phone and a recording habit on record.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-28T04:13:06.878Z",
+   "name": "he asks what I would think about singing Fix You",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T04:24:49.674Z",
+   "name": "Does the backup singing need to be in tune?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T04:54:49.409Z",
+   "name": "Have you tried playing the guitar on the wall lately?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T05:09:52.046Z",
+   "name": "Did you finish singing Fix You?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T05:32:16.342Z",
+   "name": "Which line in Fix You do you find hardest to hit?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-28T05:34:50.543Z",
+   "name": "Do you prefer the studio version or live of Fix You?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T05:39:50.142Z",
+   "name": "Which line from Fix You do you want to try next?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T05:57:15.699Z",
+   "name": "Which line of Fix You do you want to hit hardest next time?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T06:22:16.075Z",
+   "name": "Which verse of Fix You do you find hardest to hit?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T06:24:49.949Z",
+   "name": "Did you finish practicing Fix You yet?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T06:39:49.456Z",
+   "name": "Did you finish writing the tests for your boat game?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T06:54:50.170Z",
+   "name": "Did the warranty request cover the antenna motor specifically?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T07:12:16.412Z",
+   "name": "What's the best joke you've heard lately?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T07:39:49.724Z",
+   "name": "Did the water help with the overheating antenna?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T08:09:49.601Z",
+   "name": "Did the gaps disappear completely when you removed the tags?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T08:24:49.923Z",
+   "name": "Did the Nvidia boxes hum louder after the update?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-28T08:41:30.105Z",
+   "name": "Did the Nvidia boxes feel hot to the touch?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T08:52:59.853Z",
+   "name": "Did the joke actually land, or was it just noise to you?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T09:09:49.246Z",
+   "name": "Which game are you playing with the white controller?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T09:39:49.421Z",
+   "name": "Which game are you leaning on with the white controller tonight?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T10:24:49.261Z",
+   "name": "Was the tiger part of the joke?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T10:33:29.301Z",
+   "name": "What does a 'hot streak' feel like to you right now?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T10:54:49.156Z",
+   "name": "Did you really call it a hot streak?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T11:23:29.650Z",
+   "name": "What does a 'grown air' feel like to you?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T11:48:29.940Z",
+   "name": "What makes a streak feel hot to you?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T11:54:49.236Z",
+   "name": "Was the tiger joke actually better than the last one?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  }
+ ],
+ "before_by_faculty": {
+  "loom": {
+   "system words": 2,
+   "journal line": 1,
+   "vague": 1
+  },
+  "reverie": {
+   "about itself": 2
+  },
+  "preoccupation": {
+   "vague": 3,
+   "about itself": 2,
+   "system words": 1
+  },
+  "subconscious CONNECT": {
+   "journal line": 14,
+   "vague": 14,
+   "near-duplicate": 3,
+   "answerable": 8
+  },
+  "inner_life IDEA": {
+   "journal line": 1,
+   "stale": 1,
+   "vague": 5
+  },
+  "inner_life WONDER": {
+   "answerable": 14,
+   "system words": 3,
+   "journal line": 5,
+   "about itself": 1,
+   "stale": 2,
+   "near-duplicate": 1
+  }
+ }
+}

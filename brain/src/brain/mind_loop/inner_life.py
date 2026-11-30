@@ -49,6 +49,7 @@ from typing import Any
 
 from mind.agenda import IMMEDIATE_CONVERSATION, IMMEDIATE_STRONG, REACTION_SHELF_S
 from mind.common import (
+    CHECK_PHRASE_LINE,
     DEFAULT_TZ,
     append_ledger,
     as_float,
@@ -826,6 +827,9 @@ def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
         #: understands the question better than it did has, until now, no way
         #: to say so: RESOLVE would be a lie and WONDER would open a second
         #: question. This is the line for what actually happens.
+        #: BRIEF 697 B (6), 664's proposal 6: a want on a phrase it cannot
+        #: place is a check, not a fact (`mind.common.CHECK_PHRASE_LINE`).
+        + CHECK_PHRASE_LINE + "\n"
         "RESOLVE closes a question; DETAIL adds to one and leaves it open. "
         "Prefer DETAIL unless the question is genuinely answered.\n"
         "A RESOLVE or a DETAIL without a source is discarded: say where you "
@@ -5178,7 +5182,7 @@ class InnerLife:
             questions = open_questions_block(self.store)
             block = deliver.conversation_block(
                 self.store, now=now, tz=tz, ended_at=self._ended_at(now),
-                turn_ids=bool(questions))
+                turn_ids=bool(questions), heard=True)
         except Exception:  # noqa: BLE001 - a missing block never costs the pass
             log.warning("inner life: the conversation block was not built",
                         exc_info=True)

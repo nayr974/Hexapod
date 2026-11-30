@@ -56,12 +56,14 @@ from typing import Any
 
 from . import agenda, cooling, reach_out, relief, subject
 from .common import (
+    CHECK_PHRASE_LINE,
     DEFAULT_TZ,
     StoreLike,
     append_ledger,
     as_float,
     clamp,
     epoch,
+    heard_mark,
     iso,
     once,
     pressure,
@@ -1532,7 +1534,8 @@ def his_turns(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
         chars += len(said)
         if chars > PROMPT_HIS_CHARS:
             break
-        out.append({"id": turn, "text": said})
+        #: BRIEF 697 B (6): a spoken turn is machine-heard, and says so.
+        out.append({"id": turn, "text": said, "heard": heard_mark(row.get("source"))})
         if len(out) >= PROMPT_HIS_TURNS:
             break
     out.reverse()
@@ -1576,7 +1579,10 @@ def mint_sources(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
     for turn in his_turns(store, target_date, tz=tz, session=session,
                           his_sources=his_sources):
         out[f"{CITE_PREFIX[CITE_TURN]}{turn['id']}"] = {
-            "kind": CITE_TURN, "text": turn["text"], "ref": turn["id"]}
+            "kind": CITE_TURN, "text": turn["text"], "ref": turn["id"],
+            #: 697 B (6): shown beside his words, never part of `text`
+            #: (what a citation is matched against).
+            "heard": str(turn.get("heard") or "")}
     for n, entry in enumerate(_interest_rows(store)[:PROMPT_INTERESTS], 1):
         topic = truncate(str(entry.get("topic") or "").strip(), SOURCE_CHARS)
         out[f"{CITE_PREFIX[CITE_INTEREST]}{n}"] = {
@@ -1693,7 +1699,11 @@ def _echoes(line: object, titles: Sequence[str]) -> bool:
 
 
 def _source_lines(sources: Mapping[str, Mapping[str, Any]], kind: str) -> list[str]:
+    #: BRIEF 697 B (6): his spoken words carry the machine-heard mark where
+    #: they are quoted, so a goal on a phrase he may not have said is asked
+    #: as a check (`CHECK_PHRASE_LINE`).
     return [f"- [{token}] {s.get('text')}"
+            + (f" {s.get('heard')}" if s.get("heard") else "")
             + (f" (my page on it: {s.get('page')})" if s.get("page") else "")
             for token, s in sources.items() if s.get("kind") == kind]
 
@@ -1807,6 +1817,8 @@ def nightly_messages(state: Mapping[str, Any], digest: Any,
         "raised it and `he said:` is his reply. `[answered]` beside a step "
         "means he has replied to it: decide that step from his words.",
         "Use only the ids listed. Never invent an id.",
+        #: BRIEF 697 B (6), 664's proposal 6.
+        CHECK_PHRASE_LINE,
     ])
     sources = sources or {}
     titles = [str(g.get("title") or "") for g in (state.get("goals") or [])

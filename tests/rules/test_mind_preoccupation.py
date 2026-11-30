@@ -14,6 +14,7 @@ from brain.store import Store
 from mind.common import iso, write_state
 
 from mind import preoccupation, residents
+from tests.rules.test_mind_loom import residents_line
 
 TZ = ZoneInfo("America/Vancouver")
 NOW = _dt.datetime(2026, 9, 7, 12, 0, tzinfo=TZ).timestamp()
@@ -54,7 +55,8 @@ def three_beats(store):
 
 
 def answer(ids, terms=("deadline",), concern="the deadline is still unsettled"):
-    return {"concern": concern, "beat_ids": list(ids), "watch_terms": list(terms)}
+    return {"concern": concern, "beat_ids": list(ids), "watch_terms": list(terms),
+            residents.TO_HIM_FIELD: residents_line(concern)}
 
 
 # --------------------------------------------------------------- constants

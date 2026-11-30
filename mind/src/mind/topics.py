@@ -283,8 +283,11 @@ def match(store: StoreLike, texts: Iterable[str], *, now: float, ref: str = "",
     candidates = [w for w in (words(t) for t in texts) if w]
     best: tuple[str, float] | None = None
     for key, row in pool:
-        theirs = words(_question(row))
-        top = max((score(mine, theirs) for mine in candidates), default=0.0)
+        #: BRIEF 697 B: a loom, reverie or preoccupation arm is asked by its
+        #: line to him and keeps the thought it came from (`thought`); both
+        #: are readings of it, as an IDEA's two are of a new arm.
+        theirs = [words(t) for t in (_question(row), str(row.get("thought") or "")) if t]
+        top = max((score(mine, t) for mine in candidates for t in theirs if t), default=0.0)
         if top >= bar and (best is None or top > best[1]):
             best = (key, top)
     return best

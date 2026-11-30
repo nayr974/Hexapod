@@ -99,7 +99,8 @@ MIN_BEATS = 2
 #: `inner_voice.py:472-473` -> Tier B (s2's LAN Qwen path), priority 1 (6.4).
 TIER = "b"
 PRIORITY = 1
-MAX_TOKENS = 200
+#: 697 B: and the line to him (at most `residents.TO_HIM_WORDS` words).
+MAX_TOKENS = 260
 TIMEOUT_S = 20.0
 #: `inner_voice.py:809-834`: the arm is about Ryan and shaped as an ask.
 ARM_ABOUT = "ryan"
@@ -130,9 +131,10 @@ ARM_PERSON = "ryan"
 #: No example below is a line from either scored set, or a sentence that could
 #: be something the people here said.
 SYSTEM = (
-    "You are the part of a robot's mind that keeps returning to something. You "
-    "are given numbered beats: things the people here said or did, moments the "
-    "robot marked, and how it has been feeling.\n"
+    "You are the part of a robot's mind that keeps returning to something. "
+    #: BRIEF 697 B (2): the beats by who (how it has been feeling among
+    #: them), and the concern in its voice.
+    + residents.BEATS_ARE + " Among them is how I have been feeling.\n"
     "EMPTY IS THE DEFAULT ANSWER. Most sets of beats carry nothing worth being "
     "preoccupied by; when that is so, answer with an empty concern and no beat "
     "ids.\n"
@@ -152,7 +154,10 @@ SYSTEM = (
     f"{CONCERN_CHARS} characters -- "
     "the ids of the beats it rests on, and up to "
     f"{spelled(WATCH_TERMS_MAX)} watch terms taken from "
-    f"those beats. Cite at least {spelled(MIN_BEATS)} ids, and only ids you were given."
+    f"those beats. Cite at least {spelled(MIN_BEATS)} ids, and only ids you were given.\n"
+    + residents.THOUGHT_LINE + "\n"
+    #: 697 B, planning's ruling: the line to him, asked separately.
+    + residents.TO_HIM_LINE
     #: BRIEF 449 RULING (11): a watch term the camera can see, when it can.
     + SEEABLE_WATCH_LINE
 )
@@ -169,9 +174,11 @@ SENTENCE_FIELD = "concern"
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["concern", "beat_ids", "watch_terms"],
+    "required": ["concern", "beat_ids", "watch_terms", residents.TO_HIM_FIELD],
     "properties": {
         "concern": {"type": "string"},
+        #: 697 B, planning's ruling: the line to him, or NONE.
+        residents.TO_HIM_FIELD: {"type": "string"},
         "beat_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 8},
         "watch_terms": {"type": "array", "items": {"type": "string"}, "maxItems": 4},
     },
@@ -295,7 +302,8 @@ def prepare(store: StoreLike, now: float, *, session_id: str = "",
         return None
     return Pass(
         system=SYSTEM,
-        user="\n".join(f"{b.id} ({b.source}): {b.text}" for b in beats),
+        #: BRIEF 697 B (2): by who, not by source name.
+        user=residents.render_beats(beats),
         beats=tuple(beats),
     )
 
@@ -501,7 +509,10 @@ def apply(
     refused = _refused_by_recheck(text, cited, recheck)
     if refused:
         return _record(store, now, {"concern": None, "why": refused})
-    return _commit(store, now, text, cited, watch)
+    #: 697 B, planning's ruling: the concern is the thought and is kept as
+    #: always; only the line to him may arm (`_commit`).
+    line, not_said = residents.to_him_line(reply.get(residents.TO_HIM_FIELD))
+    return _commit(store, now, text, cited, watch, to_him=line, not_said=not_said)
 
 
 @row_writer
@@ -511,9 +522,13 @@ def _commit(
     text: str,
     beats: Sequence[residents.Beat],
     watch: Sequence[str],
+    *,
+    to_him: str = "",
+    not_said: str = "",
 ) -> dict[str, Any]:
     """`preoccupation.py:61-87`: reinforce on a shared beat, else add. BRIEF
-    590: no count cuts the concerns (it kept the two strongest)."""
+    590: no count cuts the concerns (it kept the two strongest). 697 B: the
+    arm is asked by `to_him` alone; with none the concern is kept, unarmed."""
     state = load(store)
     concerns = [dict(c) for c in (state.get("concerns") or []) if isinstance(c, Mapping)]
     beat_ids = [b.id for b in beats]
@@ -554,7 +569,7 @@ def _commit(
 
     armed = None
     rearmed = None
-    if any(c.get("id") == hit["id"] for c in state["concerns"]):
+    if to_him and any(c.get("id") == hit["id"] for c in state["concerns"]):
         # `inner_voice.py:809-834`: only watch terms that appear in the cited
         # beats' text may arm -- the same trace loom's grounding demands.
         corpus: set[str] = set()
@@ -579,7 +594,9 @@ def _commit(
                 #: 295: this faculty's arm kind, from the one vocabulary.
                 kind=residents.KIND_PREOCCUPATION,
                 arm_id=arm_id,
-                question=text,
+                #: 697 B: asked by the line to him; the concern beside it.
+                question=to_him,
+                thought=text,
                 watch_terms=terms,
                 refractory_s=OPPORTUNITY_REFRACTORY_S,
                 expires_in_s=ARM_TTL_S,
@@ -596,8 +613,9 @@ def _commit(
             "outcome": outcome,
             "armed": armed,
             **({"rearmed": rearmed} if rearmed else {}),
+            residents.TO_HIM_FIELD: to_him,
             "beat_ids": beat_ids,
-            "why": "",
+            "why": "" if to_him else not_said,
         },
     )
 

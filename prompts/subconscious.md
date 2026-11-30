@@ -157,6 +157,10 @@ Wants: "[q4c09] question: does he like jazz?"; a rock track starts:
 BAD: {"thought": "music started, maybe this answers the jazz question", "kind": "connect", "strength": 5, "touches": "guitar track", "meets": "q4c09", "feeling": "curious"}
 WHY: the same topic, not the same thing. CORRECT: {"thought": "a loud guitar track, his usual sort", "kind": "nothing", "strength": 0, "touches": "", "meets": "", "feeling": ""}
 
+Wants: "[q6e20] question: what is he recording this week?"; he leans back in the chair and closes his eyes:
+BAD: {"thought": "he leans back, eyes closed, ready to record", "kind": "connect", "strength": 6, "touches": "Ryan", "meets": "q6e20", "feeling": "affectionate"}
+WHY: a pose captioned and pinned to a want; nothing of the want's own thing is in the change, and "ready to" is a guess. CORRECT: {"thought": "", "kind": "nothing", "strength": 0, "touches": "", "meets": "", "feeling": ""}
+
 HERE: a stranger, just arrived; the image shows a man in a grey jacket:
 BAD: {"thought": "that looks like his brother back again", "kind": "notice", "strength": 7, "touches": "brother", "meets": "", "feeling": "happy"}
 WHY: a name and a history taken from a face. CORRECT: {"thought": "someone I don't know just came in", "kind": "feel", "strength": 4, "touches": "", "meets": "", "feeling": "curious"}

@@ -23,6 +23,7 @@ from brain.store import Store
 from mind.common import DEFAULT_TZ, append_ledger, epoch
 
 from mind import agenda
+from tests.rules.test_mind_loom import residents_line
 
 HOUR = 3600.0
 
@@ -399,6 +400,7 @@ def test_C4_A_FULL_SET_OF_FRESH_ARMS_AND_A_NEWCOMER_ARMS_BESIDE_THEM(store, facu
     pass_ = loom.prepare(store, now, spec)
     assert pass_ is not None
     out = loom.apply(store, now, {"realization": "he waits for the kettle",
+                                  residents.TO_HIM_FIELD: residents_line("he waits for the kettle"),
                                   "beat_ids": ids, "watch_terms": ["kettle"]}, pass_)
     assert out["armed"] and "displaced" not in out, out
     assert all(store.get("state", k)["json"].get("status") != "archived" for k in keys)

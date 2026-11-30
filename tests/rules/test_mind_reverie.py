@@ -14,6 +14,7 @@ import pytest
 from brain.store import Store
 
 from mind import loom, residents, reverie
+from tests.rules.test_mind_loom import residents_line
 
 TZ = ZoneInfo("America/Vancouver")
 NOW = _dt.datetime(2026, 9, 7, 12, 0, tzinfo=TZ).timestamp()
@@ -86,6 +87,7 @@ def test_an_armed_reverie_carries_its_own_prefix_and_origin(store):
         NOW,
         ask=lambda _p: {
             "realization": "the kettle is how he marks the hour",
+                residents.TO_HIM_FIELD: residents_line("the kettle is how he marks the hour"),
             "beat_ids": ids,
             "watch_terms": ["kettle"],
         },

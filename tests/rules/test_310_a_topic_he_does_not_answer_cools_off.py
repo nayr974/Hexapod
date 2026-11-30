@@ -46,6 +46,7 @@ from brain.store import Store
 from mind.candidates import pressure_key
 
 from mind import agenda, cooling, curiosity, loom, residents, reverie
+from tests.rules.test_mind_loom import residents_line
 
 DAY = 86400.0
 
@@ -111,13 +112,16 @@ def test_a_near_duplicate_realization_is_refused_before_it_is_armed(store):
     """
     cited = beat(store, "he said the consent story again")
     pass_ = loom.Pass(spec=loom.LOOM, system="s", user="u")
-    reply = {"realization": ONE, "beat_ids": [cited], "watch_terms": ["consent"]}
+    reply = {"realization": ONE,
+             residents.TO_HIM_FIELD: residents_line(ONE), "beat_ids": [cited],
+             "watch_terms": ["consent"]}
 
     first = loom.apply(store, AT, reply, pass_)
     assert first["armed"], "the first realization arms"
 
     second = loom.apply(store, AT + 900.0,
-                        {**reply, "realization": SIBLING}, pass_)
+                        {**reply, "realization": SIBLING,
+                         residents.TO_HIM_FIELD: residents_line(SIBLING)}, pass_)
     assert second["armed"] is None
     assert second["why"] == cooling.WHY_NEAR_DUPLICATE
     assert second["duplicate_of"] == first["armed"]
@@ -134,10 +138,12 @@ def test_a_different_realization_still_arms(store):
     #: `residents.terms_of`'s rule and not this file's choice.
     base: dict[str, Any] = {"beat_ids": [cited]}
 
-    loom.apply(store, AT, {**base, "realization": ONE, "watch_terms": ["consent"]},
+    loom.apply(store, AT, {**base, "realization": ONE,
+                           residents.TO_HIM_FIELD: residents_line(ONE), "watch_terms": ["consent"]},
                pass_)
     other = loom.apply(store, AT + 900.0,
-                       {**base, "realization": OTHER, "watch_terms": ["kitchen"]},
+                       {**base, "realization": OTHER,
+                        residents.TO_HIM_FIELD: residents_line(OTHER), "watch_terms": ["kitchen"]},
                        pass_)
 
     assert other["armed"], other
@@ -154,7 +160,8 @@ def test_the_dedup_population_is_this_facultys_own_arms(store):
     pass_ = loom.Pass(spec=loom.LOOM, system="s", user="u")
 
     got = loom.apply(store, AT + 10.0,
-                     {"realization": SIBLING, "beat_ids": [cited],
+                     {"realization": SIBLING,
+                      residents.TO_HIM_FIELD: residents_line(SIBLING), "beat_ids": [cited],
                       "watch_terms": ["consent"]}, pass_)
 
     #: 310's claim stands: the NEAR-DUPLICATE refusal reads this faculty's own

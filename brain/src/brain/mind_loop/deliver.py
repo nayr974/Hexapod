@@ -69,7 +69,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from mind.common import as_float, as_int, iso, read_state, truncate, write_state
+from mind.common import as_float, as_int, heard_mark, iso, read_state, truncate, write_state
 
 #: TASK 310: **ONE TOKENISER IN THE TREE, AND IT MOVED TO `mind/`.** `STOP` and
 #: `tokens` were defined here (`ivp:235`) for the spool's anti-double-action
@@ -900,7 +900,7 @@ def conversation_lines(
     store: Any, *, now: float, tz: Any, anchor: float | None = None,
     session_id: str = "reachy",
     gap_s: float = CONVERSATION_GAP_S, ceiling: int = GROUNDING_TURNS,
-    turn_ids: bool = False,
+    turn_ids: bool = False, heard: bool = False,
 ) -> list[tuple[str, str, str]]:
     """`(stamp, who, text)` for the turns of the exchange that just ended.
 
@@ -940,6 +940,13 @@ def conversation_lines(
             continue
         who, text = attribute_turn(row, text)
         text = text[:GROUNDING_CHARS]
+        #: BRIEF 697 B (6): HIS SPOKEN WORDS CARRY THE MACHINE-HEARD MARK
+        #: where a minting faculty is shown them (`heard`, the inner life's
+        #: ended pass), before his words; off by default, so every other
+        #: caller is byte for byte.
+        mark = heard_mark(row.get("source")) if heard and is_his_turn(row) else ""
+        if mark:
+            text = f"{mark} {text}"
         if turn_ids and is_his_turn(row):
             text = f"[turn {row.get('id')}] {text}"
         out.append((render_stamp(at, tz), who, text))
@@ -1017,7 +1024,8 @@ def _turn_epoch(row: Mapping[str, Any]) -> float | None:
 
 def conversation_block(store: Any, *, now: float, tz: Any,
                        ended_at: float | None = None,
-                       session_id: str = "reachy", turn_ids: bool = False) -> str:
+                       session_id: str = "reachy", turn_ids: bool = False,
+                       heard: bool = False) -> str:
     """The exchange that just ended, for the ended-trigger pass. `""` if none.
 
     The head says WHEN it ended, computed once from `ended_at` and `now`, so
@@ -1028,7 +1036,7 @@ def conversation_block(store: Any, *, now: float, tz: Any,
     be the two-spellings fault.
     """
     lines = conversation_lines(store, now=now, tz=tz, anchor=ended_at,
-                               session_id=session_id, turn_ids=turn_ids)
+                               session_id=session_id, turn_ids=turn_ids, heard=heard)
     if not lines:
         return ""
     head = CONVERSATION_HEAD

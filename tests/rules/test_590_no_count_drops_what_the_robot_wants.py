@@ -42,6 +42,7 @@ from mind import (
 from tests.rules.test_295_a_glance_has_its_own_budget import write_glance
 from tests.rules.test_380_a_scene_event_reaches_the_mind import seeded_now
 from tests.rules.test_499_what_it_found_reaches_him import _goal
+from tests.rules.test_mind_loom import residents_line
 
 DAY = 86400.0
 
@@ -143,7 +144,8 @@ def _a_new_concern(store, now: float) -> dict[str, Any]:
            for i in range(3)]
     return preoccupation.apply(store, now, {
         "concern": "the deadline is still unsettled", "beat_ids": ids,
-        "watch_terms": ["deadline"]}, preoccupation.prepare(store, now))
+        "watch_terms": ["deadline"], residents.TO_HIM_FIELD: "Is your deadline settled?"},
+        preoccupation.prepare(store, now))
 
 
 def test_preoccupation_five_concerns_are_all_kept(store):
@@ -567,7 +569,8 @@ def _arm(store, spec, at: float, text: str) -> str:
            for i in range(3)]
     pass_ = loom.prepare(store, at, spec)
     assert pass_ is not None, "the pass was refused before the arm was written"
-    out = loom.apply(store, at, {"realization": text, "beat_ids": ids,
+    out = loom.apply(store, at, {"realization": text,
+                                 residents.TO_HIM_FIELD: residents_line(text), "beat_ids": ids,
                                  "watch_terms": ["kettle"]}, pass_)
     assert out["armed"], out
     return str(out["armed"])

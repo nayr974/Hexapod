@@ -307,6 +307,12 @@ FIGURES: tuple[Figure, ...] = (
            r"up to \{(?P<expr>[^}]+)\} watch terms",
            lambda: _m("mind.loom").WATCH_TERMS_MAX,
            "loom (and reverie, which loom parses): watch_terms[:WATCH_TERMS_MAX]"),
+    #: BRIEF 697 B: the line to him that loom, reverie and preoccupation are
+    #: asked for beside the thought (the subconscious's own fourteen).
+    Figure("a line to him's words", "mind/src/mind/residents.py",
+           r"at most \{(?P<expr>[^}]+)\} words",
+           lambda: _m("mind.residents").TO_HIM_WORDS,
+           "residents.to_him_line: over TO_HIM_WORDS words is refused"),
     Figure("a drifting thought's watch terms", "mind/src/mind/reverie.py",
            r"up to \{(?P<expr>[^}]+)\} watch terms",
            lambda: _m("mind.loom").WATCH_TERMS_MAX,

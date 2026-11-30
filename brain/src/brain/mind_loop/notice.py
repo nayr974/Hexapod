@@ -95,10 +95,19 @@ BACKFILL_DEADLINE_S = 30.0
 BACKFILL_PRIORITY = 2
 
 #: The words of the remark, quoted to the words job as the robot's own note.
-REMARK = "A remark that needs no answer, on what you just saw: {text}"
-LIKE = "It is like what you saw {when}: “{nearest}”."
-LIKE_SAID = "It is like what you said {when}: “{nearest}”."
-UNLIKE = "Nothing you have seen or said is like it."
+#: BRIEF 697 B (4), 664's proposal 4: notices were 49 of 66 vague, a caption
+#: of a motion ("puts flashlight down" after "moves the flashlight"). The
+#: item carries, beside the caption, WHAT MADE IT NEW -- the nearest earlier
+#: line and how far this is from it (`tie`) -- and the words are asked for the
+#: new thing, not the motion. The subject (the item's ident) is still the
+#: caption, so two notices are still two items.
+REMARK = ("A remark that needs no answer, on what is NEW in what you just saw "
+          "(the new thing, not the motion): {text}")
+LIKE = ("What made it new: the nearest thing you saw before, {when}, was "
+        "“{nearest}”, and this is {far} new against it.")
+LIKE_SAID = ("What made it new: the nearest thing you said before, {when}, was "
+             "“{nearest}”, and this is {far} new against it.")
+UNLIKE = "What made it new: nothing you have seen or said is like it."
 NEAREST_CHARS = 160
 
 
@@ -204,12 +213,16 @@ def _when(ts: str, now: float) -> str:
 
 def tie(found: Novelty, *, now: float) -> str:
     """The notice tied to what the robot already knows: the nearest thing it
-    was measured against, or that nothing is like it."""
+    was measured against and how far this is from it (697 B (4): what made
+    it new), or that nothing is like it."""
     if not found.nearest or found.similarity <= UNRELATED_COSINE:
         return UNLIKE
     words = LIKE_SAID if found.nearest_kind == KIND_SAID else LIKE
+    #: 697 B (4): how far, as the measure's own novelty (0 is the same thing
+    #: in other words, 1 is no nearer than two unrelated scenes).
     return words.format(when=_when(found.nearest_ts, now),
-                        nearest=truncate(found.nearest, NEAREST_CHARS).strip())
+                        nearest=truncate(found.nearest, NEAREST_CHARS).strip(),
+                        far=f"{float(found.novelty):.0%}")
 
 
 def remark(text: str, why: str) -> str:

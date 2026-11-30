@@ -38,6 +38,7 @@ from mind.common import iso
 
 from mind import curiosity as curiosity_mod
 from mind import loom, preoccupation, residents, reverie
+from tests.rules.test_mind_loom import residents_line
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -92,6 +93,7 @@ def write_loom_arm(store, *, at=NOW) -> str:
     pass_ = loom.prepare(store, at)
     assert pass_ is not None
     out = loom.apply(store, at, {"realization": "he waits for the kettle",
+                                 residents.TO_HIM_FIELD: residents_line("he waits for the kettle"),
                                  "beat_ids": ids, "watch_terms": ["kettle"]}, pass_)
     assert out["armed"], out
     return str(out["armed"])
@@ -103,6 +105,7 @@ def write_reverie_arm(store, *, at=NOW) -> str:
     pass_ = reverie.prepare(store, at, reverie.REVERIE)
     assert pass_ is not None
     out = loom.apply(store, at, {"realization": "the quiet had a shape",
+                                 residents.TO_HIM_FIELD: residents_line("the quiet had a shape"),
                                  "beat_ids": ids, "watch_terms": ["kettle"]}, pass_)
     assert out["armed"], out
     return str(out["armed"])
@@ -112,7 +115,8 @@ def write_preoccupation_arm(store, *, at=NOW) -> str:
     """`preoccupation.apply` -- the concern and its arm in one call."""
     ids = [f"m{i}" for i in moments(store, 3, text="the deadline is still open", at=at)]
     out = preoccupation.apply(store, at, {"concern": "the deadline is still unsettled",
-                                          "beat_ids": ids, "watch_terms": ["deadline"]},
+                                          "beat_ids": ids, "watch_terms": ["deadline"],
+                                          residents.TO_HIM_FIELD: "Is your deadline settled?"},
                               preoccupation.prepare(store, at))
     assert out["armed"], out
     return str(out["armed"])

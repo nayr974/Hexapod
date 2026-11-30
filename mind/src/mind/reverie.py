@@ -25,6 +25,7 @@ from collections.abc import Callable, Mapping
 from datetime import date
 from typing import Any
 
+from . import residents
 from .common import DEFAULT_TZ, StoreLike, spelled
 from .labels import SEEABLE_WATCH_LINE
 from .loom import WATCH_TERMS_MAX, Pass, Spec, apply, prepare
@@ -63,14 +64,18 @@ TIER = "b"
 PRIORITY = 1
 
 SYSTEM = (
-    "You are the drifting part of a robot's mind. You are given numbered "
-    "beats: moments the robot marked and things the people here said or did. "
+    "You are the drifting part of a robot's mind. "
+    #: BRIEF 697 B (2): the beats by who, and the sentence in its voice.
+    + residents.BEATS_ARE + " "
     "Let one of them open outward -- what it reminds you of, what it might "
     "become, what you would want to notice next time. Answer with ONE such "
     "thought in a sentence, the ids of the beats it rests on, and up to "
     f"{spelled(WATCH_TERMS_MAX)} "
     "watch terms taken from those beats. Cite only ids you were given. If "
-    "nothing opens, answer with an empty realization."
+    "nothing opens, answer with an empty realization. "
+    + residents.THOUGHT_LINE + " "
+    #: 697 B, planning's ruling: the line to him, asked separately.
+    + residents.TO_HIM_LINE
     #: BRIEF 449 RULING (11): a watch term the camera can see, when it can.
     + SEEABLE_WATCH_LINE
 )

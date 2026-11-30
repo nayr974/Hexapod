@@ -32,8 +32,29 @@ def beats(store, n=3, *, text="the kettle boiled twice before he came back"):
                                    source="felt_unnamed") for i in range(n)]
 
 
-def answer(ids, terms=("kettle",), realization="he waits for the kettle"):
-    return {"realization": realization, "beat_ids": ids, "watch_terms": list(terms)}
+def residents_line(realization: str) -> str:
+    """A line to him carrying the realization's own words, said to him (his
+    "he" as "you"), so two different thoughts make two different lines."""
+    to = {"he": "you", "his": "your", "him": "you", "himself": "yourself", "ryan": "you",
+          "ryan's": "your", "he's": "you're"}
+    #: 697 B's second ruling: a line about the robot is refused, so its own
+    #: first-person words are left out of the line (the thought keeps them).
+    mine = {"i", "i'm", "i've", "i'd", "i'll", "me", "my", "mine", "myself", "we", "us",
+            "our", "ours", "robot", "robot's"}
+    words = [to.get(w.lower().strip(",;:"), w) for w in realization.rstrip(".?!").split()
+             if w.lower().strip(",;:'\"") not in mine]
+    if not any(w in ("you", "your", "yourself") for w in words):
+        words.insert(0, "you know")
+    return " ".join(words[:residents.TO_HIM_WORDS - 1]) + "?"
+
+
+def answer(ids, terms=("kettle",), realization="he waits for the kettle", to_him=None):
+    #: 697 B: the line to him the arm is minted from, beside the thought; a
+    #: realization of its own gets a line of its own, so two thoughts are two.
+    line = to_him or ("Do you wait for the kettle?" if realization == "he waits for the kettle"
+                      else residents_line(realization))
+    return {"realization": realization, "beat_ids": ids, "watch_terms": list(terms),
+            residents.TO_HIM_FIELD: line}
 
 
 # --------------------------------------------------------------- constants

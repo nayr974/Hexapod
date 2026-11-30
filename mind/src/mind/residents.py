@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .common import (
+    HIS_NAME,
     INNER_LIFE_SOURCES,
     REFLECTIVE_SOURCES,
     CeilingWarnings,
@@ -52,6 +53,7 @@ from .common import (
     cas_row,
     epoch,
     half_life_scale,
+    heard_mark,
     iso,
     local_dt,
     pressure,
@@ -126,6 +128,8 @@ class Beat:
     source: str
     text: str
     kind: str = "moment"
+    #: BRIEF 697 B (6): a turn of his that was spoken, so machine-heard.
+    heard: bool = False
 
     @property
     def reflective(self) -> bool:
@@ -242,7 +246,131 @@ def substrate(
 
 def _turn_beat(row: Mapping[str, Any]) -> Beat:
     return Beat(id=f"t{row.get('id')}", ts=epoch(row.get("ts")) or 0.0,
-                source=TURN_KIND, text=truncate(row.get("text"), 400), kind=TURN_KIND)
+                source=TURN_KIND, text=truncate(row.get("text"), 400), kind=TURN_KIND,
+                heard=bool(heard_mark(row.get("source"))))
+
+
+#: **BRIEF 697 B (2), 664's proposal 2: A BEAT SAYS WHOSE IT IS, IN WORDS.**
+#: Loom, reverie and preoccupation were shown `t412 (turn): ...` and
+#: `m88 (inner_life_reflect): ...` and asked about "moments the robot marked",
+#: and wrote "The robot's internal reflection ... the human's ..." (664: 44 of
+#: 89 names in system's words, 0 answerable). Each beat is now shown by WHO:
+#: his turn by his name, with the machine-heard mark when it was spoken; the
+#: robot's own rows as "I". The row and its id are unchanged; only the line.
+BEAT_WHO_RESTING = "I, dozing"
+BEAT_WHO_THOUGHT = "I thought to myself"
+BEAT_WHO_MARKED = "I noted"
+BEAT_WHO_LIVED = "what happened here"
+BEAT_WHO_BODY = "my body"
+
+
+def beat_who(beat: Beat) -> str:
+    """697 B (2): who a beat is, as the faculty is shown it. Pure."""
+    if beat.kind == TURN_KIND:
+        mark = heard_mark("voice") if beat.heard else ""
+        return f"{HIS_NAME} said {mark}".strip()
+    if beat.source == "rest":
+        return BEAT_WHO_RESTING
+    if beat.source == "soma":
+        return BEAT_WHO_BODY
+    if beat.reflective:
+        return BEAT_WHO_THOUGHT
+    if beat.kind == "lived":
+        return BEAT_WHO_LIVED
+    return BEAT_WHO_MARKED
+
+
+#: 697 B (2): what the three faculties are told the beats are, and, planning's
+#: ruling on the first build, TWO THINGS ASKED IN ONE CALL: the realization is
+#: written as before -- the robot's own thought, first person -- and kept as
+#: the thought it is; SEPARATELY, a line TO HIM (`TO_HIM_FIELD`) or NONE. The
+#: curiosity arm, and so every agenda item, is minted ONLY from that line
+#: (`to_him_line`); a thought with NONE mints no arm and is still the pass
+#: row's `thought` (loom, reverie) and the concern (preoccupation).
+BEATS_ARE = (
+    "You are given numbered beats, each saying whose it is: what Ryan said, by "
+    "name and in quotes (his spoken words marked machine-heard), and what I -- "
+    "the robot -- noted, thought or did, as \"I\".")
+THOUGHT_LINE = (
+    "Write the sentence as my own thought, in the first person: people by their "
+    "names or \"he\", myself as \"I\" or \"me\", never \"the robot\", \"the "
+    "user\", \"the human\" or \"the subject\", and no beat ids or source names "
+    "in it. A thought about my own workings is a thought like any other.")
+#: The line to him's word limit: the subconscious's own (`THOUGHT_WORDS`,
+#: 14, `brain.mind_loop.subconscious`; `mind` imports nothing of `brain`, so
+#: it is spelled here and held equal by test_697b). Over it, the line is
+#: refused and nothing is minted: a clipped question is a cut-off line.
+TO_HIM_WORDS = 14
+TO_HIM_FIELD = "to_him"
+TO_HIM_NONE = "NONE"
+TO_HIM_LINE = (
+    f"SEPARATELY, in `{TO_HIM_FIELD}`: ONE short question or remark TO HIM, in my "
+    f"voice, at most {TO_HIM_WORDS} words, about him and his world -- something in "
+    "his day, the room, or a thing he has told me about (his music, a game, a "
+    "person, a plan) -- that he can simply answer or would enjoy being asked; it "
+    "may ask what he may not know. When what these beats hold is my own errors "
+    "or mishearings, his feelings or intentions toward me, or my own workings, "
+    "it stays the thought and the line is NONE. When it rests on words of his I "
+    "heard but cannot place, the line asks him whether he said them, or is NONE. "
+    "Never a reading of his attitude, mood or motive. With nothing of his world "
+    "to ask or tell, write NONE.")
+#: BRIEF 697 B, planning's second ruling: the line is about HIM AND HIS WORLD.
+#: The first amended run's lines included "Did I just call your CRT monitor a
+#: mouse charger again?", "Do you fear I might become more than a tool?" and
+#: "Should I keep the emotion tags off for your tests?" -- its own errors, his
+#: feelings toward it, its workings -- which stay thoughts.
+#: NO EXAMPLE LINE: the first bench run of this ruling carried one ("Did you
+#: move the thermos back to the desk?") and the passes copied its frame --
+#: 45 of the 126 lines it wrote began "Did you move the" (bench/697b,
+#: reflective_new_example.jsonl).
+#: Why a line to him is not minted (on the pass row).
+WHY_TO_HIM_NONE = "nothing to say to him"
+WHY_TO_HIM_LONG = "the line to him is over its word limit"
+WHY_TO_HIM_ABOUT_HIM = "the line speaks of him, not to him"
+WHY_TO_HIM_ABOUT_ME = "the line is about me, not his world"
+#: THE CHEAP CHECK BEHIND THE PROMPT: a reading of his attitude is said of
+#: him ("Ryan is dismissing ...", "he seems ..."), so a line that names him in
+#: the third person is not a line to him. A line need not say "you": the
+#: second bench run required it and refused "Are the headphones still under
+#: the desk?" (bench/697b, reflective_new_youcheck.jsonl).
+_OF_HIM_RE = re.compile(r"\b(?:he|he's|his|him|himself|ryan|ryan's)\b", re.I)
+#: AND THE CHEAP CHECK FOR THE SECOND RULING: a line about the robot -- its
+#: errors, its workings, his feelings toward it -- says so in the first person
+#: or of the two of them ("Did I just call ...", "Do you fear I ...", "how you
+#: see our conversations"). Outside his quoted words (a check of his phrase
+#: may quote "I"), such a line is not about his world. Whether a line is about
+#: his world at all, and whether it checks a phrase rather than knowing it,
+#: is the prompt's alone.
+_OF_ME_RE = re.compile(
+    r"\b(?:I|I'm|I've|I'd|I'll|me|my|mine|myself|we|we're|we've|us|our|ours|"
+    r"robot|robot's)\b", re.I)
+_QUOTED_RE = re.compile(r"[\"\u201c][^\"\u201d]*[\"\u201d]|'[^']*'(?!\w)")
+
+
+def to_him_line(value: object) -> tuple[str, str]:
+    """697 B (2), planning's ruling: `(line, why)` -- the line to him the
+    agenda may be minted from, or "" and why not. Pure."""
+    text = " ".join(str(value or "").split()).strip()
+    if not text or text.strip(" .").upper() == TO_HIM_NONE:
+        return "", WHY_TO_HIM_NONE
+    if len(text.split()) > TO_HIM_WORDS:
+        return "", WHY_TO_HIM_LONG
+    #: His name as the address ("Ryan, did you ...?") is said to him.
+    if _OF_HIM_RE.search(re.sub(r"^(?:hey\s+)?ryan\s*[,:\u2014-]\s*", "", text, flags=re.I)):
+        return "", WHY_TO_HIM_ABOUT_HIM
+    if _OF_ME_RE.search(_QUOTED_RE.sub(" ", text)):
+        return "", WHY_TO_HIM_ABOUT_ME
+    return text, ""
+
+
+def render_beats(beats: Sequence[Beat]) -> str:
+    """697 B (2): the numbered beats, one line each: id, who, then the words
+    (his in quotes). The one renderer loom, reverie and preoccupation share."""
+    out = []
+    for b in beats:
+        text = f"\"{b.text}\"" if b.kind == TURN_KIND else b.text
+        out.append(f"{b.id} {beat_who(b)}: {text}")
+    return "\n".join(out)
 
 
 def heard(store: StoreLike, now: float, *, window_s: float, session_id: str = "",
@@ -957,6 +1085,7 @@ def arm_curiosity(
     beat_ids: Sequence[str] = (),
     origin: str | None = None,
     ephemeral: bool = False,
+    thought: str | None = None,
 ) -> str:
     """`inner_voice.py:655`, `curiosity.py:50-59,290-313`: the durable arm.
 
@@ -982,6 +1111,9 @@ def arm_curiosity(
         existing = row or {}
         payload = {
             "question": truncate(question, 2000),
+            #: 697 B: the faculty's own thought, beside the line to him that
+            #: the row is asked by; absent for every other writer.
+            **({"thought": truncate(thought, 2000)} if thought else {}),
             "topic": about,
             "status": existing.get("status") or "open",
             #: 277: defaults to the faculty, so every existing caller is
@@ -2017,7 +2149,15 @@ __all__ = [
     "BUDGET_EPHEMERAL",
     "BUDGET_GLANCE",
     "BUDGET_REFLECTIVE",
+    "BEATS_ARE",
     "Beat",
+    "THOUGHT_LINE",
+    "TO_HIM_FIELD",
+    "TO_HIM_LINE",
+    "TO_HIM_WORDS",
+    "to_him_line",
+    "beat_who",
+    "render_beats",
     "CURIOSITY_KINDS",
     "CURIOSITY_PREFIX",
     "CARRIED_FIELDS",

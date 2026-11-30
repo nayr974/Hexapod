@@ -21,6 +21,7 @@ from mind.common import iso, read_state
 
 from mind import belief, loom, predict, preoccupation, replay, residents, reverie
 from tests.rules.live_state import no_live_state_dir  # noqa: F401
+from tests.rules.test_mind_loom import residents_line
 
 pytestmark = pytest.mark.asyncio
 
@@ -251,7 +252,9 @@ async def test_loom_calls_tier_b_at_priority_one(store):
     priority 1."""
     ids = [f"m{i}" for i in _beats(store)]
     gateway = StubGateway([
-        {"realization": "he waits for the kettle", "beat_ids": ids, "watch_terms": ["kettle"]}
+        {"realization": "he waits for the kettle",
+         residents.TO_HIM_FIELD: residents_line("he waits for the kettle"), "beat_ids": ids,
+         "watch_terms": ["kettle"]}
     ])
     jobs = build(store, gateway=gateway)
     jobs._scheduler = FakeScheduler()
@@ -501,7 +504,8 @@ def _preocc_jobs(store, gateway, **knobs):
 
 
 def _concern(ids, concern="the back gate is still unlatched"):
-    return {"concern": concern, "beat_ids": list(ids), "watch_terms": ["gate"]}
+    return {"concern": concern, "beat_ids": list(ids), "watch_terms": ["gate"],
+            residents.TO_HIM_FIELD: residents_line(concern)}
 
 
 async def test_the_second_read_refuses_a_resolved_thread_through_the_wired_path(store):
@@ -773,7 +777,8 @@ async def test_a_clean_pass_clears_the_error_a_failed_one_left(store):
     residents.stamp(store, "loom", NOW - loom.REFRACTORY_S - 1)
     gateway = SeqGateway([
         RuntimeError("tier b is not answering"),
-        {"realization": "he waits for the kettle", "beat_ids": ids,
+        {"realization": "he waits for the kettle",
+         residents.TO_HIM_FIELD: residents_line("he waits for the kettle"), "beat_ids": ids,
          "watch_terms": ["kettle"]},
     ])
     jobs = build(store, gateway=gateway, clock=clock)
@@ -837,7 +842,8 @@ async def test_the_fail_retry_succeed_sequence_and_the_refractory_it_returns_to(
     residents.stamp(store, "loom", NOW - loom.REFRACTORY_S - 1)
     gateway = SeqGateway([
         RuntimeError("tier b is not answering"),
-        {"realization": "he waits for the kettle", "beat_ids": ids,
+        {"realization": "he waits for the kettle",
+         residents.TO_HIM_FIELD: residents_line("he waits for the kettle"), "beat_ids": ids,
          "watch_terms": ["kettle"]},
     ])
     jobs = build(store, gateway=gateway, clock=clock)
@@ -928,7 +934,8 @@ async def test_every_outcome_of_one_faculty_is_counted_apart(store, monkeypatch)
     jobs.mind.hold(True, "speaking")
     jobs.gateway = SeqGateway([
         RuntimeError("tier b is not answering"),
-        {"realization": "he waits for the kettle", "beat_ids": ids,
+        {"realization": "he waits for the kettle",
+         residents.TO_HIM_FIELD: residents_line("he waits for the kettle"), "beat_ids": ids,
          "watch_terms": ["kettle"]},
     ])
     assert (await jobs.run_loom())["skipped"] == reflective.HELD

@@ -22,6 +22,7 @@ from brain.store import Store
 from mind.common import epoch
 
 from mind import curiosity, loom, preoccupation, residents, reverie
+from tests.rules.test_mind_loom import residents_line
 
 SESSION = "reachy"
 
@@ -98,7 +99,8 @@ def test_12S_SHAPE_BEATS_ALL_INNER_LIFE_IS_REFUSED_AND_COUNTED(store, spec):
     ids = _inner_life_beats(store, at=at)
     pass_ = loom.prepare(store, at, spec)
     assert pass_ is not None
-    out = loom.apply(store, at, {"realization": Q12, "beat_ids": ids,
+    out = loom.apply(store, at, {"realization": Q12,
+                                 residents.TO_HIM_FIELD: residents_line(Q12), "beat_ids": ids,
                                  "watch_terms": ["dozing"]}, pass_)
 
     assert out["armed"] is None, out
@@ -136,7 +138,8 @@ def test_THE_REFUSAL_ROW_CARRIES_THE_COUNT_THE_REASON_AND_THE_SOURCES(store):
     at = time.time()
     ids = _inner_life_beats(store, at=at)
     pass_ = loom.prepare(store, at)
-    loom.apply(store, at, {"realization": Q12, "beat_ids": ids,
+    loom.apply(store, at, {"realization": Q12,
+                           residents.TO_HIM_FIELD: residents_line(Q12), "beat_ids": ids,
                            "watch_terms": ["dozing"]}, pass_)
     (row,) = _refused(store)
     assert row["count"] == 1
@@ -160,6 +163,7 @@ def test_A_REFLECTION_CITING_ONE_TURN_AND_ONE_BEAT_MINTS(store):
     assert turn in [b.id for b in pass_.beats], pass_.user
     out = loom.apply(store, heard_at + 1, {
         "realization": "He uses the microphone for work meetings, not for recording.",
+        residents.TO_HIM_FIELD: "Is the microphone for your work meetings?",
         "beat_ids": [turn, beat], "watch_terms": ["microphone"]}, pass_)
 
     assert out["armed"], out
@@ -194,7 +198,9 @@ def _arm_13(store) -> tuple[str, float]:
                    source="inner_life", at=at - 60)
     _moment(store, "settled into a doze (self-doze:doze)", source="rest", at=at - 30)
     pass_ = loom.prepare(store, at)
-    out = loom.apply(store, at, {"realization": Q13, "beat_ids": [marked, beat],
+    out = loom.apply(store, at, {"realization": Q13,
+                                 residents.TO_HIM_FIELD: "Is the microphone on your desk for work?",
+                                 "beat_ids": [marked, beat],
                                  "watch_terms": ["microphone", "desk"]}, pass_)
     assert out["armed"], out
     row = store.get("state", out["armed"])["json"]
@@ -208,7 +214,9 @@ def test_13S_SHAPE_WITH_14S_WORDS_45_MIN_LATER_REARMS_13_AND_MINTS_NOTHING(store
     beat = _moment(store, "My own search failures look like his actions from in here.",
                    source="inner_life", at=later - 30)
     pass_ = loom.prepare(store, later)
-    out = loom.apply(store, later, {"realization": Q14, "beat_ids": [marked, beat],
+    out = loom.apply(store, later, {"realization": Q14,
+                                    residents.TO_HIM_FIELD: "Did you move the mouse just now?",
+                                    "beat_ids": [marked, beat],
                                     "watch_terms": ["search", "failures"]}, pass_)
 
     assert out["armed"] is None, out
