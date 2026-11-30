@@ -1,0 +1,41 @@
+# 711 part 1 pull: read-only, indexed reads of gx10-1's store. Output: gzipped JSON on stdout.
+import sqlite3,json,sys,gzip,datetime
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro",uri=True)
+c.execute("pragma query_only=1")
+now=datetime.datetime.now(datetime.timezone.utc)
+W0=(now-datetime.timedelta(days=14)).strftime("%Y-%m-%dT%H:%M:%S")
+P0=(now-datetime.timedelta(days=60)).strftime("%Y-%m-%dT%H:%M:%S")  # source rows may predate the window
+out={"clock":now.isoformat(),"W0":W0}
+cols=["id","ts","session_id","turn_seq","role","text","speaker","source","run_id","speech_outcome","spoken_ms"]
+out["turns"]=[dict(zip(cols,r)) for r in c.execute("select "+",".join(cols)+" from turns where ts>=? and session_id='reachy' and source is not 'overheard'",(W0,))]
+out["runs"]=[dict(zip(["run_id","ts","state","gate","error"],r)) for r in c.execute("select run_id,ts,state,gate,error from runs where session_id='reachy' and ts>=?",(W0,))]
+EV=["social.submit","social.act","social.outcome","social.own_line.taken_up","social.question_left","social.afterthought","social.dismissal",
+    "agenda.raised","agenda.answered","agenda.cooled","agenda.not_his","agenda.taken_up","agenda.family_cooled","agenda.source_closed","agenda.reopened","night.note","mind.say"]
+led=[]
+for ev in EV:
+    for i,ts,w,j in c.execute("select id,ts,writer,json from ledger where source='social' and json_extract(json,'$.event')=? and ts>=?",(ev,W0)):
+        led.append({"id":i,"ts":ts,"writer":w,"j":json.loads(j)})
+for i,ts,w,j in c.execute("select id,ts,writer,json from ledger where source='social' and json_extract(json,'$.event')='social.l4' and ts>=? and json_extract(json,'$.run_id') is not null",(W0,)):
+    led.append({"id":i,"ts":ts,"writer":w,"j":json.loads(j)})
+out["ledger"]=led
+# first create of each agenda ref (the item's birth), back 60 days
+out["agenda_born"]={r:ts for r,ts in c.execute("select json_extract(json,'$.agenda_ref'),min(ts) from ledger where source='social' and json_extract(json,'$.event')='agenda.created' and ts>=? group by 1",(P0,))}
+out["agenda_created_first"]={}
+for r,j in c.execute("select json_extract(json,'$.agenda_ref'),json from ledger where source='social' and json_extract(json,'$.event')='agenda.created' and ts>=? group by 1 having min(id)",(P0,)):
+    out["agenda_created_first"][r]=json.loads(j)
+# source rows that mint agenda items: subconscious connect and scene notices carry agenda_ref
+src=[]
+for i,ts,j in c.execute("select id,ts,json from ledger where source='appraiser' and json_extract(json,'$.event')='subconscious.thought' and ts>=? and instr(json,'agenda_ref')>0",(P0,)):
+    src.append({"id":i,"ts":ts,"source":"appraiser","j":json.loads(j)})
+for i,ts,j in c.execute("select id,ts,json from ledger where source='route' and json_extract(json,'$.event')='mind.notice' and ts>=? and instr(json,'agenda_ref')>0",(P0,)):
+    src.append({"id":i,"ts":ts,"source":"route","j":json.loads(j)})
+out["source_rows"]=src
+st={}
+for k,j,ts,u,w in c.execute("select key,json,ts,updated_at,writer from state where key in ('mind.agenda','mind.goals','mind.rituals','mind.intentions')"):
+    st[k]={"json":json.loads(j),"ts":ts,"updated_at":u}
+out["state"]=st
+cur={}
+for k,j,ts,u in c.execute("select key,json,ts,updated_at from state where key>='curiosity.' and key<'curiosity/'"):
+    cur[k]={"json":json.loads(j),"ts":ts,"updated_at":u}
+out["curiosity"]=cur
+sys.stdout.buffer.write(gzip.compress(json.dumps(out).encode()))

@@ -1,0 +1,114 @@
+"""711 part 1: scores against his response. Optional 4th arg `brief`: only the brief file's set
+(curiosities raised, page-card questions, topic turns: agenda origin curiosity or topic). Spearman (average ranks) with a seeded permutation
+p (20,000 shuffles, two-sided); AUC of the total for 'took it' (any answer: engaged, short, corrected) against
+'did not' (brushed off or nothing). Writes the joined rows and prints the tables in markdown."""
+import json, random, statistics, sys
+
+BANDS = [(0, 3600, "< 1 h"), (3600, 12 * 3600, "1-12 h"), (12 * 3600, 48 * 3600, "12-48 h"), (48 * 3600, 1e12, "> 48 h")]
+
+
+def ranks(x):
+    o = sorted(range(len(x)), key=lambda i: x[i]); r = [0.0] * len(x); i = 0
+    while i < len(o):
+        j = i
+        while j + 1 < len(o) and x[o[j + 1]] == x[o[i]]:
+            j += 1
+        for k in range(i, j + 1):
+            r[o[k]] = (i + j) / 2 + 1
+        i = j + 1
+    return r
+
+
+def pearson(a, b):
+    ma, mb = statistics.mean(a), statistics.mean(b)
+    num = sum((x - ma) * (y - mb) for x, y in zip(a, b))
+    den = (sum((x - ma) ** 2 for x in a) * sum((y - mb) ** 2 for y in b)) ** 0.5
+    return num / den if den else float("nan")
+
+
+def spearman(a, b, perms=20000):
+    if len(a) < 3:
+        return float("nan"), float("nan")
+    ra, rb = ranks(a), ranks(b)
+    rho = pearson(ra, rb)
+    if rho != rho:
+        return rho, float("nan")
+    rnd = random.Random(711); rb2 = rb[:]; hit = 0
+    for _ in range(perms):
+        rnd.shuffle(rb2)
+        if abs(pearson(ra, rb2)) >= abs(rho) - 1e-12:
+            hit += 1
+    return rho, (hit + 1) / (perms + 1)
+
+
+def auc(pos, neg):
+    if not pos or not neg:
+        return float("nan")
+    s = sum(1.0 if p > n else 0.5 if p == n else 0.0 for p in pos for n in neg)
+    return s / (len(pos) * len(neg))
+
+
+def band(a):
+    for lo, hi, n in BANDS:
+        if a is not None and lo <= a < hi:
+            return n
+    return "?"
+
+
+def fmt(x, d=2):
+    return "n/a" if x != x else ("%.*f" % (d, x))
+
+
+def main(asks, scores, out, subset="all"):
+    rows = json.load(open(asks))["rows"]
+    if subset == "brief":
+        rows = [r for r in rows if r["in_brief_set"]]
+    sc = {json.loads(l)["ask_turn"]: json.loads(l) for l in open(scores) if l.strip()}
+    J = []
+    for r in rows:
+        s = sc.get(r["ask_turn"])
+        if not s or s["total"] is None:
+            continue
+        r = dict(r, score=s["total"], criteria=s["scores"], score_why=s["why"], band=band(r["age_s"]))
+        J.append(r)
+    json.dump(J, open(out, "w"), indent=1)
+    P = print
+    P("n scored = %d of %d" % (len(J), len(rows)))
+    P("\n| his response | n | score mean | median | min-max |\n|---|---|---|---|---|")
+    for c in ("engaged and answered", "a short answer", "corrected", "brushed off", "nothing"):
+        v = [r["score"] for r in J if r["response"] == c]
+        if v:
+            P("| %s | %d | %.2f | %g | %d-%d |" % (c, len(v), statistics.mean(v), statistics.median(v), min(v), max(v)))
+    rho, p = spearman([r["score"] for r in J], [r["response_ord"] for r in J])
+    took = [r["score"] for r in J if r["response_ord"] > 0]
+    didnt = [r["score"] for r in J if r["response_ord"] == 0]
+    P("\nSpearman(total, response 0/1/2) = %s, p = %s, n = %d; AUC answered (any) vs brushed off or nothing = %s (%d vs %d)" % (fmt(rho), fmt(p, 3), len(J), fmt(auc(took, didnt)), len(took), len(didnt)))
+    for k in ("answer_now", "worth_keeping", "joins", "only_he_knows"):
+        rk, pk = spearman([r["criteria"][k] for r in J], [r["response_ord"] for r in J])
+        P("  criterion %s: rho %s p %s" % (k, fmt(rk), fmt(pk, 3)))
+    ra, pa = spearman([-(r["age_s"] or 0) for r in J], [r["response_ord"] for r in J])
+    P("  (for reference) youth of the moment (-age) vs response: rho %s p %s" % (fmt(ra), fmt(pa, 3)))
+    for field, order in (("kind", None), ("band", [b[2] for b in BANDS])):
+        P("\n| %s | n | took it | did not | score mean (took / not) | Spearman rho (p) |\n|---|---|---|---|---|---|" % field)
+        groups = order or sorted({r[field] for r in J})
+        for g in groups:
+            G = [r for r in J if r[field] == g]
+            if not G:
+                continue
+            t = [r["score"] for r in G if r["response_ord"] > 0]; d = [r["score"] for r in G if r["response_ord"] == 0]
+            rg, pg = spearman([r["score"] for r in G], [r["response_ord"] for r in G])
+            P("| %s | %d | %d | %d | %s / %s | %s (%s) |" % (g, len(G), len(t), len(d), fmt(statistics.mean(t)) if t else "-",
+                                                         fmt(statistics.mean(d)) if d else "-", fmt(rg), fmt(pg, 3)))
+    P("\nkind x age band: took it / n")
+    kinds = sorted({r["kind"] for r in J})
+    P("| kind | " + " | ".join(b[2] for b in BANDS) + " |\n|---|" + "---|" * len(BANDS))
+    for k in kinds:
+        cells = []
+        for b in BANDS:
+            G = [r for r in J if r["kind"] == k and r["band"] == b[2]]
+            cells.append("%d/%d" % (sum(1 for r in G if r["response_ord"] > 0), len(G)) if G else "-")
+        P("| %s | %s |" % (k, " | ".join(cells)))
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:5])

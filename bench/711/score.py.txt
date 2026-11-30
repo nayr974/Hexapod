@@ -1,0 +1,76 @@
+"""711 part 1: score each unprompted question with rubric.txt on Tier B, blind to his response.
+
+One call at a time, temperature 0, priority 10, `user` = bench-711-<ask turn>, thinking off.
+Stops at once if MemAvailable < 24 GiB. Run as:
+  systemd-run --user --unit=bench711 --collect -p WorkingDirectory=<worktree>
+    -p EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env
+    -p EnvironmentFile=-/home/ryan/.config/hexapod/speech-box.env
+    /usr/bin/python3 bench/711/score.py.txt <asks.json> bench/711/rubric.txt <scores.jsonl>
+Only question, about, came_from and age reach the prompt; the response fields never do.
+"""
+import json, os, re, sys, time, urllib.request
+
+KEYS = ("answer_now", "worth_keeping", "joins", "only_he_knows")
+
+
+def mem_avail_gib():
+    for line in open("/proc/meminfo"):
+        if line.startswith("MemAvailable:"):
+            return int(line.split()[1]) / 1048576
+    return 0.0
+
+
+def age_words(s):
+    if s is None:
+        return "an unknown time"
+    m = s / 60
+    if m < 2:
+        return "under two minutes"
+    if m < 90:
+        return "about %d minutes" % round(m)
+    h = m / 60
+    if h < 36:
+        return "about %d hours" % round(h)
+    return "about %d days" % round(h / 24)
+
+
+def main(asks, rubric, out):
+    sys_part, user_part = open(rubric).read().split("USER:\n", 1)
+    sys_part = sys_part.replace("SYSTEM:\n", "", 1).strip()
+    url = "http://%s:8004/v1/chat/completions" % os.environ["HEXAPOD_BIND_ADDR"]
+    key = os.environ["VLLM_API_KEY"]
+    rows = json.load(open(asks))["rows"]
+    done = set()
+    if os.path.exists(out):
+        done = {json.loads(l)["ask_turn"] for l in open(out) if l.strip()}
+    with open(out, "a") as f:
+        for r in rows:
+            if r["ask_turn"] in done:
+                continue
+            ma = mem_avail_gib()
+            if ma < 24:
+                print("STOP MemAvailable %.1f GiB < 24" % ma, flush=True)
+                sys.exit(3)
+            prompt = user_part.format(question=r["question"], about=r["about"] or "(none)",
+                                      came_from=r["came_from"], age=age_words(r["age_s"])).strip()
+            body = {"model": "tier-b", "temperature": 0, "max_tokens": 500, "priority": 10,
+                    "user": "bench-711-%d" % r["ask_turn"],
+                    "chat_template_kwargs": {"enable_thinking": False},
+                    "messages": [{"role": "system", "content": sys_part}, {"role": "user", "content": prompt}]}
+            req = urllib.request.Request(url, data=json.dumps(body).encode(),
+                                         headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
+            t0 = time.time()
+            with urllib.request.urlopen(req, timeout=180) as resp:
+                text = json.loads(resp.read())["choices"][0]["message"]["content"]
+            m = re.search(r"\{.*\}", text, re.S)
+            sc = json.loads(m.group(0)) if m else {}
+            total = sum(int(sc.get(k, 0)) for k in KEYS) if all(k in sc for k in KEYS) else None
+            f.write(json.dumps({"ask_turn": r["ask_turn"], "prompt": prompt, "raw": text, "scores": {k: sc.get(k) for k in KEYS},
+                                "why": {k: sc.get(k + "_why") for k in KEYS}, "total": total, "ms": round((time.time() - t0) * 1000),
+                                "mem_gib": round(ma, 1), "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}) + "\n")
+            f.flush()
+            print(r["ask_turn"], total, flush=True)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:4])

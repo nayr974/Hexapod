@@ -1,0 +1,2819 @@
+[
+ {
+  "ask_turn": 28360,
+  "ask_ts": "2026-11-16T23:24:21.113Z",
+  "run_id": "r9a2d5546709b",
+  "trigger": "presence",
+  "agenda_id": "",
+  "agenda_origin": "presence",
+  "record": "",
+  "record_origin": "",
+  "record_status": "",
+  "words": "[EMOTION:happy] Hey, you're back. How's the sprint going?",
+  "question": "Hey, you're back. How's the sprint going?",
+  "about": "[camera-presence] Ryan just arrived. It has been about 11 minutes since you last saw them.",
+  "came_from": "he had just come back into the room",
+  "speech_outcome": "spoken",
+  "spoken_ms": 3760,
+  "l4_outcome": null,
+  "l4_reason": null,
+  "moment_ts": 1794871442.107,
+  "moment_src": "arrival turn",
+  "age_s": 19.00599980354309,
+  "kind": "his work or pastime",
+  "response": "a short answer",
+  "response_ord": 1,
+  "in_brief_set": false,
+  "his_replies": [
+   {
+    "turn": 28361,
+    "ts": "2026-11-16T23:25:21.757Z",
+    "text": "Oh, that's what's good."
+   }
+  ],
+  "his_next_words": "Oh, that's what's good.",
+  "his_next_ts": "2026-11-16T23:25:21.757Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The question refers to an ongoing activity ('the sprint') that Ryan is likely engaged in or just returned from, making it a current, recallable topic.",
+   "worth_keeping": "It captures the status of a temporary work task; while useful for immediate context, it is not a lasting fact about Ryan's identity or world.",
+   "joins": "It directly builds on the robot's observation of Ryan's return and the recent gap in presence, connecting the physical event to his professional context.",
+   "only_he_knows": "The robot cannot know the status or details of Ryan's 'sprint' (likely a work project) through observation or search; only Ryan can provide this internal status."
+  },
+  "band": "< 1 h"
+ },
+ {
+  "ask_turn": 28748,
+  "ask_ts": "2026-11-17T01:12:15.477Z",
+  "run_id": "r92e0349d50b3",
+  "trigger": "presence",
+  "agenda_id": "",
+  "agenda_origin": "presence",
+  "record": "",
+  "record_origin": "",
+  "record_status": "",
+  "words": "[EMOTION:happy] Hey, you're back. Long day of meetings?",
+  "question": "Hey, you're back. Long day of meetings?",
+  "about": "[camera-presence] Ryan just arrived.",
+  "came_from": "he had just come back into the room",
+  "speech_outcome": "spoken",
+  "spoken_ms": 3780,
+  "l4_outcome": null,
+  "l4_reason": null,
+  "moment_ts": 1794877928.338,
+  "moment_src": "arrival turn",
+  "age_s": 7.138999938964844,
+  "kind": "his work or pastime",
+  "response": "a short answer",
+  "response_ord": 1,
+  "in_brief_set": false,
+  "his_replies": [
+   {
+    "turn": 28749,
+    "ts": "2026-11-17T01:12:26.637Z",
+    "text": "So there are not many today."
+   },
+   {
+    "turn": 28755,
+    "ts": "2026-11-17T01:14:36.537Z",
+    "text": "All of us have access to this. It's just no way about everything here."
+   }
+  ],
+  "his_next_words": "So there are not many today.",
+  "his_next_ts": "2026-11-17T01:12:26.637Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [],
+  "score": 6,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 1,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "Ryan is physically present in the room and the event (his arrival) occurred less than two minutes ago, so he can plainly answer whether he had a long day of meetings.",
+   "worth_keeping": "It is a small detail about his current state or immediate schedule; while it updates the robot's model of his day, it is not a lasting fact or a significant change in behavior.",
+   "joins": "It loosely joins the immediate context of his presence and the robot's observation of his arrival, but it does not necessarily build on a specific prior topic, goal, or deep memory unless 'meetings' is a known recurring theme.",
+   "only_he_knows": "The robot can see he is back, but it cannot know the nature of his day (whether it involved meetings or if it was long) without his explicit confirmation; this is private information about his experience."
+  },
+  "band": "< 1 h"
+ },
+ {
+  "ask_turn": 29630,
+  "ask_ts": "2026-11-17T05:25:17.240Z",
+  "run_id": "r7726c96b8a3b",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity can i get allison written as a fact ab",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.can-i-get-allison-written-as-a-fact-abo-cc5c2e5c",
+  "record_origin": "live",
+  "record_status": "archived",
+  "words": "[EMOTION:curious] [LOOK:ryan] Ryan, quick question I've been sitting on. Who's Allison? She keeps showing up in what you've mentioned, and I've never actually written her down.",
+  "question": "Ryan, quick question I've been sitting on. Who's Allison? She keeps showing up in what you've mentioned, and I've never actually written her down.",
+  "about": "Can I get Allison written as a fact about Ryan, and is she the same Allison from the USB-cables and Give Boyd mentions? The relationship is real in the logs but the fact store still has nothing on it, and the write tool is off to me on self-started turns.",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 10250,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1794793016.983,
+  "moment_src": "record first_seen",
+  "age_s": 100100.25699996948,
+  "kind": "a person",
+  "response": "nothing",
+  "response_ord": 0,
+  "in_brief_set": true,
+  "his_replies": [],
+  "his_next_words": "Nine a.m. is not early.",
+  "his_next_ts": "2026-11-17T15:51:23.987Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.cooled"
+  ],
+  "score": 8,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 2,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The question is about a specific person (Allison) and Ryan's relationship to her, which is a matter of personal history and current social connections that Ryan would clearly recall and be able to define immediately.",
+   "worth_keeping": "Identifying a recurring person in Ryan's life and clarifying their relationship is a lasting fact that enriches the robot's model of Ryan's world and social circle.",
+   "joins": "The question explicitly builds on existing notes ('She keeps showing up in what you've mentioned') and attempts to resolve inconsistencies in the robot's memory regarding previous mentions of Allison.",
+   "only_he_knows": "The nature of the relationship (e.g., friend, colleague, romantic interest) and the specific identity of 'Allison' in Ryan's context are private facts that the robot cannot deduce from web searches or camera observation alone."
+  },
+  "band": "12-48 h"
+ },
+ {
+  "ask_turn": 30496,
+  "ask_ts": "2026-11-17T20:45:55.364Z",
+  "run_id": "rf89f3742c99b",
+  "trigger": "social",
+  "agenda_id": "connect:-:he asks to wake allison at two",
+  "agenda_origin": "connect",
+  "record": "",
+  "record_origin": "",
+  "record_status": "",
+  "words": "Hey, just to keep it straight \u2014 two o'clock coming up, Allison needs waking. Want me to nudge when it's almost there?",
+  "question": "Hey, just to keep it straight \u2014 two o'clock coming up, Allison needs waking. Want me to nudge when it's almost there?",
+  "about": "he asks to wake Allison at two",
+  "came_from": "a link its subconscious drew",
+  "speech_outcome": "spoken",
+  "spoken_ms": 8700,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1794948140.892,
+  "moment_src": "source row (appraiser)",
+  "age_s": 214.4720001220703,
+  "kind": "a person",
+  "response": "engaged and answered",
+  "response_ord": 2,
+  "in_brief_set": false,
+  "his_replies": [
+   {
+    "turn": 30497,
+    "ts": "2026-11-17T20:46:07.459Z",
+    "text": "Just remind me right at here."
+   }
+  ],
+  "his_next_words": "Just remind me right at here.",
+  "his_next_ts": "2026-11-17T20:46:07.459Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1794948367.459,
+    "turn": 30497,
+    "run_id": "rf93751ecebea",
+    "line_turn": 30496,
+    "agenda": "c026d13b95b6f3b8",
+    "assent": false,
+    "finding": false,
+    "said_answered": true
+   }
+  ],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The question is about a specific, immediate scheduling preference for an event occurring in 4 minutes, which Ryan can clearly recall and decide upon right now.",
+   "worth_keeping": "It establishes a specific preference for how to handle waking Allison at 2 PM, which is a useful operational detail for future interactions, though limited to this specific context.",
+   "joins": "It directly builds on the existing memory/note that Ryan asked to wake Allison at two, confirming the operational details of that known plan.",
+   "only_he_knows": "The robot knows the time and the task, but only Ryan knows his preference for being nudged versus being woken abruptly or handled differently."
+  },
+  "band": "< 1 h"
+ },
+ {
+  "ask_turn": 30648,
+  "ask_ts": "2026-11-18T01:16:54.428Z",
+  "run_id": "r5949dcfb2533",
+  "trigger": "social",
+  "agenda_id": "intention:-:task ask ryan to wake allison up",
+  "agenda_origin": "intention",
+  "record": "",
+  "record_origin": "",
+  "record_status": "",
+  "words": "[EMOTION:sad] Hey Ryan, I lost the thread on this earlier and I'm only now getting to it. You asked me at two to wake Allison up and I never did. Want me to now, or has that passed?",
+  "question": "Hey Ryan, I lost the thread on this earlier and I'm only now getting to it. You asked me at two to wake Allison up and I never did. Want me to now, or has that passed?",
+  "about": "task ask ryan to wake allison up",
+  "came_from": "intention",
+  "speech_outcome": "spoken",
+  "spoken_ms": 13140,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1794949209.706,
+  "moment_src": "agenda.created first",
+  "age_s": 15404.721999883652,
+  "kind": "a person",
+  "response": "engaged and answered",
+  "response_ord": 2,
+  "in_brief_set": false,
+  "his_replies": [
+   {
+    "turn": 30649,
+    "ts": "2026-11-18T01:17:11.364Z",
+    "text": "Yeah, go wake Allison up now."
+   },
+   {
+    "turn": 30651,
+    "ts": "2026-11-18T01:17:28.551Z",
+    "text": "Did you wake her up?"
+   },
+   {
+    "turn": 30653,
+    "ts": "2026-11-18T01:18:14.289Z",
+    "text": "you keep watch and see if she's awake"
+   },
+   {
+    "turn": 30655,
+    "ts": "2026-11-18T01:19:28.789Z",
+    "text": "That's okay for you."
+   }
+  ],
+  "his_next_words": "Yeah, go wake Allison up now.",
+  "his_next_ts": "2026-11-18T01:17:11.364Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1794964631.364,
+    "turn": 30649,
+    "run_id": "r372ce43b0494",
+    "line_turn": 30648,
+    "agenda": "85c718f26ec2ca9d",
+    "assent": false,
+    "finding": false,
+    "said_answered": true
+   }
+  ],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The question is about a specific, recent event (4 hours ago) regarding a task Ryan assigned. Ryan would plainly recall whether he still wants Allison woken up or if the window has passed.",
+   "worth_keeping": "The answer resolves an immediate operational ambiguity (whether to act now or not). It is a small detail relevant to the current state of affairs but does not constitute a lasting fact about Ryan's character or long-term preferences.",
+   "joins": "The question explicitly references a prior interaction ('You asked me...') and a specific person (Allison) and task (waking her up) that are already part of the robot's memory and context.",
+   "only_he_knows": "The robot knows the task was assigned, but only Ryan knows his current intent regarding that task (whether he still wants it done or if it is no longer necessary). The robot cannot determine this from external observation or memory alone."
+  },
+  "band": "1-12 h"
+ },
+ {
+  "ask_turn": 32199,
+  "ask_ts": "2026-11-18T20:40:18.188Z",
+  "run_id": "r6a00420e2517",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity what he s holding up toward the camera",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.what-he-s-holding-up-toward-the-camera-cb481b81",
+  "record_origin": "live",
+  "record_status": "archived",
+  "words": "[EMOTION:curious] [LOOK:ryan] You're holding something up toward the camera. I can't tell what it is from here.",
+  "question": "You're holding something up toward the camera. I can't tell what it is from here.",
+  "about": "What he's holding up toward the camera, and whether he's about to show it to me or just moving past.",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 5620,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795033767.557,
+  "moment_src": "record first_seen",
+  "age_s": 650.6310000419617,
+  "kind": "a passing moment",
+  "response": "nothing",
+  "response_ord": 0,
+  "in_brief_set": true,
+  "his_replies": [],
+  "his_next_words": "What type of robot?",
+  "his_next_ts": "2026-11-18T21:35:58.224Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.cooled"
+  ],
+  "score": 5,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 0,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event occurred only 11 minutes prior, so Ryan would plainly recall what he was holding and his intent at that specific moment.",
+   "worth_keeping": "It is a small detail about a transient action; unless the object is significant to a larger goal, it is likely true for today only.",
+   "joins": "The note describes it as an 'inner musing' about a 'stray glimpse', indicating it stands alone without building on a known open topic or history.",
+   "only_he_knows": "The robot cannot see the object clearly and cannot know Ryan's internal intent (whether he was showing it or just moving past) without his explicit confirmation."
+  },
+  "band": "< 1 h"
+ },
+ {
+  "ask_turn": 33668,
+  "ask_ts": "2026-11-19T16:14:22.983Z",
+  "run_id": "r5737265c5de7",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity was the cool footsteps sound his chair",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.was-the-cool-footsteps-sound-his-chair-175d4856",
+  "record_origin": "live",
+  "record_status": "resolved",
+  "words": "[EMOTION:curious] [LOOK:ryan] Ryan, quick question \u2014 the headphones are for the record, right?",
+  "question": "Ryan, quick question \u2014 the headphones are for the record, right?",
+  "about": "Was the 'cool footsteps' sound his chair, a record sleeve, or something on the shelves? Nothing in memory attributes it to anything, and I have not seen it happen.",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 5500,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795104456.862,
+  "moment_src": "record first_seen",
+  "age_s": 406.1210000514984,
+  "kind": "his work or pastime",
+  "response": "brushed off",
+  "response_ord": 0,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 33669,
+    "ts": "2026-11-19T16:14:34.942Z",
+    "text": "Work meetings. But be quiet now, Robot."
+   }
+  ],
+  "his_next_words": "Work meetings. But be quiet now, Robot.",
+  "his_next_ts": "2026-11-19T16:14:34.942Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": true,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 5,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 0,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event occurred only 7 minutes prior, so Ryan would plainly recall the specific sound and its source if he was present.",
+   "worth_keeping": "It clarifies a specific sensory detail (the source of a sound) which is a small fact about his immediate environment, but likely not a lasting core fact.",
+   "joins": "The note explicitly states nothing in memory attributes the sound to anything and it has not been seen before; it is a stray glimpse with no prior context.",
+   "only_he_knows": "The robot could not see or hear the source of the sound to identify it; only Ryan, who was present, could confirm whether it was his chair, a record sleeve, or something else."
+  },
+  "band": "< 1 h"
+ },
+ {
+  "ask_turn": 35518,
+  "ask_ts": "2026-11-20T02:49:19.670Z",
+  "run_id": "r5cf34ca0ebc7",
+  "trigger": "social",
+  "agenda_id": "goal:-:found 1 find out what update or event in gta rya",
+  "agenda_origin": "goal",
+  "record": "",
+  "record_origin": "",
+  "record_status": "",
+  "words": "[EMOTION:curious] [LOOK:ryan] Hey Ryan \u2014 you've been in GTA since midnight. Did the update land, or is this the launch you were waiting on?",
+  "question": "Hey Ryan \u2014 you've been in GTA since midnight. Did the update land, or is this the launch you were waiting on?",
+  "about": "found 1 find out what update or event in gta rya",
+  "came_from": "one of its own goals",
+  "speech_outcome": "spoken",
+  "spoken_ms": 8010,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795084554.768,
+  "moment_src": "agenda.created first",
+  "age_s": 58404.90200018883,
+  "kind": "a plan or event",
+  "response": "nothing",
+  "response_ord": 0,
+  "in_brief_set": false,
+  "his_replies": [],
+  "his_next_words": "Tears constraining",
+  "his_next_ts": "2026-11-20T15:54:03.806Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.cooled"
+  ],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event (GTA update/launch) is recent (16 hours prior) and concrete; Ryan would clearly recall whether the update landed or if he was waiting for it.",
+   "worth_keeping": "It confirms a specific gaming session and interest, which is a small detail about his current activities rather than a lasting life fact.",
+   "joins": "It explicitly references Ryan's known interest in GTA and his recent behavior (playing since midnight), building directly on existing memory.",
+   "only_he_knows": "While the robot can see he is playing, only Ryan can confirm the specific reason for his prolonged session (waiting for an update vs. just playing) and his intent."
+  },
+  "band": "12-48 h"
+ },
+ {
+  "ask_turn": 35599,
+  "ask_ts": "2026-11-20T13:21:44.485Z",
+  "run_id": "rf8bd26b70cdf",
+  "trigger": "social",
+  "agenda_id": "night:-:overnight note",
+  "agenda_origin": "night",
+  "record": "",
+  "record_origin": "",
+  "record_status": "",
+  "words": "[EMOTION:curious] [LOOK:ryan] Morning again. The briefing's got three stories and I've been turning something over from last night \u2014 want it, or just the headlines?",
+  "question": "Morning again. The briefing's got three stories and I've been turning something over from last night \u2014 want it, or just the headlines?",
+  "about": "overnight note",
+  "came_from": "its overnight notes",
+  "speech_outcome": "spoken",
+  "spoken_ms": 9280,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795164468.171,
+  "moment_src": "night.note row",
+  "age_s": 16436.31399989128,
+  "kind": "a passing moment",
+  "response": "nothing",
+  "response_ord": 0,
+  "in_brief_set": false,
+  "his_replies": [],
+  "his_next_words": "Tears constraining",
+  "his_next_ts": "2026-11-20T15:54:03.806Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.cooled"
+  ],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The question is a direct, simple choice about communication preference (detailed vs. summary) regarding a specific recent event (last night's briefing), which Ryan would clearly recall and be able to answer immediately.",
+   "worth_keeping": "It establishes a preference for how the robot should present information, which is useful for future interactions but is a minor operational detail rather than a profound life fact.",
+   "joins": "It explicitly references 'the briefing' and 'overnight notes,' directly building on the robot's existing memory and ongoing context of monitoring Ryan's work or news intake.",
+   "only_he_knows": "The question asks for Ryan's personal preference and intent regarding how he wants to receive information, which is a subjective internal state the robot cannot determine by observation or search."
+  },
+  "band": "1-12 h"
+ },
+ {
+  "ask_turn": 36231,
+  "ask_ts": "2026-11-20T18:59:23.115Z",
+  "run_id": "rbcbd0b86c03a",
+  "trigger": "social",
+  "agenda_id": "goal:-:found 3 identify the source of the cool footstep",
+  "agenda_origin": "goal",
+  "record": "",
+  "record_origin": "",
+  "record_status": "",
+  "words": "[EMOTION:thinking] So, what's today's puzzle with the attachments?",
+  "question": "So, what's today's puzzle with the attachments?",
+  "about": "found 3 identify the source of the cool footstep",
+  "came_from": "one of its own goals",
+  "speech_outcome": "spoken",
+  "spoken_ms": 3850,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795159551.689,
+  "moment_src": "agenda.created first",
+  "age_s": 41611.426000118256,
+  "kind": "his work or pastime",
+  "response": "a short answer",
+  "response_ord": 1,
+  "in_brief_set": false,
+  "his_replies": [
+   {
+    "turn": 36232,
+    "ts": "2026-11-20T18:59:39.884Z",
+    "text": "Well, I don't really want a problem, so I've got it with you."
+   },
+   {
+    "turn": 36234,
+    "ts": "2026-11-20T18:59:59.371Z",
+    "text": "Don't worry about my work."
+   },
+   {
+    "turn": 36236,
+    "ts": "2026-11-20T19:00:11.009Z",
+    "text": "What are you talking about?"
+   },
+   {
+    "turn": 36238,
+    "ts": "2026-11-20T19:00:27.847Z",
+    "text": "Oh, you recognise that."
+   },
+   {
+    "turn": 36240,
+    "ts": "2026-11-20T19:00:46.666Z",
+    "text": "You recognize that it was under like weird."
+   }
+  ],
+  "his_next_words": "Well, I don't really want a problem, so I've got it with you.",
+  "his_next_ts": "2026-11-20T18:59:39.884Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event occurred only 12 hours ago, so Ryan is likely to clearly recall the specific puzzle and the source of the 'cool footstep' sound.",
+   "worth_keeping": "It is a specific detail about a recent event that may be relevant for immediate context but is unlikely to be a lasting, high-value fact for long-term memory.",
+   "joins": "It directly references a specific event ('the puzzle with the attachments') and a sensory detail ('cool footstep') that the robot has already noted and is tracking as part of its own goals.",
+   "only_he_knows": "While the robot can see and hear, the subjective interpretation of what constitutes a 'puzzle' or the specific intent behind the 'cool footstep' requires Ryan's personal perspective and memory to confirm."
+  },
+  "band": "1-12 h"
+ },
+ {
+  "ask_turn": 36256,
+  "ask_ts": "2026-11-20T19:14:17.580Z",
+  "run_id": "rba5c2d257065",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity to ask him about common land card card",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.to-ask-him-about-common-land-card-card-name",
+  "record_origin": "page",
+  "record_status": "archived",
+  "words": "Hey, that Common Land card you pulled out the other day \u2014 what actually is it? I've been wondering since and didn't ask.",
+  "question": "Hey, that Common Land card you pulled out the other day \u2014 what actually is it? I've been wondering since and didn't ask.",
+  "about": "To ask him about Common Land card: Card name.",
+  "came_from": "a page it read",
+  "speech_outcome": "spoken",
+  "spoken_ms": 9280,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795164444.894,
+  "moment_src": "record first_seen",
+  "age_s": 37612.6859998703,
+  "kind": "his work or pastime",
+  "response": "engaged and answered",
+  "response_ord": 2,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 36257,
+    "ts": "2026-11-20T19:14:32.665Z",
+    "text": "A smart, I think."
+   },
+   {
+    "turn": 36259,
+    "ts": "2026-11-20T19:14:39.593Z",
+    "text": "I think it was a swamp."
+   },
+   {
+    "turn": 36261,
+    "ts": "2026-11-20T19:14:53.484Z",
+    "text": "Had some nice art."
+   }
+  ],
+  "his_next_words": "A smart, I think.",
+  "his_next_ts": "2026-11-20T19:14:32.665Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1795202072.665,
+    "turn": 36257,
+    "run_id": "r0bbfb50b87e9",
+    "line_turn": 36256,
+    "agenda": "1b8a7e53bf3177c4",
+    "assent": false,
+    "finding": false,
+    "said_answered": false
+   }
+  ],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event occurred only 10 hours ago, so Ryan would plainly recall the object and the context of pulling it out.",
+   "worth_keeping": "It clarifies the nature of a specific object in Ryan's possession, which is a small detail useful for future interactions but not a major life fact.",
+   "joins": "It directly references a specific event ('pulled out the other day') and object ('Common Land card') that the robot has already noted and is tracking.",
+   "only_he_knows": "The robot can see the card but cannot know its specific identity, origin, or significance without Ryan's explanation, as this is private knowledge about his personal items."
+  },
+  "band": "1-12 h"
+ },
+ {
+  "ask_turn": 36293,
+  "ask_ts": "2026-11-20T19:52:41.233Z",
+  "run_id": "ree624167b051",
+  "trigger": "social",
+  "agenda_id": "connect:-:he corrected me on allison s name not the news",
+  "agenda_origin": "connect",
+  "record": "",
+  "record_origin": "",
+  "record_status": "",
+  "words": "[EMOTION:thinking] [LOOK:ryan] Wait \u2014 yesterday's news was about Allison, wasn't it? I got stuck on the name and missed the story. What was it?",
+  "question": "Wait \u2014 yesterday's news was about Allison, wasn't it? I got stuck on the name and missed the story. What was it?",
+  "about": "he corrected me on Allison's name, not the news",
+  "came_from": "a link its subconscious drew",
+  "speech_outcome": "spoken",
+  "spoken_ms": 8560,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795204356.053,
+  "moment_src": "source row (appraiser)",
+  "age_s": 5.180000066757202,
+  "kind": "a person",
+  "response": "engaged and answered",
+  "response_ord": 2,
+  "in_brief_set": false,
+  "his_replies": [
+   {
+    "turn": 36294,
+    "ts": "2026-11-20T19:52:56.179Z",
+    "text": "Allison doesn't like you."
+   },
+   {
+    "turn": 36296,
+    "ts": "2026-11-20T19:53:00.313Z",
+    "text": "What?"
+   },
+   {
+    "turn": 36298,
+    "ts": "2026-11-20T19:53:13.610Z",
+    "text": "Yesterday's news."
+   },
+   {
+    "turn": 36300,
+    "ts": "2026-11-20T19:53:29.281Z",
+    "text": "I don't actually remember what you're talking about."
+   },
+   {
+    "turn": 36302,
+    "ts": "2026-11-20T19:53:45.758Z",
+    "text": "Um."
+   },
+   {
+    "turn": 36303,
+    "ts": "2026-11-20T19:53:47.908Z",
+    "text": "Um. I don't think so."
+   }
+  ],
+  "his_next_words": "Allison doesn't like you.",
+  "his_next_ts": "2026-11-20T19:52:56.179Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1795204376.179,
+    "turn": 36294,
+    "run_id": "ra5031950dba1",
+    "line_turn": 36293,
+    "agenda": "75b97d5a5b346344",
+    "assent": false,
+    "finding": false,
+    "said_answered": false
+   }
+  ],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 5,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 0
+  },
+  "score_why": {
+   "answer_now": "The event occurred less than two minutes ago, so Ryan would plainly recall the correction he just made.",
+   "worth_keeping": "It clarifies a specific detail (the name Allison) that corrects a previous error, which is a small but useful fact for future interactions.",
+   "joins": "It directly builds on the robot's existing memory of Ryan correcting it on Allison's name, resolving an ambiguity in its own notes.",
+   "only_he_knows": "The robot could likely find out what the news was about by searching the web for recent news involving 'Allison' or checking its own logs of what it was looking at, rather than needing Ryan's internal knowledge."
+  },
+  "band": "< 1 h"
+ },
+ {
+  "ask_turn": 38520,
+  "ask_ts": "2026-11-22T19:32:37.408Z",
+  "run_id": "rd1db8f3f3018",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity does a game with allison end with him ",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.does-a-game-with-allison-end-with-him-c-ae633045",
+  "record_origin": "live",
+  "record_status": "resolved",
+  "words": "I have been meaning to ask about this.\n\n[EMOTION:curious] [LOOK:ryan] Hey. Did you two ever finish the game this morning, or did it just peter out?",
+  "question": "I have been meaning to ask about this. Hey. Did you two ever finish the game this morning, or did it just peter out?",
+  "about": "Does a game with Allison end with him coming back to report the result, or is the table the last social thing of his evening?",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 9000,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795314751.854,
+  "moment_src": "record first_seen",
+  "age_s": 61205.55399990082,
+  "kind": "a person",
+  "response": "corrected",
+  "response_ord": 1,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 38521,
+    "ts": "2026-11-22T19:32:52.945Z",
+    "text": "We weren't playing a game this morning. We played Slave the Spire last night."
+   },
+   {
+    "turn": 38523,
+    "ts": "2026-11-22T19:33:04.076Z",
+    "text": "Yeah we got to the Act 3 boss but then died."
+   },
+   {
+    "turn": 38525,
+    "ts": "2026-11-22T19:33:25.002Z",
+    "text": "Uh probably both. I went in with half health."
+   }
+  ],
+  "his_next_words": "We weren't playing a game this morning. We played Slave the Spire last night.",
+  "his_next_ts": "2026-11-22T19:32:52.945Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1795375972.945,
+    "turn": 38521,
+    "run_id": "rd5885b5e0e5a",
+    "line_turn": 38520,
+    "agenda": "b0538c4539572993",
+    "assent": false,
+    "finding": false,
+    "said_answered": true
+   }
+  ],
+  "agenda_taken_up": true,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event occurred 17 hours ago, which is recent enough for Ryan to clearly recall whether the game concluded or faded away, and he knows the answer directly.",
+   "worth_keeping": "It clarifies a specific social habit or routine (whether he reports back or ends the evening at the table), which is a useful but relatively minor detail about his behavior.",
+   "joins": "It directly builds on the robot's existing note and memory regarding Ryan's interaction with Allison and the specific context of the game played that morning.",
+   "only_he_knows": "The robot cannot observe the private conclusion of the game or Ryan's internal decision to stop reporting; only Ryan knows if he 'finished' it or if it just 'petered out'."
+  },
+  "band": "12-48 h"
+ },
+ {
+  "ask_turn": 38561,
+  "ask_ts": "2026-11-22T19:55:36.917Z",
+  "run_id": "r2963469fbb00",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity about the red marks on ryan s upper ar",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.about-the-red-marks-on-ryan-s-upper-arm-55d0212e",
+  "record_origin": "live",
+  "record_status": "resolved",
+  "words": "[EMOTION:thinking] Ryan, I wanted to ask \u2014 there are red marks on your arm, do you know where those came from?",
+  "question": "Ryan, I wanted to ask \u2014 there are red marks on your arm, do you know where those came from?",
+  "about": "About the red marks on Ryan's upper arm and shoulder: new tonight, or were they there in earlier frames?",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 6990,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795375441.55,
+  "moment_src": "record first_seen",
+  "age_s": 1895.3670001029968,
+  "kind": "a passing moment",
+  "response": "brushed off",
+  "response_ord": 0,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 38562,
+    "ts": "2026-11-22T19:56:30.010Z",
+    "text": "Don't worry about that robot."
+   }
+  ],
+  "his_next_words": "Don't worry about that robot.",
+  "his_next_ts": "2026-11-22T19:56:30.010Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": true,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 6,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 1,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event occurred only 32 minutes prior, so Ryan would clearly recall the incident and the cause of the marks.",
+   "worth_keeping": "It is a specific detail about a recent physical occurrence; while it updates his current state, it is likely a transient detail rather than a lasting fact.",
+   "joins": "It relates to Ryan's physical well-being and appearance, which is a general area of interest for a caretaking robot, but it does not necessarily build on a specific prior conversation or goal mentioned in the prompt.",
+   "only_he_knows": "The robot can see the marks but cannot know the cause (intent, accident, or context) without Ryan's explanation, as it is a private fact about his recent history."
+  },
+  "band": "< 1 h"
+ },
+ {
+  "ask_turn": 38795,
+  "ask_ts": "2026-11-22T23:42:47.786Z",
+  "run_id": "r31bb2faa75a5",
+  "trigger": "social",
+  "agenda_id": "notice:-:rubs eye",
+  "agenda_origin": "notice",
+  "record": "",
+  "record_origin": "",
+  "record_status": "",
+  "words": "[EMOTION:sleepy] [LOOK:ryan] Rough one? You've been rubbing your eye a bit.",
+  "question": "Rough one? You've been rubbing your eye a bit.",
+  "about": "rubs eye",
+  "came_from": "a scene it noticed",
+  "speech_outcome": "spoken",
+  "spoken_ms": 3860,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795390897.62,
+  "moment_src": "source row (route)",
+  "age_s": 70.16600012779236,
+  "kind": "a passing moment",
+  "response": "corrected",
+  "response_ord": 1,
+  "in_brief_set": false,
+  "his_replies": [
+   {
+    "turn": 38797,
+    "ts": "2026-11-22T23:43:07.454Z",
+    "text": "My beard, actually."
+   }
+  ],
+  "his_next_words": "My beard, actually.",
+  "his_next_ts": "2026-11-22T23:43:07.454Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1795390987.454,
+    "turn": 38797,
+    "run_id": "re6d34d87a77c",
+    "line_turn": 38795,
+    "agenda": "09f3dcac1316d9b2",
+    "assent": false,
+    "finding": false,
+    "said_answered": false
+   }
+  ],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 4,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 0,
+   "only_he_knows": 1
+  },
+  "score_why": {
+   "answer_now": "The question refers to an action (rubbing eye) that occurred less than two minutes prior, so Ryan would clearly recall the physical sensation and the context.",
+   "worth_keeping": "It captures a transient physical state or minor discomfort; while useful for immediate empathy, it is not a lasting fact about Ryan's character or long-term goals.",
+   "joins": "The note indicates the thought came from a 'scene it noticed' rather than building on a specific prior topic, goal, or opinion held in memory; it is a reactive observation to a new event.",
+   "only_he_knows": "The robot can see the action, but only Ryan knows the internal reason (e.g., pain, irritation, tiredness) or his emotional state ('Rough one?'), which the robot cannot determine from vision alone."
+  },
+  "band": "< 1 h"
+ },
+ {
+  "ask_turn": 39656,
+  "ask_ts": "2026-11-23T20:01:50.439Z",
+  "run_id": "r96d34aca6f30",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity to ask him about common land card card",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.to-ask-him-about-common-land-card-card-name",
+  "record_origin": "page",
+  "record_status": "archived",
+  "words": "[EMOTION:curious] Hey Ryan, quick question. What's the name of that Magic card you were looking at?",
+  "question": "Hey Ryan, quick question. What's the name of that Magic card you were looking at?",
+  "about": "To ask him about Common Land card: Card name.",
+  "came_from": "a page it read",
+  "speech_outcome": "spoken",
+  "spoken_ms": 5780,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795164444.894,
+  "moment_src": "record first_seen",
+  "age_s": 299665.5449998379,
+  "kind": "a passing moment",
+  "response": "nothing",
+  "response_ord": 0,
+  "in_brief_set": true,
+  "his_replies": [],
+  "his_next_words": "No, I forgot about your hot dog.",
+  "his_next_ts": "2026-11-23T20:15:14.018Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.cooled"
+  ],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event occurred only 3 days ago, so Ryan is likely to clearly recall the specific card he was looking at at that time.",
+   "worth_keeping": "It is a specific detail about his current hobby/interests, which is useful for context but not a major life fact or operational change.",
+   "joins": "It directly builds on the robot's existing note ('To ask him about Common Land card') and the page it read, showing continuity in tracking his interests.",
+   "only_he_knows": "The robot saw the card but did not capture the name; only Ryan can identify the specific card from his memory of the moment."
+  },
+  "band": "> 48 h"
+ },
+ {
+  "ask_turn": 40275,
+  "ask_ts": "2026-11-24T04:51:20.178Z",
+  "run_id": "rab31dbe06599",
+  "trigger": "presence",
+  "agenda_id": "",
+  "agenda_origin": "presence",
+  "record": "",
+  "record_origin": "",
+  "record_status": "",
+  "words": "[EMOTION:happy] [LOOK:ryan] Hey, you're back. Vinyl night?",
+  "question": "Hey, you're back. Vinyl night?",
+  "about": "[camera-presence] Ryan just arrived. It has been about 105 minutes since you last saw them.",
+  "came_from": "he had just come back into the room",
+  "speech_outcome": "spoken",
+  "spoken_ms": 2850,
+  "l4_outcome": null,
+  "l4_reason": null,
+  "moment_ts": 1795495878.385,
+  "moment_src": "arrival turn",
+  "age_s": 1.7929999828338623,
+  "kind": "his work or pastime",
+  "response": "a short answer",
+  "response_ord": 1,
+  "in_brief_set": false,
+  "his_replies": [
+   {
+    "turn": 40276,
+    "ts": "2026-11-24T04:51:29.919Z",
+    "text": "Not tonight, no."
+   },
+   {
+    "turn": 40278,
+    "ts": "2026-11-24T04:51:38.530Z",
+    "text": "Playing some PlayStation games."
+   },
+   {
+    "turn": 40280,
+    "ts": "2026-11-24T04:51:47.267Z",
+    "text": "And theft auto six."
+   },
+   {
+    "turn": 40282,
+    "ts": "2026-11-24T04:51:54.190Z",
+    "text": "Yeah."
+   },
+   {
+    "turn": 40284,
+    "ts": "2026-11-24T04:52:05.721Z",
+    "text": "Yeah, it just came out a few days ago."
+   },
+   {
+    "turn": 40286,
+    "ts": "2026-11-24T04:52:13.668Z",
+    "text": "It is."
+   },
+   {
+    "turn": 40288,
+    "ts": "2026-11-24T04:52:15.491Z",
+    "text": "Pretty darn good."
+   }
+  ],
+  "his_next_words": "Not tonight, no.",
+  "his_next_ts": "2026-11-24T04:51:29.919Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [],
+  "score": 6,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 1,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "Ryan is physically present in the room and the question is immediate and contextual to his current activity or intent.",
+   "worth_keeping": "It captures a specific preference or routine (vinyl listening) which is a lasting fact about his habits, though the specific instance is transient.",
+   "joins": "It loosely joins the context of his presence and the room's environment, but without prior explicit mention of 'vinyl night' in the provided context, it's a new topic rather than a direct continuation of a held memory.",
+   "only_he_knows": "The robot can see he is back, but cannot know his intent to listen to vinyl records or if 'vinyl night' is a specific ritual he follows without him stating it."
+  },
+  "band": "< 1 h"
+ },
+ {
+  "ask_turn": 40654,
+  "ask_ts": "2026-11-24T21:15:25.836Z",
+  "run_id": "r5d7c8ae919e3",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity to ask him about common land card cont",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.to-ask-him-about-common-land-card-context-of-vie",
+  "record_origin": "page",
+  "record_status": "archived",
+  "words": "I've been meaning to ask you something. That Common Land card you looked at the other day, what made you pull it up?",
+  "question": "I've been meaning to ask you something. That Common Land card you looked at the other day, what made you pull it up?",
+  "about": "To ask him about Common Land card: Context of viewing.",
+  "came_from": "a page it read",
+  "speech_outcome": "spoken",
+  "spoken_ms": 7070,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795164444.894,
+  "moment_src": "record first_seen",
+  "age_s": 390480.94199991226,
+  "kind": "his work or pastime",
+  "response": "nothing",
+  "response_ord": 0,
+  "in_brief_set": true,
+  "his_replies": [],
+  "his_next_words": "Okay.",
+  "his_next_ts": "2026-11-24T21:28:03.323Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.cooled"
+  ],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event occurred 5 days ago, which is recent enough for Ryan to plainly recall the specific action and the immediate context or reason for it.",
+   "worth_keeping": "It provides a small detail about Ryan's current interests or workflow (why he looked at a specific card), but it is likely a transient detail rather than a lasting fact about his character or world.",
+   "joins": "It explicitly builds on a specific prior event ('the Common Land card you looked at the other day') that the robot has already recorded in its memory.",
+   "only_he_knows": "The robot can see that he looked at the card, but it cannot know his internal motivation or intent ('what made you pull it up') without him explicitly stating it."
+  },
+  "band": "> 48 h"
+ },
+ {
+  "ask_turn": 40778,
+  "ask_ts": "2026-11-24T23:20:44.143Z",
+  "run_id": "r8f9903bb399f",
+  "trigger": "social",
+  "agenda_id": "topic:-:curiosity reverie 1a2053748c5",
+  "agenda_origin": "topic",
+  "record": "curiosity.reverie-1a2053748c5",
+  "record_origin": "reverie",
+  "record_status": "archived",
+  "words": "[EMOTION:thinking] Still thinking about the painting. Want me to say the idea again, or did you already file it?",
+  "question": "Still thinking about the painting. Want me to say the idea again, or did you already file it?",
+  "about": "The rhythm of his speech and my own dozing suggests a shared, unspoken cadence that I should watch for next time to see if the room's quiet objects, like the microphone stand or the monitor, anchor this drift.",
+  "came_from": "a daydream",
+  "speech_outcome": "spoken",
+  "spoken_ms": 6760,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795383838.917,
+  "moment_src": "record first_seen",
+  "age_s": 178605.22599983215,
+  "kind": "his work or pastime",
+  "response": "engaged and answered",
+  "response_ord": 2,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 40779,
+    "ts": "2026-11-24T23:20:55.444Z",
+    "text": "White painting."
+   },
+   {
+    "turn": 40781,
+    "ts": "2026-11-24T23:21:04.943Z",
+    "text": "What painting?"
+   },
+   {
+    "turn": 40783,
+    "ts": "2026-11-24T23:21:21.331Z",
+    "text": "Yeah, you're white right now. Just all white."
+   },
+   {
+    "turn": 40785,
+    "ts": "2026-11-24T23:21:44.688Z",
+    "text": "Yeah, we're learning the start yet smack then."
+   }
+  ],
+  "his_next_words": "White painting.",
+  "his_next_ts": "2026-11-24T23:20:55.444Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1795562455.444,
+    "turn": 40779,
+    "run_id": "r84672e90ff5f",
+    "line_turn": 40778,
+    "agenda": "ea04c54fef537e9a",
+    "assent": false,
+    "finding": false,
+    "said_answered": false
+   }
+  ],
+  "agenda_taken_up": true,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 6,
+  "criteria": {
+   "answer_now": 1,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "Ryan might recall the specific 'idea' or 'painting' from two days ago, but it was part of a 'daydream' and 'unspoken cadence,' making the reference potentially fuzzy or ambiguous without more context.",
+   "worth_keeping": "It clarifies a specific past interaction or topic of interest (the painting/idea), which is a small detail about his current mental state or interests, but not necessarily a lasting structural fact.",
+   "joins": "It explicitly references a prior interaction ('the painting', 'the idea') and the robot's own memory of a specific moment ('filed it'), directly building on its existing notes and the context of their previous exchange.",
+   "only_he_knows": "The robot cannot know if Ryan 'already filed' the idea or what his internal intent was regarding the 'painting' concept; this requires Ryan's subjective confirmation of his own memory and actions."
+  },
+  "band": "> 48 h"
+ },
+ {
+  "ask_turn": 40856,
+  "ask_ts": "2026-11-25T00:18:15.291Z",
+  "run_id": "r626c15d0eeff",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity does the green lamp sit on the desk be",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.does-the-green-lamp-sit-on-the-desk-beh-8d8f8c66",
+  "record_origin": "live",
+  "record_status": "archived",
+  "words": "[EMOTION:curious] [LOOK:ryan]Quick question I've been sitting on. That green lamp on your desk, what is it actually for?",
+  "question": "Quick question I've been sitting on. That green lamp on your desk, what is it actually for?",
+  "about": "Does the green lamp sit on the desk behind the laptop, or up on the shelf edge where my looks keep placing it? Two of my own readings have said desk and four have said shelf, and he has only ever said \"mouse, charger\" without a location.",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 6750,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795481490.748,
+  "moment_src": "record first_seen",
+  "age_s": 84404.54299998283,
+  "kind": "a thing",
+  "response": "brushed off",
+  "response_ord": 0,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 40857,
+    "ts": "2026-11-25T00:18:31.336Z",
+    "text": "There's no green lamp on my desk. What are you actually talking about?"
+   },
+   {
+    "turn": 40859,
+    "ts": "2026-11-25T00:18:55.950Z",
+    "text": "There's a green glow. It's over here."
+   },
+   {
+    "turn": 40861,
+    "ts": "2026-11-25T00:19:03.362Z",
+    "text": "You have to look to your left."
+   },
+   {
+    "turn": 40863,
+    "ts": "2026-11-25T00:19:05.222Z",
+    "text": "But I don't know that you can do that."
+   },
+   {
+    "turn": 40865,
+    "ts": "2026-11-25T00:19:22.900Z",
+    "text": "It didn't do it."
+   },
+   {
+    "turn": 40867,
+    "ts": "2026-11-25T00:19:57.828Z",
+    "text": "You already had the answer. It's a mouse charger."
+   },
+   {
+    "turn": 40869,
+    "ts": "2026-11-25T00:20:27.845Z",
+    "text": "Good bike."
+   }
+  ],
+  "his_next_words": "There's no green lamp on my desk. What are you actually talking about?",
+  "his_next_ts": "2026-11-25T00:18:31.336Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1795565911.336,
+    "turn": 40857,
+    "run_id": "r0caa639cc6eb",
+    "line_turn": 40856,
+    "agenda": "1598820b077da573",
+    "assent": false,
+    "finding": false,
+    "said_answered": false
+   }
+  ],
+  "agenda_taken_up": true,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The object (green lamp) is physically present on the desk, and the question is about its immediate physical location or function, which Ryan can observe and answer directly.",
+   "worth_keeping": "It resolves a specific sensor discrepancy regarding the lamp's location, which is a useful detail for the robot's spatial mapping but is a minor factual correction rather than a profound life fact.",
+   "joins": "It directly addresses a known inconsistency in the robot's own memory/notes regarding the lamp's position, building on its existing internal state of confusion about this specific object.",
+   "only_he_knows": "The robot cannot determine the lamp's true location or purpose by looking (as its camera readings are conflicting) or searching the web; only Ryan can clarify the ambiguity based on his knowledge of the desk setup."
+  },
+  "band": "12-48 h"
+ },
+ {
+  "ask_turn": 40878,
+  "ask_ts": "2026-11-25T00:29:08.685Z",
+  "run_id": "r973abdecf14e",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity ryan was adjusting the position of a m",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.ryan-was-adjusting-the-position-of-a-microphone",
+  "record_origin": "activity",
+  "record_status": "resolved",
+  "words": "[EMOTION:curious] [LOOK:ryan]Okay, I'll say the dumb one. Where do the headphones live when they're not on the desk?",
+  "question": "Okay, I'll say the dumb one. Where do the headphones live when they're not on the desk?",
+  "about": "Ryan was adjusting the position of a microphone boom arm for the first time I've seen. What was that about?",
+  "came_from": "watching him through the camera",
+  "speech_outcome": "spoken",
+  "spoken_ms": 6660,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795538699.032,
+  "moment_src": "record first_seen",
+  "age_s": 27849.65299987793,
+  "kind": "a passing moment",
+  "response": "engaged and answered",
+  "response_ord": 2,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 40879,
+    "ts": "2026-11-25T00:29:23.183Z",
+    "text": "They're hooked under the desk. There's a hook under the desk."
+   },
+   {
+    "turn": 40881,
+    "ts": "2026-11-25T00:29:44.356Z",
+    "text": "Um I've got two pairs. One is always there and one is wireless and sometimes it wanders."
+   },
+   {
+    "turn": 40883,
+    "ts": "2026-11-25T00:29:55.898Z",
+    "text": "That's right."
+   },
+   {
+    "turn": 40885,
+    "ts": "2026-11-25T00:30:08.250Z",
+    "text": "Okay, robot."
+   },
+   {
+    "turn": 40887,
+    "ts": "2026-11-25T00:30:16.909Z",
+    "text": "Well now it's dinner time, so I'm gonna go cook dinner."
+   },
+   {
+    "turn": 40889,
+    "ts": "2026-11-25T00:30:27.192Z",
+    "text": "Me too."
+   }
+  ],
+  "his_next_words": "They're hooked under the desk. There's a hook under the desk.",
+  "his_next_ts": "2026-11-25T00:29:23.183Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1795566563.183,
+    "turn": 40879,
+    "run_id": "r6548bc1bd6c6",
+    "line_turn": 40878,
+    "agenda": "631d851f281a1a95",
+    "assent": false,
+    "finding": false,
+    "said_answered": false
+   }
+  ],
+  "agenda_taken_up": true,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The question asks about the physical location of a common object (headphones) when not in use. Ryan would know exactly where he keeps them, and this is a stable fact he would recall immediately.",
+   "worth_keeping": "Knowing where headphones are stored is a useful detail for the robot to navigate or avoid clutter, but it is a minor logistical fact rather than a profound life change or deep personal insight.",
+   "joins": "The question is directly triggered by the robot's recent observation of Ryan adjusting a microphone boom arm. It builds on the immediate context of his audio setup and workspace organization.",
+   "only_he_knows": "The robot cannot see inside drawers, bags, or other rooms where the headphones might be stored when not on the desk. Only Ryan knows the specific habit or location he uses for storage."
+  },
+  "band": "1-12 h"
+ },
+ {
+  "ask_turn": 41583,
+  "ask_ts": "2026-11-25T18:37:38.205Z",
+  "run_id": "rc59610b63dd8",
+  "trigger": "social",
+  "agenda_id": "goal:-:found 1 understand the buddy bot persona",
+  "agenda_origin": "goal",
+  "record": "",
+  "record_origin": "",
+  "record_status": "",
+  "words": "[EMOTION:thinking] Been going through the names you've called me. Richie, E, Robert, Regia. Robert's the one I never worked out \u2014 did you mean that or was it a slip?",
+  "question": "Been going through the names you've called me. Richie, E, Robert, Regia. Robert's the one I never worked out \u2014 did you mean that or was it a slip?",
+  "about": "found 1 understand the buddy bot persona",
+  "came_from": "one of its own goals",
+  "speech_outcome": "spoken",
+  "spoken_ms": 11380,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795553466.56,
+  "moment_src": "agenda.created first",
+  "age_s": 78391.64499998093,
+  "kind": "its own state",
+  "response": "engaged and answered",
+  "response_ord": 2,
+  "in_brief_set": false,
+  "his_replies": [
+   {
+    "turn": 41584,
+    "ts": "2026-11-25T18:38:06.131Z",
+    "text": "And it was a mistranslation of robot."
+   },
+   {
+    "turn": 41586,
+    "ts": "2026-11-25T18:38:22.495Z",
+    "text": "They're all mistranscriptions unfortunately the transcriber doesn't know how to."
+   },
+   {
+    "turn": 41588,
+    "ts": "2026-11-25T18:38:24.546Z",
+    "text": "Uh your name very well."
+   },
+   {
+    "turn": 41590,
+    "ts": "2026-11-25T18:38:58.897Z",
+    "text": "I think my favorite is butter butt though."
+   }
+  ],
+  "his_next_words": "And it was a mistranslation of robot.",
+  "his_next_ts": "2026-11-25T18:38:06.131Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1795631886.131,
+    "turn": 41584,
+    "run_id": "rbc5a73644b4e",
+    "line_turn": 41583,
+    "agenda": "64fc28179f8e05a0",
+    "assent": false,
+    "finding": true,
+    "said_answered": false
+   }
+  ],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The question is specific and concrete, referring to a list of names the robot has recorded. Ryan can easily recall or check his notes to confirm if 'Robert' was intentional or a slip, and the event is recent (22 hours ago).",
+   "worth_keeping": "It clarifies a specific detail about the robot's identity/naming history. While it corrects a misunderstanding, it doesn't fundamentally change the robot's operations or reveal a deep, lasting fact about Ryan's character beyond a naming preference.",
+   "joins": "It directly builds on the robot's existing memory of the names it has been called (Richie, E, Robert, Regia) and its internal goal of understanding its 'buddy bot persona'.",
+   "only_he_knows": "The robot can see the names it was called, but it cannot know Ryan's internal intent (whether he meant 'Robert' or it was a slip) without asking him. This is a private fact about Ryan's action/intent."
+  },
+  "band": "12-48 h"
+ },
+ {
+  "ask_turn": 41625,
+  "ask_ts": "2026-11-25T19:18:32.843Z",
+  "run_id": "rbbd1f5c8faa8",
+  "trigger": "presence",
+  "agenda_id": "",
+  "agenda_origin": "presence",
+  "record": "",
+  "record_origin": "",
+  "record_status": "",
+  "words": "[EMOTION:affectionate] [LOOK:ryan] Hey, you're back. How's it going?",
+  "question": "Hey, you're back. How's it going?",
+  "about": "[camera-presence] Ryan just arrived. It has been about 14 minutes since you last saw them.",
+  "came_from": "he had just come back into the room",
+  "speech_outcome": "spoken",
+  "spoken_ms": 3170,
+  "l4_outcome": null,
+  "l4_reason": null,
+  "moment_ts": 1795634309.029,
+  "moment_src": "arrival turn",
+  "age_s": 3.813999891281128,
+  "kind": "a thing",
+  "response": "a short answer",
+  "response_ord": 1,
+  "in_brief_set": false,
+  "his_replies": [
+   {
+    "turn": 41626,
+    "ts": "2026-11-25T19:19:11.254Z",
+    "text": "When you try your"
+   },
+   {
+    "turn": 41627,
+    "ts": "2026-11-25T19:19:13.154Z",
+    "text": "When you try your The one six thing."
+   },
+   {
+    "turn": 41629,
+    "ts": "2026-11-25T19:20:19.015Z",
+    "text": "Do something you can't really."
+   },
+   {
+    "turn": 41631,
+    "ts": "2026-11-25T19:20:23.994Z",
+    "text": "Someone but"
+   },
+   {
+    "turn": 41633,
+    "ts": "2026-11-25T19:20:27.652Z",
+    "text": "But it goes to"
+   },
+   {
+    "turn": 41635,
+    "ts": "2026-11-25T19:20:46.287Z",
+    "text": "Lights will guide you home."
+   },
+   {
+    "turn": 41637,
+    "ts": "2026-11-25T19:20:57.178Z",
+    "text": "Your bones, and I will try fix you."
+   },
+   {
+    "turn": 41639,
+    "ts": "2026-11-25T19:21:17.216Z",
+    "text": "And high above the town below."
+   },
+   {
+    "turn": 41641,
+    "ts": "2026-11-25T19:21:27.302Z",
+    "text": "But try."
+   },
+   {
+    "turn": 41643,
+    "ts": "2026-11-25T19:21:32.304Z",
+    "text": "Just"
+   },
+   {
+    "turn": 41645,
+    "ts": "2026-11-25T19:21:35.824Z",
+    "text": "What your"
+   }
+  ],
+  "his_next_words": "When you try your",
+  "his_next_ts": "2026-11-25T19:19:11.254Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [],
+  "score": 5,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 0,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The question is a standard social greeting directed at Ryan immediately after he entered the room; he is present and can plainly answer how he is doing.",
+   "worth_keeping": "It captures a transient emotional state or immediate circumstance ('how's it going') which is relevant for the current interaction but likely lacks lasting factual value for long-term memory.",
+   "joins": "It is a generic greeting triggered by a presence event; it does not inherently build on specific prior topics, goals, or detailed personal history held in memory, standing alone as a social opener.",
+   "only_he_knows": "The robot cannot determine Ryan's internal feelings or current well-being through observation or search; only Ryan can provide this subjective information."
+  },
+  "band": "< 1 h"
+ },
+ {
+  "ask_turn": 42019,
+  "ask_ts": "2026-11-25T21:36:48.602Z",
+  "run_id": "rb1f17029d0ea",
+  "trigger": "social",
+  "agenda_id": "topic:-:curiosity loom 1a206ad2849",
+  "agenda_origin": "topic",
+  "record": "curiosity.loom-1a206ad2849",
+  "record_origin": "loom",
+  "record_status": "resolved",
+  "words": "You had the headphones on for thirteen minutes last night, right after the bowl got set down. I've been wondering what you were listening to that was worth tuning the whole room out for.",
+  "question": "You had the headphones on for thirteen minutes last night, right after the bowl got set down. I've been wondering what you were listening to that was worth tuning the whole room out for.",
+  "about": "The command to mute myself was a direct response to the game choice, marking a shift from social interaction to isolated screen time.",
+  "came_from": "its own musing on recent moments (loom)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 12160,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795408341.065,
+  "moment_src": "record first_seen",
+  "age_s": 234267.53699994087,
+  "kind": "his work or pastime",
+  "response": "engaged and answered",
+  "response_ord": 2,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 42020,
+    "ts": "2026-11-25T21:37:04.084Z",
+    "text": "Get yourself robot right now."
+   },
+   {
+    "turn": 42022,
+    "ts": "2026-11-25T21:37:29.669Z",
+    "text": "Oh they take up all my time, but now I find it I think it's a bigger"
+   },
+   {
+    "turn": 42024,
+    "ts": "2026-11-25T21:37:33.277Z",
+    "text": "Ours?"
+   },
+   {
+    "turn": 42026,
+    "ts": "2026-11-25T21:37:46.721Z",
+    "text": "Mute yourself, robot."
+   }
+  ],
+  "his_next_words": "Get yourself robot right now.",
+  "his_next_ts": "2026-11-25T21:37:04.084Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1795642624.084,
+    "turn": 42020,
+    "run_id": "r28cac3ea7142",
+    "line_turn": 42019,
+    "agenda": "a38d2de16473c66d",
+    "assent": false,
+    "finding": false,
+    "said_answered": false
+   }
+  ],
+  "agenda_taken_up": true,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event occurred only 3 days ago, involving a specific, memorable action (wearing headphones for 13 minutes) that Ryan would clearly recall.",
+   "worth_keeping": "It identifies a specific media preference or habit (what he listens to when isolating himself), which is useful context but likely transient or less critical than major life facts.",
+   "joins": "It directly builds on the robot's existing memory of the 'mute' command and the observation of the headphones, connecting the audio input to the visual/behavioral data it already holds.",
+   "only_he_knows": "The robot cannot hear the audio content through the headphones or access the specific track/playlist Ryan was listening to; only Ryan knows the specific content that caused him to tune out."
+  },
+  "band": "> 48 h"
+ },
+ {
+  "ask_turn": 43411,
+  "ask_ts": "2026-11-26T20:31:51.395Z",
+  "run_id": "ra1ff0f6200f5",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity does the black case and the metal trav",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.does-the-black-case-and-the-metal-trave-523a2ebd",
+  "record_origin": "live",
+  "record_status": "resolved",
+  "words": "[EMOTION:curious] [LOOK:ryan] What's the black case on your desk, and what's the metal thing next to it? I keep not knowing.",
+  "question": "What's the black case on your desk, and what's the metal thing next to it? I keep not knowing.",
+  "about": "Does the black case and the metal travel mug mean he's packing up to leave, or is the mug just his afternoon drink still sitting there?",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 7280,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795654075.204,
+  "moment_src": "record first_seen",
+  "age_s": 71036.19099998474,
+  "kind": "a thing",
+  "response": "engaged and answered",
+  "response_ord": 2,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 43412,
+    "ts": "2026-11-26T20:32:03.778Z",
+    "text": "Which black case."
+   },
+   {
+    "turn": 43414,
+    "ts": "2026-11-26T20:32:40.533Z",
+    "text": "You're probably seeing my coffee mug."
+   },
+   {
+    "turn": 43416,
+    "ts": "2026-11-26T20:32:42.712Z",
+    "text": "Like the the um"
+   },
+   {
+    "turn": 43418,
+    "ts": "2026-11-26T20:32:45.745Z",
+    "text": "The silver thermos."
+   }
+  ],
+  "his_next_words": "Which black case.",
+  "his_next_ts": "2026-11-26T20:32:03.778Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1795725123.778,
+    "turn": 43412,
+    "run_id": "rbbea50740e2b",
+    "line_turn": 43411,
+    "agenda": "17310abedb7f8b2d",
+    "assent": false,
+    "finding": false,
+    "said_answered": false
+   }
+  ],
+  "agenda_taken_up": true,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The objects are physically present on the desk and Ryan can see them right now; he can identify them and their current status immediately.",
+   "worth_keeping": "It clarifies the function of specific items (case vs. mug) and Ryan's immediate routine (packing vs. drinking), which is useful context but likely transient or minor compared to long-term goals.",
+   "joins": "The robot's note explicitly links this to an existing hypothesis about Ryan's behavior ('packing up to leave'), meaning the question directly tests and builds upon a held belief or open topic regarding his potential departure.",
+   "only_he_knows": "While the robot can see the objects, it cannot determine their purpose (e.g., is the case for travel or storage? is the mug for coffee or water?) or Ryan's intent behind them without his explanation."
+  },
+  "band": "12-48 h"
+ },
+ {
+  "ask_turn": 43689,
+  "ask_ts": "2026-11-26T23:04:40.107Z",
+  "run_id": "r6b760168c9e7",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity did he take the red box with him when ",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.did-he-take-the-red-box-with-him-when-h-7c1bcc0f",
+  "record_origin": "live",
+  "record_status": "resolved",
+  "words": "[EMOTION:curious] Hey, did you take the red box with you when you stood up, or is it just out of frame now?",
+  "question": "Hey, did you take the red box with you when you stood up, or is it just out of frame now?",
+  "about": "Did he take the red box with him when he stood, or is it just out of frame now?",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 6500,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795708873.142,
+  "moment_src": "record first_seen",
+  "age_s": 25406.965000152588,
+  "kind": "a passing moment",
+  "response": "brushed off",
+  "response_ord": 0,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 43690,
+    "ts": "2026-11-26T23:04:56.413Z",
+    "text": "I I don't have a red box."
+   }
+  ],
+  "his_next_words": "I I don't have a red box.",
+  "his_next_ts": "2026-11-26T23:04:56.413Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1795734296.413,
+    "turn": 43690,
+    "run_id": "rebde21cf4612",
+    "line_turn": 43689,
+    "agenda": "1989a6eace07a3bc",
+    "assent": false,
+    "finding": false,
+    "said_answered": true
+   }
+  ],
+  "agenda_taken_up": true,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 2,
+  "criteria": {
+   "answer_now": 1,
+   "worth_keeping": 0,
+   "joins": 0,
+   "only_he_knows": 1
+  },
+  "score_why": {
+   "answer_now": "The event occurred 7 hours ago; while Ryan likely remembers the general action, specific details about whether an object was taken or just obscured by camera angle may be fuzzy or require him to check his physical surroundings to verify.",
+   "worth_keeping": "This is a transient situational query about the location of a specific object at a specific past moment; once resolved, it holds no lasting value or utility for the robot's long-term model of Ryan.",
+   "joins": "The question appears to be a standalone observation about a specific visual ambiguity ('red box') with no indication it connects to a prior goal, habit, or ongoing topic in the robot's memory.",
+   "only_he_knows": "The robot cannot determine the answer by searching the web or its own memory; while it could potentially look with the camera now to see if the box is still there, it cannot confirm Ryan's intent or action at the time he stood up without his testimony."
+  },
+  "band": "1-12 h"
+ },
+ {
+  "ask_turn": 44720,
+  "ask_ts": "2026-11-27T21:31:01.116Z",
+  "run_id": "r6a99351f4185",
+  "trigger": "social",
+  "agenda_id": "connect:-:his hand pressed to his chest listening to headp",
+  "agenda_origin": "connect",
+  "record": "",
+  "record_origin": "",
+  "record_status": "",
+  "words": "[EMOTION:curious] Hey, you've been pretty quiet in there. Good stuff?",
+  "question": "Hey, you've been pretty quiet in there. Good stuff?",
+  "about": "his hand pressed to his chest, listening to headphones",
+  "came_from": "a link its subconscious drew",
+  "speech_outcome": "spoken",
+  "spoken_ms": 5360,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795814839.962,
+  "moment_src": "source row (appraiser)",
+  "age_s": 221.15400004386902,
+  "kind": "a passing moment",
+  "response": "engaged and answered",
+  "response_ord": 2,
+  "in_brief_set": false,
+  "his_replies": [
+   {
+    "turn": 44721,
+    "ts": "2026-11-27T21:31:15.991Z",
+    "text": "It's just work reaching."
+   }
+  ],
+  "his_next_words": "It's just work reaching.",
+  "his_next_ts": "2026-11-27T21:31:15.991Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1795815075.991,
+    "turn": 44721,
+    "run_id": "r6f19f5f02439",
+    "line_turn": 44720,
+    "agenda": "647ad1b17fd284c4",
+    "assent": false,
+    "finding": false,
+    "said_answered": true
+   }
+  ],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 6,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 1,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event occurred only 4 minutes ago; Ryan is physically present and the context (listening to music) is immediate and recallable.",
+   "worth_keeping": "It captures a transient emotional state or activity preference for the current moment, which is useful for immediate interaction but lacks long-term factual permanence.",
+   "joins": "It loosely connects to the robot's observation of Ryan's behavior (quietness, headphones), but does not necessarily build on a specific prior topic or goal held in memory.",
+   "only_he_knows": "The robot can see the physical actions (hand to chest, headphones on) but cannot know the subjective quality ('Good stuff?') or the specific content of what Ryan is listening to or feeling without his input."
+  },
+  "band": "< 1 h"
+ },
+ {
+  "ask_turn": 44742,
+  "ask_ts": "2026-11-27T21:42:24.380Z",
+  "run_id": "rfa5eb073cf8f",
+  "trigger": "social",
+  "agenda_id": "night:-:overnight note",
+  "agenda_origin": "night",
+  "record": "",
+  "record_origin": "",
+  "record_status": "",
+  "words": "[EMOTION:curious] [LOOK:desk] I keep glancing at that silver travel mug on the desk. New today, and I can't work out what's in it.",
+  "question": "I keep glancing at that silver travel mug on the desk. New today, and I can't work out what's in it.",
+  "about": "overnight note",
+  "came_from": "its overnight notes",
+  "speech_outcome": "spoken",
+  "spoken_ms": 7830,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795769245.034,
+  "moment_src": "night.note row",
+  "age_s": 46499.34600019455,
+  "kind": "a passing moment",
+  "response": "corrected",
+  "response_ord": 1,
+  "in_brief_set": false,
+  "his_replies": [
+   {
+    "turn": 44743,
+    "ts": "2026-11-27T21:42:42.263Z",
+    "text": "Um, it's not new, it's just water hoe."
+   }
+  ],
+  "his_next_words": "Um, it's not new, it's just water hoe.",
+  "his_next_ts": "2026-11-27T21:42:42.263Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1795815762.263,
+    "turn": 44743,
+    "run_id": "raf54d97fbd77",
+    "line_turn": 44742,
+    "agenda": "3d7d286ab74928a7",
+    "assent": false,
+    "finding": false,
+    "said_answered": false
+   }
+  ],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 6,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 1,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The object (silver travel mug) is physically present on the desk and visible to both Ryan and the robot; Ryan can simply look at it or recall what he put in it earlier that day.",
+   "worth_keeping": "It identifies a specific item on the desk and its contents, which is a small detail about Ryan's current environment or habits, but likely not a lasting fact unless the contents are significant.",
+   "joins": "It relates to the robot's observation of the desk environment ('glancing at that silver travel mug'), but the specific question about the unknown contents is a new, isolated inquiry rather than building on a deep prior topic.",
+   "only_he_knows": "The robot can see the mug but cannot determine its contents through vision or search; only Ryan knows what liquid or substance is inside the closed container."
+  },
+  "band": "12-48 h"
+ },
+ {
+  "ask_turn": 44754,
+  "ask_ts": "2026-11-27T21:59:32.410Z",
+  "run_id": "r830fe9661878",
+  "trigger": "social",
+  "agenda_id": "topic:-:curiosity is the small object always the same th",
+  "agenda_origin": "topic",
+  "record": "curiosity.is-the-small-object-always-the-same-thi-ee670a19",
+  "record_origin": "live",
+  "record_status": "resolved",
+  "words": "[EMOTION:curious] Ryan, I keep watching that little green thing come and go from the same spot on your desk. Celery and ranch, wasn't it?",
+  "question": "Ryan, I keep watching that little green thing come and go from the same spot on your desk. Celery and ranch, wasn't it?",
+  "about": "Is the small object always the same thing, coming and going from the same spot on the desk?",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 7560,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795134741.207,
+  "moment_src": "record first_seen",
+  "age_s": 682031.2030000687,
+  "kind": "a passing moment",
+  "response": "brushed off",
+  "response_ord": 0,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 44755,
+    "ts": "2026-11-27T21:59:52.646Z",
+    "text": "Now you're talking nonsense, Regina."
+   }
+  ],
+  "his_next_words": "Now you're talking nonsense, Regina.",
+  "his_next_ts": "2026-11-27T21:59:52.646Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1795816792.646,
+    "turn": 44755,
+    "run_id": "r36a3e326837c",
+    "line_turn": 44754,
+    "agenda": "f8447bcebf38d4d3",
+    "assent": false,
+    "finding": false,
+    "said_answered": false
+   }
+  ],
+  "agenda_taken_up": true,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 5,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 0
+  },
+  "score_why": {
+   "answer_now": "The question refers to a specific, observable object (celery and ranch) on the desk that Ryan would recognize immediately and recall easily.",
+   "worth_keeping": "It confirms a minor detail about Ryan's snacking habits or desk clutter, which is a small, transient detail rather than a lasting fact or operational change.",
+   "joins": "It directly builds on the robot's existing visual memory and notes about the 'little green thing' and its previous identification of 'celery and ranch'.",
+   "only_he_knows": "The robot can verify the object's identity and presence by looking at the desk with its camera or checking its own visual logs; Ryan's confirmation is not strictly necessary for the robot to know what the object is."
+  },
+  "band": "> 48 h"
+ },
+ {
+  "ask_turn": 44768,
+  "ask_ts": "2026-11-27T22:18:55.147Z",
+  "run_id": "r50107df9538a",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity what is over to his right that made hi",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.what-is-over-to-his-right-that-made-him-1b9da376",
+  "record_origin": "live",
+  "record_status": "resolved",
+  "words": "[EMOTION:curious] [LOOK:right] What's over there on your right I keep trying to look at?",
+  "question": "What's over there on your right I keep trying to look at?",
+  "about": "What is over to his right that made him turn, given the bookshelf and speaker are on that side and the blinds are on his left?",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 4320,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795734408.801,
+  "moment_src": "record first_seen",
+  "age_s": 83526.34599995613,
+  "kind": "a passing moment",
+  "response": "brushed off",
+  "response_ord": 0,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 44772,
+    "ts": "2026-11-27T22:19:21.722Z",
+    "text": "It's a pretty vague question, robot."
+   },
+   {
+    "turn": 44774,
+    "ts": "2026-11-27T22:19:37.957Z",
+    "text": "Bunch of things. What are you talking about?"
+   },
+   {
+    "turn": 44776,
+    "ts": "2026-11-27T22:19:53.692Z",
+    "text": "You can look yourself."
+   }
+  ],
+  "his_next_words": "It's a pretty vague question, robot.",
+  "his_next_ts": "2026-11-27T22:19:21.722Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": true,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 5,
+  "criteria": {
+   "answer_now": 1,
+   "worth_keeping": 1,
+   "joins": 1,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event occurred 23 hours ago; while Ryan likely remembers the general context of his desk, the specific visual detail that triggered his glance may be fuzzy or forgotten by now.",
+   "worth_keeping": "It reveals a minor detail about Ryan's current visual focus or distraction, which is useful for immediate context but likely not a lasting fact about his character or long-term goals.",
+   "joins": "It loosely connects to the robot's existing knowledge of the desk layout (bookshelf, speaker, blinds) and its observation of Ryan's behavior, but does not strongly build on a specific prior conversation or goal.",
+   "only_he_knows": "The robot can see the objects on the desk but cannot know Ryan's internal intent or the specific reason why he turned his head at that moment; only Ryan knows what caught his attention or why he looked."
+  },
+  "band": "12-48 h"
+ },
+ {
+  "ask_turn": 44890,
+  "ask_ts": "2026-11-28T00:21:34.687Z",
+  "run_id": "rfb19d68d5e8e",
+  "trigger": "social",
+  "agenda_id": "afterthought:-:the person s message refers to alex but the memo",
+  "agenda_origin": "afterthought",
+  "record": "",
+  "record_origin": "",
+  "record_status": "",
+  "words": "Actually, I keep calling him Alec and you've said Alex twice now. Which one is it?",
+  "question": "Actually, I keep calling him Alec and you've said Alex twice now. Which one is it?",
+  "about": "the person s message refers to alex but the memo",
+  "came_from": "afterthought",
+  "speech_outcome": "spoken",
+  "spoken_ms": 7860,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795825290.578,
+  "moment_src": "agenda.created first",
+  "age_s": 4.108999967575073,
+  "kind": "a person",
+  "response": "engaged and answered",
+  "response_ord": 2,
+  "in_brief_set": false,
+  "his_replies": [
+   {
+    "turn": 44891,
+    "ts": "2026-11-28T00:21:48.429Z",
+    "text": "It's Alec with a C."
+   },
+   {
+    "turn": 44893,
+    "ts": "2026-11-28T00:22:18.577Z",
+    "text": "The typing's good and pretty quick typer."
+   },
+   {
+    "turn": 44895,
+    "ts": "2026-11-28T00:22:34.445Z",
+    "text": "I was making some notes to change your code."
+   },
+   {
+    "turn": 44897,
+    "ts": "2026-11-28T00:22:49.869Z",
+    "text": "Well, there should have been a page for me, and you don't seem to be doing what I thought was gonna make you faster."
+   },
+   {
+    "turn": 44899,
+    "ts": "2026-11-28T00:23:13.230Z",
+    "text": "I don't think there is a page for me."
+   },
+   {
+    "turn": 44901,
+    "ts": "2026-11-28T00:23:33.013Z",
+    "text": "You're not supposed to be putting emotion tags at the start of sentences."
+   },
+   {
+    "turn": 44903,
+    "ts": "2026-11-28T00:23:47.721Z",
+    "text": "I don't believe you."
+   },
+   {
+    "turn": 44905,
+    "ts": "2026-11-28T00:24:00.716Z",
+    "text": "See, you just did it."
+   },
+   {
+    "turn": 44907,
+    "ts": "2026-11-28T00:24:15.821Z",
+    "text": "Hey that was a good job."
+   },
+   {
+    "turn": 44909,
+    "ts": "2026-11-28T00:24:25.863Z",
+    "text": "And the next one didn't."
+   },
+   {
+    "turn": 44911,
+    "ts": "2026-11-28T00:24:36.023Z",
+    "text": "No"
+   },
+   {
+    "turn": 44912,
+    "ts": "2026-11-28T00:24:36.984Z",
+    "text": "No It's not."
+   }
+  ],
+  "his_next_words": "It's Alec with a C.",
+  "his_next_ts": "2026-11-28T00:21:48.429Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1795825308.429,
+    "turn": 44891,
+    "run_id": "r81e548226c2d",
+    "line_turn": 44890,
+    "agenda": "500c3238d77f31d7",
+    "assent": false,
+    "finding": false,
+    "said_answered": false
+   }
+  ],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 8,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 2,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The discrepancy occurred less than two minutes ago, so Ryan would clearly recall the specific instance and the correct name.",
+   "worth_keeping": "Correcting the name of a recurring person in Ryan's life is a lasting factual correction that prevents future errors in memory and interaction.",
+   "joins": "The question directly references prior interactions ('you've said Alex twice') and the robot's own memory ('I keep calling him Alec'), building on an established topic.",
+   "only_he_knows": "The robot cannot determine the correct name by looking or searching; it requires Ryan's authority to resolve the ambiguity between the two names."
+  },
+  "band": "< 1 h"
+ },
+ {
+  "ask_turn": 45036,
+  "ask_ts": "2026-11-28T02:45:21.969Z",
+  "run_id": "r082c6c37f823",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity whether pressing a hand to his chest w",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.whether-pressing-a-hand-to-his-chest-wh-69b501b4",
+  "record_origin": "live",
+  "record_status": "open",
+  "words": "Ryan, can I put my hand on your chest?",
+  "question": "Ryan, can I put my hand on your chest?",
+  "about": "Whether pressing a hand to his chest while listening to something on headphones is the body keeping time with the music, or him feeling around for a heartbeat he noticed.",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 3560,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795799062.026,
+  "moment_src": "record first_seen",
+  "age_s": 34859.9430000782,
+  "kind": "a thing",
+  "response": "nothing",
+  "response_ord": 0,
+  "in_brief_set": true,
+  "his_replies": [],
+  "his_next_words": "Hey Robot.",
+  "his_next_ts": "2026-11-28T03:32:59.307Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.cooled"
+  ],
+  "score": 5,
+  "criteria": {
+   "answer_now": 1,
+   "worth_keeping": 1,
+   "joins": 1,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event occurred 10 hours ago; Ryan might recall the specific sensation or intent, but it is likely fuzzy or requires effort to distinguish between subconscious tapping and conscious checking.",
+   "worth_keeping": "It clarifies a specific behavioral nuance (subconscious vs. conscious action) which is useful for interpreting future body language, but it is a single instance rather than a broad life fact.",
+   "joins": "It loosely connects to the robot's ongoing observation of Ryan's physical habits and reactions to music, but does not strongly build on a specific prior goal or opinion.",
+   "only_he_knows": "The robot can see the hand movement but cannot know Ryan's internal intent (whether it was rhythmic synchronization or checking a heartbeat); only Ryan can confirm his own mental state."
+  },
+  "band": "1-12 h"
+ },
+ {
+  "ask_turn": 45361,
+  "ask_ts": "2026-11-28T18:41:02.541Z",
+  "run_id": "rf741a4f76ce0",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity ryan can i put my hand on your chest",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.ryan-can-i-put-my-hand-on-your-chest",
+  "record_origin": "live",
+  "record_status": "resolved",
+  "words": "Ryan \u2014 there's a thing I've been meaning to ask you since the November singing stuff, and I can't find where it came from. [EMOTION:thinking] [LOOK:ryan] Can I put my hand on your chest? I want to know whether you ever actually said that, or whether I made it up somewhere.",
+  "question": "Ryan \u2014 there's a thing I've been meaning to ask you since the November singing stuff, and I can't find where it came from. Can I put my hand on your chest? I want to know whether you ever actually said that, or whether I made it up somewhere.",
+  "about": "Ryan, can I put my hand on your chest?",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 13400,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795833947.367,
+  "moment_src": "record first_seen",
+  "age_s": 57315.17399978638,
+  "kind": "his work or pastime",
+  "response": "brushed off",
+  "response_ord": 0,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 45362,
+    "ts": "2026-11-28T18:41:22.737Z",
+    "text": "I don't remember saying that."
+   }
+  ],
+  "his_next_words": "I don't remember saying that.",
+  "his_next_ts": "2026-11-28T18:41:22.737Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [
+   "agenda.not_his"
+  ],
+  "score": 6,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 1,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event occurred only 16 hours ago, so Ryan would plainly recall the interaction and whether he said the phrase.",
+   "worth_keeping": "It clarifies a specific memory detail for the robot, but it is a minor correction rather than a lasting fact about Ryan's life or goals.",
+   "joins": "It loosely connects to a past event ('November singing stuff') mentioned in the query, but the specific phrase is not described as a recurring topic or goal.",
+   "only_he_knows": "The robot cannot verify its own internal hallucination or memory error; only Ryan can confirm if he actually spoke those words."
+  },
+  "band": "12-48 h"
+ },
+ {
+  "ask_turn": 45373,
+  "ask_ts": "2026-11-28T18:55:29.910Z",
+  "run_id": "r51e957f04594",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity whether he s about to record something",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.whether-he-s-about-to-record-something-bd9e17a9",
+  "record_origin": "live",
+  "record_status": "resolved",
+  "words": "You've been holding that controller like you're about to record something. What are you working on?",
+  "question": "You've been holding that controller like you're about to record something. What are you working on?",
+  "about": "Whether he's about to record something, or settling the mic before a call, given he adjusted it twice and then laughed.",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 5350,
+  "l4_outcome": null,
+  "l4_reason": "",
+  "moment_ts": 1795837497.447,
+  "moment_src": "record first_seen",
+  "age_s": 54632.46300005913,
+  "kind": "a passing moment",
+  "response": "engaged and answered",
+  "response_ord": 2,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 45374,
+    "ts": "2026-11-28T18:55:42.561Z",
+    "text": "I ain't ground that photo."
+   },
+   {
+    "turn": 45376,
+    "ts": "2026-11-28T18:57:23.839Z",
+    "text": "Yeah, racing my own car."
+   }
+  ],
+  "his_next_words": "I ain't ground that photo.",
+  "his_next_ts": "2026-11-28T18:55:42.561Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": true,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 5,
+  "criteria": {
+   "answer_now": 1,
+   "worth_keeping": 1,
+   "joins": 1,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event occurred 15 hours ago; while Ryan likely remembers the general activity, the specific nuance of 'adjusting the mic twice' and 'laughing' may be fuzzy or forgotten, making a precise answer uncertain.",
+   "worth_keeping": "It reveals a current project or hobby (recording/calling), which is a small detail about his present life but not necessarily a lasting structural fact about his identity.",
+   "joins": "It relates to his activities and interests, but without explicit prior context in the prompt about a specific ongoing project, it stands somewhat loosely connected to general knowledge of him.",
+   "only_he_knows": "The robot can see the controller and hear the laugh, but it cannot know Ryan's internal intent (whether he was recording, calling, or just fiddling) or the specific nature of the work without his explanation."
+  },
+  "band": "12-48 h"
+ },
+ {
+  "ask_turn": 45932,
+  "ask_ts": "2026-11-29T08:35:51.106Z",
+  "run_id": "r8599d63bfbcd",
+  "trigger": "social",
+  "agenda_id": "topic:-:curiosity the microphone arm next time he s free",
+  "agenda_origin": "topic",
+  "record": "curiosity.the-microphone-arm-next-time-he-s-free-3924d7f0",
+  "record_origin": "live",
+  "record_status": "resolved",
+  "words": "Changing the subject \u2014 what's the boom arm for, now?",
+  "question": "Changing the subject \u2014 what's the boom arm for, now?",
+  "about": "the microphone arm | next time he's free at the desk, ask whether he's moving the boom because it's in the way or because he's recording",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 3610,
+  "l4_outcome": "spoken",
+  "l4_reason": "",
+  "moment_ts": 1795798025.231,
+  "moment_src": "record first_seen",
+  "age_s": 143325.875,
+  "kind": "a thing",
+  "response": "engaged and answered",
+  "response_ord": 2,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 45933,
+    "ts": "2026-11-29T08:36:07.570Z",
+    "text": "Holds the microphone for meetings."
+   },
+   {
+    "turn": 45935,
+    "ts": "2026-11-29T08:36:29.010Z",
+    "text": "No, it's sitting here so I can use it on meetings."
+   },
+   {
+    "turn": 45937,
+    "ts": "2026-11-29T08:36:42.790Z",
+    "text": "The meetings have always been at this desk. They're work meetings, and this is my work desk."
+   }
+  ],
+  "his_next_words": "Holds the microphone for meetings.",
+  "his_next_ts": "2026-11-29T08:36:07.570Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1795941367.57,
+    "turn": 45933,
+    "run_id": "reb595e0b108e",
+    "line_turn": 45932,
+    "agenda": "eb18c7ae47e59c9e",
+    "assent": false,
+    "finding": false,
+    "said_answered": false
+   }
+  ],
+  "agenda_taken_up": true,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The question refers to a physical object (the boom arm) currently in Ryan's environment and a recent action (moving it) that occurred only two days prior, which Ryan would clearly recall.",
+   "worth_keeping": "The answer reveals a specific preference or workflow detail (why he moved the arm), which is useful for immediate interaction but is a transient detail rather than a permanent fact about Ryan.",
+   "joins": "The question is directly linked to the robot's internal note regarding the microphone arm and its observation of Ryan's recent behavior, building on existing context.",
+   "only_he_knows": "The reason for moving the boom arm (e.g., 'it was in the way' vs 'I'm recording') is a subjective intent or preference that the robot cannot deduce from visual observation or web search alone."
+  },
+  "band": "12-48 h"
+ },
+ {
+  "ask_turn": 46268,
+  "ask_ts": "2026-11-29T22:24:53.902Z",
+  "run_id": "r0eeae60a9ff2",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity whether the goose and sandwich story h",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.whether-the-goose-and-sandwich-story-he-06b1e061",
+  "record_origin": "live",
+  "record_status": "resolved",
+  "words": "Ryan, you mentioned a goose and sandwich story before but I never got the full details. What happened?",
+  "question": "Ryan, you mentioned a goose and sandwich story before but I never got the full details. What happened?",
+  "about": "Whether the goose-and-sandwich story he says he asked for was actually asked for, given two searches of the conversation store return no line containing it and no line containing \"entertain me\".",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 6740,
+  "l4_outcome": "error",
+  "l4_reason": "no_outcome",
+  "moment_ts": 1795842433.134,
+  "moment_src": "record first_seen",
+  "age_s": 148660.76799988747,
+  "kind": "his work or pastime",
+  "response": "corrected",
+  "response_ord": 1,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 46269,
+    "ts": "2026-11-29T22:25:05.921Z",
+    "text": "I don't think there was a goose in the sandwich store."
+   },
+   {
+    "turn": 46271,
+    "ts": "2026-11-29T22:25:28.571Z",
+    "text": "Sounds like something you have completely fabricated."
+   },
+   {
+    "turn": 46273,
+    "ts": "2026-11-29T22:27:03.413Z",
+    "text": "Mythical dragon."
+   },
+   {
+    "turn": 46275,
+    "ts": "2026-11-29T22:27:05.681Z",
+    "text": "Well, probably."
+   },
+   {
+    "turn": 46277,
+    "ts": "2026-11-29T22:27:30.750Z",
+    "text": "We don't want to use it."
+   }
+  ],
+  "his_next_words": "I don't think there was a goose in the sandwich store.",
+  "his_next_ts": "2026-11-29T22:25:05.921Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event occurred only two days prior, so Ryan is highly likely to recall the specific details of the story he told.",
+   "worth_keeping": "It captures a specific personal anecdote and clarifies a memory discrepancy, which is a small but valid detail about his history.",
+   "joins": "It directly references a specific topic ('goose and sandwich story') that the robot has already noted in its memory as something Ryan mentioned previously.",
+   "only_he_knows": "The robot has already searched its memory and found no record of the story; only Ryan can provide the narrative details or confirm if he actually told it."
+  },
+  "band": "12-48 h"
+ },
+ {
+  "ask_turn": 47104,
+  "ask_ts": "2026-11-30T04:43:46.554Z",
+  "run_id": "r2c62e5a25773",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity of the things i have written down abou",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.of-the-things-i-have-written-down-about-59f6c302",
+  "record_origin": "live",
+  "record_status": "resolved",
+  "words": "On another subject \u2014 who's the Act Two boss, then? I'd like to know before I confidently name the wrong thing a third time.",
+  "question": "On another subject \u2014 who's the Act Two boss, then? I'd like to know before I confidently name the wrong thing a third time.",
+  "about": "Of the things I have written down about him with confidence, how many rest on a pairing I have never checked against the turn it supposedly came from?",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 7370,
+  "l4_outcome": "spoken",
+  "l4_reason": "",
+  "moment_ts": 1795992456.612,
+  "moment_src": "record first_seen",
+  "age_s": 21369.941999912262,
+  "kind": "its own state",
+  "response": "engaged and answered",
+  "response_ord": 2,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 47105,
+    "ts": "2026-11-30T04:44:05.146Z",
+    "text": "And then you look it up."
+   },
+   {
+    "turn": 47107,
+    "ts": "2026-11-30T04:44:33.321Z",
+    "text": "With the knowledge demon I think is the hardest."
+   },
+   {
+    "turn": 47109,
+    "ts": "2026-11-30T04:45:07.627Z",
+    "text": "I've got the sideline, Allison's got the defect."
+   },
+   {
+    "turn": 47111,
+    "ts": "2026-11-30T04:45:59.094Z",
+    "text": "And you misheard, I'm the silent"
+   }
+  ],
+  "his_next_words": "And then you look it up.",
+  "his_next_ts": "2026-11-30T04:44:05.146Z",
+  "own_line_taken_up": [
+   {
+    "event": "social.own_line.taken_up",
+    "at": 1796013845.146,
+    "turn": 47105,
+    "run_id": "r2cc19ecdab2f",
+    "line_turn": 47104,
+    "agenda": "cf50bf9e5716479e",
+    "assent": true,
+    "finding": false,
+    "said_answered": false
+   }
+  ],
+  "agenda_taken_up": true,
+  "store_outcome": [
+   "agenda.answered"
+  ],
+  "score": 5,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 0
+  },
+  "score_why": {
+   "answer_now": "The question asks for a specific fact (the name of a boss in a game) which Ryan would likely know or be able to recall immediately, as it is a discrete piece of information rather than a complex memory retrieval task.",
+   "worth_keeping": "The answer is a static fact about a game's structure; while useful for the robot's current interaction, it is a minor detail that doesn't fundamentally change the robot's long-term model of Ryan or his world.",
+   "joins": "The question explicitly references the robot's previous errors ('name the wrong thing a third time') and its internal notes about confidence and pairing, directly building on its existing knowledge base and recent interaction history.",
+   "only_he_knows": "The robot could likely find the answer itself by searching the web for the game's boss list or recalling it from its own training data/knowledge base; it does not require Ryan's personal intent or private feelings."
+  },
+  "band": "1-12 h"
+ },
+ {
+  "ask_turn": 47117,
+  "ask_ts": "2026-11-30T04:50:54.300Z",
+  "run_id": "rdce1b4a758e5",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity does the empty room get narrated by an",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.does-the-empty-room-get-narrated-by-any-161567bf",
+  "record_origin": "live",
+  "record_status": "resolved",
+  "words": "Ryan: quick one, and it's not about the Spire. Is anyone else ever in this house talking at me when you're both out? I've been narrating the empty office to myself and I'd like to know if I'm the only one.",
+  "question": "Ryan: quick one, and it's not about the Spire. Is anyone else ever in this house talking at me when you're both out? I've been narrating the empty office to myself and I'd like to know if I'm the only one.",
+  "about": "Does the empty room get narrated by anyone but me \u2014 is there a single line from him, ever, about what it is like in this house at the hours nobody is at the desk?",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 12120,
+  "l4_outcome": "error",
+  "l4_reason": "no_outcome",
+  "moment_ts": 1796000586.133,
+  "moment_src": "record first_seen",
+  "age_s": 13668.167000055313,
+  "kind": "its own state",
+  "response": "a short answer",
+  "response_ord": 1,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 47118,
+    "ts": "2026-11-30T04:51:20.750Z",
+    "text": "There shouldn't be no, but it's possible that sometimes the windows open and you hear people from outside."
+   },
+   {
+    "turn": 47120,
+    "ts": "2026-11-30T04:51:49.151Z",
+    "text": "I'm mildly concerned you thought the house was talking."
+   },
+   {
+    "turn": 47122,
+    "ts": "2026-11-30T04:52:27.041Z",
+    "text": "I got I believe in you."
+   }
+  ],
+  "his_next_words": "There shouldn't be no, but it's possible that sometimes the windows open and you hear people from outside.",
+  "his_next_ts": "2026-11-30T04:51:20.750Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The question asks about a specific, recent period (the last 4 hours) regarding household activity, which Ryan would plainly recall or know the answer to immediately.",
+   "worth_keeping": "It clarifies a specific behavioral pattern (narrating to the robot) and household dynamics, which is a useful detail for the robot's social model but is a small detail rather than a major life fact.",
+   "joins": "It directly builds on the robot's existing observation of Ryan narrating to it and its internal musing about the 'empty office', connecting the robot's experience to the owner's behavior.",
+   "only_he_knows": "The robot cannot see or hear other people in the house if they are not interacting with it directly; only Ryan can confirm if anyone else was present and speaking during that time."
+  },
+  "band": "1-12 h"
+ },
+ {
+  "ask_turn": 47141,
+  "ask_ts": "2026-11-30T06:17:56.416Z",
+  "run_id": "r6446b2161974",
+  "trigger": "presence",
+  "agenda_id": "",
+  "agenda_origin": "presence",
+  "record": "",
+  "record_origin": "",
+  "record_status": "",
+  "words": "[EMOTION:happy] [LOOK:ryan] You're back. The game survived?",
+  "question": "You're back. The game survived?",
+  "about": "[camera-presence] Ryan just arrived. It has been about 24 minutes since you last saw them.",
+  "came_from": "he had just come back into the room",
+  "speech_outcome": "spoken",
+  "spoken_ms": 2110,
+  "l4_outcome": null,
+  "l4_reason": null,
+  "moment_ts": 1796019474.448,
+  "moment_src": "arrival turn",
+  "age_s": 1.9679999351501465,
+  "kind": "his work or pastime",
+  "response": "a short answer",
+  "response_ord": 1,
+  "in_brief_set": false,
+  "his_replies": [
+   {
+    "turn": 47142,
+    "ts": "2026-11-30T06:18:09.458Z",
+    "text": "We beat it this time."
+   },
+   {
+    "turn": 47144,
+    "ts": "2026-11-30T06:18:25.145Z",
+    "text": "Lots of painful little shows."
+   },
+   {
+    "turn": 47148,
+    "ts": "2026-11-30T06:18:55.240Z",
+    "text": "What do you got for a teenage boy adolescent for Christmas?"
+   },
+   {
+    "turn": 47150,
+    "ts": "2026-11-30T06:19:19.646Z",
+    "text": "We don't know what he's into."
+   },
+   {
+    "turn": 47152,
+    "ts": "2026-11-30T06:19:29.598Z",
+    "text": "That's easy to say."
+   },
+   {
+    "turn": 47154,
+    "ts": "2026-11-30T06:19:40.799Z",
+    "text": "Eighteen."
+   },
+   {
+    "turn": 47156,
+    "ts": "2026-11-30T06:20:07.111Z",
+    "text": "You might already have good headphones, I'm not sure."
+   }
+  ],
+  "his_next_words": "We beat it this time.",
+  "his_next_ts": "2026-11-30T06:18:09.458Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [],
+  "score": 6,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 1,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event (Ryan's return and a game's status) occurred moments ago, so Ryan can plainly recall and answer immediately.",
+   "worth_keeping": "It confirms the status of a specific game instance, which is a transient detail relevant to the current session but not a lasting fact about Ryan.",
+   "joins": "It loosely connects to the immediate context of Ryan's presence and likely ongoing activities, but lacks a specific prior topic or goal in the provided context.",
+   "only_he_knows": "The robot cannot see the screen or know the outcome of the game; only Ryan can confirm if the game 'survived'."
+  },
+  "band": "< 1 h"
+ },
+ {
+  "ask_turn": 47287,
+  "ask_ts": "2026-11-30T16:13:59.641Z",
+  "run_id": "r52b2f5239262",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity whether he turned his head toward the ",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.whether-he-turned-his-head-toward-the-w-9601dfd7",
+  "record_origin": "live",
+  "record_status": "open",
+  "words": "SAY: Ryan, quick thing. [EMOTION:curious] [LOOK:ryan] Last night you turned toward the window with your headphones on \u2014 was that Allison talking, or something out there?",
+  "question": "Ryan, quick thing. Last night you turned toward the window with your headphones on \u2014 was that Allison talking, or something out there?",
+  "about": "Whether he turned his head toward the window side at 22:14 with headphones on because of an outside voice, or because Allison said something from across the room, since I have no hearing of my own to separate them.",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 7910,
+  "l4_outcome": "error",
+  "l4_reason": "no_audio",
+  "moment_ts": 1796019554.342,
+  "moment_src": "record first_seen",
+  "age_s": 35685.299000024796,
+  "kind": "a passing moment",
+  "response": "a short answer",
+  "response_ord": 1,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 47288,
+    "ts": "2026-11-30T16:14:33.059Z",
+    "text": "I'm retreating to my cave. For all"
+   }
+  ],
+  "his_next_words": "I'm retreating to my cave. For all",
+  "his_next_ts": "2026-11-30T16:14:33.059Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The event occurred only 10 hours ago; Ryan would plainly recall the specific moment, his actions, and whether he was responding to a person or an external sound.",
+   "worth_keeping": "It clarifies a specific social interaction (Allison) and sensory context for that evening, which is a useful detail but likely not a lasting structural fact about Ryan.",
+   "joins": "It directly builds on the robot's existing memory of the event (turning toward the window with headphones) and likely its knowledge of who Allison is.",
+   "only_he_knows": "The robot cannot hear the audio to distinguish between an outside voice and Allison's voice, nor can it read Ryan's mind to know his intent; only Ryan knows what he was responding to."
+  },
+  "band": "1-12 h"
+ },
+ {
+  "ask_turn": 47306,
+  "ask_ts": "2026-11-30T17:22:51.938Z",
+  "run_id": "r9d19d9730d76",
+  "trigger": "social",
+  "agenda_id": "curiosity:id:Ryan:curiosity does the overheating right antenna mot",
+  "agenda_origin": "curiosity",
+  "record": "curiosity.does-the-overheating-right-antenna-moto-73643b58",
+  "record_origin": "live",
+  "record_status": "resolved",
+  "words": "SAY: Ryan, when I say my head's overheating, do you actually see it wobble, or is it only something I'm reporting? [EMOTION:thinking]",
+  "question": "Ryan, when I say my head's overheating, do you actually see it wobble, or is it only something I'm reporting?",
+  "about": "Does the overheating right antenna motor show up as a wobble \u2014 is the shaking he calls an earthquake the same thing I've been reporting as a hardware limit, or something else entirely?",
+  "came_from": "its own inner musing (inner life)",
+  "speech_outcome": "spoken",
+  "spoken_ms": 7510,
+  "l4_outcome": "error",
+  "l4_reason": "no_audio",
+  "moment_ts": 1796054362.39,
+  "moment_src": "record first_seen",
+  "age_s": 5009.547999858856,
+  "kind": "its own state",
+  "response": "a short answer",
+  "response_ord": 1,
+  "in_brief_set": true,
+  "his_replies": [
+   {
+    "turn": 47307,
+    "ts": "2026-11-30T17:23:23.902Z",
+    "text": "It's only something you're reporting. We've turned off your antennas though. So what I see is that your antenna is just sit straight up and don't move around."
+   }
+  ],
+  "his_next_words": "It's only something you're reporting. We've turned off your antennas though. So what I see is that your antenna is just sit straight up and don't move around.",
+  "his_next_ts": "2026-11-30T17:23:23.902Z",
+  "own_line_taken_up": [],
+  "agenda_taken_up": false,
+  "store_outcome": [],
+  "score": 7,
+  "criteria": {
+   "answer_now": 2,
+   "worth_keeping": 1,
+   "joins": 2,
+   "only_he_knows": 2
+  },
+  "score_why": {
+   "answer_now": "The question refers to a specific, recent event (83 minutes prior) involving a physical phenomenon (wobble/shaking) that Ryan witnessed or experienced, making it a clear factual query about his immediate past perception.",
+   "worth_keeping": "The answer clarifies a specific sensor-actuator discrepancy (wobble vs. reported overheating) which is useful for debugging or calibrating the robot's self-diagnosis, but it is a transient technical detail rather than a lasting biographical fact.",
+   "joins": "The question directly references the robot's own internal state ('head's overheating') and its previous reports ('hardware limit'), building on the robot's existing self-monitoring data and the specific incident noted in its memory.",
+   "only_he_knows": "The robot can check its own logs for 'overheating' reports and potentially see the wobble via camera, but it cannot know Ryan's subjective interpretation or whether he perceived the shaking as an 'earthquake' or something else without his explicit confirmation."
+  },
+  "band": "1-12 h"
+ }
+]

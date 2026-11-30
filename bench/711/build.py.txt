@@ -1,0 +1,176 @@
+"""711 part 1: every question the robot asked Ryan UNPROMPTED in fourteen days, its source, the
+age of its moment, and what he did next. Reads the gzipped pull (pull.py.txt) only.
+
+SELECTION RULE (written before scoring):
+  A run in session `reachy` whose user-side turn is NOT his speech: `turns.source` in
+  ('social', 'presence'). `social` is the proactive submitter (`social.submit`: agenda raises of
+  curiosity, topic, connect, goal and night items, and rung-4 remarks through l4's words job);
+  `presence` is the arrival line. Excluded: `voice`/`web` (replies to him), `timer` (a task he set
+  himself, 2 runs), `overheard`, and `reachy-iv` (the inner voice, never spoken to him).
+  Its assistant turn must have been HEARD: `turns.speech_outcome = 'spoken'` (the gateway's audio
+  record; brief 693b's ruling that spoken is the audio's end). l4's own 690 outcome is kept beside.
+  And it must ASK him something: a sentence ending in '?', or an indirect ask
+  (ASK below: "I can't tell what", "I've been wondering what", "I can't work out" ...).
+  Additions (afterthoughts) were checked: 3 `social.afterthought` rows in the window, none `act`,
+  so no addition was spoken.
+
+AGE OF ITS MOMENT: the ask's turn ts minus the moment, the moment being
+  curiosity/topic item: the record's `first_seen` (else `created_at`) -- when the noticing was written;
+  connect/notice item: the source ledger row (`subconscious.thought` / `mind.notice`) carrying its ref;
+  night item: the last `night.note` row before the ask (its ident is one constant, so its first
+              create is weeks old and says nothing of this note);
+  any other agenda item: the item's first `agenda.created`;
+  presence: the arrival turn itself (age 0).
+
+WHAT HE DID NEXT (the brief file's five, first that fits; set before any score):
+  window = from the run's trigger turn to the ask + spoken_ms + 180 s; his turns are `voice`/`web`.
+  nothing      -- none of his turns in the window;
+  brushed off  -- his first turn matches BRUSH (did not recognise it, would not take it:
+                  "It's a pretty vague question, robot", "Don't worry about that robot");
+  corrected    -- his first turn denies its premise (CORRECT: "there's no", "I don't have",
+                  "it's not", "we weren't", "actually" ...);
+  engaged and answered -- `social.own_line.taken_up` written on one of his reply turns in the
+                  window, or `agenda.taken_up` for its record within 20 min of the ask;
+  a short answer -- otherwise.
+  690's named outcome of the line (l4's `outcome`, else the turn's `speech_outcome`) is kept beside.
+  Ordinal for correlation: nothing 0, brushed off 0, corrected 1, a short answer 1, engaged 2.
+"""
+import collections, datetime, gzip, hashlib, json, re, sys
+
+sys.path.insert(0, sys.argv[3]) if len(sys.argv) > 3 else None
+from mind.common import slug  # noqa: E402
+
+exec(open(sys.argv[2]).read())  # kind_rule.py.txt: kind_of, strip_tags
+
+ASK = r"(i can'?t tell what|i'?ve been wondering|i'?m wondering|i wonder|i can'?t work out|i keep not knowing|i'?d like to know|i want to know|tell me (what|about|whether)|curious (what|whether|if))"
+CORRECT = r"(there'?s no |i don'?t have|it'?s not |isn'?t |we weren'?t|wasn'?t |i don'?t think there|\bactually\b|not new)"
+BRUSH = r"(what are you talking about|i don'?t know what you|i didn'?t say|don'?t worry about|not sure we ever|i don'?t have a|there'?s no |nonsense|vague question|be quiet|stop (asking|talking)|never ?mind|not now|leave it|no idea what|why are you (saying|asking)|i don'?t remember)"
+PSRC = {"activity": "watching him through the camera", "live": "its own inner musing (inner life)",
+        "loom": "its own musing on recent moments (loom)", "page": "a page it read", "subconscious": "its subconscious",
+        "people": "what it knows of people", "reverie": "a daydream", "preoccupation": "a preoccupation", "pass": "a review pass", "view": "the camera view"}
+
+
+def ep(ts):
+    if isinstance(ts, (int, float)):
+        return float(ts)
+    return datetime.datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp()
+
+
+def ref_for(i):
+    return hashlib.sha256(i.encode()).hexdigest()[:16]
+
+
+def asks(words):
+    w = strip_tags(words)
+    return "?" in w or bool(re.search(ASK, w.lower()))
+
+
+def main(pull_path, out_path):
+    A = json.loads(gzip.decompress(open(pull_path, "rb").read()))
+    T = sorted(A["turns"], key=lambda t: t["id"])
+    L = A["ledger"]
+    C = A["curiosity"]
+    byrun = collections.defaultdict(list)
+    for t in T:
+        if t["run_id"]:
+            byrun[t["run_id"]].append(t)
+    his = [t for t in T if t["role"] == "user" and t["source"] in ("voice", "web")]
+    sub = {e["j"].get("run_id"): e["j"] for e in L if e["j"].get("event") == "social.submit"}
+    l4 = {}
+    for e in L:
+        if e["j"].get("event") == "social.l4" and e["j"].get("run_id"):
+            l4[e["j"]["run_id"]] = e["j"]
+    own = [e["j"] for e in L if e["j"].get("event") == "social.own_line.taken_up"]
+    taken = [e["j"] for e in L if e["j"].get("event") == "agenda.taken_up"]
+    store = [e["j"] for e in L if e["j"].get("event") in ("agenda.answered", "agenda.cooled", "agenda.not_his") and e["writer"] == "mind.cooling"]
+    raised = [e["j"] for e in L if e["j"].get("event") == "agenda.raised"]
+    src = {}
+    for e in A["source_rows"]:
+        j = e["j"]
+        r = j.get("agenda_ref") or ((j.get("effect") or {}).get("attention") or {}).get("agenda_ref")
+        if r:
+            src.setdefault(r, (e["ts"], e["source"], j.get("thought") or j.get("text") or ""))
+    keyslug = collections.defaultdict(list)
+    for k in C:
+        keyslug[slug(k)[:48]].append(k)
+    rows = []
+    for run, v in byrun.items():
+        u = [t for t in v if t["role"] == "user"]
+        a = [t for t in v if t["role"] == "assistant"]
+        if not u or not a or u[0]["source"] not in ("social", "presence"):
+            continue
+        ask = a[0]
+        if ask["speech_outcome"] != "spoken" or not asks(ask["text"]):
+            continue
+        s = sub.get(run) or {}
+        aid = s.get("agenda_id") or ""
+        aorigin = aid.split(":")[0] if aid else ("presence" if u[0]["source"] == "presence" else "")
+        ref = ref_for(aid) if aid else ""
+        rec_key, rec = "", None
+        if aorigin in ("curiosity", "topic"):
+            subj = aid.split(":", 2)[2] if aorigin == "topic" else aid.split(":", 3)[3]
+            ks = keyslug.get(subj[:48]) or [k for k in C if slug(k)[:48] == subj[:48]]
+            if ks:
+                rec_key = sorted(ks, key=lambda k: C[k]["json"].get("first_seen") or C[k]["json"].get("created_at") or "")[-1]
+                rec = C[rec_key]["json"]
+        at = ep(ask["ts"])
+        moment_ts, moment_src = None, ""
+        if rec and (rec.get("first_seen") or rec.get("created_at")):
+            moment_ts = ep(rec.get("first_seen") or rec.get("created_at")); moment_src = "record first_seen"
+        elif aorigin == "night":
+            nn = [ep(e["ts"]) for e in L if e["j"].get("event") == "night.note" and ep(e["ts"]) < at]
+            moment_ts = max(nn) if nn else None; moment_src = "night.note row"
+        elif ref and ref in src:
+            moment_ts = ep(src[ref][0]); moment_src = "source row (%s)" % src[ref][1]
+        elif ref and ref in A["agenda_born"]:
+            moment_ts = ep(A["agenda_born"][ref]); moment_src = "agenda.created first"
+        elif aorigin == "presence":
+            moment_ts = ep(u[0]["ts"]); moment_src = "arrival turn"
+        age_s = at - moment_ts if moment_ts else None
+        about = (rec or {}).get("question") or (src.get(ref, ("", "", ""))[2] if ref else "") or (aid.split(":")[-1] if aid else u[0]["text"])
+        rorigin = (rec or {}).get("origin") or ""
+        came_from = PSRC.get(rorigin) or {"connect": "a link its subconscious drew", "goal": "one of its own goals",
+                                          "night": "its overnight notes", "presence": "he had just come back into the room",
+                                          "notice": "a scene it noticed"}.get(aorigin, aorigin or "unknown")
+        # his response
+        w0 = ep(u[0]["ts"]); w1 = at + (ask.get("spoken_ms") or 0) / 1000 + 180
+        rep = [t for t in his if w0 <= ep(t["ts"]) <= w1 and t["id"] > u[0]["id"]]
+        nxt = next((t for t in his if t["id"] > ask["id"]), None)
+        rep_ids = {t["id"] for t in rep}
+        ol = [j for j in own if j.get("turn") in rep_ids]
+        fam = rec_key
+        tk = [j for j in taken if fam and j.get("family") == fam and at - 60 <= ep(j.get("at")) <= at + 1200]
+        rz = [j for j in raised if ref and j.get("agenda_ref") == ref and abs(ep(j.get("at") or j.get("ts")) - at) < 300]
+        so = [j for j in store if rz and j.get("origin") == rz[0].get("origin") and at - 60 <= ep(j.get("at")) <= at + 1200]
+        first = (rep[0]["text"] or "").lower() if rep else ""
+        if not rep:
+            resp = "nothing"
+        elif re.search(BRUSH, first):
+            resp = "brushed off"
+        elif re.search(CORRECT, first):
+            resp = "corrected"
+        elif ol or tk:
+            resp = "engaged and answered"
+        else:
+            resp = "a short answer"
+        rows.append(dict(
+            ask_turn=ask["id"], ask_ts=ask["ts"], run_id=run, trigger=u[0]["source"], agenda_id=aid, agenda_origin=aorigin,
+            record=rec_key, record_origin=rorigin, record_status=(rec or {}).get("status", ""),
+            words=ask["text"], question=strip_tags(ask["text"]), about=about, came_from=came_from,
+            speech_outcome=ask["speech_outcome"], spoken_ms=ask.get("spoken_ms"), l4_outcome=(l4.get(run) or {}).get("outcome"),
+            l4_reason=(l4.get(run) or {}).get("reason"),
+            moment_ts=moment_ts, moment_src=moment_src, age_s=age_s,
+            kind=kind_of(ask["text"], rorigin, aorigin),
+            response=resp, response_ord={"nothing": 0, "brushed off": 0, "corrected": 1, "a short answer": 1, "engaged and answered": 2}[resp],
+            in_brief_set=aorigin in ("curiosity", "topic"),
+            his_replies=[{"turn": t["id"], "ts": t["ts"], "text": t["text"]} for t in rep],
+            his_next_words=(nxt or {}).get("text"), his_next_ts=(nxt or {}).get("ts"),
+            own_line_taken_up=ol, agenda_taken_up=bool(tk), store_outcome=[j["event"] for j in so][:1],
+        ))
+    rows.sort(key=lambda r: r["ask_turn"])
+    json.dump({"clock": A["clock"], "W0": A["W0"], "rows": rows}, open(out_path, "w"), indent=1)
+    print(len(rows), collections.Counter(r["response"] for r in rows), collections.Counter(r["kind"] for r in rows))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[4] if len(sys.argv) > 4 else "asks.json")

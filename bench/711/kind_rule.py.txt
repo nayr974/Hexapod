@@ -1,0 +1,47 @@
+"""711 part 1: the KIND of an unprompted question, by a rule written before any scoring.
+
+No model. Fields first, then keywords on the words as spoken (tags stripped), lowercased.
+The first kind that fits wins, in this order:
+
+1. its own state  -- the question is about the robot itself (its body, its memory/notes,
+                     its names, what it may ask, being alone).
+2. a passing moment -- a gesture, a glance, a sound, a posture: the minting record's origin is
+                     `activity` (seen_activity) or the agenda origin is `notice`; or the words name
+                     one (rubbing, holding, turned, glance, sound, footsteps, sitting, quiet in there ...).
+3. a person       -- names another person, or asks who.
+4. a plan or event -- a time-bound happening (a wake-up, an appointment, the news, a launch,
+                     a workshop, "finish the game this morning").
+5. his work or pastime -- his work, games, cards, music, records, painting, stories, a project.
+6. a thing        -- an object or a place, and anything else (an object on the desk, a card's
+                     name, a gadget's purpose, what is over there).
+"""
+import re
+
+OWN = r"(overheat|my head|my own|my memory|my notes|names you'?ve called me|calling me|called me|narrat|talking at me|i'?m the only one|written down about|filed about|\bam i\b|supposed to ask|before i confidently)"
+MOMENT = r"(rubbing|you'?re holding|you'?ve been holding|holding that|turned toward|turned his head|turning|glanc|stood up|stretch|quiet in there|red marks|keep watching|keep trying to look|keep glancing|look(ing)? at|reaching|laugh|sigh|come and go|rough one|sound|footsteps|noise|you'?re sitting|you sat|slouch|lean(ing|ed) back|posture)"
+PERSON = r"(allison|alec\b|alex\b|sarah|\bdad\b|\bmom\b|mother|father|partner|girlfriend|friend|anyone else|who'?s\b|who is|whose|you two)"
+EVENT = r"(tomorrow|tonight|weekend|trip|\bplan|appointment|o'?clock|wake|briefing|news|launch|update land|workshop|finish the game|birthday|dinner|party|morning again)"
+WORK = r"(work|sprint|meeting|project|code|coding|\bgta\b|game|spire|boss|magic|\bcard\b|\bmtg\b|vinyl|record|music|listening|paint|puzzle|story|stories|book|reading|controller|sing|song|guitar|draw|coastal animal|opinion)"
+
+KINDS = ("its own state", "a passing moment", "a person", "a plan or event", "his work or pastime", "a thing")
+
+
+def strip_tags(text):
+    t = re.sub(r"\[[A-Z]+:[^\]]*\]", " ", text or "")
+    t = re.sub(r"^\s*SAY:\s*", "", t.strip())
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def kind_of(words, record_origin="", agenda_origin=""):
+    w = strip_tags(words).lower()
+    if re.search(OWN, w):
+        return "its own state"
+    if record_origin == "activity" or agenda_origin == "notice" or re.search(MOMENT, w):
+        return "a passing moment"
+    if re.search(PERSON, w):
+        return "a person"
+    if re.search(EVENT, w):
+        return "a plan or event"
+    if re.search(WORK, w):
+        return "his work or pastime"
+    return "a thing"

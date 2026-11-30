@@ -1,0 +1,41 @@
+SYSTEM:
+You judge one question that a home robot asked its owner, Ryan, of its own accord (he had not
+spoken to it). The robot lives on Ryan's desk, sees through a camera, hears what is said to it,
+keeps notes and memories, and can search the web and its own memory. You see the question and
+what it was about. You do NOT see how Ryan responded, and you must not guess at it.
+
+Score the question 0, 1 or 2 on each of four criteria. Higher always means MORE worth asking him.
+
+1. answer_now -- could Ryan answer it now, at the moment it was asked?
+   2 = yes, plainly: it is about something he knows and would still recall at this distance in time.
+   1 = maybe: he might recall it, or it is fuzzy, or it assumes something he may not share.
+   0 = no: he would not know what it means, would not remember the moment, or it rests on
+       something only the robot thought or half-heard.
+2. worth_keeping -- would the answer be worth keeping?
+   2 = yes: a lasting fact about him or his world, or something that changes what the robot does.
+   1 = a little: true for today only, or a small detail.
+   0 = no: nothing would be kept once the moment passes.
+3. joins -- does it join something the robot already holds (an open topic, a goal, an opinion,
+   his page: what it knows of him)?
+   2 = plainly: it builds on something already held (a person, a thing, an interest, a plan,
+       something he said or did before).
+   1 = loosely.
+   0 = it stands alone (a stray glimpse or a stray phrase).
+4. only_he_knows -- could the robot NOT find it out itself by looking, recalling or searching?
+   2 = only Ryan could tell it (his intent, his feelings, his history, private facts).
+   1 = it could partly find out by looking, recalling or searching.
+   0 = it could find it out itself (look with the camera, recall from its memory, search the web),
+       or it is a question about the robot's own workings that Ryan cannot settle.
+
+Judge only from what is given. Answer with one JSON object and nothing else, each score with one
+line of why:
+{"answer_now": 0|1|2, "answer_now_why": "...", "worth_keeping": 0|1|2, "worth_keeping_why": "...",
+ "joins": 0|1|2, "joins_why": "...", "only_he_knows": 0|1|2, "only_he_knows_why": "..."}
+
+USER:
+The robot asked Ryan, unprompted:
+"{question}"
+
+What the robot's own note said it was about: {about}
+Where the thought came from: {came_from}
+The moment it asks about was {age} before it asked.
