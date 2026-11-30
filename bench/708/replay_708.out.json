@@ -1,0 +1,1567 @@
+{
+ "window": {
+  "from": "2026-11-23T03:35:18.851Z",
+  "to": "2026-11-30T03:35:18.851Z",
+  "lead_from": "2026-11-22T21:35:18.851Z"
+ },
+ "checks": {
+  "records": 4446,
+  "floor_ok": 4446,
+  "gain_ok": 4446,
+  "pressure_ok": 4446,
+  "verdict_ok": 4404,
+  "verdict_not_rederivable": 42,
+  "match": 4404,
+  "dampers_decomposed": 4393,
+  "mismatch_examples": 0,
+  "occasions": 4245,
+  "occasions_matched": 4203
+ },
+ "match_rate": 0.9906,
+ "occasion_match_rate": 0.9901,
+ "rule_verdicts_not_rederivable": {
+  "booting": 38,
+  "words_in_flight": 4
+ },
+ "mismatch_by_why": {
+  "booting": 38,
+  "words_in_flight": 4
+ },
+ "damper_decomposed_by_why": {
+  "": [
+   1606,
+   1611
+  ],
+  "his_turn": [
+   848,
+   854
+  ],
+  "muted": [
+   1097,
+   1100
+  ],
+  "post_unmute": [
+   831,
+   833
+  ],
+  "told_silent": [
+   11,
+   48
+  ]
+ },
+ "motive_gains": {
+  "ritual": 1.0,
+  "curiosity": 1.4
+ },
+ "told_silent_at": 1795672297.849081,
+ "wordless_rung1_acts_recorded": 28,
+ "habituation_unknown": 109,
+ "curiosity_records": 149,
+ "speaking_damper_records": 0,
+ "acts_per_occasion": {
+  "1": 1178,
+  "0": 2999,
+  "3": 19,
+  "2": 49
+ },
+ "inputs": {
+  "mood term (698)": {
+   "where": "moment.py:6350",
+   "records": 4399,
+   "records_nonneutral": 1,
+   "records_flipped": [
+    0,
+    0
+   ],
+   "records_flipped_not_mull_hi": 0,
+   "occasions_nonneutral": 1,
+   "occasions_nonneutral_share": 0.0002,
+   "occasion_decision_flips": [
+    0,
+    0
+   ],
+   "first_act_differs": [
+    0,
+    0
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": []
+  },
+  "need term (698)": {
+   "where": "moment.py:6351",
+   "records": 4399,
+   "records_nonneutral": 0,
+   "records_flipped": [
+    0,
+    0
+   ],
+   "records_flipped_not_mull_hi": 0,
+   "occasions_nonneutral": 0,
+   "occasions_nonneutral_share": 0.0,
+   "occasion_decision_flips": [
+    0,
+    0
+   ],
+   "first_act_differs": [
+    0,
+    0
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": []
+  },
+  "taste term (698)": {
+   "where": "moment.py:6352",
+   "records": 4399,
+   "records_nonneutral": 0,
+   "records_flipped": [
+    0,
+    0
+   ],
+   "records_flipped_not_mull_hi": 0,
+   "occasions_nonneutral": 0,
+   "occasions_nonneutral_share": 0.0,
+   "occasion_decision_flips": [
+    0,
+    0
+   ],
+   "first_act_differs": [
+    0,
+    0
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": []
+  },
+  "welcome (posterior draw)": {
+   "where": "moment.py:6744",
+   "records": 4399,
+   "records_nonneutral": 4398,
+   "records_flipped": [
+    457,
+    459
+   ],
+   "records_flipped_not_mull_hi": 75,
+   "occasions_nonneutral": 4202,
+   "occasions_nonneutral_share": 0.9998,
+   "occasion_decision_flips": [
+    415,
+    417
+   ],
+   "first_act_differs": [
+    427,
+    429
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": [
+    {
+     "id": 7122453,
+     "ts": "2026-11-23T03:58:30.744Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "posterior",
+     "want": 11.0031,
+     "floor": 11.0,
+     "now_margin": 0.003,
+     "certain": true
+    },
+    {
+     "id": 7123447,
+     "ts": "2026-11-23T04:02:37.538Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "posterior",
+     "want": 11.0186,
+     "floor": 11.0,
+     "now_margin": 0.019,
+     "certain": true
+    },
+    {
+     "id": 7126616,
+     "ts": "2026-11-23T04:21:37.127Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "posterior",
+     "want": 11.5229,
+     "floor": 11.0,
+     "now_margin": 0.523,
+     "certain": true
+    },
+    {
+     "id": 7126949,
+     "ts": "2026-11-23T04:23:21.584Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "posterior",
+     "want": 13.3105,
+     "floor": 11.0,
+     "now_margin": 2.31,
+     "certain": true
+    },
+    {
+     "id": 7134835,
+     "ts": "2026-11-23T05:46:03.052Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "posterior",
+     "want": 11.1775,
+     "floor": 11.0,
+     "now_margin": 0.178,
+     "certain": true
+    }
+   ]
+  },
+  "engagement level (632)": {
+   "where": "moment.py:6613-6619,6725",
+   "records": 4399,
+   "records_nonneutral": 50,
+   "records_flipped": [
+    12,
+    12
+   ],
+   "records_flipped_not_mull_hi": 12,
+   "occasions_nonneutral": 46,
+   "occasions_nonneutral_share": 0.0109,
+   "occasion_decision_flips": [
+    11,
+    11
+   ],
+   "first_act_differs": [
+    12,
+    12
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": [
+    {
+     "id": 7857320,
+     "ts": "2026-11-29T18:51:16.558Z",
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "connect",
+     "rung": 4,
+     "was": "act",
+     "want": 9.8197,
+     "floor": 4.3364,
+     "now_margin": -8.0,
+     "certain": true
+    },
+    {
+     "id": 7857478,
+     "ts": "2026-11-29T18:51:34.444Z",
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "connect",
+     "rung": 4,
+     "was": "act",
+     "want": 9.8664,
+     "floor": 7.4823,
+     "now_margin": -13.833,
+     "certain": true
+    },
+    {
+     "id": 7857507,
+     "ts": "2026-11-29T18:51:37.719Z",
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "connect",
+     "rung": 4,
+     "was": "act",
+     "want": 9.6928,
+     "floor": 7.5379,
+     "now_margin": -13.789,
+     "certain": true
+    },
+    {
+     "id": 7857991,
+     "ts": "2026-11-29T18:53:56.490Z",
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "connect",
+     "rung": 4,
+     "was": "act",
+     "want": 11.5,
+     "floor": 8.9596,
+     "now_margin": -0.701,
+     "certain": true
+    },
+    {
+     "id": 7879988,
+     "ts": "2026-11-29T21:46:00.294Z",
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "connect",
+     "rung": 4,
+     "was": "act",
+     "want": 9.2561,
+     "floor": 4.9704,
+     "now_margin": -8.855,
+     "certain": true
+    }
+   ]
+  },
+  "motive gain by origin (325)": {
+   "where": "agenda.py:1697 via moment.py:4188,4211",
+   "records": 4399,
+   "records_nonneutral": 48,
+   "records_flipped": [
+    5,
+    6
+   ],
+   "records_flipped_not_mull_hi": 6,
+   "occasions_nonneutral": 43,
+   "occasions_nonneutral_share": 0.0102,
+   "occasion_decision_flips": [
+    5,
+    6
+   ],
+   "first_act_differs": [
+    5,
+    6
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": [
+    {
+     "id": 7268143,
+     "ts": "2026-11-24T21:47:16.603Z",
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "curiosity",
+     "rung": 4,
+     "was": "act",
+     "want": 13.4288,
+     "floor": 12.9621,
+     "now_margin": -2.105,
+     "certain": true
+    },
+    {
+     "id": 7880573,
+     "ts": "2026-11-29T21:47:33.886Z",
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "curiosity",
+     "rung": 4,
+     "was": "act",
+     "want": 17.0366,
+     "floor": 16.5806,
+     "now_margin": -3.144,
+     "certain": true
+    },
+    {
+     "id": 7883162,
+     "ts": "2026-11-29T22:00:54.512Z",
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "curiosity",
+     "rung": 4,
+     "was": "act",
+     "want": 19.5027,
+     "floor": 16.6904,
+     "now_margin": -0.788,
+     "certain": true
+    },
+    {
+     "id": 7883593,
+     "ts": "2026-11-29T22:02:24.683Z",
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "curiosity",
+     "rung": 4,
+     "was": "act",
+     "want": 19.3686,
+     "floor": 16.2407,
+     "now_margin": -0.472,
+     "certain": true
+    },
+    {
+     "id": 7897800,
+     "ts": "2026-11-29T23:51:52.057Z",
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "curiosity",
+     "rung": 4,
+     "was": "epsilon",
+     "want": 3.6672,
+     "floor": 33.7202,
+     "now_margin": -33.653,
+     "certain": false
+    }
+   ]
+  },
+  "said lately (477)": {
+   "where": "moment.py:6690",
+   "records": 4399,
+   "records_nonneutral": 205,
+   "records_flipped": [
+    19,
+    19
+   ],
+   "records_flipped_not_mull_hi": 19,
+   "occasions_nonneutral": 196,
+   "occasions_nonneutral_share": 0.0466,
+   "occasion_decision_flips": [
+    10,
+    10
+   ],
+   "first_act_differs": [
+    14,
+    14
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": [
+    {
+     "id": 7169203,
+     "ts": "2026-11-23T20:23:17.288Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "rung": 4,
+     "was": "cost",
+     "want": 9.2823,
+     "floor": 9.4395,
+     "now_margin": 1.282,
+     "certain": true
+    },
+    {
+     "id": 7175725,
+     "ts": "2026-11-23T21:31:17.054Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "rung": 4,
+     "was": "cost",
+     "want": 10.7373,
+     "floor": 12.1193,
+     "now_margin": 0.764,
+     "certain": true
+    },
+    {
+     "id": 7264488,
+     "ts": "2026-11-24T21:21:10.625Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "night",
+     "rung": 4,
+     "was": "cost",
+     "want": 9.9692,
+     "floor": 13.2498,
+     "now_margin": 1.969,
+     "certain": true
+    },
+    {
+     "id": 7270369,
+     "ts": "2026-11-24T21:58:43.254Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "rung": 4,
+     "was": "cost",
+     "want": 10.9191,
+     "floor": 12.9056,
+     "now_margin": 2.919,
+     "certain": true
+    },
+    {
+     "id": 7277966,
+     "ts": "2026-11-24T23:13:18.719Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "rung": 4,
+     "was": "posterior",
+     "want": 9.0,
+     "floor": 8.6371,
+     "now_margin": 1.0,
+     "certain": true
+    }
+   ]
+  },
+  "this episode's acts (505)": {
+   "where": "moment.py:6696",
+   "records": 4399,
+   "records_nonneutral": 62,
+   "records_flipped": [
+    46,
+    46
+   ],
+   "records_flipped_not_mull_hi": 34,
+   "occasions_nonneutral": 62,
+   "occasions_nonneutral_share": 0.0148,
+   "occasion_decision_flips": [
+    12,
+    12
+   ],
+   "first_act_differs": [
+    13,
+    13
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": [
+    {
+     "id": 7165024,
+     "ts": "2026-11-23T19:58:37.442Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "rung": 4,
+     "was": "cost",
+     "want": 11.25,
+     "floor": 14.0,
+     "now_margin": 3.25,
+     "certain": true
+    },
+    {
+     "id": 7165874,
+     "ts": "2026-11-23T20:02:28.983Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "cost",
+     "want": 12.5854,
+     "floor": 16.9989,
+     "now_margin": 1.585,
+     "certain": true
+    },
+    {
+     "id": 7215002,
+     "ts": "2026-11-24T06:54:00.736Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "rung": 4,
+     "was": "cost",
+     "want": 9.0,
+     "floor": 14.6678,
+     "now_margin": 0.332,
+     "certain": true
+    },
+    {
+     "id": 7226447,
+     "ts": "2026-11-24T15:42:21.951Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "posterior",
+     "want": 25.4492,
+     "floor": 16.9982,
+     "now_margin": 14.449,
+     "certain": true
+    },
+    {
+     "id": 7226615,
+     "ts": "2026-11-24T15:42:49.693Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "posterior",
+     "want": 25.6342,
+     "floor": 16.999,
+     "now_margin": 14.634,
+     "certain": true
+    }
+   ]
+  },
+  "subject pressure (500)": {
+   "where": "moment.py:6720",
+   "records": 4399,
+   "records_nonneutral": 30,
+   "records_flipped": [
+    3,
+    3
+   ],
+   "records_flipped_not_mull_hi": 3,
+   "occasions_nonneutral": 30,
+   "occasions_nonneutral_share": 0.0071,
+   "occasion_decision_flips": [
+    1,
+    1
+   ],
+   "first_act_differs": [
+    1,
+    1
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": [
+    {
+     "id": 7890979,
+     "ts": "2026-11-29T22:51:01.372Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "rung": 4,
+     "was": "cost",
+     "want": 8.7686,
+     "floor": 8.9237,
+     "now_margin": 0.769,
+     "certain": true
+    },
+    {
+     "id": 7890980,
+     "ts": "2026-11-29T22:51:01.423Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "rung": 4,
+     "was": "cost",
+     "want": 8.7692,
+     "floor": 8.9237,
+     "now_margin": 0.769,
+     "certain": true
+    },
+    {
+     "id": 7903424,
+     "ts": "2026-11-30T00:44:50.714Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "rung": 4,
+     "was": "cost",
+     "want": 8.2,
+     "floor": 8.6274,
+     "now_margin": 0.063,
+     "certain": true
+    }
+   ]
+  },
+  "recent act (481)": {
+   "where": "moment.py:6702",
+   "records": 4399,
+   "records_nonneutral": 8,
+   "records_flipped": [
+    2,
+    2
+   ],
+   "records_flipped_not_mull_hi": 2,
+   "occasions_nonneutral": 8,
+   "occasions_nonneutral_share": 0.0019,
+   "occasion_decision_flips": [
+    2,
+    2
+   ],
+   "first_act_differs": [
+    2,
+    2
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": [
+    {
+     "id": 7549262,
+     "ts": "2026-11-27T02:03:33.386Z",
+     "slot": "passed_over",
+     "source": "attention",
+     "origin": "",
+     "rung": 0,
+     "was": "cost",
+     "want": 2.9866,
+     "floor": 3.1738,
+     "now_margin": 2.987,
+     "certain": true
+    },
+    {
+     "id": 7641629,
+     "ts": "2026-11-27T22:19:04.986Z",
+     "slot": "passed_over",
+     "source": "attention",
+     "origin": "",
+     "rung": 2,
+     "was": "cost",
+     "want": 9.7025,
+     "floor": 13.1993,
+     "now_margin": 0.703,
+     "certain": true
+    }
+   ]
+  },
+  "origin bar: goal (484)": {
+   "where": "moment.py:6710",
+   "records": 4399,
+   "records_nonneutral": 37,
+   "records_flipped": [
+    8,
+    8
+   ],
+   "records_flipped_not_mull_hi": 8,
+   "occasions_nonneutral": 36,
+   "occasions_nonneutral_share": 0.0086,
+   "occasion_decision_flips": [
+    5,
+    5
+   ],
+   "first_act_differs": [
+    5,
+    5
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": [
+    {
+     "id": 7175725,
+     "ts": "2026-11-23T21:31:17.054Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "rung": 4,
+     "was": "cost",
+     "want": 10.7373,
+     "floor": 12.1193,
+     "now_margin": 0.591,
+     "certain": true
+    },
+    {
+     "id": 7278590,
+     "ts": "2026-11-24T23:17:19.395Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "rung": 4,
+     "was": "cost",
+     "want": 9.6898,
+     "floor": 12.5095,
+     "now_margin": 1.109,
+     "certain": true
+    },
+    {
+     "id": 7278713,
+     "ts": "2026-11-24T23:17:51.021Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "rung": 4,
+     "was": "cost",
+     "want": 10.7567,
+     "floor": 12.4985,
+     "now_margin": 2.183,
+     "certain": true
+    },
+    {
+     "id": 7279021,
+     "ts": "2026-11-24T23:19:19.422Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "rung": 4,
+     "was": "cost",
+     "want": 10.9477,
+     "floor": 12.4682,
+     "now_margin": 2.393,
+     "certain": true
+    },
+    {
+     "id": 7875655,
+     "ts": "2026-11-29T21:17:25.616Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "rung": 4,
+     "was": "cost",
+     "want": 9.0,
+     "floor": 9.0382,
+     "now_margin": 1.519,
+     "certain": true
+    }
+   ]
+  },
+  "want-less bid price + hold (367/374/380)": {
+   "where": "moment.py:6657-6682",
+   "records": 4399,
+   "records_nonneutral": 594,
+   "records_flipped": [
+    42,
+    42
+   ],
+   "records_flipped_not_mull_hi": 42,
+   "occasions_nonneutral": 583,
+   "occasions_nonneutral_share": 0.1387,
+   "occasion_decision_flips": [
+    30,
+    30
+   ],
+   "first_act_differs": [
+    34,
+    34
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": [
+    {
+     "id": 7165706,
+     "ts": "2026-11-23T20:01:50.993Z",
+     "slot": "passed_over",
+     "source": "wordless",
+     "origin": "",
+     "rung": 1,
+     "was": "cost",
+     "want": 2.0,
+     "floor": 102.8766,
+     "now_margin": 1.0,
+     "certain": true
+    },
+    {
+     "id": 7217041,
+     "ts": "2026-11-24T07:21:32.933Z",
+     "slot": "passed_over",
+     "source": "curiosity",
+     "origin": "",
+     "rung": 2,
+     "was": "posterior",
+     "want": 7.985,
+     "floor": 3.4223,
+     "now_margin": 4.985,
+     "certain": true
+    },
+    {
+     "id": 7273152,
+     "ts": "2026-11-24T22:19:19.904Z",
+     "slot": "passed_over",
+     "source": "curiosity",
+     "origin": "",
+     "rung": 2,
+     "was": "posterior",
+     "want": 7.9969,
+     "floor": 3.8224,
+     "now_margin": 4.997,
+     "certain": true
+    },
+    {
+     "id": 7289502,
+     "ts": "2026-11-25T00:16:45.911Z",
+     "slot": "passed_over",
+     "source": "wordless",
+     "origin": "",
+     "rung": 1,
+     "was": "posterior",
+     "want": 2.0,
+     "floor": 1.9359,
+     "now_margin": 1.0,
+     "certain": true
+    },
+    {
+     "id": 7289714,
+     "ts": "2026-11-25T00:18:10.637Z",
+     "slot": "passed_over",
+     "source": "curiosity",
+     "origin": "",
+     "rung": 2,
+     "was": "cost",
+     "want": 9.4976,
+     "floor": 9.8913,
+     "now_margin": 0.498,
+     "certain": true
+    }
+   ]
+  },
+  "availability penalty (focus)": {
+   "where": "moment.py:6649",
+   "records": 4399,
+   "records_nonneutral": 554,
+   "records_flipped": [
+    104,
+    104
+   ],
+   "records_flipped_not_mull_hi": 104,
+   "occasions_nonneutral": 506,
+   "occasions_nonneutral_share": 0.1204,
+   "occasion_decision_flips": [
+    57,
+    57
+   ],
+   "first_act_differs": [
+    61,
+    61
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": [
+    {
+     "id": 7136440,
+     "ts": "2026-11-23T05:53:35.847Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "rung": 4,
+     "was": "posterior",
+     "want": 10.3323,
+     "floor": 9.7568,
+     "now_margin": 3.575,
+     "certain": true
+    },
+    {
+     "id": 7165024,
+     "ts": "2026-11-23T19:58:37.442Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "rung": 4,
+     "was": "cost",
+     "want": 11.25,
+     "floor": 14.0,
+     "now_margin": 0.25,
+     "certain": true
+    },
+    {
+     "id": 7169203,
+     "ts": "2026-11-23T20:23:17.288Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "rung": 4,
+     "was": "cost",
+     "want": 9.2823,
+     "floor": 9.4395,
+     "now_margin": 2.843,
+     "certain": true
+    },
+    {
+     "id": 7175725,
+     "ts": "2026-11-23T21:31:17.054Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "rung": 4,
+     "was": "cost",
+     "want": 10.7373,
+     "floor": 12.1193,
+     "now_margin": 1.618,
+     "certain": true
+    },
+    {
+     "id": 7177897,
+     "ts": "2026-11-23T21:45:21.804Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "rung": 4,
+     "was": "cost",
+     "want": 9.4995,
+     "floor": 9.55,
+     "now_margin": 2.949,
+     "certain": true
+    }
+   ]
+  },
+  "banked pressure (139.2)": {
+   "where": "moment.py:6631",
+   "records": 4399,
+   "records_nonneutral": 3919,
+   "records_flipped": [
+    662,
+    689
+   ],
+   "records_flipped_not_mull_hi": 53,
+   "occasions_nonneutral": 3817,
+   "occasions_nonneutral_share": 0.9082,
+   "occasion_decision_flips": [
+    658,
+    678
+   ],
+   "first_act_differs": [
+    662,
+    689
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": [
+    {
+     "id": 7123121,
+     "ts": "2026-11-23T04:00:57.952Z",
+     "slot": "chosen",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "act",
+     "want": 11.0496,
+     "floor": 11.0,
+     "now_margin": -3.582,
+     "certain": true
+    },
+    {
+     "id": 7123140,
+     "ts": "2026-11-23T04:01:10.334Z",
+     "slot": "chosen",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "act",
+     "want": 11.427,
+     "floor": 11.0,
+     "now_margin": -3.352,
+     "certain": true
+    },
+    {
+     "id": 7123461,
+     "ts": "2026-11-23T04:02:43.619Z",
+     "slot": "chosen",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "act",
+     "want": 11.1299,
+     "floor": 11.0,
+     "now_margin": -4.378,
+     "certain": true
+    },
+    {
+     "id": 7126212,
+     "ts": "2026-11-23T04:20:02.771Z",
+     "slot": "chosen",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "act",
+     "want": 11.0142,
+     "floor": 11.0,
+     "now_margin": -6.072,
+     "certain": true
+    },
+    {
+     "id": 7126617,
+     "ts": "2026-11-23T04:21:37.268Z",
+     "slot": "chosen",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "act",
+     "want": 11.5212,
+     "floor": 11.0,
+     "now_margin": -4.372,
+     "certain": true
+    }
+   ]
+  },
+  "damper: his turn (202)": {
+   "where": "moment.py:6992",
+   "records": 4399,
+   "records_nonneutral": 1457,
+   "records_flipped": [
+    535,
+    896
+   ],
+   "records_flipped_not_mull_hi": 648,
+   "occasions_nonneutral": 1439,
+   "occasions_nonneutral_share": 0.3424,
+   "occasion_decision_flips": [
+    525,
+    884
+   ],
+   "first_act_differs": [
+    534,
+    893
+   ],
+   "excluded_undecomposed_dampers": 32,
+   "unknown": 0,
+   "examples": [
+    {
+     "id": 7122403,
+     "ts": "2026-11-23T03:58:22.456Z",
+     "slot": "passed_over",
+     "source": "wordless",
+     "origin": "",
+     "rung": 1,
+     "was": "no_drive",
+     "want": 0.0,
+     "floor": 1.2468,
+     "now_margin": 23.967,
+     "certain": true
+    },
+    {
+     "id": 7122453,
+     "ts": "2026-11-23T03:58:30.744Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "posterior",
+     "want": 11.0031,
+     "floor": 11.0,
+     "now_margin": 18.655,
+     "certain": true
+    },
+    {
+     "id": 7122510,
+     "ts": "2026-11-23T03:58:44.790Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "cost",
+     "want": 1.4952,
+     "floor": 11.0,
+     "now_margin": 6.572,
+     "certain": true
+    },
+    {
+     "id": 7122650,
+     "ts": "2026-11-23T03:59:18.653Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "no_drive",
+     "want": 0.0,
+     "floor": 11.0,
+     "now_margin": 7.555,
+     "certain": true
+    },
+    {
+     "id": 7122739,
+     "ts": "2026-11-23T03:59:32.375Z",
+     "slot": "passed_over",
+     "source": "wordless",
+     "origin": "",
+     "rung": 1,
+     "was": "no_drive",
+     "want": 0.0,
+     "floor": 1.237,
+     "now_margin": 24.004,
+     "certain": true
+    }
+   ]
+  },
+  "damper: muted / post-unmute (453/695)": {
+   "where": "moment.py:6952-6974",
+   "records": 4399,
+   "records_nonneutral": 1995,
+   "records_flipped": [
+    609,
+    990
+   ],
+   "records_flipped_not_mull_hi": 635,
+   "occasions_nonneutral": 1963,
+   "occasions_nonneutral_share": 0.467,
+   "occasion_decision_flips": [
+    592,
+    961
+   ],
+   "first_act_differs": [
+    593,
+    962
+   ],
+   "excluded_undecomposed_dampers": 39,
+   "unknown": 0,
+   "examples": [
+    {
+     "id": 7122875,
+     "ts": "2026-11-23T03:59:52.309Z",
+     "slot": "passed_over",
+     "source": "wordless",
+     "origin": "",
+     "rung": 1,
+     "was": "no_drive",
+     "want": 0.0,
+     "floor": 1.2343,
+     "now_margin": 11.266,
+     "certain": false
+    },
+    {
+     "id": 7123033,
+     "ts": "2026-11-23T04:00:22.284Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "cost",
+     "want": 2.8477,
+     "floor": 11.0,
+     "now_margin": 1.848,
+     "certain": true
+    },
+    {
+     "id": 7123134,
+     "ts": "2026-11-23T04:01:03.807Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "cost",
+     "want": 9.9909,
+     "floor": 11.0,
+     "now_margin": 8.991,
+     "certain": true
+    },
+    {
+     "id": 7123411,
+     "ts": "2026-11-23T04:02:27.546Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "cost",
+     "want": 9.6766,
+     "floor": 11.0,
+     "now_margin": 8.677,
+     "certain": true
+    },
+    {
+     "id": 7124764,
+     "ts": "2026-11-23T04:10:28.899Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "rung": 4,
+     "was": "no_drive",
+     "want": 0.0,
+     "floor": 8.0,
+     "now_margin": 4.5,
+     "certain": true
+    }
+   ]
+  },
+  "damper: told silent (139.3)": {
+   "where": "moment.py:6996",
+   "records": 4399,
+   "records_nonneutral": 11,
+   "records_flipped": [
+    5,
+    6
+   ],
+   "records_flipped_not_mull_hi": 2,
+   "occasions_nonneutral": 11,
+   "occasions_nonneutral_share": 0.0026,
+   "occasion_decision_flips": [
+    5,
+    6
+   ],
+   "first_act_differs": [
+    5,
+    6
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": [
+    {
+     "id": 7438626,
+     "ts": "2026-11-26T05:53:51.697Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "cost",
+     "want": 0.075,
+     "floor": 11.0,
+     "now_margin": 11.35,
+     "certain": true
+    },
+    {
+     "id": 7438772,
+     "ts": "2026-11-26T05:55:27.955Z",
+     "slot": "passed_over",
+     "source": "wordless",
+     "origin": "",
+     "rung": 1,
+     "was": "no_drive",
+     "want": 0.0,
+     "floor": 1.0294,
+     "now_margin": 23.884,
+     "certain": false
+    },
+    {
+     "id": 7438913,
+     "ts": "2026-11-26T05:57:04.419Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "posterior",
+     "want": 18.8392,
+     "floor": 11.0,
+     "now_margin": 25.668,
+     "certain": true
+    },
+    {
+     "id": 7438926,
+     "ts": "2026-11-26T05:57:16.759Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "cost",
+     "want": 7.1118,
+     "floor": 11.0,
+     "now_margin": 13.688,
+     "certain": true
+    },
+    {
+     "id": 7439092,
+     "ts": "2026-11-26T05:58:46.538Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "posterior",
+     "want": 11.018,
+     "floor": 11.0,
+     "now_margin": 15.863,
+     "certain": true
+    }
+   ]
+  },
+  "rest depth (171)": {
+   "where": "moment.py:6600-6601,6637",
+   "records": 4399,
+   "records_nonneutral": 180,
+   "records_flipped": [
+    14,
+    20
+   ],
+   "records_flipped_not_mull_hi": 13,
+   "occasions_nonneutral": 180,
+   "occasions_nonneutral_share": 0.0428,
+   "occasion_decision_flips": [
+    14,
+    20
+   ],
+   "first_act_differs": [
+    14,
+    20
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": [
+    {
+     "id": 7178702,
+     "ts": "2026-11-23T21:52:58.951Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "rung": 4,
+     "was": "resting",
+     "want": 9.9877,
+     "floor": 9.2998,
+     "now_margin": 3.185,
+     "certain": true
+    },
+    {
+     "id": 7273699,
+     "ts": "2026-11-24T22:23:22.779Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "rung": 4,
+     "was": "resting",
+     "want": 9.7869,
+     "floor": 10.061,
+     "now_margin": 2.173,
+     "certain": false
+    },
+    {
+     "id": 7273835,
+     "ts": "2026-11-24T22:24:21.176Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "rung": 4,
+     "was": "resting",
+     "want": 9.6875,
+     "floor": 10.0108,
+     "now_margin": 2.099,
+     "certain": false
+    },
+    {
+     "id": 7274037,
+     "ts": "2026-11-24T22:25:38.559Z",
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "rung": 4,
+     "was": "resting",
+     "want": 9.575,
+     "floor": 9.9469,
+     "now_margin": 2.022,
+     "certain": false
+    },
+    {
+     "id": 7295989,
+     "ts": "2026-11-25T01:03:03.130Z",
+     "slot": "passed_over",
+     "source": "mull",
+     "origin": "",
+     "rung": 6,
+     "was": "resting",
+     "want": 19.2362,
+     "floor": 11.0,
+     "now_margin": 8.236,
+     "certain": true
+    }
+   ]
+  },
+  "cooling (310)": {
+   "where": "agenda.py:1510 via moment.py:4210",
+   "records": 4399,
+   "records_nonneutral": 1,
+   "records_flipped": [
+    0,
+    0
+   ],
+   "records_flipped_not_mull_hi": 0,
+   "occasions_nonneutral": 1,
+   "occasions_nonneutral_share": 0.0002,
+   "occasion_decision_flips": [
+    0,
+    0
+   ],
+   "first_act_differs": [
+    0,
+    0
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": []
+  },
+  "curiosity habituation (367)": {
+   "where": "curiosity.py:282,316",
+   "records": 4399,
+   "records_nonneutral": 38,
+   "records_flipped": [
+    3,
+    3
+   ],
+   "records_flipped_not_mull_hi": 3,
+   "occasions_nonneutral": 37,
+   "occasions_nonneutral_share": 0.0088,
+   "occasion_decision_flips": [
+    2,
+    2
+   ],
+   "first_act_differs": [
+    2,
+    2
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": [
+    {
+     "id": 7291752,
+     "ts": "2026-11-25T00:29:06.039Z",
+     "slot": "passed_over",
+     "source": "curiosity",
+     "origin": "",
+     "rung": 2,
+     "was": "posterior",
+     "want": 7.9677,
+     "floor": 4.9801,
+     "now_margin": 10.955,
+     "certain": true
+    },
+    {
+     "id": 7525438,
+     "ts": "2026-11-26T22:27:29.640Z",
+     "slot": "passed_over",
+     "source": "curiosity",
+     "origin": "",
+     "rung": 2,
+     "was": "cost",
+     "want": 10.5853,
+     "floor": 10.5943,
+     "now_margin": 29.877,
+     "certain": true
+    },
+    {
+     "id": 7529516,
+     "ts": "2026-11-26T22:48:56.515Z",
+     "slot": "passed_over",
+     "source": "curiosity",
+     "origin": "",
+     "rung": 2,
+     "was": "cost",
+     "want": 10.9278,
+     "floor": 11.4587,
+     "now_margin": 29.364,
+     "certain": true
+    }
+   ]
+  },
+  "rhythm's expectations (deviation candidates)": {
+   "where": "moment.py:4375-4380",
+   "records": 4399,
+   "records_nonneutral": 37,
+   "records_flipped": [
+    0,
+    0
+   ],
+   "records_flipped_not_mull_hi": 0,
+   "occasions_nonneutral": 37,
+   "occasions_nonneutral_share": 0.0088,
+   "occasion_decision_flips": [
+    0,
+    0
+   ],
+   "first_act_differs": [
+    0,
+    0
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": []
+  },
+  "exploration (epsilon, 486)": {
+   "where": "moment.py:6858",
+   "records": 4399,
+   "records_nonneutral": 2,
+   "records_flipped": [
+    2,
+    2
+   ],
+   "records_flipped_not_mull_hi": 2,
+   "occasions_nonneutral": 2,
+   "occasions_nonneutral_share": 0.0005,
+   "occasion_decision_flips": [
+    2,
+    2
+   ],
+   "first_act_differs": [
+    2,
+    2
+   ],
+   "excluded_undecomposed_dampers": 0,
+   "unknown": 0,
+   "examples": [
+    {
+     "id": 7897800,
+     "ts": "2026-11-29T23:51:52.057Z",
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "curiosity",
+     "rung": 4,
+     "was": "epsilon",
+     "want": 3.6672,
+     "floor": 33.7202,
+     "now_margin": -30.053,
+     "certain": true
+    },
+    {
+     "id": 7919172,
+     "ts": "2026-11-30T03:19:19.639Z",
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "curiosity",
+     "rung": 4,
+     "was": "epsilon",
+     "want": 3.3776,
+     "floor": 5.0,
+     "now_margin": -1.622,
+     "certain": true
+    }
+   ]
+  }
+ }
+}

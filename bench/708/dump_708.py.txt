@@ -1,0 +1,74 @@
+# BRIEF 708: the raw read, gx10-1, READ-ONLY.
+# ssh ryan@192.168.88.1 'timeout 120 python3 -' < bench/708/dump_708.py.txt > SCRATCH/raw_708.json
+# Indexed reads only: ledger by (source, event, id) / (source, ts); turns by ts; state by key.
+import json, sqlite3, sys
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True, timeout=60)
+c.execute("pragma query_only=1")
+now = c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0]
+TO = now
+FROM = c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days')").fetchone()[0]
+#: an hour of lead-in so a damper / a pressure at the window's start can be read
+LEAD = c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days','-6 hours')").fetchone()[0]
+
+
+def events(source, names, frm):
+    out = []
+    for n in names:
+        for i, ts, j in c.execute(
+                "select id, ts, json from ledger where source=? and "
+                "json_extract(json,'$.event')=? and ts >= ? and ts < ? order by id",
+                (source, n, frm, TO)):
+            d = json.loads(j)
+            d["_id"], d["_ts"] = i, ts
+            out.append(d)
+    return out
+
+
+init = events("social", ["social.initiate"], FROM)
+for d in init:
+    #: the per-decision welcome list is kept as its length and range only (size)
+    w = d.pop("welcome", None) or []
+    d["welcome_n"] = len(w)
+    dt_ = d.pop("drained_total", None) or {}
+    d["drained_total_rhythm"] = dt_.get("rhythm")
+social = events("social", ["social.act", "social.outcome", "social.engagement",
+                           "social.dismissal", "social.own_line.taken_up", "social.opening",
+                           "social.addressing", "agenda.raised", "agenda.cooled",
+                           "agenda.taken_up", "agenda.family_cooled", "agenda.answered"], LEAD)
+mood = events("mood", ["mood.exchange"], LEAD)
+rhythm = events("rhythm", ["deviation"], LEAD)
+console = []
+for i, ts, j in c.execute("select id, ts, json from ledger where source='console' and ts >= ? "
+                          "and ts < ? order by id", (LEAD, TO)):
+    d = json.loads(j)
+    if d.get("action") in ("mute", "unmute"):
+        d["_id"], d["_ts"] = i, ts
+        console.append(d)
+gw = []
+for n in ("speech_cancelled", "speech_outcome_set"):
+    for i, ts, j in c.execute(
+            "select id, ts, json from ledger where source='gateway' and "
+            "json_extract(json,'$.event')=? and ts >= ? and ts < ? order by id", (n, LEAD, TO)):
+        d = json.loads(j)
+        d["_id"], d["_ts"] = i, ts
+        gw.append(d)
+turns = []
+for row in c.execute(
+        "select id, ts, session_id, role, source, speech_outcome, spoken_ms, run_id, text "
+        "from turns where ts >= ? and ts < ? order by id", (LEAD, TO)):
+    i, ts, sess, role, src, so, sms, run, text = row
+    if sess != "reachy" or src == "overheard":
+        continue
+    turns.append({"id": i, "ts": ts, "role": role, "source": src, "speech_outcome": so,
+                  "spoken_ms": sms, "run_id": run, "text": text})
+state = {}
+for key in ("mind.motive_gains", "mind.rhythm_now", "mind.engagement", "mute"):
+    row = c.execute("select updated_at, json from state where key=?", (key,)).fetchone()
+    state[key] = None if row is None else {"updated_at": row[0], "json": json.loads(row[1])}
+row = c.execute("select updated_at, json from state where key='mind.route'").fetchone()
+state["mind.route.told_silent_at"] = {"updated_at": row[0],
+                                      "told_silent_at": json.loads(row[1]).get("told_silent_at")}
+json.dump({"source": "gx10-1 hexapod.db, mode=ro", "read_at": now,
+           "window": {"from": FROM, "to": TO, "lead_from": LEAD},
+           "initiate": init, "social": social, "mood": mood, "rhythm": rhythm,
+           "console_mute": console, "gateway": gw, "turns": turns, "state": state}, sys.stdout)

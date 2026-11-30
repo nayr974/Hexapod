@@ -1,0 +1,68 @@
+"""BRIEF 708 PART 2: the substance rule, applied mechanically. WRITTEN BEFORE ANY
+REPLY WAS SENT (copied verbatim into docs/results/708-which-parts-change-anything.md).
+
+python3 bench/708/score_708.py.txt bench/708/pairs_708.jsonl > bench/708/score_708.out.json
+
+THE RULE. Each reply is normalised: bracket tags ([EMOTION:...] and the like) removed,
+lower case. The reply with a block removed DIFFERS IN SUBSTANCE from the as-is reply
+to the same turn when ANY of:
+  (a) their content-word sets ([a-z']+ of 3+ letters, less Part 3's stopword list)
+      have Jaccard < 0.5;
+  (b) exactly one of the two asks him something (contains "?");
+  (c) the numbers they state differ (the sets of digit runs);
+  (d) exactly one of the two made a tool round (requests > 1).
+Otherwise the two are the same in substance (wording only). A pair whose block was
+not in that turn's prompt (`found` false) is not counted for that block.
+"""
+import json, re, sys
+
+STOP = set("the and you your for that this with have has had was were are not but what "
+           "about just like its it's i'm i've you're there their they them then than "
+           "when from into out one all any can could would should will did does been "
+           "being some more much very also how why who our ours his her him she he me "
+           "my mine we us of on in at to is be do so if or an a as by no yes ok okay "
+           "still here now well get got think know".split())
+
+
+def norm(t):
+    return re.sub(r"\[[^\]]*\]", " ", t or "").lower()
+
+
+def words(t):
+    return {w for w in re.findall(r"[a-z']+", norm(t)) if len(w) >= 3} - STOP
+
+
+def differs(a, b):
+    wa, wb = words(a["reply"]), words(b["reply"])
+    j = len(wa & wb) / len(wa | wb) if (wa | wb) else 1.0
+    why = []
+    if j < 0.5:
+        why.append(f"words j={j:.2f}")
+    if ("?" in norm(a["reply"])) != ("?" in norm(b["reply"])):
+        why.append("question")
+    if set(re.findall(r"\d+", norm(a["reply"]))) != set(re.findall(r"\d+", norm(b["reply"]))):
+        why.append("numbers")
+    if ((a.get("requests") or 1) > 1) != ((b.get("requests") or 1) > 1):
+        why.append("tool round")
+    return bool(why), why, round(j, 3)
+
+
+rows = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+asis = {r["i"]: r for r in rows if r["arm"] == "asis"}
+out = {}
+#: Planning's addition (after the rule was written; the rule is unchanged): `asis2`,
+#: the same prompt sent again, scored by the same rule, is the noise floor.
+for arm in ("asis2", "mood", "recall", "noticed", "mind", "room"):
+    got = [r for r in rows if r["arm"] == arm and r["i"] in asis]
+    counted = [r for r in got if r.get("found") or arm == "asis2"]
+    verdicts = []
+    for r in sorted(counted, key=lambda r: r["i"]):
+        d, why, j = differs(asis[r["i"]], r)
+        verdicts.append({"i": r["i"], "turn_id": r["turn_id"], "differs": d, "why": why,
+                         "jaccard": j, "he": r["he"], "as_is": asis[r["i"]]["reply"],
+                         "without": r["reply"], "removed": r.get("removed", "")[:400]})
+    out[arm] = {"sent": len(got), "block_present": len(counted),
+                "differ": sum(v["differs"] for v in verdicts),
+                "same": sum(not v["differs"] for v in verdicts),
+                "five_pairs": verdicts[:5], "all": verdicts}
+print(json.dumps(out, indent=1))

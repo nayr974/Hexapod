@@ -1,0 +1,143 @@
+{
+ "window": {
+  "from": "2026-11-23T03:35:18.851Z",
+  "to": "2026-11-30T03:35:18.851Z",
+  "lead_from": "2026-11-22T21:35:18.851Z"
+ },
+ "unprompted_acts": 197,
+ "variety": {
+  "rung": {
+   "n": 197,
+   "H": 1.3037,
+   "K": 6,
+   "normalised": 0.7276,
+   "top3": [
+    [
+     2,
+     86,
+     0.437
+    ],
+    [
+     0,
+     39,
+     0.198
+    ],
+    [
+     4,
+     36,
+     0.183
+    ]
+   ]
+  },
+  "origin": {
+   "n": 197,
+   "H": 1.5475,
+   "K": 9,
+   "normalised": 0.7043,
+   "top3": [
+    [
+     "curiosity",
+     96,
+     0.487
+    ],
+    [
+     "wordless",
+     37,
+     0.188
+    ],
+    [
+     "attention",
+     22,
+     0.112
+    ]
+   ]
+  },
+  "hour": {
+   "n": 197,
+   "H": 2.5056,
+   "K": 24,
+   "normalised": 0.7884,
+   "top3": [
+    [
+     14,
+     36,
+     0.183
+    ],
+    [
+     15,
+     30,
+     0.152
+    ],
+    [
+     17,
+     25,
+     0.127
+    ]
+   ]
+  }
+ },
+ "remarks": {
+  "remarks": 36,
+  "with_text": 36,
+  "near_earlier": 0,
+  "share": 0.0,
+  "examples": [],
+  "best_jaccard_sorted": [
+   0.455,
+   0.333,
+   0.312,
+   0.294,
+   0.286,
+   0.278,
+   0.278,
+   0.273,
+   0.263,
+   0.231
+  ],
+  "at_or_over_0.3": 3
+ },
+ "response": {
+  "brush_off": {
+   "events": 28,
+   "too_small": false,
+   "bids_after_mean": 0.5,
+   "bids_before_mean": 1.036,
+   "bids_same_clock_other_days_mean": 0.858,
+   "events_with_any_bid_after": 8,
+   "events_with_any_bid_before": 12
+  },
+  "barge": {
+   "events": 120,
+   "too_small": false,
+   "bids_after_mean": 1.542,
+   "bids_before_mean": 1.033,
+   "bids_same_clock_other_days_mean": 0.681,
+   "events_with_any_bid_after": 45,
+   "events_with_any_bid_before": 51
+  },
+  "disliked_exchange": {
+   "events": 18,
+   "too_small": true,
+   "bids_after_mean": 2.056,
+   "bids_before_mean": 1.889,
+   "bids_same_clock_other_days_mean": 0.752,
+   "events_with_any_bid_after": 7,
+   "events_with_any_bid_before": 10
+  },
+  "liked_exchange": {
+   "events": 192,
+   "too_small": false,
+   "bids_after_mean": 2.005,
+   "bids_before_mean": 1.354,
+   "bids_same_clock_other_days_mean": 0.897,
+   "events_with_any_bid_after": 98,
+   "events_with_any_bid_before": 82
+  }
+ },
+ "baseline_bids_per_30min": 0.586,
+ "lull": {
+  "pause_openings": 673,
+  "raised_at_pause": 52,
+  "engagement_rows_from": 1795935818.867
+ }
+}

@@ -1,0 +1,14 @@
+# BRIEF 708: the curiosity rows the replay's records name (habituation), gx10-1 READ-ONLY, by key.
+# ssh ryan@192.168.88.1 'timeout 120 python3 - KEYS.json' -- keys are sent on stdin after this script
+import json, sqlite3, sys
+keys = json.loads(sys.stdin.readline())
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True, timeout=60)
+c.execute("pragma query_only=1")
+out = {"read_at": c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0], "rows": {}}
+for k in keys:
+    r = c.execute("select updated_at, json from state where key=?", (k,)).fetchone()
+    if r:
+        j = json.loads(r[1])
+        out["rows"][k] = {"updated_at": r[0], **{f: j.get(f) for f in (
+            "habituation", "habituated_at", "salience", "status", "last_touched_ts", "created_ts")}}
+json.dump(out, sys.stdout)

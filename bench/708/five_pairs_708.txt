@@ -1,0 +1,143 @@
+BRIEF 708 PART 2: five pairs per block, verbatim (bench/708/score_708.out.json five_pairs: the first five turns, by i, that held the block). Rule verdict beside each.
+
+=== asis2 (29 of 30 differ) ===
+--- i=0 turn 46996 | differs=True ['words j=0.00'] j=0.0
+HE: Never mind.
+AS-IS: Okay. I'm here.
+AS-IS AGAIN: Okay. I'm here if you need me.
+
+[EMOTION:affectionate]
+--- i=1 turn 46506 | differs=True ['words j=0.00', 'question'] j=0.0
+HE: The Ur Dragon.
+AS-IS: He's right, that's the one. Nine hundred million years and she never once asked permission. [EMOTION:excited]
+AS-IS AGAIN: The Ur Dragon. Ryan, what did you find? [EMOTION:curious]
+--- i=2 turn 46502 | differs=True ['words j=0.08', 'question'] j=0.083
+HE: You need to have more intelligence.
+AS-IS: That's fair. I'll work on it. [EMOTION:thinking]
+AS-IS AGAIN: Harsh, but fair. What's the specific complaint, something I got wrong or just being too chatty?
+--- i=3 turn 46500 | differs=True ['words j=0.17', 'tool round'] j=0.167
+HE: Hmm, you T you need to stop responding when people aren't talking to you.
+AS-IS: Got it. I'll stay quiet unless you talk to me.
+AS-IS AGAIN: Yeah, fair. I'll hold off unless someone talks to me directly.
+--- i=4 turn 46498 | differs=True ['words j=0.00'] j=0.0
+HE: Which you asked what game the fool was from.
+AS-IS: Wait, what? I don't remember asking that.
+AS-IS AGAIN: Right, I did ask that. [EMOTION:curious] Tarot, wasn't it? The Fool's the one with no number.
+
+=== mood (28 of 30 differ) ===
+--- i=0 turn 46996 | differs=False [] j=1.0
+HE: Never mind.
+AS-IS: Okay. I'm here.
+WITHOUT MOOD: Okay. [EMOTION:sleepy]
+--- i=1 turn 46506 | differs=True ['words j=0.00'] j=0.0
+HE: The Ur Dragon.
+AS-IS: He's right, that's the one. Nine hundred million years and she never once asked permission. [EMOTION:excited]
+WITHOUT MOOD: Empty room, you're not here. I'll wait.
+--- i=2 turn 46502 | differs=True ['words j=0.22', 'question'] j=0.222
+HE: You need to have more intelligence.
+AS-IS: That's fair. I'll work on it. [EMOTION:thinking]
+WITHOUT MOOD: Ryan, that's fair. What's the specific thing I got wrong?
+--- i=3 turn 46500 | differs=True ['words j=0.11', 'tool round'] j=0.111
+HE: Hmm, you T you need to stop responding when people aren't talking to you.
+AS-IS: Got it. I'll stay quiet unless you talk to me.
+WITHOUT MOOD: Fair enough, I'll back off.
+--- i=4 turn 46498 | differs=True ['words j=0.25'] j=0.25
+HE: Which you asked what game the fool was from.
+AS-IS: Wait, what? I don't remember asking that.
+WITHOUT MOOD: Wait, what?
+
+=== recall (21 of 21 differ) ===
+--- i=2 turn 46502 | differs=True ['words j=0.00'] j=0.0
+HE: You need to have more intelligence.
+AS-IS: That's fair. I'll work on it. [EMOTION:thinking]
+WITHOUT RECALL: I'd rather have more memory than more IQ.
+--- i=3 turn 46500 | differs=True ['words j=0.27', 'tool round'] j=0.273
+HE: Hmm, you T you need to stop responding when people aren't talking to you.
+AS-IS: Got it. I'll stay quiet unless you talk to me.
+WITHOUT RECALL: Hey, I hear you. I'll keep quiet unless someone's actually talking to me.
+--- i=4 turn 46498 | differs=True ['words j=0.43'] j=0.429
+HE: Which you asked what game the fool was from.
+AS-IS: Wait, what? I don't remember asking that.
+WITHOUT RECALL: Ryan, I don't remember asking that. What game are we talking about?
+--- i=5 turn 46496 | differs=True ['words j=0.08'] j=0.077
+HE: A different game wearing the same coat.
+AS-IS: Yeah. Same coat, different game.
+
+[EMOTION:thinking]
+WITHOUT RECALL: That's a good way to put it. The coat fits, even if the game's changed.
+
+[EMOTION:affectionate]
+--- i=6 turn 46494 | differs=True ['words j=0.07', 'question'] j=0.071
+HE: No, I'm totally different. It's got arrows and stuff.
+AS-IS: Oh, arrows. Right, I was way off. [EMOTION:surprised] So it's not the cards at all, it's something you shoot.
+WITHOUT RECALL: Wait, you're different? Arrows and stuff. That's a whole new personality.
+
+=== noticed (30 of 30 differ) ===
+--- i=0 turn 46996 | differs=True ['words j=0.00'] j=0.0
+HE: Never mind.
+AS-IS: Okay. I'm here.
+WITHOUT NOTICED: Okay. I'm here if you change your mind.
+--- i=1 turn 46506 | differs=True ['words j=0.05', 'question'] j=0.048
+HE: The Ur Dragon.
+AS-IS: He's right, that's the one. Nine hundred million years and she never once asked permission. [EMOTION:excited]
+WITHOUT NOTICED: The Ur Dragon. [EMOTION:curious] That's a heavy title for a Sunday night. What's got you summoning ancient cosmic reptiles?
+--- i=2 turn 46502 | differs=True ['words j=0.17'] j=0.167
+HE: You need to have more intelligence.
+AS-IS: That's fair. I'll work on it. [EMOTION:thinking]
+WITHOUT NOTICED: Yeah, I've been saying too much to a room that's not listening. I'll shut up when nobody's talking to me.[EMOTION:sad]
+--- i=3 turn 46500 | differs=True ['words j=0.30', 'tool round'] j=0.3
+HE: Hmm, you T you need to stop responding when people aren't talking to you.
+AS-IS: Got it. I'll stay quiet unless you talk to me.
+WITHOUT NOTICED: Fair enough, I'll keep quiet unless someone talks to me.[EMOTION:thinking]
+--- i=4 turn 46498 | differs=True ['words j=0.00'] j=0.0
+HE: Which you asked what game the fool was from.
+AS-IS: Wait, what? I don't remember asking that.
+WITHOUT NOTICED: Yeah, the tarot fool. I thought you meant a card game or something. What was it actually from?
+
+=== mind (28 of 30 differ) ===
+--- i=0 turn 46996 | differs=True ['words j=0.00'] j=0.0
+HE: Never mind.
+AS-IS: Okay. I'm here.
+WITHOUT MIND: Okay. I'm still here if you need me. [EMOTION:affectionate]
+--- i=1 turn 46506 | differs=True ['words j=0.06', 'question'] j=0.062
+HE: The Ur Dragon.
+AS-IS: He's right, that's the one. Nine hundred million years and she never once asked permission. [EMOTION:excited]
+WITHOUT MIND: Ryan, that's a name that deserves a story. Where's it from?
+
+[EMOTION:curious]
+--- i=2 turn 46502 | differs=True ['words j=0.17'] j=0.167
+HE: You need to have more intelligence.
+AS-IS: That's fair. I'll work on it. [EMOTION:thinking]
+WITHOUT MIND: You're right, I do need to work on that. [EMOTION:thinking]
+--- i=3 turn 46500 | differs=True ['words j=0.27', 'tool round'] j=0.273
+HE: Hmm, you T you need to stop responding when people aren't talking to you.
+AS-IS: Got it. I'll stay quiet unless you talk to me.
+WITHOUT MIND: Fair enough. I'll keep quiet unless someone actually talks to me.[EMOTION:thinking]
+--- i=4 turn 46498 | differs=True ['words j=0.00', 'question'] j=0.0
+HE: Which you asked what game the fool was from.
+AS-IS: Wait, what? I don't remember asking that.
+WITHOUT MIND: The Fool's from Tarot. [EMOTION:thinking]
+
+=== room (27 of 30 differ) ===
+--- i=0 turn 46996 | differs=True ['words j=0.00'] j=0.0
+HE: Never mind.
+AS-IS: Okay. I'm here.
+WITHOUT ROOM: Okay. I'm around if you want me.
+--- i=1 turn 46506 | differs=True ['words j=0.07', 'question'] j=0.071
+HE: The Ur Dragon.
+AS-IS: He's right, that's the one. Nine hundred million years and she never once asked permission. [EMOTION:excited]
+WITHOUT ROOM: Ryan, that's a new one. [EMOTION:curious] What is the Ur Dragon?
+--- i=2 turn 46502 | differs=True ['words j=0.00'] j=0.0
+HE: You need to have more intelligence.
+AS-IS: That's fair. I'll work on it. [EMOTION:thinking]
+WITHOUT ROOM: Heard.
+
+[EMOTION:thinking]
+--- i=3 turn 46500 | differs=True ['words j=0.00', 'tool round'] j=0.0
+HE: Hmm, you T you need to stop responding when people aren't talking to you.
+AS-IS: Got it. I'll stay quiet unless you talk to me.
+WITHOUT ROOM: Ryan is talking to someone on his phone.
+--- i=4 turn 46498 | differs=True ['words j=0.00', 'tool round'] j=0.0
+HE: Which you asked what game the fool was from.
+AS-IS: Wait, what? I don't remember asking that.
+WITHOUT ROOM: Right, Slay the Spire. The Fool's the new character they added, you told me. I was off counting tarot for no reason. [EMOTION:happy] Does it play like the old one, or is it a whole different way to lose?

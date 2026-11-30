@@ -1,0 +1,28 @@
+# BRIEF 708 PART 2: his 30 newest voice turns to it (live session, role user, source voice,
+# with a run and text) whose run has a turn_request row; gx10-1 READ-ONLY, indexed reads.
+# ssh ryan@192.168.88.1 'timeout 120 python3 -' < bench/708/pick_turns_708.py.txt > bench/708/turns_708.jsonl
+import json, sqlite3
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True, timeout=60)
+c.execute("pragma query_only=1")
+since = c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days')").fetchone()[0]
+reqs = {}
+for (j,) in c.execute("select json from ledger where source='gateway' and "
+                      "json_extract(json,'$.event')='turn_request' and ts >= ?", (since,)):
+    d = json.loads(j)
+    if d.get("session_id") == "reachy" and d.get("request_index") in (0, 1, None) and d.get("run_id") not in reqs:
+        reqs[d.get("run_id")] = d
+n = 0
+for i, ts, text, run in c.execute(
+        "select id, ts, text, run_id from turns where ts >= ? and session_id='reachy' and "
+        "role='user' and source='voice' and run_id is not null order by ts desc", (since,)):
+    if not (text or "").strip() or run not in reqs:
+        continue
+    r = reqs[run]
+    print(json.dumps({"population": "recent", "i": n, "turn_id": i, "ts": ts, "run_id": run,
+                      "words": len(text.split()),
+                      "request": {k: r.get(k) for k in ("tier", "priority", "tool_count",
+                                                        "room_block", "noticed", "bid_cause",
+                                                        "directive_chars")}}))
+    n += 1
+    if n >= 30:
+        break

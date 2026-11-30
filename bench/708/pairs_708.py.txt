@@ -1,0 +1,248 @@
+"""BRIEF 708 PART 2: his thirty newest voice turns, each sent once as rebuilt and
+once with ONE tail block removed. A harness (bench/708, uncollected).
+
+Run from the worktree root (tests/bench645 and tests/bench633 on sys.path):
+
+UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1 \
+PYTHONPATH=brain/src:mind/src:body/src:perception/src:. \
+uv run python bench/708/pairs_708.py.txt DUMP.json OUT.jsonl [--dry] [--limit N]
+    [--arms asis,asis2,mood,recall,noticed,mind,room] [--show]
+
+THE PROMPT is rebuilt the way 633's bench rebuilt it (`tests/bench633/pairs.py`): the
+live tree's `ContextAssembler` with the sealed prelude built from the turn's own as-of
+copy (`make_copy.build_copy(before=<turn ts>)`, read-only master rows older than the
+turn), what was on its mind at the turn (`pairs.seed_mind`), the eight turns before it
+seeded into a bench session `bench-708-<arm>-<i>` (never `reachy`), and 645's arm
+`today` (the reply alone) at priority 2 to Tier A by `ssh ryan@192.168.88.1 curl`.
+
+THE REMOVAL happens at the send boundary: every request of the run has the named
+block cut out of its messages (`cut_block`), so the model sees the prompt as built,
+less that block. A block not present in a turn's prompt is recorded as `found: false`
+and that pair is not counted for it (it cannot differ).
+"""
+import argparse
+import asyncio
+import json
+import pathlib
+import re
+import shutil
+import sys
+import tempfile
+import time
+
+HERE = pathlib.Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+sys.path.insert(0, str(REPO / "tests" / "bench645"))
+sys.path.insert(0, str(REPO / "tests" / "bench633"))
+sys.path.insert(0, str(REPO))
+
+import arms  # noqa: E402
+import pairs  # noqa: E402
+from make_copy import build_copy  # noqa: E402
+
+#: The blocks, by the headers or line openings the live tree writes them with
+#: (filled in from the dry build's tails: --show prints every heading line).
+BLOCKS = {
+    "mood": [r"^Mood:", r"^Stance:"],
+    "recall": [r"^## Recall\b"],
+    "noticed": [r"^## Just noticed\b", r"^Just noticed\b"],
+    "mind": [r"^## On my mind\b"],
+    "room": [r"^## Room model \(live\)", r"^Room:"],
+}
+#: `asis2`: the as-is prompt sent a second time (planning's addition): the rule's
+#: noise floor, as-is against as-is.
+ARMS = ("asis", "asis2", *BLOCKS)
+#: THE LIVE ROWS THE TAIL'S BLOCKS READ, which the as-of copy hides (each is rewritten
+#: every few seconds, so its `updated_at` is after every turn): put back at the
+#: dump's own read (TODAY's value, not the turn's) so the blocks exist to be removed.
+#: The memory stays as-of. A stated limit of this bench, in the results.
+LIVE_KEYS = ("room_now", "mind.mood", "mind.subconscious.surface", "mind.engagement")
+
+
+def seed_live(store, dump) -> list[str]:
+    """The live rows as the dump read them; the subconscious surface's `at` stamps
+    moved by the time since the dump, so a thought keeps the AGE it had at the read
+    (`pick_noticed` drops a standing line past `NOTICED_MAX_AGE_S`)."""
+    from mind.common import epoch
+
+    shift = time.time() - epoch(dump.get("read_at"))
+    put = []
+    for key, _ts, _up, writer, body in dump.get("state") or ():
+        if key in LIVE_KEYS:
+            row = json.loads(body)
+            if key == "mind.subconscious.surface" and isinstance(row, dict):
+                if isinstance(row.get("at"), (int, float)):
+                    row["at"] = float(row["at"]) + shift
+                for e in row.get("recent") or ():
+                    if isinstance(e, dict) and isinstance(e.get("at"), (int, float)):
+                        e["at"] = float(e["at"]) + shift
+            store.set("state", key, {"json": row}, writer=writer or "bench708")
+            put.append(key)
+    return put
+
+
+def cut_block(text: str, name: str) -> tuple[str, str]:
+    """`text` less block `name`: a `## ` heading's whole section (to the next
+    heading of any level or a `--- end` line, inclusive of an `--- end` footer), or
+    a one-line opener's line. Returns (new text, removed text)."""
+    lines = text.split("\n")
+    out, removed, i = [], [], 0
+    pats = [re.compile(p, re.I) for p in BLOCKS[name]]
+    while i < len(lines):
+        ln = lines[i]
+        if any(p.search(ln) for p in pats):
+            if ln.startswith("#"):
+                j = i + 1
+                while j < len(lines) and not lines[j].startswith("#") \
+                        and not lines[j].startswith("--- ") and not lines[j].startswith("Now"):
+                    j += 1
+                if j < len(lines) and lines[j].startswith("--- end"):
+                    j += 1
+                removed.extend(lines[i:j])
+                i = j
+                continue
+            removed.append(ln)
+            i += 1
+            continue
+        out.append(ln)
+        i += 1
+    return "\n".join(out), "\n".join(removed)
+
+
+#: Where each block lives: the tail is the LAST user message; the wants ("On my
+#: mind") are the sealed prelude's, so that one is cut wherever it stands.
+ANYWHERE = ("mind",)
+
+
+def cut_messages(messages, name):
+    new, gone = [], []
+    last_user = max((k for k, m in enumerate(messages)
+                     if isinstance(m, dict) and m.get("role") == "user"), default=-1)
+    for k, m in enumerate(messages):
+        c = m.get("content") if isinstance(m, dict) else None
+        if isinstance(c, str) and m.get("role") in ("user", "system") and (
+                name in ANYWHERE or k == last_user):
+            c2, rem = cut_block(c, name)
+            if rem:
+                gone.append(rem)
+                m = {**m, "content": c2}
+        new.append(m)
+    return new, "\n".join(gone)
+
+
+class Cutter:
+    """Wraps `gateway.stream_turn`: the arm's block out of every request."""
+
+    def __init__(self, gateway):
+        self.gateway, self.arm, self.removed, self.sent = gateway, "asis", [], []
+        self.inner = gateway.stream_turn
+        gateway.stream_turn = self
+
+    def __call__(self, req):
+        msgs = list(req.messages)
+        if self.arm not in ("asis", "asis2"):
+            msgs, gone = cut_messages(msgs, self.arm)
+            if gone:
+                self.removed.append(gone)
+            try:
+                req.messages = msgs
+            except Exception:  # a frozen request: rebuild it
+                import dataclasses
+                req = dataclasses.replace(req, messages=msgs)
+        self.sent.append(msgs)
+        return self.inner(req)
+
+
+async def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("dump")
+    ap.add_argument("out")
+    ap.add_argument("--dry", action="store_true")
+    ap.add_argument("--limit", type=int, default=30)
+    ap.add_argument("--start", type=int, default=0)
+    ap.add_argument("--arms", default=",".join(ARMS))
+    ap.add_argument("--show", action="store_true")
+    ap.add_argument("--session-prefix", default="bench-708")
+    args = ap.parse_args()
+    import dataclasses
+    import os
+
+    from brain.gateway import GatewayConfig, ModelGateway, TierConfig
+    from brain.store import Store
+    from brain.tools import ToolRegistry, ToolsConfig, build_core_families
+    from brain.tools import web as web_tool
+    from mind.common import epoch
+
+    dump = json.load(open(args.dump))
+    out = pathlib.Path(args.out)
+    port = str((dump.get("tier_a") or {}).get("--port") or "")
+    model = str((dump.get("tier_a") or {}).get("--served-model-name") or "")
+    if args.dry:
+        gateway = arms.DryGateway()
+    else:
+        #: Tier A only: arm `today` makes no Tier B call, so no key is read.
+        config = GatewayConfig(
+            a=TierConfig(base_url=f"http://127.0.0.1:{port}", served_model_name=model),
+            b=TierConfig(base_url="http://192.168.88.3:8004", served_model_name="tier-b",
+                         api_key=""))
+        gateway = ModelGateway(config, transport=arms.SshTierA(port))
+    registry = ToolRegistry()
+    tools_cfg = dataclasses.replace(ToolsConfig.from_env({}), memory_sessions=())
+    for family, tools in build_core_families(tools_cfg).items():
+        if family == "memory":
+            registry.register_family(family, tools)
+    live = arms.dry_search if args.dry else web_tool._route_search
+    cache = arms.CachedRoute(out.with_suffix(".search-cache.json"), live, dry=args.dry)
+    registry.register_family("web", web_tool.build(tools_cfg, search=cache,
+                                                   pacer=web_tool.PACER))
+    stamps, sends = arms.Stamps(), arms.SendStamps(gateway)
+    sends.wrap()
+    cutter = Cutter(gateway)
+    targs = argparse.Namespace(all_kinds=False, dry=args.dry)
+    work = pathlib.Path(tempfile.mkdtemp(prefix="b708-", dir=str(out.parent)))
+    items = (dump["populations"].get("recent") or [])[args.start:args.start + args.limit]
+    with open(out, "a") as fh:
+        for k, item in enumerate(items):
+            i = args.start + k
+            at_turn = epoch(item.get("ts"))
+            for arm in args.arms.split(","):
+                session = f"{args.session_prefix}-{arm}-{i}"
+                assert session != "reachy" and session.startswith("bench-708-")
+                db = work / f"turn-{i}-{arm}.db"
+                copied = build_copy(dump, db, before=str(item.get("ts") or ""))
+                pairs.MADE.clear()
+                arms.ContextAssembler = pairs.bench_assembler(at_turn)
+                cutter.arm, cutter.removed, cutter.sent = arm, [], []
+                with Store.open(db) as store:
+                    seeded = pairs.seed_mind(store, dump, at_turn)
+                    seeded["live_rows_today"] = seed_live(store, dump)
+                    t0 = time.time()
+                    row = await arms.one_turn("today", store, gateway, registry, stamps,
+                                              sends, cache, targs, session, "recent", i,
+                                              item)
+                sent = cutter.sent[0] if cutter.sent else []
+                tail = next((m.get("content") for m in reversed(sent)
+                             if m.get("role") == "user" and isinstance(m.get("content"), str)),
+                            "")
+                rec = {"i": i, "arm": arm, "turn_id": item["id"], "turn_ts": item.get("ts"),
+                       "session": session, "he": item.get("text"), "reply": row.get("reply"),
+                       "reply_then": item.get("reply"), "reply_ms": row.get("reply_ms"),
+                       "requests": row.get("requests"), "started": t0,
+                       "found": bool(cutter.removed) if arm not in ("asis", "asis2") else None,
+                       "removed": (cutter.removed[0][:1500] if cutter.removed else ""),
+                       "headings": [ln for ln in tail.splitlines()
+                                    if ln.startswith(("#", "---")) or re.match(r"^[A-Z][a-z ]+:", ln)][:60],
+                       "tail_chars": len(tail), "seeded": seeded, "memory_copy": copied}
+                if args.show:
+                    rec["tail"] = tail[-6000:]
+                fh.write(json.dumps(rec, default=str) + "\n")
+                fh.flush()
+                for leftover in work.glob(f"turn-{i}-{arm}.db*"):
+                    leftover.unlink()
+    await gateway.aclose()
+    shutil.rmtree(work)
+    print("done at", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

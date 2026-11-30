@@ -1,0 +1,171 @@
+"""BRIEF 708 PART 3 (and Part 1's lull count): arithmetic over bench/708's raw read.
+
+python3 bench/708/part3_708.py.txt bench/708/raw_708_rest.json > bench/708/part3_708.out.json
+
+RULES, WRITTEN BEFORE COUNTING (and copied to the results):
+  * An UNPROMPTED ACT is a `social.act` row in the window whose `cause.kind` is not
+    `answer` (an answer is bid.py's reply to an opening, not a gate decision) and that
+    was delivered (`delivered` true).
+  * Its ORIGIN is the act's `origin` when set (an agenda item's faculty), else its
+    `cause.kind` (curiosity, attention, wordless, event). Its HOUR is the local hour
+    (America/Vancouver, mind.common.DEFAULT_TZ). Normalised entropy is H / ln(K), K the
+    categories the dimension CAN take: rung 0-5 (6), origins seen in the 7 days, 24 hours.
+  * A REMARK (rung 4/5) IS WORDED NEAR AN EARLIER ONE when the content-word sets
+    (lower case, [a-z']+ of 3+ letters, minus a fixed stopword list) of its spoken
+    text (the assistant turn whose run_id is the act's part) have Jaccard >= 0.5 with
+    any earlier remark's in the window.
+  * EVENTS: a BRUSH-OFF is a `social.outcome` with verdict `negative` or a
+    `social.dismissal`; a BARGE is a gateway `speech_cancelled` with reason `barge` or
+    `barge_in` (one per 5 s); a DISLIKED exchange is `mood.exchange` landed `disliked`
+    (the store has no row that marks a correction by name; this is the nearest); a
+    LIKED exchange is `mood.exchange` landed `liked` (628).
+  * BIDS AFTER: unprompted acts in (t, t + 1800 s]. MATCHED WINDOWS: (a) the 1800 s
+    before t; (b) the same local clock window on each of the other days of the
+    window (mean). A sample under 20 events is called too small.
+"""
+import bisect, collections, datetime as dt, json, math, re, sys
+from zoneinfo import ZoneInfo
+
+raw = json.load(open(sys.argv[1]))
+TZ = ZoneInfo("America/Vancouver")  # mind.common.DEFAULT_TZ
+
+
+def ep(ts):
+    if isinstance(ts, (int, float)):
+        return float(ts)
+    return dt.datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp()
+
+
+W0, W1 = ep(raw["window"]["from"]), ep(raw["window"]["to"])
+S = raw["social"]
+acts = [a for a in S if a["event"] == "social.act" and W0 <= ep(a["ts"]) < W1
+        and (a.get("cause") or {}).get("kind") != "answer" and a.get("delivered")]
+acts.sort(key=lambda a: ep(a["ts"]))
+at = [ep(a["ts"]) for a in acts]
+
+
+def origin(a):
+    return a.get("origin") or (a.get("cause") or {}).get("kind") or "-"
+
+
+def hour(a):
+    return dt.datetime.fromtimestamp(ep(a["ts"]), TZ).hour
+
+
+def entropy(vals, K):
+    c = collections.Counter(vals)
+    n = sum(c.values())
+    H = -sum(v / n * math.log(v / n) for v in c.values())
+    return {"n": n, "H": round(H, 4), "K": K, "normalised": round(H / math.log(K), 4),
+            "top3": [(k, v, round(v / n, 3)) for k, v in c.most_common(3)]}
+
+
+origins_seen = {origin(a) for a in acts}
+variety = {"rung": entropy([a["rung"] for a in acts], 6),
+           "origin": entropy([origin(a) for a in acts], max(2, len(origins_seen))),
+           "hour": entropy([hour(a) for a in acts], 24)}
+
+STOP = set("the and you your for that this with have has had was were are not but what "
+           "about just like its it's i'm i've you're there their they them then than "
+           "when from into out one all any can could would should will did does been "
+           "being some more much very also how why who our ours his her him she he me "
+           "my mine we us of on in at to is be do so if or an a as by no yes ok okay "
+           "still here now well get got think know".split())
+
+
+def words(t):
+    return {w for w in re.findall(r"[a-z']+", (t or "").lower()) if len(w) >= 3} - STOP
+
+
+by_run = {t["run_id"]: t for t in raw["turns"] if t["role"] == "assistant" and t["run_id"]}
+remarks = []
+for a in acts:
+    if a["rung"] in (4, 5):
+        txt = " ".join(by_run[p]["text"] or "" for p in (a.get("parts") or []) if p in by_run)
+        remarks.append((ep(a["ts"]), txt, a))
+near, pairs, bests = 0, [], []
+for i, (t, txt, a) in enumerate(remarks):
+    w = words(txt)
+    best = (0.0, None)
+    for t0, txt0, _ in remarks[:i]:
+        w0 = words(txt0)
+        if w and w0:
+            j = len(w & w0) / len(w | w0)
+            best = max(best, (j, txt0), key=lambda b: b[0])
+    bests.append(round(best[0], 3))
+    if best[0] >= 0.5:
+        near += 1
+        if len(pairs) < 5:
+            pairs.append({"at": a["ts"], "jaccard": round(best[0], 3), "text": txt[:240],
+                          "earlier": best[1][:240]})
+with_text = sum(1 for r in remarks if r[1].strip())
+remarks_out = {"remarks": len(remarks), "with_text": with_text, "near_earlier": near,
+               "share": round(near / max(1, with_text), 4), "examples": pairs,
+               #: reported beside the rule, not instead of it
+               "best_jaccard_sorted": sorted(bests, reverse=True)[:10],
+               "at_or_over_0.3": sum(1 for b in bests if b >= 0.3)}
+
+
+def bids_in(lo, hi):
+    return bisect.bisect_right(at, hi) - bisect.bisect_right(at, lo)
+
+
+def dedupe(ts, gap):
+    out = []
+    for t in sorted(ts):
+        if not out or t - out[-1] > gap:
+            out.append(t)
+    return out
+
+
+ev = {
+    "brush_off": dedupe([ep(e["ts"]) for e in S if e["event"] == "social.outcome"
+                         and e.get("verdict") == "negative"]
+                        + [ep(e["ts"]) for e in S if e["event"] == "social.dismissal"], 5),
+    "barge": dedupe([ep(e["_ts"]) for e in raw["gateway"] if e["event"] == "speech_cancelled"
+                     and e.get("reason") in ("barge", "barge_in")
+                     and e.get("session_id", "reachy") == "reachy"], 5),
+    "disliked_exchange": dedupe([float(e["ts"]) for e in raw["mood"]
+                                 if e.get("landed") == "disliked"], 5),
+    "liked_exchange": dedupe([float(e["ts"]) for e in raw["mood"]
+                              if e.get("landed") == "liked"], 5),
+}
+resp = {}
+for k, ts in ev.items():
+    ts = [t for t in ts if W0 <= t < W1 - 1800]
+    after = [bids_in(t, t + 1800) for t in ts]
+    before = [bids_in(t - 1800, t) for t in ts]
+    other = []
+    for t in ts:
+        vals = [bids_in(t + d * 86400, t + d * 86400 + 1800) for d in range(-7, 8)
+                if d and W0 <= t + d * 86400 and t + d * 86400 + 1800 <= W1]
+        if vals:
+            other.append(sum(vals) / len(vals))
+    n = len(ts)
+    resp[k] = {"events": n, "too_small": n < 20,
+               "bids_after_mean": round(sum(after) / max(1, n), 3),
+               "bids_before_mean": round(sum(before) / max(1, n), 3),
+               "bids_same_clock_other_days_mean": round(sum(other) / max(1, len(other)), 3),
+               "events_with_any_bid_after": sum(1 for x in after if x),
+               "events_with_any_bid_before": sum(1 for x in before if x)}
+baseline = round(len(acts) / ((W1 - W0) / 1800), 3)
+
+#: Part 1's lull (632): pause_after_speech openings at which the engagement level
+#: (social.engagement's `level`, halving every 180 s, mind.engagement.HALF_LIFE_S) was
+#: raised (>= 0.05, RAISED_AT): the openings 632 may make a full occasion.
+eng = sorted((ep(e["ts"]), float(e.get("level") or 0.0)) for e in S
+             if e["event"] == "social.engagement")
+et = [e[0] for e in eng]
+pauses = [ep(e["ts"]) for e in S if e["event"] == "social.opening"
+          and e.get("kind") == "pause_after_speech" and W0 <= ep(e["ts"]) < W1]
+lull = 0
+for t in pauses:
+    i = bisect.bisect_right(et, t) - 1
+    if i >= 0 and eng[i][1] * 0.5 ** ((t - eng[i][0]) / 180.0) >= 0.05:
+        lull += 1
+print(json.dumps({"window": raw["window"], "unprompted_acts": len(acts),
+                  "variety": variety, "remarks": remarks_out,
+                  "response": resp, "baseline_bids_per_30min": baseline,
+                  "lull": {"pause_openings": len(pauses), "raised_at_pause": lull,
+                           "engagement_rows_from": eng[0][0] if eng else None}},
+                 indent=1, default=str))

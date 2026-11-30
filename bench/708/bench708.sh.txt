@@ -1,0 +1,19 @@
+#!/bin/bash
+# Brief 708 Part 2: re-read the 30 turns' dump (fresh live rows), then 30 turns x 6 arms,
+# one call at a time, Tier A priority 2 by ssh curl, sessions bench-708-<arm>-<i>.
+# Run detached: systemd-run --user --unit=bench708 --collect -p WorkingDirectory=/home/ryan/build/wt-708 /bin/bash /home/ryan/build/wt-708/bench/708/bench708.sh.txt
+# (arm `today` makes no Tier B call: no EnvironmentFile, no key.)
+set -u
+S=/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/708
+W=/home/ryan/build/wt-708
+export UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1
+export PYTHONPATH=brain/src:mind/src:body/src:perception/src:.
+mkdir -p $S/run
+cd $W
+date -u +%FT%T.%3NZ > $S/run/t-start.txt
+free -g | head -2 > $S/run/mem-start.txt
+uv run python tests/bench645/dump.py $S/run/dump.json --turns-of bench/708/turns_708.jsonl > $S/run/journal.txt 2>&1
+uv run python bench/708/pairs_708.py.txt $S/run/dump.json $S/run/pairs_708.jsonl >> $S/run/journal.txt 2>&1
+echo "exit $?" >> $S/run/journal.txt
+free -g | head -2 > $S/run/mem-end.txt
+date -u +%FT%T.%3NZ > $S/run/t-end.txt

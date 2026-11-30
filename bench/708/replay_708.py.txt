@@ -1,0 +1,460 @@
+"""BRIEF 708 PART 1: the gate's seven days replayed, then once per input with that
+input ALONE neutral. Arithmetic only, no model call. Run from the worktree root:
+
+UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1 \
+PYTHONPATH=brain/src:mind/src:body/src:perception/src:. \
+uv run python bench/708/replay_708.py.txt bench/708/raw_708_initiate_a.json \
+    bench/708/raw_708_initiate_b.json bench/708/raw_708_rest.json \
+    bench/708/raw_curiosity_708.json > bench/708/replay_708.out.json
+
+The raw files are bench/708/dump_708.py.txt's one output split in three (each file
+under 5 MB): the occasion rows in two halves and the rest; the last argument is
+dump_curiosity_708.py.txt's.
+
+WHAT A RECORD IS. Each `social.initiate` occasion row carries two decisions in full
+(`chosen`: the first act; `passed_over`: the refusal with the best margin) plus the
+mull's verdict, the counts by refusal and the number decided (up to 155). Only those
+records can be replayed; every count below is over them (a lower bound on flips among
+the unrecorded candidates, which are refused by a wider margin than `passed_over`).
+
+THE VERDICT is the live tree's own `Gate._refuse` over the recorded numbers
+(act_p = want, floor, welcome); the floor is re-summed from `pressures`; the gain from
+`gain_terms` (`GAIN_PRESENT x product`, product capped at 1.0 at night).
+"""
+import bisect, collections, datetime as dt, json, math, sys
+
+from brain.social import moment
+from mind import agenda, engagement as eng
+from mind import gate as gm
+
+raw = {"initiate": []}
+for path in sys.argv[1:-1]:
+    part = json.load(open(path))
+    raw["initiate"] += part.pop("initiate", [])
+    raw.update({k: v for k, v in part.items() if k != "part"})
+cur = json.load(open(sys.argv[-1]))["rows"]
+TOL = 2e-3
+ECON = ("act", "epsilon", "cost", "posterior", "no_drive")
+RULES = ("resting", "booting", "words_in_flight", "kept_for_next_opening", "speaking",
+         "rung_not_built")
+
+
+def ep(ts):
+    if isinstance(ts, (int, float)):
+        return float(ts)
+    return dt.datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp()
+
+
+W0 = ep(raw["window"]["from"])
+occ = [x for x in raw["initiate"] if x["kind"] == "occasion"]
+#: his turns to it, live session (turns already filtered to session 'reachy')
+his = sorted(ep(t["ts"]) for t in raw["turns"]
+             if t["role"] == "user" and t["source"] in ("voice", "web"))
+TOLD_AT = float(raw["state"]["mind.route.told_silent_at"]["told_silent_at"] or 0.0)
+GAINS = {k: float(v.get("gain") or 1.0)
+         for k, v in (raw["state"]["mind.motive_gains"]["json"] or {}).items()}
+
+
+def his_raw(t):
+    i = bisect.bisect_right(his, t) - 1
+    if i < 0:
+        return 0.0, None
+    since = t - his[i]
+    return (moment.W_HIS_TURN * (1 - since / moment.HIS_TURN_FADE_S)
+            if since < moment.HIS_TURN_FADE_S else 0.0), since
+
+
+def told(t):
+    if TOLD_AT <= 0 or t < TOLD_AT:
+        return 0.0
+    v = gm.W_TOLD_SILENT * gm.half_life_scale(gm.TOLD_SILENT_HL_S, t - TOLD_AT)
+    return v if v >= gm.TOLD_SILENT_FLOOR else 0.0
+
+
+# ---- habituation chains (curiosity source candidates only) ---------------------
+spends = collections.defaultdict(set)
+for x in occ:
+    c = x.get("chosen")
+    if c and c["why"] in ("act", "epsilon"):
+        k = c["store_key"] if str(c.get("store_key", "")).startswith("curiosity.") else (
+            c["candidate_why"] if c["source"] == "curiosity" else "")
+        if k:
+            spends[k].add(round(ep(x["ts"]), 0))
+for a in raw["social"]:
+    if a["event"] == "social.act" and (a.get("cause") or {}).get("kind") == "curiosity" \
+            and a.get("delivered"):
+        spends[a["cause"]["source"]].add(round(ep(a["ts"]), 0))
+
+
+def hab_chain(key):
+    """[(from_t, h, at)] segments, newest last, back-solved from the row's stamp."""
+    row = cur.get(key)
+    if not row or row.get("habituated_at") is None:
+        return None
+    h, at = float(row["habituation"]), float(row["habituated_at"])
+    segs = [(at, h, at)]
+    times = sorted(s for s in spends.get(key, ()) if s < at - 5)
+    while times:
+        prev = times.pop()
+        r = min(1.0, (at - prev) / 86400.0)
+        f = h / 0.5  # the factor just before the spend at `at`
+        if r >= 1.0 or f > 1.0 + 1e-6:
+            break  # fully recovered: the factor before is not told by the chain
+        hp = (f - r) / (1 - r)
+        if hp < -1e-6:
+            break
+        h, at = max(0.0, min(1.0, hp)), prev
+        segs.insert(0, (at, h, at))
+    return segs
+
+
+CHAINS = {k: hab_chain(k) for k in cur}
+
+
+def hab_at(key, t):
+    segs = CHAINS.get(key)
+    if not segs:
+        return None
+    if t < segs[0][0] - 1:
+        #: before the earliest stamp the chain resolves: known only if that stamp
+        #: is at least a day after the window began (then t is unhabituated? no:
+        #: unknown) -- report unknown
+        return None
+    seg = [s for s in segs if s[0] <= t + 1][-1]
+    _from, h, at = seg
+    return h + (1 - h) * min(1.0, max(0.0, t - at) / 86400.0)
+
+
+# ---- the record --------------------------------------------------------------
+
+def verdict(want, floor, welcome, depth=0.0, rule=None):
+    if rule:
+        return rule
+    r = moment.Gate._refuse(None, who=None, rung=4, now=0.0, depth=depth, speaking=False,
+                            act_p=want, floor=floor, benefit=want * welcome,
+                            intrude=floor * (1 - welcome))
+    return r or "act"
+
+
+def acts(v):
+    return v in ("act", "epsilon")
+
+
+def product(terms, night, drop=None):
+    p = 1.0
+    for k in ("mood", "need", "taste"):
+        p *= 1.0 if k == drop else float(terms.get(k, 1.0))
+    return min(p, 1.0) if night else p
+
+
+def build(x, slot):
+    r = x[slot]
+    t = ep(x["ts"])
+    pr = dict(r["pressures"])
+    eng_term = float(pr.pop("engagement", 0.0) or 0.0)
+    pre = sum(float(v) for v in pr.values())
+    floor = float(r["floor"])
+    rung = int(r["rung"])
+    starts = rung in (4, 5) and r["origin"] != "afterthought" and float(r["value"]) != 30.0
+    bf = floor / pre if (pre > 0 and eng_term) else 1.0
+    L = (1 - bf) / eng.BAR_CUT if eng_term else 0.0
+    hf = eng.his_turn_factor(L) if (starts and eng_term) else 1.0
+    gt = r.get("gain_terms") or {}
+    night = bool(gt.get("night"))
+    #: BEFORE 698 (2026-11-29) THE ROW CARRIES NO `gain`: it was 0 or the flat
+    #: 0.25 by presence, which the row does not name, so both are carried.
+    has_gain = "gain" in r
+    gain = float(r.get("gain") or 0.0)
+    present = gain > 0.0
+    want, value, D = float(r["want"]), float(r["value"]), float(r["dampers"])
+    depth = 1.0 - float(x["rest_factor"] if x["rest_factor"] is not None else 1.0)
+    #: banked pressure, recovered (want > 0) or bounded (want == 0), per gain
+    hyps = []
+    m = x.get("mull")
+    mull_p = (float(m["pressure"]) if r["source"] == "mull" and m
+              and abs(float(m["value"]) - value) < 1e-3
+              and abs(float(m["dampers"]) - D) < 1e-3 else None)
+    for g in ((gain,) if has_gain else ((0.0,) if depth > 0 or r["source"] == "mull"
+                                        else (0.0, moment.GAIN_PRESENT))):
+        if mull_p is not None:
+            hyps.append((g, mull_p, mull_p))
+        elif want > 0:
+            pp = want / (1 + g) - value + D
+            if pp > -0.01:
+                hyps.append((g, max(0.0, pp), max(0.0, pp)))
+        else:
+            hyps.append((g, 0.0, max(0.0, D - value)))
+    p_lo = min((h[1] for h in hyps), default=-1.0)
+    p_hi = max((h[2] for h in hyps), default=-1.0)
+    hr, since = his_raw(t)
+    his_part = hr * hf if r["origin"] != "afterthought" else 0.0
+    told_part = told(t)
+    mute_part = D - his_part - told_part
+    why = r["damper_why"]
+    dec_ok = (mute_part > -0.25 and (
+        (why == "muted" and abs(mute_part - 10) < 0.25)
+        or (why == "post_unmute" and 0 < mute_part <= 10.25)
+        or (why in ("his_turn", "") and abs(mute_part) < 0.25)
+        or (why == "told_silent" and told_part > 0 and mute_part <= 10.25)))
+    return dict(id=x["_id"], ts=x["ts"], slot=slot, source=r["source"],
+                origin=r["origin"], rung=rung, value=value, D=D, want=want, floor=floor,
+                welcome=float(r["welcome"]), gain=gain, present=present, hyps=hyps,
+                has_gain=has_gain, gt=gt,
+                night=night, pr=pr, eng=eng_term, pre=pre, bf=bf, L=L, hf=hf,
+                starts=starts, depth=depth, why=r["why"], p_lo=p_lo, p_hi=p_hi,
+                his=his_part, his_raw=hr, told=told_part, mute=max(0.0, mute_part),
+                mute_why=why, dec_ok=dec_ok, store_key=r.get("store_key", ""),
+                cand_why=r.get("candidate_why", ""), t=t)
+
+
+def evaluate(R, **o):
+    """The verdict with overrides; returns (verdict lo, verdict hi, margin)."""
+    value = o.get("value", R["value"])
+    D = R["D"] - o.get("minus_D", 0.0) + o.get("plus_D", 0.0)
+    pr = dict(R["pr"], **o.get("pr", {}))
+    pre = sum(float(v) for v in pr.values())
+    bf = o.get("bf", R["bf"])
+    floor = pre * bf
+    welcome = o.get("welcome", R["welcome"])
+    depth = o.get("depth", R["depth"])
+    out = []
+    for g0, plo, phi in R["hyps"]:
+        for p, g in [(p, g) for p in ((0.0,) if o.get("no_pressure") else (plo, phi))
+                     for g in o.get("gains", [g0])]:
+            drive = max(0.0, value + p - D)
+            want = drive * (1 + g)
+            rule = None if R["why"] in ECON else R["why"]
+            if rule == "resting" and depth <= 0:
+                rule = None
+            v = verdict(want, floor, welcome, depth=depth, rule=rule)
+            if v in ("cost", "posterior") and R["why"] == "epsilon" and not o.get("no_epsilon"):
+                v = "epsilon"
+            out.append((v, want - floor))
+    acts_ = [acts(v) for v, _ in out]
+    return out[0][0], all(acts_), any(acts_), max(m for _, m in out)
+
+
+# ---- the replay check ----------------------------------------------------------
+records, checks = [], collections.Counter()
+for x in occ:
+    for slot in ("chosen", "passed_over"):
+        if x.get(slot):
+            R = build(x, slot)
+            r = x[slot]
+            ok_floor = abs(sum(float(v) for v in r["pressures"].values()) - R["floor"]) < TOL
+            prod = product(R["gt"], R["night"]) if R["gt"] else None
+            ok_gain = (not R["has_gain"]) or (R["gain"] == 0.0) or (prod is not None and abs(
+                moment.GAIN_PRESENT * prod - R["gain"]) < TOL)
+            ok_p = bool(R["hyps"])
+            if R["why"] in ECON:
+                v = verdict(R["want"], R["floor"], R["welcome"])
+                ok_v = (v == R["why"]) or (R["why"] == "epsilon" and v in ("cost", "posterior"))
+            elif R["why"] == "resting":
+                ok_v = R["depth"] > 0
+            else:
+                ok_v = None  # a rule the numbers cannot re-derive (booting, words_in_flight)
+            R["match"] = bool(ok_floor and ok_gain and ok_p and ok_v)
+            checks["records"] += 1
+            checks["floor_ok"] += ok_floor
+            checks["gain_ok"] += ok_gain
+            checks["pressure_ok"] += ok_p
+            checks["verdict_ok"] += bool(ok_v)
+            checks["verdict_not_rederivable"] += ok_v is None
+            checks["match"] += R["match"]
+            checks["dampers_decomposed"] += R["dec_ok"]
+            if not R["match"]:
+                checks.setdefault("mismatch_examples", 0)
+            records.append(R)
+by_occ = collections.defaultdict(dict)
+for R in records:
+    by_occ[R["id"]][R["slot"]] = R
+occ_by_id = {x["_id"]: x for x in occ}
+#: an occasion is used only when every record it carries matches
+used = {i: rs for i, rs in by_occ.items() if all(R["match"] for R in rs.values())}
+checks["occasions"] = len(occ)
+checks["occasions_matched"] = len(used)
+
+
+def n_acts(x):
+    return int(x["decided"]) - sum(int(v) for v in x["refused"].values())
+
+
+# ---- the inputs -----------------------------------------------------------------
+def gains_without(R, term):
+    if not R["present"]:
+        return [0.0]
+    return [moment.GAIN_PRESENT * product(R["gt"], R["night"], drop=term)]
+
+
+def cooling_ratio(R):
+    if R["source"] != "agenda" or R["value"] == 30.0:
+        return None
+    base = agenda.VALUE_BY_ORIGIN.get(R["origin"], agenda.DEFAULT_VALUE)
+    g = GAINS.get(R["origin"], 1.0)
+    return R["value"] / (base * g)
+
+
+INPUTS = collections.OrderedDict()
+
+
+def inp(name, where, nonneutral, override, need_dec=False):
+    INPUTS[name] = (where, nonneutral, override, need_dec)
+
+
+inp("mood term (698)", "moment.py:6350",
+    lambda R: R["has_gain"] and abs(float(R["gt"].get("mood", 1.0)) - 1) > 1e-4 and R["present"],
+    lambda R: dict(gains=gains_without(R, "mood")))
+inp("need term (698)", "moment.py:6351",
+    lambda R: R["has_gain"] and abs(float(R["gt"].get("need", 1.0)) - 1) > 1e-4 and R["present"],
+    lambda R: dict(gains=gains_without(R, "need")))
+inp("taste term (698)", "moment.py:6352",
+    lambda R: R["has_gain"] and abs(float(R["gt"].get("taste", 1.0)) - 1) > 1e-4 and R["present"],
+    lambda R: dict(gains=gains_without(R, "taste")))
+inp("welcome (posterior draw)", "moment.py:6744",
+    lambda R: abs(R["welcome"] - 0.5) > 1e-4, lambda R: dict(welcome=0.5))
+inp("engagement level (632)", "moment.py:6613-6619,6725",
+    lambda R: R["starts"] and abs(R["eng"]) > 1e-4,
+    lambda R: dict(bf=1.0, plus_D=(R["his_raw"] - R["his"]) if R["starts"] else 0.0),
+    need_dec=True)
+inp("motive gain by origin (325)", "agenda.py:1697 via moment.py:4188,4211",
+    lambda R: R["source"] == "agenda" and abs(GAINS.get(R["origin"], 1.0) - 1) > 1e-4
+    and R["value"] != 30.0,
+    lambda R: dict(value=R["value"] / GAINS.get(R["origin"], 1.0)))
+inp("said lately (477)", "moment.py:6690",
+    lambda R: float(R["pr"].get("said", 0)) > 1e-4, lambda R: dict(pr={"said": 0.0}))
+inp("this episode's acts (505)", "moment.py:6696",
+    lambda R: float(R["pr"].get("episode_said", 0)) > 1e-4,
+    lambda R: dict(pr={"episode_said": 0.0}))
+inp("subject pressure (500)", "moment.py:6720",
+    lambda R: float(R["pr"].get("subject", 0)) > 1e-4, lambda R: dict(pr={"subject": 0.0}))
+inp("recent act (481)", "moment.py:6702",
+    lambda R: float(R["pr"].get("recent_act", 0)) > 1e-4,
+    lambda R: dict(pr={"recent_act": 0.0}))
+inp("origin bar: goal (484)", "moment.py:6710",
+    lambda R: float(R["pr"].get("goal_raised", 0)) > 1e-4,
+    lambda R: dict(pr={"goal_raised": 0.0}))
+inp("want-less bid price + hold (367/374/380)", "moment.py:6657-6682",
+    lambda R: float(R["pr"].get("empty_bid", 0)) > 1e-4,
+    lambda R: dict(pr={"empty_bid": 0.0}))
+inp("availability penalty (focus)", "moment.py:6649",
+    lambda R: R["rung"] in moment.RUNG_COST and moment.RUNG_COST[R["rung"]] > 0 and abs(
+        float(R["pr"].get("rung_cost", 0)) - (8.0 if R["value"] == 30.0 and R["rung"] == 4
+                                               else moment.RUNG_COST[R["rung"]])) > 1e-3,
+    lambda R: dict(pr={"rung_cost": (8.0 if R["value"] == 30.0 and R["rung"] == 4
+                                     else moment.RUNG_COST[R["rung"]])}))
+inp("banked pressure (139.2)", "moment.py:6631",
+    lambda R: R["p_hi"] > 1e-3, lambda R: dict(no_pressure=True))
+inp("damper: his turn (202)", "moment.py:6992",
+    lambda R: R["his"] > 1e-3, lambda R: dict(minus_D=R["his"]), need_dec=True)
+inp("damper: muted / post-unmute (453/695)", "moment.py:6952-6974",
+    lambda R: R["mute"] > 1e-3, lambda R: dict(minus_D=R["mute"]), need_dec=True)
+inp("damper: told silent (139.3)", "moment.py:6996",
+    lambda R: R["told"] > 1e-3, lambda R: dict(minus_D=R["told"]), need_dec=True)
+inp("rest depth (171)", "moment.py:6600-6601,6637",
+    lambda R: R["depth"] > 1e-4,
+    lambda R: dict(depth=0.0, gains=[0.0, moment.GAIN_PRESENT * (
+        product(R["gt"], R["night"]) if R["gt"] else 1.0)]
+        if R["source"] != "mull" else [0.0]))
+inp("cooling (310)", "agenda.py:1510 via moment.py:4210",
+    lambda R: (cooling_ratio(R) or 1.0) < 1 - 1e-3,
+    lambda R: dict(value=R["value"] / cooling_ratio(R)))
+inp("curiosity habituation (367)", "curiosity.py:282,316",
+    lambda R: R["source"] == "curiosity" and (hab_at(R["cand_why"], R["t"]) or 1.0) < 1 - 1e-3,
+    lambda R: dict(value=R["value"] / hab_at(R["cand_why"], R["t"])))
+inp("rhythm's expectations (deviation candidates)", "moment.py:4375-4380",
+    lambda R: R["source"] == "rhythm", lambda R: dict(value=0.0, no_pressure=True))
+inp("exploration (epsilon, 486)", "moment.py:6858",
+    lambda R: R["why"] == "epsilon", lambda R: dict(no_epsilon=True))
+
+table = collections.OrderedDict()
+for name, (where, nn, ov, need_dec) in INPUTS.items():
+    rec_n = rec_nn = flips_lo = flips_hi = flips_toward = 0
+    occ_nn, occ_flip, occ_first = set(), set(), set()
+    occ_flip_hi, occ_first_hi = set(), set()
+    undecomposed = unknown = 0
+    examples = []
+    for i, rs in used.items():
+        x = occ_by_id[i]
+        k = n_acts(x)
+        res = {}
+        for slot, R in rs.items():
+            rec_n += 1
+            try:
+                is_nn = nn(R)
+            except Exception:
+                is_nn = False
+            if not is_nn:
+                continue
+            if need_dec and not R["dec_ok"]:
+                undecomposed += 1
+                continue
+            rec_nn += 1
+            occ_nn.add(i)
+            try:
+                o = ov(R)
+            except (TypeError, ZeroDivisionError):
+                unknown += 1
+                continue
+            v0, all_, any_, m = evaluate(R, **o)
+            base = acts(R["why"])
+            flip_lo = (base and not any_) or (not base and all_)
+            flip_hi = (base and not all_) or (not base and any_)
+            flips_lo += flip_lo
+            flips_hi += flip_hi
+            flips_toward += bool(flip_hi and R["source"] != "mull")
+            res[slot] = (flip_lo, flip_hi, m)
+            if flip_hi and len(examples) < 5:
+                examples.append({"id": i, "ts": R["ts"], "slot": slot, "source": R["source"],
+                                 "origin": R["origin"], "rung": R["rung"], "was": R["why"],
+                                 "want": R["want"], "floor": R["floor"],
+                                 "now_margin": round(m, 3), "certain": bool(flip_lo)})
+        if not res:
+            continue
+        c, p = res.get("chosen"), res.get("passed_over")
+        base_c = rs.get("chosen")
+        for hi, of, ofirst in ((0, occ_flip, occ_first), (1, occ_flip_hi, occ_first_hi)):
+            c_off = bool(c and c[hi])
+            p_on = bool(p and p[hi])
+            #: the occasion's decision: whether it acts at all
+            if (k == 1 and c_off and not p_on) or (k == 0 and p_on):
+                of.add(i)
+            #: the act it performs first
+            cm = c[2] if c else (float(base_c["want"]) - float(base_c["floor"]) if base_c else None)
+            if c_off or (p_on and (base_c is None or (p[2] > (cm if cm is not None else -1e9)))):
+                ofirst.add(i)
+    table[name] = {"where": where, "records": rec_n, "records_nonneutral": rec_nn,
+                   "records_flipped": [flips_lo, flips_hi],
+                   "records_flipped_not_mull_hi": flips_toward,
+                   "occasions_nonneutral": len(occ_nn),
+                   "occasions_nonneutral_share": round(len(occ_nn) / max(1, len(used)), 4),
+                   "occasion_decision_flips": [len(occ_flip), len(occ_flip_hi)],
+                   "first_act_differs": [len(occ_first), len(occ_first_hi)],
+                   "excluded_undecomposed_dampers": undecomposed, "unknown": unknown,
+                   "examples": examples}
+
+#: the mood's emotion tag on a rung-1 wordless act (moment.py:5856,5882): not a
+#: decision input, an ACT's content: the act differs when the tag is not rung 1's own.
+w1 = [R for rs in used.values() for R in rs.values()
+      if R["source"] == "wordless" and R["rung"] == 1 and acts(R["why"])]
+summary = {"window": raw["window"], "checks": dict(checks),
+           "match_rate": round(checks["match"] / max(1, checks["records"]), 4),
+           "occasion_match_rate": round(len(used) / max(1, len(occ)), 4),
+           "rule_verdicts_not_rederivable": collections.Counter(
+               R["why"] for R in records if R["why"] not in ECON and R["why"] != "resting"),
+           "mismatch_by_why": collections.Counter(R["why"] for R in records if not R["match"]),
+           "damper_decomposed_by_why": {w: [sum(1 for R in records if R["mute_why"] == w and R["dec_ok"]),
+                                            sum(1 for R in records if R["mute_why"] == w)]
+                                        for w in ("", "his_turn", "muted", "post_unmute", "told_silent")},
+           "motive_gains": GAINS, "told_silent_at": TOLD_AT,
+           "wordless_rung1_acts_recorded": len(w1),
+           #: curiosity-source records whose habituation the chain could not tell
+           #: (before the earliest stamp it resolves): counted neutral above
+           "habituation_unknown": sum(1 for rs in used.values() for R in rs.values()
+                                      if R["source"] == "curiosity"
+                                      and hab_at(R["cand_why"], R["t"]) is None),
+           "curiosity_records": sum(1 for rs in used.values() for R in rs.values()
+                                    if R["source"] == "curiosity"),
+           "speaking_damper_records": sum(1 for R in records if R["mute_why"] == "speaking"),
+           "acts_per_occasion": collections.Counter(min(n_acts(x), 3) for x in occ),
+           "inputs": table}
+print(json.dumps(summary, indent=1, default=str))
