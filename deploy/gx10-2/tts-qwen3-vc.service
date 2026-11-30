@@ -461,8 +461,14 @@ ExecStartPre=-/usr/bin/python3 /home/ryan/repos/Hexapod/deploy/drop-pagecache.py
 #                                 is pinned in that path:
 #                                 fd4b254389122332181a7c3db7f27e918eec64e3
 #                                 of Qwen/Qwen3-TTS-12Hz-1.7B-Base.
-#   --max-seq-len 4096            the packaging author's own value for the
-#                                 streaming backend. Not tuned here.
+#   --max-seq-len 1024            was 4096, the packaging author's value.
+#                                 704 (review/704, bench/704) measured the
+#                                 talker attending over the whole static
+#                                 buffer each step: 54.1 -> 43.6 ms a step
+#                                 at 1024, audio byte-identical. Ryan
+#                                 2026-11-30: "Go ahead with option 1".
+#                                 Cost: text segments cap at 768 chars, a
+#                                 generation at ~68 s. Way back: 4096.
 # Sampling defaults are UNSET on purpose, exactly as measured: no temperature,
 # top_k or top_p key anywhere, so the patched server's own defaults apply --
 # temperature 0.8, top_k 50, top_p 0.9. `repetition_penalty` is NOT a key this
@@ -493,7 +499,7 @@ ExecStart=/usr/bin/sg docker -c "/usr/bin/docker run --rm --name qwen3-tts-vc \
       --model /hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3 \
       --voices /config/voices.json \
       --port 8000 \
-      --max-seq-len 4096"
+      --max-seq-len 1024"
 
 # `docker stop` sends SIGTERM to PID 1 in the container and SIGKILLs after the
 # grace period; 30 s is what bench/06/engines/qwen3_tts_fq2/serve.sh used, and
