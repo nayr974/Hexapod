@@ -42,6 +42,7 @@ from .common import (
     as_int,
     clamp,
     epoch,
+    iso,
     local_date,
     local_dt,
     read_room,
@@ -743,17 +744,37 @@ MINT_KNOB = "rhythm_mint"
 MINT_TRIGGER_REFRACTORY_S = 3600.0
 
 
+#: BRIEF 705: a day of presence samples is ~1440 rows (one a minute, plus
+#: flips), and the read starts at the day's own first instant, so the target
+#: day is the head of the result even with the catch-up days after it.
+DAY_SAMPLES_LIMIT = 6000
+
+
 def _presence_samples(store: StoreLike, target_date: _date, tz: str) -> list[Sample]:
     """The day's presence evidence, as `day_cells` wants it.
 
-    `vitals.py` records what this reads: the sampling clock "is the newest
-    `ledger` row with `source = "perception"`, which is what
-    `presence_samples.jsonl` became", and both are "absent until Phase 4". So on
-    a box with no perception writer this returns nothing and the fold is a
-    no-op, which is correct: a day with no evidence must not move a baseline.
+    **BRIEF 705: THE PRESENCE SAMPLES, AND ONLY THEM.** This read the newest
+    4000 `perception` rows and took every one dated on the target day as an
+    observation, `present` or not. On gx10-1 those 4000 rows are about ninety
+    minutes of today, so no past day had any (nothing folded after
+    2026-10-12), and the three days that did fold (2026-09-11, 10-09, 10-10)
+    were folded from rows with no `present` at all -- each one an observation
+    of nobody, so every cell learned presence 0.0. It now reads what
+    `drives.read_presence_samples` reads (`PRESENCE_SAMPLE_EVENT`, written by
+    the brain's residents tick), from the day's first instant, by the event
+    index; a row that is not a sample is no evidence. A day with none is
+    still a no-op: a day with no evidence must not move a baseline.
     """
+    from zoneinfo import ZoneInfo
+
+    from .drives import PRESENCE_SAMPLE_EVENT, PRESENCE_SAMPLE_PRESENT, PRESENCE_SAMPLE_SOURCE
+
+    start = _dt.datetime.combine(target_date, _dt.time(0), ZoneInfo(tz))
     try:
-        rows = store.query("ledger", where={"source": "perception"}, order="id desc", limit=4000)
+        rows = store.query("ledger", where={"source": PRESENCE_SAMPLE_SOURCE,
+                                            "event": PRESENCE_SAMPLE_EVENT,
+                                            "ts": {">=": iso(start.timestamp())}},
+                           order="id", limit=DAY_SAMPLES_LIMIT)
     except Exception:  # noqa: BLE001
         return []
     out: list[Sample] = []
@@ -761,15 +782,13 @@ def _presence_samples(store: StoreLike, target_date: _date, tz: str) -> list[Sam
         payload = row.get("json")
         if not isinstance(payload, Mapping):
             continue
-        when = epoch(payload.get("ts") or payload.get("at") or row.get("ts"))
+        when = epoch(payload.get("ts") or row.get("ts"))
         if when is None or local_date(when, tz) != target_date.isoformat():
             continue
-        present = payload.get("present")
-        out.append(Sample(
-            ts=when,
-            present=None if present is None else bool(present),
-            camera_ok=payload.get("camera_ok"),
-        ))
+        present = payload.get(PRESENCE_SAMPLE_PRESENT)
+        if not isinstance(present, bool):
+            continue
+        out.append(Sample(ts=when, present=present, camera_ok=payload.get("camera_ok")))
     out.sort(key=lambda s: s.ts)
     return out
 

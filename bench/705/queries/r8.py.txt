@@ -1,0 +1,29 @@
+import sqlite3, json, collections, datetime as dt
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro",uri=True)
+for key in ("mind.taste","mind.taste_verdicts","mind.opinions","mind.interests"):
+    r=c.execute("select updated_at,writer,json from state where key=?",(key,)).fetchone()
+    print("==",key, None if not r else (r[0],r[1],len(r[2])))
+    if not r: continue
+    d=json.loads(r[2]); print(" top keys:",sorted(d)[:20])
+    if key=="mind.taste":
+        t=d.get("targets") or {}
+        kinds=collections.Counter((v.get("kind"),v.get("class")) for v in t.values())
+        print(" targets",len(t),"by kind/class",kinds.most_common())
+        live=[(k,round(v.get("charge",0),2),round(v.get("conf",0),2),(v.get("receipts") or [{}])[-1].get("date")) for k,v in t.items()]
+        live.sort(key=lambda x:-abs(x[1])); print(" top by |charge|:",live[:12])
+        dates=sorted(x[3] for x in live if x[3]); print(" newest receipt dates:",dates[-5:], "oldest:",dates[:3])
+        print(" line:",d.get("line")); print(" concept_line:",d.get("concept_line"))
+    if key=="mind.opinions":
+        items=d.get("items") or d.get("opinions") or []
+        if isinstance(items,dict): items=list(items.values())
+        print(" items",len(items)); 
+        if items: print(" item keys:",sorted(items[0])[:20]); print(" sample:",json.dumps(items[:3])[:900])
+        st=collections.Counter(i.get("status") for i in items if isinstance(i,dict)); print(" by status",st)
+    if key=="mind.interests":
+        print(" sample:",json.dumps(d)[:600])
+print("== ledger source taste by event")
+print(c.execute("select json_extract(json,'$.event'),count(*),min(ts),max(ts) from ledger where source='taste' group by 1").fetchall())
+print("== the wants' subjects: mind.agenda items (subject, origin)")
+r=c.execute("select json from state where key='mind.agenda'").fetchone()
+items=(json.loads(r[0]).get("items") or []) if r else []
+print(" items",len(items)); print([ (i.get("origin"), i.get("subject")[:60]) for i in items[:12]])

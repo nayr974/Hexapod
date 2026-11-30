@@ -1,0 +1,15 @@
+import sqlite3, json, collections
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro",uri=True)
+print("== state mind.rhythm_baseline")
+r=c.execute("select ts,updated_at,writer,json from state where key='mind.rhythm_baseline'").fetchone()
+if r:
+    d=json.loads(r[3]); print(r[0],r[1],r[2]); print("keys",sorted(d)); print("days_folded",d.get("days_folded")); print("updated",d.get("updated"))
+    cc=d.get("cells_coarse") or {}; print("cells_coarse n",len(cc)); print("sample cells",json.dumps(dict(list(cc.items())[:6]))[:1500])
+    print("class_means",json.dumps(d.get("class_means"))[:800]); print("mint stamps",{k:v for k,v in d.items() if k not in ("cells_coarse","class_means","days_folded")})
+else: print("no row")
+print("== state mind.rhythm_now")
+r=c.execute("select ts,updated_at,substr(json,1,900) from state where key='mind.rhythm_now'").fetchone(); print(r)
+print("== ledger source rhythm by event")
+print(c.execute("select json_extract(json,'$.event'),count(*),min(ts),max(ts) from ledger where source='rhythm' group by 1").fetchall())
+print("== nightly job stamps for rhythm")
+for row in c.execute("select key,updated_at,substr(json,1,300) from jobs where key like '%rhythm%'"): print(row)

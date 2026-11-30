@@ -28,10 +28,13 @@ from typing import Any
 
 from .common import (
     DEFAULT_TZ,
+    HIS_SOURCES,
+    TURN_ROLE_HIS,
     StoreLike,
     as_float,
     circadian_effective_minutes,
     epoch,
+    is_his_words,
     iso,
     quiet_hours,
     ramp,
@@ -419,17 +422,41 @@ def chronic(
 # ------------------------------------------------------------------ readers
 
 
-def read_presence_samples(
-    store: StoreLike, now: float, *, limit: int = 2000
-) -> list[PresenceSample]:
-    """`presence_samples.jsonl` re-derived: `ledger` rows, `source = "perception"`.
+#: **BRIEF 705: THE CONNECTION NEED'S INPUT, WHICH NOTHING WROTE.** This
+#: reader walked the newest 2000 `perception` rows for a `present` key, and
+#: on gx10-1 no row of 2,857,410 since 2026-09-11 carried one (bench/705/05):
+#: perception writes the room as a `state` row, never as a sample, so the
+#: connection level read 0.0 on every mood-history row (1,348 over 14 days).
+#: The writer is `brain.mind_loop.residents.sample_presence`, on the residents'
+#: ten-second tick, from the one presence verdict the brain already keeps
+#: (`present_now` over `state.room_now`); it writes under `source =
+#: "perception"` as `mind_presence`'s delivery rows do. ONE SPELLING, here:
+#: the writer imports these, and the read is BY EVENT on the
+#: `ledger_source_event_id` index -- the newest 2000 perception rows on that
+#: box span fifty minutes of object and SEV rows, so a row-count window would
+#: find no sample however many were written.
+PRESENCE_SAMPLE_EVENT = "presence_sample"
+PRESENCE_SAMPLE_PRESENT = "present"
+PRESENCE_SAMPLE_SOURCE = "perception"
+#: One row per change of presence and at least one a minute: 12 h + the lead
+#: is at most ~730 rows unchanged, so 2000 covers the walk with room for flips.
+PRESENCE_READ_LIMIT = 2000
 
-    Absent until Phase 4, which is why an empty list is a valid answer and not
-    an error: with no samples the social walk accumulates nothing and the
-    social level is 0.
+
+def read_presence_samples(
+    store: StoreLike, now: float, *, limit: int = PRESENCE_READ_LIMIT
+) -> list[PresenceSample]:
+    """`presence_samples.jsonl` re-derived: `ledger` rows, `source = "perception"`,
+    `event = PRESENCE_SAMPLE_EVENT` (brief 705).
+
+    An empty list is a valid answer and not an error: with no samples the
+    social walk accumulates nothing and the social level is 0 -- which is why
+    `presence_sources` puts the count beside the level.
     """
     try:
-        rows = store.query("ledger", where={"source": "perception"}, order="id desc", limit=limit)
+        rows = store.query("ledger", where={"source": PRESENCE_SAMPLE_SOURCE,
+                                            "event": PRESENCE_SAMPLE_EVENT},
+                           order="id desc", limit=limit)
     except Exception:  # noqa: BLE001
         return []
     out: list[PresenceSample] = []
@@ -440,12 +467,12 @@ def read_presence_samples(
         ts = epoch(payload.get("ts")) or epoch(row.get("ts"))
         if ts is None or ts > now:
             continue
-        if "present" not in payload:
+        if PRESENCE_SAMPLE_PRESENT not in payload:
             continue
         out.append(
             PresenceSample(
                 ts=ts,
-                present=bool(payload.get("present")),
+                present=bool(payload.get(PRESENCE_SAMPLE_PRESENT)),
                 deep_focus=payload.get("deep_focus"),
                 camera_ok=payload.get("camera_ok"),
             )
@@ -583,15 +610,41 @@ def read_growth(store: StoreLike) -> GrowthSources:
     )
 
 
+def presence_sources(samples: Sequence[PresenceSample]) -> dict[str, Any]:
+    """BRIEF 705: what the connection need was read from, `GrowthSources`' rule.
+
+    `{"samples": 0, "newest_at": None}` is an EMPTY read and the level is 0 by
+    absence, not by measurement; any count is a reading. On the drives row and
+    `/health.mind.drives`, spelled once here.
+    """
+    newest = max((s.ts for s in samples), default=None)
+    return {"samples": len(samples), "newest_at": None if newest is None else iso(newest)}
+
+
+#: His turns are few among the rows: 296 of 1,683 on gx10-1 over 2026-11-28/29
+#: (bench/705/06). The read asks for his role and channels at the query and
+#: drops a superseded row after it, so a short window is enough.
+EXCHANGE_READ_LIMIT = 8
+
+
 def read_last_exchange_ts(store: StoreLike) -> float:
-    """Rule 101 re-derived: the newest `turns` row, in place of the JSONL tail."""
+    """Rule 101 re-derived: the newest row of HIS words (`common.is_his_words`).
+
+    **BRIEF 705: IT WAS THE NEWEST `turns` ROW OF ANY KIND**, so the robot's own
+    inner-life turns (233 over two days on gx10-1), overheard speech (555), its
+    social bids and its replies each restarted the walk as if he had spoken,
+    and the connection need was discharged by the robot talking to itself. An
+    exchange is his voice or web line, not a line he talked past.
+    """
     try:
-        rows = store.query("turns", order="id desc", limit=1)
+        rows = store.query("turns", where={"role": TURN_ROLE_HIS, "source": list(HIS_SOURCES)},
+                           order="id desc", limit=EXCHANGE_READ_LIMIT)
     except Exception:  # noqa: BLE001
         return 0.0
-    if not rows:
-        return 0.0
-    return epoch(rows[0].get("ts")) or 0.0
+    for row in rows:
+        if is_his_words(row):
+            return epoch(row.get("ts")) or 0.0
+    return 0.0
 
 
 def read_history(store: StoreLike, now: float, *, days: int = CHRONIC_DAYS, limit: int = 5000):
@@ -616,6 +669,7 @@ def tick(
     tz: str = DEFAULT_TZ,
     circadian: bool = False,
     growth: GrowthSources | None = None,
+    samples: Sequence[PresenceSample] | None = None,
 ) -> dict[str, float]:
     """Compute the three levels from the store. Writes nothing: rule 97's engine
     owns no state, and the snapshot into `mind.mood` is the mood tick's write.
@@ -641,7 +695,9 @@ def tick(
     mood_state = read_state(store, "mind.mood") or {}
     return levels(
         now,
-        samples=read_presence_samples(store, now),
+        #: BRIEF 705: the caller's one read, as `growth` is, so the count on
+        #: the row (`presence_sources`) is of the samples the level was walked from.
+        samples=read_presence_samples(store, now) if samples is None else samples,
         last_exchange_ts=read_last_exchange_ts(store),
         last_engaged_at=epoch(mood_state.get("last_engaged_at")),
         growth_timestamps=growth.timestamps,

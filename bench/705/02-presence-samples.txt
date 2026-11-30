@@ -1,0 +1,6 @@
+== the drives' presence read: last 2000 perception rows by id desc (drives.read_presence_samples)
+n 2000 id range 7900943 7906802 ts range 2026-11-30T00:23:47.707Z 2026-11-30T01:13:44.835Z
+rows with a 'present' key: 0
+events: [('object.re_mint', 911), ('object.enter', 303), ('object.leave', 296), ('sev_call', 212), ('tick_summary', 51), ('sev_event', 45), ('gist_call', 41), ('faces.embed_divergence', 40), ('sev_held', 24), ('wake_delivered', 11), ('gist_skipped', 10), ('person.attentive_flip', 8), ('scene.lighting_change', 7), ('sev_silent', 7), ('person.identity_edge', 7), ('sev_aborted', 5), ('sev_recovered', 5), ('faces.zero_face', 4), ('retired_write_summary', 3), ('objects.rehydrated', 2), ('tick_started', 2), ('tick_stopped', 2), ('person.enter', 2), ('person.leave', 1), ('person.identity_resolved', 1)]
+== newest perception row with $.present, via the event index per event name
+[]

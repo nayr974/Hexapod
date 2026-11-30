@@ -1,0 +1,10 @@
+import sqlite3, json, collections
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro",uri=True)
+print("== rhythm deviation rows by kind and confidence")
+cnt=collections.Counter()
+for (j,) in c.execute("select json from ledger where source='rhythm' and json_extract(json,'$.event')='deviation'"):
+    d=json.loads(j); cnt[(d.get("kind"),d.get("confidence") or d.get("source"),(d.get("expected") or {}).get("source") if isinstance(d.get("expected"),dict) else None)]+=1
+for k,v in cnt.most_common(): print(k,v)
+print("one row:",c.execute("select ts,substr(json,1,600) from ledger where source='rhythm' and json_extract(json,'$.event')='deviation' order by id desc limit 1").fetchone())
+print("== jobs rows for rhythm")
+for row in c.execute("select key,updated_at,last_status from jobs where key like '%rhythm%'"): print(row)

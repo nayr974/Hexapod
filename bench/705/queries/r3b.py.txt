@@ -1,0 +1,17 @@
+import sqlite3, json, collections
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro",uri=True)
+print("== model_gateway rows 2026-10-09T00..2026-10-12T23:59 tagged consumer appraiser, by hour and outcome")
+cnt=collections.Counter(); last=None; first_err=None; last_ok=None
+for i,ts,j in c.execute("select id,ts,json from ledger where source='model_gateway' and ts>='2026-10-09' and ts<'2026-10-13'"):
+    d=json.loads(j)
+    if not isinstance(d,dict): continue
+    tags=d.get("tags") if isinstance(d.get("tags"),dict) else {}
+    if (tags.get("consumer") if isinstance(tags,dict) else None)!="appraiser" and "appraiser" not in j: continue
+    ok = d.get("ok"); err=d.get("error") or d.get("status") or d.get("event")
+    cnt[(ts[:13],str(ok),str(err)[:60])]+=1
+    if ok is True or (not d.get("error")): last_ok=(i,ts,j[:400])
+    elif first_err is None or ts<first_err[1]: pass
+    last=(i,ts,j[:600])
+for k,v in sorted(cnt.items()): print(k,v)
+print("last appraiser gateway row:",last)
+print("last ok-looking:",last_ok)

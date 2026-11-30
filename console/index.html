@@ -4042,6 +4042,19 @@ const named = (slug, sec) => Object.assign(sec, { slug });
 //: read: live every five seconds and no request of its own, which is what
 //: RRRobot's `over` blocks were. The child page still reads the route.
 const withOver = (sec, over) => Object.assign(sec, { over });
+//: BRIEF 705: THE SILENCE MADE LOUD, under the drives on the Feel page. The
+//: appraisal row was seven weeks old and read as now; the connection need
+//: read 0 with no input. The need's level, how many presence samples it was
+//: walked from (0 is an empty read), and each row's age, STALE past its
+//: writer's period (`/api/overview`'s `feel.*_stale`).
+const wantsRows = o => glRows([
+  ovRow(o, "feel", "connection", "connection need", v => Number(v).toFixed(2)),
+  ovRow(o, "feel", "presence_samples_n", "presence samples",
+    v => (Number(v) === 0 ? "0 (no input)" : String(v))),
+  ovRow(o, "feel", "need_age_s", "need lane written",
+    (v, d) => agoS(v) + (d["need_stale"] ? " STALE" : "")),
+  ovRow(o, "feel", "appraisal_age_s", "appraisal written",
+    (v, d) => agoS(v) + (d["appraisal_stale"] ? " STALE" : ""))]);
 //: A mind domain as a section: how many, how old, and the short labels the
 //: route will serve (an enumeration of 40 characters or fewer with no space,
 //: never a sentence). The child page is the domain's own page.
@@ -7029,9 +7042,9 @@ const DOMAINS = [
         microbars(j.levels || {}),
         el("p", { class: "note dim2" }, "0 to 1, as the row stores them"), kv)), o => {
           const v = (o.feel || {}).drives;
-          return v === null || v === undefined
+          return el("div", null, v === null || v === undefined
             ? glRows([["drives", null, (o.absent || {})["feel.drives"] || "no reason given"]])
-            : microbars(v);
+            : microbars(v), wantsRows(o));
         }), { fig: "drives", more: root => chartCards(root, "Feel", NEED_CHARTS) })],
       //: SLICE 5 (the plan's 7.5): was Rest, whose page was the rest-beat
       //: job's own row field by field. The state and the sleep need are the

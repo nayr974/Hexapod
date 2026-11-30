@@ -1,0 +1,22 @@
+import sqlite3, json, collections, time
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro",uri=True)
+t=time.time()
+print("== every perception ledger row, all time: total, and how many carry a 'present' key (drives.read_presence_samples' filter)")
+print(c.execute("select count(*), sum(json_type(json,'$.present') is not null), min(ts), max(ts) from ledger where source='perception'").fetchone(), "%.1fs"%(time.time()-t))
+print("== mood_history rows (source mood, event mood_history) since 2026-11-15: the drives' levels as the mood tick snapshotted them")
+n=0; soc=collections.Counter(); lane=collections.Counter(); daymax=collections.defaultdict(float)
+for i,ts,j in c.execute("select id,ts,json from ledger where source='mood' and json_extract(json,'$.event')='mood_history' and ts>='2026-11-15' order by id"):
+    d=json.loads(j); n+=1
+    lv=d.get("drives") or d.get("levels") or {}
+    if n==1: print("first row keys:",sorted(d.keys())[:40]); print("first row:",j[:700])
+    s=None
+    for key in ("social","connection"):
+        if isinstance(lv,dict) and key in lv: s=lv[key]
+    soc[s]+=1
+    if isinstance(s,(int,float)): daymax[ts[:10]]=max(daymax[ts[:10]],s)
+print("rows",n,"social/connection values:",soc.most_common(8))
+print("max per day:",dict(sorted(daymax.items())))
+print("== turns: newest 3 (the walk's last_exchange_ts)")
+for r in c.execute("select id,ts,role,source from turns order by id desc limit 3"): print(r)
+print("== state room_now (the presence the robot does have), first 400 chars")
+print(c.execute("select updated_at,substr(json,1,400) from state where key='room_now'").fetchone())

@@ -85,7 +85,7 @@ from ..scheduler.hold import SpeechHold
 from ..scheduler.jobs import JobSpec
 from ..turn import gates as gates_mod
 from . import brief as brief_mod
-from . import deliver, presence, residents, route_effects, taste_verdict
+from . import deliver, freshness, presence, residents, route_effects, taste_verdict
 from .appraise import AppraiserConfig, appraise, load_prompt, unreachable
 
 log = logging.getLogger("brain.mind_loop")
@@ -1251,6 +1251,9 @@ class MindLoop:
         async with self._lock:
             mined = await asyncio.to_thread(residents.mine_utterances, self.store, now)
             await asyncio.to_thread(route_effects.capture_told_silent, self.store, now)
+            #: BRIEF 705: the connection need's presence sample, on a change
+            #: or once a minute; `mind_drives` walks them (rule 100).
+            await asyncio.to_thread(residents.sample_presence, self.store, now)
             lane = await asyncio.to_thread(residents.need_lane, self.store, now)
         intents: dict[str, Any] = {"called": 0}
         if self.config.intent_enabled and self.gateway is not None:
@@ -2066,6 +2069,10 @@ class MindLoop:
                 "salience": (appraisal.get("appraisal") or {}).get("salience"),
                 "drive": (appraisal.get("appraisal") or {}).get("drive"),
                 "latency_ms": (appraisal.get("telemetry") or {}).get("latency_ms"),
+                #: BRIEF 705: STALE past the appraiser's own period.
+                **{k: v for k, v in freshness.staleness(
+                    appraisal.get("ts"), now=now,
+                    period_s=freshness.APPRAISAL_PERIOD_S).items() if k != "age_s"},
             },
             "last_tick": {"at": loop_row.get("at"), "state": loop_row.get("state")},
             "proposals": {
@@ -2083,7 +2090,13 @@ class MindLoop:
                 "asleep": self.counters.asleep_skips,
                 "asleep_unreadable": self.counters.asleep_reads_failed,
             },
-            "need_lane": {"lane": need.get("lane"), "bands": need.get("bands")},
+            #: BRIEF 705: and its age against the residents' period, STALE past it.
+            "need_lane": {"lane": need.get("lane"), "bands": need.get("bands"),
+                          **freshness.staleness(need.get("ts"), now=now,
+                                                period_s=freshness.NEED_LANE_PERIOD_S),
+                          #: and what the connection level was walked from
+                          #: (the drives row's `social_sources`; None absent).
+                          "social_sources": self._social_sources()},
             # Task 31 Part B.6. `enabled` is the arming flag; `last_id` is the
             # ledger cursor, so "is perception's wake being read" and "is it
             # being delivered" are two visible facts and not one.
@@ -2360,6 +2373,17 @@ class MindLoop:
         from .inner_life import trigger_health
 
         return trigger_health(self)
+
+    def _social_sources(self) -> dict[str, Any]:
+        """BRIEF 705: `state.mind.drives.social_sources`, or both keys None.
+
+        `{"samples": 0, "newest_at": None}` is a MEASURED empty read (no
+        presence evidence; the connection level is 0 by absence); None is a
+        row from before 705 or no row. Off the row, not recomputed."""
+        social = (read_state(self.store, residents.DRIVES_STATE) or {}).get("social_sources")
+        if not isinstance(social, dict):
+            return {"samples": None, "newest_at": None}
+        return {"samples": social.get("samples"), "newest_at": social.get("newest_at")}
 
     def _drives_health(self) -> dict[str, Any]:
         """`/health.mind.drives`: the growth need's two counts and its stamp.
