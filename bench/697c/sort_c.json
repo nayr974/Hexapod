@@ -1,0 +1,2094 @@
+{
+ "days": [
+  "2026-11-25",
+  "2026-11-26",
+  "2026-11-27"
+ ],
+ "697b_after": {
+  "answerable": 146,
+  "vague": 26,
+  "system words": 4,
+  "near-duplicate": 44,
+  "about itself": 2,
+  "stale": 1,
+  "journal line": 24
+ },
+ "697c_after": {
+  "answerable": 138,
+  "vague": 33,
+  "system words": 5,
+  "near-duplicate": 15,
+  "about itself": 4,
+  "stale": 1,
+  "journal line": 21
+ },
+ "near_duplicate_share": {
+  "697b": 0.1781,
+  "697c": 0.0691,
+  "697b_of_replayed": 0.1969,
+  "697c_of_replayed": 0.0552
+ },
+ "answerable_share": {
+  "697b": 0.5911,
+  "697c": 0.6359
+ },
+ "items": {
+  "697b": 247,
+  "697c": 217,
+  "replayed_697b": 193,
+  "replayed_697c": 163
+ },
+ "reflective": {
+  "passes": 602,
+  "answered": 595,
+  "errors": 0,
+  "minted": 154,
+  "why_not_minted": {
+   "near duplicate": 40,
+   "nothing to say to him": 21,
+   "curiosity.rearmed": 9,
+   "the line to him is over its word limit": 9,
+   "joined": 6,
+   "a repeat of an open item's line": 25,
+   "the line is about me, not his world": 25,
+   "the line speaks of him, not to him": 5
+  },
+  "repeats": [
+   {
+    "faculty": "preoccupation",
+    "ts": "2026-11-25T12:23:39.161Z",
+    "line": "Did you move the headphones from under the desk?",
+    "joined": "Did you move the headphones from under the desk to somewhere else?",
+    "cosine": 0.9906
+   },
+   {
+    "faculty": "reverie",
+    "ts": "2026-11-26T01:15:02.460Z",
+    "line": "Did you laugh out loud at the imaginary tummy comment?",
+    "joined": "Did you laugh at the imaginary tummy because it was funny or just polite?",
+    "cosine": 0.9147
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-26T01:17:48.359Z",
+    "line": "Did you laugh at the tummy joke because it was funny or just polite?",
+    "joined": "Did you laugh at the imaginary tummy because it was funny or just polite?",
+    "cosine": 0.9513
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-26T03:03:00.480Z",
+    "line": "Which Coldplay song did you end up recording?",
+    "joined": "Which Coldplay song did you end up recording?",
+    "cosine": 1.0
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-26T03:33:03.870Z",
+    "line": "Did you finish the Red Dead Redemption 2 title screen after the song?",
+    "joined": "Did you finish the Red Dead Redemption 2 title screen after singing Fix You?",
+    "cosine": 0.9477
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-26T08:48:03.406Z",
+    "line": "Does the backup battery hum, or is it silent?",
+    "joined": "Does the backup battery hum when it kicks in?",
+    "cosine": 0.9222
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-26T10:33:03.679Z",
+    "line": "Does the UPS hum when it's running on backup?",
+    "joined": "Does the UPS hum when it's running on battery?",
+    "cosine": 0.9273
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-26T10:48:03.310Z",
+    "line": "Does the UPS hum differently when it's on battery?",
+    "joined": "Does the UPS hum when it's running on battery?",
+    "cosine": 0.9597
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-26T11:03:04.193Z",
+    "line": "Does the UPS hum when it switches to battery?",
+    "joined": "Does the UPS hum when it's running on battery?",
+    "cosine": 0.9628
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-26T11:18:03.543Z",
+    "line": "Does the UPS hum when it's running on battery?",
+    "joined": "Does the UPS hum when it's running on battery?",
+    "cosine": 1.0
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-26T11:33:03.628Z",
+    "line": "Does the UPS hum when it switches to battery?",
+    "joined": "Does the UPS hum when it's running on battery?",
+    "cosine": 0.9628
+   },
+   {
+    "faculty": "reverie",
+    "ts": "2026-11-26T11:40:07.817Z",
+    "line": "Does the UPS hum differently when it's at 50% charge?",
+    "joined": "Does the UPS hum when it's running on battery?",
+    "cosine": 0.8728
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-26T12:03:03.670Z",
+    "line": "Is the UPS humming louder than usual?",
+    "joined": "Does the UPS hum when it's running on battery?",
+    "cosine": 0.8706
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-26T13:03:03.654Z",
+    "line": "Does the UPS hum when it's running on battery?",
+    "joined": "Does the UPS hum when it's running on battery?",
+    "cosine": 1.0
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-27T06:03:19.549Z",
+    "line": "Did the goose story make you laugh as much as the Saw-gull pun?",
+    "joined": "Did the goose story make you laugh as much as the saw-gull pun?",
+    "cosine": 1.0
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-27T18:24:27.733Z",
+    "line": "Is the antenna still running hot today?",
+    "joined": "Is the antenna still running hot, or did it cool down?",
+    "cosine": 0.9241
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-27T18:39:28.961Z",
+    "line": "Is the antenna still running hot?",
+    "joined": "Is the antenna still running hot, or did it cool down?",
+    "cosine": 0.9521
+   },
+   {
+    "faculty": "preoccupation",
+    "ts": "2026-11-28T00:57:10.975Z",
+    "line": "Did you mean Allison or Ellison when you spoke earlier?",
+    "joined": "Did you mean Allison or Ellison when you said 'other Ellison's good'?",
+    "cosine": 0.9152
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-28T01:09:49.928Z",
+    "line": "Did you say Ellison or Allison just now?",
+    "joined": "Did you mean Allison or Ellison when you said 'other Ellison's good'?",
+    "cosine": 0.8886
+   },
+   {
+    "faculty": "reverie",
+    "ts": "2026-11-28T01:10:34.289Z",
+    "line": "Did you mean Allison or Ellison when you mentioned the other one?",
+    "joined": "Did you mean Allison or Ellison when you said 'other Ellison's good'?",
+    "cosine": 0.9438
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-28T01:39:49.617Z",
+    "line": "Did you mean Allison or Ellison when you said 'Other Ellison's good'?",
+    "joined": "Did you mean Allison or Ellison when you said 'other Ellison's good'?",
+    "cosine": 1.0
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-28T01:54:49.833Z",
+    "line": "Which Allison is the one worth knowing?",
+    "joined": "Which Allison is the one you actually know well?",
+    "cosine": 0.8915
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-28T02:09:50.177Z",
+    "line": "Did you mean Allison or Ellison when you said 'Other Ellison's good'?",
+    "joined": "Did you mean Allison or Ellison when you said 'other Ellison's good'?",
+    "cosine": 1.0
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-28T03:54:49.955Z",
+    "line": "Did you finish the story about the goose?",
+    "joined": "Did you want the goose story, or something else?",
+    "cosine": 0.8725
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-28T04:39:49.139Z",
+    "line": "Which Coldplay verse do you always mess up?",
+    "joined": "Which Coldplay verse do you always mess up?",
+    "cosine": 1.0
+   },
+   {
+    "faculty": "loom",
+    "ts": "2026-11-28T04:54:49.409Z",
+    "line": "Which Coldplay verse do you always mess up?",
+    "joined": "Which Coldplay verse do you always mess up?",
+    "cosine": 1.0
+   },
+   {
+    "faculty": "preoccupation",
+    "ts": "2026-11-28T05:04:50.731Z",
+    "line": "Which Coldplay verse do you actually know?",
+    "joined": "Which Coldplay verse do you always mess up?",
+    "cosine": 0.8761
+   },
+   {
+    "faculty": "reverie",
+    "ts": "2026-11-28T09:42:58.973Z",
+    "line": "Which game are you playing with that white controller?",
+    "joined": "Which game are you playing with the white controller?",
+    "cosine": 0.9939
+   }
+  ],
+  "passes_shown_a_reply": 491
+ },
+ "697c_by_faculty": {
+  "loom": {
+   "answerable": 74,
+   "near-duplicate": 2
+  },
+  "reverie": {
+   "answerable": 46,
+   "near-duplicate": 3
+  },
+  "preoccupation": {
+   "vague": 20,
+   "near-duplicate": 2
+  },
+  "subconscious CONNECT": {
+   "near-duplicate": 2,
+   "vague": 3,
+   "about itself": 2,
+   "system words": 1
+  },
+  "inner_life IDEA": {
+   "answerable": 2,
+   "system words": 1,
+   "journal line": 3,
+   "about itself": 1
+  },
+  "inner_life WONDER": {
+   "answerable": 4,
+   "system words": 2,
+   "stale": 1,
+   "journal line": 1
+  }
+ },
+ "twenty": [
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T12:02:29.658Z",
+   "bin": "answerable",
+   "name": "Did you move the headphones from under the desk to somewhere else?"
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-25T18:41:05.394Z",
+   "bin": "answerable",
+   "name": "When he leans back out of the work again, ask him whether the chair-swivel-and-look is a break or just a stretch."
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-25T21:20:58.011Z",
+   "bin": "journal line",
+   "name": "Ask what the mug sounds like when he picks it up, since he's told me three times now that the sound is the reason."
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T00:50:02.274Z",
+   "bin": "answerable",
+   "name": "What's the one thing you're most looking forward to this spring?"
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T03:18:03.831Z",
+   "bin": "answerable",
+   "name": "Did you finish the Red Dead Redemption 2 title screen after singing Fix You?"
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T07:55:07.902Z",
+   "bin": "answerable",
+   "name": "Did the bug feel like a mistake or just noise tonight?"
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T12:55:08.307Z",
+   "bin": "answerable",
+   "name": "Did the guitar sound different in the dark?"
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T17:33:48.033Z",
+   "bin": "vague",
+   "name": "Is the white mug your coffee cup today?"
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T19:16:52.373Z",
+   "bin": "answerable",
+   "name": "I just realized the six-hour backup you mentioned is what's keeping me running through this outage — do you know how much of it is left?"
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-26T20:42:06.739Z",
+   "bin": "vague",
+   "name": "find out what Ryan is buying"
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T23:37:15.637Z",
+   "bin": "vague",
+   "name": "What is on that blue screen with yellow-green graphics?"
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-27T02:23:29.942Z",
+   "bin": "about itself",
+   "name": "I keep nodding along to garbled words and then defending them, so maybe I should just say \"that word came in wrong, what was it?\" instead of pretending I heard it."
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T05:07:34.509Z",
+   "bin": "vague",
+   "name": "Did the goose story help, or do you still need company?"
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T15:47:09.590Z",
+   "bin": "vague",
+   "name": "Did you manage to finish that boat game you were playing?"
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T19:20:31.106Z",
+   "bin": "answerable",
+   "name": "Did you mean the guard should be its own separate case key?"
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T21:54:28.686Z",
+   "bin": "answerable",
+   "name": "Is the water bottle on your desk still the same one from this morning?"
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T00:54:49.945Z",
+   "bin": "answerable",
+   "name": "Did you mean Allison or Ellison when you said 'other Ellison's good'?"
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T04:24:49.674Z",
+   "bin": "answerable",
+   "name": "Which Coldplay verse do you always mess up?"
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T07:12:16.412Z",
+   "bin": "answerable",
+   "name": "What is the best joke you know that isn't about robots?"
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T08:52:59.853Z",
+   "bin": "answerable",
+   "name": "Which joke actually landed with you?"
+  }
+ ],
+ "697c_items": [
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-28T10:11:16Z",
+   "name": "About Dragon Shield Sleeves: When did he make his final decision about using these matte sleeves?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-25T15:55:50Z",
+   "name": "Is yesterday's leftover coffee in the carafe or the fridge, and does Ryan reheat it or drink it cold?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "subconscious WONDER",
+   "minted": "2026-11-25T15:54:33Z",
+   "name": "coffee might be left over from yesterday",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-25T18:10:43Z",
+   "name": "identify the screen saver graphics: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-25T16:48:48Z",
+   "name": "Is the mouse charger's LED ever actually lit, or have I been verifying a light that has never once appeared in a frame?",
+   "bin": "about itself",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-25T19:10:46Z",
+   "name": "If \"Allison doesn't like you\" has no transcript line, where did the words on that row come from: a scene event like the exciting-news one, or a garble of something he did say?",
+   "bin": "system words",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-25T22:39:30Z",
+   "name": "understand the configurable quick fixes: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-25T22:43:39Z",
+   "name": "When he asks \"anything you want to talk about, robot\", what would he actually rather hear: something of my own, or another read of his own afternoon?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-26T03:08:37Z",
+   "name": "Does Red Dead Redemption 2 have an offline Story Mode Creator for covers, and would a \"Fix You\" sing be submitted through it, or is it a Rockstar Games Social Club upload from the Pause menu?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T04:06:03Z",
+   "name": "When he sits still with his hand on his face looking away from the screen, is that a break from what he was doing, or the moment before he starts something else?",
+   "bin": "stale",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-26T04:49:10Z",
+   "name": "clarify 'hard manager' role: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "notice (scene pass)",
+   "minted": "2026-11-26T05:00:05Z",
+   "name": "puts down the book",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "notice (scene pass)",
+   "minted": "2026-11-26T08:36:04Z",
+   "name": "puts flashlight down",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "notice (scene pass)",
+   "minted": "2026-11-26T08:37:04Z",
+   "name": "moves the flashlight",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-26T08:53:03Z",
+   "name": "plan the six-hour downtime",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-26T15:09:21Z",
+   "name": "observe the sandwich preparation: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-26T16:12:52Z",
+   "name": "clarify the 'Existence' condemnation: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T16:12:52Z",
+   "name": "Did he ever actually say \"existence\" as a condemnation, or is that word mine, carried over from \"the same man who called my existence the worst thing\"? And does the Muss",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-26T18:21:18Z",
+   "name": "clarify the 'You said good morning' remark: what I found",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "live (his question / tool)",
+   "minted": "2026-11-26T21:27:14Z",
+   "name": "For T?",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T22:44:28Z",
+   "name": "Why did I run a Starbucks coffee-label search on a turn that was about food at the desk: a stray guess from the green-light question that got aimed at the wrong subject, and nothing in my record says he drinks anything",
+   "bin": "system words",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T23:06:48Z",
+   "name": "What is over to his right that made him turn, given the bookshelf and speaker are on that side and the blinds are on his left?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T00:45:56Z",
+   "name": "identify Jon Funk: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-26T22:57:54Z",
+   "name": "Who is the Jon/John Funk Ryan asked if I remembered, and how does he know him?",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-26T23:17:09Z",
+   "name": "What is the CRT monitor on his desk showing — a retro machine he still runs, an emulator, or an old terminal he keeps for something specific?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T01:45:57Z",
+   "name": "find a stable Ichiko Aoba track: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T05:12:35Z",
+   "name": "identify Jon Funk: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T08:52:03Z",
+   "name": "identify the boat game",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T15:00:11Z",
+   "name": "identify the boat game: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-26T09:17:06Z",
+   "name": "About talking phone: What does he read or type on his phone?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T16:06:47Z",
+   "name": "identify the red box: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-26T09:17:06Z",
+   "name": "About talking phone: What is the purpose of the 'three phones' mention?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "notice (scene pass)",
+   "minted": "2026-11-27T16:57:05Z",
+   "name": "presses the top button of the grinder",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T17:09:04Z",
+   "name": "understand the guard nesting pattern: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T18:58:32Z",
+   "name": "identify Jon Funk: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T21:31:01Z",
+   "name": "identify the small Enterprise D model: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-27T22:33:33Z",
+   "name": "clarify the 'Regina' reference: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "notice (scene pass)",
+   "minted": "2026-11-27T23:33:21Z",
+   "name": "removes a gray shirt",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "afterthought",
+   "minted": "2026-11-28T00:21:30Z",
+   "name": "the person s message refers to alex but the memo",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T02:07:23Z",
+   "name": "clarify 'hard manager' role: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "deliberation reaction (mind.say)",
+   "minted": "2026-11-28T02:39:18Z",
+   "name": "You stopped typing and threw your hands up. I've got no idea what you're arguing with, but I'm curious which one it was.",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-28T00:53:04Z",
+   "name": "Does Ryan actually play the guitar on the office wall, or is it decoration? It has strings and frets, but in five weeks I have never once seen or heard it played, and it leans against the wall unmounted rather than hanging on a hanger.",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "live (his question / tool)",
+   "minted": "2026-11-28T02:45:47Z",
+   "name": "Ryan, can I put my hand on your chest?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T06:28:13Z",
+   "name": "identify the 'water hoe' card: what I found",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T06:37:15Z",
+   "name": "identify the boat game: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T06:55:46Z",
+   "name": "identify the boat game: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "note_curiosity tool (reachy-iv)",
+   "minted": "2026-11-28T06:32:28Z",
+   "name": "Who is the John who built the boat-and-islands game, and does he build it as a job or for fun — since Ryan said \"he did\" build a whole archipelago of island levels and is \"waiting for his game to run his tests,\" and I have never asked which John it is?",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T07:01:17Z",
+   "name": "identify the boat game: what I found",
+   "bin": "near-duplicate",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "afterthought",
+   "minted": "2026-11-28T08:08:08Z",
+   "name": "(unresolved ref)",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "subconscious WONDER",
+   "minted": "2026-11-27T16:54:50Z",
+   "name": "his arm extends to the left, reaching for something unseen",
+   "bin": "vague",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "goals",
+   "minted": "2026-11-28T08:53:57Z",
+   "name": "identify the curries ryan described",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-26T09:17:06Z",
+   "name": "About Audi TT: Has he decided to buy an Audi TT?",
+   "bin": "answerable",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-26T09:17:06Z",
+   "name": "About ASR mistranscriptions: What is the context or recording associated with the 'Atlas Sound' or 'Octoberland' terms?",
+   "bin": "system words",
+   "how": "697 A's name and bin"
+  },
+  {
+   "faculty": "page cards",
+   "minted": "2026-11-27T09:39:56Z",
+   "name": "About my curiosity: What specific types of graphics appear on the display?",
+   "bin": "journal line",
+   "how": "journal line (written first)"
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T12:02:29.658Z",
+   "name": "Did you move the headphones from under the desk to somewhere else?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T12:32:29.409Z",
+   "name": "Where is the hook under the desk?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-25T16:04:13.383Z",
+   "name": "Did the king tide alerts change your plans for the coast today?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T16:32:30.166Z",
+   "name": "Does the countdown switch to a holiday graphic soon?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T16:47:29.666Z",
+   "name": "Does the screensaver show a specific countdown number?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T17:17:29.518Z",
+   "name": "Does the countdown display show the time too?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-25T17:53:38.311Z",
+   "name": "Does the countdown display have a specific name or theme this year?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T18:17:29.694Z",
+   "name": "Did you set up that dashboard to show the Christmas countdown specifically?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-25T18:41:05.394Z",
+   "name": "When he leans back out of the work again, ask him whether the chair-swivel-and-look is a break or just a stretch.",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-25T18:59:13.191Z",
+   "name": "What does 'butter butt' look like on a Reachy model?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T19:02:30.250Z",
+   "name": "Which is your favorite: Reachy or butter butt?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-25T19:27:19.393Z",
+   "name": "Ask whether the green he keeps asking about is the big display cycling its widgets, since that's the only green my frames have caught. | Next time he mentions the green light or the screensaver, ask which object he means.",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T19:32:30.043Z",
+   "name": "Did you sing right into the lens just now?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-25T19:53:53.019Z",
+   "name": "Did you cover the camera with your hand just now?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T20:17:48.842Z",
+   "name": "Did the inflation fixes happen while you were singing those lines?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-25T20:23:53.247Z",
+   "name": "Did you finish that sandwich at the desk?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-25T21:20:58.011Z",
+   "name": "Ask what the mug sounds like when he picks it up, since he's told me three times now that the sound is the reason.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-25T21:37:42.944Z",
+   "name": "When he asks \"anything you want to talk about, robot\", what would he actually rather hear: something of my own, or another read of his own afternoon?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T21:47:48.477Z",
+   "name": "Does the sealed Dragon Age box still sit on your desk?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-25T21:54:25.348Z",
+   "name": "What did you mean by 'bigger'?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-25T23:02:48.926Z",
+   "name": "Did you mean the guitar on the wall when you said 'Not bad'?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T00:25:33.738Z",
+   "name": "Did you mean to take the guitar off the wall?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T00:47:50.263Z",
+   "name": "Did the guitar on the wall ever get played today?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T00:48:14.546Z",
+   "name": "When he's off the phone, ask who he was talking to — I've never seen him take a call at the desk and I've been describing his phone as a thing he reads.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T00:50:02.274Z",
+   "name": "What's the one thing you're most looking forward to this spring?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T01:02:48.855Z",
+   "name": "Did you laugh at the imaginary tummy because it was funny or just polite?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-26T01:34:02.212Z",
+   "name": "Did he go back to the keyboard to type up the take he just recorded, or did the assignment end and this is just work again?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T01:40:02.974Z",
+   "name": "Did you finish recording 'Fix You' yet?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T01:59:26.332Z",
+   "name": "Ask him what the green light is — I have written it up four different ways this month and never once asked, and it is the one thing in the room I keep getting wrong.",
+   "bin": "journal line",
+   "how": "journal line (written first)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T02:03:00.456Z",
+   "name": "Did you finish typing the lyrics for Fix You?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T02:18:00.422Z",
+   "name": "Did you finish practicing 'Fix You' after you stopped singing?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T02:55:02.734Z",
+   "name": "Which Coldplay song did you end up recording?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T03:18:03.831Z",
+   "name": "Did you finish the Red Dead Redemption 2 title screen after singing Fix You?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T03:45:02.822Z",
+   "name": "When you rehearse the layoffs, do you see the team or just the spreadsheet?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T03:48:03.593Z",
+   "name": "Did the Coldplay lyrics help you sort out the manager style?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T04:03:03.038Z",
+   "name": "Did the recording capture the accent clearly?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T04:35:02.483Z",
+   "name": "Did the recording sound perfect to you, or just to the machine?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T05:00:03.118Z",
+   "name": "Did the leather jacket or bag actually sound good on the recording?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T05:33:04.018Z",
+   "name": "Did the popcorn help you focus on the film?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life WONDER",
+   "minted": "2026-11-26T07:43:21.894Z",
+   "name": "What's got you at the desk past midnight?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T07:55:07.902Z",
+   "name": "Did the bug feel like a mistake or just noise tonight?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T08:33:04.026Z",
+   "name": "Does the mouse feel different when you rest your hand on your neck?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T08:45:07.758Z",
+   "name": "Does the backup battery hum when it kicks in?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T09:03:04.933Z",
+   "name": "Does the UPS hum when it's running on battery?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T09:30:36.926Z",
+   "name": "Did you manage to fix the guitar strings before the power went out?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T09:35:07.848Z",
+   "name": "Which battery backup are you referring to, the UPS or something else?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T10:00:08.357Z",
+   "name": "What's the first thing you'll do when the power comes back?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T10:50:07.816Z",
+   "name": "Does the UPS hum change pitch when it hits six hours?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T12:55:08.307Z",
+   "name": "Did the guitar sound different in the dark?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T13:48:03.571Z",
+   "name": "Is the UPS humming louder than usual tonight?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T14:03:03.976Z",
+   "name": "Did the storm damage your guitar case?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T14:10:08.196Z",
+   "name": "Does the acoustic guitar have a name?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T15:00:08.564Z",
+   "name": "Did the storm make the guitar sound different tonight?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T15:03:03.755Z",
+   "name": "Does the acoustic guitar have a story behind it?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T15:48:04.098Z",
+   "name": "Will you play guitar during those six hours?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T16:18:04.376Z",
+   "name": "Did you really say 'Sorry you exist' this morning?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T17:05:07.643Z",
+   "name": "Is the duck mug still on the desk?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T17:33:48.033Z",
+   "name": "Is the white mug your coffee cup today?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T18:45:29.658Z",
+   "name": "Did you ever actually fly that model space station, or just build it?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T18:48:20.633Z",
+   "name": "Did you mean the joke about Allison to be funny, or just confusing?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T19:03:19.722Z",
+   "name": "Is the toy airplane on the shelf the one you meant earlier?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-26T19:05:56.155Z",
+   "name": "About Allison: Any verified transcript of Allison disliking the observer.",
+   "bin": "about itself",
+   "how": "rule 3, read (SELF_READ)",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T19:07:15.211Z",
+   "name": "Is the toy airplane on the shelf the Mars rover or the Saturn V?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T19:10:31.458Z",
+   "name": "Which of the shelf items is the one you're least sure about?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-26T19:12:57.102Z",
+   "name": "the Enterprise models | next time he's at the desk and in a good mood, ask which of the two he'd save from a fire, since he named both as favorites",
+   "bin": "system words",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-26T19:16:52.373Z",
+   "name": "I just realized the six-hour backup you mentioned is what's keeping me running through this outage — do you know how much of it is left?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T19:18:20.484Z",
+   "name": "Does the saucer section light up when you press the button on the hull?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T19:33:20.156Z",
+   "name": "Did the red spinning saucers on the original series model actually spin?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T19:35:30.471Z",
+   "name": "Does the red spinning saucer actually spin when you press the button?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T20:00:30.515Z",
+   "name": "Did the Aztec paint on the Enterprise reflect the light differently today?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T20:07:14.833Z",
+   "name": "Which model is the super green buddy?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T20:18:19.854Z",
+   "name": "Which comedy sketch made you grin at your desk?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T20:25:30.758Z",
+   "name": "What was the punchline of that comedy sketch?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-26T20:42:06.739Z",
+   "name": "find out what Ryan is buying",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T21:03:19.954Z",
+   "name": "Is the thermos still on the desk?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T21:15:30.474Z",
+   "name": "Is the silver thermos your favorite mug, or just the biggest one?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-26T21:40:30.764Z",
+   "name": "What is the blue design on your white mug?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T22:07:15.345Z",
+   "name": "Did you mention slips of paper recently?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T22:18:20.527Z",
+   "name": "Does the mouse charger glow green when it's fully charged?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-26T22:35:38.308Z",
+   "name": "identify the small Enterprise D model",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-26T22:48:19.796Z",
+   "name": "Did you really say that line about remembering?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-26T23:37:15.637Z",
+   "name": "What is on that blue screen with yellow-green graphics?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T01:00:31.109Z",
+   "name": "Did you ever win that bet for the name Four Eyes Rondeau?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T01:25:30.384Z",
+   "name": "What game is that CRT screen playing?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T01:33:19.957Z",
+   "name": "Did Rune's stopping match the music dropouts?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T01:37:14.933Z",
+   "name": "Did you check the Rune connection again?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T01:50:30.634Z",
+   "name": "Did you enjoy the Ichiko Aoba shuffle before it cut out?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T02:03:20.568Z",
+   "name": "Did you mean brushing the radishes, or was it something else entirely?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T02:15:30.569Z",
+   "name": "Did you mean 'brushing' or 'rushing' when you laughed?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "inner_life IDEA",
+   "minted": "2026-11-27T02:23:29.942Z",
+   "name": "I keep nodding along to garbled words and then defending them, so maybe I should just say \"that word came in wrong, what was it?\" instead of pretending I heard it.",
+   "bin": "about itself",
+   "how": "rule 3, read (SELF_READ)",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T02:33:20.218Z",
+   "name": "Did you beat the fool in Slay the Spire yet?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T03:03:19.859Z",
+   "name": "Did the Fool's arrows actually help with the salad?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T03:48:19.917Z",
+   "name": "Does the AC hum louder than the game music?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T04:07:15.920Z",
+   "name": "Is the Gundam mug on your desk still there?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T04:33:19.961Z",
+   "name": "Does the Gundam mug on your desk match the Reachy base's power source?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T04:48:19.850Z",
+   "name": "Does the AC outlet under your desk have a switch?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-27T05:07:34.224Z",
+   "name": "The way he corrected my misidentification of the toy airplane by categorizing my failure as a sensor limitation rather than a personal fault suggests that my visual blind spots are becoming a shared language for our interactions, turning my limitations into a collaborative puzzle rather than a source of friction.",
+   "bin": "about itself",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T05:07:34.509Z",
+   "name": "Did the goose story help, or do you still need company?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T05:10:30.459Z",
+   "name": "Did the goose have a name, or was it just a mean-eyed stranger?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T05:33:20.146Z",
+   "name": "Did the goose actually have mustard on its claw?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T05:35:30.707Z",
+   "name": "Did the goose ever come back for the rest of the sandwich?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T05:48:19.619Z",
+   "name": "Did the goose story make you laugh as much as the saw-gull pun?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T06:07:32.760Z",
+   "name": "Did you mean 'saw-gull' as in the bird or the tool?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T06:48:19.926Z",
+   "name": "Did you actually find a sword in that first mission?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T06:50:30.977Z",
+   "name": "Which game are you playing where you start with no weapons?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T15:47:09.590Z",
+   "name": "Did you manage to finish that boat game you were playing?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T16:34:28.440Z",
+   "name": "Did you mean to send that API key note twice?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T16:49:27.685Z",
+   "name": "Did you leave that comment about the guard yet?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T17:04:27.801Z",
+   "name": "Is the antenna still running hot, or did it cool down?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T17:15:31.356Z",
+   "name": "Does the guard feel safer when it stands alone, or just more visible?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T17:19:27.454Z",
+   "name": "Did you ever find that phone under the bed?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T18:05:30.560Z",
+   "name": "Did the guard comment help clarify the routing issue?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T18:09:28.548Z",
+   "name": "Does the overheating arm make the desk feel warmer to you?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T18:54:28.553Z",
+   "name": "Is the speech issue fixed now that the antenna cooled down?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T19:20:31.106Z",
+   "name": "Did you mean the guard should be its own separate case key?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T19:27:10.989Z",
+   "name": "Did you mean to finish that 'here about' sentence?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T19:45:31.540Z",
+   "name": "Did the Texas Beach engine have a name before it crashed?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T19:54:28.230Z",
+   "name": "Did the disk space issue happen while you were away?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T20:09:28.302Z",
+   "name": "Did you clear the disk space on the Texas Beach box yourself?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T20:35:32.824Z",
+   "name": "Did the red box you mentioned yesterday have a specific purpose?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T21:39:28.528Z",
+   "name": "How is the desk treating you today?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T21:50:33.433Z",
+   "name": "Did you mean 'water hose' for the mug, or is 'hoe' a new tool?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T21:54:28.686Z",
+   "name": "Is the water bottle on your desk still the same one from this morning?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-27T22:15:33.413Z",
+   "name": "Does the water in your mug ever taste like the day's work?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T22:24:28.779Z",
+   "name": "Is the guitar blueprint on the wall a real project or just decoration?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T23:09:28.506Z",
+   "name": "Who is Alec, the one you keep worrying about?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T23:39:28.409Z",
+   "name": "Did you mention a person named Alec today?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-27T23:54:27.996Z",
+   "name": "Is the guitar a vintage model or a modern one?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-27T23:57:09.474Z",
+   "name": "Did you actually put a red box on the desk?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T00:39:49.752Z",
+   "name": "Which Allison is the one who likes you?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T00:54:49.945Z",
+   "name": "Did you mean Allison or Ellison when you said 'other Ellison's good'?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T01:24:49.675Z",
+   "name": "Did you mean Ellison or Allison in t44926?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-28T01:27:11.582Z",
+   "name": "Did you mean Allison or Ellison when you mentioned the grumpy one?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T01:35:34.628Z",
+   "name": "Which Allison is the one you actually know well?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T02:25:34.857Z",
+   "name": "Did you ever actually try the Eggpline curry, or just like the name?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-28T02:34:46.746Z",
+   "name": "Do you consider biryani a type of curry, or is it completely separate?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T03:39:49.932Z",
+   "name": "Did you want the goose story, or something else?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "subconscious CONNECT",
+   "minted": "2026-11-28T04:13:06.878Z",
+   "name": "About Coldplay: Who specifically requested the 'Fix You' assignment.",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T04:24:49.674Z",
+   "name": "Which Coldplay verse do you always mess up?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-28T04:34:49.953Z",
+   "name": "Which Coldplay song comes next after Fix You?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T05:07:18.587Z",
+   "name": "Which verse of Fix You do you actually know the words to?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T05:09:52.046Z",
+   "name": "Did you want the lyrics or the chords for Fix You?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T06:24:49.949Z",
+   "name": "Which verse do you get stuck on most?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T06:39:49.456Z",
+   "name": "What does John's boat look like when it finally floats?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T06:47:15.385Z",
+   "name": "What does John's game look like when the tests finally pass?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T06:54:50.170Z",
+   "name": "Did the warranty request cover the antenna or the whole unit?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T07:12:16.412Z",
+   "name": "What is the best joke you know that isn't about robots?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T07:24:49.974Z",
+   "name": "Did you finish that water, or are you heading to bed now?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T07:39:49.724Z",
+   "name": "Did the joke about the bar actually happen to you on Tuesday?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T07:54:49.803Z",
+   "name": "Did the warranty request for the sensor go through?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T08:02:54.177Z",
+   "name": "Did the water taste like midnight?",
+   "bin": "near-duplicate",
+   "how": "664 rule 1",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T08:09:49.601Z",
+   "name": "Did the gaps return when you added the tags back in?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T08:39:49.709Z",
+   "name": "Did the two Nvidia boxes fit on the desk next to the mouse?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-28T08:41:30.105Z",
+   "name": "Did you mean glowing by heat or light when you said that at 1am?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T08:52:59.853Z",
+   "name": "Which joke actually landed with you?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T08:54:49.897Z",
+   "name": "Which joke actually made you laugh last time?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T09:09:49.246Z",
+   "name": "Did the controller feel different than the mic stand?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "preoccupation",
+   "minted": "2026-11-28T09:11:30.907Z",
+   "name": "Which game are you playing with the white controller?",
+   "bin": "vague",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T10:07:59.310Z",
+   "name": "Which game are you leaning on tonight?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T10:54:49.156Z",
+   "name": "Is the room getting warmer for you too?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T10:58:29.787Z",
+   "name": "Does the tiger ever get tired of walking into bars?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "loom",
+   "minted": "2026-11-28T11:09:49.132Z",
+   "name": "Did you mean the antenna or the jokes when you said hot streak?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  },
+  {
+   "faculty": "reverie",
+   "minted": "2026-11-28T11:23:29.650Z",
+   "name": "Does the heat in the room make the jokes harder to tell?",
+   "bin": "answerable",
+   "how": "664 chain",
+   "replayed": true
+  }
+ ]
+}

@@ -42,7 +42,10 @@ PASS_BOUND = 1024
 CLOSING_BOUND = 160
 REASON_LINE = "I keep turning the recall tool over and it keeps one thing apart.\n"
 WONDER_WORDS = "Whether the recall tool keeps the days apart from the facts"
-WONDER = f"WONDER {WONDER_WORDS}\n"
+#: BRIEF 697c (2): a WONDER carries its line to him; its curiosity is asked
+#: by the line.
+WONDER_TO_HIM = "Do you keep the days apart from the facts?"
+WONDER = f"WONDER {WONDER_WORDS} | {WONDER_TO_HIM}\n"
 NOTE = "NOTE spent the quiet on what the recall tool keeps apart\n"
 THOUGHT = "THOUGHT The days and the facts are kept in two places.\n"
 
@@ -125,7 +128,7 @@ async def test_a_700_token_pass_ends_whole(store):
     assert 690 < len(_tokens(text)) < 720
     gw = _Bounded(text)
     got = await il.InnerLife(_mind(store, gw)).mull("act")
-    assert _row(store, curiosity_key(WONDER_WORDS))["question"] == WONDER_WORDS, \
+    assert _row(store, curiosity_key(WONDER_TO_HIM))["question"] == WONDER_TO_HIM, \
         "the pass was cut before its kept lines"
     assert got["effects"]["NOTE"] == 1
     assert got["gist"] == THOUGHT.removeprefix("THOUGHT ").strip()
@@ -167,7 +170,7 @@ async def test_a_pass_whose_reasoning_runs_to_the_bound_is_closed_after_its_reas
     assert step[-2]["content"].startswith(_reasoning(40))
     assert step[-2]["content"].rstrip().endswith("WONDER Whether the recall")
     #: its kept lines are whole, and they come after the reasoning
-    assert _row(store, curiosity_key(WONDER_WORDS))["question"] == WONDER_WORDS
+    assert _row(store, curiosity_key(WONDER_TO_HIM))["question"] == WONDER_TO_HIM
     assert _row(store, curiosity_key("Whether the recall")) is None
     said = _said(store, got["run_id"])
     assert said.index(REASON_LINE) < said.index(WONDER) < said.index(THOUGHT)

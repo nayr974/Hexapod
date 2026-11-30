@@ -67,6 +67,8 @@ from mind.seen_activity import EVENTS as ACTIVITY_EVENTS
 from mind.seen_activity import LEDGER_SOURCE as ACTIVITY_SOURCE
 from mind.seen_activity import is_refused as is_refused_activity
 
+from mind import residents as residents_mod
+
 from ..context.blocks import HAPPENING_MAX_AGE_S, SEV_STRONG
 from ..context.history import spoke_instead
 from ..tools.web import HOST_GAPS, PACE_JITTER_S, searched_empty_now
@@ -742,6 +744,19 @@ def scene_lines(arming: dict[str, Any], *, now: float) -> str:
     )
 
 
+#: **BRIEF 697c (2): A WONDER CARRIES ITS LINE TO HIM**, by 697 B's own rule
+#: (`residents.TO_HIM_LINE`, `to_him_line`, the same word limit): its
+#: curiosity is asked by the line, the wonder kept beside it; NONE and the
+#: wonder stays a thought. No example line (697 B: one was copied).
+WONDER_LINE = (
+    "After a WONDER's bar: ONE short question or remark to him, in your voice, "
+    f"at most {residents_mod.TO_HIM_WORDS} words, about him and his world (his day, the "
+    "room, a thing he told you about) that he can simply answer; or NONE when "
+    "the wonder is about your own errors or mishearings, his feelings or "
+    "intentions toward you, or your own workings -- then it stays your thought. "
+    "Never a reading of his attitude, mood or motive.")
+
+
 def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
           readings: Readings | None = None) -> str:
     """The pass's frame, built around the budget it actually has.
@@ -803,7 +818,9 @@ def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
         "  NOTE <text>               a moment worth keeping\n"
         "  REFLECT <text>            a private reflection\n"
         "  REMEMBER <text>           a fact to keep\n"
-        "  WONDER <question>         something you want to find out\n"
+        #: BRIEF 697c (2): a WONDER carries its line to him, 697 B's rule.
+        "  WONDER <question> | <line to him, or NONE>   something you want to "
+        "find out\n"
         #: BRIEF 697 A (1), 664's proposal 1: what is before the bar is the
         #: item's name. Planning's ruling: asked "<subject> as you would say
         #: it to him", 23 of 35 IDEAs on 63 of the replay's passes were a bare
@@ -830,6 +847,7 @@ def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
         #: BRIEF 697 B (6), 664's proposal 6: a want on a phrase it cannot
         #: place is a check, not a fact (`mind.common.CHECK_PHRASE_LINE`).
         + CHECK_PHRASE_LINE + "\n"
+        + WONDER_LINE + "\n"
         "RESOLVE closes a question; DETAIL adds to one and leaves it open. "
         "Prefer DETAIL unless the question is genuinely answered.\n"
         "A RESOLVE or a DETAIL without a source is discarded: say where you "
@@ -2860,6 +2878,11 @@ def _rows_since(store: Any, cutoff: float, *, limit: int = 500,
 #: BRIEF 443 (3): a WONDER that re-armed an open row rather than minting one,
 #: counted beside `WONDER` (which counts every one written either way).
 WONDER_REARMED_COUNT = "wonder_rearmed"
+#: BRIEF 697c (2): a WONDER with no line to him, kept as the thought it is.
+WONDER_THOUGHT_COUNT = "wonder_thought"
+#: BRIEF 697c (1): a WONDER whose line repeats an open item's, which it
+#: reinforced (`curiosity.repeat_of`).
+WONDER_REPEAT_COUNT = "wonder_repeat"
 
 
 def _wonder_intended(store: Any, text: str, *, now: float, run_id: str) -> bool:
@@ -2877,7 +2900,8 @@ def _wonder_intended(store: Any, text: str, *, now: float, run_id: str) -> bool:
 
 def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                   now: float, event: dict[str, Any] | None = None,
-                  session_id: str = "reachy", run_id: str = "") -> dict[str, int]:
+                  session_id: str = "reachy", run_id: str = "",
+                  lines: Mapping[str, Sequence[float]] | None = None) -> dict[str, int]:
     """Every parsed line, applied by the MIND. Never by the model.
 
     The counts are the row's payload and the only record of what a pass did;
@@ -2942,6 +2966,37 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             #: counted as the WONDER it was and written to intentions.
             pass
         elif kind == "WONDER":
+            #: **BRIEF 697c (2): A WONDER IS NAMED TO HIM.** Its curiosity --
+            #: so every agenda item it becomes -- is asked by its line to him
+            #: (697 B's `to_him_line`), the wonder kept beside it as the
+            #: thought; NONE, no line or a line refused mints nothing and the
+            #: wonder is kept as its own reflection. 697 B's sort had
+            #: inner-life wonders as names, said of him in the third person.
+            from mind import curiosity as mind_curiosity
+            from mind import residents as mind_residents
+
+            wonder = text
+            text, _not_said = mind_residents.to_him_line(effect.get("to_him"))
+            if not text:
+                #: A bare `WONDER NONE` (697c's bench, one of 24 passes) wonders
+                #: nothing, so nothing is kept.
+                if wonder.strip(" .").upper() != mind_residents.TO_HIM_NONE:
+                    route_effects.mark_moment(store, wonder[:1000], now=now,
+                                              source=f"{SOURCE}_reflect",
+                                              significance="normal")
+                counts[WONDER_THOUGHT_COUNT] = counts.get(WONDER_THOUGHT_COUNT, 0) + 1
+                counts[kind] = counts.get(kind, 0) + 1
+                continue
+            #: BRIEF 697c (1): a line near in meaning to an open item's line
+            #: reinforces it and mints nothing.
+            repeat = mind_curiosity.repeat_of(store, text, lines, now=now)
+            if repeat is not None and repeat[0] not in wondered and mind_curiosity.rearm(
+                    store, repeat[0], now=now, origin=SOURCE, writer=WRITER,
+                    score=repeat[1]):
+                wondered.add(repeat[0])
+                counts[WONDER_REPEAT_COUNT] = counts.get(WONDER_REPEAT_COUNT, 0) + 1
+                counts[kind] = counts.get(kind, 0) + 1
+                continue
             #: BRIEF 443 (3): THE VERB SAYS WHICH HAPPENED -- minted, re-armed
             #: or refused -- and a WONDER landing on a row this pass already
             #: wrote or re-armed is not tried again.
@@ -2950,7 +3005,8 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                 drop("wonder_same_pass")
                 continue
             outcome, landed = route_effects.note_curiosity_outcome(
-                store, text[:500], now=now, why=f"{SOURCE}", topic=None)
+                store, text[:500], now=now, why=f"{SOURCE}", topic=None,
+                thought=wonder[:1000])
             if landed is None:
                 #: BRIEF 638 (4): one he already answered is its own drop.
                 drop("wonder_answered" if outcome == route_effects.WONDER_ANSWERED
@@ -4308,8 +4364,16 @@ class InnerLife:
         #: BRIEF 566: the mark before the lines are applied, so the findings
         #: a DETAIL writes are embedded after (`_embed_findings`).
         mark = await asyncio.to_thread(_finding_mark, self.store, effects)
+        #: BRIEF 697c (1): the WONDER lines to him and every open item's line,
+        #: embedded now, at minting, so a repeat reinforces.
+        from . import line_repeat
+
+        lines = await line_repeat.line_vectors(
+            self.store, getattr(self.mind, "gateway", None),
+            [e.get("to_him") for e in effects if e.get("kind") == "WONDER"],
+            cache=self.__dict__.setdefault("_line_cache", {}), now=now)
         counts = await asyncio.to_thread(
-            apply_effects, self.store, effects, now=now,
+            apply_effects, self.store, effects, now=now, lines=lines,
             event=(dict(trigger.cursor) if trigger.kind == TRIGGER_SCENE else None),
             run_id=str(run_id),
             session_id=str(getattr(getattr(self.mind, "config", None), "session_id",

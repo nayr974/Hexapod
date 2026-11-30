@@ -1,0 +1,5 @@
+{
+ "rule": "Written before any bar was scored. A pair is a REPEAT (true) when the new line asks him the same thing about the same thing as the earlier line, so one answer of his answers both, whatever the rewording, tense or an added aside; it is NOT a repeat (false) when it asks a different thing about the same subject (whether it was fixed vs. what it felt like; whether he said a phrase vs. whether the phrase is true). Labelled by the worker, by hand, from the two lines alone (pairs697c.json): every pair at cosine >= 0.70 and every pair 697 B's sort binned near-duplicate.",
+ "repeat": [2, 3, 33, 34, 38, 63, 90, 99, 103, 104, 117, 54, 131, 35, 1, 51, 46, 132, 130, 133, 101, 27, 62, 60, 155, 48, 106, 160, 139, 66, 144, 143, 36, 145, 43, 94, 32, 125, 19],
+ "not_repeat": [15, 113, 124, 50, 118, 28, 61, 110, 23, 102, 152, 161, 158, 147, 88, 115, 93, 149, 11, 6, 91, 96, 57, 75, 31, 17, 10, 142, 30, 76, 111, 151, 146, 52, 121, 37, 71, 7, 59, 105, 135, 114, 79, 97, 141, 74, 138, 100, 153, 82, 73, 44, 77, 154, 64, 127, 78, 8, 22, 40, 126, 47, 39, 89, 112, 123, 137, 159]
+}

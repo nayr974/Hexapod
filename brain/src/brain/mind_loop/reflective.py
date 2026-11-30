@@ -456,6 +456,8 @@ class ReflectiveJobs:
         self.mind = mind
         self.store = mind.store
         self.gateway = getattr(mind, "gateway", None)
+        #: BRIEF 697c (1): open items' line vectors, embedded once each.
+        self._line_cache: dict[str, list[float]] = {}
         self.config = config or ReflectiveConfig.from_env()
         self._scheduler: Any = None
         self.counters: dict[str, int] = {}
@@ -720,6 +722,15 @@ class ReflectiveJobs:
             await asyncio.to_thread(mind_residents.stamp_attempt,
                                     self.store, faculty, now, error=str(exc)[:120])
             return UNREACHABLE, {"skipped": UNREACHABLE}
+        #: BRIEF 697c (1): a pass that carries `lines` (loom, reverie,
+        #: preoccupation) is handed its line to him and every open item's line
+        #: as vectors, made now, at minting, so a repeat reinforces.
+        if hasattr(pass_, "lines") and isinstance(reply, Mapping):
+            from . import line_repeat
+
+            pass_.lines = await line_repeat.line_vectors(
+                self.store, self.gateway, [reply.get(mind_residents.TO_HIM_FIELD)],
+                cache=self._line_cache, now=now)
         out = (
             await asyncio.to_thread(apply, self.store, now, reply, pass_)
             if recheck is None

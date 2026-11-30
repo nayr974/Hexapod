@@ -333,7 +333,8 @@ GRAMMAR = "\n".join([
     "NOTE he mentioned the kettle again",
     "REFLECT I notice I like the kitchen",
     "REMEMBER the kettle is the loud one",
-    "WONDER why that kettle whistles so loudly",
+    #: BRIEF 697c (2): a WONDER carries its line to him.
+    "WONDER why that kettle whistles so loudly | Why does your kettle whistle so loudly?",
     "IDEA ask him about the kettle | pause_after_speech",
     "GOAL g1 done",
 ])

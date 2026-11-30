@@ -224,7 +224,9 @@ def test_a_WONDER_of_when_X_do_Y_LANDS_IN_INTENTIONS_and_not_in_curiosity(store)
 
 def test_a_plain_WONDER_is_still_a_curiosity(store):
     at = arrival(store)
-    il.apply_effects(store, [{"kind": "WONDER", "text": "what is the mic for?"}],
+    #: BRIEF 697c (2): with its line to him.
+    il.apply_effects(store, [{"kind": "WONDER", "text": "what is the mic for?",
+                              "to_him": "What is the mic for?"}],
                      now=at, run_id="pass-445")
     assert rows_of(store) == []
     assert any(str(r["key"]).startswith("curiosity.") for r in store.query("state"))

@@ -251,15 +251,18 @@ def test_a_scene_pass_wonder_naming_a_thing_in_the_room_stands_on_the_scene_line
     now = time.time()
     store.set("state", "room_now", {"json": {"objects": [{"label": THING}]}},
               writer="perception.room")
-    question = "Is that a model of the ISS on the shelf behind him?"
-    il.apply_effects(store, [{"kind": "WONDER", "text": question}], now=now,
+    #: BRIEF 697c (2): the curiosity is asked by the WONDER's line to him.
+    question = "Is that a model of the ISS on the shelf behind you?"
+    il.apply_effects(store, [{"kind": "WONDER", "text": "Is that an ISS model behind him?",
+                              "to_him": question}], now=now,
                      event={"ledger_id": 4242, "text": "a model on a shelf"})
     key = next(k for k, r in curiosity.open_rows(store) if r.get("question") == question)
     assert sighting.record_ground((store.get("state", key) or {})["json"]) == (THING, "sev:4242")
     _put(store, _item(key, question), now)
     assert key not in _due_keys(store, now + 1.0)
     #: a pass no scene line armed is untouched
-    other = "Does he keep his vinyl records on the shelf in alphabetical order?"
-    il.apply_effects(store, [{"kind": "WONDER", "text": other}], now=now, event=None)
+    other = "Do you keep your vinyl records on the shelf in alphabetical order?"
+    il.apply_effects(store, [{"kind": "WONDER", "text": "Are his records in order?",
+                              "to_him": other}], now=now, event=None)
     key2 = next(k for k, r in curiosity.open_rows(store) if r.get("question") == other)
     assert sighting.record_ground((store.get("state", key2) or {})["json"]) is None

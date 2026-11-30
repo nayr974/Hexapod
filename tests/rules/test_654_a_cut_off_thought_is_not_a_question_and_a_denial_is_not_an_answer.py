@@ -142,9 +142,14 @@ async def test_a_cut_off_wonder_mints_nothing(store):
 
 @pytest.mark.asyncio
 async def test_the_same_line_under_the_bound_is_a_question(store):
-    """The control: the rule is the bound, not the words."""
-    await il.InnerLife(_mind(store, CUT_OUTPUT, BOUND - 100)).mull("act")
-    assert _row(store, CUT_KEY)["question"] == CUT_QUESTION
+    """The control: the rule is the bound, not the words. BRIEF 697c (2): a
+    WONDER mints by its line to him, so the control carries one."""
+    line = "Does the recall tool keep your days apart?"
+    await il.InnerLife(_mind(store, f"{CUT_OUTPUT} | {line}", BOUND - 100)).mull("act")
+    from brain.tools.memory import curiosity_key
+
+    row = _row(store, curiosity_key(line))
+    assert row["question"] == line and row["thought"] == CUT_QUESTION
 
 
 def _seed_cut_run(store, *, run_id: str = "r574dbf1f152d") -> float:

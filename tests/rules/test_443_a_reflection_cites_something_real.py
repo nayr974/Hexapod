@@ -37,6 +37,10 @@ Q14 = ("The robot's persistent confusion between its own internal search failure
 Q12 = ("The robot's internal reflection on the 'failure of direction' in its dozing cycle "
        "suggests that the repetitive waking is driven by a lack of purposeful engagement "
        "rather than physical need.")
+#: BRIEF 697c (2): a WONDER carries a line to him, and its curiosity is asked
+#: by that line (the wonder kept beside it as its thought).
+L13 = "Is the microphone on your desk for work?"
+L14 = "Is that microphone on your desk for work calls?"
 Q16 = "Repeated cycles of dozing and waking suggest an unresolved need for rest or alertness."
 
 
@@ -231,7 +235,8 @@ def test_13S_SHAPE_WITH_14S_WORDS_45_MIN_LATER_REARMS_13_AND_MINTS_NOTHING(store
 def test_A_WONDER_WITH_14S_WORDS_REARMS_THE_LOOM_ROW_OF_ANY_ORIGIN(store):
     key13, armed_at = _arm_13(store)
     later = armed_at + 45 * 60
-    counts = il.apply_effects(store, [{"kind": "WONDER", "text": Q14}], now=later)
+    counts = il.apply_effects(store, [{"kind": "WONDER", "text": Q14, "to_him": L14}],
+                              now=later)
 
     assert counts["WONDER"] == 1 and counts["wonder_rearmed"] == 1, counts
     assert [k for k, _ in residents.read_curiosities(store)] == [key13]
@@ -254,8 +259,8 @@ def test_AN_UNRELATED_QUESTION_STILL_MINTS_BESIDE_AN_OPEN_ROW(store):
 def test_THE_WONDER_RESULT_SAYS_MINTED_REARMED_OR_REFUSED_and_no_retry_in_one_pass(store):
     at = time.time()
     #: minted, then the same pass's near-duplicate of it is not tried again
-    counts = il.apply_effects(store, [{"kind": "WONDER", "text": Q13},
-                                      {"kind": "WONDER", "text": Q14}], now=at)
+    counts = il.apply_effects(store, [{"kind": "WONDER", "text": Q13, "to_him": L13},
+                                      {"kind": "WONDER", "text": Q14, "to_him": L14}], now=at)
     assert counts["WONDER"] == 1, counts
     assert counts["wonder_rearmed"] == 0
     assert counts["drops"] == {"wonder_same_pass": 1}
@@ -263,7 +268,8 @@ def test_THE_WONDER_RESULT_SAYS_MINTED_REARMED_OR_REFUSED_and_no_retry_in_one_pa
     assert row["times"] == 1, "the pass did not touch its own row twice"
 
     #: a later pass's near-duplicate re-arms it, and says so
-    counts = il.apply_effects(store, [{"kind": "WONDER", "text": Q14}], now=at + 2700)
+    counts = il.apply_effects(store, [{"kind": "WONDER", "text": Q14, "to_him": L14}],
+                              now=at + 2700)
     assert (counts["WONDER"], counts["wonder_rearmed"]) == (1, 1), counts
     assert store.get("state", key)["json"]["times"] == 2
 

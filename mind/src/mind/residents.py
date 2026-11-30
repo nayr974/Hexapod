@@ -130,6 +130,9 @@ class Beat:
     kind: str = "moment"
     #: BRIEF 697 B (6): a turn of his that was spoken, so machine-heard.
     heard: bool = False
+    #: BRIEF 697c (4): on a turn of his, the robot's own reply to it as
+    #: spoken (`reply_to`); "" when it gave none.
+    reply: str = ""
 
     @property
     def reflective(self) -> bool:
@@ -244,10 +247,52 @@ def substrate(
     return out
 
 
-def _turn_beat(row: Mapping[str, Any]) -> Beat:
+def _turn_beat(row: Mapping[str, Any], reply: str = "") -> Beat:
     return Beat(id=f"t{row.get('id')}", ts=epoch(row.get("ts")) or 0.0,
                 source=TURN_KIND, text=truncate(row.get("text"), 400), kind=TURN_KIND,
-                heard=bool(heard_mark(row.get("source"))))
+                heard=bool(heard_mark(row.get("source"))), reply=reply)
+
+
+#: **BRIEF 697c (4): THE LOOM SEES THE REPLY.** 697 B showed his turns and
+#: never the robot's own replies, and the loom took a machine-heard line as
+#: fact ("I didn't think you were gonna be ready to go so I went for drugs",
+#: t44928) though the reply at the time had already doubted the hearing. A
+#: turn of his is shown with the reply the robot gave to it beside it, as the
+#: subconscious's HE SAID shows "I said": the assistant row of the same run,
+#: as spoken (its bracketed tags and a `SAY:` head off), at most
+#: `REPLY_WORDS` words -- the subconscious's own (`mind` imports nothing of
+#: `brain`; held equal by test_697c).
+REPLY_WORDS = 30
+I_SAID = "I said:"
+_TAG_RE = re.compile(r"\[[^\[\]\n]{0,80}\]|\[[^\]\n]*$")
+_SAY_HEAD_RE = re.compile(r"^\s*SAY:\s*")
+
+
+def spoken(text: object) -> str:
+    """697c (4): a saved reply as it was said: tags and a `SAY:` head off, at
+    most `REPLY_WORDS` words. Pure."""
+    words = _SAY_HEAD_RE.sub("", _TAG_RE.sub(" ", str(text or ""))).split()
+    if len(words) > REPLY_WORDS:
+        words = words[:REPLY_WORDS]
+        words[-1] += "..."
+    return " ".join(words)
+
+
+def reply_to(store: StoreLike, row: Mapping[str, Any]) -> str:
+    """697c (4): the robot's own reply to his turn `row` -- the assistant row
+    of its run (`turns_run` index), as spoken; "" with no run or no reply.
+    Never raises."""
+    run = str(row.get("run_id") or "")
+    if not run:
+        return ""
+    try:
+        rows = store.query("turns", where={"run_id": run, "role": "assistant"},
+                           order="id", limit=1)
+    except Exception:  # noqa: BLE001 - a read must never kill a tick
+        log.debug("residents: the reply to t%s could not be read", row.get("id"),
+                  exc_info=True)
+        return ""
+    return spoken(rows[0].get("text")) if rows else ""
 
 
 #: **BRIEF 697 B (2), 664's proposal 2: A BEAT SAYS WHOSE IT IS, IN WORDS.**
@@ -290,7 +335,10 @@ def beat_who(beat: Beat) -> str:
 BEATS_ARE = (
     "You are given numbered beats, each saying whose it is: what Ryan said, by "
     "name and in quotes (his spoken words marked machine-heard), and what I -- "
-    "the robot -- noted, thought or did, as \"I\".")
+    "the robot -- noted, thought or did, as \"I\". "
+    #: BRIEF 697c (4): and beside a line of his, what I said back to it.
+    "Beside a line of his is what I said back to him (\"I said: ...\"): where "
+    "my reply doubted what I heard, the hearing is not a fact.")
 THOUGHT_LINE = (
     "Write the sentence as my own thought, in the first person: people by their "
     "names or \"he\", myself as \"I\" or \"me\", never \"the robot\", \"the "
@@ -345,6 +393,15 @@ _OF_ME_RE = re.compile(
     r"\b(?:I|I'm|I've|I'd|I'll|me|my|mine|myself|we|we're|we've|us|our|ours|"
     r"robot|robot's)\b", re.I)
 _QUOTED_RE = re.compile(r"[\"\u201c][^\"\u201d]*[\"\u201d]|'[^']*'(?!\w)")
+#: **BRIEF 697c (3): THE CHECK ALLOWS A REQUEST.** The first-person check
+#: also refused fair requests to him ("Can I hear the song?"), so the words
+#: of a request TO HIM are taken out before it is read: may/can/could I hear,
+#: see, look at, try, ask; tell, show, play me. A line whose subject is the
+#: robot ("Did I ...", "my ...", "Am I ...") is refused as before, and so is
+#: a request with a further first-person word in it ("... my way").
+_REQUEST_RE = re.compile(
+    r"\b(?:may|can|could)\s+I\s+(?:hear|see|look\s+at|try|ask)\b"
+    r"|\b(?:tell|show|play)\s+me\b", re.I)
 
 
 def to_him_line(value: object) -> tuple[str, str]:
@@ -358,7 +415,7 @@ def to_him_line(value: object) -> tuple[str, str]:
     #: His name as the address ("Ryan, did you ...?") is said to him.
     if _OF_HIM_RE.search(re.sub(r"^(?:hey\s+)?ryan\s*[,:\u2014-]\s*", "", text, flags=re.I)):
         return "", WHY_TO_HIM_ABOUT_HIM
-    if _OF_ME_RE.search(_QUOTED_RE.sub(" ", text)):
+    if _OF_ME_RE.search(_REQUEST_RE.sub(" ", _QUOTED_RE.sub(" ", text))):
         return "", WHY_TO_HIM_ABOUT_ME
     return text, ""
 
@@ -369,6 +426,9 @@ def render_beats(beats: Sequence[Beat]) -> str:
     out = []
     for b in beats:
         text = f"\"{b.text}\"" if b.kind == TURN_KIND else b.text
+        #: BRIEF 697c (4): his turn with the reply the robot gave to it.
+        if b.kind == TURN_KIND and b.reply:
+            text += f" -- {I_SAID} \"{b.reply}\""
         out.append(f"{b.id} {beat_who(b)}: {text}")
     return "\n".join(out)
 
@@ -394,7 +454,7 @@ def heard(store: StoreLike, now: float, *, window_s: float, session_id: str = ""
         at = epoch(row.get("ts"))
         if at is None or now - at > window_s or at > now:
             continue
-        out.append(_turn_beat(row))
+        out.append(_turn_beat(row, reply_to(store, row)))
         if len(out) >= limit:
             break
     return out
@@ -2158,6 +2218,9 @@ __all__ = [
     "to_him_line",
     "beat_who",
     "render_beats",
+    "REPLY_WORDS",
+    "reply_to",
+    "spoken",
     "CURIOSITY_KINDS",
     "CURIOSITY_PREFIX",
     "CARRIED_FIELDS",

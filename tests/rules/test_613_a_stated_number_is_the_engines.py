@@ -177,6 +177,11 @@ FIGURES: tuple[Figure, ...] = (
            r"under \{(?P<expr>[^}]+)\} characters",
            lambda: _m("brain.mind_loop.deliver").THOUGHT_MAX_CHARS,
            "deliver.thought_line clips to THOUGHT_MAX_CHARS"),
+    #: BRIEF 697c (2): a WONDER's line to him, 697 B's word limit.
+    Figure("a wonder's line to him, words", "brain/src/brain/mind_loop/inner_life.py",
+           r"at most \{(?P<expr>[^}]+)\} words, about him",
+           lambda: _m("mind.residents").TO_HIM_WORDS,
+           "inner_life.apply_effects: residents.to_him_line refuses over TO_HIM_WORDS"),
     Figure("a reaction's wait, minutes", "brain/src/brain/mind_loop/inner_life.py",
            r"It waits about \{(?P<expr>[^}]+)\} minutes",
            lambda: _m("mind.agenda").REACTION_SHELF_S / 60.0,

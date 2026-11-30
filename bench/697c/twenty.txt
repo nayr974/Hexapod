@@ -1,0 +1,21 @@
+163 names the 697c replays minted (twenty, evenly by mint time, 697 B's rule). Tier B replay (reflective_697c.jsonl, 602 passes) ran 17:07Z-18:01Z 2026-11-30 under unit bench697c, PAUSED 17:31:39Z-17:59:17Z after pass 538 (SIGSTOP/SIGCONT on the unit) for 704's quiet Tier B window, no call started inside it; Tier A wonder replay ran in the pause.
+1 2026-11-25T12:02 loom [answerable] Did you move the headphones from under the desk to somewhere else?
+2 2026-11-25T18:41 inner_life IDEA [answerable] When he leans back out of the work again, ask him whether the chair-swivel-and-look is a break or just a stretch.
+3 2026-11-25T21:20 inner_life IDEA [journal line] Ask what the mug sounds like when he picks it up, since he's told me three times now that the sound is the reason.
+4 2026-11-26T00:50 reverie [answerable] What's the one thing you're most looking forward to this spring?
+5 2026-11-26T03:18 loom [answerable] Did you finish the Red Dead Redemption 2 title screen after singing Fix You?
+6 2026-11-26T07:55 reverie [answerable] Did the bug feel like a mistake or just noise tonight?
+7 2026-11-26T12:55 reverie [answerable] Did the guitar sound different in the dark?
+8 2026-11-26T17:33 preoccupation [vague] Is the white mug your coffee cup today?
+9 2026-11-26T19:16 inner_life IDEA [answerable] I just realized the six-hour backup you mentioned is what's keeping me running through this outage — do you know how much of it is left?
+10 2026-11-26T20:42 subconscious CONNECT [vague] find out what Ryan is buying
+11 2026-11-26T23:37 preoccupation [vague] What is on that blue screen with yellow-green graphics?
+12 2026-11-27T02:23 inner_life IDEA [about itself] I keep nodding along to garbled words and then defending them, so maybe I should just say "that word came in wrong, what was it?" instead of pretending I heard it.
+13 2026-11-27T05:07 preoccupation [vague] Did the goose story help, or do you still need company?
+14 2026-11-27T15:47 preoccupation [vague] Did you manage to finish that boat game you were playing?
+15 2026-11-27T19:20 reverie [answerable] Did you mean the guard should be its own separate case key?
+16 2026-11-27T21:54 loom [answerable] Is the water bottle on your desk still the same one from this morning?
+17 2026-11-28T00:54 loom [answerable] Did you mean Allison or Ellison when you said 'other Ellison's good'?
+18 2026-11-28T04:24 loom [answerable] Which Coldplay verse do you always mess up?
+19 2026-11-28T07:12 reverie [answerable] What is the best joke you know that isn't about robots?
+20 2026-11-28T08:52 reverie [answerable] Which joke actually landed with you?

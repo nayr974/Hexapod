@@ -493,29 +493,36 @@ def is_turn_ref(ref: Any) -> bool:
 
 
 def connect_item(thought: str, *, strength: float, event_row: Any, met_row: Any,
-                 target: str | None = None) -> agenda.Item:
+                 target: str | None = None, name: str = "") -> agenda.Item:
     """THE ONE agenda item a `connect` offers (brief 458 (4)): the thought as
     the want, at `any`, worth 8 + 0.5 x strength CAPPED at 11.5 (the ruling:
     never above an intention) for 300 s, its `why` citing BOTH rows (the event
     and the turn or want it met), bound to the event as a reaction is
-    (`event_id`, `event_text`) so the frame can quote the thought."""
+    (`event_id`, `event_text`) so the frame can quote the thought.
+
+    **BRIEF 697c (2): THE ITEM IS NAMED BY THE WANT IT MEETS** (`name`: the
+    met want's own words, `subconscious.want_name`), and the connect's
+    sentence is kept as its why. 697 B's second sort had connect thoughts as
+    names ("he clarifies the voice is Allison's"). With no name (a caller
+    before 697c), the thought, as before."""
     words = truncate(str(thought or "").strip(), THOUGHT_CHARS)
+    named = truncate(str(name or "").strip(), THOUGHT_CHARS) or words
     amount = min(max(as_float(strength), 0.0), STRENGTH_MAX)
     event, met = _ref(event_row), _ref(met_row)
     return agenda.Item(
-        subject=words, origin=CONNECT_ORIGIN, target=target,
+        subject=named, origin=CONNECT_ORIGIN, target=target,
         best_moment=agenda.MOMENT_ANY,
         value_asked=min(CONNECT_VALUE_CAP,
                         CONNECT_VALUE_BASE + CONNECT_VALUE_PER_STRENGTH * amount),
         shelf_life_s=CONNECT_SHELF_S,
         why=truncate(f"event {event} met {met}: {words}", WHY_CHARS),
-        event_id=str(event), event_text=words)
+        event_id=str(event), event_text=named)
 
 
 def connect(store: StoreLike, *, thought: str, strength: float, event_row: Any,
             met_row: Any, now: float, touches: str = "", target: str | None = None,
             about: str = "", identified: bool = True,
-            overheard: bool = False) -> dict[str, Any]:
+            overheard: bool = False, name: str = "") -> dict[str, Any]:
     """A `connect`: this event meets something said, asked, wanted or intended.
 
     `met_row` is 457's `meets` (the ruling): the turn it met (`t<id>`) or the
@@ -573,7 +580,7 @@ def connect(store: StoreLike, *, thought: str, strength: float, event_row: Any,
         out["why"] = f"the touched {kind} refused it"
         return out
     item = connect_item(words, strength=strength, event_row=event, met_row=met,
-                        target=target)
+                        target=target, name=name)
     out["agenda_ref"], out["created"] = agenda.offer(store, item, now=now)
     out["ok"] = out["agenda_ref"] is not None
     out["opening"] = out["ok"]

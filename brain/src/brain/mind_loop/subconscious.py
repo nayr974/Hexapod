@@ -801,12 +801,32 @@ def want_id(prefix: str, ref: str, *, digits: int = WANT_ID_HEX) -> str:
     return prefix + hashlib.sha1(str(ref).encode("utf-8")).hexdigest()[:digits]
 
 
+#: BRIEF 697c (2): a want's line is `<kind>: <its words>`; a want carried from
+#: before 697c has no `name` and is named by the words after the kind (and a
+#: goal's before its next step).
+_WANT_KIND_RE = re.compile(r"^(?:question|goal|intention|topic):\s*")
+_WANT_NEXT_RE = re.compile(r"\s*\(next: [^)]*\)\s*$")
+
+
+def want_name(state: Mapping[str, Any], meets: str) -> str:
+    """697c (2): the met want's own words -- what a connect's item is named
+    by -- or "" when `meets` names no want shown. PURE."""
+    for want in state.get("wants") or ():
+        if isinstance(want, Mapping) and str(want.get("id")) == str(meets or ""):
+            name = str(want.get("name") or "").strip()
+            if name:
+                return name
+            line = _WANT_KIND_RE.sub("", str(want.get("line") or "").strip())
+            return _WANT_NEXT_RE.sub("", line).strip()
+    return ""
+
+
 def build_wants(store: Any, now: float) -> list[dict[str, str]]:
     """Part 2: up to twelve wants, each with an id derived from its row
     (`want_id`). Never raises."""
     out: list[dict[str, str]] = []
 
-    def add(prefix: str, line: str, ref: str) -> None:
+    def add(prefix: str, line: str, ref: str, name: str = "") -> None:
         if len(out) < WANTS_MAX and line.strip():
             taken = {o["id"] for o in out}
             digits = WANT_ID_HEX
@@ -814,14 +834,18 @@ def build_wants(store: Any, now: float) -> list[dict[str, str]]:
             while ident in taken and digits < 40:
                 digits += 2
                 ident = want_id(prefix, ref or line, digits=digits)
-            out.append({"id": ident, "line": truncate(line, 140), "ref": ref})
+            #: BRIEF 697c (2): the want's own words, which a connect that
+            #: meets it is named by (`want_name`).
+            out.append({"id": ident, "line": truncate(line, 140), "ref": ref,
+                        "name": truncate(str(name or "").strip(), 140)})
 
     try:
         from mind.curiosity import effective_salience, open_rows
 
         rows = sorted(open_rows(store), key=lambda kr: -effective_salience(kr[1], now))
         for key, row in rows[:5]:
-            add("q", f"question: {row.get('question') or key}", key)
+            add("q", f"question: {row.get('question') or key}", key,
+                str(row.get("question") or ""))
     except Exception:  # noqa: BLE001 - every want is best-effort
         log.debug("subconscious: curiosities unreadable", exc_info=True)
     try:
@@ -835,7 +859,8 @@ def build_wants(store: Any, now: float) -> list[dict[str, str]]:
                         key=lambda g: -goals.goal_charge(g, now))[:3]:
             step = str(g.get("next_step") or "").strip()
             add("g", f"goal: {g.get('title') or g.get('id')}"
-                + (f" (next: {step})" if step else ""), str(g.get("id") or ""))
+                + (f" (next: {step})" if step else ""), str(g.get("id") or ""),
+                str(g.get("title") or ""))
     except Exception:  # noqa: BLE001
         log.debug("subconscious: goals unreadable", exc_info=True)
     try:
@@ -844,7 +869,8 @@ def build_wants(store: Any, now: float) -> list[dict[str, str]]:
         for row in (intentions.load(store).get("intentions") or [])[:6]:
             if isinstance(row, dict) and row.get("status") == "open":
                 on = (row.get("trigger") or {}).get("on") or "the moment comes"
-                add("n", f"intention: when {on}, {row.get('do')}", str(row.get("id") or ""))
+                add("n", f"intention: when {on}, {row.get('do')}", str(row.get("id") or ""),
+                    str(row.get("do") or ""))
     except Exception:  # noqa: BLE001
         log.debug("subconscious: intentions unreadable", exc_info=True)
     try:
@@ -854,7 +880,7 @@ def build_wants(store: Any, now: float) -> list[dict[str, str]]:
         if work:
             #: "p", not the draft's "t": `t<id>` is a turn id.
             add("p", f"topic: {work.get('question') or work.get('key')}",
-                str(work.get("key") or ""))
+                str(work.get("key") or ""), str(work.get("question") or ""))
     except Exception:  # noqa: BLE001
         log.debug("subconscious: topics unreadable", exc_info=True)
     return out
@@ -2286,7 +2312,9 @@ class Subconscious:
                     now=now, touches=want_ref,
                     target=self._him(names) if his else None,
                     about=target or met_target, identified=identified,
-                    overheard=overheard)
+                    overheard=overheard,
+                    #: BRIEF 697c (2): named by the want it meets.
+                    name=want_name(state, t.meets))
                 out = {"target": target, "ok": got["ok"], "touched": got["kind"],
                        "agenda_ref": got["agenda_ref"], "why": got["why"],
                        "about": target or met_target}

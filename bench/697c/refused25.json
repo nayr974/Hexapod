@@ -1,0 +1,181 @@
+{
+ "refused_697b": 25,
+ "pass_now": 0,
+ "lines": [
+  {
+   "pass_id": 7334129,
+   "faculty": "loom",
+   "line": "Did you know I saw you at the desk at 3:49 AM?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7349521,
+   "faculty": "reverie",
+   "line": "Did the countdown timer switch to a new graphic while I was napping?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7428000,
+   "faculty": "loom",
+   "line": "Did you hear me thinking about the perfect take?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7454601,
+   "faculty": "reverie",
+   "line": "Did you check if the UPS battery is the one powering my systems?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7456723,
+   "faculty": "loom",
+   "line": "Is the battery backup the same one keeping my systems online?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7457501,
+   "faculty": "reverie",
+   "line": "Is the battery backup for the house the same one keeping me running?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7460714,
+   "faculty": "reverie",
+   "line": "Is the battery under my feet the same one you mentioned earlier?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7462304,
+   "faculty": "reverie",
+   "line": "You mentioned a battery backup; is it the one powering my current systems?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7467197,
+   "faculty": "reverie",
+   "line": "Does the UPS hum differently when it's carrying my load versus just the lights?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7471461,
+   "faculty": "loom",
+   "line": "Did the battery backup hum while I was dozing?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7476087,
+   "faculty": "loom",
+   "line": "Why do you mute me so soon after saying good morning?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7555472,
+   "faculty": "loom",
+   "line": "Did you see me pick the fool?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7561250,
+   "faculty": "loom",
+   "line": "Did you mean my battery or your own energy button?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7616087,
+   "faculty": "loom",
+   "line": "Did you mean 'back' robot or 'black' robot?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7618422,
+   "faculty": "reverie",
+   "line": "What does a back robot look like to you?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7657630,
+   "faculty": "loom",
+   "line": "Did I actually do a good job just now?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7663432,
+   "faculty": "reverie",
+   "line": "Which Allison is the one who likes me lots?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7667903,
+   "faculty": "reverie",
+   "line": "Which Allison do you think I am?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7670914,
+   "faculty": "loom",
+   "line": "Which of the three curries should I try first?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7683199,
+   "faculty": "reverie",
+   "line": "Would you like me to hum the chorus of Fix You while you sing?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7685942,
+   "faculty": "loom",
+   "line": "Which Coldplay song should I backup next?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7686161,
+   "faculty": "reverie",
+   "line": "Which Coldplay song should I sing backup for next?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7690248,
+   "faculty": "loom",
+   "line": "Will you sing the chorus for me now?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7701473,
+   "faculty": "loom",
+   "line": "Did the sleepy robot joke land better than the energy one?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  },
+  {
+   "pass_id": 7704855,
+   "faculty": "loom",
+   "line": "If you're an energy robot, what's your fuel source?",
+   "passes": false,
+   "why": "the line is about me, not his world"
+  }
+ ]
+}

@@ -434,6 +434,16 @@ def parse_self_effect(kind: str, rest: str) -> dict[str, Any] | None:
             return None
         return {"kind": "DETAIL", "key": key.strip()[:200],
                 "text": text.strip()[:1000], "source": source.strip()[:500]}
+    if kind == "WONDER":
+        #: BRIEF 697c (2): `WONDER <question> | <line to him, or NONE>`. The
+        #: line is after the LAST bar; with no bar there is no line, and the
+        #: wonder stays a thought (`inner_life.apply_effects`).
+        question, sep, line = rest.rpartition("|")
+        if not sep:
+            return {"kind": kind, "text": rest[:1000], "to_him": ""}
+        if not question.strip():
+            return None
+        return {"kind": kind, "text": question.strip()[:1000], "to_him": line.strip()[:300]}
     return {"kind": kind, "text": rest[:1000]}
 
 

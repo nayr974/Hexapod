@@ -427,6 +427,74 @@ def near_open(store: StoreLike, question: str, *, now: float,
     return best
 
 
+#: **BRIEF 697c (1): A REPEAT REINFORCES.** 697 B's second sort found 18 %
+#: of its names near-duplicates: the faculties wrote short lines to him and
+#: wrote the same one again in other words ("Did you find the headphones
+#: under the desk?"), which no word-overlap bar above catches. A new line to
+#: him whose MEANING is near an open item's line -- cosine of 707's
+#: embedder's vectors (bge-small, in process), made at minting
+#: (`brain.mind_loop.line_repeat`) -- reinforces that item (`rearm`: `times`
+#: + 1, which 707's taste reads) and mints nothing; the pass row says what it
+#: joined. No count caps anything. THE BAR is the labelled sample's: 107 pairs
+#: of the sort's lines, each with its nearest earlier line, labelled by hand
+#: (rule first), scored at every hundredth; 0.87 has the fewest errors (7
+#: repeats missed, 6 different lines joined), the tie with 0.84 going to the
+#: higher bar because a wrong join loses a line (bench/697c/bar697c.json).
+LINE_REPEAT_BAR = 0.87
+WHY_REPEAT = "a repeat of an open item's line"
+
+
+def _cosine(a: Sequence[float], b: Sequence[float]) -> float:
+    num = sum(float(x) * float(y) for x, y in zip(a, b, strict=False))
+    den = (sum(float(x) * float(x) for x in a) * sum(float(y) * float(y) for y in b)) ** 0.5
+    return num / den if den else 0.0
+
+
+def repeat_of(store: StoreLike, line: str, vectors: Mapping[str, Sequence[float]] | None,
+              *, now: float, exclude: Sequence[str] = ()) -> tuple[str, float, str] | None:
+    """697c (1): the OPEN row whose line `line` repeats, the cosine and that
+    row's line, or None. `vectors` maps a line's words to its vector (the new line and the
+    open rows' questions, made by the brain at minting); a row whose line has
+    no vector, a glance, a merged row and an arm past its shelf life are not
+    compared. The best at or over `LINE_REPEAT_BAR`."""
+    from .residents import is_glance
+    from .topics import MERGED_INTO_FIELD
+
+    mine = (vectors or {}).get(str(line or ""))
+    if not mine:
+        return None
+    skip = {str(k) for k in exclude}
+    best: tuple[str, float, str] | None = None
+    for key, row in open_rows(store):
+        if key in skip or is_glance(key, row) or row.get(MERGED_INTO_FIELD):
+            continue
+        expires = epoch(row.get("expires_at"))
+        if expires is not None and now >= expires:
+            continue
+        question = str(row.get("question") or "")
+        theirs = (vectors or {}).get(question)
+        if not theirs:
+            continue
+        score = _cosine(mine, theirs)
+        if score >= LINE_REPEAT_BAR and (best is None or score > best[1]):
+            best = (key, score, question)
+    return best
+
+
+def open_lines(store: StoreLike, now: float) -> list[str]:
+    """697c (1): the open rows' lines a new line is compared with (the words
+    `repeat_of` looks up), for the brain to embed."""
+    out = []
+    for _key, row in open_rows(store):
+        expires = epoch(row.get("expires_at"))
+        if expires is not None and now >= expires:
+            continue
+        text = str(row.get("question") or "").strip()
+        if text and text not in out:
+            out.append(text)
+    return out
+
+
 def rearm(store: StoreLike, key: str, *, now: float, origin: str, writer: str,
           score: float | None = None) -> bool:
     """BRIEF 443: `times` + 1, `last_touched_ts`, the new origin on `why`.
@@ -1616,6 +1684,10 @@ def _warm(people: Any, about: str, warm: float) -> None:
 
 
 __all__ = [
+    "LINE_REPEAT_BAR",
+    "WHY_REPEAT",
+    "open_lines",
+    "repeat_of",
     "ACTIVE_CAP",
     "DURABLE_OFFERED_PER_TICK",
     "EPHEMERAL_CAP",

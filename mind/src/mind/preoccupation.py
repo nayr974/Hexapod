@@ -195,6 +195,8 @@ class Pass:
     timeout_s: float = TIMEOUT_S
     tier: str = TIER
     priority: int = PRIORITY
+    #: BRIEF 697c (1): the vectors the brain makes at minting (`loom.Pass`'s).
+    lines: Mapping[str, Sequence[float]] | None = None
 
 
 # ------------------------------------------------------------ the store
@@ -512,7 +514,8 @@ def apply(
     #: 697 B, planning's ruling: the concern is the thought and is kept as
     #: always; only the line to him may arm (`_commit`).
     line, not_said = residents.to_him_line(reply.get(residents.TO_HIM_FIELD))
-    return _commit(store, now, text, cited, watch, to_him=line, not_said=not_said)
+    return _commit(store, now, text, cited, watch, to_him=line, not_said=not_said,
+                   lines=getattr(pass_, "lines", None))
 
 
 @row_writer
@@ -525,6 +528,7 @@ def _commit(
     *,
     to_him: str = "",
     not_said: str = "",
+    lines: Mapping[str, Sequence[float]] | None = None,
 ) -> dict[str, Any]:
     """`preoccupation.py:61-87`: reinforce on a shared beat, else add. BRIEF
     590: no count cuts the concerns (it kept the two strongest). 697 B: the
@@ -569,6 +573,7 @@ def _commit(
 
     armed = None
     rearmed = None
+    repeat = None
     if to_him and any(c.get("id") == hit["id"] for c in state["concerns"]):
         # `inner_voice.py:809-834`: only watch terms that appear in the cited
         # beats' text may arm -- the same trace loom's grounding demands.
@@ -582,10 +587,19 @@ def _commit(
         near = curiosity.near_open(store, text, now=now,
                                    exclude=(f"{residents.CURIOSITY_PREFIX}{arm_id}",)
                                    ) if terms else None
+        #: BRIEF 697c (1): a line to him near in meaning to ANOTHER open
+        #: item's line reinforces that item and mints nothing.
+        repeat = curiosity.repeat_of(store, to_him, lines, now=now,
+                                     exclude=(f"{residents.CURIOSITY_PREFIX}{arm_id}",)
+                                     ) if terms and near is None else None
         if near is not None and curiosity.rearm(store, near[0], now=now,
                                                 origin="preoccupation", writer=WRITER,
                                                 score=near[1]):
             rearmed = near[0]
+        elif repeat is not None and curiosity.rearm(store, repeat[0], now=now,
+                                                    origin="preoccupation", writer=WRITER,
+                                                    score=repeat[1]):
+            rearmed = repeat[0]
         elif terms:
             armed = residents.arm_curiosity(
                 store,
@@ -613,9 +627,12 @@ def _commit(
             "outcome": outcome,
             "armed": armed,
             **({"rearmed": rearmed} if rearmed else {}),
+            **({"repeat_of": repeat[0], "joined": repeat[2], "cosine": round(repeat[1], 4)}
+               if repeat is not None and rearmed == repeat[0] else {}),
             residents.TO_HIM_FIELD: to_him,
             "beat_ids": beat_ids,
-            "why": "" if to_him else not_said,
+            "why": (curiosity.WHY_REPEAT if repeat is not None and rearmed == repeat[0]
+                    else "" if to_him else not_said),
         },
     )
 

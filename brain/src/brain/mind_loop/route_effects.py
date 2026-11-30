@@ -415,7 +415,8 @@ def curiosity_target(store: Any, question: str, *, now: float) -> tuple[str, str
 
 
 def note_curiosity_outcome(
-    store: Any, question: str, *, now: float, why: str = "", topic: str | None = None
+    store: Any, question: str, *, now: float, why: str = "", topic: str | None = None,
+    thought: str | None = None,
 ) -> tuple[str, str | None]:
     """BRIEF 443: `note_curiosity`, saying which happened -- minted, re-armed or
     refused -- with the key it landed on.
@@ -440,7 +441,7 @@ def note_curiosity_outcome(
     if target != curiosity_key(question) and rearm(
             store, target, now=now, origin=str(why or "live"), writer=WRITER):
         return WONDER_REARMED, target
-    key = _write_curiosity(store, question, now=now, why=why, topic=topic)
+    key = _write_curiosity(store, question, now=now, why=why, topic=topic, thought=thought)
     if key is None:
         return WONDER_REFUSED, None
     return (how if key == target else WONDER_MINTED), key
@@ -454,7 +455,8 @@ def note_curiosity(
 
 
 def _write_curiosity(
-    store: Any, question: str, *, now: float, why: str = "", topic: str | None = None
+    store: Any, question: str, *, now: float, why: str = "", topic: str | None = None,
+    thought: str | None = None,
 ) -> str | None:
     """`curiosity.py add --ephemeral --origin live` as `note_curiosity`'s rows.
 
@@ -492,6 +494,9 @@ def _write_curiosity(
         #: row this writer made read its staleness off the decay pass's own
         #: stamp and could never age out.
         "last_touched_ts": now,
+        #: BRIEF 697c (2): a WONDER's own words, beside the line to him the
+        #: row is asked by (697 B's `thought`); absent for every other note.
+        **({"thought": truncate(thought, 2000)} if thought else {}),
     }
     # `store.set` directly, not `mind.common.write_state`: the curiosity rows
     # are the memory tool's keys (`curiosity.<slug>`, `memory.py:147`) and are

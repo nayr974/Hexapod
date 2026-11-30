@@ -202,6 +202,10 @@ class Pass:
     timeout_s: float = TIMEOUT_S
     tier: str = TIER
     priority: int = PRIORITY
+    #: BRIEF 697c (1): the vectors the brain makes at minting -- the line to
+    #: him and every open item's line, by their words
+    #: (`brain.mind_loop.line_repeat`); None, no repeat is judged.
+    lines: Mapping[str, Sequence[float]] | None = None
 
 
 def render(beats: Sequence[residents.Beat]) -> str:
@@ -353,6 +357,17 @@ def apply(
         return _record(store, now, spec, {
             "armed": None, "why": curiosity.REARM_EVENT, **thought, "rearmed": near[0],
             "score": round(near[1], 4), "beat_ids": [b.id for b in beats], **expired})
+    #: **BRIEF 697c (1): A REPEAT REINFORCES.** A line to him near in meaning
+    #: to an open item's line reinforces that item and mints nothing; this
+    #: pass's row says what it joined (`curiosity.repeat_of`).
+    repeat = curiosity.repeat_of(store, line, pass_.lines, now=now)
+    if repeat is not None and curiosity.rearm(store, repeat[0], now=now, origin=spec.name,
+                                              writer=spec.writer, score=repeat[1]):
+        return _record(store, now, spec, {
+            "armed": None, "why": curiosity.WHY_REPEAT, **thought,
+            residents.TO_HIM_FIELD: line, "repeat_of": repeat[0],
+            "joined": repeat[2],
+            "cosine": round(repeat[1], 4), "beat_ids": [b.id for b in beats], **expired})
     arm_id = f"{spec.prefix}{int(now * 1000):x}"
     key = residents.arm_curiosity(
         store,

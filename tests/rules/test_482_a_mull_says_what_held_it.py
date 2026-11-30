@@ -41,6 +41,8 @@ NOTE = ("He's been losing to a commander he's heard give a hundred speeches, and
 SLEEVE = ("Three boxes and a sleeve argument later, the answer to his dust problem is "
           "a better inner sleeve and not a new box.")
 QUESTION = "Which commander does he lose to most often at the Thursday table?"
+#: BRIEF 697c (2): the WONDER's line to him, which its curiosity is asked by.
+TO_HIM = "Which commander do you lose to most often at the Thursday table?"
 SESSION = "bench-482"
 
 
@@ -203,7 +205,7 @@ def test_a_note_is_labelled_note_and_not_offered_as_a_question(store, monkeypatc
     the closing THOUGHT as its detail (six rows in 481's hour)."""
     wall = seeded_wall(store)
     _passes(monkeypatch, f"WONDER {NOTE}\nTHOUGHT {NOTE}",
-            f"WONDER {QUESTION}\nTHOUGHT He keeps coming back to that table.")
+            f"WONDER {QUESTION} | {TO_HIM}\nTHOUGHT He keeps coming back to that table.")
     faculty = _faculty(store, wall)
 
     asyncio.run(faculty.mull("act", now=wall))
@@ -216,7 +218,7 @@ def test_a_note_is_labelled_note_and_not_offered_as_a_question(store, monkeypatc
     asked = _mull_rows(store)[-1]
     assert asked["left"] == inner_life.MULL_LEFT_QUESTION and asked["detail"] == QUESTION
     (key, row), = pursuit.asked_rows(store, now=wall + 60.0)
-    assert row["question"] == QUESTION
+    assert row["question"] == TO_HIM and row["thought"] == QUESTION
 
 
 # ------------------------------------------------------ (4) empty
