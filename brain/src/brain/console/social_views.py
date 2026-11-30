@@ -521,6 +521,34 @@ VERDICT_WORDS = {"positive": "he took it well", "neutral": "it drew nothing",
 STANDINGS = ("acted", "held", "declined", "outcome", "idle")
 
 
+def _arithmetic(choice: Any) -> str:
+    """BRIEF 698: one choice of an occasion row (`moment.choice_of`) as the
+    gate weighed it: value, want and floor, and the gain as `GAIN_PRESENT`
+    times the mood, need and taste terms and their product. "" for a choice
+    with no numbers; a row from before 698 has no terms and shows none."""
+    if not isinstance(choice, Mapping):
+        return ""
+    value, want, floor = (_num(choice.get(k)) for k in ("value", "want", "floor"))
+    if value is None or floor is None:
+        return ""
+    text = f"value {value:g}" + (f", want {want:g}" if want is not None else "") \
+        + f", floor {floor:g}"
+    terms = choice.get("gain_terms") if isinstance(choice.get("gain_terms"), Mapping) else {}
+    nums = [_num(terms.get(k)) for k in ("mood", "need", "taste", "product")]
+    gain = _num(choice.get("gain"))
+    if all(n is not None for n in nums):
+        from brain.social import moment as moment_mod
+
+        mood, need, taste, product = nums
+        #: Planning's amend: a taste with no appraisal behind it says so.
+        source = terms.get("taste_source")
+        no_source = f" ({source})" if source == moment_mod.TASTE_NO_SOURCE else ""
+        text += (f", gain {gain:.3g}" if gain is not None else "") + (
+            f" ({moment_mod.GAIN_PRESENT:g} x mood {mood:.2f} x need {need:.2f}"
+            f" x taste {taste:.2f}{no_source} = {product:.2f}, at a present person)")
+    return text
+
+
 def decision_sentence(event: str, body: Mapping[str, Any]) -> tuple[str, str]:
     """`(standing, sentence)` for one row of `DECISION_EVENTS`, from the row's
     own closed words and numbers. Never a `want`, a cause's words or a line."""
@@ -581,6 +609,12 @@ def decision_sentence(event: str, body: Mapping[str, Any]) -> tuple[str, str]:
         refused, held = _listed(body.get("refused")), _listed(body.get("held_by"))
         tail = "".join(f"; {name} {text}" for name, text in
                        (("refused", refused), ("held by", held)) if text)
+        #: BRIEF 698: the gate's arithmetic for what it did or passed over,
+        #: the gain's three affect terms beside the value and the floor.
+        tail += "".join(f"; {name}: {text}" for name, text in
+                        (("chosen", _arithmetic(body.get("chosen"))),
+                         ("best passed over", _arithmetic(body.get("passed_over"))))
+                        if text)
         if decided:
             return "acted", f"An occasion {at}: {decided} decided{tail}"
         if held:

@@ -1,0 +1,155 @@
+"""BRIEF 698: the replay, run from the worktree root (output: bench/698/replay_698.out.json):
+
+UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1 \
+PYTHONPATH=brain/src:mind/src:body/src:perception/src:. \
+uv run python bench/698/replay_698.py.txt > bench/698/replay_698.out.json
+
+696's population (tests/rules/test_696_a_remark_costs_five.py: _population, _passes,
+96 occasions) at 696's cost of 5, with and without 698's gain (rule 140's night clamp
+inside `affect_terms`, by each occasion's own time). PLUS planning's figure, NOT BUILT
+("value_scaled"): the same product scaling EVERY want's value while the known person is
+present, aimed or not: want' = (1 + g_then) x max(0, value x product + pressure - dampers),
+pressure recovered from the row (want / (1 + g_then) - value + dampers; 0 when the
+drive was clipped to 0); a row whose g_then cannot be told is bounded over 0 and 0.25. The gain's terms come
+from `moment.affect_terms` itself (no second arithmetic) over the rows read at each
+occasion's time from bench/698/raw_698.json (bench/698/dump_698.py.txt, gx10-1 read-only).
+"""
+import bisect, collections, datetime as dt, json, pathlib
+from brain.social import moment
+from tests.rules.test_696_a_remark_costs_five import _population, _passes
+
+COST = 5.0
+raw = json.loads(pathlib.Path("bench/698/raw_698.json").read_text())
+by_id = {o["id"]: o for o in raw["occasions"]}
+hist = raw["mood_history"]
+hist_ts = [h["ts"] for h in hist]
+need_row = raw["state"]["mind.need_lane"]["json"]
+#: acted_at only ratchets forward (`residents.mark_lane_acted`); the row's value
+#: now is before the window, so it stood unchanged through it.
+acted = dict(need_row.get("acted_at") or {})
+taste_state = raw["state"]["mind.taste"]["json"]
+APPRAISAL_LAST_WRITTEN = "2026-10-10T06:57:55.496Z"  # state.mind.appraisal updated_at, gx10-1
+
+
+def epoch(ts):
+    return dt.datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+
+
+assert epoch(raw["window"]["from"]) > max(acted.values())
+assert epoch(APPRAISAL_LAST_WRITTEN) < epoch(raw["window"]["from"])
+
+
+def reading(ts):
+    i = bisect.bisect_right(hist_ts, ts) - 1
+    h = hist[i]
+    return h, epoch(ts) - epoch(h["ts"])
+
+
+def gain_then(c):
+    """0.25, 0.0, or None (cannot be told from the row: pressure is not stored)."""
+    want, base = float(c["want"]), float(c["value"]) - float(c["dampers"])
+    if want <= 0.0:
+        return 0.0  # no drive: no gain moves it (asserted below)
+    if base > 0.0 and want / base < 1.25 - 1e-6:
+        return 0.0
+    if base > 0.0 and abs(want / base - 1.25) <= 1e-6:
+        return 0.25
+    return None
+
+
+out_rows, max_age = [], 0.0
+for occ in _population():
+    oid = occ[0]["id"]
+    full = by_id[oid]
+    h, age = reading(occ[0]["ts"])
+    max_age = max(max_age, age)
+    terms = moment.affect_terms(
+        mood={"stance": {"vector": {"readiness": h["r"]}}},
+        need={"levels": {"connection": (h["drives"] or {}).get("social", 0.0)}, "acted_at": acted},
+        taste_state=taste_state, appraisal=None, now=epoch(occ[0]["ts"]))
+    recs = []
+    for r in occ:
+        c = full[r["slot"]]
+        g = gain_then(c)
+        rec = {"slot": r["slot"], "source": c.get("source"), "origin": c.get("origin"),
+               "value": c["value"], "dampers": c["dampers"], "want": r["want"],
+               "floor": r["floor"], "welcome": r["welcome"], "gain_then": g}
+        for name, targeted in (("lo", g == 0.25), ("hi", g != 0.0)):
+            w = r["want"] * (1 + moment.GAIN_PRESENT * terms["product"]) / 1.25 if targeted \
+                else r["want"]
+            rec["want_" + name] = round(w, 4)
+            rec["passes_" + name] = _passes({**r, "want": w}, COST)
+        rec["passes_flat"] = _passes(r, COST)
+        #: Planning's figure (not built): the product on every want's value.
+        P, v, d = terms["product"], float(c["value"]), float(c["dampers"])
+        vs = []
+        for g0 in ((0.0, 0.25) if g is None else (g,)):
+            drive = r["want"] / (1 + g0)
+            p = max(0.0, drive - (v - d)) if drive > 0 else 0.0
+            vs.append(_passes({**r, "want": (1 + g0) * max(0.0, v * P + p - d)}, COST))
+        rec["value_scaled_lo"], rec["value_scaled_hi"] = min(vs), max(vs)
+        if r["want"] <= 0.0:
+            assert not rec["passes_lo"] and not rec["passes_hi"]
+        recs.append(rec)
+    out_rows.append({"id": oid, "ts": occ[0]["ts"], "who": occ[0]["who"],
+                     "mood_row_ts": h["ts"], "mood_row_age_s": round(age, 1),
+                     "readiness": h["r"], "connection": (h["drives"] or {}).get("social"),
+                     "terms": terms, "records": recs,
+                     "flat": any(x["passes_flat"] for x in recs),
+                     "with_lo": any(x["passes_lo"] for x in recs),
+                     "with_hi": any(x["passes_hi"] for x in recs),
+                     "value_scaled_lo": any(x["value_scaled_lo"] for x in recs),
+                     "value_scaled_hi": any(x["value_scaled_hi"] for x in recs)})
+
+assert len(out_rows) == 96 and sum(o["flat"] for o in out_rows) == 54
+
+
+def band_r(r):
+    return "flat (<= -0.33)" if r <= -0.33 else "keyed up (>= 0.33)" if r >= 0.33 \
+        else "middle"
+
+
+def band_n(n):
+    return "no need term (<= 0.30)" if (n or 0.0) <= 0.30 else "alone a while (> 0.30)"
+
+
+def table(key):
+    t = collections.OrderedDict()
+    for o in sorted(out_rows, key=lambda o: o["ts"]):
+        k = key(o)
+        e = t.setdefault(k, {"occasions": 0, "without": 0, "with_lo": 0, "with_hi": 0,
+                             "value_scaled_lo": 0, "value_scaled_hi": 0, "night": 0,
+                             "gain_targeted_rows": 0, "ambiguous_rows": 0})
+        e["occasions"] += 1
+        e["without"] += o["flat"]
+        e["with_lo"] += o["with_lo"]
+        e["with_hi"] += o["with_hi"]
+        e["value_scaled_lo"] += o["value_scaled_lo"]
+        e["value_scaled_hi"] += o["value_scaled_hi"]
+        e["night"] += o["terms"]["night"]
+        e["gain_targeted_rows"] += sum(x["gain_then"] == 0.25 for x in o["records"])
+        e["ambiguous_rows"] += sum(x["gain_then"] is None for x in o["records"])
+    return t
+
+
+summary = {
+    "cost": COST, "share": moment.AFFECT_SHARE, "occasions": len(out_rows),
+    "mood_row_max_age_s": round(max_age, 1),
+    "totals": table(lambda o: "all")["all"],
+    "by_day": table(lambda o: o["ts"][:10]),
+    "by_readiness": table(lambda o: band_r(o["readiness"])),
+    "by_connection_need": table(lambda o: band_n(o["connection"])),
+    "readiness_range": [min(o["readiness"] for o in out_rows), max(o["readiness"] for o in out_rows)],
+    "connection_range": [min(o["connection"] or 0 for o in out_rows),
+                         max(o["connection"] or 0 for o in out_rows)],
+    "product_range": [min(o["terms"]["product"] for o in out_rows),
+                      max(o["terms"]["product"] for o in out_rows)],
+    "changed": [{"id": o["id"], "ts": o["ts"], "readiness": o["readiness"],
+                 "connection": o["connection"], "product": o["terms"]["product"],
+                 "night": o["terms"]["night"],
+                 "without": o["flat"], "with_lo": o["with_lo"], "with_hi": o["with_hi"],
+                 "value_scaled_lo": o["value_scaled_lo"], "value_scaled_hi": o["value_scaled_hi"]}
+                for o in out_rows if len({o["flat"], o["with_lo"], o["with_hi"],
+                                          o["value_scaled_lo"], o["value_scaled_hi"]}) > 1],
+}
+print(json.dumps({"summary": summary, "occasions": out_rows}, indent=1))

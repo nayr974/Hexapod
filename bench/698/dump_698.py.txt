@@ -1,0 +1,34 @@
+# BRIEF 698: the replay's raw read, gx10-1, READ-ONLY.
+# ssh ryan@192.168.88.1 'timeout 120 python3 -' < bench/698/dump_698.py.txt > bench/698/raw_698.json
+# Indexed reads only: ledger by (source, event, id) and by (source, ts); state by key.
+import json, sqlite3, sys
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True, timeout=60)
+c.execute("pragma query_only=1")
+#: 696's window, exactly (tests/fixtures/696_rung4_offers.json).
+FROM, TO = "2026-11-15T21:45:00.449Z", "2026-11-29T21:45:00.449Z"
+lo = c.execute("select min(id) from ledger where source='social' and ts >= ?", (FROM,)).fetchone()[0]
+occ = []
+for i, ts, j in c.execute(
+        "select id, ts, json from ledger where source='social' and "
+        "json_extract(json,'$.event')='social.initiate' and id >= ? and ts < ? order by id",
+        (lo, TO)):
+    d = json.loads(j)
+    po = d.get("passed_over") or {}
+    ch = d.get("chosen") or {}
+    if po.get("rung") == 4 or (isinstance(ch, dict) and ch.get("rung") == 4):
+        occ.append({"id": i, "ts": ts, "who": d.get("who"), "rest_factor": d.get("rest_factor"),
+                    "chosen": ch or None, "passed_over": po or None})
+#: The mood's readiness and the drives' levels, every 900 s (mood.history_row).
+mood = [(i, ts, json.loads(j)) for i, ts, j in c.execute(
+    "select id, ts, json from ledger where source='mood' and ts >= ? and ts < ? order by ts",
+    ("2026-11-15T19:45:00Z", TO))]
+mood = [{"id": i, "ts": ts, "r": d.get("r"), "drives": d.get("drives")}
+        for i, ts, d in mood if d.get("event") == "mood_history"]
+state = {}
+for key in ("mind.need_lane", "mind.taste"):
+    row = c.execute("select ts, updated_at, json from state where key=?", (key,)).fetchone()
+    state[key] = None if row is None else {"ts": row[0], "updated_at": row[1],
+                                           "json": json.loads(row[2])}
+json.dump({"source": "gx10-1 hexapod.db, mode=ro", "window": {"from": FROM, "to": TO},
+           "read_at": c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0],
+           "occasions": occ, "mood_history": mood, "state": state}, sys.stdout)
