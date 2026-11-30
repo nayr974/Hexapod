@@ -1,0 +1,6 @@
+2026-11-30T19:55Z/19:56Z, bench copy, worktree run_server.py, TTS_REF_CONTEXT_FRAMES=125, --max-seq-len 1024. Run on the file before its last edit (a guard in _RefContext._prepare_generation removed); at 125 that class is never built (_with_ref_context returns the engine), so the path is the committed one.
+s0: first byte 515 ms, 6.64 s audio in 4303 ms (1.54x real time)
+s1: first byte 487 ms, 3.68 s audio in 2426 ms (1.52x real time)
+s2: first byte 479 ms, 3.36 s audio in 2249 ms (1.49x real time)
+against r50.wav: differs (714240 vs 714240 bytes; SNR 26.5 dB)
+against live8.wav: BYTE-EQUAL (714240 vs 714240 bytes; SNR inf dB)

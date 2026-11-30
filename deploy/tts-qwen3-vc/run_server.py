@@ -520,7 +520,8 @@ async def _stream_chunks_timed(voice_cfg, text, voice_name, speed, instruct=None
             for seg in segments:
                 if stop.is_set():
                     break
-                engine = openai_server.tts_model.generate_voice_clone_streaming(
+                # 704b: the codec's context at the clause start, the setting's.
+                engine = _with_ref_context(openai_server.tts_model).generate_voice_clone_streaming(
                     text=seg,
                     language=voice_cfg.get('language', 'Auto'),
                     ref_audio=voice_cfg.get('ref_audio'),
@@ -600,6 +601,82 @@ async def _stream_chunks_timed(voice_cfg, text, voice_name, speed, instruct=None
         # nobody reads this stream any more. The producer's own `finally` still
         # puts _DONE, so an executor thread parked on q.get is released.
         stop.set()
+
+
+# ---------------------------------------------------------------- 704b
+#
+# THE CODEC'S CONTEXT AT A CLAUSE START. Until a clause has 25 frames of its
+# own, upstream's streaming decode (`model.py` generate_voice_clone_streaming,
+# phase 1) re-decodes the WHOLE reference's codec frames ahead of what has been
+# generated, on every chunk -- 125 frames for the live voice, ~100 ms a chunk on
+# chunks 0-3 (bench/704, docs/results/704-voice-model-speed.md (1)). Keeping only
+# the reference's last TTS_REF_CONTEXT_FRAMES frames as that context makes the
+# first byte and the clause's first chunks cheaper. 25 frames distorted the
+# clause's first word ("I will back you up.", SNR -1.5 dB against live); 50 does
+# not (18.3 dB) and Ryan, on the clip (bench/704/clips2/r50.wav): "r50 no longer
+# has the distortion on I, and sounds acceptable for use".
+#
+# ONE SETTING: `TTS_REF_CONTEXT_FRAMES`, read once at import. Unset, blank,
+# unparseable or under 1 is the default, 125, and THE DEFAULT IS THE WAY BACK:
+# it leaves upstream's call untouched (every reference frame, whatever the
+# voice; the live voice's reference is exactly 125 frames). Any other value N
+# keeps the reference's last N frames, and only on this streaming route (the
+# non-streaming one decodes whole and is not this file's). The talker's prompt
+# is not touched: only what the codec decodes in front of the clause's frames.
+
+REF_CONTEXT_ENV = 'TTS_REF_CONTEXT_FRAMES'
+REF_CONTEXT_DEFAULT = 125
+
+
+def ref_context_frames(env=None) -> int:
+    """`TTS_REF_CONTEXT_FRAMES` as an int >= 1; the default for anything else."""
+    raw = str((os.environ if env is None else env).get(REF_CONTEXT_ENV, '') or '').strip()
+    if not raw:
+        return REF_CONTEXT_DEFAULT
+    try:
+        value = int(raw)
+    except ValueError:
+        logger.warning('%s=%r is not an integer; using %d', REF_CONTEXT_ENV, raw, REF_CONTEXT_DEFAULT)
+        return REF_CONTEXT_DEFAULT
+    if value < 1:
+        logger.warning('%s=%d is under 1; using %d', REF_CONTEXT_ENV, value, REF_CONTEXT_DEFAULT)
+        return REF_CONTEXT_DEFAULT
+    return value
+
+
+REF_CONTEXT_FRAMES = ref_context_frames()
+
+
+class _RefContext:
+    """The engine, with `_prepare_generation`'s reference codes cut to the last
+    `frames`. Upstream's `generate_voice_clone_streaming` is called UNBOUND on
+    this object, so its `self._prepare_generation` is this one and every other
+    attribute is the engine's own (it assigns none of its own)."""
+
+    def __init__(self, model, frames: int) -> None:
+        self._model = model
+        self._frames = frames
+
+    def __getattr__(self, name):
+        return getattr(self._model, name)
+
+    def _prepare_generation(self, *args, **kwargs):
+        out = self._model._prepare_generation(*args, **kwargs)
+        ref_codes = out[-1]
+        if ref_codes is not None:  # a reference shorter than N is kept whole
+            out = (*out[:-1], ref_codes[-self._frames:])
+        return out
+
+    def generate_voice_clone_streaming(self, **kwargs):
+        return type(self._model).generate_voice_clone_streaming(self, **kwargs)
+
+
+def _with_ref_context(model, frames: int | None = None):
+    """The engine to call: itself at the default, else the cut one."""
+    frames = REF_CONTEXT_FRAMES if frames is None else frames
+    if frames == REF_CONTEXT_DEFAULT:
+        return model
+    return _RefContext(model, frames)
 
 
 #: 490 (2): how often a queued request looks up from the lock to see whether
