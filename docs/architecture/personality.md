@@ -750,6 +750,21 @@ him in the third person is dropped, what follows a dropped head is suspect until
 sentence addresses him, and a head naming the robot's own machinery is dropped unless
 his turn asked about its workings. The voice's static cache is 1,024 and not 4,096
 (704, option 1): the same audio byte for byte at 42 ms a step against 51.
+
+Three more filter rules landed together: a reply's leading tag is held with its head
+and goes or stays with it; every head rule decides on the prefix that has arrived at
+its decision point, so the voiced text is the same however the stream splits (a
+property test over 1,537 recorded texts and 27 rules; a tool identifier at the head is
+caught, one deep in an answer to his question about its tools is spoken); and a lone
+close tag discards what it closed that was not yet said. Taste has a live source (707):
+a want from a record reads that record's history (passes, steps, reinforcements, days,
+whether he took it up; a new record is neutral, spend only raises it, and only an
+unanswered raise lowers it), and a want with no record reads the nearest of its
+opinions by meaning at cos 0.78 or more, embedded when the want is made. The reflective
+faculties keep their realisation as a thought and write, separately, one line to him of
+at most fourteen words about him and his world, or none; only that line names an agenda
+item (697 B; on replay answerable names rose from 23 to 59 percent and the system's
+words fell from 37 to 2).
 A wordless act of the robot's own (a glance, a flash of the eyes, a small sound) is
 told to his next turn in a slot of its own just above his words: the act as he saw it,
 the reason in the robot's own words (a curiosity's own question, the opening it was
