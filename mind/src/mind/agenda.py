@@ -1806,7 +1806,8 @@ def self_priced(item: Item) -> bool:
 def to_candidate(row: Mapping[str, Any], *, now: float,
                  cooling_mult: float = 1.0,
                  gains: Mapping[str, float] | None = None,
-                 worth_of: Mapping[str, Any] | None = None) -> Candidate | None:
+                 worth_of: Mapping[str, Any] | None = None,
+                 yield_of: Mapping[str, Any] | None = None) -> Candidate | None:
     """An agenda row as a candidate for the moment's gate. The one crossing.
 
     The shelf life is CLAMPED to what remains of the item's own, and then to the
@@ -1857,8 +1858,14 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
         #: moment's shelf, the joins score, the kind's standing), read by the
         #: caller once a tick as the cooling is. 698b's affect multiplies this
         #: same value after, at the gate's price.
+        #: BRIEF 712: AND BY ITS RECORD'S RECENT YIELD (`recent_yield.of_item`:
+        #: a record whose passes find nothing fades to a quarter, one new
+        #: finding restores it), read once a tick as the worth is. Same value,
+        #: same product: cooling x gain x worth (711) x yield (712); 698b's
+        #: affect multiplies after, at the gate's price.
         value=float(item.value) * max(0.0, float(cooling_mult)) * gain
-        * (float(worth_of["product"]) if worth_of else 1.0),
+        * (float(worth_of["product"]) if worth_of else 1.0)
+        * (float(yield_of["product"]) if yield_of else 1.0),
         lowest_rung=RUNG_OBLIGATION if item.obligation else RUNG_RAISE,
         shelf_life_s=min(remaining, QUEUE_TTL_S),
         obligation=item.obligation,
@@ -1907,7 +1914,9 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
                   "immediate_match": item.immediate_match}
                  if item.immediate else {}),
               #: BRIEF 711: its worth, only on an item that stands on a curiosity.
-              **({"worth": dict(worth_of)} if worth_of else {})},
+              **({"worth": dict(worth_of)} if worth_of else {}),
+              #: BRIEF 712: its record's recent yield, only on a worked record.
+              **({"yield": dict(yield_of)} if yield_of else {})},
     )
 
 

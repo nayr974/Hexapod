@@ -332,6 +332,11 @@ def note_work(store: StoreLike, key: str, text: str, *, kind: str, now: float,
                        or row.get(JOINED_FIELD))
     if joined:
         row[JOINED_FIELD] = int(row.get(JOINED_FIELD) or 0) + 1
+    #: BRIEF 712 (1): HOW NEW, against what the row holds BEFORE this piece
+    #: is on it: 369's test graded (`recent_yield.novelty`).
+    from . import recent_yield
+
+    novel = recent_yield.novelty(held(row), text)
     if not adds_something(row, text):
         state = STATE_REDERIVED
         row[REDERIVED_FIELD] = int(row.get(REDERIVED_FIELD) or 0) + 1
@@ -350,7 +355,13 @@ def note_work(store: StoreLike, key: str, text: str, *, kind: str, now: float,
             row["last_touched_ts"] = now
             if row.get("ephemeral"):
                 row["ephemeral"] = False
+    #: BRIEF 712 (1): THE PASS LEAVES ITS YIELD ON THE ROW: new or not (a
+    #: re-derivation is a pass that found nothing new), and how new.
+    recent_yield.on_row(row, pass_id=pass_id, novelty=novel,
+                        new=state != STATE_REDERIVED, now=now, by=recent_yield.BY_WORK)
     residents._write(store, key, row)
+    recent_yield.summarise(store, recent_yield.KIND_CURIOSITY, key, recent_yield.ring(row),
+                           strength=_strength(row))
     merged = merge_duplicates(store, key, now=now) if first_touch else []
     _ledger(store, {"event": EVENT, "topic": key, "state": state, "kind": str(kind),
                     "joined": bool(joined), "work": work_count(row),

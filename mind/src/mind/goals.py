@@ -54,7 +54,7 @@ from dataclasses import dataclass, field
 from datetime import date as _date
 from typing import Any
 
-from . import agenda, cooling, reach_out, relief, subject
+from . import agenda, cooling, reach_out, recent_yield, relief, subject
 from .common import (
     CHECK_PHRASE_LINE,
     DEFAULT_TZ,
@@ -3605,6 +3605,9 @@ def record_daily_step(store: StoreLike, goal_id: str, text: object, *, now: floa
     answer = unused_answer(goal)
     turn = _valid_turn(answer.get("turn")) if answer is not None else None
     entry = _entry(float(now), STEPPED_PREFIX, words, turn)
+    #: BRIEF 712 (1): a step is a pass on the goal: new if it says what the
+    #: goal did not already hold (its title, steps, log and findings).
+    _note_yield(goal, words, now=now, by=recent_yield.BY_STEP)
     goal["log"] = [*(goal.get("log") or []), entry][-LOG_KEEP:]
     goal[STEP_DAY_FIELD] = reach_out.robot_day(now, tz)
     goal[STEP_TODAY_FIELD] = truncate(words, NOTE_CHARS)
@@ -3614,6 +3617,7 @@ def record_daily_step(store: StoreLike, goal_id: str, text: object, *, now: floa
         goal[STEP_ANSWER_FIELD] = answer.get("turn")
     state[DAILY_COUNT] = int(state.get(DAILY_COUNT) or 0) + 1
     save(store, state, now=now)
+    _summarise_yield(store, goal)
     _row(store, EVENT_DAILY_STEP, {"at": round(float(now), 3), "goal": goal["id"],
                                    "day": goal[STEP_DAY_FIELD], "by": str(by or ""),
                                    "chars": len(words), "from_answer": turn is not None,
@@ -4374,6 +4378,67 @@ def _offer_finding(store: StoreLike, goal: Mapping[str, Any], finding: Mapping[s
     return ref
 
 
+def _goal_held(goal: Mapping[str, Any]) -> set[str]:
+    """BRIEF 712: everything a goal already holds, as content words: its
+    title, why, steps, log notes and findings (`topics.words`). Pure."""
+    from .topics import words
+
+    texts = [goal.get("title"), goal.get("why"), goal.get("motivation"),
+             goal.get("next_step")]
+    for name in ("log", "steps", FINDINGS_FIELD, STEPS_DONE_FIELD):
+        for entry in goal.get(name) or ():
+            if isinstance(entry, Mapping):
+                texts += [entry.get("note"), entry.get("text"), entry.get("step")]
+    out: set[str] = set()
+    for text in texts:
+        if isinstance(text, str):
+            out |= words(text)
+    return out
+
+
+def _note_yield(goal: dict[str, Any], text: str, *, now: float, by: str) -> None:
+    """BRIEF 712 (1): one pass on `goal` onto its ring (in place): how new
+    `text` is against what it held, or nothing new for no text. Pure."""
+    novel = recent_yield.novelty(_goal_held(goal), text) if text else 0.0
+    recent_yield.on_row(goal, pass_id=str(round(float(now), 3)), novelty=novel,
+                        new=bool(text) and recent_yield.is_new(novel), now=now, by=by)
+
+
+def _summarise_yield(store: StoreLike, goal: Mapping[str, Any] | None) -> None:
+    if isinstance(goal, Mapping) and goal.get("id"):
+        recent_yield.summarise(store, recent_yield.KIND_GOAL, str(goal["id"]),
+                               recent_yield.ring(goal))
+
+
+def refine_yield(store: StoreLike, goal_id: str, *, pass_id: Any, cosine: float) -> bool:
+    """BRIEF 712 (1): a lookup's finding embedded: its nearness to what the
+    goal held onto that pass's entry. Never raises."""
+    try:
+        goal = _refine_onto(store, goal_id, pass_id=pass_id, cosine=cosine)
+    except Exception:  # noqa: BLE001 - a nearness unread is the words' judgement
+        log.warning("goals: the lookup's nearness was not kept", exc_info=True)
+        return False
+    _summarise_yield(store, goal)
+    return goal is not None
+
+
+@row_writer
+def _refine_onto(store: StoreLike, goal_id: str, *, pass_id: Any,
+                 cosine: float) -> dict[str, Any] | None:
+    """`refine_yield`'s one write: the goal row, nothing outside it."""
+    state = load(store)
+    goal = find(state, goal_id)
+    if goal is None:
+        return None
+    before = recent_yield.ring(goal)
+    after = recent_yield.refined(before, pass_id=pass_id, cosine=cosine)
+    if after == before:
+        return None
+    goal[recent_yield.FIELD] = after
+    save(store, state, now=time.time())
+    return goal
+
+
 def record_lookup(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None,
                   *, now: float, by: str = "") -> dict[str, Any]:
     """BRIEF 492: a look-it-up step's result.
@@ -4392,6 +4457,7 @@ def record_lookup(store: StoreLike, goal_id: str, got: Mapping[str, Any] | None,
     done = _lookup_onto(store, goal_id, held, found, now=now, by=by)
     if "refused" in done:
         return done
+    _summarise_yield(store, find(load(store), goal_id))
     if not found:
         why = done["why"]
         _row(store, EVENT_LOOKUP, {"at": round(float(now), 3), "goal": goal_id,
@@ -4448,10 +4514,15 @@ def _lookup_onto(store: StoreLike, goal_id: str, held: Mapping[str, Any],
             #: rests its goal by its own pressure. A pass that never ran (a
             #: refused engine, a reply that took it) went looking for nothing.
             goal[FRUITLESS_AT_FIELD] = iso(now)
+            #: BRIEF 712 (1): and it is a pass on the goal that found nothing.
+            _note_yield(goal, "", now=now, by=recent_yield.BY_LOOKUP)
         save(store, state, now=now)
         return {"why": why}
     goal.pop(FRUITLESS_AT_FIELD, None)
     text = _finding_text(found)
+    #: BRIEF 712 (1): how new the finding is against what the goal held,
+    #: judged before it is on the goal.
+    _note_yield(goal, text, now=now, by=recent_yield.BY_LOOKUP)
     n = int(goal.get("findings_n") or 0) + 1
     #: BRIEF 494: a flat, de-duplicated list of URLs, one per element.
     sources = split_sources([f.get(SOURCES_FIELD) or f["source"] for f in found])

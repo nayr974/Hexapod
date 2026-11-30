@@ -277,7 +277,8 @@ def _listed(pairs: Mapping[str, Any] | None) -> str:
 
 def _agenda_item(agenda_mod: Any, ref_for: Any, state: Mapping[str, Any],
                  row: Mapping[str, Any], now: float,
-                 worth_state: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
+                 worth_state: Mapping[str, Any] | None = None,
+                 yield_state: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
     item = agenda_mod.from_row(row)
     if item is None:
         return None
@@ -339,7 +340,17 @@ def _agenda_item(agenda_mod: Any, ref_for: Any, state: Mapping[str, Any],
         #: with its why, and the kind's standing: what scales its value
         #: before the affect does. None for an item with no curiosity.
         "worth": _worth(row, worth_state, now),
+        #: BRIEF 712: its record's recent yield (passes in the ring, those
+        #: since the last new one, that one's newness) and the factor it puts
+        #: on the value, beside the worth. None for an item on no worked record.
+        "yield": _yield(row, yield_state),
     }
+
+
+def _yield(row: Mapping[str, Any], yield_state: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    from mind import recent_yield
+
+    return recent_yield.of_item(row, yield_state)
 
 
 def _worth(row: Mapping[str, Any], worth_state: Mapping[str, Any] | None,
@@ -466,11 +477,15 @@ def agenda(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAULT,
 
     now = _now(now)
     absent: dict[str, str] = {}
-    read = _states(store, (AGENDA_STATE, worth_mod.STATE), absent)
+    from mind import recent_yield as yield_mod
+
+    read = _states(store, (AGENDA_STATE, worth_mod.STATE, yield_mod.STATE), absent)
     row = read.get(AGENDA_STATE)
     state = _payload(row) if row else {}
     worth_row = read.get(worth_mod.STATE)
     worth_state = _payload(worth_row) if worth_row else {}
+    yield_row = read.get(yield_mod.STATE)
+    yield_state = _payload(yield_row) if yield_row else {}
     items: list[dict[str, Any]] = []
     if "_table.state" in absent:
         absent["items"] = absent["_table.state"]
@@ -487,7 +502,7 @@ def agenda(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAULT,
             #: `agenda.by_want`: `due`'s own order, for every reader of the list.
             for item_row in agenda_mod.by_want(state, listed, now=now):
                 shaped = _agenda_item(agenda_mod, ref_for, state, item_row, now,
-                                      worth_state)
+                                      worth_state, yield_state)
                 if shaped is not None:
                     items.append(shaped)
         except Exception:  # noqa: BLE001 - an item the mind cannot price is said, not hidden

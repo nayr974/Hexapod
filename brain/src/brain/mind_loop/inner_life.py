@@ -3616,6 +3616,10 @@ async def _embed_findings(store: Any, gateway: Any, mark: int) -> None:
     try:
         ids = await asyncio.to_thread(findings.curiosity_findings_after, store, mark)
         await findings.embed_rows(store, gateway, ids)
+        #: BRIEF 712 (1): and each one's nearness to what its question held.
+        from . import yield_near
+
+        await asyncio.to_thread(yield_near.refine_rows, store, ids)
     except Exception:  # noqa: BLE001 - the nightly backfill embeds what this missed
         log.warning("inner_life: the new findings were not embedded", exc_info=True)
 
@@ -4944,6 +4948,14 @@ class InnerLife:
         got = await self._pass(trigger, now=at,
                                research=research_budget(readings),
                                readings=readings, offer=offer)
+        if offer and offer.get("key") and got.get("run_id") is not None:
+            #: BRIEF 712 (1): A PASS THAT WORKED A TOPIC AND WROTE NOTHING ON IT
+            #: is a pass that found nothing new (its DETAILs are noted by
+            #: `topics.note_work` under the same pass id, `round(at, 3)`).
+            from mind import recent_yield
+
+            await asyncio.to_thread(recent_yield.note_empty, store, str(offer["key"]),
+                                    pass_id=str(round(float(at), 3)), now=at)
         if got.get("run_id") is None and armed_value is not None:
             #: **BRIEF 481 (1): DRIVE SPENT IS DRIVE USED.** The event was
             #: disarmed for this pass and the engine refused it, so nothing
@@ -5028,9 +5040,17 @@ class InnerLife:
         ROTATES through the live set; with every one of them under its bar
         there is no topic line at all. Counted on `offers_held`.
         """
-        from mind import topics
+        from mind import recent_yield, topics
 
         offers = self._offers()
+        #: BRIEF 712 (4): EVERY PASS ON A TOPIC is an offer to the bar, not
+        #: only the pass it was offered to: a DETAIL from a conversation's
+        #: pass, a join, a goal step. The later of the two entries counts.
+        worked = recent_yield.passes_as_offers(recent_yield.read(self.store))
+        for key, entry in worked.items():
+            mine = offers.get(key)
+            if not isinstance(mine, dict) or float(mine.get("at") or 0.0) < entry["at"]:
+                offers = {**offers, key: entry}
         held: list[str] = []
 
         def skip(key: str, strength: float) -> bool:

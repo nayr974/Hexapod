@@ -1,0 +1,199 @@
+{
+ "window": {
+  "from": "2026-11-23T20:32:54.166Z",
+  "to": "2026-11-30T20:32:54.166Z"
+ },
+ "read_at": "2026-11-30T20:32:54.166Z",
+ "unprompted_acts": 201,
+ "variety_708": {
+  "rung": {
+   "n": 201,
+   "H": 1.3226,
+   "K": 6,
+   "normalised": 0.7381,
+   "top": [
+    [
+     2,
+     83,
+     0.4129
+    ],
+    [
+     0,
+     41,
+     0.204
+    ],
+    [
+     4,
+     39,
+     0.194
+    ],
+    [
+     1,
+     38,
+     0.1891
+    ]
+   ]
+  },
+  "origin": {
+   "n": 201,
+   "H": 1.5686,
+   "K": 10,
+   "normalised": 0.6812,
+   "top": [
+    [
+     "curiosity",
+     96,
+     0.4776
+    ],
+    [
+     "wordless",
+     39,
+     0.194
+    ],
+    [
+     "attention",
+     25,
+     0.1244
+    ],
+    [
+     "event",
+     19,
+     0.0945
+    ],
+    [
+     "topic",
+     7,
+     0.0348
+    ]
+   ]
+  },
+  "hour": {
+   "n": 201,
+   "H": 2.5502,
+   "K": 24,
+   "normalised": 0.8025,
+   "top": [
+    [
+     14,
+     36,
+     0.1791
+    ],
+    [
+     15,
+     30,
+     0.1493
+    ],
+    [
+     17,
+     25,
+     0.1244
+    ],
+    [
+     19,
+     21,
+     0.1045
+    ],
+    [
+     12,
+     14,
+     0.0697
+    ]
+   ]
+  },
+  "rung_origin_top3": [
+   [
+    "rung 2 / curiosity",
+    79
+   ],
+   [
+    "rung 1 / wordless",
+    34
+   ],
+   [
+    "rung 0 / attention",
+    21
+   ]
+  ],
+  "remarks": {
+   "remarks": 39,
+   "with_text": 39,
+   "near_earlier": 0,
+   "share": 0.0
+  }
+ },
+ "thinking_passes": {
+  "all": {
+   "n": 703,
+   "H": 5.122,
+   "K": 302,
+   "normalised": 0.897,
+   "top": [
+    [
+     "fresh:scene_change",
+     64,
+     0.091
+    ],
+    [
+     "fresh:conversation_ended",
+     52,
+     0.074
+    ],
+    [
+     "fresh:arrival",
+     16,
+     0.0228
+    ],
+    [
+     "fresh:briefing",
+     14,
+     0.0199
+    ],
+    [
+     "fresh:expectation",
+     13,
+     0.0185
+    ]
+   ]
+  },
+  "records": {
+   "n": 538,
+   "H": 5.5246,
+   "K": 296,
+   "normalised": 0.9709,
+   "top": [
+    [
+     "curiosity.coffee-might-be-left-over-from-yesterday",
+     7,
+     0.013
+    ],
+    [
+     "curiosity.loom-1a2069f6ca4",
+     7,
+     0.013
+    ],
+    [
+     "goal:identify the boat game",
+     7,
+     0.013
+    ],
+    [
+     "curiosity.loom-1a209774561",
+     6,
+     0.0112
+    ],
+    [
+     "curiosity.loom-1a2077b26c8",
+     6,
+     0.0112
+    ]
+   ]
+  },
+  "record_share_of_all": 0.7653,
+  "distinct_records": 296
+ },
+ "margin": {
+  "records_normalised_entropy_fall": 0.1,
+  "one_record_share_of_record_passes": 0.05,
+  "origin_normalised_entropy_fall": 0.1
+ }
+}

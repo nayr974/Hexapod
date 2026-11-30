@@ -1,0 +1,13 @@
+/home/ryan/build/wt-712/tests/rules/test_712_interest_follows_what_is_new.py:113: AssertionError: {'curiosity.what-is-the-boom-arm-on-the-desk-for': 7.0, 'curiosity.what-is-the-dark-column-screen-beside-the-desk-f': 5.0}
+/home/ryan/build/wt-712/tests/rules/test_712_interest_follows_what_is_new.py:130: AssertionError: (7.0, {'curiosity.what-is-the-boom-arm-on-the-desk-for': 7.0, 'curiosity.what-is-the-dark-column-screen-beside-the-desk-f': 5.0})
+/home/ryan/build/wt-712/tests/rules/test_712_interest_follows_what_is_new.py:148: IndexError: list index out of range
+/home/ryan/build/wt-712/tests/rules/test_712_interest_follows_what_is_new.py:167: assert 7.0 < 7.0
+/home/ryan/build/wt-712/tests/rules/test_712_interest_follows_what_is_new.py:192: KeyError: 'yield'
+/home/ryan/build/wt-712/tests/rules/test_712_interest_follows_what_is_new.py:223: AssertionError: assert 'curiosity.wh...ckers-at-dusk' == 'curiosity.wh...out-his-taste'
+/home/ryan/build/wt-712/tests/rules/test_712_interest_follows_what_is_new.py:233: assert (0 == 1)
+/home/ryan/build/wt-712/tests/rules/test_712_interest_follows_what_is_new.py:247: ImportError: cannot import name 'yield_near' from 'brain.mind_loop' (/home/ryan/build/wt-712/brain/src/brain/mind_loop/__init__.py)
+/home/ryan/build/wt-712/tests/rules/test_712_interest_follows_what_is_new.py:273: ImportError: cannot import name 'yield_near' from 'brain.mind_loop' (/home/ryan/build/wt-712/brain/src/brain/mind_loop/__init__.py)
+/home/ryan/build/wt-712/tests/rules/test_712_interest_follows_what_is_new.py:296: assert (0 == 5)
+/home/ryan/build/wt-712/tests/rules/test_712_interest_follows_what_is_new.py:316: KeyError: 'yield'
+11 failed, 1 passed in 0.78s
+b415de5bd

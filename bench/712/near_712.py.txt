@@ -1,0 +1,59 @@
+"""BRIEF 712 (1): the embedder's nearness bar, from fourteen days of curiosity findings.
+
+PYTHONPATH=brain/src:mind/src python bench/712/near_712.py.txt bench/712/near_raw_712.json > bench/712/near_712.out.json
+
+RULE, WRITTEN FIRST: for each finding, in order, (a) its token judgement against what its
+record held before it (its question and the record's earlier findings' words: 369's
+`topics.adds_something` at the 0.6 bar), and (b) its cosine to the NEAREST earlier finding
+of the same record under bge-small (the store's embedder, as `finding_vectors` holds it).
+The bar is the cosine at or above which a finding the words call new is a re-statement:
+set above the 95th percentile of the token-new findings' nearest cosines, so the
+embedder overrules the words only where a finding is near-identical in meaning.
+"""
+import collections, json, statistics, sys
+
+from brain.gateway.embed import BgeSmallEmbedder
+from mind import topics
+
+d = json.load(open(sys.argv[1]))
+E = BgeSmallEmbedder()
+byk = collections.defaultdict(list)
+for f in d["finds"]:
+    if f.get("key") and str(f.get("finding") or "").strip():
+        byk[f["key"]].append(f)
+new_cos, old_cos, firsts, all_nov = [], [], 0, []
+for key, fs in byk.items():
+    held = topics.words(fs[0].get("question") or "")
+    vecs = E.encode([f["finding"] for f in fs])
+    for i, f in enumerate(fs):
+        w = topics.words(f["finding"])
+        nov = 1 - len(w & held) / len(w) if w else 0.0
+        new = nov > 1 - topics.DEFAULT_SIMILARITY
+        if i == 0:
+            firsts += 1
+        else:
+            cos = max(sum(a * b for a, b in zip(vecs[i], vecs[j])) for j in range(i))
+            (new_cos if new else old_cos).append(cos)
+            all_nov.append((round(nov, 3), round(cos, 3), new))
+        held |= w
+
+
+def pct(xs, p):
+    xs = sorted(xs)
+    return round(xs[min(len(xs) - 1, int(p * len(xs)))], 4) if xs else None
+
+
+print(json.dumps({"window": d["window"], "findings": sum(len(v) for v in byk.values()),
+                  "records": len(byk), "first_findings": firsts,
+                  "token_new_nearest_cos": {"n": len(new_cos), "p50": pct(new_cos, .5),
+                                            "p90": pct(new_cos, .9), "p95": pct(new_cos, .95),
+                                            "p99": pct(new_cos, .99), "max": pct(new_cos, 1)},
+                  "token_rederived_nearest_cos": {"n": len(old_cos), "p10": pct(old_cos, .1),
+                                                  "p50": pct(old_cos, .5),
+                                                  "min": pct(old_cos, 0)},
+                  "token_new_at_or_over": {str(b): sum(1 for c in new_cos if c >= b)
+                                           for b in (0.85, 0.88, 0.9, 0.92, 0.95)},
+                  "rederived_at_or_over": {str(b): sum(1 for c in old_cos if c >= b)
+                                           for b in (0.85, 0.88, 0.9, 0.92, 0.95)},
+                  "token_new_novelty_p50": statistics.median([n for n, _c, w in all_nov if w])
+                  if new_cos else None}, indent=1))
