@@ -1284,7 +1284,21 @@ def _object_rows(store: StoreLike, label: object, where: Mapping[str, Any], *,
         return None
 
 
-def label_held_before(store: StoreLike, label: object, before: float) -> bool | None:
+def _held_names(label: object, names: Sequence[object]) -> list[object] | None:
+    """BRIEF 702c: the label, then each other name (non-empty strings, no
+    repeats); None when the label itself is refused at the boundary."""
+    if not isinstance(label, str) or not label.strip():
+        log.warning("residents: a label check for %r was refused", label)
+        return None
+    out: list[object] = [label]
+    for name in names or ():
+        if isinstance(name, str) and name.strip() and name not in out:
+            out.append(name)
+    return out
+
+
+def label_held_before(store: StoreLike, label: object, before: float, *,
+                      names: Sequence[object] = ()) -> bool | None:
     """BRIEF 444/448: was the label in the room within the horizon before `before`?
 
     A row counts when it was born before this sighting's presence (older than
@@ -1294,20 +1308,39 @@ def label_held_before(store: StoreLike, label: object, before: float) -> bool | 
     False from the table; None when the label is not a non-empty string
     (refused at this boundary) or the store cannot be read -- a caller never
     treats None as "new".
+
+    BRIEF 702c: A THING HELD UNDER A FORMER NAME WAS HELD. `names` are the
+    other names the thing may have been held under (`labels.former_names`:
+    its name history and the live table's aliases of it); a row under any of
+    them counts. True on the first hit; None when no name hit and a read failed.
     """
-    rows = _object_rows(store, label, {
-        "ts": {"<": iso(float(before) - VIEW_SIGHTING_S)},
-        "last_seen": {">=": iso(float(before) - VIEW_FORGOTTEN_S)}})
-    return None if rows is None else bool(rows)
-
-
-def label_last_seen(store: StoreLike, label: object, before: float) -> float | None:
-    """BRIEF 448: the label's last sighting before this presence, or None if never."""
-    rows = _object_rows(store, label, {
-        "ts": {"<": iso(float(before) - VIEW_SIGHTING_S)}}, order="last_seen desc")
-    if not rows:
+    asked = _held_names(label, names)
+    if asked is None:
         return None
-    return epoch(rows[0].get("last_seen")) or epoch(rows[0].get("ts"))
+    unread = False
+    for name in asked:
+        rows = _object_rows(store, name, {
+            "ts": {"<": iso(float(before) - VIEW_SIGHTING_S)},
+            "last_seen": {">=": iso(float(before) - VIEW_FORGOTTEN_S)}})
+        if rows:
+            return True
+        unread = unread or rows is None
+    return None if unread else False
+
+
+def label_last_seen(store: StoreLike, label: object, before: float, *,
+                    names: Sequence[object] = ()) -> float | None:
+    """BRIEF 448: the label's last sighting before this presence, or None if never.
+    BRIEF 702c: under the label or any of `names`, the latest."""
+    last: float | None = None
+    for name in _held_names(label, names) or ():
+        rows = _object_rows(store, name, {
+            "ts": {"<": iso(float(before) - VIEW_SIGHTING_S)}}, order="last_seen desc")
+        if rows:
+            at = epoch(rows[0].get("last_seen")) or epoch(rows[0].get("ts"))
+            if at is not None and (last is None or at > last):
+                last = at
+    return last
 
 
 def new_label_question(label: str, last_seen: float | None) -> str:
