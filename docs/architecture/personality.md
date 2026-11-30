@@ -725,6 +725,20 @@ mute a correction of the reply just spoken skips the mute and post-unmute damper
 nothing else does (693c; decision 295). Both are landed and unproven until a first
 heard instance: of the eight offers before them four were priced out by the mute and
 in four he spoke first, which is the design working (decision 216).
+
+A press that is dropped for falling under the pressure floor no longer moves the
+want's stamp, so time is credited from the last credited instant and a want asked
+every second banks what one asked once a minute banks (699; a start-up tax, small in
+effect). The two sealed lines now say the reply stops after answering and, when the
+mood line says the talk is lively, goes on by exactly one sentence that moves it
+forward; the tool section asks for one or two sentences after a tool comes back; an
+admitted words call weighs against the next lull remark from its admission (709,
+wording B from a bench of 60 turns). Placing the short-answer instruction in the tool
+result's frame changed nothing (709b): the second leg retells what the tool returned,
+and the lever left is the shape of the result. A second-listen transcript with any
+letter outside the Latin script is refused and the first listen stands, as on a missed
+deadline (710): the second listen's model is multilingual and had answered in Cyrillic
+eleven times in fourteen days, mostly on a name said to the robot.
 A wordless act of the robot's own (a glance, a flash of the eyes, a small sound) is
 told to his next turn in a slot of its own just above his words: the act as he saw it,
 the reason in the robot's own words (a curiosity's own question, the opening it was
