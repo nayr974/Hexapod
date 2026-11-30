@@ -1,0 +1,12 @@
+import sqlite3, json, collections
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro",uri=True)
+for ev in ("tick_summary","tick_started","tick_stopped","faces.zero_face"):
+    print("==",ev, c.execute("select count(*),min(ts),max(ts) from ledger where source='perception' and json_extract(json,'$.event')=?",(ev,)).fetchone())
+    for r in c.execute("select id,ts,substr(json,1,900) from ledger where source='perception' and json_extract(json,'$.event')=? order by id desc limit 2",(ev,)): print(r)
+print("== room_now now")
+r=c.execute("select updated_at,writer,substr(json,1,1500) from state where key='room_now'").fetchone(); print(r)
+print("== sources by count on 2026-11-29 (source,ts index)")
+srcs=[s for (s,) in c.execute("select distinct source from ledger")]
+for s in srcs:
+    n=c.execute("select count(*) from ledger where source=? and ts>='2026-11-29T00:00:00' and ts<'2026-11-30T00:00:00'",(s,)).fetchone()[0]
+    if n: print(s,n)

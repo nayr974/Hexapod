@@ -1,0 +1,14 @@
+# Brief 706 amendment: the rows the tool reads, as stdout (no /tmp copy), cut at the first copy's clock 2026-11-30T02:11:24Z.
+# person/restart rows whole; tick_summary cut to the fields the tool reads (as copy.py.txt did). Indexed by event.
+import sqlite3, json
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro",uri=True)
+END="2026-11-30T02:11:24"
+for ev in ("person.enter","person.leave","person.reappear","tick_started","tick_stopped","presence_sample"):
+    for r in c.execute("select id,ts,writer,source,json from ledger where source='perception' and json_extract(json,'$.event')=? and ts>='2026-10-25' and ts<?",(ev,END)):
+        print(json.dumps(r))
+for r in c.execute("""select id,ts,writer,source,json_object('event','tick_summary','from',json_extract(json,'$.from'),'to',json_extract(json,'$.to'),
+  'camera_ok',json(case when json_extract(json,'$.camera_ok') then 'true' when json_extract(json,'$.camera_ok') is null then 'null' else 'false' end),'trimmed_by','706')
+  from ledger where source='perception' and json_extract(json,'$.event')='tick_summary' and ts>='2026-10-25' and ts<?""",(END,)):
+    print(json.dumps(r))
+for r in c.execute("select id,ts,writer,source,json from ledger where source='gateway' and ts>='2026-11-26' and ts<? and json_extract(json,'$.kind')='gate'",(END,)):
+    print(json.dumps(r))

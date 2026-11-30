@@ -1,0 +1,495 @@
+# brief 706 seam set, 2026-11-30T02:24:15Z, 342 files (list at the end)
+# cmd: uv run pytest -q -p no:cacheprovider --tb=short $(cat seam.txt)
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_PREDICT_CONSUME]
+  tests/rules/test_mind_loop_reflective.py:159: PytestWarning: The test <Function test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_PREDICT_CONSUME]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_REST_BEATS]
+  tests/rules/test_mind_loop_reflective.py:159: PytestWarning: The test <Function test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_REST_BEATS]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_WRITEBACK]
+  tests/rules/test_mind_loop_reflective.py:159: PytestWarning: The test <Function test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_WRITEBACK]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_CURIOSITY_DECAY]
+  tests/rules/test_mind_loop_reflective.py:159: PytestWarning: The test <Function test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_CURIOSITY_DECAY]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_module_agrees_with_the_job_table
+  tests/rules/test_mind_loop_reflective.py:415: PytestWarning: The test <Function test_every_faculty_module_agrees_with_the_job_table> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_every_faculty_module_agrees_with_the_job_table():
+
+tests/rules/test_mind_loop_reflective.py::test_the_line_separates_a_knob_from_a_default
+  tests/rules/test_mind_loop_reflective.py:646: PytestWarning: The test <Function test_the_line_separates_a_knob_from_a_default> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_line_separates_a_knob_from_a_default(store):
+
+tests/rules/test_mind_loop_reflective.py::test_an_injected_config_says_so_rather_than_guessing_a_provenance
+  tests/rules/test_mind_loop_reflective.py:680: PytestWarning: The test <Function test_an_injected_config_says_so_rather_than_guessing_a_provenance> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_an_injected_config_says_so_rather_than_guessing_a_provenance(store):
+
+tests/rules/test_mind_loop_reflective.py::test_the_mind_loop_off_case_still_leaves_a_line
+  tests/rules/test_mind_loop_reflective.py:694: PytestWarning: The test <Function test_the_mind_loop_off_case_still_leaves_a_line> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_mind_loop_off_case_still_leaves_a_line(caplog):
+
+tests/rules/test_mind_presence_wakes.py::test_the_wake_vocabulary_is_section_sevens_two_kinds
+  tests/rules/test_mind_presence_wakes.py:213: PytestWarning: The test <Function test_the_wake_vocabulary_is_section_sevens_two_kinds> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_wake_vocabulary_is_section_sevens_two_kinds():
+
+tests/rules/test_mind_presence_wakes.py::test_a_wake_kind_cannot_smuggle_a_sentence_into_the_turn
+  tests/rules/test_mind_presence_wakes.py:222: PytestWarning: The test <Function test_a_wake_kind_cannot_smuggle_a_sentence_into_the_turn> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_wake_kind_cannot_smuggle_a_sentence_into_the_turn():
+
+tests/rules/test_mind_presence_wakes.py::test_a_row_supplied_text_is_ignored_because_the_brain_owns_the_words
+  tests/rules/test_mind_presence_wakes.py:228: PytestWarning: The test <Function test_a_row_supplied_text_is_ignored_because_the_brain_owns_the_words> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_row_supplied_text_is_ignored_because_the_brain_owns_the_words(store):
+
+tests/rules/test_nightly_month.py::test_the_week_key_is_the_sunday_the_week_ends
+  tests/rules/test_nightly_month.py:78: PytestWarning: The test <Function test_the_week_key_is_the_sunday_the_week_ends> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_week_key_is_the_sunday_the_week_ends():
+
+tests/rules/test_nightly_month.py::test_a_weekly_stamp_is_keyed_on_the_week_not_the_date
+  tests/rules/test_nightly_month.py:91: PytestWarning: The test <Function test_a_weekly_stamp_is_keyed_on_the_week_not_the_date> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_weekly_stamp_is_keyed_on_the_week_not_the_date():
+
+tests/rules/test_nightly_month.py::test_the_inline_runner_stops_waiting_at_the_timeout
+  tests/rules/test_nightly_month.py:177: PytestWarning: The test <Function test_the_inline_runner_stops_waiting_at_the_timeout> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_inline_runner_stops_waiting_at_the_timeout(store):
+
+tests/rules/test_nightly_month.py::test_the_inline_runner_can_still_be_asked_to_block
+  tests/rules/test_nightly_month.py:203: PytestWarning: The test <Function test_the_inline_runner_can_still_be_asked_to_block> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_inline_runner_can_still_be_asked_to_block(store):
+
+tests/rules/test_nightly_month.py::test_a_faculty_that_finishes_in_time_is_unaffected
+  tests/rules/test_nightly_month.py:214: PytestWarning: The test <Function test_a_faculty_that_finishes_in_time_is_unaffected> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_faculty_that_finishes_in_time_is_unaffected(store):
+
+tests/rules/test_turn_route.py::test_a_bound_name_difference_refuses_the_merge
+  tests/rules/test_turn_route.py:228: PytestWarning: The test <Function test_a_bound_name_difference_refuses_the_merge> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_bound_name_difference_refuses_the_merge():
+
+tests/rules/test_turn_route.py::test_an_absent_label_permits_the_merge
+  tests/rules/test_turn_route.py:237: PytestWarning: The test <Function test_an_absent_label_permits_the_merge> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_an_absent_label_permits_the_merge():
+
+tests/rules/test_turn_route.py::test_the_cluster_differs_but_the_name_matches_0816_01z
+  tests/rules/test_turn_route.py:248: PytestWarning: The test <Function test_the_cluster_differs_but_the_name_matches_0816_01z> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_cluster_differs_but_the_name_matches_0816_01z():
+
+tests/rules/test_turn_route.py::test_a_cluster_difference_alone_is_not_a_veto
+  tests/rules/test_turn_route.py:259: PytestWarning: The test <Function test_a_cluster_difference_alone_is_not_a_veto> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_cluster_difference_alone_is_not_a_veto():
+
+tests/rules/test_turn_route.py::test_a_differing_epoch_disqualifies_the_witness_it_does_not_veto
+  tests/rules/test_turn_route.py:271: PytestWarning: The test <Function test_a_differing_epoch_disqualifies_the_witness_it_does_not_veto> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_differing_epoch_disqualifies_the_witness_it_does_not_veto():
+
+tests/rules/test_turn_route.py::test_the_window_and_the_cap
+  tests/rules/test_turn_route.py:280: PytestWarning: The test <Function test_the_window_and_the_cap> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_window_and_the_cap():
+
+tests/rules/test_turn_route.py::test_idle_is_new_and_empty_is_DROP_whatever_the_phase
+  tests/rules/test_turn_route.py:287: PytestWarning: The test <Function test_idle_is_new_and_empty_is_DROP_whatever_the_phase> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_idle_is_new_and_empty_is_DROP_whatever_the_phase():
+
+tests/rules/test_turn_route.py::test_NEW_is_structurally_unreachable_where_a_run_is_in_flight
+  tests/rules/test_turn_route.py:475: PytestWarning: The test <Function test_NEW_is_structurally_unreachable_where_a_run_is_in_flight> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_NEW_is_structurally_unreachable_where_a_run_is_in_flight():
+
+tests/rules/test_yield.py::test_the_hold_is_taken_once_and_dates_from_the_first_token
+  tests/rules/test_yield.py:85: PytestWarning: The test <Function test_the_hold_is_taken_once_and_dates_from_the_first_token> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_hold_is_taken_once_and_dates_from_the_first_token():
+
+tests/rules/test_yield.py::test_release_reports_the_duration_and_is_idempotent
+  tests/rules/test_yield.py:97: PytestWarning: The test <Function test_release_reports_the_duration_and_is_idempotent> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_release_reports_the_duration_and_is_idempotent():
+
+tests/rules/test_yield.py::test_a_leaked_hold_expires_rather_than_stopping_the_appraiser_for_ever
+  tests/rules/test_yield.py:108: PytestWarning: The test <Function test_a_leaked_hold_expires_rather_than_stopping_the_appraiser_for_ever> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_leaked_hold_expires_rather_than_stopping_the_appraiser_for_ever():
+
+tests/rules/test_yield.py::test_the_knob_off_makes_the_valve_a_no_op
+  tests/rules/test_yield.py:122: PytestWarning: The test <Function test_the_knob_off_makes_the_valve_a_no_op> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_knob_off_makes_the_valve_a_no_op():
+
+tests/rules/test_yield.py::test_configuring_the_knob_off_releases_a_hold_in_flight
+  tests/rules/test_yield.py:130: PytestWarning: The test <Function test_configuring_the_knob_off_releases_a_hold_in_flight> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_configuring_the_knob_off_releases_a_hold_in_flight():
+
+tests/rules/test_yield.py::test_the_health_object_carries_the_four_keys_the_brief_names
+  tests/rules/test_yield.py:137: PytestWarning: The test <Function test_the_health_object_carries_the_four_keys_the_brief_names> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_health_object_carries_the_four_keys_the_brief_names():
+
+tests/rules/test_yield.py::test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job
+  tests/rules/test_yield.py:726: PytestWarning: The test <Function test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job(store):
+
+tests/rules/test_yield.py::test_attaching_pushes_the_knob_onto_the_shared_valve
+  tests/rules/test_yield.py:744: PytestWarning: The test <Function test_attaching_pushes_the_knob_onto_the_shared_valve> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_attaching_pushes_the_knob_onto_the_shared_valve(store):
+
+tests/rules/test_yield.py::test_the_knob_reads_off_the_environment
+  tests/rules/test_yield.py:752: PytestWarning: The test <Function test_the_knob_reads_off_the_environment> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_knob_reads_off_the_environment():
+
+tests/rules/test_yield.py::test_every_site_that_can_stamp_a_run_id_tag_is_declared
+  tests/rules/test_yield.py:1430: PytestWarning: The test <Function test_every_site_that_can_stamp_a_run_id_tag_is_declared> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_every_site_that_can_stamp_a_run_id_tag_is_declared():
+
+tests/rules/test_yield.py::test_the_delivery_trigger_carries_the_priority_6_1_gives
+  tests/rules/test_yield.py:2216: PytestWarning: The test <Function test_the_delivery_trigger_carries_the_priority_6_1_gives> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_delivery_trigger_carries_the_priority_6_1_gives():
+
+tests/rules/test_yield.py::test_reflective_open_is_asked_before_a_re_delivery
+  tests/rules/test_yield.py:2227: PytestWarning: The test <Function test_reflective_open_is_asked_before_a_re_delivery> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_reflective_open_is_asked_before_a_re_delivery(store):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/contract/test_console_overview.py::test_the_additions_removed_and_renamed_nothing
+1 failed, 8956 passed, 17 skipped, 1 xfailed, 228 warnings in 979.48s (0:16:19)
+# files:
+tests/body/motion/test_motion_lift.py
+tests/body/test_388_a_second_run_is_spoken.py
+tests/body/test_shell_audio.py
+tests/body/test_shell_camera.py
+tests/contract/test_269_every_list_route_says_returned_and_total.py
+tests/contract/test_269_the_console_reads_the_writers_key.py
+tests/contract/test_269_the_reverie_card_reads_its_own_domain.py
+tests/contract/test_281_the_prompt_names_the_people_it_knows.py
+tests/contract/test_284_the_console_marks_a_glance_and_orders_by_arm_age.py
+tests/contract/test_488_the_mind_views_read_off_the_loop.py
+tests/contract/test_490_no_store_read_on_the_loop.py
+tests/contract/test_490_periodic_ticks_hold_no_loop.py
+tests/contract/test_491_the_store_reads_on_its_own_connection.py
+tests/contract/test_593_the_noticed_chips_arrive_as_they_happen.py
+tests/contract/test_618_a_store_read_does_not_hold_the_loop.py
+tests/contract/test_622_the_log_shows_every_noticed_entry.py
+tests/contract/test_634_the_log_folds_what_repeats.py
+tests/contract/test_635_the_log_leaves_out_the_nothing_and_said_lines.py
+tests/contract/test_661b_body_senses_shows_both_disks.py
+tests/contract/test_body_protocol_v1.py
+tests/contract/test_body_protocol_v2.py
+tests/contract/test_console_api.py
+tests/contract/test_console_curiosity_census.py
+tests/contract/test_console_curiosity_items.py
+tests/contract/test_console_danger.py
+tests/contract/test_console_domain_sentences.py
+tests/contract/test_console_domains.py
+tests/contract/test_console_dots.py
+tests/contract/test_console_faculties.py
+tests/contract/test_console_ledger.py
+tests/contract/test_console_mind_views.py
+tests/contract/test_console_overview.py
+tests/contract/test_console_pages.py
+tests/contract/test_console_people.py
+tests/contract/test_console_perception_views.py
+tests/contract/test_console_rest.py
+tests/contract/test_console_series.py
+tests/contract/test_console_social.py
+tests/contract/test_console_spa.py
+tests/contract/test_console_world.py
+tests/contract/test_model_gateway_embed.py
+tests/contract/test_model_gateway.py
+tests/contract/test_store_agenda_from_spool.py
+tests/contract/test_store.py
+tests/contract/test_store_social_source.py
+tests/contract/test_voice_protocol_v1.py
+tests/deploy/test_live_plan_specs.py
+tests/golden/test_compaction.py
+tests/golden/test_gates_floor.py
+tests/golden/test_gates_presence.py
+tests/golden/test_gates_rest.py
+tests/golden/test_run_state_machine.py
+tests/golden/test_scheduler.py
+tests/golden/test_store_session.py
+tests/golden/test_structural_silence.py
+tests/rules/test_260_window_base_is_the_rooms_end.py
+tests/rules/test_295_a_glance_has_its_own_budget.py
+tests/rules/test_296_unanswered_window.py
+tests/rules/test_302_phantom_turn_and_stolen_label.py
+tests/rules/test_303_no_turn_from_nothing.py
+tests/rules/test_305_abandoned_covers_a_repaired_leg.py
+tests/rules/test_310_a_topic_he_does_not_answer_cools_off.py
+tests/rules/test_315_intentions_written_where_read.py
+tests/rules/test_316_a_ritual_is_claimed_and_honoured.py
+tests/rules/test_324_the_robot_has_a_few_goals_of_its_own.py
+tests/rules/test_327_the_decider_reads_the_same_window_the_outcome_does.py
+tests/rules/test_332_the_two_built_off_faculties_run.py
+tests/rules/test_335_a_shadow_question_is_not_in_the_turns_path.py
+tests/rules/test_338_the_growth_need_has_something_to_read.py
+tests/rules/test_343_music_he_stopped_stays_stopped.py
+tests/rules/test_344_music_is_reached_for_not_executed.py
+tests/rules/test_356_overheard_speech_pales_the_eyes.py
+tests/rules/test_357_an_arrival_is_greeted_once.py
+tests/rules/test_363_the_mode_reaches_the_eyes_while_the_robot_rests.py
+tests/rules/test_367_a_bid_knows_what_caused_it.py
+tests/rules/test_374_an_empty_bid_not_taken_up_makes_the_next_dearer.py
+tests/rules/test_381_what_is_usual.py
+tests/rules/test_384_an_arming_is_spent.py
+tests/rules/test_387_overheard_is_not_his_turn.py
+tests/rules/test_387_the_scene_day_is_one_day.py
+tests/rules/test_390_a_ruling_keys_its_own_utterance.py
+tests/rules/test_392_a_ritual_while_its_condition_holds.py
+tests/rules/test_393_the_stop_inside_its_budget.py
+tests/rules/test_396_a_null_observation_is_not_an_activity.py
+tests/rules/test_397_doing_has_a_null_class.py
+tests/rules/test_402_a_person_the_robot_knows_has_a_name.py
+tests/rules/test_403_the_daily_notes_are_findable.py
+tests/rules/test_404_what_is_on_its_mind_reaches_the_prompt.py
+tests/rules/test_407_one_seal_after_the_tools_have_registered.py
+tests/rules/test_408_an_activity_question_is_about_the_doing.py
+tests/rules/test_409_a_held_briefing_keeps_its_fresh_row.py
+tests/rules/test_411_the_daily_notes_lines.py
+tests/rules/test_415_the_notes_news_and_objects_are_facts.py
+tests/rules/test_419_an_objects_day_is_a_span.py
+tests/rules/test_420_the_notes_day_is_the_robots_day.py
+tests/rules/test_422_episodic_and_the_corpus_take_the_robots_day.py
+tests/rules/test_431_the_people_roster_takes_the_robots_day.py
+tests/rules/test_440_a_question_he_answers_closes.py
+tests/rules/test_441_a_goal_hears_his_answer.py
+tests/rules/test_444_a_glance_question_only_for_a_new_label.py
+tests/rules/test_445_the_robots_own_intentions.py
+tests/rules/test_447_the_robot_can_forget_a_fact_and_correct_one.py
+tests/rules/test_449_a_question_the_robot_holds_is_pursued.py
+tests/rules/test_450_the_robot_has_interests.py
+tests/rules/test_451_goals_from_his_life_with_a_step_a_day.py
+tests/rules/test_453_the_gates_two_dead_parts.py
+tests/rules/test_471_the_night_makes_its_interests_goals_and_note.py
+tests/rules/test_473_speaking_up_turns_to_the_listener.py
+tests/rules/test_477_speaking_up_has_no_cap_only_pressure.py
+tests/rules/test_478_a_second_empty_night.py
+tests/rules/test_479_a_good_goal_is_not_thrown_away.py
+tests/rules/test_480_a_new_goal_comes_with_its_first_step.py
+tests/rules/test_481_awake_and_idle_the_robot_mulls.py
+tests/rules/test_482_a_mull_says_what_held_it.py
+tests/rules/test_483_the_goal_step_timer_goes.py
+tests/rules/test_484_the_standing_timers_become_pressure.py
+tests/rules/test_486_the_sweeps_list_becomes_pressure.py
+tests/rules/test_490_the_periodic_reads_are_off_the_loop.py
+tests/rules/test_492_a_goal_step_is_carried_out.py
+tests/rules/test_493_four_small_defects.py
+tests/rules/test_495_a_goal_can_begin_the_day_it_is_wanted.py
+tests/rules/test_496_his_turns_recall_does_not_hold_the_loop.py
+tests/rules/test_497_do_before_ask.py
+tests/rules/test_514_the_briefing_reads_his_calendar.py
+tests/rules/test_516_the_social_moments_decode_leaves_the_loop.py
+tests/rules/test_531_a_presence_turns_prompt_is_as_cached_as_it_was.py
+tests/rules/test_536_the_console_sets_the_beeps_level.py
+tests/rules/test_538_a_fast_jobs_success_is_not_logged_at_info.py
+tests/rules/test_540_what_he_answers_is_kept.py
+tests/rules/test_542_one_interests_write_at_a_time.py
+tests/rules/test_543_a_forgotten_fact_is_not_brought_back.py
+tests/rules/test_551_one_state_row_two_processes.py
+tests/rules/test_552_the_other_rows_on_the_guard.py
+tests/rules/test_553_a_bad_json_card_still_ends_in_a_card.py
+tests/rules/test_555_a_nightly_childs_failed_call_reaches_the_log.py
+tests/rules/test_556_asked_whats_up_after_a_bid_the_robot_says_what_it_wanted.py
+tests/rules/test_557_the_social_moment_reads_the_store_off_the_loop.py
+tests/rules/test_560_subjects_held_apart_are_never_found_as_one.py
+tests/rules/test_561_a_held_call_does_not_end_the_card_pass.py
+tests/rules/test_562_a_held_single_call_leg_is_offered_again.py
+tests/rules/test_563_the_daytime_briefing_waits_out_a_hold.py
+tests/rules/test_564_a_held_night_is_not_a_failed_attempt.py
+tests/rules/test_566_the_robot_can_search_its_own_findings.py
+tests/rules/test_567_a_person_he_names_gets_a_record.py
+tests/rules/test_569_a_named_persons_record_says_only_what_he_said.py
+tests/rules/test_570_the_card_pass_runs_until_the_windows_end.py
+tests/rules/test_571_his_reply_counts_when_filed_as_overheard.py
+tests/rules/test_572_a_big_pages_card_has_room_to_be_written.py
+tests/rules/test_573_the_gaze_relays_document_read_leaves_the_loop.py
+tests/rules/test_574_a_card_written_tonight_is_not_written_again_tonight.py
+tests/rules/test_575_an_empty_card_is_never_stored.py
+tests/rules/test_580_mind_jobs_wait_their_turn.py
+tests/rules/test_584_a_persons_record_is_found_by_its_key_wherever_it_is_looked_up.py
+tests/rules/test_590_no_count_drops_what_the_robot_wants.py
+tests/rules/test_592_what_is_very_new_is_a_want_to_speak.py
+tests/rules/test_596_the_voice_is_not_slowed_by_the_robots_own_thinking.py
+tests/rules/test_598_the_hold_is_up_from_the_moment_a_reply_is_coming.py
+tests/rules/test_599_a_voice_turn_cancels_everything_else_that_can_delay_it.py
+tests/rules/test_599_the_nightly_legs_yield_to_a_reply_coming.py
+tests/rules/test_600_what_a_voice_turn_still_waits_behind.py
+tests/rules/test_602_the_fold_neither_delays_a_reply_nor_starves.py
+tests/rules/test_603_the_nights_work_can_be_read_in_the_morning.py
+tests/rules/test_608_a_search_or_fetch_that_fails_does_not_end_the_looking.py
+tests/rules/test_609_a_music_request_that_meets_a_503.py
+tests/rules/test_612_nothing_holds_the_loop_while_a_reply_is_spoken.py
+tests/rules/test_613_a_stated_number_is_the_engines.py
+tests/rules/test_616_a_hold_inside_a_reply_is_seen_and_the_tokenizer_call_leaves_the_loop.py
+tests/rules/test_621b_a_pass_has_the_time_for_its_16.py
+tests/rules/test_621_it_does_more_on_its_own.py
+tests/rules/test_625_it_asks_him_more_of_what_it_wonders.py
+tests/rules/test_628_the_appraisal_starts_after_the_reply.py
+tests/rules/test_629_the_console_shows_the_layers.py
+tests/rules/test_637_a_rest_ends_by_itself.py
+tests/rules/test_638_the_judgement_waits_and_is_aborted.py
+tests/rules/test_652a_the_presence_grace_counts_from_the_last_frame_that_showed_him.py
+tests/rules/test_653_three_faculties_that_read_or_write_nothing.py
+tests/rules/test_657_a_private_thought_is_not_cut_off_mid_line.py
+tests/rules/test_660_a_correction_is_ready_before_the_reply_ends.py
+tests/rules/test_665_his_answer_to_a_bid.py
+tests/rules/test_669_asked_what_it_remembers_of_him.py
+tests/rules/test_678b_the_briefing_is_his_daily_task.py
+tests/rules/test_691_the_chat_log_shows_how_lively_the_talk_is.py
+tests/rules/test_705_the_appraiser_and_the_wish_for_company_are_heard_again.py
+tests/rules/test_706_the_rhythm_learns_his_days_again.py
+tests/rules/test_agenda_origins_declared.py
+tests/rules/test_agenda_raised_on_speech.py
+tests/rules/test_ambient_abort.py
+tests/rules/test_body_emotion.py
+tests/rules/test_body_gaze_relay.py
+tests/rules/test_body_look_at.py
+tests/rules/test_body_sfx.py
+tests/rules/test_body_touch_out.py
+tests/rules/test_boot_probes_retry.py
+tests/rules/test_boundary_one_zone.py
+tests/rules/test_brain_shutdown.py
+tests/rules/test_briefing_interest_frame.py
+tests/rules/test_briefing_newest_digest.py
+tests/rules/test_briefing_weather_and_family.py
+tests/rules/test_console_events.py
+tests/rules/test_console_knob_live_modes.py
+tests/rules/test_console_prompt_tab.py
+tests/rules/test_console_soul.py
+tests/rules/test_context.py
+tests/rules/test_decision_off_the_loop.py
+tests/rules/test_decode_pacing.py
+tests/rules/test_deferred_reseal.py
+tests/rules/test_emotion_anchor.py
+tests/rules/test_emotion_tags.py
+tests/rules/test_emotion_tap_facing.py
+tests/rules/test_expectation_reaches_the_mind.py
+tests/rules/test_first_sound_instrument.py
+tests/rules/test_gates.py
+tests/rules/test_health_has_no_fossils.py
+tests/rules/test_history_line_stamps.py
+tests/rules/test_history.py
+tests/rules/test_inner_life.py
+tests/rules/test_inner_voice_wire_priority.py
+tests/rules/test_integrations_briefing_music.py
+tests/rules/test_integrations.py
+tests/rules/test_job_status_follows_its_output.py
+tests/rules/test_mic_ingest.py
+tests/rules/test_mind_agenda.py
+tests/rules/test_mind_becoming.py
+tests/rules/test_mind_belief.py
+tests/rules/test_mind_briefing.py
+tests/rules/test_mind_curiosity.py
+tests/rules/test_mind_drives.py
+tests/rules/test_mind_episodic.py
+tests/rules/test_mind_intent_gate.py
+tests/rules/test_mind_intentions.py
+tests/rules/test_mind_loom.py
+tests/rules/test_mind_loop_deliver.py
+tests/rules/test_mind_loop.py
+tests/rules/test_mind_loop_reflective.py
+tests/rules/test_mind_mood.py
+tests/rules/test_mind_music.py
+tests/rules/test_mind_night_curve.py
+tests/rules/test_mind_people.py
+tests/rules/test_mind_predict.py
+tests/rules/test_mind_preoccupation.py
+tests/rules/test_mind_presence_wakes.py
+tests/rules/test_mind_replay.py
+tests/rules/test_mind_reverie.py
+tests/rules/test_mind_rhythm.py
+tests/rules/test_mind_rituals.py
+tests/rules/test_mind_room_seam.py
+tests/rules/test_mind_route.py
+tests/rules/test_mind_soma.py
+tests/rules/test_mind_taste.py
+tests/rules/test_mind_weekly.py
+tests/rules/test_motive_gains.py
+tests/rules/test_nightly_month.py
+tests/rules/test_nightly.py
+tests/rules/test_nightly_retry.py
+tests/rules/test_nightly_week.py
+tests/rules/test_null_run_and_aborts.py
+tests/rules/test_pages_01_pages_by_key.py
+tests/rules/test_pages_03_the_card_its_levels_and_its_versions.py
+tests/rules/test_pages_05_steering.py
+tests/rules/test_pages_08_links.py
+tests/rules/test_pages_10_people_join_and_aliases.py
+tests/rules/test_perception_frame_snapshot.py
+tests/rules/test_perception_gaze.py
+tests/rules/test_perception_gist_yield.py
+tests/rules/test_perception_motion_presence_gate.py
+tests/rules/test_perception_presence_identity.py
+tests/rules/test_playback_gates.py
+tests/rules/test_played_ms_pi.py
+tests/rules/test_presence_greeting_latency.py
+tests/rules/test_presence_name_ask.py
+tests/rules/test_pre_tool_speech.py
+tests/rules/test_promise_and_scene_instruments.py
+tests/rules/test_rearm_sequence.py
+tests/rules/test_recall.py
+tests/rules/test_receptivity.py
+tests/rules/test_reflective_seed_is_not_a_fire.py
+tests/rules/test_reflective_sources_owner.py
+tests/rules/test_remark_not_spoken_before_it_is_read.py
+tests/rules/test_rest_asleep.py
+tests/rules/test_rest_circadian.py
+tests/rules/test_room_sight.py
+tests/rules/test_run_engine.py
+tests/rules/test_run_queue_cancel.py
+tests/rules/test_scheduler.py
+tests/rules/test_second_pass.py
+tests/rules/test_sev_speech_onset.py
+tests/rules/test_social_addressed_shadow.py
+tests/rules/test_social_addressing.py
+tests/rules/test_social_answer.py
+tests/rules/test_social_bid_is_silent.py
+tests/rules/test_social_candidates.py
+tests/rules/test_social_decide_bind.py
+tests/rules/test_social_entry_points.py
+tests/rules/test_social_facing_caller.py
+tests/rules/test_social_focus_raise.py
+tests/rules/test_social_gaze_policy.py
+tests/rules/test_social_gaze_promotion.py
+tests/rules/test_social_initiate.py
+tests/rules/test_social_l4.py
+tests/rules/test_social_perform.py
+tests/rules/test_social_pressure.py
+tests/rules/test_social_rungs.py
+tests/rules/test_social_scene_rows.py
+tests/rules/test_social_scene_wiring.py
+tests/rules/test_social_told_silent.py
+tests/rules/test_social_tts_probe.py
+tests/rules/test_social_value_scales.py
+tests/rules/test_social_want_in_the_frame.py
+tests/rules/test_speaker_binder.py
+tests/rules/test_speech_outcome.py
+tests/rules/test_story_recall.py
+tests/rules/test_swallowed_exception.py
+tests/rules/test_taste_verdicts.py
+tests/rules/test_tool_loop.py
+tests/rules/test_tools_camera.py
+tests/rules/test_tools_deep_think.py
+tests/rules/test_tools_enrolment.py
+tests/rules/test_tools_memory.py
+tests/rules/test_tool_turn_lookahead.py
+tests/rules/test_tts_connection_reuse.py
+tests/rules/test_turn_cut.py
+tests/rules/test_turn_route.py
+tests/rules/test_turn_source.py
+tests/rules/test_yield.py
+tests/test_arm_watcher.py
+tests/test_census.py
+tests/test_clock_shift.py
+tests/test_four_gates.py
+tests/test_health_social_block.py
+tests/test_job_grid.py
+tests/test_nightly_receipt.py
+tests/test_no_worktree_root_is_spelled.py
+tests/test_precheck.py
+tests/test_prefix_warm.py
+tests/test_push_gate.py
+tests/test_quiet_gate.py
+tests/test_record_check.py
+tests/test_span_tests.py
+tests/test_turn_sampling_body.py
+tests/test_union_check.py
+tests/test_wait_on.py
+tests/test_window_receipt.py

@@ -1,0 +1,28 @@
+# Brief 706 (4): the 245 rhythm deviations and the expectation-tagged rows after each. READ ONLY.
+import sqlite3, json, collections
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro",uri=True)
+devs=[(i,ts,json.loads(j)) for i,ts,j in c.execute("select id,ts,json from ledger where source='rhythm' and json_extract(json,'$.event')='deviation' order by id")]
+print(json.dumps({"deviations":len(devs)}))
+lo=devs[0][1]; hi="2026-11-29T00:00:00"
+down=[]
+for i,ts,j in c.execute("select id,ts,json from ledger where source='route' and ts>=? and ts<? and json_extract(json,'$.event') in ('mind.inner_life','mind.inner_life.mull')",(lo,hi)):
+    d=json.loads(j)
+    if d.get("trigger")=="expectation" or d.get("about")=="expectation":
+        down.append((i,ts,"thought",d.get("event"),{k:d.get(k) for k in ("trigger","about","state","left","detail","discharged","run_id") if d.get(k) not in (None,"")}))
+for i,ts,j in c.execute("select id,ts,json from ledger where source='social' and ts>=? and ts<? and json like '%\"origin\": \"expectation\"%'",(lo,hi)):
+    d=json.loads(j); e=d.get("event")
+    kind="want" if e.startswith("agenda.") else "act"
+    down.append((i,ts,kind,e,{k:d.get(k) for k in ("agenda_ref","best_moment","kind","rung","delivered","verdict","why","agenda_id","note_chars") if d.get(k) not in (None,"")}))
+for i,ts,j in c.execute("select id,ts,json from ledger where source='social' and ts>=? and ts<? and json like '%\"agenda_id\": \"expectation:%'",(lo,hi)):
+    d=json.loads(j)
+    if d.get("origin")!="expectation": down.append((i,ts,"act",d.get("event"),{k:d.get(k) for k in ("agenda_id","delivered","why","run_id") if d.get(k) not in (None,"")}))
+devids={d[0] for d in devs}
+for i,ts,j in c.execute("select id,ts,json from ledger where source='appraiser' and ts>=? and ts<? and json_extract(json,'$.event')='subconscious.thought'",(lo,hi)):
+    d=json.loads(j); cited=[x.get("id") for x in d.get("cites") or [] if x.get("table")=="ledger"]
+    hit=[x for x in cited if x in devids]
+    if hit: down.append((i,ts,"thought","subconscious.thought",{"cites_deviation":hit,"thought":d.get("thought"),"kind":d.get("kind"),"strength":d.get("strength")}))
+surprises=[ts for (ts,) in c.execute("select ts from ledger where source='predict' and ts>=? and ts<? and json_extract(json,'$.event')='predict_scored' and json_extract(json,'$.surprise') is not null and json_extract(json,'$.surprise')!=0",(lo,hi))]
+print(json.dumps({"downstream":len(down),"predict_surprises":len(surprises)}))
+for r in down: print(json.dumps({"down":r}))
+for s in surprises: print(json.dumps({"surprise":s}))
+for d in devs: print(json.dumps({"dev":d}))

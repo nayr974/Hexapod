@@ -1,0 +1,9 @@
+import sqlite3, json, collections
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro",uri=True)
+for s in ("route","scheduler","social","predict","mood","gateway","appraiser","memory"):
+    cnt=collections.Counter(); ex={}
+    for (j,) in c.execute("select json from ledger where source=? and ts>='2026-11-29T00:00:00' and ts<'2026-11-30T00:00:00'",(s,)):
+        d=json.loads(j); e=d.get("event") or d.get("kind"); cnt[e]+=1
+        if e not in ex and any(k in j for k in ('"people"','present','room')): ex[e]=j[:400]
+    print("==",s,cnt.most_common(15))
+    for e,j in list(ex.items())[:5]: print("   ",e,":",j)

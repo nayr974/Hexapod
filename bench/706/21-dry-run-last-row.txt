@@ -1,0 +1,38 @@
+# brief 706 amendment: the tool's DRY RUN (default) with the silent key closed at its last row, on a local db built from the re-read rows (queries/q12.py.txt; the first copy was removed at the first build's end). That read carries no state rows, so the retire line reads 'no live baseline'; the live retire is as in 14.
+# cmd: uv run python tools/rhythm_relearn.py --db <both.db> --now 1796004684.0
+now: 2026-11-30T02:11:24.000Z  db: /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/706b/both.db  mode: DRY RUN (nothing written)
+retire: no live baseline  to: None
+rule: MAX_SILENT_S 3600.0  bound: 0.1 of minutes, judged on >= 100  window: ['2026-11-01', '2026-11-28']  person rows: 9849  presence spans: 1334
+check samples: {"minutes": 0, "disagree": 0, "mixed": 0, "rate": null, "judged": false}
+check gate: {"minutes": 542, "disagree": 8, "mixed": 6, "rate": 0.0148, "judged": true}
+refused: None
+day: {"day": "2026-11-01", "heartbeats": 1439, "present_minutes": 369}
+day: {"day": "2026-11-02", "heartbeats": 1437, "present_minutes": 663}
+day: {"day": "2026-11-03", "heartbeats": 1437, "present_minutes": 766}
+day: {"day": "2026-11-04", "heartbeats": 1437, "present_minutes": 787}
+day: {"day": "2026-11-05", "heartbeats": 1441, "present_minutes": 956}
+day: {"day": "2026-11-06", "heartbeats": 1439, "present_minutes": 616}
+day: {"day": "2026-11-07", "heartbeats": 1446, "present_minutes": 706}
+day: {"day": "2026-11-08", "heartbeats": 1441, "present_minutes": 558}
+day: {"day": "2026-11-09", "heartbeats": 1440, "present_minutes": 720}
+day: {"day": "2026-11-10", "heartbeats": 1445, "present_minutes": 801}
+day: {"day": "2026-11-11", "heartbeats": 1445, "present_minutes": 739}
+day: {"day": "2026-11-12", "heartbeats": 1446, "present_minutes": 754}
+day: {"day": "2026-11-13", "heartbeats": 1442, "present_minutes": 551}
+day: {"day": "2026-11-14", "heartbeats": 1442, "present_minutes": 471}
+day: {"day": "2026-11-15", "heartbeats": 1447, "present_minutes": 765}
+day: {"day": "2026-11-16", "heartbeats": 1445, "present_minutes": 800}
+day: {"day": "2026-11-17", "heartbeats": 1446, "present_minutes": 651}
+day: {"day": "2026-11-18", "heartbeats": 1445, "present_minutes": 583}
+day: {"day": "2026-11-19", "heartbeats": 1442, "present_minutes": 518}
+day: {"day": "2026-11-20", "heartbeats": 1440, "present_minutes": 476}
+day: {"day": "2026-11-21", "heartbeats": 1443, "present_minutes": 349}
+day: {"day": "2026-11-22", "heartbeats": 1444, "present_minutes": 359}
+day: {"day": "2026-11-23", "heartbeats": 1442, "present_minutes": 525}
+day: {"day": "2026-11-24", "heartbeats": 1445, "present_minutes": 793}
+day: {"day": "2026-11-25", "heartbeats": 1441, "present_minutes": 504}
+day: {"day": "2026-11-26", "heartbeats": 1443, "present_minutes": 677}
+day: {"day": "2026-11-27", "heartbeats": 1445, "present_minutes": 639}
+day: {"day": "2026-11-28", "heartbeats": 1452, "present_minutes": 667}
+folded: 28 ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07', '2026-11-08', '2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28']
+live baseline after: days_folded 28  cells 48  class days wkdy 20 wknd 8

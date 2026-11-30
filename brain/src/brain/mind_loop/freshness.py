@@ -27,6 +27,14 @@ APPRAISAL_PERIOD_S = 10
 NEED_LANE_PERIOD_S = 10
 #: `loop.DRIVES_S`: `mind_drives` -> `residents.drives_tick`, `state.mind.drives`.
 DRIVES_PERIOD_S = 600
+#: BRIEF 706: the rhythm, aged by the END OF ITS NEWEST FOLDED DAY
+#: (`mind.rhythm.knowledge`), not by its row's write. `rhythm_fold` runs in the
+#: nightly window (`nightly.WINDOW_START`-`WINDOW_END`, 01:45-04:45 local) and
+#: folds PAST days only (rule 160), so the window after day T folds T-1 at the
+#: latest: the newest day it knows ends two days before the window closes. Two
+#: days plus `WINDOW_END`, bound from the same literal and held equal by the 706
+#: test; past it the fold missed a night.
+RHYTHM_PERIOD_S = 2 * 86400 + 4 * 3600 + 45 * 60
 
 
 def staleness(ts: Any, *, now: float, period_s: float) -> dict[str, Any]:
@@ -44,4 +52,19 @@ def staleness(ts: Any, *, now: float, period_s: float) -> dict[str, Any]:
             "stale": bool(age > float(period_s))}
 
 
-__all__ = ["APPRAISAL_PERIOD_S", "DRIVES_PERIOD_S", "NEED_LANE_PERIOD_S", "staleness"]
+def rhythm_marks(baseline: Any, *, now: float) -> dict[str, Any]:
+    """BRIEF 706: the rhythm's age and sample count, ONCE for both surfaces.
+
+    `staleness` over the newest folded day's end, plus `days_folded`, `samples`
+    (the newest day's) and `newest_day`. An empty baseline has no age: `stale`
+    and `age_s` None, `days_folded` 0, and the caller says why."""
+    from mind import rhythm
+
+    known = rhythm.knowledge(baseline if isinstance(baseline, dict) else None)
+    return {**staleness(known["newest_end"], now=now, period_s=RHYTHM_PERIOD_S),
+            "days_folded": known["days_folded"], "samples": known["samples"],
+            "newest_day": known["newest_day"]}
+
+
+__all__ = ["APPRAISAL_PERIOD_S", "DRIVES_PERIOD_S", "NEED_LANE_PERIOD_S", "RHYTHM_PERIOD_S",
+           "rhythm_marks", "staleness"]

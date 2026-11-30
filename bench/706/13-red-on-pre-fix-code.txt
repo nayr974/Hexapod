@@ -1,0 +1,55 @@
+# brief 706: the new test file on the pre-fix code (80bdb93dc + this test file only), 2026-11-30T02:19:42Z
+# cmd: uv run pytest -q -p no:cacheprovider --tb=line tests/rules/test_706_the_rhythm_learns_his_days_again.py
+FFFFFFFFFFFFFFF                                                          [100%]
+=================================== FAILURES ===================================
+E   FileNotFoundError: [Errno 2] No such file or directory: '/home/ryan/build/wt-706/tools/rhythm_relearn.py'
+<frozen importlib._bootstrap_external>:1190: FileNotFoundError: [Errno 2] No such file or directory: '/home/ryan/build/wt-706/tools/rhythm_relearn.py'
+E   AssertionError: assert ([{'kind': 'pr...1788796800.0}] == []
+      
+      Left contains one more item: {'kind': 'presence_unexpected', 'text': 'here, and usually not at this hour', 'first_seen': 1788796800.0}
+      Use -v to get more diff)
+/home/ryan/build/wt-706/tests/rules/test_706_the_rhythm_learns_his_days_again.py:189: AssertionError: assert ([{'kind': 'pr...1788796800.0}] == []
+E   FileNotFoundError: [Errno 2] No such file or directory: '/home/ryan/build/wt-706/tools/rhythm_relearn.py'
+<frozen importlib._bootstrap_external>:1190: FileNotFoundError: [Errno 2] No such file or directory: '/home/ryan/build/wt-706/tools/rhythm_relearn.py'
+E   FileNotFoundError: [Errno 2] No such file or directory: '/home/ryan/build/wt-706/tools/rhythm_relearn.py'
+<frozen importlib._bootstrap_external>:1190: FileNotFoundError: [Errno 2] No such file or directory: '/home/ryan/build/wt-706/tools/rhythm_relearn.py'
+E   FileNotFoundError: [Errno 2] No such file or directory: '/home/ryan/build/wt-706/tools/rhythm_relearn.py'
+<frozen importlib._bootstrap_external>:1190: FileNotFoundError: [Errno 2] No such file or directory: '/home/ryan/build/wt-706/tools/rhythm_relearn.py'
+E   FileNotFoundError: [Errno 2] No such file or directory: '/home/ryan/build/wt-706/tools/rhythm_relearn.py'
+<frozen importlib._bootstrap_external>:1190: FileNotFoundError: [Errno 2] No such file or directory: '/home/ryan/build/wt-706/tools/rhythm_relearn.py'
+E   FileNotFoundError: [Errno 2] No such file or directory: '/home/ryan/build/wt-706/tools/rhythm_relearn.py'
+<frozen importlib._bootstrap_external>:1190: FileNotFoundError: [Errno 2] No such file or directory: '/home/ryan/build/wt-706/tools/rhythm_relearn.py'
+E   FileNotFoundError: [Errno 2] No such file or directory: '/home/ryan/build/wt-706/tools/rhythm_relearn.py'
+<frozen importlib._bootstrap_external>:1190: FileNotFoundError: [Errno 2] No such file or directory: '/home/ryan/build/wt-706/tools/rhythm_relearn.py'
+E   assert True is False
+/home/ryan/build/wt-706/tests/rules/test_706_the_rhythm_learns_his_days_again.py:320: assert True is False
+E   KeyError: 'samples'
+/home/ryan/build/wt-706/tests/rules/test_706_the_rhythm_learns_his_days_again.py:337: KeyError: 'samples'
+E   KeyError: 'no_samples_while_publishing'
+/home/ryan/build/wt-706/tests/rules/test_706_the_rhythm_learns_his_days_again.py:348: KeyError: 'no_samples_while_publishing'
+E   AttributeError: module 'brain.mind_loop.freshness' has no attribute 'RHYTHM_PERIOD_S'
+/home/ryan/build/wt-706/tests/rules/test_706_the_rhythm_learns_his_days_again.py:377: AttributeError: module 'brain.mind_loop.freshness' has no attribute 'RHYTHM_PERIOD_S'
+E   KeyError: 'rhythm_age_s'
+/home/ryan/build/wt-706/tests/rules/test_706_the_rhythm_learns_his_days_again.py:384: KeyError: 'rhythm_age_s'
+E   KeyError: 'rhythm_days_n'
+/home/ryan/build/wt-706/tests/rules/test_706_the_rhythm_learns_his_days_again.py:404: KeyError: 'rhythm_days_n'
+E   AssertionError: rhythm_age_s
+    assert '"rhythm_age_s"' in '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Hexapod console</title>\n<meta name="viewpo...n on every page\n  route();\n}\nif (tok()) { hideGate(); boot(); } else { showGate(); }\n</script>\n</body>\n</html>\n'
+/home/ryan/build/wt-706/tests/rules/test_706_the_rhythm_learns_his_days_again.py:413: AssertionError: rhythm_age_s
+=========================== short test summary info ============================
+FAILED tests/rules/test_706_the_rhythm_learns_his_days_again.py::test_retire_keeps_the_old_row_under_its_dated_key_and_the_live_one_is_empty
+FAILED tests/rules/test_706_the_rhythm_learns_his_days_again.py::test_a_baseline_under_its_minimum_of_folded_days_raises_no_deviation
+FAILED tests/rules/test_706_the_rhythm_learns_his_days_again.py::test_the_live_baseline_after_the_retire_raises_nothing
+FAILED tests/rules/test_706_the_rhythm_learns_his_days_again.py::test_the_rebuild_rule
+FAILED tests/rules/test_706_the_rhythm_learns_his_days_again.py::test_the_catch_up_folds_the_rebuilt_days_after_the_retire
+FAILED tests/rules/test_706_the_rhythm_learns_his_days_again.py::test_the_catch_up_refuses_beyond_the_bound[gate]
+FAILED tests/rules/test_706_the_rhythm_learns_his_days_again.py::test_the_catch_up_refuses_beyond_the_bound[samples]
+FAILED tests/rules/test_706_the_rhythm_learns_his_days_again.py::test_the_catch_up_refuses_beyond_the_bound[no_check]
+FAILED tests/rules/test_706_the_rhythm_learns_his_days_again.py::test_rhythm_fold_fails_at_zero_samples_on_a_day_perception_was_publishing
+FAILED tests/rules/test_706_the_rhythm_learns_his_days_again.py::test_rhythm_fold_reports_the_days_and_samples_it_folded
+FAILED tests/rules/test_706_the_rhythm_learns_his_days_again.py::test_a_day_the_robot_was_off_is_no_failure
+FAILED tests/rules/test_706_the_rhythm_learns_his_days_again.py::test_the_rhythm_period_is_two_nights_and_the_window
+FAILED tests/rules/test_706_the_rhythm_learns_his_days_again.py::test_the_staleness_marks_carry_the_rhythm
+FAILED tests/rules/test_706_the_rhythm_learns_his_days_again.py::test_an_empty_rhythm_is_absent_with_its_reason_and_never_fresh
+FAILED tests/rules/test_706_the_rhythm_learns_his_days_again.py::test_the_feel_page_shows_the_rhythm
+15 failed in 0.72s

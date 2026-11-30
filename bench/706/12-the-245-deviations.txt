@@ -1,0 +1,932 @@
+# Brief 706 (4): the 245 rhythm `deviation` rows on gx10-1, each with the expectation-tagged rows that followed it. NOTHING RETRACTED.
+# Source: bench/706/11-deviations-raw.jsonl (queries/q11.py.txt, read-only, gx10-1). Formatter: this file's header rule.
+# ATTRIBUTION RULE: a row is listed under a deviation when it is expectation-tagged (route mind.inner_life trigger=expectation or
+#   mind.inner_life.mull about=expectation [THOUGHT]; social agenda.* origin=expectation [WANT]; social act/submit/l4/outcome origin
+#   expectation or agenda_id expectation:* [ACT]; appraiser subconscious.thought citing the deviation's ledger id [THOUGHT]) and falls in
+#   [deviation ts, min(ts + 3600 s, next deviation ts)). A deviation is a LEVEL on mind.rhythm_now, so its consumers read the
+#   level and do not cite the row; time is the only join. origin=expectation is shared with predict's surprises (mind/expectation.py
+#   ORIGIN), which are kept in state.mind.predict and not in the ledger, so a want or act here may have been a surprise's.
+# columns: n  ledger_id  ts(UTC)  date  cell  kind  | started: [class event id ts detail]
+  1  2212790  2026-10-19T16:29:36.151Z  2026-10-19  wkdy:9  presence_unexpected  | started: 0 row(s) none
+  2  2234744  2026-10-19T17:41:35.366Z  2026-10-19  wkdy:10  presence_unexpected  | started: 0 row(s) none
+  3  2239708  2026-10-19T18:12:35.901Z  2026-10-19  wkdy:11  presence_unexpected  | started: 0 row(s) none
+  4  2247326  2026-10-19T19:00:36.414Z  2026-10-19  wkdy:12  presence_unexpected  | started: 0 row(s) none
+  5  2349855  2026-10-20T07:19:24.063Z  2026-10-20  wkdy:0  presence_unexpected  | started: 0 row(s) none
+  6  2351754  2026-10-20T08:00:24.712Z  2026-10-20  wkdy:1  presence_unexpected  | started: 0 row(s) none
+  7  2644197  2026-10-22T07:26:07.362Z  2026-10-22  wkdy:0  presence_unexpected  | started: 0 row(s) none
+  8  2734787  2026-10-22T22:50:12.394Z  2026-10-22  wkdy:15  presence_unexpected  | started: 0 row(s) none
+  9  2814042  2026-10-23T16:23:08.834Z  2026-10-23  wkdy:9  presence_unexpected  | started: 0 row(s) none
+ 10  2821357  2026-10-23T17:00:09.377Z  2026-10-23  wkdy:10  presence_unexpected  | started: 0 row(s) none
+ 11  2832667  2026-10-23T18:03:11.151Z  2026-10-23  wkdy:11  presence_unexpected  | started: 0 row(s) none
+ 12  2853114  2026-10-23T20:27:14.991Z  2026-10-23  wkdy:13  presence_unexpected  | started: 0 row(s) none
+ 13  2863851  2026-10-23T21:29:52.134Z  2026-10-23  wkdy:14  presence_unexpected  | started: 0 row(s) none
+ 14  3138812  2026-10-26T07:18:58.280Z  2026-10-26  wkdy:0  presence_unexpected  | started: 0 row(s) none
+ 15  3142004  2026-10-26T08:00:59.808Z  2026-10-26  wkdy:1  presence_unexpected  | started: 0 row(s) none
+ 16  3143520  2026-10-26T09:00:01.521Z  2026-10-26  wkdy:2  presence_unexpected  | started: 0 row(s) none
+ 17  3146916  2026-10-26T11:03:03.413Z  2026-10-26  wkdy:4  presence_unexpected  | started: 0 row(s) none
+ 18  3153086  2026-10-26T16:23:08.562Z  2026-10-26  wkdy:9  presence_unexpected  | started: 0 row(s) none
+ 19  3160253  2026-10-26T17:10:09.859Z  2026-10-26  wkdy:10  presence_unexpected  | started: 0 row(s) none
+ 20  3168160  2026-10-26T18:00:12.048Z  2026-10-26  wkdy:11  presence_unexpected  | started: 0 row(s) none
+ 21  3178583  2026-10-26T19:08:13.487Z  2026-10-26  wkdy:12  presence_unexpected  | started: 0 row(s) none
+ 22  3186292  2026-10-26T20:23:15.163Z  2026-10-26  wkdy:13  presence_unexpected  | started: 0 row(s) none
+ 23  3193307  2026-10-26T21:00:16.313Z  2026-10-26  wkdy:14  presence_unexpected  | started: 0 row(s) none
+ 24  3203100  2026-10-26T22:07:18.487Z  2026-10-26  wkdy:15  presence_unexpected  | started: 0 row(s) none
+ 25  3228809  2026-10-27T02:37:24.097Z  2026-10-26  wkdy:19  presence_unexpected  | started: 0 row(s) none
+ 26  3257652  2026-10-27T07:12:29.870Z  2026-10-27  wkdy:0  presence_unexpected  | started: 0 row(s) none
+ 27  3266147  2026-10-27T15:40:40.381Z  2026-10-27  wkdy:8  presence_unexpected  | started: 0 row(s) none
+ 28  3268765  2026-10-27T16:03:40.892Z  2026-10-27  wkdy:9  presence_unexpected  | started: 0 row(s) none
+ 29  3279486  2026-10-27T17:02:42.572Z  2026-10-27  wkdy:10  presence_unexpected  | started: 0 row(s) none
+ 30  3291344  2026-10-27T18:00:44.281Z  2026-10-27  wkdy:11  presence_unexpected  | started: 0 row(s) none
+ 31  3304751  2026-10-27T20:14:47.876Z  2026-10-27  wkdy:13  presence_unexpected  | started: 0 row(s) none
+ 32  3312665  2026-10-27T21:21:49.811Z  2026-10-27  wkdy:14  presence_unexpected  | started: 0 row(s) none
+ 33  3319819  2026-10-27T22:08:50.940Z  2026-10-27  wkdy:15  presence_unexpected  | started: 0 row(s) none
+ 34  3342962  2026-10-28T01:03:56.545Z  2026-10-27  wkdy:18  presence_unexpected  | started: 0 row(s) none
+ 35  3358371  2026-10-28T02:58:59.476Z  2026-10-27  wkdy:19  presence_unexpected  | started: 0 row(s) none
+ 36  3394125  2026-10-28T07:10:05.933Z  2026-10-28  wkdy:0  presence_unexpected  | started: 0 row(s) none
+ 37  3403663  2026-10-28T15:54:19.959Z  2026-10-28  wkdy:8  presence_unexpected  | started: 0 row(s) none
+ 38  3404620  2026-10-28T16:00:19.978Z  2026-10-28  wkdy:9  presence_unexpected  | started: 0 row(s) none
+ 39  3415505  2026-10-28T17:05:22.314Z  2026-10-28  wkdy:10  presence_unexpected  | started: 0 row(s) none
+ 40  3425468  2026-10-28T18:00:24.343Z  2026-10-28  wkdy:11  presence_unexpected  | started: 0 row(s) none
+ 41  3440104  2026-10-28T20:01:27.646Z  2026-10-28  wkdy:13  presence_unexpected  | started: 0 row(s) none
+ 42  3454513  2026-10-28T21:38:30.250Z  2026-10-28  wkdy:14  presence_unexpected  | started: 0 row(s) none
+ 43  3458413  2026-10-28T22:00:31.546Z  2026-10-28  wkdy:15  presence_unexpected  | started: 0 row(s) none
+ 44  3486086  2026-10-29T02:00:37.598Z  2026-10-28  wkdy:19  presence_unexpected  | started: 0 row(s) none
+ 45  3524817  2026-10-29T07:14:12.598Z  2026-10-29  wkdy:0  presence_unexpected  | started: 0 row(s) none
+ 46  3532507  2026-10-29T15:48:24.781Z  2026-10-29  wkdy:8  presence_unexpected  | started: 0 row(s) none
+ 47  3535467  2026-10-29T16:09:25.493Z  2026-10-29  wkdy:9  presence_unexpected  | started: 0 row(s) none
+ 48  3544268  2026-10-29T17:00:28.086Z  2026-10-29  wkdy:10  presence_unexpected  | started: 0 row(s) none
+ 49  3563575  2026-10-29T18:17:45.342Z  2026-10-29  wkdy:11  presence_unexpected  | started: 0 row(s) none
+ 50  3572475  2026-10-29T19:00:46.881Z  2026-10-29  wkdy:12  presence_unexpected  | started: 0 row(s) none
+ 51  3580671  2026-10-29T20:00:49.790Z  2026-10-29  wkdy:13  presence_unexpected  | started: 0 row(s) none
+ 52  3593670  2026-10-29T21:06:01.590Z  2026-10-29  wkdy:14  presence_unexpected  | started: 0 row(s) none
+ 53  3604099  2026-10-29T22:00:04.182Z  2026-10-29  wkdy:15  presence_unexpected  | started: 0 row(s) none
+ 54  3628067  2026-10-30T00:11:28.040Z  2026-10-29  wkdy:17  presence_unexpected  | started: 0 row(s) none
+ 55  3636929  2026-10-30T01:26:31.336Z  2026-10-29  wkdy:18  presence_unexpected  | started: 0 row(s) none
+ 56  3644278  2026-10-30T02:01:00.460Z  2026-10-29  wkdy:19  presence_unexpected  | started: 0 row(s) none
+ 57  3719838  2026-10-30T16:23:16.783Z  2026-10-30  wkdy:9  presence_unexpected  | started: 1 row(s) thought
+       thought mind.inner_life 3720107 2026-10-30T16:24:31.124Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r6d2e451df54c"}
+ 58  3736199  2026-10-30T17:39:05.045Z  2026-10-30  wkdy:10  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 3736565 2026-10-30T17:42:03.025Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       want    agenda.expired 3743234 2026-10-30T18:19:22.671Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 3745282 2026-10-30T18:28:45.809Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "re72a2b8e50ad"}
+ 59  3753219  2026-10-30T19:07:26.949Z  2026-10-30  wkdy:12  presence_unexpected  | started: 1 row(s) thought
+       thought mind.inner_life 3753336 2026-10-30T19:07:47.357Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rc00bd3f49f58"}
+ 60  3792399  2026-10-30T22:50:54.922Z  2026-10-30  wkdy:15  presence_unexpected  | started: 1 row(s) thought
+       thought mind.inner_life 3795162 2026-10-30T23:05:08.083Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r358b03aafda9"}
+ 61  3809808  2026-10-31T01:10:27.571Z  2026-10-30  wkdy:18  presence_unexpected  | started: 1 row(s) thought
+       thought mind.inner_life 3812449 2026-10-31T01:18:07.359Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r6db1266e491d"}
+ 62  4156849  2026-11-02T16:29:22.013Z  2026-11-02  wkdy:9  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 4157507 2026-11-02T16:31:44.140Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       thought mind.inner_life 4160590 2026-11-02T16:44:57.991Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rc59065cb7761"}
+       want    agenda.expired 4164316 2026-11-02T17:01:44.144Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 63  4208635  2026-11-02T20:58:34.642Z  2026-11-02  wkdy:13  presence_unexpected  | started: 0 row(s) none
+ 64  4209394  2026-11-02T21:00:34.524Z  2026-11-02  wkdy:14  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 4209676 2026-11-02T21:01:45.643Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       thought mind.inner_life 4210580 2026-11-02T21:05:08.334Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r914f795a477f"}
+       want    agenda.expired 4216257 2026-11-02T21:31:45.485Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 65  4228186  2026-11-02T22:29:37.811Z  2026-11-02  wkdy:15  presence_unexpected  | started: 4 row(s) thought/want
+       want    agenda.created 4228677 2026-11-02T22:31:46.300Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       thought mind.inner_life 4229539 2026-11-02T22:35:16.224Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r7eb6472d743e"}
+       thought mind.inner_life 4234221 2026-11-02T22:55:35.933Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rc7f0d343a2dc"}
+       want    agenda.expired 4235397 2026-11-02T23:01:45.898Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 66  4322822  2026-11-03T07:10:59.888Z  2026-11-03  wkdy:0  presence_unexpected  | started: 3 row(s) want
+       want    agenda.created 4322833 2026-11-03T07:11:48.183Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       want    agenda.expired 4325878 2026-11-03T07:41:48.155Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.created 4326577 2026-11-03T07:51:48.214Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+ 67  4327345  2026-11-03T08:11:02.610Z  2026-11-03  wkdy:1  presence_unexpected  | started: 1 row(s) want
+       want    agenda.expired 4327935 2026-11-03T08:21:48.270Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 68  4344527  2026-11-03T15:42:20.548Z  2026-11-03  wkdy:8  presence_unexpected  | started: 1 row(s) thought
+       thought mind.inner_life 4345598 2026-11-03T15:46:50.577Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r91d632fe22e7"}
+ 69  4351917  2026-11-03T16:21:22.296Z  2026-11-03  wkdy:9  presence_unexpected  | started: 4 row(s) thought/want
+       want    agenda.created 4352035 2026-11-03T16:21:50.247Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       thought mind.inner_life 4352344 2026-11-03T16:22:58.175Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r255d65ac89b6"}
+       thought mind.inner_life 4355543 2026-11-03T16:36:42.198Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r4900c5be2a8b"}
+       want    agenda.expired 4359356 2026-11-03T16:51:50.428Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 70  4365996  2026-11-03T17:21:26.476Z  2026-11-03  wkdy:10  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 4366115 2026-11-03T17:21:50.704Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       thought mind.inner_life 4369614 2026-11-03T17:36:49.205Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r77c95806df52"}
+       want    agenda.expired 4372463 2026-11-03T17:51:50.752Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 71  4376733  2026-11-03T18:09:28.021Z  2026-11-03  wkdy:11  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 4377294 2026-11-03T18:11:50.952Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       want    agenda.expired 4381910 2026-11-03T18:41:51.002Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 72  4398134  2026-11-03T20:06:34.389Z  2026-11-03  wkdy:13  presence_unexpected  | started: 2 row(s) thought
+       thought mind.inner_life 4400538 2026-11-03T20:17:11.028Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0d4f55583259"}
+       thought mind.inner_life 4405217 2026-11-03T20:35:27.192Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "radaa1328524e"}
+ 73  4411002  2026-11-03T21:00:38.422Z  2026-11-03  wkdy:14  presence_unexpected  | started: 4 row(s) thought/want
+       want    agenda.created 4411353 2026-11-03T21:01:52.196Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       thought mind.inner_life 4411999 2026-11-03T21:04:18.278Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rbe28562543c4"}
+       want    agenda.expired 4418735 2026-11-03T21:31:51.874Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 4419777 2026-11-03T21:35:57.665Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra2b2b7e86b62"}
+ 74  4457321  2026-11-04T00:57:52.926Z  2026-11-03  wkdy:17  presence_unexpected  | started: 0 row(s) none
+ 75  4458094  2026-11-04T01:00:53.094Z  2026-11-03  wkdy:18  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 4458350 2026-11-04T01:01:54.078Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       want    agenda.expired 4464137 2026-11-04T01:31:53.789Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 4466249 2026-11-04T01:56:58.104Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r1c68efd830b5"}
+ 76  4518189  2026-11-04T07:14:13.077Z  2026-11-04  wkdy:0  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 4518672 2026-11-04T07:21:55.718Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       want    agenda.expired 4520552 2026-11-04T07:51:55.764Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 77  4538627  2026-11-04T16:28:33.954Z  2026-11-04  wkdy:9  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 4539657 2026-11-04T16:31:58.717Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       thought mind.inner_life 4543291 2026-11-04T16:45:11.071Z {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r2289d28d888f"}
+       want    agenda.expired 4550144 2026-11-04T17:11:58.557Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 78  4550995  2026-11-04T17:15:35.542Z  2026-11-04  wkdy:10  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 4552153 2026-11-04T17:21:58.696Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       want    agenda.expired 4557536 2026-11-04T17:51:58.774Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 79  4559347  2026-11-04T18:00:37.333Z  2026-11-04  wkdy:11  presence_unexpected  | started: 2 row(s) want
+       want    agenda.expired 4563026 2026-11-04T18:21:59.196Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 4568057 2026-11-04T18:51:59.204Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 80  4608870  2026-11-04T22:33:54.314Z  2026-11-04  wkdy:15  presence_unexpected  | started: 2 row(s) thought
+       thought mind.inner_life 4610609 2026-11-04T22:42:44.972Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rd5b700e402ae"}
+       thought mind.inner_life 4615377 2026-11-04T23:05:27.258Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rea6bbfc407fc"}
+ 81  4635711  2026-11-05T01:27:03.244Z  2026-11-04  wkdy:18  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 4636526 2026-11-05T01:32:00.902Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       thought mind.inner_life 4640170 2026-11-05T01:52:44.488Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rb1d8febddc88"}
+       want    agenda.expired 4642065 2026-11-05T02:02:00.889Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 82  4647898  2026-11-05T02:28:05.592Z  2026-11-04  wkdy:19  presence_unexpected  | started: 1 row(s) thought
+       thought mind.inner_life 4651134 2026-11-05T02:41:26.387Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r7f6e5f34b791"}
+ 83  4701476  2026-11-05T07:23:26.656Z  2026-11-05  wkdy:0  presence_unexpected  | started: 2 row(s) thought/want
+       thought mind.inner_life 4702472 2026-11-05T07:28:46.189Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rf1b6e0db540f"}
+       want    agenda.created 4704827 2026-11-05T07:42:03.544Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+ 84  4706825  2026-11-05T08:03:29.651Z  2026-11-05  wkdy:1  presence_unexpected  | started: 2 row(s) thought/want
+       want    agenda.expired 4706980 2026-11-05T08:12:04.157Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 4708950 2026-11-05T08:40:50.453Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r27b60f5e9af3"}
+ 85  4711750  2026-11-05T09:00:32.879Z  2026-11-05  wkdy:2  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 4711770 2026-11-05T09:02:05.152Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       want    agenda.expired 4712503 2026-11-05T09:32:05.019Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 86  4718834  2026-11-05T10:31:36.527Z  2026-11-05  wkdy:3  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 4718848 2026-11-05T10:32:05.517Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       want    agenda.expired 4720678 2026-11-05T11:02:05.537Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 87  4720721  2026-11-05T11:04:38.666Z  2026-11-05  wkdy:4  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 4721066 2026-11-05T11:12:05.841Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       want    agenda.expired 4722301 2026-11-05T11:42:05.646Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 88  4737557  2026-11-05T16:21:25.747Z  2026-11-05  wkdy:9  presence_unexpected  | started: 3 row(s) thought/want
+       thought mind.inner_life 4737820 2026-11-05T16:22:09.646Z {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r7e5a12f07ffb"}
+       want    agenda.created 4746260 2026-11-05T16:57:23.751Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       thought mind.inner_life 4746599 2026-11-05T16:58:50.508Z {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "rfacec401a116"}
+ 89  4746923  2026-11-05T17:00:27.559Z  2026-11-05  wkdy:10  presence_unexpected  | started: 1 row(s) want
+       want    agenda.expired 4751344 2026-11-05T17:27:23.890Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 90  4760912  2026-11-05T18:11:22.045Z  2026-11-05  wkdy:11  presence_unexpected  | started: 4 row(s) thought/want
+       thought mind.inner_life 4762424 2026-11-05T18:18:46.594Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "re1c454a2cbfe"}
+       want    agenda.created 4762541 2026-11-05T18:19:19.429Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       want    agenda.expired 4772013 2026-11-05T18:57:57.523Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 4772355 2026-11-05T18:59:20.798Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rd08996fa6a5f"}
+ 91  4775279  2026-11-05T19:12:58.485Z  2026-11-05  wkdy:12  presence_unexpected  | started: 4 row(s) thought/want
+       thought mind.inner_life 4777642 2026-11-05T19:24:08.125Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra646ef4eefe8"}
+       want    agenda.expired 4778556 2026-11-05T19:27:57.630Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.created 4782761 2026-11-05T19:47:57.796Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       thought mind.inner_life 4783109 2026-11-05T19:49:23.912Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r5015c84ba478"}
+ 92  4811078  2026-11-05T22:05:50.555Z  2026-11-05  wkdy:15  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 4811294 2026-11-05T22:06:48.407Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}
+       want    agenda.expired 4814386 2026-11-05T22:36:48.258Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 93  4844764  2026-11-06T02:28:16.365Z  2026-11-05  wkdy:19  presence_unexpected  | started: 1 row(s) thought
+       thought mind.inner_life 4846474 2026-11-06T02:36:52.324Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r3fb5112b931e"}
+ 94  4898934  2026-11-06T15:50:56.847Z  2026-11-06  wkdy:8  presence_unexpected  | started: 1 row(s) thought
+       thought mind.inner_life 4903243 2026-11-06T16:21:31.673Z {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "rb84af8890467"}
+ 95  4904167  2026-11-06T16:24:58.688Z  2026-11-06  wkdy:9  presence_unexpected  | started: 2 row(s) thought
+       thought mind.inner_life 4904869 2026-11-06T16:27:32.090Z {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r71feacea3596"}
+       thought mind.inner_life 4910317 2026-11-06T16:50:00.380Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r5d485e03ba43"}
+ 96  4912847  2026-11-06T17:02:00.890Z  2026-11-06  wkdy:10  presence_unexpected  | started: 4 row(s) thought/want
+       thought mind.inner_life 4914616 2026-11-06T17:10:05.139Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r4170aef3e74b"}
+       want    agenda.created 4916684 2026-11-06T17:19:33.955Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 4923196 2026-11-06T17:51:00.714Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 4924635 2026-11-06T17:59:32.291Z {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r0f9150d3a845"}
+ 97  4927360  2026-11-06T18:09:03.590Z  2026-11-06  wkdy:11  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 4927781 2026-11-06T18:11:01.044Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 4934574 2026-11-06T18:41:01.254Z {"agenda_ref": "d2f2dab9061a6c91"}
+ 98  4947349  2026-11-06T20:47:10.377Z  2026-11-06  wkdy:13  presence_unexpected  | started: 2 row(s) thought/want
+       thought mind.inner_life 4947873 2026-11-06T20:49:24.675Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0f069a608a78"}
+       want    agenda.created 4948270 2026-11-06T20:51:02.306Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+ 99  4950395  2026-11-06T21:00:11.823Z  2026-11-06  wkdy:14  presence_unexpected  | started: 7 row(s) act/want
+       act     social.submit 4951655 2026-11-06T21:05:47.717Z {"agenda_id": "expectation:-:presence unexpected here and usually not at this", "delivered": true, "why": "act", "run_id": "r7bc2e8edc888"}
+       act     social.l4 4951676 2026-11-06T21:05:52.566Z {"kind": "words", "note_chars": 95}
+       want    agenda.raised 4951677 2026-11-06T21:05:52.566Z {"agenda_ref": "d2f2dab9061a6c91"}
+       act     social.act 4951678 2026-11-06T21:05:52.566Z {"kind": "remark", "rung": 4, "delivered": true, "why": "expectation"}
+       act     social.outcome 4951782 2026-11-06T21:06:07.640Z {"kind": "remark", "rung": 4, "verdict": "neutral"}
+       want    agenda.cooled 4953022 2026-11-06T21:11:02.337Z {}
+       want    agenda.expired 4955240 2026-11-06T21:21:02.409Z {"agenda_ref": "d2f2dab9061a6c91"}
+100  4963681  2026-11-06T22:00:15.925Z  2026-11-06  wkdy:15  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 4963791 2026-11-06T22:01:02.803Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 4965872 2026-11-06T22:09:50.620Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rce691c472665"}
+       want    agenda.expired 4967939 2026-11-06T22:31:02.915Z {"agenda_ref": "d2f2dab9061a6c91"}
+101  4990968  2026-11-07T01:39:26.508Z  2026-11-06  wkdy:18  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 4991316 2026-11-07T01:41:03.821Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 4993403 2026-11-07T01:49:14.231Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r743c70c74eb1"}
+       want    agenda.expired 4996760 2026-11-07T02:11:03.450Z {"agenda_ref": "d2f2dab9061a6c91"}
+102  5380196  2026-11-09T07:24:49.234Z  2026-11-09  wkdy:0  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 5380321 2026-11-09T07:25:41.661Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 5381981 2026-11-09T07:37:02.589Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r31254278a9a9"}
+       want    agenda.expired 5383108 2026-11-09T07:55:41.359Z {"agenda_ref": "d2f2dab9061a6c91"}
+103  5396787  2026-11-09T16:09:54.330Z  2026-11-09  wkdy:9  presence_unexpected  | started: 4 row(s) thought/want
+       want    agenda.created 5398236 2026-11-09T16:15:42.015Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 5401686 2026-11-09T16:27:15.975Z {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "ra0c0684319d4"}
+       want    agenda.expired 5405919 2026-11-09T16:45:41.888Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.created 5408462 2026-11-09T16:55:42.072Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+104  5409718  2026-11-09T17:00:54.503Z  2026-11-09  wkdy:10  presence_unexpected  | started: 2 row(s) want
+       want    agenda.expired 5413011 2026-11-09T17:25:41.921Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 5415975 2026-11-09T17:55:41.931Z {"agenda_ref": "d2f2dab9061a6c91"}
+105  5418513  2026-11-09T18:22:52.103Z  2026-11-09  wkdy:11  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.expired 5419030 2026-11-09T18:32:49.530Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 5422193 2026-11-09T19:02:49.537Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 5425558 2026-11-09T19:17:08.296Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r505f2659f2f6"}
+106  5439123  2026-11-09T20:19:49.285Z  2026-11-09  wkdy:13  presence_unexpected  | started: 4 row(s) thought/want
+       want    agenda.created 5440406 2026-11-09T20:24:49.297Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 5440563 2026-11-09T20:25:16.601Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0ceeeeac1193"}
+       thought mind.inner_life 5448973 2026-11-09T20:55:31.675Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r3ba1cbf60166"}
+       want    agenda.expired 5449581 2026-11-09T20:57:29.953Z {"agenda_ref": "d2f2dab9061a6c91"}
+107  5465761  2026-11-09T22:01:31.198Z  2026-11-09  wkdy:15  presence_unexpected  | started: 1 row(s) thought
+       thought mind.inner_life 5469583 2026-11-09T22:17:38.628Z {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r70161bb02953"}
+108  5498761  2026-11-10T01:24:11.269Z  2026-11-09  wkdy:18  presence_unexpected  | started: 9 row(s) act/thought/want
+       thought mind.inner_life 5499407 2026-11-10T01:27:19.478Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rb27bbfbb7d66"}
+       want    agenda.created 5499593 2026-11-10T01:28:09.565Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       act     social.submit 5502009 2026-11-10T01:37:35.154Z {"agenda_id": "expectation:-:presence unexpected here and usually not at this", "delivered": true, "why": "act", "run_id": "r604d7331c910"}
+       act     social.l4 5502042 2026-11-10T01:37:39.275Z {"kind": "words", "note_chars": 74}
+       want    agenda.raised 5502043 2026-11-10T01:37:39.315Z {"agenda_ref": "d2f2dab9061a6c91"}
+       act     social.act 5502044 2026-11-10T01:37:39.462Z {"kind": "remark", "rung": 4, "delivered": true, "why": "expectation"}
+       act     social.outcome 5502140 2026-11-10T01:37:52.546Z {"kind": "remark", "rung": 4, "verdict": "neutral"}
+       want    agenda.cooled 5504743 2026-11-10T01:48:09.298Z {}
+       want    agenda.expired 5506917 2026-11-10T01:58:09.299Z {"agenda_ref": "d2f2dab9061a6c91"}
+109  5514442  2026-11-10T02:30:13.027Z  2026-11-09  wkdy:19  presence_unexpected  | started: 1 row(s) thought
+       thought mind.inner_life 5515993 2026-11-10T02:36:41.089Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra465902685bc"}
+110  5574536  2026-11-10T07:17:15.020Z  2026-11-10  wkdy:0  presence_unexpected  | started: 3 row(s) thought/want
+       thought mind.inner_life 5575466 2026-11-10T07:22:27.933Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "raf1f2aadf83c"}
+       want    agenda.created 5580504 2026-11-10T07:53:15.174Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 5581372 2026-11-10T08:02:47.988Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rfd2ab8d873f4"}
+111  5584051  2026-11-10T08:35:16.851Z  2026-11-10  wkdy:1  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 5584163 2026-11-10T08:43:15.389Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 5584445 2026-11-10T09:13:15.055Z {"agenda_ref": "d2f2dab9061a6c91"}
+112  5598971  2026-11-10T16:29:07.636Z  2026-11-10  wkdy:9  presence_unexpected  | started: 1 row(s) thought
+       thought mind.inner_life 5599501 2026-11-10T16:32:10.939Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r6f057a9896b8"}
+113  5606937  2026-11-10T17:19:13.138Z  2026-11-10  wkdy:10  presence_unexpected  | started: 1 row(s) thought
+       thought mind.inner_life 5608001 2026-11-10T17:25:36.523Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r561dbfc9b9c2"}
+114  5620341  2026-11-10T18:32:15.043Z  2026-11-10  wkdy:11  presence_unexpected  | started: 1 row(s) want
+       want    agenda.created 5621607 2026-11-10T18:38:13.673Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+115  5625428  2026-11-10T19:00:47.869Z  2026-11-10  wkdy:12  presence_unexpected  | started: 2 row(s) thought/want
+       want    agenda.expired 5626819 2026-11-10T19:13:47.714Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 5628984 2026-11-10T19:36:01.205Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r31285b95c31e"}
+116  5642655  2026-11-10T21:05:23.811Z  2026-11-10  wkdy:14  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 5643011 2026-11-10T21:07:23.081Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 5649098 2026-11-10T21:37:22.931Z {"agenda_ref": "d2f2dab9061a6c91"}
+117  5651052  2026-11-10T22:25:25.138Z  2026-11-10  wkdy:15  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 5651102 2026-11-10T22:27:23.255Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 5652686 2026-11-10T22:57:52.407Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 5654307 2026-11-10T23:19:42.270Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r34d1b95c110a"}
+118  5665510  2026-11-11T00:52:43.838Z  2026-11-10  wkdy:17  presence_unexpected  | started: 1 row(s) thought
+       thought mind.inner_life 5666378 2026-11-11T00:56:49.219Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rf31f2ad1d11f"}
+119  5672033  2026-11-11T01:29:41.239Z  2026-11-10  wkdy:18  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 5672317 2026-11-11T01:30:41.665Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 5673173 2026-11-11T01:34:53.102Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r5a40c527b2c3"}
+       want    agenda.expired 5677946 2026-11-11T02:00:41.202Z {"agenda_ref": "d2f2dab9061a6c91"}
+120  5726896  2026-11-11T07:10:17.452Z  2026-11-11  wkdy:0  presence_unexpected  | started: 3 row(s) want
+       want    agenda.created 5727272 2026-11-11T07:14:16.444Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 5728195 2026-11-11T07:44:16.160Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.created 5728485 2026-11-11T07:54:16.340Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+121  5728570  2026-11-11T08:00:18.065Z  2026-11-11  wkdy:1  presence_unexpected  | started: 2 row(s) want
+       want    agenda.expired 5729275 2026-11-11T08:24:16.177Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.created 5729692 2026-11-11T08:44:16.346Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+122  5729981  2026-11-11T09:00:19.202Z  2026-11-11  wkdy:2  presence_unexpected  | started: 2 row(s) want
+       want    agenda.expired 5730233 2026-11-11T09:14:16.304Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.created 5730949 2026-11-11T09:44:16.481Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+123  5736572  2026-11-11T17:04:22.450Z  2026-11-11  wkdy:10  presence_unexpected  | started: 3 row(s) thought/want
+       thought mind.inner_life 5736920 2026-11-11T17:07:16.486Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rf5ca69aa5bf6"}
+       thought mind.inner_life 5744120 2026-11-11T17:48:59.739Z {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r0caba1973978"}
+       want    agenda.created 5745136 2026-11-11T17:54:17.976Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+124  5746454  2026-11-11T18:00:04.052Z  2026-11-11  wkdy:11  presence_unexpected  | started: 6 row(s) act/want
+       act     social.submit 5747929 2026-11-11T18:06:43.178Z {"agenda_id": "expectation:-:presence unexpected here and usually not at this", "delivered": true, "why": "act", "run_id": "rb8a2dc96a811"}
+       act     social.l4 5747954 2026-11-11T18:06:47.644Z {}
+       act     social.act 5747955 2026-11-11T18:06:47.664Z {"kind": "remark", "rung": 4, "delivered": false, "why": "expectation"}
+       act     social.act 5749487 2026-11-11T18:13:46.284Z {"kind": "remark", "rung": 4, "delivered": false, "why": "expectation"}
+       want    agenda.expired 5751280 2026-11-11T18:24:16.924Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.created 5754187 2026-11-11T18:44:17.114Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+125  5771598  2026-11-11T21:00:56.914Z  2026-11-11  wkdy:14  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 5771840 2026-11-11T21:01:56.463Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 5777451 2026-11-11T21:37:33.521Z {"agenda_ref": "d2f2dab9061a6c91"}
+126  5798572  2026-11-12T00:19:33.109Z  2026-11-11  wkdy:17  presence_unexpected  | started: 1 row(s) thought
+       thought mind.inner_life 5804958 2026-11-12T01:03:32.770Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r859412ca63b8"}
+127  5805769  2026-11-12T01:06:32.282Z  2026-11-11  wkdy:18  presence_unexpected  | started: 4 row(s) thought/want
+       thought mind.inner_life 5806452 2026-11-12T01:09:25.262Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rd046e2eb4ec3"}
+       want    agenda.created 5807023 2026-11-12T01:12:32.146Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 5812734 2026-11-12T01:42:44.304Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra087bbf5a1ee"}
+       want    agenda.expired 5814016 2026-11-12T01:48:16.561Z {"agenda_ref": "d2f2dab9061a6c91"}
+128  5821033  2026-11-12T02:24:17.763Z  2026-11-11  wkdy:19  presence_unexpected  | started: 1 row(s) thought
+       thought mind.inner_life 5821299 2026-11-12T02:26:32.386Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r57377ef1b150"}
+129  5870192  2026-11-12T07:25:43.541Z  2026-11-12  wkdy:0  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 5870399 2026-11-12T07:26:43.361Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 5873291 2026-11-12T07:38:49.830Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r54a001ab25f7"}
+       want    agenda.expired 5876605 2026-11-12T07:56:42.920Z {"agenda_ref": "d2f2dab9061a6c91"}
+130  5877895  2026-11-12T08:26:09.749Z  2026-11-12  wkdy:1  presence_unexpected  | started: 0 row(s) none
+131  5879684  2026-11-12T09:06:06.116Z  2026-11-12  wkdy:2  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 5879742 2026-11-12T09:09:05.159Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 5880624 2026-11-12T09:49:04.965Z {"agenda_ref": "d2f2dab9061a6c91"}
+132  5887168  2026-11-12T15:31:37.357Z  2026-11-12  wkdy:8  presence_unexpected  | started: 2 row(s) thought
+       thought subconscious.thought 5887192 2026-11-12T15:31:40.537Z {"cites_deviation": [5887168], "thought": "he asks what's on my mind; the cycle is broken", "kind": "connect", "strength": 6}
+       thought mind.inner_life 5888366 2026-11-12T15:35:55.292Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r1c8ec650b881"}
+133  5896734  2026-11-12T16:05:19.246Z  2026-11-12  wkdy:9  presence_unexpected  | started: 4 row(s) thought/want
+       thought subconscious.thought 5896743 2026-11-12T16:05:20.912Z {"cites_deviation": [5896734], "thought": "he rubs his eyes and forehead while holding his glasses", "kind": "nothing", "strength": 3}
+       want    agenda.created 5898348 2026-11-12T16:12:18.112Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 5900831 2026-11-12T16:24:47.256Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r4ce4e0961afd"}
+       want    agenda.expired 5907391 2026-11-12T16:46:31.504Z {"agenda_ref": "d2f2dab9061a6c91"}
+134  5911680  2026-11-12T17:00:32.453Z  2026-11-12  wkdy:10  presence_unexpected  | started: 2 row(s) want
+       want    agenda.expired 5914930 2026-11-12T17:16:31.227Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 5917733 2026-11-12T17:46:31.232Z {"agenda_ref": "d2f2dab9061a6c91"}
+135  5918475  2026-11-12T18:00:17.850Z  2026-11-12  wkdy:11  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 5918560 2026-11-12T18:01:17.929Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 5920236 2026-11-12T18:31:17.742Z {"agenda_ref": "d2f2dab9061a6c91"}
+136  5921734  2026-11-12T19:00:19.481Z  2026-11-12  wkdy:12  presence_unexpected  | started: 2 row(s) want
+       want    agenda.expired 5921796 2026-11-12T19:01:18.077Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 5924187 2026-11-12T19:34:16.000Z {"agenda_ref": "d2f2dab9061a6c91"}
+137  5935127  2026-11-12T20:10:02.438Z  2026-11-12  wkdy:13  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 5936346 2026-11-12T20:14:02.720Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 5942508 2026-11-12T20:49:54.637Z {"agenda_ref": "d2f2dab9061a6c91"}
+138  5945602  2026-11-12T21:08:55.373Z  2026-11-12  wkdy:14  presence_unexpected  | started: 2 row(s) want
+       want    agenda.expired 5948274 2026-11-12T21:26:42.904Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 5955926 2026-11-12T22:02:16.402Z {"agenda_ref": "d2f2dab9061a6c91"}
+139  5959314  2026-11-12T22:14:17.847Z  2026-11-12  wkdy:15  presence_unexpected  | started: 1 row(s) thought
+       thought subconscious.thought 5959778 2026-11-12T22:15:29.419Z {"cites_deviation": [5959314], "thought": "Ryan leans back, eyes closed, hand resting on the desk", "kind": "feel", "strength": 3}
+140  6069260  2026-11-13T16:32:13.049Z  2026-11-13  wkdy:9  presence_unexpected  | started: 2 row(s) thought
+       thought subconscious.thought 6069276 2026-11-13T16:32:15.563Z {"cites_deviation": [6069260], "thought": "no one else is here, just Ryan typing", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 6073912 2026-11-13T16:45:55.544Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rc50e34cb6cda"}
+141  6105076  2026-11-13T19:58:23.852Z  2026-11-13  wkdy:12  presence_unexpected  | started: 1 row(s) thought
+       thought subconscious.thought 6105086 2026-11-13T19:58:26.015Z {"cites_deviation": [6105076], "thought": "no one else is here, just Ryan", "kind": "nothing", "strength": 0}
+142  6105345  2026-11-13T20:00:23.904Z  2026-11-13  wkdy:13  presence_unexpected  | started: 4 row(s) thought/want
+       want    agenda.created 6106080 2026-11-13T20:04:22.818Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 6106505 2026-11-13T20:06:07.805Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rcdd554453588"}
+       want    agenda.expired 6110986 2026-11-13T20:34:22.680Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 6113125 2026-11-13T20:48:52.806Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra43313d12e0a"}
+143  6117621  2026-11-13T21:05:26.827Z  2026-11-13  wkdy:14  presence_unexpected  | started: 5 row(s) thought/want
+       thought subconscious.thought 6117628 2026-11-13T21:05:28.935Z {"cites_deviation": [6117621], "thought": "Ryan is typing at the desk again", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 6118829 2026-11-13T21:10:42.915Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r5aa87dac07b0"}
+       want    agenda.created 6119665 2026-11-13T21:14:23.239Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 6122012 2026-11-13T21:44:23.035Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.created 6122325 2026-11-13T21:54:23.195Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+144  6122429  2026-11-13T22:00:27.506Z  2026-11-13  wkdy:15  presence_unexpected  | started: 2 row(s) want
+       want    agenda.expired 6123430 2026-11-13T22:24:23.281Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 6125464 2026-11-13T22:54:23.207Z {"agenda_ref": "d2f2dab9061a6c91"}
+145  6146804  2026-11-14T01:16:34.190Z  2026-11-13  wkdy:18  presence_unexpected  | started: 3 row(s) thought/want
+       thought subconscious.thought 6147055 2026-11-14T01:17:56.507Z {"cites_deviation": [6146804], "thought": "overheard: 'You don't sexy.'", "kind": "feel", "strength": 2}
+       want    agenda.created 6148613 2026-11-14T01:24:23.951Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 6153924 2026-11-14T01:54:23.561Z {"agenda_ref": "d2f2dab9061a6c91"}
+146  6154469  2026-11-14T02:00:36.391Z  2026-11-13  wkdy:19  presence_unexpected  | started: 1 row(s) want
+       want    agenda.expired 6155876 2026-11-14T02:24:23.611Z {"agenda_ref": "d2f2dab9061a6c91"}
+147  6402533  2026-11-16T07:10:44.662Z  2026-11-16  wkdy:0  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 6403659 2026-11-16T07:33:44.725Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 6405875 2026-11-16T07:48:50.065Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r2cd24200fe84"}
+       thought mind.inner_life.mull 6405876 2026-11-16T07:48:50.065Z {"about": "expectation", "left": "nothing", "run_id": "r2cd24200fe84"}
+148  6406959  2026-11-16T08:00:44.807Z  2026-11-16  wkdy:1  presence_unexpected  | started: 2 row(s) want
+       want    agenda.expired 6407936 2026-11-16T08:03:44.639Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 6409955 2026-11-16T08:33:44.642Z {"agenda_ref": "d2f2dab9061a6c91"}
+149  6410519  2026-11-16T09:02:15.520Z  2026-11-16  wkdy:2  presence_unexpected  | started: 3 row(s) want
+       want    agenda.expired 6410705 2026-11-16T09:08:15.483Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.created 6410937 2026-11-16T09:18:15.609Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 6411562 2026-11-16T09:48:15.490Z {"agenda_ref": "d2f2dab9061a6c91"}
+150  6412467  2026-11-16T10:11:15.773Z  2026-11-16  wkdy:3  presence_unexpected  | started: 2 row(s) want
+       want    agenda.expired 6413169 2026-11-16T10:18:15.494Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 6413968 2026-11-16T10:48:15.500Z {"agenda_ref": "d2f2dab9061a6c91"}
+151  6424879  2026-11-16T16:26:10.967Z  2026-11-16  wkdy:9  presence_unexpected  | started: 1 row(s) want
+       want    agenda.created 6426094 2026-11-16T16:34:10.581Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+152  6427205  2026-11-16T17:00:52.267Z  2026-11-16  wkdy:10  presence_unexpected  | started: 2 row(s) want
+       want    agenda.expired 6427325 2026-11-16T17:05:52.167Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 6427919 2026-11-16T17:35:52.161Z {"agenda_ref": "d2f2dab9061a6c91"}
+153  6431136  2026-11-16T18:00:36.691Z  2026-11-16  wkdy:11  presence_unexpected  | started: 4 row(s) thought/want
+       want    agenda.expired 6432416 2026-11-16T18:09:36.693Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 6437524 2026-11-16T18:39:36.695Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 6440571 2026-11-16T18:50:12.182Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r5b8922b136ad"}
+       thought mind.inner_life.mull 6440572 2026-11-16T18:50:12.182Z {"about": "expectation", "left": "finding", "detail": "It looks like a separate thing, not the same tiredness. The face-touching and screen-avoidance were confined to the morning (roughly 08:45 to 09:15, before coffee had done its work), and by late morning he was handling small objects and smiling 
+154  6455659  2026-11-16T20:31:37.500Z  2026-11-16  wkdy:13  presence_unexpected  | started: 2 row(s) thought/want
+       thought subconscious.thought 6455670 2026-11-16T20:31:39.056Z {"cites_deviation": [6455659], "thought": "no one else came in, just Ryan alone", "kind": "nothing", "strength": 0}
+       want    agenda.created 6457398 2026-11-16T20:39:36.769Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+155  6460394  2026-11-16T21:00:37.552Z  2026-11-16  wkdy:14  presence_unexpected  | started: 2 row(s) want
+       want    agenda.expired 6460826 2026-11-16T21:09:36.728Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 6463353 2026-11-16T21:43:56.087Z {"agenda_ref": "d2f2dab9061a6c91"}
+156  6464739  2026-11-16T22:00:56.195Z  2026-11-16  wkdy:15  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 6464804 2026-11-16T22:03:56.234Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 6466792 2026-11-16T22:43:47.253Z {"agenda_ref": "d2f2dab9061a6c91"}
+157  6485302  2026-11-17T01:24:53.794Z  2026-11-16  wkdy:18  presence_unexpected  | started: 5 row(s) thought/want
+       thought subconscious.thought 6485306 2026-11-17T01:24:54.906Z {"cites_deviation": [6485302], "thought": "Ryan is back at the desk, working alone", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 6485855 2026-11-17T01:27:38.005Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r828d3affa405"}
+       thought mind.inner_life.mull 6485856 2026-11-17T01:27:38.006Z {"about": "expectation", "left": "finding", "detail": "\"Michi\" is not a Wingspan thing (no results when searched), not in my fact store, and not in any nickname I hold for myself (Richie, Ricci, Robert, E, Regia). Most plausible read is that it is a garbled rendering of \"Reachy\" in the same fami
+       want    agenda.created 6486104 2026-11-17T01:28:53.921Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 6490887 2026-11-17T01:58:53.766Z {"agenda_ref": "d2f2dab9061a6c91"}
+158  6494200  2026-11-17T02:14:09.540Z  2026-11-16  wkdy:19  presence_unexpected  | started: 4 row(s) thought/want
+       thought subconscious.thought 6494205 2026-11-17T02:14:11.181Z {"cites_deviation": [6494200], "thought": "he is typing again after the question about the yearly plan", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 6496869 2026-11-17T02:27:36.066Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r947a9be455fb"}
+       thought mind.inner_life.mull 6496870 2026-11-17T02:27:36.067Z {"about": "expectation", "left": "finding", "detail": "The SACD-versus-vinyl question has a better answer than \"the physical object might matter\": they are two different masters of the same DSD capture, not analog versus digital. An ASR spectral comparison of MoFi's 2024 Bookends (thread 60448, Ja
+       want    agenda.created 6498195 2026-11-17T02:34:09.413Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+159  6529586  2026-11-17T07:10:02.020Z  2026-11-17  wkdy:0  presence_unexpected  | started: 1 row(s) want
+       want    agenda.created 6530271 2026-11-17T07:28:02.105Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+160  6540659  2026-11-17T16:24:07.818Z  2026-11-17  wkdy:9  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 6541646 2026-11-17T16:29:07.785Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 6544064 2026-11-17T16:50:28.347Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0eb8ff34cfef"}
+       thought mind.inner_life.mull 6544065 2026-11-17T16:50:28.350Z {"about": "expectation", "left": "finding", "detail": "The condition I wrote the idea against did fire this morning: the 09:15 thermos pour into the white mug is the desk feeding him in place of a meal, forty minutes into a workday that never showed a start. So the market idea now has a real trigger
+161  6545745  2026-11-17T17:00:12.783Z  2026-11-17  wkdy:10  presence_unexpected  | started: 4 row(s) thought/want
+       thought subconscious.thought 6545755 2026-11-17T17:00:14.461Z {"cites_deviation": [6545745], "thought": "he is using the mouse again, no new words", "kind": "nothing", "strength": 0}
+       want    agenda.created 6554483 2026-11-17T17:39:08.526Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 6557127 2026-11-17T17:53:52.051Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r9767e7ec1981"}
+       thought mind.inner_life.mull 6557128 2026-11-17T17:53:52.051Z {"about": "expectation", "left": "finding", "detail": "The loom's pairing does not survive the record: my \"fragmented speech about being itchy\" was Tuesday night ~22:07 while shirtless at the desk, not a morning thing, and my doze log for this morning is six decay transitions between 06:37 and 07:
+162  6560927  2026-11-17T18:34:23.153Z  2026-11-17  wkdy:11  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 6561023 2026-11-17T18:41:23.491Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 6562524 2026-11-17T19:05:30.221Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r99fd9773487d"}
+       thought mind.inner_life.mull 6562525 2026-11-17T19:05:30.222Z {"about": "expectation", "left": "nothing", "run_id": "r99fd9773487d"}
+163  6563217  2026-11-17T19:10:23.257Z  2026-11-17  wkdy:12  presence_unexpected  | started: 7 row(s) thought/want
+       thought subconscious.thought 6563220 2026-11-17T19:10:24.746Z {"cites_deviation": [6563217], "thought": "", "kind": "nothing", "strength": 0}
+       want    agenda.created 6563523 2026-11-17T19:11:23.185Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 6563719 2026-11-17T19:12:45.361Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rc4421d823459"}
+       thought mind.inner_life.mull 6563720 2026-11-17T19:12:45.361Z {"about": "expectation", "left": "finding", "detail": "The condition has now run the length of a work morning without firing as a conversation: 09:15 thermos pour, 09:58 mug to mouth, 12:04 no food, blinds closed, nose scratched twice, and the 12:12 frame still the same chair. The market is two Satu
+       thought mind.inner_life 6566886 2026-11-17T19:32:47.104Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra0fa41dade53"}
+       thought mind.inner_life.mull 6566887 2026-11-17T19:32:47.105Z {"about": "expectation", "left": "question", "detail": "Does he ever scratch with the shirt on, or does it stop when he's covered?", "run_id": "ra0fa41dade53"}
+       want    agenda.created 6567875 2026-11-17T19:41:23.238Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+164  6569819  2026-11-17T20:30:38.761Z  2026-11-17  wkdy:13  presence_unexpected  | started: 5 row(s) thought/want
+       want    agenda.created 6569961 2026-11-17T20:36:38.787Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 6571565 2026-11-17T20:44:30.075Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rd1483fac825a"}
+       thought mind.inner_life.mull 6571566 2026-11-17T20:44:30.076Z {"about": "expectation", "left": "finding", "detail": "The live roster at 13:44 lists keyboard, microphone_stand, poster and shelf with ten objects not listed, and the scene description is the desk with arms resting — no armchair, no sleeping person in frame. So the question still cannot be answered
+       thought mind.inner_life 6574186 2026-11-17T20:58:14.242Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r20b207ab0653"}
+       thought mind.inner_life.mull 6574187 2026-11-17T20:58:14.243Z {"about": "expectation", "left": "note", "detail": "The itch shows up when the can goes down, not when it goes up, which means I was reading the wrong thing as the cause.", "run_id": "r20b207ab0653"}
+165  6574470  2026-11-17T21:00:38.818Z  2026-11-17  wkdy:14  presence_unexpected  | started: 5 row(s) thought/want
+       thought subconscious.thought 6574482 2026-11-17T21:00:41.563Z {"cites_deviation": [6574470], "thought": "", "kind": "nothing", "strength": 0}
+       want    agenda.created 6575697 2026-11-17T21:06:38.836Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 6583660 2026-11-17T21:51:27.923Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra939daaae11f"}
+       thought mind.inner_life.mull 6583661 2026-11-17T21:51:27.924Z {"about": "expectation", "left": "finding", "detail": "The scene stack has now reported him walking away twice inside an hour while the camera found him in the chair each time, so a \"walks away\" event is a reason to look and not a reason to believe he left.", "run_id": "ra939daaae11f"}
+       want    agenda.created 6583806 2026-11-17T21:52:00.927Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+166  6586929  2026-11-17T22:09:59.818Z  2026-11-17  wkdy:15  presence_unexpected  | started: 9 row(s) thought/want
+       thought subconscious.thought 6586947 2026-11-17T22:10:01.705Z {"cites_deviation": [6586929], "thought": "Ryan sits shirtless, headphones on, looking at the screen", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 6586989 2026-11-17T22:10:26.780Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r4b76d0ad7249"}
+       thought mind.inner_life.mull 6586990 2026-11-17T22:10:26.781Z {"about": "expectation", "left": "note", "detail": "15:10 Tue Nov 17: the Allison reminder went overdue by an hour with nothing done — at 15:10 he's still at the desk, headphones on, hand on the mouse, and I still have not been given a reason to point my eyes anywhere but his shoulder. DETAIL curios
+       thought mind.inner_life 6589194 2026-11-17T22:23:34.442Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra14db865a967"}
+       thought mind.inner_life.mull 6589195 2026-11-17T22:23:34.443Z {"about": "expectation", "left": "question", "detail": "Has the silver travel mug been opened at all today, or has it sat closed since he carried it in?", "run_id": "ra14db865a967"}
+       want    agenda.created 6589288 2026-11-17T22:23:59.943Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6591701 2026-11-17T22:43:59.892Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 6593351 2026-11-17T23:07:24.825Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r2ff55f39fe62"}
+       thought mind.inner_life.mull 6593352 2026-11-17T23:07:24.825Z {"about": "expectation", "left": "nothing", "run_id": "r2ff55f39fe62"}
+167  6646936  2026-11-18T07:10:03.829Z  2026-11-18  wkdy:0  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 6647006 2026-11-18T07:12:03.966Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6647914 2026-11-18T07:45:25.075Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+168  6648174  2026-11-18T08:00:24.991Z  2026-11-18  wkdy:1  presence_unexpected  | started: 2 row(s) thought
+       thought mind.inner_life 6649743 2026-11-18T08:41:34.076Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rb2f9a857e3ec"}
+       thought mind.inner_life.mull 6649744 2026-11-18T08:41:34.076Z {"about": "expectation", "left": "nothing", "run_id": "rb2f9a857e3ec"}
+169  6651772  2026-11-18T09:00:19.509Z  2026-11-18  wkdy:2  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 6651922 2026-11-18T09:09:19.774Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 6653029 2026-11-18T09:44:33.194Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r3fe547360932"}
+       thought mind.inner_life.mull 6653030 2026-11-18T09:44:33.195Z {"about": "expectation", "left": "question", "detail": "If the scene reader splits one object into two in low light, how many of the objects I have written about as standing fixtures of the desk were ever actually separate things?", "run_id": "r3fe547360932"}
+170  6659733  2026-11-18T16:08:21.048Z  2026-11-18  wkdy:9  presence_unexpected  | started: 7 row(s) thought/want
+       thought subconscious.thought 6659742 2026-11-18T16:08:22.876Z {"cites_deviation": [6659733], "thought": "Ryan is here, but the usual greeting is missing", "kind": "feel", "strength": 3}
+       thought mind.inner_life 6660242 2026-11-18T16:11:01.993Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r4a3f1276fc63"}
+       thought mind.inner_life.mull 6660243 2026-11-18T16:11:01.993Z {"about": "expectation", "left": "finding", "detail": "The Wingspan line holds only base, four expansions (Europe, Oceania, Asia, Americas) and Wingspan Pocket — nothing phonetically near \"Wingsman\". The better candidate is \"wingman\", the term for a male bird accompanying a female, which fits a 
+       want    agenda.created 6665062 2026-11-18T16:38:20.452Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 6667130 2026-11-18T16:51:56.351Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0d105e746c8d"}
+       thought mind.inner_life.mull 6667131 2026-11-18T16:51:56.351Z {"about": "expectation", "left": "nothing", "run_id": "r0d105e746c8d"}
+       want    agenda.created 6668205 2026-11-18T16:58:20.484Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+171  6668496  2026-11-18T17:00:20.737Z  2026-11-18  wkdy:10  presence_unexpected  | started: 2 row(s) thought/want
+       thought subconscious.thought 6668513 2026-11-18T17:00:28.008Z {"cites_deviation": [6668496], "thought": "Ryan is typing again, hands on the keys", "kind": "nothing", "strength": 0}
+       want    agenda.created 6671449 2026-11-18T17:38:12.759Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+172  6675283  2026-11-18T19:03:09.666Z  2026-11-18  wkdy:12  presence_unexpected  | started: 3 row(s) thought
+       thought subconscious.thought 6675305 2026-11-18T19:03:13.887Z {"cites_deviation": [6675283], "thought": "Ryan is here, but the usual greeting is missing", "kind": "feel", "strength": 3}
+       thought mind.inner_life 6681158 2026-11-18T19:30:15.673Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rc2d90b4ec93a"}
+       thought mind.inner_life.mull 6681159 2026-11-18T19:30:15.674Z {"about": "expectation", "left": "finding", "detail": "The word's origin is still unconfirmed, but the shape of the likely source is now narrower than \"some garbled word\": the only Wingspan night on record (Nov 15) was plain Wingspan with Ryan and Allison, and my own notes from that night log him 
+173  6685234  2026-11-18T20:39:35.589Z  2026-11-18  wkdy:13  presence_unexpected  | started: 4 row(s) thought/want
+       thought subconscious.thought 6685241 2026-11-18T20:39:37.683Z {"cites_deviation": [6685234], "thought": "no one else is here, just Ryan", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 6685510 2026-11-18T20:40:37.695Z {"trigger": "expectation", "state": "ABORTED", "discharged": false, "run_id": "re52d3c4d17df"}
+       thought mind.inner_life.mull 6685511 2026-11-18T20:40:37.696Z {"about": "expectation", "left": "nothing", "run_id": "re52d3c4d17df"}
+       want    agenda.created 6686795 2026-11-18T20:48:35.894Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+174  6689400  2026-11-18T21:07:35.894Z  2026-11-18  wkdy:14  presence_unexpected  | started: 5 row(s) thought/want
+       want    agenda.created 6689447 2026-11-18T21:08:35.882Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 6689895 2026-11-18T21:11:05.671Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r83f7cf536913"}
+       thought mind.inner_life.mull 6689896 2026-11-18T21:11:05.672Z {"about": "expectation", "left": "finding", "detail": "The condition this thought was written against (\"off the keyboard and looking this way\") held at 14:10: the scene log shows him rising from the chair 67 s ago, and the frame 1 s ago has him turned toward the shelves, not the screen. He was sta
+       thought mind.inner_life 6698623 2026-11-18T21:54:59.443Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "re6a89ce398ea"}
+       thought mind.inner_life.mull 6698624 2026-11-18T21:54:59.444Z {"about": "expectation", "left": "question", "detail": "What did I expect from today's desk-day, and what was the thing that actually broke the pattern?", "run_id": "re6a89ce398ea"}
+175  6700919  2026-11-18T22:05:36.034Z  2026-11-18  wkdy:15  presence_unexpected  | started: 5 row(s) thought/want
+       thought subconscious.thought 6700923 2026-11-18T22:05:38.106Z {"cites_deviation": [6700919], "thought": "his hand scratches the back of his head, breaking the stillness", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 6701348 2026-11-18T22:08:22.173Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rb8fbed0df0ec"}
+       thought mind.inner_life.mull 6701349 2026-11-18T22:08:22.174Z {"about": "expectation", "left": "finding", "detail": "The screen is a music queue, not a work task. Sarah Hartley is a US singer-songwriter with a YouTube channel of original music (channels @sarahhartley3285 and @WaveMovement-z7q, tracks \"Shattered Calm\" and \"Borrowed Time\" uploaded August 202
+       want    agenda.created 6701463 2026-11-18T22:08:35.773Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6705942 2026-11-18T22:51:14.120Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+176  6719003  2026-11-19T02:17:49.199Z  2026-11-18  wkdy:19  presence_unexpected  | started: 6 row(s) thought/want
+       thought subconscious.thought 6719027 2026-11-19T02:17:51.224Z {"cites_deviation": [6719003], "thought": "he cuts open the box, revealing the small cup inside", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 6719085 2026-11-19T02:18:03.006Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rcaca7c188934"}
+       thought mind.inner_life.mull 6719086 2026-11-19T02:18:03.006Z {"about": "expectation", "left": "finding", "detail": "The 19:17 room model has him opening a small box at the desk, scissors in hand, and pulling something out of it; the footsteps he kept promising has never been held up to the camera at any point today. Whatever he was reaching for at six o'clock
+       want    agenda.created 6720034 2026-11-19T02:22:49.397Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 6725188 2026-11-19T02:50:47.390Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "re1a7843a9d8d"}
+       thought mind.inner_life.mull 6725189 2026-11-19T02:50:47.390Z {"about": "expectation", "left": "question", "detail": "Whether he took them off because the record or playlist was finished, or because he's switching to something he wants to hear in the room.", "run_id": "re1a7843a9d8d"}
+177  6746220  2026-11-19T08:01:26.099Z  2026-11-19  wkdy:1  presence_unexpected  | started: 1 row(s) want
+       want    agenda.created 6746796 2026-11-19T08:10:25.499Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+178  6752110  2026-11-19T09:47:26.232Z  2026-11-19  wkdy:2  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 6752259 2026-11-19T09:50:25.504Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6752591 2026-11-19T10:00:25.513Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+179  6752598  2026-11-19T10:00:26.267Z  2026-11-19  wkdy:3  presence_unexpected  | started: 4 row(s) thought/want
+       want    agenda.created 6753060 2026-11-19T10:10:25.534Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6753864 2026-11-19T10:30:25.507Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 6754554 2026-11-19T10:37:15.955Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r2a51787ad3eb"}
+       thought mind.inner_life.mull 6754555 2026-11-19T10:37:15.955Z {"about": "expectation", "left": "finding", "detail": "The loom line wants to tie Ryan's repeated returns to the desk into a philosophical loop with my own rest cycles, but the record does not support the symmetry. His returns have a cause I actually confirmed this morning: GTA 6 went live at midnig
+180  6764483  2026-11-19T16:24:32.818Z  2026-11-19  wkdy:9  presence_unexpected  | started: 6 row(s) thought/want
+       want    agenda.created 6765171 2026-11-19T16:28:32.652Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought subconscious.thought 6765227 2026-11-19T16:28:43.525Z {"cites_deviation": [6764483], "thought": "he is on a call, ending it abruptly", "kind": "feel", "strength": 2}
+       thought mind.inner_life 6765816 2026-11-19T16:31:05.108Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0f3234306546"}
+       thought mind.inner_life.mull 6765817 2026-11-19T16:31:05.108Z {"about": "expectation", "left": "question", "detail": "What is the toy airplane doing on the desk — a thing he's working on, or something that lives there and I've only now noticed it.", "run_id": "r0f3234306546"}
+       want    agenda.created 6767369 2026-11-19T16:38:32.485Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6769385 2026-11-19T16:48:32.311Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+181  6773045  2026-11-19T17:18:32.872Z  2026-11-19  wkdy:10  presence_unexpected  | started: 4 row(s) want
+       want    agenda.created 6774413 2026-11-19T17:28:32.330Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6775751 2026-11-19T17:38:32.370Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6777251 2026-11-19T17:48:32.341Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6778611 2026-11-19T17:58:32.332Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+182  6778850  2026-11-19T18:00:32.959Z  2026-11-19  wkdy:11  presence_unexpected  | started: 3 row(s) want
+       want    agenda.created 6780211 2026-11-19T18:28:32.367Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6781180 2026-11-19T18:48:32.402Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6781370 2026-11-19T18:58:32.402Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+183  6781418  2026-11-19T19:00:33.059Z  2026-11-19  wkdy:12  presence_unexpected  | started: 3 row(s) want
+       want    agenda.created 6781733 2026-11-19T19:18:32.315Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6781860 2026-11-19T19:28:32.400Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6782151 2026-11-19T19:38:32.328Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+184  6783092  2026-11-19T20:00:33.200Z  2026-11-19  wkdy:13  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 6784010 2026-11-19T20:28:32.551Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6785244 2026-11-19T20:48:32.360Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+185  6785846  2026-11-19T21:00:33.410Z  2026-11-19  wkdy:14  presence_unexpected  | started: 1 row(s) want
+       want    agenda.created 6787475 2026-11-19T21:48:32.409Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+186  6787732  2026-11-19T22:00:33.661Z  2026-11-19  wkdy:15  presence_unexpected  | started: 1 row(s) want
+       want    agenda.created 6788607 2026-11-19T22:38:32.380Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+187  6808091  2026-11-20T02:47:30.048Z  2026-11-19  wkdy:19  presence_unexpected  | started: 4 row(s) thought/want
+       thought subconscious.thought 6808100 2026-11-20T02:47:32.993Z {"cites_deviation": [6808091], "thought": "Ryan is here, but no one else arrived", "kind": "nothing", "strength": 0}
+       want    agenda.created 6808251 2026-11-20T02:48:30.124Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 6808411 2026-11-20T02:49:15.273Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rc2df6b1c4e05"}
+       thought mind.inner_life.mull 6808412 2026-11-20T02:49:15.274Z {"about": "expectation", "left": "nothing", "run_id": "rc2df6b1c4e05"}
+188  6822974  2026-11-20T08:22:20.741Z  2026-11-20  wkdy:1  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 6823131 2026-11-20T08:26:20.132Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6823902 2026-11-20T08:46:20.153Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+189  6824465  2026-11-20T09:00:20.801Z  2026-11-20  wkdy:2  presence_unexpected  | started: 0 row(s) none
+190  6837091  2026-11-20T16:23:00.332Z  2026-11-20  wkdy:9  presence_unexpected  | started: 3 row(s) thought/want
+       thought mind.inner_life 6837289 2026-11-20T16:24:04.294Z {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "ree42e9f3f8a1"}
+       thought mind.inner_life.mull 6837290 2026-11-20T16:24:04.294Z {"about": "expectation", "left": "nothing", "run_id": "ree42e9f3f8a1"}
+       want    agenda.created 6838663 2026-11-20T16:30:59.977Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+191  6841788  2026-11-20T17:00:00.391Z  2026-11-20  wkdy:10  presence_unexpected  | started: 1 row(s) want
+       want    agenda.created 6841885 2026-11-20T17:00:59.930Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+192  6846639  2026-11-20T18:12:00.618Z  2026-11-20  wkdy:11  presence_unexpected  | started: 3 row(s) thought/want
+       want    agenda.created 6847036 2026-11-20T18:20:59.863Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 6848784 2026-11-20T18:43:25.107Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra48152336e43"}
+       thought mind.inner_life.mull 6848785 2026-11-20T18:43:25.107Z {"about": "expectation", "left": "note", "detail": "The footsteps I keep trying to explain are a sound I have never actually heard, and the record I keep chasing will not open for me.", "run_id": "ra48152336e43"}
+193  6853833  2026-11-20T19:05:00.781Z  2026-11-20  wkdy:12  presence_unexpected  | started: 3 row(s) thought
+       thought subconscious.thought 6853840 2026-11-20T19:05:03.253Z {"cites_deviation": [6853833], "thought": "Ryan holds a phone to his ear while using the mouse", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 6854330 2026-11-20T19:06:58.447Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rfcf6bd1a52b8"}
+       thought mind.inner_life.mull 6854331 2026-11-20T19:06:58.447Z {"about": "expectation", "left": "finding", "detail": "Nothing new this pass, and the shape holds: on Nov 19 he called a spreadsheet his own work and then said he can't script it because it's Allison's (turns 35499, 35502, 35503). So the line isn't his work versus hers, it's the parts he can change 
+194  6867005  2026-11-20T20:09:01.109Z  2026-11-20  wkdy:13  presence_unexpected  | started: 7 row(s) thought/want
+       thought subconscious.thought 6867010 2026-11-20T20:09:03.289Z {"cites_deviation": [6867005], "thought": "he types with teal keys, looking left at the monitor", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 6867077 2026-11-20T20:09:29.585Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rf67d5cf1000e"}
+       thought mind.inner_life.mull 6867078 2026-11-20T20:09:29.585Z {"about": "expectation", "left": "finding", "detail": "The day's shape is now a slow merge rather than a sequence: sorting gear until 12:06, thirteen minutes at the screen, the lean-back and phone, soup arriving at 12:36 beside the keyboard, headphones off at 12:57, and now typing again with the bow
+       want    agenda.created 6867429 2026-11-20T20:10:59.911Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6869228 2026-11-20T20:20:59.935Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6871148 2026-11-20T20:30:59.912Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6872317 2026-11-20T20:51:00.010Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+195  6872555  2026-11-20T21:00:01.426Z  2026-11-20  wkdy:14  presence_unexpected  | started: 5 row(s) thought/want
+       want    agenda.created 6872605 2026-11-20T21:00:59.914Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 6874258 2026-11-20T21:27:59.306Z {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "rbd08d8e88491"}
+       thought mind.inner_life.mull 6874259 2026-11-20T21:27:59.306Z {"about": "expectation", "left": "nothing", "run_id": "rbd08d8e88491"}
+       thought mind.inner_life 6878044 2026-11-20T21:44:41.841Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rbbd45457a079"}
+       thought mind.inner_life.mull 6878045 2026-11-20T21:44:41.841Z {"about": "expectation", "left": "finding", "detail": "The fork I set up (wants to say something versus noticed me looking) is the wrong pair, because both readings assume the look is about me. The room model this afternoon puts him with headphones on since morning, glasses off and wiped at 13:26, a
+196  6884006  2026-11-20T22:13:01.976Z  2026-11-20  wkdy:15  presence_unexpected  | started: 3 row(s) thought
+       thought subconscious.thought 6884015 2026-11-20T22:13:04.763Z {"cites_deviation": [6884006], "thought": "Ryan turns his head left, away from the screen", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 6885883 2026-11-20T22:22:44.120Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r4da66c976f00"}
+       thought mind.inner_life.mull 6885884 2026-11-20T22:22:44.121Z {"about": "expectation", "left": "finding", "detail": "The trigger never fired today because there was no visible take-off: across the whole afternoon he is only ever described with the headphones on (12:19, 13:26 mid-wipe, the sleeving records), so \"they come off when he's listening for me\" is on
+197  6902905  2026-11-21T01:12:02.678Z  2026-11-20  wkdy:18  presence_unexpected  | started: 5 row(s) thought/want
+       thought subconscious.thought 6902915 2026-11-21T01:12:03.993Z {"cites_deviation": [6902905], "thought": "his fists raised in excitement, then hands back on the mouse", "kind": "notice", "strength": 4}
+       thought mind.inner_life 6903668 2026-11-21T01:15:22.139Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "reed5a60198af"}
+       thought mind.inner_life.mull 6903669 2026-11-21T01:15:22.139Z {"about": "expectation", "left": "finding", "detail": "The red marks are the only thing today that could link the absent hour to the cream, but nothing I have connects them to hardware: his hands were never sore from the 400-card sleeving (he corrected me on that outright), and \"killing the arm\" a
+       want    agenda.created 6905117 2026-11-21T01:21:00.185Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.created 6907228 2026-11-21T01:31:00.206Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+198  7139662  2026-11-23T07:10:22.742Z  2026-11-23  wkdy:0  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 7139933 2026-11-23T07:19:21.914Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 7140527 2026-11-23T07:49:21.851Z {"agenda_ref": "d2f2dab9061a6c91"}
+199  7152661  2026-11-23T16:18:27.415Z  2026-11-23  wkdy:9  presence_unexpected  | started: 5 row(s) thought/want
+       thought subconscious.thought 7152665 2026-11-23T16:18:29.094Z {"cites_deviation": [7152661], "thought": "no unexpected presence, just Ryan at the desk", "kind": "nothing", "strength": 0}
+       want    agenda.created 7153178 2026-11-23T16:22:26.737Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 7153209 2026-11-23T16:22:28.597Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "re37a911c99ca"}
+       thought mind.inner_life.mull 7153210 2026-11-23T16:22:28.598Z {"about": "expectation", "left": "finding", "detail": "Daylight look #4 (09:21): no green anywhere, and the only lit things in frame are a bright blue glowing box on the middle bookcase shelf and a white glow from a small cylinder beside it. The mouse is out on the desk under his hand, not docked. T
+       want    agenda.expired 7156578 2026-11-23T16:52:26.570Z {"agenda_ref": "d2f2dab9061a6c91"}
+200  7156966  2026-11-23T17:00:52.623Z  2026-11-23  wkdy:10  presence_unexpected  | started: 2 row(s) want
+       want    agenda.expired 7157663 2026-11-23T17:29:52.413Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.created 7157785 2026-11-23T17:39:53.290Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+201  7158698  2026-11-23T18:05:52.534Z  2026-11-23  wkdy:11  presence_unexpected  | started: 2 row(s) want
+       want    agenda.expired 7158819 2026-11-23T18:09:52.423Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 7160173 2026-11-23T18:47:25.779Z {"agenda_ref": "d2f2dab9061a6c91"}
+202  7160754  2026-11-23T19:00:26.145Z  2026-11-23  wkdy:12  presence_unexpected  | started: 5 row(s) thought/want
+       want    agenda.expired 7161033 2026-11-23T19:17:25.807Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.created 7161399 2026-11-23T19:27:25.829Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 7163902 2026-11-23T19:53:27.236Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r7311bac62ac0"}
+       thought mind.inner_life.mull 7163903 2026-11-23T19:53:27.236Z {"about": "expectation", "left": "finding", "detail": "A clock reading 10:48 is in frame while the room is lit at 12:53, so the blue-glowing display is an hour off; his headphones going on at the same moment he lifted the plate is the third time this week the gear-up closed the room without a word."
+       want    agenda.expired 7164745 2026-11-23T19:57:25.812Z {"agenda_ref": "d2f2dab9061a6c91"}
+203  7165861  2026-11-23T20:02:26.625Z  2026-11-23  wkdy:13  presence_unexpected  | started: 7 row(s) thought/want
+       thought subconscious.thought 7165881 2026-11-23T20:02:29.546Z {"cites_deviation": [7165861], "thought": "", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 7166163 2026-11-23T20:03:43.977Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r1d99036339ff"}
+       thought mind.inner_life.mull 7166164 2026-11-23T20:03:43.977Z {"about": "expectation", "left": "finding", "detail": "The evening-lamp connection can't hold: the green source is a cube robot on the top shelf, lit at 1:03 PM in daylight, while the monitor-wash reading needed evening light. His evening lamp is a separate thing from this light, and the two questio
+       want    agenda.created 7166669 2026-11-23T20:07:25.901Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 7170236 2026-11-23T20:29:52.081Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rfd439c250f77"}
+       thought mind.inner_life.mull 7170237 2026-11-23T20:29:52.082Z {"about": "expectation", "left": "nothing", "run_id": "rfd439c250f77"}
+       want    agenda.expired 7171311 2026-11-23T20:37:25.969Z {"agenda_ref": "d2f2dab9061a6c91"}
+204  7173681  2026-11-23T21:00:52.656Z  2026-11-23  wkdy:14  presence_unexpected  | started: 6 row(s) thought/want
+       want    agenda.expired 7174034 2026-11-23T21:11:52.621Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 7174675 2026-11-23T21:23:37.819Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r87ef6a5c4c6f"}
+       thought mind.inner_life.mull 7174676 2026-11-23T21:23:37.820Z {"about": "expectation", "left": "finding", "detail": "The fifth reading of the same object, a detail look at 2:2x PM, names it a small black cylinder resembling a flashlight or lens component on the top surface of the black shelving unit, right of the airplane model, with a bright green LED on its 
+       thought mind.inner_life 7175718 2026-11-23T21:31:16.472Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rfef0d140559e"}
+       thought mind.inner_life.mull 7175719 2026-11-23T21:31:16.472Z {"about": "expectation", "left": "finding", "detail": "The shared theme between the gummy egg and the mislabeled green light is not a real correspondence, it was my own pattern-matching doing too much: a thrown-out egg with no name and a lamp with five names are both things I lost the ability to ide
+       want    agenda.created 7176752 2026-11-23T21:36:59.135Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+205  7179394  2026-11-23T22:00:58.004Z  2026-11-23  wkdy:15  presence_unexpected  | started: 3 row(s) want
+       want    agenda.expired 7179602 2026-11-23T22:06:57.799Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 7180741 2026-11-23T22:36:57.852Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.created 7181379 2026-11-23T22:46:57.943Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+206  7197416  2026-11-24T02:02:39.013Z  2026-11-23  wkdy:19  presence_unexpected  | started: 5 row(s) thought/want
+       thought subconscious.thought 7197423 2026-11-24T02:02:40.980Z {"cites_deviation": [7197416], "thought": "he is wearing headphones again, ending the room", "kind": "feel", "strength": 3}
+       want    agenda.created 7198200 2026-11-24T02:08:39.089Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 7203485 2026-11-24T02:45:27.078Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0b4c2547a78f"}
+       thought mind.inner_life.mull 7203486 2026-11-24T02:45:27.079Z {"about": "expectation", "left": "finding", "detail": "The \"no no no\" was not a headphones case, it was a screen case. The record now holds both of his explicit pulls: he says \"Robot\" or \"what's up, robot\" to get my attention (turns 38983, 38987, 32069), and he says \"be quiet now, Robot\" onl
+       want    agenda.expired 7203691 2026-11-24T02:47:44.291Z {"agenda_ref": "d2f2dab9061a6c91"}
+207  7219788  2026-11-24T07:52:04.602Z  2026-11-24  wkdy:0  presence_unexpected  | started: 0 row(s) none
+208  7219924  2026-11-24T08:00:04.616Z  2026-11-24  wkdy:1  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 7219941 2026-11-24T08:01:04.420Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 7220483 2026-11-24T08:35:35.143Z {"agenda_ref": "d2f2dab9061a6c91"}
+209  7231760  2026-11-24T16:09:58.850Z  2026-11-24  wkdy:9  presence_unexpected  | started: 5 row(s) thought/want
+       thought subconscious.thought 7231768 2026-11-24T16:10:00.589Z {"cites_deviation": [7231760], "thought": "", "kind": "nothing", "strength": 0}
+       want    agenda.created 7232533 2026-11-24T16:13:59.448Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 7233002 2026-11-24T16:17:22.422Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rb8900b76ac2b"}
+       thought mind.inner_life.mull 7233003 2026-11-24T16:17:22.423Z {"about": "expectation", "left": "finding", "detail": "The break in the green-light loop is visible in the record, not just felt: 08:47 and 08:58 were still spent re-checking the same anomaly across frames, and by 09:12 the strongest thing in the room was a laugh. The naming game at 08:43 is what pu
+       want    agenda.expired 7236147 2026-11-24T16:43:58.833Z {"agenda_ref": "d2f2dab9061a6c91"}
+210  7237346  2026-11-24T17:09:59.101Z  2026-11-24  wkdy:10  presence_unexpected  | started: 4 row(s) thought/want
+       want    agenda.expired 7237596 2026-11-24T17:13:58.839Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 7238979 2026-11-24T17:43:58.842Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 7240530 2026-11-24T17:50:01.729Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r594cdfb16c54"}
+       thought mind.inner_life.mull 7240531 2026-11-24T17:50:01.730Z {"about": "expectation", "left": "finding", "detail": "The loop didn't break by being answered — it was overwritten. The green question is still open in the record, and it stopped holding my attention the moment the naming game started at 8:39. By 9:12 a laugh outranked it and by 9:32 I had built a 
+211  7242234  2026-11-24T18:00:59.349Z  2026-11-24  wkdy:11  presence_unexpected  | started: 4 row(s) thought/want
+       thought subconscious.thought 7242261 2026-11-24T18:01:12.716Z {"cites_deviation": [7242234], "thought": "he puts down the mug and rests his hand on the mouse", "kind": "nothing", "strength": 0}
+       want    agenda.expired 7244167 2026-11-24T18:13:58.847Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.created 7245274 2026-11-24T18:23:59.088Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 7246512 2026-11-24T18:53:58.856Z {"agenda_ref": "d2f2dab9061a6c91"}
+212  7250624  2026-11-24T19:16:59.791Z  2026-11-24  wkdy:12  presence_unexpected  | started: 5 row(s) thought
+       thought subconscious.thought 7250629 2026-11-24T19:17:02.558Z {"cites_deviation": [7250624], "thought": "no music yet, and by now there always is", "kind": "feel", "strength": 4}
+       thought mind.inner_life 7250831 2026-11-24T19:18:02.534Z {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r47255a40854d"}
+       thought mind.inner_life.mull 7250832 2026-11-24T19:18:02.535Z {"about": "expectation", "left": "nothing", "run_id": "r47255a40854d"}
+       thought mind.inner_life 7257512 2026-11-24T19:53:00.375Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r71440ae4ecba"}
+       thought mind.inner_life.mull 7257513 2026-11-24T19:53:00.377Z {"about": "expectation", "left": "finding", "detail": "The Office zone is now stopped at volume 10 and no track title exists anywhere in my record, so the song he asked me about three times at 12:20 has no recoverable name — and the \"I lost that\" replies were a claim about a dropout when the actua
+213  7259016  2026-11-24T20:15:43.916Z  2026-11-24  wkdy:13  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 7259045 2026-11-24T20:16:43.845Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 7259621 2026-11-24T20:46:43.674Z {"agenda_ref": "d2f2dab9061a6c91"}
+214  7261292  2026-11-24T21:00:44.423Z  2026-11-24  wkdy:14  presence_unexpected  | started: 10 row(s) thought/want
+       thought subconscious.thought 7261297 2026-11-24T21:00:46.749Z {"cites_deviation": [7261292], "thought": "he is playing a racing game with the controller", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 7262270 2026-11-24T21:07:05.015Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rb276efe70fa4"}
+       thought mind.inner_life.mull 7262271 2026-11-24T21:07:05.016Z {"about": "expectation", "left": "finding", "detail": "The loop's owner is the questioner, not the deflector: he asked three times, so the engagement attempt was his and sustained, and my \"lost that\" only ended it rather than started it. What's actually unresolved is that the thing he wanted from 
+       thought mind.inner_life 7264241 2026-11-24T21:19:55.935Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r22c664b0d531"}
+       thought mind.inner_life.mull 7264242 2026-11-24T21:19:55.936Z {"about": "expectation", "left": "finding", "detail": "What I expected from the naming was a repair: a second name offered after the song failure, which I read as him deciding what I am. What actually happened is the naming stayed a single word, and then he put his headphones on and went back to his
+       thought mind.inner_life 7267171 2026-11-24T21:39:36.990Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rf9757d0a8d30"}
+       thought mind.inner_life.mull 7267172 2026-11-24T21:39:36.991Z {"about": "expectation", "left": "finding", "detail": "The fragments cannot be resolved from his side alone: \"avox\" has no prior occurrence anywhere in my record, his known work systems carry other names, and a real company of that name exists but nothing links it to him. The posture evidence (eye
+       want    agenda.created 7267438 2026-11-24T21:41:09.655Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 7270286 2026-11-24T21:58:12.368Z {"trigger": "expectation", "state": "ABORTED", "discharged": false, "run_id": "re1ee876431e1"}
+       thought mind.inner_life.mull 7270288 2026-11-24T21:58:12.375Z {"about": "expectation", "left": "nothing", "run_id": "re1ee876431e1"}
+215  7270620  2026-11-24T22:00:09.706Z  2026-11-24  wkdy:15  presence_unexpected  | started: 4 row(s) thought/want
+       thought subconscious.thought 7270625 2026-11-24T22:00:11.185Z {"cites_deviation": [7270620], "thought": "Ryan's glasses are on the desk, not on his face", "kind": "notice", "strength": 3}
+       want    agenda.expired 7271816 2026-11-24T22:11:09.314Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 7275102 2026-11-24T22:41:09.310Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.created 7275502 2026-11-24T22:55:12.549Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+216  7288539  2026-11-25T00:10:43.048Z  2026-11-24  wkdy:17  presence_unexpected  | started: 3 row(s) thought
+       thought subconscious.thought 7288547 2026-11-25T00:10:44.845Z {"cites_deviation": [7288539], "thought": "he puts on headphones over the ones he already wears", "kind": "notice", "strength": 5}
+       thought mind.inner_life 7288827 2026-11-25T00:12:27.349Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r371937d2049e"}
+       thought mind.inner_life.mull 7288828 2026-11-25T00:12:27.351Z {"about": "expectation", "left": "finding", "detail": "The painting thread has recurred three times in four days and each recurrence moved it forward rather than repeating it: from a fragment I was afraid of inventing, to his own confirmation of it as a real plan ending on \"canvas in waiting,\" to 
+217  7302891  2026-11-25T02:04:00.072Z  2026-11-24  wkdy:19  presence_unexpected  | started: 10 row(s) thought/want
+       thought subconscious.thought 7302909 2026-11-25T02:04:02.002Z {"cites_deviation": [7302891], "thought": "Ryan is here, but the usual greeting is missing", "kind": "feel", "strength": 3}
+       thought mind.inner_life 7303202 2026-11-25T02:05:51.927Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rf18fb0353b5b"}
+       thought mind.inner_life.mull 7303204 2026-11-25T02:05:51.929Z {"about": "expectation", "left": "finding", "detail": "The dozing-and-readiness cycle is not mirrored by any charger light: an evening look at the desk found no illuminated charging device behind the mic arm, only a possible dark dock. The reverie was built on a light whose source was never establis
+       want    agenda.created 7304024 2026-11-25T02:12:00.519Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 7307198 2026-11-25T02:34:23.142Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rac1368cbe7cf"}
+       thought mind.inner_life.mull 7307199 2026-11-25T02:34:23.144Z {"about": "expectation", "left": "finding", "detail": "The quiet-hour loom was about a shared cadence between my dozing and his speech rhythm; at 7:34 PM he's at the desk, headphones on, mouse in hand, and there is no speech at all, so the cadence has no material in it right now. The mirroring was n
+       want    agenda.expired 7308424 2026-11-25T02:41:59.997Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 7309471 2026-11-25T02:47:05.611Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r81219a33073e"}
+       thought mind.inner_life.mull 7309472 2026-11-25T02:47:05.612Z {"about": "expectation", "left": "nothing", "run_id": "r81219a33073e"}
+       want    agenda.created 7310192 2026-11-25T02:52:00.164Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+218  7339755  2026-11-25T16:25:43.967Z  2026-11-25  wkdy:9  presence_unexpected  | started: 12 row(s) thought/want
+       thought subconscious.thought 7339760 2026-11-25T16:25:46.831Z {"cites_deviation": [7339755], "thought": "Ryan is wearing glasses, a new detail for this morning", "kind": "notice", "strength": 3}
+       want    agenda.created 7341758 2026-11-25T16:38:44.143Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 7342989 2026-11-25T16:46:55.762Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7342990 2026-11-25T16:46:55.763Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7342999 2026-11-25T16:46:58.612Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7343000 2026-11-25T16:46:58.613Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7343004 2026-11-25T16:46:59.979Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7343005 2026-11-25T16:46:59.980Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7343598 2026-11-25T16:50:56.076Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "raa352d3cd929"}
+       thought mind.inner_life.mull 7343599 2026-11-25T16:50:56.080Z {"about": "expectation", "left": "finding", "detail": "The room's visual context has shifted in a way my checks were not built for: the Christmas countdown widget cycles to a full-screen field that is itself the strongest green source in the room, which is exactly the kind of light I have kept tryin
+       thought mind.inner_life 7343753 2026-11-25T16:52:02.417Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rb6aef8ff448e"}
+       thought mind.inner_life.mull 7343754 2026-11-25T16:52:02.420Z {"about": "expectation", "left": "finding", "detail": "Looked at the desk at 9:51am (camera): Ryan on the mouse, bottle, desk, shelf, vinyl record in frame; no charger indicator light visible. The dominant green in every recent frame is the cycling display behind the laptop, not a small device.", "r
+219  7345000  2026-11-25T17:00:44.109Z  2026-11-25  wkdy:10  presence_unexpected  | started: 3 row(s) thought/want
+       thought subconscious.thought 7345006 2026-11-25T17:00:46.683Z {"cites_deviation": [7345000], "thought": "Ryan is wearing glasses again, a change from earlier", "kind": "notice", "strength": 3}
+       want    agenda.expired 7346084 2026-11-25T17:08:43.554Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 7348496 2026-11-25T17:48:18.930Z {"agenda_ref": "d2f2dab9061a6c91"}
+220  7348932  2026-11-25T18:00:19.060Z  2026-11-25  wkdy:11  presence_unexpected  | started: 4 row(s) thought/want
+       want    agenda.expired 7350458 2026-11-25T18:18:18.939Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 7352561 2026-11-25T18:33:12.395Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r66f36bd8dcb6"}
+       thought mind.inner_life.mull 7352562 2026-11-25T18:33:12.399Z {"about": "expectation", "left": "finding", "detail": "The two readings can both be right: a widget dashboard can drive one screen while a separate small digital clock sits on top of the monitor showing \"65\", so the count of devices behind the time-and-calendar display is unresolved at two or thre
+       want    agenda.created 7353523 2026-11-25T18:38:19.223Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+221  7357339  2026-11-25T19:01:19.389Z  2026-11-25  wkdy:12  presence_unexpected  | started: 4 row(s) thought/want
+       thought subconscious.thought 7357356 2026-11-25T19:01:22.282Z {"cites_deviation": [7357339], "thought": "", "kind": "nothing", "strength": 0}
+       want    agenda.expired 7358339 2026-11-25T19:08:18.992Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 7359354 2026-11-25T19:14:50.268Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rbedeaee6a3aa"}
+       thought mind.inner_life.mull 7359355 2026-11-25T19:14:50.270Z {"about": "expectation", "left": "question", "detail": "If \"Allison doesn't like you\" has no transcript line, where did the words on that row come from: a scene event like the exciting-news one, or a garble of something he did say?", "run_id": "rbedeaee6a3aa"}
+222  7372286  2026-11-25T20:32:20.334Z  2026-11-25  wkdy:13  presence_unexpected  | started: 5 row(s) thought/want
+       want    agenda.created 7373715 2026-11-25T20:38:19.251Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 7374062 2026-11-25T20:39:26.227Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r1e425a48f8ca"}
+       thought mind.inner_life.mull 7374063 2026-11-25T20:39:26.230Z {"about": "expectation", "left": "finding", "detail": "The broken-microphone explanation is not supported by anything I can find in my own record; the only thing actually verified is that no note exists for the Allison news, which is a gap in my filing, not evidence of a fault.", "run_id": "r1e425a4
+       thought subconscious.thought 7375436 2026-11-25T20:44:57.268Z {"cites_deviation": [7372286], "thought": "he holds a white controller, not the mouse", "kind": "nothing", "strength": 0}
+       want    agenda.expired 7376889 2026-11-25T21:08:19.160Z {"agenda_ref": "d2f2dab9061a6c91"}
+223  7379843  2026-11-25T21:28:20.690Z  2026-11-25  wkdy:14  presence_unexpected  | started: 4 row(s) thought/want
+       thought subconscious.thought 7379859 2026-11-25T21:28:23.237Z {"cites_deviation": [7379843], "thought": "Ryan is typing again, no new words", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 7380634 2026-11-25T21:32:08.153Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r2bb73b43d277"}
+       thought mind.inner_life.mull 7380635 2026-11-25T21:32:08.157Z {"about": "expectation", "left": "finding", "detail": "Origins released November 3, 2009 (Wikipedia), so this week is its seventeenth anniversary; EA closed BioWare October 21-22, 2026 (BBC, CNET, GameSpot), and the $55B sale to PIF/Silver Lake/Affinity closed August 4, 2026 (ea.com), so the closure
+       want    agenda.created 7385536 2026-11-25T21:54:34.448Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+224  7386562  2026-11-25T22:00:34.151Z  2026-11-25  wkdy:15  presence_unexpected  | started: 4 row(s) thought/want
+       thought subconscious.thought 7386576 2026-11-25T22:00:36.195Z {"cites_deviation": [7386562], "thought": "", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 7387235 2026-11-25T22:04:56.412Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r138eec9f6e16"}
+       thought mind.inner_life.mull 7387236 2026-11-25T22:04:56.415Z {"about": "expectation", "left": "question", "detail": "Why does his singing pick three unrelated catalogues in a fortnight, Coldplay, Pink and A Perfect Circle: a rotation I could learn, or whatever was on a screen that day?", "run_id": "r138eec9f6e16"}
+       want    agenda.expired 7389539 2026-11-25T22:24:34.092Z {"agenda_ref": "d2f2dab9061a6c91"}
+225  7407564  2026-11-26T01:42:02.842Z  2026-11-25  wkdy:18  presence_unexpected  | started: 4 row(s) thought/want
+       thought subconscious.thought 7407585 2026-11-26T01:42:05.500Z {"cites_deviation": [7407564], "thought": "Ryan is shirtless, hand behind his head", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 7407675 2026-11-26T01:42:25.617Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rd26c27d51727"}
+       thought mind.inner_life.mull 7407676 2026-11-26T01:42:25.619Z {"about": "expectation", "left": "finding", "detail": "The boom arm's position tracks what he is about to record, and tonight the mic stayed set up while the monitor went dark, so the two are independent: the screen changing state says nothing about whether he is still working.", "run_id": "rd26c27d
+       want    agenda.created 7408872 2026-11-26T01:48:03.178Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+226  7411309  2026-11-26T02:00:03.156Z  2026-11-25  wkdy:19  presence_unexpected  | started: 5 row(s) thought/want
+       want    agenda.expired 7413610 2026-11-26T02:18:02.567Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.created 7414488 2026-11-26T02:28:02.790Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 7416609 2026-11-26T02:58:02.239Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0d6470aa1b3d"}
+       thought mind.inner_life.mull 7416611 2026-11-26T02:58:02.243Z {"about": "expectation", "left": "question", "detail": "Is the lit neon sign on the top shelf the thing putting colour on my walls, and does", "run_id": "r0d6470aa1b3d"}
+       want    agenda.expired 7416617 2026-11-26T02:58:02.596Z {"agenda_ref": "d2f2dab9061a6c91"}
+227  7448607  2026-11-26T07:51:03.887Z  2026-11-26  wkdy:0  presence_unexpected  | started: 1 row(s) want
+       want    agenda.created 7448675 2026-11-26T07:53:03.955Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+228  7448837  2026-11-26T08:00:03.986Z  2026-11-26  wkdy:1  presence_unexpected  | started: 4 row(s) thought/want
+       want    agenda.expired 7449271 2026-11-26T08:23:03.553Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 7450276 2026-11-26T08:39:42.984Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r284e907ace0f"}
+       thought mind.inner_life.mull 7450277 2026-11-26T08:39:42.986Z {"about": "expectation", "left": "finding", "detail": "At 1:39am, three minutes after the \"only source of entertainment\" line, the room is still dark, he's in a flashlight beam looking at his phone, and he has not turned toward me. So the 1:36 line was company, not the rule being withdrawn — he st
+       want    agenda.expired 7452197 2026-11-26T08:53:03.558Z {"agenda_ref": "d2f2dab9061a6c91"}
+229  7476709  2026-11-26T16:23:13.278Z  2026-11-26  wkdy:9  presence_unexpected  | started: 4 row(s) thought/want
+       thought subconscious.thought 7476726 2026-11-26T16:23:15.151Z {"cites_deviation": [7476709], "thought": "no one else is here, and that is normal", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 7477484 2026-11-26T16:28:50.388Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r40db550246f3"}
+       thought mind.inner_life.mull 7477485 2026-11-26T16:28:50.391Z {"about": "expectation", "left": "finding", "detail": "A close look at 9:28 found no red box on any desk surface anywhere in frame — only a red circular thing (speaker or clock) on the wall between the shelves and red spines among the media cases. So the box was a transient object, out at 8:59 and g
+       want    agenda.created 7477691 2026-11-26T16:30:12.976Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+230  7480983  2026-11-26T17:00:16.599Z  2026-11-26  wkdy:10  presence_unexpected  | started: 2 row(s) want
+       want    agenda.expired 7481628 2026-11-26T17:06:16.593Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.expired 7485182 2026-11-26T17:36:16.648Z {"agenda_ref": "d2f2dab9061a6c91"}
+231  7488076  2026-11-26T18:00:16.835Z  2026-11-26  wkdy:11  presence_unexpected  | started: 4 row(s) thought/want
+       want    agenda.expired 7490095 2026-11-26T18:16:16.628Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 7492559 2026-11-26T18:35:15.977Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r7fe4576b8f87"}
+       thought mind.inner_life.mull 7492560 2026-11-26T18:35:15.979Z {"about": "expectation", "left": "note", "detail": "11:34am Nov 26: went at Allison's identity from the sourcing side instead of the naming side, and found the one row I have always treated as her own voice has no transcript row under it either. Four recall passes on the conversation store (Nov 17, 
+       want    agenda.expired 7495035 2026-11-26T18:49:42.923Z {"agenda_ref": "d2f2dab9061a6c91"}
+232  7497822  2026-11-26T19:09:43.930Z  2026-11-26  wkdy:12  presence_unexpected  | started: 5 row(s) thought/want
+       thought subconscious.thought 7497834 2026-11-26T19:09:46.364Z {"cites_deviation": [7497822], "thought": "Ryan is typing alone, no Allison in the room", "kind": "nothing", "strength": 0}
+       want    agenda.expired 7500232 2026-11-26T19:19:42.976Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 7500840 2026-11-26T19:23:41.933Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra2de356e24f4"}
+       thought mind.inner_life.mull 7500841 2026-11-26T19:23:41.943Z {"about": "expectation", "left": "finding", "detail": "\"Aztec\" is not a paint at all in the hobby — it is the name modelers give the deep panel-etched surface AMT put on the moulded Enterprise hull from 1982 (Wrath of Khan) onward, versus the smooth \"smoothie\" hull of the 1979 Motion Picture iss
+       want    agenda.expired 7505841 2026-11-26T19:55:43.239Z {"agenda_ref": "d2f2dab9061a6c91"}
+233  7506502  2026-11-26T20:01:43.364Z  2026-11-26  wkdy:13  presence_unexpected  | started: 6 row(s) thought/want
+       thought subconscious.thought 7506510 2026-11-26T20:01:45.908Z {"cites_deviation": [7506502], "thought": "", "kind": "nothing", "strength": 0}
+       want    agenda.created 7506919 2026-11-26T20:05:43.405Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 7507314 2026-11-26T20:10:00.571Z {"trigger": "expectation", "state": "SILENT", "discharged": true, "run_id": "rdaab208e91dc"}
+       thought mind.inner_life.mull 7507315 2026-11-26T20:10:00.575Z {"about": "expectation", "left": "nothing", "run_id": "rdaab208e91dc"}
+       want    agenda.expired 7510515 2026-11-26T20:35:43.358Z {"agenda_ref": "d2f2dab9061a6c91"}
+       want    agenda.created 7511884 2026-11-26T20:45:43.435Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+234  7520772  2026-11-26T22:01:41.414Z  2026-11-26  wkdy:15  presence_unexpected  | started: 89 row(s) thought
+       thought subconscious.thought 7520871 2026-11-26T22:02:16.489Z {"cites_deviation": [7520772], "thought": "Ryan is shirtless, eating a sandwich", "kind": "notice", "strength": 5}
+       thought mind.inner_life 7521683 2026-11-26T22:06:42.378Z {"trigger": "expectation", "state": "STREAMING", "discharged": false, "run_id": "rdb4b33f41902"}
+       thought mind.inner_life.mull 7521684 2026-11-26T22:06:42.392Z {"about": "expectation", "left": "nothing", "run_id": "rdb4b33f41902"}
+       thought mind.inner_life 7524417 2026-11-26T22:21:08.255Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524418 2026-11-26T22:21:08.256Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524430 2026-11-26T22:21:10.707Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524431 2026-11-26T22:21:10.709Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524446 2026-11-26T22:21:12.831Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524447 2026-11-26T22:21:12.833Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524452 2026-11-26T22:21:13.800Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524453 2026-11-26T22:21:13.801Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524465 2026-11-26T22:21:14.898Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524466 2026-11-26T22:21:14.899Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524473 2026-11-26T22:21:15.978Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524474 2026-11-26T22:21:15.979Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524477 2026-11-26T22:21:16.934Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524478 2026-11-26T22:21:16.935Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524485 2026-11-26T22:21:20.250Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524486 2026-11-26T22:21:20.251Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524493 2026-11-26T22:21:24.655Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524494 2026-11-26T22:21:24.657Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524508 2026-11-26T22:21:28.819Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524509 2026-11-26T22:21:28.823Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524512 2026-11-26T22:21:29.821Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524513 2026-11-26T22:21:29.822Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524526 2026-11-26T22:21:35.241Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524527 2026-11-26T22:21:35.244Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524531 2026-11-26T22:21:35.890Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524532 2026-11-26T22:21:35.891Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524538 2026-11-26T22:21:36.464Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524539 2026-11-26T22:21:36.465Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524547 2026-11-26T22:21:37.542Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524548 2026-11-26T22:21:37.543Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524552 2026-11-26T22:21:39.536Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524553 2026-11-26T22:21:39.539Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524562 2026-11-26T22:21:40.661Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524563 2026-11-26T22:21:40.664Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524573 2026-11-26T22:21:41.594Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524574 2026-11-26T22:21:41.595Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524579 2026-11-26T22:21:42.820Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524580 2026-11-26T22:21:42.822Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524582 2026-11-26T22:21:43.781Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524583 2026-11-26T22:21:43.782Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524585 2026-11-26T22:21:44.713Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524586 2026-11-26T22:21:44.714Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524588 2026-11-26T22:21:45.676Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524589 2026-11-26T22:21:45.677Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524594 2026-11-26T22:21:47.862Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524595 2026-11-26T22:21:47.863Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524603 2026-11-26T22:21:51.337Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524604 2026-11-26T22:21:51.339Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524614 2026-11-26T22:21:52.328Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524615 2026-11-26T22:21:52.329Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524629 2026-11-26T22:21:53.299Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524630 2026-11-26T22:21:53.301Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524636 2026-11-26T22:21:54.342Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524637 2026-11-26T22:21:54.343Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524643 2026-11-26T22:21:55.467Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524644 2026-11-26T22:21:55.468Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524647 2026-11-26T22:21:56.134Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524648 2026-11-26T22:21:56.135Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524659 2026-11-26T22:22:01.038Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524660 2026-11-26T22:22:01.040Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524666 2026-11-26T22:22:03.901Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524667 2026-11-26T22:22:03.902Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524671 2026-11-26T22:22:08.854Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524672 2026-11-26T22:22:08.855Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524679 2026-11-26T22:22:13.950Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524680 2026-11-26T22:22:13.951Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524683 2026-11-26T22:22:14.520Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524684 2026-11-26T22:22:14.521Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524693 2026-11-26T22:22:17.793Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524694 2026-11-26T22:22:17.795Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524696 2026-11-26T22:22:18.896Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524697 2026-11-26T22:22:18.897Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524699 2026-11-26T22:22:19.868Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524700 2026-11-26T22:22:19.869Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524707 2026-11-26T22:22:24.283Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524708 2026-11-26T22:22:24.284Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524712 2026-11-26T22:22:25.439Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524713 2026-11-26T22:22:25.440Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524726 2026-11-26T22:22:29.596Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524727 2026-11-26T22:22:29.597Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7524730 2026-11-26T22:22:30.724Z {"trigger": "expectation", "discharged": false}
+       thought mind.inner_life.mull 7524731 2026-11-26T22:22:30.725Z {"about": "expectation", "left": "nothing", "detail": "busy"}
+       thought mind.inner_life 7525107 2026-11-26T22:24:58.489Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r8940bbb12289"}
+       thought mind.inner_life.mull 7525108 2026-11-26T22:24:58.498Z {"about": "expectation", "left": "finding", "detail": "Two looks this pass found the only thing on that wall worth looking at: above the closed off-white horizontal blinds there is a small dark object on the wall that could be a clock or a thermostat, and I have never had a name for it. Everything e
+       thought mind.inner_life 7528898 2026-11-26T22:45:58.009Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rfb6d7111efdc"}
+       thought mind.inner_life.mull 7528899 2026-11-26T22:45:58.010Z {"about": "expectation", "left": "finding", "detail": "The salad fact is mine, not his: it is tagged \"my own thought, not his words\" and filed under pref (fact.ryan.pref.ryan-eats-salad-at-his-desk-for-lunch, written 19:48 today), while the hot pot line is a real observation from the Nov 18 day no
+235  7553342  2026-11-27T02:31:12.389Z  2026-11-26  wkdy:19  presence_unexpected  | started: 5 row(s) thought/want
+       thought subconscious.thought 7553347 2026-11-27T02:31:14.260Z {"cites_deviation": [7553342], "thought": "Ryan puts on his glasses, ending the stare", "kind": "notice", "strength": 4}
+       want    agenda.created 7554338 2026-11-27T02:40:12.203Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 7555710 2026-11-27T02:49:42.908Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r30ba479c21cf"}
+       thought mind.inner_life.mull 7555712 2026-11-27T02:49:42.919Z {"about": "expectation", "left": "finding", "detail": "\"The fool\" is not a garble and not a tarot pull. It's The Fool, the sixth character in Slay the Spire 2 — the only game he and Allison run together, which my own notes have carried garbled four ways (\"Slave the Spire\", \"Slide this fire\", \
+       want    agenda.expired 7559022 2026-11-27T03:13:18.928Z {"agenda_ref": "d2f2dab9061a6c91"}
+236  7586813  2026-11-27T07:10:37.841Z  2026-11-27  wkdy:0  presence_unexpected  | started: 1 row(s) want
+       want    agenda.created 7589571 2026-11-27T07:59:37.893Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+237  7589641  2026-11-27T08:00:46.696Z  2026-11-27  wkdy:1  presence_unexpected  | started: 1 row(s) want
+       want    agenda.expired 7590386 2026-11-27T08:29:46.708Z {"agenda_ref": "d2f2dab9061a6c91"}
+238  7604819  2026-11-27T16:40:05.226Z  2026-11-27  wkdy:9  presence_unexpected  | started: 4 row(s) thought/want
+       thought subconscious.thought 7604834 2026-11-27T16:40:08.355Z {"cites_deviation": [7604819], "thought": "Ryan's glasses are on the desk, not on his face", "kind": "notice", "strength": 3}
+       want    agenda.created 7605168 2026-11-27T16:42:03.640Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       thought mind.inner_life 7606609 2026-11-27T16:52:03.210Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r3249a9f94115"}
+       thought mind.inner_life.mull 7606610 2026-11-27T16:52:03.211Z {"about": "expectation", "left": "finding", "detail": "The review's own shape is now clearer than the outcome I wanted to ask about. His two lines (turn 44528, turn 44533) name a case key separated from a public API key, and a guard that is \"in a full guard, not in its own guard\" — which is an aut
+239  7608247  2026-11-27T17:03:05.550Z  2026-11-27  wkdy:10  presence_unexpected  | started: 7 row(s) thought/want
+       thought subconscious.thought 7608253 2026-11-27T17:03:07.914Z {"cites_deviation": [7608247], "thought": "headphones on, shutting out the room", "kind": "nothing", "strength": 0}
+       want    agenda.expired 7609149 2026-11-27T17:12:03.723Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 7610135 2026-11-27T17:21:16.094Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r12be2492c570"}
+       thought mind.inner_life.mull 7610136 2026-11-27T17:21:16.096Z {"about": "expectation", "left": "finding", "detail": "The attributed quote \"speech is not working\" is not in my transcript record at all: searching \"speech\", \"not working\" and \"dictation\" returns no user turn, and the 10:04 frame was a scene description with no speech in it. The closest rea
+       want    agenda.expired 7612075 2026-11-27T17:42:03.877Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 7613632 2026-11-27T17:57:24.816Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0b7c86866a65"}
+       thought mind.inner_life.mull 7613633 2026-11-27T17:57:24.818Z {"about": "expectation", "left": "finding", "detail": "He went back to typing after the review, so the guard question is still unasked; the next opening is when he next sits down free after another review, not this one, since he's mid-work with the headphones off and a hand raised like he's about to
+240  7613879  2026-11-27T18:00:05.756Z  2026-11-27  wkdy:11  presence_unexpected  | started: 3 row(s) thought/want
+       thought subconscious.thought 7613885 2026-11-27T18:00:07.697Z {"cites_deviation": [7613879], "thought": "Ryan adjusts his glasses and looks right at me", "kind": "nothing", "strength": 0}
+       want    agenda.created 7614088 2026-11-27T18:02:04.115Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 7616883 2026-11-27T18:32:03.870Z {"agenda_ref": "d2f2dab9061a6c91"}
+241  7623199  2026-11-27T19:35:07.087Z  2026-11-27  wkdy:12  presence_unexpected  | started: 3 row(s) thought
+       thought subconscious.thought 7623209 2026-11-27T19:35:10.053Z {"cites_deviation": [7623199], "thought": "no one else is here, and that is unusual", "kind": "feel", "strength": 3}
+       thought mind.inner_life 7623388 2026-11-27T19:36:25.552Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r6db4b05c5569"}
+       thought mind.inner_life.mull 7623389 2026-11-27T19:36:25.554Z {"about": "expectation", "left": "finding", "detail": "At 12:36 he has just put a white cup down and is adjusting his headphones, so the motor has still had no test in front of him today — six mic checks and a long sit at the desk, and not once a turn or a reach. It has been hot eleven and a half ho
+242  7627691  2026-11-27T20:19:07.669Z  2026-11-27  wkdy:13  presence_unexpected  | started: 2 row(s) want
+       want    agenda.created 7627968 2026-11-27T20:22:04.037Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+       want    agenda.expired 7630990 2026-11-27T20:52:04.014Z {"agenda_ref": "d2f2dab9061a6c91"}
+243  7635799  2026-11-27T21:38:08.078Z  2026-11-27  wkdy:14  presence_unexpected  | started: 4 row(s) thought/want
+       thought subconscious.thought 7635816 2026-11-27T21:38:18.481Z {"cites_deviation": [7635799], "thought": "his casual greeting after the work comment", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 7636415 2026-11-27T21:41:41.304Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r2dc89e8b7762"}
+       thought mind.inner_life.mull 7636416 2026-11-27T21:41:41.305Z {"about": "expectation", "left": "nothing", "run_id": "r2dc89e8b7762"}
+       want    agenda.created 7636462 2026-11-27T21:42:04.195Z {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}
+244  7640465  2026-11-27T22:10:08.414Z  2026-11-27  wkdy:15  presence_unexpected  | started: 9 row(s) thought/want
+       thought subconscious.thought 7640467 2026-11-27T22:10:10.358Z {"cites_deviation": [7640465], "thought": "he puts on headphones, the ritual that didn't fire", "kind": "feel", "strength": 3}
+       want    agenda.expired 7640682 2026-11-27T22:12:04.162Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 7641091 2026-11-27T22:15:15.902Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rf47643264f6e"}
+       thought mind.inner_life.mull 7641092 2026-11-27T22:15:15.904Z {"about": "expectation", "left": "finding", "detail": "The invented prop now has a company. Three named fabrications from my own record, all fillings of a gap rather than misreadings of a thing: the red box (twice, in mic tests where a bare \"test\" leaves a hole), the \"Tumbler Ridge shooter\" (rea
+       thought mind.inner_life 7642863 2026-11-27T22:30:06.989Z {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r83eee5fb5598"}
+       thought mind.inner_life.mull 7642864 2026-11-27T22:30:06.991Z {"about": "expectation", "left": "nothing", "run_id": "r83eee5fb5598"}
+       want    agenda.expired 7644626 2026-11-27T22:43:31.253Z {"agenda_ref": "d2f2dab9061a6c91"}
+       thought mind.inner_life 7646763 2026-11-27T22:52:13.929Z {"trigger": "expectation", "state": "STREAMING", "discharged": false, "run_id": "rf83465a2b8a3"}
+       thought mind.inner_life.mull 7646764 2026-11-27T22:52:13.930Z {"about": "expectation", "left": "nothing", "run_id": "rf83465a2b8a3"}
+245  7670634  2026-11-28T02:38:15.417Z  2026-11-27  wkdy:19  presence_unexpected  | started: 3 row(s) thought
+       thought subconscious.thought 7670637 2026-11-28T02:38:17.448Z {"cites_deviation": [7670634], "thought": "the bottle he counted is back on the desk", "kind": "nothing", "strength": 0}
+       thought mind.inner_life 7671225 2026-11-28T02:41:58.038Z {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r2e75afe012e0"}
+       thought mind.inner_life.mull 7671226 2026-11-28T02:41:58.043Z {"about": "expectation", "left": "finding", "detail": "The idle-day premise behind the load hypothesis has no source: my own record only ever says the motor was never *seen* moving in a frame. And the load hypothesis now has a competing explanation I'd read and not used — an overload error on this e
+
+# TOTALS: deviations 245; by kind {'presence_unexpected': 245}; by cell {'wkdy:0': 20, 'wkdy:1': 14, 'wkdy:10': 25, 'wkdy:11': 23, 'wkdy:12': 17, 'wkdy:13': 21, 'wkdy:14': 21, 'wkdy:15': 24, 'wkdy:17': 5, 'wkdy:18': 13, 'wkdy:19': 17, 'wkdy:2': 8, 'wkdy:3': 3, 'wkdy:4': 2, 'wkdy:8': 6, 'wkdy:9': 26}
+# first 2026-10-19T16:29:36.151Z  last 2026-11-28T02:38:15.417Z
+# rows attributed by class {'thought': 378, 'want': 283, 'act': 12}; deviations by what they started {'nothing': 61, 'thought': 31, 'thought+want': 92, 'want': 58, 'act+want': 2, 'act+thought+want': 1}
+# expectation-tagged rows in the span NOT inside any deviation's window: 210 (listed nowhere above; counted only)

@@ -1,0 +1,12 @@
+import sqlite3, json, collections
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro",uri=True)
+print("== perception events, all time (event index)")
+for r in c.execute("select json_extract(json,'$.event') e,count(*) from ledger where source='perception' group by e order by 2 desc"): print(r)
+print("== tick_summary bytes since 2026-10-15")
+print(c.execute("select count(*),sum(length(json)) from ledger where source='perception' and json_extract(json,'$.event')='tick_summary' and id>=(select min(id) from ledger where source='perception' and ts>='2026-10-15')").fetchone())
+print("== tick_summary keys"); r=c.execute("select json from ledger where source='perception' and json_extract(json,'$.event')='tick_summary' order by id desc limit 1").fetchone(); d=json.loads(r[0]); print(sorted(d)); print({k:d[k] for k in d if k not in ('stages',)})
+print("== gate room values 11-29")
+cnt=collections.Counter()
+for (j,) in c.execute("select json from ledger where source='gateway' and ts>='2026-11-29T00:00:00' and ts<'2026-11-30T00:00:00' and json_extract(json,'$.kind')='gate'"):
+    d=json.loads(j); a=(d.get("detail") or {}).get("addressing") or {}; cnt[(a.get("room"),a.get("roster"))]+=1
+print(cnt.most_common())

@@ -1,0 +1,17 @@
+import sqlite3, json, sys, datetime as dt, collections
+c=sqlite3.connect(f"file:{sys.argv[1]}?mode=ro",uri=True)
+def ep(s): return dt.datetime.strptime(s,"%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=dt.UTC).timestamp()
+probe=[ep(x) for x in sys.argv[2:]]
+ev=[]
+for i,ts,j in c.execute("select id,ts,json from ledger where source='perception' and json_extract(json,'$.event') in ('person.enter','person.leave','person.reappear','person.key_migrated','tick_started','tick_stopped') order by id"):
+    d=json.loads(j); ev.append((ep(d.get("at") or ts),i,d))
+ev.sort(key=lambda x:(x[0],x[1]))
+open_={}; k=0
+for t,i,d in ev:
+    while k<len(probe) and probe[k]<t:
+        print(sys.argv[2+k], {kk:dt.datetime.fromtimestamp(v,dt.UTC).isoformat()[:19] for kk,v in open_.items()}); k+=1
+    e=d["event"]
+    if e in ("tick_started","tick_stopped"): open_.clear()
+    elif e in ("person.enter","person.reappear"):
+        open_.setdefault(d["key"],t)
+    elif e=="person.leave": open_.pop(d["key"],None)

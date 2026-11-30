@@ -2097,6 +2097,11 @@ class MindLoop:
                           #: and what the connection level was walked from
                           #: (the drives row's `social_sources`; None absent).
                           "social_sources": self._social_sources()},
+            #: BRIEF 706: the rhythm's age (since the end of its newest folded
+            #: day), STALE past two nights and the window; how many days it has
+            #: folded and how many samples the newest was folded from.
+            "rhythm": freshness.rhythm_marks(
+                read_state(self.store, rhythm_engine.BASELINE_STATE), now=now),
             # Task 31 Part B.6. `enabled` is the arming flag; `last_id` is the
             # ledger cursor, so "is perception's wake being read" and "is it
             # being delivered" are two visible facts and not one.

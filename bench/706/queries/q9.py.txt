@@ -1,0 +1,5 @@
+# Brief 706: the gate's room read (gateway kind=gate, detail.addressing.room) since 2026-10-25, ts and room only.
+import sqlite3, json
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro",uri=True)
+for ts,room,roster in c.execute("select ts,json_extract(json,'$.detail.addressing.room'),json_extract(json,'$.detail.addressing.roster') from ledger where source='gateway' and ts>='2026-10-25' and json_extract(json,'$.kind')='gate'"):
+    print(json.dumps([ts,room,roster]))

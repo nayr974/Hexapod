@@ -1,0 +1,32 @@
+# brief 706 seam set, RERUN after the one red in 15 (test_console_overview's NEW_FIELDS took the four rhythm fields) and the M5 test, 2026-11-30T02:45:18Z, 342 files (list in 15)
+# cmd: uv run pytest -q -p no:cacheprovider --tb=short $(cat seam.txt)
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_PREDICT_CONSUME]
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_REST_BEATS]
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_WRITEBACK]
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_CURIOSITY_DECAY]
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_module_agrees_with_the_job_table
+tests/rules/test_mind_loop_reflective.py::test_the_line_separates_a_knob_from_a_default
+tests/rules/test_mind_loop_reflective.py::test_an_injected_config_says_so_rather_than_guessing_a_provenance
+tests/rules/test_mind_loop_reflective.py::test_the_mind_loop_off_case_still_leaves_a_line
+tests/rules/test_mind_presence_wakes.py::test_the_wake_vocabulary_is_section_sevens_two_kinds
+tests/rules/test_mind_presence_wakes.py::test_a_wake_kind_cannot_smuggle_a_sentence_into_the_turn
+tests/rules/test_mind_presence_wakes.py::test_a_row_supplied_text_is_ignored_because_the_brain_owns_the_words
+tests/rules/test_nightly_month.py::test_the_week_key_is_the_sunday_the_week_ends
+tests/rules/test_nightly_month.py::test_a_weekly_stamp_is_keyed_on_the_week_not_the_date
+tests/rules/test_nightly_month.py::test_the_inline_runner_stops_waiting_at_the_timeout
+tests/rules/test_nightly_month.py::test_the_inline_runner_can_still_be_asked_to_block
+tests/rules/test_nightly_month.py::test_a_faculty_that_finishes_in_time_is_unaffected
+tests/rules/test_turn_route.py::test_a_bound_name_difference_refuses_the_merge
+tests/rules/test_turn_route.py::test_an_absent_label_permits_the_merge
+tests/rules/test_turn_route.py::test_the_cluster_differs_but_the_name_matches_0816_01z
+tests/rules/test_turn_route.py::test_a_cluster_difference_alone_is_not_a_veto
+tests/rules/test_turn_route.py::test_a_differing_epoch_disqualifies_the_witness_it_does_not_veto
+tests/rules/test_turn_route.py::test_the_window_and_the_cap
+tests/rules/test_turn_route.py::test_idle_is_new_and_empty_is_DROP_whatever_the_phase
+tests/rules/test_turn_route.py::test_NEW_is_structurally_unreachable_where_a_run_is_in_flight
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+8957 passed, 17 skipped, 1 xfailed, 228 warnings in 1029.82s (0:17:09)

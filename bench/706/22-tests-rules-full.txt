@@ -1,0 +1,43 @@
+# brief 706 amendment: tests/rules/ IN FULL, start 2026-11-30T03:09:12Z
+# cmd: uv run pytest -q -p no:cacheprovider --tb=short tests/rules/
+    @pytest.mark.parametrize("name,tag,hint,ritual,expected", SHAPE_CASES,
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[play <-> comment stays on the moment row]
+    @pytest.mark.parametrize("name,tag,hint,ritual,expected", SHAPE_CASES,
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[share-thought from play prices at the retag TTL]
+    @pytest.mark.parametrize("name,tag,hint,ritual,expected", SHAPE_CASES,
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[an unknown tag falls back to the hint]
+    @pytest.mark.parametrize("name,tag,hint,ritual,expected", SHAPE_CASES,
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[`do` is hint-only]
+    @pytest.mark.parametrize("name,tag,hint,ritual,expected", SHAPE_CASES,
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[`ritual-beat` is hint-only]
+    @pytest.mark.parametrize("name,tag,hint,ritual,expected", SHAPE_CASES,
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[ritual is locked from outside]
+    @pytest.mark.parametrize("name,tag,hint,ritual,expected", SHAPE_CASES,
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[a bad hint falls back to comment]
+    @pytest.mark.parametrize("name,tag,hint,ritual,expected", SHAPE_CASES,
+    @pytest.mark.parametrize("shape,ttl", TTL_CASES)
+    @pytest.mark.parametrize("shape,ttl", TTL_CASES)
+    @pytest.mark.parametrize("shape,ttl", TTL_CASES)
+    @pytest.mark.parametrize("shape,ttl", TTL_CASES)
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a spoken moment is consumed]
+    @pytest.mark.parametrize("name,row,spoke,outcome,survives", RESPOOL_CASES,
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a declined moment is consumed]
+    @pytest.mark.parametrize("name,row,spoke,outcome,survives", RESPOOL_CASES,
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a spoken reflection is consumed]
+    @pytest.mark.parametrize("name,row,spoke,outcome,survives", RESPOOL_CASES,
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a declined reflection is respooled]
+    @pytest.mark.parametrize("name,row,spoke,outcome,survives", RESPOOL_CASES,
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a spoken ritual is consumed]
+    @pytest.mark.parametrize("name,row,spoke,outcome,survives", RESPOOL_CASES,
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a declined ritual is consumed]
+    @pytest.mark.parametrize("name,row,spoke,outcome,survives", RESPOOL_CASES,
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+12221 passed, 24 skipped, 261 warnings in 924.43s (0:15:24)
+# wall: 925 s, end 2026-11-30T03:24:37Z

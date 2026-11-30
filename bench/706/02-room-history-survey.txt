@@ -1,0 +1,40 @@
+== tick_summary (106492, '2026-09-12T01:35:07.685Z', '2026-11-30T02:07:06.018Z')
+(7911885, '2026-11-30T02:07:06.018Z', '{"event": "tick_summary", "window_s": 60.06, "from": "2026-11-30T02:06:05.954Z", "to": "2026-11-30T02:07:06.014Z", "ticks": 838, "frames_in": 838, "frames_fresh": 645, "frames_unchanged": 193, "in_hz": 13.953, "fresh_hz": 10.739, "pull_hz": 14.0, "stages": {"fetch": {"p50_ms": 13.985, "p95_ms": 17.158, "max_ms": 20.999, "mean_ms": 12.758, "n": 838}, "decode": {"p50_ms": 2.47, "p95_ms": 4.093, "max_ms": 5.314, "mean_ms": 2.634, "n": 645}, "pose": {"p50_ms": 0.029, "p95_ms": 0.047, "max_ms": 0.102, "mean_ms": 0.03, "n": 838}, "detect": {"p50_ms": 4.955, "p95_ms": 5.639, "max_ms": 15.926, "mean_ms": 4.18, "n": 838}, "identify": {"p50_ms": 0.001, "p95_ms": 0.001, "max_ms": 0.003, "mean_ms": 0.001, "n": 838}, "assign": {"p50_ms": 0.051, "p95_ms": 0.076, "max_ms": 0.256, "mean_ms": 0.054, "n": 838}, "update": {"p50_ms": 0.025, "p95_ms": 0.035, "max_ms": 43.281, "mean_ms": 0.079, "n": 838}, "ob')
+(7911822, '2026-11-30T02:06:05.952Z', '{"event": "tick_summary", "window_s": 60.071, "from": "2026-11-30T02:05:05.874Z", "to": "2026-11-30T02:06:05.946Z", "ticks": 840, "frames_in": 840, "frames_fresh": 652, "frames_unchanged": 188, "in_hz": 13.983, "fresh_hz": 10.854, "pull_hz": 14.0, "stages": {"fetch": {"p50_ms": 13.164, "p95_ms": 15.84, "max_ms": 20.588, "mean_ms": 12.115, "n": 840}, "decode": {"p50_ms": 2.441, "p95_ms": 4.162, "max_ms": 6.343, "mean_ms": 2.722, "n": 652}, "pose": {"p50_ms": 0.03, "p95_ms": 0.065, "max_ms": 0.158, "mean_ms": 0.034, "n": 840}, "detect": {"p50_ms": 5.013, "p95_ms": 15.261, "max_ms": 18.383, "mean_ms": 4.852, "n": 840}, "identify": {"p50_ms": 0.001, "p95_ms": 0.001, "max_ms": 0.004, "mean_ms": 0.001, "n": 840}, "assign": {"p50_ms": 0.053, "p95_ms": 0.112, "max_ms": 0.353, "mean_ms": 0.059, "n": 840}, "update": {"p50_ms": 0.026, "p95_ms": 0.066, "max_ms": 12.008, "mean_ms": 0.045, "n": 840}, ')
+== tick_started (443, '2026-09-12T01:34:37.684Z', '2026-11-30T01:56:05.415Z')
+(7911088, '2026-11-30T01:56:05.415Z', '{"event": "tick_started", "at": "2026-11-30T01:56:05.414Z", "camera_url": "http://192.168.88.2:8765/camera/latest.jpg", "pull_hz": 14.0, "max_pull_hz": 15.0, "connection_mode": "unprobed", "connection_evidence": {"probed": false}, "decoder": {"name": "nvimgcodec", "device": "gpu", "version": "0.9.0", "detail": "nvJPEG; decoded buffer stays on the device (STRIDED_DEVICE)"}, "decoder_attempts": ["nvimgcodec: ok (0.9.0)"], "frozen_after_s": 15.0, "dark_after_s": 15.0, "restart_after_dark_s": 120.0, "restart_armed": false, "restart_block_reason": "PERCEPTION_ALLOW_APP_RESTART is set to \'0\', which is not a yes; the restart POST is armed only by the deployed unit\'s env file (deploy/perception.service)", "decoder_warmup_ms": 535.522, "stages": {"mode": "full", "stages": ["pose", "detect", "identify", "assign", "update", "objects", "gist", "sev", "room", "gaze", "faces_feed", "snapshot"], "faces')
+(7906530, '2026-11-30T01:11:08.089Z', '{"event": "tick_started", "at": "2026-11-30T01:11:08.088Z", "camera_url": "http://192.168.88.2:8765/camera/latest.jpg", "pull_hz": 14.0, "max_pull_hz": 15.0, "connection_mode": "unprobed", "connection_evidence": {"probed": false}, "decoder": {"name": "nvimgcodec", "device": "gpu", "version": "0.9.0", "detail": "nvJPEG; decoded buffer stays on the device (STRIDED_DEVICE)"}, "decoder_attempts": ["nvimgcodec: ok (0.9.0)"], "frozen_after_s": 15.0, "dark_after_s": 15.0, "restart_after_dark_s": 120.0, "restart_armed": false, "restart_block_reason": "PERCEPTION_ALLOW_APP_RESTART is set to \'0\', which is not a yes; the restart POST is armed only by the deployed unit\'s env file (deploy/perception.service)", "decoder_warmup_ms": 535.913, "stages": {"mode": "full", "stages": ["pose", "detect", "identify", "assign", "update", "objects", "gist", "sev", "room", "gaze", "faces_feed", "snapshot"], "faces')
+== tick_stopped (431, '2026-09-12T01:35:07.686Z', '2026-11-30T01:56:02.098Z')
+(7911081, '2026-11-30T01:56:02.098Z', '{"event": "tick_stopped", "at": "2026-11-30T01:56:02.098Z", "ticks": 36754, "camera": "ok", "camera_since": null}')
+(7906523, '2026-11-30T01:11:04.727Z', '{"event": "tick_stopped", "at": "2026-11-30T01:11:04.727Z", "ticks": 30008, "camera": "ok", "camera_since": null}')
+== faces.zero_face (21331, '2026-10-22T13:54:15.965Z', '2026-11-30T01:56:11.510Z')
+(7911124, '2026-11-30T01:56:11.510Z', '{"event": "faces.zero_face", "edge": "open", "frames": 56, "threshold": 56, "episode_s": 6.027, "stale_ticks": 20, "detect_errors": 0, "frame_age_ms": 23.294, "age_s": 0.0, "etag": "\\"d5594202-j2266512\\"", "seq": 2266512, "sha16": "d3589232e8e9a252", "bytes": 228448}')
+(7906565, '2026-11-30T01:11:13.117Z', '{"event": "faces.zero_face", "edge": "open", "frames": 56, "threshold": 56, "episode_s": 4.901, "stale_ticks": 10, "detect_errors": 0, "frame_age_ms": 44.556, "age_s": 0.0, "etag": "\\"d5594202-j2225912\\"", "seq": 2225912, "sha16": "bae90bd2216bca3f", "bytes": 244498}')
+== room_now now
+('2026-11-30T02:08:02.662Z', 'perception.room', '{"ts": "2026-11-30T02:08:02.662Z", "camera_ok": true, "people": 0, "unknowns": 0, "last_present_ts": "2026-11-30T00:52:09.992Z", "gaze": {}, "names": [], "camera_dark_s": 0.0, "camera": "ok", "camera_frozen_s": 0.0, "frame_age_s": 0.0, "last_frame_ts": "2026-11-30T02:08:02.646Z", "n_present": 0, "identity_states": {}, "roster": [], "roster_frame": "head_camera", "events": [], "lighting": {"class": "normal", "mean": 0.396}, "gist": {"text": "The room is empty.", "ts": "2026-11-30T02:07:06.229Z", "age_s": 55.911, "tier": "b", "etag": "\\"d5594202-j2276337\\"", "activity": "idle", "interruptible": 1.0, "people_in_frame": 0}, "objects": [{"key": "obj:shelf:1448253", "label": "shelf", "confidence": 1.0, "bearing_rad": 0.0558, "bearing_deg": 3.2, "frame": "head_camera", "yaw_deg": 0.1, "yaw_frame": "body", "head_yaw_deg": 3.3, "pose_age_s": 0.1168, "pose_source": "measured"}, {"key": "obj:armchair:1447852", "label": "armchair", "confidence": 1.0, "bearing_rad": 0.5672, "bearing_deg": 32.5, "frame": "head_camera", "yaw_deg": -29.2, "yaw_frame": "body", "head_yaw_deg": 3.3, "pose_age_s": 0.1168, "pose_source": "measured"}, {"key": "obj:microphone_stand:1450892", "label": "microphone_stand", "confidence": 1.0, "bearing_rad": 0.2307, "bearing_deg": 13.22, "frame": "head_camera", "yaw_deg": -9.92, "yaw_frame": "body", "head_yaw_deg": 3.3, "pose_age_s": 0.1168, "pose_source": "measured"}, {"key": "obj:toy_airplane:1450905", "label": "toy_airplane", "confidence": 0.9821, "bearing_rad": 0.47')
+== sources by count on 2026-11-29 (source,ts index)
+appraiser 855
+becoming 3264
+belief 93
+console 38
+episodic 1
+gateway 47083
+integration 67
+intent 126
+intentions 10
+loom 97
+memory 2129
+model_gateway 10698
+mood 223
+people 2
+perception 52288
+predict 467
+preoccupation 48
+replay 1
+reverie 59
+rituals 5
+route 1151
+scheduler 2416
+social 4211
+soma 2
+taste 49

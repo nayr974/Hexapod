@@ -1,0 +1,39 @@
+import sqlite3, json, sys, datetime as dt, collections, bisect
+from zoneinfo import ZoneInfo
+Z=ZoneInfo("America/Vancouver")
+c=sqlite3.connect(f"file:{sys.argv[1]}?mode=ro",uri=True)
+def ep(s): return dt.datetime.strptime(s,"%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=dt.UTC).timestamp()
+ev=[]
+for i,ts,j in c.execute("select id,ts,json from ledger where source='perception' and json_extract(json,'$.event') in ('person.enter','person.leave','person.reappear','person.key_migrated','tick_started','tick_stopped') order by id"):
+    d=json.loads(j); ev.append((ep(d.get("at") or ts),i,d))
+ev.sort(key=lambda x:(x[0],x[1]))
+open_=set(); A=[]
+for t,i,d in ev:
+    e=d["event"]
+    if e in ("tick_started","tick_stopped"): open_.clear()
+    elif e in ("person.enter","person.reappear"):
+        if d.get("retired_from"): open_.discard(d["retired_from"])
+        open_.add(d["key"])
+    elif e=="person.key_migrated":
+        if d.get("was_key") in open_:
+            open_.discard(d["was_key"]); open_.discard(d.get("to_key")); open_.add(d["key"])
+    elif e=="person.leave": open_.discard(d["key"])
+    A.append((t,bool(open_)))
+At=[x[0] for x in A]
+def pres(t):
+    k=bisect.bisect_right(At,t)-1
+    return k>=0 and A[k][1]
+gates=[]
+for ts,j in c.execute("select ts,json from ledger where source='gateway' and json_extract(json,'$.kind')='gate' and ts>='2026-11-29T00:00:00' and ts<'2026-11-30T00:00:00'"):
+    d=json.loads(j); room=((d.get("detail") or {}).get("addressing") or {}).get("room")
+    if room in ("present","nobody-visible"): gates.append((ep(ts),room=="present"))
+print("rows",dict(collections.Counter((g,pres(t)) for t,g in gates)))
+runs=[]; start=None
+for t,p in A:
+    if p and start is None: start=t
+    if not p and start is not None: runs.append((t-start,start)); start=None
+runs.sort(reverse=True); print("longest:",[(round(r/3600,2),dt.datetime.fromtimestamp(s,Z).isoformat()[:16]) for r,s in runs[:8]])
+per=collections.defaultdict(collections.Counter)
+for (j,) in c.execute("select json from ledger where source='perception' and json_extract(json,'$.event')='tick_summary'"):
+    d=json.loads(j); t=ep(d["to"]); day=dt.datetime.fromtimestamp(t,Z).date().isoformat(); per[day]["n"]+=1; per[day]["p"]+=pres(t)
+print({d[5:]:round(v["p"]/v["n"],2) for d,v in sorted(per.items())})

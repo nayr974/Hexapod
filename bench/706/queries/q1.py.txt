@@ -1,0 +1,16 @@
+import sqlite3, json, datetime as dt
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro",uri=True)
+print("box clock", dt.datetime.now(dt.UTC).isoformat())
+print("== perception events since 2026-10-30 (person.*, presence_sample), via ledger_source_event_id")
+for ev in ("person.enter","person.leave","person.reappear","person.identity_resolved","presence_sample","person.minted","person.key_migrated"):
+    r=c.execute("select count(*),min(ts),max(ts) from ledger where source='perception' and json_extract(json,'$.event')=?",(ev,)).fetchone()
+    print(ev, r)
+print("== distinct perception events, last 2000 rows")
+import collections
+cnt=collections.Counter(json.loads(j).get("event") for (j,) in c.execute("select json from ledger where source='perception' order by id desc limit 2000"))
+print(cnt.most_common(40))
+print("== sample person.enter / person.leave")
+for ev in ("person.enter","person.leave"):
+    for r in c.execute("select id,ts,json from ledger where source='perception' and json_extract(json,'$.event')=? order by id desc limit 3",(ev,)): print(r)
+print("== state rows rhythm*")
+for r in c.execute("select key,updated_at,writer,length(json) from state where key like '%rhythm%'"): print(r)

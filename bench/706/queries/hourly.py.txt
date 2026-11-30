@@ -1,0 +1,22 @@
+# Brief 706: the tool's own rule and check, hour by hour on 2026-11-29 (UTC) and per day 11-26..11-30,
+# against the gate's room read fetched read-only (queries/q9.py.txt -> gate_rooms.jsonl).
+import sys, json, importlib.util, collections, datetime as dt
+spec = importlib.util.spec_from_file_location("t", sys.argv[1]); t = importlib.util.module_from_spec(spec); spec.loader.exec_module(t)
+import sqlite3
+conn = sqlite3.connect(f"file:{sys.argv[2]}?mode=ro", uri=True)
+END = 1796004684.0
+person = t._events(conn, "perception", t.OPENS + t.CLOSES + t.RESTARTS, "2026-10-24", t.iso(END))
+P = t.Presence(t.presence_spans(person, end=END))
+reads = []
+for l in open(sys.argv[3]):
+    ts, room, _ = json.loads(l)
+    if room in t.GATE_ROOM and t.epoch(ts) <= END: reads.append((t.epoch(ts), t.GATE_ROOM[room]))
+by_day = collections.defaultdict(list); by_hour = collections.defaultdict(list)
+for at, said in reads:
+    u = dt.datetime.fromtimestamp(at, dt.UTC); by_day[u.date().isoformat()].append((at, said))
+    if u.date().isoformat() == "2026-11-29": by_hour[u.hour].append((at, said))
+print("per UTC day:"); [print(" ", d, json.dumps(t.check(v, P))) for d, v in sorted(by_day.items())]
+print("all:", json.dumps(t.check(reads, P)))
+print("2026-11-29 by UTC hour:"); [print(f"  {h:02d}", json.dumps(t.check(v, P))) for h, v in sorted(by_hour.items())]
+agree = [h for h, v in by_hour.items() if t.check(v, P)["disagree"] == 0]
+print("11-29 hours where the person rows and the gate's room agree in every minute:", len(agree), "of", len(by_hour), sorted(agree))

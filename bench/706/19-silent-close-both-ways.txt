@@ -1,0 +1,35 @@
+# brief 706 amendment, 2026-11-30T03:06:08Z: the rule both ways on the re-read rows (queries/q12.py.txt, read-only, cut at the first copy's clock 2026-11-30T02:11:24Z).
+# cmd: uv run python queries/both.py.txt tools/rhythm_relearn.py <rows.jsonl> <local db built from them>
+== last row (the rule)
+  gate, all since 11-26: {"minutes": 542, "disagree": 8, "mixed": 6, "rate": 0.0148, "judged": true}
+    2026-11-26 {"minutes": 67, "disagree": 1, "mixed": 2, "rate": 0.0149, "judged": false}
+    2026-11-27 {"minutes": 148, "disagree": 1, "mixed": 2, "rate": 0.0068, "judged": true}
+    2026-11-28 {"minutes": 77, "disagree": 1, "mixed": 1, "rate": 0.013, "judged": false}
+    2026-11-29 {"minutes": 177, "disagree": 5, "mixed": 1, "rate": 0.0282, "judged": true}
+    2026-11-30 {"minutes": 73, "disagree": 0, "mixed": 0, "rate": 0.0, "judged": false}
+  11-29 UTC hours with every minute agreeing: 14 of 15
+  refused: None | folded: 28 | presence spans (whole read): 1334
+  span hours: total 382.0, longest [2.47, 2.29, 1.92, 1.87, 1.77]
+  28-day present heartbeats 17763 of 40397 = 0.440
+  presence_p by cell after the fold:
+    wkdy 0:0.53 1:0.54 2:0.07 3:0.06 4:0.00 5:0.00 6:0.01 7:0.00 8:0.06 9:0.76 10:0.98 11:0.68 12:0.54 13:0.82 14:0.83 15:0.89 16:0.52 17:0.11 18:0.20 19:0.60 20:0.56 21:0.54 22:0.65 23:0.51
+    wknd 0:0.39 1:0.32 2:0.40 3:0.11 4:0.04 5:0.00 6:0.00 7:0.03 8:0.10 9:0.11 10:0.14 11:0.36 12:0.74 13:0.56 14:0.34 15:0.43 16:0.47 17:0.49 18:0.37 19:0.41 20:0.44 21:0.80 22:0.66 23:0.77
+== last row + 3600 s (first build)
+  gate, all since 11-26: {"minutes": 542, "disagree": 5, "mixed": 6, "rate": 0.0092, "judged": true}
+    2026-11-26 {"minutes": 67, "disagree": 1, "mixed": 2, "rate": 0.0149, "judged": false}
+    2026-11-27 {"minutes": 148, "disagree": 1, "mixed": 2, "rate": 0.0068, "judged": true}
+    2026-11-28 {"minutes": 77, "disagree": 1, "mixed": 1, "rate": 0.013, "judged": false}
+    2026-11-29 {"minutes": 177, "disagree": 2, "mixed": 1, "rate": 0.0113, "judged": true}
+    2026-11-30 {"minutes": 73, "disagree": 0, "mixed": 0, "rate": 0.0, "judged": false}
+  11-29 UTC hours with every minute agreeing: 14 of 15
+  refused: None | folded: 28 | presence spans (whole read): 801
+  span hours: total 445.0, longest [7.23, 5.74, 4.7, 4.64, 4.26]
+  28-day present heartbeats 20412 of 40397 = 0.505
+  presence_p by cell after the fold:
+    wkdy 0:0.54 1:0.56 2:0.08 3:0.08 4:0.03 5:0.00 6:0.03 7:0.02 8:0.07 9:0.77 10:0.99 11:0.78 12:0.68 13:0.83 14:0.83 15:0.91 16:0.54 17:0.13 18:0.23 19:0.61 20:0.56 21:0.59 22:0.66 23:0.51
+    wknd 0:0.40 1:0.35 2:0.48 3:0.13 4:0.04 5:0.00 6:0.00 7:0.03 8:0.12 9:0.18 10:0.15 11:0.39 12:0.76 13:0.61 14:0.36 15:0.47 16:0.49 17:0.49 18:0.39 19:0.42 20:0.44 21:0.82 22:0.71 23:0.78
+== the change, last row minus last row + 3600 s, presence_p by cell
+   wkdy 0:-0.01 1:-0.02 2:-0.00 3:-0.02 4:-0.03 5:-0.00 6:-0.02 7:-0.02 8:-0.00 9:-0.01 10:-0.00 11:-0.10 12:-0.15 13:-0.00 14:-0.00 15:-0.02 16:-0.01 17:-0.01 18:-0.03 19:-0.01 20:-0.00 21:-0.05 22:-0.01 23:-0.00
+   wknd 0:-0.01 1:-0.03 2:-0.08 3:-0.01 4:+0.00 5:+0.00 6:+0.00 7:+0.00 8:-0.01 9:-0.07 10:-0.01 11:-0.03 12:-0.02 13:-0.05 14:-0.02 15:-0.04 16:-0.02 17:-0.01 18:-0.02 19:-0.01 20:+0.00 21:-0.02 22:-0.05 23:-0.02
+  last row (the rule): cells under 0.15 or over 0.85 (where a deviation can fire): 18 of 48
+  last row + 3600 s (first build): cells under 0.15 or over 0.85 (where a deviation can fire): 17 of 48

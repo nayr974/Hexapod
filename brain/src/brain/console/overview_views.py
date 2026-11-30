@@ -54,6 +54,8 @@ STATE_KEYS = (
     #: BRIEF 705: the appraisal and the need lane, each read for its AGE as
     #: well as its value: a row older than its writer's period is STALE here.
     "mind.appraisal", "mind.need_lane",
+    #: BRIEF 706: the rhythm's baseline, read for what it knows and how old.
+    "mind.rhythm_baseline",
     "mind.preoccupation", "mind.rhythm_now", "mind.becoming",
     "mind.episodic", "mind.people", "mind.rest_beats",
     #: `mind.engagement` was here and is gone: nothing writes it, so it only
@@ -922,6 +924,25 @@ def overview(store: Any, *, now: float | None = None,
         _count(social.get("samples")) if isinstance(social, Mapping) else None,
         "state mind.drives carries no `social_sources` (a row from before brief 705)"
         if drives else "state mind.drives has no row yet")
+
+    #: BRIEF 706: THE RHYTHM'S AGE AND ITS SAMPLES. The baseline was written
+    #: last on 2026-10-12 and read as his days for seven weeks. Its age is
+    #: since the end of the newest day it folded, STALE past
+    #: `freshness.RHYTHM_PERIOD_S`; how many days; and how many samples the
+    #: newest day was folded from.
+    rhythm_row = state.get("mind.rhythm_baseline")
+    marks = freshness.rhythm_marks(rhythm_row, now=now)
+    no_rhythm = ("state mind.rhythm_baseline has no row: the nightly `rhythm_fold` "
+                 "has not written in this store") if not rhythm_row else (
+                 "state mind.rhythm_baseline has folded no day yet (retired and "
+                 "relearning, or no presence sample folded)")
+    put(feel, "feel", "rhythm_days_n", marks["days_folded"] if rhythm_row else None, no_rhythm)
+    put(feel, "feel", "rhythm_age_s", marks["age_s"], no_rhythm)
+    put(feel, "feel", "rhythm_stale", marks["stale"], no_rhythm)
+    put(feel, "feel", "rhythm_samples_n", _count(marks["samples"]),
+        no_rhythm if not marks["days_folded"] else
+        f"state mind.rhythm_baseline carries no `samples_by_day` for {marks['newest_day']} "
+        "(folded before brief 706)")
 
     # ---- think ----------------------------------------------------------
     #: TASK 112 B.5. `mind.route` HAS a row and NOT a `route` field: its keys are

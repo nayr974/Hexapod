@@ -1,0 +1,18 @@
+import sqlite3, json, sys, datetime as dt
+c=sqlite3.connect(f"file:{sys.argv[1]}?mode=ro",uri=True)
+def ep(s): return dt.datetime.strptime(s,"%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=dt.UTC).timestamp()
+ev=[]
+for i,ts,j in c.execute("select id,ts,json from ledger where source='perception' and json_extract(json,'$.event') in ('person.enter','person.leave','person.reappear','tick_started','tick_stopped') and ts>='2026-11-01' and ts<'2026-11-29T08:00' order by id"):
+    d=json.loads(j); ev.append((ep(d.get("at") or ts),i,d))
+ev.sort(key=lambda x:(x[0],x[1])); last={}; gaps=[]
+for t,i,d in ev:
+    e=d["event"]
+    if e=="person.leave":
+        if d["key"] in last: gaps.append(t-last.pop(d["key"]))
+    elif e.startswith("person"):
+        last[d["key"]]=t
+        if d.get("retired_from"): last.pop(d["retired_from"],None)
+    else: last.clear()
+gaps.sort(); n=len(gaps)
+print("confirmed leaves",n,"max",round(gaps[-1]),"p99",round(gaps[int(.99*n)]),"p95",round(gaps[int(.95*n)]),"p50",round(gaps[n//2]))
+print("top10",[round(g) for g in gaps[-10:]])
