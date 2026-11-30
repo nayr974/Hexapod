@@ -92,31 +92,47 @@ def row(*, yaw=0.0, pitch=0.0, moving=False, received_at=0.0, seq=1, ts="x"):
 # ==========================================================================
 
 
-@pytest.mark.asyncio
-async def test_the_two_halves_agree_over_a_real_store_socket(tmp_path):
-    """The body builds it, the brain stores it, perception reads it back."""
+async def _the_two_halves(tmp_path):
+    """The body builds a pose, the brain stores it, perception reads it back.
+
+    Returns the frame, the clock and what perception read.
+    """
+    import asyncio
+
     store = Store.open(tmp_path / "brain.db")
     sock = tmp_path / "store.sock"
     server = StoreServer(store, sock)
     await server.start()
     try:
-        # 1. the BODY's builder. Not a dict typed here.
-        frame = bf.pose(-8.0, 2.5, True, ts=bf.iso_ms(
-            dt.datetime(2026, 9, 14, 11, 0, 0, tzinfo=dt.UTC)))
-        # 2. the BRAIN's real telemetry sink, against a real Store.
         clock = Clock()
-        BodyTelemetry(store, clock=clock).pose(frame)
+        # 1. the BODY's builder. Not a dict typed here. Its `ts` is the PI's
+        #    wall clock, read off the test's clock rather than a date literal.
+        frame = bf.pose(-8.0, 2.5, True, ts=bf.iso_ms(
+            dt.datetime.fromtimestamp(clock.t, dt.UTC)))
+        # 2. the BRAIN's real telemetry sink, against a real Store. From the
+        #    loop it hands the write to its own worker thread and returns
+        #    before the row lands (BRIEF 573), so the row is read only after
+        #    that write is made -- `flush`, off the loop, as
+        #    `tests/rules/telemetry_harness.py` does for `dispatch`.
+        sink = BodyTelemetry(store, clock=clock)
+        sink.pose(frame)
+        assert await asyncio.to_thread(sink.flush), "the pose write did not land"
 
         # 3. perception's DEPLOYED client, over the real socket, in a thread --
         #    it is synchronous by design ("the four calls as JSON lines").
-        import asyncio
-
         client = StoreSocketLedger(str(sock))
         read = await asyncio.to_thread(client.get, "state", BODY_POSE_STATE_KEY)
         await asyncio.to_thread(client.close)
     finally:
         await server.stop()
         store.close()
+    return frame, clock, read
+
+
+@pytest.mark.asyncio
+async def test_the_two_halves_agree_over_a_real_store_socket(tmp_path):
+    """The body builds it, the brain stores it, perception reads it back."""
+    frame, clock, read = await _the_two_halves(tmp_path)
 
     # 4. the reader, through the mirrored constants.
     pose = HeadPose.from_row(read)
@@ -127,6 +143,36 @@ async def test_the_two_halves_agree_over_a_real_store_socket(tmp_path):
     assert pose.ts == frame["ts"]
     assert pose.received_at == clock.t
     assert pose.seq == 1
+
+
+@pytest.mark.asyncio
+async def test_the_round_trip_reads_its_own_write_when_the_writer_thread_is_behind(tmp_path):
+    """SEEN TO FAIL: 661b-2's FULL derive, order 1 (seed 1073504886), read
+    `None` at the assert above. The pose write goes to ONE process-wide
+    worker (`read_ahead.own_thread("body-telemetry")`) and nothing ordered it
+    before the socket read, so a worker still busy with an earlier test's
+    writes, or a box under a gate's load, let the read win. Here the worker is
+    held for 0.3 s, as such a predecessor would leave it; the round trip must
+    still read the row. MUTATION: drop the `flush` in `_the_two_halves` and
+    this reads `None`."""
+    import threading
+
+    from brain.body.telemetry import WRITER_THREAD
+    from brain.store.read_ahead import own_thread
+
+    release = threading.Event()
+    held = own_thread(WRITER_THREAD).submit(release.wait, 5.0)
+    timer = threading.Timer(0.3, release.set)
+    timer.start()
+    try:
+        _frame, clock, read = await _the_two_halves(tmp_path)
+    finally:
+        release.set()
+        timer.cancel()
+        held.result(timeout=5.0)
+    pose = HeadPose.from_row(read)
+    assert pose is not None, read
+    assert pose.received_at == clock.t
 
 
 def test_the_reader_names_no_key_the_writer_does_not_write():
