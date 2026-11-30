@@ -60,6 +60,7 @@ from ..row_keys import (
     ROOM_CAMERA_OK,
     ROOM_DOING,
     ROOM_GIST,
+    ROOM_OBJECT_ALIASES,
     ROOM_UNKNOWNS,
     SEV_EMITTED,
     SEV_ID,
@@ -462,6 +463,10 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
         return (ROOM_HEADER + "\nBlind: the camera is not ok. The roster is "
                 f"withheld (last observation {ago(age)}).")
 
+    #: BRIEF 702b (d): THE ROOM LINE SHOWS THE CONFIRMED NAME. An object row
+    #: written under a name since joined to another (or a fixed alias of
+    #: today's) renders under the name the table resolves it to.
+    entities = confirmed_names(entities, room.get(ROOM_OBJECT_ALIASES))
     ordered_all = sorted(entities, key=_entity_sort_key(now))
     head = f"Seen {ago(age)}. " + _room_sentence(
         room, ordered_all, now=now, provisional=provisional)
@@ -1036,6 +1041,42 @@ def _roster_admits(e: Mapping[str, Any], *, now: float, present_s: float) -> boo
 #: `merged_into` says so, because C.3's consolidation retires a duplicate by
 #: pointing it at the row that survived, and `_roster_admits` drops those
 #: before they reach here.
+def resolve_object_name(name: str, aliases: Any) -> str:
+    """BRIEF 702b (d): an object name through `room_now.object_aliases` (label
+    spelling: words joined by `_`, lower case), to the name it is confirmed
+    under; the name itself when the table does not hold it. A chain is
+    followed and a cycle stops."""
+    if not isinstance(aliases, Mapping) or not isinstance(name, str):
+        return name
+    out, seen = name, set()
+    while True:
+        key = "_".join(out.strip().lower().split())
+        nxt = aliases.get(key)
+        if not isinstance(nxt, str) or not nxt or key in seen:
+            return out
+        seen.add(key)
+        out = nxt
+
+
+def confirmed_names(entities: Sequence[Mapping[str, Any]],
+                    aliases: Any) -> list[Mapping[str, Any]]:
+    """The object rows with each `label` resolved (`resolve_object_name`);
+    people untouched, and the rows themselves never mutated."""
+    if not isinstance(aliases, Mapping) or not aliases:
+        return list(entities)
+    out: list[Mapping[str, Any]] = []
+    for row in entities:
+        label = row.get("label") if isinstance(row, Mapping) else None
+        if (isinstance(row, Mapping) and (row.get("kind") or "person") == "object"
+                and isinstance(label, str)):
+            name = resolve_object_name(label, aliases)
+            if name != label:
+                out.append({**row, "label": name})
+                continue
+        out.append(row)
+    return out
+
+
 def _collapse_objects(ordered: Sequence[Mapping[str, Any]]
                       ) -> list[tuple[Mapping[str, Any], int]]:
     r"""`(row, sightings)` pairs: one entry per row, people and objects alike,

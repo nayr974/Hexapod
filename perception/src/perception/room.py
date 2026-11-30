@@ -134,6 +134,9 @@ from .pixel_scale import DECODED_W, HFOV_DEG, focal_px
 from .row_keys import (
     PERSON_LEAVE,
     RETIRED_WRITE_SUMMARY,
+    ROOM_OBJECT_ALIASES,
+    ROOM_OBJECT_NAMES,
+    ROOM_OBJECT_THING_NEW,
     ROOM_STATE_KEY,
     SCENE_LIGHTING_CHANGE,
 )
@@ -770,6 +773,7 @@ class RoomStage:
             #    attached. `gist` is None past SCENE_GIST_MAX_AGE_S (rules 9).
             "gist": self._gist_fold(),
             "objects": self._objects(),
+            ROOM_OBJECT_ALIASES: self._object_aliases(),
             "doing": self._sev_fold(),
             "writer": self.writer,
             # BRIEF 414 (2): the phantom candidates, `PersonsStage.snapshot`'s.
@@ -844,11 +848,35 @@ class RoomStage:
                     "pose_age_s": e.head_pose_age_s,
                     # BRIEF 639c: `measured`, `sent` (marked) or None.
                     "pose_source": getattr(e, "head_pose_source", None),
+                    # BRIEF 702b (a)(c): the thing's names, most sighted
+                    # first, and whether it is a NEW THING.
+                    ROOM_OBJECT_NAMES: [n for n, _ in sorted(
+                        (getattr(e, "names", None) or {e.label: 0}).items(),
+                        key=lambda kv: (-kv[1], kv[0]))],
+                    ROOM_OBJECT_THING_NEW: self._thing_new(e),
                 })
             return out
         except Exception:  # noqa: BLE001
             log.warning("perception.room: object fold failed", exc_info=True)
             return []
+
+    def _thing_new(self, entity: Any) -> bool:
+        """BRIEF 702b (c): the objects stage's word, or the entity's own."""
+        judge = getattr(self.objects, "thing_new", None)
+        if callable(judge):
+            return bool(judge(entity))
+        return bool(getattr(entity, "thing_new", True))
+
+    def _object_aliases(self) -> dict[str, str]:
+        """BRIEF 702b (d): the one alias table, or {} with no objects stage."""
+        table = getattr(self.objects, "label_aliases", None)
+        if not callable(table):
+            return {}
+        try:
+            return dict(table())
+        except Exception:  # noqa: BLE001 -- a table never costs the room row
+            log.warning("perception.room: object alias fold failed", exc_info=True)
+            return {}
 
     def _events(self, snapshot: Mapping[str, Any], *, mono: float,
                 wall: float) -> list[dict[str, Any]]:
@@ -1092,7 +1120,9 @@ class RoomStage:
             # decay continuously; a new admitted object is a decision, a
             # persistence of 0.61 instead of 0.62 is not.
             ((payload["gist"] or {}).get("ts")),
-            tuple((o["key"], o["label"]) for o in payload["objects"]),
+            tuple((o["key"], o["label"], o.get(ROOM_OBJECT_THING_NEW))
+                  for o in payload["objects"]),
+            tuple(sorted((payload.get(ROOM_OBJECT_ALIASES) or {}).items())),
         )
 
     def _maybe_write(self, payload: dict[str, Any], *, mono: float, wall: float,
