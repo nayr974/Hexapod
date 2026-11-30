@@ -117,6 +117,7 @@ from .gateway_voice.offline import OFFLINE as VOICE_OFFLINE
 from .gateway_voice.playback import PLAYBACK as VOICE_PLAYBACK
 from .gateway_voice.presynth import presynth_counts
 from .gateway_voice.second_pass import REFUSALS as SECOND_PASS_REFUSALS
+from .gateway_voice.second_pass import SERVED_MODEL as SECOND_PASS_SERVED
 from .gateway_voice.tier_b_yield import TIER_B_YIELD, exchange_chain
 from .gateway_voice.vadratio import VAD_TURNS
 from .integrations import (
@@ -4202,6 +4203,11 @@ class Brain:
             sample_rate=voice.tts_sample_rate,
             api_key=voice.tts_key,
         )
+        if voice.second_pass:
+            # BRIEF 710b: the second listen's model id is read from its
+            # server's `/v1/models`, not pinned; enabling contacts nothing
+            # (the first read is the lifespan's, off the startup path).
+            SECOND_PASS_SERVED.enable(voice.second_pass_key or None)
         mount_voice(
             self.app,
             config=voice,
@@ -4246,6 +4252,12 @@ class Brain:
         from .scheduler import build_brain_scheduler
 
         self._engine_verify_task = asyncio.create_task(self._verify_engine_boot())
+        voice_cfg = self.config.voice
+        if SECOND_PASS_SERVED.enabled and voice_cfg is not None:
+            # BRIEF 710b: the first `/v1/models` read, in its own daemon
+            # thread, so the first turn already sends and records the id.
+            SECOND_PASS_SERVED.model_for(voice_cfg.second_pass_url,
+                                         voice_cfg.second_pass_model)
         self._boot_tracebacks_task = asyncio.create_task(
             self._read_boot_tracebacks(), name="engine-boot-tracebacks")
         if self.config.prefix_warm:
@@ -9178,6 +9190,10 @@ class Brain:
                 # zero until it happens; the row half is `stt_source`
                 # `second_pass_not_latin`. NESTED key, no `HEALTH_WRITES`.
                 **SECOND_PASS_REFUSALS.snapshot(),
+                # BRIEF 710b: the model id the second listen's server last
+                # answered at `/v1/models` (`None` before a read, or with the
+                # second pass off). NESTED key, no `HEALTH_WRITES`.
+                **SECOND_PASS_SERVED.snapshot(),
             },
         }
 

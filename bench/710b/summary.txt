@@ -1,0 +1,21 @@
+v2 n 1000 err 0 within250 1000 1.0000 p50 64.4 p95 124.4 p99 171.4 max 244.6 empty 38 non_latin 0
+v3 n 1000 err 0 within250 1000 1.0000 p50 66.2 p95 129.5 p99 185.8 max 211.9 empty 46 non_latin 4
+audio_s p50/p95/max 1.792 5.524 10.26
+over 250: []
+joined first listen 999 len ok 999
+joined stored 856 len ok 849
+v2==v3 exact 241 normalised 289 of 1000
+v2 differs from first listen (normalised, the gateway rule strip().lower()) 903 of 999 | word-normalised 867
+v3 differs from first listen (normalised, the gateway rule strip().lower()) 893 of 999 | word-normalised 848
+bench v3 == live stored v3 836 of 840
+
+v2 n 1000 err 0 within250 1000 1.0000 p50 64.0 p95 124.6 p99 162.8 max 202.3 empty 38 non_latin 0
+v3 n 1000 err 0 within250 998 0.9980 p50 65.9 p95 128.7 p99 183.3 max 306.5 empty 46 non_latin 4
+audio_s p50/p95/max 1.792 5.524 10.26
+over 250: [('20261129T191245.650Z_reachy.wav', 10.0, 196.5, 253.1), ('20261129T202620.658Z_reachy.wav', 10.196, 199.1, 306.5)]
+joined first listen 999 len ok 999
+joined stored 856 len ok 849
+v2==v3 exact 241 normalised 289 of 1000
+v2 differs from first listen (normalised, the gateway rule strip().lower()) 903 of 999 | word-normalised 867
+v3 differs from first listen (normalised, the gateway rule strip().lower()) 893 of 999 | word-normalised 848
+bench v3 == live stored v3 836 of 840

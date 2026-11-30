@@ -83,6 +83,154 @@ DEADLINE_MS = 250.0
 #: rather than a second literal.
 MODEL = "parakeet-tdt"
 
+#: BRIEF 710b: THE ID IS THE SERVER'S, READ FROM ITS `/v1/models`. Ryan,
+#: 2026-11-30: "Swap the second listen for the english-only version". The
+#: swap is the second-listen unit's model path (v3 -> v2), not a brain
+#: setting, and NeMo-Speech.cpp ignores the request's `model` field (bench
+#: 710b: the same answer for `parakeet-tdt` and for a made-up name). So a
+#: configured string would go on reading `parakeet-tdt` on every row across
+#: the swap and his fifty-turn comparison could not be split by model. The
+#: gateway reads `data[0].id` from the server it sends to
+#: (`parakeet-tdt-0.6b-v3.oss-align.q8_0` before, `parakeet-tdt-0.6b-v2.q8_0`
+#: after), sends it, and the row records it. The configured `model`
+#: (`BRAIN_VOICE_SECOND_PASS_MODEL`) is the FALLBACK, used until the first
+#: read lands and whenever none ever has.
+#:
+#: OFF THE TURN'S PATH. A read is a daemon thread started when the id is
+#: older than `SERVED_MODEL_TTL_S` (or after a request that reached no
+#: server, which is what a unit restart looks like); the turn uses the id
+#: already held and never waits on the read. A failed read keeps the last
+#: id: a server that does not answer has said nothing about which model it
+#: loaded.
+SERVED_MODEL_TTL_S = 60.0
+SERVED_MODEL_READ_TIMEOUT_S = 2.0
+
+
+def models_url(url: str) -> str:
+    """The `/v1/models` route of the server `url` (its transcription route) is on."""
+    from urllib.parse import urlsplit, urlunsplit
+    parts = urlsplit(url)
+    return urlunsplit((parts.scheme, parts.netloc, "/v1/models", "", ""))
+
+
+def served_id_from_payload(payload: object) -> str | None:
+    """`data[0].id` of a `/v1/models` answer, or `None` when it names none."""
+    if not isinstance(payload, dict):
+        return None
+    data = payload.get("data")
+    if not isinstance(data, list) or not data or not isinstance(data[0], dict):
+        return None
+    ident = data[0].get("id")
+    return ident.strip() if isinstance(ident, str) and ident.strip() else None
+
+
+def _read_served_id(url: str, key: str | None, timeout_s: float) -> str | None:
+    """One `GET /v1/models` (keyed, as the live unit is). Raises on failure."""
+    req = urllib.request.Request(models_url(url), method="GET")
+    if key:
+        req.add_header("Authorization", f"Bearer {key}")
+    with urllib.request.urlopen(req, timeout=timeout_s) as r:
+        return served_id_from_payload(json.loads(r.read().decode()))
+
+
+def _spawn(fn) -> None:
+    threading.Thread(target=fn, name="second-pass-models", daemon=True).start()
+
+
+class ServedModel:
+    """BRIEF 710b: which model the second-listen server says it serves.
+
+    DISABLED until `enable` -- the gateway's mount enables it when the second
+    pass is on -- so a test or a bench that never mounts a gateway reads
+    nothing and sends the configured model, exactly the bytes it sent before.
+    `read`, `clock` and `spawn` are seams for tests; production reads over
+    HTTP in a daemon thread.
+    """
+
+    def __init__(self, *, read=_read_served_id, clock=time.monotonic,
+                 spawn=_spawn, ttl_s: float = SERVED_MODEL_TTL_S) -> None:
+        self._read = read
+        self._clock = clock
+        self._spawn = spawn
+        self._ttl_s = float(ttl_s)
+        self._lock = threading.Lock()
+        self._enabled = False
+        self._key: str | None = None
+        #: url -> (id or None, monotonic stamp of the last read attempt)
+        self._ids: dict[str, tuple[str | None, float]] = {}
+        self._busy: set[str] = set()
+
+    def enable(self, key: str | None = None) -> None:
+        with self._lock:
+            self._enabled = True
+            self._key = key or None
+
+    @property
+    def enabled(self) -> bool:
+        return self._enabled
+
+    def current(self, url: str) -> str | None:
+        """The id last read from `url`'s server; `None` before any read."""
+        with self._lock:
+            entry = self._ids.get(url)
+        return entry[0] if entry else None
+
+    def refresh(self, url: str) -> str | None:
+        """Read now (blocking). A failed read keeps the last id."""
+        try:
+            ident = self._read(url, self._key, SERVED_MODEL_READ_TIMEOUT_S)
+        except Exception as e:  # noqa: BLE001 - a read never reaches the turn
+            log.info("voice: second pass /v1/models read failed (%s)",
+                     type(e).__name__)
+            ident = None
+        with self._lock:
+            prev = self._ids.get(url)
+            if ident is None and prev is not None:
+                ident = prev[0]
+            elif ident is not None and (prev is None or prev[0] != ident):
+                log.info("voice: second pass serves %s", ident)
+            self._ids[url] = (ident, self._clock())
+            self._busy.discard(url)
+        return ident
+
+    def model_for(self, url: str, fallback: str) -> str:
+        """The id to send to `url` now; starts a read if the one held is old."""
+        if not self._enabled:
+            return fallback
+        start = False
+        with self._lock:
+            entry = self._ids.get(url)
+            stale = entry is None or self._clock() - entry[1] >= self._ttl_s
+            if stale and url not in self._busy:
+                self._busy.add(url)
+                start = True
+        if start:
+            self._spawn(lambda: self.refresh(url))
+        return self.current(url) or fallback
+
+    def note_failure(self, url: str, http_status: int | None) -> None:
+        """A request failed. With no HTTP status it reached no server (a
+        restart, say), so the id is read again on the next turn; a server
+        that answered with a status is still the server that was read."""
+        if http_status is not None:
+            return
+        with self._lock:
+            entry = self._ids.get(url)
+            if entry is not None:
+                self._ids[url] = (entry[0], float("-inf"))
+
+    def snapshot(self) -> dict[str, str | None]:
+        """`/health.voice`: the id held (the gateway has one second-listen
+        server), `None` before any read has named one."""
+        with self._lock:
+            held = [e[0] for e in self._ids.values() if e[0]]
+        return {SERVED_HEALTH_KEY: held[0] if len(held) == 1
+                else (", ".join(sorted(held)) or None)}
+
+
+SERVED_HEALTH_KEY = "second_pass_served_model"
+SERVED_MODEL = ServedModel()
+
 #: `stt_source` values. A reader can count them without parsing prose.
 SOURCE_STREAMING = "streaming"
 SOURCE_SECOND_PASS = "second_pass"
@@ -566,6 +714,7 @@ async def transcribe(
     peak_prob: float | None = None,
     vad_threshold: float = VAD_THRESHOLD,
     post=_post,
+    served: ServedModel | None = None,
 ) -> SecondPassResult:
     """Re-read `pcm`; return the text the gateway should act on, and why.
 
@@ -620,6 +769,10 @@ async def transcribe(
         return SecondPassResult(SOURCE_NO_SPEECH, streaming_text, None,
                                 n_stream, None, None,
                                 reason=REASON_NO_SPEECH)
+    #: BRIEF 710b: the id the server last said it serves, the configured
+    #: `model` until a read has named one (or while `served` is disabled).
+    served = served or SERVED_MODEL
+    model = served.model_for(url, model)
     t0 = time.monotonic()
     budget = max(0.001, float(deadline_ms) / 1000.0)
     try:
@@ -642,6 +795,9 @@ async def transcribe(
         #: here rather than in the timeout branch -- the status is what was
         #: missing, not the classification.
         status = getattr(e, "code", None)
+        #: BRIEF 710b: no status means no server answered -- a restart
+        #: looks like this, and a restart is when the model can change.
+        served.note_failure(url, status)
         log.info("voice: second pass failed (%s%s); keeping the streaming final",
                  type(e).__name__, f" {status}" if status else "")
         return SecondPassResult(SOURCE_ERROR, streaming_text, round(ms, 1),

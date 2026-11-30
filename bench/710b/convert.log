@@ -1,0 +1,17 @@
+MemAvailable 40 GiB
+[convert] rnnt vocab_size=1025 blank_id=1024 pred_hidden=640 joint_dim=640 max_symbols_per_step=10
+[convert] cache_supported=False train_left_ctx=0 train_right_ctx=0
+[convert] emitted 699 tensors, skipped 26
+[convert] dtype tally: F16=30, F32=397, Q8_0=272
+[convert] wrote /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/710b/out/parakeet-tdt-0.6b-v2.q8_0.gguf (700.1 MB)
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:26.89
+	Maximum resident set size (kbytes): 4182548
+MemAvailable 40 GiB
+[convert] rnnt vocab_size=8193 blank_id=8192 pred_hidden=640 joint_dim=640 max_symbols_per_step=10
+[convert] cache_supported=False train_left_ctx=0 train_right_ctx=0
+[convert] emitted 699 tensors, skipped 26
+[convert] dtype tally: F16=30, F32=397, Q8_0=272
+[convert] wrote /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/710b/out/parakeet-tdt-0.6b-v3.reconv.q8_0.gguf (714.5 MB)
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:31.67
+	Maximum resident set size (kbytes): 3539352
+torch 2.6.0+cpu gguf ? numpy 1.26.4 sentencepiece 0.2.3
