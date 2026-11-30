@@ -1,0 +1,21 @@
+Brief 704 commands (S = scratch dir /tmp/claude-1000/-home-ryan/<session>/scratchpad/704; job.py/arms.py are bench/704/*.py.txt copied there).
+Each res JSON carries its own job spec ("spec") and start/end epochs.
+start:    sh bench/704/start.sh.txt $S 4096 ; sh bench/704/memwatch.sh.txt $S/raw/memwatch.log & ; sh bench/704/sampler.sh.txt $S/raw/sampler.csv $S/stop_sampler &
+info:     python3 -I job.py $S 00_info '{"job":"info"}'
+parity:   python3 -I job.py $S 01_parity '{"job":"parity_check","text":"I would pick something with a chorus I could get wrong convincingly."}'
+steps:    python3 -I job.py $S 1{0,1}_steps_{tb,alone}_{none,sync,events} '{"job":"steps","mode":null|"sync"|"events","texts":<texts3>,"min_steps":200}'
+graphs:   job set {"pred_eager":true} / {"talker_eager":true} / both, then 2{1,3,5}_steps_* as above (mode null)
+KV len:   job set {"msl":N} for N in 2048 1024 512 4096, then 31_steps_mslN (mode events)
+codec:    12_codec_alone {"job":"codec_bench","sizes":[8,16,33,133,141,149,157],"reps":10}; 40_set_cc {"codec_compile":"default"} (dynamic=True: hung 20 min);
+          second start: 80_codec_eager sizes [33,150]; 81 set {"codec_compile":"default","dynamic":false}; 82 sizes [33]; 83 sizes [27,28,30,41,49,57]
+3 sent:   python3 -I arms.py $S texts3.json 50|52 '{"live8":{"path":"lib"},"f2":{"schedule":[2,8]},"f3":{"schedule":[3,8]},"f4":{"schedule":[4,8]},"ref25":{"ref_ctx":25},"ref72":{"ref_ctx":72},"f2ref25":{"schedule":[2,8],"ref_ctx":25}}' 5 pcm
+          (50 = beside 697b, no ref72; 52 = quiet window); set msl 1024, then 61 (beside) / 64 (quiet) '{"m1024":{"path":"lib"},"m1024r25":{"ref_ctx":25},"m1024f2r25":{...[2,8]},"m1024f3r25":{...[3,8]}}' 3|5 pcm;
+          65 '{"m1024r25ramp358":{"schedule":[3,5,8],"ref_ctx":25},"m1024r25ramp235":{"schedule":[2,3,5,8],"ref_ctx":25}}' 3 pcm
+replies:  ssh ryan@192.168.88.1 'timeout 120 python3 -' < bench/704/q_clauses.py.txt > clauses.json
+          python3 -I arms.py $S clause_texts.json 70 '{"live8":{"schedule":[8]},"f2":{"schedule":[2,8]},"f3":{"schedule":[3,8]},"f4":{"schedule":[4,8]}}' 1 pcm   (KV 4096)
+          71: the same arms over the 42 busy-tagged clauses (clause_redo), quiet window
+          72: (KV 1024) '{"m1024r25":{"ref_ctx":25},"m1024r25ramp235":{"schedule":[2,3,5,8],"ref_ctx":25},"m1024r25ramp358":{"schedule":[3,5,8],"ref_ctx":25}}' 1 pcm
+          PYTHONPATH=brain/src:mind/src:body/src:perception/src python bench/704/replay.py.txt clauses.json $S/out live8 f2 f3 f4 m1024r25 m1024r25ramp235 m1024r25ramp358 > replay.txt
+tables:   python3 an_steps.py.txt <steps json> > steps_table.txt ; python3 -I summarize.py.txt sampler.csv . <prefix> <tags> > arms_table.txt
+clips:    python3 -I clips.py.txt $S/out bench/704/clips live8 f2 f3 f4 ref25 m1024r25ramp358
+live log: grep tts.chunk ~/.local/state/hexapod/log/tts-qwen3-vc.log (per-day p50/p90 of decode_ms/8 for steps=8 idx>0; since_accept_ms at idx=0)

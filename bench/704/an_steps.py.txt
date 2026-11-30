@@ -1,0 +1,8 @@
+import json,sys,statistics as st
+for p in sys.argv[1:]:
+    r=json.load(open(p)); s=r['steps']
+    keys=[k for k in ('sync_item','predictor','embed','talker','sample','wall','cpu') if any(k in x for x in s)]
+    out={k: round(st.median([x[k] for x in s if k in x]),2) for k in keys}
+    c=r['codec']; p1=[x['ms'] for x in c if x['phase']==1]; p2=[x['ms'] for x in c if x['phase']==2]
+    print(p.split('/')[-1], 'n',len(s), out, 'codec p1 med',round(st.median(p1),1) if p1 else None,'n',len(p1),'p2 med',round(st.median(p2),1) if p2 else None,'n',len(p2),
+          'xrt', [round(x['xrt'],2) for x in r['renders']], 'fb', [round(x['first_byte_ms']) for x in r['renders']], 'win', round(r['started']), round(r['ended']))

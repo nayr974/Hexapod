@@ -1,0 +1,12 @@
+"""Brief 704: one clip per arm for his ear: the three listening sentences as the
+bench copy rendered them (out/pcm/<tag>/s0..s2.pcm), joined with 400 ms of
+silence, 24 kHz mono int16. usage: python3 -I clips.py <scratch>/out <dest dir> <tag> ..."""
+import sys, wave
+src, dest, tags = sys.argv[1], sys.argv[2], sys.argv[3:]
+for tag in tags:
+    frames = b""
+    for i in range(3):
+        frames += open(f"{src}/pcm/{tag}/s{i}.pcm", "rb").read() + b"\0" * (2 * 24000 * 400 // 1000)
+    with wave.open(f"{dest}/{tag}.wav", "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(frames)
+    print(tag, len(frames))

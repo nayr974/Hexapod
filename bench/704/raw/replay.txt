@@ -1,0 +1,7 @@
+live8        replies=50 dries=1 replies_with=1 total_dry_s=0.98 median_dry_ms=976 clause0 first_byte p50=567 ms, first_audible p50=610 ms p90=1170 (n=50)
+f2           replies=50 dries=49 replies_with=39 total_dry_s=13.45 median_dry_ms=356 clause0 first_byte p50=235 ms, first_audible p50=282 ms p90=1366 (n=50)
+f3           replies=50 dries=51 replies_with=39 total_dry_s=10.05 median_dry_ms=228 clause0 first_byte p50=291 ms, first_audible p50=346 ms p90=1390 (n=50)
+f4           replies=50 dries=38 replies_with=35 total_dry_s=6.75 median_dry_ms=205 clause0 first_byte p50=348 ms, first_audible p50=399 ms p90=1460 (n=50)
+m1024r25     replies=50 dries=0 replies_with=0 total_dry_s=0.00 median_dry_ms=0 clause0 first_byte p50=420 ms, first_audible p50=467 ms p90=868 (n=50)
+m1024r25ramp235 replies=50 dries=22 replies_with=17 total_dry_s=1.35 median_dry_ms=25 clause0 first_byte p50=151 ms, first_audible p50=195 ms p90=989 (n=50)
+m1024r25ramp358 replies=50 dries=17 replies_with=16 total_dry_s=0.40 median_dry_ms=17 clause0 first_byte p50=197 ms, first_audible p50=244 ms p90=868 (n=50)

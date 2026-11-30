@@ -1,0 +1,19 @@
+#!/bin/sh
+# Brief 704 guard: stops bench704-tts (the unit, then its container, by name only;
+# stopping the unit leaves a `docker run --rm` container running) if MemAvailable < 24 GiB.
+# Logs MemAvailable once a second (for the record) and exits when the unit is gone.
+LOG=$1
+min=999999999
+sleep 2
+while systemctl --user is-active --quiet bench704-tts || [ "$(systemctl --user is-active bench704-tts)" = activating ]; do
+  kb=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
+  [ "$kb" -lt "$min" ] && min=$kb
+  if [ "$kb" -lt 25165824 ]; then
+    echo "$(date -u +%FT%TZ) MemAvailable ${kb} kB < 24 GiB: stopping bench704-tts" >> "$LOG"
+    systemctl --user stop bench704-tts
+    sg docker -c "docker stop -t 10 bench704-tts"
+    break
+  fi
+  sleep 1
+done
+echo "$(date -u +%FT%TZ) watcher exit; min MemAvailable ${min} kB" >> "$LOG"

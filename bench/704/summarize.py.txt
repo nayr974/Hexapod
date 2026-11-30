@@ -1,0 +1,30 @@
+"""Brief 704: per-arm medians from arms.py output, each render tagged by what ran
+beside it (side sampler: Tier B busy = a running request or the generated-token
+counter moving inside the render's [started, ended]).
+usage: python3 -I summarize.py <sampler.csv> <res dir> <prefix> <tag> ..."""
+import csv, json, statistics as st, sys
+smp, d, prefix, tags = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
+S = [(float(r[0]), float(r[5] or 0), float(r[7] or 0), float(r[2] or 0)) for r in csv.reader(open(smp)) if len(r) >= 8 and r[5] != ""]
+def busy(a, b):
+    w = [s for s in S if a - 1.0 <= s[0] <= b + 1.0]
+    return any(s[1] > 0 for s in w) or (len(w) > 1 and w[-1][2] > w[0][2])
+def q(v, p):
+    v = sorted(v); return v[min(len(v) - 1, int(p * len(v)))] if v else None
+for tag in tags:
+    rows = json.load(open(f"{d}/{prefix}_{tag}.json"))["rows"]
+    for cond in ("idle", "busy"):
+        rr = [r for r in rows if busy(r["started"], r["ended"]) == (cond == "busy")]
+        if not rr:
+            continue
+        fb = [r["first_byte_ms"] for r in rr]
+        xa = [r["xrt_after_first"] for r in rr if r["xrt_after_first"]]
+        xr = [r["xrt"] for r in rr]
+        gaps = []
+        for r in rr:
+            c = r["chunks"]
+            for k in range(1, len(c)):
+                gaps.append(c[k]["t_ms"] - c[k - 1]["t_ms"])
+        print(f"{tag:10s} {cond:4s} n={len(rr):3d} first_byte p50={st.median(fb):6.0f} p90={q(fb,.9):6.0f} "
+              f"xrt p50={st.median(xr):.2f} xrt_after_first p50={st.median(xa) if xa else 0:.2f} "
+              f"first_piece_audio={st.median([r['first_chunk_audio_ms'] for r in rr]):.0f}ms "
+              f"gap p50/p90/max={st.median(gaps) if gaps else 0:.0f}/{q(gaps,.9) or 0:.0f}/{max(gaps) if gaps else 0:.0f}")

@@ -1,0 +1,31 @@
+"""Brief 704 (1)/(4): Tier B generating beside the bench copy. A bench call at
+priority 10 (703 A's BENCH_PRIORITY: behind all live Tier B work), user
+`bench-704`, one at a time, max_tokens 1200, until <stop file> exists.
+The key is read from speech-box.env by a parser (never printed).
+usage: python3 -I tierb_load.py <stop file> <log>"""
+import json, os, sys, time, urllib.request
+stop, log = sys.argv[1], sys.argv[2]
+key = ""
+for line in open("/home/ryan/.config/hexapod/speech-box.env"):
+    if line.startswith("BRAIN_TIER_B_KEY="):
+        key = line.split("=", 1)[1].strip().strip('"')
+URL = "http://192.168.88.3:8004/v1/chat/completions"
+FLOOR = 24 * 1024 * 1024
+body = {"model": "tier-b", "priority": 10, "user": "bench-704", "max_tokens": 1200,
+        "temperature": 0.7,
+        "messages": [{"role": "user", "content": "Write a long, detailed essay on the history of clocks."}],
+        "chat_template_kwargs": {"enable_thinking": False}}
+while not os.path.exists(stop):
+    kb = int([l for l in open("/proc/meminfo") if l.startswith("MemAvailable:")][0].split()[1])
+    if kb < FLOOR:
+        break
+    t = time.time()
+    req = urllib.request.Request(URL, data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+    try:
+        r = json.load(urllib.request.urlopen(req, timeout=300))
+        n = r.get("usage", {}).get("completion_tokens")
+        err = None
+    except Exception as e:  # noqa: BLE001
+        n, err = None, type(e).__name__
+    open(log, "a").write(json.dumps({"t0": t, "t1": time.time(), "tokens": n, "err": err}) + "\n")
