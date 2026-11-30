@@ -1,0 +1,23 @@
+import sys, json, torch, numpy as np, cv2
+sys.path.insert(0, "/home/ryan/build/bench702/src")
+import torch_bench as tb
+from bench_detect import decode, frames
+m = tb.model(); net = m.model.to(tb.DEV).eval()
+tpe = tb.setup_tpe(m, net, tb.LIVE40)
+p = frames("34-c3-one-person")[5][1]
+bgr = cv2.imread(str(p)); b, r, pw, ph = tb.__dict__.get("letterbox", None) or (None,)*4 if False else __import__("perception_letterbox").letterbox(bgr)
+with torch.inference_mode():
+    y = net(torch.from_numpy(b).to(tb.DEV), tpe=tpe)
+def sh(x, d=0):
+    if isinstance(x, (list, tuple)): return [sh(e, d+1) for e in x]
+    if isinstance(x, dict): return {k: sh(v, d+1) for k, v in x.items()}
+    return tuple(x.shape) if hasattr(x, "shape") else type(x).__name__
+print(sh(y))
+a = y[0][0] if isinstance(y[0], (list, tuple)) else y[0]
+arr = a.float().cpu().numpy()
+print(arr.shape, arr[0, 4:44].max(), arr[0, 44:].max() if arr.shape[1] > 44 else None)
+d = decode(arr, 40, r, pw, ph, (bgr.shape[1], bgr.shape[0]))
+print(sorted([(tb.LIVE40[c], round(s, 3)) for c, s, bx in d if s >= .35]))
+ref = json.load(open("/home/ryan/build/bench702/out/detect-yoloe26s_40.json"))["sequences"]["34-c3-one-person"][5]["dets"]
+print(sorted([(x["label"], x["score"]) for x in ref if x["score"] >= .35]))
+print("head nc", net.model[-1].nc, "names", len(net.names))

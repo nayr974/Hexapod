@@ -1,0 +1,57 @@
+"""702 (1)(2b)(4)(7) timing, both regimes, with the neighbour's GPU load sampled.
+WARM: each plan alone, 300 calls back to back (a stage that has the GPU to itself).
+ROUND-ROBIN: every plan one call per round, 500 rounds (caches cold between calls, like
+one detector call per 1 s tick between the face stages).
+A thread samples `nvidia-smi --query-gpu=utilization.gpu` and per-process SM (`pmon`) once a
+second; each block reports the mean utilisation seen while it ran and who was on the SM.
+One call = H2D of a real letterboxed frame + execute + D2H of every output.
+  nice -n 19 ~/build/bench702-venv/bin/python timing_v2.py LABEL"""
+import json, subprocess, sys, threading, time
+from pathlib import Path
+import numpy as np, cv2
+sys.path.insert(0, "/home/ryan/build/bench702/src")
+from bench_detect import Runner, letterbox, frames, beside, pct
+B = Path("/home/ryan/build/bench702/models")
+TAGS = ["yolo_world_v2s_640", "yoloe26n_40", "yoloe26s_40", "yoloe26m_40", "yoloe26s_tpe40", "yoloe26s_tpe160", "yolo26s_pose", "yoloe26s_pf"]
+samples, stop = [], False
+def sampler():
+    while not stop:
+        u = subprocess.run("nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits", shell=True, capture_output=True, text=True).stdout.strip()
+        pm = subprocess.run("nvidia-smi pmon -c 1 -s u", shell=True, capture_output=True, text=True).stdout
+        sm = {}
+        for line in pm.splitlines():
+            p = line.split()
+            if line.startswith("#") or len(p) < 5 or p[3] in ("-",):
+                continue
+            sm[p[-1]] = int(p[3])
+        samples.append((time.time(), int(u or 0), sm)); time.sleep(0.5)
+th = threading.Thread(target=sampler, daemon=True); th.start()
+def util(t0, t1):
+    s = [x for x in samples if t0 <= x[0] <= t1]
+    if not s: return {}
+    who = {}
+    for _, _, sm in s:
+        for k, v in sm.items(): who.setdefault(k, []).append(v)
+    return {"gpu_util_mean": round(sum(x[1] for x in s) / len(s), 1), "samples": len(s),
+            "sm_by_process_mean": {k: round(sum(v) / len(v), 1) for k, v in who.items()}}
+fr = [letterbox(cv2.imread(str(p)))[0] for _, p in frames("34-c3-one-person")[:20]]
+runs = {t: Runner(B / f"{t}.plan") for t in TAGS}
+feeds = {t: {n: (None if n == "images" else np.random.default_rng(0).standard_normal(h.shape).astype(np.float32)) for n, h in r.inp.items()} for t, r in runs.items()}
+def call(t, img):
+    r = runs[t]; feed = {n: (img if v is None else v) for n, v in feeds[t].items()}
+    t0 = time.perf_counter(); r.run(feed); return (time.perf_counter() - t0) * 1e3
+S = lambda v: {"p50": pct(v, .5), "p90": pct(v, .9), "p99": pct(v, .99), "mean": round(sum(v) / len(v), 3), "n": len(v)}
+rep = {"label": sys.argv[1], "beside_start": beside(), "warm": {}, "round_robin": {}}
+for t in TAGS:
+    for k in range(10): call(t, fr[0])
+    a = time.time(); v = [call(t, fr[i % len(fr)]) for i in range(300)]; b = time.time()
+    rep["warm"][t] = S(v) | {"neighbours": util(a, b)}
+ms = {t: [] for t in TAGS}; a = time.time()
+for i in range(500):
+    for t in TAGS: ms[t].append(call(t, fr[i % len(fr)]))
+b = time.time()
+rep["round_robin"] = {t: S(v) for t, v in ms.items()}; rep["round_robin_neighbours"] = util(a, b)
+stop = True; rep["beside_end"] = beside()
+Path(f"/home/ryan/build/bench702/out/timing-{sys.argv[1]}.json").write_text(json.dumps(rep, indent=1))
+print(json.dumps({"warm": {t: (v["p50"], v["neighbours"].get("gpu_util_mean")) for t, v in rep["warm"].items()},
+                  "rr": {t: v["p50"] for t, v in rep["round_robin"].items()}, "rr_n": rep["round_robin_neighbours"]}, indent=1))

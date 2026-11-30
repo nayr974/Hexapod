@@ -1,0 +1,82 @@
+"""702: export one YOLOE-26 / YOLO26 checkpoint to a fixed-shape ONNX graph,
+the way task 31 exported the live YOLO-World-v2 (vocabulary baked by
+set_classes, 640, FP32), and time each step. Runs on gx10-1 in the bench venv
+/home/ryan/build/bench702-venv (ultralytics 8.4.223, torch 2.14.0+cu130),
+never the live venv:
+
+  YOLO_CONFIG_DIR=~/build/bench702/cfg nice -n 19 ~/build/bench702-venv/bin/python \
+     export_yoloe.py --weights yoloe-26s-seg.pt --tag yoloe26s_40 --names live40
+
+--names: 'live40' = the live sidecar's 40 names verbatim
+(~/models/hexapod/31/yolo_world_v2s_640.classes.json), 'none' = prompt-free or
+pose (no names set), or a path to a JSON list.
+"""
+import argparse, hashlib, json, shutil, sys, time
+from pathlib import Path
+
+LIVE = Path("/home/ryan/models/hexapod/31/yolo_world_v2s_640.classes.json")
+
+
+def sha(p):
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for c in iter(lambda: f.read(1 << 20), b""):
+            h.update(c)
+    return h.hexdigest()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--weights", required=True)
+    ap.add_argument("--tag", required=True)
+    ap.add_argument("--names", default="live40")
+    ap.add_argument("--out", default="/home/ryan/build/bench702/models")
+    ap.add_argument("--kind", default="yoloe", choices=["yoloe", "yolo"])
+    ap.add_argument("--device", default="cpu")
+    args = ap.parse_args()
+    T = {}
+    t = time.perf_counter()
+    import torch, ultralytics
+    from ultralytics import YOLO, YOLOE
+    T["import_s"] = time.perf_counter() - t
+    t = time.perf_counter()
+    m = (YOLOE if args.kind == "yoloe" else YOLO)(args.weights)
+    T["load_s"] = time.perf_counter() - t
+    names = None
+    if args.names == "live40":
+        names = json.loads(LIVE.read_text())["classes"]
+    elif args.names != "none":
+        names = json.loads(Path(args.names).read_text())
+    if names:
+        t = time.perf_counter()
+        pe = m.get_text_pe(names)
+        T["text_pe_s"] = time.perf_counter() - t
+        t = time.perf_counter()
+        m.set_classes(names, pe)
+        T["set_classes_s"] = time.perf_counter() - t
+    t = time.perf_counter()
+    path = Path(m.export(format="onnx", imgsz=640, opset=17, simplify=True,
+                         half=False, device=args.device, verbose=False))
+    T["export_s"] = time.perf_counter() - t
+    dst = Path(args.out) / f"{args.tag}.onnx"
+    shutil.move(str(path), dst)
+    import onnx
+    g = onnx.load(str(dst), load_external_data=False).graph
+    shapes = {"inputs": {i.name: [d.dim_value for d in i.type.tensor_type.shape.dim] for i in g.input},
+              "outputs": {o.name: [d.dim_value for d in o.type.tensor_type.shape.dim] for o in g.output}}
+    final_names = list(m.names.values()) if isinstance(m.names, dict) else list(m.names)
+    side = {"weights": args.weights, "weights_sha256": sha(args.weights), "imgsz": 640,
+            "classes": final_names, "names_arg": args.names}
+    (Path(args.out) / f"{args.tag}.classes.json").write_text(json.dumps(side, indent=1))
+    rep = {"tag": args.tag, "onnx": str(dst), "onnx_sha256": sha(dst), "bytes": dst.stat().st_size,
+           "graph": shapes, "classes": len(final_names), "times_s": {k: round(v, 3) for k, v in T.items()},
+           "versions": {"ultralytics": ultralytics.__version__, "torch": torch.__version__,
+                        "onnx": onnx.__version__, "python": sys.version.split()[0]},
+           "device": args.device}
+    print("REPORT " + json.dumps(rep))
+    with open("/home/ryan/build/bench702/out/exports.jsonl", "a") as f:
+        f.write(json.dumps(rep) + "\n")
+
+
+if __name__ == "__main__":
+    main()

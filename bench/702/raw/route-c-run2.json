@@ -1,0 +1,46 @@
+{
+ "weights": "/home/ryan/build/bench702/models/yoloe-26s-seg.pt",
+ "encode_all_names_s": 9.292,
+ "names_encoded": 390,
+ "live40_fp32": {
+  "classes": 40,
+  "swap_list_ms": 0.887,
+  "ms_per_frame_h2d_forward": {
+   "n": 133,
+   "p50": 21.097,
+   "p90": 24.719,
+   "mean": 19.569
+  }
+ },
+ "live40_fp16": {
+  "classes": 40,
+  "swap_list_ms": 0.044,
+  "ms_per_frame_h2d_forward": {
+   "n": 133,
+   "p50": 6.796,
+   "p90": 7.703,
+   "mean": 7.123
+  }
+ },
+ "list7d_fp32": {
+  "classes": 370,
+  "swap_list_ms": 0.123,
+  "ms_per_frame_h2d_forward": {
+   "n": 133,
+   "p50": 10.518,
+   "p90": 14.336,
+   "mean": 11.255
+  }
+ },
+ "list7d_fp16": {
+  "classes": 370,
+  "swap_list_ms": 0.121,
+  "ms_per_frame_h2d_forward": {
+   "n": 133,
+   "p50": 7.089,
+   "p90": 8.224,
+   "mean": 7.462
+  }
+ },
+ "gpu_max_allocated_bytes": 529338368
+}

@@ -1,0 +1,557 @@
+{
+ "rows_read": {
+  "look": 1392,
+  "describe": 4535,
+  "his_turn": 1010,
+  "curiosity": 818
+ },
+ "distinct_names_7d": 570,
+ "names_named_twice_7d": 370,
+ "hours_with_rows": 156,
+ "raw_hourly_list_size": {
+  "n": 156,
+  "min": 1,
+  "p10": 2,
+  "median": 22,
+  "p90": 62,
+  "max": 115
+ },
+ "raw_hourly_jaccard": {
+  "n": 155,
+  "min": 0.0,
+  "p10": 0.0,
+  "median": 0.158,
+  "p90": 0.4,
+  "max": 1.0
+ },
+ "trailing24h_min2_size": {
+  "n": 253,
+  "min": 0,
+  "p10": 0,
+  "median": 97,
+  "p90": 144,
+  "max": 184
+ },
+ "trailing24h_min2_jaccard": {
+  "n": 252,
+  "min": 0.0,
+  "p10": 0.874,
+  "median": 0.99,
+  "p90": 1.0,
+  "max": 1.0
+ },
+ "trailing24h_min2_added_per_hour": {
+  "n": 252,
+  "min": 0,
+  "p10": 0,
+  "median": 0,
+  "p90": 7,
+  "max": 40
+ },
+ "trailing24h_min2_dropped_per_hour": {
+  "n": 252,
+  "min": 0,
+  "p10": 0,
+  "median": 0,
+  "p90": 5,
+  "max": 18
+ },
+ "top60": [
+  [
+   "desk",
+   2820
+  ],
+  [
+   "mouse",
+   2649
+  ],
+  [
+   "glasses",
+   1334
+  ],
+  [
+   "mug",
+   1267
+  ],
+  [
+   "book",
+   1040
+  ],
+  [
+   "window",
+   863
+  ],
+  [
+   "microphone",
+   859
+  ],
+  [
+   "keyboard",
+   700
+  ],
+  [
+   "blind",
+   691
+  ],
+  [
+   "bookshelf",
+   647
+  ],
+  [
+   "figurine",
+   533
+  ],
+  [
+   "bowl",
+   397
+  ],
+  [
+   "model rocket",
+   379
+  ],
+  [
+   "headphones",
+   348
+  ],
+  [
+   "cup",
+   333
+  ],
+  [
+   "camera",
+   264
+  ],
+  [
+   "can",
+   236
+  ],
+  [
+   "model",
+   220
+  ],
+  [
+   "bag",
+   206
+  ],
+  [
+   "key",
+   200
+  ],
+  [
+   "thermos",
+   196
+  ],
+  [
+   "guitar",
+   173
+  ],
+  [
+   "container",
+   171
+  ],
+  [
+   "vinyl record",
+   169
+  ],
+  [
+   "phone",
+   164
+  ],
+  [
+   "shelf",
+   151
+  ],
+  [
+   "screen",
+   142
+  ],
+  [
+   "game controller",
+   127
+  ],
+  [
+   "snack",
+   124
+  ],
+  [
+   "spoon",
+   119
+  ],
+  [
+   "chair",
+   106
+  ],
+  [
+   "food",
+   104
+  ],
+  [
+   "skateboard",
+   102
+  ],
+  [
+   "shirt",
+   97
+  ],
+  [
+   "monitor",
+   97
+  ],
+  [
+   "speaker",
+   96
+  ],
+  [
+   "record",
+   94
+  ],
+  [
+   "shelve",
+   90
+  ],
+  [
+   "computer monitor",
+   84
+  ],
+  [
+   "surface",
+   82
+  ],
+  [
+   "smartphone",
+   81
+  ],
+  [
+   "picture",
+   80
+  ],
+  [
+   "logo",
+   76
+  ],
+  [
+   "text",
+   70
+  ],
+  [
+   "drink",
+   69
+  ],
+  [
+   "liquid",
+   66
+  ],
+  [
+   "chip",
+   61
+  ],
+  [
+   "coffee",
+   59
+  ],
+  [
+   "salad",
+   58
+  ],
+  [
+   "video game",
+   56
+  ],
+  [
+   "poster",
+   51
+  ],
+  [
+   "game",
+   50
+  ],
+  [
+   "fork",
+   49
+  ],
+  [
+   "bottle",
+   45
+  ],
+  [
+   "robot",
+   45
+  ],
+  [
+   "box",
+   44
+  ],
+  [
+   "table",
+   44
+  ],
+  [
+   "sip",
+   42
+  ],
+  [
+   "computer screen",
+   34
+  ],
+  [
+   "take",
+   34
+  ]
+ ],
+ "by_source_top15": {
+  "look": [
+   [
+    "desk",
+    1946
+   ],
+   [
+    "glasses",
+    1294
+   ],
+   [
+    "book",
+    1037
+   ],
+   [
+    "window",
+    852
+   ],
+   [
+    "microphone",
+    736
+   ],
+   [
+    "blind",
+    686
+   ],
+   [
+    "mug",
+    682
+   ],
+   [
+    "mouse",
+    678
+   ],
+   [
+    "bookshelf",
+    646
+   ],
+   [
+    "figurine",
+    533
+   ],
+   [
+    "keyboard",
+    394
+   ],
+   [
+    "model rocket",
+    376
+   ],
+   [
+    "camera",
+    247
+   ],
+   [
+    "cup",
+    223
+   ],
+   [
+    "model",
+    198
+   ]
+  ],
+  "describe": [
+   [
+    "mouse",
+    1956
+   ],
+   [
+    "desk",
+    780
+   ],
+   [
+    "mug",
+    566
+   ],
+   [
+    "keyboard",
+    301
+   ],
+   [
+    "bowl",
+    258
+   ],
+   [
+    "headphones",
+    237
+   ],
+   [
+    "bag",
+    150
+   ],
+   [
+    "phone",
+    117
+   ],
+   [
+    "microphone",
+    112
+   ],
+   [
+    "can",
+    111
+   ],
+   [
+    "cup",
+    106
+   ],
+   [
+    "snack",
+    102
+   ],
+   [
+    "chair",
+    93
+   ],
+   [
+    "spoon",
+    85
+   ],
+   [
+    "game controller",
+    70
+   ]
+  ],
+  "his_turn": [
+   [
+    "key",
+    130
+   ],
+   [
+    "worker",
+    24
+   ],
+   [
+    "robot",
+    22
+   ],
+   [
+    "guard",
+    21
+   ],
+   [
+    "pattern",
+    21
+   ],
+   [
+    "door",
+    18
+   ],
+   [
+    "stuff",
+    16
+   ],
+   [
+    "phone",
+    15
+   ],
+   [
+    "case",
+    15
+   ],
+   [
+    "see",
+    13
+   ],
+   [
+    "chef",
+    13
+   ],
+   [
+    "alarm",
+    11
+   ],
+   [
+    "go",
+    10
+   ],
+   [
+    "bed",
+    10
+   ],
+   [
+    "event",
+    10
+   ]
+  ],
+  "curiosity": [
+   [
+    "desk",
+    87
+   ],
+   [
+    "game",
+    32
+   ],
+   [
+    "screen",
+    30
+   ],
+   [
+    "headphones",
+    30
+   ],
+   [
+    "line",
+    27
+   ],
+   [
+    "record",
+    25
+   ],
+   [
+    "shelf",
+    24
+   ],
+   [
+    "robot",
+    23
+   ],
+   [
+    "mug",
+    18
+   ],
+   [
+    "phone",
+    16
+   ],
+   [
+    "mouse",
+    15
+   ],
+   [
+    "model",
+    14
+   ],
+   [
+    "card",
+    14
+   ],
+   [
+    "house",
+    13
+   ],
+   [
+    "otter",
+    12
+   ]
+  ]
+ },
+ "by_source_distinct": {
+  "look": 185,
+  "describe": 149,
+  "his_turn": 176,
+  "curiosity": 358
+ }
+}

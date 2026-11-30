@@ -1,0 +1,11 @@
+#!/bin/bash
+# bench702 memory guard: if MemAvailable < 16 GiB, stop every bench702-* unit except this one, log it.
+while true; do
+  m=$(awk "/MemAvailable/{print \$2}" /proc/meminfo)
+  echo "$(date -u +%FT%TZ) $m" >> /home/ryan/build/bench702/logs/mem.log
+  if [ "$m" -lt 16777216 ]; then
+    echo "$(date -u +%FT%TZ) TRIP $m kB" >> /home/ryan/build/bench702/logs/memguard-trip.log
+    for u in $(systemctl --user list-units --plain --no-legend "bench702-*" | awk "{print \$1}" | grep -v bench702-memguard); do systemctl --user stop "$u"; done
+  fi
+  sleep 2
+done

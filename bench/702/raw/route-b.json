@@ -1,0 +1,162 @@
+{
+ "beside_start": {
+  "gpu_apps": "3114205, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB\n897495, VLLM::Worker, 85424 MiB\n897891, /usr/bin/python3, 266 MiB\n561717, /home/ryan/.cache/uv/builds-v0/.tmpdQimZx/bin/python, 754 MiB",
+  "loadavg": "3.42 3.79 3.09 3/1831 1763241",
+  "units": "bench702-memguard.service running\nbench702-tpe.service running\ngates-7462d6d20f.service running\nperception.service running",
+  "memavailable_kb": 25840652,
+  "at": "2026-11-30T15:08:35Z"
+ },
+ "K40": {
+  "memory": {
+   "cudaMemGetInfo_free_drop_bytes": 277561344,
+   "engine_device_memory_bytes": 109480448,
+   "plan_bytes": 52690412,
+   "io_buffer_bytes": 10827520
+  },
+  "io": {
+   "images": [
+    1,
+    3,
+    640,
+    640
+   ],
+   "text_feats": [
+    1,
+    40,
+    512
+   ],
+   "output0": [
+    1,
+    76,
+    8400
+   ],
+   "output1": [
+    1,
+    32,
+    160,
+    160
+   ]
+  },
+  "live40": {
+   "names": 40,
+   "ms_on_sequences": {
+    "n": 133,
+    "p50": 4.775,
+    "p90": 5.672,
+    "mean": 5.042
+   },
+   "ms_steady": {
+    "n": 300,
+    "p50": 4.665,
+    "p90": 5.242,
+    "mean": 4.915
+   },
+   "vs_fused_plan_ge035": {
+    "tpe_boxes": 741,
+    "fused_boxes": 740,
+    "same_label_within_2px": 739
+   }
+  },
+  "list7d_first40": {
+   "names": 40,
+   "ms_on_sequences": {
+    "n": 133,
+    "p50": 4.759,
+    "p90": 5.538,
+    "mean": 5.019
+   },
+   "ms_steady": {
+    "n": 300,
+    "p50": 4.663,
+    "p90": 5.269,
+    "mean": 4.952
+   }
+  },
+  "route_b_new_list": {
+   "names": 40,
+   "encode_ms": 517.38,
+   "to_first_detection_ms": 522.22,
+   "note": "text model already resident on the GPU; a cold load adds its load time (text-encoder.json)"
+  }
+ },
+ "K160": {
+  "memory": {
+   "cudaMemGetInfo_free_drop_bytes": 223825920,
+   "engine_device_memory_bytes": 82741248,
+   "plan_bytes": 52576884,
+   "io_buffer_bytes": 15105280
+  },
+  "io": {
+   "images": [
+    1,
+    3,
+    640,
+    640
+   ],
+   "text_feats": [
+    1,
+    160,
+    512
+   ],
+   "output0": [
+    1,
+    196,
+    8400
+   ],
+   "output1": [
+    1,
+    32,
+    160,
+    160
+   ]
+  },
+  "live40": {
+   "names": 40,
+   "ms_on_sequences": {
+    "n": 133,
+    "p50": 5.172,
+    "p90": 6.178,
+    "mean": 5.526
+   },
+   "ms_steady": {
+    "n": 300,
+    "p50": 5.132,
+    "p90": 5.696,
+    "mean": 5.397
+   },
+   "vs_fused_plan_ge035": {
+    "tpe_boxes": 741,
+    "fused_boxes": 740,
+    "same_label_within_2px": 739
+   }
+  },
+  "list7d_first160": {
+   "names": 160,
+   "ms_on_sequences": {
+    "n": 133,
+    "p50": 5.161,
+    "p90": 5.982,
+    "mean": 5.463
+   },
+   "ms_steady": {
+    "n": 300,
+    "p50": 5.129,
+    "p90": 5.883,
+    "mean": 5.476
+   }
+  },
+  "route_b_new_list": {
+   "names": 60,
+   "encode_ms": 463.8,
+   "to_first_detection_ms": 469.22,
+   "note": "text model already resident on the GPU; a cold load adds its load time (text-encoder.json)"
+  }
+ },
+ "beside_end": {
+  "gpu_apps": "3114205, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB\n897495, VLLM::Worker, 85424 MiB\n897891, /usr/bin/python3, 266 MiB\n561717, /home/ryan/.cache/uv/builds-v0/.tmpdQimZx/bin/python, 754 MiB\n1762523, /home/ryan/build/bench702-venv/bin/python, 831 MiB",
+  "loadavg": "3.32 3.75 3.09 1/1855 1765887",
+  "units": "bench702-memguard.service running\nbench702-tpe.service running\ngates-7462d6d20f.service running\nperception.service running",
+  "memavailable_kb": 24050280,
+  "at": "2026-11-30T15:08:52Z"
+ }
+}

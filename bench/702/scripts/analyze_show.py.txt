@@ -1,0 +1,43 @@
+"""702 (6): visual prompts. For each pick and each frame: the visual prompt's top box (score >= T),
+and the candidate's own text-prompt boxes of the same kind (>= 0.35). FOUND AGAIN: the top VP box
+overlaps (IoU >= 0.5) the text box of the prompted instance = the same-kind text box nearest the
+reference box's centre in that frame (the head pans, so nearest, not fixed). TOLD APART: on frames
+whose text run has >= 2 boxes of the kind, the top VP box is on the prompted instance, and the VP
+score on the other instance(s) (best VP box at IoU >= 0.5 with it, else 0)."""
+import json, sys, math
+def iou(a, b):
+    x1, y1 = max(a[0], b[0]), max(a[1], b[1]); x2, y2 = min(a[2], b[2]), min(a[3], b[3])
+    i = max(0, x2 - x1) * max(0, y2 - y1); u = (a[2]-a[0])*(a[3]-a[1]) + (b[2]-b[0])*(b[3]-b[1]) - i
+    return i / u if u > 0 else 0.0
+def c(b): return ((b[0]+b[2])/2, (b[1]+b[3])/2)
+r = json.load(open(sys.argv[1])); out = {}
+for T in (0.25, 0.35):
+    for pk in r["picks"]:
+        rc = c(pk["xyxy"]); st = {"frames": 0, "text_has_kind": 0, "vp_top_ge_T": 0, "found_again": 0, "vp_on_text_box_of_kind": 0,
+                                   "multi_frames": 0, "multi_top_on_prompted": 0, "other_instance_vp_scores": [], "prompted_vp_scores": []}
+        for row in r_rows if False else pk["rows"]:
+            st["frames"] += 1
+            vp = [v for v in row["vp"] if v[0] >= T]
+            top = vp[0] if vp else None
+            same = row["text_same_kind"]
+            if same: st["text_has_kind"] += 1
+            if top: st["vp_top_ge_T"] += 1
+            if not same:
+                continue
+            prompted = min(same, key=lambda d: math.dist(c(d["xyxy"]), rc))
+            if top and iou(top[1], prompted["xyxy"]) >= 0.5: st["found_again"] += 1
+            if top and any(iou(top[1], d["xyxy"]) >= 0.5 for d in same): st["vp_on_text_box_of_kind"] += 1
+            pv = max([v[0] for v in row["vp"] if iou(v[1], prompted["xyxy"]) >= 0.5], default=0.0)
+            st["prompted_vp_scores"].append(round(pv, 3))
+            if len(same) >= 2:
+                st["multi_frames"] += 1
+                if top and iou(top[1], prompted["xyxy"]) >= 0.5: st["multi_top_on_prompted"] += 1
+                for o in same:
+                    if o is prompted: continue
+                    st["other_instance_vp_scores"].append(round(max([v[0] for v in row["vp"] if iou(v[1], o["xyxy"]) >= 0.5], default=0.0), 3))
+        def q(v):
+            s = sorted(v); return {"n": len(s), "median": s[len(s)//2], "max": s[-1], "min": s[0]} if s else {"n": 0}
+        st["prompted_vp_scores"] = q(st["prompted_vp_scores"]); st["other_instance_vp_scores"] = q(st["other_instance_vp_scores"])
+        st["vpe_and_first_predict_ms"] = pk["vpe_and_first_predict_ms"]; st["ms_per_frame_predict"] = pk["ms_per_frame_predict"]
+        out[f'{pk["label"]}@T{T}'] = st
+print(json.dumps(out, indent=1))

@@ -1,0 +1,492 @@
+{
+ "thr0.35": {
+  "frames": 133,
+  "dets_per_frame_mean": 24.02,
+  "distinct_names": 263,
+  "in_live40": 10,
+  "in_list7d": 47,
+  "in_neither": 213,
+  "neither_corroborated": 41,
+  "neither_uncorroborated_false": 172,
+  "neither_on_ge5_frames": 87,
+  "neither_on_ge5_frames_corroborated": 17,
+  "top_neither_corroborated": [
+   [
+    "waste container",
+    92
+   ],
+   [
+    "office window",
+    57
+   ],
+   [
+    "wall clock",
+    40
+   ],
+   [
+    "glass wall",
+    39
+   ],
+   [
+    "machine gun",
+    35
+   ],
+   [
+    "frame",
+    24
+   ],
+   [
+    "storage box",
+    23
+   ],
+   [
+    "aircraft model",
+    21
+   ],
+   [
+    "window screen",
+    19
+   ],
+   [
+    "character sculpture",
+    17
+   ],
+   [
+    "wood duck",
+    15
+   ],
+   [
+    "decorative picture",
+    13
+   ],
+   [
+    "automobile model",
+    10
+   ],
+   [
+    "server room",
+    7
+   ],
+   [
+    "coffee machine",
+    6
+   ],
+   [
+    "electric chair",
+    6
+   ],
+   [
+    "zoom lens",
+    6
+   ],
+   [
+    "flat",
+    4
+   ],
+   [
+    "table tennis table",
+    4
+   ],
+   [
+    "bay window",
+    4
+   ],
+   [
+    "cd player",
+    4
+   ],
+   [
+    "computer box",
+    4
+   ],
+   [
+    "3d glasses",
+    2
+   ],
+   [
+    "office desk",
+    2
+   ],
+   [
+    "beard",
+    2
+   ]
+  ],
+  "top_neither_false": [
+   [
+    "weight",
+    71
+   ],
+   [
+    "guzheng",
+    63
+   ],
+   [
+    "magic",
+    60
+   ],
+   [
+    "nutcracker",
+    60
+   ],
+   [
+    "necklace",
+    57
+   ],
+   [
+    "publicity portrait",
+    57
+   ],
+   [
+    "art print",
+    57
+   ],
+   [
+    "plug hat",
+    52
+   ],
+   [
+    "assemble",
+    47
+   ],
+   [
+    "houseplant",
+    44
+   ],
+   [
+    "handsaw",
+    39
+   ],
+   [
+    "pulpit",
+    38
+   ],
+   [
+    "witch hat",
+    37
+   ],
+   [
+    "dish washer",
+    36
+   ],
+   [
+    "dog bed",
+    34
+   ],
+   [
+    "hornet",
+    31
+   ],
+   [
+    "cat bed",
+    30
+   ],
+   [
+    "colander",
+    28
+   ],
+   [
+    "cat tree",
+    28
+   ],
+   [
+    "retro",
+    25
+   ],
+   [
+    "elevator lobby",
+    25
+   ],
+   [
+    "totem pole",
+    22
+   ],
+   [
+    "jackcrab",
+    20
+   ],
+   [
+    "neckline",
+    19
+   ],
+   [
+    "gallery",
+    19
+   ]
+  ],
+  "live40_names_found": [
+   "book",
+   "bottle",
+   "closet",
+   "glasses",
+   "keyboard",
+   "lamp",
+   "lamp shade",
+   "person",
+   "poster",
+   "shelf"
+  ]
+ },
+ "thr0.5": {
+  "frames": 133,
+  "dets_per_frame_mean": 14.14,
+  "distinct_names": 176,
+  "in_live40": 6,
+  "in_list7d": 34,
+  "in_neither": 140,
+  "neither_corroborated": 27,
+  "neither_uncorroborated_false": 113,
+  "neither_on_ge5_frames": 55,
+  "neither_on_ge5_frames_corroborated": 13,
+  "top_neither_corroborated": [
+   [
+    "waste container",
+    62
+   ],
+   [
+    "office window",
+    39
+   ],
+   [
+    "wall clock",
+    36
+   ],
+   [
+    "glass wall",
+    32
+   ],
+   [
+    "aircraft model",
+    13
+   ],
+   [
+    "machine gun",
+    7
+   ],
+   [
+    "character sculpture",
+    7
+   ],
+   [
+    "automobile model",
+    7
+   ],
+   [
+    "frame",
+    5
+   ],
+   [
+    "decorative picture",
+    5
+   ],
+   [
+    "zoom lens",
+    5
+   ],
+   [
+    "server room",
+    5
+   ],
+   [
+    "storage box",
+    5
+   ],
+   [
+    "window screen",
+    4
+   ],
+   [
+    "coffee machine",
+    3
+   ],
+   [
+    "cd player",
+    3
+   ],
+   [
+    "wood duck",
+    2
+   ],
+   [
+    "electric chair",
+    2
+   ],
+   [
+    "flat",
+    2
+   ],
+   [
+    "beard",
+    1
+   ],
+   [
+    "arcade machine",
+    1
+   ],
+   [
+    "swivel chair",
+    1
+   ],
+   [
+    "file cabinet",
+    1
+   ],
+   [
+    "paper towel",
+    1
+   ],
+   [
+    "office cubicle",
+    1
+   ]
+  ],
+  "top_neither_false": [
+   [
+    "nutcracker",
+    57
+   ],
+   [
+    "guzheng",
+    57
+   ],
+   [
+    "necklace",
+    53
+   ],
+   [
+    "plug hat",
+    49
+   ],
+   [
+    "magic",
+    47
+   ],
+   [
+    "weight",
+    45
+   ],
+   [
+    "publicity portrait",
+    44
+   ],
+   [
+    "art print",
+    37
+   ],
+   [
+    "pulpit",
+    31
+   ],
+   [
+    "dog bed",
+    31
+   ],
+   [
+    "witch hat",
+    28
+   ],
+   [
+    "handsaw",
+    26
+   ],
+   [
+    "colander",
+    25
+   ],
+   [
+    "totem pole",
+    22
+   ],
+   [
+    "dish washer",
+    21
+   ],
+   [
+    "hornet",
+    19
+   ],
+   [
+    "cat bed",
+    19
+   ],
+   [
+    "houseplant",
+    19
+   ],
+   [
+    "assemble",
+    18
+   ],
+   [
+    "woodworking plane",
+    16
+   ],
+   [
+    "neckband",
+    16
+   ],
+   [
+    "retro",
+    15
+   ],
+   [
+    "neckline",
+    14
+   ],
+   [
+    "accordion",
+    14
+   ],
+   [
+    "art vector illustration",
+    13
+   ]
+  ],
+  "live40_names_found": [
+   "bottle",
+   "glasses",
+   "keyboard",
+   "lamp",
+   "lamp shade",
+   "person"
+  ]
+ },
+ "cost": {
+  "ms_steady_infer": {
+   "n": 200,
+   "p50": 21.501,
+   "p90": 25.128,
+   "p99": 26.931,
+   "mean": 21.632
+  },
+  "ms_on_sequences": {
+   "preprocess": {
+    "n": 133,
+    "p50": 1.072,
+    "p90": 1.601,
+    "p99": 7.191,
+    "mean": 1.22
+   },
+   "infer_h2d_exec_d2h": {
+    "n": 133,
+    "p50": 21.753,
+    "p90": 27.039,
+    "p99": 40.024,
+    "mean": 19.454
+   },
+   "decode_nms": {
+    "n": 133,
+    "p50": 65.943,
+    "p90": 76.822,
+    "p99": 2180.135,
+    "mean": 132.189
+   }
+  },
+  "memory": {
+   "cudaMemGetInfo_free_drop_bytes": 502095872,
+   "engine_device_memory_bytes": 179012096,
+   "plan_bytes": 52659156,
+   "io_buffer_bytes": 163457600
+  }
+ }
+}

@@ -1,0 +1,184 @@
+"""702 (1)(3)(4)(7): run TensorRT plans over the two recorded sequences on gx10-1.
+
+Frames: ~/bench-archive/31/{34-c3-one-person,34-c3-enter-dwell-leave}, every 8th
+fresh frame (the detector's 1 fps cadence, as bench/36/gx10-1/object_jitter.py).
+Pre-processing is perception.detect_objects.letterbox verbatim (centred, pad 114,
+RGB, /255); decode is detect_objects.decode's rule (argmax class per anchor, then
+class-aware NMS 0.45) for every model, the live one included; detections are kept
+down to 0.15 so the analysis can read any threshold (0.35 is the live one).
+Nothing leaves the box but numbers: label, score, box in decoded-frame pixels.
+
+  nice -n 19 ~/build/bench702-venv/bin/python bench_detect.py --tag yoloe26s_40 [--repeat 200]
+"""
+import argparse, json, os, subprocess, sys, time
+from pathlib import Path
+import numpy as np, cv2, tensorrt as trt
+from cuda.bindings import runtime as cudart
+
+D = Path("/home/ryan/build/bench702/models")
+SEQS = ["34-c3-one-person", "34-c3-enter-dwell-leave"]
+ARCH = Path("/home/ryan/bench-archive/31")
+KEEP = 0.15
+NMS = 0.45
+
+
+def ck(e):
+    e = e[0] if isinstance(e, tuple) else e
+    if int(e) != 0:
+        raise RuntimeError(f"cuda {int(e)}")
+
+
+def free_bytes():
+    e, f, t = cudart.cudaMemGetInfo(); ck(e); return int(f)
+
+
+class Runner:
+    def __init__(self, plan):
+        f0 = free_bytes()
+        self.rt = trt.Runtime(trt.Logger(trt.Logger.ERROR))
+        self.eng = self.rt.deserialize_cuda_engine(Path(plan).read_bytes())
+        self.ctx = self.eng.create_execution_context()
+        e, self.stream = cudart.cudaStreamCreate(); ck(e)
+        self.inp, self.out, self.ptr = {}, {}, {}
+        for i in range(self.eng.num_io_tensors):
+            n = self.eng.get_tensor_name(i)
+            shp = tuple(self.eng.get_tensor_shape(n))
+            host = np.empty(shp, dtype=trt.nptype(self.eng.get_tensor_dtype(n)))
+            e, p = cudart.cudaMalloc(max(1, host.nbytes)); ck(e)
+            self.ptr[n] = int(p); self.ctx.set_tensor_address(n, int(p))
+            (self.inp if self.eng.get_tensor_mode(n) == trt.TensorIOMode.INPUT else self.out)[n] = host
+        self.mem = {"cudaMemGetInfo_free_drop_bytes": f0 - free_bytes(),
+                    "engine_device_memory_bytes": int(self.eng.device_memory_size_v2),
+                    "plan_bytes": Path(plan).stat().st_size,
+                    "io_buffer_bytes": int(sum(h.nbytes for h in list(self.inp.values()) + list(self.out.values())))}
+
+    def run(self, feed, only=None):
+        for n, h in self.inp.items():
+            a = np.ascontiguousarray(feed[n], dtype=h.dtype)
+            ck(cudart.cudaMemcpyAsync(self.ptr[n], a.ctypes.data, a.nbytes, cudart.cudaMemcpyKind.cudaMemcpyHostToDevice, self.stream))
+        self.ctx.execute_async_v3(int(self.stream))
+        for n, h in self.out.items():
+            if only and n not in only:
+                continue
+            ck(cudart.cudaMemcpyAsync(h.ctypes.data, self.ptr[n], h.nbytes, cudart.cudaMemcpyKind.cudaMemcpyDeviceToHost, self.stream))
+        ck(cudart.cudaStreamSynchronize(self.stream))
+        return {n: h for n, h in self.out.items() if not only or n in only}
+
+
+def letterbox(bgr, imgsz=640):
+    h, w = bgr.shape[:2]
+    r = min(imgsz / h, imgsz / w)
+    rw, rh = int(round(w * r)), int(round(h * r))
+    rs = cv2.resize(bgr, (rw, rh), interpolation=cv2.INTER_LINEAR) if (rw, rh) != (w, h) else bgr
+    c = np.full((imgsz, imgsz, 3), 114, dtype=np.uint8)
+    pw, ph = (imgsz - rw) // 2, (imgsz - rh) // 2
+    c[ph:ph + rh, pw:pw + rw] = rs
+    blob = cv2.dnn.blobFromImage(c, 1.0 / 255.0, (imgsz, imgsz), (0, 0, 0), swapRB=True)
+    return np.ascontiguousarray(blob, dtype=np.float32), r, float(pw), float(ph)
+
+
+def nms(boxes, scores, labels, thr=NMS):
+    keep = []
+    for lab in set(labels.tolist()):
+        idx = np.where(labels == lab)[0]
+        idx = idx[np.argsort(-scores[idx])]
+        while len(idx):
+            b = idx[0]; keep.append(int(b))
+            if len(idx) == 1:
+                break
+            r = idx[1:]
+            x1 = np.maximum(boxes[b, 0], boxes[r, 0]); y1 = np.maximum(boxes[b, 1], boxes[r, 1])
+            x2 = np.minimum(boxes[b, 2], boxes[r, 2]); y2 = np.minimum(boxes[b, 3], boxes[r, 3])
+            inter = np.clip(x2 - x1, 0, None) * np.clip(y2 - y1, 0, None)
+            ab = (boxes[b, 2] - boxes[b, 0]) * (boxes[b, 3] - boxes[b, 1])
+            ar = (boxes[r, 2] - boxes[r, 0]) * (boxes[r, 3] - boxes[r, 1])
+            idx = r[inter / np.maximum(1e-9, ab + ar - inter) <= thr]
+    return keep
+
+
+def decode(raw, nc, r, pw, ph, wh):
+    a = raw[0].T  # anchors x (4+nc[+32])
+    cls = a[:, 4:4 + nc]
+    best = cls.argmax(1); sc = cls[np.arange(len(cls)), best]
+    hit = sc >= KEEP
+    a, best, sc = a[hit], best[hit], sc[hit]
+    cx, cy, bw, bh = a[:, 0], a[:, 1], a[:, 2], a[:, 3]
+    W, H = wh
+    bx = np.stack([np.clip((cx - bw / 2 - pw) / r, 0, W - 1), np.clip((cy - bh / 2 - ph) / r, 0, H - 1),
+                   np.clip((cx + bw / 2 - pw) / r, 0, W - 1), np.clip((cy + bh / 2 - ph) / r, 0, H - 1)], 1)
+    k = nms(bx, sc, best) if len(sc) else []
+    return [(int(best[i]), float(sc[i]), [round(float(v), 1) for v in bx[i]]) for i in k]
+
+
+def frames(seq, every=8):
+    out = []
+    for line in open(ARCH / seq / "manifest.jsonl"):
+        row = json.loads(line)
+        if row.get("kind") == "fresh" and row.get("file"):
+            out.append((float(row["t"]), ARCH / seq / row["file"]))
+    return out[::every]
+
+
+def beside():
+    q = lambda c: subprocess.run(c, shell=True, capture_output=True, text=True).stdout.strip()
+    return {"gpu_apps": q("nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv,noheader"),
+            "loadavg": open("/proc/loadavg").read().strip(),
+            "units": q("systemctl --user list-units --plain --no-legend 'gates-*' 'perception.service' 'bench702-*' | awk '{print $1,$4}'"),
+            "memavailable_kb": int([l for l in open('/proc/meminfo') if l.startswith('MemAvailable')][0].split()[1]),
+            "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+
+
+def pct(v, p):
+    s = sorted(v); return round(s[min(len(s) - 1, int(round(p * (len(s) - 1))))], 3)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--tag", required=True)
+    ap.add_argument("--repeat", type=int, default=200)
+    ap.add_argument("--every", type=int, default=8)
+    ap.add_argument("--only-out", default="")
+    args = ap.parse_args()
+    side = json.loads((D / f"{args.tag}.classes.json").read_text())
+    names = side["classes"]; nc = len(names)
+    rep = {"tag": args.tag, "classes": nc, "versions": {"tensorrt": trt.__version__, "numpy": np.__version__, "opencv": cv2.__version__},
+           "beside_start": beside()}
+    run = Runner(D / f"{args.tag}.plan")
+    rep["memory"] = run.mem
+    in_name = list(run.inp)[0]
+    out0 = list(run.out)[0]
+    only = [out0] if args.only_out else None
+    blob = np.zeros((1, 3, 640, 640), np.float32)
+    for _ in range(10):
+        run.run({in_name: blob}, only)
+    seqs = {}
+    pre_ms, inf_ms, dec_ms = [], [], []
+    for seq in SEQS:
+        pf = []
+        for i, (t, p) in enumerate(frames(seq, args.every)):
+            bgr = cv2.imread(str(p))
+            if bgr is None:
+                continue
+            t0 = time.perf_counter(); b, r, pw, ph = letterbox(bgr); t1 = time.perf_counter()
+            o = run.run({in_name: b}, only); t2 = time.perf_counter()
+            dets = decode(o[out0], nc, r, pw, ph, (bgr.shape[1], bgr.shape[0])) if nc > 1 or "pose" not in args.tag else []
+            t3 = time.perf_counter()
+            pre_ms.append((t1 - t0) * 1e3); inf_ms.append((t2 - t1) * 1e3); dec_ms.append((t3 - t2) * 1e3)
+            pf.append({"i": i, "t": t, "file": p.name, "w": bgr.shape[1], "h": bgr.shape[0],
+                       "dets": [{"label": names[c], "score": round(s, 4), "xyxy": bx} for c, s, bx in dets]})
+        seqs[seq] = pf
+    # steady state: the same blob, back to back (inference only, H2D + execute + D2H)
+    steady = []
+    for _ in range(args.repeat):
+        t0 = time.perf_counter(); run.run({in_name: blob}, only); steady.append((time.perf_counter() - t0) * 1e3)
+    st = lambda v: {"n": len(v), "p50": pct(v, .5), "p90": pct(v, .9), "p99": pct(v, .99), "mean": round(sum(v) / len(v), 3)}
+    rep["ms_per_frame_on_sequences"] = {"preprocess": st(pre_ms), "infer_h2d_exec_d2h": st(inf_ms), "decode_nms": st(dec_ms)}
+    rep["ms_steady_infer"] = st(steady)
+    rep["beside_end"] = beside()
+    rep["sequences"] = seqs
+    (Path("/home/ryan/build/bench702/out") / f"detect-{args.tag}.json").write_text(json.dumps(rep))
+    print(json.dumps({k: v for k, v in rep.items() if k != "sequences"}, indent=1))
+
+
+if __name__ == "__main__":
+    main()

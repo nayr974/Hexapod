@@ -1,0 +1,117 @@
+{
+ "beside_start": {
+  "gpu_apps": "3114205, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB\n897495, VLLM::Worker, 85424 MiB\n897891, /usr/bin/python3, 266 MiB\n561717, /home/ryan/.cache/uv/builds-v0/.tmpdQimZx/bin/python, 754 MiB\n1873610, /home/ryan/build/bench702-venv/bin/python, 1540 MiB",
+  "loadavg": "5.55 4.20 3.43 8/1833 1873762",
+  "units": "bench702-memguard.service running\nbench702-timing.service running\ngates-7462d6d20f.service running\nperception.service running",
+  "memavailable_kb": 24914940,
+  "at": "2026-11-30T15:16:05Z"
+ },
+ "rounds": 1000,
+ "beside_end": {
+  "gpu_apps": "3114205, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB\n897495, VLLM::Worker, 85424 MiB\n897891, /usr/bin/python3, 266 MiB\n561717, /home/ryan/.cache/uv/builds-v0/.tmpdQimZx/bin/python, 754 MiB\n1873610, /home/ryan/build/bench702-venv/bin/python, 1540 MiB",
+  "loadavg": "4.10 4.10 3.49 4/1858 1877226",
+  "units": "bench702-memguard.service running\nbench702-timing.service running\ngates-7462d6d20f.service running\nperception.service running",
+  "memavailable_kb": 24500568,
+  "at": "2026-11-30T15:17:54Z"
+ },
+ "ms": {
+  "yolo_world_v2s_640": {
+   "p50": 8.047,
+   "p90": 10.671,
+   "p99": 14.228,
+   "mean": 7.991
+  },
+  "yoloe26n_40": {
+   "p50": 7.131,
+   "p90": 8.474,
+   "p99": 11.026,
+   "mean": 6.995
+  },
+  "yoloe26s_40": {
+   "p50": 11.446,
+   "p90": 14.207,
+   "p99": 16.55,
+   "mean": 11.285
+  },
+  "yoloe26m_40": {
+   "p50": 20.655,
+   "p90": 24.52,
+   "p99": 28.115,
+   "mean": 20.16
+  },
+  "yoloe26s_tpe40": {
+   "p50": 11.924,
+   "p90": 14.602,
+   "p99": 17.984,
+   "mean": 11.716
+  },
+  "yoloe26s_tpe160": {
+   "p50": 12.442,
+   "p90": 15.731,
+   "p99": 17.867,
+   "mean": 12.329
+  },
+  "yolo26s_pose": {
+   "p50": 8.037,
+   "p90": 10.38,
+   "p99": 12.642,
+   "mean": 7.916
+  },
+  "yoloe26s_pf": {
+   "p50": 23.831,
+   "p90": 29.532,
+   "p99": 54.365,
+   "mean": 24.612
+  }
+ },
+ "memory": {
+  "yolo_world_v2s_640": {
+   "cudaMemGetInfo_free_drop_bytes": 273420288,
+   "engine_device_memory_bytes": 53659648,
+   "plan_bytes": 61536588,
+   "io_buffer_bytes": 6393600
+  },
+  "yoloe26n_40": {
+   "cudaMemGetInfo_free_drop_bytes": 110764032,
+   "engine_device_memory_bytes": 47912448,
+   "plan_bytes": 14346396,
+   "io_buffer_bytes": 10745600
+  },
+  "yoloe26s_40": {
+   "cudaMemGetInfo_free_drop_bytes": 201555968,
+   "engine_device_memory_bytes": 62261248,
+   "plan_bytes": 45451908,
+   "io_buffer_bytes": 10745600
+  },
+  "yoloe26m_40": {
+   "cudaMemGetInfo_free_drop_bytes": 392253440,
+   "engine_device_memory_bytes": 113870848,
+   "plan_bytes": 96241332,
+   "io_buffer_bytes": 10745600
+  },
+  "yoloe26s_tpe40": {
+   "cudaMemGetInfo_free_drop_bytes": 213278720,
+   "engine_device_memory_bytes": 109480448,
+   "plan_bytes": 52690412,
+   "io_buffer_bytes": 10827520
+  },
+  "yoloe26s_tpe160": {
+   "cudaMemGetInfo_free_drop_bytes": 224247808,
+   "engine_device_memory_bytes": 82741248,
+   "plan_bytes": 52576884,
+   "io_buffer_bytes": 15105280
+  },
+  "yolo26s_pose": {
+   "cudaMemGetInfo_free_drop_bytes": 158941184,
+   "engine_device_memory_bytes": 75795968,
+   "plan_bytes": 44979548,
+   "io_buffer_bytes": 6796800
+  },
+  "yoloe26s_pf": {
+   "cudaMemGetInfo_free_drop_bytes": 239214592,
+   "engine_device_memory_bytes": 179012096,
+   "plan_bytes": 52659156,
+   "io_buffer_bytes": 163457600
+  }
+ }
+}

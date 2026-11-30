@@ -1,0 +1,693 @@
+{
+ "yolo_world_v2s_640": {
+  "tag": "yolo_world_v2s_640",
+  "ms_per_frame_on_sequences": {
+   "preprocess": {
+    "n": 133,
+    "p50": 0.468,
+    "p90": 0.567,
+    "p99": 0.886,
+    "mean": 0.522
+   },
+   "infer_h2d_exec_d2h": {
+    "n": 133,
+    "p50": 3.74,
+    "p90": 4.769,
+    "p99": 7.434,
+    "mean": 4.102
+   },
+   "decode_nms": {
+    "n": 133,
+    "p50": 0.584,
+    "p90": 0.758,
+    "p99": 1.079,
+    "mean": 0.602
+   }
+  },
+  "ms_steady_infer": {
+   "n": 200,
+   "p50": 3.629,
+   "p90": 4.19,
+   "p99": 7.331,
+   "mean": 3.817
+  },
+  "memory": {
+   "cudaMemGetInfo_free_drop_bytes": 285442048,
+   "engine_device_memory_bytes": 53659648,
+   "plan_bytes": 61536588,
+   "io_buffer_bytes": 6393600
+  },
+  "beside_start": {
+   "gpu_apps": "3114205, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB\n897495, VLLM::Worker, 85424 MiB\n897891, /usr/bin/python3, 266 MiB\n561717, /home/ryan/.cache/uv/builds-v0/.tmpdQimZx/bin/python, 754 MiB",
+   "loadavg": "4.19 3.74 2.75 4/1849 1700751",
+   "units": "bench702-detect.service running\nbench702-memguard.service running\ngates-7462d6d20f.service running\nperception.service running",
+   "memavailable_kb": 26392860,
+   "at": "2026-11-30T15:03:13Z"
+  },
+  "beside_end": {
+   "gpu_apps": "3114205, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB\n897495, VLLM::Worker, 85424 MiB\n897891, /usr/bin/python3, 266 MiB\n561717, /home/ryan/.cache/uv/builds-v0/.tmpdQimZx/bin/python, 754 MiB\n1700547, /home/ryan/build/bench702-venv/bin/python, 300 MiB",
+   "loadavg": "4.19 3.74 2.75 5/1875 1702287",
+   "units": "bench702-detect.service running\nbench702-memguard.service running\ngates-7462d6d20f.service running\nperception.service running",
+   "memavailable_kb": 25839248,
+   "at": "2026-11-30T15:03:15Z"
+  },
+  "per_sequence": {
+   "34-c3-one-person": {
+    "frames": 47,
+    "dets_per_frame": {
+     "n": 47,
+     "median": 5,
+     "p90": 8,
+     "p95": 8,
+     "max": 10,
+     "mean": 5.6,
+     "total": 263
+    },
+    "labels": {
+     "bottle": 60,
+     "shelf": 47,
+     "glasses": 47,
+     "toy airplane": 38,
+     "poster": 31,
+     "desk": 15,
+     "book": 9,
+     "keyboard": 8,
+     "microphone stand": 4,
+     "headphones": 3,
+     "armchair": 1
+    },
+    "steadiness": {
+     "pairs_with_3_unique": 42,
+     "residual_bearing_deg_abs": {
+      "n": 157,
+      "median": 0.1195,
+      "p90": 1.0293,
+      "p95": 3.862,
+      "max": 14.7224
+     },
+     "residual_width_ratio": {
+      "n": 157,
+      "median": 1.0162,
+      "p90": 1.1271,
+      "p95": 1.4438,
+      "max": 4.5391
+     },
+     "boxes": 258,
+     "kept_same_label_next_frame": 177,
+     "kept_share": 0.686,
+     "label_flips": 0,
+     "flip_share": 0.0,
+     "flip_pairs": {}
+    }
+   },
+   "34-c3-enter-dwell-leave": {
+    "frames": 86,
+    "dets_per_frame": {
+     "n": 86,
+     "median": 2,
+     "p90": 5,
+     "p95": 6,
+     "max": 10,
+     "mean": 2.24,
+     "total": 193
+    },
+    "labels": {
+     "shelf": 93,
+     "bottle": 22,
+     "glasses": 19,
+     "poster": 13,
+     "toy airplane": 11,
+     "microphone stand": 10,
+     "lamp shade": 9,
+     "desk": 6,
+     "armchair": 4,
+     "keyboard": 2,
+     "lamp base": 2,
+     "headphones": 1,
+     "closet": 1
+    },
+    "steadiness": {
+     "pairs_with_3_unique": 14,
+     "residual_bearing_deg_abs": {
+      "n": 50,
+      "median": 0.1891,
+      "p90": 1.5706,
+      "p95": 2.5876,
+      "max": 7.6235
+     },
+     "residual_width_ratio": {
+      "n": 50,
+      "median": 1.0255,
+      "p90": 1.1002,
+      "p95": 1.2014,
+      "max": 1.286
+     },
+     "boxes": 191,
+     "kept_same_label_next_frame": 86,
+     "kept_share": 0.45,
+     "label_flips": 0,
+     "flip_share": 0.0,
+     "flip_pairs": {}
+    }
+   }
+  }
+ },
+ "yoloe26n_40": {
+  "tag": "yoloe26n_40",
+  "ms_per_frame_on_sequences": {
+   "preprocess": {
+    "n": 133,
+    "p50": 0.434,
+    "p90": 0.472,
+    "p99": 0.945,
+    "mean": 0.468
+   },
+   "infer_h2d_exec_d2h": {
+    "n": 133,
+    "p50": 2.354,
+    "p90": 2.533,
+    "p99": 4.609,
+    "mean": 2.47
+   },
+   "decode_nms": {
+    "n": 133,
+    "p50": 0.512,
+    "p90": 0.624,
+    "p99": 0.943,
+    "mean": 0.511
+   }
+  },
+  "ms_steady_infer": {
+   "n": 200,
+   "p50": 2.323,
+   "p90": 2.622,
+   "p99": 5.077,
+   "mean": 2.467
+  },
+  "memory": {
+   "cudaMemGetInfo_free_drop_bytes": 161468416,
+   "engine_device_memory_bytes": 47912448,
+   "plan_bytes": 14346396,
+   "io_buffer_bytes": 10745600
+  },
+  "beside_start": {
+   "gpu_apps": "3114205, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB\n897495, VLLM::Worker, 85424 MiB\n897891, /usr/bin/python3, 266 MiB\n561717, /home/ryan/.cache/uv/builds-v0/.tmpdQimZx/bin/python, 754 MiB",
+   "loadavg": "4.17 3.74 2.76 7/1859 1703215",
+   "units": "bench702-detect.service running\nbench702-memguard.service running\ngates-7462d6d20f.service running\nperception.service running",
+   "memavailable_kb": 26296936,
+   "at": "2026-11-30T15:03:19Z"
+  },
+  "beside_end": {
+   "gpu_apps": "3114205, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB\n897495, VLLM::Worker, 85424 MiB\n897891, /usr/bin/python3, 266 MiB\n561717, /home/ryan/.cache/uv/builds-v0/.tmpdQimZx/bin/python, 754 MiB\n1703046, /home/ryan/build/bench702-venv/bin/python, 270 MiB",
+   "loadavg": "4.17 3.74 2.76 3/1883 1704923",
+   "units": "bench702-detect.service running\nbench702-memguard.service running\ngates-7462d6d20f.service running\nperception.service running",
+   "memavailable_kb": 25858408,
+   "at": "2026-11-30T15:03:20Z"
+  },
+  "per_sequence": {
+   "34-c3-one-person": {
+    "frames": 47,
+    "dets_per_frame": {
+     "n": 47,
+     "median": 5,
+     "p90": 6,
+     "p95": 6,
+     "max": 7,
+     "mean": 5.0,
+     "total": 235
+    },
+    "labels": {
+     "bottle": 57,
+     "glasses": 50,
+     "blinds": 46,
+     "poster": 44,
+     "keyboard": 13,
+     "shelf": 8,
+     "desk": 7,
+     "model rocket": 3,
+     "lamp arm": 2,
+     "vinyl record": 1,
+     "microphone": 1,
+     "lamp": 1,
+     "toy airplane": 1,
+     "headphones": 1
+    },
+    "steadiness": {
+     "pairs_with_3_unique": 41,
+     "residual_bearing_deg_abs": {
+      "n": 166,
+      "median": 0.0477,
+      "p90": 0.6126,
+      "p95": 1.5907,
+      "max": 73.4092
+     },
+     "residual_width_ratio": {
+      "n": 166,
+      "median": 1.0102,
+      "p90": 1.0706,
+      "p95": 1.1113,
+      "max": 3.0368
+     },
+     "boxes": 230,
+     "kept_same_label_next_frame": 186,
+     "kept_share": 0.809,
+     "label_flips": 0,
+     "flip_share": 0.0,
+     "flip_pairs": {}
+    },
+    "agree_boxes": 138,
+    "disagreements": {
+     "label": 2,
+     "live_only": 123,
+     "candidate_only": 95
+    }
+   },
+   "34-c3-enter-dwell-leave": {
+    "frames": 86,
+    "dets_per_frame": {
+     "n": 86,
+     "median": 0,
+     "p90": 5,
+     "p95": 6,
+     "max": 6,
+     "mean": 1.37,
+     "total": 118
+    },
+    "labels": {
+     "poster": 24,
+     "bottle": 20,
+     "glasses": 19,
+     "blinds": 17,
+     "shelf": 9,
+     "toy airplane": 5,
+     "model rocket": 5,
+     "headphones": 4,
+     "desk": 4,
+     "closet": 4,
+     "lamp shade": 3,
+     "keyboard": 1,
+     "lamp arm": 1,
+     "vinyl record": 1,
+     "lamp": 1
+    },
+    "steadiness": {
+     "pairs_with_3_unique": 15,
+     "residual_bearing_deg_abs": {
+      "n": 65,
+      "median": 0.0642,
+      "p90": 1.5796,
+      "p95": 9.0345,
+      "max": 67.7444
+     },
+     "residual_width_ratio": {
+      "n": 65,
+      "median": 1.0154,
+      "p90": 1.11,
+      "p95": 1.2711,
+      "max": 1.5851
+     },
+     "boxes": 117,
+     "kept_same_label_next_frame": 65,
+     "kept_share": 0.556,
+     "label_flips": 0,
+     "flip_share": 0.0,
+     "flip_pairs": {}
+    },
+    "agree_boxes": 58,
+    "disagreements": {
+     "label": 3,
+     "live_only": 132,
+     "candidate_only": 57
+    }
+   }
+  }
+ },
+ "yoloe26s_40": {
+  "tag": "yoloe26s_40",
+  "ms_per_frame_on_sequences": {
+   "preprocess": {
+    "n": 133,
+    "p50": 0.506,
+    "p90": 0.641,
+    "p99": 0.756,
+    "mean": 0.545
+   },
+   "infer_h2d_exec_d2h": {
+    "n": 133,
+    "p50": 4.388,
+    "p90": 5.302,
+    "p99": 8.913,
+    "mean": 4.732
+   },
+   "decode_nms": {
+    "n": 133,
+    "p50": 0.545,
+    "p90": 0.655,
+    "p99": 0.734,
+    "mean": 0.518
+   }
+  },
+  "ms_steady_infer": {
+   "n": 200,
+   "p50": 4.375,
+   "p90": 4.596,
+   "p99": 8.445,
+   "mean": 4.568
+  },
+  "memory": {
+   "cudaMemGetInfo_free_drop_bytes": 273649664,
+   "engine_device_memory_bytes": 62261248,
+   "plan_bytes": 45451908,
+   "io_buffer_bytes": 10745600
+  },
+  "beside_start": {
+   "gpu_apps": "3114205, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB\n897495, VLLM::Worker, 85424 MiB\n897891, /usr/bin/python3, 266 MiB\n561717, /home/ryan/.cache/uv/builds-v0/.tmpdQimZx/bin/python, 754 MiB",
+   "loadavg": "4.19 3.74 2.75 3/1854 1702335",
+   "units": "bench702-detect.service running\nbench702-memguard.service running\ngates-7462d6d20f.service running\nperception.service running",
+   "memavailable_kb": 26298992,
+   "at": "2026-11-30T15:03:16Z"
+  },
+  "beside_end": {
+   "gpu_apps": "3114205, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB\n897495, VLLM::Worker, 85424 MiB\n897891, /usr/bin/python3, 266 MiB\n561717, /home/ryan/.cache/uv/builds-v0/.tmpdQimZx/bin/python, 754 MiB\n1702293, /home/ryan/build/bench702-venv/bin/python, 316 MiB",
+   "loadavg": "4.17 3.74 2.76 5/1874 1702938",
+   "units": "bench702-detect.service running\nbench702-memguard.service running\ngates-7462d6d20f.service running\nperception.service running",
+   "memavailable_kb": 25816292,
+   "at": "2026-11-30T15:03:18Z"
+  },
+  "per_sequence": {
+   "34-c3-one-person": {
+    "frames": 47,
+    "dets_per_frame": {
+     "n": 47,
+     "median": 10,
+     "p90": 12,
+     "p95": 12,
+     "max": 12,
+     "mean": 9.55,
+     "total": 449
+    },
+    "labels": {
+     "model rocket": 96,
+     "toy airplane": 59,
+     "bottle": 50,
+     "blinds": 47,
+     "glasses": 47,
+     "vinyl record": 43,
+     "shelf": 42,
+     "keyboard": 20,
+     "poster": 17,
+     "desk": 16,
+     "headphones": 5,
+     "book": 4,
+     "lamp": 1,
+     "lamp arm": 1,
+     "action figure": 1
+    },
+    "steadiness": {
+     "pairs_with_3_unique": 45,
+     "residual_bearing_deg_abs": {
+      "n": 245,
+      "median": 0.0721,
+      "p90": 1.1638,
+      "p95": 4.0518,
+      "max": 35.892
+     },
+     "residual_width_ratio": {
+      "n": 245,
+      "median": 1.016,
+      "p90": 1.0898,
+      "p95": 1.1561,
+      "max": 1.8313
+     },
+     "boxes": 440,
+     "kept_same_label_next_frame": 345,
+     "kept_share": 0.784,
+     "label_flips": 11,
+     "flip_share": 0.025,
+     "flip_pairs": {
+      "toy airplane -> model rocket": 9,
+      "keyboard -> book": 1,
+      "model rocket -> action figure": 1
+     }
+    },
+    "agree_boxes": 166,
+    "disagreements": {
+     "label": 4,
+     "live_only": 93,
+     "candidate_only": 279
+    }
+   },
+   "34-c3-enter-dwell-leave": {
+    "frames": 86,
+    "dets_per_frame": {
+     "n": 86,
+     "median": 1,
+     "p90": 9,
+     "p95": 10,
+     "max": 11,
+     "mean": 2.59,
+     "total": 223
+    },
+    "labels": {
+     "model rocket": 34,
+     "toy airplane": 28,
+     "lamp": 28,
+     "bottle": 25,
+     "glasses": 19,
+     "blinds": 18,
+     "vinyl record": 17,
+     "shelf": 13,
+     "headphones": 10,
+     "poster": 10,
+     "keyboard": 8,
+     "closet": 5,
+     "desk": 2,
+     "book": 2,
+     "lamp shade": 2,
+     "action figure": 1,
+     "microphone": 1
+    },
+    "steadiness": {
+     "pairs_with_3_unique": 14,
+     "residual_bearing_deg_abs": {
+      "n": 70,
+      "median": 0.0747,
+      "p90": 2.5863,
+      "p95": 5.9993,
+      "max": 17.5317
+     },
+     "residual_width_ratio": {
+      "n": 70,
+      "median": 1.0177,
+      "p90": 1.1168,
+      "p95": 1.2005,
+      "max": 4.5412
+     },
+     "boxes": 223,
+     "kept_same_label_next_frame": 115,
+     "kept_share": 0.516,
+     "label_flips": 1,
+     "flip_share": 0.0045,
+     "flip_pairs": {
+      "toy airplane -> model rocket": 1
+     }
+    },
+    "agree_boxes": 62,
+    "disagreements": {
+     "label": 2,
+     "live_only": 129,
+     "candidate_only": 159
+    }
+   }
+  }
+ },
+ "yoloe26m_40": {
+  "tag": "yoloe26m_40",
+  "ms_per_frame_on_sequences": {
+   "preprocess": {
+    "n": 133,
+    "p50": 0.444,
+    "p90": 0.5,
+    "p99": 1.881,
+    "mean": 0.508
+   },
+   "infer_h2d_exec_d2h": {
+    "n": 133,
+    "p50": 8.866,
+    "p90": 11.687,
+    "p99": 13.097,
+    "mean": 9.376
+   },
+   "decode_nms": {
+    "n": 133,
+    "p50": 0.557,
+    "p90": 0.724,
+    "p99": 0.887,
+    "mean": 0.579
+   }
+  },
+  "ms_steady_infer": {
+   "n": 200,
+   "p50": 8.568,
+   "p90": 10.092,
+   "p99": 14.19,
+   "mean": 9.213
+  },
+  "memory": {
+   "cudaMemGetInfo_free_drop_bytes": 362483712,
+   "engine_device_memory_bytes": 113870848,
+   "plan_bytes": 96241332,
+   "io_buffer_bytes": 10745600
+  },
+  "beside_start": {
+   "gpu_apps": "3114205, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB\n897495, VLLM::Worker, 85424 MiB\n897891, /usr/bin/python3, 266 MiB\n561717, /home/ryan/.cache/uv/builds-v0/.tmpdQimZx/bin/python, 754 MiB",
+   "loadavg": "4.17 3.74 2.76 4/1858 1705293",
+   "units": "bench702-detect.service running\nbench702-memguard.service running\ngates-7462d6d20f.service running\nperception.service running",
+   "memavailable_kb": 26301896,
+   "at": "2026-11-30T15:03:21Z"
+  },
+  "beside_end": {
+   "gpu_apps": "3114205, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB\n897495, VLLM::Worker, 85424 MiB\n897891, /usr/bin/python3, 266 MiB\n561717, /home/ryan/.cache/uv/builds-v0/.tmpdQimZx/bin/python, 754 MiB\n1705091, /home/ryan/build/bench702-venv/bin/python, 395 MiB",
+   "loadavg": "4.08 3.73 2.76 5/1875 1708661",
+   "units": "bench702-detect.service running\nbench702-memguard.service running\ngates-7462d6d20f.service running\nperception.service running",
+   "memavailable_kb": 25699736,
+   "at": "2026-11-30T15:03:25Z"
+  },
+  "per_sequence": {
+   "34-c3-one-person": {
+    "frames": 47,
+    "dets_per_frame": {
+     "n": 47,
+     "median": 9,
+     "p90": 11,
+     "p95": 12,
+     "max": 13,
+     "mean": 9.26,
+     "total": 435
+    },
+    "labels": {
+     "bottle": 69,
+     "model rocket": 68,
+     "blinds": 47,
+     "glasses": 47,
+     "vinyl record": 46,
+     "keyboard": 38,
+     "desk": 37,
+     "headphones": 24,
+     "mouse": 24,
+     "book": 13,
+     "poster": 11,
+     "wine glass": 6,
+     "toy airplane": 3,
+     "lamp": 1,
+     "microphone stand": 1
+    },
+    "steadiness": {
+     "pairs_with_3_unique": 44,
+     "residual_bearing_deg_abs": {
+      "n": 230,
+      "median": 0.0606,
+      "p90": 1.2375,
+      "p95": 4.6576,
+      "max": 80.2725
+     },
+     "residual_width_ratio": {
+      "n": 230,
+      "median": 1.0117,
+      "p90": 1.1155,
+      "p95": 1.2997,
+      "max": 4.6287
+     },
+     "boxes": 424,
+     "kept_same_label_next_frame": 313,
+     "kept_share": 0.738,
+     "label_flips": 7,
+     "flip_share": 0.0165,
+     "flip_pairs": {
+      "book -> poster": 2,
+      "poster -> book": 2,
+      "desk -> book": 1,
+      "desk -> keyboard": 1,
+      "bottle -> model rocket": 1
+     }
+    },
+    "agree_boxes": 134,
+    "disagreements": {
+     "label": 10,
+     "live_only": 119,
+     "candidate_only": 291
+    }
+   },
+   "34-c3-enter-dwell-leave": {
+    "frames": 86,
+    "dets_per_frame": {
+     "n": 86,
+     "median": 2,
+     "p90": 10,
+     "p95": 12,
+     "max": 15,
+     "mean": 3.8,
+     "total": 327
+    },
+    "labels": {
+     "model rocket": 46,
+     "lamp": 37,
+     "bottle": 35,
+     "shelf": 33,
+     "desk": 32,
+     "toy airplane": 22,
+     "poster": 22,
+     "headphones": 19,
+     "glasses": 19,
+     "blinds": 18,
+     "vinyl record": 9,
+     "lamp shade": 9,
+     "closet": 8,
+     "keyboard": 6,
+     "mouse": 5,
+     "book": 2,
+     "microphone stand": 2,
+     "wine glass": 1,
+     "lamp arm": 1,
+     "figurine": 1
+    },
+    "steadiness": {
+     "pairs_with_3_unique": 20,
+     "residual_bearing_deg_abs": {
+      "n": 80,
+      "median": 0.0663,
+      "p90": 1.1114,
+      "p95": 2.8929,
+      "max": 8.8197
+     },
+     "residual_width_ratio": {
+      "n": 80,
+      "median": 1.0173,
+      "p90": 1.0861,
+      "p95": 1.1598,
+      "max": 1.2779
+     },
+     "boxes": 326,
+     "kept_same_label_next_frame": 180,
+     "kept_share": 0.552,
+     "label_flips": 8,
+     "flip_share": 0.0245,
+     "flip_pairs": {
+      "book -> poster": 2,
+      "bottle -> model rocket": 2,
+      "poster -> book": 1,
+      "lamp arm -> microphone stand": 1,
+      "microphone stand -> model rocket": 1,
+      "vinyl record -> toy airplane": 1
+     }
+    },
+    "agree_boxes": 74,
+    "disagreements": {
+     "label": 13,
+     "live_only": 106,
+     "candidate_only": 240
+    }
+   }
+  }
+ }
+}

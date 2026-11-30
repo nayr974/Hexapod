@@ -1,0 +1,31 @@
+"""702 (4): the prompt-free checkpoint's names on the same 133 frames (detect-yoloe26s_pf.json).
+NEITHER = not in the live 40 and not in (3)'s 7-day list (370 names). CORROBORATED = some word
+(>= 4 letters) of the name appears in any ok `subconscious.look` account of the 7 days (the
+neighbouring accounts: no look row exists within 15 min of the 2026-09-13 recordings, so the
+room's own accounts of the last week stand in). An uncorroborated name is counted as a FALSE
+name; that is a ceiling on falseness judged by text, not by eye.
+  python3 analyze_pf.py detect-yoloe26s_pf.json live40.json list7d.json pull.json"""
+import json, re, sys, collections
+r = json.load(open(sys.argv[1])); live = set(json.load(open(sys.argv[2]))); l7 = set(json.load(open(sys.argv[3])))
+looks = " ".join((l["text"] or "").lower() for l in json.load(open(sys.argv[4]))["looks"] if l.get("ok"))
+words = set(re.findall(r"[a-z]+", looks))
+out = {}
+for thr in (0.35, 0.5):
+    per, fr = [], collections.Counter()
+    for seq, frs in r["sequences"].items():
+        for f in frs:
+            ds = [d for d in f["dets"] if d["score"] >= thr]
+            per.append(len(ds))
+            for n in {d["label"].lower() for d in ds}: fr[n] += 1
+    neither = [n for n in fr if n not in live and n not in l7]
+    corr = [n for n in neither if any(w in words for w in re.findall(r"[a-z]+", n) if len(w) >= 4)]
+    out[f"thr{thr}"] = {"frames": len(per), "dets_per_frame_mean": round(sum(per) / len(per), 2), "distinct_names": len(fr),
+                        "in_live40": sum(n in live for n in fr), "in_list7d": sum(n in l7 for n in fr), "in_neither": len(neither),
+                        "neither_corroborated": len(corr), "neither_uncorroborated_false": len(neither) - len(corr),
+                        "neither_on_ge5_frames": sum(1 for n in neither if fr[n] >= 5),
+                        "neither_on_ge5_frames_corroborated": sum(1 for n in corr if fr[n] >= 5),
+                        "top_neither_corroborated": sorted(((n, fr[n]) for n in corr), key=lambda x: -x[1])[:25],
+                        "top_neither_false": sorted(((n, fr[n]) for n in neither if n not in corr), key=lambda x: -x[1])[:25],
+                        "live40_names_found": sorted(n for n in fr if n in live)}
+out["cost"] = {"ms_steady_infer": r["ms_steady_infer"], "ms_on_sequences": r["ms_per_frame_on_sequences"], "memory": r["memory"]}
+print(json.dumps(out, indent=1))

@@ -1,0 +1,35 @@
+"""702 (2a): a new list -> re-export -> rebuild the TensorRT plan in the background -> swap
+-> detecting. One process, wall clock per stage, niced like a background rebuild would be.
+The list is (3)'s last trailing-24 h list (lists.json `trailing24h_last`).
+  nice -n 19 ~/build/bench702-venv/bin/python route_a.py"""
+import json, shutil, sys, time
+from pathlib import Path
+T0 = time.perf_counter()
+B = Path("/home/ryan/build/bench702")
+sys.path.insert(0, str(B / "src"))
+names = json.loads((B / "out" / "lists.json").read_text())["trailing24h_last"]
+st = {}
+def mark(k):
+    st[k] = round(time.perf_counter() - T0, 2)
+import torch
+from ultralytics import YOLOE
+mark("imports")
+m = YOLOE(str(B / "models" / "yoloe-26s-seg.pt")); mark("load_pt")
+pe = m.get_text_pe(names); mark("text_pe_cpu_cold")
+m.set_classes(names, pe); mark("set_classes")
+p = Path(m.export(format="onnx", imgsz=640, opset=17, simplify=True, half=False, device="cpu", verbose=False))
+dst = B / "models" / "routeA.onnx"; shutil.move(str(p), dst); mark("export_onnx")
+import tensorrt as trt
+lg = trt.Logger(trt.Logger.ERROR); b = trt.Builder(lg); net = b.create_network(); ps = trt.OnnxParser(net, lg)
+assert ps.parse_from_file(str(dst))
+cfg = b.create_builder_config(); cfg.set_memory_pool_limit(trt.MemoryPoolType.WORKSPACE, 2 << 30)
+plan = b.build_serialized_network(net, cfg); (B / "models" / "routeA.plan").write_bytes(bytes(plan)); mark("trt_build")
+(B / "models" / "routeA.classes.json").write_text(json.dumps({"classes": names}))
+from bench_detect import Runner, letterbox, decode, frames
+import cv2
+run = Runner(B / "models" / "routeA.plan"); mark("deserialize")
+bgr = cv2.imread(str(frames("34-c3-one-person")[0][1])); bl, r, pw, ph = letterbox(bgr)
+o = run.run({"images": bl}); d = decode(o[list(run.out)[0]], len(names), r, pw, ph, (bgr.shape[1], bgr.shape[0])); mark("first_detection")
+rep = {"names": len(names), "stages_cumulative_s": st, "first_frame_dets_ge035": sum(1 for x in d if x[1] >= 0.35),
+       "versions": {"torch": torch.__version__, "tensorrt": trt.__version__}, "nice": 19, "export_device": "cpu"}
+(B / "out" / "route-a.json").write_text(json.dumps(rep, indent=1)); print(json.dumps(rep))

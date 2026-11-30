@@ -1,0 +1,11 @@
+{
+ "K40": {
+  "export_s": 1.43,
+  "bytes": 48810773
+ },
+ "K160": {
+  "export_s": 1.17,
+  "bytes": 48878099
+ },
+ "note": "ultralytics' own exporter cannot do this: engine/exporter.py fuses model.pe into the head (`m.fuse(model.pe)`) before tracing; this wraps YOLOEModel.predict(images, tpe=...) unfused and traces it with torch.onnx.export, reprta + contrastive head inside the graph"
+}

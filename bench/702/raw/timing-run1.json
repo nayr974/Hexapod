@@ -1,0 +1,205 @@
+{
+ "label": "run1",
+ "beside_start": {
+  "gpu_apps": "3114205, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB\n897495, VLLM::Worker, 85424 MiB\n897891, /usr/bin/python3, 266 MiB\n561717, /home/ryan/.cache/uv/builds-v0/.tmpdQimZx/bin/python, 754 MiB\n1879869, /home/ryan/build/bench702-venv/bin/python, 1540 MiB",
+  "loadavg": "3.73 3.99 3.48 9/1871 1880063",
+  "units": "bench702-memguard.service running\nbench702-timing2.service running\ngates-7462d6d20f.service running\nperception.service running",
+  "memavailable_kb": 24509008,
+  "at": "2026-11-30T15:18:44Z"
+ },
+ "warm": {
+  "yolo_world_v2s_640": {
+   "p50": 8.416,
+   "p90": 11.681,
+   "p99": 13.417,
+   "mean": 8.956,
+   "n": 300,
+   "neighbours": {
+    "gpu_util_mean": 94.2,
+    "samples": 4,
+    "sm_by_process_mean": {
+     "python": 6.2,
+     "VLLM::Worker": 52.5
+    }
+   }
+  },
+  "yoloe26n_40": {
+   "p50": 7.007,
+   "p90": 8.648,
+   "p99": 10.673,
+   "mean": 6.969,
+   "n": 300,
+   "neighbours": {
+    "gpu_util_mean": 95.0,
+    "samples": 4,
+    "sm_by_process_mean": {
+     "python": 16.8,
+     "VLLM::Worker": 45.5
+    }
+   }
+  },
+  "yoloe26s_40": {
+   "p50": 11.337,
+   "p90": 13.546,
+   "p99": 15.675,
+   "mean": 10.924,
+   "n": 300,
+   "neighbours": {
+    "gpu_util_mean": 95.0,
+    "samples": 6,
+    "sm_by_process_mean": {
+     "python": 26.0,
+     "VLLM::Worker": 44.0
+    }
+   }
+  },
+  "yoloe26m_40": {
+   "p50": 20.987,
+   "p90": 29.699,
+   "p99": 37.442,
+   "mean": 22.102,
+   "n": 300,
+   "neighbours": {
+    "gpu_util_mean": 95.5,
+    "samples": 11,
+    "sm_by_process_mean": {
+     "python": 42.5,
+     "VLLM::Worker": 47.4
+    }
+   }
+  },
+  "yoloe26s_tpe40": {
+   "p50": 11.951,
+   "p90": 14.277,
+   "p99": 17.285,
+   "mean": 11.718,
+   "n": 300,
+   "neighbours": {
+    "gpu_util_mean": 95.2,
+    "samples": 6,
+    "sm_by_process_mean": {
+     "python": 44.7,
+     "VLLM::Worker": 48.0
+    }
+   }
+  },
+  "yoloe26s_tpe160": {
+   "p50": 12.267,
+   "p90": 15.246,
+   "p99": 17.037,
+   "mean": 12.133,
+   "n": 300,
+   "neighbours": {
+    "gpu_util_mean": 95.0,
+    "samples": 6,
+    "sm_by_process_mean": {
+     "python": 43.0,
+     "VLLM::Worker": 50.3
+    }
+   }
+  },
+  "yolo26s_pose": {
+   "p50": 8.227,
+   "p90": 10.743,
+   "p99": 13.599,
+   "mean": 8.279,
+   "n": 300,
+   "neighbours": {
+    "gpu_util_mean": 95.0,
+    "samples": 5,
+    "sm_by_process_mean": {
+     "python": 39.6,
+     "VLLM::Worker": 53.0
+    }
+   }
+  },
+  "yoloe26s_pf": {
+   "p50": 21.531,
+   "p90": 26.183,
+   "p99": 34.853,
+   "mean": 21.762,
+   "n": 300,
+   "neighbours": {
+    "gpu_util_mean": 95.9,
+    "samples": 11,
+    "sm_by_process_mean": {
+     "python": 26.0,
+     "VLLM::Worker": 61.5
+    }
+   }
+  }
+ },
+ "round_robin": {
+  "yolo_world_v2s_640": {
+   "p50": 7.953,
+   "p90": 11.004,
+   "p99": 14.529,
+   "mean": 7.943,
+   "n": 500
+  },
+  "yoloe26n_40": {
+   "p50": 7.117,
+   "p90": 8.502,
+   "p99": 11.256,
+   "mean": 6.864,
+   "n": 500
+  },
+  "yoloe26s_40": {
+   "p50": 11.475,
+   "p90": 14.204,
+   "p99": 16.452,
+   "mean": 11.061,
+   "n": 500
+  },
+  "yoloe26m_40": {
+   "p50": 20.766,
+   "p90": 24.75,
+   "p99": 30.745,
+   "mean": 20.084,
+   "n": 500
+  },
+  "yoloe26s_tpe40": {
+   "p50": 11.996,
+   "p90": 14.665,
+   "p99": 18.077,
+   "mean": 11.627,
+   "n": 500
+  },
+  "yoloe26s_tpe160": {
+   "p50": 12.621,
+   "p90": 15.987,
+   "p99": 18.196,
+   "mean": 12.308,
+   "n": 500
+  },
+  "yolo26s_pose": {
+   "p50": 8.092,
+   "p90": 11.338,
+   "p99": 15.361,
+   "mean": 8.132,
+   "n": 500
+  },
+  "yoloe26s_pf": {
+   "p50": 24.008,
+   "p90": 39.294,
+   "p99": 55.945,
+   "mean": 25.669,
+   "n": 500
+  }
+ },
+ "round_robin_neighbours": {
+  "gpu_util_mean": 94.9,
+  "samples": 84,
+  "sm_by_process_mean": {
+   "python": 40.3,
+   "VLLM::Worker": 50.0
+  }
+ },
+ "beside_end": {
+  "gpu_apps": "3114205, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB\n897495, VLLM::Worker, 85424 MiB\n897891, /usr/bin/python3, 266 MiB\n561717, /home/ryan/.cache/uv/builds-v0/.tmpdQimZx/bin/python, 754 MiB\n1879869, /home/ryan/build/bench702-venv/bin/python, 1540 MiB",
+  "loadavg": "6.16 4.53 3.71 7/1870 1884633",
+  "units": "bench702-memguard.service running\nbench702-timing2.service running\ngates-7462d6d20f.service running\nperception.service running",
+  "memavailable_kb": 23889356,
+  "at": "2026-11-30T15:20:11Z"
+ }
+}

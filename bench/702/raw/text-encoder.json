@@ -1,0 +1,70 @@
+{
+ "versions": {
+  "torch": "2.14.0+cu130",
+  "ultralytics": "8.4.223"
+ },
+ "model": "mobileclip2:b",
+ "cpu": {
+  "load_s": 0.208,
+  "batch1_ms": {
+   "n": 5,
+   "p50": 77.656,
+   "p90": 81.87,
+   "mean": 75.397
+  },
+  "batch1_ms_per_name": 77.656,
+  "batch10_ms": {
+   "n": 5,
+   "p50": 4041.024,
+   "p90": 4107.515,
+   "mean": 4028.306
+  },
+  "batch10_ms_per_name": 404.102,
+  "batch40_ms": {
+   "n": 5,
+   "p50": 3246.235,
+   "p90": 5758.661,
+   "mean": 3749.488
+  },
+  "batch40_ms_per_name": 81.156,
+  "batch160_ms": {
+   "n": 5,
+   "p50": 9885.492,
+   "p90": 10628.146,
+   "mean": 10038.356
+  },
+  "batch160_ms_per_name": 61.784
+ },
+ "cuda:0": {
+  "load_s": 0.48,
+  "batch1_ms": {
+   "n": 5,
+   "p50": 2.06,
+   "p90": 2.707,
+   "mean": 2.206
+  },
+  "batch1_ms_per_name": 2.06,
+  "batch10_ms": {
+   "n": 5,
+   "p50": 9.302,
+   "p90": 13.843,
+   "mean": 10.25
+  },
+  "batch10_ms_per_name": 0.93,
+  "batch40_ms": {
+   "n": 5,
+   "p50": 30.998,
+   "p90": 34.08,
+   "mean": 31.402
+  },
+  "batch40_ms_per_name": 0.775,
+  "batch160_ms": {
+   "n": 5,
+   "p50": 132.491,
+   "p90": 134.197,
+   "mean": 130.759
+  },
+  "batch160_ms_per_name": 0.828
+ },
+ "threads_cpu": 1
+}

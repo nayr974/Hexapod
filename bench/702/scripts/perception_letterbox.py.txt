@@ -1,0 +1,14 @@
+"""perception.detect_objects.letterbox, verbatim in behaviour (centred, pad 114, RGB, /255)."""
+import numpy as np, cv2
+
+
+def letterbox(bgr, imgsz=640):
+    h, w = bgr.shape[:2]
+    r = min(imgsz / h, imgsz / w)
+    rw, rh = int(round(w * r)), int(round(h * r))
+    rs = cv2.resize(bgr, (rw, rh), interpolation=cv2.INTER_LINEAR) if (rw, rh) != (w, h) else bgr
+    c = np.full((imgsz, imgsz, 3), 114, dtype=np.uint8)
+    pw, ph = (imgsz - rw) // 2, (imgsz - rh) // 2
+    c[ph:ph + rh, pw:pw + rw] = rs
+    blob = cv2.dnn.blobFromImage(c, 1.0 / 255.0, (imgsz, imgsz), (0, 0, 0), swapRB=True)
+    return np.ascontiguousarray(blob, dtype=np.float32), r, float(pw), float(ph)

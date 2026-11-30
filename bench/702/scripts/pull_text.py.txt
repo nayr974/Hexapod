@@ -1,0 +1,38 @@
+"""702 (3)(4)(5): the text rows the living list is built from. Read-only, indexed.
+Run from gx10-2:  ssh ryan@192.168.88.1 'timeout 120 python3 -' < pull_text.py > pull.b64
+Indexes used: ledger_source_event_id (source, $.event, id DESC), turns_ts, the
+state key's unique index. Nothing else is read. Output: base64 gzip JSON on stdout."""
+import sqlite3, json, gzip, base64, sys, time
+t0 = time.time()
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+c.execute("pragma query_only=1")
+EV = "json_extract(json,'$.event')"
+NOW = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
+START = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - 7 * 86400))
+def byev(src, ev, start, stop=None, keep=None):
+    out = []
+    for i, ts, j in c.execute(f"select id,ts,json from ledger where source=? and {EV}=? order by id desc", (src, ev)):
+        if ts < start:
+            break
+        if stop and ts > stop:
+            continue
+        b = json.loads(j)
+        out.append({"id": i, "ts": ts, **({k: b.get(k) for k in keep} if keep else b)})
+    return out[::-1]
+looks = byev("appraiser", "subconscious.look", START, keep=("text", "ok", "at"))
+sev = byev("perception", "sev_event", START, keep=("id", "text", "doing", "kind", "emitted", "keyframe", "actor"))
+turns = [dict(zip(("id", "ts", "role", "source", "speaker", "text"), r)) for r in c.execute(
+    "select id,ts,role,source,speaker,text from turns where ts>=? and role='user' order by ts", (START,))]
+cur = []
+for k, ts, upd, j in c.execute("select key,ts,updated_at,json from state where key>='curiosity.' and key<'curiosity/'"):
+    b = json.loads(j)
+    cur.append({"key": k, "ts": ts, "updated_at": upd, "status": b.get("status"),
+                "text": b.get("text") or b.get("question") or b.get("about") or b.get("topic"),
+                "fields": sorted(b)[:30]})
+# rows beside the two recordings (2026-09-13 07:09..07:13Z), for (4)'s neighbouring account
+SEQ0, SEQ1 = "2026-09-13T06:55:00", "2026-09-13T07:25:00"
+near = {"looks": byev("appraiser", "subconscious.look", SEQ0, SEQ1, keep=("text",)),
+        "sev": byev("perception", "sev_event", SEQ0, SEQ1, keep=("text", "doing", "kind"))}
+out = {"read_at": NOW, "start": START, "looks": looks, "sev": sev, "turns": turns, "curiosities": cur, "near_sequences": near}
+sys.stdout.write(base64.b64encode(gzip.compress(json.dumps(out).encode())).decode())
+sys.stderr.write("secs %.1f looks %d sev %d turns %d cur %d near %d/%d\n" % (time.time() - t0, len(looks), len(sev), len(turns), len(cur), len(near["looks"]), len(near["sev"])))

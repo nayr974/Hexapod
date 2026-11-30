@@ -1,0 +1,146 @@
+"""702 (3): object names from what is already written, by a stated rule, no model call.
+
+THE RULE (written before the counts were looked at):
+  1. Text sources, last 7 days to the pull: Tier A look accounts
+     (`subconscious.look`, ok rows), describe lines (`perception` `sev_event`:
+     `text` and `doing`), his addressed turns (`turns`, role user, source voice
+     or web; overheard speech is not his turn to the robot), and open curiosities
+     (`state` `curiosity.*`, status open or pursuing: `question` / `about`).
+  2. Lower-case, tokenise on [a-z0-9'-]+, and cut at punctuation.
+  3. A noun phrase starts after a STARTER word (a determiner, a number word,
+     a possessive, or `with`/`of`/`and`) and runs to the next BOUNDARY word
+     (a preposition, a verb-like `is/are/sits/...`, or punctuation), at most 4 tokens.
+  4. Its NAME is the vocabulary n-gram (1..3 words) that ends furthest right in
+     the phrase (longest on a tie). The vocabulary is the candidate's own:
+     YOLOE-26's prompt-free list (4,585 names) plus the live 40 (the first
+     draft used the 4,585 alone and missed "headphones", "desk", "globe",
+     which that list does not hold; corrected before any detector ran). A plural `-s`/`-es` is taken to
+     its singular when the singular is in the vocabulary.
+  5. Dropped: people and body words, room surfaces and frame words, colours,
+     and a short abstract list (STOP, below, verbatim).
+No model is called; step 4's vocabulary is a fixed list.
+"""
+import json, re, sys, collections, datetime as dt
+
+STARTERS = set("a an the his her their its this that these those some several two three four five six many few another one each other various any no my your our both".split()) | {"with", "of", "and"}
+BOUNDARY = set("on in at to near behind beside from into onto over under above below against is are was were be being been has have had sits sit sitting stands stand standing holds holding rests resting hangs hanging lies lying appears seems looks looking wearing wears visible while which that who as for by up down out off around through".split())
+STOP = set("""
+man woman person people men women boy girl child kid guy someone somebody stranger individual figure-of-speech
+beard hair face head hand hands arm arms finger fingers thumb eye eyes mouth nose ear ears shoulder shoulders chest leg legs foot feet body skin lip lips teeth tooth neck back side expression gesture smile glance posture moustache mustache stomach belly knee lap wrist forehead cheek chin
+wall walls floor ceiling room background foreground corner area space scene view image frame picture-frame top front left right middle center centre edge part piece lot pair number set kind type bit
+white black gray grey silver red blue green yellow orange purple pink brown gold dark light bright
+moment time day night thing things something nothing anything activity conversation call question way word words sound noise
+""".split())
+
+
+def load_vocab(path):
+    names = json.load(open(path))
+    v = {}
+    for n in names:
+        k = " ".join(re.findall(r"[a-z0-9'-]+", n.lower()))
+        if k:
+            v.setdefault(k, n)
+    return v
+
+
+def singular(w, vocab):
+    for cut in ("es", "s"):
+        if w.endswith(cut) and w[: -len(cut)] in vocab:
+            return w[: -len(cut)]
+    return w
+
+
+def names_in(text, vocab):
+    out = []
+    for chunk in re.split(r"[.,;:!?()\"\n]+", (text or "").lower()):
+        toks = re.findall(r"[a-z0-9'-]+", chunk)
+        for j, t in enumerate(toks):
+            if t not in STARTERS:
+                continue
+            phrase = []
+            for u in toks[j + 1 : j + 5]:
+                if u in BOUNDARY or u in STARTERS:
+                    break
+                phrase.append(u)
+            best = None  # (end, length, name)
+            for a in range(len(phrase)):
+                for n in (3, 2, 1):
+                    if a + n > len(phrase):
+                        continue
+                    words = phrase[a : a + n]
+                    words = words[:-1] + [singular(words[-1], vocab)]
+                    k = " ".join(words)
+                    if k in vocab:
+                        cand = (a + n, n, k)
+                        if best is None or cand[:2] > best[:2]:
+                            best = cand
+                        break
+            if best and best[2] not in STOP:
+                out.append(best[2])
+    return out
+
+
+def rows(pull):
+    for l in pull["looks"]:
+        if l.get("ok") and l.get("text"):
+            yield l["ts"], "look", l["text"]
+    for s in pull["sev"]:
+        yield s["ts"], "describe", " ".join(x for x in (s.get("text"), s.get("doing")) if x)
+    for t in pull["turns"]:
+        if t["source"] in ("voice", "web") and t.get("text"):
+            yield t["ts"], "his_turn", t["text"]
+    for c in pull["curiosities"]:
+        if c["status"] in ("open", "pursuing") and c.get("text"):
+            yield c["ts"], "curiosity", c["text"]
+
+
+if __name__ == "__main__":
+    pull = json.load(open(sys.argv[1]))
+    vocab = load_vocab(sys.argv[2])
+    per_hour = collections.defaultdict(collections.Counter)
+    by_src = collections.defaultdict(collections.Counter)
+    allc = collections.Counter()
+    rows_n = collections.Counter()
+    for ts, src, text in rows(pull):
+        h = ts[:13]
+        ns = names_in(text, vocab)
+        rows_n[src] += 1
+        for n in ns:
+            per_hour[h][n] += 1
+            by_src[src][n] += 1
+            allc[n] += 1
+    hours = sorted(per_hour)
+    # hour-to-hour, raw: Jaccard of consecutive hours that both have rows
+    def jac(a, b):
+        return len(a & b) / len(a | b) if a | b else 1.0
+    raw = [(h, len(per_hour[h])) for h in hours]
+    jr = [jac(set(per_hour[a]), set(per_hour[b])) for a, b in zip(hours, hours[1:])]
+    # the operational list: trailing 24 h, a name kept if named in >= 2 rows
+    t0 = dt.datetime.fromisoformat(hours[0] + ":00")
+    t1 = dt.datetime.fromisoformat(hours[-1] + ":00")
+    lists = []
+    t = t0 + dt.timedelta(hours=24)
+    while t <= t1:
+        c = collections.Counter()
+        for k in range(24):
+            c.update(per_hour.get((t - dt.timedelta(hours=k)).strftime("%Y-%m-%dT%H"), {}))
+        lists.append((t.strftime("%Y-%m-%dT%H"), {n for n, v in c.items() if v >= 2}))
+        t += dt.timedelta(hours=1)
+    jl = [jac(a[1], b[1]) for a, b in zip(lists, lists[1:])]
+    adds = [len(b[1] - a[1]) for a, b in zip(lists, lists[1:])]
+    drops = [len(a[1] - b[1]) for a, b in zip(lists, lists[1:])]
+    def q(v):
+        s = sorted(v)
+        return {"n": len(s), "min": s[0], "p10": s[len(s) // 10], "median": s[len(s) // 2], "p90": s[(9 * len(s)) // 10], "max": s[-1]} if s else {"n": 0}
+    seven = [n for n, v in allc.most_common() if v >= 2]
+    rep = {"rows_read": dict(rows_n), "distinct_names_7d": len(allc), "names_named_twice_7d": len(seven),
+           "hours_with_rows": len(hours),
+           "raw_hourly_list_size": q([n for _, n in raw]), "raw_hourly_jaccard": q([round(x, 3) for x in jr]),
+           "trailing24h_min2_size": q([len(s) for _, s in lists]), "trailing24h_min2_jaccard": q([round(x, 3) for x in jl]),
+           "trailing24h_min2_added_per_hour": q(adds), "trailing24h_min2_dropped_per_hour": q(drops),
+           "top60": allc.most_common(60), "by_source_top15": {k: v.most_common(15) for k, v in by_src.items()},
+           "by_source_distinct": {k: len(v) for k, v in by_src.items()}}
+    print(json.dumps(rep, indent=1))
+    json.dump({"names_7d_min2": seven, "counts": allc.most_common(),
+               "trailing24h_min2_last": sorted(lists[-1][1]) if lists else []},
+              open(sys.argv[3], "w"), indent=1)

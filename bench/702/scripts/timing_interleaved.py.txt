@@ -1,0 +1,34 @@
+"""702 (1)(2b)(4)(7): every plan loaded in ONE process and timed round-robin, so each arm sees
+the same neighbours at the same moment. One call = H2D of a real letterboxed frame + execute
++ D2H of the outputs (perception.onnx_runtimes.TensorRTRunner.run's shape). 1000 rounds.
+  nice -n 19 ~/build/bench702-venv/bin/python timing_interleaved.py"""
+import json, sys, time
+from pathlib import Path
+import numpy as np, cv2
+sys.path.insert(0, "/home/ryan/build/bench702/src")
+from bench_detect import Runner, letterbox, frames, beside, pct
+B = Path("/home/ryan/build/bench702/models")
+TAGS = ["yolo_world_v2s_640", "yoloe26n_40", "yoloe26s_40", "yoloe26m_40", "yoloe26s_tpe40", "yoloe26s_tpe160", "yolo26s_pose", "yoloe26s_pf"]
+fr = [letterbox(cv2.imread(str(p)))[0] for _, p in frames("34-c3-one-person")[:20]]
+runs = {t: Runner(B / f"{t}.plan") for t in TAGS}
+feeds = {}
+for t, r in runs.items():
+    f = {}
+    for n, h in r.inp.items():
+        f[n] = None if n == "images" else np.random.default_rng(0).standard_normal(h.shape).astype(np.float32)
+    feeds[t] = f
+ms = {t: [] for t in TAGS}
+rep = {"beside_start": beside(), "rounds": 1000}
+for k in range(5):
+    for t, r in runs.items():
+        r.run({n: (fr[0] if v is None else v) for n, v in feeds[t].items()})
+for i in range(rep["rounds"]):
+    img = fr[i % len(fr)]
+    for t, r in runs.items():
+        feed = {n: (img if v is None else v) for n, v in feeds[t].items()}
+        t0 = time.perf_counter(); r.run(feed); ms[t].append((time.perf_counter() - t0) * 1e3)
+rep["beside_end"] = beside()
+rep["ms"] = {t: {"p50": pct(v, .5), "p90": pct(v, .9), "p99": pct(v, .99), "mean": round(sum(v) / len(v), 3)} for t, v in ms.items()}
+rep["memory"] = {t: r.mem for t, r in runs.items()}
+Path("/home/ryan/build/bench702/out/timing-interleaved.json").write_text(json.dumps(rep, indent=1))
+print(json.dumps(rep["ms"], indent=1))

@@ -1,0 +1,37 @@
+"""702: build a TensorRT plan from each ONNX graph, offline, the way
+perception.onnx_runtimes.build_engine builds the live ones (TensorRT 11.3,
+strongly typed so precision = the graph's dtype, FP32 here; 2 GiB workspace).
+Run on gx10-1, niced, one at a time:
+  nice -n 19 ~/build/bench702-venv/bin/python build_plans.py TAG [TAG ...]
+"""
+import json, sys, time, hashlib
+from pathlib import Path
+import tensorrt as trt
+
+D = Path("/home/ryan/build/bench702/models")
+for tag in sys.argv[1:]:
+    onnx = D / f"{tag}.onnx"
+    t0 = time.perf_counter()
+    logger = trt.Logger(trt.Logger.ERROR)
+    b = trt.Builder(logger)
+    net = b.create_network()
+    p = trt.OnnxParser(net, logger)
+    ok = p.parse_from_file(str(onnx))
+    if not ok:
+        print("PARSE FAIL", tag, [str(p.get_error(i)) for i in range(p.num_errors)]); continue
+    t_parse = time.perf_counter() - t0
+    cfg = b.create_builder_config()
+    cfg.set_memory_pool_limit(trt.MemoryPoolType.WORKSPACE, 2 << 30)
+    if "--refit" in tag:
+        cfg.set_flag(trt.BuilderFlag.REFIT)
+    plan = b.build_serialized_network(net, cfg)
+    t_build = time.perf_counter() - t0
+    out = D / f"{tag}.plan"
+    out.write_bytes(bytes(plan))
+    rep = {"tag": tag, "plan": str(out), "bytes": out.stat().st_size,
+           "sha256": hashlib.sha256(out.read_bytes()).hexdigest(),
+           "parse_s": round(t_parse, 2), "parse_plus_build_s": round(t_build, 2),
+           "tensorrt": trt.__version__, "workspace_gib": 2}
+    print("REPORT " + json.dumps(rep), flush=True)
+    with open("/home/ryan/build/bench702/out/plans.jsonl", "a") as f:
+        f.write(json.dumps(rep) + "\n")

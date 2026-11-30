@@ -1,0 +1,32 @@
+"""702 (5): the fifty look accounts and the keyframe pairs, drawn before any detector ran.
+Rule: seed 702, random.sample of 50 from the ok `subconscious.look` rows of the pull whose
+text yields >= 1 name by living_list.names_in. Keyframes: the 10 sev keyframes present in
+/run/user/1000/hexapod-perception/sev-keyframes at 2026-11-30T15:01Z (copied on gx10-1,
+never moved off it), each with its own sev_event text+doing and the look account nearest
+in time within 15 min."""
+import json, random, sys, datetime as dt
+sys.path.insert(0, sys.argv[3])
+from living_list import names_in, load_vocab
+pull = json.load(open(sys.argv[1])); vocab = load_vocab(sys.argv[2])
+looks = [l for l in pull["looks"] if l.get("ok") and l.get("text")]
+cand = [(l, names_in(l["text"], vocab)) for l in looks]
+cand = [(l, sorted(set(n))) for l, n in cand if n]
+random.seed(702)
+pick = random.sample(cand, 50)
+fifty = [{"id": l["id"], "ts": l["ts"], "text": l["text"], "nouns": n} for l, n in sorted(pick, key=lambda x: x[0]["id"])]
+keys = sys.argv[4].split(",")
+sev = {s["id"]: s for s in pull["sev"]}
+def T(s): return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+kf = []
+for k in keys:
+    s = sev.get(k)
+    if not s:
+        kf.append({"sev": k, "missing": True}); continue
+    near = min(looks, key=lambda l: abs((T(l["ts"]) - T(s["ts"])).total_seconds()))
+    gap = abs((T(near["ts"]) - T(s["ts"])).total_seconds())
+    txt = " ".join(x for x in (s.get("text"), s.get("doing")) if x)
+    kf.append({"sev": k, "ts": s["ts"], "describe": txt, "describe_nouns": sorted(set(names_in(txt, vocab))),
+               "look_id": near["id"] if gap <= 900 else None, "look_gap_s": round(gap), "look_text": near["text"] if gap <= 900 else None,
+               "look_nouns": sorted(set(names_in(near["text"], vocab))) if gap <= 900 else []})
+json.dump({"fifty": fifty, "keyframes": kf, "false_sightings_700": ["microscope", "red box", "stranger"]}, open(sys.argv[5], "w"), indent=1)
+print(len(fifty), sum(len(f["nouns"]) for f in fifty), [ (k["sev"], k.get("describe"), k.get("describe_nouns"), k.get("look_gap_s"), k.get("look_nouns")) for k in kf])

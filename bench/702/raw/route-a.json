@@ -1,0 +1,20 @@
+{
+ "names": 184,
+ "stages_cumulative_s": {
+  "imports": 0.73,
+  "load_pt": 0.81,
+  "text_pe_cpu_cold": 26.59,
+  "set_classes": 26.59,
+  "export_onnx": 28.3,
+  "trt_build": 45.57,
+  "deserialize": 45.63,
+  "first_detection": 45.65
+ },
+ "first_frame_dets_ge035": 11,
+ "versions": {
+  "torch": "2.14.0+cu130",
+  "tensorrt": "11.3.0.99"
+ },
+ "nice": 19,
+ "export_device": "cpu"
+}
