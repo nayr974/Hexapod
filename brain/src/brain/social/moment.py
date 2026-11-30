@@ -4244,11 +4244,17 @@ class MomentTask:
         #: already ORDERED by the same multiplier; reading it again here rather
         #: than having `due` return it keeps `due`'s signature (a list of rows)
         #: and keeps `agenda.cooling_factor` the one speller of the arithmetic.
+        #: BRIEF 711: THE WORTH ROW IS READ ONCE A TICK, as the gains are
+        #: (`mind.ask_worth`: each kind's standing, each record's joins).
+        from mind import worth
+
+        worth_state = worth.read(self._store)
         out: list[Any] = []
         for row in due:
             mult = agenda.cooling_factor(state, row, now=wall)
             candidate = agenda.to_candidate(row, now=wall, cooling_mult=mult,
-                                            gains=gains)
+                                            gains=gains,
+                                            worth_of=worth.factor(row, worth_state, now=wall))
             if candidate is None:
                 continue
             if mult < 1.0:
@@ -6107,6 +6113,7 @@ def tick_state_keys() -> tuple[str, ...]:
         route,
         spent,
         subject,
+        worth,
     )
 
     from ..body.mute import MUTE_STATE_KEY
@@ -6128,7 +6135,9 @@ def tick_state_keys() -> tuple[str, ...]:
                 REACTIONS_STATE,
                 #: BRIEF 698: the gain's need row. BRIEF 707: the taste's
                 #: readings (`mind.spent`); the agenda and the goals are above.
-                NEED_STATE, spent.STATE)))
+                NEED_STATE, spent.STATE,
+                #: BRIEF 711: each kind's standing and each record's joins.
+                worth.STATE)))
 
 
 
@@ -6970,6 +6979,10 @@ class Gate:
             #: and the `value` it made; `value` above is the want's own.
             #: `gain` is the flat `GAIN_PRESENT` at an aimed present person.
             "affect": affect,
+            #: BRIEF 711: the worth already inside `value` (a passing moment's
+            #: shelf, the joins score, the kind's standing), for the row; the
+            #: affect above multiplies after it.
+            "worth": dict((getattr(candidate, "meta", None) or {}).get("worth") or {}) or None,
             #: ON THE DECISION so a census can tell a want that cleared on its own
             #: value from one that cleared because it had been asking for ten minutes
             #: -- the two are the same `act` row otherwise.

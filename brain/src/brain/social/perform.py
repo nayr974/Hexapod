@@ -495,6 +495,14 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
             from mind import sighting as mind_sighting
 
             note = mind_sighting.speak_from_look(note, seen)
+        #: BRIEF 711: A QUESTION ONLY ITS EYES REPORTED, UNCONFIRMED, IS ASKED
+        #: AS A CHECK OF WHAT IT SAW (`worth.eyes_only`, `check_words`). One a
+        #: close look saw speaks from the look above; one 668 grounds on a
+        #: thing waits for that look and never reaches here unlooked.
+        elif await asyncio.to_thread(_eyes_only, store, store_key):
+            from mind import worth as mind_worth
+
+            note = mind_worth.check_words(note)
     #: **TASK 310 STEP 5: WHAT IT ALREADY RAISED TODAY, AS TWO COUNTS.**
     #:
     #: Read here and not in `l4` for 219's reason above: this is the site that
@@ -1061,6 +1069,20 @@ def _seen_for(store: Any, store_key: str) -> dict[str, Any] | None:
         return mind_sighting.seen_for(store, store_key)
     except Exception:  # noqa: BLE001 - an unread look is no look
         return None
+
+
+def _eyes_only(store: Any, store_key: str) -> bool:
+    """BRIEF 711: does this record's question rest only on what its eyes
+    reported, unconfirmed (`worth.eyes_only`)? False on any failure."""
+    if not str(store_key or "").startswith("curiosity."):
+        return False
+    try:
+        from mind import sighting as mind_sighting
+        from mind import worth as mind_worth
+
+        return mind_worth.eyes_only(mind_sighting._record(store, store_key))
+    except Exception:  # noqa: BLE001 - an unread record is asked as it stands
+        return False
 
 
 def _inferred_mark(store: Any, store_key: str) -> str:

@@ -5343,6 +5343,18 @@ const RAISE_WORDS = { "agenda.raised": "raised it", "agenda.declined": "wanted t
   "agenda.answered": "he replied inside the window", "agenda.cooled": "no reply: it cooled" };
 const standingBadge = it => badge(it.standing + (it.held_by && it.standing === "held" ? ": " + it.held_by : ""),
   it.standing === "waiting" ? "ok" : it.standing === "held" ? "warn" : "");
+//: BRIEF 711: an item's worth, in words: its kind, the shelf, the joins and
+//: the kind's standing, each a factor on the value before the affect.
+function worthLine(w) {
+  const parts = ["kind: " + w.kind];
+  if (w.kind === "a passing moment") parts.push("shelf ×" + num(w.shelf)
+    + (isNum(w.let_go_in_s) ? ", let go in " + lastsOf(w.let_go_in_s) : ""));
+  parts.push(w.joins_score === null || w.joins_score === undefined ? "joins: not asked yet"
+    : "joins " + w.joins_score + "/2 ×" + num(w.joins) + (w.joins_why ? " (" + w.joins_why + ")" : ""));
+  parts.push("standing ×" + num(w.standing));
+  if (w.eyes_only) parts.push("only its eyes saw it: asked as a check");
+  return el("div", { class: "dim2" }, "worth ×" + num(w.product) + " · " + parts.join(" · "));
+}
 function agendaBody(d) {
   const v = viewOf(d);
   if (!v) return el("div", null, agendaOff(d) ? offLine(AGENDA_SWITCH) : null, unserved(d));
@@ -5375,7 +5387,8 @@ function agendaBody(d) {
             it.ground ? el("div", { class: "dim2" }, "stands on: " + it.ground
               + (it.thing ? " (" + it.thing + ")" : "")
               + (it.look ? " · look: " + (LOOK_WORDS[it.look.outcome] || num(it.look.outcome))
-                + (it.look.seen ? " — " + it.look.seen : "") : "")) : null)
+                + (it.look.seen ? " — " + it.look.seen : "") : "")) : null,
+            it.worth ? worthLine(it.worth) : null)
         : c === "from" ? el("td", null, badge(num(it.origin)))
         : c === "for" ? el("td", { class: "dim" }, it.target || "anyone")
         : c === "when" ? el("td", { class: "dim" }, num(it.best_moment))
@@ -5386,6 +5399,19 @@ function agendaBody(d) {
       + "at equal value). Waiting is an item nothing holds down: it is raised when its moment comes and its "
       + "person is there. Held names what holds it, in the decider's word; a raw item (a thought not yet "
       + "worked into a topic) is kept and never raised."),
+    el("h3", null, "what each kind of question is worth asking him (711)"),
+    (v.kinds || []).length ? table(["kind", "standing", "answered", "brushed off", "how it moves"], v.kinds, (k, c) =>
+      c === "kind" ? el("td", null, k.kind)
+        : c === "standing" ? el("td", { class: "mono" }, "×" + num(k.factor))
+        : c === "answered" ? el("td", { class: "mono" }, num(k.wins))
+        : c === "brushed off" ? el("td", { class: "mono" }, num(k.losses))
+        : el("td", { class: "dim2" }, "welcome prior 4/4; mean " + num(k.mean)))
+      : el("p", { class: "note dim2" }, "No kind read."),
+    el("p", { class: "note dim2" }, "A question's value is scaled before the affect does: by its kind's "
+      + "standing (0.5 + the welcome mean: his answers raise it, a brush-off lowers it, silence moves "
+      + "nothing), by whether it joins something it already holds (one Tier B question, ×0.8 to ×1.2, "
+      + "never a veto) and, for a passing moment, by a shelf life (×0.6, half-life 12 h, let go at a "
+      + "day; weak evidence). Nothing is deleted: a faded question is still a row and still a thought."),
     el("h3", null, "close looks before asking about a thing (" + (v.looks || []).length + ")"),
     (v.looks || []).length ? table(["at", "thing", "found", "what it saw"], v.looks, (x, c) =>
       c === "at" ? el("td", { class: "dim" }, agoS(x.age_s))
