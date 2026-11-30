@@ -1,0 +1,26 @@
+(2) alone   |dst| med/w10 4.4/8.3  sim med/w10 0.946/0.887
+(2) inside  |dst| med/w10 3.8/7.0  sim med/w10 0.949/0.888
+(3) one take  |dst| med/w10 3.7/6.9  sim med/w10 0.959/0.936
+(3) best of 3 |dst| med/w10 2.4/5.9  sim med/w10 0.961/0.941
+(3) cost: first byte of one take med 418 ms; all three finished med 2092 ms
+(5) orig     |dst| med/w10 2.4/6.6  sim med/w10 0.955/0.930
+(5) shifted  |dst| med/w10 0.1/2.1  sim med/w10 0.925/0.893
+(5) shift |semitones| med 2.4, LSD from original med 16.82 dB (p90 22.93), shift time med 44 ms; errors 0
+clip yeah-it-does_midphrase     |dst| med 4.1  sim med 0.962
+clip yeah-it-does_tailother     |dst| med 2.4  sim med 0.970
+clip yeah-it-does_xvec          |dst| med 0.6  sim med 0.962
+clip yeah-it-does_pad15         |dst| med 5.8  sim med 0.959
+clip yeah-it-does_inside        |dst| med 5.0  sim med 0.964
+clip yeah-it-does_pitchshift    |dst| med 0.2  sim med 0.920
+clip sounds-good_midphrase      |dst| med 4.3  sim med 0.954
+clip sounds-good_tailother      |dst| med 2.4  sim med 0.972
+clip sounds-good_xvec           |dst| med 2.7  sim med 0.971
+clip sounds-good_pad15          |dst| med 6.6  sim med 0.949
+clip sounds-good_inside         |dst| med 4.4  sim med 0.951
+clip sounds-good_pitchshift     |dst| med 0.2  sim med 0.924
+clip fair-enough_midphrase      |dst| med 3.2  sim med 0.936
+clip fair-enough_tailother      |dst| med 7.3  sim med 0.934
+clip fair-enough_xvec           |dst| med 4.0  sim med 0.935
+clip fair-enough_pad15          |dst| med 0.5  sim med 0.931
+clip fair-enough_inside         |dst| med 8.1  sim med 0.925
+clip fair-enough_pitchshift     |dst| med 0.1  sim med 0.889

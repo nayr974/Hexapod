@@ -19,6 +19,17 @@ peak, 20 ms frames) removed. A "mel" item is a 128-bin log-mel already computed
 (gx10-1's ring, by ring_features.py.txt) and goes straight to the encoder.
 POST /bench/melbasis writes librosa's mel basis (the encoder's own parameters)
 to /out/melbasis.npy for that.
+
+ROUND TWO adds:
+- "head_s" on /bench/measure: read only the first head_s seconds after the
+  leading-silence trim (the first 0.8 s of a clause);
+- POST /bench/build_prompt {"audio", "ref_text", "xvec", "out"}: the voice
+  prompt (.pt) built by qwen-tts's own `create_voice_clone_prompt` (as
+  upstream's `_load_voice_clone_prompt` does, plus its x_vector_only_mode
+  flag), from a WAV the host prepared (re-cut or re-padded reference);
+- POST /bench/shift {"in", "out", "semitones"}: ffmpeg's rubberband filter with
+  formants preserved (`rubberband=pitch=R:formant=preserved`), if this image's
+  ffmpeg has it (GET /bench/filters says).
 """
 import sys
 
@@ -106,6 +117,8 @@ async def measure(request: Request):
                 out.append({"path": item["path"], "sim": _cos(e, r)})
                 continue
             a = _trim(_load(item))
+            if body.get("head_s"):
+                a = a[:int(float(body["head_s"]) * SR)]
             e = _embed_audio(a)
             f0, rng, nv = _pitch(a) if body.get("pitch", True) else (None, None, 0)
             out.append({"path": item["path"], "sim": _cos(e, r), "dur_s": len(a) / SR,
@@ -113,6 +126,39 @@ async def measure(request: Request):
         except Exception as exc:  # noqa: BLE001
             out.append({"path": item["path"], "error": repr(exc)})
     return {"items": out}
+
+
+@openai_server.app.post("/bench/build_prompt")
+async def build_prompt(request: Request):
+    b = await request.json()
+    import soundfile as sf
+    base = openai_server.tts_model.model  # qwen_tts Qwen3TTSModel
+    audio, sr = sf.read(b["audio"], dtype="float32", always_2d=False)
+    items = base.create_voice_clone_prompt(ref_audio=(audio, sr), ref_text=b.get("ref_text", ""),
+                                           x_vector_only_mode=bool(b.get("xvec", False)))
+    vcp = base._prompt_items_to_voice_clone_prompt(items)
+    torch.save(vcp, b["out"])
+    rc = vcp.get("ref_code", [None])[0]
+    return {"out": b["out"], "ref_code_frames": None if rc is None else int(rc.shape[0]),
+            "icl": bool(vcp.get("icl_mode", [False])[0])}
+
+
+@openai_server.app.get("/bench/filters")
+async def filters():
+    import subprocess
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True)
+    return {"rubberband": "rubberband" in r.stdout, "lines": [x for x in r.stdout.splitlines() if "pitch" in x or "rubber" in x or "tempo" in x]}
+
+
+@openai_server.app.post("/bench/shift")
+async def shift(request: Request):
+    import subprocess
+    b = await request.json()
+    ratio = 2 ** (float(b["semitones"]) / 12)
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", b["in"],
+           "-af", f"rubberband=pitch={ratio:.6f}:formant=preserved", "-f", "s16le", "-ar", str(SR), "-ac", "1", b["out"]]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    return {"rc": r.returncode, "err": r.stderr[-500:]}
 
 
 if __name__ == "__main__":

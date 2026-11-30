@@ -1,0 +1,12 @@
+arm                           n busy  sim med/w10     |dst| med/w10   first byte med
+FLOOR15_none                 30   5  0.964/0.942    2.2/ 7.1     435
+FLOOR15_excited              30   3  0.964/0.948    3.0/ 6.9     418
+FLOOR8_none                  30   3  0.966/0.947    2.6/ 7.0     421
+LIVE_short_excited           59   3  0.959/0.941    4.9/ 8.5     421
+A_ref_voice_short_none       59   9  0.955/0.930    2.4/ 6.8     431
+A_pad00_short_none           59   2  0.961/0.936    3.5/ 7.3     425
+A_pad08_short_none           59   4  0.960/0.945    3.1/ 8.4     434
+A_pad15_short_none           59   0  0.956/0.923    3.0/ 7.6     419
+A_midphrase_short_none       59   0  0.963/0.935    3.0/ 6.9     414
+A_tailother_short_none       59   0  0.966/0.949    3.0/ 9.2     417
+A_xvec_short_none            59   0  0.965/0.939    2.7/ 7.6     386

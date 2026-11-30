@@ -22,8 +22,7 @@ Bench window 22:10:37Z-22:40:57Z, 2026-11-30 (box clock).
   - 686's `tests/rules` suite ran in `/home/ryan/build/wt-686` from 22:03:25Z (CPU only).
   - 661b-2's FULL ran on gx10-1, the other box.
   - Pitch and similarity do not depend on timing, so no arm was re-run.
-- **Versions** are as in 704: torch 2.14.0+cu130, faster-qwen3-tts 0.2.6 @5ae964a39, qwen-tts 0.1.1, live image sha256:85d459f3...44d16.
-- Every command is in `bench/714/commands.txt`.
+- **Versions** are as in 704: torch 2.14.0+cu130, faster-qwen3-tts 0.2.6 @5ae964a39, qwen-tts 0.1.1, live image sha256:85d459f3...44d16. Every command is in `bench/714/commands.txt`.
 
 ## Read first: what the library and the live request do with a short text
 
@@ -147,3 +146,54 @@ Table: `analyse.py.txt` -> `raw/spread_table.txt`. Columns are median / worst te
 - Lower temperature is not recommended: the gain is small and it would reach every clause unless it went through a second voice entry.
 - Merging with the next sentence is not recommended: about 550 ms of first audio for less gain.
 - Ryan's ear on the clips decides. It is a build brief if he agrees.
+
+## Round two: the short clause itself (Ryan: "neither the live / excited OR the none clips sound like the refernce voice")
+
+Withholding the instruct is NOT the fix, and is not to be built. The bench copy ran as in round one at 22:48-23:19Z, with prompt variants built by the model's own `create_voice_clone_prompt` (`prep2.py.txt`, `/bench/build_prompt`).
+- **Beside:** Tier B busy on 38 of 1,726 sampled seconds (renders tagged); wt-715's and wt-686's `pytest` suites from 23:11Z / 23:19Z (CPU only). Every clip is read over its FIRST 0.8 s only. Raw data and tables in `raw2/` (`spread2_table.txt`, `ring_head.txt`, `round2.txt`).
+
+**The floor: long clauses' first 0.8 s**, as median / worst tenth.
+
+| source | similarity | pitch \|dst\| (st) |
+|---|---|---|
+| live ring, 4+ word clause 0s (n 105, `ring_head.py.txt`) | 0.967 / 0.954 | 3.0 / 7.0 |
+| bench, 8-15 words (90) | 0.964-0.966 / 0.942-0.948 | 2.2-3.0 / 6.9-7.1 |
+| live ring, 2-3 word clause 0s | 0.957 / 0.943 | 3.7 / 8.1 |
+| bench, 2-3 words, as live (excited) | 0.959 / 0.941 | 4.9 / 8.5 |
+| bench, 2-3 words, no instruct | 0.955 / 0.930 | 2.4 / 6.8 |
+
+- **Every clause starts slightly off the voice** (long clauses 0.964-0.967 over their first 0.8 s, against 0.988-0.991 whole), and **a short clause is all start**, only 0.005-0.010 below that floor. His "Yeah, it does." (0.954, -6.5 st) is at the floor's worst tenth.
+- **So these two measures cannot hear what he hears**: they sit at the floor on clips his ear rejects. The clips decide; the numbers only say what each arm moved.
+
+| arm (2-3 words, 59 of his texts unless stated; no instruct) | similarity | pitch \|dst\| (st) | first-audio cost |
+|---|---|---|---|
+| (1) live prompt: reference + 0.3 s pad | 0.955 / 0.930 | 2.4 / 6.8 | - |
+| (1) padding removed / 0.8 s / 1.5 s | 0.956-0.961 / 0.923-0.945 | 3.0-3.5 / 7.3-8.4 | none |
+| (1) cut to end mid-sentence ("...what you'd like to do,", +1.2 st) | 0.963 / 0.935 | 3.0 / 6.9 | none |
+| (1) re-ordered, tail "Hello there. I'm your robot assistant," | 0.966 / 0.949 | 3.0 / 9.2 | none |
+| (4) speaker embedding only (x-vector mode) | 0.965 / 0.939 | 2.7 / 7.6 | first byte -45 ms (386 against 431) |
+| (2) inside a longer request, cut back out (30 pairs) | 0.949 / 0.888 | 3.8 / 7.0 | about +550 ms (waits for the next sentence) |
+| (2) the same 30, alone | 0.946 / 0.887 | 4.4 / 8.3 | - |
+| (3) best of three seeds | 0.961 / 0.941 | 2.4 / 5.9 | about +1.7 s (three renders 2,092 ms, against a first byte of 418) |
+| (3) one take of the same | 0.959 / 0.936 | 3.7 / 6.9 | - |
+| (5) pitch-shifted to 243.9 Hz (rubberband, formants preserved) | **0.925 / 0.893** | 0.1 / 2.1 | the whole clause first, +44 ms |
+
+**(1) Where the reference leaves the voice.** The reference's LAST SECOND sits at its median: f0 245 Hz (+0.1 st), p10 207, p90 290, at -24 dB (the whole clip is -23.8). Only the final ~150 ms of "help" falls, to about 163 Hz.
+- The reference does not end low, so the -6.5 st is not inherited from its tail. Re-cut, re-ordered or re-padded prompts move nothing beyond noise (similarities within 0.011); on long clauses they score as live (whole 0.988-0.990 against 0.989; first 0.8 s 0.967 against 0.964).
+
+**(2) Inside a longer request:** a small pitch gain and no similarity gain, for about 550 ms of first audio.
+
+**(3) Best of three:** helps pitch (worst tenth 6.9 -> 5.9), barely moves similarity, and is optimistic (the pick is scored by the same measure). The library has no batch (`generate_voice_clone_streaming` is batch 1; batched cloning is upstream's open PR #150), so the three run back to back and first audio waits for all.
+
+**(4) The other cloning mode exists.** The README's "Simple (x-vector)" mode: speaker embedding only, a shorter prefill, no `ref_text`. Built with qwen-tts's `create_voice_clone_prompt(x_vector_only_mode=True)` and accepted by `model.py` `_resolve_precomputed_voice_clone_prompt`.
+The README warns `instruct` "behaved much more predictably in ICL mode". Measured: as live on short and long clauses (long whole clip 0.990), 45 ms faster to first byte.
+
+**(5) Pitch shift (measured only):** it puts pitch on the reference (0.1 st) but takes similarity BELOW every other arm and the floor (0.925 / 0.893). The shifted clip is 16.8 dB LSD from the original (p90 22.9). By this measure it sounds less like the voice; it is not a fix.
+
+**Clips**, `bench/714/clips2/`. "Yeah, it does.", "Sounds good." and "Fair enough.", five takes each (seeds 1001-1005), joined with 600 ms of silence, one file per arm: `<opening>_{midphrase,tailother,pad15,xvec,inside,pitchshift}.wav`. Five-take medians are in `raw2/round2.txt` (e.g. "Yeah, it does." x-vector 0.6 st / 0.962, re-ordered tail 2.4 st / 0.970). Round one's `clips/` has the live and no-instruct takes of the same openings.
+
+**RECOMMENDATION: NONE clears his ear's bar by measure.** Similarity and pitch cannot separate a short clause he rejects from the voice's own long-clause starts, and no arm moves similarity beyond about 0.01.
+- The two to put to his ear are `*_xvec.wav` (speaker embedding only) and `*_tailother.wav` (the reference re-ordered to end on "I'm your robot assistant,").
+- Each is one voice-prompt swap with no first-audio cost (x-vector: -45 ms). Either would change every clause, which measures the same as live on long clauses.
+- Not recommended: inside a longer request (+550 ms), best of three (+1.7 s), the pitch shift (measures less like the voice).
+- If neither clip passes his ear, the remaining lever is outside this brief: a different reference recording.

@@ -1,0 +1,38 @@
+[
+ {
+  "audio": "/config/pad00.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "xvec": false,
+  "out": "/config/speakers/pad00.pt"
+ },
+ {
+  "audio": "/config/pad08.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "xvec": false,
+  "out": "/config/speakers/pad08.pt"
+ },
+ {
+  "audio": "/config/pad15.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "xvec": false,
+  "out": "/config/speakers/pad15.pt"
+ },
+ {
+  "audio": "/config/midphrase.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do,",
+  "xvec": false,
+  "out": "/config/speakers/midphrase.pt"
+ },
+ {
+  "audio": "/config/tailother.wav",
+  "ref_text": "and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help. Hello there. I'm your robot assistant,",
+  "xvec": false,
+  "out": "/config/speakers/tailother.pt"
+ },
+ {
+  "audio": "/config/xvec.wav",
+  "ref_text": "",
+  "xvec": true,
+  "out": "/config/speakers/xvec.pt"
+ }
+]

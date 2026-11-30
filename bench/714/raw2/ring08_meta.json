@@ -1,0 +1,1942 @@
+[
+{
+"slot": "slot-000",
+"run_id": "ree102fca0152",
+"ts": "2026-11-29T23:29:40Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 223.87850476730503,
+"f0_range_st": 13.825540771871443,
+"voiced": 56
+},
+{
+"slot": "slot-001",
+"run_id": "r58d27295561a",
+"ts": "2026-11-29T23:40:29Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 368.6159886087739,
+"f0_range_st": 11.166785393271741,
+"voiced": 16
+},
+{
+"slot": "slot-002",
+"run_id": "r3405532901e8",
+"ts": "2026-11-29T23:41:51Z",
+"decision": "cut",
+"dur_s": 0.42,
+"f0_med": 215.50687179703078,
+"f0_range_st": 0.4871870041523089,
+"voiced": 14
+},
+{
+"slot": "slot-003",
+"run_id": "rabc4b67b7a5e",
+"ts": "2026-11-29T23:47:48Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.68,
+"f0_med": 287.74209281913596,
+"f0_range_st": 12.462676188393846,
+"voiced": 29
+},
+{
+"slot": "slot-004",
+"run_id": "r155c65b455c1",
+"ts": "2026-11-29T23:48:09Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.48,
+"f0_med": 448.3280676048124,
+"f0_range_st": 0.8431676377850322,
+"voiced": 11
+},
+{
+"slot": "slot-005",
+"run_id": "r06bd87b40f96",
+"ts": "2026-11-29T23:48:51Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 223.02464783255564,
+"f0_range_st": 5.759379422221285,
+"voiced": 47
+},
+{
+"slot": "slot-006",
+"run_id": "rffcefa61847f",
+"ts": "2026-11-29T23:51:59Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 291.4806075129063,
+"f0_range_st": 10.794411219465598,
+"voiced": 56
+},
+{
+"slot": "slot-007",
+"run_id": "ra8fe49550f0e",
+"ts": "2026-11-30T00:22:36Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 310.8443018382461,
+"f0_range_st": 16.04763748029872,
+"voiced": 38
+},
+{
+"slot": "slot-008",
+"run_id": "rfcc6dbb0534d",
+"ts": "2026-11-30T00:22:44Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 216.0871945661181,
+"f0_range_st": 13.990034856733153,
+"voiced": 33
+},
+{
+"slot": "slot-009",
+"run_id": "r8fd58c934804",
+"ts": "2026-11-30T00:49:37Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 253.29092461113223,
+"f0_range_st": 11.245225086985586,
+"voiced": 55
+},
+{
+"slot": "slot-010",
+"run_id": "rfa57728bd6ae",
+"ts": "2026-11-30T00:49:47Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 243.60577401007512,
+"f0_range_st": 12.850224256328154,
+"voiced": 31
+},
+{
+"slot": "slot-011",
+"run_id": "r3a8b9cc74c65",
+"ts": "2026-11-30T00:50:03Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": null,
+"f0_range_st": null,
+"voiced": 0
+},
+{
+"slot": "slot-012",
+"run_id": "r3f59c8f3afe8",
+"ts": "2026-11-30T00:50:19Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 223.98869041942757,
+"f0_range_st": 10.436509691936386,
+"voiced": 44
+},
+{
+"slot": "slot-013",
+"run_id": "r288c02fbd989",
+"ts": "2026-11-30T00:50:28Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 214.40298541459242,
+"f0_range_st": 1.0385520213631687,
+"voiced": 31
+},
+{
+"slot": "slot-014",
+"run_id": "rbe39d8739a54",
+"ts": "2026-11-30T00:50:47Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 220.3245610511341,
+"f0_range_st": 10.603805191271665,
+"voiced": 57
+},
+{
+"slot": "slot-015",
+"run_id": "rd7350f80162e",
+"ts": "2026-11-30T00:50:57Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.4,
+"f0_med": 338.74189001876925,
+"f0_range_st": 14.314318080871205,
+"voiced": 24
+},
+{
+"slot": "slot-016",
+"run_id": "r1adf7c01bcc9",
+"ts": "2026-11-30T00:51:01Z",
+"decision": "cut",
+"dur_s": 0.44,
+"f0_med": 272.32465966223504,
+"f0_range_st": 5.464825416597891,
+"voiced": 19
+},
+{
+"slot": "slot-017",
+"run_id": "reb0d0856c29d",
+"ts": "2026-11-30T00:51:14Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 314.9435675515011,
+"f0_range_st": 11.917006280183418,
+"voiced": 37
+},
+{
+"slot": "slot-018",
+"run_id": "re19d9174b4c4",
+"ts": "2026-11-30T00:51:18Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 379.7928680398104,
+"f0_range_st": 7.0173996243732475,
+"voiced": 35
+},
+{
+"slot": "slot-019",
+"run_id": "rce470d8db57e",
+"ts": "2026-11-30T03:07:57Z",
+"decision": "cut",
+"dur_s": 0.56,
+"f0_med": 269.5897866877251,
+"f0_range_st": 11.474363013832567,
+"voiced": 25
+},
+{
+"slot": "slot-020",
+"run_id": "re6f89087f900",
+"ts": "2026-11-30T03:08:06Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.44,
+"f0_med": 341.6257006268152,
+"f0_range_st": 2.7133178443392003,
+"voiced": 24
+},
+{
+"slot": "slot-021",
+"run_id": "r3e060ac2d896",
+"ts": "2026-11-30T03:08:20Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.66,
+"f0_med": 210.79904258557332,
+"f0_range_st": 2.1011665495593626,
+"voiced": 40
+},
+{
+"slot": "slot-022",
+"run_id": "rc8022f28b55b",
+"ts": "2026-11-30T03:19:24Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 267.6696011174101,
+"f0_range_st": 5.897762531450017,
+"voiced": 47
+},
+{
+"slot": "slot-023",
+"run_id": "rd3d64c8a5234",
+"ts": "2026-11-30T03:19:54Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 359.7847188021914,
+"f0_range_st": 9.715824291634217,
+"voiced": 38
+},
+{
+"slot": "slot-024",
+"run_id": "rff220c11d765",
+"ts": "2026-11-30T04:42:02Z",
+"decision": "cut",
+"dur_s": 0.4,
+"f0_med": 346.78843413756016,
+"f0_range_st": 14.508115765870844,
+"voiced": 23
+},
+{
+"slot": "slot-025",
+"run_id": "r99fc89bef4b9",
+"ts": "2026-11-30T04:42:19Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 256.82131168745263,
+"f0_range_st": 8.604505531935338,
+"voiced": 25
+},
+{
+"slot": "slot-026",
+"run_id": "r8150520ca08c",
+"ts": "2026-11-30T04:42:46Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 356.86647447856353,
+"f0_range_st": 9.670491712673877,
+"voiced": 22
+},
+{
+"slot": "slot-027",
+"run_id": "r400ea0f2561b",
+"ts": "2026-11-30T04:43:06Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 366.5315184601205,
+"f0_range_st": 12.663984672578241,
+"voiced": 38
+},
+{
+"slot": "slot-028",
+"run_id": "rac75a3861312",
+"ts": "2026-11-30T04:43:31Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 197.31274300444534,
+"f0_range_st": 6.5787966097666235,
+"voiced": 40
+},
+{
+"slot": "slot-029",
+"run_id": "r23373f64885b",
+"ts": "2026-11-30T04:43:48Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 484.33822093689207,
+"f0_range_st": 7.060429968116122,
+"voiced": 40
+},
+{
+"slot": "slot-030",
+"run_id": "r2c62e5a25773",
+"ts": "2026-11-30T04:43:55Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 340.7372137049993,
+"f0_range_st": 10.07426522216865,
+"voiced": 43
+},
+{
+"slot": "slot-031",
+"run_id": "r2cc19ecdab2f",
+"ts": "2026-11-30T04:44:06Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.4,
+"f0_med": 338.74189001876925,
+"f0_range_st": 14.314318080871205,
+"voiced": 24
+},
+{
+"slot": "slot-032",
+"run_id": "r9bc3cd8a12d8",
+"ts": "2026-11-30T04:44:36Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 205.5120692711543,
+"f0_range_st": 1.4317018941116237,
+"voiced": 8
+},
+{
+"slot": "slot-033",
+"run_id": "r99ce9b02dd4e",
+"ts": "2026-11-30T04:45:09Z",
+"decision": "cut",
+"dur_s": 0.28,
+"f0_med": 259.76163078639877,
+"f0_range_st": 8.396269029537818,
+"voiced": 4
+},
+{
+"slot": "slot-034",
+"run_id": "r88f398fdc9c2",
+"ts": "2026-11-30T04:46:01Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.72,
+"f0_med": 293.4715554121601,
+"f0_range_st": 5.821592260846345,
+"voiced": 22
+},
+{
+"slot": "slot-035",
+"run_id": "rdce1b4a758e5",
+"ts": "2026-11-30T04:50:58Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 205.53724373340813,
+"f0_range_st": 11.473258441569092,
+"voiced": 25
+},
+{
+"slot": "slot-036",
+"run_id": "r4c31c6403cce",
+"ts": "2026-11-30T04:51:23Z",
+"decision": "cut",
+"dur_s": 0.42,
+"f0_med": 195.38731110402597,
+"f0_range_st": 5.700535414732924,
+"voiced": 6
+},
+{
+"slot": "slot-037",
+"run_id": "r002e63d2ca5c",
+"ts": "2026-11-30T04:51:53Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 366.3675355603537,
+"f0_range_st": 5.029667302559654,
+"voiced": 37
+},
+{
+"slot": "slot-038",
+"run_id": "r056aaaccf05c",
+"ts": "2026-11-30T04:52:29Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 198.47928316576736,
+"f0_range_st": 10.406260625854948,
+"voiced": 51
+},
+{
+"slot": "slot-039",
+"run_id": "r6446b2161974",
+"ts": "2026-11-30T06:17:59Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.56,
+"f0_med": 283.15896479551185,
+"f0_range_st": 7.537820525581939,
+"voiced": 11
+},
+{
+"slot": "slot-040",
+"run_id": "r9382132cc95d",
+"ts": "2026-11-30T06:18:10Z",
+"decision": "cut",
+"dur_s": 0.56,
+"f0_med": 399.4924933517691,
+"f0_range_st": 17.81781935945087,
+"voiced": 28
+},
+{
+"slot": "slot-041",
+"run_id": "r56aeb9d35ffe",
+"ts": "2026-11-30T06:18:28Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 367.4506328776378,
+"f0_range_st": 4.446475406145479,
+"voiced": 45
+},
+{
+"slot": "slot-042",
+"run_id": "rd56056a24f99",
+"ts": "2026-11-30T06:18:53Z",
+"decision": "cut",
+"dur_s": 0.18,
+"f0_med": 216.72028482936594,
+"f0_range_st": 0.3777491786912802,
+"voiced": 9
+},
+{
+"slot": "slot-043",
+"run_id": "r0d15b3ee8d9d",
+"ts": "2026-11-30T06:18:59Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 353.62668568094693,
+"f0_range_st": 5.5038984987799395,
+"voiced": 37
+},
+{
+"slot": "slot-044",
+"run_id": "r1ab9b845d9be",
+"ts": "2026-11-30T06:19:23Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 292.8501134774623,
+"f0_range_st": 9.174197835481635,
+"voiced": 46
+},
+{
+"slot": "slot-045",
+"run_id": "r7d5e2448b9a7",
+"ts": "2026-11-30T06:19:30Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.42,
+"f0_med": 169.69971520585125,
+"f0_range_st": 14.604179175847355,
+"voiced": 15
+},
+{
+"slot": "slot-046",
+"run_id": "rf73bd10f0b58",
+"ts": "2026-11-30T06:19:46Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 254.35801167496018,
+"f0_range_st": 9.553421925376574,
+"voiced": 42
+},
+{
+"slot": "slot-047",
+"run_id": "r23f8a35e6b09",
+"ts": "2026-11-30T06:20:11Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 361.51593536188733,
+"f0_range_st": 2.2347170295647696,
+"voiced": 12
+},
+{
+"slot": "slot-048",
+"run_id": "r9635b305c661",
+"ts": "2026-11-30T06:51:19Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.4,
+"f0_med": 401.1897877131633,
+"f0_range_st": 13.453296991196382,
+"voiced": 19
+},
+{
+"slot": "slot-049",
+"run_id": "r403d38ee1d31",
+"ts": "2026-11-30T06:51:35Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 209.49713317748441,
+"f0_range_st": 8.025894016715107,
+"voiced": 39
+},
+{
+"slot": "slot-050",
+"run_id": "r208dbab57181",
+"ts": "2026-11-30T06:52:02Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 302.5226275824887,
+"f0_range_st": 11.335932519206423,
+"voiced": 43
+},
+{
+"slot": "slot-051",
+"run_id": "r6a567a39a546",
+"ts": "2026-11-30T06:52:31Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 198.1920007328279,
+"f0_range_st": 7.127590632752566,
+"voiced": 60
+},
+{
+"slot": "slot-052",
+"run_id": "rcb1c8d66eb7a",
+"ts": "2026-11-30T06:52:54Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 311.91011884723105,
+"f0_range_st": 5.537473276092229,
+"voiced": 35
+},
+{
+"slot": "slot-053",
+"run_id": "r68952dfb1c26",
+"ts": "2026-11-30T06:53:09Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.4,
+"f0_med": 338.74189001876925,
+"f0_range_st": 14.314318080871205,
+"voiced": 24
+},
+{
+"slot": "slot-054",
+"run_id": "rbeaa8bcaee72",
+"ts": "2026-11-30T07:37:38Z",
+"decision": "cut",
+"dur_s": 0.26,
+"f0_med": 364.52210743940816,
+"f0_range_st": 10.380027715702187,
+"voiced": 9
+},
+{
+"slot": "slot-055",
+"run_id": "r353bb6eb36ab",
+"ts": "2026-11-30T07:37:47Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 375.07384914392014,
+"f0_range_st": 1.9883948410928565,
+"voiced": 27
+},
+{
+"slot": "slot-056",
+"run_id": "r717c7faa57e4",
+"ts": "2026-11-30T07:38:01Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.3,
+"f0_med": 401.7125331110335,
+"f0_range_st": 15.441781113484359,
+"voiced": 12
+},
+{
+"slot": "slot-057",
+"run_id": "r6345f2d2a1e7",
+"ts": "2026-11-30T08:14:54Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 438.3528376538919,
+"f0_range_st": 15.332658350383799,
+"voiced": 36
+},
+{
+"slot": "slot-058",
+"run_id": "r060af9d4d28d",
+"ts": "2026-11-30T08:15:03Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.4,
+"f0_med": 250.9184718273384,
+"f0_range_st": 12.870226750087308,
+"voiced": 22
+},
+{
+"slot": "slot-059",
+"run_id": "rfddd13b1ec8c",
+"ts": "2026-11-30T08:15:08Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.36,
+"f0_med": 401.42986648411403,
+"f0_range_st": 5.379513079053296,
+"voiced": 14
+},
+{
+"slot": "slot-060",
+"run_id": "r4f33ccab30c5",
+"ts": "2026-11-30T15:52:05Z",
+"decision": "cut",
+"dur_s": 0.78,
+"f0_med": 284.9906727234413,
+"f0_range_st": 11.590830933788913,
+"voiced": 45
+},
+{
+"slot": "slot-061",
+"run_id": "r89fc6f03a553",
+"ts": "2026-11-30T15:52:48Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 356.6818679084845,
+"f0_range_st": 11.509772850291522,
+"voiced": 31
+},
+{
+"slot": "slot-062",
+"run_id": "rc77178cb4f7e",
+"ts": "2026-11-30T15:53:48Z",
+"decision": "cut",
+"dur_s": 0.44,
+"f0_med": 318.8295742348058,
+"f0_range_st": 8.122672320996527,
+"voiced": 35
+},
+{
+"slot": "slot-063",
+"run_id": "r8abeaf7e3c22",
+"ts": "2026-11-30T15:54:11Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 254.1870368610126,
+"f0_range_st": 10.436471986185264,
+"voiced": 62
+},
+{
+"slot": "slot-064",
+"run_id": "r60cbca22ea68",
+"ts": "2026-11-30T15:54:39Z",
+"decision": "cut",
+"dur_s": 0.32,
+"f0_med": 455.23072113576575,
+"f0_range_st": 0.12841672161975232,
+"voiced": 4
+},
+{
+"slot": "slot-065",
+"run_id": "r52b2f5239262",
+"ts": "2026-11-30T16:14:03Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 152.55131304851466,
+"f0_range_st": 6.910471082373439,
+"voiced": 25
+},
+{
+"slot": "slot-066",
+"run_id": "rda4aa76a9294",
+"ts": "2026-11-30T16:14:34Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 337.00559479376426,
+"f0_range_st": 9.551390029740608,
+"voiced": 24
+},
+{
+"slot": "slot-067",
+"run_id": "r9d19d9730d76",
+"ts": "2026-11-30T17:23:02Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 204.80119202692507,
+"f0_range_st": 8.121389796378647,
+"voiced": 40
+},
+{
+"slot": "slot-068",
+"run_id": "rf89dc5576db6",
+"ts": "2026-11-30T17:23:30Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 356.3095949288139,
+"f0_range_st": 6.895000049744089,
+"voiced": 47
+},
+{
+"slot": "slot-069",
+"run_id": "rf221050133b9",
+"ts": "2026-11-30T17:51:14Z",
+"decision": "cut",
+"dur_s": 0.54,
+"f0_med": 247.57757381328219,
+"f0_range_st": 7.176476734493892,
+"voiced": 32
+},
+{
+"slot": "slot-070",
+"run_id": "r27b1ddc08c46",
+"ts": "2026-11-30T17:51:32Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 293.2072600444175,
+"f0_range_st": 14.824177772845347,
+"voiced": 41
+},
+{
+"slot": "slot-071",
+"run_id": "r41ae15fc2029",
+"ts": "2026-11-30T17:51:49Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": null,
+"f0_range_st": null,
+"voiced": 0
+},
+{
+"slot": "slot-072",
+"run_id": "r45b7914c22ec",
+"ts": "2026-11-30T17:55:46Z",
+"decision": "cut",
+"dur_s": 0.78,
+"f0_med": 260.85651338539105,
+"f0_range_st": 11.929737799571623,
+"voiced": 48
+},
+{
+"slot": "slot-073",
+"run_id": "r1066f10d34ef",
+"ts": "2026-11-30T17:55:57Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.4,
+"f0_med": 338.74189001876925,
+"f0_range_st": 14.314318080871205,
+"voiced": 24
+},
+{
+"slot": "slot-074",
+"run_id": "rb987855e9a7a",
+"ts": "2026-11-30T17:56:07Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 353.56245896846116,
+"f0_range_st": 4.563278006731734,
+"voiced": 22
+},
+{
+"slot": "slot-075",
+"run_id": "r4c737b5444b1",
+"ts": "2026-11-30T19:43:51Z",
+"decision": "cut",
+"dur_s": 0.78,
+"f0_med": 260.85651338539105,
+"f0_range_st": 11.929737799571623,
+"voiced": 48
+},
+{
+"slot": "slot-076",
+"run_id": "r9e2854d338e8",
+"ts": "2026-11-30T19:43:59Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.58,
+"f0_med": 217.3022094994877,
+"f0_range_st": 16.08781846529555,
+"voiced": 19
+},
+{
+"slot": "slot-077",
+"run_id": "r67e9bc4c662f",
+"ts": "2026-11-30T19:44:08Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.44,
+"f0_med": 417.7824910709116,
+"f0_range_st": 10.691843133385861,
+"voiced": 12
+},
+{
+"slot": "slot-078",
+"run_id": "ra8ecde042b90",
+"ts": "2026-11-30T19:44:20Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 234.95487945836732,
+"f0_range_st": 9.036784489029632,
+"voiced": 20
+},
+{
+"slot": "slot-079",
+"run_id": "r9a4367bf1fb4",
+"ts": "2026-11-30T19:44:32Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.76,
+"f0_med": 341.32245700194824,
+"f0_range_st": 10.75028862799331,
+"voiced": 20
+},
+{
+"slot": "slot-080",
+"run_id": "rb1b31b9abc4a",
+"ts": "2026-11-30T19:44:47Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 334.8881004057229,
+"f0_range_st": 9.631323456066779,
+"voiced": 9
+},
+{
+"slot": "slot-081",
+"run_id": "ra4f6d5aff631",
+"ts": "2026-11-30T19:44:58Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 152.55131304851466,
+"f0_range_st": 6.910471082373439,
+"voiced": 25
+},
+{
+"slot": "slot-082",
+"run_id": "r375a90e07596",
+"ts": "2026-11-30T19:45:25Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.4,
+"f0_med": 338.74189001876925,
+"f0_range_st": 14.314318080871205,
+"voiced": 24
+},
+{
+"slot": "slot-083",
+"run_id": "rf39658a9f2f4",
+"ts": "2026-11-30T19:45:36Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 384.27794107230665,
+"f0_range_st": 2.292763794837396,
+"voiced": 13
+},
+{
+"slot": "slot-084",
+"run_id": "r4a2e6d5a7a7c",
+"ts": "2026-11-30T19:45:54Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 354.7861701067597,
+"f0_range_st": 13.828107762656444,
+"voiced": 35
+},
+{
+"slot": "slot-085",
+"run_id": "r36d9757aa424",
+"ts": "2026-11-30T19:46:08Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 186.49785697869575,
+"f0_range_st": 12.087961677036244,
+"voiced": 33
+},
+{
+"slot": "slot-086",
+"run_id": "r1322c8ca144c",
+"ts": "2026-11-30T19:46:25Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 265.9814872132216,
+"f0_range_st": 8.359189539263006,
+"voiced": 34
+},
+{
+"slot": "slot-087",
+"run_id": "r33fa61bad435",
+"ts": "2026-11-30T19:46:48Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 202.70140446587607,
+"f0_range_st": 8.378554226376664,
+"voiced": 12
+},
+{
+"slot": "slot-088",
+"run_id": "r83cc8cc76a8d",
+"ts": "2026-11-30T19:47:03Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 213.68162895591723,
+"f0_range_st": 6.906386279483712,
+"voiced": 40
+},
+{
+"slot": "slot-089",
+"run_id": "r60263dab1b09",
+"ts": "2026-11-30T19:47:13Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 260.38425215393755,
+"f0_range_st": 4.661226870133229,
+"voiced": 39
+},
+{
+"slot": "slot-090",
+"run_id": "r2694ec2b2af4",
+"ts": "2026-11-30T19:47:20Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.36,
+"f0_med": 347.06269618296756,
+"f0_range_st": 12.763837041802459,
+"voiced": 20
+},
+{
+"slot": "slot-091",
+"run_id": "r1818c4461d9d",
+"ts": "2026-11-30T19:47:46Z",
+"decision": "cut",
+"dur_s": 0.74,
+"f0_med": 255.17322408936056,
+"f0_range_st": 6.667359738551258,
+"voiced": 57
+},
+{
+"slot": "slot-092",
+"run_id": "rc01c9ad9ec98",
+"ts": "2026-11-30T19:50:59Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 346.6062916913263,
+"f0_range_st": 0.47319713830410404,
+"voiced": 4
+},
+{
+"slot": "slot-093",
+"run_id": "r90ce76364650",
+"ts": "2026-11-30T19:51:10Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 250.6132142020655,
+"f0_range_st": 11.762412061996345,
+"voiced": 35
+},
+{
+"slot": "slot-094",
+"run_id": "r91c819a8ae70",
+"ts": "2026-11-30T19:51:38Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 338.7756283423905,
+"f0_range_st": 9.233605713680541,
+"voiced": 40
+},
+{
+"slot": "slot-095",
+"run_id": "r8d2dab01be66",
+"ts": "2026-11-30T19:51:48Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 181.67430583234028,
+"f0_range_st": 2.644220594353177,
+"voiced": 30
+},
+{
+"slot": "slot-096",
+"run_id": "r8a2b66569ec3",
+"ts": "2026-11-30T19:51:53Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.4,
+"f0_med": 407.9245298382142,
+"f0_range_st": 15.490412356007296,
+"voiced": 14
+},
+{
+"slot": "slot-097",
+"run_id": "r5a1ab2aa0c2a",
+"ts": "2026-11-30T19:52:10Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 317.77410934817675,
+"f0_range_st": 10.126777932117161,
+"voiced": 26
+},
+{
+"slot": "slot-098",
+"run_id": "re26dff0b51a5",
+"ts": "2026-11-30T19:52:27Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 249.41791807231326,
+"f0_range_st": 10.478496778083997,
+"voiced": 43
+},
+{
+"slot": "slot-099",
+"run_id": "r796c3004db83",
+"ts": "2026-11-30T19:52:45Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 220.405963427645,
+"f0_range_st": 16.919935839889447,
+"voiced": 32
+},
+{
+"slot": "slot-100",
+"run_id": "r0886f95a9606",
+"ts": "2026-11-30T19:53:05Z",
+"decision": "cut",
+"dur_s": 0.7,
+"f0_med": 178.81870698651898,
+"f0_range_st": 4.636495482266098,
+"voiced": 42
+},
+{
+"slot": "slot-101",
+"run_id": "r23a6ac924ee8",
+"ts": "2026-11-30T21:54:30Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 323.9810079317083,
+"f0_range_st": 4.773381526306941,
+"voiced": 46
+},
+{
+"slot": "slot-102",
+"run_id": "rc0564193b133",
+"ts": "2026-11-30T21:58:14Z",
+"decision": "cut",
+"dur_s": 0.78,
+"f0_med": 267.02842798062835,
+"f0_range_st": 15.632984374738815,
+"voiced": 49
+},
+{
+"slot": "slot-103",
+"run_id": "rd9a9b182347c",
+"ts": "2026-11-30T21:58:31Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 167.64950452546879,
+"f0_range_st": 4.62615289862868,
+"voiced": 27
+},
+{
+"slot": "slot-104",
+"run_id": "r9431cda12b16",
+"ts": "2026-11-30T22:06:46Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 227.465850864879,
+"f0_range_st": 7.621319699659126,
+"voiced": 42
+},
+{
+"slot": "slot-105",
+"run_id": "r7835029faefd",
+"ts": "2026-11-30T22:07:02Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 348.67631866359966,
+"f0_range_st": 13.856384890296345,
+"voiced": 30
+},
+{
+"slot": "slot-106",
+"run_id": "r4d056965cf74",
+"ts": "2026-11-30T22:07:11Z",
+"decision": "cut",
+"dur_s": 0.54,
+"f0_med": 393.46209678112007,
+"f0_range_st": 7.471385493310737,
+"voiced": 28
+},
+{
+"slot": "slot-107",
+"run_id": "r49986b30983b",
+"ts": "2026-11-30T22:07:22Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 462.83347529422787,
+"f0_range_st": 10.775649860823345,
+"voiced": 41
+},
+{
+"slot": "slot-114",
+"run_id": "rd8fb87fdee32",
+"ts": "2026-11-29T06:00:01Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 206.90571324318486,
+"f0_range_st": 11.685489858903695,
+"voiced": 37
+},
+{
+"slot": "slot-115",
+"run_id": "rcf0dbccc5f17",
+"ts": "2026-11-29T06:53:38Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 253.62453886620776,
+"f0_range_st": 9.671151255682892,
+"voiced": 44
+},
+{
+"slot": "slot-116",
+"run_id": "r4a7d0dde6aec",
+"ts": "2026-11-29T07:03:40Z",
+"decision": "cut",
+"dur_s": 0.4,
+"f0_med": 346.78843413756016,
+"f0_range_st": 14.508115765870844,
+"voiced": 23
+},
+{
+"slot": "slot-117",
+"run_id": "r2ef30913dda8",
+"ts": "2026-11-29T07:03:53Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 356.7310778924635,
+"f0_range_st": 0.07003350811750261,
+"voiced": 3
+},
+{
+"slot": "slot-118",
+"run_id": "r45350606cd96",
+"ts": "2026-11-29T07:04:06Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 266.2735778886798,
+"f0_range_st": 5.341240826943694,
+"voiced": 25
+},
+{
+"slot": "slot-119",
+"run_id": "r6d99f4dbb3a6",
+"ts": "2026-11-29T07:05:24Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.3,
+"f0_med": 214.11262974910755,
+"f0_range_st": 12.554884538507551,
+"voiced": 10
+},
+{
+"slot": "slot-120",
+"run_id": "r6d5b26c3a2ee",
+"ts": "2026-11-29T07:05:38Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 332.081352306647,
+"f0_range_st": 11.654158101582478,
+"voiced": 46
+},
+{
+"slot": "slot-121",
+"run_id": "rfc811f741e5f",
+"ts": "2026-11-29T07:06:15Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 430.29549755772257,
+"f0_range_st": 13.85472546791707,
+"voiced": 10
+},
+{
+"slot": "slot-122",
+"run_id": "rdfa9bc280c15",
+"ts": "2026-11-29T07:06:26Z",
+"decision": "cut",
+"dur_s": 0.56,
+"f0_med": 163.05992520328556,
+"f0_range_st": 17.495094805586447,
+"voiced": 28
+},
+{
+"slot": "slot-123",
+"run_id": "r1fde5bf3161c",
+"ts": "2026-11-29T07:06:40Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 210.23033070843024,
+"f0_range_st": 9.95813498373756,
+"voiced": 24
+},
+{
+"slot": "slot-124",
+"run_id": "r88d6def24654",
+"ts": "2026-11-29T07:07:00Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 253.2924313456543,
+"f0_range_st": 5.5481413182327906,
+"voiced": 44
+},
+{
+"slot": "slot-125",
+"run_id": "r3a545fb42165",
+"ts": "2026-11-29T07:07:40Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 249.59293751883854,
+"f0_range_st": 13.873405271416704,
+"voiced": 19
+},
+{
+"slot": "slot-126",
+"run_id": "r6bfbc4ce8c5c",
+"ts": "2026-11-29T07:08:17Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.66,
+"f0_med": 196.86710009691467,
+"f0_range_st": 2.8953548969583736,
+"voiced": 24
+},
+{
+"slot": "slot-127",
+"run_id": "r27510a1b6332",
+"ts": "2026-11-29T07:09:03Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 253.34898731735814,
+"f0_range_st": 11.591557536730441,
+"voiced": 59
+},
+{
+"slot": "slot-128",
+"run_id": "r34764cd9fc3c",
+"ts": "2026-11-29T08:31:54Z",
+"decision": "whole_unsteady",
+"dur_s": 0.8,
+"f0_med": 336.9130543745542,
+"f0_range_st": 7.663753479895422,
+"voiced": 37
+},
+{
+"slot": "slot-129",
+"run_id": "rc1756534fe27",
+"ts": "2026-11-29T08:32:01Z",
+"decision": "cut",
+"dur_s": 0.26,
+"f0_med": 364.52210743940816,
+"f0_range_st": 10.380027715702187,
+"voiced": 9
+},
+{
+"slot": "slot-130",
+"run_id": "r4db3cf7069aa",
+"ts": "2026-11-29T08:32:30Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 217.02063515483218,
+"f0_range_st": 7.805506173625409,
+"voiced": 9
+},
+{
+"slot": "slot-131",
+"run_id": "reb3b2febcba9",
+"ts": "2026-11-29T08:32:44Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.48,
+"f0_med": 231.2229581202925,
+"f0_range_st": 11.881265044187366,
+"voiced": 30
+},
+{
+"slot": "slot-132",
+"run_id": "r8599d63bfbcd",
+"ts": "2026-11-29T08:35:55Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 322.48650884619684,
+"f0_range_st": 6.373978086601015,
+"voiced": 41
+},
+{
+"slot": "slot-133",
+"run_id": "reb595e0b108e",
+"ts": "2026-11-29T08:36:11Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 471.1361766535765,
+"f0_range_st": 11.584115682654707,
+"voiced": 6
+},
+{
+"slot": "slot-134",
+"run_id": "rad577952e4bd",
+"ts": "2026-11-29T08:36:32Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 303.12456289054296,
+"f0_range_st": 9.870065696137958,
+"voiced": 55
+},
+{
+"slot": "slot-135",
+"run_id": "re76ad0888c6f",
+"ts": "2026-11-29T08:36:45Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 240.76974364583836,
+"f0_range_st": 8.429987203551072,
+"voiced": 60
+},
+{
+"slot": "slot-136",
+"run_id": "r1129f51ea091",
+"ts": "2026-11-29T18:48:01Z",
+"decision": "cut",
+"dur_s": 0.56,
+"f0_med": 269.5897866877251,
+"f0_range_st": 11.474363013832567,
+"voiced": 25
+},
+{
+"slot": "slot-137",
+"run_id": "rdb863f22a9dc",
+"ts": "2026-11-29T18:48:13Z",
+"decision": "cut",
+"dur_s": 0.64,
+"f0_med": 243.19863471543636,
+"f0_range_st": 18.151632493737132,
+"voiced": 29
+},
+{
+"slot": "slot-138",
+"run_id": "rfbf466c0edc3",
+"ts": "2026-11-29T18:48:25Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.62,
+"f0_med": 249.16616150592696,
+"f0_range_st": 5.77073870956225,
+"voiced": 39
+},
+{
+"slot": "slot-139",
+"run_id": "r9345ebab588b",
+"ts": "2026-11-29T18:49:47Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 266.7487548754413,
+"f0_range_st": 6.989494454024027,
+"voiced": 47
+},
+{
+"slot": "slot-140",
+"run_id": "r3b06a50f1940",
+"ts": "2026-11-29T18:50:02Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 215.53226659689784,
+"f0_range_st": 11.284390693855334,
+"voiced": 42
+},
+{
+"slot": "slot-141",
+"run_id": "r51803e3e0486",
+"ts": "2026-11-29T18:50:32Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 311.13698278951784,
+"f0_range_st": 4.489987336900522,
+"voiced": 42
+},
+{
+"slot": "slot-142",
+"run_id": "r45a2f3d11f0d",
+"ts": "2026-11-29T18:50:47Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 234.57751664095048,
+"f0_range_st": 4.177690092413815,
+"voiced": 16
+},
+{
+"slot": "slot-143",
+"run_id": "rb05855be367c",
+"ts": "2026-11-29T18:51:08Z",
+"decision": "cut",
+"dur_s": 0.74,
+"f0_med": 351.6903350440554,
+"f0_range_st": 10.687315100789565,
+"voiced": 47
+},
+{
+"slot": "slot-144",
+"run_id": "rdec1f950af65",
+"ts": "2026-11-29T18:51:21Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.58,
+"f0_med": 299.0788674656531,
+"f0_range_st": 0.914498684022668,
+"voiced": 43
+},
+{
+"slot": "slot-145",
+"run_id": "r218572883653",
+"ts": "2026-11-29T18:51:25Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 348.92778007812507,
+"f0_range_st": 14.870754621643446,
+"voiced": 24
+},
+{
+"slot": "slot-146",
+"run_id": "rb553276fe241",
+"ts": "2026-11-29T20:17:22Z",
+"decision": "cut",
+"dur_s": 0.64,
+"f0_med": 379.86662306722087,
+"f0_range_st": 13.565600226123047,
+"voiced": 30
+},
+{
+"slot": "slot-147",
+"run_id": "r4ba566f1592a",
+"ts": "2026-11-29T20:17:29Z",
+"decision": "cut",
+"dur_s": 0.7,
+"f0_med": 288.95209526958513,
+"f0_range_st": 7.260459436351503,
+"voiced": 28
+},
+{
+"slot": "slot-148",
+"run_id": "r6578415f113f",
+"ts": "2026-11-29T20:26:13Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 213.36447900762627,
+"f0_range_st": 5.180316889858489,
+"voiced": 37
+},
+{
+"slot": "slot-149",
+"run_id": "r283b0c722b6d",
+"ts": "2026-11-29T20:26:31Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.38,
+"f0_med": 416.9537096704155,
+"f0_range_st": 14.092440420086286,
+"voiced": 14
+},
+{
+"slot": "slot-150",
+"run_id": "r4c4c4309d613",
+"ts": "2026-11-29T20:27:01Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 272.16713279206726,
+"f0_range_st": 8.208801462267736,
+"voiced": 33
+},
+{
+"slot": "slot-151",
+"run_id": "r25291a41dede",
+"ts": "2026-11-29T20:27:20Z",
+"decision": "cut",
+"dur_s": 0.74,
+"f0_med": 208.0279641137406,
+"f0_range_st": 12.7150118329441,
+"voiced": 37
+},
+{
+"slot": "slot-152",
+"run_id": "r311da40619a0",
+"ts": "2026-11-29T20:27:30Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.76,
+"f0_med": 173.16268860555684,
+"f0_range_st": 6.197281720136074,
+"voiced": 37
+},
+{
+"slot": "slot-153",
+"run_id": "r87a9371fbf29",
+"ts": "2026-11-29T20:27:46Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 453.23689921223166,
+"f0_range_st": 7.389106936615415,
+"voiced": 21
+},
+{
+"slot": "slot-154",
+"run_id": "rbd12e770754c",
+"ts": "2026-11-29T20:29:12Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 320.86352887402853,
+"f0_range_st": 8.499884240510234,
+"voiced": 25
+},
+{
+"slot": "slot-155",
+"run_id": "k6b547bf95c1d",
+"ts": "2026-11-29T20:30:13Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 289.5804563077907,
+"f0_range_st": 10.601986721389778,
+"voiced": 50
+},
+{
+"slot": "slot-156",
+"run_id": "r72caf952d00d",
+"ts": "2026-11-29T20:30:21Z",
+"decision": "cut",
+"dur_s": 0.72,
+"f0_med": 320.1022550374147,
+"f0_range_st": 15.881435307797926,
+"voiced": 36
+},
+{
+"slot": "slot-157",
+"run_id": "r2f967db4f9b9",
+"ts": "2026-11-29T20:58:20Z",
+"decision": "cut",
+"dur_s": 0.68,
+"f0_med": 225.2389344481399,
+"f0_range_st": 8.086936518517149,
+"voiced": 50
+},
+{
+"slot": "slot-158",
+"run_id": "rc823f8aec7d0",
+"ts": "2026-11-29T20:58:33Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 213.79996438619702,
+"f0_range_st": 9.696878600964409,
+"voiced": 47
+},
+{
+"slot": "slot-159",
+"run_id": "rb1ff0a696c64",
+"ts": "2026-11-29T20:59:19Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 326.13886163160544,
+"f0_range_st": 9.871428659015525,
+"voiced": 32
+},
+{
+"slot": "slot-160",
+"run_id": "r4b31f0eff6b1",
+"ts": "2026-11-29T21:00:10Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 408.206234696703,
+"f0_range_st": 6.306741631905734,
+"voiced": 8
+},
+{
+"slot": "slot-161",
+"run_id": "r2e8aa93e4768",
+"ts": "2026-11-29T21:00:26Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.66,
+"f0_med": 196.86710009691467,
+"f0_range_st": 2.8953548969583736,
+"voiced": 24
+},
+{
+"slot": "slot-162",
+"run_id": "r1d029737ac8b",
+"ts": "2026-11-29T21:01:10Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 254.27597429958018,
+"f0_range_st": 14.473119810967562,
+"voiced": 44
+},
+{
+"slot": "slot-163",
+"run_id": "r049efd8a0dd0",
+"ts": "2026-11-29T21:15:02Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 377.99105582084405,
+"f0_range_st": 7.224174469970327,
+"voiced": 24
+},
+{
+"slot": "slot-164",
+"run_id": "rc73117c37130",
+"ts": "2026-11-29T21:32:04Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 355.5684745840959,
+"f0_range_st": 10.35291671311574,
+"voiced": 33
+},
+{
+"slot": "slot-165",
+"run_id": "r78b5cc6cfd3a",
+"ts": "2026-11-29T21:32:54Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 306.2020561693638,
+"f0_range_st": 1.1951564089614708,
+"voiced": 24
+},
+{
+"slot": "slot-166",
+"run_id": "r8c316813389b",
+"ts": "2026-11-29T21:36:55Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 346.71164174341214,
+"f0_range_st": 8.924424978442538,
+"voiced": 47
+},
+{
+"slot": "slot-167",
+"run_id": "r6ceed1d91c5f",
+"ts": "2026-11-29T21:44:38Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 165.8602362111646,
+"f0_range_st": 3.824329483636882,
+"voiced": 46
+},
+{
+"slot": "slot-168",
+"run_id": "r07d8ba6dd8cf",
+"ts": "2026-11-29T21:44:54Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 310.51776561699575,
+"f0_range_st": 15.872439694641828,
+"voiced": 37
+},
+{
+"slot": "slot-169",
+"run_id": "r7489a7564fb4",
+"ts": "2026-11-29T21:45:12Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 241.85102960912556,
+"f0_range_st": 9.710922478549277,
+"voiced": 29
+},
+{
+"slot": "slot-170",
+"run_id": "r1ca312bec158",
+"ts": "2026-11-29T21:45:28Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.56,
+"f0_med": 179.5693845512049,
+"f0_range_st": 6.562154857802517,
+"voiced": 27
+},
+{
+"slot": "slot-171",
+"run_id": "r8649c5122493",
+"ts": "2026-11-29T21:45:41Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.56,
+"f0_med": 277.29007763195443,
+"f0_range_st": 19.356471560685492,
+"voiced": 26
+},
+{
+"slot": "slot-172",
+"run_id": "rb70f79bfd65f",
+"ts": "2026-11-29T21:46:10Z",
+"decision": "cut",
+"dur_s": 0.36,
+"f0_med": 348.9198845085082,
+"f0_range_st": 2.7352750330478406,
+"voiced": 30
+},
+{
+"slot": "slot-173",
+"run_id": "r4e264339fd0f",
+"ts": "2026-11-29T21:46:30Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 221.89837258812724,
+"f0_range_st": 8.859599464798231,
+"voiced": 24
+},
+{
+"slot": "slot-174",
+"run_id": "r110a6ca681ee",
+"ts": "2026-11-29T21:46:40Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 374.48622631782075,
+"f0_range_st": 10.951901810178002,
+"voiced": 50
+},
+{
+"slot": "slot-175",
+"run_id": "r22f0b71595ad",
+"ts": "2026-11-29T21:47:12Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 346.57752964458837,
+"f0_range_st": 17.33989911923331,
+"voiced": 27
+},
+{
+"slot": "slot-176",
+"run_id": "r904bacad7d0d",
+"ts": "2026-11-29T21:52:04Z",
+"decision": "cut",
+"dur_s": 0.4,
+"f0_med": 346.78843413756016,
+"f0_range_st": 14.508115765870844,
+"voiced": 23
+},
+{
+"slot": "slot-177",
+"run_id": "r722c177e5cb9",
+"ts": "2026-11-29T21:52:31Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 306.8225549443333,
+"f0_range_st": 6.692955331225483,
+"voiced": 25
+},
+{
+"slot": "slot-178",
+"run_id": "rd117387b66aa",
+"ts": "2026-11-29T21:53:21Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 273.44304987452915,
+"f0_range_st": 1.7499142914117032,
+"voiced": 40
+},
+{
+"slot": "slot-179",
+"run_id": "r570b833ab2c1",
+"ts": "2026-11-29T21:54:31Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 208.6030837637789,
+"f0_range_st": 2.2693408976510834,
+"voiced": 46
+},
+{
+"slot": "slot-180",
+"run_id": "r5e715e798711",
+"ts": "2026-11-29T21:57:48Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 275.6371833833563,
+"f0_range_st": 5.9069912008689975,
+"voiced": 29
+},
+{
+"slot": "slot-181",
+"run_id": "r3903d8f58b52",
+"ts": "2026-11-29T21:58:25Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 281.20468261332456,
+"f0_range_st": 8.993373998798786,
+"voiced": 29
+},
+{
+"slot": "slot-182",
+"run_id": "r4aea20851531",
+"ts": "2026-11-29T21:58:39Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 177.03736199484416,
+"f0_range_st": 8.288687529296501,
+"voiced": 13
+},
+{
+"slot": "slot-183",
+"run_id": "rbf6ccd2cf7bd",
+"ts": "2026-11-29T21:59:12Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 298.5084042102082,
+"f0_range_st": 0.9520921854008676,
+"voiced": 45
+},
+{
+"slot": "slot-184",
+"run_id": "r704cf8da08b5",
+"ts": "2026-11-29T21:59:41Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 203.28493611166144,
+"f0_range_st": 14.999710510606313,
+"voiced": 17
+},
+{
+"slot": "slot-185",
+"run_id": "r4cda5abcd46e",
+"ts": "2026-11-29T22:00:12Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 238.79531600475053,
+"f0_range_st": 15.63063610576376,
+"voiced": 40
+},
+{
+"slot": "slot-186",
+"run_id": "r9df06f35b21e",
+"ts": "2026-11-29T22:00:36Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 224.77856096314386,
+"f0_range_st": 13.673247276450985,
+"voiced": 37
+},
+{
+"slot": "slot-187",
+"run_id": "r2cbcf9f1408b",
+"ts": "2026-11-29T22:01:41Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 295.9843021241826,
+"f0_range_st": 5.060086850910168,
+"voiced": 37
+},
+{
+"slot": "slot-188",
+"run_id": "rc7696b60a164",
+"ts": "2026-11-29T22:02:10Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 230.55452199952973,
+"f0_range_st": 6.355881051434346,
+"voiced": 62
+},
+{
+"slot": "slot-189",
+"run_id": "r0eeae60a9ff2",
+"ts": "2026-11-29T22:24:58Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 279.42387952564735,
+"f0_range_st": 11.566463168669054,
+"voiced": 51
+},
+{
+"slot": "slot-190",
+"run_id": "rbab4dc694445",
+"ts": "2026-11-29T22:25:09Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 272.3701403043755,
+"f0_range_st": 10.345172292242097,
+"voiced": 23
+},
+{
+"slot": "slot-191",
+"run_id": "r3f7345478b36",
+"ts": "2026-11-29T22:25:30Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.56,
+"f0_med": 233.49783788404048,
+"f0_range_st": 10.152161525803779,
+"voiced": 27
+},
+{
+"slot": "slot-192",
+"run_id": "r52a4c7f4a502",
+"ts": "2026-11-29T22:27:05Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 279.26999921702884,
+"f0_range_st": 14.952910490814396,
+"voiced": 34
+},
+{
+"slot": "slot-193",
+"run_id": "rd2295b9f40a6",
+"ts": "2026-11-29T22:27:09Z",
+"decision": "whole_unsteady",
+"dur_s": 0.8,
+"f0_med": 292.0967553633535,
+"f0_range_st": 10.13032119907912,
+"voiced": 20
+},
+{
+"slot": "slot-194",
+"run_id": "re282c47eeb85",
+"ts": "2026-11-29T22:27:33Z",
+"decision": "cut",
+"dur_s": 0.8,
+"f0_med": 223.4756282461941,
+"f0_range_st": 8.462321908152948,
+"voiced": 25
+},
+{
+"slot": "slot-195",
+"run_id": "re690fbd77b6f",
+"ts": "2026-11-29T22:51:14Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 260.9610876103604,
+"f0_range_st": 10.363713269270747,
+"voiced": 39
+},
+{
+"slot": "slot-196",
+"run_id": "r7952e87994e9",
+"ts": "2026-11-29T22:51:25Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.74,
+"f0_med": 404.89452144947995,
+"f0_range_st": 0.4424090220501272,
+"voiced": 7
+},
+{
+"slot": "slot-197",
+"run_id": "r70a50b23bd72",
+"ts": "2026-11-29T23:28:06Z",
+"decision": "cut",
+"dur_s": 0.26,
+"f0_med": 364.52210743940816,
+"f0_range_st": 10.380027715702187,
+"voiced": 9
+},
+{
+"slot": "slot-198",
+"run_id": "rff9447ffe1b9",
+"ts": "2026-11-29T23:28:13Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 260.8281158605996,
+"f0_range_st": 16.273545564774082,
+"voiced": 42
+},
+{
+"slot": "slot-199",
+"run_id": "ra8f71efa0568",
+"ts": "2026-11-29T23:28:57Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"f0_med": 359.88027979655436,
+"f0_range_st": 10.984489190573544,
+"voiced": 30
+}
+]

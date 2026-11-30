@@ -1,0 +1,68 @@
+[
+ {
+  "name": "FLOOR15_none",
+  "texts": "15",
+  "voice": "ref_voice",
+  "instruct": null
+ },
+ {
+  "name": "FLOOR15_excited",
+  "texts": "15",
+  "voice": "ref_voice",
+  "instruct": "excited, energetic"
+ },
+ {
+  "name": "FLOOR8_none",
+  "texts": "8",
+  "voice": "ref_voice",
+  "instruct": null
+ },
+ {
+  "name": "LIVE_short_excited",
+  "texts": "short",
+  "voice": "ref_voice",
+  "instruct": "excited, energetic"
+ },
+ {
+  "name": "A_ref_voice_short_none",
+  "texts": "short",
+  "voice": "ref_voice",
+  "instruct": null
+ },
+ {
+  "name": "A_pad00_short_none",
+  "texts": "short",
+  "voice": "pad00",
+  "instruct": null
+ },
+ {
+  "name": "A_pad08_short_none",
+  "texts": "short",
+  "voice": "pad08",
+  "instruct": null
+ },
+ {
+  "name": "A_pad15_short_none",
+  "texts": "short",
+  "voice": "pad15",
+  "instruct": null
+ },
+ {
+  "name": "A_midphrase_short_none",
+  "texts": "short",
+  "voice": "midphrase",
+  "instruct": null
+ },
+ {
+  "name": "A_tailother_short_none",
+  "texts": "short",
+  "voice": "tailother",
+  "instruct": null
+ },
+ {
+  "name": "A_xvec_short_none",
+  "texts": "short",
+  "voice": "xvec",
+  "instruct": null
+ }
+]

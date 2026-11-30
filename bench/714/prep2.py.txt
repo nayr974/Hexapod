@@ -1,0 +1,59 @@
+"""714 round two (1)/(4): the prompt variants, as WAVs the bench copy builds
+voice prompts from (/bench/build_prompt), and the voices.json that names them.
+The reference is voice.wav (9.68 s); its phrases by 80 ms frame (raw/ref_energy
+in 704): "Hello there." 1-10, "I'm your robot assistant," 13-33, "and I'm glad
+to be here with you today." 41-64, "Let me know what you'd like to do," 81-99,
+"and I'll do my best to help." 105-120 (pauses between).
+usage: python prep2.py.txt <scratch>"""
+import json
+import shutil
+import sys
+import wave
+
+import numpy as np
+
+S = sys.argv[1]
+SR, FR = 24000, 1920
+REF = "/home/ryan/.local/state/hexapod/tts-voices"
+with wave.open(f"{REF}/voice.wav") as w:
+    a = np.frombuffer(w.readframes(w.getnframes()), np.int16)
+TEXT = "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help."
+
+
+def pad(x, s):
+    return np.concatenate([x, np.zeros(int(s * SR), np.int16)])
+
+
+def save(name, x):
+    with wave.open(f"{S}/config/{name}.wav", "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(x.tobytes())
+
+
+V = {  # name: (audio, ref_text, xvec)
+    "pad00": (a, TEXT, False),
+    "pad08": (pad(a, 0.8), TEXT, False),
+    "pad15": (pad(a, 1.5), TEXT, False),
+    # ends mid-sentence on a continuation comma, at the reference's median pitch (261 Hz, +1.2 st)
+    "midphrase": (pad(a[:100 * FR], 0.3), "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do,", False),
+    # the same recording re-ordered: its tail is "Hello there. I'm your robot assistant," (+0.2 st, a comma)
+    "tailother": (pad(np.concatenate([a[40 * FR:], np.zeros(int(0.3 * SR), np.int16), a[:34 * FR]]), 0.3),
+                  "and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help. Hello there. I'm your robot assistant,", False),
+    "xvec": (pad(a, 0.3), "", True),
+}
+shutil.copy(f"{REF}/voice.wav", f"{S}/config/voice.wav")
+shutil.copy(f"{REF}/speakers/ref_voice.pt", f"{S}/config/speakers/ref_voice.pt")
+base = json.load(open(f"{REF}/voices.json"))["ref_voice"]
+voices = {"ref_voice": base}
+for s in range(1, 6):
+    voices[f"ref_voice_s{s}"] = dict(base, seed=1000 + s)
+build = []
+for name, (x, text, xvec) in V.items():
+    save(name, x)
+    cfg = dict(base, ref_audio=f"/config/{name}.wav", ref_text=text, speaker_embeddings=f"/config/speakers/{name}.pt")
+    voices[name] = cfg
+    for s in range(1, 6):
+        voices[f"{name}_s{s}"] = dict(cfg, seed=1000 + s)
+    build.append({"audio": f"/config/{name}.wav", "ref_text": text, "xvec": xvec, "out": f"/config/speakers/{name}.pt"})
+json.dump(voices, open(f"{S}/config/voices.json", "w"), indent=1)
+json.dump(build, open(f"{S}/build.json", "w"), indent=1)
+print(len(voices), [b["out"] for b in build])

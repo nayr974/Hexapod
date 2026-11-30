@@ -14,3 +14,10 @@ Part 2: python bench/714/merged.py.txt $S raw/short.json raw/merged.json > raw/m
     clips:  (second start with t02s01..t02s05 voices) python3 -I bench/714/spread.py.txt $S raw/arms_clips.json raw/clips.jsonl ;
             analyse.py.txt ... raw/clips.jsonl ... > raw/clips_table.txt ; 5 takes per opening/arm joined with 600 ms of zeros -> clips/<opening>_<arm>.wav
 stop:   systemctl --user stop bench714-tts ; sg docker -c "docker stop -t 10 bench714-tts" ; both confirmed gone
+ROUND TWO (raw2/, scratch 714b; second launcher adds head_s, /bench/build_prompt, /bench/shift):
+  prompts: python bench/714/prep2.py.txt $S ; start.sh.txt $S ; POST /bench/build_prompt for each of raw2/build.json
+  ring:    python3 bench/714/ring_run.py.txt $S/out/melbasis.npy all_runs.json ring08.json 0.8 ; ring_embed.py.txt $S ring08.json raw2/ring08_sim.json ;
+           python3 bench/714/ring_head.py.txt raw/short.json ring08.json raw2/ring08_sim.json > raw2/ring_head.txt
+  arms:    python3 -I bench/714/spread.py.txt $S raw2/arms2.json raw2/spread2.jsonl 0.8 ; analyse2.py.txt raw2/spread2.jsonl raw2/sampler.csv --json raw2/spread2_table.json > raw2/spread2_table.txt
+  long:    spread.py.txt $S raw2/arms3.json raw2/spread3.jsonl 0.8 (and raw2/spread3_whole.jsonl without head) ; analyse2.py.txt ... > raw2/spread3_table.txt
+  (2)(3)(5)+clips2: python bench/714/round2.py.txt $S raw/short.json texts.json bench/714/clips2 > raw2/round2.txt (raw2/round2.json)

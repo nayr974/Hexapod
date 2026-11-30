@@ -1,0 +1,228 @@
+"""714 round two, arms (2), (3) and (5), and the clips. No instruct anywhere: his
+ear rejected both the live and the no-instruct clips, so the arms test the
+voice itself. Every measure is over the clip's FIRST 0.8 s (pitch |semitones
+from 243.9 Hz| by the ring's YIN, speaker similarity by the model's encoder).
+
+(2) INSIDE A LONGER REQUEST: the short sentence + its real following sentence
+    in one request (30 of his pairs from short.json), the short sentence cut
+    back out at the first pause (>= 120 ms under -35 dB of the clip's peak,
+    after >= 200 ms of speech; else its alone duration), against it alone.
+    Cost: the request waits for the following sentence's text (merged.json's
+    per-run estimate, median ~550 ms).
+(3) BEST OF THREE: seeds 1001-1003 for each short text; the take with the best
+    summed rank of pitch distance and similarity is the one sent. The library
+    has no batch (`generate_voice_clone_streaming` is batch 1; batched cloning
+    is upstream's open PR #150), so the three run back to back on the one
+    engine, and first audio waits for all three to finish.
+(5) PITCH SHIFT (measured only): each live-request short clip shifted by
+    rubberband with formants preserved, by exactly its own distance to 243.9 Hz.
+    Quality: the log-spectral distance of the shifted clip from the original
+    (same 20 ms frames as 704's compare.py), against the shift itself.
+Clips: "Yeah, it does.", "Sounds good.", "Fair enough." x 5 seeds per arm.
+usage: python round2.py.txt <scratch> <short.json> <texts.json> <out dir>
+"""
+import json
+import math
+import os
+import re
+import statistics as st
+import sys
+import time
+import urllib.request
+import wave
+
+import numpy as np
+
+S, shortp, textsp, OUT = sys.argv[1:5]
+URL = "http://127.0.0.1:8016"
+src = open(__file__.replace("round2.py.txt", "ring_features.py.txt")).read()
+ns = {}
+exec("import numpy as np\n" + src[src.index("def trim"):src.index("out = []")], ns)
+REF = 243.9
+OPEN = {"yeah-it-does": ("Yeah, it does.", "The 3:45 thing wasn't a morning greeting, that was my own confusion."),
+        "sounds-good": ("Sounds good.", "Enjoy the coffee, I'll be here when the guests arrive."),
+        "fair-enough": ("Fair enough.", "I'll let it go.")}
+
+
+def speak(text, voice):
+    body = {"model": "tts-1", "input": text, "voice": voice, "response_format": "pcm"}
+    req = urllib.request.Request(f"{URL}/v1/audio/speech", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    t0 = time.perf_counter()
+    first, out = None, b""
+    with urllib.request.urlopen(req, timeout=120) as r:
+        while True:
+            b = r.read(4096)
+            if not b:
+                break
+            if first is None:
+                first = (time.perf_counter() - t0) * 1000.0
+            out += b
+    return np.frombuffer(out, np.int16).astype(np.float32) / 32768, first, (time.perf_counter() - t0) * 1000.0
+
+
+def post(path, body):
+    req = urllib.request.Request(f"{URL}{path}", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    return json.loads(urllib.request.urlopen(req, timeout=900).read())
+
+
+def save(name, a):
+    p = f"{S}/out/r2/{name}.pcm"
+    open(p, "wb").write((np.clip(a, -1, 1) * 32767).astype(np.int16).tobytes())
+    return p
+
+
+def measure(paths):
+    res = post("/bench/measure", {"items": [{"path": p.replace(S + "/out", "/out"), "kind": "pcm"} for p in paths],
+                                  "head_s": 0.8, "pitch": False})["items"]
+    out = []
+    for p, m in zip(paths, res):
+        a = ns["trim"](np.frombuffer(open(p, "rb").read(), np.int16).astype(np.float32) / 32768)[:int(0.8 * 24000)]
+        f0 = ns["pitch"](a)[0]
+        out.append({"sim": m.get("sim"), "f0": f0, "dst": abs(12 * math.log2(f0 / REF)) if f0 else None})
+    return out
+
+
+def first_pause_cut(a):
+    f = 240
+    e = np.array([np.sqrt(np.mean(a[i:i + f] ** 2)) + 1e-9 for i in range(0, len(a) - f, f)])
+    db = 20 * np.log10(e / e.max())
+    run = 0
+    for i, v in enumerate(db):
+        if i * 10 < 200:
+            continue
+        run = run + 1 if v < -35 else 0
+        if run >= 12:
+            return (i - run + 1) * f
+    return None
+
+
+def lsd(a, b):
+    def spec(x):
+        n, h = 480, 240
+        w = np.hanning(n)
+        fr = np.array([x[i:i + n] * w for i in range(0, max(1, len(x) - n + 1), h)])
+        return np.maximum(20 * np.log10(np.abs(np.fft.rfft(fr, axis=1)) + 1e-12), -100.0)
+    sa, sb = spec(a), spec(b)
+    k = min(len(sa), len(sb))
+    return float(np.mean(np.sqrt(np.mean((sa[:k] - sb[:k]) ** 2, axis=1))))
+
+
+os.makedirs(f"{S}/out/r2", exist_ok=True)
+os.makedirs(OUT, exist_ok=True)
+res = {"inside": [], "best3": [], "shift": []}
+
+# (2) inside a longer request, his 30 pairs
+d = json.load(open(shortp))
+pairs, seen = [], set()
+for t in d["traces"]:
+    cl = {c["index"]: c for c in t["clauses"]}
+    if 0 in cl and 1 in cl and len(re.findall(r"[A-Za-z0-9']+", cl[0]["text"] or "")) <= 3 and cl[0]["text"] not in seen:
+        seen.add(cl[0]["text"])
+        pairs.append((cl[0]["text"], cl[1]["text"]))
+for k, (t0, t1) in enumerate(pairs[:30]):
+    alone, fb_a, tot_a = speak(t0, "ref_voice")
+    merged, fb_m, tot_m = speak(t0 + " " + t1, "ref_voice")
+    mt = ns["trim"](merged)
+    cut = first_pause_cut(mt) or len(ns["trim"](alone))
+    pa, pm = save(f"in_{k:02d}_alone", alone), save(f"in_{k:02d}_inside", mt[:cut])
+    ma, mm = measure([pa, pm])
+    res["inside"].append({"t0": t0, "t1": t1, "cut_s": cut / 24000, "alone": ma, "inside": mm, "fb_alone": fb_a, "fb_merged": fb_m})
+
+# (3) best of three seeds, over the 59 short texts
+T = json.load(open(textsp))
+short = T["2"] + T["3"]
+for k, t in enumerate(short):
+    takes = []
+    for s in (1, 2, 3):
+        a, fb, tot = speak(t, f"ref_voice_s{s}")
+        takes.append((a, fb, tot, save(f"b3_{k:02d}_s{s}", a)))
+    ms = measure([x[3] for x in takes])
+    ds = [m["dst"] if m["dst"] is not None else 99 for m in ms]
+    sims = [m["sim"] for m in ms]
+    rank = [sorted(ds).index(ds[i]) + sorted(sims, reverse=True).index(sims[i]) for i in range(3)]
+    pick = int(np.argmin(rank))
+    res["best3"].append({"text": t, "takes": ms, "pick": pick, "first_s1": ms[0],
+                         "fb_one_ms": takes[0][1], "all_three_ms": sum(x[2] for x in takes)})
+
+# (5) pitch shift of the live-request (seed 1234, no instruct) short clips toward 243.9 Hz
+for k, t in enumerate(short):
+    a, fb, tot = speak(t, "ref_voice")
+    p = save(f"sh_{k:02d}_orig", a)
+    m0 = measure([p])[0]
+    if not m0["f0"]:
+        continue
+    semis = 12 * math.log2(REF / m0["f0"])
+    q = p.replace("_orig", "_shift")
+    t_sh = time.perf_counter()
+    r = post("/bench/shift", {"in": p.replace(S + "/out", "/out"), "out": q.replace(S + "/out", "/out"), "semitones": semis})
+    sh_ms = (time.perf_counter() - t_sh) * 1000
+    if r["rc"]:
+        res["shift"].append({"text": t, "error": r["err"]})
+        continue
+    b = np.frombuffer(open(q, "rb").read(), np.int16).astype(np.float32) / 32768
+    m1 = measure([q])[0]
+    res["shift"].append({"text": t, "semitones": semis, "orig": m0, "shifted": m1, "lsd_db": lsd(a, b), "shift_ms": sh_ms,
+                         "render_total_ms": tot})
+
+# the clips: 5 seeds per arm, for his ear (the inside arm cut as above)
+gap = np.zeros(int(0.6 * 24000), np.float32)
+
+
+def wav(name, parts):
+    x = np.concatenate([np.concatenate([p, gap]) for p in parts])
+    with wave.open(f"{OUT}/{name}.wav", "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000)
+        w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes())
+
+
+clipm = {}
+for name, (t0, t1) in OPEN.items():
+    for arm, voice in (("midphrase", "midphrase"), ("tailother", "tailother"), ("xvec", "xvec"), ("pad15", "pad15")):
+        parts = [speak(t0, f"{voice}_s{s}")[0] for s in range(1, 6)]
+        wav(f"{name}_{arm}", parts)
+        clipm[f"{name}_{arm}"] = measure([save(f"clip_{name}_{arm}_{i}", x) for i, x in enumerate(parts)])
+    inside = []
+    for s in range(1, 6):
+        mt = ns["trim"](speak(t0 + " " + t1, f"ref_voice_s{s}")[0])
+        cut = first_pause_cut(mt) or int(0.9 * 24000)
+        inside.append(mt[:cut])
+    wav(f"{name}_inside", inside)
+    clipm[f"{name}_inside"] = measure([save(f"clip_{name}_inside_{i}", x) for i, x in enumerate(inside)])
+    shifted = []
+    for s in range(1, 6):
+        a = speak(t0, f"ref_voice_s{s}")[0]
+        p = save(f"clip_{name}_orig_{s}", a)
+        f0 = measure([p])[0]["f0"]
+        q = p.replace("_orig_", "_shift_")
+        post("/bench/shift", {"in": p.replace(S + "/out", "/out"), "out": q.replace(S + "/out", "/out"),
+                              "semitones": 12 * math.log2(REF / f0) if f0 else 0.0})
+        shifted.append(np.frombuffer(open(q, "rb").read(), np.int16).astype(np.float32) / 32768)
+    wav(f"{name}_pitchshift", shifted)
+    clipm[f"{name}_pitchshift"] = measure([save(f"clip_{name}_ps_{i}", x) for i, x in enumerate(shifted)])
+res["clips"] = clipm
+json.dump(res, open(f"{S}/raw/round2.json", "w"), indent=0)
+
+
+def summ(vals, hi=True):
+    v = sorted(x for x in vals if x is not None)
+    return st.median(v), (v[min(len(v) - 1, int(0.9 * len(v)))] if hi else v[max(0, len(v) // 10 - 1)])
+
+
+for arm in ("alone", "inside"):
+    print(f"(2) {arm:7s} |dst| med/w10 %.1f/%.1f  sim med/w10 %.3f/%.3f" % (*summ([r[arm]["dst"] for r in res["inside"]]),
+                                                                           *summ([r[arm]["sim"] for r in res["inside"]], hi=False)))
+one = [r["takes"][0] for r in res["best3"]]
+pk = [r["takes"][r["pick"]] for r in res["best3"]]
+for name, v in (("one take", one), ("best of 3", pk)):
+    print(f"(3) {name:9s} |dst| med/w10 %.1f/%.1f  sim med/w10 %.3f/%.3f" % (*summ([m["dst"] for m in v]), *summ([m["sim"] for m in v], hi=False)))
+print("(3) cost: first byte of one take med %.0f ms; all three finished med %.0f ms" % (
+    st.median(r["fb_one_ms"] for r in res["best3"]), st.median(r["all_three_ms"] for r in res["best3"])))
+sh = [r for r in res["shift"] if "shifted" in r]
+for k in ("orig", "shifted"):
+    print(f"(5) {k:8s} |dst| med/w10 %.1f/%.1f  sim med/w10 %.3f/%.3f" % (*summ([r[k]["dst"] for r in sh]), *summ([r[k]["sim"] for r in sh], hi=False)))
+print("(5) shift |semitones| med %.1f, LSD from original med %.2f dB (p90 %.2f), shift time med %.0f ms; errors %d" % (
+    st.median(abs(r["semitones"]) for r in sh), st.median(r["lsd_db"] for r in sh), sorted(r["lsd_db"] for r in sh)[int(0.9 * len(sh))],
+    st.median(r["shift_ms"] for r in sh), sum(1 for r in res["shift"] if "error" in r)))
+for name, ms in clipm.items():
+    print(f"clip {name:26s} |dst| med %.1f  sim med %.3f" % (st.median([m["dst"] for m in ms if m["dst"] is not None] or [0]), st.median(m["sim"] for m in ms)))

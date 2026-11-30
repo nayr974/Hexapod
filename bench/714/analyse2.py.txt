@@ -1,0 +1,38 @@
+"""714 round two: per arm, over each clip's FIRST 0.8 s (the measure route's
+head_s): pitch distance |semitones from the reference's 243.9 Hz| (YIN, the
+ring's function, on the same 0.8 s) and speaker similarity, median / worst
+tenth, and the first byte. The floor is the long clauses' first 0.8 s.
+usage: python analyse2.py.txt <spread2.jsonl> <sampler.csv> [--json out]"""
+import csv, json, math, statistics as st, sys
+from collections import defaultdict
+import numpy as np
+src = open(__file__.replace("analyse2.py.txt", "ring_features.py.txt")).read()
+ns = {}
+exec("import numpy as np\n" + src[src.index("def trim"):src.index("out = []")], ns)
+rows = [json.loads(x) for x in open(sys.argv[1])]
+SAMP = [(float(r[0]), float(r[5] or 0), float(r[7] or 0)) for r in csv.reader(open(sys.argv[2])) if len(r) >= 8 and r[5] != ""]
+def busy(a, b):
+    w = [s for s in SAMP if a - 1 <= s[0] <= b + 1]
+    return any(s[1] > 0 for s in w) or (len(w) > 1 and w[-1][2] > w[0][2])
+def hi10(v): v = sorted(v, reverse=True); return v[max(0, len(v) // 10 - 1)]
+def lo10(v): v = sorted(v); return v[max(0, len(v) // 10 - 1)]
+by = defaultdict(list)
+for r in rows:
+    if r.get("sim") is None:
+        continue
+    a = ns["trim"](np.frombuffer(open(r["path"], "rb").read(), np.int16).astype(np.float32) / 32768)[:int(0.8 * 24000)]
+    f0 = ns["pitch"](a)[0]
+    r["dst"] = abs(12 * math.log2(f0 / 243.9)) if f0 else None
+    r["busy"] = busy(r["started"], r["ended"])
+    by[r["arm"]].append(r)
+table = {}
+print(f"{'arm':28s}  n busy  sim med/w10     |dst| med/w10   first byte med")
+for arm, v in by.items():
+    s = [x["sim"] for x in v]; d = [x["dst"] for x in v if x["dst"] is not None]
+    t = dict(n=len(v), busy=sum(x["busy"] for x in v), sim_med=st.median(s), sim_w10=lo10(s),
+             dst_med=st.median(d), dst_w10=hi10(d), fb=st.median(x["first_byte_ms"] for x in v))
+    table[arm] = t
+    print(f"{arm:28s} {t['n']:2d} {t['busy']:3d}  {t['sim_med']:.3f}/{t['sim_w10']:.3f}   {t['dst_med']:4.1f}/{t['dst_w10']:4.1f}   {t['fb']:5.0f}")
+if "--json" in sys.argv:
+    json.dump({"table": table, "rows": [{k: x.get(k) for k in ("arm", "i", "text", "voice", "sim", "dst", "busy", "first_byte_ms")} for v in by.values() for x in v]},
+              open(sys.argv[sys.argv.index("--json") + 1], "w"))

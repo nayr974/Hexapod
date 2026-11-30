@@ -3,7 +3,8 @@ the bench copy's /v1/audio/speech exactly as the brain asks (voice, input,
 instruct, response_format pcm), saves the PCM under <scratch>/out/pcm/<arm>/,
 then measures every clip (/bench/measure: speaker similarity to the reference,
 pitch). One row per render, with its start/end so the side sampler can tag it.
-usage: python3 -I spread.py.txt <scratch> <arms json file> <out jsonl>
+usage: python3 -I spread.py.txt <scratch> <arms json file> <out jsonl> [head_s]
+(round two: head_s reads only the first head_s seconds of each clip.)
 arm: {"name": ..., "texts": "2"|..., "voice": "ref_voice", "instruct": str|null,
       "text_override": [..] (optional)}
 """
@@ -14,6 +15,7 @@ import time
 import urllib.request
 
 S, armsf, outp = sys.argv[1], sys.argv[2], sys.argv[3]
+HEAD = float(sys.argv[4]) if len(sys.argv) > 4 else None
 URL = "http://127.0.0.1:8016"
 TEXTS = json.load(open(f"{S}/texts.json"))
 arms = json.load(open(armsf))
@@ -40,7 +42,8 @@ def speak(text, voice, instruct):
 
 def measure(paths):
     req = urllib.request.Request(f"{URL}/bench/measure", headers={"Content-Type": "application/json"},
-                                 data=json.dumps({"items": [{"path": p, "kind": "pcm"} for p in paths]}).encode())
+                                 data=json.dumps({"items": [{"path": p, "kind": "pcm"} for p in paths],
+                                                  "head_s": HEAD}).encode())
     return json.loads(urllib.request.urlopen(req, timeout=900).read())["items"]
 
 

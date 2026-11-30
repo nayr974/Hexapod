@@ -1,0 +1,5 @@
+ring first 0.8 s, 1-3 words: n=89 sim median 0.952 worst tenth 0.905; |dst| median 5.7 worst tenth 8.6; dur median 0.64 s
+ring first 0.8 s, 2-3 words: n=57 sim median 0.957 worst tenth 0.943; |dst| median 3.7 worst tenth 8.1; dur median 0.78 s
+ring first 0.8 s, 4-99 words: n=105 sim median 0.967 worst tenth 0.954; |dst| median 3.0 worst tenth 7.0; dur median 0.80 s
+ring first 0.8 s, 8-99 words: n=56 sim median 0.966 worst tenth 0.952; |dst| median 3.1 worst tenth 7.1; dur median 0.80 s
+the instance: sim 0.954, f0 168 Hz, 0.80 s
