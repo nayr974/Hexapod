@@ -24,7 +24,6 @@ from mind.common import write_state
 
 from mind import gate as gate_math
 from mind import mood as mood_mod
-from mind import taste as taste_mod
 
 from .test_social_gate import BASE_WALL, _Rest, build, candidate
 
@@ -75,10 +74,7 @@ def _remark(store, value: float, *, who: str | None = "id:Ryan", rest=None, pres
 def test_the_share_is_one_named_number_at_half():
     assert moment_mod.AFFECT_SHARE == 0.5
     assert moment_mod.GAIN_PRESENT == 0.25
-    #: The rows the router read the terms through, by their writers' names.
-    from brain.mind_loop import appraise
-
-    assert moment_mod.APPRAISAL_STATE == appraise.STATE
+    #: The row the router read the need through, by its writer's name.
     assert moment_mod.NEED_STATE == residents.NEED_STATE
 
 
@@ -86,10 +82,9 @@ def test_each_terms_designed_and_halved_range():
     """Mood 0.5..1.5 designed, 0.75..1.25 here; need 1.0..1.315, 1.0..1.1575;
     taste 0.6..1.4, 0.8..1.2. The product 0.6..1.73625 at half."""
     t = moment_mod.affect_terms
-    lo = t(mood={"stance": {"vector": {"readiness": -1.0}}}, need=None, taste_state=None,
-           appraisal=None, now=DAY)
+    lo = t(mood={"stance": {"vector": {"readiness": -1.0}}}, need=None, now=DAY)
     hi = t(mood={"stance": {"vector": {"readiness": 1.0}}},
-           need={"levels": {"connection": 1.0}}, taste_state=None, appraisal=None, now=DAY)
+           need={"levels": {"connection": 1.0}}, now=DAY)
     assert lo["mood"] == pytest.approx(0.75) and hi["mood"] == pytest.approx(1.25)
     assert lo["need"] == pytest.approx(1.0) and hi["need"] == pytest.approx(1.1575)
     assert 1.0 + gate_math.mood_gain(1.0) == pytest.approx(1.5)
@@ -150,23 +145,15 @@ def test_resting_and_absent_stay_zero(store):
     assert _remark(store, 3.95, who=None)["gain"] == 0.0
 
 
-def test_a_concept_it_feels_now_is_the_taste_term(store):
-    """Rule 139 through the same rows the router read: the appraisal's
-    concept, offered (one of `concept_candidates`), recognised at >= 0.8,
-    and its gated charge in `mind.taste`."""
-    write_state(store, taste_mod.STATE, {"targets": {
-        "concept::coffee": {"kind": "concept", "class": "situation", "label": "coffee",
-                            "conf": 0.9, "charge": 0.5}}}, writer="test")
-    write_state(store, moment_mod.APPRAISAL_STATE, {
-        "ts": DAY, "appraisal": {"instantiates_id": "coffee",
-                                       "instantiates_conf": 1.0}}, writer="test")
-    d = _remark(store, 3.95)
-    assert d["gain_terms"]["taste"] == pytest.approx(1.0 + 0.5 * 0.4 * 0.5)
-    #: A stale appraisal is not a feeling now.
-    write_state(store, moment_mod.APPRAISAL_STATE, {
-        "ts": DAY - 10 * moment_mod.APPRAISAL_FRESH_S,
-        "appraisal": {"instantiates_id": "coffee", "instantiates_conf": 1.0}}, writer="test")
-    assert _remark(store, 3.95)["gain_terms"]["taste"] == pytest.approx(1.0)
+def test_the_taste_term_is_rule_139s_at_half():
+    """BRIEF 707 moved the term's SOURCE (`mind.spent`); its arithmetic is
+    rule 139's `K_TASTE x` a taste in (-1, 1), at `AFFECT_SHARE`: designed
+    0.6..1.4, here 0.8..1.2."""
+    t = moment_mod.affect_terms
+    got = t(mood=None, need=None, now=DAY, taste={"taste": 0.5, "source": "record"})
+    assert got["taste"] == pytest.approx(1.0 + 0.5 * gate_math.K_TASTE * 0.5)
+    assert t(mood=None, need=None, now=DAY, taste={"taste": -1.0})["taste"] \
+        == pytest.approx(0.8)
 
 
 def test_the_row_carries_the_three_terms_and_the_console_shows_them(store):
@@ -205,10 +192,10 @@ def test_at_night_affect_only_subtracts_by_the_routers_quiet_hours():
     night, day = _hour(2), _hour(14)
     assert quiet_hours(night) and not quiet_hours(day)
     t = moment_mod.affect_terms
-    hi_n = t(**HIGH, taste_state=None, appraisal=None, now=night)
-    hi_d = t(**HIGH, taste_state=None, appraisal=None, now=day)
-    lo_n = t(**FLAT, taste_state=None, appraisal=None, now=night)
-    lo_d = t(**FLAT, taste_state=None, appraisal=None, now=day)
+    hi_n = t(**HIGH, now=night)
+    hi_d = t(**HIGH, now=day)
+    lo_n = t(**FLAT, now=night)
+    lo_d = t(**FLAT, now=day)
     assert hi_n["product"] == pytest.approx(1.0) and hi_n["night"] is True
     assert hi_d["product"] == pytest.approx(1.25 * 1.1575) and hi_d["night"] is False
     assert lo_n["product"] == pytest.approx(0.75) == lo_d["product"]
@@ -227,26 +214,18 @@ def test_at_night_the_gate_gives_a_keyed_up_robot_the_flat_gain(store):
 # ---------------- a taste with no source says so (planning's amend, 2026-11-29)
 
 
-def test_a_stale_or_absent_appraisal_is_taste_with_no_source(store):
-    """The appraiser was retired (decisions 49, 71); its row is weeks old. The
-    term is 1.0 for the arithmetic and SHOWN as "no source", never a silent
-    1.0; a fresh appraisal is the source."""
-    assert _remark(store, 3.95)["gain_terms"]["taste_source"] == "no source"
-    write_state(store, moment_mod.APPRAISAL_STATE, {
-        "ts": DAY - 10 * moment_mod.APPRAISAL_FRESH_S,
-        "appraisal": {"instantiates_id": "coffee", "instantiates_conf": 1.0}}, writer="test")
-    stale = _remark(store, 3.95)
-    assert stale["gain_terms"]["taste"] == pytest.approx(1.0)
-    assert stale["gain_terms"]["taste_source"] == "no source"
-    write_state(store, moment_mod.APPRAISAL_STATE, {
-        "ts": DAY, "appraisal": {"instantiates_id": None}}, writer="test")
-    assert _remark(store, 3.95)["gain_terms"]["taste_source"] == "appraisal"
+def test_a_want_with_no_source_of_taste_is_one_and_says_none(store):
+    """BRIEF 707: the appraiser stays retired and is no longer read; a want
+    with neither a record nor an opinion reading is 1.0 and says `none`."""
+    d = _remark(store, 3.95)
+    assert d["gain_terms"]["taste"] == pytest.approx(1.0)
+    assert d["gain_terms"]["taste_source"] == "none"
 
 
-def test_speaking_up_says_the_taste_has_no_source(store):
+def test_speaking_up_says_where_the_taste_came_from(store):
     d = _remark(store, 9.0)
     choice = moment_mod.choice_of(candidate(value=9.0, rung=rows.RUNG_WORDS), d)
     _standing, sentence = social_views.decision_sentence(
         "social.initiate", {"event": "social.initiate", "opening": "social.opening",
                             "decided": 1, "chosen": choice})
-    assert "taste 1.00 (no source)" in sentence, sentence
+    assert "taste 1.00 (none)" in sentence, sentence

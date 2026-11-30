@@ -521,6 +521,10 @@ VERDICT_WORDS = {"positive": "he took it well", "neutral": "it drew nothing",
 STANDINGS = ("acted", "held", "declined", "outcome", "idle")
 
 
+#: BRIEF 707: how much of a taste's record key or opinion is shown.
+TASTE_OF_CHARS = 60
+
+
 def _arithmetic(choice: Any) -> str:
     """BRIEF 698: one choice of an occasion row (`moment.choice_of`) as the
     gate weighed it: value, want and floor, and the gain as `GAIN_PRESENT`
@@ -540,12 +544,17 @@ def _arithmetic(choice: Any) -> str:
         from brain.social import moment as moment_mod
 
         mood, need, taste, product = nums
-        #: Planning's amend: a taste with no appraisal behind it says so.
-        source = terms.get("taste_source")
-        no_source = f" ({source})" if source == moment_mod.TASTE_NO_SOURCE else ""
+        #: BRIEF 707: the taste says where it came from: its record (by key),
+        #: the opinion it was matched to, `none`, `unmeasured`, or the fault
+        #: `no source`. A row from before 707 shows its own source.
+        source = str(terms.get("taste_source") or "")[:16]
+        of = str(terms.get("taste_of") or "")[:TASTE_OF_CHARS]
+        if of and source == "opinion":
+            of = f"\u201c{of}\u201d"
+        whence = f" ({source} {of})" if source and of else f" ({source})" if source else ""
         text += (f", gain {gain:.3g}" if gain is not None else "") + (
             f" ({moment_mod.GAIN_PRESENT:g} x mood {mood:.2f} x need {need:.2f}"
-            f" x taste {taste:.2f}{no_source} = {product:.2f}, at a present person)")
+            f" x taste {taste:.2f}{whence} = {product:.2f}, at a present person)")
     return text
 
 

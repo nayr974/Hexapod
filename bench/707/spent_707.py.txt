@@ -1,0 +1,79 @@
+"""BRIEF 707: the record-history population and the mapping's constants, run from the
+worktree root (output: bench/707/spent_707.out.json):
+
+UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1 \
+PYTHONPATH=brain/src:mind/src:body/src:perception/src \
+uv run python bench/707/spent_707.py.txt > bench/707/spent_707.out.json
+
+The population: every record (a curiosity row or a goal) whose agenda item was CREATED
+(`agenda.created`, source social) in the fourteen days of bench/707/raw_707.json, matched
+by its opaque ref (sha256 of the item's ident, `candidates.ref_for`) over every ident the
+record's writers mint; each record's history as of the read, through `mind.spent` itself.
+"""
+import collections, json, pathlib, statistics
+from mind import spent
+from mind.candidates import ref_for
+from mind.common import slug
+
+raw = json.loads(pathlib.Path("bench/707/raw_707.json").read_text())
+cur, goals = raw["curiosity"], raw["goals"]["json"]
+agenda = raw["agenda"]["json"]
+idents = {}
+for key, row in cur.items():
+    for origin in ("topic", "curiosity", "loom", "reverie"):
+        for target in ("-", "id:Ryan", row.get("person") or "-"):
+            idents[ref_for(f"{origin}:{target}:{slug(key)[:48]}")] = ("curiosity", key)
+all_goals = [g for g in (goals.get("goals") or []) + (goals.get("archived") or [])]
+for g in all_goals:
+    subjects = [g["id"], f"finished {g.get('title')}"]
+    for f in spent._list(g.get("findings")):
+        name = " ".join(str(f.get("name") or "").split())
+        subjects.append(name or f"found {f.get('n')} {g.get('title')}")
+    for s in subjects:
+        idents[ref_for(f"goal:-:{slug(s)[:48]}")] = ("goal", g["id"])
+wanted, unmatched = collections.Counter(), collections.Counter()
+for c in raw["created"]:
+    rec = idents.get(c["ref"])
+    if rec:
+        wanted[rec] += 1
+    else:
+        unmatched[c["origin"]] += 1
+
+
+def follow(key):
+    for _ in range(4):
+        nxt = (cur.get(key) or {}).get("merged_into")
+        if not nxt:
+            break
+        key = nxt
+    return key
+
+
+rows = []
+for (kind, key), n in sorted(wanted.items()):
+    k = follow(key) if kind == "curiosity" else key
+    topic_key = ""
+    got = spent.record_reading(kind, k, read_row=cur.get, goals_state=goals,
+                               agenda_state=agenda, family=k if kind == "curiosity" else "",
+                               topic_key=topic_key)
+    rows.append({"kind": kind, "key": k, "created_n": n, **got})
+ok = [r for r in rows if r["source"] == "record"]
+s = sorted(r["spent"] for r in ok)
+q = statistics.quantiles(s, n=4)
+summary = {"records": len(rows), "readable": len(ok), "unmatched_creations": dict(unmatched),
+           "by_kind": dict(collections.Counter(r["kind"] for r in ok)),
+           "spent_min": s[0], "spent_q1": round(q[0], 4), "spent_median": round(q[1], 4),
+           "spent_q3": round(q[2], 4), "spent_max": s[-1],
+           "half_iqr": round((q[2] - q[0]) / 2, 4),
+           "constants": {"SPENT_SCALE": spent.SPENT_SCALE, "SPENT_TOP_SPENT": spent.SPENT_TOP_SPENT, "UNANSWERED_DROP": spent.UNANSWERED_DROP},
+           "below_neutral": sum(r["taste"] < 0 for r in ok), "at_neutral": sum(r["taste"] == 0 for r in ok),
+           "taste_quantiles": [round(x, 4) for x in statistics.quantiles(
+               [r["taste"] for r in ok], n=10)],
+           "taste_min": min(r["taste"] for r in ok), "taste_max": max(r["taste"] for r in ok),
+           "gate_factor_range": [round(1 + 0.5 * 0.4 * min(r["taste"] for r in ok), 4),
+                                 round(1 + 0.5 * 0.4 * max(r["taste"] for r in ok), 4)],
+           "engaged": dict(collections.Counter(r["history"]["engaged"] for r in ok))}
+for f in ("passes", "steps", "reinforced", "days"):
+    v = sorted(r["history"][f] for r in ok)
+    summary[f + "_quartiles"] = [v[0], v[len(v) // 4], v[len(v) // 2], v[3 * len(v) // 4], v[-1]]
+print(json.dumps({"summary": summary, "records": rows}, indent=1))

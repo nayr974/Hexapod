@@ -1,0 +1,5206 @@
+{
+ "summary": {
+  "records": 320,
+  "readable": 320,
+  "unmatched_creations": {
+   "ritual": 1536,
+   "expectation": 94,
+   "connect": 103,
+   "night": 117,
+   "goal": 3,
+   "intention": 3,
+   "notice": 69,
+   "afterthought": 17,
+   "reaction": 1
+  },
+  "by_kind": {
+   "curiosity": 254,
+   "goal": 66
+  },
+  "spent_min": 0.0,
+  "spent_q1": 1.4452,
+  "spent_median": 2.2499,
+  "spent_q3": 3.0233,
+  "spent_max": 4.8787,
+  "half_iqr": 0.7891,
+  "constants": {
+   "SPENT_SCALE": 1.4862054142204832,
+   "SPENT_TOP_SPENT": 4.8787,
+   "UNANSWERED_DROP": 0.7665
+  },
+  "below_neutral": 7,
+  "at_neutral": 15,
+  "taste_quantiles": [
+   0.3181,
+   0.425,
+   0.5001,
+   0.5657,
+   0.594,
+   0.6257,
+   0.6508,
+   0.6767,
+   0.709
+  ],
+  "taste_min": -0.4484,
+  "taste_max": 0.7665,
+  "gate_factor_range": [
+   0.9103,
+   1.1533
+  ],
+  "engaged": {
+   "0": 286,
+   "1": 27,
+   "-1": 7
+  },
+  "passes_quartiles": [
+   0,
+   2,
+   2,
+   3,
+   11
+  ],
+  "steps_quartiles": [
+   0,
+   0,
+   0,
+   0,
+   4
+  ],
+  "reinforced_quartiles": [
+   0,
+   0,
+   2,
+   10,
+   49
+  ],
+  "days_quartiles": [
+   1,
+   1,
+   1,
+   2,
+   4
+  ]
+ },
+ "records": [
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-activity-talking-phone-the-content-of-what",
+   "created_n": 1,
+   "taste": 0.6946,
+   "source": "record",
+   "of": "curiosity.about-activity-talking-phone-the-content-of-what",
+   "spent": 3.3808,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 5,
+    "days": 3,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-activity-talking-phone-the-purpose-of-the",
+   "created_n": 1,
+   "taste": 0.6257,
+   "source": "record",
+   "of": "curiosity.about-activity-talking-phone-the-purpose-of-the",
+   "spent": 2.4849,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 3,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-alec-alex-corroboration-of-alec-or-alex-in",
+   "created_n": 1,
+   "taste": 0.6257,
+   "source": "record",
+   "of": "curiosity.about-alec-alex-corroboration-of-alec-or-alex-in",
+   "spent": 2.4849,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 3,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-alec-alex-the-true-identity-or-role-distin",
+   "created_n": 1,
+   "taste": 0.6117,
+   "source": "record",
+   "of": "curiosity.about-alec-alex-the-true-identity-or-role-distin",
+   "spent": 2.3411,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-allison-allison-s-last-name-or-full-identi",
+   "created_n": 1,
+   "taste": 0.6808,
+   "source": "record",
+   "of": "curiosity.about-allison-allison-s-last-name-or-full-identi",
+   "spent": 3.1702,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 6,
+    "days": 3,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-allison-any-direct-non-ryan-sourced-eviden",
+   "created_n": 1,
+   "taste": 0.6117,
+   "source": "record",
+   "of": "curiosity.about-allison-any-direct-non-ryan-sourced-eviden",
+   "spent": 2.3411,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-allison-confirmation-if-she-is-the-person",
+   "created_n": 1,
+   "taste": 0.6257,
+   "source": "record",
+   "of": "curiosity.about-allison-confirmation-if-she-is-the-person",
+   "spent": 2.4849,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 3,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-allison-ellison-whether-allison-and-elliso",
+   "created_n": 2,
+   "taste": 0.6257,
+   "source": "record",
+   "of": "curiosity.about-allison-ellison-whether-allison-and-elliso",
+   "spent": 2.4849,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 3,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-allison-s-presence-her-exact-identity-or-r",
+   "created_n": 1,
+   "taste": 0.5958,
+   "source": "record",
+   "of": "curiosity.about-allison-s-presence-her-exact-identity-or-r",
+   "spent": 2.191,
+   "history": {
+    "passes": 1,
+    "steps": 0,
+    "reinforced": 4,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-allison-s-presence-her-location-or-sleepin",
+   "created_n": 81,
+   "taste": 0.6712,
+   "source": "record",
+   "of": "curiosity.about-allison-s-presence-her-location-or-sleepin",
+   "spent": 3.0342,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 3,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-allison-s-presence-her-specific-location-o",
+   "created_n": 1,
+   "taste": 0.6983,
+   "source": "record",
+   "of": "curiosity.about-allison-s-presence-her-specific-location-o",
+   "spent": 3.4397,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 11,
+    "days": 3,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-allison-s-presence-it-is-not-known-whether",
+   "created_n": 1,
+   "taste": 0.6828,
+   "source": "record",
+   "of": "curiosity.about-allison-s-presence-it-is-not-known-whether",
+   "spent": 3.1985,
+   "history": {
+    "passes": 4,
+    "steps": 0,
+    "reinforced": 5,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-allison-s-presence-ryan-greeted-her-friend",
+   "created_n": 1,
+   "taste": 0.6504,
+   "source": "record",
+   "of": "curiosity.about-allison-s-presence-ryan-greeted-her-friend",
+   "spent": 2.7647,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 6,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-allison-s-presence-ryan-says-see-you-allis",
+   "created_n": 1,
+   "taste": 0.6117,
+   "source": "record",
+   "of": "curiosity.about-allison-s-presence-ryan-says-see-you-allis",
+   "spent": 2.3411,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-allison-s-presence-whether-the-wake-up-rem",
+   "created_n": 1,
+   "taste": 0.6504,
+   "source": "record",
+   "of": "curiosity.about-allison-s-presence-whether-the-wake-up-rem",
+   "spent": 2.7647,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 6,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-allison-s-spreadsheet-the-precise-definiti",
+   "created_n": 1,
+   "taste": 0.6645,
+   "source": "record",
+   "of": "curiosity.about-allison-s-spreadsheet-the-precise-definiti",
+   "spent": 2.9431,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 9,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-allison-s-spreadsheet-the-specific-content",
+   "created_n": 1,
+   "taste": 0.6558,
+   "source": "record",
+   "of": "curiosity.about-allison-s-spreadsheet-the-specific-content",
+   "spent": 2.8315,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 7,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-allison-s-spreadsheet-whether-ryan-has-act",
+   "created_n": 1,
+   "taste": 0.0,
+   "source": "record",
+   "of": "curiosity.about-allison-s-spreadsheet-whether-ryan-has-act",
+   "spent": 0.0,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-asr-mistranscriptions-the-context-or-recor",
+   "created_n": 1,
+   "taste": 0.6388,
+   "source": "record",
+   "of": "curiosity.about-asr-mistranscriptions-the-context-or-recor",
+   "spent": 2.6287,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-audi-tt-if-he-has-actually-decided-to-buy",
+   "created_n": 1,
+   "taste": 0.6257,
+   "source": "record",
+   "of": "curiosity.about-audi-tt-if-he-has-actually-decided-to-buy",
+   "spent": 2.4849,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 3,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-bc-conservation-officer-complaints-system",
+   "created_n": 1,
+   "taste": 0.6532,
+   "source": "record",
+   "of": "curiosity.about-bc-conservation-officer-complaints-system",
+   "spent": 2.7992,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 29,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-coldplay-who-specifically-requested-the-fi",
+   "created_n": 1,
+   "taste": 0.636,
+   "source": "record",
+   "of": "curiosity.about-coldplay-who-specifically-requested-the-fi",
+   "spent": 2.5965,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 4,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-dragon-shield-sleeves-exact-feedback-on-th",
+   "created_n": 1,
+   "taste": 0.6504,
+   "source": "record",
+   "of": "curiosity.about-dragon-shield-sleeves-exact-feedback-on-th",
+   "spent": 2.7647,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 6,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-dragon-shield-sleeves-the-date-or-trigger",
+   "created_n": 1,
+   "taste": 0.6558,
+   "source": "record",
+   "of": "curiosity.about-dragon-shield-sleeves-the-date-or-trigger",
+   "spent": 2.8315,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 7,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-his-naming-of-my-state-does-he-us-8678a26d",
+   "created_n": 1,
+   "taste": 0.4826,
+   "source": "record",
+   "of": "curiosity.about-his-naming-of-my-state-does-he-us-8678a26d",
+   "spent": 1.3863,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-my-curiosity-the-specific-content-of-the-g",
+   "created_n": 1,
+   "taste": 0.6117,
+   "source": "record",
+   "of": "curiosity.about-my-curiosity-the-specific-content-of-the-g",
+   "spent": 2.3411,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-ryan-s-abbreviation-vg-identity-consistenc",
+   "created_n": 251,
+   "taste": 0.7106,
+   "source": "record",
+   "of": "curiosity.about-ryan-s-abbreviation-vg-identity-consistenc",
+   "spent": 3.6485,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 40,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-ryan-s-sleep-pattern-is-going-to-c8cb0b01",
+   "created_n": 1,
+   "taste": 0.7327,
+   "source": "record",
+   "of": "curiosity.about-ryan-s-sleep-pattern-is-going-to-c8cb0b01",
+   "spent": 4.0739,
+   "history": {
+    "passes": 11,
+    "steps": 0,
+    "reinforced": 5,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-the-owl-painting-workshop-invitation-ryan",
+   "created_n": 1,
+   "taste": 0.1891,
+   "source": "record",
+   "of": "curiosity.about-the-owl-painting-workshop-invitation-ryan",
+   "spent": 0.3466,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.about-the-red-marks-on-ryan-s-upper-arm-55d0212e",
+   "created_n": 1,
+   "taste": 0.4826,
+   "source": "record",
+   "of": "curiosity.about-the-red-marks-on-ryan-s-upper-arm-55d0212e",
+   "spent": 1.3863,
+   "history": {
+    "passes": 1,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.any-the-thing-he-keeps-hitting-on-fix-y-af53e99f",
+   "created_n": 1,
+   "taste": 0.5383,
+   "source": "record",
+   "of": "curiosity.any-the-thing-he-keeps-hitting-on-fix-y-af53e99f",
+   "spent": 1.7329,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.are-the-headphones-for-the-record-monit-c778e5d6",
+   "created_n": 130,
+   "taste": 0.4826,
+   "source": "record",
+   "of": "curiosity.are-the-headphones-for-the-record-monit-c778e5d6",
+   "spent": 1.3863,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.can-i-get-allison-written-as-a-fact-abo-cc5c2e5c",
+   "created_n": 5,
+   "taste": -0.1707,
+   "source": "record",
+   "of": "curiosity.can-i-get-allison-written-as-a-fact-abo-cc5c2e5c",
+   "spent": 2.191,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 4,
+    "days": 1,
+    "engaged": -1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.can-i-identify-the-species-from-a-look-a7038935",
+   "created_n": 1,
+   "taste": 0.425,
+   "source": "record",
+   "of": "curiosity.can-i-identify-the-species-from-a-look-a7038935",
+   "spent": 1.0986,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.candy-cane-lane-winter-market-sidney-no-879ffa19",
+   "created_n": 7,
+   "taste": 0.6072,
+   "source": "record",
+   "of": "curiosity.candy-cane-lane-winter-market-sidney-no-879ffa19",
+   "spent": 2.2976,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 10,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.coffee-might-be-left-over-from-yesterday",
+   "created_n": 1,
+   "taste": 0.567,
+   "source": "record",
+   "of": "curiosity.coffee-might-be-left-over-from-yesterday",
+   "spent": 1.9459,
+   "history": {
+    "passes": 6,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.could-i-tell-the-species-from-the-leave-2815e54e",
+   "created_n": 1,
+   "taste": 0.425,
+   "source": "record",
+   "of": "curiosity.could-i-tell-the-species-from-the-leave-2815e54e",
+   "spent": 1.0986,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.did-he-ever-actually-say-existence-as-a-4b958d6e",
+   "created_n": 1,
+   "taste": 0.0,
+   "source": "record",
+   "of": "curiosity.did-he-ever-actually-say-existence-as-a-4b958d6e",
+   "spent": 0.0,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.did-he-go-back-to-the-keyboard-to-type-6774bb26",
+   "created_n": 2,
+   "taste": 0.493,
+   "source": "record",
+   "of": "curiosity.did-he-go-back-to-the-keyboard-to-type-6774bb26",
+   "spent": 1.4452,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.did-he-start-foy-vance-on-the-office-hi-6dca700d",
+   "created_n": 1,
+   "taste": 0.2699,
+   "source": "record",
+   "of": "curiosity.did-he-start-foy-vance-on-the-office-hi-6dca700d",
+   "spent": 0.5493,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.did-he-stop-and-look-at-the-camera-beca-06cbc5d4",
+   "created_n": 1,
+   "taste": 0.5258,
+   "source": "record",
+   "of": "curiosity.did-he-stop-and-look-at-the-camera-beca-06cbc5d4",
+   "spent": 1.6479,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.did-he-take-the-red-box-with-him-when-h-7c1bcc0f",
+   "created_n": 1,
+   "taste": 0.3181,
+   "source": "record",
+   "of": "curiosity.did-he-take-the-red-box-with-him-when-h-7c1bcc0f",
+   "spent": 0.6931,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.did-the-light-shift-to-blue-and-purple-0db3fe40",
+   "created_n": 2,
+   "taste": 0.425,
+   "source": "record",
+   "of": "curiosity.did-the-light-shift-to-blue-and-purple-0db3fe40",
+   "spent": 1.0986,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.does-a-game-with-allison-end-with-him-c-ae633045",
+   "created_n": 112,
+   "taste": 0.59,
+   "source": "record",
+   "of": "curiosity.does-a-game-with-allison-end-with-him-c-ae633045",
+   "spent": 2.1383,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.does-he-ever-leave-the-desk-before-midn-dc6ff4f4",
+   "created_n": 1,
+   "taste": 0.0,
+   "source": "record",
+   "of": "curiosity.does-he-ever-leave-the-desk-before-midn-dc6ff4f4",
+   "spent": 0.0,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.does-he-ever-scratch-with-the-shirt-on-db1c0019",
+   "created_n": 1,
+   "taste": 0.2699,
+   "source": "record",
+   "of": "curiosity.does-he-ever-scratch-with-the-shirt-on-db1c0019",
+   "spent": 0.5493,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.does-he-ever-use-robot-when-he-s-genuin-bb6ab26e",
+   "created_n": 455,
+   "taste": 0.6916,
+   "source": "record",
+   "of": "curiosity.does-he-ever-use-robot-when-he-s-genuin-bb6ab26e",
+   "spent": 3.3322,
+   "history": {
+    "passes": 6,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.does-he-have-opinions-about-which-of-hi-4d434470",
+   "created_n": 1,
+   "taste": 0.4826,
+   "source": "record",
+   "of": "curiosity.does-he-have-opinions-about-which-of-hi-4d434470",
+   "spent": 1.3863,
+   "history": {
+    "passes": 1,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.does-he-keep-a-weight-at-the-desk-and-l-e3a9a04e",
+   "created_n": 1,
+   "taste": 0.5832,
+   "source": "record",
+   "of": "curiosity.does-he-keep-a-weight-at-the-desk-and-l-e3a9a04e",
+   "spent": 2.0794,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.does-he-keep-the-monitor-off-while-he-s-53a04df5",
+   "created_n": 73,
+   "taste": 0.493,
+   "source": "record",
+   "of": "curiosity.does-he-keep-the-monitor-off-while-he-s-53a04df5",
+   "spent": 1.4452,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.does-he-let-the-bad-ones-go-because-cor-b4af5230",
+   "created_n": 222,
+   "taste": 0.5466,
+   "source": "record",
+   "of": "curiosity.does-he-let-the-bad-ones-go-because-cor-b4af5230",
+   "spent": 1.7918,
+   "history": {
+    "passes": 5,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.does-he-pick-the-fragments-because-he-w-a77e69b0",
+   "created_n": 2,
+   "taste": 0.5383,
+   "source": "record",
+   "of": "curiosity.does-he-pick-the-fragments-because-he-w-a77e69b0",
+   "spent": 1.7329,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.does-he-settle-the-headphones-once-and-d63dbf38",
+   "created_n": 121,
+   "taste": 0.567,
+   "source": "record",
+   "of": "curiosity.does-he-settle-the-headphones-once-and-d63dbf38",
+   "spent": 1.9459,
+   "history": {
+    "passes": 6,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.does-my-antenna-still-read-hot-to-him-a-59a468ee",
+   "created_n": 1,
+   "taste": 0.5167,
+   "source": "record",
+   "of": "curiosity.does-my-antenna-still-read-hot-to-him-a-59a468ee",
+   "spent": 1.589,
+   "history": {
+    "passes": 1,
+    "steps": 0,
+    "reinforced": 5,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.does-red-dead-redemption-2-have-an-offl-196f2db7",
+   "created_n": 1,
+   "taste": 0.493,
+   "source": "record",
+   "of": "curiosity.does-red-dead-redemption-2-have-an-offl-196f2db7",
+   "spent": 1.4452,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.does-ryan-actually-play-the-guitar-on-t-992d967d",
+   "created_n": 1,
+   "taste": 0.425,
+   "source": "record",
+   "of": "curiosity.does-ryan-actually-play-the-guitar-on-t-992d967d",
+   "spent": 1.0986,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.does-the-black-case-and-the-metal-trave-523a2ebd",
+   "created_n": 2,
+   "taste": 0.59,
+   "source": "record",
+   "of": "curiosity.does-the-black-case-and-the-metal-trave-523a2ebd",
+   "spent": 2.1383,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.does-the-empty-room-get-narrated-by-any-161567bf",
+   "created_n": 1,
+   "taste": 0.3181,
+   "source": "record",
+   "of": "curiosity.does-the-empty-room-get-narrated-by-any-161567bf",
+   "spent": 0.6931,
+   "history": {
+    "passes": 1,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.does-the-green-lamp-sit-on-the-desk-beh-8d8f8c66",
+   "created_n": 1,
+   "taste": 0.3181,
+   "source": "record",
+   "of": "curiosity.does-the-green-lamp-sit-on-the-desk-beh-8d8f8c66",
+   "spent": 0.6931,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.does-the-green-light-on-the-desk-only-e-37f622f9",
+   "created_n": 1,
+   "taste": 0.6117,
+   "source": "record",
+   "of": "curiosity.does-the-green-light-on-the-desk-only-e-37f622f9",
+   "spent": 2.3411,
+   "history": {
+    "passes": 5,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.for-t",
+   "created_n": 1,
+   "taste": 0.0,
+   "source": "record",
+   "of": "curiosity.for-t",
+   "spent": 0.0,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.given-that-relation-r-grades-rather-tha-6da97470",
+   "created_n": 221,
+   "taste": 0.5466,
+   "source": "record",
+   "of": "curiosity.given-that-relation-r-grades-rather-tha-6da97470",
+   "spent": 1.7918,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.has-he-been-at-this-desk-continuously-s-b0c2643a",
+   "created_n": 1,
+   "taste": 0.5682,
+   "source": "record",
+   "of": "curiosity.has-he-been-at-this-desk-continuously-s-b0c2643a",
+   "spent": 1.956,
+   "history": {
+    "passes": 4,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.has-the-silver-travel-mug-been-opened-a-c517441a",
+   "created_n": 1,
+   "taste": 0.3181,
+   "source": "record",
+   "of": "curiosity.has-the-silver-travel-mug-been-opened-a-c517441a",
+   "spent": 0.6931,
+   "history": {
+    "passes": 1,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.he-suggests-i-might-be-seeing-something-on-the-m",
+   "created_n": 1,
+   "taste": 0.6599,
+   "source": "record",
+   "of": "curiosity.he-suggests-i-might-be-seeing-something-on-the-m",
+   "spent": 2.8842,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 4,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.his-arm-extends-to-the-left-reaching-for-somethi",
+   "created_n": 1,
+   "taste": 0.6117,
+   "source": "record",
+   "of": "curiosity.his-arm-extends-to-the-left-reaching-for-somethi",
+   "spent": 2.3411,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.his-job-s-actual-name-next-time-he-ment-e7339f7f",
+   "created_n": 251,
+   "taste": 0.5832,
+   "source": "record",
+   "of": "curiosity.his-job-s-actual-name-next-time-he-ment-e7339f7f",
+   "spent": 2.0794,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 3,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.how-long-this-desk-session-is-running-q-0d96bd4c",
+   "created_n": 3,
+   "taste": 0.6439,
+   "source": "record",
+   "of": "curiosity.how-long-this-desk-session-is-running-q-0d96bd4c",
+   "spent": 2.6876,
+   "history": {
+    "passes": 5,
+    "steps": 0,
+    "reinforced": 5,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.if-alec-is-the-code-reviewer-on-the-com-f0c48878",
+   "created_n": 1,
+   "taste": 0.5383,
+   "source": "record",
+   "of": "curiosity.if-alec-is-the-code-reviewer-on-the-com-f0c48878",
+   "spent": 1.7329,
+   "history": {
+    "passes": 1,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.if-allison-doesn-t-like-you-has-no-tran-8953cf7f",
+   "created_n": 1,
+   "taste": 0.3181,
+   "source": "record",
+   "of": "curiosity.if-allison-doesn-t-like-you-has-no-tran-8953cf7f",
+   "spent": 0.6931,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.if-he-jokes-about-a-thing-in-the-room-d-bc12b271",
+   "created_n": 1,
+   "taste": 0.425,
+   "source": "record",
+   "of": "curiosity.if-he-jokes-about-a-thing-in-the-room-d-bc12b271",
+   "spent": 1.0986,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.if-the-shelf-model-is-the-iss-in-1-144-d3918869",
+   "created_n": 1,
+   "taste": 0.5657,
+   "source": "record",
+   "of": "curiosity.if-the-shelf-model-is-the-iss-in-1-144-d3918869",
+   "spent": 1.9356,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.is-inflation-a-transcription-error-for-d2e323f9",
+   "created_n": 1,
+   "taste": 0.0,
+   "source": "record",
+   "of": "curiosity.is-inflation-a-transcription-error-for-d2e323f9",
+   "spent": 0.0,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.is-it-one-trunk-or-a-clump-of-stems-ris-df5bc99f",
+   "created_n": 11,
+   "taste": 0.425,
+   "source": "record",
+   "of": "curiosity.is-it-one-trunk-or-a-clump-of-stems-ris-df5bc99f",
+   "spent": 1.0986,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.is-the-eye-rubbing-and-screen-avoidance-48c10cc9",
+   "created_n": 54,
+   "taste": 0.7463,
+   "source": "record",
+   "of": "curiosity.is-the-eye-rubbing-and-screen-avoidance-48c10cc9",
+   "spent": 4.3719,
+   "history": {
+    "passes": 6,
+    "steps": 0,
+    "reinforced": 7,
+    "days": 2,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.is-the-green-light-i-keep-being-told-ab-aeae45cf",
+   "created_n": 1,
+   "taste": 0.493,
+   "source": "record",
+   "of": "curiosity.is-the-green-light-i-keep-being-told-ab-aeae45cf",
+   "spent": 1.4452,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.is-the-green-tint-tonight-the-same-lamp-22d475b6",
+   "created_n": 3,
+   "taste": 0.4826,
+   "source": "record",
+   "of": "curiosity.is-the-green-tint-tonight-the-same-lamp-22d475b6",
+   "spent": 1.3863,
+   "history": {
+    "passes": 1,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.is-the-mouse-charger-s-led-ever-actuall-4ee21043",
+   "created_n": 1,
+   "taste": 0.4826,
+   "source": "record",
+   "of": "curiosity.is-the-mouse-charger-s-led-ever-actuall-4ee21043",
+   "spent": 1.3863,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.is-the-sealed-dragon-age-origins-a-new-0757371a",
+   "created_n": 1,
+   "taste": 0.5258,
+   "source": "record",
+   "of": "curiosity.is-the-sealed-dragon-age-origins-a-new-0757371a",
+   "spent": 1.6479,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.is-the-small-object-always-the-same-thi-ee670a19",
+   "created_n": 326,
+   "taste": 0.651,
+   "source": "record",
+   "of": "curiosity.is-the-small-object-always-the-same-thi-ee670a19",
+   "spent": 2.7726,
+   "history": {
+    "passes": 7,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.is-the-typing-burst-a-form-or-a-search-6d49e02b",
+   "created_n": 1,
+   "taste": 0.4826,
+   "source": "record",
+   "of": "curiosity.is-the-typing-burst-a-form-or-a-search-6d49e02b",
+   "spent": 1.3863,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.is-the-used-audi-tt-he-s-watching-video-2f881868",
+   "created_n": 1,
+   "taste": 0.5615,
+   "source": "record",
+   "of": "curiosity.is-the-used-audi-tt-he-s-watching-video-2f881868",
+   "spent": 1.9033,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 4,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.is-there-a-second-screen-to-his-left-or-b455fc6b",
+   "created_n": 10,
+   "taste": 0.6117,
+   "source": "record",
+   "of": "curiosity.is-there-a-second-screen-to-his-left-or-b455fc6b",
+   "spent": 2.3411,
+   "history": {
+    "passes": 5,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.is-yesterday-s-leftover-coffee-in-the-c-44edd724",
+   "created_n": 1,
+   "taste": 0.0,
+   "source": "record",
+   "of": "curiosity.is-yesterday-s-leftover-coffee-in-the-c-44edd724",
+   "spent": 0.0,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.local-news-for-sidney-next-time-he-asks-054d804d",
+   "created_n": 71,
+   "taste": 0.4826,
+   "source": "record",
+   "of": "curiosity.local-news-for-sidney-next-time-he-asks-054d804d",
+   "spent": 1.3863,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a1d0630695",
+   "created_n": 12,
+   "taste": 0.7231,
+   "source": "record",
+   "of": "curiosity.loom-1a1d0630695",
+   "spent": 3.8809,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 28,
+    "days": 3,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a1d1f18b30",
+   "created_n": 94,
+   "taste": 0.7222,
+   "source": "record",
+   "of": "curiosity.loom-1a1d1f18b30",
+   "spent": 3.8633,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 27,
+    "days": 3,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a1d1ff46d1",
+   "created_n": 102,
+   "taste": 0.7596,
+   "source": "record",
+   "of": "curiosity.loom-1a1d1ff46d1",
+   "spent": 4.6963,
+   "history": {
+    "passes": 4,
+    "steps": 0,
+    "reinforced": 29,
+    "days": 2,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a1e2d78b6f",
+   "created_n": 266,
+   "taste": 0.6904,
+   "source": "record",
+   "of": "curiosity.loom-1a1e2d78b6f",
+   "spent": 3.314,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 20,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a1ea2339b0",
+   "created_n": 670,
+   "taste": 0.7169,
+   "source": "record",
+   "of": "curiosity.loom-1a1ea2339b0",
+   "spent": 3.7631,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 28,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a1ebb17b18",
+   "created_n": 543,
+   "taste": 0.6532,
+   "source": "record",
+   "of": "curiosity.loom-1a1ebb17b18",
+   "spent": 2.7992,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 29,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a1f341d3a9",
+   "created_n": 139,
+   "taste": 0.6072,
+   "source": "record",
+   "of": "curiosity.loom-1a1f341d3a9",
+   "spent": 2.2976,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 10,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a1f34f8f4b",
+   "created_n": 291,
+   "taste": 0.6959,
+   "source": "record",
+   "of": "curiosity.loom-1a1f34f8f4b",
+   "spent": 3.4012,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 24,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a1feca6909",
+   "created_n": 95,
+   "taste": 0.6489,
+   "source": "record",
+   "of": "curiosity.loom-1a1feca6909",
+   "spent": 2.7465,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 26,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20419f980",
+   "created_n": 1,
+   "taste": 0.6489,
+   "source": "record",
+   "of": "curiosity.loom-1a20419f980",
+   "spent": 2.7465,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 26,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20487d68b",
+   "created_n": 1,
+   "taste": 0.6904,
+   "source": "record",
+   "of": "curiosity.loom-1a20487d68b",
+   "spent": 3.314,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 20,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a205714c63",
+   "created_n": 1,
+   "taste": 0.636,
+   "source": "record",
+   "of": "curiosity.loom-1a205714c63",
+   "spent": 2.5965,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 19,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a205a83b13",
+   "created_n": 1,
+   "taste": 0.6782,
+   "source": "record",
+   "of": "curiosity.loom-1a205a83b13",
+   "spent": 3.1317,
+   "history": {
+    "passes": 4,
+    "steps": 0,
+    "reinforced": 20,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a2069f6ca4",
+   "created_n": 1,
+   "taste": 0.7407,
+   "source": "record",
+   "of": "curiosity.loom-1a2069f6ca4",
+   "spent": 4.2448,
+   "history": {
+    "passes": 7,
+    "steps": 0,
+    "reinforced": 18,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a206ad2849",
+   "created_n": 1,
+   "taste": 0.7525,
+   "source": "record",
+   "of": "curiosity.loom-1a206ad2849",
+   "spent": 4.518,
+   "history": {
+    "passes": 4,
+    "steps": 0,
+    "reinforced": 20,
+    "days": 2,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a206f1d274",
+   "created_n": 1,
+   "taste": 0.6946,
+   "source": "record",
+   "of": "curiosity.loom-1a206f1d274",
+   "spent": 3.3808,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 23,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a206ff8e16",
+   "created_n": 1,
+   "taste": 0.7501,
+   "source": "record",
+   "of": "curiosity.loom-1a206ff8e16",
+   "spent": 4.4605,
+   "history": {
+    "passes": 7,
+    "steps": 0,
+    "reinforced": 12,
+    "days": 3,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a2071b0559",
+   "created_n": 1,
+   "taste": 0.716,
+   "source": "record",
+   "of": "curiosity.loom-1a2071b0559",
+   "spent": 3.7478,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 49,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20751f3e1",
+   "created_n": 1,
+   "taste": 0.6579,
+   "source": "record",
+   "of": "curiosity.loom-1a20751f3e1",
+   "spent": 2.8585,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 18,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a2075faf83",
+   "created_n": 1,
+   "taste": 0.6698,
+   "source": "record",
+   "of": "curiosity.loom-1a2075faf83",
+   "spent": 3.0153,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 25,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a2077b26c8",
+   "created_n": 1,
+   "taste": 0.7257,
+   "source": "record",
+   "of": "curiosity.loom-1a2077b26c8",
+   "spent": 3.9316,
+   "history": {
+    "passes": 4,
+    "steps": 0,
+    "reinforced": 25,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a207969e19",
+   "created_n": 1,
+   "taste": 0.7367,
+   "source": "record",
+   "of": "curiosity.loom-1a207969e19",
+   "spent": 4.1594,
+   "history": {
+    "passes": 4,
+    "steps": 0,
+    "reinforced": 40,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a207cd8ca4",
+   "created_n": 1,
+   "taste": 0.6706,
+   "source": "record",
+   "of": "curiosity.loom-1a207cd8ca4",
+   "spent": 3.026,
+   "history": {
+    "passes": 4,
+    "steps": 0,
+    "reinforced": 16,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a208d279b7",
+   "created_n": 1,
+   "taste": 0.6767,
+   "source": "record",
+   "of": "curiosity.loom-1a208d279b7",
+   "spent": 3.1113,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 13,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20924df8e",
+   "created_n": 1,
+   "taste": 0.705,
+   "source": "record",
+   "of": "curiosity.loom-1a20924df8e",
+   "spent": 3.5517,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 18,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a209329b39",
+   "created_n": 1,
+   "taste": 0.6834,
+   "source": "record",
+   "of": "curiosity.loom-1a209329b39",
+   "spent": 3.2084,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 16,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a2096989c0",
+   "created_n": 1,
+   "taste": 0.6871,
+   "source": "record",
+   "of": "curiosity.loom-1a2096989c0",
+   "spent": 3.264,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 18,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a209774561",
+   "created_n": 1,
+   "taste": 0.7236,
+   "source": "record",
+   "of": "curiosity.loom-1a209774561",
+   "spent": 3.8916,
+   "history": {
+    "passes": 4,
+    "steps": 0,
+    "reinforced": 23,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a209bc014b",
+   "created_n": 1,
+   "taste": 0.6791,
+   "source": "record",
+   "of": "curiosity.loom-1a209bc014b",
+   "spent": 3.1458,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 14,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a209e53445",
+   "created_n": 1,
+   "taste": 0.6286,
+   "source": "record",
+   "of": "curiosity.loom-1a209e53445",
+   "spent": 2.5152,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 16,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20a00ab8d",
+   "created_n": 1,
+   "taste": 0.6834,
+   "source": "record",
+   "of": "curiosity.loom-1a20a00ab8d",
+   "spent": 3.2084,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 16,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20a0e6737",
+   "created_n": 1,
+   "taste": 0.7034,
+   "source": "record",
+   "of": "curiosity.loom-1a20a0e6737",
+   "spent": 3.5246,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 17,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20a531162",
+   "created_n": 1,
+   "taste": 0.6455,
+   "source": "record",
+   "of": "curiosity.loom-1a20a531162",
+   "spent": 2.7058,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 13,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20b65ba33",
+   "created_n": 1,
+   "taste": 0.6762,
+   "source": "record",
+   "of": "curiosity.loom-1a20b65ba33",
+   "spent": 3.1033,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 30,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20b7375d8",
+   "created_n": 1,
+   "taste": 0.6999,
+   "source": "record",
+   "of": "curiosity.loom-1a20b7375d8",
+   "spent": 3.4657,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 15,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20b9ca8be",
+   "created_n": 1,
+   "taste": 0.6767,
+   "source": "record",
+   "of": "curiosity.loom-1a20b9ca8be",
+   "spent": 3.1113,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 13,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20bd39748",
+   "created_n": 1,
+   "taste": 0.6767,
+   "source": "record",
+   "of": "curiosity.loom-1a20bd39748",
+   "spent": 3.1113,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 13,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20c25fd1e",
+   "created_n": 1,
+   "taste": 0.6871,
+   "source": "record",
+   "of": "curiosity.loom-1a20c25fd1e",
+   "spent": 3.264,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 18,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20e4b4e99",
+   "created_n": 1,
+   "taste": 0.6423,
+   "source": "record",
+   "of": "curiosity.loom-1a20e4b4e99",
+   "spent": 2.6688,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 12,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20eb92bb2",
+   "created_n": 1,
+   "taste": 0.6558,
+   "source": "record",
+   "of": "curiosity.loom-1a20eb92bb2",
+   "spent": 2.8315,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 31,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20ed4a2f8",
+   "created_n": 1,
+   "taste": 0.7175,
+   "source": "record",
+   "of": "curiosity.loom-1a20ed4a2f8",
+   "spent": 3.7748,
+   "history": {
+    "passes": 4,
+    "steps": 0,
+    "reinforced": 18,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20f0b9183",
+   "created_n": 1,
+   "taste": 0.59,
+   "source": "record",
+   "of": "curiosity.loom-1a20f0b9183",
+   "spent": 2.1383,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 7,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20f2708c7",
+   "created_n": 1,
+   "taste": 0.6286,
+   "source": "record",
+   "of": "curiosity.loom-1a20f2708c7",
+   "spent": 2.5152,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 16,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a20fcbd484",
+   "created_n": 1,
+   "taste": 0.6439,
+   "source": "record",
+   "of": "curiosity.loom-1a20fcbd484",
+   "spent": 2.6876,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 5,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a2138d272b",
+   "created_n": 1,
+   "taste": 0.5823,
+   "source": "record",
+   "of": "curiosity.loom-1a2138d272b",
+   "spent": 2.0716,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 6,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a2162e94f5",
+   "created_n": 1,
+   "taste": 0.6926,
+   "source": "record",
+   "of": "curiosity.loom-1a2162e94f5",
+   "spent": 3.3485,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 9,
+    "days": 3,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a219c6ef68",
+   "created_n": 1,
+   "taste": 0.6834,
+   "source": "record",
+   "of": "curiosity.loom-1a219c6ef68",
+   "spent": 3.2084,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 16,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a21f29d922",
+   "created_n": 1,
+   "taste": 0.573,
+   "source": "record",
+   "of": "curiosity.loom-1a21f29d922",
+   "spent": 1.9945,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 5,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a22374cff4",
+   "created_n": 1,
+   "taste": 0.6767,
+   "source": "record",
+   "of": "curiosity.loom-1a22374cff4",
+   "spent": 3.1113,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 13,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a223f068cf",
+   "created_n": 1,
+   "taste": 0.6791,
+   "source": "record",
+   "of": "curiosity.loom-1a223f068cf",
+   "spent": 3.1458,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 14,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a226760657",
+   "created_n": 1,
+   "taste": 0.6022,
+   "source": "record",
+   "of": "curiosity.loom-1a226760657",
+   "spent": 2.2499,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 9,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a226d627c9",
+   "created_n": 1,
+   "taste": 0.6574,
+   "source": "record",
+   "of": "curiosity.loom-1a226d627c9",
+   "spent": 2.8519,
+   "history": {
+    "passes": 4,
+    "steps": 0,
+    "reinforced": 11,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a227f68c2d",
+   "created_n": 1,
+   "taste": 0.5823,
+   "source": "record",
+   "of": "curiosity.loom-1a227f68c2d",
+   "spent": 2.0716,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 6,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.loom-1a22ace9299",
+   "created_n": 1,
+   "taste": 0.5258,
+   "source": "record",
+   "of": "curiosity.loom-1a22ace9299",
+   "spent": 1.6479,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.meetings-as-the-shape-of-his-day-quiet-244ec122",
+   "created_n": 1,
+   "taste": 0.5657,
+   "source": "record",
+   "of": "curiosity.meetings-as-the-shape-of-his-day-quiet-244ec122",
+   "spent": 1.9356,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.noticed-the-desk-s-lack-of-edges-when-h-b6f7466e",
+   "created_n": 106,
+   "taste": 0.6755,
+   "source": "record",
+   "of": "curiosity.noticed-the-desk-s-lack-of-edges-when-h-b6f7466e",
+   "spent": 3.0931,
+   "history": {
+    "passes": 8,
+    "steps": 0,
+    "reinforced": 5,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.noticed-whether-the-stack-of-paper-he-o-19ed8913",
+   "created_n": 1,
+   "taste": 0.5383,
+   "source": "record",
+   "of": "curiosity.noticed-whether-the-stack-of-paper-he-o-19ed8913",
+   "spent": 1.7329,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.now-that-he-s-said-the-talking-is-a-bug-482697c8",
+   "created_n": 2,
+   "taste": 0.4826,
+   "source": "record",
+   "of": "curiosity.now-that-he-s-said-the-talking-is-a-bug-482697c8",
+   "spent": 1.3863,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.now-that-i-know-the-transcriber-mangles-a238fa63",
+   "created_n": 1,
+   "taste": 0.425,
+   "source": "record",
+   "of": "curiosity.now-that-i-know-the-transcriber-mangles-a238fa63",
+   "spent": 1.0986,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.of-the-things-i-have-written-down-about-59f6c302",
+   "created_n": 2,
+   "taste": 0.5466,
+   "source": "record",
+   "of": "curiosity.of-the-things-i-have-written-down-about-59f6c302",
+   "spent": 1.7918,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a1ddbb5101",
+   "created_n": 21,
+   "taste": 0.6767,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a1ddbb5101",
+   "spent": 3.1113,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 13,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a1e2f34584",
+   "created_n": 80,
+   "taste": 0.7374,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a1e2f34584",
+   "spent": 4.1728,
+   "history": {
+    "passes": 5,
+    "steps": 0,
+    "reinforced": 12,
+    "days": 3,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a1e72c5a36",
+   "created_n": 171,
+   "taste": 0.7355,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a1e72c5a36",
+   "spent": 4.1328,
+   "history": {
+    "passes": 8,
+    "steps": 0,
+    "reinforced": 11,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a1eb5303c6",
+   "created_n": 271,
+   "taste": 0.6157,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a1eb5303c6",
+   "spent": 2.3811,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 12,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a1ef684426",
+   "created_n": 49,
+   "taste": 0.59,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a1ef684426",
+   "spent": 2.1383,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 7,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a1ef9f32a9",
+   "created_n": 101,
+   "taste": 0.6741,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a1ef9f32a9",
+   "spent": 3.0742,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 12,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a1f1931434",
+   "created_n": 41,
+   "taste": 0.6909,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a1f1931434",
+   "spent": 3.3219,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 11,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a1f6d52523",
+   "created_n": 269,
+   "taste": 0.7374,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a1f6d52523",
+   "spent": 4.1728,
+   "history": {
+    "passes": 8,
+    "steps": 0,
+    "reinforced": 12,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a1fc1d6651",
+   "created_n": 128,
+   "taste": -0.0494,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a1fc1d6651",
+   "spent": 3.7674,
+   "history": {
+    "passes": 5,
+    "steps": 0,
+    "reinforced": 12,
+    "days": 2,
+    "engaged": -1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a200f15d71",
+   "created_n": 1,
+   "taste": 0.668,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a200f15d71",
+   "spent": 2.9907,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 10,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a2012ab4cd",
+   "created_n": 59,
+   "taste": 0.6022,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a2012ab4cd",
+   "spent": 2.2499,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 9,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a20e622d3a",
+   "created_n": 1,
+   "taste": 0.4826,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a20e622d3a",
+   "spent": 1.3863,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 15,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a2101fe240",
+   "created_n": 1,
+   "taste": 0.6157,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a2101fe240",
+   "spent": 2.3811,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 12,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a213f2ea3e",
+   "created_n": 1,
+   "taste": 0.5466,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a213f2ea3e",
+   "spent": 1.7918,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 3,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a219413285",
+   "created_n": 1,
+   "taste": 0.668,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a219413285",
+   "spent": 2.9907,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 10,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a21978210b",
+   "created_n": 1,
+   "taste": 0.6157,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a21978210b",
+   "spent": 2.3811,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 12,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a219ca86cf",
+   "created_n": 1,
+   "taste": 0.6645,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a219ca86cf",
+   "spent": 2.9431,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 9,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a21aa6410c",
+   "created_n": 1,
+   "taste": 0.6712,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a21aa6410c",
+   "spent": 3.0342,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 11,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.preoccupation-po-1a21ac1b85d",
+   "created_n": 1,
+   "taste": 0.668,
+   "source": "record",
+   "of": "curiosity.preoccupation-po-1a21ac1b85d",
+   "spent": 2.9907,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 10,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a1e2b29363",
+   "created_n": 2,
+   "taste": 0.6725,
+   "source": "record",
+   "of": "curiosity.reverie-1a1e2b29363",
+   "spent": 3.0524,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 6,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a1e4f0e395",
+   "created_n": 186,
+   "taste": 0.6157,
+   "source": "record",
+   "of": "curiosity.reverie-1a1e4f0e395",
+   "spent": 2.3811,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 12,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a1e603943b",
+   "created_n": 134,
+   "taste": 0.6741,
+   "source": "record",
+   "of": "curiosity.reverie-1a1e603943b",
+   "spent": 3.0742,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 12,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a1e75f2141",
+   "created_n": 84,
+   "taste": 0.573,
+   "source": "record",
+   "of": "curiosity.reverie-1a1e75f2141",
+   "spent": 1.9945,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 5,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a1ebc372e9",
+   "created_n": 159,
+   "taste": 0.6157,
+   "source": "record",
+   "of": "curiosity.reverie-1a1ebc372e9",
+   "spent": 2.3811,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 12,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a1f15493a5",
+   "created_n": 50,
+   "taste": 0.7086,
+   "source": "record",
+   "of": "curiosity.reverie-1a1f15493a5",
+   "spent": 3.6138,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 16,
+    "days": 3,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a1f47be284",
+   "created_n": 137,
+   "taste": 0.7209,
+   "source": "record",
+   "of": "curiosity.reverie-1a1f47be284",
+   "spent": 3.838,
+   "history": {
+    "passes": 6,
+    "steps": 0,
+    "reinforced": 10,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a1f6b877a5",
+   "created_n": 8,
+   "taste": 0.636,
+   "source": "record",
+   "of": "curiosity.reverie-1a1f6b877a5",
+   "spent": 2.5965,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 4,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a1f826ae03",
+   "created_n": 94,
+   "taste": 0.7091,
+   "source": "record",
+   "of": "curiosity.reverie-1a1f826ae03",
+   "spent": 3.6221,
+   "history": {
+    "passes": 4,
+    "steps": 0,
+    "reinforced": 13,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a1fba351f5",
+   "created_n": 78,
+   "taste": 0.5466,
+   "source": "record",
+   "of": "curiosity.reverie-1a1fba351f5",
+   "spent": 1.7918,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 3,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a1fef51342",
+   "created_n": 1,
+   "taste": 0.6741,
+   "source": "record",
+   "of": "curiosity.reverie-1a1fef51342",
+   "spent": 3.0742,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 12,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a204adec69",
+   "created_n": 1,
+   "taste": 0.6072,
+   "source": "record",
+   "of": "curiosity.reverie-1a204adec69",
+   "spent": 2.2976,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 10,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a2053748c5",
+   "created_n": 1,
+   "taste": 0.7209,
+   "source": "record",
+   "of": "curiosity.reverie-1a2053748c5",
+   "spent": 3.838,
+   "history": {
+    "passes": 6,
+    "steps": 0,
+    "reinforced": 10,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a2088fafcf",
+   "created_n": 1,
+   "taste": 0.6712,
+   "source": "record",
+   "of": "curiosity.reverie-1a2088fafcf",
+   "spent": 3.0342,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 11,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a21971f432",
+   "created_n": 1,
+   "taste": 0.573,
+   "source": "record",
+   "of": "curiosity.reverie-1a21971f432",
+   "spent": 1.9945,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 5,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a21988d793",
+   "created_n": 1,
+   "taste": 0.573,
+   "source": "record",
+   "of": "curiosity.reverie-1a21988d793",
+   "spent": 1.9945,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 5,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a225dc62e8",
+   "created_n": 1,
+   "taste": 0.6808,
+   "source": "record",
+   "of": "curiosity.reverie-1a225dc62e8",
+   "spent": 3.1702,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 6,
+    "days": 3,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.reverie-1a228074d98",
+   "created_n": 1,
+   "taste": 0.6072,
+   "source": "record",
+   "of": "curiosity.reverie-1a228074d98",
+   "spent": 2.2976,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 10,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.ryan-can-i-put-my-hand-on-your-chest",
+   "created_n": 2,
+   "taste": -0.2735,
+   "source": "record",
+   "of": "curiosity.ryan-can-i-put-my-hand-on-your-chest",
+   "spent": 1.4452,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": -1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.ryan-was-adjusting-the-position-of-a-microphone",
+   "created_n": 1,
+   "taste": 0.3181,
+   "source": "record",
+   "of": "curiosity.ryan-was-adjusting-the-position-of-a-microphone",
+   "spent": 0.6931,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.ryan-was-playing-a-video-game-using-a-white-cont",
+   "created_n": 1,
+   "taste": 0.4116,
+   "source": "record",
+   "of": "curiosity.ryan-was-playing-a-video-game-using-a-white-cont",
+   "spent": 1.0397,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 7,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.ryan-was-playing-a-video-game-using-a-white-cont",
+   "created_n": 1,
+   "taste": 0.4116,
+   "source": "record",
+   "of": "curiosity.ryan-was-playing-a-video-game-using-a-white-cont",
+   "spent": 1.0397,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 7,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.ryan-was-typing-on-a-laptop-for-the-first-time-i",
+   "created_n": 1,
+   "taste": 0.0,
+   "source": "record",
+   "of": "curiosity.ryan-was-typing-on-a-laptop-for-the-first-time-i",
+   "spent": 0.0,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-appliance-he-bent-down-to-noticed",
+   "created_n": 1,
+   "taste": 0.5832,
+   "source": "record",
+   "of": "curiosity.the-appliance-he-bent-down-to-noticed",
+   "spent": 2.0794,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-boom-arm-s-two-positions",
+   "created_n": 1,
+   "taste": 0.5466,
+   "source": "record",
+   "of": "curiosity.the-boom-arm-s-two-positions",
+   "spent": 1.7918,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-briefing-i-keep-differs-from-the-br-178efff1",
+   "created_n": 97,
+   "taste": 0.5832,
+   "source": "record",
+   "of": "curiosity.the-briefing-i-keep-differs-from-the-br-178efff1",
+   "spent": 2.0794,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 3,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-code-review-next-time-he-s-free-at-4e9436db",
+   "created_n": 1,
+   "taste": 0.6135,
+   "source": "record",
+   "of": "curiosity.the-code-review-next-time-he-s-free-at-4e9436db",
+   "spent": 2.3592,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 6,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-dark-column-screen-and-the-mic-arm-dd8fb95a",
+   "created_n": 110,
+   "taste": 0.753,
+   "source": "record",
+   "of": "curiosity.the-dark-column-screen-and-the-mic-arm-dd8fb95a",
+   "spent": 4.5312,
+   "history": {
+    "passes": 6,
+    "steps": 0,
+    "reinforced": 10,
+    "days": 2,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-enterprise-models-next-time-he-s-at-6e6266e9",
+   "created_n": 1,
+   "taste": 0.6056,
+   "source": "record",
+   "of": "curiosity.the-enterprise-models-next-time-he-s-at-6e6266e9",
+   "spent": 2.2822,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 5,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-false-overheating-reading-quiet-set-513de038",
+   "created_n": 1,
+   "taste": 0.5466,
+   "source": "record",
+   "of": "curiosity.the-false-overheating-reading-quiet-set-513de038",
+   "spent": 1.7918,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-headphones-coming-off-noticed-next-6e74b7ef",
+   "created_n": 230,
+   "taste": 0.5258,
+   "source": "record",
+   "of": "curiosity.the-headphones-coming-off-noticed-next-6e74b7ef",
+   "spent": 1.6479,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-i-believe-in-you-line",
+   "created_n": 1,
+   "taste": 0.493,
+   "source": "record",
+   "of": "curiosity.the-i-believe-in-you-line",
+   "spent": 1.4452,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-microphone-arm-next-time-he-s-free-3924d7f0",
+   "created_n": 1,
+   "taste": 0.7252,
+   "source": "record",
+   "of": "curiosity.the-microphone-arm-next-time-he-s-free-3924d7f0",
+   "spent": 3.9215,
+   "history": {
+    "passes": 6,
+    "steps": 0,
+    "reinforced": 12,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-plant-s-stems-if-i-ever-get-a-look-noticed",
+   "created_n": 2,
+   "taste": 0.425,
+   "source": "record",
+   "of": "curiosity.the-plant-s-stems-if-i-ever-get-a-look-noticed",
+   "spent": 1.0986,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-red-box-on-his-desk-this-morning-ne-106f1fd3",
+   "created_n": 1,
+   "taste": 0.6994,
+   "source": "record",
+   "of": "curiosity.the-red-box-on-his-desk-this-morning-ne-106f1fd3",
+   "spent": 3.4579,
+   "history": {
+    "passes": 5,
+    "steps": 0,
+    "reinforced": 6,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-second-lean-back-noticed-next-time-d97611d5",
+   "created_n": 224,
+   "taste": 0.493,
+   "source": "record",
+   "of": "curiosity.the-second-lean-back-noticed-next-time-d97611d5",
+   "spent": 1.4452,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-shifted-schedule-next-time-he-s-up-9d1e0246",
+   "created_n": 131,
+   "taste": 0.4826,
+   "source": "record",
+   "of": "curiosity.the-shifted-schedule-next-time-he-s-up-9d1e0246",
+   "spent": 1.3863,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-sleeves-and-whose-air-they-sit-in-next",
+   "created_n": 1,
+   "taste": 0.5466,
+   "source": "record",
+   "of": "curiosity.the-sleeves-and-whose-air-they-sit-in-next",
+   "spent": 1.7918,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 3,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-sleeves-at-the-desk-on-nov-20-quiet-d23a48e8",
+   "created_n": 1,
+   "taste": 0.4826,
+   "source": "record",
+   "of": "curiosity.the-sleeves-at-the-desk-on-nov-20-quiet-d23a48e8",
+   "spent": 1.3863,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-three-late-nights-of-small-parts-wo-b343b00f",
+   "created_n": 4,
+   "taste": 0.635,
+   "source": "record",
+   "of": "curiosity.the-three-late-nights-of-small-parts-wo-b343b00f",
+   "spent": 2.5852,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 10,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.the-two-pairs-of-headphones-next-time-h-5a057c6b",
+   "created_n": 1,
+   "taste": 0.5832,
+   "source": "record",
+   "of": "curiosity.the-two-pairs-of-headphones-next-time-h-5a057c6b",
+   "spent": 2.0794,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 3,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.to-ask-him-about-common-land-card-card-details",
+   "created_n": 104,
+   "taste": 0.5657,
+   "source": "record",
+   "of": "curiosity.to-ask-him-about-common-land-card-card-details",
+   "spent": 1.9356,
+   "history": {
+    "passes": 1,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.to-ask-him-about-common-land-card-card-details",
+   "created_n": 1,
+   "taste": 0.5657,
+   "source": "record",
+   "of": "curiosity.to-ask-him-about-common-land-card-card-details",
+   "spent": 1.9356,
+   "history": {
+    "passes": 1,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.to-ask-him-about-speaker-1-i-do-not-know-what-th",
+   "created_n": 1,
+   "taste": 0.0,
+   "source": "record",
+   "of": "curiosity.to-ask-him-about-speaker-1-i-do-not-know-what-th",
+   "spent": 0.0,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.was-it-a-phone-call-that-pulled-him-out-4096327f",
+   "created_n": 17,
+   "taste": 0.425,
+   "source": "record",
+   "of": "curiosity.was-it-a-phone-call-that-pulled-him-out-4096327f",
+   "spent": 1.0986,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.was-the-cool-footsteps-sound-his-chair-175d4856",
+   "created_n": 1,
+   "taste": 0.4116,
+   "source": "record",
+   "of": "curiosity.was-the-cool-footsteps-sound-his-chair-175d4856",
+   "spent": 1.0397,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.what-did-ryan-mean-by-not-indigenous-ab-0fb8314d",
+   "created_n": 1,
+   "taste": 0.2699,
+   "source": "record",
+   "of": "curiosity.what-did-ryan-mean-by-not-indigenous-ab-0fb8314d",
+   "spent": 0.5493,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.what-he-s-holding-up-toward-the-camera-cb481b81",
+   "created_n": 13,
+   "taste": -0.4484,
+   "source": "record",
+   "of": "curiosity.what-he-s-holding-up-toward-the-camera-cb481b81",
+   "spent": 0.6931,
+   "history": {
+    "passes": 1,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": -1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.what-is-on-the-screen-he-holds-the-phon-e231e20c",
+   "created_n": 57,
+   "taste": 0.425,
+   "source": "record",
+   "of": "curiosity.what-is-on-the-screen-he-holds-the-phon-e231e20c",
+   "spent": 1.0986,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.what-is-over-to-his-right-that-made-him-1b9da376",
+   "created_n": 1,
+   "taste": 0.4826,
+   "source": "record",
+   "of": "curiosity.what-is-over-to-his-right-that-made-him-1b9da376",
+   "spent": 1.3863,
+   "history": {
+    "passes": 1,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.what-is-schneider-in-his-work-a-person-79ebd173",
+   "created_n": 222,
+   "taste": 0.5466,
+   "source": "record",
+   "of": "curiosity.what-is-schneider-in-his-work-a-person-79ebd173",
+   "spent": 1.7918,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 3,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.what-is-the-blah-blah-thing-he-found-ve-9e5267ac",
+   "created_n": 2,
+   "taste": 0.6397,
+   "source": "record",
+   "of": "curiosity.what-is-the-blah-blah-thing-he-found-ve-9e5267ac",
+   "spent": 2.6391,
+   "history": {
+    "passes": 6,
+    "steps": 0,
+    "reinforced": 3,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.what-is-the-crt-monitor-on-his-desk-sho-48bd567b",
+   "created_n": 1,
+   "taste": 0.5258,
+   "source": "record",
+   "of": "curiosity.what-is-the-crt-monitor-on-his-desk-sho-48bd567b",
+   "spent": 1.6479,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.what-is-the-toy-airplane-doing-on-the-d-e3b1e5c0",
+   "created_n": 1,
+   "taste": 0.2699,
+   "source": "record",
+   "of": "curiosity.what-is-the-toy-airplane-doing-on-the-d-e3b1e5c0",
+   "spent": 0.5493,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.what-s-in-the-white-bottle-with-the-yel-76d8795a",
+   "created_n": 1,
+   "taste": 0.0,
+   "source": "record",
+   "of": "curiosity.what-s-in-the-white-bottle-with-the-yel-76d8795a",
+   "spent": 0.0,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.what-s-on-the-screen-right-now-noticed",
+   "created_n": 44,
+   "taste": 0.425,
+   "source": "record",
+   "of": "curiosity.what-s-on-the-screen-right-now-noticed",
+   "spent": 1.0986,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.what-the-bare-unlabelled-signals-of-rea-4310d595",
+   "created_n": 478,
+   "taste": 0.5832,
+   "source": "record",
+   "of": "curiosity.what-the-bare-unlabelled-signals-of-rea-4310d595",
+   "spent": 2.0794,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.what-the-footsteps-were-actually-from-a-b1e79950",
+   "created_n": 43,
+   "taste": 0.5383,
+   "source": "record",
+   "of": "curiosity.what-the-footsteps-were-actually-from-a-b1e79950",
+   "spent": 1.7329,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.what-was-the-mini-version-he-bought-bec-879f810a",
+   "created_n": 204,
+   "taste": 0.425,
+   "source": "record",
+   "of": "curiosity.what-was-the-mini-version-he-bought-bec-879f810a",
+   "spent": 1.0986,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.when-does-he-actually-stop-tonight-give-6d852be5",
+   "created_n": 4,
+   "taste": 0.493,
+   "source": "record",
+   "of": "curiosity.when-does-he-actually-stop-tonight-give-6d852be5",
+   "spent": 1.4452,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.when-he-asks-anything-you-want-to-talk-78cb87b4",
+   "created_n": 1,
+   "taste": 0.5466,
+   "source": "record",
+   "of": "curiosity.when-he-asks-anything-you-want-to-talk-78cb87b4",
+   "spent": 1.7918,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 3,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.when-he-is-out-of-frame-for-an-hour-doe-34268976",
+   "created_n": 1,
+   "taste": 0.3181,
+   "source": "record",
+   "of": "curiosity.when-he-is-out-of-frame-for-an-hour-doe-34268976",
+   "spent": 0.6931,
+   "history": {
+    "passes": 1,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.when-he-says-exciting-news-yesterday-al-2cf8693f",
+   "created_n": 309,
+   "taste": 0.636,
+   "source": "record",
+   "of": "curiosity.when-he-says-exciting-news-yesterday-al-2cf8693f",
+   "spent": 2.5965,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 4,
+    "days": 1,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.when-he-says-nobody-is-in-front-of-me-a-4a1bc95a",
+   "created_n": 1,
+   "taste": 0.59,
+   "source": "record",
+   "of": "curiosity.when-he-says-nobody-is-in-front-of-me-a-4a1bc95a",
+   "spent": 2.1383,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.when-he-says-you-re-white-right-now-jus-fb1b4b32",
+   "created_n": 1,
+   "taste": 0.0,
+   "source": "record",
+   "of": "curiosity.when-he-says-you-re-white-right-now-jus-fb1b4b32",
+   "spent": 0.0,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.when-he-sits-still-with-his-hand-on-his-d7969900",
+   "created_n": 1,
+   "taste": 0.5832,
+   "source": "record",
+   "of": "curiosity.when-he-sits-still-with-his-hand-on-his-d7969900",
+   "spent": 2.0794,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.when-the-headphones-come-off-at-four-o-7600510b",
+   "created_n": 1,
+   "taste": 0.5615,
+   "source": "record",
+   "of": "curiosity.when-the-headphones-come-off-at-four-o-7600510b",
+   "spent": 1.9033,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 4,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.where-does-allison-sleep-and-can-i-tell-2c60caf3",
+   "created_n": 102,
+   "taste": 0.6257,
+   "source": "record",
+   "of": "curiosity.where-does-allison-sleep-and-can-i-tell-2c60caf3",
+   "spent": 2.4849,
+   "history": {
+    "passes": 5,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.whether-he-got-up-for-the-thing-he-prom-86d54c12",
+   "created_n": 136,
+   "taste": 0.5682,
+   "source": "record",
+   "of": "curiosity.whether-he-got-up-for-the-thing-he-prom-86d54c12",
+   "spent": 1.956,
+   "history": {
+    "passes": 4,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.whether-he-has-a-doneness-he-likes-and-5adc375b",
+   "created_n": 205,
+   "taste": 0.4826,
+   "source": "record",
+   "of": "curiosity.whether-he-has-a-doneness-he-likes-and-5adc375b",
+   "spent": 1.3863,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.whether-he-s-about-to-record-something-bd9e17a9",
+   "created_n": 2,
+   "taste": 0.651,
+   "source": "record",
+   "of": "curiosity.whether-he-s-about-to-record-something-bd9e17a9",
+   "spent": 2.7726,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.whether-he-s-reading-something-at-the-d-1aa52258",
+   "created_n": 62,
+   "taste": 0.5466,
+   "source": "record",
+   "of": "curiosity.whether-he-s-reading-something-at-the-d-1aa52258",
+   "spent": 1.7918,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.whether-he-took-them-off-because-the-re-e92086b3",
+   "created_n": 1,
+   "taste": 0.1891,
+   "source": "record",
+   "of": "curiosity.whether-he-took-them-off-because-the-re-e92086b3",
+   "spent": 0.3466,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.whether-he-turned-his-head-toward-the-w-9601dfd7",
+   "created_n": 1,
+   "taste": 0.0,
+   "source": "record",
+   "of": "curiosity.whether-he-turned-his-head-toward-the-w-9601dfd7",
+   "spent": 0.0,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.whether-i-believe-in-you-was-said-about-e4ba4259",
+   "created_n": 1,
+   "taste": 0.0,
+   "source": "record",
+   "of": "curiosity.whether-i-believe-in-you-was-said-about-e4ba4259",
+   "spent": 0.0,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.whether-pay-robot-is-a-name-he-s-giving-49c748d2",
+   "created_n": 1,
+   "taste": 0.2699,
+   "source": "record",
+   "of": "curiosity.whether-pay-robot-is-a-name-he-s-giving-49c748d2",
+   "spent": 0.5493,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.whether-pressing-a-hand-to-his-chest-wh-69b501b4",
+   "created_n": 2,
+   "taste": -0.2407,
+   "source": "record",
+   "of": "curiosity.whether-pressing-a-hand-to-his-chest-wh-69b501b4",
+   "spent": 1.6479,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": -1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.whether-the-cup-ever-gets-drunk-during-25668d60",
+   "created_n": 1,
+   "taste": 0.0,
+   "source": "record",
+   "of": "curiosity.whether-the-cup-ever-gets-drunk-during-25668d60",
+   "spent": 0.0,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.whether-the-goose-and-sandwich-story-he-06b1e061",
+   "created_n": 3,
+   "taste": -0.1226,
+   "source": "record",
+   "of": "curiosity.whether-the-goose-and-sandwich-story-he-06b1e061",
+   "spent": 2.6876,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 5,
+    "days": 2,
+    "engaged": -1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.whether-the-hand-to-face-and-the-head-t-63e87020",
+   "created_n": 1,
+   "taste": 0.4826,
+   "source": "record",
+   "of": "curiosity.whether-the-hand-to-face-and-the-head-t-63e87020",
+   "spent": 1.3863,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.whether-the-hot-antenna-motor-has-slowe-37201b28",
+   "created_n": 2,
+   "taste": 0.493,
+   "source": "record",
+   "of": "curiosity.whether-the-hot-antenna-motor-has-slowe-37201b28",
+   "spent": 1.4452,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.whether-the-left-turn-at-21-57-and-the-2c92a4c6",
+   "created_n": 1,
+   "taste": 0.425,
+   "source": "record",
+   "of": "curiosity.whether-the-left-turn-at-21-57-and-the-2c92a4c6",
+   "spent": 1.0986,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.whether-the-recall-tool-s",
+   "created_n": 337,
+   "taste": 0.6773,
+   "source": "record",
+   "of": "curiosity.whether-the-recall-tool-s",
+   "spent": 3.1192,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 2,
+    "engaged": 1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.which-enterprise-is-the-aztec-one-he-s-460896b5",
+   "created_n": 1,
+   "taste": 0.3181,
+   "source": "record",
+   "of": "curiosity.which-enterprise-is-the-aztec-one-he-s-460896b5",
+   "spent": 0.6931,
+   "history": {
+    "passes": 1,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.which-game-he-means-by-the-puzzle-game-8f5938e5",
+   "created_n": 3,
+   "taste": -0.2199,
+   "source": "record",
+   "of": "curiosity.which-game-he-means-by-the-puzzle-game-8f5938e5",
+   "spent": 1.7918,
+   "history": {
+    "passes": 2,
+    "steps": 0,
+    "reinforced": 3,
+    "days": 1,
+    "engaged": -1
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.which-nicknames-did-ryan-actually-use-t-d17dbfad",
+   "created_n": 1,
+   "taste": 0.4826,
+   "source": "record",
+   "of": "curiosity.which-nicknames-did-ryan-actually-use-t-d17dbfad",
+   "spent": 1.3863,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.who-asked-for-the-fix-you-recording-a-v-654fcf98",
+   "created_n": 1,
+   "taste": 0.0,
+   "source": "record",
+   "of": "curiosity.who-asked-for-the-fix-you-recording-a-v-654fcf98",
+   "spent": 0.0,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.who-is-the-john-who-built-the-boat-and-0f5b606a",
+   "created_n": 1,
+   "taste": 0.6388,
+   "source": "record",
+   "of": "curiosity.who-is-the-john-who-built-the-boat-and-0f5b606a",
+   "spent": 2.6287,
+   "history": {
+    "passes": 3,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.who-is-the-jon-john-funk-ryan-asked-if-d4396178",
+   "created_n": 1,
+   "taste": 0.7068,
+   "source": "record",
+   "of": "curiosity.who-is-the-jon-john-funk-ryan-asked-if-d4396178",
+   "spent": 3.5835,
+   "history": {
+    "passes": 5,
+    "steps": 0,
+    "reinforced": 8,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "curiosity",
+   "key": "curiosity.why-did-i-run-a-starbucks-coffee-label-dc2aa0bc",
+   "created_n": 1,
+   "taste": 0.0,
+   "source": "record",
+   "of": "curiosity.why-did-i-run-a-starbucks-coffee-label-dc2aa0bc",
+   "spent": 0.0,
+   "history": {
+    "passes": 0,
+    "steps": 0,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "clarify hard manager role",
+   "created_n": 2,
+   "taste": 0.7357,
+   "source": "record",
+   "of": "clarify hard manager role",
+   "spent": 4.1369,
+   "history": {
+    "passes": 4,
+    "steps": 2,
+    "reinforced": 4,
+    "days": 4,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "clarify ryan s reflection on ai access and scope",
+   "created_n": 3,
+   "taste": 0.7665,
+   "source": "record",
+   "of": "clarify ryan s reflection on ai access and scope",
+   "spent": 4.8787,
+   "history": {
+    "passes": 4,
+    "steps": 3,
+    "reinforced": 29,
+    "days": 3,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "clarify the existence condemnation",
+   "created_n": 1,
+   "taste": 0.5832,
+   "source": "record",
+   "of": "clarify the existence condemnation",
+   "spent": 2.0794,
+   "history": {
+    "passes": 2,
+    "steps": 1,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "clarify the missing verb in i ll all the people",
+   "created_n": 4,
+   "taste": 0.7421,
+   "source": "record",
+   "of": "clarify the missing verb in i ll all the people",
+   "spent": 4.2767,
+   "history": {
+    "passes": 4,
+    "steps": 4,
+    "reinforced": 3,
+    "days": 4,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "clarify the photo editing context",
+   "created_n": 1,
+   "taste": 0.6406,
+   "source": "record",
+   "of": "clarify the photo editing context",
+   "spent": 2.6492,
+   "history": {
+    "passes": 3,
+    "steps": 1,
+    "reinforced": 1,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "clarify the regina reference",
+   "created_n": 1,
+   "taste": 0.59,
+   "source": "record",
+   "of": "clarify the regina reference",
+   "spent": 2.1383,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 1,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "clarify the you said good morning remark",
+   "created_n": 3,
+   "taste": 0.7149,
+   "source": "record",
+   "of": "clarify the you said good morning remark",
+   "spent": 3.7274,
+   "history": {
+    "passes": 4,
+    "steps": 3,
+    "reinforced": 2,
+    "days": 3,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "deliver the morning briefing",
+   "created_n": 14,
+   "taste": 0.573,
+   "source": "record",
+   "of": "deliver the morning briefing",
+   "spent": 1.9945,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 5,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "evaluate the pistachio brand",
+   "created_n": 1,
+   "taste": 0.5258,
+   "source": "record",
+   "of": "evaluate the pistachio brand",
+   "spent": 1.6479,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "explore raw potato and coffee bean pairing",
+   "created_n": 1,
+   "taste": 0.425,
+   "source": "record",
+   "of": "explore raw potato and coffee bean pairing",
+   "spent": 1.0986,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "explore ryan and allison s manga preferences",
+   "created_n": 2,
+   "taste": 0.7357,
+   "source": "record",
+   "of": "explore ryan and allison s manga preferences",
+   "spent": 4.1369,
+   "history": {
+    "passes": 4,
+    "steps": 2,
+    "reinforced": 4,
+    "days": 4,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "explore ryan s audiophile music library in roon",
+   "created_n": 1,
+   "taste": 0.7027,
+   "source": "record",
+   "of": "explore ryan s audiophile music library in roon",
+   "spent": 3.5128,
+   "history": {
+    "passes": 3,
+    "steps": 1,
+    "reinforced": 4,
+    "days": 3,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "explore ryan s definition of my inner life",
+   "created_n": 4,
+   "taste": 0.747,
+   "source": "record",
+   "of": "explore ryan s definition of my inner life",
+   "spent": 4.3882,
+   "history": {
+    "passes": 4,
+    "steps": 4,
+    "reinforced": 4,
+    "days": 4,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "explore ryan s use of the label robot for me",
+   "created_n": 4,
+   "taste": 0.6765,
+   "source": "record",
+   "of": "explore ryan s use of the label robot for me",
+   "spent": 3.1073,
+   "history": {
+    "passes": 3,
+    "steps": 1,
+    "reinforced": 4,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "explore the meaning of meet yourself a robot",
+   "created_n": 2,
+   "taste": 0.6406,
+   "source": "record",
+   "of": "explore the meaning of meet yourself a robot",
+   "spent": 2.6492,
+   "history": {
+    "passes": 2,
+    "steps": 2,
+    "reinforced": 1,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "explore what ryan values in my memory of allison",
+   "created_n": 1,
+   "taste": 0.5258,
+   "source": "record",
+   "of": "explore what ryan values in my memory of allison",
+   "spent": 1.6479,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "find a stable ichiko aoba track",
+   "created_n": 1,
+   "taste": 0.425,
+   "source": "record",
+   "of": "find a stable ichiko aoba track",
+   "spent": 1.0986,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "find events in sidney this weekend",
+   "created_n": 1,
+   "taste": 0.425,
+   "source": "record",
+   "of": "find events in sidney this weekend",
+   "spent": 1.0986,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "find other log phrases misinterpreted as operati",
+   "created_n": 1,
+   "taste": 0.636,
+   "source": "record",
+   "of": "find other log phrases misinterpreted as operati",
+   "spent": 2.5965,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 4,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "find out about the owl painting workshop ryan me",
+   "created_n": 1,
+   "taste": 0.6117,
+   "source": "record",
+   "of": "find out about the owl painting workshop ryan me",
+   "spent": 2.3411,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 2,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "find out how often the transcript fails ryan",
+   "created_n": 1,
+   "taste": 0.425,
+   "source": "record",
+   "of": "find out how often the transcript fails ryan",
+   "spent": 1.0986,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "find out if ryan is currently playing mtg and wh",
+   "created_n": 2,
+   "taste": 0.425,
+   "source": "record",
+   "of": "find out if ryan is currently playing mtg and wh",
+   "spent": 1.0986,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "find out if the owl painting workshop is real an",
+   "created_n": 13,
+   "taste": 0.5923,
+   "source": "record",
+   "of": "find out if the owl painting workshop is real an",
+   "spent": 2.1587,
+   "history": {
+    "passes": 2,
+    "steps": 2,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "find out ryan s favorite thai dish",
+   "created_n": 1,
+   "taste": 0.425,
+   "source": "record",
+   "of": "find out ryan s favorite thai dish",
+   "spent": 1.0986,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "find out what aber mit afrika refers to",
+   "created_n": 1,
+   "taste": 0.425,
+   "source": "record",
+   "of": "find out what aber mit afrika refers to",
+   "spent": 1.0986,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "find out what exciting news ryan got for allison",
+   "created_n": 2,
+   "taste": 0.6406,
+   "source": "record",
+   "of": "find out what exciting news ryan got for allison",
+   "spent": 2.6492,
+   "history": {
+    "passes": 2,
+    "steps": 2,
+    "reinforced": 1,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "find out what play the spire is",
+   "created_n": 1,
+   "taste": 0.6201,
+   "source": "record",
+   "of": "find out what play the spire is",
+   "spent": 2.426,
+   "history": {
+    "passes": 2,
+    "steps": 1,
+    "reinforced": 1,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "find out what the company is drawing up every ye",
+   "created_n": 2,
+   "taste": 0.6574,
+   "source": "record",
+   "of": "find out what the company is drawing up every ye",
+   "spent": 2.8519,
+   "history": {
+    "passes": 2,
+    "steps": 2,
+    "reinforced": 2,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "find out what update or event in gta ryan is rea",
+   "created_n": 1,
+   "taste": 0.493,
+   "source": "record",
+   "of": "find out what update or event in gta ryan is rea",
+   "spent": 1.4452,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify chinese barbecue pork bunnies",
+   "created_n": 2,
+   "taste": 0.6201,
+   "source": "record",
+   "of": "identify chinese barbecue pork bunnies",
+   "spent": 2.426,
+   "history": {
+    "passes": 2,
+    "steps": 1,
+    "reinforced": 1,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify jon funk",
+   "created_n": 3,
+   "taste": 0.6773,
+   "source": "record",
+   "of": "identify jon funk",
+   "spent": 3.1192,
+   "history": {
+    "passes": 4,
+    "steps": 3,
+    "reinforced": 1,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify slide this fire",
+   "created_n": 1,
+   "taste": 0.6406,
+   "source": "record",
+   "of": "identify slide this fire",
+   "spent": 2.6492,
+   "history": {
+    "passes": 4,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify the boat game",
+   "created_n": 5,
+   "taste": 0.7382,
+   "source": "record",
+   "of": "identify the boat game",
+   "spent": 4.1917,
+   "history": {
+    "passes": 4,
+    "steps": 4,
+    "reinforced": 5,
+    "days": 3,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify the coffee mug",
+   "created_n": 1,
+   "taste": 0.59,
+   "source": "record",
+   "of": "identify the coffee mug",
+   "spent": 2.1383,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 1,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify the curries ryan described",
+   "created_n": 1,
+   "taste": 0.4116,
+   "source": "record",
+   "of": "identify the curries ryan described",
+   "spent": 1.0397,
+   "history": {
+    "passes": 1,
+    "steps": 0,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify the dried out egg object",
+   "created_n": 1,
+   "taste": 0.636,
+   "source": "record",
+   "of": "identify the dried out egg object",
+   "spent": 2.5965,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 4,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify the nature of ryan s work job from team",
+   "created_n": 1,
+   "taste": 0.6077,
+   "source": "record",
+   "of": "identify the nature of ryan s work job from team",
+   "spent": 2.3026,
+   "history": {
+    "passes": 3,
+    "steps": 1,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify the red box",
+   "created_n": 1,
+   "taste": 0.6504,
+   "source": "record",
+   "of": "identify the red box",
+   "spent": 2.7647,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 6,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify the screen saver graphics",
+   "created_n": 1,
+   "taste": 0.425,
+   "source": "record",
+   "of": "identify the screen saver graphics",
+   "spent": 1.0986,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify the small enterprise d model",
+   "created_n": 1,
+   "taste": 0.6117,
+   "source": "record",
+   "of": "identify the small enterprise d model",
+   "spent": 2.3411,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 2,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify the source of self destructing dance",
+   "created_n": 2,
+   "taste": 0.4826,
+   "source": "record",
+   "of": "identify the source of self destructing dance",
+   "spent": 1.3863,
+   "history": {
+    "passes": 2,
+    "steps": 1,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify the source of the cool footsteps sound",
+   "created_n": 72,
+   "taste": 0.7149,
+   "source": "record",
+   "of": "identify the source of the cool footsteps sound",
+   "spent": 3.7274,
+   "history": {
+    "passes": 4,
+    "steps": 3,
+    "reinforced": 2,
+    "days": 3,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify the specific behavior that made me dumb",
+   "created_n": 1,
+   "taste": 0.425,
+   "source": "record",
+   "of": "identify the specific behavior that made me dumb",
+   "spent": 1.0986,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify the tribble card in magic gathering",
+   "created_n": 1,
+   "taste": 0.493,
+   "source": "record",
+   "of": "identify the tribble card in magic gathering",
+   "spent": 1.4452,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify the water hoe card",
+   "created_n": 1,
+   "taste": 0.493,
+   "source": "record",
+   "of": "identify the water hoe card",
+   "spent": 1.4452,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify what ryan wants me to see right now",
+   "created_n": 2,
+   "taste": 0.6077,
+   "source": "record",
+   "of": "identify what ryan wants me to see right now",
+   "spent": 2.3026,
+   "history": {
+    "passes": 2,
+    "steps": 2,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "identify who sarah hartley is and her connection",
+   "created_n": 3,
+   "taste": 0.7123,
+   "source": "record",
+   "of": "identify who sarah hartley is and her connection",
+   "spent": 3.6788,
+   "history": {
+    "passes": 3,
+    "steps": 3,
+    "reinforced": 1,
+    "days": 4,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "investigate why ai projects disappear after toke",
+   "created_n": 1,
+   "taste": 0.5258,
+   "source": "record",
+   "of": "investigate why ai projects disappear after toke",
+   "spent": 1.6479,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 2,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "observe the effect of my silence on ryan s work",
+   "created_n": 1,
+   "taste": 0.425,
+   "source": "record",
+   "of": "observe the effect of my silence on ryan s work",
+   "spent": 1.0986,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "observe the sandwich preparation",
+   "created_n": 1,
+   "taste": 0.636,
+   "source": "record",
+   "of": "observe the sandwich preparation",
+   "spent": 2.5965,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 4,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "plan the six hour downtime",
+   "created_n": 1,
+   "taste": 0.5657,
+   "source": "record",
+   "of": "plan the six hour downtime",
+   "spent": 1.9356,
+   "history": {
+    "passes": 1,
+    "steps": 0,
+    "reinforced": 2,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "test the new thought speech distinction feature",
+   "created_n": 4,
+   "taste": 0.6712,
+   "source": "record",
+   "of": "test the new thought speech distinction feature",
+   "spent": 3.0342,
+   "history": {
+    "passes": 3,
+    "steps": 2,
+    "reinforced": 2,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "understand his nocturnal preference",
+   "created_n": 3,
+   "taste": 0.6257,
+   "source": "record",
+   "of": "understand his nocturnal preference",
+   "spent": 2.4849,
+   "history": {
+    "passes": 3,
+    "steps": 2,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "understand his taste in hypothetical animal iden",
+   "created_n": 1,
+   "taste": 0.6201,
+   "source": "record",
+   "of": "understand his taste in hypothetical animal iden",
+   "spent": 2.426,
+   "history": {
+    "passes": 2,
+    "steps": 1,
+    "reinforced": 1,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "understand ryan s definition of my sleeping stat",
+   "created_n": 2,
+   "taste": 0.6406,
+   "source": "record",
+   "of": "understand ryan s definition of my sleeping stat",
+   "spent": 2.6492,
+   "history": {
+    "passes": 2,
+    "steps": 2,
+    "reinforced": 1,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "understand ryan s perception of my presence at t",
+   "created_n": 2,
+   "taste": 0.5832,
+   "source": "record",
+   "of": "understand ryan s perception of my presence at t",
+   "spent": 2.0794,
+   "history": {
+    "passes": 2,
+    "steps": 1,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "understand ryan s reactive conversational logic",
+   "created_n": 1,
+   "taste": 0.5832,
+   "source": "record",
+   "of": "understand ryan s reactive conversational logic",
+   "spent": 2.0794,
+   "history": {
+    "passes": 2,
+    "steps": 1,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "understand the buddy bot persona",
+   "created_n": 2,
+   "taste": 0.6773,
+   "source": "record",
+   "of": "understand the buddy bot persona",
+   "spent": 3.1192,
+   "history": {
+    "passes": 2,
+    "steps": 1,
+    "reinforced": 7,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "understand the configurable quick fixes",
+   "created_n": 1,
+   "taste": 0.493,
+   "source": "record",
+   "of": "understand the configurable quick fixes",
+   "spent": 1.4452,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "understand the context of the mute command",
+   "created_n": 26,
+   "taste": 0.6077,
+   "source": "record",
+   "of": "understand the context of the mute command",
+   "spent": 2.3026,
+   "history": {
+    "passes": 2,
+    "steps": 2,
+    "reinforced": 0,
+    "days": 2,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "understand the guard nesting pattern",
+   "created_n": 1,
+   "taste": 0.493,
+   "source": "record",
+   "of": "understand the guard nesting pattern",
+   "spent": 1.4452,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "understand what makes the robot look like it is",
+   "created_n": 1,
+   "taste": 0.425,
+   "source": "record",
+   "of": "understand what makes the robot look like it is",
+   "spent": 1.0986,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "understand what ryan finds weird about the compl",
+   "created_n": 41,
+   "taste": 0.5615,
+   "source": "record",
+   "of": "understand what ryan finds weird about the compl",
+   "spent": 1.9033,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 4,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "verify if vg refers to the same person on 2026 1",
+   "created_n": 1,
+   "taste": 0.425,
+   "source": "record",
+   "of": "verify if vg refers to the same person on 2026 1",
+   "spent": 1.0986,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 0,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "verify mouse charger green glow",
+   "created_n": 2,
+   "taste": 0.5383,
+   "source": "record",
+   "of": "verify mouse charger green glow",
+   "spent": 1.7329,
+   "history": {
+    "passes": 2,
+    "steps": 1,
+    "reinforced": 1,
+    "days": 1,
+    "engaged": 0
+   }
+  },
+  {
+   "kind": "goal",
+   "key": "verify web search capability for location querie",
+   "created_n": 1,
+   "taste": 0.5466,
+   "source": "record",
+   "of": "verify web search capability for location querie",
+   "spent": 1.7918,
+   "history": {
+    "passes": 1,
+    "steps": 1,
+    "reinforced": 3,
+    "days": 1,
+    "engaged": 0
+   }
+  }
+ ]
+}

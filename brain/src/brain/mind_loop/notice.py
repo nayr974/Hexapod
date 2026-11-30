@@ -331,6 +331,13 @@ def offer_notice(store: Any, event: Mapping[str, Any], *,
             row.update(outcome=OUTCOME_REFUSED, refused="agenda write failed")
             return _append(store, row)
         row.update(outcome=OUTCOME_ITEM, agenda_ref=ref)
+        #: BRIEF 707 (2): its taste, by meaning, from the vector already
+        #: made, at its making: the nearest opinion at or above the bar.
+        from . import want_taste
+
+        tasted = want_taste.note_vector(store, ref, vectors[0], now=now)
+        if tasted is not None:
+            row["taste_source"] = tasted.get("source")
         from ..social.moment import RUNG_COST
 
         if want > RUNG_COST[agenda.RUNG_RAISE]:

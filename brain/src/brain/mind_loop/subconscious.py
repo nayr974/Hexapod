@@ -1924,13 +1924,43 @@ class Subconscious:
         thought = self.filed_by_not_his(thought, events)
         self.habituate(state, events, thought)
         self._no_look.difference_update((e.table, e.row_id) for e in events)
+        #: BRIEF 707 (2): a connect's thought is embedded before it is filed,
+        #: so its taste is read at its making, before the gate it opens.
+        vector = await self._connect_vector(thought)
         out = self.apply(state, thought, events, now=now, frame=bool(frame),
                          latency_ms=latency_ms, eye=eye)
+        if vector is not None:
+            from . import want_taste
+
+            attention = (out.get("effect") or {}).get("attention") or {}
+            if attention.get("ok") and attention.get("agenda_ref"):
+                want_taste.note_vector(self.store, str(attention["agenda_ref"]), vector,
+                                       now=now)
         state["last_key"] = key
         self._save(state)
         self.health_state.last_pass_ts = now
         self.health_state.counters["passes"] += 1
         return {"ok": True, **out}
+
+    async def _connect_vector(self, t: Thought) -> list[float] | None:
+        """BRIEF 707 (2): a connect's thought, embedded through the gateway
+        (the store's embedder, never a turn's). None for any other kind, with
+        no gateway, or on any failure. Never raises."""
+        if t.kind != KIND_CONNECT or not str(t.thought or "").strip():
+            return None
+        embed = getattr(getattr(self.mind, "gateway", None), "embed", None)
+        if embed is None:
+            return None
+        try:
+            from . import want_taste
+
+            got = await embed([str(t.thought).strip()], deadline_s=want_taste.EMBED_DEADLINE_S,
+                              priority=want_taste.EMBED_PRIORITY,
+                              tags={"consumer": want_taste.CONSUMER})
+            return [float(x) for x in got[0]] if got else None
+        except Exception:  # noqa: BLE001 - a taste never costs the thought
+            log.warning("subconscious: the connect was not embedded", exc_info=True)
+            return None
 
     def hear_own(self, state: dict[str, Any], talk: Sequence[Said]) -> int:
         """BRIEF 464 (1): the robot's spoken lines into the day's stream, one

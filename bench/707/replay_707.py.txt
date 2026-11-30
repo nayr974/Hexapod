@@ -1,0 +1,149 @@
+"""BRIEF 707: 696's 96 occasions replayed with the new taste term, by readiness band,
+beside 698's figure. Run from the worktree root (output: bench/707/replay_707.out.json):
+
+UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1 \
+PYTHONPATH=brain/src:mind/src:body/src:perception/src:. \
+uv run python bench/707/replay_707.py.txt > bench/707/replay_707.out.json
+
+698's replay (bench/698/replay_698.py.txt) exactly, at 696's cost of 5 and rule 140's
+clamp, with ONE change: the taste term is each record's own (`moment.affect_terms`'
+`taste`), from `mind.spent`: a record's history AS OF THE OCCASION (its work, log and
+day stamps up to then; the reinforcement counts are today's, which only ever grow, so a
+record's taste here is at most a little high; engagement is taken as 0, since the
+agenda's families row today may record a take-up after the occasion); a want with no
+record takes its opinion by meaning (bge-small, the bar `spent.OPINION_BAR`) over its
+stored subject. The gain reaches only an aimed want (`lo`: aimed by the row's gain of
+0.25; `hi`: also every row whose gain cannot be told), as in 698.
+
+AMENDED (planning's ruling: no history is neutral, spend only raises, left unanswered is
+the only way below). The first build's figures, from the commit before the amend
+(4de1634aa's bench/707/replay_707.out.json): all lo 54 / hi 53; flat 20 / 19, middle
+21 / 21, keyed up 13 / 13. This run is the amended mapping's.
+"""
+import bisect, collections, datetime as dt, json, pathlib
+from brain.gateway.embed import BgeSmallEmbedder
+from brain.social import moment
+from mind import spent
+from tests.rules.test_696_a_remark_costs_five import _population, _passes
+
+COST = 5.0
+raw = json.loads(pathlib.Path("bench/698/raw_698.json").read_text())
+now_raw = json.loads(pathlib.Path("bench/707/raw_707.json").read_text())
+cur, goals = now_raw["curiosity"], now_raw["goals"]["json"]
+held = spent.opinions_of(now_raw["opinions"]["json"])
+by_id = {o["id"]: o for o in raw["occasions"]}
+hist = raw["mood_history"]
+hist_ts = [h["ts"] for h in hist]
+acted = dict(raw["state"]["mind.need_lane"]["json"].get("acted_at") or {})
+emb = BgeSmallEmbedder(); emb.load()
+keys = list(held)
+ov = emb.encode([str(held[k].get("target") or k) for k in keys])
+
+
+def epoch(ts):
+    return dt.datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+
+
+def follow(key):
+    for _ in range(4):
+        nxt = (cur.get(key) or {}).get("merged_into")
+        if not nxt:
+            break
+        key = nxt
+    return key
+
+
+def taste_of(c, at):
+    meta = {"store_key": c.get("store_key") or "", "origin": c.get("origin") or "",
+            "subject": c.get("subject") or ""}
+    rec = spent.record_of(meta, {"subject": c.get("subject") or "",
+                                 "origin": c.get("origin") or ""})
+    if rec is not None:
+        key = follow(rec[1]) if rec[0] == "curiosity" else rec[1]
+        return spent.record_reading(rec[0], key, read_row=cur.get, goals_state=goals,
+                                    agenda_state=None, now=at)
+    text = str(c.get("subject") or "").strip()
+    if c.get("source") != "agenda" or not text:
+        return {"taste": 0.0, "source": spent.SOURCE_NONE}
+    v = emb.encode([text])[0]
+    best = max(((sum(a * b for a, b in zip(v, o)), k) for o, k in zip(ov, keys)))
+    return spent.opinion_reading((best[1], best[0]), held)
+
+
+def gain_then(c):
+    want, base = float(c["want"]), float(c["value"]) - float(c["dampers"])
+    if want <= 0.0:
+        return 0.0
+    if base > 0.0 and want / base < 1.25 - 1e-6:
+        return 0.0
+    if base > 0.0 and abs(want / base - 1.25) <= 1e-6:
+        return 0.25
+    return None
+
+
+out_rows = []
+for occ in _population():
+    oid = occ[0]["id"]
+    full = by_id[oid]
+    at = epoch(occ[0]["ts"])
+    h = hist[bisect.bisect_right(hist_ts, occ[0]["ts"]) - 1]
+    feel = dict(mood={"stance": {"vector": {"readiness": h["r"]}}},
+                need={"levels": {"connection": (h["drives"] or {}).get("social", 0.0)},
+                      "acted_at": acted}, now=at)
+    flat_terms = moment.affect_terms(**feel)
+    recs = []
+    for r in occ:
+        c = full[r["slot"]]
+        g = gain_then(c)
+        reading = taste_of(c, at)
+        terms = moment.affect_terms(**feel, taste=reading)
+        rec = {"slot": r["slot"], "source": c.get("source"), "origin": c.get("origin"),
+               "store_key": c.get("store_key"), "taste_source": reading["source"],
+               "taste_of": reading.get("of"), "taste": terms["taste"], "gain_then": g}
+        for name, targeted in (("lo", g == 0.25), ("hi", g != 0.0)):
+            for tag, P in (("698", flat_terms["product"]), ("707", terms["product"])):
+                w = r["want"] * (1 + moment.GAIN_PRESENT * P) / 1.25 if targeted else r["want"]
+                rec[f"passes_{tag}_{name}"] = _passes({**r, "want": w}, COST)
+        rec["passes_flat"] = _passes(r, COST)
+        recs.append(rec)
+    row = {"id": oid, "ts": occ[0]["ts"], "readiness": h["r"], "records": recs,
+           "flat": any(x["passes_flat"] for x in recs)}
+    for k in ("698_lo", "698_hi", "707_lo", "707_hi"):
+        row[k] = any(x["passes_" + k] for x in recs)
+    out_rows.append(row)
+
+assert len(out_rows) == 96 and sum(o["flat"] for o in out_rows) == 54
+
+
+def band_r(r):
+    return "flat (<= -0.33)" if r <= -0.33 else "keyed up (>= 0.33)" if r >= 0.33 \
+        else "middle"
+
+
+def table(key):
+    t = collections.OrderedDict()
+    for o in sorted(out_rows, key=lambda o: o["readiness"]):
+        e = t.setdefault(key(o), {"occasions": 0, "without": 0, "698_lo": 0, "698_hi": 0,
+                                  "707_lo": 0, "707_hi": 0})
+        e["occasions"] += 1
+        e["without"] += o["flat"]
+        for k in ("698_lo", "698_hi", "707_lo", "707_hi"):
+            e[k] += o[k]
+    return t
+
+
+rows_all = [x for o in out_rows for x in o["records"]]
+summary = {
+    "cost": COST, "occasions": len(out_rows), "records": len(rows_all),
+    "totals": table(lambda o: "all")["all"],
+    "by_readiness": table(lambda o: band_r(o["readiness"])),
+    "taste_sources": dict(collections.Counter(x["taste_source"] for x in rows_all)),
+    "aimed_rows": sum(x["gain_then"] == 0.25 for x in rows_all),
+    "ambiguous_rows": sum(x["gain_then"] is None for x in rows_all),
+    "taste_range": [min(x["taste"] for x in rows_all), max(x["taste"] for x in rows_all)],
+    "changed": [{"id": o["id"], "ts": o["ts"], "readiness": o["readiness"],
+                 **{k: o[k] for k in ("flat", "698_lo", "698_hi", "707_lo", "707_hi")}}
+                for o in out_rows if len({o["698_lo"], o["707_lo"]}) > 1
+                or len({o["698_hi"], o["707_hi"]}) > 1],
+}
+print(json.dumps({"summary": summary, "occasions": out_rows}, indent=1))

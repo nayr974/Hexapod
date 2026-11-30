@@ -6105,8 +6105,8 @@ def tick_state_keys() -> tuple[str, ...]:
         reach_out,
         rhythm,
         route,
+        spent,
         subject,
-        taste,
     )
 
     from ..body.mute import MUTE_STATE_KEY
@@ -6126,8 +6126,9 @@ def tick_state_keys() -> tuple[str, ...]:
                 #: BRIEF 557c: the reactions row, read only when his turn
                 #: defers an immediate reaction (`_note_reactions_deferred`).
                 REACTIONS_STATE,
-                #: BRIEF 698: the gain's need, taste and appraisal rows.
-                NEED_STATE, taste.STATE, APPRAISAL_STATE)))
+                #: BRIEF 698: the gain's need row. BRIEF 707: the taste's
+                #: readings (`mind.spent`); the agenda and the goals are above.
+                NEED_STATE, spent.STATE)))
 
 
 
@@ -6371,75 +6372,44 @@ GAIN_PRESENT = 0.25
 AFFECT_SHARE = 0.5
 #: A want toward a present person is the connection lane's (`LANE_OF_DRIVE`).
 GAIN_DRIVE = "social"
-#: `brain.mind_loop.appraise.STATE` and `residents.NEED_STATE`, the rows the
-#: router read these through (`route_effects.context_for`), held per tick.
-APPRAISAL_STATE = "mind.appraisal"
+#: `residents.NEED_STATE`, the row the router read the need through
+#: (`route_effects.context_for`), held per tick.
 NEED_STATE = "mind.need_lane"
-#: An appraisal is the feeling NOW (rule 139's "offered this tick") for as
-#: long as the rest row is (`gate.REST_FRESH_S`): the gate's one window on a
-#: row the mind writes; an older one names no moment and adds nothing.
-APPRAISAL_FRESH_S = gate_math.REST_FRESH_S
-#: Planning's amend: the appraiser was retired on purpose (BRAIN_SOCIAL_MOMENT
-#: supersedes mind_appraise, decisions 49 and 71), so a stale or absent
-#: appraisal is a taste term of 1.0 SHOWN as having no source, never silent.
-TASTE_SOURCE = "appraisal"
+#: **BRIEF 707: TASTE COMES FROM WHAT IT HAS SPENT ITSELF ON, AND FROM ITS
+#: OPINIONS** (`mind/spent.py`). The appraiser stays retired (decisions 49,
+#: 71, 173), so the term no longer reads `mind.appraisal` or `mind.taste`:
+#: a want from a record (a topic, a curiosity, a goal) reads that record's
+#: history by its id at the gate, and a want with no record reads the opinion
+#: reading made when it was made (`mind.want_taste`, by its ref). The term is
+#: `K_TASTE x` the taste in (-1, 1), so designed 0.6..1.4 and here 0.8..1.2,
+#: as 698 stated it. Its source rides the row: `record`, `opinion`, `none`
+#: (neither: 1.0), `unmeasured` (no reading yet: 1.0) or `no source`, which
+#: is now a FAULT (a record the want names that cannot be read: 1.0).
 TASTE_NO_SOURCE = "no source"
 
 
-def appraisal_fresh(appraisal: Mapping[str, Any] | None, now: float) -> bool:
-    """Whether the appraisal row is within `APPRAISAL_FRESH_S` of `now`. Pure."""
-    # TODO(705): replace with 705's `freshness.staleness` once it lands.
-    from mind.common import as_float
-
-    if not isinstance(appraisal, Mapping):
-        return False
-    return 0.0 <= now - as_float(appraisal.get("ts"), float("-inf")) <= APPRAISAL_FRESH_S
-
-
-def _taste_term(taste_state: Mapping[str, Any] | None,
-                appraisal: Mapping[str, Any] | None, now: float) -> float:
-    """Rule 139's term (`gate.taste_gain`) on the concept the appraisal names,
-    as the router took it (`route_effects.taste_signal`): offered (one of
-    `taste.concept_candidates`), its gated charge in `mind.taste`, its
-    recognition confidence; no live cue corroborates it. Pure."""
-    from mind.common import as_float, slug
-
-    from mind import taste as taste_mod
-
-    if not isinstance(appraisal, Mapping) or not isinstance(taste_state, Mapping):
-        return 0.0
-    inner = appraisal.get("appraisal") if isinstance(appraisal.get("appraisal"), Mapping) else {}
-    concept = slug(inner.get("instantiates_id") or "")
-    if not concept or not appraisal_fresh(appraisal, now):
-        return 0.0
-    row = (taste_state.get("targets") or {}).get(taste_mod.CONCEPT_PREFIX + concept)
-    if not isinstance(row, Mapping):
-        return 0.0
-    return gate_math.taste_gain(
-        stored_charge=taste_mod.resolve_concept(taste_state, concept),
-        recognition_conf=as_float(inner.get("instantiates_conf")),
-        offered_this_tick=concept in taste_mod.concept_candidates(taste_state),
-        concept_class=str(row.get("class") or ""), corroborated=False)
-
-
 def affect_terms(*, mood: Mapping[str, Any] | None, need: Mapping[str, Any] | None,
-                 taste_state: Mapping[str, Any] | None,
-                 appraisal: Mapping[str, Any] | None, now: float) -> dict[str, float]:
+                 now: float, taste: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """BRIEF 698: the gain's three terms, each `1 + AFFECT_SHARE x` its
     `mind/gate.py` term, and their product. `now` is wall seconds (the need's
-    `acted_at` and the appraisal's `ts` are). Pure; an absent row is 1.0."""
+    `acted_at` is). BRIEF 707: `taste` is the want's reading (`mind.spent`:
+    `{taste, source, of}`); None is a want with no source of taste, `none`.
+    Pure; an absent row is 1.0."""
     from mind.common import DEFAULT_TZ, quiet_hours
 
     from mind import mood as mood_mod
+    from mind import spent
 
     readiness = mood_mod.readiness(mood if isinstance(mood, Mapping) else {})
     need = need if isinstance(need, Mapping) else {}
     raw_need, _lane = gate_math.need_gain(
         GAIN_DRIVE, dict(need.get("levels") or {}), now=now,
         need_acted_at=dict(need.get("acted_at") or {}))
+    reading = dict(taste) if isinstance(taste, Mapping) else {"source": spent.SOURCE_NONE}
+    charge = max(-1.0, min(1.0, float(reading.get("taste") or 0.0)))
     terms = {"mood": 1.0 + AFFECT_SHARE * gate_math.mood_gain(readiness),
              "need": 1.0 + AFFECT_SHARE * raw_need,
-             "taste": 1.0 + AFFECT_SHARE * _taste_term(taste_state, appraisal, now)}
+             "taste": 1.0 + AFFECT_SHARE * gate_math.K_TASTE * charge}
     product = terms["mood"] * terms["need"] * terms["taste"]
     #: **RULE 140: AT NIGHT AFFECT MAY ONLY SUBTRACT** (planning's ruling on
     #: 698). Night is the router's, read the way `route_effects.context_for`
@@ -6450,10 +6420,17 @@ def affect_terms(*, mood: Mapping[str, Any] | None, need: Mapping[str, Any] | No
     night = quiet_hours(now, tz=DEFAULT_TZ)
     if night:
         product = min(product, 1.0)
-    return {**{k: round(v, 4) for k, v in terms.items()}, "product": round(product, 6),
-            "readiness": round(readiness, 4), "share": AFFECT_SHARE, "night": night,
-            "taste_source": (TASTE_SOURCE if appraisal_fresh(appraisal, now)
-                             else TASTE_NO_SOURCE)}
+    out: dict[str, Any] = {
+        **{k: round(v, 4) for k, v in terms.items()}, "product": round(product, 6),
+        "readiness": round(readiness, 4), "share": AFFECT_SHARE, "night": night,
+        "taste_source": str(reading.get("source") or spent.SOURCE_NONE)}
+    #: BRIEF 707: what the taste came from: the record's key or the opinion's
+    #: (identifiers, the robot's own), with the cosine for an opinion.
+    if reading.get("of"):
+        out["taste_of"] = str(reading["of"])
+    if reading.get("similarity") is not None:
+        out["taste_similarity"] = reading["similarity"]
+    return out
 
 #: **HIS TURN'S RECENCY, AS A FADING DAMPER** (task 202 step 2; RYAN-DECISIONS
 #: 85, "let's go with your recommendation for 85"). It replaces the inner
@@ -6734,7 +6711,7 @@ class Gate:
         #: THE CLAMP IS ON THE GAIN AND THE max IS ALREADY INSIDE `drive_net`, so
         #: a dominating damper zeroes the drive at every gain -- the invariant a
         #: gain-first mutant breaks.
-        gain = 0.0 if depth > 0.0 else self._gain(who, present)
+        gain = 0.0 if depth > 0.0 else self._gain(who, present, candidate)
         act_p = gate_math.act_probability(drive=drive, gains_total=gain,
                                           act_mult=1.0)
 
@@ -6887,7 +6864,7 @@ class Gate:
             "drive": round(drive, 4), "gain": round(gain, 4),
             #: BRIEF 698: the gain's three terms and their product (`gain` is
             #: `GAIN_PRESENT` x product at a present person, else 0).
-            "gain_terms": dict(self._affect()),
+            "gain_terms": dict(self._affect(candidate)),
             #: ON THE DECISION so a census can tell a want that cleared on its own
             #: value from one that cleared because it had been asking for ten minutes
             #: -- the two are the same `act` row otherwise.
@@ -7551,7 +7528,7 @@ class Gate:
                         exc_info=True)
             return PRIOR_ALPHA, PRIOR_BETA
 
-    def _gain(self, who: Any, present: list[str]) -> float:
+    def _gain(self, who: Any, present: list[str], candidate: Any = None) -> float:
         """The gain, which is applied AFTER the drive's own max.
 
         A stranger sits on the shared prior, so `who` being unknown changes
@@ -7560,36 +7537,83 @@ class Gate:
 
         BRIEF 698: at a present person, `GAIN_PRESENT` times the affect terms'
         product (`affect_terms`, at `AFFECT_SHARE`); 0 otherwise, as before.
+        BRIEF 707: the taste term is this candidate's own.
         """
         if who is None or who not in present:
             return 0.0
-        return GAIN_PRESENT * float(self._affect()["product"])
+        return GAIN_PRESENT * float(self._affect(candidate)["product"])
 
-    def _affect(self) -> dict[str, float]:
-        """BRIEF 698: `affect_terms` over the mood, need, taste and appraisal
-        rows, ONE READ PER TICK (memoised on the monotonic instant, as
-        `_said_pressure`). Never raises: an unread row is a term of 1.0."""
+    def _affect(self, candidate: Any = None) -> dict[str, Any]:
+        """BRIEF 698: `affect_terms` over the mood and need rows, ONE READ PER
+        TICK (memoised on the monotonic instant, as `_said_pressure`); BRIEF
+        707: and this candidate's taste (`_taste_of`). Never raises: an
+        unread row is a term of 1.0."""
         now = self._clock()
         cached = getattr(self, "_affect_cache", None)
-        if cached is not None and cached[0] == now:
-            return cached[1]
-        from mind.common import read_state
+        if cached is None or cached[0] != now:
+            from mind.common import read_state
+
+            from mind import agenda, spent, subject
+            from mind import mood as mood_mod
+
+            rows_read: dict[str, Any] = {}
+            for name in (mood_mod.STATE, NEED_STATE, agenda.STATE, spent.STATE,
+                         subject.GOALS_STATE):
+                try:
+                    rows_read[name] = read_state(self._store, name)
+                except Exception:  # noqa: BLE001 - a reading never costs a decision
+                    log.warning("gate: the %s row could not be read", name, exc_info=True)
+                    rows_read[name] = None
+            cached = (now, rows_read, {})
+            self._affect_cache = cached
+        _at, rows_read, tastes = cached
+        from mind.candidates import pressure_key
 
         from mind import mood as mood_mod
-        from mind import taste as taste_mod
 
-        rows_read: dict[str, Any] = {}
-        for name in (mood_mod.STATE, NEED_STATE, taste_mod.STATE, APPRAISAL_STATE):
-            try:
-                rows_read[name] = read_state(self._store, name)
-            except Exception:  # noqa: BLE001 - a reading never costs a decision
-                log.warning("gate: the %s row could not be read", name, exc_info=True)
-                rows_read[name] = None
-        value = affect_terms(mood=rows_read[mood_mod.STATE], need=rows_read[NEED_STATE],
-                             taste_state=rows_read[taste_mod.STATE],
-                             appraisal=rows_read[APPRAISAL_STATE], now=self._wall())
-        self._affect_cache = (now, value)
-        return value
+        key = pressure_key(candidate) + "|" + str(
+            ((getattr(candidate, "meta", None) or {}).get("agenda_id")) or "")
+        if key not in tastes:
+            tastes[key] = self._taste_of(candidate, rows_read)
+        return affect_terms(mood=rows_read[mood_mod.STATE], need=rows_read[NEED_STATE],
+                            taste=tastes[key], now=self._wall())
+
+    def _taste_of(self, candidate: Any, rows_read: Mapping[str, Any]) -> dict[str, Any]:
+        """BRIEF 707: this want's taste (`mind.spent`). From its record by the
+        record's id (its history read here, no text matched), else the
+        opinion reading made at its making (by the item's ref), else none.
+        Never raises: a failure is the fault reading, 1.0."""
+        from mind import agenda, spent, subject, topics
+        from mind import residents as mind_residents
+
+        try:
+            meta = dict(getattr(candidate, "meta", None) or {})
+            agenda_id = str(meta.get("agenda_id") or "")
+            state = rows_read.get(agenda.STATE) or {}
+            item = next((r for r in state.get("items") or ()
+                         if isinstance(r, Mapping) and agenda_id
+                         and str(r.get("id")) == agenda_id), None)
+            record = spent.record_of(meta, item)
+            if record is not None:
+                kind, key = record
+                if kind == spent.KIND_CURIOSITY:
+                    key = topics.follow(self._store, key)
+                return spent.record_reading(
+                    kind, key, read_row=lambda k: mind_residents._raw(self._store, k),
+                    goals_state=rows_read.get(subject.GOALS_STATE), agenda_state=state,
+                    family=str((item or {}).get("family") or ""),
+                    topic_key=str((item or {}).get("topic_key") or ""), now=self._wall())
+            if agenda_id or meta.get("agenda_ref"):
+                from mind.candidates import ref_for
+
+                ref = ref_for(agenda_id) if agenda_id else str(meta.get("agenda_ref"))
+                got = spent.reading_of(rows_read.get(spent.STATE), ref)
+                return got if got is not None else {"taste": 0.0,
+                                                    "source": spent.SOURCE_UNMEASURED}
+            return {"taste": 0.0, "source": spent.SOURCE_NONE}
+        except Exception:  # noqa: BLE001 - a taste never costs a decision
+            log.warning("gate: the taste could not be read", exc_info=True)
+            return {"taste": 0.0, "source": TASTE_NO_SOURCE}
 
     def boot_hold_left(self, now: float | None = None) -> float:
         """BRIEF 387: seconds left of the boot hold on this gate's clock, or 0."""

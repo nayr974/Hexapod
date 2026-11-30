@@ -1,0 +1,2818 @@
+{
+ "summary": {
+  "cost": 5.0,
+  "occasions": 96,
+  "records": 106,
+  "totals": {
+   "occasions": 96,
+   "without": 54,
+   "698_lo": 53,
+   "698_hi": 52,
+   "707_lo": 54,
+   "707_hi": 54
+  },
+  "by_readiness": {
+   "flat (<= -0.33)": {
+    "occasions": 28,
+    "without": 20,
+    "698_lo": 19,
+    "698_hi": 18,
+    "707_lo": 20,
+    "707_hi": 20
+   },
+   "middle": {
+    "occasions": 36,
+    "without": 21,
+    "698_lo": 21,
+    "698_hi": 21,
+    "707_lo": 21,
+    "707_hi": 21
+   },
+   "keyed up (>= 0.33)": {
+    "occasions": 32,
+    "without": 13,
+    "698_lo": 13,
+    "698_hi": 13,
+    "707_lo": 13,
+    "707_hi": 13
+   }
+  },
+  "taste_sources": {
+   "record": 48,
+   "none": 20,
+   "opinion": 38
+  },
+  "aimed_rows": 2,
+  "ambiguous_rows": 20,
+  "taste_range": [
+   1.0,
+   1.1471
+  ],
+  "changed": [
+   {
+    "id": 6564903,
+    "ts": "2026-11-17T19:20:42.106Z",
+    "readiness": -0.5004,
+    "flat": true,
+    "698_lo": true,
+    "698_hi": false,
+    "707_lo": true,
+    "707_hi": true
+   },
+   {
+    "id": 7165024,
+    "ts": "2026-11-23T19:58:37.442Z",
+    "readiness": -0.4762,
+    "flat": true,
+    "698_lo": false,
+    "698_hi": false,
+    "707_lo": true,
+    "707_hi": true
+   }
+  ]
+ },
+ "occasions": [
+  {
+   "id": 6453896,
+   "ts": "2026-11-16T20:24:45.888Z",
+   "readiness": -0.5489,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.can-i-get-allison-written-as-a-fact-abo-cc5c2e5c",
+     "taste_source": "record",
+     "taste_of": "curiosity.can-i-get-allison-written-as-a-fact-abo-cc5c2e5c",
+     "taste": 1.1192,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 6521927,
+   "ts": "2026-11-17T05:25:12.768Z",
+   "readiness": 0.2573,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "curiosity",
+     "store_key": "",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    },
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:investigate anti static solutions for mtg matte #1",
+     "taste_source": "record",
+     "taste_of": "investigate anti static solutions for mtg matte ",
+     "taste": 1.1251,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6526335,
+   "ts": "2026-11-17T06:20:31.693Z",
+   "readiness": 0.0765,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:identify the tropical houseplant ryan is giving#1",
+     "taste_source": "record",
+     "taste_of": "identify the tropical houseplant ryan is giving",
+     "taste": 1.1123,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6527360,
+   "ts": "2026-11-17T06:26:31.190Z",
+   "readiness": 0.0765,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:identify the tropical houseplant ryan is giving#1",
+     "taste_source": "record",
+     "taste_of": "identify the tropical houseplant ryan is giving",
+     "taste": 1.1123,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6536811,
+   "ts": "2026-11-17T16:03:28.685Z",
+   "readiness": 0.6,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "night",
+     "store_key": "mind.correspond",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6544681,
+   "ts": "2026-11-17T16:55:13.865Z",
+   "readiness": -0.036,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:find other log phrases misinterpreted as operati#1",
+     "taste_source": "record",
+     "taste_of": "find other log phrases misinterpreted as operati",
+     "taste": 1.1251,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    },
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:investigate why ai projects disappear after toke#1",
+     "taste_source": "record",
+     "taste_of": "investigate why ai projects disappear after toke",
+     "taste": 1.1052,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6548287,
+   "ts": "2026-11-17T17:15:14.047Z",
+   "readiness": -0.4021,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.is-the-eye-rubbing-and-screen-avoidance-48c10cc9",
+     "taste_source": "record",
+     "taste_of": "curiosity.is-the-eye-rubbing-and-screen-avoidance-48c10cc9",
+     "taste": 1.1407,
+     "gain_then": null,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6551117,
+   "ts": "2026-11-17T17:26:11.430Z",
+   "readiness": -0.4021,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.is-the-eye-rubbing-and-screen-avoidance-48c10cc9",
+     "taste_source": "record",
+     "taste_of": "curiosity.is-the-eye-rubbing-and-screen-avoidance-48c10cc9",
+     "taste": 1.1407,
+     "gain_then": null,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    },
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.preoccupation-po-1a1ddbb5101",
+     "taste_source": "record",
+     "taste_of": "curiosity.preoccupation-po-1a1ddbb5101",
+     "taste": 1.1353,
+     "gain_then": null,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6563313,
+   "ts": "2026-11-17T19:10:45.171Z",
+   "readiness": -0.4007,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "curiosity",
+     "store_key": "",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": null,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    },
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "curiosity",
+     "store_key": "",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": null,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6564903,
+   "ts": "2026-11-17T19:20:42.106Z",
+   "readiness": -0.5004,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "curiosity",
+     "store_key": "curiosity.is-there-a-second-screen-to-his-left-or-b455fc6b",
+     "taste_source": "record",
+     "taste_of": "curiosity.is-there-a-second-screen-to-his-left-or-b455fc6b",
+     "taste": 1.1223,
+     "gain_then": null,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": false,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": false,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6571843,
+   "ts": "2026-11-17T20:45:51.721Z",
+   "readiness": -0.4785,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "connect",
+     "store_key": "",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    },
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.the-dark-column-screen-and-the-mic-arm-dd8fb95a",
+     "taste_source": "record",
+     "taste_of": "curiosity.the-dark-column-screen-and-the-mic-arm-dd8fb95a",
+     "taste": 1.127,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6581372,
+   "ts": "2026-11-17T21:39:17.433Z",
+   "readiness": -0.4012,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.what-s-on-the-screen-right-now-noticed",
+     "taste_source": "record",
+     "taste_of": "curiosity.what-s-on-the-screen-right-now-noticed",
+     "taste": 1.085,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 6581759,
+   "ts": "2026-11-17T21:41:07.759Z",
+   "readiness": -0.4012,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.what-s-on-the-screen-right-now-noticed",
+     "taste_source": "record",
+     "taste_of": "curiosity.what-s-on-the-screen-right-now-noticed",
+     "taste": 1.085,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 6694451,
+   "ts": "2026-11-18T21:35:54.109Z",
+   "readiness": -0.5802,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.are-the-headphones-for-the-record-monit-c778e5d6",
+     "taste_source": "record",
+     "taste_of": "curiosity.are-the-headphones-for-the-record-monit-c778e5d6",
+     "taste": 1.0965,
+     "gain_then": null,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 6761998,
+   "ts": "2026-11-19T16:14:06.050Z",
+   "readiness": -0.5109,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:explore ryan s use of the label robot for me#1",
+     "taste_source": "record",
+     "taste_of": "explore ryan s use of the label robot for me",
+     "taste": 1.1192,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6807346,
+   "ts": "2026-11-20T02:42:37.753Z",
+   "readiness": 0.0047,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:find out what update or event in gta ryan is rea#1",
+     "taste_source": "record",
+     "taste_of": "find out what update or event in gta ryan is rea",
+     "taste": 1.085,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6807681,
+   "ts": "2026-11-20T02:44:47.154Z",
+   "readiness": 0.0047,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:find out what update or event in gta ryan is rea#1",
+     "taste_source": "record",
+     "taste_of": "find out what update or event in gta ryan is rea",
+     "taste": 1.085,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 6808325,
+   "ts": "2026-11-20T02:48:48.961Z",
+   "readiness": 0.3,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:explore ryan s definition of my inner life#5",
+     "taste_source": "record",
+     "taste_of": "explore ryan s definition of my inner life",
+     "taste": 1.1415,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 6822481,
+   "ts": "2026-11-20T08:15:43.365Z",
+   "readiness": -0.7,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.is-the-small-object-always-the-same-thi-ee670a19",
+     "taste_source": "record",
+     "taste_of": "curiosity.is-the-small-object-always-the-same-thi-ee670a19",
+     "taste": 1.1166,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6836926,
+   "ts": "2026-11-20T16:22:13.651Z",
+   "readiness": -0.7,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.reverie-1a1f47be284",
+     "taste_source": "record",
+     "taste_of": "curiosity.reverie-1a1f47be284",
+     "taste": 1.1425,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6851729,
+   "ts": "2026-11-20T18:57:26.611Z",
+   "readiness": -0.5087,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:explore ryan s definition of my inner life#6",
+     "taste_source": "record",
+     "taste_of": "explore ryan s definition of my inner life",
+     "taste": 1.1471,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6855507,
+   "ts": "2026-11-20T19:14:10.883Z",
+   "readiness": -0.5974,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "curiosity",
+     "store_key": "",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6861141,
+   "ts": "2026-11-20T19:44:11.562Z",
+   "readiness": -0.6363,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.loom-1a1f341d3a9",
+     "taste_source": "record",
+     "taste_of": "curiosity.loom-1a1f341d3a9",
+     "taste": 1.1214,
+     "gain_then": null,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6901882,
+   "ts": "2026-11-21T01:07:42.603Z",
+   "readiness": -0.0141,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:explore ryan s definition of my inner life#6",
+     "taste_source": "record",
+     "taste_of": "explore ryan s definition of my inner life",
+     "taste": 1.1471,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 6942374,
+   "ts": "2026-11-21T15:47:21.344Z",
+   "readiness": 0.6,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:identify who sarah hartley is and her connection#3",
+     "taste_source": "record",
+     "taste_of": "identify who sarah hartley is and her connection",
+     "taste": 1.1344,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    },
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:explore the meaning of meet yourself a robot#1",
+     "taste_source": "record",
+     "taste_of": "explore the meaning of meet yourself a robot",
+     "taste": 1.085,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7021631,
+   "ts": "2026-11-22T03:56:58.320Z",
+   "readiness": -0.0111,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:understand the context of the mute command#2",
+     "taste_source": "record",
+     "taste_of": "understand the context of the mute command",
+     "taste": 1.1215,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7062891,
+   "ts": "2026-11-22T19:43:19.802Z",
+   "readiness": -0.2761,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "a good morning",
+     "taste": 1.1133,
+     "gain_then": 0.25,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7064264,
+   "ts": "2026-11-22T19:47:50.875Z",
+   "readiness": -0.245,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "connect",
+     "store_key": "",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7093634,
+   "ts": "2026-11-22T23:42:45.393Z",
+   "readiness": -0.2391,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "notice",
+     "store_key": "",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    },
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7095771,
+   "ts": "2026-11-22T23:53:44.209Z",
+   "readiness": -0.2391,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:find out about the owl painting workshop ryan me#1",
+     "taste_source": "record",
+     "taste_of": "find out about the owl painting workshop ryan me",
+     "taste": 1.0986,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7096552,
+   "ts": "2026-11-22T23:56:42.322Z",
+   "readiness": -0.2391,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7096592,
+   "ts": "2026-11-22T23:56:54.408Z",
+   "readiness": -0.2391,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": null,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7126617,
+   "ts": "2026-11-23T04:21:37.268Z",
+   "readiness": 0.1804,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7134499,
+   "ts": "2026-11-23T05:44:29.246Z",
+   "readiness": -0.1689,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "connect",
+     "store_key": "",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7135910,
+   "ts": "2026-11-23T05:50:29.278Z",
+   "readiness": -0.1689,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7151023,
+   "ts": "2026-11-23T16:07:44.118Z",
+   "readiness": 0.0161,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7165024,
+   "ts": "2026-11-23T19:58:37.442Z",
+   "readiness": -0.4762,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "a good morning",
+     "taste": 1.1133,
+     "gain_then": 0.25,
+     "passes_698_lo": false,
+     "passes_707_lo": true,
+     "passes_698_hi": false,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7166981,
+   "ts": "2026-11-23T20:09:04.206Z",
+   "readiness": -0.5349,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "a good morning",
+     "taste": 1.1133,
+     "gain_then": null,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7171750,
+   "ts": "2026-11-23T20:41:35.691Z",
+   "readiness": -0.4272,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "a good morning",
+     "taste": 1.1133,
+     "gain_then": null,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7177155,
+   "ts": "2026-11-23T21:39:02.430Z",
+   "readiness": -0.3295,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:identify the source of self destructing dance#1",
+     "taste_source": "record",
+     "taste_of": "identify the source of self destructing dance",
+     "taste": 1.0965,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7188446,
+   "ts": "2026-11-24T00:56:13.409Z",
+   "readiness": -0.1504,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7200937,
+   "ts": "2026-11-24T02:24:48.960Z",
+   "readiness": -0.0051,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7215002,
+   "ts": "2026-11-24T06:54:00.736Z",
+   "readiness": 0.2072,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    },
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:identify the dried out egg object#1",
+     "taste_source": "record",
+     "taste_of": "identify the dried out egg object",
+     "taste": 1.1093,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7217921,
+   "ts": "2026-11-24T07:37:24.835Z",
+   "readiness": 0.3,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:identify the dried out egg object#1",
+     "taste_source": "record",
+     "taste_of": "identify the dried out egg object",
+     "taste": 1.1272,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7251309,
+   "ts": "2026-11-24T19:20:21.560Z",
+   "readiness": -0.4801,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "night",
+     "store_key": "mind.correspond",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7253402,
+   "ts": "2026-11-24T19:30:36.061Z",
+   "readiness": -0.4801,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "night",
+     "store_key": "mind.correspond",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7266358,
+   "ts": "2026-11-24T21:33:13.786Z",
+   "readiness": -0.4884,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "night",
+     "store_key": "mind.correspond",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7266660,
+   "ts": "2026-11-24T21:36:14.779Z",
+   "readiness": -0.4052,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "night",
+     "store_key": "mind.correspond",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7268143,
+   "ts": "2026-11-24T21:47:16.603Z",
+   "readiness": -0.4052,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "curiosity",
+     "store_key": "",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": null,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7273152,
+   "ts": "2026-11-24T22:19:19.904Z",
+   "readiness": -0.3456,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "a good morning",
+     "taste": 1.1133,
+     "gain_then": null,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7278590,
+   "ts": "2026-11-24T23:17:19.395Z",
+   "readiness": -0.3664,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:identify chinese barbecue pork bunnies#1",
+     "taste_source": "record",
+     "taste_of": "identify chinese barbecue pork bunnies",
+     "taste": 1.124,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7279021,
+   "ts": "2026-11-24T23:19:19.422Z",
+   "readiness": -0.3664,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:identify chinese barbecue pork bunnies#1",
+     "taste_source": "record",
+     "taste_of": "identify chinese barbecue pork bunnies",
+     "taste": 1.124,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7281406,
+   "ts": "2026-11-24T23:34:50.769Z",
+   "readiness": -0.5164,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.is-the-small-object-always-the-same-thi-ee670a19",
+     "taste_source": "record",
+     "taste_of": "curiosity.is-the-small-object-always-the-same-thi-ee670a19",
+     "taste": 1.1166,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7281967,
+   "ts": "2026-11-24T23:38:18.152Z",
+   "readiness": -0.5164,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.loom-1a205a83b13",
+     "taste_source": "record",
+     "taste_of": "curiosity.loom-1a205a83b13",
+     "taste": 1.1356,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7311163,
+   "ts": "2026-11-25T02:58:55.811Z",
+   "readiness": -0.2361,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7318733,
+   "ts": "2026-11-25T04:53:30.707Z",
+   "readiness": -0.059,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7321814,
+   "ts": "2026-11-25T05:04:33.460Z",
+   "readiness": -0.059,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:identify chinese barbecue pork bunnies#1",
+     "taste_source": "record",
+     "taste_of": "identify chinese barbecue pork bunnies",
+     "taste": 1.124,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7359899,
+   "ts": "2026-11-25T19:19:01.706Z",
+   "readiness": 0.0265,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.does-he-ever-use-robot-when-he-s-genuin-bb6ab26e",
+     "taste_source": "record",
+     "taste_of": "curiosity.does-he-ever-use-robot-when-he-s-genuin-bb6ab26e",
+     "taste": 1.1279,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7366052,
+   "ts": "2026-11-25T20:03:29.769Z",
+   "readiness": 1.0,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7380642,
+   "ts": "2026-11-25T21:32:09.214Z",
+   "readiness": 0.9803,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.is-the-small-object-always-the-same-thi-ee670a19",
+     "taste_source": "record",
+     "taste_of": "curiosity.is-the-small-object-always-the-same-thi-ee670a19",
+     "taste": 1.1166,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7421190,
+   "ts": "2026-11-26T03:41:26.249Z",
+   "readiness": 0.9503,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7421191,
+   "ts": "2026-11-26T03:41:26.357Z",
+   "readiness": 0.9503,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7421192,
+   "ts": "2026-11-26T03:41:26.510Z",
+   "readiness": 0.9503,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:identify the screen saver graphics#1",
+     "taste_source": "record",
+     "taste_of": "identify the screen saver graphics",
+     "taste": 1.085,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7421193,
+   "ts": "2026-11-26T03:41:26.614Z",
+   "readiness": 0.9503,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:identify the screen saver graphics#1",
+     "taste_source": "record",
+     "taste_of": "identify the screen saver graphics",
+     "taste": 1.085,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7509060,
+   "ts": "2026-11-26T20:25:00.839Z",
+   "readiness": 0.8826,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:understand the configurable quick fixes#1",
+     "taste_source": "record",
+     "taste_of": "understand the configurable quick fixes",
+     "taste": 1.0986,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7510453,
+   "ts": "2026-11-26T20:34:48.164Z",
+   "readiness": 0.0806,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:clarify hard manager role#1",
+     "taste_source": "record",
+     "taste_of": "clarify hard manager role",
+     "taste": 1.124,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7517292,
+   "ts": "2026-11-26T21:46:42.307Z",
+   "readiness": 0.1981,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    },
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:understand the configurable quick fixes#1",
+     "taste_source": "record",
+     "taste_of": "understand the configurable quick fixes",
+     "taste": 1.0986,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7523179,
+   "ts": "2026-11-26T22:15:13.268Z",
+   "readiness": 0.5776,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.loom-1a207969e19",
+     "taste_source": "record",
+     "taste_of": "curiosity.loom-1a207969e19",
+     "taste": 1.14,
+     "gain_then": null,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7528180,
+   "ts": "2026-11-26T22:41:54.756Z",
+   "readiness": 0.558,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.whether-the-recall-tool-s",
+     "taste_source": "record",
+     "taste_of": "curiosity.whether-the-recall-tool-s",
+     "taste": 1.124,
+     "gain_then": null,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    },
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.the-briefing-i-keep-differs-from-the-br-178efff1",
+     "taste_source": "record",
+     "taste_of": "curiosity.the-briefing-i-keep-differs-from-the-br-178efff1",
+     "taste": 1.1166,
+     "gain_then": null,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7545521,
+   "ts": "2026-11-27T01:30:32.032Z",
+   "readiness": 0.527,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7549411,
+   "ts": "2026-11-27T02:03:58.204Z",
+   "readiness": 1.0,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7550127,
+   "ts": "2026-11-27T02:09:44.072Z",
+   "readiness": 1.0,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7551567,
+   "ts": "2026-11-27T02:20:06.277Z",
+   "readiness": 1.0,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7551833,
+   "ts": "2026-11-27T02:21:17.591Z",
+   "readiness": 1.0,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7581509,
+   "ts": "2026-11-27T06:29:31.718Z",
+   "readiness": 1.0,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7583183,
+   "ts": "2026-11-27T06:36:32.322Z",
+   "readiness": 1.0,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7600063,
+   "ts": "2026-11-27T16:26:39.595Z",
+   "readiness": -0.3284,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "night",
+     "store_key": "mind.correspond",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7620846,
+   "ts": "2026-11-27T19:24:37.630Z",
+   "readiness": 0.2755,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "night",
+     "store_key": "mind.correspond",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7624166,
+   "ts": "2026-11-27T19:42:52.030Z",
+   "readiness": 0.3,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7625782,
+   "ts": "2026-11-27T19:56:45.727Z",
+   "readiness": 0.3881,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "goal",
+     "store_key": "mind.goals.finding:identify the red box#1",
+     "taste_source": "record",
+     "taste_of": "identify the red box",
+     "taste": 1.1251,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7636317,
+   "ts": "2026-11-27T21:40:50.639Z",
+   "readiness": 0.7334,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "night",
+     "store_key": "mind.correspond",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7637601,
+   "ts": "2026-11-27T21:49:11.795Z",
+   "readiness": 0.765,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7637749,
+   "ts": "2026-11-27T21:49:51.126Z",
+   "readiness": 0.765,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": null,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7644653,
+   "ts": "2026-11-27T22:43:34.524Z",
+   "readiness": 0.6983,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.the-red-box-on-his-desk-this-morning-ne-106f1fd3",
+     "taste_source": "record",
+     "taste_of": "curiosity.the-red-box-on-his-desk-this-morning-ne-106f1fd3",
+     "taste": 1.1399,
+     "gain_then": null,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7647179,
+   "ts": "2026-11-27T22:56:34.667Z",
+   "readiness": 0.827,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "topic",
+     "store_key": "curiosity.the-red-box-on-his-desk-this-morning-ne-106f1fd3",
+     "taste_source": "record",
+     "taste_of": "curiosity.the-red-box-on-his-desk-this-morning-ne-106f1fd3",
+     "taste": 1.1399,
+     "gain_then": null,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7648458,
+   "ts": "2026-11-27T23:10:37.472Z",
+   "readiness": 0.645,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7653141,
+   "ts": "2026-11-27T23:53:26.641Z",
+   "readiness": 0.3763,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": null,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7655695,
+   "ts": "2026-11-28T00:20:01.872Z",
+   "readiness": 0.4959,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7694504,
+   "ts": "2026-11-28T06:25:23.922Z",
+   "readiness": 0.4036,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "connect",
+     "store_key": "",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7711192,
+   "ts": "2026-11-28T08:52:01.622Z",
+   "readiness": 0.3,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "connect",
+     "store_key": "",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7737593,
+   "ts": "2026-11-28T18:29:32.230Z",
+   "readiness": -0.3202,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7760889,
+   "ts": "2026-11-28T22:06:12.648Z",
+   "readiness": 0.0427,
+   "records": [
+    {
+     "slot": "chosen",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7783281,
+   "ts": "2026-11-29T01:33:52.934Z",
+   "readiness": 1.0,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7802725,
+   "ts": "2026-11-29T03:51:16.691Z",
+   "readiness": 0.7294,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": true,
+     "passes_707_lo": true,
+     "passes_698_hi": true,
+     "passes_707_hi": true,
+     "passes_flat": true
+    }
+   ],
+   "flat": true,
+   "698_lo": true,
+   "698_hi": true,
+   "707_lo": true,
+   "707_hi": true
+  },
+  {
+   "id": 7810449,
+   "ts": "2026-11-29T04:49:47.415Z",
+   "readiness": 1.0,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "ritual",
+     "store_key": "",
+     "taste_source": "opinion",
+     "taste_of": "you back in it",
+     "taste": 1.07,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  },
+  {
+   "id": 7816274,
+   "ts": "2026-11-29T05:38:50.926Z",
+   "readiness": 0.7192,
+   "records": [
+    {
+     "slot": "passed_over",
+     "source": "agenda",
+     "origin": "connect",
+     "store_key": "",
+     "taste_source": "none",
+     "taste_of": null,
+     "taste": 1.0,
+     "gain_then": 0.0,
+     "passes_698_lo": false,
+     "passes_707_lo": false,
+     "passes_698_hi": false,
+     "passes_707_hi": false,
+     "passes_flat": false
+    }
+   ],
+   "flat": false,
+   "698_lo": false,
+   "698_hi": false,
+   "707_lo": false,
+   "707_hi": false
+  }
+ ]
+}

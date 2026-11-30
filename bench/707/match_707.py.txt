@@ -1,0 +1,138 @@
+"""BRIEF 707: the matcher's bench, run from the worktree root (output:
+bench/707/match_707.out.json). No engine call: the embedder is the store's own
+(bge-small-en-v1.5 at its pinned revision, in process, CPU, 2 threads), on gx10-2
+beside 704's voice-speed bench on the GPU.
+
+UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1 \
+PYTHONPATH=brain/src:mind/src:body/src:perception/src \
+uv run python bench/707/match_707.py.txt > bench/707/match_707.out.json
+
+(a) the agenda's items as read (bench/707/raw_707.json, 129 today; 705's read had 130),
+each with the taste it gets and why (`mind.spent`: its record's history by id, or its
+opinion by meaning), beside the old matcher (`taste.lookup`, rule 114, as 705 ran it);
+(b) the 50 newest notices and 50 newest connects, the same; (c) the hand labels
+(bench/707/labels_707.json, its rule written first) scored at bars from 0.70 to 0.86.
+"""
+import collections, json, math, pathlib, time
+from brain.gateway.embed import MODEL_REPO, MODEL_REVISION, BgeSmallEmbedder
+from mind import spent
+from mind import taste as taste_mod
+from mind.common import slug
+
+raw = json.loads(pathlib.Path("bench/707/raw_707.json").read_text())
+labels = json.loads(pathlib.Path("bench/707/labels_707.json").read_text())
+held = spent.opinions_of(raw["opinions"]["json"])
+keys = list(held)
+cur, goals, agenda_state = raw["curiosity"], raw["goals"]["json"], raw["agenda"]["json"]
+taste_state = raw["taste"]["json"]
+emb = BgeSmallEmbedder()
+t0 = time.perf_counter(); emb.load(); load_s = time.perf_counter() - t0
+t0 = time.perf_counter(); ov = emb.encode([str(held[k].get("target") or k) for k in keys])
+opinion_s = time.perf_counter() - t0
+
+
+def follow(key):
+    for _ in range(4):
+        nxt = (cur.get(key) or {}).get("merged_into")
+        if not nxt:
+            break
+        key = nxt
+    return key
+
+
+def nearest(v):
+    best = max(((sum(a * b for a, b in zip(v, o)), k) for o, k in zip(ov, keys)))
+    return best[1], best[0]
+
+
+def top3(v):
+    s = sorted(((sum(a * b for a, b in zip(v, o)), k) for o, k in zip(ov, keys)), reverse=True)
+    return [(k, round(c, 4), held[k].get("stance")) for c, k in s[:3]]
+
+
+def old(subject):
+    got = taste_mod.lookup(taste_state, slug(subject))
+    if got is None:
+        return None
+    return {"target": got[0], "gated": round(taste_mod.gated(got[1]), 4)}
+
+
+items = [i for i in agenda_state["items"] if isinstance(i, dict)]
+norec_texts = [str(i.get("event_text") or i.get("subject")) for i in items
+               if spent.record_of({}, i) is None]
+wants = ([("agenda:" + str(i.get("origin")), str(i.get("event_text") or i.get("subject")), i)
+          for i in items]
+         + [("notice", n["text"], None) for n in raw["notices"][:50]]
+         + [("connect", c["text"], None) for c in raw["connects"][:50]])
+to_embed = [t for kind, t, i in wants if i is None or spent.record_of({}, i) is None]
+t0 = time.perf_counter(); wv = dict(zip(to_embed, emb.encode(to_embed)))
+want_s = time.perf_counter() - t0
+out = []
+for kind, text, item in wants:
+    rec = spent.record_of({}, item) if item is not None else None
+    if rec is not None:
+        k = follow(rec[1]) if rec[0] == "curiosity" else rec[1]
+        reading = spent.record_reading(rec[0], k, read_row=cur.get, goals_state=goals,
+                                       agenda_state=agenda_state,
+                                       family=str(item.get("family") or ""),
+                                       topic_key=str(item.get("topic_key") or ""))
+        near = None
+    else:
+        near = nearest(wv[text])
+        reading = spent.opinion_reading(near, held)
+    subject = str(item.get("subject")) if item is not None else text
+    out.append({"kind": kind, "text": text, "subject": subject, "reading": reading,
+                "gate_factor": round(1 + 0.5 * 0.4 * reading["taste"], 4),
+                "top3": top3(wv[text]) if text in wv else None, "old": old(subject),
+                "label": labels["top1"].get(text) if text in wv and item is None or
+                (item is not None and rec is None) else None})
+
+agenda_rows = [o for o in out if o["kind"].startswith("agenda:")]
+sample = [o for o in out if o["top3"] is not None]
+
+
+def score(bar):
+    right = wrong = missed = 0
+    for o in sample:
+        k, c, _s = o["top3"][0]
+        lab = labels["top1"].get(o["text"])
+        other = labels["right_not_top1"].get(o["text"])
+        if c >= bar:
+            right += lab == "R"
+            wrong += lab == "W"
+        elif lab == "R":
+            missed += 1
+        if other:
+            missed += 1
+    return {"bar": bar, "matched": right + wrong, "right": right, "wrong": wrong,
+            "missed": missed}
+
+
+summary = {
+    "embedder": f"{MODEL_REPO}@{MODEL_REVISION}", "load_s": round(load_s, 3),
+    "opinions": len(keys), "opinion_embed_s": round(opinion_s, 3),
+    "opinion_embed_ms_each": round(1000 * opinion_s / len(keys), 2),
+    "wants_embedded": len(wv), "want_embed_ms_each": round(1000 * want_s / max(1, len(wv)), 2),
+    "bar": spent.OPINION_BAR,
+    "agenda": {"items": len(agenda_rows),
+               "by_source": dict(collections.Counter(o["reading"]["source"] for o in agenda_rows)),
+               "old_matcher_matched": sum(o["old"] is not None for o in agenda_rows),
+               "old_matcher_right_by_hand": sum(
+                   o["old"] is not None and o["subject"][:60] in
+                   {x[:60] for x in labels["old_agenda_right"]} for o in agenda_rows),
+               "old_matcher_on_ryan_or_look": sum(
+                   o["old"] is not None and any(w in o["old"]["target"].split()
+                                                for w in ("ryan", "look"))
+                   for o in agenda_rows),
+               "factor_range": [min(o["gate_factor"] for o in agenda_rows),
+                                max(o["gate_factor"] for o in agenda_rows)]},
+    "sample": {"wants": len(sample),
+               "labelled_top1": dict(collections.Counter(labels["top1"].get(o["text"])
+                                                         for o in sample)),
+               "by_source_at_bar": dict(collections.Counter(o["reading"]["source"]
+                                                            for o in sample)),
+               "old_matcher_matched": sum(o["old"] is not None for o in sample),
+               "bars": [score(round(b, 2)) for b in (0.70, 0.72, 0.74, 0.76, 0.78, 0.80,
+                                                    0.82, 0.84, 0.86)]},
+}
+print(json.dumps({"summary": summary, "wants": out}, indent=1))

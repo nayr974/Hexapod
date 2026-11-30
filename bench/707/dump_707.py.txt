@@ -1,0 +1,60 @@
+# BRIEF 707: the bench's raw read, gx10-1, READ-ONLY.
+# ssh ryan@192.168.88.1 'timeout 120 python3 -' < bench/707/dump_707.py.txt > bench/707/raw_707.json
+# Indexed reads only: state by key (and the key range `curiosity.`), ledger by
+# (source, event, id) and by (source, ts).
+import json, sqlite3, sys
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True, timeout=60)
+c.execute("pragma query_only=1")
+now = c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0]
+cut = c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now','-14 days')").fetchone()[0]
+
+
+def state(key):
+    row = c.execute("select updated_at, json from state where key=?", (key,)).fetchone()
+    return None if row is None else {"updated_at": row[0], "json": json.loads(row[1])}
+
+
+KEEP = ("question", "topic", "about", "status", "kind", "origin", "ephemeral", "times",
+        "spikes", "rederived", "joined", "merged_into", "merged", "first_seen", "created_at",
+        "last_seen", "last_touched_ts", "opportunities", "resolved_at", "archived_at",
+        "person", "held")
+cur = {}
+for key, j in c.execute("select key, json from state where key >= 'curiosity.' and key < 'curiosity/'"):
+    d = json.loads(j)
+    if not isinstance(d, dict):
+        continue
+    row = {k: d[k] for k in KEEP if k in d}
+    row["work"] = [{"kind": w.get("kind"), "pass": w.get("pass"), "ts": w.get("ts")}
+                   for w in (d.get("work") or []) if isinstance(w, dict)]
+    row["log_n"] = len(d.get("log") or [])
+    row["log_ts"] = [l.get("ts") or l.get("at") for l in (d.get("log") or []) if isinstance(l, dict)]
+    cur[key] = row
+lo = c.execute("select min(id) from ledger where source='social' and ts >= ?", (cut,)).fetchone()[0]
+created = [(i, ts, json.loads(j)) for i, ts, j in c.execute(
+    "select id, ts, json from ledger where source='social' and "
+    "json_extract(json,'$.event')='agenda.created' and id >= ? order by id", (lo,))]
+created = [{"id": i, "ts": ts, "ref": d.get("agenda_ref"), "origin": d.get("origin")}
+           for i, ts, d in created]
+lo_r = c.execute("select min(id) from ledger where source='route' and ts >= ?", (cut,)).fetchone()[0]
+notices = [(i, ts, json.loads(j)) for i, ts, j in c.execute(
+    "select id, ts, json from ledger where source='route' and "
+    "json_extract(json,'$.event')='mind.notice' and id >= ? order by id desc", (lo_r or 0,))]
+notices = [{"id": i, "ts": ts, "text": d.get("text"), "outcome": d.get("outcome"),
+            "novelty": d.get("novelty"), "agenda_ref": d.get("agenda_ref")}
+           for i, ts, d in notices if d.get("text")]
+lo_a = c.execute("select min(id) from ledger where source='appraiser' and ts >= ?", (cut,)).fetchone()[0]
+connects = []
+for i, ts, j in c.execute(
+        "select id, ts, json from ledger where source='appraiser' and id >= ? order by id desc",
+        (lo_a or 0,)):
+    d = json.loads(j)
+    if d.get("kind") != "connect":
+        continue
+    att = ((d.get("effect") or {}).get("attention") or {})
+    connects.append({"id": i, "ts": ts, "text": d.get("thought"), "ok": att.get("ok"),
+                     "agenda_ref": att.get("agenda_ref"), "touches": d.get("touches"),
+                     "meets": d.get("meets"), "event": d.get("event")})
+json.dump({"source": "gx10-1 hexapod.db, mode=ro", "read_at": now, "cut": cut,
+           "agenda": state("mind.agenda"), "goals": state("mind.goals"),
+           "opinions": state("mind.opinions"), "taste": state("mind.taste"), "curiosity": cur, "created": created,
+           "notices": notices, "connects": connects}, sys.stdout)

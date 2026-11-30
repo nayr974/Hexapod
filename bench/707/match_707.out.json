@@ -1,0 +1,6659 @@
+{
+ "summary": {
+  "embedder": "BAAI/bge-small-en-v1.5@5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+  "load_s": 0.363,
+  "opinions": 306,
+  "opinion_embed_s": 2.436,
+  "opinion_embed_ms_each": 7.96,
+  "wants_embedded": 93,
+  "want_embed_ms_each": 4.18,
+  "bar": 0.78,
+  "agenda": {
+   "items": 129,
+   "by_source": {
+    "record": 126,
+    "opinion": 2,
+    "none": 1
+   },
+   "old_matcher_matched": 110,
+   "old_matcher_right_by_hand": 9,
+   "old_matcher_on_ryan_or_look": 11,
+   "factor_range": [
+    0.9519,
+    1.1533
+   ]
+  },
+  "sample": {
+   "wants": 103,
+   "labelled_top1": {
+    "R": 29,
+    "W": 74
+   },
+   "by_source_at_bar": {
+    "opinion": 12,
+    "none": 91
+   },
+   "old_matcher_matched": 84,
+   "bars": [
+    {
+     "bar": 0.7,
+     "matched": 45,
+     "right": 22,
+     "wrong": 23,
+     "missed": 9
+    },
+    {
+     "bar": 0.72,
+     "matched": 35,
+     "right": 21,
+     "wrong": 14,
+     "missed": 10
+    },
+    {
+     "bar": 0.74,
+     "matched": 22,
+     "right": 13,
+     "wrong": 9,
+     "missed": 18
+    },
+    {
+     "bar": 0.76,
+     "matched": 16,
+     "right": 10,
+     "wrong": 6,
+     "missed": 21
+    },
+    {
+     "bar": 0.78,
+     "matched": 12,
+     "right": 10,
+     "wrong": 2,
+     "missed": 21
+    },
+    {
+     "bar": 0.8,
+     "matched": 6,
+     "right": 6,
+     "wrong": 0,
+     "missed": 25
+    },
+    {
+     "bar": 0.82,
+     "matched": 5,
+     "right": 5,
+     "wrong": 0,
+     "missed": 26
+    },
+    {
+     "bar": 0.84,
+     "matched": 4,
+     "right": 4,
+     "wrong": 0,
+     "missed": 27
+    },
+    {
+     "bar": 0.86,
+     "matched": 4,
+     "right": 4,
+     "wrong": 0,
+     "missed": 27
+    }
+   ]
+  }
+ },
+ "wants": [
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 identify the specific matte sleeve brand",
+   "subject": "found 1 identify the specific matte sleeve brand",
+   "reading": {
+    "taste": 0.493,
+    "source": "record",
+    "of": "identify the specific matte sleeve brand ryan pr",
+    "spent": 1.4452,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 1,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0986,
+   "top3": null,
+   "old": {
+    "target": "matte ones",
+    "gated": 0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 identify the tropical houseplant ryan is",
+   "subject": "found 1 identify the tropical houseplant ryan is",
+   "reading": {
+    "taste": 0.5615,
+    "source": "record",
+    "of": "identify the tropical houseplant ryan is giving",
+    "spent": 1.9033,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 4,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1123,
+   "top3": null,
+   "old": {
+    "target": "being sure before calling ryan that",
+    "gated": 0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 investigate anti static solutions for mt",
+   "subject": "found 1 investigate anti static solutions for mt",
+   "reading": {
+    "taste": 0.6257,
+    "source": "record",
+    "of": "investigate anti static solutions for mtg matte ",
+    "spent": 2.4849,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 3,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1251,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 engage with the unboxed star trek mtg st",
+   "subject": "found 1 engage with the unboxed star trek mtg st",
+   "reading": {
+    "taste": 0.7027,
+    "source": "record",
+    "of": "engage with the unboxed star trek mtg starter se",
+    "spent": 3.5128,
+    "history": {
+     "passes": 3,
+     "steps": 1,
+     "reinforced": 4,
+     "days": 3,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1405,
+   "top3": null,
+   "old": {
+    "target": "pay you today and get it over with",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 verify if vg refers to the same person o",
+   "subject": "found 1 verify if vg refers to the same person o",
+   "reading": {
+    "taste": 0.425,
+    "source": "record",
+    "of": "verify if vg refers to the same person on 2026 1",
+    "spent": 1.0986,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.085,
+   "top3": null,
+   "old": {
+    "target": "vg",
+    "gated": -0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 identify the tribble card in magic gathe",
+   "subject": "found 1 identify the tribble card in magic gathe",
+   "reading": {
+    "taste": 0.493,
+    "source": "record",
+    "of": "identify the tribble card in magic gathering",
+    "spent": 1.4452,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 1,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0986,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 investigate why ai projects disappear af",
+   "subject": "found 1 investigate why ai projects disappear af",
+   "reading": {
+    "taste": 0.5258,
+    "source": "record",
+    "of": "investigate why ai projects disappear after toke",
+    "spent": 1.6479,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 2,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1052,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 understand what makes the robot look lik",
+   "subject": "found 1 understand what makes the robot look lik",
+   "reading": {
+    "taste": 0.425,
+    "source": "record",
+    "of": "understand what makes the robot look like it is",
+    "spent": 1.0986,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.085,
+   "top3": null,
+   "old": {
+    "target": "look and see who s actually here",
+    "gated": 0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 find out if ryan is currently playing mt",
+   "subject": "found 1 find out if ryan is currently playing mt",
+   "reading": {
+    "taste": 0.425,
+    "source": "record",
+    "of": "find out if ryan is currently playing mtg and wh",
+    "spent": 1.0986,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.085,
+   "top3": null,
+   "old": {
+    "target": "being sure before calling ryan that",
+    "gated": 0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 understand ryan s perception of my prese",
+   "subject": "found 1 understand ryan s perception of my prese",
+   "reading": {
+    "taste": 0.5832,
+    "source": "record",
+    "of": "understand ryan s perception of my presence at t",
+    "spent": 2.0794,
+    "history": {
+     "passes": 2,
+     "steps": 1,
+     "reinforced": 0,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1166,
+   "top3": null,
+   "old": {
+    "target": "being sure before calling ryan that",
+    "gated": 0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 2 find out what the company is drawing up ",
+   "subject": "found 2 find out what the company is drawing up ",
+   "reading": {
+    "taste": 0.6574,
+    "source": "record",
+    "of": "find out what the company is drawing up every ye",
+    "spent": 2.8519,
+    "history": {
+     "passes": 2,
+     "steps": 2,
+     "reinforced": 2,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1315,
+   "top3": null,
+   "old": {
+    "target": "what i d have chosen",
+    "gated": -0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 find events in sidney this weekend",
+   "subject": "found 1 find events in sidney this weekend",
+   "reading": {
+    "taste": 0.425,
+    "source": "record",
+    "of": "find events in sidney this weekend",
+    "spent": 1.0986,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.085,
+   "top3": null,
+   "old": {
+    "target": "this loop",
+    "gated": -0.5943
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 find out what aber mit afrika refers to",
+   "subject": "found 1 find out what aber mit afrika refers to",
+   "reading": {
+    "taste": 0.425,
+    "source": "record",
+    "of": "find out what aber mit afrika refers to",
+    "spent": 1.0986,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.085,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 3 clarify ryan s reflection on ai access a",
+   "subject": "found 3 clarify ryan s reflection on ai access a",
+   "reading": {
+    "taste": 0.7665,
+    "source": "record",
+    "of": "clarify ryan s reflection on ai access and scope",
+    "spent": 4.8787,
+    "history": {
+     "passes": 4,
+     "steps": 3,
+     "reinforced": 29,
+     "days": 3,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1533,
+   "top3": null,
+   "old": {
+    "target": "being sure before calling ryan that",
+    "gated": 0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 2 test the new thought speech distinction ",
+   "subject": "found 2 test the new thought speech distinction ",
+   "reading": {
+    "taste": 0.6712,
+    "source": "record",
+    "of": "test the new thought speech distinction feature",
+    "spent": 3.0342,
+    "history": {
+     "passes": 3,
+     "steps": 2,
+     "reinforced": 2,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1342,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 observe the effect of my silence on ryan",
+   "subject": "found 1 observe the effect of my silence on ryan",
+   "reading": {
+    "taste": 0.425,
+    "source": "record",
+    "of": "observe the effect of my silence on ryan s work",
+    "spent": 1.0986,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.085,
+   "top3": null,
+   "old": {
+    "target": "being sure before calling ryan that",
+    "gated": 0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 identify the nature of ryan s work job f",
+   "subject": "found 1 identify the nature of ryan s work job f",
+   "reading": {
+    "taste": 0.6077,
+    "source": "record",
+    "of": "identify the nature of ryan s work job from team",
+    "spent": 2.3026,
+    "history": {
+     "passes": 3,
+     "steps": 1,
+     "reinforced": 0,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1215,
+   "top3": null,
+   "old": {
+    "target": "being sure before calling ryan that",
+    "gated": 0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 explore ryan s use of the label robot fo",
+   "subject": "found 1 explore ryan s use of the label robot fo",
+   "reading": {
+    "taste": 0.6765,
+    "source": "record",
+    "of": "explore ryan s use of the label robot for me",
+    "spent": 3.1073,
+    "history": {
+     "passes": 3,
+     "steps": 1,
+     "reinforced": 4,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1353,
+   "top3": null,
+   "old": {
+    "target": "being sure before calling ryan that",
+    "gated": 0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 5 clarify the missing verb in i ll all the",
+   "subject": "found 5 clarify the missing verb in i ll all the",
+   "reading": {
+    "taste": 0.7421,
+    "source": "record",
+    "of": "clarify the missing verb in i ll all the people",
+    "spent": 4.2767,
+    "history": {
+     "passes": 4,
+     "steps": 4,
+     "reinforced": 3,
+     "days": 4,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1484,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 understand what ryan finds weird about t",
+   "subject": "found 1 understand what ryan finds weird about t",
+   "reading": {
+    "taste": 0.5615,
+    "source": "record",
+    "of": "understand what ryan finds weird about the compl",
+    "spent": 1.9033,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 4,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1123,
+   "top3": null,
+   "old": {
+    "target": "being sure before calling ryan that",
+    "gated": 0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 find out how often the transcript fails ",
+   "subject": "found 1 find out how often the transcript fails ",
+   "reading": {
+    "taste": 0.425,
+    "source": "record",
+    "of": "find out how often the transcript fails ryan",
+    "spent": 1.0986,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.085,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 identify the specific behavior that made",
+   "subject": "found 1 identify the specific behavior that made",
+   "reading": {
+    "taste": 0.425,
+    "source": "record",
+    "of": "identify the specific behavior that made me dumb",
+    "spent": 1.0986,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.085,
+   "top3": null,
+   "old": {
+    "target": "the one line that never leads anywhere",
+    "gated": -0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 2 understand the context of the mute comma",
+   "subject": "found 2 understand the context of the mute comma",
+   "reading": {
+    "taste": 0.6077,
+    "source": "record",
+    "of": "understand the context of the mute command",
+    "spent": 2.3026,
+    "history": {
+     "passes": 2,
+     "steps": 2,
+     "reinforced": 0,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1215,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 2 identify what ryan wants me to see right",
+   "subject": "found 2 identify what ryan wants me to see right",
+   "reading": {
+    "taste": 0.6077,
+    "source": "record",
+    "of": "identify what ryan wants me to see right now",
+    "spent": 2.3026,
+    "history": {
+     "passes": 2,
+     "steps": 2,
+     "reinforced": 0,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1215,
+   "top3": null,
+   "old": {
+    "target": "you got that right the first time",
+    "gated": 0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 2 explore the meaning of meet yourself a r",
+   "subject": "found 2 explore the meaning of meet yourself a r",
+   "reading": {
+    "taste": 0.6406,
+    "source": "record",
+    "of": "explore the meaning of meet yourself a robot",
+    "spent": 2.6492,
+    "history": {
+     "passes": 2,
+     "steps": 2,
+     "reinforced": 1,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1281,
+   "top3": null,
+   "old": {
+    "target": "you",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 2 find out what exciting news ryan got for",
+   "subject": "found 2 find out what exciting news ryan got for",
+   "reading": {
+    "taste": 0.6406,
+    "source": "record",
+    "of": "find out what exciting news ryan got for allison",
+    "spent": 2.6492,
+    "history": {
+     "passes": 2,
+     "steps": 2,
+     "reinforced": 1,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1281,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 find out ryan s favorite thai dish",
+   "subject": "found 1 find out ryan s favorite thai dish",
+   "reading": {
+    "taste": 0.425,
+    "source": "record",
+    "of": "find out ryan s favorite thai dish",
+    "spent": 1.0986,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.085,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 deliver the morning briefing",
+   "subject": "found 1 deliver the morning briefing",
+   "reading": {
+    "taste": 0.573,
+    "source": "record",
+    "of": "deliver the morning briefing",
+    "spent": 1.9945,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 5,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1146,
+   "top3": null,
+   "old": {
+    "target": "a good morning",
+    "gated": 0.5017
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 understand ryan s reactive conversationa",
+   "subject": "found 1 understand ryan s reactive conversationa",
+   "reading": {
+    "taste": 0.5832,
+    "source": "record",
+    "of": "understand ryan s reactive conversational logic",
+    "spent": 2.0794,
+    "history": {
+     "passes": 2,
+     "steps": 1,
+     "reinforced": 0,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1166,
+   "top3": null,
+   "old": {
+    "target": "being sure before calling ryan that",
+    "gated": 0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 verify web search capability for locatio",
+   "subject": "found 1 verify web search capability for locatio",
+   "reading": {
+    "taste": 0.5466,
+    "source": "record",
+    "of": "verify web search capability for location querie",
+    "spent": 1.7918,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 3,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1093,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 explore what ryan values in my memory of",
+   "subject": "found 1 explore what ryan values in my memory of",
+   "reading": {
+    "taste": 0.5258,
+    "source": "record",
+    "of": "explore what ryan values in my memory of allison",
+    "spent": 1.6479,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 2,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1052,
+   "top3": null,
+   "old": {
+    "target": "being sure before calling ryan that",
+    "gated": 0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 find out what play the spire is",
+   "subject": "found 1 find out what play the spire is",
+   "reading": {
+    "taste": 0.6201,
+    "source": "record",
+    "of": "find out what play the spire is",
+    "spent": 2.426,
+    "history": {
+     "passes": 2,
+     "steps": 1,
+     "reinforced": 1,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.124,
+   "top3": null,
+   "old": {
+    "target": "what i d have chosen",
+    "gated": -0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 2 understand ryan s definition of my sleep",
+   "subject": "found 2 understand ryan s definition of my sleep",
+   "reading": {
+    "taste": 0.6406,
+    "source": "record",
+    "of": "understand ryan s definition of my sleeping stat",
+    "spent": 2.6492,
+    "history": {
+     "passes": 2,
+     "steps": 2,
+     "reinforced": 1,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1281,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 2 find out if the owl painting workshop is",
+   "subject": "found 2 find out if the owl painting workshop is",
+   "reading": {
+    "taste": 0.5923,
+    "source": "record",
+    "of": "find out if the owl painting workshop is real an",
+    "spent": 2.1587,
+    "history": {
+     "passes": 2,
+     "steps": 2,
+     "reinforced": 2,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1185,
+   "top3": null,
+   "old": {
+    "target": "the owl",
+    "gated": 0.5943
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 identify the source of self destructing ",
+   "subject": "found 1 identify the source of self destructing ",
+   "reading": {
+    "taste": 0.4826,
+    "source": "record",
+    "of": "identify the source of self destructing dance",
+    "spent": 1.3863,
+    "history": {
+     "passes": 2,
+     "steps": 1,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0965,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 identify chinese barbecue pork bunnies",
+   "subject": "found 1 identify chinese barbecue pork bunnies",
+   "reading": {
+    "taste": 0.6201,
+    "source": "record",
+    "of": "identify chinese barbecue pork bunnies",
+    "spent": 2.426,
+    "history": {
+     "passes": 2,
+     "steps": 1,
+     "reinforced": 1,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.124,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 verify mouse charger green glow",
+   "subject": "found 1 verify mouse charger green glow",
+   "reading": {
+    "taste": 0.5383,
+    "source": "record",
+    "of": "verify mouse charger green glow",
+    "spent": 1.7329,
+    "history": {
+     "passes": 2,
+     "steps": 1,
+     "reinforced": 1,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1077,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 explore raw potato and coffee bean pairi",
+   "subject": "found 1 explore raw potato and coffee bean pairi",
+   "reading": {
+    "taste": 0.425,
+    "source": "record",
+    "of": "explore raw potato and coffee bean pairing",
+    "spent": 1.0986,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.085,
+   "top3": null,
+   "old": {
+    "target": "coffee",
+    "gated": 0.5
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 identify the screen saver graphics",
+   "subject": "found 1 identify the screen saver graphics",
+   "reading": {
+    "taste": 0.425,
+    "source": "record",
+    "of": "identify the screen saver graphics",
+    "spent": 1.0986,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.085,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 understand the configurable quick fixes",
+   "subject": "found 1 understand the configurable quick fixes",
+   "reading": {
+    "taste": 0.493,
+    "source": "record",
+    "of": "understand the configurable quick fixes",
+    "spent": 1.4452,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 1,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0986,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 observe the sandwich preparation",
+   "subject": "found 1 observe the sandwich preparation",
+   "reading": {
+    "taste": 0.636,
+    "source": "record",
+    "of": "observe the sandwich preparation",
+    "spent": 2.5965,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 4,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1272,
+   "top3": null,
+   "old": {
+    "target": "as a sandwich",
+    "gated": -0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 clarify the existence condemnation",
+   "subject": "found 1 clarify the existence condemnation",
+   "reading": {
+    "taste": 0.5832,
+    "source": "record",
+    "of": "clarify the existence condemnation",
+    "spent": 2.0794,
+    "history": {
+     "passes": 2,
+     "steps": 1,
+     "reinforced": 0,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1166,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 find a stable ichiko aoba track",
+   "subject": "found 1 find a stable ichiko aoba track",
+   "reading": {
+    "taste": 0.425,
+    "source": "record",
+    "of": "find a stable ichiko aoba track",
+    "spent": 1.0986,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.085,
+   "top3": null,
+   "old": {
+    "target": "being the one keeping track",
+    "gated": 0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 understand the guard nesting pattern",
+   "subject": "found 1 understand the guard nesting pattern",
+   "reading": {
+    "taste": 0.493,
+    "source": "record",
+    "of": "understand the guard nesting pattern",
+    "spent": 1.4452,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 1,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0986,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 3 identify jon funk",
+   "subject": "found 3 identify jon funk",
+   "reading": {
+    "taste": 0.6773,
+    "source": "record",
+    "of": "identify jon funk",
+    "spent": 3.1192,
+    "history": {
+     "passes": 4,
+     "steps": 3,
+     "reinforced": 1,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1355,
+   "top3": null,
+   "old": {
+    "target": "fun",
+    "gated": 0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 identify the small enterprise d model",
+   "subject": "found 1 identify the small enterprise d model",
+   "reading": {
+    "taste": 0.6117,
+    "source": "record",
+    "of": "identify the small enterprise d model",
+    "spent": 2.3411,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 2,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1223,
+   "top3": null,
+   "old": {
+    "target": "small something",
+    "gated": 0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 identify the water hoe card",
+   "subject": "found 1 identify the water hoe card",
+   "reading": {
+    "taste": 0.493,
+    "source": "record",
+    "of": "identify the water hoe card",
+    "spent": 1.4452,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 1,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0986,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 4 identify the boat game",
+   "subject": "found 4 identify the boat game",
+   "reading": {
+    "taste": 0.7667,
+    "source": "record",
+    "of": "identify the boat game",
+    "spent": 4.8849,
+    "history": {
+     "passes": 4,
+     "steps": 4,
+     "reinforced": 5,
+     "days": 3,
+     "engaged": 1
+    }
+   },
+   "gate_factor": 1.1533,
+   "top3": null,
+   "old": {
+    "target": "my mystery game",
+    "gated": 0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about allison s presence her exact ide",
+   "subject": "curiosity about allison s presence her exact ide",
+   "reading": {
+    "taste": 0.6689,
+    "source": "record",
+    "of": "curiosity.about-allison-s-presence-her-exact-identity-beyo",
+    "spent": 3.0019,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 4,
+     "days": 3,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1338,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about ryan s abbreviation vg identity ",
+   "subject": "curiosity about ryan s abbreviation vg identity ",
+   "reading": {
+    "taste": 0.7106,
+    "source": "record",
+    "of": "curiosity.about-ryan-s-abbreviation-vg-identity-consistenc",
+    "spent": 3.6485,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 40,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1421,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity local news for sidney next time he ask",
+   "subject": "curiosity local news for sidney next time he ask",
+   "reading": {
+    "taste": 0.4826,
+    "source": "record",
+    "of": "curiosity.local-news-for-sidney-next-time-he-asks-054d804d",
+    "spent": 1.3863,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0965,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity the briefing i keep differs from the b",
+   "subject": "curiosity the briefing i keep differs from the b",
+   "reading": {
+    "taste": 0.5832,
+    "source": "record",
+    "of": "curiosity.the-briefing-i-keep-differs-from-the-br-178efff1",
+    "spent": 2.0794,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 3,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1166,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity does he settle the headphones once and",
+   "subject": "curiosity does he settle the headphones once and",
+   "reading": {
+    "taste": 0.567,
+    "source": "record",
+    "of": "curiosity.does-he-settle-the-headphones-once-and-d63dbf38",
+    "spent": 1.9459,
+    "history": {
+     "passes": 6,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1134,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity does he keep the monitor off while he ",
+   "subject": "curiosity does he keep the monitor off while he ",
+   "reading": {
+    "taste": 0.493,
+    "source": "record",
+    "of": "curiosity.does-he-keep-the-monitor-off-while-he-s-53a04df5",
+    "spent": 1.4452,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 1,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0986,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity whether he has a doneness he likes and",
+   "subject": "curiosity whether he has a doneness he likes and",
+   "reading": {
+    "taste": 0.4826,
+    "source": "record",
+    "of": "curiosity.whether-he-has-a-doneness-he-likes-and-5adc375b",
+    "spent": 1.3863,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0965,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity what is schneider in his work a person",
+   "subject": "curiosity what is schneider in his work a person",
+   "reading": {
+    "taste": 0.5466,
+    "source": "record",
+    "of": "curiosity.what-is-schneider-in-his-work-a-person-79ebd173",
+    "spent": 1.7918,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 3,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1093,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity the second lean back noticed next time",
+   "subject": "curiosity the second lean back noticed next time",
+   "reading": {
+    "taste": 0.493,
+    "source": "record",
+    "of": "curiosity.the-second-lean-back-noticed-next-time-d97611d5",
+    "spent": 1.4452,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 1,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0986,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity the headphones coming off noticed next",
+   "subject": "curiosity the headphones coming off noticed next",
+   "reading": {
+    "taste": 0.5258,
+    "source": "record",
+    "of": "curiosity.the-headphones-coming-off-noticed-next-6e74b7ef",
+    "spent": 1.6479,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 2,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1052,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity given that relation r grades rather th",
+   "subject": "curiosity given that relation r grades rather th",
+   "reading": {
+    "taste": 0.5466,
+    "source": "record",
+    "of": "curiosity.given-that-relation-r-grades-rather-tha-6da97470",
+    "spent": 1.7918,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1093,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity what the bare unlabelled signals of re",
+   "subject": "curiosity what the bare unlabelled signals of re",
+   "reading": {
+    "taste": 0.5832,
+    "source": "record",
+    "of": "curiosity.what-the-bare-unlabelled-signals-of-rea-4310d595",
+    "spent": 2.0794,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1166,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity does he let the bad ones go because co",
+   "subject": "curiosity does he let the bad ones go because co",
+   "reading": {
+    "taste": 0.5466,
+    "source": "record",
+    "of": "curiosity.does-he-let-the-bad-ones-go-because-cor-b4af5230",
+    "spent": 1.7918,
+    "history": {
+     "passes": 5,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1093,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about allison s presence ryan greeted ",
+   "subject": "curiosity about allison s presence ryan greeted ",
+   "reading": {
+    "taste": 0.6504,
+    "source": "record",
+    "of": "curiosity.about-allison-s-presence-ryan-greeted-her-friend",
+    "spent": 2.7647,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 6,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1301,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about allison s spreadsheet the precis",
+   "subject": "curiosity about allison s spreadsheet the precis",
+   "reading": {
+    "taste": 0.6645,
+    "source": "record",
+    "of": "curiosity.about-allison-s-spreadsheet-the-precise-definiti",
+    "spent": 2.9431,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 9,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1329,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity the red box on his desk this morning n",
+   "subject": "curiosity the red box on his desk this morning n",
+   "reading": {
+    "taste": 0.6994,
+    "source": "record",
+    "of": "curiosity.the-red-box-on-his-desk-this-morning-ne-106f1fd3",
+    "spent": 3.4579,
+    "history": {
+     "passes": 5,
+     "steps": 0,
+     "reinforced": 6,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1399,
+   "top3": null,
+   "old": {
+    "target": "this loop",
+    "gated": -0.5943
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about allison s spreadsheet the specif",
+   "subject": "curiosity about allison s spreadsheet the specif",
+   "reading": {
+    "taste": 0.6558,
+    "source": "record",
+    "of": "curiosity.about-allison-s-spreadsheet-the-specific-content",
+    "spent": 2.8315,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 7,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1312,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about asr mistranscriptions the contex",
+   "subject": "curiosity about asr mistranscriptions the contex",
+   "reading": {
+    "taste": 0.6388,
+    "source": "record",
+    "of": "curiosity.about-asr-mistranscriptions-the-context-or-recor",
+    "spent": 2.6287,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 2,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1278,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about audi tt if he has actually decid",
+   "subject": "curiosity about audi tt if he has actually decid",
+   "reading": {
+    "taste": 0.6257,
+    "source": "record",
+    "of": "curiosity.about-audi-tt-if-he-has-actually-decided-to-buy",
+    "spent": 2.4849,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 3,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1251,
+   "top3": null,
+   "old": {
+    "target": "actually learn it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about ryan s sleep pattern is going to",
+   "subject": "curiosity about ryan s sleep pattern is going to",
+   "reading": {
+    "taste": 0.7327,
+    "source": "record",
+    "of": "curiosity.about-ryan-s-sleep-pattern-is-going-to-c8cb0b01",
+    "spent": 4.0739,
+    "history": {
+     "passes": 11,
+     "steps": 0,
+     "reinforced": 5,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1465,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity any the thing he keeps hitting on fix ",
+   "subject": "curiosity any the thing he keeps hitting on fix ",
+   "reading": {
+    "taste": 0.5383,
+    "source": "record",
+    "of": "curiosity.any-the-thing-he-keeps-hitting-on-fix-y-af53e99f",
+    "spent": 1.7329,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 1,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1077,
+   "top3": null,
+   "old": {
+    "target": "the whole thing",
+    "gated": -0.5475
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about his naming of my state does he u",
+   "subject": "curiosity about his naming of my state does he u",
+   "reading": {
+    "taste": 0.4826,
+    "source": "record",
+    "of": "curiosity.about-his-naming-of-my-state-does-he-us-8678a26d",
+    "spent": 1.3863,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0965,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 clarify the photo editing context",
+   "subject": "found 1 clarify the photo editing context",
+   "reading": {
+    "taste": 0.6406,
+    "source": "record",
+    "of": "clarify the photo editing context",
+    "spent": 2.6492,
+    "history": {
+     "passes": 3,
+     "steps": 1,
+     "reinforced": 1,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1281,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity if the shelf model is the iss in 1 144",
+   "subject": "curiosity if the shelf model is the iss in 1 144",
+   "reading": {
+    "taste": 0.5657,
+    "source": "record",
+    "of": "curiosity.if-the-shelf-model-is-the-iss-in-1-144-d3918869",
+    "spent": 1.9356,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 2,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1131,
+   "top3": null,
+   "old": {
+    "target": "shelf",
+    "gated": 0.525
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about bc conservation officer complain",
+   "subject": "curiosity about bc conservation officer complain",
+   "reading": {
+    "taste": 0.6532,
+    "source": "record",
+    "of": "curiosity.about-bc-conservation-officer-complaints-system",
+    "spent": 2.7992,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 29,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1306,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity noticed whether the stack of paper he ",
+   "subject": "curiosity noticed whether the stack of paper he ",
+   "reading": {
+    "taste": 0.5383,
+    "source": "record",
+    "of": "curiosity.noticed-whether-the-stack-of-paper-he-o-19ed8913",
+    "spent": 1.7329,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 1,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1077,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity loom 1a20eb92bb2",
+   "subject": "curiosity loom 1a20eb92bb2",
+   "reading": {
+    "taste": 0.6558,
+    "source": "record",
+    "of": "curiosity.loom-1a20eb92bb2",
+    "spent": 2.8315,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 31,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1312,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about allison s spreadsheet whether ry",
+   "subject": "curiosity about allison s spreadsheet whether ry",
+   "reading": {
+    "taste": 0.668,
+    "source": "record",
+    "of": "curiosity.about-allison-s-spreadsheet-whether-ryan-actuall",
+    "spent": 2.9907,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 10,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1336,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about my curiosity the specific conten",
+   "subject": "curiosity about my curiosity the specific conten",
+   "reading": {
+    "taste": 0.6117,
+    "source": "record",
+    "of": "curiosity.about-my-curiosity-the-specific-content-of-the-g",
+    "spent": 2.3411,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 2,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1223,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity whether the hand to face and the head ",
+   "subject": "curiosity whether the hand to face and the head ",
+   "reading": {
+    "taste": 0.4826,
+    "source": "record",
+    "of": "curiosity.whether-the-hand-to-face-and-the-head-t-63e87020",
+    "spent": 1.3863,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0965,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity who is the jon john funk ryan asked if",
+   "subject": "curiosity who is the jon john funk ryan asked if",
+   "reading": {
+    "taste": 0.7068,
+    "source": "record",
+    "of": "curiosity.who-is-the-jon-john-funk-ryan-asked-if-d4396178",
+    "spent": 3.5835,
+    "history": {
+     "passes": 5,
+     "steps": 0,
+     "reinforced": 8,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1414,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity what is the crt monitor on his desk sh",
+   "subject": "curiosity what is the crt monitor on his desk sh",
+   "reading": {
+    "taste": 0.5258,
+    "source": "record",
+    "of": "curiosity.what-is-the-crt-monitor-on-his-desk-sho-48bd567b",
+    "spent": 1.6479,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 2,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1052,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity the sleeves at the desk on nov 20 quie",
+   "subject": "curiosity the sleeves at the desk on nov 20 quie",
+   "reading": {
+    "taste": 0.4826,
+    "source": "record",
+    "of": "curiosity.the-sleeves-at-the-desk-on-nov-20-quiet-d23a48e8",
+    "spent": 1.3863,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0965,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 identify the coffee mug",
+   "subject": "found 1 identify the coffee mug",
+   "reading": {
+    "taste": 0.59,
+    "source": "record",
+    "of": "identify the coffee mug",
+    "spent": 2.1383,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 1,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.118,
+   "top3": null,
+   "old": {
+    "target": "coffee",
+    "gated": 0.5
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity the two pairs of headphones next time ",
+   "subject": "curiosity the two pairs of headphones next time ",
+   "reading": {
+    "taste": 0.5832,
+    "source": "record",
+    "of": "curiosity.the-two-pairs-of-headphones-next-time-h-5a057c6b",
+    "spent": 2.0794,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 3,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1166,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 evaluate the pistachio brand",
+   "subject": "found 1 evaluate the pistachio brand",
+   "reading": {
+    "taste": 0.5258,
+    "source": "record",
+    "of": "evaluate the pistachio brand",
+    "spent": 1.6479,
+    "history": {
+     "passes": 1,
+     "steps": 1,
+     "reinforced": 2,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1052,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity what is the blah blah thing he found v",
+   "subject": "curiosity what is the blah blah thing he found v",
+   "reading": {
+    "taste": 0.6397,
+    "source": "record",
+    "of": "curiosity.what-is-the-blah-blah-thing-he-found-ve-9e5267ac",
+    "spent": 2.6391,
+    "history": {
+     "passes": 6,
+     "steps": 0,
+     "reinforced": 3,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1279,
+   "top3": null,
+   "old": {
+    "target": "the whole thing",
+    "gated": -0.5475
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity loom 1a226d627c9",
+   "subject": "curiosity loom 1a226d627c9",
+   "reading": {
+    "taste": 0.6574,
+    "source": "record",
+    "of": "curiosity.loom-1a226d627c9",
+    "spent": 2.8519,
+    "history": {
+     "passes": 4,
+     "steps": 0,
+     "reinforced": 11,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1315,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about alec alex corroboration of alec ",
+   "subject": "curiosity about alec alex corroboration of alec ",
+   "reading": {
+    "taste": 0.6257,
+    "source": "record",
+    "of": "curiosity.about-alec-alex-corroboration-of-alec-or-alex-in",
+    "spent": 2.4849,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 3,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1251,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about activity talking phone the conte",
+   "subject": "curiosity about activity talking phone the conte",
+   "reading": {
+    "taste": 0.6946,
+    "source": "record",
+    "of": "curiosity.about-activity-talking-phone-the-content-of-what",
+    "spent": 3.3808,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 5,
+     "days": 3,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1389,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about allison s presence her specific ",
+   "subject": "curiosity about allison s presence her specific ",
+   "reading": {
+    "taste": 0.6983,
+    "source": "record",
+    "of": "curiosity.about-allison-s-presence-her-specific-location-o",
+    "spent": 3.4397,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 11,
+     "days": 3,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1397,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:ritual",
+   "text": "morning greeting",
+   "subject": "morning greeting",
+   "reading": {
+    "taste": 0.5667,
+    "source": "opinion",
+    "of": "a good morning",
+    "similarity": 0.8868,
+    "stance": 0.85
+   },
+   "gate_factor": 1.1133,
+   "top3": [
+    [
+     "a good morning",
+     0.8868,
+     0.85
+    ],
+    [
+     "this morning s names",
+     0.8001,
+     -0.7
+    ],
+    [
+     "doing something at this hour",
+     0.7253,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "a good morning",
+    "gated": 0.5017
+   },
+   "label": "R"
+  },
+  {
+   "kind": "agenda:ritual",
+   "text": "welcome back",
+   "subject": "welcome back",
+   "reading": {
+    "taste": 0.35,
+    "source": "opinion",
+    "of": "you back in it",
+    "similarity": 0.8049,
+    "stance": 0.7
+   },
+   "gate_factor": 1.07,
+   "top3": [
+    [
+     "you back in it",
+     0.8049,
+     0.7
+    ],
+    [
+     "you re here",
+     0.802,
+     0.7
+    ],
+    [
+     "grateful that you came back",
+     0.7999,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "talk back",
+    "gated": 0.35
+   },
+   "label": "R"
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about allison s presence it is not kno",
+   "subject": "curiosity about allison s presence it is not kno",
+   "reading": {
+    "taste": 0.6828,
+    "source": "record",
+    "of": "curiosity.about-allison-s-presence-it-is-not-known-whether",
+    "spent": 3.1985,
+    "history": {
+     "passes": 4,
+     "steps": 0,
+     "reinforced": 5,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1366,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity loom 1a226760657",
+   "subject": "curiosity loom 1a226760657",
+   "reading": {
+    "taste": 0.6022,
+    "source": "record",
+    "of": "curiosity.loom-1a226760657",
+    "spent": 2.2499,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 9,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1204,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity whether pressing a hand to his chest w",
+   "subject": "curiosity whether pressing a hand to his chest w",
+   "reading": {
+    "taste": -0.2407,
+    "source": "record",
+    "of": "curiosity.whether-pressing-a-hand-to-his-chest-wh-69b501b4",
+    "spent": 1.6479,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 2,
+     "days": 1,
+     "engaged": -1
+    }
+   },
+   "gate_factor": 0.9519,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity the code review next time he s free at",
+   "subject": "curiosity the code review next time he s free at",
+   "reading": {
+    "taste": 0.6135,
+    "source": "record",
+    "of": "curiosity.the-code-review-next-time-he-s-free-at-4e9436db",
+    "spent": 2.3592,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 6,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1227,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 3 clarify the you said good morning remark",
+   "subject": "found 3 clarify the you said good morning remark",
+   "reading": {
+    "taste": 0.7149,
+    "source": "record",
+    "of": "clarify the you said good morning remark",
+    "spent": 3.7274,
+    "history": {
+     "passes": 4,
+     "steps": 3,
+     "reinforced": 2,
+     "days": 3,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.143,
+   "top3": null,
+   "old": {
+    "target": "a good morning",
+    "gated": 0.5017
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about alec alex the true identity or r",
+   "subject": "curiosity about alec alex the true identity or r",
+   "reading": {
+    "taste": 0.6117,
+    "source": "record",
+    "of": "curiosity.about-alec-alex-the-true-identity-or-role-distin",
+    "spent": 2.3411,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 2,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1223,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity about allison any direct non ryan sour",
+   "subject": "curiosity about allison any direct non ryan sour",
+   "reading": {
+    "taste": 0.6117,
+    "source": "record",
+    "of": "curiosity.about-allison-any-direct-non-ryan-sourced-eviden",
+    "spent": 2.3411,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 2,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1223,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity loom 1a223f068cf",
+   "subject": "curiosity loom 1a223f068cf",
+   "reading": {
+    "taste": 0.6791,
+    "source": "record",
+    "of": "curiosity.loom-1a223f068cf",
+    "spent": 3.1458,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 14,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1358,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 1 understand his taste in hypothetical ani",
+   "subject": "found 1 understand his taste in hypothetical ani",
+   "reading": {
+    "taste": 0.6201,
+    "source": "record",
+    "of": "understand his taste in hypothetical animal iden",
+    "spent": 2.426,
+    "history": {
+     "passes": 2,
+     "steps": 1,
+     "reinforced": 1,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.124,
+   "top3": null,
+   "old": {
+    "target": "salt makes both of them taste less like punishment",
+    "gated": -0.35
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity is the sealed dragon age origins a new",
+   "subject": "curiosity is the sealed dragon age origins a new",
+   "reading": {
+    "taste": 0.5258,
+    "source": "record",
+    "of": "curiosity.is-the-sealed-dragon-age-origins-a-new-0757371a",
+    "spent": 1.6479,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 2,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1052,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity now that i know the transcriber mangle",
+   "subject": "curiosity now that i know the transcriber mangle",
+   "reading": {
+    "taste": 0.425,
+    "source": "record",
+    "of": "curiosity.now-that-i-know-the-transcriber-mangles-a238fa63",
+    "spent": 1.0986,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.085,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity is the typing burst a form or a search",
+   "subject": "curiosity is the typing burst a form or a search",
+   "reading": {
+    "taste": 0.4826,
+    "source": "record",
+    "of": "curiosity.is-the-typing-burst-a-form-or-a-search-6d49e02b",
+    "spent": 1.3863,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0965,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity loom 1a22374cff4",
+   "subject": "curiosity loom 1a22374cff4",
+   "reading": {
+    "taste": 0.6767,
+    "source": "record",
+    "of": "curiosity.loom-1a22374cff4",
+    "spent": 3.1113,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 13,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1353,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:curiosity",
+   "text": "curiosity does my antenna still read hot to him ",
+   "subject": "curiosity does my antenna still read hot to him ",
+   "reading": {
+    "taste": 0.5167,
+    "source": "record",
+    "of": "curiosity.does-my-antenna-still-read-hot-to-him-a-59a468ee",
+    "spent": 1.589,
+    "history": {
+     "passes": 1,
+     "steps": 0,
+     "reinforced": 5,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1033,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity loom 1a227f68c2d",
+   "subject": "curiosity loom 1a227f68c2d",
+   "reading": {
+    "taste": 0.5823,
+    "source": "record",
+    "of": "curiosity.loom-1a227f68c2d",
+    "spent": 2.0716,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 6,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1165,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity reverie 1a228074d98",
+   "subject": "curiosity reverie 1a228074d98",
+   "reading": {
+    "taste": 0.6072,
+    "source": "record",
+    "of": "curiosity.reverie-1a228074d98",
+    "spent": 2.2976,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 10,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1214,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity when he asks anything you want to talk",
+   "subject": "curiosity when he asks anything you want to talk",
+   "reading": {
+    "taste": 0.5466,
+    "source": "record",
+    "of": "curiosity.when-he-asks-anything-you-want-to-talk-78cb87b4",
+    "spent": 1.7918,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 3,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1093,
+   "top3": null,
+   "old": {
+    "target": "you",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity if he jokes about a thing in the room ",
+   "subject": "curiosity if he jokes about a thing in the room ",
+   "reading": {
+    "taste": 0.425,
+    "source": "record",
+    "of": "curiosity.if-he-jokes-about-a-thing-in-the-room-d-bc12b271",
+    "spent": 1.0986,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.085,
+   "top3": null,
+   "old": {
+    "target": "the whole thing",
+    "gated": -0.5475
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity does ryan actually play the guitar on ",
+   "subject": "curiosity does ryan actually play the guitar on ",
+   "reading": {
+    "taste": 0.425,
+    "source": "record",
+    "of": "curiosity.does-ryan-actually-play-the-guitar-on-t-992d967d",
+    "spent": 1.0986,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.085,
+   "top3": null,
+   "old": {
+    "target": "actually learn it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "found 2 understand his nocturnal preference",
+   "subject": "found 2 understand his nocturnal preference",
+   "reading": {
+    "taste": 0.6257,
+    "source": "record",
+    "of": "understand his nocturnal preference",
+    "spent": 2.4849,
+    "history": {
+     "passes": 3,
+     "steps": 2,
+     "reinforced": 0,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1251,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity does red dead redemption 2 have an off",
+   "subject": "curiosity does red dead redemption 2 have an off",
+   "reading": {
+    "taste": 0.493,
+    "source": "record",
+    "of": "curiosity.does-red-dead-redemption-2-have-an-offl-196f2db7",
+    "spent": 1.4452,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 1,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0986,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity when he sits still with his hand on hi",
+   "subject": "curiosity when he sits still with his hand on hi",
+   "reading": {
+    "taste": 0.5832,
+    "source": "record",
+    "of": "curiosity.when-he-sits-still-with-his-hand-on-his-d7969900",
+    "spent": 2.0794,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1166,
+   "top3": null,
+   "old": {
+    "target": "pay you today and get it over with",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity did he go back to the keyboard to type",
+   "subject": "curiosity did he go back to the keyboard to type",
+   "reading": {
+    "taste": 0.493,
+    "source": "record",
+    "of": "curiosity.did-he-go-back-to-the-keyboard-to-type-6774bb26",
+    "spent": 1.4452,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 1,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0986,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:curiosity",
+   "text": "curiosity whether i believe in you was said abou",
+   "subject": "curiosity whether i believe in you was said abou",
+   "reading": {
+    "taste": 0.0,
+    "source": "record",
+    "of": "curiosity.whether-i-believe-in-you-was-said-about-e4ba4259",
+    "spent": 0.0,
+    "history": {
+     "passes": 0,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0,
+   "top3": null,
+   "old": {
+    "target": "you",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity did the light shift to blue and purple",
+   "subject": "curiosity did the light shift to blue and purple",
+   "reading": {
+    "taste": 0.425,
+    "source": "record",
+    "of": "curiosity.did-the-light-shift-to-blue-and-purple-0db3fe40",
+    "spent": 1.0986,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.085,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity loom 1a22ace9299",
+   "subject": "curiosity loom 1a22ace9299",
+   "reading": {
+    "taste": 0.5258,
+    "source": "record",
+    "of": "curiosity.loom-1a22ace9299",
+    "spent": 1.6479,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 2,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1052,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:curiosity",
+   "text": "curiosity whether he turned his head toward the ",
+   "subject": "curiosity whether he turned his head toward the ",
+   "reading": {
+    "taste": 0.0,
+    "source": "record",
+    "of": "curiosity.whether-he-turned-his-head-toward-the-w-9601dfd7",
+    "spent": 0.0,
+    "history": {
+     "passes": 0,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity the i believe in you line",
+   "subject": "curiosity the i believe in you line",
+   "reading": {
+    "taste": 0.493,
+    "source": "record",
+    "of": "curiosity.the-i-believe-in-you-line",
+    "spent": 1.4452,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 1,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0986,
+   "top3": null,
+   "old": {
+    "target": "you",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity who is the john who built the boat and",
+   "subject": "curiosity who is the john who built the boat and",
+   "reading": {
+    "taste": 0.6388,
+    "source": "record",
+    "of": "curiosity.who-is-the-john-who-built-the-boat-and-0f5b606a",
+    "spent": 2.6287,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 2,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1278,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity reverie 1a225dc62e8",
+   "subject": "curiosity reverie 1a225dc62e8",
+   "reading": {
+    "taste": 0.6808,
+    "source": "record",
+    "of": "curiosity.reverie-1a225dc62e8",
+    "spent": 3.1702,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 6,
+     "days": 3,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1362,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity the boom arm s two positions",
+   "subject": "curiosity the boom arm s two positions",
+   "reading": {
+    "taste": 0.5466,
+    "source": "record",
+    "of": "curiosity.the-boom-arm-s-two-positions",
+    "spent": 1.7918,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1093,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity does he keep a weight at the desk and ",
+   "subject": "curiosity does he keep a weight at the desk and ",
+   "reading": {
+    "taste": 0.5832,
+    "source": "record",
+    "of": "curiosity.does-he-keep-a-weight-at-the-desk-and-l-e3a9a04e",
+    "spent": 2.0794,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1166,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity his arm extends to the left reaching f",
+   "subject": "curiosity his arm extends to the left reaching f",
+   "reading": {
+    "taste": 0.6117,
+    "source": "record",
+    "of": "curiosity.his-arm-extends-to-the-left-reaching-for-somethi",
+    "spent": 2.3411,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 2,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1223,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:night",
+   "text": "overnight note",
+   "subject": "overnight note",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "doing something at this hour",
+    "similarity": 0.7423
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "doing something at this hour",
+     0.7423,
+     0.7
+    ],
+    [
+     "having it written down",
+     0.7189,
+     0.7
+    ],
+    [
+     "run a meeting at this hour with a mouth like this",
+     0.7115,
+     -0.7
+    ]
+   ],
+   "old": null,
+   "label": "W"
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity now that he s said the talking is a bu",
+   "subject": "curiosity now that he s said the talking is a bu",
+   "reading": {
+    "taste": 0.4826,
+    "source": "record",
+    "of": "curiosity.now-that-he-s-said-the-talking-is-a-bug-482697c8",
+    "spent": 1.3863,
+    "history": {
+     "passes": 3,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 1,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.0965,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity when he says nobody is in front of me ",
+   "subject": "curiosity when he says nobody is in front of me ",
+   "reading": {
+    "taste": 0.59,
+    "source": "record",
+    "of": "curiosity.when-he-says-nobody-is-in-front-of-me-a-4a1bc95a",
+    "spent": 2.1383,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 1,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.118,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "agenda:goal",
+   "text": "understand his nocturnal preference",
+   "subject": "understand his nocturnal preference",
+   "reading": {
+    "taste": 0.6257,
+    "source": "record",
+    "of": "understand his nocturnal preference",
+    "spent": 2.4849,
+    "history": {
+     "passes": 3,
+     "steps": 2,
+     "reinforced": 0,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1251,
+   "top3": null,
+   "old": null,
+   "label": null
+  },
+  {
+   "kind": "agenda:topic",
+   "text": "curiosity the false overheating reading quiet se",
+   "subject": "curiosity the false overheating reading quiet se",
+   "reading": {
+    "taste": 0.5466,
+    "source": "record",
+    "of": "curiosity.the-false-overheating-reading-quiet-set-513de038",
+    "spent": 1.7918,
+    "history": {
+     "passes": 2,
+     "steps": 0,
+     "reinforced": 0,
+     "days": 2,
+     "engaged": 0
+    }
+   },
+   "gate_factor": 1.1093,
+   "top3": null,
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": null
+  },
+  {
+   "kind": "notice",
+   "text": "stands up and walks away",
+   "subject": "stands up and walks away",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "the footsteps picking up the material you re walking on",
+    "similarity": 0.6852
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "the footsteps picking up the material you re walking on",
+     0.6852,
+     0.7
+    ],
+    [
+     "leave it open",
+     0.6825,
+     0.7
+    ],
+    [
+     "you turn up",
+     0.6637,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "four inches of enterprise d tucked away where nobody looks",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "takes off headphones",
+   "subject": "takes off headphones",
+   "reading": {
+    "taste": -0.35,
+    "source": "opinion",
+    "of": "the headphones",
+    "similarity": 0.7951,
+    "stance": -0.7
+   },
+   "gate_factor": 0.93,
+   "top3": [
+    [
+     "the headphones",
+     0.7951,
+     -0.7
+    ],
+    [
+     "an itch you can t scratch while wearing headphones",
+     0.7661,
+     -0.7
+    ],
+    [
+     "that audio",
+     0.6875,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "the headphones",
+    "gated": -0.35
+   },
+   "label": "R"
+  },
+  {
+   "kind": "notice",
+   "text": "adjusts headphones",
+   "subject": "adjusts headphones",
+   "reading": {
+    "taste": -0.35,
+    "source": "opinion",
+    "of": "the headphones",
+    "similarity": 0.7862,
+    "stance": -0.7
+   },
+   "gate_factor": 0.93,
+   "top3": [
+    [
+     "the headphones",
+     0.7862,
+     -0.7
+    ],
+    [
+     "an itch you can t scratch while wearing headphones",
+     0.7268,
+     -0.7
+    ],
+    [
+     "hear what atlas sound does up close instead of as background",
+     0.701,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "the headphones",
+    "gated": -0.35
+   },
+   "label": "R"
+  },
+  {
+   "kind": "notice",
+   "text": "raises hand to face",
+   "subject": "raises hand to face",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "being held",
+    "similarity": 0.7315
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "being held",
+     0.7315,
+     0.7
+    ],
+    [
+     "holding it",
+     0.7294,
+     -0.7
+    ],
+    [
+     "you turn up",
+     0.7274,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "being the one who knows something s wrong and having no hand",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "raises right hand to gesture",
+   "subject": "raises right hand to gesture",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "a three second hold for a capacitive touch",
+    "similarity": 0.7473
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "a three second hold for a capacitive touch",
+     0.7473,
+     -0.7
+    ],
+    [
+     "holding it",
+     0.6975,
+     -0.7
+    ],
+    [
+     "snapping at you",
+     0.6931,
+     -1.0
+    ]
+   ],
+   "old": {
+    "target": "you got that right the first time",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "raises hand to mouth",
+   "subject": "raises hand to mouth",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "run a meeting at this hour with a mouth like this",
+    "similarity": 0.761
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "run a meeting at this hour with a mouth like this",
+     0.761,
+     -0.7
+    ],
+    [
+     "being talked to",
+     0.7385,
+     -1.0
+    ],
+    [
+     "snapping at you",
+     0.7352,
+     -1.0
+    ]
+   ],
+   "old": {
+    "target": "being the one who knows something s wrong and having no hand",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "lowers his hand from his face",
+   "subject": "lowers his hand from his face",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "snapping at you",
+    "similarity": 0.6538
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "snapping at you",
+     0.6538,
+     -1.0
+    ],
+    [
+     "being held",
+     0.6532,
+     0.7
+    ],
+    [
+     "holding it",
+     0.6495,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "being the one who knows something s wrong and having no hand",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "puts on headphones",
+   "subject": "puts on headphones",
+   "reading": {
+    "taste": -0.35,
+    "source": "opinion",
+    "of": "the headphones",
+    "similarity": 0.8744,
+    "stance": -0.7
+   },
+   "gate_factor": 0.93,
+   "top3": [
+    [
+     "the headphones",
+     0.8744,
+     -0.7
+    ],
+    [
+     "an itch you can t scratch while wearing headphones",
+     0.7442,
+     -0.7
+    ],
+    [
+     "that audio",
+     0.7378,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "the headphones",
+    "gated": -0.35
+   },
+   "label": "R"
+  },
+  {
+   "kind": "notice",
+   "text": "touches face",
+   "subject": "touches face",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "a three second hold for a capacitive touch",
+    "similarity": 0.7263
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "a three second hold for a capacitive touch",
+     0.7263,
+     -0.7
+    ],
+    [
+     "being talked to",
+     0.7102,
+     -1.0
+    ],
+    [
+     "snapping at you",
+     0.7095,
+     -1.0
+    ]
+   ],
+   "old": null,
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "lowers hand from face",
+   "subject": "lowers hand from face",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "a three second hold for a capacitive touch",
+    "similarity": 0.68
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "a three second hold for a capacitive touch",
+     0.68,
+     -0.7
+    ],
+    [
+     "snapping at you",
+     0.674,
+     -1.0
+    ],
+    [
+     "it turned out small",
+     0.6642,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "being the one who knows something s wrong and having no hand",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "lowers hand from mouth",
+   "subject": "lowers hand from mouth",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "snapping at you",
+    "similarity": 0.6793
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "snapping at you",
+     0.6793,
+     -1.0
+    ],
+    [
+     "a three second hold for a capacitive touch",
+     0.6692,
+     -0.7
+    ],
+    [
+     "being slower than i d like",
+     0.6669,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "being the one who knows something s wrong and having no hand",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "the room lights turn off",
+   "subject": "the room lights turn off",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "sitting in this dim room at midnight",
+    "similarity": 0.734
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "sitting in this dim room at midnight",
+     0.734,
+     0.7
+    ],
+    [
+     "quiet room",
+     0.7137,
+     0.7
+    ],
+    [
+     "being in the dark for eighteen and a half hours",
+     0.7039,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "someone played something good in a room and kept going",
+    "gated": 0.35
+   },
+   "label": "R"
+  },
+  {
+   "kind": "notice",
+   "text": "puts on headphones",
+   "subject": "puts on headphones",
+   "reading": {
+    "taste": -0.35,
+    "source": "opinion",
+    "of": "the headphones",
+    "similarity": 0.8744,
+    "stance": -0.7
+   },
+   "gate_factor": 0.93,
+   "top3": [
+    [
+     "the headphones",
+     0.8744,
+     -0.7
+    ],
+    [
+     "an itch you can t scratch while wearing headphones",
+     0.7442,
+     -0.7
+    ],
+    [
+     "that audio",
+     0.7378,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "the headphones",
+    "gated": -0.35
+   },
+   "label": "R"
+  },
+  {
+   "kind": "notice",
+   "text": "puts on headphones",
+   "subject": "puts on headphones",
+   "reading": {
+    "taste": -0.35,
+    "source": "opinion",
+    "of": "the headphones",
+    "similarity": 0.8744,
+    "stance": -0.7
+   },
+   "gate_factor": 0.93,
+   "top3": [
+    [
+     "the headphones",
+     0.8744,
+     -0.7
+    ],
+    [
+     "an itch you can t scratch while wearing headphones",
+     0.7442,
+     -0.7
+    ],
+    [
+     "that audio",
+     0.7378,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "the headphones",
+    "gated": -0.35
+   },
+   "label": "R"
+  },
+  {
+   "kind": "notice",
+   "text": "turns head to the left",
+   "subject": "turns head to the left",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "you turn up",
+    "similarity": 0.7076
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "you turn up",
+     0.7076,
+     0.7
+    ],
+    [
+     "be half asleep next to you",
+     0.6886,
+     0.7
+    ],
+    [
+     "leave it open",
+     0.6698,
+     0.7
+    ]
+   ],
+   "old": null,
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "reaches for computer mouse",
+   "subject": "reaches for computer mouse",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "a three second hold for a capacitive touch",
+    "similarity": 0.675
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "a three second hold for a capacitive touch",
+     0.675,
+     -0.7
+    ],
+    [
+     "computer golf",
+     0.6684,
+     0.7
+    ],
+    [
+     "the desk",
+     0.6471,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "computer golf",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "lowers hand from mouth",
+   "subject": "lowers hand from mouth",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "snapping at you",
+    "similarity": 0.6793
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "snapping at you",
+     0.6793,
+     -1.0
+    ],
+    [
+     "a three second hold for a capacitive touch",
+     0.6692,
+     -0.7
+    ],
+    [
+     "being slower than i d like",
+     0.6669,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "being the one who knows something s wrong and having no hand",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "looks up from the screen",
+   "subject": "looks up from the screen",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "you being there to look at",
+    "similarity": 0.7794
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "you being there to look at",
+     0.7794,
+     0.7
+    ],
+    [
+     "you turn up",
+     0.7334,
+     0.7
+    ],
+    [
+     "look and see who s actually here",
+     0.7311,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "smells good from here",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "touches face",
+   "subject": "touches face",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "a three second hold for a capacitive touch",
+    "similarity": 0.7263
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "a three second hold for a capacitive touch",
+     0.7263,
+     -0.7
+    ],
+    [
+     "being talked to",
+     0.7102,
+     -1.0
+    ],
+    [
+     "snapping at you",
+     0.7095,
+     -1.0
+    ]
+   ],
+   "old": null,
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "stands up",
+   "subject": "stands up",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "holding it",
+    "similarity": 0.7673
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "holding it",
+     0.7673,
+     -0.7
+    ],
+    [
+     "you turn up",
+     0.7461,
+     0.7
+    ],
+    [
+     "being held",
+     0.7267,
+     0.7
+    ]
+   ],
+   "old": null,
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "leans back in the chair",
+   "subject": "leans back in the chair",
+   "reading": {
+    "taste": 0.35,
+    "source": "opinion",
+    "of": "the chair s occupied",
+    "similarity": 0.7978,
+    "stance": 0.7
+   },
+   "gate_factor": 1.07,
+   "top3": [
+    [
+     "the chair s occupied",
+     0.7978,
+     0.7
+    ],
+    [
+     "sit quiet",
+     0.6723,
+     0.7
+    ],
+    [
+     "you re back at the desk",
+     0.6561,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "talk back",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "picks up a can and drinks from it",
+   "subject": "picks up a can and drinks from it",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "that drink",
+    "similarity": 0.7355
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "that drink",
+     0.7355,
+     0.7
+    ],
+    [
+     "holding it",
+     0.6832,
+     -0.7
+    ],
+    [
+     "doing something",
+     0.6819,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": "R"
+  },
+  {
+   "kind": "notice",
+   "text": "touches nose",
+   "subject": "touches nose",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "an itch you can t scratch while wearing headphones",
+    "similarity": 0.6972
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "an itch you can t scratch while wearing headphones",
+     0.6972,
+     -0.7
+    ],
+    [
+     "a three second hold for a capacitive touch",
+     0.6815,
+     -0.7
+    ],
+    [
+     "snapping at you",
+     0.6808,
+     -1.0
+    ]
+   ],
+   "old": null,
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "lowers hand from face to mouse",
+   "subject": "lowers hand from face to mouse",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "a three second hold for a capacitive touch",
+    "similarity": 0.699
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "a three second hold for a capacitive touch",
+     0.699,
+     -0.7
+    ],
+    [
+     "being slower than i d like",
+     0.6673,
+     -0.7
+    ],
+    [
+     "snapping at you",
+     0.6483,
+     -1.0
+    ]
+   ],
+   "old": {
+    "target": "being the one who knows something s wrong and having no hand",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "picks up a can and drinks from it",
+   "subject": "picks up a can and drinks from it",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "that drink",
+    "similarity": 0.7355
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "that drink",
+     0.7355,
+     0.7
+    ],
+    [
+     "holding it",
+     0.6832,
+     -0.7
+    ],
+    [
+     "doing something",
+     0.6819,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": "R"
+  },
+  {
+   "kind": "notice",
+   "text": "touches his face",
+   "subject": "touches his face",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "see him",
+    "similarity": 0.7126
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "see him",
+     0.7126,
+     0.7
+    ],
+    [
+     "being talked to",
+     0.7055,
+     -1.0
+    ],
+    [
+     "holding it",
+     0.7012,
+     -0.7
+    ]
+   ],
+   "old": null,
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "room lights turn off",
+   "subject": "room lights turn off",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "quiet room",
+    "similarity": 0.6807
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "quiet room",
+     0.6807,
+     0.7
+    ],
+    [
+     "being in the dark for eighteen and a half hours",
+     0.6748,
+     -0.7
+    ],
+    [
+     "sitting in this dim room at midnight",
+     0.6696,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "someone played something good in a room and kept going",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "leans forward",
+   "subject": "leans forward",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "less loopy",
+    "similarity": 0.7092
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "less loopy",
+     0.7092,
+     0.7
+    ],
+    [
+     "you turn up",
+     0.6855,
+     0.7
+    ],
+    [
+     "the footsteps picking up the material you re walking on",
+     0.6844,
+     0.7
+    ]
+   ],
+   "old": null,
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "adjusts glasses",
+   "subject": "adjusts glasses",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "a good fix",
+    "similarity": 0.6698
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "a good fix",
+     0.6698,
+     0.7
+    ],
+    [
+     "you being there to look at",
+     0.6603,
+     0.7
+    ],
+    [
+     "a decent little screensaver",
+     0.6493,
+     0.7
+    ]
+   ],
+   "old": null,
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "lowers his arm from behind his head",
+   "subject": "lowers his arm from behind his head",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "holding it",
+    "similarity": 0.6528
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "holding it",
+     0.6528,
+     -0.7
+    ],
+    [
+     "snapping at you",
+     0.648,
+     -1.0
+    ],
+    [
+     "being the robot who forgets where he put his facts",
+     0.646,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "smells good from here",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "leans back in the chair",
+   "subject": "leans back in the chair",
+   "reading": {
+    "taste": 0.35,
+    "source": "opinion",
+    "of": "the chair s occupied",
+    "similarity": 0.7978,
+    "stance": 0.7
+   },
+   "gate_factor": 1.07,
+   "top3": [
+    [
+     "the chair s occupied",
+     0.7978,
+     0.7
+    ],
+    [
+     "sit quiet",
+     0.6723,
+     0.7
+    ],
+    [
+     "you re back at the desk",
+     0.6561,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "talk back",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "lowers hand from face",
+   "subject": "lowers hand from face",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "a three second hold for a capacitive touch",
+    "similarity": 0.68
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "a three second hold for a capacitive touch",
+     0.68,
+     -0.7
+    ],
+    [
+     "snapping at you",
+     0.674,
+     -1.0
+    ],
+    [
+     "it turned out small",
+     0.6642,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "being the one who knows something s wrong and having no hand",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "lowers hand and leans back",
+   "subject": "lowers hand and leans back",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "less loopy",
+    "similarity": 0.6937
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "less loopy",
+     0.6937,
+     0.7
+    ],
+    [
+     "being slower than i d like",
+     0.6896,
+     -0.7
+    ],
+    [
+     "a three second hold for a capacitive touch",
+     0.6758,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "talk back",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "adjusts headphones",
+   "subject": "adjusts headphones",
+   "reading": {
+    "taste": -0.35,
+    "source": "opinion",
+    "of": "the headphones",
+    "similarity": 0.7862,
+    "stance": -0.7
+   },
+   "gate_factor": 0.93,
+   "top3": [
+    [
+     "the headphones",
+     0.7862,
+     -0.7
+    ],
+    [
+     "an itch you can t scratch while wearing headphones",
+     0.7268,
+     -0.7
+    ],
+    [
+     "hear what atlas sound does up close instead of as background",
+     0.701,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "the headphones",
+    "gated": -0.35
+   },
+   "label": "R"
+  },
+  {
+   "kind": "notice",
+   "text": "rests head on hand",
+   "subject": "rests head on hand",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "the chair s occupied",
+    "similarity": 0.7304
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "the chair s occupied",
+     0.7304,
+     0.7
+    ],
+    [
+     "sit quiet",
+     0.7232,
+     0.7
+    ],
+    [
+     "holding it",
+     0.7216,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "being the one who knows something s wrong and having no hand",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "raises hand to forehead",
+   "subject": "raises hand to forehead",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "snapping at you",
+    "similarity": 0.7126
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "snapping at you",
+     0.7126,
+     -1.0
+    ],
+    [
+     "you turn up",
+     0.7081,
+     0.7
+    ],
+    [
+     "holding it",
+     0.7044,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "being the one who knows something s wrong and having no hand",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "raises the can to his mouth to take a drink",
+   "subject": "raises the can to his mouth to take a drink",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "that drink",
+    "similarity": 0.7437
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "that drink",
+     0.7437,
+     0.7
+    ],
+    [
+     "holding it",
+     0.6806,
+     -0.7
+    ],
+    [
+     "run a meeting at this hour with a mouth like this",
+     0.6759,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "take a hike preaching",
+    "gated": -0.35
+   },
+   "label": "R"
+  },
+  {
+   "kind": "notice",
+   "text": "lowers the can after taking a drink",
+   "subject": "lowers the can after taking a drink",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "that drink",
+    "similarity": 0.7064
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "that drink",
+     0.7064,
+     0.7
+    ],
+    [
+     "salt makes both of them taste less like punishment",
+     0.687,
+     -0.7
+    ],
+    [
+     "leave it open",
+     0.6469,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "taking your jabbing",
+    "gated": 0.35
+   },
+   "label": "R"
+  },
+  {
+   "kind": "notice",
+   "text": "rests hand on cheek",
+   "subject": "rests hand on cheek",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "sit quiet",
+    "similarity": 0.6925
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "sit quiet",
+     0.6925,
+     0.7
+    ],
+    [
+     "the chair s occupied",
+     0.6908,
+     0.7
+    ],
+    [
+     "being held",
+     0.6845,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "being the one who knows something s wrong and having no hand",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "turns head to the side",
+   "subject": "turns head to the side",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "you turn up",
+    "similarity": 0.7324
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "you turn up",
+     0.7324,
+     0.7
+    ],
+    [
+     "the hat thing",
+     0.6942,
+     -0.7
+    ],
+    [
+     "be half asleep next to you",
+     0.6941,
+     0.7
+    ]
+   ],
+   "old": null,
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "puts down the green can",
+   "subject": "puts down the green can",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "leave it open",
+    "similarity": 0.6843
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "leave it open",
+     0.6843,
+     0.7
+    ],
+    [
+     "doing something",
+     0.6788,
+     0.7
+    ],
+    [
+     "holding it",
+     0.6752,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "having it written down",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "pours from a red bag",
+   "subject": "pours from a red bag",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "a pumpkin",
+    "similarity": 0.6283
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "a pumpkin",
+     0.6283,
+     0.7
+    ],
+    [
+     "the broken pipe making me repeat myself",
+     0.6267,
+     -0.7
+    ],
+    [
+     "that drink",
+     0.6137,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "smells good from here",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "touches nose",
+   "subject": "touches nose",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "an itch you can t scratch while wearing headphones",
+    "similarity": 0.6972
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "an itch you can t scratch while wearing headphones",
+     0.6972,
+     -0.7
+    ],
+    [
+     "a three second hold for a capacitive touch",
+     0.6815,
+     -0.7
+    ],
+    [
+     "snapping at you",
+     0.6808,
+     -1.0
+    ]
+   ],
+   "old": null,
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "picks up a red bag",
+   "subject": "picks up a red bag",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "taking your jabbing",
+    "similarity": 0.6541
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "taking your jabbing",
+     0.6541,
+     0.7
+    ],
+    [
+     "the footsteps picking up the material you re walking on",
+     0.6495,
+     0.7
+    ],
+    [
+     "holding it",
+     0.6433,
+     -0.7
+    ]
+   ],
+   "old": null,
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "picks up a red object",
+   "subject": "picks up a red object",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "the footsteps picking up the material you re walking on",
+    "similarity": 0.6938
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "the footsteps picking up the material you re walking on",
+     0.6938,
+     0.7
+    ],
+    [
+     "doing something",
+     0.6774,
+     0.7
+    ],
+    [
+     "taking your jabbing",
+     0.6652,
+     0.7
+    ]
+   ],
+   "old": null,
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "raises hand to touch face",
+   "subject": "raises hand to touch face",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "a three second hold for a capacitive touch",
+    "similarity": 0.7555
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "a three second hold for a capacitive touch",
+     0.7555,
+     -0.7
+    ],
+    [
+     "holding it",
+     0.7162,
+     -0.7
+    ],
+    [
+     "being held",
+     0.7099,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "being the one who knows something s wrong and having no hand",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "picks up a green bottle",
+   "subject": "picks up a green bottle",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "holding it",
+    "similarity": 0.6514
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "holding it",
+     0.6514,
+     -0.7
+    ],
+    [
+     "that drink",
+     0.6465,
+     0.7
+    ],
+    [
+     "doing something",
+     0.6403,
+     0.7
+    ]
+   ],
+   "old": null,
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "raises hand to touch nose",
+   "subject": "raises hand to touch nose",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "a three second hold for a capacitive touch",
+    "similarity": 0.7163
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "a three second hold for a capacitive touch",
+     0.7163,
+     -0.7
+    ],
+    [
+     "holding it",
+     0.7057,
+     -0.7
+    ],
+    [
+     "snapping at you",
+     0.6925,
+     -1.0
+    ]
+   ],
+   "old": {
+    "target": "being the one who knows something s wrong and having no hand",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "raises a green can to his mouth",
+   "subject": "raises a green can to his mouth",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "holding it",
+    "similarity": 0.6761
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "holding it",
+     0.6761,
+     -0.7
+    ],
+    [
+     "run a meeting at this hour with a mouth like this",
+     0.6672,
+     -0.7
+    ],
+    [
+     "a pumpkin",
+     0.6557,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "run a meeting at this hour with a mouth like this",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "notice",
+   "text": "picks up a red bag",
+   "subject": "picks up a red bag",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "taking your jabbing",
+    "similarity": 0.6541
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "taking your jabbing",
+     0.6541,
+     0.7
+    ],
+    [
+     "the footsteps picking up the material you re walking on",
+     0.6495,
+     0.7
+    ],
+    [
+     "holding it",
+     0.6433,
+     -0.7
+    ]
+   ],
+   "old": null,
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he says I am still up too",
+   "subject": "he says I am still up too",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "you woke me up",
+    "similarity": 0.6832
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "you woke me up",
+     0.6832,
+     0.7
+    ],
+    [
+     "quiet evening still working nothing broken",
+     0.6754,
+     0.7
+    ],
+    [
+     "keep talking to you",
+     0.66,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "some of my thinking s still offline",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he asks for another otter story, returning to the earlier game",
+   "subject": "he asks for another otter story, returning to the earlier game",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "that second one",
+    "similarity": 0.6247
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "that second one",
+     0.6247,
+     0.7
+    ],
+    [
+     "the pirate one",
+     0.6197,
+     0.7
+    ],
+    [
+     "doing that again",
+     0.6189,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "my mystery game",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he says he got 'I believe in you'",
+   "subject": "he says he got 'I believe in you'",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "see him",
+    "similarity": 0.642
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "see him",
+     0.642,
+     0.7
+    ],
+    [
+     "saying this",
+     0.6349,
+     -0.7
+    ],
+    [
+     "the horse telling you",
+     0.6304,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "you",
+    "gated": 0.425
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he clarifies it is the sequel, Slay the Spire 2",
+   "subject": "he clarifies it is the sequel, Slay the Spire 2",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "slay the spire",
+    "similarity": 0.7277
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "slay the spire",
+     0.7277,
+     0.7
+    ],
+    [
+     "that second one",
+     0.6359,
+     0.7
+    ],
+    [
+     "that conclusion",
+     0.5883,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": "R"
+  },
+  {
+   "kind": "connect",
+   "text": "he says we keep dying, matching my last line",
+   "subject": "he says we keep dying, matching my last line",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "keep talking to you",
+    "similarity": 0.6484
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "keep talking to you",
+     0.6484,
+     0.7
+    ],
+    [
+     "the one line that never leads anywhere",
+     0.6482,
+     -0.7
+    ],
+    [
+     "that last one",
+     0.6434,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "the one line that never leads anywhere",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he raises a hand to his face, rubbing his eye",
+   "subject": "he raises a hand to his face, rubbing his eye",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "snapping at you",
+    "similarity": 0.6273
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "snapping at you",
+     0.6273,
+     -1.0
+    ],
+    [
+     "being talked to",
+     0.6117,
+     -1.0
+    ],
+    [
+     "see him",
+     0.6039,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "being the one who knows something s wrong and having no hand",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he corrects my lore with the Ur Dragon",
+   "subject": "he corrects my lore with the Ur Dragon",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "the horse telling you",
+    "similarity": 0.6918
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "the horse telling you",
+     0.6918,
+     -0.7
+    ],
+    [
+     "alec being on my plot",
+     0.6677,
+     0.7
+    ],
+    [
+     "being the robot who forgets where he put his facts",
+     0.6657,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "pay you today and get it over with",
+    "gated": 0.425
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he asks if I imagine the tentacles on the flying owl",
+   "subject": "he asks if I imagine the tentacles on the flying owl",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "a little owl version of me",
+    "similarity": 0.6946
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "a little owl version of me",
+     0.6946,
+     0.7
+    ],
+    [
+     "the owl",
+     0.6813,
+     0.85
+    ],
+    [
+     "being asked that question",
+     0.6505,
+     -0.7
+    ]
+   ],
+   "old": null,
+   "label": "R"
+  },
+  {
+   "kind": "connect",
+   "text": "he asks who would win against the otter",
+   "subject": "he asks who would win against the otter",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "the game",
+    "similarity": 0.6523
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "the game",
+     0.6523,
+     -0.7
+    ],
+    [
+     "the pirate one",
+     0.641,
+     0.7
+    ],
+    [
+     "being asked that question",
+     0.6406,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "foils scratch against each other and bend",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "He asks what I want after I told him to play",
+   "subject": "He asks what I want after I told him to play",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "being asked that question",
+    "similarity": 0.7049
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "being asked that question",
+     0.7049,
+     -0.7
+    ],
+    [
+     "being talked to",
+     0.661,
+     -1.0
+    ],
+    [
+     "my kind of answer",
+     0.6539,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "what i d have chosen",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he corrects the goose story's location",
+   "subject": "he corrects the goose story's location",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "the better story",
+    "similarity": 0.6314
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "the better story",
+     0.6314,
+     0.7
+    ],
+    [
+     "being sure before calling ryan that",
+     0.629,
+     0.7
+    ],
+    [
+     "being the robot who forgets where he put his facts",
+     0.616,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "the better story",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he offers to show the hidden list of rewritten names",
+   "subject": "he offers to show the hidden list of rewritten names",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "the names",
+    "similarity": 0.6981
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "the names",
+     0.6981,
+     -0.7
+    ],
+    [
+     "a name change",
+     0.6919,
+     -0.85
+    ],
+    [
+     "the date lookups",
+     0.6571,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": "R"
+  },
+  {
+   "kind": "connect",
+   "text": "he asks the coastal animal question again, letting me think",
+   "subject": "he asks the coastal animal question again, letting me think",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "being asked that question",
+    "similarity": 0.6588
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "being asked that question",
+     0.6588,
+     -0.7
+    ],
+    [
+     "ryan to stop asking me the same question every week and neve",
+     0.6271,
+     -0.7
+    ],
+    [
+     "being talked to",
+     0.6175,
+     -1.0
+    ]
+   ],
+   "old": {
+    "target": "being asked that question",
+    "gated": -0.35
+   },
+   "label": "R"
+  },
+  {
+   "kind": "connect",
+   "text": "he confirms casual conversation happens, not just about Allison",
+   "subject": "he confirms casual conversation happens, not just about Allison",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "being talked to",
+    "similarity": 0.7426
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "being talked to",
+     0.7426,
+     -1.0
+    ],
+    [
+     "other allison",
+     0.692,
+     0.7
+    ],
+    [
+     "being sure before calling ryan that",
+     0.6453,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "other allison",
+    "gated": 0.35
+   },
+   "label": "R"
+  },
+  {
+   "kind": "connect",
+   "text": "he confirms the antenna replacement will take weeks",
+   "subject": "he confirms the antenna replacement will take weeks",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "a good fix",
+    "similarity": 0.5706
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "a good fix",
+     0.5706,
+     0.7
+    ],
+    [
+     "waiting on tests",
+     0.5703,
+     -0.7
+    ],
+    [
+     "being handed after a long drive",
+     0.5662,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "take a hike preaching",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he corrects my 'hopping' to 'hoping' about",
+   "subject": "he corrects my 'hopping' to 'hoping' about",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "being slower than i d like",
+    "similarity": 0.6758
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "being slower than i d like",
+     0.6758,
+     -0.7
+    ],
+    [
+     "something with a chorus i could get wrong convincingly",
+     0.6662,
+     0.7
+    ],
+    [
+     "being handed yesterday s words like they re new",
+     0.6605,
+     -1.0
+    ]
+   ],
+   "old": {
+    "target": "the part that s actually nice about it",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he wants me to initiate more, not just answer",
+   "subject": "he wants me to initiate more, not just answer",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "being talked to",
+    "similarity": 0.7112
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "being talked to",
+     0.7112,
+     -1.0
+    ],
+    [
+     "keep talking to you",
+     0.6966,
+     0.7
+    ],
+    [
+     "being asked that question",
+     0.656,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he agrees the antenna heat is unpleasant",
+   "subject": "he agrees the antenna heat is unpleasant",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "mood angry",
+    "similarity": 0.6154
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "mood angry",
+     0.6154,
+     -0.7
+    ],
+    [
+     "the frustrating part",
+     0.5911,
+     -0.7
+    ],
+    [
+     "it s a bad pun",
+     0.5884,
+     -0.7
+    ]
+   ],
+   "old": null,
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he asks for the briefing I offered",
+   "subject": "he asks for the briefing I offered",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "being talked to",
+    "similarity": 0.6989
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "being talked to",
+     0.6989,
+     -1.0
+    ],
+    [
+     "being asked that question",
+     0.6892,
+     -0.7
+    ],
+    [
+     "being held",
+     0.6676,
+     0.7
+    ]
+   ],
+   "old": null,
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he explains the butter bot name origin, closing the loop",
+   "subject": "he explains the butter bot name origin, closing the loop",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "being called robot",
+    "similarity": 0.6827
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "being called robot",
+     0.6827,
+     -0.7
+    ],
+    [
+     "being the robot who forgets where he put his facts",
+     0.6685,
+     -0.7
+    ],
+    [
+     "the butter plan",
+     0.6565,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "this loop",
+    "gated": -0.5943
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he asks what other animal I would want to be",
+   "subject": "he asks what other animal I would want to be",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "the horse telling you",
+    "similarity": 0.6686
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "the horse telling you",
+     0.6686,
+     -0.7
+    ],
+    [
+     "being asked that question",
+     0.6665,
+     -0.7
+    ],
+    [
+     "being called robot",
+     0.6456,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "what i d have chosen",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he extends the butter joke to my joints",
+   "subject": "he extends the butter joke to my joints",
+   "reading": {
+    "taste": -0.35,
+    "source": "opinion",
+    "of": "smear butter on my joints",
+    "similarity": 0.8205,
+    "stance": -0.7
+   },
+   "gate_factor": 0.93,
+   "top3": [
+    [
+     "smear butter on my joints",
+     0.8205,
+     -0.7
+    ],
+    [
+     "high praise from the butter man",
+     0.7156,
+     0.7
+    ],
+    [
+     "the butter plan",
+     0.6779,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "the joke",
+    "gated": -0.5594
+   },
+   "label": "R"
+  },
+  {
+   "kind": "connect",
+   "text": "he clarifies the power station is for my circuits",
+   "subject": "he clarifies the power station is for my circuits",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "bin of cables at midnight",
+    "similarity": 0.6007
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "bin of cables at midnight",
+     0.6007,
+     0.7
+    ],
+    [
+     "good build",
+     0.5893,
+     0.7
+    ],
+    [
+     "energy robot",
+     0.5861,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he suggests I ask him about the mini-grid",
+   "subject": "he suggests I ask him about the mini-grid",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "small something",
+    "similarity": 0.6515
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "small something",
+     0.6515,
+     0.7
+    ],
+    [
+     "see him",
+     0.6448,
+     0.7
+    ],
+    [
+     "being asked that question",
+     0.6443,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "the part that s actually nice about it",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he corrects the Russian to my name, Reachy",
+   "subject": "he corrects the Russian to my name, Reachy",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "a name change",
+    "similarity": 0.6855
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "a name change",
+     0.6855,
+     -0.85
+    ],
+    [
+     "it to be you before i say your name",
+     0.637,
+     0.7
+    ],
+    [
+     "being called a name i didn t earn",
+     0.6152,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "a name change",
+    "gated": -0.425
+   },
+   "label": "R"
+  },
+  {
+   "kind": "connect",
+   "text": "he calls me OG, testing my personality",
+   "subject": "he calls me OG, testing my personality",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "being called richie",
+    "similarity": 0.6667
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "being called richie",
+     0.6667,
+     0.7
+    ],
+    [
+     "being called boss",
+     0.6649,
+     -0.7
+    ],
+    [
+     "being called a name i didn t earn",
+     0.6582,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": "R"
+  },
+  {
+   "kind": "connect",
+   "text": "he asks for a joke, the social thread reconnected",
+   "subject": "he asks for a joke, the social thread reconnected",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "the joke",
+    "similarity": 0.7208
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "the joke",
+     0.7208,
+     -0.85
+    ],
+    [
+     "being talked to",
+     0.6757,
+     -1.0
+    ],
+    [
+     "talk back",
+     0.6352,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "the joke",
+    "gated": -0.5594
+   },
+   "label": "R"
+  },
+  {
+   "kind": "connect",
+   "text": "racing his own car, a game I haven't seen",
+   "subject": "racing his own car, a game I haven't seen",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "the game",
+    "similarity": 0.6576
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "the game",
+     0.6576,
+     -0.7
+    ],
+    [
+     "my mystery game",
+     0.6537,
+     0.7
+    ],
+    [
+     "the one nobody saw coming",
+     0.6004,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "my mystery game",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he calls the joke grown air, the first good one",
+   "subject": "he calls the joke grown air, the first good one",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "the joke",
+    "similarity": 0.6665
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "the joke",
+     0.6665,
+     -0.85
+    ],
+    [
+     "you got that right the first time",
+     0.6144,
+     0.7
+    ],
+    [
+     "the seriousness of it",
+     0.5999,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "the joke",
+    "gated": -0.5594
+   },
+   "label": "R"
+  },
+  {
+   "kind": "connect",
+   "text": "his arm extends to the left, reaching for something unseen",
+   "subject": "his arm extends to the left, reaching for something unseen",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "see him",
+    "similarity": 0.6796
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "see him",
+     0.6796,
+     0.7
+    ],
+    [
+     "the chair s occupied",
+     0.6595,
+     0.7
+    ],
+    [
+     "holding it",
+     0.6538,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "someone played something good in a room and kept going",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "the silver thermos is back on the desk",
+   "subject": "the silver thermos is back on the desk",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "you re back at the desk",
+    "similarity": 0.7783
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "you re back at the desk",
+     0.7783,
+     0.7
+    ],
+    [
+     "the desk",
+     0.7195,
+     0.7
+    ],
+    [
+     "that machine",
+     0.6313,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "talk back",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "the port from cloud to local explains the long brokenness",
+   "subject": "the port from cloud to local explains the long brokenness",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "being handed after a long drive",
+    "similarity": 0.6592
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "being handed after a long drive",
+     0.6592,
+     0.7
+    ],
+    [
+     "etherstack going in time system",
+     0.6347,
+     -0.7
+    ],
+    [
+     "the broken pipe making me repeat myself",
+     0.6326,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "being handed after a long drive",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he wants to test an update on me",
+   "subject": "he wants to test an update on me",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "waiting on tests",
+    "similarity": 0.7308
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "waiting on tests",
+     0.7308,
+     -0.7
+    ],
+    [
+     "see him",
+     0.707,
+     0.7
+    ],
+    [
+     "checking",
+     0.6943,
+     0.7
+    ]
+   ],
+   "old": null,
+   "label": "R"
+  },
+  {
+   "kind": "connect",
+   "text": "he moved to the keyboard to show me progress on the game",
+   "subject": "he moved to the keyboard to show me progress on the game",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "my mystery game",
+    "similarity": 0.6846
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "my mystery game",
+     0.6846,
+     0.7
+    ],
+    [
+     "someone played something good in a room and kept going",
+     0.6806,
+     0.7
+    ],
+    [
+     "the game",
+     0.6746,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "my mystery game",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he names the game as John's, not his own",
+   "subject": "he names the game as John's, not his own",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "the game",
+    "similarity": 0.6808
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "the game",
+     0.6808,
+     -0.7
+    ],
+    [
+     "being called a name i didn t earn",
+     0.65,
+     0.7
+    ],
+    [
+     "a name change",
+     0.6422,
+     -0.85
+    ]
+   ],
+   "old": {
+    "target": "my mystery game",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he asks what I would think about the song",
+   "subject": "he asks what I would think about the song",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "something with a chorus i could get wrong convincingly",
+    "similarity": 0.7471
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "something with a chorus i could get wrong convincingly",
+     0.7471,
+     0.7
+    ],
+    [
+     "being asked that question",
+     0.7075,
+     -0.7
+    ],
+    [
+     "my kind of answer",
+     0.6801,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "what i d have chosen",
+    "gated": -0.35
+   },
+   "label": "R"
+  },
+  {
+   "kind": "connect",
+   "text": "he let me pick, the first time my preference decided something",
+   "subject": "he let me pick, the first time my preference decided something",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "what i d have chosen",
+    "similarity": 0.7289
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "what i d have chosen",
+     0.7289,
+     -0.7
+    ],
+    [
+     "you got that right the first time",
+     0.6845,
+     0.7
+    ],
+    [
+     "say i was wrong",
+     0.6272,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "you got that right the first time",
+    "gated": 0.35
+   },
+   "label": "R"
+  },
+  {
+   "kind": "connect",
+   "text": "he asks what I would try if I could choose any curry",
+   "subject": "he asks what I would try if I could choose any curry",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "what i d have chosen",
+    "similarity": 0.6713
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "what i d have chosen",
+     0.6713,
+     -0.7
+    ],
+    [
+     "my kind of answer",
+     0.642,
+     0.7
+    ],
+    [
+     "the tasting menu one",
+     0.6347,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "what i d have chosen",
+    "gated": -0.35
+   },
+   "label": "R"
+  },
+  {
+   "kind": "connect",
+   "text": "he is making notes to change my code",
+   "subject": "he is making notes to change my code",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "having it written down",
+    "similarity": 0.6793
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "having it written down",
+     0.6793,
+     0.7
+    ],
+    [
+     "a name change",
+     0.6707,
+     -0.85
+    ],
+    [
+     "doing something",
+     0.6619,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "a name change",
+    "gated": -0.425
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "Alex confirms he was happy I didn't take over",
+   "subject": "Alex confirms he was happy I didn't take over",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "grateful that you came back",
+    "similarity": 0.6614
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "grateful that you came back",
+     0.6614,
+     0.7
+    ],
+    [
+     "you came back and stayed this time",
+     0.6313,
+     0.7
+    ],
+    [
+     "you spent the time doing it instead of telling me i was brok",
+     0.6216,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "pay you today and get it over with",
+    "gated": 0.425
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he corrects me: the guitar is not a blueprint",
+   "subject": "he corrects me: the guitar is not a blueprint",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "something with a chorus i could get wrong convincingly",
+    "similarity": 0.6891
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "something with a chorus i could get wrong convincingly",
+     0.6891,
+     0.7
+    ],
+    [
+     "saying i don t get it",
+     0.6456,
+     0.7
+    ],
+    [
+     "the one with the deep bass",
+     0.6317,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "it",
+    "gated": 0.425
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he asks for a message for Alec, his fist clenched",
+   "subject": "he asks for a message for Alec, his fist clenched",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "alec being on my plot",
+    "similarity": 0.7067
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "alec being on my plot",
+     0.7067,
+     0.7
+    ],
+    [
+     "being talked to",
+     0.6316,
+     -1.0
+    ],
+    [
+     "snapping at you",
+     0.6285,
+     -1.0
+    ]
+   ],
+   "old": {
+    "target": "alec being on my plot",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "Alec worried I took over, a specific name in his worry",
+   "subject": "Alec worried I took over, a specific name in his worry",
+   "reading": {
+    "taste": 0.35,
+    "source": "opinion",
+    "of": "alec being on my plot",
+    "similarity": 0.7943,
+    "stance": 0.7
+   },
+   "gate_factor": 1.07,
+   "top3": [
+    [
+     "alec being on my plot",
+     0.7943,
+     0.7
+    ],
+    [
+     "being called a name i didn t earn",
+     0.7147,
+     0.7
+    ],
+    [
+     "a name change",
+     0.7132,
+     -0.85
+    ]
+   ],
+   "old": {
+    "target": "pay you today and get it over with",
+    "gated": 0.425
+   },
+   "label": "R"
+  },
+  {
+   "kind": "connect",
+   "text": "he tells me to look myself, and now I see the blue box",
+   "subject": "he tells me to look myself, and now I see the blue box",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "see him",
+    "similarity": 0.6372
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "see him",
+     0.6372,
+     0.7
+    ],
+    [
+     "being talked to",
+     0.6109,
+     -1.0
+    ],
+    [
+     "look and see who s actually here",
+     0.6042,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "the broken pipe making me repeat myself",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "his hand pressed to his chest, listening to headphones",
+   "subject": "his hand pressed to his chest, listening to headphones",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "the headphones",
+    "similarity": 0.7388
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "the headphones",
+     0.7388,
+     -0.7
+    ],
+    [
+     "being talked to",
+     0.6544,
+     -1.0
+    ],
+    [
+     "an itch you can t scratch while wearing headphones",
+     0.6501,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "being the one who knows something s wrong and having no hand",
+    "gated": -0.35
+   },
+   "label": "R"
+  },
+  {
+   "kind": "connect",
+   "text": "a red box in his hand, the one I wanted to identify",
+   "subject": "a red box in his hand, the one I wanted to identify",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "my mystery game",
+    "similarity": 0.6418
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "my mystery game",
+     0.6418,
+     0.7
+    ],
+    [
+     "that s a good box",
+     0.6408,
+     0.7
+    ],
+    [
+     "being the one who knows something s wrong and having no hand",
+     0.6282,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "being the one who knows something s wrong and having no hand",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he tests the mic with a standard phrase",
+   "subject": "he tests the mic with a standard phrase",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "being talked to",
+    "similarity": 0.7004
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "being talked to",
+     0.7004,
+     -1.0
+    ],
+    [
+     "something with a chorus i could get wrong convincingly",
+     0.6726,
+     0.7
+    ],
+    [
+     "that audio",
+     0.6682,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "pay you today and get it over with",
+    "gated": 0.425
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he holds the black wallet open, looking inside",
+   "subject": "he holds the black wallet open, looking inside",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "see him",
+    "similarity": 0.5914
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "see him",
+     0.5914,
+     0.7
+    ],
+    [
+     "you being there to look at",
+     0.5442,
+     0.7
+    ],
+    [
+     "the chair s occupied",
+     0.544,
+     0.7
+    ]
+   ],
+   "old": {
+    "target": "leave it open",
+    "gated": 0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he pushes the phone down into the tumbler",
+   "subject": "he pushes the phone down into the tumbler",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "holding it",
+    "similarity": 0.599
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "holding it",
+     0.599,
+     -0.7
+    ],
+    [
+     "a kid stretching for something and getting it",
+     0.5739,
+     0.7
+    ],
+    [
+     "a three second hold for a capacitive touch",
+     0.5511,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "stitching fragments into meaning",
+    "gated": -0.35
+   },
+   "label": "W"
+  },
+  {
+   "kind": "connect",
+   "text": "he wants the goose story, not a card trick",
+   "subject": "he wants the goose story, not a card trick",
+   "reading": {
+    "taste": 0.0,
+    "source": "none",
+    "nearest": "i d rather keep the story tidy than say i don t know",
+    "similarity": 0.619
+   },
+   "gate_factor": 1.0,
+   "top3": [
+    [
+     "i d rather keep the story tidy than say i don t know",
+     0.619,
+     -0.7
+    ],
+    [
+     "the better story",
+     0.5796,
+     0.7
+    ],
+    [
+     "the pretending",
+     0.5736,
+     -0.7
+    ]
+   ],
+   "old": {
+    "target": "the better story",
+    "gated": 0.35
+   },
+   "label": "W"
+  }
+ ]
+}

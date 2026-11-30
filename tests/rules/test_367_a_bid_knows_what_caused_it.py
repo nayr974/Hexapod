@@ -225,7 +225,10 @@ def test_a_curiosity_acts_row_and_last_bid_carry_its_cause(store):
     assert cause == {"kind": "curiosity", "source": key, "why": "lamp base",
                      "value": pytest.approx(4.0, abs=1e-3),
                      "cost": 3.0, "pressure": 0.0,
-                     "act_p": pytest.approx(5.0, abs=1e-3), "empty_bid": 0.0,
+                     #: BRIEF 707: the gain carries this curiosity's own
+                     #: taste (its record's history), so act_p is derived.
+                     "act_p": pytest.approx(4.0 * (1.0 + decision["gain"]), abs=1e-3),
+                     "empty_bid": 0.0,
                      "opening": rows.OPENING_ATTENTIVE,
                      #: BRIEF 374: the first want-less bid of a run is step 0.
                      "empty_bid_step": 0,

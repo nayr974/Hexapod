@@ -4068,6 +4068,11 @@ class InnerLife:
         noted = _note_arming(store, readings, before, cursor, now=now, tz=tz)
         await self._scene_tick(readings, before, cursor, now=now)
         await self._notice_tick(readings, before, cursor, now=now)
+        #: BRIEF 707 (2): every new want with no record is tasted by meaning
+        #: the minute it is made (never at the gate).
+        from . import want_taste
+
+        await want_taste.taste_new(store, getattr(self.mind, "gateway", None), now=now)
         self._arrival_tick(before, cursor)
         out: dict[str, Any] = {"changed": changed, "armed_row": noted}
         #: **BRIEF 384 (1): AN ARMING IS SPENT, BY THIS TICK.** The read of
