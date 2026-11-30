@@ -1,0 +1,114 @@
+"""702b: the sighting, admit and forget numbers of persistence.py, re-derived on
+702's 133 recorded frames for YOLOE-26 s through the class input (the fixed 40),
+beside the live YOLO-World plan on the same frames (702's raw detect file).
+Runs on gx10-2 over two numbers-only JSON files:
+  python3 rederive.py live.json per-frame-tpe40.json > rederive.json
+A box at threshold t is KEPT when a same-label box at IoU >= 0.5 is in the next
+frame (702's 'kept', without its pan shift: both models are read the same way).
+A RUN is a same-label chain of kept boxes; its length is in detector ticks."""
+import json, sys
+
+
+def iou(a, b):
+    x1, y1, x2, y2 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
+    i = max(0, x2 - x1) * max(0, y2 - y1)
+    u = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - i
+    return i / u if u > 0 else 0.0
+
+
+def load(path, live):
+    r = json.load(open(path))
+    seqs = r["sequences"] if live else r
+    out = {}
+    for s, frames in seqs.items():
+        out[s] = [[(d["label"], d["score"], d["xyxy"]) for d in f["dets"]] if live else
+                  [(l, sc, bx) for l, sc, bx in f] for f in frames]
+    return out
+
+
+#: persistence.py's numbers in ticks (the detector runs at 1 fps): a first
+#: sighting is 0.25, admission needs 0.35, decay is 1/60 a second. A second
+#: sighting admits only while 0.25 - dt/60 + 0.25 >= 0.35, i.e. dt <= 9 ticks;
+#: an admitted object (>= 0.35 at its last sighting) falls below the forget
+#: line 0.10 after (0.35 - 0.10) * 60 = 15 ticks at the least.
+ADMIT_WITHIN = 9
+FORGET_AFTER = 15
+
+
+def stats(seqs, t):
+    boxes = kept = 0
+    tracks = []
+    for frames in seqs.values():
+        fr = [[d for d in f if d[1] >= t and d[0] != "person"] for f in frames]
+        live = []
+        for i, f in enumerate(fr):
+            boxes += len(f)
+            nxt = fr[i + 1] if i + 1 < len(fr) else []
+            for d in f:
+                if any(e[0] == d[0] and iou(d[2], e[2]) >= 0.5 for e in nxt):
+                    kept += 1
+            for d in f:
+                best = None
+                for tr in live:
+                    if tr["label"] == d[0] and tr["last"] < i and iou(tr["box"], d[2]) >= 0.3:
+                        best = tr
+                        break
+                if best is None:
+                    tr = {"label": d[0], "box": d[2], "hits": [i]}
+                    tr["last"] = i
+                    live.append(tr)
+                else:
+                    best["hits"].append(i)
+                    best.update(box=d[2], last=i)
+        tracks += live
+    admitted = [tr for tr in tracks if any(b - a <= ADMIT_WITHIN for a, b in zip(tr["hits"], tr["hits"][1:]))]
+    gaps = [b - a - 1 for tr in admitted for a, b in zip(tr["hits"], tr["hits"][1:])]
+    sg = sorted(gaps)
+    return {"threshold": t, "boxes": boxes, "kept_share": round(kept / boxes, 3) if boxes else None,
+            "places": len(tracks), "admitted": len(admitted),
+            "admitted_per_100_boxes": round(100 * len(admitted) / boxes, 2) if boxes else None,
+            "boxes_per_admitted": round(sum(len(tr["hits"]) for tr in admitted) / len(admitted), 2) if admitted else None,
+            "miss_gap_ticks_p50": sg[len(sg) // 2] if sg else 0,
+            "miss_gap_ticks_p90": sg[int(0.9 * (len(sg) - 1))] if sg else 0,
+            "miss_gap_ticks_max": sg[-1] if sg else 0,
+            "gaps_past_forget": sum(1 for g in gaps if g > FORGET_AFTER),
+            "gaps": len(gaps)}
+
+
+live = load(sys.argv[1], True)
+cand = load(sys.argv[2], False)
+grid = [round(0.25 + 0.05 * k, 2) for k in range(8)]
+rep = {"live_yolo_world": [stats(live, t) for t in grid], "yoloe26s_tpe_40": [stats(cand, t) for t in grid]}
+ref = next(r for r in rep["live_yolo_world"] if r["threshold"] == 0.35)
+pairs = []
+for s in live:
+    for fl, fc in zip(live[s], cand[s]):
+        for d in fl:
+            if d[0] == "person":
+                continue
+            best = max((e for e in fc if e[0] == d[0]), key=lambda e: iou(d[2], e[2]), default=None)
+            if best and iou(d[2], best[2]) >= 0.5:
+                pairs.append((d[1], best[1]))
+share = sum(1 for a, _ in pairs if a >= 0.35) / len(pairs)
+cs = sorted(b for _, b in pairs)
+ratios = sorted(b / a for a, b in pairs)
+rep["calibration"] = {
+    "rule": ("SIGHTING: on the boxes BOTH models found (same label, IoU >= 0.5, same frame, both down "
+             "to 0.15), the YOLOE score at the quantile the live 0.35 sits at; carried up to the grid's "
+             "0.05 step so the new threshold is never looser than the old one"),
+    "pairs": len(pairs), "live_share_at_035": round(share, 4),
+    "yoloe_score_at_that_quantile": round(cs[int((1 - share) * len(cs))], 4),
+    "median_score_ratio_yoloe_over_live": round(ratios[len(ratios) // 2], 4),
+}
+ok = [r for r in rep["yoloe26s_tpe_40"] if r["kept_share"] >= ref["kept_share"]
+      and r["admitted_per_100_boxes"] <= ref["admitted_per_100_boxes"]
+      and r["gaps_past_forget"] / max(1, r["gaps"]) <= ref["gaps_past_forget"] / max(1, ref["gaps"])]
+rep["rule"] = ("SIGHTING: the lowest t at which YOLOE's boxes are at least as steady (kept share), "
+               "mint no more admitted objects per box, and lose an admitted object past the forget "
+               "line no more often, than the live model's at its 0.35. ADMIT and FORGET hold when "
+               "that t is met with the boost 0.25, admit 0.35 and forget 0.10 unchanged")
+rep["live_at_035"] = ref
+rep["lowest_t_as_steady_per_box"] = ok[0]["threshold"] if ok else None
+rep["note"] = ("the per-box steadiness rule is met at every t down to the grid's floor, so it cannot "
+               "set the threshold alone; the calibration sets it and the table checks admit and forget there")
+print(json.dumps(rep, indent=1))

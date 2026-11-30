@@ -1,0 +1,398 @@
+{
+ "names": 390,
+ "torch": "2.14.0+cu130",
+ "tokens_equal": 390,
+ "tokens_differ": [],
+ "eager_vs_torchscript": {
+  "max_abs": 2.980232238769531e-07,
+  "min_cos": 0.9999998807907104
+ },
+ "runtime": {
+  "name": "cpu-ep",
+  "device": "cpu",
+  "version": "1.32.0",
+  "detail": "CPUExecutionProvider"
+ },
+ "encoder_vs_torchscript": {
+  "max_abs": 6.854534149169922e-07,
+  "min_cos": 0.9999998807907104
+ },
+ "encode_all_s": 10.341,
+ "ms_per_call_of_16_p50": 325.987,
+ "pair_cos": {
+  "pairs": 75855,
+  "p50": 0.5608,
+  "p90": 0.6671,
+  "p99": 0.75,
+  "p99.9": 0.8567,
+  "max": 0.9876
+ },
+ "top_pairs": [
+  [
+   "shelf",
+   "shelve",
+   0.9876
+  ],
+  [
+   "walk",
+   "walking",
+   0.9679
+  ],
+  [
+   "bookshelf",
+   "bookcase",
+   0.9667
+  ],
+  [
+   "computer monitor",
+   "computer screen",
+   0.9625
+  ],
+  [
+   "monitor",
+   "computer monitor",
+   0.9618
+  ],
+  [
+   "dvd",
+   "cd",
+   0.9448
+  ],
+  [
+   "engine",
+   "motor",
+   0.9401
+  ],
+  [
+   "clothing",
+   "garment",
+   0.937
+  ],
+  [
+   "hat",
+   "cap",
+   0.936
+  ],
+  [
+   "picture",
+   "photo",
+   0.9352
+  ],
+  [
+   "monitor",
+   "computer screen",
+   0.934
+  ],
+  [
+   "mirror",
+   "view mirror",
+   0.9318
+  ],
+  [
+   "glass bottle",
+   "glass jar",
+   0.9276
+  ],
+  [
+   "vinyl record",
+   "record",
+   0.9259
+  ],
+  [
+   "armchair",
+   "chair",
+   0.9139
+  ],
+  [
+   "shelf",
+   "bookshelf",
+   0.9138
+  ],
+  [
+   "meal",
+   "dinner",
+   0.9134
+  ],
+  [
+   "bookshelf",
+   "shelve",
+   0.9083
+  ],
+  [
+   "jar",
+   "glass jar",
+   0.9066
+  ],
+  [
+   "cloth",
+   "garment",
+   0.9048
+  ],
+  [
+   "lamp shade",
+   "lamp base",
+   0.9043
+  ],
+  [
+   "microphone",
+   "microphone stand",
+   0.9034
+  ],
+  [
+   "record",
+   "record player",
+   0.9019
+  ],
+  [
+   "monitor",
+   "screen",
+   0.9015
+  ],
+  [
+   "shirt",
+   "t-shirt",
+   0.9011
+  ],
+  [
+   "noodle",
+   "pasta",
+   0.8988
+  ],
+  [
+   "duck",
+   "goose",
+   0.8987
+  ],
+  [
+   "screen",
+   "computer screen",
+   0.8986
+  ],
+  [
+   "hanger",
+   "hook",
+   0.8971
+  ],
+  [
+   "bottle",
+   "glass bottle",
+   0.8969
+  ],
+  [
+   "hang",
+   "hanger",
+   0.8955
+  ],
+  [
+   "figurine",
+   "action figure",
+   0.8946
+  ],
+  [
+   "read",
+   "reading",
+   0.8943
+  ],
+  [
+   "vinyl record",
+   "record player",
+   0.8942
+  ],
+  [
+   "monitor",
+   "television",
+   0.8921
+  ],
+  [
+   "water bottle",
+   "thermos",
+   0.8918
+  ],
+  [
+   "shelf",
+   "bookcase",
+   0.8918
+  ],
+  [
+   "blinds",
+   "blind",
+   0.8912
+  ],
+  [
+   "box",
+   "package",
+   0.8909
+  ],
+  [
+   "game controller",
+   "video game",
+   0.8908
+  ],
+  [
+   "shelve",
+   "bookcase",
+   0.8907
+  ],
+  [
+   "cup",
+   "coffee cup",
+   0.8892
+  ],
+  [
+   "meal",
+   "lunch",
+   0.8888
+  ],
+  [
+   "fan",
+   "ceiling fan",
+   0.8866
+  ],
+  [
+   "model rocket",
+   "rocket",
+   0.886
+  ],
+  [
+   "video game",
+   "game",
+   0.885
+  ],
+  [
+   "record",
+   "cd",
+   0.8833
+  ],
+  [
+   "chair",
+   "office chair",
+   0.8825
+  ],
+  [
+   "computer",
+   "computer tower",
+   0.8824
+  ],
+  [
+   "monitor",
+   "display",
+   0.8817
+  ],
+  [
+   "screen",
+   "display",
+   0.8799
+  ],
+  [
+   "lamp",
+   "lamp shade",
+   0.8787
+  ],
+  [
+   "vinyl record",
+   "cd",
+   0.8776
+  ],
+  [
+   "desk",
+   "table",
+   0.8771
+  ],
+  [
+   "lamp arm",
+   "lamp joint",
+   0.8763
+  ],
+  [
+   "armchair",
+   "office chair",
+   0.8763
+  ],
+  [
+   "lamp base",
+   "lamp joint",
+   0.8759
+  ],
+  [
+   "plate",
+   "tray",
+   0.8753
+  ],
+  [
+   "open",
+   "opening",
+   0.8753
+  ],
+  [
+   "pattern",
+   "texture",
+   0.8747
+  ]
+ ],
+ "named_pairs": [
+  [
+   "toy airplane",
+   "model rocket",
+   0.78
+  ],
+  [
+   "lamp",
+   "lamp shade",
+   0.8787
+  ],
+  [
+   "lamp shade",
+   "lamp base",
+   0.9043
+  ],
+  [
+   "bottle",
+   "water bottle",
+   0.818
+  ],
+  [
+   "monitor",
+   "screen",
+   0.9015
+  ],
+  [
+   "monitor",
+   "computer monitor",
+   0.9618
+  ],
+  [
+   "shelf",
+   "bookshelf",
+   0.9138
+  ],
+  [
+   "record",
+   "vinyl record",
+   0.9259
+  ],
+  [
+   "phone",
+   "smartphone",
+   0.8681
+  ],
+  [
+   "cup",
+   "mug",
+   0.8512
+  ],
+  [
+   "blinds",
+   "blind",
+   0.8912
+  ],
+  [
+   "shelf",
+   "shelve",
+   0.9876
+  ]
+ ],
+ "pairs_ge_0.85": 85,
+ "pairs_ge_0.9": 25,
+ "pairs_ge_0.92": 14,
+ "pairs_ge_0.95": 5
+}

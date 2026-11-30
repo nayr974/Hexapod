@@ -1,0 +1,93 @@
+{
+ "beside_start": {
+  "at": "2026-11-30T20:00:12Z",
+  "loadavg": "3.36 4.12 3.95 12/1825 3269003",
+  "units": "bench702b-memguard.service running\nbench702b-seq.service running\ngates-bd8405780f.service running\nperception.service running",
+  "gpu_apps": "3114205, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB\n897495, VLLM::Worker, 85424 MiB\n897891, /usr/bin/python3, 266 MiB\n3042503, /home/ryan/.cache/uv/builds-v0/.tmpU0I9ZW/bin/python, 754 MiB",
+  "memavailable_kb": 24636936
+ },
+ "detector": {
+  "model": "/home/ryan/models/hexapod/702b/yoloe26s_tpe160.onnx",
+  "classes_sidecar": "/home/ryan/models/hexapod/702b/yoloe26s_tpe160.classes.json",
+  "classes": 40,
+  "slots": 160,
+  "vocabulary_sets": 1,
+  "imgsz": 640,
+  "runtime": {
+   "name": "tensorrt",
+   "device": "gpu",
+   "version": "11.3.0.99",
+   "detail": "plan yoloe26s_tpe160.plan, 51050100 B (prebuilt)"
+  },
+  "runtime_attempts": [
+   "tensorrt: ok (11.3.0.99)"
+  ],
+  "score_threshold": 0.15,
+  "nms_iou": 0.45,
+  "ignored": [
+   "person"
+  ],
+  "aliases": {
+   "laptop": "screen",
+   "monitor": "screen",
+   "water_bottle": "bottle"
+  },
+  "rules_row": "docs/rules/perception.md section 11, \"Object detector\": score 0.35, class-aware NMS 0.45, person ignored on ingest; the model is YOLOE-26 s with the class list as a graph input (brief 702b), YOLO-World-v2 one env line back",
+  "frames": 0,
+  "detections": 0
+ },
+ "forty_through_the_input": {
+  "frames": 133,
+  "boxes": 673,
+  "fused_plan_boxes": 672,
+  "same_label_within_2px": 672,
+  "rule": "score >= 0.35, person dropped, bench_tpe's comparison"
+ },
+ "detect_ms_40": {
+  "p50": 35.411,
+  "p90": 50.507,
+  "n": 133
+ },
+ "encoder": {
+  "model": "/home/ryan/models/hexapod/702b/mobileclip2_b_text16.onnx",
+  "batch": 16,
+  "runtime": {
+   "name": "tensorrt",
+   "device": "gpu",
+   "version": "11.3.0.99",
+   "detail": "plan mobileclip2_b_text16.plan, 254772388 B (prebuilt)"
+  },
+  "runtime_attempts": [
+   "tensorrt: ok (11.3.0.99)"
+  ],
+  "calls": 0,
+  "names": 0
+ },
+ "looked_for": {
+  "names": [
+   "speaker",
+   "chair",
+   "bookshelf"
+  ],
+  "encode_ms": 18.48,
+  "set_vocabulary_ms": 1.402,
+  "next_detect_ms": 34.6,
+  "found_before": [],
+  "found_on_the_next_detect": [
+   "speaker"
+  ],
+  "frame": "34-c3-enter-dwell-leave #40"
+ },
+ "detect_ms_160": {
+  "p50": 24.102,
+  "p90": 28.316,
+  "n": 133
+ },
+ "beside_end": {
+  "at": "2026-11-30T20:00:29Z",
+  "loadavg": "3.80 4.18 3.97 20/1847 3269451",
+  "units": "bench702b-memguard.service running\nbench702b-seq.service running\ngates-bd8405780f.service running\nperception.service running",
+  "gpu_apps": "3114205, /usr/libexec/gnome-remote-desktop-daemon, 176 MiB\n897495, VLLM::Worker, 85424 MiB\n897891, /usr/bin/python3, 266 MiB\n3042503, /home/ryan/.cache/uv/builds-v0/.tmpU0I9ZW/bin/python, 754 MiB\n3268992, /home/ryan/build/bench702-venv/bin/python, 624 MiB",
+  "memavailable_kb": 22980740
+ }
+}
