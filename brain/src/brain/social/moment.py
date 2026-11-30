@@ -6158,6 +6158,14 @@ RECENT_ACT_READ: tuple[tuple[Any, ...], dict[str, Any]] = (
 #: half every `POST_UNMUTE_HL_S` -- 5.0 at 2 min, 0.31 at 10 min -- with no
 #: cut-off instant, whichever way the mute ended (his leaving, the console or
 #: his voice: all are `state.mute`'s one row, whose `updated_at` is the unmute).
+#:
+#: **BRIEF 695b: HIS TALKING TO IT ENDS IT** (Ryan: "If I decide to talk to
+#: it, that refutes the assumption that I don't"). 0 from his first turn TO
+#: THE ROBOT later than that row, and 0 until the next mute ends: read off the
+#: his-turn damper's own read (`Gate._his_turn_since`, `inner_life.
+#: since_his_turn_s`: role user, `source IN HIS_TURN_SOURCES`), so a line it
+#: overheard (`overheard`), a turn the addressing gate refused (no `turns`
+#: row) and its own remark (`social`) are not his turn and it fades as 695.
 POST_UNMUTE_DAMPER = 10.0
 POST_UNMUTE_HL_S = 120.0
 
@@ -6327,7 +6335,9 @@ class Gate:
         #: 202's his-turn damper, memoised the same way and for the same
         #: reason: one store read per tick however many candidates the drain
         #: produced.
-        self._his_turn_cache: tuple[float, float] | None = None
+        #: BRIEF 695b: the read itself, `(instant, seconds since his turn)`,
+        #: so the post-unmute damper's end is the same one read a tick.
+        self._his_since_cache: tuple[float, float | None] | None = None
         #: BRIEF 477: the said pressure, memoised per tick the same way.
         self._said_cache: tuple[float, float] | None = None
         #: BRIEF 484: each origin's own pressure (`ORIGIN_BARS`), memoised per tick.
@@ -6757,7 +6767,13 @@ class Gate:
             #: The unmute is not an invitation, and the quiet after it FADES
             #: (brief 695): `POST_UNMUTE_DAMPER` halving every
             #: `POST_UNMUTE_HL_S` from the unmute, no window and no cut-off.
-            post = post_unmute_damper(now - unmuted_at)
+            #: BRIEF 695b: and ENDS at his first turn to it after the unmute
+            #: (his turn's age under the unmute's): the his-turn damper's
+            #: own memoised read, no other.
+            since_unmute = now - unmuted_at
+            since_his = self._his_turn_since(now)
+            spoke = since_his is not None and since_his < since_unmute
+            post = 0.0 if spoke else post_unmute_damper(since_unmute)
             total += post
             #: Blamed while the decision row shows it (`dampers` is kept to 4
             #: places), so a refusal hours later is not put on an unmute whose
@@ -7077,21 +7093,29 @@ class Gate:
         store query each time. Keyed on `now` rather than timed out, so it
         cannot serve a stale answer into a later tick.
         """
-        cached = self._his_turn_cache
+        since = self._his_turn_since(now)
+        if since is not None and since < HIS_TURN_FADE_S:
+            return W_HIS_TURN * (1.0 - since / HIS_TURN_FADE_S)
+        return 0.0
+
+    def _his_turn_since(self, now: float) -> float | None:
+        """Seconds since his last turn (`inner_life.since_his_turn_s` on the
+        wall clock), memoised on the monotonic instant: ONE READ PER TICK for
+        the his-turn damper and the post-unmute damper's end (brief 695b).
+        None when he has none or it cannot be read. Never raises."""
+        cached = self._his_since_cache
         if cached is not None and cached[0] == now:
             return cached[1]
-        value = 0.0
+        since: float | None = None
         try:
             from ..mind_loop.inner_life import since_his_turn_s
 
             since = since_his_turn_s(self._store, now=self._wall())
-            if since is not None and since < HIS_TURN_FADE_S:
-                value = W_HIS_TURN * (1.0 - since / HIS_TURN_FADE_S)
         except Exception:  # noqa: BLE001 - a reading never costs a decision
             log.warning("moment: his turn's recency could not be read", exc_info=True)
-            value = 0.0
-        self._his_turn_cache = (now, value)
-        return value
+            since = None
+        self._his_since_cache = (now, since)
+        return since
 
     def _told_silent_damper(self, now: float) -> float:
         """Route's `told_silent_at`, decayed, in the gate's units. 0.0 when absent.
