@@ -151,7 +151,10 @@ def test_social_missing_deep_focus_reads_full_rate():
 def test_last_exchange_ts_bounds_the_window(store):
     """[rules 100, 101] the walk starts at the last exchange, not twelve hours back."""
     assert drives.read_last_exchange_ts(store) == 0.0
-    store.append("turns", {"session_id": "s", "role": "user", "text": "hi"}, writer="test")
+    #: BRIEF 705: an exchange is HIS line (`common.is_his_words`), so the row
+    #: names his channel; the robot's own rows are the 705 test's.
+    store.append("turns", {"session_id": "s", "role": "user", "source": "voice",
+                           "text": "hi"}, writer="test")
     assert drives.read_last_exchange_ts(store) > 0
 
 
@@ -354,7 +357,9 @@ def test_presence_samples_are_perception_ledger_rows(store):
     """[rule 100] re-derived: `presence_samples.jsonl` is `source = "perception"`."""
     assert drives.read_presence_samples(store, NOON) == []
     store.append("ledger", {"source": "perception",
-                            "json": {"ts": NOON - 600, "present": True, "deep_focus": False}},
+                            #: BRIEF 705: the row carries its event; the read is by it.
+                            "json": {"event": drives.PRESENCE_SAMPLE_EVENT,
+                                     "ts": NOON - 600, "present": True, "deep_focus": False}},
                  writer="test")
     samples = drives.read_presence_samples(store, NOON)
     assert [(s.present, s.deep_focus) for s in samples] == [(True, False)]

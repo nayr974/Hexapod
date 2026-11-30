@@ -614,7 +614,10 @@ NEW_FIELDS = {
     "perceive": ("heard_age_s",
                  "taken_today", "overheard_today", "heard_today", "heard_capped"),
     "feel": ("rest_need", "rest_sleep", "rest_deep", "rest_cause", "trend", "opinions_n",
-             *SLICE_6_FIELDS["feel"]),
+             *SLICE_6_FIELDS["feel"],
+             #: BRIEF 705: each row's age and STALE mark, the need, its samples.
+             "appraisal_age_s", "appraisal_stale", "need_age_s", "need_stale",
+             "connection", "presence_samples_n"),
     "think": ("agenda_n", "agenda_superseded_n", "agenda_want", "thought_age_s",
               "thought_trigger", "noticed_n", "noticed_day", "goals_n", "beliefs_n",
               "intentions_n", "questions_n", "last_pass_state", "last_pass_age_s",

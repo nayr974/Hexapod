@@ -265,7 +265,9 @@ def test_the_empty_read_is_byte_identical_to_the_pre_338_call(store):
     #: interval is dropped and `social` reads 0.0, which would make the
     #: control below assert nothing. Asserted, not assumed, by the `> 0`.
     store.append("ledger", {"source": "perception",
-                            "json": {"ts": NOON - 2 * 3600, "present": False}},
+                            #: BRIEF 705: the sample carries its event, the read's key.
+                            "json": {"event": drives.PRESENCE_SAMPLE_EVENT,
+                                     "ts": NOON - 2 * 3600, "present": False}},
                  writer="test")
     mood.tick(store, NOON - 4 * 3600, inputs=mood.MoodInputs(present=()))
 

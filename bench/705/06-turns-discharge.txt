@@ -1,0 +1,6 @@
+== turns since 2026-11-28T00Z by role/source (what drives.read_last_exchange_ts takes as the last exchange: the newest row of ANY kind)
+[(('assistant', None), 561), (('user', 'overheard'), 555), (('user', 'voice'), 297), (('user', 'inner_life'), 233), (('user', 'social'), 18), (('user', 'presence'), 15), (('user', 'timer'), 2), (('user', 'web'), 2)]
+== the longest gaps between consecutive rows of ANY kind vs between HIS rows (role user, source voice/web, not superseded)
+any: [(343.6, '2026-11-28T08:59:19.068Z', '2026-11-28T14:42:55.575Z'), (242.0, '2026-11-29T10:59:29.204Z', '2026-11-29T15:01:29.263Z'), (135.7, '2026-11-29T08:43:44.633Z', '2026-11-29T10:59:29.204Z'), (72.8, '2026-11-28T05:11:16.470Z', '2026-11-28T06:24:01.729Z'), (68.2, '2026-11-28T22:27:17.903Z', '2026-11-28T23:35:28.328Z')]
+his: [(611.5, '2026-11-29T08:36:42.790Z', '2026-11-29T18:48:11.410Z'), (572.9, '2026-11-28T08:56:51.129Z', '2026-11-28T18:29:43.398Z'), (195.1, '2026-11-28T22:20:36.022Z', '2026-11-29T01:35:39.732Z'), (167.4, '2026-11-28T19:18:59.028Z', '2026-11-28T22:06:21.663Z'), (114.9, '2026-11-28T00:26:04.689Z', '2026-11-28T02:20:56.774Z')]
+rows 1683 his 296

@@ -1,0 +1,2 @@
+Each ran as: ssh ryan@192.168.88.1 'timeout 120 python3 -' < queries/rN.py.txt > NN-*.txt (gx10-1 read-only, sqlite3 mode=ro, 2026-11-30T01:1xZ by the box clock in the rows).
+r1 -> 01, r2 -> 02, r3/r3b -> 03, r4 -> 05, r5 -> 06. 04 is git log origin/main --since 2026-10-08 --until 2026-10-12. 07 is the 705 test file run on an export of dcf55b279 plus freshness.py only. 08 is two mutations of the fix.
