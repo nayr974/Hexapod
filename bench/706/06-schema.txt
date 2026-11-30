@@ -1,0 +1,156 @@
+table jobs
+CREATE TABLE jobs (
+    id             INTEGER PRIMARY KEY,
+    key            TEXT NOT NULL UNIQUE,   -- job name
+    ts             TEXT NOT NULL,
+    updated_at     TEXT NOT NULL,
+    writer         TEXT NOT NULL,
+    schedule       TEXT,
+    misfire_policy TEXT CHECK (misfire_policy IS NULL OR misfire_policy IN ('skip', 'coalesce')),
+    after_guards   TEXT,       -- json
+    last_start     TEXT,
+    last_end       TEXT,
+    last_status    TEXT,
+    running_pid    INTEGER,
+    wall_cap_s     REAL
+)
+
+index sqlite_autoindex_jobs_1
+None
+
+table state
+CREATE TABLE state (
+    id         INTEGER PRIMARY KEY,
+    key        TEXT NOT NULL UNIQUE,   -- dotted name
+    ts         TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    writer     TEXT NOT NULL,
+    json       TEXT NOT NULL
+)
+
+index sqlite_autoindex_state_1
+None
+
+table ledger
+CREATE TABLE "ledger" (
+    id     INTEGER PRIMARY KEY,
+    ts     TEXT NOT NULL,
+    writer TEXT NOT NULL,
+    source TEXT NOT NULL CHECK (source IN (
+               'model_gateway', 'scheduler', 'perception', 'gateway', 'integration',
+               'memory', 'mood', 'soma', 'appraiser', 'becoming', 'console',
+               'taste', 'rhythm', 'intent', 'route',
+               'rituals', 'episodic', 'people', 'intentions', 'predict',
+               'loom', 'reverie', 'replay', 'preoccupation', 'belief',
+               'social')),
+    json   TEXT NOT NULL
+)
+
+index ledger_source_ts
+CREATE INDEX ledger_source_ts ON ledger (source, ts)
+
+index ledger_source_event_id
+CREATE INDEX ledger_source_event_id
+    ON ledger (source, json_extract(json, '$.event'), id DESC)
+
+trigger ledger_fts_insert
+CREATE TRIGGER ledger_fts_insert AFTER INSERT ON ledger BEGIN
+    INSERT INTO ledger_fts (rowid, json, source) VALUES (new.id, new.json, new.source);
+END
+
+trigger ledger_fts_delete
+CREATE TRIGGER ledger_fts_delete AFTER DELETE ON ledger BEGIN
+    INSERT INTO ledger_fts (ledger_fts, rowid, json, source)
+        VALUES ('delete', old.id, old.json, old.source);
+END
+
+trigger ledger_fts_update
+CREATE TRIGGER ledger_fts_update AFTER UPDATE ON ledger BEGIN
+    INSERT INTO ledger_fts (ledger_fts, rowid, json, source)
+        VALUES ('delete', old.id, old.json, old.source);
+    INSERT INTO ledger_fts (rowid, json, source) VALUES (new.id, new.json, new.source);
+END
+
+trigger ledger_recall_fts_insert
+CREATE TRIGGER ledger_recall_fts_insert AFTER INSERT ON ledger
+WHEN new.source IN ('perception', 'integration', 'scheduler', 'memory')
+ AND COALESCE(json_extract(new.json, '$.event'), '')
+     NOT IN (SELECT event FROM ledger_recall_never)
+BEGIN
+    INSERT INTO ledger_recall_fts (rowid, json, source)
+        VALUES (new.id, new.json, new.source);
+END
+
+trigger ledger_recall_fts_delete
+CREATE TRIGGER ledger_recall_fts_delete AFTER DELETE ON ledger
+WHEN old.source IN ('perception', 'integration', 'scheduler', 'memory')
+ AND COALESCE(json_extract(old.json, '$.event'), '')
+     NOT IN (SELECT event FROM ledger_recall_never)
+BEGIN
+    INSERT INTO ledger_recall_fts (ledger_recall_fts, rowid, json, source)
+        VALUES ('delete', old.id, old.json, old.source);
+END
+
+trigger ledger_recall_fts_update
+CREATE TRIGGER ledger_recall_fts_update AFTER UPDATE ON ledger
+BEGIN
+    INSERT INTO ledger_recall_fts (ledger_recall_fts, rowid, json, source)
+        SELECT 'delete', old.id, old.json, old.source
+        WHERE old.source IN ('perception', 'integration', 'scheduler', 'memory')
+          AND COALESCE(json_extract(old.json, '$.event'), '')
+              NOT IN (SELECT event FROM ledger_recall_never);
+    INSERT INTO ledger_recall_fts (rowid, json, source)
+        SELECT new.id, new.json, new.source
+        WHERE new.source IN ('perception', 'integration', 'scheduler', 'memory')
+          AND COALESCE(json_extract(new.json, '$.event'), '')
+              NOT IN (SELECT event FROM ledger_recall_never);
+END
+
+trigger finding_fts_insert
+CREATE TRIGGER finding_fts_insert AFTER INSERT ON ledger
+WHEN new.source IN ('becoming', 'route')
+ AND json_extract(new.json, '$.event') IN ('goals.lookup', 'curiosity.finding')
+ AND json_type(new.json, '$.finding') = 'text'
+BEGIN
+    INSERT INTO finding_fts (rowid, text, event) VALUES (
+        new.id,
+        json_extract(new.json, '$.finding') || ' ' ||
+        COALESCE(json_extract(new.json, '$.step'), '') || ' ' ||
+        COALESCE(json_extract(new.json, '$.question'), ''),
+        json_extract(new.json, '$.event'));
+END
+
+trigger finding_fts_delete
+CREATE TRIGGER finding_fts_delete AFTER DELETE ON ledger
+BEGIN
+    DELETE FROM finding_fts WHERE rowid = old.id;
+END
+
+trigger finding_fts_update
+CREATE TRIGGER finding_fts_update AFTER UPDATE ON ledger
+BEGIN
+    DELETE FROM finding_fts WHERE rowid = old.id;
+    INSERT INTO finding_fts (rowid, text, event)
+        SELECT new.id,
+               json_extract(new.json, '$.finding') || ' ' ||
+               COALESCE(json_extract(new.json, '$.step'), '') || ' ' ||
+               COALESCE(json_extract(new.json, '$.question'), ''),
+               json_extract(new.json, '$.event')
+        WHERE new.source IN ('becoming', 'route')
+          AND json_extract(new.json, '$.event') IN ('goals.lookup', 'curiosity.finding')
+          AND json_type(new.json, '$.finding') = 'text';
+END
+
+index state_curiosity_status
+CREATE INDEX state_curiosity_status
+    ON state (coalesce(nullif(json_extract(json, '$.status'), ''), 'open'), key)
+
+index state_merged_into
+CREATE INDEX state_merged_into
+    ON state (json_type(json, '$.merged_into'))
+
+index state_resolved_at
+CREATE INDEX state_resolved_at
+    ON state (json_type(json, '$.resolved_at'))
+
+(1864186,)

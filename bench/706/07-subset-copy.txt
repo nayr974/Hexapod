@@ -1,0 +1,22 @@
+('gateway', None, 1114, '2026-11-28T00:02:58.593Z', '2026-11-30T02:10:56.419Z')
+('perception', 'camera_fault', 2645, '2026-10-29T20:13:32.151Z', '2026-11-23T13:14:32.692Z')
+('perception', 'camera_recovered', 9, '2026-10-29T20:20:39.339Z', '2026-11-23T13:14:42.818Z')
+('perception', 'person.enter', 9026, '2026-10-25T00:36:54.816Z', '2026-11-30T00:52:04.475Z')
+('perception', 'person.leave', 2067, '2026-10-25T00:38:49.818Z', '2026-11-30T00:52:48.067Z')
+('perception', 'person.reappear', 1358, '2026-10-25T00:39:27.100Z', '2026-11-29T22:59:00.070Z')
+('perception', 'stage.blind', 83, '2026-11-10T14:22:13.401Z', '2026-11-29T20:58:14.554Z')
+('perception', 'tick_started', 339, '2026-10-25T09:05:19.977Z', '2026-11-30T01:56:05.415Z')
+('perception', 'tick_stopped', 339, '2026-10-25T09:05:15.219Z', '2026-11-30T01:56:02.098Z')
+('perception', 'tick_summary', 52042, '2026-10-25T00:00:38.526Z', '2026-11-30T02:10:06.201Z')
+('rhythm', 'deviation', 245, '2026-10-19T16:29:36.151Z', '2026-11-28T02:38:15.417Z')
+('rhythm', 'seen_activity.novel', 56, '2026-11-07T04:21:47.144Z', '2026-11-28T06:01:13.962Z')
+('rhythm', 'seen_activity.retire_question', 3, '2026-11-08T12:34:22.647Z', '2026-11-08T12:34:22.648Z')
+('rhythm', 'seen_activity.retract', 6, '2026-11-07T22:08:27.745Z', '2026-11-08T12:34:22.643Z')
+('room_now', '2026-11-30T02:11:02.876Z', 'perception.room')
+('mind.rhythm_now', '2026-11-30T02:11:05.960Z', 'mind.rhythm')
+('mind.rhythm_baseline', '2026-10-12T20:29:58.624Z', 'mind.rhythm')
+jobs (79,)
+bytes 36339712
+box clock 2026-11-30T02:11:24.805858+00:00
+-rw-r--r-- 1 ryan ryan 36339712 Nov 30 02:11 /tmp/hexapod-706-ro.db
+ls: cannot access '/tmp/hexapod-706-ro.db': No such file or directory

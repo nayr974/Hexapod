@@ -1,0 +1,12 @@
+== gate rows (gateway, kind=gate) 11-29, keys
+7774103 2026-11-29T00:13:29.891Z {"kind": "gate", "session_id": "reachy", "speaker": "speaker_1", "trigger": "voice", "admit": false, "gate": "addressing:nobody-visible", "reason": "not addressed to the robot; stored as overheard", "trace": ["addressing:nobody-visible"], "modes": {"rest": "enforce", "floor": "shadow", "addressing": "enforce"}, "detail": {"addressing": {"from": "closed", "to": "closed", "why": "nobody-visible", "who": null, "token": null, "roster": "fresh", "overheard": 9, "window_left_s": null, "room": "nobody-visible"}}, "rest": {"w": 0.264, "resting": false}, "ms": 0.5}
+
+7774145 2026-11-29T00:14:15.081Z {"kind": "gate", "session_id": "reachy", "speaker": null, "trigger": "voice", "admit": false, "gate": "addressing:nobody-visible", "reason": "not addressed to the robot; stored as overheard", "trace": ["addressing:nobody-visible"], "modes": {"rest": "enforce", "floor": "shadow", "addressing": "enforce"}, "detail": {"addressing": {"from": "closed", "to": "closed", "why": "nobody-visible", "who": null, "token": null, "roster": "fresh", "overheard": 10, "window_left_s": null, "room": "nobody-visible"}}, "rest": {"w": 0.257, "resting": false}, "ms": 1.1}
+
+7774156 2026-11-29T00:14:18.854Z {"kind": "gate", "session_id": "reachy", "speaker": null, "trigger": "voice", "admit": false, "gate": "addressing:nobody-visible", "reason": "not addressed to the robot; stored as overheard", "trace": ["addressing:nobody-visible"], "modes": {"rest": "enforce", "floor": "shadow", "addressing": "enforce"}, "detail": {"addressing": {"from": "closed", "to": "closed", "why": "nobody-visible", "who": null, "token": null, "roster": "fresh", "overheard": 11, "window_left_s": null, "room": "nobody-visible"}}, "rest": {"w": 0.256, "resting": false}, "ms": 0.5}
+
+== person.reappear sample
+(7892095, '2026-11-29T22:59:00.070Z', '{"event": "person.reappear", "at": "2026-11-29T22:59:00.070Z", "key": "id:Ryan", "identity": "Ryan", "pid": "450ed9", "away_s": 4.079}')
+(7889978, '2026-11-29T22:44:01.873Z', '{"event": "person.reappear", "at": "2026-11-29T22:44:01.873Z", "key": "id:Ryan", "identity": null, "pid": "450ed9", "away_s": 599.019, "retired_from": "anon:450ed9"}')
+== enter with/without retired_from since 11-01
+Counter({'key:id:': 5193, 'retired': 5158, 'fresh': 924, 'key:tr:': 777, 'key:ano': 112})

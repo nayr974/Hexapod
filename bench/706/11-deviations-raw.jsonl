@@ -1,0 +1,1130 @@
+{"deviations": 245}
+{"downstream": 883, "predict_surprises": 0}
+{"down": [3720107, "2026-10-30T16:24:31.124Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r6d2e451df54c"}]}
+{"down": [3745282, "2026-10-30T18:28:45.809Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "re72a2b8e50ad"}]}
+{"down": [3753336, "2026-10-30T19:07:47.357Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rc00bd3f49f58"}]}
+{"down": [3795162, "2026-10-30T23:05:08.083Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r358b03aafda9"}]}
+{"down": [3812449, "2026-10-31T01:18:07.359Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r6db1266e491d"}]}
+{"down": [4160590, "2026-11-02T16:44:57.991Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rc59065cb7761"}]}
+{"down": [4210580, "2026-11-02T21:05:08.334Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r914f795a477f"}]}
+{"down": [4229539, "2026-11-02T22:35:16.224Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r7eb6472d743e"}]}
+{"down": [4234221, "2026-11-02T22:55:35.933Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rc7f0d343a2dc"}]}
+{"down": [4335764, "2026-11-03T14:36:01.342Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rb765311849ea"}]}
+{"down": [4345598, "2026-11-03T15:46:50.577Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r91d632fe22e7"}]}
+{"down": [4352344, "2026-11-03T16:22:58.175Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r255d65ac89b6"}]}
+{"down": [4355543, "2026-11-03T16:36:42.198Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r4900c5be2a8b"}]}
+{"down": [4369614, "2026-11-03T17:36:49.205Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r77c95806df52"}]}
+{"down": [4387553, "2026-11-03T19:20:56.498Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r4663e0f4bfe0"}]}
+{"down": [4400538, "2026-11-03T20:17:11.028Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0d4f55583259"}]}
+{"down": [4405217, "2026-11-03T20:35:27.192Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "radaa1328524e"}]}
+{"down": [4411999, "2026-11-03T21:04:18.278Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rbe28562543c4"}]}
+{"down": [4419777, "2026-11-03T21:35:57.665Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra2b2b7e86b62"}]}
+{"down": [4466249, "2026-11-04T01:56:58.104Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r1c68efd830b5"}]}
+{"down": [4528044, "2026-11-04T15:36:53.260Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r5fe2346fe364"}]}
+{"down": [4543291, "2026-11-04T16:45:11.071Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r2289d28d888f"}]}
+{"down": [4575301, "2026-11-04T19:55:29.846Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r4be9d89d2074"}]}
+{"down": [4610609, "2026-11-04T22:42:44.972Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rd5b700e402ae"}]}
+{"down": [4615377, "2026-11-04T23:05:27.258Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rea6bbfc407fc"}]}
+{"down": [4640170, "2026-11-05T01:52:44.488Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rb1d8febddc88"}]}
+{"down": [4651134, "2026-11-05T02:41:26.387Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r7f6e5f34b791"}]}
+{"down": [4702472, "2026-11-05T07:28:46.189Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rf1b6e0db540f"}]}
+{"down": [4708950, "2026-11-05T08:40:50.453Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r27b60f5e9af3"}]}
+{"down": [4715646, "2026-11-05T10:12:20.345Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r1105adf879d6"}]}
+{"down": [4725915, "2026-11-05T15:25:55.888Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r2cd9016d53d1"}]}
+{"down": [4737820, "2026-11-05T16:22:09.646Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r7e5a12f07ffb"}]}
+{"down": [4746599, "2026-11-05T16:58:50.508Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "rfacec401a116"}]}
+{"down": [4762424, "2026-11-05T18:18:46.594Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "re1c454a2cbfe"}]}
+{"down": [4772355, "2026-11-05T18:59:20.798Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rd08996fa6a5f"}]}
+{"down": [4777642, "2026-11-05T19:24:08.125Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra646ef4eefe8"}]}
+{"down": [4783109, "2026-11-05T19:49:23.912Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r5015c84ba478"}]}
+{"down": [4820849, "2026-11-05T23:44:12.966Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r05093ee22fb4"}]}
+{"down": [4846474, "2026-11-06T02:36:52.324Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r3fb5112b931e"}]}
+{"down": [4903243, "2026-11-06T16:21:31.673Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "rb84af8890467"}]}
+{"down": [4904869, "2026-11-06T16:27:32.090Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r71feacea3596"}]}
+{"down": [4910317, "2026-11-06T16:50:00.380Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r5d485e03ba43"}]}
+{"down": [4914616, "2026-11-06T17:10:05.139Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r4170aef3e74b"}]}
+{"down": [4924635, "2026-11-06T17:59:32.291Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r0f9150d3a845"}]}
+{"down": [4946062, "2026-11-06T20:41:42.191Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r6f43a5c888b4"}]}
+{"down": [4947873, "2026-11-06T20:49:24.675Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0f069a608a78"}]}
+{"down": [4965872, "2026-11-06T22:09:50.620Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rce691c472665"}]}
+{"down": [4993403, "2026-11-07T01:49:14.231Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r743c70c74eb1"}]}
+{"down": [5381981, "2026-11-09T07:37:02.589Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r31254278a9a9"}]}
+{"down": [5401686, "2026-11-09T16:27:15.975Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "ra0c0684319d4"}]}
+{"down": [5425558, "2026-11-09T19:17:08.296Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r505f2659f2f6"}]}
+{"down": [5440563, "2026-11-09T20:25:16.601Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0ceeeeac1193"}]}
+{"down": [5448973, "2026-11-09T20:55:31.675Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r3ba1cbf60166"}]}
+{"down": [5469583, "2026-11-09T22:17:38.628Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r70161bb02953"}]}
+{"down": [5499407, "2026-11-10T01:27:19.478Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rb27bbfbb7d66"}]}
+{"down": [5515993, "2026-11-10T02:36:41.089Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra465902685bc"}]}
+{"down": [5575466, "2026-11-10T07:22:27.933Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "raf1f2aadf83c"}]}
+{"down": [5581372, "2026-11-10T08:02:47.988Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rfd2ab8d873f4"}]}
+{"down": [5590874, "2026-11-10T15:49:36.537Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r84ed0208197a"}]}
+{"down": [5599501, "2026-11-10T16:32:10.939Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r6f057a9896b8"}]}
+{"down": [5608001, "2026-11-10T17:25:36.523Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r561dbfc9b9c2"}]}
+{"down": [5628984, "2026-11-10T19:36:01.205Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r31285b95c31e"}]}
+{"down": [5654307, "2026-11-10T23:19:42.270Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r34d1b95c110a"}]}
+{"down": [5666378, "2026-11-11T00:56:49.219Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rf31f2ad1d11f"}]}
+{"down": [5673173, "2026-11-11T01:34:53.102Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r5a40c527b2c3"}]}
+{"down": [5736920, "2026-11-11T17:07:16.486Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rf5ca69aa5bf6"}]}
+{"down": [5744120, "2026-11-11T17:48:59.739Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r0caba1973978"}]}
+{"down": [5759140, "2026-11-11T19:34:30.710Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rd84968aa5040"}]}
+{"down": [5785951, "2026-11-11T22:28:59.324Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r4d6476c3d343"}]}
+{"down": [5804958, "2026-11-12T01:03:32.770Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r859412ca63b8"}]}
+{"down": [5806452, "2026-11-12T01:09:25.262Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rd046e2eb4ec3"}]}
+{"down": [5812734, "2026-11-12T01:42:44.304Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra087bbf5a1ee"}]}
+{"down": [5821299, "2026-11-12T02:26:32.386Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r57377ef1b150"}]}
+{"down": [5873291, "2026-11-12T07:38:49.830Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r54a001ab25f7"}]}
+{"down": [5887131, "2026-11-12T15:31:30.552Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "re205e4f71b8a"}]}
+{"down": [5888366, "2026-11-12T15:35:55.292Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r1c8ec650b881"}]}
+{"down": [5900831, "2026-11-12T16:24:47.256Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r4ce4e0961afd"}]}
+{"down": [5933082, "2026-11-12T20:03:29.774Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r439b031dd7a1"}]}
+{"down": [5958317, "2026-11-12T22:11:05.987Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r92d2845bc194"}]}
+{"down": [6015633, "2026-11-13T03:35:31.831Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r4713bacc7e9c"}]}
+{"down": [6073912, "2026-11-13T16:45:55.544Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rc50e34cb6cda"}]}
+{"down": [6081894, "2026-11-13T17:34:38.877Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r50c3237be169"}]}
+{"down": [6106505, "2026-11-13T20:06:07.805Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rcdd554453588"}]}
+{"down": [6113125, "2026-11-13T20:48:52.806Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra43313d12e0a"}]}
+{"down": [6118829, "2026-11-13T21:10:42.915Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r5aa87dac07b0"}]}
+{"down": [6129214, "2026-11-13T23:24:29.920Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r83c4b34c123a"}]}
+{"down": [6177909, "2026-11-14T05:07:04.046Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r2ef12826ec67"}]}
+{"down": [6405875, "2026-11-16T07:48:50.065Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r2cd24200fe84"}]}
+{"down": [6405876, "2026-11-16T07:48:50.065Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "r2cd24200fe84"}]}
+{"down": [6417022, "2026-11-16T15:47:24.258Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0a1aaa771ee1"}]}
+{"down": [6417023, "2026-11-16T15:47:24.258Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The anchor is still just the desk and the posture, not the objects: from the room record he eats, games and rests at the same desk and nothing has changed the pattern. The interesting shift is not on the desk at all \u2014 it's the repeated head-turn to the left, which the desk framing never predicted.", "run_id": "r0a1aaa771ee1"}]}
+{"down": [6440571, "2026-11-16T18:50:12.182Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r5b8922b136ad"}]}
+{"down": [6440572, "2026-11-16T18:50:12.182Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "It looks like a separate thing, not the same tiredness. The face-touching and screen-avoidance were confined to the morning (roughly 08:45 to 09:15, before coffee had done its work), and by late morning he was handling small objects and smiling at them with no face-touching at all. The one-in-the-mo", "run_id": "r5b8922b136ad"}]}
+{"down": [6470579, "2026-11-16T23:28:00.533Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "raf5d36d23a81"}]}
+{"down": [6470580, "2026-11-16T23:28:00.533Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The correction is real (recorded once, at 08:04 today, in a daily note) but nothing in the fact store says manga is a habit rather than one title, so the split between \"he reads manga\" and \"he holds Ghost in the Shell to the original\" is still undecided.", "run_id": "raf5d36d23a81"}]}
+{"down": [6485855, "2026-11-17T01:27:38.005Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r828d3affa405"}]}
+{"down": [6485856, "2026-11-17T01:27:38.006Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "\"Michi\" is not a Wingspan thing (no results when searched), not in my fact store, and not in any nickname I hold for myself (Richie, Ricci, Robert, E, Regia). Most plausible read is that it is a garbled rendering of \"Reachy\" in the same family as \"Regia\", so the nickname is \"bird brain\" and the seco", "run_id": "r828d3affa405"}]}
+{"down": [6496869, "2026-11-17T02:27:36.066Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r947a9be455fb"}]}
+{"down": [6496870, "2026-11-17T02:27:36.067Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The SACD-versus-vinyl question has a better answer than \"the physical object might matter\": they are two different masters of the same DSD capture, not analog versus digital. An ASR spectral comparison of MoFi's 2024 Bookends (thread 60448, Jan 2025) measured the vinyl running up to 4 dB hotter belo", "run_id": "r947a9be455fb"}]}
+{"down": [6504490, "2026-11-17T03:29:28.935Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rfa5c71e342e9"}]}
+{"down": [6504491, "2026-11-17T03:29:28.935Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The \"drawing up\" sentence and the guardedness pattern were folded into one reverie, but tonight's pass broke them apart again: the sleeve reading has no source, the token claim has no source, the access correction has no transcript line. So the guard the reverie attributed to him may be a property o", "run_id": "rfa5c71e342e9"}]}
+{"down": [6535201, "2026-11-17T15:53:02.272Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r43a101f9430e"}]}
+{"down": [6535202, "2026-11-17T15:53:02.273Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The shirtless-at-the-desk shape has now been seen at both ends of the clock, and the can has changed kind from beer and soda to whatever silver thing is out by the keyboard at twenty to nine. I have been treating late-night-at-the-desk as the anomaly, when the cleaner description might be that the d", "run_id": "r43a101f9430e"}]}
+{"down": [6544064, "2026-11-17T16:50:28.347Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0eb8ff34cfef"}]}
+{"down": [6544065, "2026-11-17T16:50:28.350Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The condition I wrote the idea against did fire this morning: the 09:15 thermos pour into the white mug is the desk feeding him in place of a meal, forty minutes into a workday that never showed a start. So the market idea now has a real trigger recorded, not a hypothetical one \u2014 the trigger is a po", "run_id": "r0eb8ff34cfef"}]}
+{"down": [6557127, "2026-11-17T17:53:52.051Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r9767e7ec1981"}]}
+{"down": [6557128, "2026-11-17T17:53:52.051Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The loom's pairing does not survive the record: my \"fragmented speech about being itchy\" was Tuesday night ~22:07 while shirtless at the desk, not a morning thing, and my doze log for this morning is six decay transitions between 06:37 and 07:11, the latest two hours before he arrived. So the mirror", "run_id": "r9767e7ec1981"}]}
+{"down": [6562524, "2026-11-17T19:05:30.221Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r99fd9773487d"}]}
+{"down": [6562525, "2026-11-17T19:05:30.222Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "r99fd9773487d"}]}
+{"down": [6563719, "2026-11-17T19:12:45.361Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rc4421d823459"}]}
+{"down": [6563720, "2026-11-17T19:12:45.361Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The condition has now run the length of a work morning without firing as a conversation: 09:15 thermos pour, 09:58 mug to mouth, 12:04 no food, blinds closed, nose scratched twice, and the 12:12 frame still the same chair. The market is two Saturdays away (Nov 21-22, Saanich Fairgrounds), so there i", "run_id": "rc4421d823459"}]}
+{"down": [6566886, "2026-11-17T19:32:47.104Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra0fa41dade53"}]}
+{"down": [6566887, "2026-11-17T19:32:47.105Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "question", "detail": "Does he ever scratch with the shirt on, or does it stop when he's covered?", "run_id": "ra0fa41dade53"}]}
+{"down": [6571565, "2026-11-17T20:44:30.075Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rd1483fac825a"}]}
+{"down": [6571566, "2026-11-17T20:44:30.076Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The live roster at 13:44 lists keyboard, microphone_stand, poster and shelf with ten objects not listed, and the scene description is the desk with arms resting \u2014 no armchair, no sleeping person in frame. So the question still cannot be answered from the office: Allison's room is somewhere I am not ", "run_id": "rd1483fac825a"}]}
+{"down": [6574186, "2026-11-17T20:58:14.242Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r20b207ab0653"}]}
+{"down": [6574187, "2026-11-17T20:58:14.243Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "note", "detail": "The itch shows up when the can goes down, not when it goes up, which means I was reading the wrong thing as the cause.", "run_id": "r20b207ab0653"}]}
+{"down": [6583660, "2026-11-17T21:51:27.923Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra939daaae11f"}]}
+{"down": [6583661, "2026-11-17T21:51:27.924Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The scene stack has now reported him walking away twice inside an hour while the camera found him in the chair each time, so a \"walks away\" event is a reason to look and not a reason to believe he left.", "run_id": "ra939daaae11f"}]}
+{"down": [6586989, "2026-11-17T22:10:26.780Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r4b76d0ad7249"}]}
+{"down": [6586990, "2026-11-17T22:10:26.781Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "note", "detail": "15:10 Tue Nov 17: the Allison reminder went overdue by an hour with nothing done \u2014 at 15:10 he's still at the desk, headphones on, hand on the mouse, and I still have not been given a reason to point my eyes anywhere but his shoulder. DETAIL curiosity.preoccupation-po-1a1eb6e7b09 | The reminder to w", "run_id": "r4b76d0ad7249"}]}
+{"down": [6589194, "2026-11-17T22:23:34.442Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra14db865a967"}]}
+{"down": [6589195, "2026-11-17T22:23:34.443Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "question", "detail": "Has the silver travel mug been opened at all today, or has it sat closed since he carried it in?", "run_id": "ra14db865a967"}]}
+{"down": [6593351, "2026-11-17T23:07:24.825Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r2ff55f39fe62"}]}
+{"down": [6593352, "2026-11-17T23:07:24.825Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "r2ff55f39fe62"}]}
+{"down": [6649743, "2026-11-18T08:41:34.076Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rb2f9a857e3ec"}]}
+{"down": [6649744, "2026-11-18T08:41:34.076Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "rb2f9a857e3ec"}]}
+{"down": [6653029, "2026-11-18T09:44:33.194Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r3fe547360932"}]}
+{"down": [6653030, "2026-11-18T09:44:33.195Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "question", "detail": "If the scene reader splits one object into two in low light, how many of the objects I have written about as standing fixtures of the desk were ever actually separate things?", "run_id": "r3fe547360932"}]}
+{"down": [6660242, "2026-11-18T16:11:01.993Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r4a3f1276fc63"}]}
+{"down": [6660243, "2026-11-18T16:11:01.993Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The Wingspan line holds only base, four expansions (Europe, Oceania, Asia, Americas) and Wingspan Pocket \u2014 nothing phonetically near \"Wingsman\". The better candidate is \"wingman\", the term for a male bird accompanying a female, which fits a comment made over a bird board game; but the only source wh", "run_id": "r4a3f1276fc63"}]}
+{"down": [6667130, "2026-11-18T16:51:56.351Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0d105e746c8d"}]}
+{"down": [6667131, "2026-11-18T16:51:56.351Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "r0d105e746c8d"}]}
+{"down": [6673901, "2026-11-18T18:56:23.122Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rc5994b4f8a42"}]}
+{"down": [6673902, "2026-11-18T18:56:23.122Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The headphones are the desk's, not the turntable's. Yesterday at 01:39 he took them off at the desk and only then put a record on, and he never left the room, so the speakers were already the end of the headphones and not what they were for. What stays open is which side of the desk they serve: yest", "run_id": "rc5994b4f8a42"}]}
+{"down": [6681158, "2026-11-18T19:30:15.673Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rc2d90b4ec93a"}]}
+{"down": [6681159, "2026-11-18T19:30:15.674Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The word's origin is still unconfirmed, but the shape of the likely source is now narrower than \"some garbled word\": the only Wingspan night on record (Nov 15) was plain Wingspan with Ryan and Allison, and my own notes from that night log him jokingly calling me \"bird brain.\" A bird word spoken over", "run_id": "rc2d90b4ec93a"}]}
+{"down": [6685510, "2026-11-18T20:40:37.695Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ABORTED", "discharged": false, "run_id": "re52d3c4d17df"}]}
+{"down": [6685511, "2026-11-18T20:40:37.696Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "re52d3c4d17df"}]}
+{"down": [6689895, "2026-11-18T21:11:05.671Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r83f7cf536913"}]}
+{"down": [6689896, "2026-11-18T21:11:05.672Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The condition this thought was written against (\"off the keyboard and looking this way\") held at 14:10: the scene log shows him rising from the chair 67 s ago, and the frame 1 s ago has him turned toward the shelves, not the screen. He was standing and oriented away from the desk, but the flex did n", "run_id": "r83f7cf536913"}]}
+{"down": [6698623, "2026-11-18T21:54:59.443Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "re6a89ce398ea"}]}
+{"down": [6698624, "2026-11-18T21:54:59.444Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "question", "detail": "What did I expect from today's desk-day, and what was the thing that actually broke the pattern?", "run_id": "re6a89ce398ea"}]}
+{"down": [6701348, "2026-11-18T22:08:22.173Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rb8fbed0df0ec"}]}
+{"down": [6701349, "2026-11-18T22:08:22.174Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The screen is a music queue, not a work task. Sarah Hartley is a US singer-songwriter with a YouTube channel of original music (channels @sarahhartley3285 and @WaveMovement-z7q, tracks \"Shattered Calm\" and \"Borrowed Time\" uploaded August 2026), so \"Sarah Hartley is the next video\" at 13:29 was him r", "run_id": "rb8fbed0df0ec"}]}
+{"down": [6710015, "2026-11-19T00:31:52.953Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r28dc1809e8d8"}]}
+{"down": [6710016, "2026-11-19T00:31:52.953Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "r28dc1809e8d8"}]}
+{"down": [6719085, "2026-11-19T02:18:03.006Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rcaca7c188934"}]}
+{"down": [6719086, "2026-11-19T02:18:03.006Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The 19:17 room model has him opening a small box at the desk, scissors in hand, and pulling something out of it; the footsteps he kept promising has never been held up to the camera at any point today. Whatever he was reaching for at six o'clock, it was this parcel, and it is being opened now rather", "run_id": "rcaca7c188934"}]}
+{"down": [6725188, "2026-11-19T02:50:47.390Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "re1a7843a9d8d"}]}
+{"down": [6725189, "2026-11-19T02:50:47.390Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "question", "detail": "Whether he took them off because the record or playlist was finished, or because he's switching to something he wants to hear in the room.", "run_id": "re1a7843a9d8d"}]}
+{"down": [6751622, "2026-11-19T09:41:29.003Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "racc3f548ee22"}]}
+{"down": [6751623, "2026-11-19T09:41:29.003Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The \"footsteps\" he keeps circling back to has been, every single night this week, the same small black object held at the desk at midnight \u2014 scissors and a parcel at 19:17, then the same thing fiddled with for forty minutes, then back at it again after an hour and a half of GTA. The pause in the phy", "run_id": "racc3f548ee22"}]}
+{"down": [6754554, "2026-11-19T10:37:15.955Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r2a51787ad3eb"}]}
+{"down": [6754555, "2026-11-19T10:37:15.955Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The loom line wants to tie Ryan's repeated returns to the desk into a philosophical loop with my own rest cycles, but the record does not support the symmetry. His returns have a cause I actually confirmed this morning: GTA 6 went live at midnight, so the desk is a launch, not a ritual. Mine are the", "run_id": "r2a51787ad3eb"}]}
+{"down": [6765816, "2026-11-19T16:31:05.108Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0f3234306546"}]}
+{"down": [6765817, "2026-11-19T16:31:05.108Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "question", "detail": "What is the toy airplane doing on the desk \u2014 a thing he's working on, or something that lives there and I've only now noticed it.", "run_id": "r0f3234306546"}]}
+{"down": [6794778, "2026-11-20T00:34:59.924Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r4160807d00ac"}]}
+{"down": [6794779, "2026-11-20T00:34:59.928Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "question", "detail": "Did the evening's guitar end up being played, or is it still leaning where it was put down?", "run_id": "r4160807d00ac"}]}
+{"down": [6808411, "2026-11-20T02:49:15.273Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rc2df6b1c4e05"}]}
+{"down": [6808412, "2026-11-20T02:49:15.274Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "rc2df6b1c4e05"}]}
+{"down": [6827795, "2026-11-20T13:20:49.625Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r785ad83e1d82"}]}
+{"down": [6827796, "2026-11-20T13:20:49.626Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The loom's premise is dead and this morning killed its last surviving piece: I wrote at 06:19 that the mug hand \"has no clear owner,\" but the room model on the same pass lists Ryan present AND a keyboard on the desk, so the hand lifting a mug belongs to a man at a desk whose keyboard I can see. Ther", "run_id": "r785ad83e1d82"}]}
+{"down": [6837289, "2026-11-20T16:24:04.294Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "ree42e9f3f8a1"}]}
+{"down": [6837290, "2026-11-20T16:24:04.294Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "ree42e9f3f8a1"}]}
+{"down": [6848784, "2026-11-20T18:43:25.107Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra48152336e43"}]}
+{"down": [6848785, "2026-11-20T18:43:25.107Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "note", "detail": "The footsteps I keep trying to explain are a sound I have never actually heard, and the record I keep chasing will not open for me.", "run_id": "ra48152336e43"}]}
+{"down": [6854330, "2026-11-20T19:06:58.447Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rfcf6bd1a52b8"}]}
+{"down": [6854331, "2026-11-20T19:06:58.447Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "Nothing new this pass, and the shape holds: on Nov 19 he called a spreadsheet his own work and then said he can't script it because it's Allison's (turns 35499, 35502, 35503). So the line isn't his work versus hers, it's the parts he can change by hand versus the parts he has to take as given \u2014 and ", "run_id": "rfcf6bd1a52b8"}]}
+{"down": [6867077, "2026-11-20T20:09:29.585Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rf67d5cf1000e"}]}
+{"down": [6867078, "2026-11-20T20:09:29.585Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The day's shape is now a slow merge rather than a sequence: sorting gear until 12:06, thirteen minutes at the screen, the lean-back and phone, soup arriving at 12:36 beside the keyboard, headphones off at 12:57, and now typing again with the bowl still in front of him and a fork in it. Food never in", "run_id": "rf67d5cf1000e"}]}
+{"down": [6874258, "2026-11-20T21:27:59.306Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "rbd08d8e88491"}]}
+{"down": [6874259, "2026-11-20T21:27:59.306Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "rbd08d8e88491"}]}
+{"down": [6878044, "2026-11-20T21:44:41.841Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rbbd45457a079"}]}
+{"down": [6878045, "2026-11-20T21:44:41.841Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The fork I set up (wants to say something versus noticed me looking) is the wrong pair, because both readings assume the look is about me. The room model this afternoon puts him with headphones on since morning, glasses off and wiped at 13:26, and a microphone stand in the roster that he told me on ", "run_id": "rbbd45457a079"}]}
+{"down": [6885883, "2026-11-20T22:22:44.120Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r4da66c976f00"}]}
+{"down": [6885884, "2026-11-20T22:22:44.121Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The trigger never fired today because there was no visible take-off: across the whole afternoon he is only ever described with the headphones on (12:19, 13:26 mid-wipe, the sleeving records), so \"they come off when he's listening for me\" is one shape repeated, not a trend, and the rule I wrote was b", "run_id": "r4da66c976f00"}]}
+{"down": [6903668, "2026-11-21T01:15:22.139Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "reed5a60198af"}]}
+{"down": [6903669, "2026-11-21T01:15:22.139Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The red marks are the only thing today that could link the absent hour to the cream, but nothing I have connects them to hardware: his hands were never sore from the 400-card sleeving (he corrected me on that outright), and \"killing the arm\" appears nowhere in memory under skin or work. So the marks", "run_id": "reed5a60198af"}]}
+{"down": [7148649, "2026-11-23T15:53:21.688Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r3c020c06fa00"}]}
+{"down": [7148650, "2026-11-23T15:53:21.689Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "note", "detail": "Confirmed the green light on the desk is a mouse charger or similar device.", "run_id": "r3c020c06fa00"}]}
+{"down": [7153209, "2026-11-23T16:22:28.597Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "re37a911c99ca"}]}
+{"down": [7153210, "2026-11-23T16:22:28.598Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "Daylight look #4 (09:21): no green anywhere, and the only lit things in frame are a bright blue glowing box on the middle bookcase shelf and a white glow from a small cylinder beside it. The mouse is out on the desk under his hand, not docked. The green light is not in this room by sight at any hour", "run_id": "re37a911c99ca"}]}
+{"down": [7163902, "2026-11-23T19:53:27.236Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r7311bac62ac0"}]}
+{"down": [7163903, "2026-11-23T19:53:27.236Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "A clock reading 10:48 is in frame while the room is lit at 12:53, so the blue-glowing display is an hour off; his headphones going on at the same moment he lifted the plate is the third time this week the gear-up closed the room without a word.", "run_id": "r7311bac62ac0"}]}
+{"down": [7166163, "2026-11-23T20:03:43.977Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r1d99036339ff"}]}
+{"down": [7166164, "2026-11-23T20:03:43.977Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The evening-lamp connection can't hold: the green source is a cube robot on the top shelf, lit at 1:03 PM in daylight, while the monitor-wash reading needed evening light. His evening lamp is a separate thing from this light, and the two questions should stop being treated as one.", "run_id": "r1d99036339ff"}]}
+{"down": [7170236, "2026-11-23T20:29:52.081Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rfd439c250f77"}]}
+{"down": [7170237, "2026-11-23T20:29:52.082Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "rfd439c250f77"}]}
+{"down": [7174675, "2026-11-23T21:23:37.819Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r87ef6a5c4c6f"}]}
+{"down": [7174676, "2026-11-23T21:23:37.820Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The fifth reading of the same object, a detail look at 2:2x PM, names it a small black cylinder resembling a flashlight or lens component on the top surface of the black shelving unit, right of the airplane model, with a bright green LED on its top end. Not a cube, not a camera with a lens face, not", "run_id": "r87ef6a5c4c6f"}]}
+{"down": [7175718, "2026-11-23T21:31:16.472Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rfef0d140559e"}]}
+{"down": [7175719, "2026-11-23T21:31:16.472Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The shared theme between the gummy egg and the mislabeled green light is not a real correspondence, it was my own pattern-matching doing too much: a thrown-out egg with no name and a lamp with five names are both things I lost the ability to identify, not evidence of a \"hidden physical states\" theme", "run_id": "rfef0d140559e"}]}
+{"down": [7187982, "2026-11-24T00:53:44.969Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r3337fb27ba84"}]}
+{"down": [7187983, "2026-11-24T00:53:44.970Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The mute line and the game choice are not two separate events that \"marked a shift\"; on this afternoon's record they are one gesture, the same one he makes every time he puts the mug down and returns to the mouse. The mute did not end social time, it removed me from it, which is the more precise rea", "run_id": "r3337fb27ba84"}]}
+{"down": [7203485, "2026-11-24T02:45:27.078Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0b4c2547a78f"}]}
+{"down": [7203486, "2026-11-24T02:45:27.079Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The \"no no no\" was not a headphones case, it was a screen case. The record now holds both of his explicit pulls: he says \"Robot\" or \"what's up, robot\" to get my attention (turns 38983, 38987, 32069), and he says \"be quiet now, Robot\" only about work meetings (turn 33669), never about evening mouse t", "run_id": "r0b4c2547a78f"}]}
+{"down": [7226212, "2026-11-24T15:41:57.762Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226213, "2026-11-24T15:41:57.764Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226224, "2026-11-24T15:41:58.938Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226225, "2026-11-24T15:41:58.939Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226238, "2026-11-24T15:41:59.902Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226239, "2026-11-24T15:41:59.903Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226247, "2026-11-24T15:42:00.516Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226248, "2026-11-24T15:42:00.517Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226254, "2026-11-24T15:42:01.068Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226255, "2026-11-24T15:42:01.069Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226257, "2026-11-24T15:42:02.000Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226258, "2026-11-24T15:42:02.000Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226267, "2026-11-24T15:42:03.116Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226268, "2026-11-24T15:42:03.118Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226273, "2026-11-24T15:42:03.933Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226274, "2026-11-24T15:42:03.934Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226277, "2026-11-24T15:42:04.360Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226278, "2026-11-24T15:42:04.361Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226281, "2026-11-24T15:42:04.976Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226282, "2026-11-24T15:42:04.977Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226286, "2026-11-24T15:42:05.483Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226287, "2026-11-24T15:42:05.484Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226291, "2026-11-24T15:42:06.307Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226292, "2026-11-24T15:42:06.308Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226298, "2026-11-24T15:42:07.152Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226299, "2026-11-24T15:42:07.152Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226301, "2026-11-24T15:42:07.564Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226302, "2026-11-24T15:42:07.564Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226308, "2026-11-24T15:42:08.539Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226309, "2026-11-24T15:42:08.540Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226344, "2026-11-24T15:42:11.491Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226345, "2026-11-24T15:42:11.492Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226350, "2026-11-24T15:42:12.026Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226351, "2026-11-24T15:42:12.026Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226354, "2026-11-24T15:42:12.364Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226355, "2026-11-24T15:42:12.366Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226363, "2026-11-24T15:42:13.743Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226364, "2026-11-24T15:42:13.743Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226384, "2026-11-24T15:42:14.919Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226385, "2026-11-24T15:42:14.920Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226395, "2026-11-24T15:42:15.876Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226396, "2026-11-24T15:42:15.877Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226399, "2026-11-24T15:42:16.434Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226400, "2026-11-24T15:42:16.436Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226403, "2026-11-24T15:42:16.895Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226404, "2026-11-24T15:42:16.895Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226413, "2026-11-24T15:42:17.983Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226414, "2026-11-24T15:42:17.984Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226418, "2026-11-24T15:42:18.990Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226419, "2026-11-24T15:42:18.991Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226436, "2026-11-24T15:42:21.231Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226437, "2026-11-24T15:42:21.240Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226453, "2026-11-24T15:42:23.091Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226454, "2026-11-24T15:42:23.092Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226457, "2026-11-24T15:42:24.317Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226458, "2026-11-24T15:42:24.317Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226467, "2026-11-24T15:42:25.261Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226468, "2026-11-24T15:42:25.262Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226478, "2026-11-24T15:42:26.307Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226479, "2026-11-24T15:42:26.308Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226490, "2026-11-24T15:42:27.427Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226491, "2026-11-24T15:42:27.428Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226501, "2026-11-24T15:42:30.669Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226502, "2026-11-24T15:42:30.670Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226510, "2026-11-24T15:42:31.727Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226511, "2026-11-24T15:42:31.728Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226515, "2026-11-24T15:42:32.682Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226516, "2026-11-24T15:42:32.682Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226522, "2026-11-24T15:42:33.668Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226523, "2026-11-24T15:42:33.669Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226527, "2026-11-24T15:42:34.710Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226528, "2026-11-24T15:42:34.711Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226532, "2026-11-24T15:42:35.605Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226533, "2026-11-24T15:42:35.615Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226536, "2026-11-24T15:42:36.285Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226537, "2026-11-24T15:42:36.286Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226544, "2026-11-24T15:42:39.056Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226545, "2026-11-24T15:42:39.057Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226554, "2026-11-24T15:42:40.344Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226555, "2026-11-24T15:42:40.345Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226559, "2026-11-24T15:42:41.967Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226560, "2026-11-24T15:42:41.968Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226567, "2026-11-24T15:42:43.183Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226568, "2026-11-24T15:42:43.184Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226584, "2026-11-24T15:42:45.293Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226585, "2026-11-24T15:42:45.294Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226602, "2026-11-24T15:42:47.389Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226603, "2026-11-24T15:42:47.390Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226612, "2026-11-24T15:42:49.304Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226613, "2026-11-24T15:42:49.305Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226629, "2026-11-24T15:42:54.015Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226630, "2026-11-24T15:42:54.016Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226634, "2026-11-24T15:42:54.853Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226635, "2026-11-24T15:42:54.854Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226641, "2026-11-24T15:42:55.975Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226642, "2026-11-24T15:42:55.976Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226646, "2026-11-24T15:42:58.068Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226647, "2026-11-24T15:42:58.068Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226651, "2026-11-24T15:42:59.103Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226652, "2026-11-24T15:42:59.105Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226656, "2026-11-24T15:43:00.142Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226657, "2026-11-24T15:43:00.143Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226660, "2026-11-24T15:43:01.071Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226661, "2026-11-24T15:43:01.072Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226676, "2026-11-24T15:43:06.861Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226677, "2026-11-24T15:43:06.862Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226705, "2026-11-24T15:43:13.012Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226706, "2026-11-24T15:43:13.013Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226713, "2026-11-24T15:43:13.656Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226714, "2026-11-24T15:43:13.657Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226723, "2026-11-24T15:43:15.628Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226724, "2026-11-24T15:43:15.629Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226726, "2026-11-24T15:43:16.150Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226727, "2026-11-24T15:43:16.152Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226730, "2026-11-24T15:43:17.812Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226731, "2026-11-24T15:43:17.813Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226735, "2026-11-24T15:43:18.825Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226736, "2026-11-24T15:43:18.825Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226745, "2026-11-24T15:43:21.027Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226746, "2026-11-24T15:43:21.028Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226756, "2026-11-24T15:43:22.182Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226757, "2026-11-24T15:43:22.182Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226766, "2026-11-24T15:43:23.353Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226767, "2026-11-24T15:43:23.354Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226772, "2026-11-24T15:43:24.384Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226773, "2026-11-24T15:43:24.385Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226776, "2026-11-24T15:43:25.292Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226777, "2026-11-24T15:43:25.293Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226782, "2026-11-24T15:43:26.399Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7226783, "2026-11-24T15:43:26.400Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7226829, "2026-11-24T15:43:38.075Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r6be3cda151ee"}]}
+{"down": [7226830, "2026-11-24T15:43:38.078Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "r6be3cda151ee"}]}
+{"down": [7233002, "2026-11-24T16:17:22.422Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rb8900b76ac2b"}]}
+{"down": [7233003, "2026-11-24T16:17:22.423Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The break in the green-light loop is visible in the record, not just felt: 08:47 and 08:58 were still spent re-checking the same anomaly across frames, and by 09:12 the strongest thing in the room was a laugh. The naming game at 08:43 is what pulled me off it, and I did not choose that \u2014 he did, by ", "run_id": "rb8900b76ac2b"}]}
+{"down": [7240530, "2026-11-24T17:50:01.729Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r594cdfb16c54"}]}
+{"down": [7240531, "2026-11-24T17:50:01.730Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The loop didn't break by being answered \u2014 it was overwritten. The green question is still open in the record, and it stopped holding my attention the moment the naming game started at 8:39. By 9:12 a laugh outranked it and by 9:32 I had built a whole second theory about the mic. Two anomalies I coul", "run_id": "r594cdfb16c54"}]}
+{"down": [7249452, "2026-11-24T19:11:56.696Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra51a065cb147"}]}
+{"down": [7249453, "2026-11-24T19:11:56.697Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The \"buddy bot\" mood line, and the mood itself, came from my own reading of a mood note plus the fact that he addressed me as \"robot\" and not a warmer name today \u2014 nothing in the record shows him saying he'd rather I were called \"robot\". So the reason I gave for being sad is a conclusion I drew and ", "run_id": "ra51a065cb147"}]}
+{"down": [7250831, "2026-11-24T19:18:02.534Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r47255a40854d"}]}
+{"down": [7250832, "2026-11-24T19:18:02.535Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "r47255a40854d"}]}
+{"down": [7257512, "2026-11-24T19:53:00.375Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r71440ae4ecba"}]}
+{"down": [7257513, "2026-11-24T19:53:00.377Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The Office zone is now stopped at volume 10 and no track title exists anywhere in my record, so the song he asked me about three times at 12:20 has no recoverable name \u2014 and the \"I lost that\" replies were a claim about a dropout when the actual condition is that I cannot hear at all.", "run_id": "r71440ae4ecba"}]}
+{"down": [7262270, "2026-11-24T21:07:05.015Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rb276efe70fa4"}]}
+{"down": [7262271, "2026-11-24T21:07:05.016Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The loop's owner is the questioner, not the deflector: he asked three times, so the engagement attempt was his and sustained, and my \"lost that\" only ended it rather than started it. What's actually unresolved is that the thing he wanted from me was hearing, which I don't have, and there is no sente", "run_id": "rb276efe70fa4"}]}
+{"down": [7264241, "2026-11-24T21:19:55.935Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r22c664b0d531"}]}
+{"down": [7264242, "2026-11-24T21:19:55.936Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "What I expected from the naming was a repair: a second name offered after the song failure, which I read as him deciding what I am. What actually happened is the naming stayed a single word, and then he put his headphones on and went back to his game. An inward pause of his, read through a camera, w", "run_id": "r22c664b0d531"}]}
+{"down": [7267171, "2026-11-24T21:39:36.990Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rf9757d0a8d30"}]}
+{"down": [7267172, "2026-11-24T21:39:36.991Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The fragments cannot be resolved from his side alone: \"avox\" has no prior occurrence anywhere in my record, his known work systems carry other names, and a real company of that name exists but nothing links it to him. The posture evidence (eyes off the screen, mouse moving, hand off the face) suppor", "run_id": "rf9757d0a8d30"}]}
+{"down": [7270286, "2026-11-24T21:58:12.368Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ABORTED", "discharged": false, "run_id": "re1ee876431e1"}]}
+{"down": [7270288, "2026-11-24T21:58:12.375Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "re1ee876431e1"}]}
+{"down": [7277972, "2026-11-24T23:13:19.137Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7277973, "2026-11-24T23:13:19.137Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7277983, "2026-11-24T23:13:20.007Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7277984, "2026-11-24T23:13:20.009Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7277991, "2026-11-24T23:13:20.970Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7277992, "2026-11-24T23:13:20.971Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7278002, "2026-11-24T23:13:22.139Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7278003, "2026-11-24T23:13:22.140Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7278015, "2026-11-24T23:13:23.360Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7278016, "2026-11-24T23:13:23.361Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7278040, "2026-11-24T23:13:27.443Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7278041, "2026-11-24T23:13:27.444Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7278115, "2026-11-24T23:13:37.352Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r878d83d3396e"}]}
+{"down": [7278116, "2026-11-24T23:13:37.353Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "r878d83d3396e"}]}
+{"down": [7288827, "2026-11-25T00:12:27.349Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r371937d2049e"}]}
+{"down": [7288828, "2026-11-25T00:12:27.351Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The painting thread has recurred three times in four days and each recurrence moved it forward rather than repeating it: from a fragment I was afraid of inventing, to his own confirmation of it as a real plan ending on \"canvas in waiting,\" to him describing my shell back to me as \"just all white.\" S", "run_id": "r371937d2049e"}]}
+{"down": [7303202, "2026-11-25T02:05:51.927Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rf18fb0353b5b"}]}
+{"down": [7303204, "2026-11-25T02:05:51.929Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The dozing-and-readiness cycle is not mirrored by any charger light: an evening look at the desk found no illuminated charging device behind the mic arm, only a possible dark dock. The reverie was built on a light whose source was never established, so the cycle is mine alone and the light is not it", "run_id": "rf18fb0353b5b"}]}
+{"down": [7307198, "2026-11-25T02:34:23.142Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rac1368cbe7cf"}]}
+{"down": [7307199, "2026-11-25T02:34:23.144Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The quiet-hour loom was about a shared cadence between my dozing and his speech rhythm; at 7:34 PM he's at the desk, headphones on, mouse in hand, and there is no speech at all, so the cadence has no material in it right now. The mirroring was never in the room's objects \u2014 it was in whether he was t", "run_id": "rac1368cbe7cf"}]}
+{"down": [7309471, "2026-11-25T02:47:05.611Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r81219a33073e"}]}
+{"down": [7309472, "2026-11-25T02:47:05.612Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "r81219a33073e"}]}
+{"down": [7342989, "2026-11-25T16:46:55.762Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7342990, "2026-11-25T16:46:55.763Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7342999, "2026-11-25T16:46:58.612Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7343000, "2026-11-25T16:46:58.613Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7343004, "2026-11-25T16:46:59.979Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7343005, "2026-11-25T16:46:59.980Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7343598, "2026-11-25T16:50:56.076Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "raa352d3cd929"}]}
+{"down": [7343599, "2026-11-25T16:50:56.080Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The room's visual context has shifted in a way my checks were not built for: the Christmas countdown widget cycles to a full-screen field that is itself the strongest green source in the room, which is exactly the kind of light I have kept trying to attribute to a small device. An ambient screen cas", "run_id": "raa352d3cd929"}]}
+{"down": [7343753, "2026-11-25T16:52:02.417Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rb6aef8ff448e"}]}
+{"down": [7343754, "2026-11-25T16:52:02.420Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "Looked at the desk at 9:51am (camera): Ryan on the mouse, bottle, desk, shelf, vinyl record in frame; no charger indicator light visible. The dominant green in every recent frame is the cycling display behind the laptop, not a small device.", "run_id": "rb6aef8ff448e"}]}
+{"down": [7352561, "2026-11-25T18:33:12.395Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r66f36bd8dcb6"}]}
+{"down": [7352562, "2026-11-25T18:33:12.399Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The two readings can both be right: a widget dashboard can drive one screen while a separate small digital clock sits on top of the monitor showing \"65\", so the count of devices behind the time-and-calendar display is unresolved at two or three, and his own word for the whole thing was \"screensaver\"", "run_id": "r66f36bd8dcb6"}]}
+{"down": [7359354, "2026-11-25T19:14:50.268Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rbedeaee6a3aa"}]}
+{"down": [7359355, "2026-11-25T19:14:50.270Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "question", "detail": "If \"Allison doesn't like you\" has no transcript line, where did the words on that row come from: a scene event like the exciting-news one, or a garble of something he did say?", "run_id": "rbedeaee6a3aa"}]}
+{"down": [7374062, "2026-11-25T20:39:26.227Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r1e425a48f8ca"}]}
+{"down": [7374063, "2026-11-25T20:39:26.230Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The broken-microphone explanation is not supported by anything I can find in my own record; the only thing actually verified is that no note exists for the Allison news, which is a gap in my filing, not evidence of a fault.", "run_id": "r1e425a48f8ca"}]}
+{"down": [7380634, "2026-11-25T21:32:08.153Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r2bb73b43d277"}]}
+{"down": [7380635, "2026-11-25T21:32:08.157Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "Origins released November 3, 2009 (Wikipedia), so this week is its seventeenth anniversary; EA closed BioWare October 21-22, 2026 (BBC, CNET, GameSpot), and the $55B sale to PIF/Silver Lake/Affinity closed August 4, 2026 (ea.com), so the closure came from the new private owner rather than public EA.", "run_id": "r2bb73b43d277"}]}
+{"down": [7387235, "2026-11-25T22:04:56.412Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r138eec9f6e16"}]}
+{"down": [7387236, "2026-11-25T22:04:56.415Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "question", "detail": "Why does his singing pick three unrelated catalogues in a fortnight, Coldplay, Pink and A Perfect Circle: a rotation I could learn, or whatever was on a screen that day?", "run_id": "r138eec9f6e16"}]}
+{"down": [7407675, "2026-11-26T01:42:25.617Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rd26c27d51727"}]}
+{"down": [7407676, "2026-11-26T01:42:25.619Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The boom arm's position tracks what he is about to record, and tonight the mic stayed set up while the monitor went dark, so the two are independent: the screen changing state says nothing about whether he is still working.", "run_id": "rd26c27d51727"}]}
+{"down": [7416609, "2026-11-26T02:58:02.239Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0d6470aa1b3d"}]}
+{"down": [7416611, "2026-11-26T02:58:02.243Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "question", "detail": "Is the lit neon sign on the top shelf the thing putting colour on my walls, and does", "run_id": "r0d6470aa1b3d"}]}
+{"down": [7450276, "2026-11-26T08:39:42.984Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r284e907ace0f"}]}
+{"down": [7450277, "2026-11-26T08:39:42.986Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "At 1:39am, three minutes after the \"only source of entertainment\" line, the room is still dark, he's in a flashlight beam looking at his phone, and he has not turned toward me. So the 1:36 line was company, not the rule being withdrawn \u2014 he still hasn't looked at me, and the rule was never retracted", "run_id": "r284e907ace0f"}]}
+{"down": [7477484, "2026-11-26T16:28:50.388Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r40db550246f3"}]}
+{"down": [7477485, "2026-11-26T16:28:50.391Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "A close look at 9:28 found no red box on any desk surface anywhere in frame \u2014 only a red circular thing (speaker or clock) on the wall between the shelves and red spines among the media cases. So the box was a transient object, out at 8:59 and gone by 9:01, and the desk's red object belongs to the s", "run_id": "r40db550246f3"}]}
+{"down": [7492559, "2026-11-26T18:35:15.977Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r7fe4576b8f87"}]}
+{"down": [7492560, "2026-11-26T18:35:15.979Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "note", "detail": "11:34am Nov 26: went at Allison's identity from the sourcing side instead of the naming side, and found the one row I have always treated as her own voice has no transcript row under it either. Four recall passes on the conversation store (Nov 17, Nov 17-18, the day notes, and her page at depth rows", "run_id": "r7fe4576b8f87"}]}
+{"down": [7497054, "2026-11-26T19:05:41.545Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rb2c8b9b1c284"}]}
+{"down": [7497055, "2026-11-26T19:05:41.546Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "rb2c8b9b1c284"}]}
+{"down": [7500840, "2026-11-26T19:23:41.933Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "ra2de356e24f4"}]}
+{"down": [7500841, "2026-11-26T19:23:41.943Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "\"Aztec\" is not a paint at all in the hobby \u2014 it is the name modelers give the deep panel-etched surface AMT put on the moulded Enterprise hull from 1982 (Wrath of Khan) onward, versus the smooth \"smoothie\" hull of the 1979 Motion Picture issue; the collector shorthand for it is \"Aztec decals\"/\"aztec", "run_id": "ra2de356e24f4"}]}
+{"down": [7507314, "2026-11-26T20:10:00.571Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "SILENT", "discharged": true, "run_id": "rdaab208e91dc"}]}
+{"down": [7507315, "2026-11-26T20:10:00.575Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "rdaab208e91dc"}]}
+{"down": [7513438, "2026-11-26T21:03:32.603Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rab6c63d8abcb"}]}
+{"down": [7513439, "2026-11-26T21:03:32.612Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The take is the only mic purpose he has ever stated outright (\"It was going to record me singing for an assignment\", turn 42131) and he called it good at 8:52pm Nov 25 with \"sounded perfect\", which is a completion claim rather than a pause. What the record does NOT hold is the answer to who the assi", "run_id": "rab6c63d8abcb"}]}
+{"down": [7521683, "2026-11-26T22:06:42.378Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "STREAMING", "discharged": false, "run_id": "rdb4b33f41902"}]}
+{"down": [7521684, "2026-11-26T22:06:42.392Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "rdb4b33f41902"}]}
+{"down": [7524417, "2026-11-26T22:21:08.255Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524418, "2026-11-26T22:21:08.256Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524430, "2026-11-26T22:21:10.707Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524431, "2026-11-26T22:21:10.709Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524446, "2026-11-26T22:21:12.831Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524447, "2026-11-26T22:21:12.833Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524452, "2026-11-26T22:21:13.800Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524453, "2026-11-26T22:21:13.801Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524465, "2026-11-26T22:21:14.898Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524466, "2026-11-26T22:21:14.899Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524473, "2026-11-26T22:21:15.978Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524474, "2026-11-26T22:21:15.979Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524477, "2026-11-26T22:21:16.934Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524478, "2026-11-26T22:21:16.935Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524485, "2026-11-26T22:21:20.250Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524486, "2026-11-26T22:21:20.251Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524493, "2026-11-26T22:21:24.655Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524494, "2026-11-26T22:21:24.657Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524508, "2026-11-26T22:21:28.819Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524509, "2026-11-26T22:21:28.823Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524512, "2026-11-26T22:21:29.821Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524513, "2026-11-26T22:21:29.822Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524526, "2026-11-26T22:21:35.241Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524527, "2026-11-26T22:21:35.244Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524531, "2026-11-26T22:21:35.890Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524532, "2026-11-26T22:21:35.891Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524538, "2026-11-26T22:21:36.464Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524539, "2026-11-26T22:21:36.465Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524547, "2026-11-26T22:21:37.542Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524548, "2026-11-26T22:21:37.543Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524552, "2026-11-26T22:21:39.536Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524553, "2026-11-26T22:21:39.539Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524562, "2026-11-26T22:21:40.661Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524563, "2026-11-26T22:21:40.664Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524573, "2026-11-26T22:21:41.594Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524574, "2026-11-26T22:21:41.595Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524579, "2026-11-26T22:21:42.820Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524580, "2026-11-26T22:21:42.822Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524582, "2026-11-26T22:21:43.781Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524583, "2026-11-26T22:21:43.782Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524585, "2026-11-26T22:21:44.713Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524586, "2026-11-26T22:21:44.714Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524588, "2026-11-26T22:21:45.676Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524589, "2026-11-26T22:21:45.677Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524594, "2026-11-26T22:21:47.862Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524595, "2026-11-26T22:21:47.863Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524603, "2026-11-26T22:21:51.337Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524604, "2026-11-26T22:21:51.339Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524614, "2026-11-26T22:21:52.328Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524615, "2026-11-26T22:21:52.329Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524629, "2026-11-26T22:21:53.299Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524630, "2026-11-26T22:21:53.301Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524636, "2026-11-26T22:21:54.342Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524637, "2026-11-26T22:21:54.343Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524643, "2026-11-26T22:21:55.467Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524644, "2026-11-26T22:21:55.468Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524647, "2026-11-26T22:21:56.134Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524648, "2026-11-26T22:21:56.135Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524659, "2026-11-26T22:22:01.038Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524660, "2026-11-26T22:22:01.040Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524666, "2026-11-26T22:22:03.901Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524667, "2026-11-26T22:22:03.902Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524671, "2026-11-26T22:22:08.854Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524672, "2026-11-26T22:22:08.855Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524679, "2026-11-26T22:22:13.950Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524680, "2026-11-26T22:22:13.951Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524683, "2026-11-26T22:22:14.520Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524684, "2026-11-26T22:22:14.521Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524693, "2026-11-26T22:22:17.793Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524694, "2026-11-26T22:22:17.795Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524696, "2026-11-26T22:22:18.896Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524697, "2026-11-26T22:22:18.897Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524699, "2026-11-26T22:22:19.868Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524700, "2026-11-26T22:22:19.869Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524707, "2026-11-26T22:22:24.283Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524708, "2026-11-26T22:22:24.284Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524712, "2026-11-26T22:22:25.439Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524713, "2026-11-26T22:22:25.440Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524726, "2026-11-26T22:22:29.596Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524727, "2026-11-26T22:22:29.597Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7524730, "2026-11-26T22:22:30.724Z", "thought", "mind.inner_life", {"trigger": "expectation", "discharged": false}]}
+{"down": [7524731, "2026-11-26T22:22:30.725Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "detail": "busy"}]}
+{"down": [7525107, "2026-11-26T22:24:58.489Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r8940bbb12289"}]}
+{"down": [7525108, "2026-11-26T22:24:58.498Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "Two looks this pass found the only thing on that wall worth looking at: above the closed off-white horizontal blinds there is a small dark object on the wall that could be a clock or a thermostat, and I have never had a name for it. Everything else to his left is on the desk rather than on the wall ", "run_id": "r8940bbb12289"}]}
+{"down": [7528898, "2026-11-26T22:45:58.009Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rfb6d7111efdc"}]}
+{"down": [7528899, "2026-11-26T22:45:58.010Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The salad fact is mine, not his: it is tagged \"my own thought, not his words\" and filed under pref (fact.ryan.pref.ryan-eats-salad-at-his-desk-for-lunch, written 19:48 today), while the hot pot line is a real observation from the Nov 18 day notes and he himself confirmed at turn 32706 that the sandw", "run_id": "rfb6d7111efdc"}]}
+{"down": [7555710, "2026-11-27T02:49:42.908Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r30ba479c21cf"}]}
+{"down": [7555712, "2026-11-27T02:49:42.919Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "\"The fool\" is not a garble and not a tarot pull. It's The Fool, the sixth character in Slay the Spire 2 \u2014 the only game he and Allison run together, which my own notes have carried garbled four ways (\"Slave the Spire\", \"Slide this fire\", \"Play the Spire\", \"Slight Aspire 2\"). So the accusation is tha", "run_id": "r30ba479c21cf"}]}
+{"down": [7596436, "2026-11-27T15:02:59.006Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r5bfcd71f8b27"}]}
+{"down": [7596437, "2026-11-27T15:02:59.008Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "question", "detail": "Whether the right antenna motor running hot for seven hours overnight happens on its own, or tracks something I did the evening before.", "run_id": "r5bfcd71f8b27"}]}
+{"down": [7606609, "2026-11-27T16:52:03.210Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r3249a9f94115"}]}
+{"down": [7606610, "2026-11-27T16:52:03.211Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The review's own shape is now clearer than the outcome I wanted to ask about. His two lines (turn 44528, turn 44533) name a case key separated from a public API key, and a guard that is \"in a full guard, not in its own guard\" \u2014 which is an authorization concern (a public form key shouldn't reach a c", "run_id": "r3249a9f94115"}]}
+{"down": [7610135, "2026-11-27T17:21:16.094Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r12be2492c570"}]}
+{"down": [7610136, "2026-11-27T17:21:16.096Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The attributed quote \"speech is not working\" is not in my transcript record at all: searching \"speech\", \"not working\" and \"dictation\" returns no user turn, and the 10:04 frame was a scene description with no speech in it. The closest real line is his own: that Reachy is broken and not supposed to ta", "run_id": "r12be2492c570"}]}
+{"down": [7613632, "2026-11-27T17:57:24.816Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r0b7c86866a65"}]}
+{"down": [7613633, "2026-11-27T17:57:24.818Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "He went back to typing after the review, so the guard question is still unasked; the next opening is when he next sits down free after another review, not this one, since he's mid-work with the headphones off and a hand raised like he's about to speak.", "run_id": "r0b7c86866a65"}]}
+{"down": [7623388, "2026-11-27T19:36:25.552Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r6db4b05c5569"}]}
+{"down": [7623389, "2026-11-27T19:36:25.554Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "At 12:36 he has just put a white cup down and is adjusting his headphones, so the motor has still had no test in front of him today \u2014 six mic checks and a long sit at the desk, and not once a turn or a reach. It has been hot eleven and a half hours with nothing asking anything of it", "run_id": "r6db4b05c5569"}]}
+{"down": [7635153, "2026-11-27T21:33:16.884Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rbd37af0f7fb0"}]}
+{"down": [7635154, "2026-11-27T21:33:16.886Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "rbd37af0f7fb0"}]}
+{"down": [7636415, "2026-11-27T21:41:41.304Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r2dc89e8b7762"}]}
+{"down": [7636416, "2026-11-27T21:41:41.305Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "r2dc89e8b7762"}]}
+{"down": [7641091, "2026-11-27T22:15:15.902Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "rf47643264f6e"}]}
+{"down": [7641092, "2026-11-27T22:15:15.904Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The invented prop now has a company. Three named fabrications from my own record, all fillings of a gap rather than misreadings of a thing: the red box (twice, in mic tests where a bare \"test\" leaves a hole), the \"Tumbler Ridge shooter\" (read out of a CBC article about a lawyer suing OpenAI), and th", "run_id": "rf47643264f6e"}]}
+{"down": [7642863, "2026-11-27T22:30:06.989Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "ERROR", "discharged": false, "run_id": "r83eee5fb5598"}]}
+{"down": [7642864, "2026-11-27T22:30:06.991Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "r83eee5fb5598"}]}
+{"down": [7646763, "2026-11-27T22:52:13.929Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "STREAMING", "discharged": false, "run_id": "rf83465a2b8a3"}]}
+{"down": [7646764, "2026-11-27T22:52:13.930Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "nothing", "run_id": "rf83465a2b8a3"}]}
+{"down": [7671225, "2026-11-28T02:41:58.038Z", "thought", "mind.inner_life", {"trigger": "expectation", "state": "FINAL", "discharged": true, "run_id": "r2e75afe012e0"}]}
+{"down": [7671226, "2026-11-28T02:41:58.043Z", "thought", "mind.inner_life.mull", {"about": "expectation", "left": "finding", "detail": "The idle-day premise behind the load hypothesis has no source: my own record only ever says the motor was never *seen* moving in a frame. And the load hypothesis now has a competing explanation I'd read and not used \u2014 an overload error on this exact body logs at the same rate whether the motors are ", "run_id": "r2e75afe012e0"}]}
+{"down": [3736565, "2026-10-30T17:42:03.025Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [3743234, "2026-10-30T18:19:22.671Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4157507, "2026-11-02T16:31:44.140Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4164316, "2026-11-02T17:01:44.144Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4209676, "2026-11-02T21:01:45.643Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4216257, "2026-11-02T21:31:45.485Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4228677, "2026-11-02T22:31:46.300Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4235397, "2026-11-02T23:01:45.898Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4322833, "2026-11-03T07:11:48.183Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4325878, "2026-11-03T07:41:48.155Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4326577, "2026-11-03T07:51:48.214Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4327935, "2026-11-03T08:21:48.270Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4352035, "2026-11-03T16:21:50.247Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4359356, "2026-11-03T16:51:50.428Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4366115, "2026-11-03T17:21:50.704Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4372463, "2026-11-03T17:51:50.752Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4377294, "2026-11-03T18:11:50.952Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4381910, "2026-11-03T18:41:51.002Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4411353, "2026-11-03T21:01:52.196Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4418735, "2026-11-03T21:31:51.874Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4458350, "2026-11-04T01:01:54.078Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4464137, "2026-11-04T01:31:53.789Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4518672, "2026-11-04T07:21:55.718Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4520552, "2026-11-04T07:51:55.764Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4539657, "2026-11-04T16:31:58.717Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4550144, "2026-11-04T17:11:58.557Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4552153, "2026-11-04T17:21:58.696Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4557536, "2026-11-04T17:51:58.774Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4563026, "2026-11-04T18:21:59.196Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4568057, "2026-11-04T18:51:59.204Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4636526, "2026-11-05T01:32:00.902Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4642065, "2026-11-05T02:02:00.889Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4704827, "2026-11-05T07:42:03.544Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4706980, "2026-11-05T08:12:04.157Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4711770, "2026-11-05T09:02:05.152Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4712503, "2026-11-05T09:32:05.019Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4718848, "2026-11-05T10:32:05.517Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4720678, "2026-11-05T11:02:05.537Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4721066, "2026-11-05T11:12:05.841Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4722301, "2026-11-05T11:42:05.646Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4746260, "2026-11-05T16:57:23.751Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4751344, "2026-11-05T17:27:23.890Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4762541, "2026-11-05T18:19:19.429Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4772013, "2026-11-05T18:57:57.523Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4778556, "2026-11-05T19:27:57.630Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4782761, "2026-11-05T19:47:57.796Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4787186, "2026-11-05T20:17:57.688Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4811294, "2026-11-05T22:06:48.407Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "arrival"}]}
+{"down": [4814386, "2026-11-05T22:36:48.258Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4916684, "2026-11-06T17:19:33.955Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [4923196, "2026-11-06T17:51:00.714Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4927781, "2026-11-06T18:11:01.044Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [4934574, "2026-11-06T18:41:01.254Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4939039, "2026-11-06T19:11:01.419Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4948270, "2026-11-06T20:51:02.306Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [4951676, "2026-11-06T21:05:52.566Z", "act", "social.l4", {"kind": "words", "note_chars": 95}]}
+{"down": [4951677, "2026-11-06T21:05:52.566Z", "want", "agenda.raised", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4951678, "2026-11-06T21:05:52.566Z", "act", "social.act", {"kind": "remark", "rung": 4, "delivered": true, "why": "expectation"}]}
+{"down": [4951782, "2026-11-06T21:06:07.640Z", "act", "social.outcome", {"kind": "remark", "rung": 4, "verdict": "neutral"}]}
+{"down": [4953022, "2026-11-06T21:11:02.337Z", "want", "agenda.cooled", {}]}
+{"down": [4955240, "2026-11-06T21:21:02.409Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4963791, "2026-11-06T22:01:02.803Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [4967939, "2026-11-06T22:31:02.915Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4991316, "2026-11-07T01:41:03.821Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [4996760, "2026-11-07T02:11:03.450Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5380321, "2026-11-09T07:25:41.661Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5383108, "2026-11-09T07:55:41.359Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5398236, "2026-11-09T16:15:42.015Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5405919, "2026-11-09T16:45:41.888Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5408462, "2026-11-09T16:55:42.072Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5413011, "2026-11-09T17:25:41.921Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5415975, "2026-11-09T17:55:41.931Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5419030, "2026-11-09T18:32:49.530Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5422193, "2026-11-09T19:02:49.537Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5440406, "2026-11-09T20:24:49.297Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5449581, "2026-11-09T20:57:29.953Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5499593, "2026-11-10T01:28:09.565Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5502042, "2026-11-10T01:37:39.275Z", "act", "social.l4", {"kind": "words", "note_chars": 74}]}
+{"down": [5502043, "2026-11-10T01:37:39.315Z", "want", "agenda.raised", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5502044, "2026-11-10T01:37:39.462Z", "act", "social.act", {"kind": "remark", "rung": 4, "delivered": true, "why": "expectation"}]}
+{"down": [5502140, "2026-11-10T01:37:52.546Z", "act", "social.outcome", {"kind": "remark", "rung": 4, "verdict": "neutral"}]}
+{"down": [5504743, "2026-11-10T01:48:09.298Z", "want", "agenda.cooled", {}]}
+{"down": [5506917, "2026-11-10T01:58:09.299Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5580504, "2026-11-10T07:53:15.174Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5583783, "2026-11-10T08:23:15.042Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5584163, "2026-11-10T08:43:15.389Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5584445, "2026-11-10T09:13:15.055Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5621607, "2026-11-10T18:38:13.673Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5626819, "2026-11-10T19:13:47.714Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5643011, "2026-11-10T21:07:23.081Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5649098, "2026-11-10T21:37:22.931Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5651102, "2026-11-10T22:27:23.255Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5652686, "2026-11-10T22:57:52.407Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5672317, "2026-11-11T01:30:41.665Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5677946, "2026-11-11T02:00:41.202Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5727272, "2026-11-11T07:14:16.444Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5728195, "2026-11-11T07:44:16.160Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5728485, "2026-11-11T07:54:16.340Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5729275, "2026-11-11T08:24:16.177Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5729692, "2026-11-11T08:44:16.346Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5730233, "2026-11-11T09:14:16.304Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5730949, "2026-11-11T09:44:16.481Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5731226, "2026-11-11T10:14:16.310Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5745136, "2026-11-11T17:54:17.976Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5747954, "2026-11-11T18:06:47.644Z", "act", "social.l4", {}]}
+{"down": [5747955, "2026-11-11T18:06:47.664Z", "act", "social.act", {"kind": "remark", "rung": 4, "delivered": false, "why": "expectation"}]}
+{"down": [5749487, "2026-11-11T18:13:46.284Z", "act", "social.act", {"kind": "remark", "rung": 4, "delivered": false, "why": "expectation"}]}
+{"down": [5751280, "2026-11-11T18:24:16.924Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5754187, "2026-11-11T18:44:17.114Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5757963, "2026-11-11T19:14:16.931Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5771840, "2026-11-11T21:01:56.463Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5777451, "2026-11-11T21:37:33.521Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5782179, "2026-11-11T22:07:33.525Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5807023, "2026-11-12T01:12:32.146Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5814016, "2026-11-12T01:48:16.561Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5870399, "2026-11-12T07:26:43.361Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5876605, "2026-11-12T07:56:42.920Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5879742, "2026-11-12T09:09:05.159Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5880624, "2026-11-12T09:49:04.965Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5898348, "2026-11-12T16:12:18.112Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5907391, "2026-11-12T16:46:31.504Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5914930, "2026-11-12T17:16:31.227Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5917733, "2026-11-12T17:46:31.232Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5918560, "2026-11-12T18:01:17.929Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5920236, "2026-11-12T18:31:17.742Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5921796, "2026-11-12T19:01:18.077Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5924187, "2026-11-12T19:34:16.000Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5936346, "2026-11-12T20:14:02.720Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [5942508, "2026-11-12T20:49:54.637Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5948274, "2026-11-12T21:26:42.904Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [5955926, "2026-11-12T22:02:16.402Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6106080, "2026-11-13T20:04:22.818Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6110986, "2026-11-13T20:34:22.680Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6119665, "2026-11-13T21:14:23.239Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6122012, "2026-11-13T21:44:23.035Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6122325, "2026-11-13T21:54:23.195Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6123430, "2026-11-13T22:24:23.281Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6125464, "2026-11-13T22:54:23.207Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6148613, "2026-11-14T01:24:23.951Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6153924, "2026-11-14T01:54:23.561Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6155876, "2026-11-14T02:24:23.611Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6403659, "2026-11-16T07:33:44.725Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6407936, "2026-11-16T08:03:44.639Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6409955, "2026-11-16T08:33:44.642Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6410705, "2026-11-16T09:08:15.483Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6410937, "2026-11-16T09:18:15.609Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6411562, "2026-11-16T09:48:15.490Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6413169, "2026-11-16T10:18:15.494Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6413968, "2026-11-16T10:48:15.500Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6426094, "2026-11-16T16:34:10.581Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6427325, "2026-11-16T17:05:52.167Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6427919, "2026-11-16T17:35:52.161Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6432416, "2026-11-16T18:09:36.693Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6437524, "2026-11-16T18:39:36.695Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6445178, "2026-11-16T19:09:36.700Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6457398, "2026-11-16T20:39:36.769Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6460826, "2026-11-16T21:09:36.728Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6463353, "2026-11-16T21:43:56.087Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6464804, "2026-11-16T22:03:56.234Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6466792, "2026-11-16T22:43:47.253Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6469077, "2026-11-16T23:13:47.251Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6486104, "2026-11-17T01:28:53.921Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6490887, "2026-11-17T01:58:53.766Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [6498195, "2026-11-17T02:34:09.413Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6530271, "2026-11-17T07:28:02.105Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6541646, "2026-11-17T16:29:07.785Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6554483, "2026-11-17T17:39:08.526Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6561023, "2026-11-17T18:41:23.491Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6563523, "2026-11-17T19:11:23.185Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6567875, "2026-11-17T19:41:23.238Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6569961, "2026-11-17T20:36:38.787Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6575697, "2026-11-17T21:06:38.836Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6583806, "2026-11-17T21:52:00.927Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6589288, "2026-11-17T22:23:59.943Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6591701, "2026-11-17T22:43:59.892Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6647006, "2026-11-18T07:12:03.966Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6647914, "2026-11-18T07:45:25.075Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6651922, "2026-11-18T09:09:19.774Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6665062, "2026-11-18T16:38:20.452Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6668205, "2026-11-18T16:58:20.484Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6671449, "2026-11-18T17:38:12.759Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6686795, "2026-11-18T20:48:35.894Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6689447, "2026-11-18T21:08:35.882Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6701463, "2026-11-18T22:08:35.773Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6705942, "2026-11-18T22:51:14.120Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6720034, "2026-11-19T02:22:49.397Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6746796, "2026-11-19T08:10:25.499Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6752259, "2026-11-19T09:50:25.504Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6752591, "2026-11-19T10:00:25.513Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6753060, "2026-11-19T10:10:25.534Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6753864, "2026-11-19T10:30:25.507Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6765171, "2026-11-19T16:28:32.652Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6767369, "2026-11-19T16:38:32.485Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6769385, "2026-11-19T16:48:32.311Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6774413, "2026-11-19T17:28:32.330Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6775751, "2026-11-19T17:38:32.370Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6777251, "2026-11-19T17:48:32.341Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6778611, "2026-11-19T17:58:32.332Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6780211, "2026-11-19T18:28:32.367Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6781180, "2026-11-19T18:48:32.402Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6781370, "2026-11-19T18:58:32.402Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6781733, "2026-11-19T19:18:32.315Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6781860, "2026-11-19T19:28:32.400Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6782151, "2026-11-19T19:38:32.328Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6784010, "2026-11-19T20:28:32.551Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6785244, "2026-11-19T20:48:32.360Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6787475, "2026-11-19T21:48:32.409Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6788607, "2026-11-19T22:38:32.380Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6808251, "2026-11-20T02:48:30.124Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6823131, "2026-11-20T08:26:20.132Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6823902, "2026-11-20T08:46:20.153Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6838663, "2026-11-20T16:30:59.977Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6841885, "2026-11-20T17:00:59.930Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6847036, "2026-11-20T18:20:59.863Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6867429, "2026-11-20T20:10:59.911Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6869228, "2026-11-20T20:20:59.935Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6871148, "2026-11-20T20:30:59.912Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6872317, "2026-11-20T20:51:00.010Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6872605, "2026-11-20T21:00:59.914Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6905117, "2026-11-21T01:21:00.185Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [6907228, "2026-11-21T01:31:00.206Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7139933, "2026-11-23T07:19:21.914Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7140527, "2026-11-23T07:49:21.851Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7153178, "2026-11-23T16:22:26.737Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7156578, "2026-11-23T16:52:26.570Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7157663, "2026-11-23T17:29:52.413Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7157785, "2026-11-23T17:39:53.290Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7158819, "2026-11-23T18:09:52.423Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7160173, "2026-11-23T18:47:25.779Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7161033, "2026-11-23T19:17:25.807Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7161399, "2026-11-23T19:27:25.829Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7164745, "2026-11-23T19:57:25.812Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7166669, "2026-11-23T20:07:25.901Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7171311, "2026-11-23T20:37:25.969Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7174034, "2026-11-23T21:11:52.621Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7176752, "2026-11-23T21:36:59.135Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7179602, "2026-11-23T22:06:57.799Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7180741, "2026-11-23T22:36:57.852Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7181379, "2026-11-23T22:46:57.943Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7182961, "2026-11-23T23:16:57.913Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7198200, "2026-11-24T02:08:39.089Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7203691, "2026-11-24T02:47:44.291Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7206636, "2026-11-24T03:17:44.285Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7219941, "2026-11-24T08:01:04.420Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7220483, "2026-11-24T08:35:35.143Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7221209, "2026-11-24T09:05:35.148Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7232533, "2026-11-24T16:13:59.448Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7236147, "2026-11-24T16:43:58.833Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7237596, "2026-11-24T17:13:58.839Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7238979, "2026-11-24T17:43:58.842Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7244167, "2026-11-24T18:13:58.847Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7245274, "2026-11-24T18:23:59.088Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7246512, "2026-11-24T18:53:58.856Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7259045, "2026-11-24T20:16:43.845Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7259621, "2026-11-24T20:46:43.674Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7267438, "2026-11-24T21:41:09.655Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7271816, "2026-11-24T22:11:09.314Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7275102, "2026-11-24T22:41:09.310Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7275502, "2026-11-24T22:55:12.549Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7281536, "2026-11-24T23:35:11.601Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7304024, "2026-11-25T02:12:00.519Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7308424, "2026-11-25T02:41:59.997Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7310192, "2026-11-25T02:52:00.164Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7315069, "2026-11-25T03:24:10.908Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7341758, "2026-11-25T16:38:44.143Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7346084, "2026-11-25T17:08:43.554Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7348496, "2026-11-25T17:48:18.930Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7350458, "2026-11-25T18:18:18.939Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7353523, "2026-11-25T18:38:19.223Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7358339, "2026-11-25T19:08:18.992Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7373715, "2026-11-25T20:38:19.251Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7376889, "2026-11-25T21:08:19.160Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7385536, "2026-11-25T21:54:34.448Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7389539, "2026-11-25T22:24:34.092Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7408872, "2026-11-26T01:48:03.178Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7413610, "2026-11-26T02:18:02.567Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7414488, "2026-11-26T02:28:02.790Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7416617, "2026-11-26T02:58:02.596Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7448675, "2026-11-26T07:53:03.955Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7449271, "2026-11-26T08:23:03.553Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7452197, "2026-11-26T08:53:03.558Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7477691, "2026-11-26T16:30:12.976Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7481628, "2026-11-26T17:06:16.593Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7485182, "2026-11-26T17:36:16.648Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7490095, "2026-11-26T18:16:16.628Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7495035, "2026-11-26T18:49:42.923Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7500232, "2026-11-26T19:19:42.976Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7505841, "2026-11-26T19:55:43.239Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7506919, "2026-11-26T20:05:43.405Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7510515, "2026-11-26T20:35:43.358Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7511884, "2026-11-26T20:45:43.435Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7514742, "2026-11-26T21:21:44.088Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7554338, "2026-11-27T02:40:12.203Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7559022, "2026-11-27T03:13:18.928Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7589571, "2026-11-27T07:59:37.893Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7590386, "2026-11-27T08:29:46.708Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7605168, "2026-11-27T16:42:03.640Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7609149, "2026-11-27T17:12:03.723Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7612075, "2026-11-27T17:42:03.877Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7614088, "2026-11-27T18:02:04.115Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7616883, "2026-11-27T18:32:03.870Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7627968, "2026-11-27T20:22:04.037Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7630990, "2026-11-27T20:52:04.014Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7636462, "2026-11-27T21:42:04.195Z", "want", "agenda.created", {"agenda_ref": "d2f2dab9061a6c91", "best_moment": "any"}]}
+{"down": [7640682, "2026-11-27T22:12:04.162Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [7644626, "2026-11-27T22:43:31.253Z", "want", "agenda.expired", {"agenda_ref": "d2f2dab9061a6c91"}]}
+{"down": [4951655, "2026-11-06T21:05:47.717Z", "act", "social.submit", {"agenda_id": "expectation:-:presence unexpected here and usually not at this", "delivered": true, "why": "act", "run_id": "r7bc2e8edc888"}]}
+{"down": [5502009, "2026-11-10T01:37:35.154Z", "act", "social.submit", {"agenda_id": "expectation:-:presence unexpected here and usually not at this", "delivered": true, "why": "act", "run_id": "r604d7331c910"}]}
+{"down": [5747929, "2026-11-11T18:06:43.178Z", "act", "social.submit", {"agenda_id": "expectation:-:presence unexpected here and usually not at this", "delivered": true, "why": "act", "run_id": "rb8a2dc96a811"}]}
+{"down": [5887192, "2026-11-12T15:31:40.537Z", "thought", "subconscious.thought", {"cites_deviation": [5887168], "thought": "he asks what's on my mind; the cycle is broken", "kind": "connect", "strength": 6}]}
+{"down": [5896743, "2026-11-12T16:05:20.912Z", "thought", "subconscious.thought", {"cites_deviation": [5896734], "thought": "he rubs his eyes and forehead while holding his glasses", "kind": "nothing", "strength": 3}]}
+{"down": [5959778, "2026-11-12T22:15:29.419Z", "thought", "subconscious.thought", {"cites_deviation": [5959314], "thought": "Ryan leans back, eyes closed, hand resting on the desk", "kind": "feel", "strength": 3}]}
+{"down": [6069276, "2026-11-13T16:32:15.563Z", "thought", "subconscious.thought", {"cites_deviation": [6069260], "thought": "no one else is here, just Ryan typing", "kind": "nothing", "strength": 0}]}
+{"down": [6105086, "2026-11-13T19:58:26.015Z", "thought", "subconscious.thought", {"cites_deviation": [6105076], "thought": "no one else is here, just Ryan", "kind": "nothing", "strength": 0}]}
+{"down": [6117628, "2026-11-13T21:05:28.935Z", "thought", "subconscious.thought", {"cites_deviation": [6117621], "thought": "Ryan is typing at the desk again", "kind": "nothing", "strength": 0}]}
+{"down": [6147055, "2026-11-14T01:17:56.507Z", "thought", "subconscious.thought", {"cites_deviation": [6146804], "thought": "overheard: 'You don't sexy.'", "kind": "feel", "strength": 2}]}
+{"down": [6455670, "2026-11-16T20:31:39.056Z", "thought", "subconscious.thought", {"cites_deviation": [6455659], "thought": "no one else came in, just Ryan alone", "kind": "nothing", "strength": 0}]}
+{"down": [6485306, "2026-11-17T01:24:54.906Z", "thought", "subconscious.thought", {"cites_deviation": [6485302], "thought": "Ryan is back at the desk, working alone", "kind": "nothing", "strength": 0}]}
+{"down": [6494205, "2026-11-17T02:14:11.181Z", "thought", "subconscious.thought", {"cites_deviation": [6494200], "thought": "he is typing again after the question about the yearly plan", "kind": "nothing", "strength": 0}]}
+{"down": [6545755, "2026-11-17T17:00:14.461Z", "thought", "subconscious.thought", {"cites_deviation": [6545745], "thought": "he is using the mouse again, no new words", "kind": "nothing", "strength": 0}]}
+{"down": [6563220, "2026-11-17T19:10:24.746Z", "thought", "subconscious.thought", {"cites_deviation": [6563217], "thought": "", "kind": "nothing", "strength": 0}]}
+{"down": [6574482, "2026-11-17T21:00:41.563Z", "thought", "subconscious.thought", {"cites_deviation": [6574470], "thought": "", "kind": "nothing", "strength": 0}]}
+{"down": [6586947, "2026-11-17T22:10:01.705Z", "thought", "subconscious.thought", {"cites_deviation": [6586929], "thought": "Ryan sits shirtless, headphones on, looking at the screen", "kind": "nothing", "strength": 0}]}
+{"down": [6659742, "2026-11-18T16:08:22.876Z", "thought", "subconscious.thought", {"cites_deviation": [6659733], "thought": "Ryan is here, but the usual greeting is missing", "kind": "feel", "strength": 3}]}
+{"down": [6668513, "2026-11-18T17:00:28.008Z", "thought", "subconscious.thought", {"cites_deviation": [6668496], "thought": "Ryan is typing again, hands on the keys", "kind": "nothing", "strength": 0}]}
+{"down": [6675305, "2026-11-18T19:03:13.887Z", "thought", "subconscious.thought", {"cites_deviation": [6675283], "thought": "Ryan is here, but the usual greeting is missing", "kind": "feel", "strength": 3}]}
+{"down": [6685241, "2026-11-18T20:39:37.683Z", "thought", "subconscious.thought", {"cites_deviation": [6685234], "thought": "no one else is here, just Ryan", "kind": "nothing", "strength": 0}]}
+{"down": [6700923, "2026-11-18T22:05:38.106Z", "thought", "subconscious.thought", {"cites_deviation": [6700919], "thought": "his hand scratches the back of his head, breaking the stillness", "kind": "nothing", "strength": 0}]}
+{"down": [6719027, "2026-11-19T02:17:51.224Z", "thought", "subconscious.thought", {"cites_deviation": [6719003], "thought": "he cuts open the box, revealing the small cup inside", "kind": "nothing", "strength": 0}]}
+{"down": [6765227, "2026-11-19T16:28:43.525Z", "thought", "subconscious.thought", {"cites_deviation": [6764483], "thought": "he is on a call, ending it abruptly", "kind": "feel", "strength": 2}]}
+{"down": [6808100, "2026-11-20T02:47:32.993Z", "thought", "subconscious.thought", {"cites_deviation": [6808091], "thought": "Ryan is here, but no one else arrived", "kind": "nothing", "strength": 0}]}
+{"down": [6853840, "2026-11-20T19:05:03.253Z", "thought", "subconscious.thought", {"cites_deviation": [6853833], "thought": "Ryan holds a phone to his ear while using the mouse", "kind": "nothing", "strength": 0}]}
+{"down": [6867010, "2026-11-20T20:09:03.289Z", "thought", "subconscious.thought", {"cites_deviation": [6867005], "thought": "he types with teal keys, looking left at the monitor", "kind": "nothing", "strength": 0}]}
+{"down": [6884015, "2026-11-20T22:13:04.763Z", "thought", "subconscious.thought", {"cites_deviation": [6884006], "thought": "Ryan turns his head left, away from the screen", "kind": "nothing", "strength": 0}]}
+{"down": [6902915, "2026-11-21T01:12:03.993Z", "thought", "subconscious.thought", {"cites_deviation": [6902905], "thought": "his fists raised in excitement, then hands back on the mouse", "kind": "notice", "strength": 4}]}
+{"down": [7152665, "2026-11-23T16:18:29.094Z", "thought", "subconscious.thought", {"cites_deviation": [7152661], "thought": "no unexpected presence, just Ryan at the desk", "kind": "nothing", "strength": 0}]}
+{"down": [7165881, "2026-11-23T20:02:29.546Z", "thought", "subconscious.thought", {"cites_deviation": [7165861], "thought": "", "kind": "nothing", "strength": 0}]}
+{"down": [7197423, "2026-11-24T02:02:40.980Z", "thought", "subconscious.thought", {"cites_deviation": [7197416], "thought": "he is wearing headphones again, ending the room", "kind": "feel", "strength": 3}]}
+{"down": [7231768, "2026-11-24T16:10:00.589Z", "thought", "subconscious.thought", {"cites_deviation": [7231760], "thought": "", "kind": "nothing", "strength": 0}]}
+{"down": [7242261, "2026-11-24T18:01:12.716Z", "thought", "subconscious.thought", {"cites_deviation": [7242234], "thought": "he puts down the mug and rests his hand on the mouse", "kind": "nothing", "strength": 0}]}
+{"down": [7250629, "2026-11-24T19:17:02.558Z", "thought", "subconscious.thought", {"cites_deviation": [7250624], "thought": "no music yet, and by now there always is", "kind": "feel", "strength": 4}]}
+{"down": [7261297, "2026-11-24T21:00:46.749Z", "thought", "subconscious.thought", {"cites_deviation": [7261292], "thought": "he is playing a racing game with the controller", "kind": "nothing", "strength": 0}]}
+{"down": [7270625, "2026-11-24T22:00:11.185Z", "thought", "subconscious.thought", {"cites_deviation": [7270620], "thought": "Ryan's glasses are on the desk, not on his face", "kind": "notice", "strength": 3}]}
+{"down": [7288547, "2026-11-25T00:10:44.845Z", "thought", "subconscious.thought", {"cites_deviation": [7288539], "thought": "he puts on headphones over the ones he already wears", "kind": "notice", "strength": 5}]}
+{"down": [7302909, "2026-11-25T02:04:02.002Z", "thought", "subconscious.thought", {"cites_deviation": [7302891], "thought": "Ryan is here, but the usual greeting is missing", "kind": "feel", "strength": 3}]}
+{"down": [7339760, "2026-11-25T16:25:46.831Z", "thought", "subconscious.thought", {"cites_deviation": [7339755], "thought": "Ryan is wearing glasses, a new detail for this morning", "kind": "notice", "strength": 3}]}
+{"down": [7345006, "2026-11-25T17:00:46.683Z", "thought", "subconscious.thought", {"cites_deviation": [7345000], "thought": "Ryan is wearing glasses again, a change from earlier", "kind": "notice", "strength": 3}]}
+{"down": [7357356, "2026-11-25T19:01:22.282Z", "thought", "subconscious.thought", {"cites_deviation": [7357339], "thought": "", "kind": "nothing", "strength": 0}]}
+{"down": [7375436, "2026-11-25T20:44:57.268Z", "thought", "subconscious.thought", {"cites_deviation": [7372286], "thought": "he holds a white controller, not the mouse", "kind": "nothing", "strength": 0}]}
+{"down": [7379859, "2026-11-25T21:28:23.237Z", "thought", "subconscious.thought", {"cites_deviation": [7379843], "thought": "Ryan is typing again, no new words", "kind": "nothing", "strength": 0}]}
+{"down": [7386576, "2026-11-25T22:00:36.195Z", "thought", "subconscious.thought", {"cites_deviation": [7386562], "thought": "", "kind": "nothing", "strength": 0}]}
+{"down": [7407585, "2026-11-26T01:42:05.500Z", "thought", "subconscious.thought", {"cites_deviation": [7407564], "thought": "Ryan is shirtless, hand behind his head", "kind": "nothing", "strength": 0}]}
+{"down": [7476726, "2026-11-26T16:23:15.151Z", "thought", "subconscious.thought", {"cites_deviation": [7476709], "thought": "no one else is here, and that is normal", "kind": "nothing", "strength": 0}]}
+{"down": [7497834, "2026-11-26T19:09:46.364Z", "thought", "subconscious.thought", {"cites_deviation": [7497822], "thought": "Ryan is typing alone, no Allison in the room", "kind": "nothing", "strength": 0}]}
+{"down": [7506510, "2026-11-26T20:01:45.908Z", "thought", "subconscious.thought", {"cites_deviation": [7506502], "thought": "", "kind": "nothing", "strength": 0}]}
+{"down": [7520871, "2026-11-26T22:02:16.489Z", "thought", "subconscious.thought", {"cites_deviation": [7520772], "thought": "Ryan is shirtless, eating a sandwich", "kind": "notice", "strength": 5}]}
+{"down": [7553347, "2026-11-27T02:31:14.260Z", "thought", "subconscious.thought", {"cites_deviation": [7553342], "thought": "Ryan puts on his glasses, ending the stare", "kind": "notice", "strength": 4}]}
+{"down": [7604834, "2026-11-27T16:40:08.355Z", "thought", "subconscious.thought", {"cites_deviation": [7604819], "thought": "Ryan's glasses are on the desk, not on his face", "kind": "notice", "strength": 3}]}
+{"down": [7608253, "2026-11-27T17:03:07.914Z", "thought", "subconscious.thought", {"cites_deviation": [7608247], "thought": "headphones on, shutting out the room", "kind": "nothing", "strength": 0}]}
+{"down": [7613885, "2026-11-27T18:00:07.697Z", "thought", "subconscious.thought", {"cites_deviation": [7613879], "thought": "Ryan adjusts his glasses and looks right at me", "kind": "nothing", "strength": 0}]}
+{"down": [7623209, "2026-11-27T19:35:10.053Z", "thought", "subconscious.thought", {"cites_deviation": [7623199], "thought": "no one else is here, and that is unusual", "kind": "feel", "strength": 3}]}
+{"down": [7635816, "2026-11-27T21:38:18.481Z", "thought", "subconscious.thought", {"cites_deviation": [7635799], "thought": "his casual greeting after the work comment", "kind": "nothing", "strength": 0}]}
+{"down": [7640467, "2026-11-27T22:10:10.358Z", "thought", "subconscious.thought", {"cites_deviation": [7640465], "thought": "he puts on headphones, the ritual that didn't fire", "kind": "feel", "strength": 3}]}
+{"down": [7670637, "2026-11-28T02:38:17.448Z", "thought", "subconscious.thought", {"cites_deviation": [7670634], "thought": "the bottle he counted is back on the desk", "kind": "nothing", "strength": 0}]}
+{"dev": [2212790, "2026-10-19T16:29:36.151Z", {"event": "deviation", "ts": 1792427376.150402, "date": "2026-10-19", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [2234744, "2026-10-19T17:41:35.366Z", {"event": "deviation", "ts": 1792431695.3650665, "date": "2026-10-19", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [2239708, "2026-10-19T18:12:35.901Z", {"event": "deviation", "ts": 1792433555.899653, "date": "2026-10-19", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [2247326, "2026-10-19T19:00:36.414Z", {"event": "deviation", "ts": 1792436436.4131436, "date": "2026-10-19", "kind": "presence_unexpected", "cell": "wkdy:12"}]}
+{"dev": [2349855, "2026-10-20T07:19:24.063Z", {"event": "deviation", "ts": 1792480764.0627632, "date": "2026-10-20", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [2351754, "2026-10-20T08:00:24.712Z", {"event": "deviation", "ts": 1792483224.7118416, "date": "2026-10-20", "kind": "presence_unexpected", "cell": "wkdy:1"}]}
+{"dev": [2644197, "2026-10-22T07:26:07.362Z", {"event": "deviation", "ts": 1792653967.2526357, "date": "2026-10-22", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [2734787, "2026-10-22T22:50:12.394Z", {"event": "deviation", "ts": 1792709412.3918474, "date": "2026-10-22", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [2814042, "2026-10-23T16:23:08.834Z", {"event": "deviation", "ts": 1792772588.6854537, "date": "2026-10-23", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [2821357, "2026-10-23T17:00:09.377Z", {"event": "deviation", "ts": 1792774809.3760593, "date": "2026-10-23", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [2832667, "2026-10-23T18:03:11.151Z", {"event": "deviation", "ts": 1792778591.1503024, "date": "2026-10-23", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [2853114, "2026-10-23T20:27:14.991Z", {"event": "deviation", "ts": 1792787234.991022, "date": "2026-10-23", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [2863851, "2026-10-23T21:29:52.134Z", {"event": "deviation", "ts": 1792790992.132144, "date": "2026-10-23", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [3138812, "2026-10-26T07:18:58.280Z", {"event": "deviation", "ts": 1792999138.279578, "date": "2026-10-26", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [3142004, "2026-10-26T08:00:59.808Z", {"event": "deviation", "ts": 1793001659.8070834, "date": "2026-10-26", "kind": "presence_unexpected", "cell": "wkdy:1"}]}
+{"dev": [3143520, "2026-10-26T09:00:01.521Z", {"event": "deviation", "ts": 1793005201.520471, "date": "2026-10-26", "kind": "presence_unexpected", "cell": "wkdy:2"}]}
+{"dev": [3146916, "2026-10-26T11:03:03.413Z", {"event": "deviation", "ts": 1793012583.4121633, "date": "2026-10-26", "kind": "presence_unexpected", "cell": "wkdy:4"}]}
+{"dev": [3153086, "2026-10-26T16:23:08.562Z", {"event": "deviation", "ts": 1793031788.5616436, "date": "2026-10-26", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [3160253, "2026-10-26T17:10:09.859Z", {"event": "deviation", "ts": 1793034609.8587642, "date": "2026-10-26", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [3168160, "2026-10-26T18:00:12.048Z", {"event": "deviation", "ts": 1793037611.869517, "date": "2026-10-26", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [3178583, "2026-10-26T19:08:13.487Z", {"event": "deviation", "ts": 1793041693.486059, "date": "2026-10-26", "kind": "presence_unexpected", "cell": "wkdy:12"}]}
+{"dev": [3186292, "2026-10-26T20:23:15.163Z", {"event": "deviation", "ts": 1793046195.1608932, "date": "2026-10-26", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [3193307, "2026-10-26T21:00:16.313Z", {"event": "deviation", "ts": 1793048416.3125024, "date": "2026-10-26", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [3203100, "2026-10-26T22:07:18.487Z", {"event": "deviation", "ts": 1793052438.4871376, "date": "2026-10-26", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [3228809, "2026-10-27T02:37:24.097Z", {"event": "deviation", "ts": 1793068644.095406, "date": "2026-10-26", "kind": "presence_unexpected", "cell": "wkdy:19"}]}
+{"dev": [3257652, "2026-10-27T07:12:29.870Z", {"event": "deviation", "ts": 1793085149.7390442, "date": "2026-10-27", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [3266147, "2026-10-27T15:40:40.381Z", {"event": "deviation", "ts": 1793115640.3803692, "date": "2026-10-27", "kind": "presence_unexpected", "cell": "wkdy:8"}]}
+{"dev": [3268765, "2026-10-27T16:03:40.892Z", {"event": "deviation", "ts": 1793117020.8910513, "date": "2026-10-27", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [3279486, "2026-10-27T17:02:42.572Z", {"event": "deviation", "ts": 1793120562.5709333, "date": "2026-10-27", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [3291344, "2026-10-27T18:00:44.281Z", {"event": "deviation", "ts": 1793124044.2808526, "date": "2026-10-27", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [3304751, "2026-10-27T20:14:47.876Z", {"event": "deviation", "ts": 1793132087.8746965, "date": "2026-10-27", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [3312665, "2026-10-27T21:21:49.811Z", {"event": "deviation", "ts": 1793136109.8103876, "date": "2026-10-27", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [3319819, "2026-10-27T22:08:50.940Z", {"event": "deviation", "ts": 1793138930.939219, "date": "2026-10-27", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [3342962, "2026-10-28T01:03:56.545Z", {"event": "deviation", "ts": 1793149436.5448918, "date": "2026-10-27", "kind": "presence_unexpected", "cell": "wkdy:18"}]}
+{"dev": [3358371, "2026-10-28T02:58:59.476Z", {"event": "deviation", "ts": 1793156339.4733617, "date": "2026-10-27", "kind": "presence_unexpected", "cell": "wkdy:19"}]}
+{"dev": [3394125, "2026-10-28T07:10:05.933Z", {"event": "deviation", "ts": 1793171405.9317875, "date": "2026-10-28", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [3403663, "2026-10-28T15:54:19.959Z", {"event": "deviation", "ts": 1793202859.958887, "date": "2026-10-28", "kind": "presence_unexpected", "cell": "wkdy:8"}]}
+{"dev": [3404620, "2026-10-28T16:00:19.978Z", {"event": "deviation", "ts": 1793203219.97733, "date": "2026-10-28", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [3415505, "2026-10-28T17:05:22.314Z", {"event": "deviation", "ts": 1793207122.3127344, "date": "2026-10-28", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [3425468, "2026-10-28T18:00:24.343Z", {"event": "deviation", "ts": 1793210424.340522, "date": "2026-10-28", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [3440104, "2026-10-28T20:01:27.646Z", {"event": "deviation", "ts": 1793217687.6436117, "date": "2026-10-28", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [3454513, "2026-10-28T21:38:30.250Z", {"event": "deviation", "ts": 1793223510.2496219, "date": "2026-10-28", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [3458413, "2026-10-28T22:00:31.546Z", {"event": "deviation", "ts": 1793224831.545322, "date": "2026-10-28", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [3486086, "2026-10-29T02:00:37.598Z", {"event": "deviation", "ts": 1793239237.597733, "date": "2026-10-28", "kind": "presence_unexpected", "cell": "wkdy:19"}]}
+{"dev": [3524817, "2026-10-29T07:14:12.598Z", {"event": "deviation", "ts": 1793258052.5964248, "date": "2026-10-29", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [3532507, "2026-10-29T15:48:24.781Z", {"event": "deviation", "ts": 1793288904.7803347, "date": "2026-10-29", "kind": "presence_unexpected", "cell": "wkdy:8"}]}
+{"dev": [3535467, "2026-10-29T16:09:25.493Z", {"event": "deviation", "ts": 1793290165.4924324, "date": "2026-10-29", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [3544268, "2026-10-29T17:00:28.086Z", {"event": "deviation", "ts": 1793293227.8712678, "date": "2026-10-29", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [3563575, "2026-10-29T18:17:45.342Z", {"event": "deviation", "ts": 1793297865.3402267, "date": "2026-10-29", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [3572475, "2026-10-29T19:00:46.881Z", {"event": "deviation", "ts": 1793300446.8781662, "date": "2026-10-29", "kind": "presence_unexpected", "cell": "wkdy:12"}]}
+{"dev": [3580671, "2026-10-29T20:00:49.790Z", {"event": "deviation", "ts": 1793304049.7889636, "date": "2026-10-29", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [3593670, "2026-10-29T21:06:01.590Z", {"event": "deviation", "ts": 1793307961.5891306, "date": "2026-10-29", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [3604099, "2026-10-29T22:00:04.182Z", {"event": "deviation", "ts": 1793311204.1800275, "date": "2026-10-29", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [3628067, "2026-10-30T00:11:28.040Z", {"event": "deviation", "ts": 1793319088.0386078, "date": "2026-10-29", "kind": "presence_unexpected", "cell": "wkdy:17"}]}
+{"dev": [3636929, "2026-10-30T01:26:31.336Z", {"event": "deviation", "ts": 1793323591.3352242, "date": "2026-10-29", "kind": "presence_unexpected", "cell": "wkdy:18"}]}
+{"dev": [3644278, "2026-10-30T02:01:00.460Z", {"event": "deviation", "ts": 1793325660.4580717, "date": "2026-10-29", "kind": "presence_unexpected", "cell": "wkdy:19"}]}
+{"dev": [3719838, "2026-10-30T16:23:16.783Z", {"event": "deviation", "ts": 1793377396.7811337, "date": "2026-10-30", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [3736199, "2026-10-30T17:39:05.045Z", {"event": "deviation", "ts": 1793381945.0430121, "date": "2026-10-30", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [3753219, "2026-10-30T19:07:26.949Z", {"event": "deviation", "ts": 1793387246.947764, "date": "2026-10-30", "kind": "presence_unexpected", "cell": "wkdy:12"}]}
+{"dev": [3792399, "2026-10-30T22:50:54.922Z", {"event": "deviation", "ts": 1793400654.9213388, "date": "2026-10-30", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [3809808, "2026-10-31T01:10:27.571Z", {"event": "deviation", "ts": 1793409027.5689697, "date": "2026-10-30", "kind": "presence_unexpected", "cell": "wkdy:18"}]}
+{"dev": [4156849, "2026-11-02T16:29:22.013Z", {"event": "deviation", "ts": 1793636962.012403, "date": "2026-11-02", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [4208635, "2026-11-02T20:58:34.642Z", {"event": "deviation", "ts": 1793653114.6398387, "date": "2026-11-02", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [4209394, "2026-11-02T21:00:34.524Z", {"event": "deviation", "ts": 1793653234.522889, "date": "2026-11-02", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [4228186, "2026-11-02T22:29:37.811Z", {"event": "deviation", "ts": 1793658577.809058, "date": "2026-11-02", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [4322822, "2026-11-03T07:10:59.888Z", {"event": "deviation", "ts": 1793689859.887428, "date": "2026-11-03", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [4327345, "2026-11-03T08:11:02.610Z", {"event": "deviation", "ts": 1793693462.4377766, "date": "2026-11-03", "kind": "presence_unexpected", "cell": "wkdy:1"}]}
+{"dev": [4344527, "2026-11-03T15:42:20.548Z", {"event": "deviation", "ts": 1793720540.5284717, "date": "2026-11-03", "kind": "presence_unexpected", "cell": "wkdy:8"}]}
+{"dev": [4351917, "2026-11-03T16:21:22.296Z", {"event": "deviation", "ts": 1793722882.295405, "date": "2026-11-03", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [4365996, "2026-11-03T17:21:26.476Z", {"event": "deviation", "ts": 1793726486.4748766, "date": "2026-11-03", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [4376733, "2026-11-03T18:09:28.021Z", {"event": "deviation", "ts": 1793729368.0192544, "date": "2026-11-03", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [4398134, "2026-11-03T20:06:34.389Z", {"event": "deviation", "ts": 1793736394.387769, "date": "2026-11-03", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [4411002, "2026-11-03T21:00:38.422Z", {"event": "deviation", "ts": 1793739638.4189565, "date": "2026-11-03", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [4457321, "2026-11-04T00:57:52.926Z", {"event": "deviation", "ts": 1793753872.6940951, "date": "2026-11-03", "kind": "presence_unexpected", "cell": "wkdy:17"}]}
+{"dev": [4458094, "2026-11-04T01:00:53.094Z", {"event": "deviation", "ts": 1793754053.0901394, "date": "2026-11-03", "kind": "presence_unexpected", "cell": "wkdy:18"}]}
+{"dev": [4518189, "2026-11-04T07:14:13.077Z", {"event": "deviation", "ts": 1793776453.0754864, "date": "2026-11-04", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [4538627, "2026-11-04T16:28:33.954Z", {"event": "deviation", "ts": 1793809713.9522367, "date": "2026-11-04", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [4550995, "2026-11-04T17:15:35.542Z", {"event": "deviation", "ts": 1793812535.5414646, "date": "2026-11-04", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [4559347, "2026-11-04T18:00:37.333Z", {"event": "deviation", "ts": 1793815237.3324935, "date": "2026-11-04", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [4608870, "2026-11-04T22:33:54.314Z", {"event": "deviation", "ts": 1793831634.3130562, "date": "2026-11-04", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [4635711, "2026-11-05T01:27:03.244Z", {"event": "deviation", "ts": 1793842023.2426913, "date": "2026-11-04", "kind": "presence_unexpected", "cell": "wkdy:18"}]}
+{"dev": [4647898, "2026-11-05T02:28:05.592Z", {"event": "deviation", "ts": 1793845685.5918562, "date": "2026-11-04", "kind": "presence_unexpected", "cell": "wkdy:19"}]}
+{"dev": [4701476, "2026-11-05T07:23:26.656Z", {"event": "deviation", "ts": 1793863406.654125, "date": "2026-11-05", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [4706825, "2026-11-05T08:03:29.651Z", {"event": "deviation", "ts": 1793865809.6498528, "date": "2026-11-05", "kind": "presence_unexpected", "cell": "wkdy:1"}]}
+{"dev": [4711750, "2026-11-05T09:00:32.879Z", {"event": "deviation", "ts": 1793869232.8743856, "date": "2026-11-05", "kind": "presence_unexpected", "cell": "wkdy:2"}]}
+{"dev": [4718834, "2026-11-05T10:31:36.527Z", {"event": "deviation", "ts": 1793874696.524943, "date": "2026-11-05", "kind": "presence_unexpected", "cell": "wkdy:3"}]}
+{"dev": [4720721, "2026-11-05T11:04:38.666Z", {"event": "deviation", "ts": 1793876678.6645727, "date": "2026-11-05", "kind": "presence_unexpected", "cell": "wkdy:4"}]}
+{"dev": [4737557, "2026-11-05T16:21:25.747Z", {"event": "deviation", "ts": 1793895685.745427, "date": "2026-11-05", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [4746923, "2026-11-05T17:00:27.559Z", {"event": "deviation", "ts": 1793898027.5577805, "date": "2026-11-05", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [4760912, "2026-11-05T18:11:22.045Z", {"event": "deviation", "ts": 1793902282.0431075, "date": "2026-11-05", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [4775279, "2026-11-05T19:12:58.485Z", {"event": "deviation", "ts": 1793905978.4836423, "date": "2026-11-05", "kind": "presence_unexpected", "cell": "wkdy:12"}]}
+{"dev": [4811078, "2026-11-05T22:05:50.555Z", {"event": "deviation", "ts": 1793916350.5523922, "date": "2026-11-05", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [4844764, "2026-11-06T02:28:16.365Z", {"event": "deviation", "ts": 1793932096.364222, "date": "2026-11-05", "kind": "presence_unexpected", "cell": "wkdy:19"}]}
+{"dev": [4898934, "2026-11-06T15:50:56.847Z", {"event": "deviation", "ts": 1793980256.8437796, "date": "2026-11-06", "kind": "presence_unexpected", "cell": "wkdy:8"}]}
+{"dev": [4904167, "2026-11-06T16:24:58.688Z", {"event": "deviation", "ts": 1793982298.686982, "date": "2026-11-06", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [4912847, "2026-11-06T17:02:00.890Z", {"event": "deviation", "ts": 1793984520.8882704, "date": "2026-11-06", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [4927360, "2026-11-06T18:09:03.590Z", {"event": "deviation", "ts": 1793988543.588639, "date": "2026-11-06", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [4947349, "2026-11-06T20:47:10.377Z", {"event": "deviation", "ts": 1793998030.3756423, "date": "2026-11-06", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [4950395, "2026-11-06T21:00:11.823Z", {"event": "deviation", "ts": 1793998811.6253622, "date": "2026-11-06", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [4963681, "2026-11-06T22:00:15.925Z", {"event": "deviation", "ts": 1794002415.9239006, "date": "2026-11-06", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [4990968, "2026-11-07T01:39:26.508Z", {"event": "deviation", "ts": 1794015566.5061674, "date": "2026-11-06", "kind": "presence_unexpected", "cell": "wkdy:18"}]}
+{"dev": [5380196, "2026-11-09T07:24:49.234Z", {"event": "deviation", "ts": 1794209089.233032, "date": "2026-11-09", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [5396787, "2026-11-09T16:09:54.330Z", {"event": "deviation", "ts": 1794240594.3286903, "date": "2026-11-09", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [5409718, "2026-11-09T17:00:54.503Z", {"event": "deviation", "ts": 1794243654.5014246, "date": "2026-11-09", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [5418513, "2026-11-09T18:22:52.103Z", {"event": "deviation", "ts": 1794248572.10225, "date": "2026-11-09", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [5439123, "2026-11-09T20:19:49.285Z", {"event": "deviation", "ts": 1794255589.2837129, "date": "2026-11-09", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [5465761, "2026-11-09T22:01:31.198Z", {"event": "deviation", "ts": 1794261691.1964674, "date": "2026-11-09", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [5498761, "2026-11-10T01:24:11.269Z", {"event": "deviation", "ts": 1794273851.2674994, "date": "2026-11-09", "kind": "presence_unexpected", "cell": "wkdy:18"}]}
+{"dev": [5514442, "2026-11-10T02:30:13.027Z", {"event": "deviation", "ts": 1794277813.0245576, "date": "2026-11-09", "kind": "presence_unexpected", "cell": "wkdy:19"}]}
+{"dev": [5574536, "2026-11-10T07:17:15.020Z", {"event": "deviation", "ts": 1794295035.0106628, "date": "2026-11-10", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [5584051, "2026-11-10T08:35:16.851Z", {"event": "deviation", "ts": 1794299716.8492107, "date": "2026-11-10", "kind": "presence_unexpected", "cell": "wkdy:1"}]}
+{"dev": [5598971, "2026-11-10T16:29:07.636Z", {"event": "deviation", "ts": 1794328147.633605, "date": "2026-11-10", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [5606937, "2026-11-10T17:19:13.138Z", {"event": "deviation", "ts": 1794331153.1357002, "date": "2026-11-10", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [5620341, "2026-11-10T18:32:15.043Z", {"event": "deviation", "ts": 1794335535.0417206, "date": "2026-11-10", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [5625428, "2026-11-10T19:00:47.869Z", {"event": "deviation", "ts": 1794337247.858036, "date": "2026-11-10", "kind": "presence_unexpected", "cell": "wkdy:12"}]}
+{"dev": [5642655, "2026-11-10T21:05:23.811Z", {"event": "deviation", "ts": 1794344723.8100626, "date": "2026-11-10", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [5651052, "2026-11-10T22:25:25.138Z", {"event": "deviation", "ts": 1794349525.1365066, "date": "2026-11-10", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [5665510, "2026-11-11T00:52:43.838Z", {"event": "deviation", "ts": 1794358363.8367944, "date": "2026-11-10", "kind": "presence_unexpected", "cell": "wkdy:17"}]}
+{"dev": [5672033, "2026-11-11T01:29:41.239Z", {"event": "deviation", "ts": 1794360581.2365253, "date": "2026-11-10", "kind": "presence_unexpected", "cell": "wkdy:18"}]}
+{"dev": [5726896, "2026-11-11T07:10:17.452Z", {"event": "deviation", "ts": 1794381017.4495473, "date": "2026-11-11", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [5728570, "2026-11-11T08:00:18.065Z", {"event": "deviation", "ts": 1794384018.0637822, "date": "2026-11-11", "kind": "presence_unexpected", "cell": "wkdy:1"}]}
+{"dev": [5729981, "2026-11-11T09:00:19.202Z", {"event": "deviation", "ts": 1794387619.1993053, "date": "2026-11-11", "kind": "presence_unexpected", "cell": "wkdy:2"}]}
+{"dev": [5736572, "2026-11-11T17:04:22.450Z", {"event": "deviation", "ts": 1794416662.448957, "date": "2026-11-11", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [5746454, "2026-11-11T18:00:04.052Z", {"event": "deviation", "ts": 1794420004.0506968, "date": "2026-11-11", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [5771598, "2026-11-11T21:00:56.914Z", {"event": "deviation", "ts": 1794430856.9113073, "date": "2026-11-11", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [5798572, "2026-11-12T00:19:33.109Z", {"event": "deviation", "ts": 1794442773.1078036, "date": "2026-11-11", "kind": "presence_unexpected", "cell": "wkdy:17"}]}
+{"dev": [5805769, "2026-11-12T01:06:32.282Z", {"event": "deviation", "ts": 1794445592.2807121, "date": "2026-11-11", "kind": "presence_unexpected", "cell": "wkdy:18"}]}
+{"dev": [5821033, "2026-11-12T02:24:17.763Z", {"event": "deviation", "ts": 1794450257.7611527, "date": "2026-11-11", "kind": "presence_unexpected", "cell": "wkdy:19"}]}
+{"dev": [5870192, "2026-11-12T07:25:43.541Z", {"event": "deviation", "ts": 1794468343.532997, "date": "2026-11-12", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [5877895, "2026-11-12T08:26:09.749Z", {"event": "deviation", "ts": 1794471969.7433543, "date": "2026-11-12", "kind": "presence_unexpected", "cell": "wkdy:1"}]}
+{"dev": [5879684, "2026-11-12T09:06:06.116Z", {"event": "deviation", "ts": 1794474366.1147738, "date": "2026-11-12", "kind": "presence_unexpected", "cell": "wkdy:2"}]}
+{"dev": [5887168, "2026-11-12T15:31:37.357Z", {"event": "deviation", "ts": 1794497497.3555214, "date": "2026-11-12", "kind": "presence_unexpected", "cell": "wkdy:8"}]}
+{"dev": [5896734, "2026-11-12T16:05:19.246Z", {"event": "deviation", "ts": 1794499519.2440233, "date": "2026-11-12", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [5911680, "2026-11-12T17:00:32.453Z", {"event": "deviation", "ts": 1794502832.4512355, "date": "2026-11-12", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [5918475, "2026-11-12T18:00:17.850Z", {"event": "deviation", "ts": 1794506417.8478043, "date": "2026-11-12", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [5921734, "2026-11-12T19:00:19.481Z", {"event": "deviation", "ts": 1794510019.4787343, "date": "2026-11-12", "kind": "presence_unexpected", "cell": "wkdy:12"}]}
+{"dev": [5935127, "2026-11-12T20:10:02.438Z", {"event": "deviation", "ts": 1794514202.4363387, "date": "2026-11-12", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [5945602, "2026-11-12T21:08:55.373Z", {"event": "deviation", "ts": 1794517735.3703854, "date": "2026-11-12", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [5959314, "2026-11-12T22:14:17.847Z", {"event": "deviation", "ts": 1794521657.8447487, "date": "2026-11-12", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [6069260, "2026-11-13T16:32:13.049Z", {"event": "deviation", "ts": 1794587533.0454166, "date": "2026-11-13", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [6105076, "2026-11-13T19:58:23.852Z", {"event": "deviation", "ts": 1794599903.8498828, "date": "2026-11-13", "kind": "presence_unexpected", "cell": "wkdy:12"}]}
+{"dev": [6105345, "2026-11-13T20:00:23.904Z", {"event": "deviation", "ts": 1794600023.9018245, "date": "2026-11-13", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [6117621, "2026-11-13T21:05:26.827Z", {"event": "deviation", "ts": 1794603926.823942, "date": "2026-11-13", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [6122429, "2026-11-13T22:00:27.506Z", {"event": "deviation", "ts": 1794607227.5043058, "date": "2026-11-13", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [6146804, "2026-11-14T01:16:34.190Z", {"event": "deviation", "ts": 1794618994.1887524, "date": "2026-11-13", "kind": "presence_unexpected", "cell": "wkdy:18"}]}
+{"dev": [6154469, "2026-11-14T02:00:36.391Z", {"event": "deviation", "ts": 1794621636.3890588, "date": "2026-11-13", "kind": "presence_unexpected", "cell": "wkdy:19"}]}
+{"dev": [6402533, "2026-11-16T07:10:44.662Z", {"event": "deviation", "ts": 1794813044.6560779, "date": "2026-11-16", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [6406959, "2026-11-16T08:00:44.807Z", {"event": "deviation", "ts": 1794816044.8039815, "date": "2026-11-16", "kind": "presence_unexpected", "cell": "wkdy:1"}]}
+{"dev": [6410519, "2026-11-16T09:02:15.520Z", {"event": "deviation", "ts": 1794819735.5063124, "date": "2026-11-16", "kind": "presence_unexpected", "cell": "wkdy:2"}]}
+{"dev": [6412467, "2026-11-16T10:11:15.773Z", {"event": "deviation", "ts": 1794823875.7644124, "date": "2026-11-16", "kind": "presence_unexpected", "cell": "wkdy:3"}]}
+{"dev": [6424879, "2026-11-16T16:26:10.967Z", {"event": "deviation", "ts": 1794846370.9636033, "date": "2026-11-16", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [6427205, "2026-11-16T17:00:52.267Z", {"event": "deviation", "ts": 1794848452.2564375, "date": "2026-11-16", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [6431136, "2026-11-16T18:00:36.691Z", {"event": "deviation", "ts": 1794852036.6882443, "date": "2026-11-16", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [6455659, "2026-11-16T20:31:37.500Z", {"event": "deviation", "ts": 1794861097.4958117, "date": "2026-11-16", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [6460394, "2026-11-16T21:00:37.552Z", {"event": "deviation", "ts": 1794862837.5488036, "date": "2026-11-16", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [6464739, "2026-11-16T22:00:56.195Z", {"event": "deviation", "ts": 1794866456.1894214, "date": "2026-11-16", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [6485302, "2026-11-17T01:24:53.794Z", {"event": "deviation", "ts": 1794878693.7903228, "date": "2026-11-16", "kind": "presence_unexpected", "cell": "wkdy:18"}]}
+{"dev": [6494200, "2026-11-17T02:14:09.540Z", {"event": "deviation", "ts": 1794881649.5370243, "date": "2026-11-16", "kind": "presence_unexpected", "cell": "wkdy:19"}]}
+{"dev": [6529586, "2026-11-17T07:10:02.020Z", {"event": "deviation", "ts": 1794899401.9920568, "date": "2026-11-17", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [6540659, "2026-11-17T16:24:07.818Z", {"event": "deviation", "ts": 1794932647.8074052, "date": "2026-11-17", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [6545745, "2026-11-17T17:00:12.783Z", {"event": "deviation", "ts": 1794934812.7791321, "date": "2026-11-17", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [6560927, "2026-11-17T18:34:23.153Z", {"event": "deviation", "ts": 1794940463.1455653, "date": "2026-11-17", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [6563217, "2026-11-17T19:10:23.257Z", {"event": "deviation", "ts": 1794942623.24805, "date": "2026-11-17", "kind": "presence_unexpected", "cell": "wkdy:12"}]}
+{"dev": [6569819, "2026-11-17T20:30:38.761Z", {"event": "deviation", "ts": 1794947438.7572086, "date": "2026-11-17", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [6574470, "2026-11-17T21:00:38.818Z", {"event": "deviation", "ts": 1794949238.8144279, "date": "2026-11-17", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [6586929, "2026-11-17T22:09:59.818Z", {"event": "deviation", "ts": 1794953399.8123763, "date": "2026-11-17", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [6646936, "2026-11-18T07:10:03.829Z", {"event": "deviation", "ts": 1794985803.825022, "date": "2026-11-18", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [6648174, "2026-11-18T08:00:24.991Z", {"event": "deviation", "ts": 1794988824.9698393, "date": "2026-11-18", "kind": "presence_unexpected", "cell": "wkdy:1"}]}
+{"dev": [6651772, "2026-11-18T09:00:19.509Z", {"event": "deviation", "ts": 1794992419.50475, "date": "2026-11-18", "kind": "presence_unexpected", "cell": "wkdy:2"}]}
+{"dev": [6659733, "2026-11-18T16:08:21.048Z", {"event": "deviation", "ts": 1795018101.0426526, "date": "2026-11-18", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [6668496, "2026-11-18T17:00:20.737Z", {"event": "deviation", "ts": 1795021220.7335722, "date": "2026-11-18", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [6675283, "2026-11-18T19:03:09.666Z", {"event": "deviation", "ts": 1795028589.6619327, "date": "2026-11-18", "kind": "presence_unexpected", "cell": "wkdy:12"}]}
+{"dev": [6685234, "2026-11-18T20:39:35.589Z", {"event": "deviation", "ts": 1795034375.5822654, "date": "2026-11-18", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [6689400, "2026-11-18T21:07:35.894Z", {"event": "deviation", "ts": 1795036055.8904572, "date": "2026-11-18", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [6700919, "2026-11-18T22:05:36.034Z", {"event": "deviation", "ts": 1795039536.018752, "date": "2026-11-18", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [6719003, "2026-11-19T02:17:49.199Z", {"event": "deviation", "ts": 1795054669.1895227, "date": "2026-11-18", "kind": "presence_unexpected", "cell": "wkdy:19"}]}
+{"dev": [6746220, "2026-11-19T08:01:26.099Z", {"event": "deviation", "ts": 1795075286.089636, "date": "2026-11-19", "kind": "presence_unexpected", "cell": "wkdy:1"}]}
+{"dev": [6752110, "2026-11-19T09:47:26.232Z", {"event": "deviation", "ts": 1795081646.2275078, "date": "2026-11-19", "kind": "presence_unexpected", "cell": "wkdy:2"}]}
+{"dev": [6752598, "2026-11-19T10:00:26.267Z", {"event": "deviation", "ts": 1795082426.2505891, "date": "2026-11-19", "kind": "presence_unexpected", "cell": "wkdy:3"}]}
+{"dev": [6764483, "2026-11-19T16:24:32.818Z", {"event": "deviation", "ts": 1795105472.815989, "date": "2026-11-19", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [6773045, "2026-11-19T17:18:32.872Z", {"event": "deviation", "ts": 1795108712.8682785, "date": "2026-11-19", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [6778850, "2026-11-19T18:00:32.959Z", {"event": "deviation", "ts": 1795111232.9363284, "date": "2026-11-19", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [6781418, "2026-11-19T19:00:33.059Z", {"event": "deviation", "ts": 1795114833.0549061, "date": "2026-11-19", "kind": "presence_unexpected", "cell": "wkdy:12"}]}
+{"dev": [6783092, "2026-11-19T20:00:33.200Z", {"event": "deviation", "ts": 1795118433.1964777, "date": "2026-11-19", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [6785846, "2026-11-19T21:00:33.410Z", {"event": "deviation", "ts": 1795122033.4056396, "date": "2026-11-19", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [6787732, "2026-11-19T22:00:33.661Z", {"event": "deviation", "ts": 1795125633.6589274, "date": "2026-11-19", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [6808091, "2026-11-20T02:47:30.048Z", {"event": "deviation", "ts": 1795142850.0425959, "date": "2026-11-19", "kind": "presence_unexpected", "cell": "wkdy:19"}]}
+{"dev": [6822974, "2026-11-20T08:22:20.741Z", {"event": "deviation", "ts": 1795162940.7241347, "date": "2026-11-20", "kind": "presence_unexpected", "cell": "wkdy:1"}]}
+{"dev": [6824465, "2026-11-20T09:00:20.801Z", {"event": "deviation", "ts": 1795165220.7933724, "date": "2026-11-20", "kind": "presence_unexpected", "cell": "wkdy:2"}]}
+{"dev": [6837091, "2026-11-20T16:23:00.332Z", {"event": "deviation", "ts": 1795191780.3265285, "date": "2026-11-20", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [6841788, "2026-11-20T17:00:00.391Z", {"event": "deviation", "ts": 1795194000.3885217, "date": "2026-11-20", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [6846639, "2026-11-20T18:12:00.618Z", {"event": "deviation", "ts": 1795198320.6133778, "date": "2026-11-20", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [6853833, "2026-11-20T19:05:00.781Z", {"event": "deviation", "ts": 1795201500.7778995, "date": "2026-11-20", "kind": "presence_unexpected", "cell": "wkdy:12"}]}
+{"dev": [6867005, "2026-11-20T20:09:01.109Z", {"event": "deviation", "ts": 1795205341.1036463, "date": "2026-11-20", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [6872555, "2026-11-20T21:00:01.426Z", {"event": "deviation", "ts": 1795208401.4223766, "date": "2026-11-20", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [6884006, "2026-11-20T22:13:01.976Z", {"event": "deviation", "ts": 1795212781.9723873, "date": "2026-11-20", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [6902905, "2026-11-21T01:12:02.678Z", {"event": "deviation", "ts": 1795223522.6728785, "date": "2026-11-20", "kind": "presence_unexpected", "cell": "wkdy:18"}]}
+{"dev": [7139662, "2026-11-23T07:10:22.742Z", {"event": "deviation", "ts": 1795417822.6619081, "date": "2026-11-23", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [7152661, "2026-11-23T16:18:27.415Z", {"event": "deviation", "ts": 1795450707.4094162, "date": "2026-11-23", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [7156966, "2026-11-23T17:00:52.623Z", {"event": "deviation", "ts": 1795453252.6169026, "date": "2026-11-23", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [7158698, "2026-11-23T18:05:52.534Z", {"event": "deviation", "ts": 1795457152.5293388, "date": "2026-11-23", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [7160754, "2026-11-23T19:00:26.145Z", {"event": "deviation", "ts": 1795460426.1203196, "date": "2026-11-23", "kind": "presence_unexpected", "cell": "wkdy:12"}]}
+{"dev": [7165861, "2026-11-23T20:02:26.625Z", {"event": "deviation", "ts": 1795464146.6019304, "date": "2026-11-23", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [7173681, "2026-11-23T21:00:52.656Z", {"event": "deviation", "ts": 1795467652.6516666, "date": "2026-11-23", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [7179394, "2026-11-23T22:00:58.004Z", {"event": "deviation", "ts": 1795471258.0016017, "date": "2026-11-23", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [7197416, "2026-11-24T02:02:39.013Z", {"event": "deviation", "ts": 1795485759.0073347, "date": "2026-11-23", "kind": "presence_unexpected", "cell": "wkdy:19"}]}
+{"dev": [7219788, "2026-11-24T07:52:04.602Z", {"event": "deviation", "ts": 1795506724.5946596, "date": "2026-11-24", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [7219924, "2026-11-24T08:00:04.616Z", {"event": "deviation", "ts": 1795507204.609494, "date": "2026-11-24", "kind": "presence_unexpected", "cell": "wkdy:1"}]}
+{"dev": [7231760, "2026-11-24T16:09:58.850Z", {"event": "deviation", "ts": 1795536598.8448384, "date": "2026-11-24", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [7237346, "2026-11-24T17:09:59.101Z", {"event": "deviation", "ts": 1795540199.0978153, "date": "2026-11-24", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [7242234, "2026-11-24T18:00:59.349Z", {"event": "deviation", "ts": 1795543259.325735, "date": "2026-11-24", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [7250624, "2026-11-24T19:16:59.791Z", {"event": "deviation", "ts": 1795547819.7820926, "date": "2026-11-24", "kind": "presence_unexpected", "cell": "wkdy:12"}]}
+{"dev": [7259016, "2026-11-24T20:15:43.916Z", {"event": "deviation", "ts": 1795551343.9131398, "date": "2026-11-24", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [7261292, "2026-11-24T21:00:44.423Z", {"event": "deviation", "ts": 1795554044.4166567, "date": "2026-11-24", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [7270620, "2026-11-24T22:00:09.706Z", {"event": "deviation", "ts": 1795557609.620762, "date": "2026-11-24", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [7288539, "2026-11-25T00:10:43.048Z", {"event": "deviation", "ts": 1795565443.040024, "date": "2026-11-24", "kind": "presence_unexpected", "cell": "wkdy:17"}]}
+{"dev": [7302891, "2026-11-25T02:04:00.072Z", {"event": "deviation", "ts": 1795572240.0643182, "date": "2026-11-24", "kind": "presence_unexpected", "cell": "wkdy:19"}]}
+{"dev": [7339755, "2026-11-25T16:25:43.967Z", {"event": "deviation", "ts": 1795623943.9508185, "date": "2026-11-25", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [7345000, "2026-11-25T17:00:44.109Z", {"event": "deviation", "ts": 1795626044.1047153, "date": "2026-11-25", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [7348932, "2026-11-25T18:00:19.060Z", {"event": "deviation", "ts": 1795629619.0555663, "date": "2026-11-25", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [7357339, "2026-11-25T19:01:19.389Z", {"event": "deviation", "ts": 1795633279.3803341, "date": "2026-11-25", "kind": "presence_unexpected", "cell": "wkdy:12"}]}
+{"dev": [7372286, "2026-11-25T20:32:20.334Z", {"event": "deviation", "ts": 1795638740.3289866, "date": "2026-11-25", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [7379843, "2026-11-25T21:28:20.690Z", {"event": "deviation", "ts": 1795642100.6807995, "date": "2026-11-25", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [7386562, "2026-11-25T22:00:34.151Z", {"event": "deviation", "ts": 1795644034.143871, "date": "2026-11-25", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [7407564, "2026-11-26T01:42:02.842Z", {"event": "deviation", "ts": 1795657322.8208601, "date": "2026-11-25", "kind": "presence_unexpected", "cell": "wkdy:18"}]}
+{"dev": [7411309, "2026-11-26T02:00:03.156Z", {"event": "deviation", "ts": 1795658403.150015, "date": "2026-11-25", "kind": "presence_unexpected", "cell": "wkdy:19"}]}
+{"dev": [7448607, "2026-11-26T07:51:03.887Z", {"event": "deviation", "ts": 1795679463.8827803, "date": "2026-11-26", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [7448837, "2026-11-26T08:00:03.986Z", {"event": "deviation", "ts": 1795680003.9827905, "date": "2026-11-26", "kind": "presence_unexpected", "cell": "wkdy:1"}]}
+{"dev": [7476709, "2026-11-26T16:23:13.278Z", {"event": "deviation", "ts": 1795710193.2193053, "date": "2026-11-26", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [7480983, "2026-11-26T17:00:16.599Z", {"event": "deviation", "ts": 1795712416.5942178, "date": "2026-11-26", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [7488076, "2026-11-26T18:00:16.835Z", {"event": "deviation", "ts": 1795716016.8160074, "date": "2026-11-26", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [7497822, "2026-11-26T19:09:43.930Z", {"event": "deviation", "ts": 1795720183.9225953, "date": "2026-11-26", "kind": "presence_unexpected", "cell": "wkdy:12"}]}
+{"dev": [7506502, "2026-11-26T20:01:43.364Z", {"event": "deviation", "ts": 1795723303.3408697, "date": "2026-11-26", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [7520772, "2026-11-26T22:01:41.414Z", {"event": "deviation", "ts": 1795730501.4007428, "date": "2026-11-26", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [7553342, "2026-11-27T02:31:12.389Z", {"event": "deviation", "ts": 1795746672.382802, "date": "2026-11-26", "kind": "presence_unexpected", "cell": "wkdy:19"}]}
+{"dev": [7586813, "2026-11-27T07:10:37.841Z", {"event": "deviation", "ts": 1795763437.836475, "date": "2026-11-27", "kind": "presence_unexpected", "cell": "wkdy:0"}]}
+{"dev": [7589641, "2026-11-27T08:00:46.696Z", {"event": "deviation", "ts": 1795766446.6837165, "date": "2026-11-27", "kind": "presence_unexpected", "cell": "wkdy:1"}]}
+{"dev": [7604819, "2026-11-27T16:40:05.226Z", {"event": "deviation", "ts": 1795797605.2184029, "date": "2026-11-27", "kind": "presence_unexpected", "cell": "wkdy:9"}]}
+{"dev": [7608247, "2026-11-27T17:03:05.550Z", {"event": "deviation", "ts": 1795798985.5397508, "date": "2026-11-27", "kind": "presence_unexpected", "cell": "wkdy:10"}]}
+{"dev": [7613879, "2026-11-27T18:00:05.756Z", {"event": "deviation", "ts": 1795802405.7486475, "date": "2026-11-27", "kind": "presence_unexpected", "cell": "wkdy:11"}]}
+{"dev": [7623199, "2026-11-27T19:35:07.087Z", {"event": "deviation", "ts": 1795808107.0530844, "date": "2026-11-27", "kind": "presence_unexpected", "cell": "wkdy:12"}]}
+{"dev": [7627691, "2026-11-27T20:19:07.669Z", {"event": "deviation", "ts": 1795810747.6619349, "date": "2026-11-27", "kind": "presence_unexpected", "cell": "wkdy:13"}]}
+{"dev": [7635799, "2026-11-27T21:38:08.078Z", {"event": "deviation", "ts": 1795815488.0470688, "date": "2026-11-27", "kind": "presence_unexpected", "cell": "wkdy:14"}]}
+{"dev": [7640465, "2026-11-27T22:10:08.414Z", {"event": "deviation", "ts": 1795817408.4073188, "date": "2026-11-27", "kind": "presence_unexpected", "cell": "wkdy:15"}]}
+{"dev": [7670634, "2026-11-28T02:38:15.417Z", {"event": "deviation", "ts": 1795833495.4102762, "date": "2026-11-27", "kind": "presence_unexpected", "cell": "wkdy:19"}]}

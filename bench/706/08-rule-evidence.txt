@@ -1,0 +1,37 @@
+# brief 706: the evidence for the rebuild rule. Commands are on each block. gx10-1 reads are read-only (queries/q8, q9).
+
+## the silence before a confirmed leave (MAX_SILENT_S): /home/ryan/repos/Hexapod/.venv/bin/python -I queries/silence.py.txt <dryrun.db>  (rows 2026-11-01..11-29T08Z)
+confirmed leaves 1510 max 3473 p99 2097 p95 926 p50 73
+top10 [2395, 2398, 2406, 2580, 2597, 2600, 2761, 2983, 3159, 3473]
+
+## four candidate rules against the gate's room, by minute, 2026-11-26..11-30 (queries/rules.py.txt <dryrun.db> <gate_rooms.jsonl>); D is the tool's rule (A plus the silence close)
+A open-set: total {'agree': 527, 'dis': 4, 'mixed': 6} disagree 0.008; longest run 80.8 h; {'2026-11-26': {'agree': 134, 'dis': 2, 'mixed': 3}, '2026-11-27': {'agree': 117, 'mixed': 2}, '2026-11-28': {'agree': 133, 'mixed': 1}, '2026-11-29': {'agree': 143, 'dis': 2}}
+B leave-intervals: total {'agree': 442, 'dis': 89, 'mixed': 6} disagree 0.168; longest run 5.5 h; {'2026-11-26': {'agree': 86, 'dis': 50, 'mixed': 3}, '2026-11-27': {'dis': 9, 'agree': 108, 'mixed': 2}, '2026-11-28': {'dis': 22, 'agree': 111, 'mixed': 1}, '2026-11-29': {'agree': 137, 'dis': 8}}
+C B+restart-cut: total {'agree': 521, 'dis': 10, 'mixed': 6} disagree 0.019; longest run 80.9 h; {'2026-11-26': {'agree': 133, 'dis': 3, 'mixed': 3}, '2026-11-27': {'agree': 117, 'mixed': 2}, '2026-11-28': {'dis': 5, 'agree': 128, 'mixed': 1}, '2026-11-29': {'agree': 143, 'dis': 2}}
+D open-set ttl 3600: total {'agree': 527, 'dis': 4, 'mixed': 6} disagree 0.008; longest run 7.6 h; {'2026-11-26': {'agree': 134, 'dis': 2, 'mixed': 3}, '2026-11-27': {'agree': 117, 'mixed': 2}, '2026-11-28': {'agree': 133, 'mixed': 1}, '2026-11-29': {'agree': 143, 'dis': 2}}
+
+## the tool's own functions (tools/rhythm_relearn.py), on the subset copy and every gate read since 11-26 (queries/hourly.py.txt)
+per UTC day:
+  2026-11-26 {"minutes": 67, "disagree": 1, "mixed": 2, "rate": 0.0149, "judged": false}
+  2026-11-27 {"minutes": 148, "disagree": 1, "mixed": 2, "rate": 0.0068, "judged": true}
+  2026-11-28 {"minutes": 77, "disagree": 1, "mixed": 1, "rate": 0.013, "judged": false}
+  2026-11-29 {"minutes": 177, "disagree": 2, "mixed": 1, "rate": 0.0113, "judged": true}
+  2026-11-30 {"minutes": 73, "disagree": 0, "mixed": 0, "rate": 0.0, "judged": false}
+all: {"minutes": 542, "disagree": 5, "mixed": 6, "rate": 0.0092, "judged": true}
+2026-11-29 by UTC hour:
+  00 {"minutes": 4, "disagree": 0, "mixed": 0, "rate": 0.0, "judged": false}
+  01 {"minutes": 6, "disagree": 0, "mixed": 1, "rate": 0.0, "judged": false}
+  02 {"minutes": 27, "disagree": 0, "mixed": 0, "rate": 0.0, "judged": false}
+  03 {"minutes": 38, "disagree": 0, "mixed": 0, "rate": 0.0, "judged": false}
+  04 {"minutes": 7, "disagree": 0, "mixed": 0, "rate": 0.0, "judged": false}
+  05 {"minutes": 12, "disagree": 0, "mixed": 0, "rate": 0.0, "judged": false}
+  07 {"minutes": 6, "disagree": 0, "mixed": 0, "rate": 0.0, "judged": false}
+  08 {"minutes": 5, "disagree": 0, "mixed": 0, "rate": 0.0, "judged": false}
+  10 {"minutes": 1, "disagree": 0, "mixed": 0, "rate": 0.0, "judged": false}
+  18 {"minutes": 7, "disagree": 0, "mixed": 0, "rate": 0.0, "judged": false}
+  19 {"minutes": 13, "disagree": 0, "mixed": 0, "rate": 0.0, "judged": false}
+  20 {"minutes": 7, "disagree": 0, "mixed": 0, "rate": 0.0, "judged": false}
+  21 {"minutes": 18, "disagree": 0, "mixed": 0, "rate": 0.0, "judged": false}
+  22 {"minutes": 19, "disagree": 2, "mixed": 0, "rate": 0.1053, "judged": false}
+  23 {"minutes": 7, "disagree": 0, "mixed": 0, "rate": 0.0, "judged": false}
+11-29 hours where the person rows and the gate's room agree in every minute: 14 of 15 [0, 1, 2, 3, 4, 5, 7, 8, 10, 18, 19, 20, 21, 23]

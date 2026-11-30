@@ -1,0 +1,11 @@
+import sqlite3, json, sys, datetime as dt, collections
+from zoneinfo import ZoneInfo
+Z=ZoneInfo("America/Vancouver")
+c=sqlite3.connect(f"file:{sys.argv[1]}?mode=ro",uri=True)
+def ep(s): return dt.datetime.strptime(s,"%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=dt.UTC).timestamp()
+lo,hi=sys.argv[2],sys.argv[3]
+open_={}
+for i,ts,j in c.execute("select id,ts,json from ledger where source='perception' and json_extract(json,'$.event') in ('person.enter','person.leave','person.reappear','tick_started','tick_stopped') and ts>=? and ts<? order by id",(lo,hi)):
+    d=json.loads(j); e=d["event"]
+    if e in ("person.enter","person.reappear","person.leave") or e.startswith("tick"):
+        print(ts, e, d.get("key"), d.get("retired_from"), d.get("present_s"), d.get("away_s"))

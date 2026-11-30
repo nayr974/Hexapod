@@ -73,6 +73,17 @@ SHRINK_K = 2.0
 #: Rule 155, `rhythm.py:57-58`: the confidence floor and the four kinds' edges.
 COARSE_MIN_N = 2
 FINE_MIN_N = 3
+#: **BRIEF 706: A BASELINE UNDER ITS MINIMUM OF FOLDED DAYS RAISES NO DEVIATION.**
+#: Rule 151 says `n` counts DAYS, and rule 155's floor is `COARSE_MIN_N` of them;
+#: but a class mean's `n` is bumped once per CELL per day (`fold_day`), so one
+#: folded weekday with eight hours seen is a weekday mean at `n` 8, "confident",
+#: and every hour with no cell of its own falls back to it (rule 153). That is how
+#: the false baseline of 2026-10-12 (three days folded, eight cells) raised
+#: `presence_unexpected` at 0h, 9h-15h (bench/706/12). The smallest rule the
+#: design implies is its own floor, counted in days of the cell's CLASS: until
+#: `COARSE_MIN_N` weekdays (or weekend days) are folded, `tick` raises nothing for
+#: that class. The cell's own `n` test in `compare` is unchanged.
+MIN_CLASS_DAYS = COARSE_MIN_N
 PRESENCE_UNEXPECTED_BELOW = 0.15
 ABSENCE_UNEXPECTED_ABOVE = 0.85
 MUSIC_ABSENT_AT = 0.6
@@ -137,6 +148,19 @@ def cell_key(now: float, *, tz: str = DEFAULT_TZ) -> str:
 
 def cell_class(key: str) -> str:
     return key.split(":", 1)[0]
+
+
+def day_class(day: str) -> str | None:
+    """`wkdy` or `wknd` for an ISO date, as `cell_key` classes its hours."""
+    try:
+        return "wknd" if _date.fromisoformat(str(day)).weekday() >= 5 else "wkdy"
+    except ValueError:
+        return None
+
+
+def class_days(baseline: Mapping[str, Any], cls: str) -> int:
+    """BRIEF 706: how many folded days belong to `cls` -- the minimum's count."""
+    return sum(1 for day in (baseline.get("days_folded") or ()) if day_class(day) == cls)
 
 
 @dataclass
@@ -679,7 +703,11 @@ def tick(
         last_music_at=inputs.last_music_at,
         utterance_ts=inputs.utterance_ts,
     )
-    raw, ripe = ripen(previous.get("deviations_raw") or [], compare(expected, observed), now)
+    #: BRIEF 706: under `MIN_CLASS_DAYS` folded days of this cell's class the
+    #: baseline has not learned the class, and raises nothing.
+    days = class_days(baseline, cell_class(key))
+    found = compare(expected, observed) if days >= MIN_CLASS_DAYS else []
+    raw, ripe = ripen(previous.get("deviations_raw") or [], found, now)
     row = {
         "ts": now,
         "cell": key,
@@ -692,6 +720,7 @@ def tick(
         "deviations_raw": raw,
         "deviations": ripe,
         "confidence": (expected or {}).get("source") or "none",
+        "class_days": days,
         "v": STATE_VERSION,
     }
     write_state(store, NOW_STATE, row, writer=WRITER)
@@ -793,6 +822,60 @@ def _presence_samples(store: StoreLike, target_date: _date, tz: str) -> list[Sam
     return out
 
 
+def _day_bounds(day: _date, tz: str) -> tuple[float, float]:
+    """The local day's first instant and the next day's, as epochs."""
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo(tz)
+    start = _dt.datetime.combine(day, _dt.time(0), zone)
+    end = _dt.datetime.combine(day + _dt.timedelta(days=1), _dt.time(0), zone)
+    return start.timestamp(), end.timestamp()
+
+
+def perception_published(store: StoreLike, day: _date, tz: str) -> bool:
+    """BRIEF 706 (3): did perception write ANY ledger row on the local `day`?
+
+    The first `perception` row at or after the day's first instant, by the
+    `(source, ts)` index, and whether it falls before the next day's. Any row:
+    a tick heartbeat, a person row, an object row -- each is perception up and
+    publishing. A store that cannot answer is read as "no" (no failure is
+    claimed on a read that did not happen)."""
+    start, end = _day_bounds(day, tz)
+    try:
+        rows = store.query("ledger", where={"source": "perception",
+                                            "ts": {">=": iso(start)}},
+                           order="ts", limit=1)
+    except Exception:  # noqa: BLE001
+        return False
+    if not rows:
+        return False
+    at = epoch(rows[0].get("ts"))
+    return at is not None and at < end
+
+
+def knowledge(baseline: Mapping[str, Any] | None, *, tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """BRIEF 706 (5): what the baseline knows, for the staleness marks.
+
+    `newest_end` is the epoch at which the newest folded day ENDED, so the
+    rhythm's age is how far behind his days its knowledge is (not when the
+    row was last written: a night with nothing new to fold writes nothing).
+    `samples` is how many presence samples that newest day was folded from,
+    None for a day folded before 706 recorded it. All None with
+    `days_folded` 0 for an empty or absent baseline."""
+    days = sorted(str(d) for d in ((baseline or {}).get("days_folded") or ()))
+    if not days:
+        return {"days_folded": 0, "newest_day": None, "newest_end": None, "samples": None}
+    newest = days[-1]
+    try:
+        end = _day_bounds(_date.fromisoformat(newest), tz)[1]
+    except ValueError:
+        end = None
+    counts = (baseline or {}).get("samples_by_day") or {}
+    got = counts.get(newest) if isinstance(counts, Mapping) else None
+    return {"days_folded": len(days), "newest_day": newest, "newest_end": end,
+            "samples": as_int(got) if got is not None else None}
+
+
 def unfolded_days(baseline: Mapping[str, Any], target_date: _date) -> list[str]:
     """Rule 160: "fold every unfolded past day, catch-up capped at the last 3".
 
@@ -837,8 +920,19 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     """
     del digest  # deterministic: the digest is not read
     day = target_date.isoformat()
+    stamp = time.time() if now is None else float(now)
     baseline = read_state(store, BASELINE_STATE) or empty_baseline()
     folded: list[str] = []
+    #: BRIEF 706 (3): WHAT IT FOLDED, AND A FOLD OF NOTHING IS NOT A SUCCESS.
+    #: From 2026-10-13 to 11-28 this pass folded nothing and every night's
+    #: stamp read `success` (bench/705/09). It now says how many samples each
+    #: folded day had, and a past day with NO sample while perception was
+    #: publishing -- perception rows that day, so the robot was up and looking
+    #: -- fails the step (`ok: False`, which `nightly.failed_outcome` stamps
+    #: `error`). A day with no perception row at all is still a no-op: the robot
+    #: being off is not evidence (rule 149), and not a fault of this pass.
+    samples_by_day: dict[str, int] = {}
+    empty_publishing: list[str] = []
     for older in unfolded_days(baseline, target_date):
         try:
             older_date = _date.fromisoformat(older)
@@ -846,11 +940,16 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             continue
         samples = _presence_samples(store, older_date, tz)
         if not samples:
+            if perception_published(store, older_date, tz):
+                empty_publishing.append(older)
             continue
         cells = day_cells(samples, tz=tz)
         if not cells:
             continue
-        baseline = fold_day(baseline, older, cells)
+        baseline = fold_day(baseline, older, cells, now=stamp)
+        baseline["samples_by_day"] = {**(baseline.get("samples_by_day") or {}),
+                                      older: len(samples)}
+        samples_by_day[older] = len(samples)
         folded.append(older)
     if folded:
         write_state(store, BASELINE_STATE, baseline, writer=WRITER)
@@ -892,8 +991,11 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             baseline[MINT_STAMPS] = stamps
             write_state(store, BASELINE_STATE, baseline, writer=WRITER)
 
-    return {"ok": True, "date": day, "folded": folded, "minted": minted,
-            "held": held, "mint_enabled": _mint_enabled(store)}
+    return {"ok": not empty_publishing, "date": day, "folded": folded,
+            "samples": samples_by_day, "no_samples_while_publishing": empty_publishing,
+            **({"error": "no presence sample on " + ", ".join(empty_publishing)
+                + " while perception was publishing"} if empty_publishing else {}),
+            "minted": minted, "held": held, "mint_enabled": _mint_enabled(store)}
 
 
 def register_faculties() -> None:

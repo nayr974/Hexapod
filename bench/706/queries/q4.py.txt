@@ -1,0 +1,12 @@
+import sqlite3, json, collections
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro",uri=True)
+print("== gate rows (gateway, kind=gate) 11-29, keys")
+rows=c.execute("select id,ts,json from ledger where source='gateway' and ts>='2026-11-29T00:00:00' and ts<'2026-11-30T00:00:00' and json like '%\"kind\": \"gate\"%' limit 3").fetchall()
+for r in rows: print(r[0],r[1],r[2][:2500]); print()
+print("== person.reappear sample")
+for r in c.execute("select id,ts,json from ledger where source='perception' and json_extract(json,'$.event')='person.reappear' order by id desc limit 2"): print(r)
+print("== enter with/without retired_from since 11-01")
+n=collections.Counter()
+for (j,) in c.execute("select json from ledger where source='perception' and json_extract(json,'$.event')='person.enter' and ts>='2026-11-01'"):
+    d=json.loads(j); n["retired" if d.get("retired_from") else "fresh"]+=1; n["key:"+str(d.get("key"))[:3]]+=1
+print(n)

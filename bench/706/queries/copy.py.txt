@@ -1,0 +1,31 @@
+# Brief 706: a READ-ONLY SUBSET copy of the live store for the tool's dry run.
+# The whole store is 6.5 GB; CLAUDE.md: "a bulk write to gx10-1's NVMe is done with the
+# engine down", and this brief allows no restart. So: one read transaction on the live
+# store (mode=ro), the rows the tool reads, into /tmp/hexapod-706-ro.db (same DDL for
+# state and ledger, ids kept). tick_summary rows are cut to the fields the tool reads.
+import sqlite3, os, datetime as dt
+SRC="file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro"; DST="/tmp/hexapod-706-ro.db"
+assert not os.path.exists(DST)
+d=sqlite3.connect(DST); d.execute("attach database ? as live", (SRC,))
+d.execute("begin")
+for t in ("state","ledger","jobs"):
+    sql=d.execute("select sql from live.sqlite_master where type='table' and name=?",(t,)).fetchone()[0]
+    d.execute(sql)
+d.execute("CREATE INDEX ledger_source_ts ON ledger (source, ts)")
+d.execute("CREATE INDEX ledger_source_event_id ON ledger (source, json_extract(json, '$.event'), id DESC)")
+SINCE="2026-10-25"
+d.execute("insert into state select * from live.state where key in ('mind.rhythm_baseline','mind.rhythm_now','room_now') or key like 'mind.rhythm_baseline.%'")
+d.execute("insert into jobs select * from live.jobs where key like 'nightly:rhythm_fold@%'")
+EV=("person.enter","person.leave","person.reappear","tick_started","tick_stopped","presence_sample","camera_fault","camera_recovered","stage.blind")
+for ev in EV:
+    d.execute("insert into ledger select * from live.ledger where source='perception' and json_extract(json,'$.event')=? and ts>=?",(ev,SINCE))
+d.execute("""insert into ledger select id,ts,writer,source,json_object('event','tick_summary','from',json_extract(json,'$.from'),'to',json_extract(json,'$.to'),
+  'window_s',json_extract(json,'$.window_s'),'camera_ok',json(case when json_extract(json,'$.camera_ok') then 'true' when json_extract(json,'$.camera_ok') is null then 'null' else 'false' end),
+  'camera',json_extract(json,'$.camera'),'frames_fresh',json_extract(json,'$.frames_fresh'),'trimmed_by','706') from live.ledger where source='perception' and json_extract(json,'$.event')='tick_summary' and ts>=?""",(SINCE,))
+d.execute("insert into ledger select * from live.ledger where source='gateway' and ts>='2026-11-28' and json_extract(json,'$.kind')='gate'")
+d.execute("insert into ledger select * from live.ledger where source='rhythm'")
+d.execute("commit"); d.execute("detach database live")
+for r in d.execute("select source, json_extract(json,'$.event'), count(*), min(ts), max(ts) from ledger group by 1,2"): print(r)
+for r in d.execute("select key, updated_at, writer from state"): print(r)
+print("jobs", d.execute("select count(*) from jobs").fetchone())
+d.close(); print("bytes", os.path.getsize(DST)); print("box clock", dt.datetime.now(dt.UTC).isoformat())

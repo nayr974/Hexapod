@@ -4054,7 +4054,15 @@ const wantsRows = o => glRows([
   ovRow(o, "feel", "need_age_s", "need lane written",
     (v, d) => agoS(v) + (d["need_stale"] ? " STALE" : "")),
   ovRow(o, "feel", "appraisal_age_s", "appraisal written",
-    (v, d) => agoS(v) + (d["appraisal_stale"] ? " STALE" : ""))]);
+    (v, d) => agoS(v) + (d["appraisal_stale"] ? " STALE" : "")),
+  //: BRIEF 706: the rhythm, aged since the end of the newest day it folded
+  //: (`feel.rhythm_stale` past two nights and the window), its days and the
+  //: samples the newest day was folded from.
+  ovRow(o, "feel", "rhythm_age_s", "rhythm learned to",
+    (v, d) => agoS(v) + (d["rhythm_stale"] ? " STALE" : "")),
+  ovRow(o, "feel", "rhythm_days_n", "rhythm days folded",
+    v => (Number(v) === 0 ? "0 (relearning)" : String(v))),
+  ovRow(o, "feel", "rhythm_samples_n", "rhythm samples, newest day", v => String(v))]);
 //: A mind domain as a section: how many, how old, and the short labels the
 //: route will serve (an enumeration of 40 characters or fewer with no space,
 //: never a sentence). The child page is the domain's own page.

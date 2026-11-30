@@ -617,7 +617,9 @@ NEW_FIELDS = {
              *SLICE_6_FIELDS["feel"],
              #: BRIEF 705: each row's age and STALE mark, the need, its samples.
              "appraisal_age_s", "appraisal_stale", "need_age_s", "need_stale",
-             "connection", "presence_samples_n"),
+             "connection", "presence_samples_n",
+             #: BRIEF 706: the rhythm's age, STALE mark, days and samples.
+             "rhythm_age_s", "rhythm_stale", "rhythm_days_n", "rhythm_samples_n"),
     "think": ("agenda_n", "agenda_superseded_n", "agenda_want", "thought_age_s",
               "thought_trigger", "noticed_n", "noticed_day", "goals_n", "beliefs_n",
               "intentions_n", "questions_n", "last_pass_state", "last_pass_age_s",

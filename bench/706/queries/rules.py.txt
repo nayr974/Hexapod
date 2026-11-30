@@ -1,0 +1,57 @@
+import sqlite3, json, sys, datetime as dt, collections, bisect
+from zoneinfo import ZoneInfo
+Z=ZoneInfo("America/Vancouver")
+c=sqlite3.connect(f"file:{sys.argv[1]}?mode=ro",uri=True)
+def ep(s): return dt.datetime.strptime(s,"%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=dt.UTC).timestamp()
+ev=[]
+for i,ts,j in c.execute("select id,ts,json from ledger where source='perception' and json_extract(json,'$.event') in ('person.enter','person.leave','person.reappear','tick_started','tick_stopped') order by id"):
+    d=json.loads(j); ev.append((ep(d.get("at") or ts),i,d))
+ev.sort(key=lambda x:(x[0],x[1]))
+END=max(e[0] for e in ev)
+def merge(iv):
+    iv=sorted(iv); m=[]
+    for s,e in iv:
+        if m and s<=m[-1][1]: m[-1][1]=max(m[-1][1],e)
+        else: m.append([s,e])
+    return m
+def rule(name, cut_restart, open_set, ttl=None):
+    iv=[]; opened={}; last={}
+    for t,i,d in ev:
+        e=d["event"]
+        if e=="person.leave":
+            ps=float(d.get("present_s") or 0)
+            if not open_set: iv.append((t-ps,t))
+            s=opened.pop(d["key"],None)
+            if open_set and s is not None: iv.append((s,t))
+            elif open_set: iv.append((t-ps,t))
+        elif e in ("person.enter","person.reappear"):
+            if open_set and d.get("retired_from") and d["retired_from"] in opened:
+                opened.setdefault(d["key"],opened.pop(d["retired_from"]))
+            opened.setdefault(d["key"],t); last[d["key"]]=t
+        else:
+            if cut_restart or open_set:
+                for k,s in opened.items():
+                    end=t if ttl is None else min(t,last.get(k,s)+ttl)
+                    iv.append((s,end))
+            opened.clear()
+    for k,s in opened.items():
+        if open_set or cut_restart: iv.append((s,END if ttl is None else min(END,last.get(k,s)+ttl)))
+    return merge(iv)
+gates=[]
+for l in open(sys.argv[2]):
+    ts,room,ro=json.loads(l)
+    if room in ("present","nobody-visible") and ep(ts)<=END: gates.append((ep(ts),room=="present"))
+for name,args in (("A open-set",(True,True)),("B leave-intervals",(False,False)),("C B+restart-cut",(True,False)),("D open-set ttl 3600",(True,True,3600))):
+    m=rule(name,*args); st=[x[0] for x in m]
+    def pres(t):
+        k=bisect.bisect_right(st,t)-1; return k>=0 and t<=m[k][1]
+    mins=collections.defaultdict(list)
+    for t,g in gates: mins[int(t//60)].append((g,pres(t)))
+    per=collections.defaultdict(collections.Counter)
+    for mi,v in mins.items():
+        day=dt.datetime.fromtimestamp(mi*60,Z).date().isoformat()
+        if len({x[0] for x in v})>1: per[day]["mixed"]+=1; continue
+        per[day]["agree" if v[0][0]==v[0][1] else "dis"]+=1
+    tot=sum((per[d] for d in per),collections.Counter())
+    longest=max(e-s for s,e in m)/3600
+    print(f"{name}: total {dict(tot)} disagree {tot['dis']/(tot['agree']+tot['dis']):.3f}; longest run {longest:.1f} h;", {d:dict(v) for d,v in sorted(per.items())})
