@@ -164,6 +164,12 @@ def _m(name: str):
 
 
 FIGURES: tuple[Figure, ...] = (
+    #: BRIEF 702b (2): the Tier A look's list of names a detector can be given.
+    Figure("the look's object names", "brain/src/brain/mind_loop/look.py",
+           r"at most \{(?P<expr>[^}]+)\} things in view",
+           lambda: _m("perception.vocabulary").MAX_LOOK_OBJECTS,
+           "look.split_objects clips to MAX_LOOK_OBJECTS; perception's "
+           "vocabulary.TierBook.propose clips the row again at its own"),
     # ---- tool calls -----------------------------------------------------
     Figure("the research frame's tool calls", "brain/src/brain/mind_loop/inner_life.py",
            r"At most (?P<n>\d+) tool calls",

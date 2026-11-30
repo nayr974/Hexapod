@@ -637,6 +637,8 @@ RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
     # change and saves each proposal as it is made, so it takes s1's window
     # ceiling.
     "soul": (1800.0, "no rule (brief 686: s1's 1800 s window ceiling)"),
+    # BRIEF 702b: deterministic, one row read and one written; no model call.
+    "standing_objects": (60.0, "no rule (702b: a deterministic fold, no model call)"),
 }
 
 

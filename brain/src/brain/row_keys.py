@@ -5130,3 +5130,21 @@ LOOK_EVENT = "subconscious.look"
 LOOK_GUARD_STATE = "mind.subconscious.look_guard"
 LOOK_GUARD_TRIPPED = "tripped"
 LOOK_GUARD_KEPT = "kept"
+
+# ----------------------------------------------------------------- brief 702b
+# DECLARED IN BOTH MODULES IN ONE COMMIT (`test_the_two_keys_modules_agree`).
+#: The look's list of the objects in view worth knowing, in the same call as
+#: its account (`brain/mind_loop/look.py`), validated there; perception's
+#: `vocabulary.VocabularyWorker` reads it as the trial tier's proposals.
+LOOK_OBJECTS = "objects"
+#: The names the look's boundary refused, with nothing more (counts on view).
+LOOK_OBJECTS_REFUSED = "objects_refused"
+#: Perception's row: each tier's names with each name's evidence and source,
+#: the list's size and its changes in the last hour, the day's evidence.
+VOCAB_STATE_KEY = "perception.objects.vocabulary"
+VOCAB_TIERS = "tiers"
+VOCAB_SIZE = "size"
+VOCAB_CHANGES_LAST_HOUR = "changes_last_hour"
+VOCAB_DAY = "day"
+#: The nightly's row (`mind/standing_objects.py`): the standing set it rebuilt.
+STANDING_STATE_KEY = "mind.objects.standing"

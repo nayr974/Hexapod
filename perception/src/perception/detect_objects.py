@@ -1,4 +1,11 @@
-"""YOLO-World-v2 as one tick stage's detector. Task 31 Part D.
+"""The object detector as one tick stage. Task 31 Part D; BRIEF 702b.
+
+BRIEF 702b: THE MODEL IS YOLOE-26 s WITH ITS CLASS LIST AS A GRAPH INPUT
+(`TPE_MODEL`), and the list is the three tiers of `vocabulary.py`, written
+between ticks by `ObjectDetector.set_vocabulary`. Everything below about
+YOLO-World is the LEGACY graph's, which is kept and is one env line back
+(`LEGACY_MODEL`); the decode, the score, NMS, `person` and the aliases are
+unchanged for both.
 
 THE MODEL IS THE ONE THE RULES FILE NAMES, QUOTED. `docs/rules/perception.md`
 section 11 ("Models as they exist"), row "Object detector":
@@ -55,11 +62,14 @@ from pathlib import Path
 from typing import Any
 
 from .onnx_runtimes import DEFAULT_MODEL_DIR, Runner, build_runner
+from .persistence import OBJECT_SIGHTING_SCORE
 
 log = logging.getLogger(__name__)
 
-#: rules 11, "Object detector": score `0.35`. CARRY.
-SCORE_THRESHOLD = 0.35
+#: rules 11, "Object detector": score `0.35`. BRIEF 702b: RE-DERIVED for
+#: YOLOE-26 s on the recorded sequences, not carried, and it came out 0.35
+#: (`persistence.OBJECT_SIGHTING_SCORE`, where the derivation is).
+SCORE_THRESHOLD = OBJECT_SIGHTING_SCORE
 
 #: rules 11, same row: class-aware NMS `0.45`. CARRY. "Class-aware" is the
 #: whole of the difference from `detect_faces.nms`: suppression happens within
@@ -87,19 +97,40 @@ ALIASES = {"laptop": "screen", "monitor": "screen", "water_bottle": "bottle"}
 #: value the exported graph was calibrated against.
 PAD_VALUE = 114
 
-#: The exported graph and its sidecar. `DEFAULT_MODEL_DIR` is
-#: `~/models/hexapod/31` -- NOT under `bench/`, which CLAUDE.md caps at 5 MB and
-#: this ONNX is 49 MB.
-MODEL_NAME = os.environ.get("PERCEPTION_OBJECT_MODEL", "yolo_world_v2s_640")
+#: BRIEF 702b (1): THE MODEL IS YOLOE-26 s, ITS CLASS LIST A GRAPH INPUT.
+#: `yoloe26s_tpe160` takes `text_feats [1, 160, 512]` beside the image, so the
+#: list is data the stage writes between ticks (`set_vocabulary`) and not a
+#: rebuild. 702 measured it on gx10-1: 4.38 ms a frame QUIET for the fused s
+#: plan against the live YOLO-World's 3.65, +0.86 ms for the 160-slot input,
+#: and the fixed 40 through the input matching the fused plan on 739 of 741
+#: boxes (`docs/results/702-a-newer-detector-and-a-living-list.md` (1), (2b)).
+#: Built offline by `object_plans` into `~/models/hexapod/702b`.
+#:
+#: THE OLD PLAN IS KEPT, AND IS ONE ENV LINE BACK:
+#: `PERCEPTION_OBJECT_MODEL=yolo_world_v2s_640` loads the baked-vocabulary
+#: YOLO-World graph from `DEFAULT_MODEL_DIR` exactly as before 702b (its
+#: sidecar has no `text_feats`, so `set_vocabulary` refuses and the 40 stand).
+TPE_MODEL = "yoloe26s_tpe160"
+LEGACY_MODEL = "yolo_world_v2s_640"
+MODEL_NAME = os.environ.get("PERCEPTION_OBJECT_MODEL", TPE_MODEL)
+#: Where the 702b graphs live: beside, not inside, task 31's directory, so the
+#: old plan's directory is untouched by the swap.
+TPE_MODEL_DIR = os.environ.get(
+    "PERCEPTION_OBJECT_MODEL_DIR", os.path.expanduser("~/models/hexapod/702b"))
 
 
-def model_path(*, model_dir: str | Path = DEFAULT_MODEL_DIR) -> Path:
-    return Path(model_dir) / f"{MODEL_NAME}.onnx"
+def default_model_dir(name: str = MODEL_NAME) -> str:
+    """The legacy graph lives in task 31's directory; every other in 702b's."""
+    return DEFAULT_MODEL_DIR if name == LEGACY_MODEL else TPE_MODEL_DIR
 
 
-def classes_path(*, model_dir: str | Path = DEFAULT_MODEL_DIR) -> Path:
+def model_path(*, model_dir: str | Path | None = None, name: str = MODEL_NAME) -> Path:
+    return Path(model_dir or default_model_dir(name)) / f"{name}.onnx"
+
+
+def classes_path(*, model_dir: str | Path | None = None, name: str = MODEL_NAME) -> Path:
     """rules 11: "sidecar `.classes.json`"."""
-    return Path(model_dir) / f"{MODEL_NAME}.classes.json"
+    return Path(model_dir or default_model_dir(name)) / f"{name}.classes.json"
 
 
 def normalise(label: str) -> str:
@@ -193,24 +224,35 @@ def class_aware_nms(boxes, scores, labels, iou_threshold: float = NMS_IOU) -> li
 
 
 def decode(raw, classes: list[str], *, ratio: float, pad_w: float, pad_h: float,
-           frame_wh: tuple[int, int], score_threshold: float = SCORE_THRESHOLD
-           ) -> list[ObjectDetection]:
+           frame_wh: tuple[int, int], score_threshold: float = SCORE_THRESHOLD,
+           slots: int | None = None) -> list[ObjectDetection]:
     """`[1, 4+C, A]` -> detections in decoded-frame pixels.
 
     The exported head is already decoded: rows 0..3 are `cx, cy, w, h` in
     letterboxed pixels and rows 4.. are per-class sigmoid scores, so there is no
     DFL and no anchor grid to rebuild here (unlike SCRFD).
+
+    BRIEF 702b: with `slots` (the class-input graph), the graph carries `slots`
+    class rows and then the seg head's 32 mask coefficients, and ONLY THE FIRST
+    `len(classes)` CLASS ROWS ARE READ: an unused slot is fed zeros and can
+    never be reported, because it is never looked at.
     """
     import numpy as np
 
     arr = np.asarray(raw)
     if arr.ndim == 3:
         arr = arr[0]
-    arr = arr.T                                     # (anchors, 4 + C)
-    n_cls = arr.shape[1] - 4
-    if n_cls != len(classes):
-        raise ValueError(f"graph has {n_cls} classes, sidecar has {len(classes)}")
-    cls = arr[:, 4:]
+    arr = arr.T                                     # (anchors, 4 + C [+ 32])
+    if slots is None:
+        n_cls = arr.shape[1] - 4
+        if n_cls != len(classes):
+            raise ValueError(f"graph has {n_cls} classes, sidecar has {len(classes)}")
+    elif len(classes) > slots or arr.shape[1] < 4 + slots:
+        raise ValueError(f"{len(classes)} names for {slots} slots in a "
+                         f"{arr.shape[1]}-row head")
+    if not classes:
+        return []
+    cls = arr[:, 4:4 + len(classes)]
     best = cls.argmax(axis=1)
     score = cls[np.arange(cls.shape[0]), best]
     hit = score >= score_threshold
@@ -249,33 +291,107 @@ def decode(raw, classes: list[str], *, ratio: float, pad_w: float, pad_h: float,
 
 
 class ObjectDetector:
-    """The graph, its vocabulary, and one `detect(bgr)`."""
+    """The graph, its vocabulary, and one `detect(bgr)`.
 
-    def __init__(self, *, model_dir: str | Path = DEFAULT_MODEL_DIR,
+    BRIEF 702b (1). With a class-input graph (a sidecar carrying
+    `text_feats`), the vocabulary is `self.classes` plus `self._feats`, the
+    `[1, slots, 512]` array fed beside the image on every call, and
+    `set_vocabulary` replaces both between ticks. It starts from the sidecar's
+    `seed` list and the plan's seed features (`<name>.seed.npz`), so the first
+    tick has the fixed 40 before any encoder has run.
+    """
+
+    def __init__(self, *, model_dir: str | Path | None = None,
                  runner: Runner | None = None, prefer: str = "auto",
-                 score_threshold: float = SCORE_THRESHOLD) -> None:
-        self.onnx_path = model_path(model_dir=model_dir)
-        self.classes_path = classes_path(model_dir=model_dir)
+                 score_threshold: float = SCORE_THRESHOLD,
+                 name: str = MODEL_NAME) -> None:
+        self.onnx_path = model_path(model_dir=model_dir, name=name)
+        self.classes_path = classes_path(model_dir=model_dir, name=name)
         self.score_threshold = score_threshold
         sidecar = json.loads(Path(self.classes_path).read_text())
         self.classes: list[str] = list(sidecar["classes"])
         #: rules 11: "imgsz from sidecar (default 640)".
         self.imgsz = int(sidecar.get("imgsz", DEFAULT_IMGSZ))
         self.sidecar = sidecar
+        tpe = sidecar.get("text_feats") or {}
+        #: The class-input graph's slot count; None for a baked vocabulary.
+        self.slots: int | None = int(tpe["slots"]) if tpe else None
+        self.feature_dim = int(tpe.get("dim", 512)) if tpe else 0
+        self._feats = None
+        self.vocabulary_sets = 0
+        self.vocabulary_at: float | None = None
+        if self.slots is not None:
+            self._load_seed()
         if runner is not None:
             self.runner, self.runtime_attempts = runner, ["supplied"]
         else:
             self.runner, self.runtime_attempts = build_runner(self.onnx_path, prefer=prefer)
-        self.input_name = getattr(self.runner, "input_names", ["images"])[0]
+        names = list(getattr(self.runner, "input_names", ["images"]))
+        self.input_name = "images" if "images" in names else names[0]
         self.frames = 0
         self.detections = 0
 
+    def _load_seed(self) -> None:
+        import numpy as np
+
+        seed = self.onnx_path.with_name(self.onnx_path.stem + ".seed.npz")
+        self._feats = np.zeros((1, self.slots, self.feature_dim), dtype=np.float32)
+        if not seed.exists():
+            # No seed features: an empty list, never a list with zero vectors
+            # under real names (a zero row scores every anchor alike).
+            self.classes = []
+            return
+        with np.load(seed, allow_pickle=False) as data:
+            names = [str(n) for n in data["names"]]
+            feats = np.asarray(data["feats"], dtype=np.float32)
+        self.set_vocabulary(names[:self.slots], feats[:self.slots])
+
+    @property
+    def takes_vocabulary(self) -> bool:
+        return self.slots is not None
+
+    def set_vocabulary(self, names: list[str], feats) -> None:
+        """Write a new list between ticks: names into `classes`, raw text
+        features into the first `len(names)` slots, zeros in the rest.
+
+        The NEXT `detect` looks for exactly these names; there is no build and
+        no copy beyond the one host-to-device copy every call already makes.
+        """
+        import numpy as np
+
+        if self.slots is None:
+            raise ValueError("this graph's vocabulary is baked; it takes no list")
+        feats = np.asarray(feats, dtype=np.float32)
+        if len(names) > self.slots:
+            raise ValueError(f"{len(names)} names for {self.slots} slots")
+        if feats.shape != (len(names), self.feature_dim):
+            raise ValueError(f"features {feats.shape} for {len(names)} names")
+        out = np.zeros((1, self.slots, self.feature_dim), dtype=np.float32)
+        out[0, :len(names)] = feats
+        self._feats = out
+        self.classes = list(names)
+        self.vocabulary_sets += 1
+
+    def _head(self, outputs: list[Any]):
+        """The box-and-score output: `output0` by name, else the first 3-D one."""
+        names = list(getattr(self.runner, "output_names", []) or [])
+        if "output0" in names:
+            return outputs[names.index("output0")]
+        for out in outputs:
+            if getattr(out, "ndim", 0) == 3:
+                return out
+        return outputs[0]
+
     def detect(self, bgr) -> list[ObjectDetection]:
         blob, ratio, pad_w, pad_h = letterbox(bgr, self.imgsz)
-        outputs = self.runner.run({self.input_name: blob})
+        feed = {self.input_name: blob}
+        if self.slots is not None:
+            feed["text_feats"] = self._feats
+        outputs = self.runner.run(feed)
         h, w = bgr.shape[:2]
-        found = decode(outputs[0], self.classes, ratio=ratio, pad_w=pad_w, pad_h=pad_h,
-                       frame_wh=(w, h), score_threshold=self.score_threshold)
+        found = decode(self._head(outputs), self.classes, ratio=ratio, pad_w=pad_w,
+                       pad_h=pad_h, frame_wh=(w, h), score_threshold=self.score_threshold,
+                       slots=self.slots)
         self.frames += 1
         self.detections += len(found)
         return found
@@ -285,6 +401,8 @@ class ObjectDetector:
             "model": str(self.onnx_path),
             "classes_sidecar": str(self.classes_path),
             "classes": len(self.classes),
+            "slots": self.slots,
+            "vocabulary_sets": self.vocabulary_sets,
             "imgsz": self.imgsz,
             "runtime": self.runner.info.as_dict(),
             "runtime_attempts": list(self.runtime_attempts),
@@ -293,9 +411,10 @@ class ObjectDetector:
             "ignored": sorted(IGNORED_CLASSES),
             "aliases": dict(ALIASES),
             "rules_row": ('docs/rules/perception.md section 11, "Object detector": '
-                          "YOLO-World-v2, vocabulary baked at build, imgsz from "
-                          "sidecar (default 640), score 0.35, class-aware NMS 0.45, "
-                          "person ignored on ingest"),
+                          "score 0.35, class-aware NMS 0.45, person ignored on "
+                          "ingest; the model is YOLOE-26 s with the class list "
+                          "as a graph input (brief 702b), YOLO-World-v2 one env "
+                          "line back"),
             "frames": self.frames,
             "detections": self.detections,
         }
@@ -306,6 +425,7 @@ class ObjectDetector:
 
 __all__ = [
     "ALIASES", "DEFAULT_IMGSZ", "IGNORED_CLASSES", "NMS_IOU", "PAD_VALUE",
-    "SCORE_THRESHOLD", "ObjectDetection", "ObjectDetector", "class_aware_nms",
-    "classes_path", "decode", "letterbox", "model_path", "normalise",
+    "LEGACY_MODEL", "SCORE_THRESHOLD", "TPE_MODEL", "TPE_MODEL_DIR", "ObjectDetection",
+    "ObjectDetector", "class_aware_nms", "classes_path", "decode", "default_model_dir",
+    "letterbox", "model_path", "normalise",
 ]

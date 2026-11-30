@@ -159,6 +159,8 @@ CONTRACT_PATHS = {
     "/api/perception/scene",
     "/api/perception/identities",
     "/api/perception/comings",
+    # BRIEF 702b: the detector's three tiers of names.
+    "/api/perception/vocabulary",
     "/api/mind/music",
     "/api/tools/usage",
     "/api/health",

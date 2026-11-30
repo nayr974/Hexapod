@@ -136,6 +136,7 @@ ARMS: tuple[tuple[str, str, str, Any], ...] = (
     ("GET", "/api/perception/scene", "/api/perception/scene", None),
     ("GET", "/api/perception/identities", "/api/perception/identities", None),
     ("GET", "/api/perception/comings", "/api/perception/comings", None),
+    ("GET", "/api/perception/vocabulary", "/api/perception/vocabulary", None),
     ("GET", "/api/mind/music", "/api/mind/music", None),
     ("GET", "/api/tools/usage", "/api/tools/usage?days=2", None),
     ("GET", "/api/health", "/api/health", None),
