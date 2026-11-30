@@ -93,7 +93,11 @@ def say(store, text: str, *, wall: float) -> bool:
     state. The return is `capture_told_silent`'s own, so a test that seeds text the regex
     does not match fails HERE rather than later on a damper that never appeared.
     """
-    store.append("turns", {"session_id": "s", "role": "user", "text": text,
+    #: BRIEF 695b: on the LIVE session, which is where his words are and the
+    #: only session the gate's dampers count his turn in.
+    from mind.interests import live_session
+
+    store.append("turns", {"session_id": live_session(), "role": "user", "text": text,
                            "source": "voice"}, writer="test")
     residents_mod.mine_utterances(store, wall)
     return route_effects.capture_told_silent(store, wall)

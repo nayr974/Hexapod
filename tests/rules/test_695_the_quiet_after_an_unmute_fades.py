@@ -115,7 +115,8 @@ def test_the_console_shows_the_damper_with_its_two_numbers(store):
 
     empty = social_views.speaking_up(store)["unmute_damper"]
     assert empty == {"weight": 10.0, "half_life_s": 120.0, "muted": None,
-                     "since_unmute_s": None, "now": 0.0}
+                     "since_unmute_s": None, "now": 0.0,
+                     "cleared_by_his_turn": False}
     at = _unmute(store, SOURCE_LEAVE)
     got = social_views.speaking_up(store, now=at + 120.0)["unmute_damper"]
     assert (got["weight"], got["half_life_s"]) == (moment_mod.POST_UNMUTE_DAMPER,

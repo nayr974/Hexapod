@@ -5497,12 +5497,15 @@ function engagementBody(v) {
       + "At full liveliness the bar for a line it starts is halved."));
 }
 //: BRIEF 695: the mute's damper (`unmute_damper`): flat while muted; after
-//: an unmute, its weight halving every half-life from the unmute.
+//: an unmute, its weight halving every half-life from the unmute. BRIEF
+//: 695b: and 0 from his first turn to it after the unmute.
 function unmuteLine(u) {
   if (!u || !isNum(u.weight)) return null;
   const rule = "The mute's damper is " + Number(u.weight).toFixed(1) + " while muted, and after an unmute "
-    + "halves every " + lastsOf(u.half_life_s) + ".";
+    + "halves every " + lastsOf(u.half_life_s) + " until he talks to it, which ends it.";
   const state = u.muted ? " It is muted, so it is " + Number(u.now).toFixed(1) + " now."
+    : isNum(u.since_unmute_s) && u.cleared_by_his_turn ? " Unmuted " + agoS(u.since_unmute_s)
+      + "; he has talked to it since, so it is 0 now."
     : isNum(u.since_unmute_s) ? " Unmuted " + agoS(u.since_unmute_s) + ", so it is "
       + Number(u.now).toFixed(2) + " now." : "";
   return el("p", { class: "note" }, rule + state);

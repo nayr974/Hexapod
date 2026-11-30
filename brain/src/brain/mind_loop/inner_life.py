@@ -2628,7 +2628,8 @@ def _fresh_surprise(store: Any, now: float) -> Surprise | None:
                     p=_float(row.get("p")))
 
 
-def since_his_turn_s(store: Any, *, now: float) -> float | None:
+def since_his_turn_s(store: Any, *, now: float,
+                     session: str | None = None) -> float | None:
     """Seconds since HIS last turn, or None if he has never spoken.
 
     **`role='user'` IS NOT HIS TURN**, which is why the sources come from
@@ -2644,6 +2645,11 @@ def since_his_turn_s(store: Any, *, now: float) -> float | None:
     and matches the behaviour of a faculty that had no such guard at all. The
     restrictive reading would let an unreadable `turns` table silence the
     inner life for ever, which is a worse failure than a pass too early.
+
+    BRIEF 695b: `session`, when given, counts his turns in that session only
+    (the social gate's dampers pass the live one, `interests.live_session()`,
+    so a bench or `reachy-iv` turn is not his turn); None reads every session,
+    the call every other reader makes.
     """
     from mind.common import read_via
 
@@ -2651,7 +2657,10 @@ def since_his_turn_s(store: Any, *, now: float) -> float | None:
         #: BRIEF 557: through the read-ahead, so the social moment's tick
         #: (`Gate._his_turn_damper`, 201 ms on the loop 2026-11-18) is served
         #: it from a read taken on a worker thread.
-        found = read_via(store, his_turn_ts, tables=("turns",))
+        if session is None:
+            found = read_via(store, his_turn_ts, tables=("turns",))
+        else:
+            found = read_via(store, his_turn_ts, session, tables=("turns",))
     except Exception:  # noqa: BLE001 - a reading never costs a tick
         log.warning("inner_life: his last turn could not be read", exc_info=True)
         return None
@@ -2661,17 +2670,21 @@ def since_his_turn_s(store: Any, *, now: float) -> float | None:
     return None if stamp is None else max(0.0, now - stamp)
 
 
-def his_turn_ts(store: Any) -> str | None:
+def his_turn_ts(store: Any, session: str | None = None) -> str | None:
     """BRIEF 557: `since_his_turn_s`'s one query: the stamp of his newest
     turn, or None. A module-level reader (`read_via`'s rule), held by the
-    social moment (`moment.hold_tick_reads`)."""
+    social moment (`moment.hold_tick_reads`), with and (695b) without
+    `session`, the one session his turn is counted in."""
     from ..row_keys import HIS_TURN_SOURCES, TURN_ROLE_HIS
 
     marks = ",".join("?" for _ in HIS_TURN_SOURCES)
+    where, params = "", ()
+    if session is not None:
+        where, params = " AND session_id = ?", (str(session),)
     found = next(iter(store.read_sql(
-        f"SELECT ts FROM turns WHERE role = ? AND source IN ({marks}) "
+        f"SELECT ts FROM turns WHERE role = ? AND source IN ({marks}){where} "
         "ORDER BY id DESC LIMIT 1",
-        (TURN_ROLE_HIS, *HIS_TURN_SOURCES),
+        (TURN_ROLE_HIS, *HIS_TURN_SOURCES, *params),
     )), None)
     return str(found[0]) if found and found[0] else None
 

@@ -682,17 +682,23 @@ def _declines(row: Mapping[str, Any] | None, now: float) -> dict[str, Any] | Non
             "last_age_s": _age(body.get("last"), now)}
 
 
-def _unmute_damper(row: Mapping[str, Any] | None, now: float) -> dict[str, Any]:
+def _unmute_damper(row: Mapping[str, Any] | None, now: float,
+                   store: Any = None) -> dict[str, Any]:
     """BRIEF 695: the mute's dampers, with the gate's own two numbers and
     arithmetic (`moment.post_unmute_damper`, not a copy): flat
     `POST_UNMUTE_DAMPER` while muted; after an unmute, that halving every
-    `POST_UNMUTE_HL_S` from `state.mute.updated_at`. No row: no damper."""
+    `POST_UNMUTE_HL_S` from `state.mute.updated_at`. No row: no damper.
+
+    BRIEF 695b: 0 once he has talked to it since the unmute
+    (`cleared_by_his_turn`), by the gate's own reader of a turn of his
+    (`inner_life.since_his_turn_s`, the live session only)."""
     from brain.body.mute import muted_from_row
     from brain.social import moment as moment_mod
 
     out: dict[str, Any] = {"weight": moment_mod.POST_UNMUTE_DAMPER,
                            "half_life_s": moment_mod.POST_UNMUTE_HL_S,
-                           "muted": None, "since_unmute_s": None, "now": 0.0}
+                           "muted": None, "since_unmute_s": None, "now": 0.0,
+                           "cleared_by_his_turn": False}
     if not row:
         return out
     muted = muted_from_row(row) is True
@@ -703,7 +709,18 @@ def _unmute_damper(row: Mapping[str, Any] | None, now: float) -> dict[str, Any]:
     since = _age(row.get("updated_at"), now)
     if since is not None:
         out["since_unmute_s"] = since
-        out["now"] = round(moment_mod.post_unmute_damper(since), 4)
+        his = None
+        if store is not None:
+            from mind.interests import live_session
+
+            from brain.mind_loop.inner_life import since_his_turn_s
+
+            his = since_his_turn_s(store, now=now, session=live_session())
+        if his is not None and his < since:
+            out["cleared_by_his_turn"] = True
+            out["now"] = 0.0
+        else:
+            out["now"] = round(moment_mod.post_unmute_damper(since), 4)
     return out
 
 
@@ -849,7 +866,7 @@ def speaking_up(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAU
         #: thing that moved it, and each move.
         "engagement": _engagement(states.get(ENGAGEMENT_STATE), now),
         #: BRIEF 695: the mute's damper on the gate, its two numbers and now.
-        "unmute_damper": _unmute_damper(states.get(MUTE_STATE), now),
+        "unmute_damper": _unmute_damper(states.get(MUTE_STATE), now, store),
         "engagement_moves": _events(store, (ENGAGEMENT_EVENT,), limit, absent,
                                     "engagement_moves"),
         "decisions": decisions,
