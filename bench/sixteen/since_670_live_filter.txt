@@ -1,0 +1,21 @@
+filter: ThinkFilter(); texts: 249 {'voiced': 226, 'rung4': 21, '398': 2}; newest row 2026-11-30T08:15:08.057Z; chunk sizes 1, 7, whole
+byte-identical at all three sizes: 246 of 249
+differ: 3
+
+--- 2026-11-29T06:53:35.475Z rcf0dbccc5f17 turns.id=45877 (voiced, spoken)
+  stored: "Ryan's been here the whole time, this isn't an arrival — I'll just keep the thread going.\n\n[EMOTION:affectionate] [LOOK:ryan] You've got something silver in your hand. New to the desk at midnight."
+  size 1: ''
+  size 7: ''
+  size whole: ''
+
+--- 2026-11-29T20:58:34.123Z rc823f8aec7d0 turns.id=46149 (voiced, spoken)
+  stored: 'Ryan\'s been in and out of frame all afternoon, I\'ve said it twice already and he\'s not asked anything. He said "mm-hmm", which is not a question, and a third arrival greeting is just noise.\n\n[EMOTION:affectionate] Mm-hmm back at you.'
+  size 1: ''
+  size 7: ''
+  size whole: ''
+
+--- 2026-11-29T21:15:06.364Z r049efd8a0dd0 turns.id=46165 (voiced, spoken)
+  stored: 'Ryan\'s just testing whether I\'m listening, so I\'ll keep it short and playful. There\'s a little moment where he looked my way and I made a sound, which fits the vibe. I\'ll riff on the "when you want a robot" line, keep it to one sentence, and stay warm without asking a question since he\'s just bantering. Maybe I\'ll nudge about what he\'s working on at the desk since that\'s a natural opening.[EMOTION:happy] Then you say "good robot" and I do the rest.'
+  size 1: ''
+  size 7: ''
+  size whole: ''

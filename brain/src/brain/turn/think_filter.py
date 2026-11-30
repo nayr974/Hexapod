@@ -48,6 +48,16 @@ clause mark, sentence end, `HEAD_DECIDE_WORDS` words or the end of the
 stream, which is where the clause cutter would cut it anyway, so the first
 audio is not later. The text that leaves is byte-identical in every case.
 
+BRIEF sixteen (brief 701's none arm: the rule caught 7 of 23 planning-shaped
+replies). On a turn whose listener is named (`ThinkFilter.listener`, the
+engine's `_listener_for`), a head sentence that NARRATES him in the third
+person ("Ryan's back.", "He's keeping his answers short.") and is not address
+is thinking: the sentence is dropped and what follows is a new head, spoken if
+it is speech. A reply that is narration throughout speaks nothing, and his
+turn takes 676's answer-now step. The vocative ("Ryan, ...") is address;
+"He's right", "He's a ..." and "She ..." may be someone else and are spoken;
+398's read-back ("... I'm not meant to greet him") is left to 398's guard.
+
 Inner-life passes and goal steps are not filtered (`filtered_trigger`): only
 a reply that is spoken.
 """
@@ -148,7 +158,8 @@ _REASONING_HEAD = [
     re.compile(r"^" + _LISTENER + r"(?:['\u2019]s|\s+is|\s+was|\s+has)?\s+[a-z][^\n]*?"
                r"(?:\bI(?:['\u2019]ll| will| should| want to| need to| can| could|"
                r"['\u2019]m going to)\s+(?:just\s+)?(?:riff|respond|reply|answer|acknowledge|"
-               r"mirror|tease|nudge|play along|match (?:his|her|the) (?:energy|tone|vibe|mood)|"
+               r"engage|mirror|tease|nudge|play along|"
+               r"match (?:his|her|the) (?:energy|tone|vibe|mood)|"
                r"stay (?:warm|light|brief|short|playful))\b|"
                r"\bkeep (?:it|this|things|my (?:reply|answer))\s+"
                r"(?:short|brief|light|playful|warm|simple|casual|quick|to one)\b|"
@@ -160,6 +171,99 @@ _REASONING_HEAD = [
                r"the thread|the vibe|one sentence|asked anything|bantering)\b)",
                re.IGNORECASE),
 ]
+
+
+#: BRIEF sixteen: a head sentence that NARRATES the turn's listener in the third
+#: person (brief 701's none arm: "Ryan's back. Quiet night.", "He's keeping his
+#: answers short.", "He's awake again, at this hour."), not address, is thinking:
+#: the sentence is dropped and what follows is a new head. Only on a turn whose
+#: listener is named (`ThinkFilter.listener`); the bare filter is unchanged.
+FORM_NARRATION = "narration"
+#: The listener when the engine cannot name one: the household's one person,
+#: as `_LISTENER` already names him. A bound label names someone else.
+DEFAULT_LISTENER = "Ryan"
+_DIARIZER_TAG_RE = re.compile(r"^(?:speaker_\d+|user|unknown)$", re.IGNORECASE)
+#: How long a narrating head may be held while its sentences are read.
+NARRATION_DECIDE_CHARS = 240
+#: "He's" / "He is" (never a story's "He hit it", "He can close it"), then a
+#: lowercase word. "She" is left out: on his turns the store has "she" only as
+#: someone else ("She's your partner.", "She's probably right.").
+_PRONOUN_NARRATION_RE = re.compile(
+    r"^(?:[Hh]e(?:['\u2019]s|\s+is)|[Hh]es)\s+(?P<w>[a-z][\w'\u2019-]*)")
+#: Arguably fine after "He's": agreement ("He's right" may be a third person's
+#: claim) or an identity ("He's a good dog"): someone else, not narration.
+_PRONOUN_SPEECH_WORDS = frozenset({
+    "right", "wrong", "correct", "probably", "absolutely", "totally", "quite",
+    "a", "an", "the", "one", "my", "our", "their", "this", "that", "some", "such", "no"})
+#: After "Ryan's", a word that makes it "Ryan is/has" and not his thing.
+_CONTRACTION_WORDS = frozenset({
+    "back", "here", "there", "right", "wrong", "up", "down", "out", "in", "on", "at", "off",
+    "away", "asleep", "awake", "still", "just", "been", "got", "gone", "not", "never",
+    "always", "also", "already", "probably", "clearly", "really", "now", "home", "quiet",
+    "busy", "done", "finished", "tired", "late", "early", "again"})
+_ING_NOUNS = frozenset({
+    "morning", "evening", "thing", "something", "nothing", "everything", "meeting",
+    "wedding", "ceiling", "building", "painting", "clothing", "ring", "spring", "king",
+    "wing", "string", "sibling", "pudding", "setting", "ending", "darling", "outing"})
+#: Him again, in the third person, in the same sentence ("Ryan's sentence
+#: trailed off, so he's groping for a word").
+_HIM_AGAIN_RE = re.compile(r"\b(?:he|he['\u2019]s|his|him|himself)\b", re.IGNORECASE)
+#: Address: second person, outside quoted words.
+_ADDRESS_RE = re.compile(
+    r"\b(?:you|your|yours|yourself|you['\u2019](?:re|ve|ll|d))\b", re.IGNORECASE)
+_QUOTED_RE = re.compile(r"\"[^\"]*\"|\u201c[^\u201d]*\u201d")
+#: 398's signature, the robot's own "don't" read back ("Ryan's back at the
+#: desk and I'm not meant to greet him"): its guard, after this filter, refuses
+#: it and retries. Held here it would never see it.
+_DIRECTIVE_READ_BACK_RE = re.compile(
+    r"\bI(?:['\u2019]m| am)\s+not\s+(?:meant|supposed|allowed)\s+to\b|"
+    r"\bnot\s+(?:mine|my place|this thought['\u2019]s)\s+to\b", re.IGNORECASE)
+_NARRATION_END_RE = re.compile(r"[.!?]+(?=\s)|\n|\s(?=\[)")
+_NARRATION_END_FINAL_RE = re.compile(r"[.!?]+(?=\s|$)|\n|\s(?=\[)")
+
+
+def listener_name(label: str | None) -> str:
+    """BRIEF sixteen: the turn's listener for the filter. A bound name, else
+    the household's (`DEFAULT_LISTENER`): a diarizer tag names nobody."""
+    label = (label or "").strip()
+    if not label or _DIARIZER_TAG_RE.match(label) or not re.match(r"^[A-Za-z][\w'-]*$", label):
+        return DEFAULT_LISTENER
+    return label
+
+
+def _sentence_end(s: str, *, final: bool = False) -> int | None:
+    """End of the first sentence of `s` (tags stripped), or None while it is
+    open. Mid-stream a stop must be followed by space ("back..." is not yet
+    "back."); at the stream's end, the end of the text is one too."""
+    m = (_NARRATION_END_FINAL_RE if final else _NARRATION_END_RE).search(s)
+    return m.end() if m else None
+
+
+def _listener_start(s: str, listener: str) -> bool:
+    """A head whose subject may be the listener: his name, or 515/670's
+    listener subjects (`_LISTENER_HEAD_RE`). Read by sentences, not words."""
+    return bool(_LISTENER_HEAD_RE.match(s) or re.match(
+        r"^(?i:" + re.escape(listener) + r")(?:['\u2019]s)?(?=\s+[A-Za-z])", s))
+
+
+def narrates(sentence: str, listener: str) -> bool:
+    """BRIEF sixteen: is this whole head sentence narration of the listener --
+    him in the third person as its subject, not address, not a vocative?"""
+    s = sentence.strip()
+    bare = _QUOTED_RE.sub("", s)
+    if _ADDRESS_RE.search(bare) or _DIRECTIVE_READ_BACK_RE.search(s):
+        return False
+    m = re.match(r"^(?i:" + re.escape(listener) + r")(?P<poss>['\u2019]s)?\s+"
+                 r"(?P<w>[a-z][\w'\u2019-]*)", s)
+    if m is not None:
+        if not m.group("poss"):
+            return True  # "Ryan just sat down": a verb; a vocative never matches
+        w = m.group("w").lower()
+        if w in _CONTRACTION_WORDS or (w.endswith("ing") and w not in _ING_NOUNS):
+            return True  # "Ryan's back", "Ryan's asking"
+        return bool(_HIM_AGAIN_RE.search(bare[m.end():]))  # his thing, then him again
+    p = _PRONOUN_NARRATION_RE.match(s)
+    return p is not None and p.group("w").lower() not in _PRONOUN_SPEECH_WORDS
 
 
 def filtered_trigger(trigger: str) -> bool:
@@ -175,7 +279,7 @@ def is_reasoning_head(head: str) -> bool:
     return any(rx.search(s) for rx in _REASONING_HEAD)
 
 
-def _head_state(head: str) -> str:
+def _head_state(head: str, listener: str | None = None) -> str:
     """'speech', 'hold' or 'decide' for a head not yet released."""
     s = _LEADING_TAGS_RE.sub("", head, count=1)
     if not s:
@@ -187,10 +291,23 @@ def _head_state(head: str) -> str:
         if s.startswith("<"):
             return "hold"
         return "speech"  # a quote, a digit, an ellipsis: not a planning head
-    if m.group(1).lower().replace("\u2019", "'") not in HEAD_STARTERS:
+    first = m.group(1).lower().replace("\u2019", "'")
+    if first not in HEAD_STARTERS and not (
+            listener and first in (listener.lower(), listener.lower() + "'s")):
         return "speech"
     if s[-1].isalpha():
         return "hold"  # never decide on half a word ("the us" is not "the user")
+    if listener and _listener_start(s, listener):
+        #: BRIEF sixteen: decided at its first sentence if that narrates him,
+        #: else at its second (a plan shows there: none 263's "He's right ...
+        #: I should engage"), `NARRATION_DECIDE_CHARS` or the stream's end.
+        end = _sentence_end(s)
+        if end is None:
+            return "decide" if len(s) >= NARRATION_DECIDE_CHARS else "hold"
+        if narrates(s[:end], listener) or len(s) >= NARRATION_DECIDE_CHARS:
+            return "decide"
+        rest = s[end:].lstrip()
+        return "decide" if rest and _sentence_end(rest) is not None else "hold"
     words = len(s.split())
     if _OBLIGATION_HEAD_RE.match(s) or _LISTENER_HEAD_RE.match(s):
         return ("decide" if words >= HEAD_DECIDE_WORDS or len(s) >= HEAD_DECIDE_CHARS
@@ -211,6 +328,9 @@ class ThinkFilter:
     the deltas one for one (later by the hold, never re-cut).
     """
 
+    #: BRIEF sixteen: the turn's listener by name (`listener_name`); None, the
+    #: bare filter, reads no narration.
+    listener: str | None = None
     thinking: list[str] = field(default_factory=list)
     forms: list[str] = field(default_factory=list)
     #: Text not yet scanned for a tag (a partial tag at the end of a feed).
@@ -224,6 +344,8 @@ class ThinkFilter:
     _spoken_any: bool = False
     #: BRIEF 676: where this pass's thinking starts in `thinking`.
     _pass_at: int = 0
+    #: BRIEF sixteen: a narrating sentence was just dropped.
+    _narrated: bool = False
 
     # -- the public surface ----------------------------------------------
 
@@ -239,9 +361,11 @@ class ThinkFilter:
         """A request ended: decide a held head on what it has (the next
         request continues from what was SPOKEN, so nothing may stay held
         across the boundary). A partial tag is kept; an open span stays open."""
-        if self._head and not self._head_done:
-            return [p for p in self._decide() if p]
-        return []
+        out: list[str] = []
+        #: A dropped narrating sentence leaves a new head, decided in turn.
+        while self._head and not self._head_done and not self._to_end:
+            out += self._decide()
+        return [p for p in out if p]
 
     def flush_pieces(self) -> list[str]:
         """End of the reply: release a held head, keep an open span as thinking."""
@@ -260,13 +384,14 @@ class ThinkFilter:
         record stay; a partial tag or an open span of the last request ends
         with it (a request's text does not continue into the next)."""
         self._carry, self._head = "", []
-        self._head_done = self._in_span = self._to_end = False
+        self._head_done = self._in_span = self._to_end = self._narrated = False
         self._pass_at = len(self.thinking)
 
     def restart(self) -> None:
         """A new attempt of the same run (398's retry): keep the record only."""
         self._carry, self._head = "", []
         self._head_done = self._in_span = self._to_end = self._spoken_any = False
+        self._narrated = False
         self._pass_at = len(self.thinking)
 
     @property
@@ -333,8 +458,14 @@ class ThinkFilter:
         if self._head_done:
             self._spoken_any = True
             return [text]
+        if self._narrated and not self._head:
+            #: BRIEF sixteen: the space after a dropped sentence is not spoken.
+            text = text.lstrip()
+            if not text:
+                return []
+            self._narrated = False
         self._head.append(text)
-        state = _head_state("".join(self._head))
+        state = _head_state("".join(self._head), self.listener)
         if state == "hold":
             return []
         if state == "speech":
@@ -353,6 +484,18 @@ class ThinkFilter:
             self._to_end = True
             self.thinking.append(head)
             return []
+        if self.listener:
+            lead = _LEADING_TAGS_RE.match(head).end()
+            s = head[lead:]
+            end = _sentence_end(s, final=True) or len(s)
+            if _listener_start(s, self.listener) and narrates(s[:end], self.listener):
+                #: BRIEF sixteen: the sentence narrates him: thinking. Its
+                #: leading tags stay; what follows is a new head.
+                self._note(FORM_NARRATION)
+                self.thinking.append(s[:end])
+                self._head_done, self._narrated = False, not head[:lead]
+                rest = head[:lead] + s[end:].lstrip()
+                return self._plain(rest) if rest else []
         self._spoken_any = self._spoken_any or bool(head)
         return pieces
 
@@ -362,7 +505,8 @@ class ThinkFilter:
 
 
 __all__ = [
-    "CLOSE_TAG", "FORM_CLOSE_ONLY", "FORM_PREFIX", "FORM_TAG_PAIR", "FORM_UNCLOSED",
-    "FORM_UNTAGGED", "HEAD_STARTERS", "OPEN_TAG", "SPOKEN_TRIGGERS", "THINKING_EVENT",
-    "THINKING_ROW_MAX_CHARS", "ThinkFilter", "filtered_trigger", "is_reasoning_head",
+    "CLOSE_TAG", "DEFAULT_LISTENER", "FORM_CLOSE_ONLY", "FORM_NARRATION", "FORM_PREFIX",
+    "FORM_TAG_PAIR", "FORM_UNCLOSED", "FORM_UNTAGGED", "HEAD_STARTERS", "OPEN_TAG",
+    "SPOKEN_TRIGGERS", "THINKING_EVENT", "THINKING_ROW_MAX_CHARS", "ThinkFilter",
+    "filtered_trigger", "is_reasoning_head", "listener_name", "narrates",
 ]

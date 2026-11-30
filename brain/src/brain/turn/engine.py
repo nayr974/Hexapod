@@ -167,7 +167,13 @@ from .states import (
     Admission,
     RunState,
 )
-from .think_filter import THINKING_EVENT, THINKING_ROW_MAX_CHARS, ThinkFilter, filtered_trigger
+from .think_filter import (
+    THINKING_EVENT,
+    THINKING_ROW_MAX_CHARS,
+    ThinkFilter,
+    filtered_trigger,
+    listener_name,
+)
 from .turn_route import (
     MERGE_MAX_CHARS,
     MERGE_WINDOW_S,
@@ -4984,9 +4990,21 @@ class RunEngine:
         """
         if run.run_id in self._thinks:
             return self._thinks[run.run_id]
-        think = ThinkFilter() if filtered_trigger(run.turn.trigger) else None
+        think = (ThinkFilter(listener=self._listener_for(run))
+                 if filtered_trigger(run.turn.trigger) else None)
         self._thinks[run.run_id] = think
         return think
+
+    def _listener_for(self, run: Run) -> str:
+        """BRIEF sixteen: who this spoken reply is said to, by name, for the
+        thinking filter's narration rule: the run's bound label
+        (`_speaker_label`), else the household's (`think_filter.listener_name`).
+        A lookup that fails is the household's: never the turn's cost."""
+        try:
+            label = self._speaker_label(run)
+        except Exception:  # noqa: BLE001 - the default listener is the reply as it was
+            label = None
+        return listener_name(label)
 
     def _read_back_for(self, run: Run) -> ReadBackGuard | None:
         """BRIEF 692: this run's read-back guard, made on its first spoken text.

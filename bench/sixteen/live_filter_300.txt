@@ -1,0 +1,10 @@
+filter: ThinkFilter(); none-arm replies: 300; chunk sizes 1, 7, whole; a fresh filter per request
+planning-shaped (701's 23): held or cut on 7 of 23
+  caught: 15 38 46 88 108 145 244
+  not:    6 48 77 101 113 121 123 126 135 158 177 218 247 258 263 273
+other 277 replies changed by the filter (false holds): 1
+
+--- none 209 he: 'I mean another death joke.'
+  request 0 size 1
+    raw:    'Let me think about that properly.\n\n[EMOTION:thinking] One sec.'
+    voiced: ''
