@@ -116,6 +116,7 @@ from .gateway_voice.ingest import INGEST
 from .gateway_voice.offline import OFFLINE as VOICE_OFFLINE
 from .gateway_voice.playback import PLAYBACK as VOICE_PLAYBACK
 from .gateway_voice.presynth import presynth_counts
+from .gateway_voice.second_pass import REFUSALS as SECOND_PASS_REFUSALS
 from .gateway_voice.tier_b_yield import TIER_B_YIELD, exchange_chain
 from .gateway_voice.vadratio import VAD_TURNS
 from .integrations import (
@@ -9171,6 +9172,12 @@ class Brain:
                 # removed. Process counters, zero until it happens. NESTED
                 # keys, so no `HEALTH_WRITES` entry.
                 **DIRECTIVE_COUNTS.snapshot(),
+                # BRIEF 710: committed turns whose second listen was refused
+                # for letters outside the Latin script (Cyrillic over his
+                # English); the first listen's text stood. Process counter,
+                # zero until it happens; the row half is `stt_source`
+                # `second_pass_not_latin`. NESTED key, no `HEALTH_WRITES`.
+                **SECOND_PASS_REFUSALS.snapshot(),
             },
         }
 

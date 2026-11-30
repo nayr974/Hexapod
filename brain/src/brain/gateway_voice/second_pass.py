@@ -54,7 +54,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -173,6 +175,76 @@ SOURCE_NO_SPEECH = "second_pass_no_speech"
 #: apart from this one, and because "why did the robot not answer" is the
 #: question the row is read for.
 REASON_NO_SPEECH = "no_streaming_text_and_vad_under_threshold"
+
+#: BRIEF 710: HE IS NEVER TRANSCRIBED IN RUSSIAN. Ryan: "the transcriber
+#: sometimes picks up russian, I thought we were using an english only STT".
+#: The first listen is English only; this listen is Parakeet TDT 0.6b v3,
+#: which is MULTILINGUAL (25 European languages) and picks the language
+#: itself. Fourteen days of the live session to 2026-11-30T07:38Z hold eleven
+#: stored texts with letters outside the Latin script, all Cyrillic, and all
+#: eleven were this listen's text written over an English first listen
+#: ("Vichy good to see you." -> "Вичи, катесию.").
+#:
+#: **THE REQUEST CANNOT ASK FOR ENGLISH ON THIS MODEL.** NeMo-Speech.cpp
+#: v0.1.0 reads a `language` form field (server/http/http_server.cpp:554)
+#: but applies it to decoding only `if (model_->has_prompt())`
+#: (src/asr/recognizer.cpp:578), which is `num_prompts_ > 0`
+#: (src/asr/model.h:250) read from `asr.rnnt.num_prompts`
+#: (src/asr/model.cpp:1602) -- and the live GGUF carries 0. So the answer is
+#: refused here instead: a text with ANY letter outside the Latin script is
+#: not written over the first listen, which stands exactly as it does on a
+#: missed deadline. An accented Latin letter is Latin. A sixth `stt_source`
+#: value, with a reason, so the existing GROUP BY counts it; and a process
+#: counter on `/health.voice` (`REFUSALS`).
+SOURCE_NOT_LATIN = "second_pass_not_latin"
+REASON_NOT_LATIN = "second_pass_text_not_latin_script"
+
+
+def _is_latin_letter(ch: str) -> bool:
+    #: Basic Latin through Latin Extended-B is all Latin letters (and the
+    #: two ordinal indicators); above it the Unicode name says so.
+    return ord(ch) < 0x0250 or unicodedata.name(ch, "").startswith(
+        ("LATIN ", "FULLWIDTH LATIN "))
+
+
+def non_latin_letters(text: str | None) -> str:
+    """BRIEF 710: the letters in `text` that are not Latin script, in order.
+
+    Letters only: digits, punctuation, symbols and combining marks (a
+    decomposed accent) are no script's evidence, and a modifier letter (an
+    apostrophe-like `ʼ`) is not either.
+    """
+    return "".join(ch for ch in (text or "")
+                   if ch.isalpha() and unicodedata.category(ch) != "Lm"
+                   and not _is_latin_letter(ch))
+
+
+class RefusalCounts:
+    """BRIEF 710: `/health.voice.second_pass_not_latin` since the process
+    began -- committed turns whose second listen was refused for its script.
+    Counted at the commit (`session._maybe_second_pass`), never on the
+    speculative start's listen, so one turn is one count."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._n = 0
+
+    def note(self) -> None:
+        with self._lock:
+            self._n += 1
+
+    def snapshot(self) -> dict[str, int]:
+        with self._lock:
+            return {HEALTH_KEY: self._n}
+
+    def reset(self) -> None:
+        """Tests, and nothing else."""
+        with self._lock:
+            self._n = 0
+
+
+HEALTH_KEY = "second_pass_not_latin"
+REFUSALS = RefusalCounts()
 
 
 class UtteranceBuffer:
@@ -427,8 +499,8 @@ class SecondPassResult:
     #: the two facts a reader of the swap most needs to tell apart.
     model: str | None = None
     #: TASK 303: WHY NOTHING WAS COMMITTED, on the one source that declines.
-    #: `None` on every other branch, because every other branch committed
-    #: something -- the engine's answer or the streaming text. It is the
+    #: BRIEF 710: and why the engine's answer was refused, on
+    #: `SOURCE_NOT_LATIN`. `None` on every other branch. It is the
     #: field the brief asks the capture to end with and it is a STRING, so
     #: the next refusal is countable apart from this one.
     reason: str | None = None
@@ -436,6 +508,11 @@ class SecondPassResult:
     @property
     def used_second_pass(self) -> bool:
         return self.source == SOURCE_SECOND_PASS
+
+    @property
+    def refused_script(self) -> bool:
+        """BRIEF 710: the answer was not Latin script; the first listen stood."""
+        return self.source == SOURCE_NOT_LATIN
 
     @property
     def committed_nothing(self) -> bool:
@@ -576,6 +653,15 @@ async def transcribe(
         #: An empty transcript is not an improvement on a final that has words.
         return SecondPassResult(SOURCE_ERROR, streaming_text, round(ms, 1),
                                 n_stream, 0, None, model=model)
+    if non_latin_letters(text):
+        #: BRIEF 710: Cyrillic over his English. The first listen's text
+        #: stands, as on a missed deadline, and the turn goes on with it.
+        log.info("voice: second pass refused -- %d letter(s) outside the "
+                 "Latin script; keeping the first listen's text",
+                 len(non_latin_letters(text)))
+        return SecondPassResult(SOURCE_NOT_LATIN, streaming_text, round(ms, 1),
+                                n_stream, len(text), None, model=model,
+                                reason=REASON_NOT_LATIN)
     return SecondPassResult(
         SOURCE_SECOND_PASS, text, round(ms, 1), n_stream, len(text),
         #: Compared on the normalised strings, so casing and trailing

@@ -4025,6 +4025,10 @@ class VoiceSession:
             # `has_speech` guard, which this call has always run ABOVE, now
             # has an empty string to judge instead of the engine's invention.
             log.info("voice: no turn from this capture (%s)", result.reason)
+        if result.refused_script:
+            #: BRIEF 710: counted at the commit, once per turn; the row's
+            #: `stt_source` and reason above are the ledger half.
+            second_pass.REFUSALS.note()
         if result.used_second_pass and result.differs:
             log.info("voice: second pass replaced the final (%d -> %d chars, "
                      "%.0f ms)", result.streaming_chars,

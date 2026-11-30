@@ -338,7 +338,8 @@ def test_transcribe_never_compares_the_two_char_counts():
         assert not ("n_stream" in rendered and "text" in rendered), rendered
     uses = [n for n in ast.walk(fn)
             if isinstance(n, ast.Name) and n.id == "n_stream" and isinstance(n.ctx, ast.Load)]
-    assert len(uses) == 7, f"n_stream is read {len(uses)} times, not 7"
+    #: BRIEF 710 adds an eighth, the script refusal's result -- an argument.
+    assert len(uses) == 8, f"n_stream is read {len(uses)} times, not 8"
     #: AND EXACTLY ONE OF THEM IS A TEST. 303's branch is the only place the
     #: streaming length decides anything; the other six are still arguments.
     compares = [ast.unparse(n) for n in ast.walk(fn)
@@ -611,7 +612,8 @@ def test_nothing_on_the_second_pass_path_asks_whether_there_was_speech():
     branch still cannot slip past by being somewhere this test did not look.
 
     What is asserted now is the shape of the answer rather than its absence:
-    the path holds exactly TEN conditions, exactly one of them weighs the
+    the path holds exactly TEN conditions (TWELVE since brief 710's script
+    refusal), exactly one of them weighs the
     VAD's peak against a threshold, and exactly one asks whether that peak
     was ever measured -- the third state, which a two-case fix gets wrong.
     """
@@ -622,12 +624,16 @@ def test_nothing_on_the_second_pass_path_asks_whether_there_was_speech():
     assert conditions == [
         "not self.config.second_pass",
         "result.committed_nothing",
+        #: BRIEF 710: the script refusal's counter, and the refusal itself
+        #: below -- a question about the answer's letters, not about speech.
+        "result.refused_script",
         "result.used_second_pass and result.differs",
         "peak_prob is None",
         "not pcm",
         "n_stream == 0 and peak_prob is not None "
         "and (float(peak_prob) < float(vad_threshold))",
         "not (text or '').strip()",
+        "non_latin_letters(text)",
         "status",
         "status",
         "key",

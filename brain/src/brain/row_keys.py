@@ -3007,7 +3007,10 @@ MARKS_FIRST_HEARD_ANCHOR = "first_heard_anchor"
 #: "No text of Ryan's in any row or log (chars and a differ flag only)."
 #:
 #: `stt_source` is one of `streaming`, `second_pass`, `second_pass_timeout`,
-#: `second_pass_error`, so the distribution is a GROUP BY and not a parse.
+#: `second_pass_error`, `second_pass_no_speech` (task 303) and
+#: `second_pass_not_latin` (brief 710: the answer had letters outside the
+#: Latin script and the first listen's text stood), so the distribution is a
+#: GROUP BY and not a parse.
 #: With the flag off the block is absent entirely, which is how a reader tells
 #: "the flag was off" from "the second pass declined" -- absent, never zero.
 MARKS_STT_SOURCE = "stt_source"
@@ -3056,8 +3059,10 @@ MARKS_SECOND_PASS_STATUS = "second_pass_status"
 #: "Parakeet missed the deadline" are the two facts the swap's reader most
 #: needs to tell apart.
 MARKS_SECOND_PASS_MODEL = "second_pass_model"
-#: TASK 303: WHY THE SECOND PASS COMMITTED NOTHING, and it is present on
-#: exactly one `stt_source` value. `stt_source` gains `second_pass_no_speech`
+#: TASK 303: WHY THE SECOND PASS COMMITTED NOTHING, present on
+#: `second_pass_no_speech`; BRIEF 710 adds the second reason,
+#: `second_pass_text_not_latin_script` on `second_pass_not_latin`.
+#: `stt_source` gains `second_pass_no_speech`
 #: -- the streaming pass returned no text AND the VAD's peak over the clip was
 #: under its threshold, so there was nothing to transcribe and the engine's
 #: answer would have been an invention. Results 301: that is the
