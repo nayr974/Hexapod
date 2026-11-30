@@ -43,7 +43,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import cooling, sighting
+from . import cooling, sighting, worth
 from .candidates import QUEUE_TTL_S, Candidate, ref_for
 from .common import (
     DEFAULT_TZ,
@@ -916,6 +916,11 @@ def load(store: Any, *, now: float | None = None) -> dict[str, Any]:
         state.setdefault(sighting.LOOKS_KEY, {})
         if sighting.stamp(store, state):
             save(store, state)
+        #: BRIEF 711: THE KIND AT THE SAME FIRST TOUCH. An item that stands on
+        #: a curiosity carries its record's kind, the moment's time and the
+        #: eyes-only reading (`worth.stamp`); the record carries its kind.
+        if worth.stamp(store, state):
+            save(store, state)
         return state
     return empty_state()
 
@@ -1134,7 +1139,9 @@ def add(state: dict[str, Any], item: Item, *, now: float) -> dict[str, Any]:
                          SUPERSEDED_TOPIC_FIELD, SUPERSEDED_WORK_FIELD,
                          SUPERSEDED_CONDITION_FIELD, ASKED_MOMENT_FIELD,
                          #: BRIEF 668: nor the ground its first touch stamped.
-                         *sighting.ITEM_FIELDS):
+                         *sighting.ITEM_FIELDS,
+                         #: BRIEF 711: nor the kind its first touch stamped.
+                         *worth.ITEM_FIELDS):
                 if name in existing:
                     row[name] = existing[name]
             rows[index] = row
@@ -1615,6 +1622,10 @@ def due_refusal(state: Mapping[str, Any], row: Mapping[str, Any], *, now: float,
     unlooked = sighting.refusal(state, row)
     if unlooked:
         return unlooked
+    #: BRIEF 711: A PASSING MOMENT IS LET GO AT ABOUT A DAY (`worth.faded`):
+    #: not due, still a row, still a thought.
+    if worth.faded(row, now=now):
+        return worth.DUE_FADED
     if not moment_matches(item, moment):
         return DUE_MOMENT
     if item.target is not None and item.target not in tuple(present):
@@ -1794,7 +1805,8 @@ def self_priced(item: Item) -> bool:
 
 def to_candidate(row: Mapping[str, Any], *, now: float,
                  cooling_mult: float = 1.0,
-                 gains: Mapping[str, float] | None = None) -> Candidate | None:
+                 gains: Mapping[str, float] | None = None,
+                 worth_of: Mapping[str, Any] | None = None) -> Candidate | None:
     """An agenda row as a candidate for the moment's gate. The one crossing.
 
     The shelf life is CLAMPED to what remains of the item's own, and then to the
@@ -1841,7 +1853,12 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
         #: that silenced it for ever -- a feedback loop with no way back.
         #: Bounded at [0.6, 1.4] it cannot reorder section 7's spread
         #: (reverie at 1.4 is 5.6; intention at 0.6 is 7.2).
-        value=float(item.value) * max(0.0, float(cooling_mult)) * gain,
+        #: BRIEF 711: AND SCALED BY ITS WORTH (`worth.factor`: a passing
+        #: moment's shelf, the joins score, the kind's standing), read by the
+        #: caller once a tick as the cooling is. 698b's affect multiplies this
+        #: same value after, at the gate's price.
+        value=float(item.value) * max(0.0, float(cooling_mult)) * gain
+        * (float(worth_of["product"]) if worth_of else 1.0),
         lowest_rung=RUNG_OBLIGATION if item.obligation else RUNG_RAISE,
         shelf_life_s=min(remaining, QUEUE_TTL_S),
         obligation=item.obligation,
@@ -1888,7 +1905,9 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
               #: BRIEF 382: which threshold made it immediate, for the cause.
               **({"immediate": item.immediate,
                   "immediate_match": item.immediate_match}
-                 if item.immediate else {})},
+                 if item.immediate else {}),
+              #: BRIEF 711: its worth, only on an item that stands on a curiosity.
+              **({"worth": dict(worth_of)} if worth_of else {})},
     )
 
 
@@ -2539,6 +2558,10 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     for event, fam in apply_settled(state, settled, now=now):
         _log_family(store, event, str(fam.get(FAMILY_FIELD)), fam, now=now)
     resolve_asked(store, settled, now=now)
+    #: BRIEF 711 (c): his response moves the standing of the raise's KIND.
+    worth.learn(store, settled, now=now)
+    #: BRIEF 711: and each curiosity an item stands on carries its kind.
+    worth.stamp_records(store, state)
     goal_heard(store, settled)
     reopen_families(store, state, now=now)
     dropped = sweep(state, now=now, tz=tz)

@@ -4133,6 +4133,11 @@ class InnerLife:
         from . import want_taste
 
         await want_taste.taste_new(store, getattr(self.mind, "gateway", None), now=now)
+        #: BRIEF 711 (b): the one Tier B question (does it join what it holds),
+        #: once per curiosity, when it first stands on the agenda; one a tick.
+        from . import ask_worth
+
+        await ask_worth.score_new(store, getattr(self.mind, "gateway", None), now=now)
         self._arrival_tick(before, cursor)
         out: dict[str, Any] = {"changed": changed, "armed_row": noted}
         #: **BRIEF 384 (1): AN ARMING IS SPENT, BY THIS TICK.** The read of

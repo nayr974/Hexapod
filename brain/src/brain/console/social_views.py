@@ -276,7 +276,8 @@ def _listed(pairs: Mapping[str, Any] | None) -> str:
 
 
 def _agenda_item(agenda_mod: Any, ref_for: Any, state: Mapping[str, Any],
-                 row: Mapping[str, Any], now: float) -> dict[str, Any] | None:
+                 row: Mapping[str, Any], now: float,
+                 worth_state: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
     item = agenda_mod.from_row(row)
     if item is None:
         return None
@@ -334,7 +335,32 @@ def _agenda_item(agenda_mod: Any, ref_for: Any, state: Mapping[str, Any],
         #: BRIEF 668: what the item stands on (scene line, close look, his
         #: words, reading, its own thought) and what its close look found.
         **_ground(state, row, now),
+        #: BRIEF 711: its kind, a passing moment's shelf, the joins score
+        #: with its why, and the kind's standing: what scales its value
+        #: before the affect does. None for an item with no curiosity.
+        "worth": _worth(row, worth_state, now),
     }
+
+
+def _worth(row: Mapping[str, Any], worth_state: Mapping[str, Any] | None,
+           now: float) -> dict[str, Any] | None:
+    from mind import worth
+
+    got = worth.factor(row, worth_state, now=now)
+    if got is None:
+        return None
+    left = None
+    if got["kind"] == worth.PASSING and got["age_s"] is not None:
+        left = round(max(0.0, worth.PASSING_LET_GO_S - got["age_s"]), 1)
+    return {**got, "let_go_in_s": left,
+            "half_life_s": worth.PASSING_HALF_LIFE_S if got["kind"] == worth.PASSING else None}
+
+
+def _kinds(worth_state: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+    """BRIEF 711 (c): each kind's learned standing for him, with its evidence."""
+    from mind import worth
+
+    return [worth.standing(worth_state, kind) for kind in worth.KINDS]
 
 
 def _ground(state: Mapping[str, Any], row: Mapping[str, Any], now: float) -> dict[str, Any]:
@@ -420,11 +446,15 @@ def agenda(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAULT,
 
     from mind import agenda as agenda_mod
     from mind import cooling as cooling_mod
+    from mind import worth as worth_mod
 
     now = _now(now)
     absent: dict[str, str] = {}
-    row = _states(store, (AGENDA_STATE,), absent).get(AGENDA_STATE)
+    read = _states(store, (AGENDA_STATE, worth_mod.STATE), absent)
+    row = read.get(AGENDA_STATE)
     state = _payload(row) if row else {}
+    worth_row = read.get(worth_mod.STATE)
+    worth_state = _payload(worth_row) if worth_row else {}
     items: list[dict[str, Any]] = []
     if "_table.state" in absent:
         absent["items"] = absent["_table.state"]
@@ -440,7 +470,8 @@ def agenda(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAULT,
         try:
             #: `agenda.by_want`: `due`'s own order, for every reader of the list.
             for item_row in agenda_mod.by_want(state, listed, now=now):
-                shaped = _agenda_item(agenda_mod, ref_for, state, item_row, now)
+                shaped = _agenda_item(agenda_mod, ref_for, state, item_row, now,
+                                      worth_state)
                 if shaped is not None:
                     items.append(shaped)
         except Exception:  # noqa: BLE001 - an item the mind cannot price is said, not hidden
@@ -481,6 +512,8 @@ def agenda(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAULT,
         "families": families,
         "cooling": cooling,
         "looks": _looks(state, now, limit) if isinstance(state, Mapping) else [],
+        #: BRIEF 711 (c): each kind's standing for him.
+        "kinds": _kinds(worth_state),
         "raised": _events(store, AGENDA_RAISE_EVENTS, limit, absent, "raised"),
         "lifecycle": _events(store, AGENDA_LIFE_EVENTS, limit, absent, "lifecycle"),
         "say": _events(store, (SAY_EVENT,), limit, absent, "say"),

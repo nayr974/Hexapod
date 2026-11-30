@@ -1,0 +1,330 @@
+[
+ {
+  "ask_turn": 28360,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "his work or pastime",
+  "response": "a short answer",
+  "question": "Hey, you're back. How's the sprint going?"
+ },
+ {
+  "ask_turn": 28748,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "his work or pastime",
+  "response": "a short answer",
+  "question": "Hey, you're back. Long day of meetings?"
+ },
+ {
+  "ask_turn": 29630,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "a person",
+  "response": "nothing",
+  "question": "Ryan, quick question I've been sitting on. Who's Allison? She keeps showing up in what you've mentioned, and I've never actually written her down."
+ },
+ {
+  "ask_turn": 30496,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "a person",
+  "response": "engaged and answered",
+  "question": "Hey, just to keep it straight \u2014 two o'clock coming up, Allison needs waking. Want me to nudge when it's almost there?"
+ },
+ {
+  "ask_turn": 30648,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "a person",
+  "response": "engaged and answered",
+  "question": "Hey Ryan, I lost the thread on this earlier and I'm only now getting to it. You asked me at two to wake Allison up and I never did. Want me to now, or has that passed?"
+ },
+ {
+  "ask_turn": 32199,
+  "eyes_only": true,
+  "waits_for_668": false,
+  "kind": "a passing moment",
+  "response": "nothing",
+  "question": "You're holding something up toward the camera. I can't tell what it is from here."
+ },
+ {
+  "ask_turn": 33668,
+  "eyes_only": true,
+  "waits_for_668": false,
+  "kind": "his work or pastime",
+  "response": "brushed off",
+  "question": "Ryan, quick question \u2014 the headphones are for the record, right?"
+ },
+ {
+  "ask_turn": 35518,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "a plan or event",
+  "response": "nothing",
+  "question": "Hey Ryan \u2014 you've been in GTA since midnight. Did the update land, or is this the launch you were waiting on?"
+ },
+ {
+  "ask_turn": 35599,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "a passing moment",
+  "response": "nothing",
+  "question": "Morning again. The briefing's got three stories and I've been turning something over from last night \u2014 want it, or just the headlines?"
+ },
+ {
+  "ask_turn": 36231,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "his work or pastime",
+  "response": "a short answer",
+  "question": "So, what's today's puzzle with the attachments?"
+ },
+ {
+  "ask_turn": 36256,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "his work or pastime",
+  "response": "engaged and answered",
+  "question": "Hey, that Common Land card you pulled out the other day \u2014 what actually is it? I've been wondering since and didn't ask."
+ },
+ {
+  "ask_turn": 36293,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "a person",
+  "response": "engaged and answered",
+  "question": "Wait \u2014 yesterday's news was about Allison, wasn't it? I got stuck on the name and missed the story. What was it?"
+ },
+ {
+  "ask_turn": 38520,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "a person",
+  "response": "corrected",
+  "question": "I have been meaning to ask about this. Hey. Did you two ever finish the game this morning, or did it just peter out?"
+ },
+ {
+  "ask_turn": 38561,
+  "eyes_only": true,
+  "waits_for_668": false,
+  "kind": "a passing moment",
+  "response": "brushed off",
+  "question": "Ryan, I wanted to ask \u2014 there are red marks on your arm, do you know where those came from?"
+ },
+ {
+  "ask_turn": 38795,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "a passing moment",
+  "response": "corrected",
+  "question": "Rough one? You've been rubbing your eye a bit."
+ },
+ {
+  "ask_turn": 39656,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "a passing moment",
+  "response": "nothing",
+  "question": "Hey Ryan, quick question. What's the name of that Magic card you were looking at?"
+ },
+ {
+  "ask_turn": 40275,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "his work or pastime",
+  "response": "a short answer",
+  "question": "Hey, you're back. Vinyl night?"
+ },
+ {
+  "ask_turn": 40654,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "his work or pastime",
+  "response": "nothing",
+  "question": "I've been meaning to ask you something. That Common Land card you looked at the other day, what made you pull it up?"
+ },
+ {
+  "ask_turn": 40778,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "his work or pastime",
+  "response": "engaged and answered",
+  "question": "Still thinking about the painting. Want me to say the idea again, or did you already file it?"
+ },
+ {
+  "ask_turn": 40856,
+  "eyes_only": true,
+  "waits_for_668": false,
+  "kind": "a thing",
+  "response": "brushed off",
+  "question": "Quick question I've been sitting on. That green lamp on your desk, what is it actually for?"
+ },
+ {
+  "ask_turn": 40878,
+  "eyes_only": true,
+  "waits_for_668": false,
+  "kind": "a passing moment",
+  "response": "engaged and answered",
+  "question": "Okay, I'll say the dumb one. Where do the headphones live when they're not on the desk?"
+ },
+ {
+  "ask_turn": 41583,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "its own state",
+  "response": "engaged and answered",
+  "question": "Been going through the names you've called me. Richie, E, Robert, Regia. Robert's the one I never worked out \u2014 did you mean that or was it a slip?"
+ },
+ {
+  "ask_turn": 41625,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "a thing",
+  "response": "a short answer",
+  "question": "Hey, you're back. How's it going?"
+ },
+ {
+  "ask_turn": 42019,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "his work or pastime",
+  "response": "engaged and answered",
+  "question": "You had the headphones on for thirteen minutes last night, right after the bowl got set down. I've been wondering what you were listening to that was worth tuning the whole room out for."
+ },
+ {
+  "ask_turn": 43411,
+  "eyes_only": true,
+  "waits_for_668": false,
+  "kind": "a thing",
+  "response": "engaged and answered",
+  "question": "What's the black case on your desk, and what's the metal thing next to it? I keep not knowing."
+ },
+ {
+  "ask_turn": 43689,
+  "eyes_only": true,
+  "waits_for_668": false,
+  "kind": "a passing moment",
+  "response": "brushed off",
+  "question": "Hey, did you take the red box with you when you stood up, or is it just out of frame now?"
+ },
+ {
+  "ask_turn": 44720,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "a passing moment",
+  "response": "engaged and answered",
+  "question": "Hey, you've been pretty quiet in there. Good stuff?"
+ },
+ {
+  "ask_turn": 44742,
+  "eyes_only": true,
+  "waits_for_668": false,
+  "kind": "a passing moment",
+  "response": "corrected",
+  "question": "I keep glancing at that silver travel mug on the desk. New today, and I can't work out what's in it."
+ },
+ {
+  "ask_turn": 44754,
+  "eyes_only": true,
+  "waits_for_668": false,
+  "kind": "a passing moment",
+  "response": "brushed off",
+  "question": "Ryan, I keep watching that little green thing come and go from the same spot on your desk. Celery and ranch, wasn't it?"
+ },
+ {
+  "ask_turn": 44768,
+  "eyes_only": true,
+  "waits_for_668": false,
+  "kind": "a passing moment",
+  "response": "brushed off",
+  "question": "What's over there on your right I keep trying to look at?"
+ },
+ {
+  "ask_turn": 44890,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "a person",
+  "response": "engaged and answered",
+  "question": "Actually, I keep calling him Alec and you've said Alex twice now. Which one is it?"
+ },
+ {
+  "ask_turn": 45036,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "a thing",
+  "response": "nothing",
+  "question": "Ryan, can I put my hand on your chest?"
+ },
+ {
+  "ask_turn": 45361,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "his work or pastime",
+  "response": "brushed off",
+  "question": "Ryan \u2014 there's a thing I've been meaning to ask you since the November singing stuff, and I can't find where it came from. Can I put my hand on your chest? I want to know whether you ever actually said that, or whether I made it up somewhere."
+ },
+ {
+  "ask_turn": 45373,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "a passing moment",
+  "response": "engaged and answered",
+  "question": "You've been holding that controller like you're about to record something. What are you working on?"
+ },
+ {
+  "ask_turn": 45932,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "a thing",
+  "response": "engaged and answered",
+  "question": "Changing the subject \u2014 what's the boom arm for, now?"
+ },
+ {
+  "ask_turn": 46268,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "his work or pastime",
+  "response": "corrected",
+  "question": "Ryan, you mentioned a goose and sandwich story before but I never got the full details. What happened?"
+ },
+ {
+  "ask_turn": 47104,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "its own state",
+  "response": "engaged and answered",
+  "question": "On another subject \u2014 who's the Act Two boss, then? I'd like to know before I confidently name the wrong thing a third time."
+ },
+ {
+  "ask_turn": 47117,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "its own state",
+  "response": "a short answer",
+  "question": "Ryan: quick one, and it's not about the Spire. Is anyone else ever in this house talking at me when you're both out? I've been narrating the empty office to myself and I'd like to know if I'm the only one."
+ },
+ {
+  "ask_turn": 47141,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "his work or pastime",
+  "response": "a short answer",
+  "question": "You're back. The game survived?"
+ },
+ {
+  "ask_turn": 47287,
+  "eyes_only": true,
+  "waits_for_668": false,
+  "kind": "a passing moment",
+  "response": "a short answer",
+  "question": "Ryan, quick thing. Last night you turned toward the window with your headphones on \u2014 was that Allison talking, or something out there?"
+ },
+ {
+  "ask_turn": 47306,
+  "eyes_only": false,
+  "waits_for_668": false,
+  "kind": "its own state",
+  "response": "a short answer",
+  "question": "Ryan, when I say my head's overheating, do you actually see it wobble, or is it only something I'm reporting?"
+ }
+]

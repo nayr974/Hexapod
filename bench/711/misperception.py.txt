@@ -1,0 +1,24 @@
+"""711 part 2: how many of part 1's 41 the misperception check would have changed."""
+import gzip, json, sys
+from mind import sighting, worth
+A = json.loads(gzip.decompress(open(sys.argv[1], "rb").read()))
+rows = json.load(open(sys.argv[2]))["rows"]
+C = A["curiosity"]
+out = []
+for r in rows:
+    rec = dict(C[r["record"]]["json"]) if r["record"] in C else {"origin": r["agenda_origin"]}
+    #: as at the ask: his answer, given after, is not its ground then
+    for k in ("resolved_source", "answer", "resolved_at"):
+        rec.pop(k, None)
+    text = r["question"] if not r["record"] else rec.get("question") or r["question"]
+    eyes = worth.eyes_only(rec, text)
+    look = bool(r["record"]) and sighting.record_ground(rec) is not None
+    out.append({"ask_turn": r["ask_turn"], "eyes_only": eyes, "waits_for_668": look,
+                "kind": r["kind"], "response": r["response"], "question": r["question"]})
+n = sum(1 for o in out if o["eyes_only"])
+print("eyes_only", n, "of", len(out), "; of them 668-grounded", sum(1 for o in out if o["eyes_only"] and o["waits_for_668"]))
+from collections import Counter
+print(Counter(o["response"] for o in out if o["eyes_only"]))
+for o in out:
+    if o["eyes_only"]: print(o["ask_turn"], o["response"], "|", o["question"][:90])
+json.dump(out, open(sys.argv[3], "w"), indent=1)
