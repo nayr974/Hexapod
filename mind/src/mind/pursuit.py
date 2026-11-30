@@ -198,13 +198,14 @@ def classes_of(row: Mapping[str, Any]) -> list[str]:
     return out
 
 
-def matches(cls: str, label: str) -> bool:
+def matches(cls: str, label: str, aliases: object = None) -> bool:
     """BRIEF 449 (8): a class names a label when the one normaliser says they
     are one spelling (`bottle cap` and `bottle_cap`, `Water Bottle` and
-    `bottle`, `mug` and `cup`)."""
+    `bottle`, `mug` and `cup`). BRIEF 702c: through the room's live alias
+    table (`room_now.object_aliases`) when given, the fixed one otherwise."""
     from .labels import same
 
-    return same(cls, label)
+    return same(cls, label, aliases)
 
 
 def person_matches(cls: str, who: str) -> bool:
@@ -284,6 +285,17 @@ def live_opportunity(row: Mapping[str, Any] | None, *, now: float) -> dict[str, 
 # ------------------------------------------------------------ the inputs
 
 
+def room_aliases(store: StoreLike) -> dict[str, str] | None:
+    """BRIEF 702c: the room's live alias table (`room_now.object_aliases`:
+    the fixed entries and the detector list's joins), or None when the room
+    or its table cannot be read -- and then the fixed table stands."""
+    from .common import read_room
+    from .labels import ROOM_OBJECT_ALIASES
+
+    got = (read_room(store) or {}).get(ROOM_OBJECT_ALIASES)
+    return dict(got) if isinstance(got, Mapping) else None
+
+
 def scene_now(store: StoreLike, *, now: float) -> tuple[list[str], str]:
     """`(people's roster keys, activity)` from the social scene row when fresh."""
     try:
@@ -303,19 +315,20 @@ def scene_now(store: StoreLike, *, now: float) -> tuple[list[str], str]:
 
 
 def match(row: Mapping[str, Any], *, events: list[tuple[int, str]], people: list[str],
-          activity: str) -> tuple[str, int | None, str] | None:
+          activity: str, aliases: object = None) -> tuple[str, int | None, str] | None:
     """BRIEF 449 (9): `(arm, event id, what matched)` on the first arm that
-    fires, or None. Objects only on an edge; never on presence."""
+    fires, or None. Objects only on an edge; never on presence. BRIEF 702c:
+    `aliases` is the room's live table (`room_aliases`)."""
     classes = classes_of(row)
     trig = row.get("trigger") if isinstance(row.get("trigger"), Mapping) else {}
     person = trig.get("person") if isinstance(trig.get("person"), str) else ""
     for ident, label in events:
-        if any(matches(c, label) for c in classes):
+        if any(matches(c, label, aliases) for c in classes):
             return (ARM_OBJECT, ident, label)
     for who in people:
         if any(person_matches(c, who) for c in (*classes, person) if c):
             return (ARM_PERSON, None, who)
-    if activity and any(matches(c, activity) for c in classes):
+    if activity and any(matches(c, activity, aliases) for c in classes):
         return (ARM_ACTIVITY, None, activity)
     return None
 
@@ -399,9 +412,11 @@ def tick(store: StoreLike, *, now: float, offer: bool = True,
     state = dict(read_state(store, STATE) or {})
     events = events_since(store, state)
     people, activity = scene_now(store, now=now)
+    aliases = room_aliases(store) if events or activity else None
     counts = {"opportunities": 0, "held": 0, "offered": 0, "quiet": 0}
     for key, row in curiosity.open_rows(store):
-        hit = match(row, events=events, people=people, activity=activity)
+        hit = match(row, events=events, people=people, activity=activity,
+                    aliases=aliases)
         if hit is None:
             continue
         if quiet:

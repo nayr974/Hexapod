@@ -1958,24 +1958,25 @@ def _normalise_token(value: Any) -> str:
     return _NORMALISE_RE.sub("_", str(value or "").strip().lower()).strip("_")
 
 
-def _normalise_ref(ref: str) -> str:
-    base = _normalise_token(ref)
-    return OBJECT_CLASS_ALIASES.get(base, base)
+def _normalise_ref(ref: str, aliases: Any = None) -> str:
+    """The fold, then the alias table, followed to the confirmed name.
 
-
-def _resolve_alias(name: str, aliases: Any) -> str:
-    """BRIEF 702b (d): a normalised object name through the one alias table
-    (`room_now.object_aliases`, label spelling), followed to the name it is
-    confirmed under. A cycle stops; no table is no change."""
-    if not isinstance(aliases, Mapping):
-        return name
-    seen: set[str] = set()
-    while name in aliases and name not in seen:
+    BRIEF 702c: THE LIVE TABLE FIRST. `aliases` is `room_now.object_aliases`
+    (the fixed entries and the detector list's joins), laid over
+    `OBJECT_CLASS_ALIASES`, which stands alone only when the room carries no
+    table. Before 702c the fixed table was applied first and the live one
+    after, so a join that re-routes a fixed alias (`monitor` -> `display`)
+    was never reached. A chain is followed; a cycle stops."""
+    table = dict(OBJECT_CLASS_ALIASES)
+    if isinstance(aliases, Mapping):
+        for alias, name in aliases.items():
+            key, to = _normalise_token(alias), _normalise_token(name)
+            if key and to:
+                table[key] = to
+    name, seen = _normalise_token(ref), set()
+    while name in table and name not in seen:
         seen.add(name)
-        nxt = aliases.get(name)
-        if not isinstance(nxt, str) or not nxt:
-            break
-        name = _normalise_ref(nxt)
+        name = table[name]
     return name
 
 
@@ -2116,7 +2117,7 @@ def _located_objects(store: Any, snapshot: Mapping[str, Any] | None,
         out.append({
             "key": key,
             "label": label,
-            "class": (_resolve_alias(_normalise_ref(label), aliases)
+            "class": (_normalise_ref(label, aliases)
                       if isinstance(label, str) else None),
             "instance": _instance_of(key),
             "azimuth_rad": bearing,
@@ -2321,14 +2322,14 @@ def object_bearing(store: Any, ref: str, *, now: float | None = None,
     at = _now() if now is None else float(now)
     missing: list[str] = []
     token = str(ref or "").strip()
-    normalised = _normalise_ref(token)
     people_enabled = OBJECT_BEARING_PERSONS if persons is None else bool(persons)
 
     snapshot = _state(store, ROOM_STATE_KEY, missing)
     #: BRIEF 702b (d): THE LOOK-AT TOOL RESOLVES ALIASES. `[LOOK:monitor]`
     #: and `[LOOK:model_rocket]` reach the thing under its confirmed name,
     #: and `class` on the answer IS that name.
-    normalised = _resolve_alias(normalised, (snapshot or {}).get(ROOM_OBJECT_ALIASES))
+    #: BRIEF 702c: through the live table first, the fixed one beneath it.
+    normalised = _normalise_ref(token, (snapshot or {}).get(ROOM_OBJECT_ALIASES))
     located = _located_objects(store, snapshot, missing, now=at,
                                limit=object_limit, max_age_s=max_age_s)
     matches = [o for o in located

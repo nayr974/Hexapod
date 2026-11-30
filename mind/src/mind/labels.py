@@ -14,9 +14,17 @@ table are carried here and held equal to both by test 449.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable, Mapping
 
 #: `perception/detect_objects.py:ALIASES`, verbatim (held equal by test 449).
+#: BRIEF 702c: THE FALLBACK, NOT THE TABLE. A name resolves through the live
+#: table `room_now` carries (`table`), which holds these entries and the
+#: detector list's joins; these stand alone only when the room carries none.
 ALIASES = {"laptop": "screen", "monitor": "screen", "water_bottle": "bottle"}
+#: BRIEF 702c: `room_now.object_aliases` (`brain/row_keys.py:
+#: ROOM_OBJECT_ALIASES`, held equal by test 702c): every alias -> its
+#: confirmed name, label spelling. `mind` imports neither row_keys.
+ROOM_OBJECT_ALIASES = "object_aliases"
 _NON_ALNUM = re.compile(r"[^a-z0-9]+")
 
 #: THE DETECTOR'S VOCABULARY: YOLO-World-v2's 40 classes baked at export,
@@ -62,10 +70,54 @@ def fold(word: str) -> str:
     return stem(word + "s")
 
 
-def normalise(value: object) -> str:
-    """BRIEF 449 (8): the ONE spelling a label and a watched class are compared in."""
-    base = token(value)
-    base = ALIASES.get(base, base)
+def table(aliases: object = None) -> dict[str, str]:
+    """BRIEF 702c: the alias table a name resolves through: the fixed entries
+    with the live table (`room_now.object_aliases`) over them, each side in
+    `token` spelling. No table, or not a mapping, is the fixed entries alone."""
+    out = dict(ALIASES)
+    if isinstance(aliases, Mapping):
+        for alias, name in aliases.items():
+            key, to = token(alias), token(name)
+            if key and to:
+                out[key] = to
+    return out
+
+
+def resolve(value: object, aliases: object = None) -> str:
+    """BRIEF 702c: `token`, then followed through `table` to the confirmed
+    name; a chain is followed and a cycle stops."""
+    name, tab, seen = token(value), table(aliases), set()
+    while name in tab and name not in seen:
+        seen.add(name)
+        name = tab[name]
+    return name
+
+
+def former_names(label: object, *, aliases: object = None,
+                 names: Iterable[object] = ()) -> tuple[str, ...]:
+    """BRIEF 702c: every name a thing now called `label` may have been held
+    under: the label, the thing's own name history (`room_now.objects[].names`)
+    and every alias the table resolves to the same confirmed name. The label
+    leads; `token` spelling; no repeats."""
+    head = token(label)
+    if not head:
+        return ()
+    out = [head]
+    for name in names or ():
+        got = token(name)
+        if got and got not in out:
+            out.append(got)
+    want = {resolve(n, aliases) for n in out}
+    for alias in sorted(table(aliases)):
+        if alias not in out and resolve(alias, aliases) in want:
+            out.append(alias)
+    return tuple(out)
+
+
+def normalise(value: object, aliases: object = None) -> str:
+    """BRIEF 449 (8): the ONE spelling a label and a watched class are compared in.
+    BRIEF 702c: through the live alias table when one is given (`table`)."""
+    base = resolve(value, aliases)
     folded = "_".join(fold(w) for w in base.split("_") if w)
     return _CANONICAL.get(folded, folded)
 
@@ -98,9 +150,10 @@ _CANONICAL: dict[str, str] = {}
 _CANONICAL.update(_synonym_groups())
 
 
-def same(a: object, b: object) -> bool:
-    """Do two spellings name one thing, both through `normalise`?"""
-    left, right = normalise(a), normalise(b)
+def same(a: object, b: object, aliases: object = None) -> bool:
+    """Do two spellings name one thing, both through `normalise` (and the live
+    alias table, BRIEF 702c)?"""
+    left, right = normalise(a, aliases), normalise(b, aliases)
     return bool(left) and left == right
 
 
