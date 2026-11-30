@@ -692,6 +692,26 @@ directive read back is left to 398's guard. Three of 148 replies since 670 were 
 leaks, and 184 other spoken texts pass byte-identical (73e63688). The filter recognises
 reasoning by its wording and is not complete; 701 measures an opening written by the
 brain itself.
+
+Seven changes to how readily and how truly it speaks followed on 2026-11-29 and 30.
+The damper after an unmute starts at 10 and halves every 120 s, and is 0 from his first
+live-session turn after the unmute (695, 695b; the his-turn damper counts live-session
+turns only). A remark costs 5; an obligation keeps its own cost of 8, so its timing is
+unchanged; on 96 recorded occasions remarks afforded go from 33 to 54 (696). The agenda
+shows one entry per record, names an idea by its subject, asks a page's question by its
+display name and names a finding in ten words or fewer written by the reading pass (697
+A; an idea's shape follows its own earlier lines, which 697 B addresses). The gate's
+gain is 0.25 times the mood, need and taste terms at half their designed swing, capped
+at 1.0 in quiet hours; it reaches only a want aimed at a person and moved 1 or 2 of 54
+decisions (698). The subconscious is told that an answer is never ignoring and that a
+reading of his attitude needs his words to hold it, is not shown one utterance twice,
+and its Just-noticed line carries its source so a seen claim is held as seen (703 A;
+order marks were tried and dropped). The connection need had read rows nothing wrote
+since 2026-09-11 and was 0.0 throughout; the brain now writes a presence sample a
+minute, only his words discharge the need, and a stale input is marked on /health and
+the Feel page (705). 708 replayed a week of gate occasions with each input blanked:
+welcome, banked pressure, the his-turn damper and mute decide; mood, need, taste,
+cooling and the rhythm's expectations flipped nothing.
 A wordless act of the robot's own (a glance, a flash of the eyes, a small sound) is
 told to his next turn in a slot of its own just above his words: the act as he saw it,
 the reason in the robot's own words (a curiosity's own question, the opening it was

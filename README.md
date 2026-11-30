@@ -37,30 +37,81 @@ This repository is the software of a Reachy Mini on Ryan's desk: a head on a tur
 
 ## The whole robot
 
-Two paths lead to the voice. In a turn he speaks and the robot answers. On the longer path the robot thinks, comes to want something and puts it on the agenda, and one decider chooses whether to act; everything it says unasked comes that way.
+The robot does two things, and they share one voice and one memory.
+
+- **It answers.** Ryan speaks to it, the reply model writes an answer, and the body speaks it. This path is tuned for speed.
+- **It acts on its own.** Between turns it watches, thinks and comes to want things. One decider chooses whether any of them is worth acting on now. Everything it says unasked comes this way.
+
+### From the room to the body
+
+Read it top to bottom. Solid arrows carry the thing that is acted on. Dotted arrows only colour or scale it.
 
 ```mermaid
 flowchart TD
-    world["The room: Ryan, visitors, music"] --> senses["Body: camera, microphones, touch"]
-    senses --> perceive["Perception: faces, objects, scene events"] --> social["Social scene: conversation state, openings"]
-    senses --> hear["Voice gateway: VAD, two listens"] -->|"addressed to it"| turn["The turn: prompt, Tier A reply, tools"]
-    perceive --> think["Inner life: subconscious, thinking passes, research"] --> want["Wants: goals, curiosities, intentions, rituals"]
-    want --> agenda["The agenda"] --> decider{"The one decider"}
-    social -->|"an opening"| decider
-    think --> feel["Felt state: mood, needs, rest"]
-    feel -.->|"prompt line, voice tone"| turn
-    feel -.->|"gain as designed, presence only today"| decider
-    decider -->|"needs words"| turn
-    decider -->|"glance or gesture"| act["Voice, head, antennas, eyes, sounds"]
-    turn --> act --> world
-    perceive & turn & think --> store[("One SQLite store")]
-    store -->|"recall"| turn
-    store --> night["Nightly work: digest, topic pages, learning"] --> want
+    room(["Ryan and the room"])
+    hear["Voice gateway<br/>VAD, speech to text, was it said to the robot"]
+    see["Perception<br/>faces, objects, scene events"]
+    room --> hear
+    room --> see
+
+    subgraph own["Acting on its own"]
+        direction TB
+        think["Inner life<br/>subconscious thoughts, thinking passes, research"]
+        want["Wants, listed on the agenda<br/>goals, curiosities, topics, things it owes"]
+        scene["Social scene<br/>who is here, is this an opening"]
+        feel["Felt state<br/>mood, needs, rest"]
+        decider{"The one decider<br/>is anything worth acting on now"}
+        think --> want
+        think --> feel
+        want -->|"candidates"| decider
+        scene -->|"an opening"| decider
+        feel -.->|"scales readiness"| decider
+    end
+
+    subgraph answer["Answering"]
+        turn["The reply<br/>prompt, Tier A, tools"]
+    end
+
+    see --> think
+    see --> scene
+    hear -->|"speech addressed to it"| turn
+    hear -->|"his turn and overheard speech"| think
+    decider -->|"a remark or a question"| turn
+    feel -.->|"mood line, tone of voice"| turn
+    decider -->|"a glance, a gesture, a sound"| body
+    turn -->|"speech with expression tags"| body
+    body(["Body: voice, head, antennas"])
 ```
 
-Recall from the store goes into every reply. The day's record is the input to the inner life and to the nightly work.
+| Stage | What it does | Section |
+|---|---|---|
+| Voice gateway | Finds speech, transcribes it and judges whether it was said to the robot | [One spoken turn](#one-spoken-turn) |
+| Perception | Turns camera frames into people, objects and scene events | [Perception](#perception) |
+| Inner life | Thinks about what happened; its output is wants and feelings, never an action | [The mind between turns](#the-mind-between-turns) |
+| Wants and the agenda | The agenda is the list of what the robot could raise or do, each item with a value. It is an input to the decider | [Curiosity](#curiosity), [How it reaches speech](#how-it-reaches-speech) |
+| Felt state | Mood, needs and rest. It scales how readily the robot acts and colours how it sounds | [The felt state](#the-felt-state) |
+| The one decider | Weighs the best candidate against the cost of acting at this moment | [The social layer and the one decider](#the-social-layer-and-the-one-decider) |
+| The reply | Writes the words for an answer, or for a remark the decider chose | [One spoken turn](#one-spoken-turn), [The prompt](#the-prompt) |
+| Body | Speaks and moves | [The body](#the-body) |
 
-Six rules hold in every system ([1. The thesis](docs/architecture/personality.md#1-the-thesis)):
+### What is remembered
+
+Every stage writes to one SQLite store, and three things read it back.
+
+```mermaid
+flowchart LR
+    writers["Perception, the voice gateway,<br/>replies, the inner life, the decider"] -->|"append rows"| store[("One SQLite store<br/>ledger, state, facts, pages")]
+    store -->|"recall into every reply"| turn["The reply"]
+    store -->|"the day so far"| think["Inner life"]
+    store --> night["The night<br/>digest, topic pages, learning"]
+    night -->|"new wants, learned habits, updated pages"| store
+```
+
+Detail: [The store and recall](#the-store-and-recall), [The night](#the-night).
+
+### Six rules
+
+They hold in every system ([1. The thesis](docs/architecture/personality.md#1-the-thesis)):
 
 - Every like and opinion traces to a stored row.
 - It acts on moments a person made, never on a timer.
@@ -709,7 +760,7 @@ Detail: [5.1 Mood](docs/architecture/personality.md#s5-1), [5.3 Tastes and opini
 
 ### Affect as gain
 
-By design a feeling multiplies a want that already exists. In the code today the mood reaches behaviour at the four points in this table and no others, and the gate's own gain term reads presence where the design has it read affect.
+By design a feeling multiplies a want that already exists. The mood reaches behaviour at the four points in this table and, since 2026-11-29, in the gate's gain term at half strength.
 
 | Where | What the mood does | Code |
 |---|---|---|
@@ -718,7 +769,9 @@ By design a feeling multiplies a want that already exists. In the code today the
 | Which emotion a wordless act shows | The tag only. The mood has no say in whether the act happens | `moment.py: wordless_candidates` |
 | The prompt and the voice | Colour only: the reply model reads the line and may speak from it | The outlets table under Mood |
 
-- `Gate._gain` (`brain/src/brain/social/moment.py`) is 0.25 when the want's person is present and 0.0 otherwise, and 0.0 at any rest depth. The design gives that term to the affect gain (readiness, the needs and taste together). Those terms are computed in `mind/src/mind/gate.py` (`mood_gain`, `need_gain`, `taste_gain`) and read only by the older router in `mind/src/mind/route.py`, which the social gate replaces when `BRAIN_SOCIAL_MOMENT` is on.
+- `Gate._gain` (`brain/src/brain/social/moment.py`) is 0.25 times three affect terms when the want's person is present, and 0.0 when the want is aimed at nobody present or at any rest depth (698). Each term keeps half of its designed swing (`moment.AFFECT_SHARE = 0.5`): mood 0.75 to 1.25, need 1.0 to 1.16, taste 0.8 to 1.2, so the gain runs from 0.15 to 0.43. In quiet hours (23:00 to 08:00) the product is capped at 1.0, so affect can only subtract.
+- **Measured effect: small.** The gain applies only to a want aimed at a person, and most remarks are not aimed. On 96 recorded occasions it changed 1 or 2 of 54 decisions.
+- **Two of the three terms had no live input when it landed.** Taste read a writer retired on 2026-10-10 and shows as `no source` (707 gives it one). The connection need read rows nothing wrote and was 0.0 on every occasion (705 fixes the reader and writes real presence samples).
 - Needs enter as value. The stimulation need is a term of the mull's value and of the activity picker's pressures. Connection and growth are shown in the Self block and move no gate.
 - Rest damps directly. The gate refuses a want of the robot's own at any rest depth above zero (`Gate._refuse`, reason `resting`), and the subconscious needs more salience the deeper the rest.
 
