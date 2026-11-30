@@ -7473,24 +7473,6 @@ const DOMAINS = [
             ? { at: new Date(Date.now() - p.age_s * 1000).toISOString() } : null;
         }]
       }],
-      //: TASK 257. Ryan: "I'd like to see and be able to edit the soul.md
-      //: file through the console". The glance is the SOURCE and whether an
-      //: edit is pending -- never the text, which is his and belongs on the
-      //: page he opened on purpose.
-      ["Soul", {
-        route: "/api/soul",
-        load: () => api("/api/soul"),
-        glance: r => {
-          const src = (r && r.source) === "override" ? "your copy" : "the tracked copy";
-          return el("div", null,
-            glRows([["running", src],
-                    ["bytes", r && r.bytes],
-                    ["pending edit", r && r.restart_required ? "yes \u2014 restart to apply" : "no"]]),
-            el("div", { class: "dim2" }, "read once at boot"));
-        },
-        view: "soul",
-        nofig: "a file read once at boot: it has a card and a page, and nothing that moves"
-      }],
       ["Kinds of thought", {
         route: "/api/mind/domains",
         load: () => api("/api/mind/domains"),
@@ -7656,6 +7638,27 @@ const DOMAINS = [
       ["Last night", {
         route: "/api/health", load: healthOnce, glance: nightGlance, body: nightBody,
         view: "nights", also: ["jobs"], fig: "last night"
+      }],
+      //: TASK 257. Ryan: "I'd like to see and be able to edit the soul.md
+      //: file through the console". The glance is the SOURCE and whether an
+      //: edit is pending -- never the text, which is his and belongs on the
+      //: page he opened on purpose.
+      //: BRIEF 686: MOVED UNDER REMEMBER, the brief's place for it: the soul
+      //: is now a view over what the robot has noticed about itself, and its
+      //: page carries the three depths below his editor.
+      ["Soul", {
+        route: "/api/soul",
+        load: () => api("/api/soul"),
+        glance: r => {
+          const src = (r && r.source) === "override" ? "your copy" : "the tracked copy";
+          return el("div", null,
+            glRows([["running", src],
+                    ["bytes", r && r.bytes],
+                    ["pending edit", r && r.restart_required ? "yes \u2014 applies at 04:00 or a restart" : "no"]]),
+            el("div", { class: "dim2" }, "who I am: read at boot and re-sealed at night"));
+        },
+        view: "soul",
+        nofig: "a file read at boot and at the 04:00 re-seal: its page has the three depths"
       }],
       //: The becoming row: the date it is becoming, and the record.
       ["Becoming", withOver(Object.assign(stateRow("mind.becoming"), { fig: "becoming" }), o => glRows([
@@ -8879,7 +8882,7 @@ VIEWS.push({ id: "soul", mode: "home", nav: false, label: "Soul", render(root) {
     const src = r.source === "override"
       ? badge("running: your copy", "ok") : badge("running: the tracked copy", "");
     const pending = r.restart_required
-      ? badge("edited \u2014 restart to apply", "warn")
+      ? badge("edited \u2014 applies at 04:00 or a restart", "warn")
       : badge("no pending edit", "ok");
     fill(aboutCard,
       el("div", { class: "row" }, src, pending),
@@ -8891,7 +8894,8 @@ VIEWS.push({ id: "soul", mode: "home", nav: false, label: "Soul", render(root) {
               ["tracked copy", (r.tree.sha256 || "").slice(0, 12) + " \u00b7 " + r.tree.bytes + " bytes"],
               ["size bound", r.max_bytes + " bytes"]]),
       el("p", { class: "note" },
-        "Read once at boot, so a save takes effect at the next brain restart. "
+        "Read at boot and again at the 04:00 re-seal, so a save takes effect "
+        + "that night or at the next brain restart, whichever is first. "
         + "The tracked copy is never written: your edits live outside the "
         + "worktree, which is why a save cannot break a publish."));
     box.value = r.text || "";
@@ -8940,9 +8944,90 @@ VIEWS.push({ id: "soul", mode: "home", nav: false, label: "Soul", render(root) {
     finally { b.disabled = false; }
   } }, "Save");
 
-  fill(editCard, box, el("div", { class: "row" }, save, revert, out), note);
+  //: BRIEF 686 (planning's ruling): said BESIDE the Save button.
+  fill(editCard, box, el("div", { class: "row" }, save,
+    el("span", { class: "dim2" }, "takes effect at 04:00, or at a restart"),
+    revert, out), note);
   load();
+  //: BRIEF 686: the three depths, under his editor.
+  soulSelf(root);
 } });
+
+//: BRIEF 686: the soul as a view over what it has noticed about itself.
+//: Depth one is the text as it reads; depth two each sentence with whose it
+//: is (seeded, yours, its own) and its strength; depth three, under each, the
+//: observation and the lived rows it stands on. Below: the changes held for
+//: your reading (THE STOP: the first three are applied only when you approve
+//: them here, at the next night's re-seal), the freeze, and every version
+//: with its date, any of which can be put back.
+function soulSelf(root) {
+  const reads = card("The soul as it reads"), lines = card("Each sentence");
+  const held = card("Changes waiting for you"), vers = card("Versions");
+  [reads, held, lines, vers].forEach(c => root.appendChild(c));
+  const out = el("span", { class: "mono dim" });
+  const post = async (path, body) => {
+    out.textContent = "\u2026"; out.className = "mono dim";
+    try {
+      const r = await api(path, { method: "POST", headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify(body || {}) });
+      out.textContent = "ok " + j(r); out.className = "mono ok";
+      setTimeout(load, 300);
+    } catch (e) { out.textContent = String(e.message || e); out.className = "mono bad"; }
+  };
+  const whose = o => o === "ryan" ? badge("yours", "ok") : o === "self" ? badge("its own", "warn")
+                                                          : badge("seeded", "");
+  const draw = r => {
+    fill(reads,
+      el("div", { class: "row" },
+        r.frozen ? badge("frozen", "warn") : badge("living", "ok"),
+        r.hold ? badge("the first " + r.hold_first + " changes wait for you ("
+                       + r.ryan_approved + " approved)", "warn") : badge("edits itself at night", ""),
+        el("button", { onclick: () => post("/api/soul/freeze", { frozen: !r.frozen }) },
+           r.frozen ? "Thaw" : "Freeze the whole file"), out),
+      el("pre", { class: "wrap" }, r.text || "not seeded yet"),
+      el("p", { class: "note dim2" }, "A sentence stands at strength " + r.stand
+        + " or more; strength halves in " + r.half_life_d + " days when nothing it does bears it out."));
+    fill(held, ((r.proposals || []).length ? (r.proposals || []).map(p => el("div", { class: "card" },
+      el("div", { class: "row" }, badge("#" + p.n + " " + p.kind + " \u00b7 " + p.section, ""),
+         badge(p.status, p.status === "pending" ? "warn" : "ok"),
+         p.status === "pending" ? el("button", { class: "p",
+           onclick: () => post("/api/soul/proposals/" + p.n + "/approve") }, "Approve") : null,
+         p.status === "pending" ? el("button", {
+           onclick: () => post("/api/soul/proposals/" + p.n + "/decline") }, "Decline") : null),
+      glRows([["before", p.before], ["after", p.after], ["strength", p.strength]]),
+      table(["day", "kind", "what it stands on"], p.stands_on || [],
+        (e, c) => el("td", { class: c === "what it stands on" ? "wrap" : "mono" },
+          c === "day" ? e.day : c === "kind" ? e.kind : (e.words || e.ref))))) :
+      [el("p", { class: "note dim2" }, "nothing waiting")]));
+    fill(lines, table(["sentence", "whose", "strength", "stands on"], r.sentences || [],
+      (s, c) => c === "sentence"
+        ? el("td", { class: "wrap" }, el("details", null, el("summary", null, s.sentence),
+            s.observation ? el("div", { class: "note" }, "noticed as: " + s.observation.sentence
+              + " (" + s.observation.origin + ", " + s.observation.created + ")") : null,
+            (s.stands_on || []).length ? el("ul", null, s.stands_on.map(e =>
+              el("li", null, e.day + " " + e.kind + ": " + (e.words || e.ref)))) : null,
+            (s.beside || []).length ? el("div", { class: "note warn" }, "held beside it: "
+              + s.beside.map(b => b.sentence + " (" + b.strength + ")").join("; ")) : null,
+            (s.observation && s.observation.history || []).length ? el("ul", { class: "dim2" },
+              s.observation.history.map(h => el("li", null, h.at + " " + h.event + " " + h.strength)))
+              : null))
+        : c === "whose" ? el("td", null, whose(s.owner))
+        : c === "strength" ? el("td", { class: "mono" }, s.strength === null ? "\u2014" : String(s.strength))
+        : el("td", { class: "mono" }, String((s.stands_on || []).length))));
+    fill(vers, table(["version", "date", "by", ""], (r.versions || []).slice().reverse(),
+      (v, c) => c === "version" ? el("td", { class: "mono" }, "v" + v.n)
+        : c === "date" ? el("td", { class: "mono" }, v.at)
+        : c === "by" ? el("td", null, v.by + (v.change && v.change.kind ? " (" + v.change.kind + ")" : ""))
+        : el("td", null, el("button", { onclick: () => post("/api/soul/restore", { version: v.n }) },
+            "Restore"))));
+  };
+  const load = async () => {
+    let r;
+    try { r = await api("/api/soul/self"); } catch (e) { return fail(root, e); }
+    draw(r);
+  };
+  load();
+}
 
 VIEWS.push({ id: "overview", mode: "live", label: "Overview", render(root) {
   const top = card("Brain"), units = card("Units"), integ = card("Integrations");

@@ -998,7 +998,7 @@ def is_bare_promise(text: str | None, tool_calls: int | None) -> bool:
 #: here because this module is below the mind loop and must not import it.
 INNER_LIFE_GRAMMAR: tuple[str, ...] = (
     "GOAL", "NOTE", "REFLECT", "REMEMBER", "FEEL", "WONDER", "IDEA", "RESOLVE",
-    "DETAIL", "REACT", "THOUGHT")
+    "DETAIL", "REACT", "SELF", "THOUGHT")
 _GRAMMAR_LINE_RE = re.compile(rf"^(?:{'|'.join(INNER_LIFE_GRAMMAR)})\b")
 #: The silence spellings (`deliver.SENTINELS`): a pass that wrote only one of
 #: them said nothing, which is not a slip.

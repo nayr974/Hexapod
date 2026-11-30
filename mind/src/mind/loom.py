@@ -301,6 +301,20 @@ def apply(
     #: join and re-arm below are unchanged); only what an arm is asked by is
     #: the line.
     thought = {"thought": realization}
+    #: BRIEF 686 (2): A PATTERN ABOUT THE ROBOT IS OFFERED TO ITS SELF-LEDGER,
+    #: the cited beats as the rows it rests on (only the lived ones count,
+    #: `selfhood.resolve`). Whatever becomes of the offer, the pass goes on.
+    if spec.name == LOOM.name:
+        from . import selfhood
+
+        if selfhood.about_self(realization):
+            try:
+                offered = selfhood.offer(store, realization, origin=selfhood.ORIGIN_LOOM,
+                                         now=now, refs=selfhood.parse_refs(
+                                             " ".join(b.id for b in beats)))
+                thought["self_offer"] = offered.get("outcome")
+            except Exception:  # noqa: BLE001 - an offer lost is not a pass lost
+                log.warning("loom: the self offer failed", exc_info=True)
     line, not_said = residents.to_him_line(reply.get(residents.TO_HIM_FIELD))
     #: BRIEF 715 (a): a line that recounts an exchange rests on a live turn
     #: of his among the beats it was shown, or it stays the thought.

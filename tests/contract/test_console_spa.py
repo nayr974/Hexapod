@@ -167,6 +167,13 @@ CONTRACT_PATHS = {
     # Task 257: SOUL.md, read as the running brain loaded it and written to
     # an override OUTSIDE the worktree.
     "/api/soul",
+    # Brief 686: the soul's three depths, his reading of a held change, the
+    # freeze and a restore.
+    "/api/soul/self",
+    "/api/soul/proposals/{}/approve",
+    "/api/soul/proposals/{}/decline",
+    "/api/soul/freeze",
+    "/api/soul/restore",
     "/api/robot/{}",
     "/api/voice/clone",
     "/api/voice/settings",
@@ -2282,7 +2289,8 @@ def test_the_session_chip_is_filled_on_every_page(script: str) -> None:
 #: reason the bundle gives (`nofig:`). The plan's own two: SOUL.md is a file
 #: read once at boot, and "Kinds of thought" is an index of the other cards.
 #: A third is a ruling, not an edit.
-NO_FIGURE = {("think", "Soul"), ("think", "Kinds of thought")}
+#: BRIEF 686 moved the Soul card under Remember, the brief's place for it.
+NO_FIGURE = {("remember", "Soul"), ("think", "Kinds of thought")}
 
 #: The two mind-domain pages (`#/think/<domain>`) whose card is not the
 #: domain's own `mindSection`: both are prefix scans with a card of their own.

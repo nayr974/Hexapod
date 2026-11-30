@@ -1977,6 +1977,10 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             "bytes": result["bytes"], "sha8": result["sha256"][:8],
             "written": result["written"], "kept": bool(result["kept"]),
         })
+        #: BRIEF 686 (6): HIS SENTENCES ARE HIS. The self-ledger is told, so
+        #: the robot never changes or drops a sentence he wrote.
+        if result["written"] and getattr(api, "store", None) is not None:
+            await asyncio.to_thread(soulmod.note_put, api.store, body["text"])
         root, loaded = _soul_roots()
         payload = {**result, "name": soulmod.NAME,
                    **{k: v for k, v in soulmod.describe(loaded, root).items()
@@ -1986,6 +1990,76 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         #: effect on the next restart" the knobs contract already names. A
         #: no-op is 200, because nothing is pending.
         return JSONResponse(payload, status_code=202 if result["written"] else 200)
+
+    #: ======================================== BRIEF 686, the living soul
+    #: The soul as it reads, each sentence with whose it is and its strength,
+    #: and beneath each what it stands on; the proposals held for his reading
+    #: (THE STOP: the first three are applied only on his approval here); the
+    #: freeze; a restore of any version.
+
+    def _soul_store() -> Any:
+        if getattr(api, "store", None) is None:
+            raise ConsoleError(503, "the brain has no store", {})
+        return api.store
+
+    @router.get("/soul/self", summary="the soul as a view over what it noticed of itself")
+    async def soul_self(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        from mind import selfhood
+
+        return await asyncio.to_thread(selfhood.describe, _soul_store(), now=time.time())
+
+    @router.post("/soul/proposals/{n}/approve", summary="approve a held change of the soul")
+    async def soul_approve(n: str, request: Request) -> Any:
+        return await _soul_decide(n, "approve", request)
+
+    @router.post("/soul/proposals/{n}/decline", summary="decline a held change of the soul")
+    async def soul_decline(n: str, request: Request) -> Any:
+        return await _soul_decide(n, "decline", request)
+
+    async def _soul_decide(n: str, verdict: str, request: Request) -> Any:
+        api.authorize(request)
+        from mind import selfhood
+
+        if not n.isdigit():
+            raise ConsoleError(400, "a proposal is a number", {"n": n})
+        out = await asyncio.to_thread(selfhood.decide, _soul_store(), int(n),
+                                      approve=verdict == "approve", now=time.time())
+        api.ledger(request, "console.soul_decide", {"n": int(n), "verdict": verdict,
+                                                    "ok": bool(out.get("ok"))})
+        if not out.get("ok"):
+            raise ConsoleError(int(out.get("status") or 409), str(out.get("why")), out)
+        return out
+
+    @router.post("/soul/freeze", summary="freeze or thaw the whole soul file")
+    async def soul_freeze(request: Request) -> Any:
+        api.authorize(request)
+        from mind import selfhood
+
+        body = await _json_body(request)
+        if not isinstance(body.get("frozen"), bool):
+            raise ConsoleError(400, 'the body must be {"frozen": true|false}', {})
+        out = await asyncio.to_thread(selfhood.set_frozen, _soul_store(), body["frozen"],
+                                      now=time.time())
+        api.ledger(request, "console.soul_freeze", {"frozen": body["frozen"]})
+        return out
+
+    @router.post("/soul/restore", summary="put a kept version of the soul back (restart or 04:00)")
+    async def soul_restore(request: Request) -> Any:
+        api.authorize(request)
+        body = await _json_body(request)
+        n = body.get("version")
+        if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+            raise ConsoleError(400, 'the body must be {"version": <n>}', {})
+        try:
+            out = await asyncio.to_thread(soulmod.restore, _soul_store(), n)
+        except soulmod.SoulWriteError as exc:
+            raise ConsoleError(exc.status, exc.message, exc.detail) from None
+        api.ledger(request, "console.soul_restore", {"version": n,
+                                                     "ok": bool(out.get("noted"))})
+        if not out.get("noted"):
+            raise ConsoleError(404, str(out.get("why")), out)
+        return JSONResponse(out, status_code=202)
 
     @router.post("/robot/{action}", summary="a body-protocol frame or a systemd action")
     async def robot(action: str, request: Request) -> Any:
