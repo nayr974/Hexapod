@@ -1,0 +1,71 @@
+"""Brief 714 (c): the spread on the bench copy. Each arm renders its texts through
+the bench copy's /v1/audio/speech exactly as the brain asks (voice, input,
+instruct, response_format pcm), saves the PCM under <scratch>/out/pcm/<arm>/,
+then measures every clip (/bench/measure: speaker similarity to the reference,
+pitch). One row per render, with its start/end so the side sampler can tag it.
+usage: python3 -I spread.py.txt <scratch> <arms json file> <out jsonl>
+arm: {"name": ..., "texts": "2"|..., "voice": "ref_voice", "instruct": str|null,
+      "text_override": [..] (optional)}
+"""
+import json
+import os
+import sys
+import time
+import urllib.request
+
+S, armsf, outp = sys.argv[1], sys.argv[2], sys.argv[3]
+URL = "http://127.0.0.1:8016"
+TEXTS = json.load(open(f"{S}/texts.json"))
+arms = json.load(open(armsf))
+
+
+def speak(text, voice, instruct):
+    body = {"model": "tts-1", "input": text, "voice": voice, "response_format": "pcm"}
+    if instruct:
+        body["instruct"] = instruct
+    req = urllib.request.Request(f"{URL}/v1/audio/speech", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    t0 = time.perf_counter()
+    first, out = None, b""
+    with urllib.request.urlopen(req, timeout=120) as r:
+        while True:
+            b = r.read(4096)
+            if not b:
+                break
+            if first is None:
+                first = (time.perf_counter() - t0) * 1000.0
+            out += b
+    return out, first, (time.perf_counter() - t0) * 1000.0
+
+
+def measure(paths):
+    req = urllib.request.Request(f"{URL}/bench/measure", headers={"Content-Type": "application/json"},
+                                 data=json.dumps({"items": [{"path": p, "kind": "pcm"} for p in paths]}).encode())
+    return json.loads(urllib.request.urlopen(req, timeout=900).read())["items"]
+
+
+done = set()
+if os.path.exists(outp):
+    done = {(r["arm"], r["i"]) for r in map(json.loads, open(outp))}
+for arm in arms:
+    texts = arm.get("text_override") or TEXTS[arm["texts"]]
+    os.makedirs(f"{S}/out/pcm/{arm['name']}", exist_ok=True)
+    rows = []
+    for i, t in enumerate(texts):
+        if (arm["name"], i) in done:
+            continue
+        voice = arm["voice"] if isinstance(arm["voice"], str) else arm["voice"][i]
+        started = time.time()
+        pcm, fb, total = speak(t, voice, arm.get("instruct"))
+        p = f"{S}/out/pcm/{arm['name']}/{i:03d}.pcm"
+        open(p, "wb").write(pcm)
+        rows.append({"arm": arm["name"], "i": i, "text": t, "voice": voice, "instruct": arm.get("instruct"),
+                     "first_byte_ms": fb, "total_ms": total, "audio_s": len(pcm) / 48000.0,
+                     "started": started, "ended": time.time(), "path": p})
+    if rows:
+        ms = measure([r["path"].replace(S + "/out", "/out") for r in rows])
+        with open(outp, "a") as f:
+            for r, m in zip(rows, ms):
+                r.update({k: m.get(k) for k in ("sim", "dur_s", "f0_med", "f0_range_st", "voiced_frames", "error")})
+                f.write(json.dumps(r) + "\n")
+    print(arm["name"], len(rows), flush=True)

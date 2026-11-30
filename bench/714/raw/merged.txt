@@ -1,0 +1,6 @@
+excited  alone        n=30 |dst| med 5.6 worst tenth 9.4  sim med 0.957
+excited  merged_head  n=30 |dst| med 4.7 worst tenth 8.3  sim med 0.957
+excited  first-audio cost of waiting for clause 1: median 555 ms, p90 7406 ms (text wait median 550, engine first byte +2)
+none     alone        n=30 |dst| med 2.8 worst tenth 8.3  sim med 0.946
+none     merged_head  n=30 |dst| med 3.4 worst tenth 6.8  sim med 0.951
+none     first-audio cost of waiting for clause 1: median 530 ms, p90 7421 ms (text wait median 550, engine first byte +-7)

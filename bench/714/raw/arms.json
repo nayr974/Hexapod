@@ -1,0 +1,362 @@
+[
+ {
+  "name": "L2_excited",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "excited, energetic"
+ },
+ {
+  "name": "L2_none",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": null
+ },
+ {
+  "name": "L3_excited",
+  "texts": "3",
+  "voice": "ref_voice",
+  "instruct": "excited, energetic"
+ },
+ {
+  "name": "L3_none",
+  "texts": "3",
+  "voice": "ref_voice",
+  "instruct": null
+ },
+ {
+  "name": "L5_excited",
+  "texts": "5",
+  "voice": "ref_voice",
+  "instruct": "excited, energetic"
+ },
+ {
+  "name": "L5_none",
+  "texts": "5",
+  "voice": "ref_voice",
+  "instruct": null
+ },
+ {
+  "name": "L8_excited",
+  "texts": "8",
+  "voice": "ref_voice",
+  "instruct": "excited, energetic"
+ },
+ {
+  "name": "L8_none",
+  "texts": "8",
+  "voice": "ref_voice",
+  "instruct": null
+ },
+ {
+  "name": "L15_excited",
+  "texts": "15",
+  "voice": "ref_voice",
+  "instruct": "excited, energetic"
+ },
+ {
+  "name": "L15_none",
+  "texts": "15",
+  "voice": "ref_voice",
+  "instruct": null
+ },
+ {
+  "name": "L1_excited",
+  "texts": "1",
+  "voice": "ref_voice",
+  "instruct": "excited, energetic"
+ },
+ {
+  "name": "L1_none",
+  "texts": "1",
+  "voice": "ref_voice",
+  "instruct": null
+ },
+ {
+  "name": "I2_excited_dramatic",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "excited, energetic, near breathless"
+ },
+ {
+  "name": "I2_happy_dramatic",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "speak with bright, delighted happiness, energetic and warm"
+ },
+ {
+  "name": "I2_happy_subtle",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "speak happily, warm and bright"
+ },
+ {
+  "name": "I2_surprised_dramatic",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "sound shocked and startled, urgent"
+ },
+ {
+  "name": "I2_surprised_subtle",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "sound surprised"
+ },
+ {
+  "name": "I2_curious_dramatic",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "sound curious and inquisitive"
+ },
+ {
+  "name": "I2_affectionate_dramatic",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "speak warmly and affectionately, gentle and close"
+ },
+ {
+  "name": "I2_affectionate_subtle",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "speak warmly, gentle and close"
+ },
+ {
+  "name": "I2_sad_dramatic",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "speak with deep sadness, heavy and quiet"
+ },
+ {
+  "name": "I2_sad_subtle",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "speak sadly, subdued"
+ },
+ {
+  "name": "I2_sleepy_dramatic",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "speak very sleepily, slow and drowsy"
+ },
+ {
+  "name": "I2_sleepy_subtle",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "speak sleepily, slow and soft"
+ },
+ {
+  "name": "I2_thinking_dramatic",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "speak thoughtfully, considered and unhurried"
+ },
+ {
+  "name": "I2_focused_dramatic",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "speak with intense focus, deliberate and precise"
+ },
+ {
+  "name": "I2_focused_subtle",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "speak calmly, steady and even"
+ },
+ {
+  "name": "I2_confused_dramatic",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "sound very confused, hesitant and uncertain"
+ },
+ {
+  "name": "I2_confused_subtle",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "sound confused, uncertain"
+ },
+ {
+  "name": "I2_angry_dramatic",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "speak with sharp anger, hard and clipped"
+ },
+ {
+  "name": "I2_angry_subtle",
+  "texts": "2",
+  "voice": "ref_voice",
+  "instruct": "speak angrily, firm and clipped"
+ },
+ {
+  "name": "S2_t06_excited",
+  "texts": "2",
+  "voice": "t06",
+  "instruct": "excited, energetic"
+ },
+ {
+  "name": "S2_t06_none",
+  "texts": "2",
+  "voice": "t06",
+  "instruct": null
+ },
+ {
+  "name": "S2_t04_excited",
+  "texts": "2",
+  "voice": "t04",
+  "instruct": "excited, energetic"
+ },
+ {
+  "name": "S2_t04_none",
+  "texts": "2",
+  "voice": "t04",
+  "instruct": null
+ },
+ {
+  "name": "S2_t02_excited",
+  "texts": "2",
+  "voice": "t02",
+  "instruct": "excited, energetic"
+ },
+ {
+  "name": "S2_t02_none",
+  "texts": "2",
+  "voice": "t02",
+  "instruct": null
+ },
+ {
+  "name": "SEED_yeah_excited",
+  "texts": "2",
+  "voice": [
+   "s01",
+   "s02",
+   "s03",
+   "s04",
+   "s05",
+   "s06",
+   "s07",
+   "s08",
+   "s09",
+   "s10",
+   "s11",
+   "s12",
+   "s13",
+   "s14",
+   "s15",
+   "s16",
+   "s17",
+   "s18",
+   "s19",
+   "s20",
+   "s21",
+   "s22",
+   "s23",
+   "s24",
+   "s25",
+   "s26",
+   "s27",
+   "s28",
+   "s29",
+   "s30"
+  ],
+  "instruct": "excited, energetic",
+  "text_override": [
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does."
+  ]
+ },
+ {
+  "name": "SEED_yeah_none",
+  "texts": "2",
+  "voice": [
+   "s01",
+   "s02",
+   "s03",
+   "s04",
+   "s05",
+   "s06",
+   "s07",
+   "s08",
+   "s09",
+   "s10",
+   "s11",
+   "s12",
+   "s13",
+   "s14",
+   "s15",
+   "s16",
+   "s17",
+   "s18",
+   "s19",
+   "s20",
+   "s21",
+   "s22",
+   "s23",
+   "s24",
+   "s25",
+   "s26",
+   "s27",
+   "s28",
+   "s29",
+   "s30"
+  ],
+  "instruct": null,
+  "text_override": [
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does."
+  ]
+ }
+]

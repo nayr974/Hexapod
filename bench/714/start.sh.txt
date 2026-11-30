@@ -1,0 +1,28 @@
+#!/bin/sh
+# Brief 714: the bench copy as the live voice runs now -- unit bench714-tts,
+# the live image by id, 127.0.0.1:8016 only, no key; run_server.py from
+# /home/ryan/build/wt-704b (the file the live 704b drop-in mounts),
+# TTS_REF_CONTEXT_FRAMES=50, --max-seq-len 1024; launcher.py adds /bench/measure.
+# $1 = scratch dir (a copy of the live voice store, plus bench voices).
+set -e
+S=$1
+WT=/home/ryan/build/wt-714
+LIVE=/home/ryan/build/wt-704b/deploy/tts-qwen3-vc
+IMG=sha256:85d459f30d60f2e2ab553289500dafd3ec380a08a10ed6eafc754841dda44d16
+kb=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
+[ "$kb" -gt 37748736 ] || { echo "MemAvailable ${kb} kB <= 36 GiB; not starting" >&2; exit 1; }
+cp $WT/bench/714/launcher.py.txt $S/launcher.py
+systemd-run --user --unit=bench714-tts --collect -p WorkingDirectory=/home/ryan \
+  /usr/bin/sg docker -c "/usr/bin/docker run --rm --name bench714-tts \
+    --device nvidia.com/gpu=all -p 127.0.0.1:8016:8000 \
+    -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 \
+    --user 1000:1000 -e TTS_VOICE_ROOT=/config -e TTS_REF_CONTEXT_FRAMES=50 \
+    -v /home/ryan/.cache/huggingface:/hf:ro \
+    -v $S/config:/voices:ro -v $S/config:/config:rw -v $S/out:/out:rw \
+    -v $LIVE/run_server.py:/srv/run_server.py:ro \
+    -v $LIVE/voice_store.py:/srv/voice_store.py:ro \
+    -v $S/launcher.py:/bench/launcher.py:ro \
+    $IMG \
+    python3 /bench/launcher.py \
+      --model /hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3 \
+      --voices /config/voices.json --port 8000 --max-seq-len 1024"

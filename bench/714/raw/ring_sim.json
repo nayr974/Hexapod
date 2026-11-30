@@ -1,0 +1,1905 @@
+{
+"check": [
+{
+"path": "/out/mel/live8_s0.npy",
+"sim": 0.9909278154373169
+},
+{
+"path": "/out/val/live8_s0.pcm",
+"sim": 0.9909235239028931,
+"dur_s": 6.36,
+"f0_med": null,
+"f0_range_st": null,
+"voiced_frames": 0
+},
+{
+"path": "/out/mel/live8_s0_10.npy",
+"sim": 0.9646553993225098
+},
+{
+"path": "/out/val/live8_s0_10.pcm",
+"sim": 0.964690625667572,
+"dur_s": 0.78,
+"f0_med": null,
+"f0_range_st": null,
+"voiced_frames": 0
+},
+{
+"path": "/out/mel/live8_s0_6.npy",
+"sim": 0.9515928030014038
+},
+{
+"path": "/out/val/live8_s0_6.pcm",
+"sim": 0.9516220092773438,
+"dur_s": 0.54,
+"f0_med": null,
+"f0_range_st": null,
+"voiced_frames": 0
+},
+{
+"path": "/out/mel/live8_s1.npy",
+"sim": 0.988166332244873
+},
+{
+"path": "/out/val/live8_s1.pcm",
+"sim": 0.9881618618965149,
+"dur_s": 3.5,
+"f0_med": null,
+"f0_range_st": null,
+"voiced_frames": 0
+},
+{
+"path": "/out/mel/live8_s1_10.npy",
+"sim": 0.9808526039123535
+},
+{
+"path": "/out/val/live8_s1_10.pcm",
+"sim": 0.9808652400970459,
+"dur_s": 0.98,
+"f0_med": null,
+"f0_range_st": null,
+"voiced_frames": 0
+},
+{
+"path": "/out/mel/live8_s1_6.npy",
+"sim": 0.9695838093757629
+},
+{
+"path": "/out/val/live8_s1_6.pcm",
+"sim": 0.969605565071106,
+"dur_s": 0.58,
+"f0_med": null,
+"f0_range_st": null,
+"voiced_frames": 0
+},
+{
+"path": "/out/mel/live8_s2.npy",
+"sim": 0.9892591834068298
+},
+{
+"path": "/out/val/live8_s2.pcm",
+"sim": 0.9892704486846924,
+"dur_s": 3.2,
+"f0_med": null,
+"f0_range_st": null,
+"voiced_frames": 0
+},
+{
+"path": "/out/mel/live8_s2_10.npy",
+"sim": 0.9710733890533447
+},
+{
+"path": "/out/val/live8_s2_10.pcm",
+"sim": 0.9710450172424316,
+"dur_s": 0.92,
+"f0_med": null,
+"f0_range_st": null,
+"voiced_frames": 0
+},
+{
+"path": "/out/mel/live8_s2_6.npy",
+"sim": 0.9577991962432861
+},
+{
+"path": "/out/val/live8_s2_6.pcm",
+"sim": 0.957800030708313,
+"dur_s": 0.52,
+"f0_med": null,
+"f0_range_st": null,
+"voiced_frames": 0
+}
+],
+"ring": [
+{
+"slot": "slot-000",
+"run_id": "ree102fca0152",
+"ts": "2026-11-29T23:29:40Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.58,
+"sim": 0.9855627417564392,
+"error": null
+},
+{
+"slot": "slot-001",
+"run_id": "r58d27295561a",
+"ts": "2026-11-29T23:40:29Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.56,
+"sim": 0.9835981130599976,
+"error": null
+},
+{
+"slot": "slot-002",
+"run_id": "r3405532901e8",
+"ts": "2026-11-29T23:41:51Z",
+"decision": "cut",
+"dur_s": 0.42,
+"sim": 0.9330618977546692,
+"error": null
+},
+{
+"slot": "slot-003",
+"run_id": "rabc4b67b7a5e",
+"ts": "2026-11-29T23:47:48Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.68,
+"sim": 0.9520189762115479,
+"error": null
+},
+{
+"slot": "slot-004",
+"run_id": "r155c65b455c1",
+"ts": "2026-11-29T23:48:09Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.48,
+"sim": 0.9389953017234802,
+"error": null
+},
+{
+"slot": "slot-005",
+"run_id": "r06bd87b40f96",
+"ts": "2026-11-29T23:48:51Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.54,
+"sim": 0.9769068360328674,
+"error": null
+},
+{
+"slot": "slot-006",
+"run_id": "rffcefa61847f",
+"ts": "2026-11-29T23:51:59Z",
+"decision": "cut",
+"dur_s": 1.2,
+"sim": 0.9765800833702087,
+"error": null
+},
+{
+"slot": "slot-007",
+"run_id": "ra8fe49550f0e",
+"ts": "2026-11-30T00:22:36Z",
+"decision": "cut",
+"dur_s": 1.06,
+"sim": 0.9692271947860718,
+"error": null
+},
+{
+"slot": "slot-008",
+"run_id": "rfcc6dbb0534d",
+"ts": "2026-11-30T00:22:44Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.1,
+"sim": 0.9702818393707275,
+"error": null
+},
+{
+"slot": "slot-009",
+"run_id": "r8fd58c934804",
+"ts": "2026-11-30T00:49:37Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.56,
+"sim": 0.9837344884872437,
+"error": null
+},
+{
+"slot": "slot-010",
+"run_id": "rfa57728bd6ae",
+"ts": "2026-11-30T00:49:47Z",
+"decision": "cut",
+"dur_s": 1.22,
+"sim": 0.9719976782798767,
+"error": null
+},
+{
+"slot": "slot-011",
+"run_id": "r3a8b9cc74c65",
+"ts": "2026-11-30T00:50:03Z",
+"decision": "cut",
+"dur_s": 1.42,
+"sim": 0.9706500768661499,
+"error": null
+},
+{
+"slot": "slot-012",
+"run_id": "r3f59c8f3afe8",
+"ts": "2026-11-30T00:50:19Z",
+"decision": "cut",
+"dur_s": 1.16,
+"sim": 0.9531396627426147,
+"error": null
+},
+{
+"slot": "slot-013",
+"run_id": "r288c02fbd989",
+"ts": "2026-11-30T00:50:28Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.58,
+"sim": 0.9837802052497864,
+"error": null
+},
+{
+"slot": "slot-014",
+"run_id": "rbe39d8739a54",
+"ts": "2026-11-30T00:50:47Z",
+"decision": "cut",
+"dur_s": 0.98,
+"sim": 0.9634206295013428,
+"error": null
+},
+{
+"slot": "slot-015",
+"run_id": "rd7350f80162e",
+"ts": "2026-11-30T00:50:57Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.4,
+"sim": 0.9268033504486084,
+"error": null
+},
+{
+"slot": "slot-016",
+"run_id": "r1adf7c01bcc9",
+"ts": "2026-11-30T00:51:01Z",
+"decision": "cut",
+"dur_s": 0.44,
+"sim": 0.9555622935295105,
+"error": null
+},
+{
+"slot": "slot-017",
+"run_id": "reb0d0856c29d",
+"ts": "2026-11-30T00:51:14Z",
+"decision": "cut",
+"dur_s": 1.08,
+"sim": 0.9740514159202576,
+"error": null
+},
+{
+"slot": "slot-018",
+"run_id": "re19d9174b4c4",
+"ts": "2026-11-30T00:51:18Z",
+"decision": "cut",
+"dur_s": 1.14,
+"sim": 0.9664334654808044,
+"error": null
+},
+{
+"slot": "slot-019",
+"run_id": "rce470d8db57e",
+"ts": "2026-11-30T03:07:57Z",
+"decision": "cut",
+"dur_s": 0.56,
+"sim": 0.9518709182739258,
+"error": null
+},
+{
+"slot": "slot-020",
+"run_id": "re6f89087f900",
+"ts": "2026-11-30T03:08:06Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.44,
+"sim": 0.9343762397766113,
+"error": null
+},
+{
+"slot": "slot-021",
+"run_id": "r3e060ac2d896",
+"ts": "2026-11-30T03:08:20Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.66,
+"sim": 0.9588525891304016,
+"error": null
+},
+{
+"slot": "slot-022",
+"run_id": "rc8022f28b55b",
+"ts": "2026-11-30T03:19:24Z",
+"decision": "cut",
+"dur_s": 0.98,
+"sim": 0.97282874584198,
+"error": null
+},
+{
+"slot": "slot-023",
+"run_id": "rd3d64c8a5234",
+"ts": "2026-11-30T03:19:54Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.94,
+"sim": 0.976851224899292,
+"error": null
+},
+{
+"slot": "slot-024",
+"run_id": "rff220c11d765",
+"ts": "2026-11-30T04:42:02Z",
+"decision": "cut",
+"dur_s": 0.4,
+"sim": 0.9165783524513245,
+"error": null
+},
+{
+"slot": "slot-025",
+"run_id": "r99fc89bef4b9",
+"ts": "2026-11-30T04:42:19Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.42,
+"sim": 0.9704785943031311,
+"error": null
+},
+{
+"slot": "slot-026",
+"run_id": "r8150520ca08c",
+"ts": "2026-11-30T04:42:46Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.4,
+"sim": 0.9749758839607239,
+"error": null
+},
+{
+"slot": "slot-027",
+"run_id": "r400ea0f2561b",
+"ts": "2026-11-30T04:43:06Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.94,
+"sim": 0.9756283164024353,
+"error": null
+},
+{
+"slot": "slot-028",
+"run_id": "rac75a3861312",
+"ts": "2026-11-30T04:43:31Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.58,
+"sim": 0.9789235591888428,
+"error": null
+},
+{
+"slot": "slot-029",
+"run_id": "r23373f64885b",
+"ts": "2026-11-30T04:43:48Z",
+"decision": "cut",
+"dur_s": 1.32,
+"sim": 0.9735652208328247,
+"error": null
+},
+{
+"slot": "slot-030",
+"run_id": "r2c62e5a25773",
+"ts": "2026-11-30T04:43:55Z",
+"decision": "cut",
+"dur_s": 1.3,
+"sim": 0.9827971458435059,
+"error": null
+},
+{
+"slot": "slot-031",
+"run_id": "r2cc19ecdab2f",
+"ts": "2026-11-30T04:44:06Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.4,
+"sim": 0.9268033504486084,
+"error": null
+},
+{
+"slot": "slot-032",
+"run_id": "r9bc3cd8a12d8",
+"ts": "2026-11-30T04:44:36Z",
+"decision": "cut",
+"dur_s": 1.1,
+"sim": 0.971683919429779,
+"error": null
+},
+{
+"slot": "slot-033",
+"run_id": "r99ce9b02dd4e",
+"ts": "2026-11-30T04:45:09Z",
+"decision": "cut",
+"dur_s": 0.28,
+"sim": 0.882932722568512,
+"error": null
+},
+{
+"slot": "slot-034",
+"run_id": "r88f398fdc9c2",
+"ts": "2026-11-30T04:46:01Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.72,
+"sim": 0.9715894460678101,
+"error": null
+},
+{
+"slot": "slot-035",
+"run_id": "rdce1b4a758e5",
+"ts": "2026-11-30T04:50:58Z",
+"decision": "cut",
+"dur_s": 1.26,
+"sim": 0.9785926342010498,
+"error": null
+},
+{
+"slot": "slot-036",
+"run_id": "r4c31c6403cce",
+"ts": "2026-11-30T04:51:23Z",
+"decision": "cut",
+"dur_s": 0.42,
+"sim": 0.9561126828193665,
+"error": null
+},
+{
+"slot": "slot-037",
+"run_id": "r002e63d2ca5c",
+"ts": "2026-11-30T04:51:53Z",
+"decision": "cut",
+"dur_s": 1.22,
+"sim": 0.9614877104759216,
+"error": null
+},
+{
+"slot": "slot-038",
+"run_id": "r056aaaccf05c",
+"ts": "2026-11-30T04:52:29Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.0,
+"sim": 0.9710706472396851,
+"error": null
+},
+{
+"slot": "slot-039",
+"run_id": "r6446b2161974",
+"ts": "2026-11-30T06:17:59Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.56,
+"sim": 0.9546167850494385,
+"error": null
+},
+{
+"slot": "slot-040",
+"run_id": "r9382132cc95d",
+"ts": "2026-11-30T06:18:10Z",
+"decision": "cut",
+"dur_s": 0.56,
+"sim": 0.9662183523178101,
+"error": null
+},
+{
+"slot": "slot-041",
+"run_id": "r56aeb9d35ffe",
+"ts": "2026-11-30T06:18:28Z",
+"decision": "cut",
+"dur_s": 1.22,
+"sim": 0.9731898903846741,
+"error": null
+},
+{
+"slot": "slot-042",
+"run_id": "rd56056a24f99",
+"ts": "2026-11-30T06:18:53Z",
+"decision": "cut",
+"dur_s": 0.18,
+"sim": 0.8952471017837524,
+"error": null
+},
+{
+"slot": "slot-043",
+"run_id": "r0d15b3ee8d9d",
+"ts": "2026-11-30T06:18:59Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.52,
+"sim": 0.9788804054260254,
+"error": null
+},
+{
+"slot": "slot-044",
+"run_id": "r1ab9b845d9be",
+"ts": "2026-11-30T06:19:23Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.58,
+"sim": 0.9773094058036804,
+"error": null
+},
+{
+"slot": "slot-045",
+"run_id": "r7d5e2448b9a7",
+"ts": "2026-11-30T06:19:30Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.42,
+"sim": 0.9413818120956421,
+"error": null
+},
+{
+"slot": "slot-046",
+"run_id": "rf73bd10f0b58",
+"ts": "2026-11-30T06:19:46Z",
+"decision": "cut",
+"dur_s": 0.98,
+"sim": 0.9725573062896729,
+"error": null
+},
+{
+"slot": "slot-047",
+"run_id": "r23f8a35e6b09",
+"ts": "2026-11-30T06:20:11Z",
+"decision": "cut",
+"dur_s": 1.02,
+"sim": 0.973986804485321,
+"error": null
+},
+{
+"slot": "slot-048",
+"run_id": "r9635b305c661",
+"ts": "2026-11-30T06:51:19Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.4,
+"sim": 0.906559944152832,
+"error": null
+},
+{
+"slot": "slot-049",
+"run_id": "r403d38ee1d31",
+"ts": "2026-11-30T06:51:35Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.58,
+"sim": 0.9813157916069031,
+"error": null
+},
+{
+"slot": "slot-050",
+"run_id": "r208dbab57181",
+"ts": "2026-11-30T06:52:02Z",
+"decision": "cut",
+"dur_s": 1.22,
+"sim": 0.9759659767150879,
+"error": null
+},
+{
+"slot": "slot-051",
+"run_id": "r6a567a39a546",
+"ts": "2026-11-30T06:52:31Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.58,
+"sim": 0.9797695279121399,
+"error": null
+},
+{
+"slot": "slot-052",
+"run_id": "rcb1c8d66eb7a",
+"ts": "2026-11-30T06:52:54Z",
+"decision": "cut",
+"dur_s": 1.16,
+"sim": 0.977536678314209,
+"error": null
+},
+{
+"slot": "slot-053",
+"run_id": "r68952dfb1c26",
+"ts": "2026-11-30T06:53:09Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.4,
+"sim": 0.9268033504486084,
+"error": null
+},
+{
+"slot": "slot-054",
+"run_id": "rbeaa8bcaee72",
+"ts": "2026-11-30T07:37:38Z",
+"decision": "cut",
+"dur_s": 0.26,
+"sim": 0.8910971879959106,
+"error": null
+},
+{
+"slot": "slot-055",
+"run_id": "r353bb6eb36ab",
+"ts": "2026-11-30T07:37:47Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.6,
+"sim": 0.9572745561599731,
+"error": null
+},
+{
+"slot": "slot-056",
+"run_id": "r717c7faa57e4",
+"ts": "2026-11-30T07:38:01Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.3,
+"sim": 0.9471912384033203,
+"error": null
+},
+{
+"slot": "slot-057",
+"run_id": "r6345f2d2a1e7",
+"ts": "2026-11-30T08:14:54Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.54,
+"sim": 0.9694854021072388,
+"error": null
+},
+{
+"slot": "slot-058",
+"run_id": "r060af9d4d28d",
+"ts": "2026-11-30T08:15:03Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.4,
+"sim": 0.9515275955200195,
+"error": null
+},
+{
+"slot": "slot-059",
+"run_id": "rfddd13b1ec8c",
+"ts": "2026-11-30T08:15:08Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.36,
+"sim": 0.9428786635398865,
+"error": null
+},
+{
+"slot": "slot-060",
+"run_id": "r4f33ccab30c5",
+"ts": "2026-11-30T15:52:05Z",
+"decision": "cut",
+"dur_s": 0.78,
+"sim": 0.935591459274292,
+"error": null
+},
+{
+"slot": "slot-061",
+"run_id": "r89fc6f03a553",
+"ts": "2026-11-30T15:52:48Z",
+"decision": "cut",
+"dur_s": 1.0,
+"sim": 0.971117377281189,
+"error": null
+},
+{
+"slot": "slot-062",
+"run_id": "rc77178cb4f7e",
+"ts": "2026-11-30T15:53:48Z",
+"decision": "cut",
+"dur_s": 0.44,
+"sim": 0.9253963828086853,
+"error": null
+},
+{
+"slot": "slot-063",
+"run_id": "r8abeaf7e3c22",
+"ts": "2026-11-30T15:54:11Z",
+"decision": "cut",
+"dur_s": 1.18,
+"sim": 0.9751285910606384,
+"error": null
+},
+{
+"slot": "slot-064",
+"run_id": "r60cbca22ea68",
+"ts": "2026-11-30T15:54:39Z",
+"decision": "cut",
+"dur_s": 0.32,
+"sim": 0.8732814192771912,
+"error": null
+},
+{
+"slot": "slot-065",
+"run_id": "r52b2f5239262",
+"ts": "2026-11-30T16:14:03Z",
+"decision": "cut",
+"dur_s": 1.42,
+"sim": 0.9716917276382446,
+"error": null
+},
+{
+"slot": "slot-066",
+"run_id": "rda4aa76a9294",
+"ts": "2026-11-30T16:14:34Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.96,
+"sim": 0.975116491317749,
+"error": null
+},
+{
+"slot": "slot-067",
+"run_id": "r9d19d9730d76",
+"ts": "2026-11-30T17:23:02Z",
+"decision": "cut",
+"dur_s": 0.98,
+"sim": 0.968339741230011,
+"error": null
+},
+{
+"slot": "slot-068",
+"run_id": "rf89dc5576db6",
+"ts": "2026-11-30T17:23:30Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.38,
+"sim": 0.9709888100624084,
+"error": null
+},
+{
+"slot": "slot-069",
+"run_id": "rf221050133b9",
+"ts": "2026-11-30T17:51:14Z",
+"decision": "cut",
+"dur_s": 0.54,
+"sim": 0.945960521697998,
+"error": null
+},
+{
+"slot": "slot-070",
+"run_id": "r27b1ddc08c46",
+"ts": "2026-11-30T17:51:32Z",
+"decision": "cut",
+"dur_s": 1.18,
+"sim": 0.9819517731666565,
+"error": null
+},
+{
+"slot": "slot-071",
+"run_id": "r41ae15fc2029",
+"ts": "2026-11-30T17:51:49Z",
+"decision": "cut",
+"dur_s": 1.22,
+"sim": 0.9052871465682983,
+"error": null
+},
+{
+"slot": "slot-072",
+"run_id": "r45b7914c22ec",
+"ts": "2026-11-30T17:55:46Z",
+"decision": "cut",
+"dur_s": 0.78,
+"sim": 0.9564924240112305,
+"error": null
+},
+{
+"slot": "slot-073",
+"run_id": "r1066f10d34ef",
+"ts": "2026-11-30T17:55:57Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.4,
+"sim": 0.9268033504486084,
+"error": null
+},
+{
+"slot": "slot-074",
+"run_id": "rb987855e9a7a",
+"ts": "2026-11-30T17:56:07Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.26,
+"sim": 0.9739450812339783,
+"error": null
+},
+{
+"slot": "slot-075",
+"run_id": "r4c737b5444b1",
+"ts": "2026-11-30T19:43:51Z",
+"decision": "cut",
+"dur_s": 0.78,
+"sim": 0.9564924240112305,
+"error": null
+},
+{
+"slot": "slot-076",
+"run_id": "r9e2854d338e8",
+"ts": "2026-11-30T19:43:59Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.58,
+"sim": 0.9684439897537231,
+"error": null
+},
+{
+"slot": "slot-077",
+"run_id": "r67e9bc4c662f",
+"ts": "2026-11-30T19:44:08Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.44,
+"sim": 0.9107210040092468,
+"error": null
+},
+{
+"slot": "slot-078",
+"run_id": "ra8ecde042b90",
+"ts": "2026-11-30T19:44:20Z",
+"decision": "cut",
+"dur_s": 1.34,
+"sim": 0.9807231426239014,
+"error": null
+},
+{
+"slot": "slot-079",
+"run_id": "r9a4367bf1fb4",
+"ts": "2026-11-30T19:44:32Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.76,
+"sim": 0.9434837698936462,
+"error": null
+},
+{
+"slot": "slot-080",
+"run_id": "rb1b31b9abc4a",
+"ts": "2026-11-30T19:44:47Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.5,
+"sim": 0.9722844362258911,
+"error": null
+},
+{
+"slot": "slot-081",
+"run_id": "ra4f6d5aff631",
+"ts": "2026-11-30T19:44:58Z",
+"decision": "cut",
+"dur_s": 1.42,
+"sim": 0.9716917276382446,
+"error": null
+},
+{
+"slot": "slot-082",
+"run_id": "r375a90e07596",
+"ts": "2026-11-30T19:45:25Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.4,
+"sim": 0.9268033504486084,
+"error": null
+},
+{
+"slot": "slot-083",
+"run_id": "rf39658a9f2f4",
+"ts": "2026-11-30T19:45:36Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.3,
+"sim": 0.9825901389122009,
+"error": null
+},
+{
+"slot": "slot-084",
+"run_id": "r4a2e6d5a7a7c",
+"ts": "2026-11-30T19:45:54Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.54,
+"sim": 0.979010820388794,
+"error": null
+},
+{
+"slot": "slot-085",
+"run_id": "r36d9757aa424",
+"ts": "2026-11-30T19:46:08Z",
+"decision": "cut",
+"dur_s": 1.18,
+"sim": 0.9728757739067078,
+"error": null
+},
+{
+"slot": "slot-086",
+"run_id": "r1322c8ca144c",
+"ts": "2026-11-30T19:46:25Z",
+"decision": "cut",
+"dur_s": 1.36,
+"sim": 0.981827974319458,
+"error": null
+},
+{
+"slot": "slot-087",
+"run_id": "r33fa61bad435",
+"ts": "2026-11-30T19:46:48Z",
+"decision": "cut",
+"dur_s": 1.22,
+"sim": 0.9766557216644287,
+"error": null
+},
+{
+"slot": "slot-088",
+"run_id": "r83cc8cc76a8d",
+"ts": "2026-11-30T19:47:03Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.58,
+"sim": 0.9782983660697937,
+"error": null
+},
+{
+"slot": "slot-089",
+"run_id": "r60263dab1b09",
+"ts": "2026-11-30T19:47:13Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.54,
+"sim": 0.973214328289032,
+"error": null
+},
+{
+"slot": "slot-090",
+"run_id": "r2694ec2b2af4",
+"ts": "2026-11-30T19:47:20Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.36,
+"sim": 0.9367184638977051,
+"error": null
+},
+{
+"slot": "slot-091",
+"run_id": "r1818c4461d9d",
+"ts": "2026-11-30T19:47:46Z",
+"decision": "cut",
+"dur_s": 0.74,
+"sim": 0.9615128040313721,
+"error": null
+},
+{
+"slot": "slot-092",
+"run_id": "rc01c9ad9ec98",
+"ts": "2026-11-30T19:50:59Z",
+"decision": "cut",
+"dur_s": 1.4,
+"sim": 0.9758173227310181,
+"error": null
+},
+{
+"slot": "slot-093",
+"run_id": "r90ce76364650",
+"ts": "2026-11-30T19:51:10Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.42,
+"sim": 0.9747114181518555,
+"error": null
+},
+{
+"slot": "slot-094",
+"run_id": "r91c819a8ae70",
+"ts": "2026-11-30T19:51:38Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.54,
+"sim": 0.983974277973175,
+"error": null
+},
+{
+"slot": "slot-095",
+"run_id": "r8d2dab01be66",
+"ts": "2026-11-30T19:51:48Z",
+"decision": "cut",
+"dur_s": 0.8,
+"sim": 0.969353199005127,
+"error": null
+},
+{
+"slot": "slot-096",
+"run_id": "r8a2b66569ec3",
+"ts": "2026-11-30T19:51:53Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.4,
+"sim": 0.9092367887496948,
+"error": null
+},
+{
+"slot": "slot-097",
+"run_id": "r5a1ab2aa0c2a",
+"ts": "2026-11-30T19:52:10Z",
+"decision": "cut",
+"dur_s": 1.4,
+"sim": 0.9825809597969055,
+"error": null
+},
+{
+"slot": "slot-098",
+"run_id": "re26dff0b51a5",
+"ts": "2026-11-30T19:52:27Z",
+"decision": "cut",
+"dur_s": 1.16,
+"sim": 0.9708901643753052,
+"error": null
+},
+{
+"slot": "slot-099",
+"run_id": "r796c3004db83",
+"ts": "2026-11-30T19:52:45Z",
+"decision": "cut",
+"dur_s": 1.16,
+"sim": 0.9794509410858154,
+"error": null
+},
+{
+"slot": "slot-100",
+"run_id": "r0886f95a9606",
+"ts": "2026-11-30T19:53:05Z",
+"decision": "cut",
+"dur_s": 0.7,
+"sim": 0.960432231426239,
+"error": null
+},
+{
+"slot": "slot-101",
+"run_id": "r23a6ac924ee8",
+"ts": "2026-11-30T21:54:30Z",
+"decision": "cut",
+"dur_s": 1.32,
+"sim": 0.9805707335472107,
+"error": null
+},
+{
+"slot": "slot-102",
+"run_id": "rc0564193b133",
+"ts": "2026-11-30T21:58:14Z",
+"decision": "cut",
+"dur_s": 0.78,
+"sim": 0.956484317779541,
+"error": null
+},
+{
+"slot": "slot-103",
+"run_id": "rd9a9b182347c",
+"ts": "2026-11-30T21:58:31Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.8,
+"sim": 0.9541741013526917,
+"error": null
+},
+{
+"slot": "slot-104",
+"run_id": "r9431cda12b16",
+"ts": "2026-11-30T22:06:46Z",
+"decision": "cut",
+"dur_s": 1.18,
+"sim": 0.9730690121650696,
+"error": null
+},
+{
+"slot": "slot-105",
+"run_id": "r7835029faefd",
+"ts": "2026-11-30T22:07:02Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.28,
+"sim": 0.9648411870002747,
+"error": null
+},
+{
+"slot": "slot-106",
+"run_id": "r4d056965cf74",
+"ts": "2026-11-30T22:07:11Z",
+"decision": "cut",
+"dur_s": 0.54,
+"sim": 0.9082300066947937,
+"error": null
+},
+{
+"slot": "slot-107",
+"run_id": "r49986b30983b",
+"ts": "2026-11-30T22:07:22Z",
+"decision": "cut",
+"dur_s": 1.28,
+"sim": 0.9684197306632996,
+"error": null
+},
+{
+"slot": "slot-109",
+"run_id": "rdafd7bff9b4d",
+"ts": "2026-11-29T05:57:57Z",
+"decision": "cut",
+"dur_s": 1.36,
+"sim": 0.9563010931015015,
+"error": null
+},
+{
+"slot": "slot-110",
+"run_id": "rb18b6c7c0610",
+"ts": "2026-11-29T05:58:15Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.58,
+"sim": 0.9761002063751221,
+"error": null
+},
+{
+"slot": "slot-111",
+"run_id": "ra961c8548ef6",
+"ts": "2026-11-29T05:58:43Z",
+"decision": "cut",
+"dur_s": 1.28,
+"sim": 0.9750007390975952,
+"error": null
+},
+{
+"slot": "slot-112",
+"run_id": "r4358befa1737",
+"ts": "2026-11-29T05:59:26Z",
+"decision": "cut",
+"dur_s": 1.16,
+"sim": 0.980055570602417,
+"error": null
+},
+{
+"slot": "slot-113",
+"run_id": "r414f7c9d09a1",
+"ts": "2026-11-29T05:59:47Z",
+"decision": "cut",
+"dur_s": 1.08,
+"sim": 0.9701667428016663,
+"error": null
+},
+{
+"slot": "slot-114",
+"run_id": "rd8fb87fdee32",
+"ts": "2026-11-29T06:00:01Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.54,
+"sim": 0.9784958362579346,
+"error": null
+},
+{
+"slot": "slot-115",
+"run_id": "rcf0dbccc5f17",
+"ts": "2026-11-29T06:53:38Z",
+"decision": "cut",
+"dur_s": 1.42,
+"sim": 0.9798413515090942,
+"error": null
+},
+{
+"slot": "slot-116",
+"run_id": "r4a7d0dde6aec",
+"ts": "2026-11-29T07:03:40Z",
+"decision": "cut",
+"dur_s": 0.4,
+"sim": 0.9165783524513245,
+"error": null
+},
+{
+"slot": "slot-117",
+"run_id": "r2ef30913dda8",
+"ts": "2026-11-29T07:03:53Z",
+"decision": "cut",
+"dur_s": 1.16,
+"sim": 0.9746161699295044,
+"error": null
+},
+{
+"slot": "slot-118",
+"run_id": "r45350606cd96",
+"ts": "2026-11-29T07:04:06Z",
+"decision": "cut",
+"dur_s": 1.24,
+"sim": 0.9769287705421448,
+"error": null
+},
+{
+"slot": "slot-119",
+"run_id": "r6d99f4dbb3a6",
+"ts": "2026-11-29T07:05:24Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.3,
+"sim": 0.9328575730323792,
+"error": null
+},
+{
+"slot": "slot-120",
+"run_id": "r6d5b26c3a2ee",
+"ts": "2026-11-29T07:05:38Z",
+"decision": "cut",
+"dur_s": 1.22,
+"sim": 0.9794978499412537,
+"error": null
+},
+{
+"slot": "slot-121",
+"run_id": "rfc811f741e5f",
+"ts": "2026-11-29T07:06:15Z",
+"decision": "cut",
+"dur_s": 1.18,
+"sim": 0.9772065281867981,
+"error": null
+},
+{
+"slot": "slot-122",
+"run_id": "rdfa9bc280c15",
+"ts": "2026-11-29T07:06:26Z",
+"decision": "cut",
+"dur_s": 0.56,
+"sim": 0.9550351500511169,
+"error": null
+},
+{
+"slot": "slot-123",
+"run_id": "r1fde5bf3161c",
+"ts": "2026-11-29T07:06:40Z",
+"decision": "cut",
+"dur_s": 1.3,
+"sim": 0.9809379577636719,
+"error": null
+},
+{
+"slot": "slot-124",
+"run_id": "r88d6def24654",
+"ts": "2026-11-29T07:07:00Z",
+"decision": "cut",
+"dur_s": 1.4,
+"sim": 0.9768197536468506,
+"error": null
+},
+{
+"slot": "slot-125",
+"run_id": "r3a545fb42165",
+"ts": "2026-11-29T07:07:40Z",
+"decision": "cut",
+"dur_s": 0.88,
+"sim": 0.9596332907676697,
+"error": null
+},
+{
+"slot": "slot-126",
+"run_id": "r6bfbc4ce8c5c",
+"ts": "2026-11-29T07:08:17Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.66,
+"sim": 0.9660041332244873,
+"error": null
+},
+{
+"slot": "slot-127",
+"run_id": "r27510a1b6332",
+"ts": "2026-11-29T07:09:03Z",
+"decision": "cut",
+"dur_s": 1.32,
+"sim": 0.9729621410369873,
+"error": null
+},
+{
+"slot": "slot-128",
+"run_id": "r34764cd9fc3c",
+"ts": "2026-11-29T08:31:54Z",
+"decision": "whole_unsteady",
+"dur_s": 0.86,
+"sim": 0.967434287071228,
+"error": null
+},
+{
+"slot": "slot-129",
+"run_id": "rc1756534fe27",
+"ts": "2026-11-29T08:32:01Z",
+"decision": "cut",
+"dur_s": 0.26,
+"sim": 0.8910971879959106,
+"error": null
+},
+{
+"slot": "slot-130",
+"run_id": "r4db3cf7069aa",
+"ts": "2026-11-29T08:32:30Z",
+"decision": "cut",
+"dur_s": 1.06,
+"sim": 0.9767640233039856,
+"error": null
+},
+{
+"slot": "slot-131",
+"run_id": "reb3b2febcba9",
+"ts": "2026-11-29T08:32:44Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.48,
+"sim": 0.9505404829978943,
+"error": null
+},
+{
+"slot": "slot-132",
+"run_id": "r8599d63bfbcd",
+"ts": "2026-11-29T08:35:55Z",
+"decision": "cut",
+"dur_s": 1.14,
+"sim": 0.9775339365005493,
+"error": null
+},
+{
+"slot": "slot-133",
+"run_id": "reb595e0b108e",
+"ts": "2026-11-29T08:36:11Z",
+"decision": "cut",
+"dur_s": 1.14,
+"sim": 0.9767718315124512,
+"error": null
+},
+{
+"slot": "slot-134",
+"run_id": "rad577952e4bd",
+"ts": "2026-11-29T08:36:32Z",
+"decision": "cut",
+"dur_s": 1.16,
+"sim": 0.9759044647216797,
+"error": null
+},
+{
+"slot": "slot-135",
+"run_id": "re76ad0888c6f",
+"ts": "2026-11-29T08:36:45Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.58,
+"sim": 0.9786942601203918,
+"error": null
+},
+{
+"slot": "slot-136",
+"run_id": "r1129f51ea091",
+"ts": "2026-11-29T18:48:01Z",
+"decision": "cut",
+"dur_s": 0.56,
+"sim": 0.9518709182739258,
+"error": null
+},
+{
+"slot": "slot-137",
+"run_id": "rdb863f22a9dc",
+"ts": "2026-11-29T18:48:13Z",
+"decision": "cut",
+"dur_s": 0.64,
+"sim": 0.9563299417495728,
+"error": null
+},
+{
+"slot": "slot-138",
+"run_id": "rfbf466c0edc3",
+"ts": "2026-11-29T18:48:25Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.62,
+"sim": 0.9638856053352356,
+"error": null
+},
+{
+"slot": "slot-139",
+"run_id": "r9345ebab588b",
+"ts": "2026-11-29T18:49:47Z",
+"decision": "cut",
+"dur_s": 1.08,
+"sim": 0.9756467342376709,
+"error": null
+},
+{
+"slot": "slot-140",
+"run_id": "r3b06a50f1940",
+"ts": "2026-11-29T18:50:02Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.58,
+"sim": 0.9823390245437622,
+"error": null
+},
+{
+"slot": "slot-141",
+"run_id": "r51803e3e0486",
+"ts": "2026-11-29T18:50:32Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.36,
+"sim": 0.9830297827720642,
+"error": null
+},
+{
+"slot": "slot-142",
+"run_id": "r45a2f3d11f0d",
+"ts": "2026-11-29T18:50:47Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.56,
+"sim": 0.9831342697143555,
+"error": null
+},
+{
+"slot": "slot-143",
+"run_id": "rb05855be367c",
+"ts": "2026-11-29T18:51:08Z",
+"decision": "cut",
+"dur_s": 0.74,
+"sim": 0.95607590675354,
+"error": null
+},
+{
+"slot": "slot-144",
+"run_id": "rdec1f950af65",
+"ts": "2026-11-29T18:51:21Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.58,
+"sim": 0.9198757410049438,
+"error": null
+},
+{
+"slot": "slot-145",
+"run_id": "r218572883653",
+"ts": "2026-11-29T18:51:25Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.9,
+"sim": 0.9584369659423828,
+"error": null
+},
+{
+"slot": "slot-146",
+"run_id": "rb553276fe241",
+"ts": "2026-11-29T20:17:22Z",
+"decision": "cut",
+"dur_s": 0.64,
+"sim": 0.9512498378753662,
+"error": null
+},
+{
+"slot": "slot-147",
+"run_id": "r4ba566f1592a",
+"ts": "2026-11-29T20:17:29Z",
+"decision": "cut",
+"dur_s": 0.7,
+"sim": 0.9574292302131653,
+"error": null
+},
+{
+"slot": "slot-148",
+"run_id": "r6578415f113f",
+"ts": "2026-11-29T20:26:13Z",
+"decision": "cut",
+"dur_s": 1.18,
+"sim": 0.9755303859710693,
+"error": null
+},
+{
+"slot": "slot-149",
+"run_id": "r283b0c722b6d",
+"ts": "2026-11-29T20:26:31Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.38,
+"sim": 0.8895530700683594,
+"error": null
+},
+{
+"slot": "slot-150",
+"run_id": "r4c4c4309d613",
+"ts": "2026-11-29T20:27:01Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.82,
+"sim": 0.9726008176803589,
+"error": null
+},
+{
+"slot": "slot-151",
+"run_id": "r25291a41dede",
+"ts": "2026-11-29T20:27:20Z",
+"decision": "cut",
+"dur_s": 0.74,
+"sim": 0.9724479913711548,
+"error": null
+},
+{
+"slot": "slot-152",
+"run_id": "r311da40619a0",
+"ts": "2026-11-29T20:27:30Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.76,
+"sim": 0.9629126787185669,
+"error": null
+},
+{
+"slot": "slot-153",
+"run_id": "r87a9371fbf29",
+"ts": "2026-11-29T20:27:46Z",
+"decision": "cut",
+"dur_s": 1.08,
+"sim": 0.972107470035553,
+"error": null
+},
+{
+"slot": "slot-154",
+"run_id": "rbd12e770754c",
+"ts": "2026-11-29T20:29:12Z",
+"decision": "cut",
+"dur_s": 1.18,
+"sim": 0.9764922261238098,
+"error": null
+},
+{
+"slot": "slot-155",
+"run_id": "k6b547bf95c1d",
+"ts": "2026-11-29T20:30:13Z",
+"decision": "cut",
+"dur_s": 1.06,
+"sim": 0.9722116589546204,
+"error": null
+},
+{
+"slot": "slot-156",
+"run_id": "r72caf952d00d",
+"ts": "2026-11-29T20:30:21Z",
+"decision": "cut",
+"dur_s": 0.72,
+"sim": 0.9641106724739075,
+"error": null
+},
+{
+"slot": "slot-157",
+"run_id": "r2f967db4f9b9",
+"ts": "2026-11-29T20:58:20Z",
+"decision": "cut",
+"dur_s": 0.68,
+"sim": 0.9664650559425354,
+"error": null
+},
+{
+"slot": "slot-158",
+"run_id": "rc823f8aec7d0",
+"ts": "2026-11-29T20:58:33Z",
+"decision": "cut",
+"dur_s": 1.14,
+"sim": 0.9744214415550232,
+"error": null
+},
+{
+"slot": "slot-159",
+"run_id": "rb1ff0a696c64",
+"ts": "2026-11-29T20:59:19Z",
+"decision": "cut",
+"dur_s": 1.18,
+"sim": 0.9745644330978394,
+"error": null
+},
+{
+"slot": "slot-160",
+"run_id": "r4b31f0eff6b1",
+"ts": "2026-11-29T21:00:10Z",
+"decision": "cut",
+"dur_s": 1.06,
+"sim": 0.9615462422370911,
+"error": null
+},
+{
+"slot": "slot-161",
+"run_id": "r2e8aa93e4768",
+"ts": "2026-11-29T21:00:26Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.66,
+"sim": 0.9660041332244873,
+"error": null
+},
+{
+"slot": "slot-162",
+"run_id": "r1d029737ac8b",
+"ts": "2026-11-29T21:01:10Z",
+"decision": "cut",
+"dur_s": 1.2,
+"sim": 0.9769176244735718,
+"error": null
+},
+{
+"slot": "slot-163",
+"run_id": "r049efd8a0dd0",
+"ts": "2026-11-29T21:15:02Z",
+"decision": "cut",
+"dur_s": 1.18,
+"sim": 0.9765777587890625,
+"error": null
+},
+{
+"slot": "slot-164",
+"run_id": "rc73117c37130",
+"ts": "2026-11-29T21:32:04Z",
+"decision": "cut",
+"dur_s": 1.26,
+"sim": 0.9767050743103027,
+"error": null
+},
+{
+"slot": "slot-165",
+"run_id": "r78b5cc6cfd3a",
+"ts": "2026-11-29T21:32:54Z",
+"decision": "cut",
+"dur_s": 1.42,
+"sim": 0.9792303442955017,
+"error": null
+},
+{
+"slot": "slot-166",
+"run_id": "r8c316813389b",
+"ts": "2026-11-29T21:36:55Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.58,
+"sim": 0.9784048795700073,
+"error": null
+},
+{
+"slot": "slot-167",
+"run_id": "r6ceed1d91c5f",
+"ts": "2026-11-29T21:44:38Z",
+"decision": "cut",
+"dur_s": 1.14,
+"sim": 0.9721372127532959,
+"error": null
+},
+{
+"slot": "slot-168",
+"run_id": "r07d8ba6dd8cf",
+"ts": "2026-11-29T21:44:54Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.82,
+"sim": 0.9660471081733704,
+"error": null
+},
+{
+"slot": "slot-169",
+"run_id": "r7489a7564fb4",
+"ts": "2026-11-29T21:45:12Z",
+"decision": "cut",
+"dur_s": 1.4,
+"sim": 0.9778538942337036,
+"error": null
+},
+{
+"slot": "slot-170",
+"run_id": "r1ca312bec158",
+"ts": "2026-11-29T21:45:28Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.56,
+"sim": 0.9378023147583008,
+"error": null
+},
+{
+"slot": "slot-171",
+"run_id": "r8649c5122493",
+"ts": "2026-11-29T21:45:41Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.56,
+"sim": 0.9493756294250488,
+"error": null
+},
+{
+"slot": "slot-172",
+"run_id": "rb70f79bfd65f",
+"ts": "2026-11-29T21:46:10Z",
+"decision": "cut",
+"dur_s": 0.36,
+"sim": 0.9051777720451355,
+"error": null
+},
+{
+"slot": "slot-173",
+"run_id": "r4e264339fd0f",
+"ts": "2026-11-29T21:46:30Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.42,
+"sim": 0.9807996153831482,
+"error": null
+},
+{
+"slot": "slot-174",
+"run_id": "r110a6ca681ee",
+"ts": "2026-11-29T21:46:40Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.36,
+"sim": 0.9585076570510864,
+"error": null
+},
+{
+"slot": "slot-175",
+"run_id": "r22f0b71595ad",
+"ts": "2026-11-29T21:47:12Z",
+"decision": "cut",
+"dur_s": 1.4,
+"sim": 0.9741252660751343,
+"error": null
+},
+{
+"slot": "slot-176",
+"run_id": "r904bacad7d0d",
+"ts": "2026-11-29T21:52:04Z",
+"decision": "cut",
+"dur_s": 0.4,
+"sim": 0.9165783524513245,
+"error": null
+},
+{
+"slot": "slot-177",
+"run_id": "r722c177e5cb9",
+"ts": "2026-11-29T21:52:31Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.58,
+"sim": 0.9802834391593933,
+"error": null
+},
+{
+"slot": "slot-178",
+"run_id": "rd117387b66aa",
+"ts": "2026-11-29T21:53:21Z",
+"decision": "cut",
+"dur_s": 1.3,
+"sim": 0.9788190126419067,
+"error": null
+},
+{
+"slot": "slot-179",
+"run_id": "r570b833ab2c1",
+"ts": "2026-11-29T21:54:31Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.48,
+"sim": 0.9843325018882751,
+"error": null
+},
+{
+"slot": "slot-180",
+"run_id": "r5e715e798711",
+"ts": "2026-11-29T21:57:48Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.06,
+"sim": 0.9693827629089355,
+"error": null
+},
+{
+"slot": "slot-181",
+"run_id": "r3903d8f58b52",
+"ts": "2026-11-29T21:58:25Z",
+"decision": "cut",
+"dur_s": 1.14,
+"sim": 0.9738476276397705,
+"error": null
+},
+{
+"slot": "slot-182",
+"run_id": "r4aea20851531",
+"ts": "2026-11-29T21:58:39Z",
+"decision": "cut",
+"dur_s": 1.04,
+"sim": 0.9627836346626282,
+"error": null
+},
+{
+"slot": "slot-183",
+"run_id": "rbf6ccd2cf7bd",
+"ts": "2026-11-29T21:59:12Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.2,
+"sim": 0.9634039402008057,
+"error": null
+},
+{
+"slot": "slot-184",
+"run_id": "r704cf8da08b5",
+"ts": "2026-11-29T21:59:41Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.94,
+"sim": 0.9722136855125427,
+"error": null
+},
+{
+"slot": "slot-185",
+"run_id": "r4cda5abcd46e",
+"ts": "2026-11-29T22:00:12Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.16,
+"sim": 0.972163736820221,
+"error": null
+},
+{
+"slot": "slot-186",
+"run_id": "r9df06f35b21e",
+"ts": "2026-11-29T22:00:36Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.46,
+"sim": 0.9760459661483765,
+"error": null
+},
+{
+"slot": "slot-187",
+"run_id": "r2cbcf9f1408b",
+"ts": "2026-11-29T22:01:41Z",
+"decision": "cut",
+"dur_s": 1.04,
+"sim": 0.9700079560279846,
+"error": null
+},
+{
+"slot": "slot-188",
+"run_id": "rc7696b60a164",
+"ts": "2026-11-29T22:02:10Z",
+"decision": "cut",
+"dur_s": 0.9,
+"sim": 0.961679995059967,
+"error": null
+},
+{
+"slot": "slot-189",
+"run_id": "r0eeae60a9ff2",
+"ts": "2026-11-29T22:24:58Z",
+"decision": "cut",
+"dur_s": 1.2,
+"sim": 0.969740092754364,
+"error": null
+},
+{
+"slot": "slot-190",
+"run_id": "rbab4dc694445",
+"ts": "2026-11-29T22:25:09Z",
+"decision": "cut",
+"dur_s": 1.12,
+"sim": 0.9796122312545776,
+"error": null
+},
+{
+"slot": "slot-191",
+"run_id": "r3f7345478b36",
+"ts": "2026-11-29T22:25:30Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.56,
+"sim": 0.9688892960548401,
+"error": null
+},
+{
+"slot": "slot-192",
+"run_id": "r52a4c7f4a502",
+"ts": "2026-11-29T22:27:05Z",
+"decision": "cut",
+"dur_s": 1.08,
+"sim": 0.9788825511932373,
+"error": null
+},
+{
+"slot": "slot-193",
+"run_id": "rd2295b9f40a6",
+"ts": "2026-11-29T22:27:09Z",
+"decision": "whole_unsteady",
+"dur_s": 1.22,
+"sim": 0.9808900952339172,
+"error": null
+},
+{
+"slot": "slot-194",
+"run_id": "re282c47eeb85",
+"ts": "2026-11-29T22:27:33Z",
+"decision": "cut",
+"dur_s": 1.38,
+"sim": 0.9775698781013489,
+"error": null
+},
+{
+"slot": "slot-195",
+"run_id": "re690fbd77b6f",
+"ts": "2026-11-29T22:51:14Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.56,
+"sim": 0.9837212562561035,
+"error": null
+},
+{
+"slot": "slot-196",
+"run_id": "r7952e87994e9",
+"ts": "2026-11-29T22:51:25Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.74,
+"sim": 0.9452639818191528,
+"error": null
+},
+{
+"slot": "slot-197",
+"run_id": "r70a50b23bd72",
+"ts": "2026-11-29T23:28:06Z",
+"decision": "cut",
+"dur_s": 0.26,
+"sim": 0.8910971879959106,
+"error": null
+},
+{
+"slot": "slot-198",
+"run_id": "rff9447ffe1b9",
+"ts": "2026-11-29T23:28:13Z",
+"decision": "whole_loud_opening",
+"dur_s": 0.84,
+"sim": 0.9662829041481018,
+"error": null
+},
+{
+"slot": "slot-199",
+"run_id": "ra8f71efa0568",
+"ts": "2026-11-29T23:28:57Z",
+"decision": "whole_loud_opening",
+"dur_s": 1.56,
+"sim": 0.9860544204711914,
+"error": null
+}
+]
+}

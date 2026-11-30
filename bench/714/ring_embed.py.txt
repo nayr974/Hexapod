@@ -1,0 +1,37 @@
+"""Brief 714 (a)/(b): ring features -> /out/mel/*.npy -> /bench/measure (kind mel).
+Also the check that the numpy mel equals the model's: live8's sentences and
+slices through both routes. Saved [128, frames]: the launcher's mel route
+transposes to the encoder's [1, frames, 128]. usage: python ring_embed.py.txt <scratch> <ring.json> <out.json>"""
+import base64, io, json, sys, urllib.request
+import numpy as np
+S, ring, outp = sys.argv[1], json.load(open(sys.argv[2])), sys.argv[3]
+src = open(__file__.replace("ring_embed.py.txt", "ring_features.py.txt")).read()
+ns = {"ARGS_B64": base64.b64encode(json.dumps({"basis": base64.b64encode(open(f"{S}/out/melbasis.npy", "rb").read()).decode(), "runs": []}).encode()).decode()}
+body = src.split("out = []")[0]
+exec(compile(body.replace('D = os.path.expanduser("~/.local/state/hexapod/clause-heads")', 'D = None'), "rf", "exec"), ns)
+
+
+def post(items):
+    req = urllib.request.Request("http://127.0.0.1:8016/bench/measure", data=json.dumps({"items": items, "pitch": False}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    return json.loads(urllib.request.urlopen(req, timeout=600).read())["items"]
+
+
+check = []
+for k in range(3):
+    for s in ("", "_10", "_6"):
+        a = np.frombuffer(open(f"{S}/out/val/live8_s{k}{s}.pcm", "rb").read(), np.int16).astype(np.float32) / 32768
+        np.save(f"{S}/out/mel/live8_s{k}{s}.npy", ns["mel"](ns["trim"](a)).T)
+        check += [{"path": f"/out/mel/live8_s{k}{s}.npy", "kind": "mel"}, {"path": f"/out/val/live8_s{k}{s}.pcm", "kind": "pcm"}]
+items = []
+for r in ring:
+    m = np.load(io.BytesIO(base64.b64decode(r["mel_b64"])))
+    np.save(f"{S}/out/mel/{r['slot']}.npy", m.T)
+    items.append({"path": f"/out/mel/{r['slot']}.npy", "kind": "mel"})
+res = post(check + items)
+out = {"check": res[:len(check)], "ring": []}
+for r, m in zip(ring, res[len(check):]):
+    out["ring"].append({k: r[k] for k in ("slot", "run_id", "ts", "decision", "dur_s")} | {"sim": m.get("sim"), "error": m.get("error")})
+json.dump(out, open(outp, "w"), indent=0)
+for a, b in zip(out["check"][0::2], out["check"][1::2]):
+    print(a["path"].split("/")[-1], round(a["sim"], 4), round(b["sim"], 4))

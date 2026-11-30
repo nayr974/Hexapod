@@ -1,0 +1,50 @@
+ring clips joined: 199
+by words:
+  1-1 words                                               n= 32 median=0.927 worst-tenth=0.890 min=0.873 dur_med=0.40s
+  2-2 words                                               n= 34 median=0.958 worst-tenth=0.936 min=0.905 dur_med=0.68s
+  3-3 words                                               n= 24 median=0.971 worst-tenth=0.954 min=0.920 dur_med=1.12s
+  4-5 words                                               n= 30 median=0.977 worst-tenth=0.968 min=0.957 dur_med=1.25s
+  6-8 words                                               n= 34 median=0.976 worst-tenth=0.963 min=0.960 dur_med=1.30s
+  9-99 words                                              n= 45 median=0.976 worst-tenth=0.956 min=0.895 dur_med=1.22s
+<=3 words, by style:
+  excited, energetic                                      n= 58 median=0.956 worst-tenth=0.909 min=0.883 dur_med=0.67s
+  speak warmly, gentle and close                          n=  7 median=0.947 worst-tenth=0.891 min=0.891 dur_med=0.30s
+  sound curious and inquisitive                           n=  6 median=0.959 worst-tenth=0.873 min=0.873 dur_med=0.81s
+  speak thoughtfully, considered and unhurried            n=  6 median=0.964 worst-tenth=0.920 min=0.920 dur_med=0.81s
+  speak with bright, delighted happiness, energetic and warm n=  5 median=0.952 worst-tenth=0.908 min=0.908 dur_med=0.56s
+  speak warmly and affectionately, gentle and close       n=  4 median=0.968 worst-tenth=0.964 min=0.964 dur_med=0.73s
+  None                                                    n=  2 median=0.947 worst-tenth=0.943 min=0.943 dur_med=0.38s
+  speak happily, warm and bright                          n=  1 median=0.941 worst-tenth=0.941 min=0.941 dur_med=0.42s
+  speak very sleepily, slow and drowsy                    n=  1 median=0.907 worst-tenth=0.907 min=0.907 dur_med=0.40s
+>3 words, by style (head 1.6 s):
+  excited, energetic                                      n= 68 median=0.977 worst-tenth=0.963 min=0.953 dur_med=1.27s
+  speak thoughtfully, considered and unhurried            n= 11 median=0.974 worst-tenth=0.956 min=0.956 dur_med=1.18s
+  speak with bright, delighted happiness, energetic and warm n= 10 median=0.974 worst-tenth=0.895 min=0.895 dur_med=1.19s
+  speak warmly, gentle and close                          n=  5 median=0.977 worst-tenth=0.957 min=0.957 dur_med=1.16s
+  sound curious and inquisitive                           n=  4 median=0.972 worst-tenth=0.966 min=0.966 dur_med=1.16s
+  speak warmly and affectionately, gentle and close       n=  4 median=0.975 worst-tenth=0.967 min=0.967 dur_med=1.24s
+  speak happily, warm and bright                          n=  3 median=0.977 worst-tenth=0.973 min=0.973 dur_med=1.52s
+  None                                                    n=  1 median=0.969 worst-tenth=0.969 min=0.969 dur_med=1.54s
+  speak sleepily, slow and soft                           n=  1 median=0.977 worst-tenth=0.977 min=0.977 dur_med=1.06s
+  speak with deep sadness, heavy and quiet                n=  1 median=0.976 worst-tenth=0.976 min=0.976 dur_med=1.08s
+  sound very confused, hesitant and uncertain             n=  1 median=0.976 worst-tenth=0.976 min=0.976 dur_med=1.46s
+<=3 words by request: one_request [(True, 0.955, 76), (None, 0.96, 14)]
+<=3 words by speculation: [('adopted', 0.947, 33), ('aborted', 0.956, 13), (None, 0.956, 44)]
+the instance and the ten lowest <=3-word heads:
+  0.954 0.80s 'Yeah, it does.'             excited, energetic one=True spec=adopted 2026-11-30T21:58:31Z
+  0.873 0.32s 'Ha.'                        sound curious and inquisitive one=True spec=aborted 2026-11-30T15:54:39Z
+  0.883 0.28s 'Heh.'                       excited, energetic one=True spec=None 2026-11-30T04:45:09Z
+  0.890 0.38s 'Oh.'                        excited, energetic one=True spec=adopted 2026-11-29T20:26:31Z
+  0.891 0.26s 'Hey.'                       speak warmly, gentle and close one=True spec=adopted 2026-11-30T07:37:38Z
+  0.891 0.26s 'Hey.'                       speak warmly, gentle and close one=True spec=None 2026-11-29T08:32:01Z
+  0.891 0.26s 'Hey.'                       speak warmly, gentle and close one=True spec=None 2026-11-29T23:28:06Z
+  0.905 0.36s 'No.'                        excited, energetic one=True spec=adopted 2026-11-29T21:46:10Z
+  0.905 1.22s "Mundane's fine."            excited, energetic one=True spec=adopted 2026-11-30T17:51:49Z
+  0.907 0.40s 'Yeah.'                      speak very sleepily, slow and drowsy one=True spec=adopted 2026-11-30T06:51:19Z
+  0.908 0.54s 'Fair enough.'               speak with bright, delighted happiness, energetic and warm one=True spec=adopted 2026-11-30T22:07:11Z
+pitch by words (|semitones from the reference's 243.9 Hz|):
+  1-1 words n=32 f0 median 344 Hz (p10 195, p90 417); |dst| median 6.1, worst tenth 9.3
+  2-2 words n=34 f0 median 265 Hz (p10 197, p90 393); |dst| median 2.7, worst tenth 8.3
+  3-3 words n=23 f0 median 297 Hz (p10 168, p90 363); |dst| median 5.4, worst tenth 7.5
+  4-99 words n=105 f0 median 247 Hz (p10 202, p90 337); |dst| median 2.2, worst tenth 5.7
+  the instance: f0 168 Hz, -6.5 st from the reference

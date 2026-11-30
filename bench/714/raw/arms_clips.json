@@ -1,0 +1,173 @@
+[
+ {
+  "name": "CLIP0_live_excited",
+  "texts": "2",
+  "voice": [
+   "s01",
+   "s02",
+   "s03",
+   "s04",
+   "s05"
+  ],
+  "instruct": "excited, energetic",
+  "text_override": [
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does."
+  ]
+ },
+ {
+  "name": "CLIP0_none",
+  "texts": "2",
+  "voice": [
+   "s01",
+   "s02",
+   "s03",
+   "s04",
+   "s05"
+  ],
+  "instruct": null,
+  "text_override": [
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does."
+  ]
+ },
+ {
+  "name": "CLIP0_none_t02",
+  "texts": "2",
+  "voice": [
+   "t02s01",
+   "t02s02",
+   "t02s03",
+   "t02s04",
+   "t02s05"
+  ],
+  "instruct": null,
+  "text_override": [
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does.",
+   "Yeah, it does."
+  ]
+ },
+ {
+  "name": "CLIP1_live_excited",
+  "texts": "2",
+  "voice": [
+   "s01",
+   "s02",
+   "s03",
+   "s04",
+   "s05"
+  ],
+  "instruct": "excited, energetic",
+  "text_override": [
+   "Fair enough.",
+   "Fair enough.",
+   "Fair enough.",
+   "Fair enough.",
+   "Fair enough."
+  ]
+ },
+ {
+  "name": "CLIP1_none",
+  "texts": "2",
+  "voice": [
+   "s01",
+   "s02",
+   "s03",
+   "s04",
+   "s05"
+  ],
+  "instruct": null,
+  "text_override": [
+   "Fair enough.",
+   "Fair enough.",
+   "Fair enough.",
+   "Fair enough.",
+   "Fair enough."
+  ]
+ },
+ {
+  "name": "CLIP1_none_t02",
+  "texts": "2",
+  "voice": [
+   "t02s01",
+   "t02s02",
+   "t02s03",
+   "t02s04",
+   "t02s05"
+  ],
+  "instruct": null,
+  "text_override": [
+   "Fair enough.",
+   "Fair enough.",
+   "Fair enough.",
+   "Fair enough.",
+   "Fair enough."
+  ]
+ },
+ {
+  "name": "CLIP2_live_excited",
+  "texts": "2",
+  "voice": [
+   "s01",
+   "s02",
+   "s03",
+   "s04",
+   "s05"
+  ],
+  "instruct": "excited, energetic",
+  "text_override": [
+   "Sounds good.",
+   "Sounds good.",
+   "Sounds good.",
+   "Sounds good.",
+   "Sounds good."
+  ]
+ },
+ {
+  "name": "CLIP2_none",
+  "texts": "2",
+  "voice": [
+   "s01",
+   "s02",
+   "s03",
+   "s04",
+   "s05"
+  ],
+  "instruct": null,
+  "text_override": [
+   "Sounds good.",
+   "Sounds good.",
+   "Sounds good.",
+   "Sounds good.",
+   "Sounds good."
+  ]
+ },
+ {
+  "name": "CLIP2_none_t02",
+  "texts": "2",
+  "voice": [
+   "t02s01",
+   "t02s02",
+   "t02s03",
+   "t02s04",
+   "t02s05"
+  ],
+  "instruct": null,
+  "text_override": [
+   "Sounds good.",
+   "Sounds good.",
+   "Sounds good.",
+   "Sounds good.",
+   "Sounds good."
+  ]
+ }
+]

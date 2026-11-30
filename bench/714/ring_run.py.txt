@@ -1,0 +1,14 @@
+"""Brief 714 (a): send ring_features.py.txt to gx10-1 with its arguments embedded
+(gx10-1 is read-only: nothing is written there) and save the features.
+usage: python3 ring_run.py.txt <melbasis.npy> <short runs json> <out.json>"""
+import base64, json, subprocess, sys
+basis, runs, outp = sys.argv[1], json.load(open(sys.argv[2])), sys.argv[3]
+args = {"basis": base64.b64encode(open(basis, "rb").read()).decode(), "runs": runs}
+src = open(__file__.replace("ring_run.py.txt", "ring_features.py.txt")).read()
+prog = "ARGS_B64 = %r\n" % base64.b64encode(json.dumps(args).encode()).decode() + src
+r = subprocess.run(["ssh", "ryan@192.168.88.1", "timeout 120 /home/ryan/Repos/Hexapod/.venv/bin/python -"],
+                   input=prog.encode(), capture_output=True, timeout=150)
+if r.returncode:
+    sys.exit(r.stderr.decode()[-2000:])
+open(outp, "wb").write(r.stdout)
+print(len(json.loads(r.stdout)))

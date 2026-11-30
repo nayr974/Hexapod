@@ -1,0 +1,16 @@
+Brief 714 commands (S = scratch /tmp/claude-1000/-home-ryan/<session>/scratchpad/714; .py.txt run with the live venv's python,
+env UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1; bench copy on 127.0.0.1:8016).
+library read: docker create --name bench714-read <image>; docker cp bench714-read:/app and .../site-packages/qwen_tts; docker rm bench714-read
+(a) store:  ssh ryan@192.168.88.1 'timeout 120 /home/ryan/Repos/Hexapod/.venv/bin/python -' < bench/714/q_short.py.txt > raw/short.json
+    ring:   curl -X POST 127.0.0.1:8016/bench/melbasis ; python3 bench/714/ring_run.py.txt $S/out/melbasis.npy all_runs.json ring.json
+            (all_runs.json = every run_id in short.json's traces; ring.json less its mels = raw/ring_meta.json)
+            python bench/714/ring_embed.py.txt $S ring.json raw/ring_sim.json ; python3 bench/714/ring_table.py.txt raw/short.json raw/ring_sim.json raw/ring_meta.json > raw/ring_table.txt
+(b) start:  sh bench/714/start.sh.txt $S ; sh bench/714/memwatch.sh.txt raw/memwatch.log & ; sh bench/714/sampler.sh.txt raw/sampler.csv $S/stop_sampler &
+    validate: POST /bench/measure on live8 (and its sentences, 0.6 s and 1.0 s slices), r50, voice.wav, /app/ref_audio{,_2,_3}.wav -> raw/validate.json
+    floor:  python bench/714/floor.py.txt $S raw/spread.jsonl raw/floor.json
+(c) spread: python3 -I bench/714/spread.py.txt $S raw/arms.json raw/spread.jsonl   (texts raw/texts.json; voices raw/bench_voices.json)
+    table:  python bench/714/analyse.py.txt $S raw/spread.jsonl raw/floor.json raw/sampler.csv --json raw/spread_table.json > raw/spread_table.txt
+Part 2: python bench/714/merged.py.txt $S raw/short.json raw/merged.json > raw/merged.txt
+    clips:  (second start with t02s01..t02s05 voices) python3 -I bench/714/spread.py.txt $S raw/arms_clips.json raw/clips.jsonl ;
+            analyse.py.txt ... raw/clips.jsonl ... > raw/clips_table.txt ; 5 takes per opening/arm joined with 600 ms of zeros -> clips/<opening>_<arm>.wav
+stop:   systemctl --user stop bench714-tts ; sg docker -c "docker stop -t 10 bench714-tts" ; both confirmed gone

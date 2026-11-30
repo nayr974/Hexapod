@@ -1,0 +1,50 @@
+"""Brief 714 (b): the measure's floor by duration. The speaker encoder scores a
+short clip lower whatever voice it is, so a short clause must be read against
+the SAME voice at the same duration: slices of the bench's 15-word renders with
+no instruct (arm L15_none, the voice at its most typical), cut from the first
+speech sample (-40 dB trim) at 0.25, 0.35, 0.5, 0.7, 1.0 and 1.4 s, at two
+offsets (0 and 1.5 s). (The other speakers in the image are MP3-in-WAV and are
+measured whole, in validate.json.)
+usage: python floor.py.txt <scratch> <spread.jsonl> <out.json>"""
+import json
+import os
+import statistics as st
+import sys
+import urllib.request
+
+import numpy as np
+
+S, spread, outp = sys.argv[1], sys.argv[2], sys.argv[3]
+DUR = (0.25, 0.35, 0.5, 0.7, 1.0, 1.4)
+os.makedirs(f"{S}/out/floor", exist_ok=True)
+
+
+def trim_start(a):
+    f = 480
+    e = np.array([np.sqrt(np.mean(a[i * f:(i + 1) * f] ** 2)) + 1e-9 for i in range(len(a) // f)])
+    k = np.where(20 * np.log10(e / e.max()) > -40)[0]
+    return a[k[0] * f:] if len(k) else a
+
+
+items, keys = [], []
+for r in map(json.loads, open(spread)):
+    if r["arm"] != "L15_none":
+        continue
+    a = trim_start(np.frombuffer(open(r["path"], "rb").read(), np.int16).astype(np.float32) / 32768)
+    for d in DUR:
+        for off in (0.0, 1.5):
+            seg = a[int(off * 24000):int((off + d) * 24000)]
+            p = f"{S}/out/floor/own_{r['i']:03d}_{d}_{off}.pcm"
+            open(p, "wb").write((seg * 32768).astype(np.int16).tobytes())
+            items.append({"path": p.replace(S + "/out", "/out"), "kind": "pcm"})
+            keys.append(("own", d))
+req = urllib.request.Request("http://127.0.0.1:8016/bench/measure", headers={"Content-Type": "application/json"},
+                             data=json.dumps({"items": items, "pitch": False}).encode())
+res = json.loads(urllib.request.urlopen(req, timeout=900).read())["items"]
+out = {}
+for (who, d), m in zip(keys, res):
+    out.setdefault(f"{who} {d}", []).append(m.get("sim"))
+summary = {k: {"n": len(v), "median": st.median(v), "p10": sorted(v)[max(0, len(v) // 10 - 1)]} for k, v in out.items()}
+json.dump({"raw": out, "summary": summary}, open(outp, "w"), indent=1)
+for k, v in summary.items():
+    print(k, v)

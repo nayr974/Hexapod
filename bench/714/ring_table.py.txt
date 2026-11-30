@@ -1,0 +1,61 @@
+"""Brief 714 (a): the ring's clause-0 heads by length, style and request kind.
+usage: python3 ring_table.py.txt short.json ring_sim.json"""
+import json, re, statistics as st, sys
+from collections import defaultdict
+d = json.load(open(sys.argv[1])); ring = json.load(open(sys.argv[2]))["ring"]
+c0 = {}
+for t in d["traces"]:
+    c = [x for x in t["clauses"] if x["index"] == 0]
+    if c:
+        c0[t["run_id"]] = (c[0], d["decode_pacing"].get(t["run_id"], {}), (d["commit_to_submit"].get(t["run_id"], {}).get("speculation") or {}))
+def w(text): return len(re.findall(r"[A-Za-z0-9']+", text or ""))
+def q10(v): v = sorted(v); return v[max(0, int(0.1 * len(v)) - 1)] if v else None
+rows = []
+for r in ring:
+    if r["run_id"] not in c0 or r["sim"] is None:
+        continue
+    c, dp, sp = c0[r["run_id"]]
+    rows.append(dict(sim=r["sim"], dur=r["dur_s"], words=w(c["text"]), style=c["style"], text=c["text"],
+                     one=dp.get("one_request"), spec=sp.get("outcome"), ts=r["ts"], run=r["run_id"]))
+print(f"ring clips joined: {len(rows)}")
+def show(name, v):
+    s = [x["sim"] for x in v]
+    if s:
+        print(f"  {name:55s} n={len(s):3d} median={st.median(s):.3f} worst-tenth={q10(s):.3f} min={min(s):.3f} dur_med={st.median([x['dur'] for x in v]):.2f}s")
+print("by words:")
+for lo, hi in ((1, 1), (2, 2), (3, 3), (4, 5), (6, 8), (9, 99)):
+    show(f"{lo}-{hi} words", [x for x in rows if lo <= x["words"] <= hi])
+print("<=3 words, by style:")
+by = defaultdict(list)
+for x in rows:
+    if x["words"] <= 3:
+        by[x["style"]].append(x)
+for k, v in sorted(by.items(), key=lambda kv: -len(kv[1])):
+    show(str(k), v)
+print(">3 words, by style (head 1.6 s):")
+by = defaultdict(list)
+for x in rows:
+    if x["words"] > 3:
+        by[x["style"]].append(x)
+for k, v in sorted(by.items(), key=lambda kv: -len(kv[1])):
+    show(str(k), v)
+print("<=3 words by request: one_request", [ (k, round(st.median([x['sim'] for x in rows if x['words']<=3 and x['one']==k]),3), sum(1 for x in rows if x['words']<=3 and x['one']==k)) for k in (True, None)])
+print("<=3 words by speculation:", [(k, round(st.median([x['sim'] for x in rows if x['words']<=3 and x['spec']==k]),3), sum(1 for x in rows if x['words']<=3 and x['spec']==k)) for k in ('adopted','aborted',None)])
+print("the instance and the ten lowest <=3-word heads:")
+for x in [x for x in rows if x["text"] == "Yeah, it does."] + sorted([x for x in rows if x["words"] <= 3], key=lambda x: x["sim"])[:10]:
+    print(f"  {x['sim']:.3f} {x['dur']:.2f}s {x['text']!r:28s} {x['style']} one={x['one']} spec={x['spec']} {x['ts']}")
+
+# Pitch (YIN, ring_features.py.txt `pitch`) by length, against the reference's
+# own 243.9 Hz; argv[3] = ring_meta.json (the features less the mels).
+if len(sys.argv) > 3:
+    import math
+    meta = json.load(open(sys.argv[3]))
+    print("pitch by words (|semitones from the reference's 243.9 Hz|):")
+    for lo, hi in ((1, 1), (2, 2), (3, 3), (4, 99)):
+        f = sorted(m["f0_med"] for m in meta if m["run_id"] in c0 and m["f0_med"] and lo <= w(c0[m["run_id"]][0]["text"]) <= hi)
+        dev = sorted(abs(12 * math.log2(x / 243.9)) for x in f)
+        print(f"  {lo}-{hi} words n={len(f)} f0 median {st.median(f):.0f} Hz (p10 {f[len(f) // 10]:.0f}, p90 {f[9 * len(f) // 10]:.0f}); "
+              f"|dst| median {st.median(dev):.1f}, worst tenth {dev[9 * len(dev) // 10]:.1f}")
+    for m in meta:
+        if m["run_id"] in c0 and c0[m["run_id"]][0]["text"] == "Yeah, it does.":
+            print(f"  the instance: f0 {m['f0_med']:.0f} Hz, {12 * math.log2(m['f0_med'] / 243.9):+.1f} st from the reference")

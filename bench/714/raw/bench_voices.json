@@ -1,0 +1,322 @@
+{
+ "ref_voice": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1234,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "t06": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1234,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt",
+  "temperature": 0.6
+ },
+ "t04": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1234,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt",
+  "temperature": 0.4
+ },
+ "t02": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1234,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt",
+  "temperature": 0.2
+ },
+ "s01": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1001,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s02": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1002,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s03": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1003,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s04": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1004,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s05": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1005,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s06": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1006,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s07": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1007,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s08": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1008,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s09": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1009,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s10": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1010,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s11": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1011,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s12": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1012,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s13": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1013,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s14": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1014,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s15": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1015,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s16": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1016,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s17": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1017,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s18": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1018,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s19": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1019,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s20": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1020,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s21": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1021,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s22": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1022,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s23": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1023,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s24": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1024,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s25": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1025,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s26": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1026,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s27": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1027,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s28": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1028,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s29": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1029,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "s30": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1030,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt"
+ },
+ "t02s01": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1001,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt",
+  "temperature": 0.2
+ },
+ "t02s02": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1002,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt",
+  "temperature": 0.2
+ },
+ "t02s03": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1003,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt",
+  "temperature": 0.2
+ },
+ "t02s04": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1004,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt",
+  "temperature": 0.2
+ },
+ "t02s05": {
+  "ref_audio": "/voices/voice.wav",
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "language": "English",
+  "chunk_size": 8,
+  "seed": 1005,
+  "speaker_embeddings": "/config/speakers/ref_voice.pt",
+  "temperature": 0.2
+ }
+}

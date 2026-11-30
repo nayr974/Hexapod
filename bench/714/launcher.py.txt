@@ -1,0 +1,119 @@
+"""Brief 714: the bench copy's launcher. Runs INSIDE the bench container (unit
+`bench714-tts`, the live image by id, 127.0.0.1:8016), never the live one.
+
+It is the LIVE server as it runs now: run_server.py from /home/ryan/build/wt-704b
+(704b, the file the live drop-in mounts), TTS_REF_CONTEXT_FRAMES=50 and
+--max-seq-len 1024 (both set by start.sh.txt), imported unchanged, so a request
+to /v1/audio/speech here is what the brain's request is there: same lock,
+seed, `_merge_instruct`, `non_streaming_mode=True`, voice keys. Sampling arms
+are extra VOICES in the scratch voices.json (the same reference and .pt, a
+different `temperature` or `seed`), so the live request path is never edited.
+
+One route is added: POST /bench/measure {"items": [{"path": ..., "kind":
+"pcm"|"wav"|"mel"}], "ref": path}. For each item it returns, from the model's own
+speaker encoder (`Qwen3TTSModel.extract_speaker_embedding`, the x-vector the
+voice prompt is built from), the cosine similarity to the reference's
+embedding, and pitch (librosa.pyin, 60-500 Hz) median Hz and p10-p90 range in
+semitones, all on the clip with its leading and trailing silence (-40 dB from
+peak, 20 ms frames) removed. A "mel" item is a 128-bin log-mel already computed
+(gx10-1's ring, by ring_features.py.txt) and goes straight to the encoder.
+POST /bench/melbasis writes librosa's mel basis (the encoder's own parameters)
+to /out/melbasis.npy for that.
+"""
+import sys
+
+import numpy as np
+
+sys.path.insert(0, "/srv")
+import run_server  # noqa: E402,F401  the live wrapper; registers its routes on import
+import openai_server  # noqa: E402
+import torch  # noqa: E402
+from fastapi import Request  # noqa: E402
+
+SR = 24000
+_REF = {}
+
+
+def _model():
+    return openai_server.tts_model.model.model  # Qwen3TTSForConditionalGeneration
+
+
+def _trim(a):
+    f = 480
+    n = len(a) // f
+    if n == 0:
+        return a
+    e = np.array([np.sqrt(np.mean(a[i * f:(i + 1) * f] ** 2)) + 1e-9 for i in range(n)])
+    db = 20 * np.log10(e / e.max())
+    keep = np.where(db > -40)[0]
+    return a[keep[0] * f:(keep[-1] + 1) * f] if len(keep) else a
+
+
+def _embed_audio(a):
+    with torch.inference_mode():
+        return _model().extract_speaker_embedding(audio=a.astype(np.float32), sr=SR).float().cpu()
+
+
+def _embed_mel(mel):
+    m = _model()
+    with torch.inference_mode():
+        x = torch.from_numpy(mel.astype(np.float32)).unsqueeze(0).transpose(1, 2)
+        return m.speaker_encoder(x.to(m.device).to(m.dtype))[0].float().cpu()
+
+
+def _load(item):
+    p, kind = item["path"], item.get("kind", "pcm")
+    if kind == "pcm":
+        return np.frombuffer(open(p, "rb").read(), np.int16).astype(np.float32) / 32768.0
+    import librosa
+    return librosa.load(p, sr=SR, mono=True)[0]
+
+
+def _pitch(a):
+    import librosa
+    f0, voiced, _ = librosa.pyin(a, fmin=60, fmax=500, sr=SR, frame_length=1024, hop_length=240)
+    f = f0[voiced & np.isfinite(f0)]
+    if len(f) < 3:
+        return None, None, int(len(f))
+    st = 12 * np.log2(f / np.median(f))
+    return float(np.median(f)), float(np.percentile(st, 90) - np.percentile(st, 10)), int(len(f))
+
+
+def _cos(a, b):
+    return float(torch.nn.functional.cosine_similarity(a.unsqueeze(0), b.unsqueeze(0))[0])
+
+
+@openai_server.app.post("/bench/melbasis")
+async def melbasis():
+    from librosa.filters import mel as librosa_mel_fn
+    basis = librosa_mel_fn(sr=SR, n_fft=1024, n_mels=128, fmin=0, fmax=12000)
+    np.save("/out/melbasis.npy", basis.astype(np.float32))
+    return {"shape": list(basis.shape)}
+
+
+@openai_server.app.post("/bench/measure")
+async def measure(request: Request):
+    body = await request.json()
+    ref = body.get("ref", "/voices/voice.wav")
+    if ref not in _REF:
+        _REF[ref] = _embed_audio(_trim(_load({"path": ref, "kind": "wav"})))
+    r = _REF[ref]
+    out = []
+    for item in body["items"]:
+        try:
+            if item.get("kind") == "mel":
+                e = _embed_mel(np.load(item["path"]))
+                out.append({"path": item["path"], "sim": _cos(e, r)})
+                continue
+            a = _trim(_load(item))
+            e = _embed_audio(a)
+            f0, rng, nv = _pitch(a) if body.get("pitch", True) else (None, None, 0)
+            out.append({"path": item["path"], "sim": _cos(e, r), "dur_s": len(a) / SR,
+                        "f0_med": f0, "f0_range_st": rng, "voiced_frames": nv})
+        except Exception as exc:  # noqa: BLE001
+            out.append({"path": item["path"], "error": repr(exc)})
+    return {"items": out}
+
+
+if __name__ == "__main__":
+    openai_server.main()

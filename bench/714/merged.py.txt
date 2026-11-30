@@ -1,0 +1,116 @@
+"""Brief 714 Part 2: the short clause 0 voiced WITH the following sentence in one
+request, against it alone. Pairs are his real replies (clause 0 of three words
+or fewer and its clause 1, from short.json). Each pair is rendered alone (text0)
+and merged (text0 + " " + text1), with "excited, energetic" (the live clause 0's
+commonest instruct) and with none. The merged render is read over its first D
+seconds of speech, D = the same text0's alone duration, so both measures cover
+the short sentence's own words. Then the first-audio cost: the merged request
+cannot leave before clause 1's text is complete, estimated per run from the
+store as clause 1's characters at that run's own decode rate (first delta to
+first clause, over clause 0's characters), plus the measured difference in
+engine first byte.
+usage: python merged.py.txt <scratch> <short.json> <out.json>
+"""
+import json
+import re
+import statistics as st
+import sys
+import time
+import urllib.request
+
+import numpy as np
+
+S, shortp, outp = sys.argv[1], sys.argv[2], sys.argv[3]
+URL = "http://127.0.0.1:8016"
+src = open(__file__.replace("merged.py.txt", "ring_features.py.txt")).read()
+ns = {}
+exec("import numpy as np\n" + src[src.index("def trim"):src.index("out = []")], ns)
+
+
+def words(t):
+    return len(re.findall(r"[A-Za-z0-9']+", t or ""))
+
+
+d = json.load(open(shortp))
+pairs, seen = [], set()
+for t in d["traces"]:
+    cl = {c["index"]: c for c in t["clauses"]}
+    if 0 in cl and 1 in cl and words(cl[0]["text"]) <= 3 and cl[0]["text"] not in seen:
+        seen.add(cl[0]["text"])
+        m = d["marks"].get(t["run_id"], {}).get("chain", {})
+        dp = d["decode_pacing"].get(t["run_id"], {})
+        pairs.append({"run": t["run_id"], "t0": cl[0]["text"], "t1": cl[1]["text"],
+                      "ms_per_char": (m.get("first_delta_to_first_clause_ms") or 0) / max(1, dp.get("first_clause_spoken_chars") or len(cl[0]["text"]))})
+pairs = pairs[:30]
+
+
+def speak(text, instruct):
+    body = {"model": "tts-1", "input": text, "voice": "ref_voice", "response_format": "pcm"}
+    if instruct:
+        body["instruct"] = instruct
+    req = urllib.request.Request(f"{URL}/v1/audio/speech", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    t0 = time.perf_counter()
+    first, out = None, b""
+    with urllib.request.urlopen(req, timeout=120) as r:
+        while True:
+            b = r.read(4096)
+            if not b:
+                break
+            if first is None:
+                first = (time.perf_counter() - t0) * 1000.0
+            out += b
+    return np.frombuffer(out, np.int16).astype(np.float32) / 32768, first, time.time()
+
+
+def measure(paths):
+    req = urllib.request.Request(f"{URL}/bench/measure", headers={"Content-Type": "application/json"},
+                                 data=json.dumps({"items": [{"path": p, "kind": "pcm"} for p in paths],
+                                                  "pitch": False}).encode())
+    return json.loads(urllib.request.urlopen(req, timeout=900).read())["items"]
+
+
+import os  # noqa: E402
+os.makedirs(f"{S}/out/merged", exist_ok=True)
+rows = []
+for k, p in enumerate(pairs):
+    for ins in ("excited, energetic", None):
+        tag = "excited" if ins else "none"
+        started = time.time()
+        alone, fb_a, _ = speak(p["t0"], ins)
+        merged, fb_m, ended = speak(p["t0"] + " " + p["t1"], ins)
+        a = ns["trim"](alone)
+        D = len(a)
+        mt = ns["trim"](merged)
+        mh = mt[:D]
+        for name, x in (("alone", a), ("merged_head", mh)):
+            path = f"{S}/out/merged/{k:02d}_{tag}_{name}.pcm"
+            open(path, "wb").write((x * 32768).astype(np.int16).tobytes())
+        fa, fm = ns["pitch"](a)[0], ns["pitch"](mh)[0]
+        rows.append({"k": k, "instruct": tag, "t0": p["t0"], "t1": p["t1"], "dur_s": D / 24000,
+                     "f0_alone": fa, "f0_merged_head": fm, "fb_alone_ms": fb_a, "fb_merged_ms": fb_m,
+                     "wait_text_ms": len(p["t1"]) * p["ms_per_char"], "started": started, "ended": ended})
+ms = measure([f"/out/merged/{r['k']:02d}_{r['instruct']}_{n}.pcm" for r in rows for n in ("alone", "merged_head")])
+for r, (ma, mm) in zip(rows, zip(ms[0::2], ms[1::2])):
+    r["sim_alone"], r["sim_merged_head"] = ma.get("sim"), mm.get("sim")
+json.dump(rows, open(outp, "w"), indent=0)
+
+
+def dst(f):
+    return abs(12 * np.log2(f / 243.9)) if f else None
+
+
+def w10(v):
+    v = sorted(v, reverse=True)
+    return v[max(0, len(v) // 10 - 1)]
+
+
+for tag in ("excited", "none"):
+    v = [r for r in rows if r["instruct"] == tag]
+    for arm in ("alone", "merged_head"):
+        ds = [dst(r[f"f0_{arm}"]) for r in v if r[f"f0_{arm}"]]
+        print(f"{tag:8s} {arm:12s} n={len(ds)} |dst| med {st.median(ds):.1f} worst tenth {w10(ds):.1f}  "
+              f"sim med {st.median([r[f'sim_{arm}'] for r in v]):.3f}")
+    cost = sorted(r["wait_text_ms"] + (r["fb_merged_ms"] - r["fb_alone_ms"]) for r in v)
+    print(f"{tag:8s} first-audio cost of waiting for clause 1: median {st.median(cost):.0f} ms, p90 {cost[int(0.9 * len(cost))]:.0f} ms "
+          f"(text wait median {st.median(r['wait_text_ms'] for r in v):.0f}, engine first byte +{st.median(r['fb_merged_ms'] - r['fb_alone_ms'] for r in v):.0f})")

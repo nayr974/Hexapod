@@ -1,0 +1,91 @@
+"""Brief 714 (a): features of clause 0's head clips in gx10-1's 200-clip ring
+(~/.local/state/hexapod/clause-heads, 662d), READ-ONLY. Nothing but features
+leaves: per slot, the 128-bin log-mel the speaker encoder takes (the model's
+own `mel_spectrogram`: n_fft 1024, hop 256, win 1024, reflect pad 384, hann,
+|STFT|, librosa slaney mel basis 0-12 kHz, log clamp 1e-5) of the clip with its
+leading and trailing silence removed (-40 dB from peak, 20 ms frames, as the
+bench's measure does), as float16, the clip's duration, and its pitch (median
+Hz, p10-p90 range in semitones; `pitch` below).
+Runs with numpy only; the mel basis and the run ids are embedded ahead of
+this text by ring_run.py.txt (gx10-1 is read-only: nothing is written there).
+"""
+import base64, io, json, os, sys, wave
+import numpy as np
+
+ARGS = json.loads(base64.b64decode(ARGS_B64))  # noqa: F821  (prepended by ring_run.py.txt)
+basis = np.load(io.BytesIO(base64.b64decode(ARGS["basis"])))
+want = set(ARGS["runs"])
+D = os.path.expanduser("~/.local/state/hexapod/clause-heads")
+
+
+def trim(a):
+    f = 480
+    n = len(a) // f
+    e = np.array([np.sqrt(np.mean(a[i * f:(i + 1) * f] ** 2)) + 1e-9 for i in range(n)])
+    db = 20 * np.log10(e / e.max())
+    k = np.where(db > -40)[0]
+    return a[k[0] * f:(k[-1] + 1) * f] if len(k) else a
+
+
+def mel(a):
+    y = np.pad(a, (384, 384), mode="reflect")
+    w = 0.5 - 0.5 * np.cos(2 * np.pi * np.arange(1024) / 1024)  # torch.hann_window (periodic)
+    n = 1 + (len(y) - 1024) // 256
+    fr = np.stack([y[i * 256:i * 256 + 1024] * w for i in range(n)])
+    s = np.fft.rfft(fr, axis=1)
+    mag = np.sqrt(s.real ** 2 + s.imag ** 2 + 1e-9)
+    return np.log(np.clip(basis @ mag.T, 1e-5, None)).T.astype(np.float16)  # [frames, 128]
+
+
+def pitch(a):
+    """YIN f0 (de Cheveigne & Kawahara 2002: difference function, cumulative
+    mean normalised, first dip under 0.15, parabolic refinement) per 40 ms
+    frame, 10 ms hop, 60-500 Hz; unvoiced where no dip is under 0.15. The same
+    function measures the bench's renders (spread_pitch.py.txt), so ring and
+    bench are on one scale; checked against librosa.pyin on the renders."""
+    f, h = 960, 240
+    lo, hi = 24000 // 500, 24000 // 60
+    f0 = []
+    for i in range(0, len(a) - f - hi, h):
+        x = a[i:i + f + hi]
+        if np.sqrt(np.mean(x[:f] ** 2)) < 1e-3:
+            continue
+        d = np.array([np.sum((x[:f] - x[t:t + f]) ** 2) for t in range(hi + 1)])
+        cm = d[1:] * np.arange(1, hi + 1) / np.maximum(np.cumsum(d[1:]), 1e-12)
+        cm = np.concatenate([[1.0], cm])
+        cand = np.where(cm[lo:hi] < 0.15)[0]
+        if not len(cand):
+            continue
+        t = lo + cand[0]
+        while t + 1 < hi and cm[t + 1] < cm[t]:
+            t += 1
+        if 0 < t < hi:
+            den = cm[t - 1] - 2 * cm[t] + cm[t + 1]
+            t = t + (0.5 * (cm[t - 1] - cm[t + 1]) / den if den else 0.0)
+        f0.append(24000.0 / t)
+    if len(f0) < 3:
+        return None, None, len(f0)
+    f0 = np.array(f0)
+    st = 12 * np.log2(f0 / np.median(f0))
+    return float(np.median(f0)), float(np.percentile(st, 90) - np.percentile(st, 10)), len(f0)
+
+
+out = []
+for name in sorted(os.listdir(D)):
+    if not name.endswith(".json"):
+        continue
+    meta = json.load(open(os.path.join(D, name)))
+    if meta.get("run_id") not in want:
+        continue
+    with wave.open(os.path.join(D, name[:-5] + ".wav")) as w:
+        a = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768.0
+    t = trim(a)
+    m = mel(t)
+    f0, rng, nv = pitch(t)
+    b = io.BytesIO()
+    np.save(b, m)
+    out.append({"slot": name[:-5], "run_id": meta["run_id"], "ts": meta.get("ts"),
+                "decision": meta.get("decision"), "dur_s": len(t) / 24000.0,
+                "f0_med": f0, "f0_range_st": rng, "voiced": nv,
+                "mel_b64": base64.b64encode(b.getvalue()).decode()})
+json.dump(out, sys.stdout)

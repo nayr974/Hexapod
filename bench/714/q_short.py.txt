@@ -1,0 +1,28 @@
+# Brief 714 (a): every clause 0 of session reachy since 2026-11-28T22:00Z, read-only, with its
+# request fields, the run's turn_marks, decode_pacing (one_request) and commit_to_submit (speculation); the "Yeah, it does." run in full.
+# ssh ryan@192.168.88.1 'timeout 120 /home/ryan/Repos/Hexapod/.venv/bin/python -' < q_short.py.txt > short.json
+import sqlite3, json, sys
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+T = "2026-11-28T22:00"
+out = {"traces": [], "marks": {}}
+for i, ts, j in c.execute("select id, ts, json from ledger where source='gateway' and json_extract(json,'$.event')='tts_trace' "
+                          "and json_extract(json,'$.session_id')='reachy' and ts >= ? order by id", (T,)):
+    j = json.loads(j)
+    cl = j.get("clauses") or []
+    out["traces"].append({"id": i, "ts": ts, "run_id": j.get("run_id"), "drive": j.get("drive"), "driven": j.get("driven"),
+                          "reason": j.get("reason"), "handovers": j.get("handovers"),
+                          "clauses": [{k: x.get(k) for k in ("index", "text", "style", "emit_reason", "chars", "audio_seconds",
+                                                               "onset_ms", "head_trim_ms", "t_request_ms", "t_engine_first_byte_ms",
+                                                               "t_last_chunk_ms", "pause_ms")} for x in cl]})
+runs = {t["run_id"] for t in out["traces"]}
+for i, ts, j in c.execute("select id, ts, json from ledger where json_extract(json,'$.event')='turn_marks' and ts >= ? order by id", (T,)):
+    j = json.loads(j)
+    if j.get("run_id") in runs:
+        out["marks"][j["run_id"]] = j
+for ev in ("decode_pacing", "commit_to_submit"):
+    out[ev] = {}
+    for i, ts, j in c.execute("select id, ts, json from ledger where json_extract(json,'$.event')=? and ts >= ? order by id", (ev, T)):
+        j = json.loads(j)
+        if j.get("run_id") in runs:
+            out[ev][j["run_id"]] = j
+json.dump(out, sys.stdout)

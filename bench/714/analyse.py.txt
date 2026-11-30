@@ -1,0 +1,77 @@
+"""Brief 714 (c)/(d): per arm, the MEDIAN and the WORST TENTH of
+- sim: speaker similarity to the reference (the model's own speaker encoder);
+- dsim: sim less the voice's own floor at the clip's duration (floor.json,
+  L15_none sliced; linear between the measured durations), so a short clip is
+  read against the same voice equally short (negative = less like it than
+  the voice's own slices of that length);
+- dst: |pitch median - the reference's 243.9 Hz| in semitones (YIN, the same
+  function as the ring's, ring_features.py.txt `pitch`).
+Each row is tagged by the side sampler (Tier B busy or idle over its render).
+usage: python analyse.py.txt <scratch> <spread.jsonl> <floor.json> <sampler.csv> [--json out]
+"""
+import csv
+import json
+import math
+import statistics as st
+import sys
+from collections import defaultdict
+
+import numpy as np
+
+S, spread, floorp, smp = sys.argv[1:5]
+src = open(__file__.replace("analyse.py.txt", "ring_features.py.txt")).read()
+ns = {}
+exec("import numpy as np\n" + src[src.index("def trim"):src.index("out = []")], ns)
+REF_F0 = 243.9
+fl = json.load(open(floorp))["summary"]
+FD = sorted((float(k.split()[1]), v["median"]) for k, v in fl.items())
+
+
+def floor_at(d):
+    xs, ys = [x for x, _ in FD], [y for _, y in FD]
+    return float(np.interp(d, xs, ys))
+
+
+SAMP = [(float(r[0]), float(r[5] or 0), float(r[7] or 0)) for r in csv.reader(open(smp)) if len(r) >= 8 and r[5] != ""]
+
+
+def busy(a, b):
+    w = [s for s in SAMP if a - 1 <= s[0] <= b + 1]
+    return any(s[1] > 0 for s in w) or (len(w) > 1 and w[-1][2] > w[0][2])
+
+
+def w10(v, worst_high=False):
+    v = sorted(v, reverse=worst_high)
+    return v[max(0, len(v) // 10 - 1)]
+
+
+rows = [json.loads(line) for line in open(spread)]
+by = defaultdict(list)
+for r in rows:
+    if r.get("sim") is None:
+        continue
+    a = np.frombuffer(open(r["path"], "rb").read(), np.int16).astype(np.float32) / 32768
+    f0, rng, nv = ns["pitch"](ns["trim"](a))
+    r["f0_yin"] = f0
+    r["dst"] = abs(12 * math.log2(f0 / REF_F0)) if f0 else None
+    r["dsim"] = r["sim"] - floor_at(r["dur_s"])
+    r["busy"] = busy(r["started"], r["ended"])
+    by[r["arm"]].append(r)
+print(f"{'arm':34s} n  busy  dur   sim med/w10    dsim med/w10    |dst| med/w10   f0 med")
+table = {}
+for arm, v in by.items():
+    sims = [x["sim"] for x in v]
+    ds = [x["dsim"] for x in v]
+    dst = [x["dst"] for x in v if x["dst"] is not None]
+    f0 = [x["f0_yin"] for x in v if x["f0_yin"]]
+    t = dict(n=len(v), busy=sum(x["busy"] for x in v), dur=st.median(x["dur_s"] for x in v),
+             sim_med=st.median(sims), sim_w10=w10(sims), dsim_med=st.median(ds), dsim_w10=w10(ds),
+             dst_med=st.median(dst), dst_w10=w10(dst, True), f0_med=st.median(f0))
+    table[arm] = t
+    print(f"{arm:34s} {t['n']:2d} {t['busy']:3d} {t['dur']:5.2f}  {t['sim_med']:.3f}/{t['sim_w10']:.3f}  "
+          f"{t['dsim_med']:+.3f}/{t['dsim_w10']:+.3f}  {t['dst_med']:4.1f}/{t['dst_w10']:4.1f}  {t['f0_med']:4.0f}")
+if "--json" in sys.argv:
+    json.dump({"table": table, "rows": [{k: x[k] for k in ("arm", "i", "text", "voice", "instruct", "sim", "dsim",
+                                                           "dur_s", "f0_yin", "dst", "busy", "first_byte_ms")}
+                                        for v in by.values() for x in v]},
+              open(sys.argv[sys.argv.index("--json") + 1], "w"))
