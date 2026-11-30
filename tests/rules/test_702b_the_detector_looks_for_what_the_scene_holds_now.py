@@ -383,7 +383,8 @@ def test_two_near_names_by_their_text_become_one_with_an_alias():
     book = _book(seed=("shelf", "cd"), similar=similar)
     book.propose(["shelve", "dvd"])
     book.step()
-    assert book.aliases == {"shelve": "shelf"}
+    # PART B (d): the fixed aliases of today are entries in the same table.
+    assert book.aliases == {**voc.FIXED_ALIASES, "shelve": "shelf"}
     assert "shelve" in book.records["shelf"].aliases
     assert book.tier("trial") == ["dvd"]                  # 0.945 is two things
 

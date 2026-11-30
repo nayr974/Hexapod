@@ -104,6 +104,7 @@ from ..row_keys import (
     ROOM_LAST_FRAME_TS,
     ROOM_LAST_PRESENT_TS,
     ROOM_N_PRESENT,
+    ROOM_OBJECT_ALIASES,
     ROOM_OBJECTS,
     ROOM_ROSTER,
     ROOM_ROSTER_FRAME,
@@ -1962,6 +1963,22 @@ def _normalise_ref(ref: str) -> str:
     return OBJECT_CLASS_ALIASES.get(base, base)
 
 
+def _resolve_alias(name: str, aliases: Any) -> str:
+    """BRIEF 702b (d): a normalised object name through the one alias table
+    (`room_now.object_aliases`, label spelling), followed to the name it is
+    confirmed under. A cycle stops; no table is no change."""
+    if not isinstance(aliases, Mapping):
+        return name
+    seen: set[str] = set()
+    while name in aliases and name not in seen:
+        seen.add(name)
+        nxt = aliases.get(name)
+        if not isinstance(nxt, str) or not nxt:
+            break
+        name = _normalise_ref(nxt)
+    return name
+
+
 def _command_yaw_deg(azimuth_rad: float) -> float:
     """RRRobot `spatial.command_yaw_deg`, with its `wrap_pi`."""
     wrapped = (float(azimuth_rad) + math.pi) % (2.0 * math.pi) - math.pi
@@ -2050,6 +2067,8 @@ def _located_objects(store: Any, snapshot: Mapping[str, Any] | None,
     """
     live = {o.get(OBJECT_KEY): o for o in ((snapshot or {}).get(ROOM_OBJECTS) or [])
             if isinstance(o, Mapping)}
+    #: BRIEF 702b (d): a row's class is the name its label resolves to.
+    aliases = (snapshot or {}).get(ROOM_OBJECT_ALIASES)
     out: list[dict[str, Any]] = []
     # TASK 113: THE AGE BOUND GOES IN THE STATEMENT, BEFORE `LIMIT`.
     # `store.query`'s `where` takes a one-entry operator dict (`store.py:361`),
@@ -2097,7 +2116,8 @@ def _located_objects(store: Any, snapshot: Mapping[str, Any] | None,
         out.append({
             "key": key,
             "label": label,
-            "class": _normalise_ref(label) if isinstance(label, str) else None,
+            "class": (_resolve_alias(_normalise_ref(label), aliases)
+                      if isinstance(label, str) else None),
             "instance": _instance_of(key),
             "azimuth_rad": bearing,
             "confidence": (float(confidence)
@@ -2305,6 +2325,10 @@ def object_bearing(store: Any, ref: str, *, now: float | None = None,
     people_enabled = OBJECT_BEARING_PERSONS if persons is None else bool(persons)
 
     snapshot = _state(store, ROOM_STATE_KEY, missing)
+    #: BRIEF 702b (d): THE LOOK-AT TOOL RESOLVES ALIASES. `[LOOK:monitor]`
+    #: and `[LOOK:model_rocket]` reach the thing under its confirmed name,
+    #: and `class` on the answer IS that name.
+    normalised = _resolve_alias(normalised, (snapshot or {}).get(ROOM_OBJECT_ALIASES))
     located = _located_objects(store, snapshot, missing, now=at,
                                limit=object_limit, max_age_s=max_age_s)
     matches = [o for o in located

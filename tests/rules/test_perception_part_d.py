@@ -271,8 +271,12 @@ def test_the_grid_cell_no_longer_decides_anything():
     model.sight([a], 0.0, (1920, 1080))
     model.sight([b], 1.0, (1920, 1080))
     assert len(model.entities) == 2
-    # A different class at one bearing is never the same entity, as before.
+    # BRIEF 702b (a): a different name on the SAME box in the same place is
+    # the same thing (a vote for its names), where before 702b it was a
+    # third entity; at another place it is still another thing.
     model.sight([_at_bearing("desk", 5.0, 2.0)], 2.0, (1920, 1080))
+    assert len(model.entities) == 2
+    model.sight([_at_bearing("desk", 45.0, 2.0)], 3.0, (1920, 1080))
     assert len(model.entities) == 3
 
 

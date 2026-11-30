@@ -920,8 +920,18 @@ def interesting_view(
     #: label it already holds (its own `object.re_mint` row counts 246,183 of
     #: them, 57.8% with `since_last_seen_s` exactly 0.0), so furniture
     #: re-asked the same question for ever.
+    from ..row_keys import ROOM_OBJECT_THING_NEW
+
     for entry in objects:
         label = str(entry.get("label") or entry.get("key"))
+        #: BRIEF 702b (c): NEW MEANS A NEW THING. Perception says of each
+        #: object whether it is one -- minted where no thing was known, never
+        #: renamed, its name confirmed (not a trial name) -- and a `False`
+        #: there raises nothing, however new the WORD is to the room: a new
+        #: word for a known thing is not a new thing. A row without the field
+        #: (a perception before 702b) keeps the label rule alone.
+        if entry.get(ROOM_OBJECT_THING_NEW) is False:
+            continue
         if near(entry) and new_to_the_room(label_last_seen, label):
             return (True, "object", label)
     return (False, None, None)
