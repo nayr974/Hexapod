@@ -181,6 +181,30 @@ THOUGHT_WORDS = 14
 #: The episode's intensity (brief 457 (5)).
 FEEL_BASE = 0.2
 FEEL_PER_STRENGTH = 0.04
+#: **BRIEF 703 (1): A FEELING'S CAUSE IS WHAT THE THOUGHT IS ABOUT.** 700's
+#: read: every affectionate thought pushed the fast mood under one cause,
+#: `subconscious:affectionate`, so "he looks at me", "he holds the mug" and
+#: "he sits back" built one trace (2.89 live) and pushed at five times their
+#: nominal. The cause is now `"<who>:<act>"` (`feel_cause`): the who is the
+#: thought's `touches` (lower-cased), else the pass's one named actor, else
+#: `FEEL_WHO_NONE`; the act is the thought's first `ACT_WORDS` content words
+#: in its own order, the who's own words and his pronouns left out. A thought
+#: with no content word keys on its feeling for its who. The same thing seen
+#: again in other words is the same cause (`same_thing`): a live trace of the
+#: same who whose act shares more than `DUP_OVERLAP` of its content words
+#: (443's containment, the duplicate guard's own test) is the cause pushed.
+ACT_WORDS = 4
+FEEL_WHO_NONE = "someone"
+#: The subject words an act leaves out, beside `mind.curiosity`'s stopwords.
+_ACT_SKIP = frozenset("he his him she her hers they them their".split())
+_ACT_SUFFIXES = ("ing", "ed", "s")
+#: **BRIEF 703 (2): A FILED DUPLICATE IS FELT ONCE.** 700's read: 528 thoughts
+#: the guard had filed as repeats still raised a feeling, a fifth of the
+#: subconscious's mood movement. A duplicate's feeling now REFRESHES its
+#: episode (`mood.refresh_episode`) and makes no push; the row's
+#: `effect.feel` says so. Other filings (overheard, stranger, not his) are not
+#: repeats of anything and keep their raise.
+FEEL_REFRESHED = "refreshed"
 
 #: Up to this many waiting events go into one pass.
 TAKE = 5
@@ -669,6 +693,66 @@ def filed_by_noise(t: Thought, events: Sequence[Event], stream: Sequence[Mapping
     if only_strangers and t.kind not in STRANGER_KINDS:
         return _filed(t, "stranger")
     return t
+
+
+def act_words(text: str, who: str = "") -> list[str]:
+    """BRIEF 703 (1): a thought's content words in its own order, once each,
+    without the who's own words or his pronouns. PURE."""
+    from mind.common import slug
+    from mind.curiosity import _STOPWORDS
+
+    skip = set(slug(who).split()) | _ACT_SKIP | _STOPWORDS
+    out: list[str] = []
+    for w in slug(text).split():
+        if len(w) > 2 and w not in skip and w not in out:
+            out.append(w)
+    return out
+
+
+def _stem(word: str) -> str:
+    for suffix in _ACT_SUFFIXES:
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            return word[: -len(suffix)]
+    return word
+
+
+def feel_cause(t: Thought, events: Sequence[Event]) -> str:
+    """BRIEF 703 (1): the cause key of a thought's feeling, `"<who>:<act>"`
+    (`ACT_WORDS`). PURE."""
+    who = (t.touches or "").strip().lower()
+    if not who:
+        whos = {e.who.strip().lower() for e in events if e.who and e.who.strip()}
+        who = next(iter(whos)) if len(whos) == 1 else FEEL_WHO_NONE
+    act = act_words(t.thought, who)[:ACT_WORDS]
+    return f"{who}:{' '.join(act) if act else t.feeling}"
+
+
+def same_thing(cause: str, live: Sequence[str]) -> str:
+    """BRIEF 703 (1): the live cause `cause` is the same thing as -- one of
+    the same who whose act shares more than `DUP_OVERLAP` of its content
+    words, stems compared, the closest first -- else `cause` itself. PURE."""
+    from mind.curiosity import containment
+
+    who, _, act = cause.partition(":")
+    mine = {_stem(w) for w in act.split()}
+    best, score = cause, DUP_OVERLAP
+    for held in live:
+        h_who, _, h_act = str(held).partition(":")
+        if h_who != who:
+            continue
+        if held == cause:
+            return cause
+        got = containment(mine, {_stem(w) for w in h_act.split()})
+        if got > score:
+            best, score = str(held), got
+    return best
+
+
+def _live_causes(mood_row: Mapping[str, Any], now: float) -> list[str]:
+    """The mood row's causes with a live trace at `now`, strongest first."""
+    from mind import mood
+
+    return [c["cause"] for c in mood.live_causes(mood_row, now)]
 
 
 def _filed(t: Thought, why: str, *, keep_feeling: bool = True) -> Thought:
@@ -1872,12 +1956,23 @@ class Subconscious:
 
         effect: dict[str, Any] = {}
         if t.feeling:
-            #: BRIEF 628: a raise like any other (no `refresh`), so a thought
-            #: that keeps returning builds the episode and meets the momentum.
+            #: BRIEF 628: a raise like any other, so a thought that keeps
+            #: returning builds the episode and meets the momentum -- BRIEF 703
+            #: (1): the momentum of what it is ABOUT (`feel_cause`, matched to
+            #: a live trace by `same_thing`), never of every thought of its tag.
             intensity = FEEL_BASE + FEEL_PER_STRENGTH * t.strength
-            effect["feel"] = route_effects.apply_emotion(
-                self.store, t.feeling, intensity, now=now, nuance=t.thought,
-                source=SOURCE, tz=self._tz())
+            if t.filed == FILED_DUPLICATE:
+                #: BRIEF 703 (2): the guard ruled it a repeat: felt once.
+                took = route_effects.apply_emotion(
+                    self.store, t.feeling, intensity, now=now, nuance=t.thought,
+                    source=SOURCE, tz=self._tz(), refresh=True)
+                effect["feel"] = FEEL_REFRESHED if took else False
+            else:
+                key = feel_cause(t, events)
+                effect["feel"] = route_effects.apply_emotion(
+                    self.store, t.feeling, intensity, now=now, nuance=t.thought,
+                    source=SOURCE, tz=self._tz(),
+                    cause=lambda mood_row: same_thing(key, _live_causes(mood_row, now)))
         if t.kind == KIND_WONDER:
             from mind import curiosity
 

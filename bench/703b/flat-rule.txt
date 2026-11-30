@@ -1,0 +1,18 @@
+703 B: what FLAT means, written 2026-11-30T09:41:28Z before the replay was run.
+
+The replay is 700's: the four sources the rows let it replay (subconscious,
+inner life FEEL lines, the exchange judgement, arrivals), from 627 live
+(2026-11-25T12:25:23Z) to 700's read (2026-11-29T21:19:06Z), through this
+tree's mind.mood.push, the slow layer from the nearest mood_history row.
+OLD = the subconscious keyed subconscious:<tag>, a filed duplicate pushing.
+NEW = keyed on what the thought is about, a filed duplicate refreshing only.
+The other three sources are the same pushes in both arms.
+
+The mood is FLAT under NEW, and the bench STOPS and says so, if either holds:
+  (a) on ANY UTC day of the window, the replayed FAST valence's range
+      (max - min over the day's pushes) under NEW is below 25% of that
+      day's range under OLD; or
+  (b) on EVERY day the mean replayed fast valence under NEW is within
+      +/-0.02 of 0 (the felt mood is the slow layer alone).
+The day's SHAPE is reported beside it, not a stop: each day's mean fast
+valence keeps its sign, and the days keep their order by mean.

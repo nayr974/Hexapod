@@ -1069,6 +1069,41 @@ def raise_episode(
     return state
 
 
+def refresh_episode(
+    state: dict[str, Any],
+    tag: str,
+    intensity: float,
+    *,
+    now: float,
+    nuance: str | None = None,
+    source: str = "system",
+) -> dict[str, Any]:
+    """BRIEF 703 (2): a feeling of something ALREADY felt -- a thought the
+    subconscious's duplicate guard filed as a repeat -- refreshes its episode
+    and pushes nothing: the episode is brought to `now` at the larger of what
+    is left of it (rule 33's decay at its own source's half-life) and what the
+    repeat brings. No build (rule 31), no fast-layer push (627), so a repeat
+    neither deepens the feeling nor meets the momentum. With no live episode
+    of the tag it starts one at `intensity`, still with no push."""
+    if tag not in EMOTION_TAGS:
+        return state
+    episodes = dict(state.get("episodes") or {})
+    cur = dict(episodes.get(tag) or {})
+    left = 0.0
+    if cur:
+        dt_min = max(0.0, (now - as_float(cur.get("at"), now)) / 60.0)
+        left = decay(as_float(cur.get("intensity")), 0.0,
+                     episode_half_life(cur.get("source")), dt_min)
+    episodes[tag] = {
+        "intensity": max(left, clamp(as_float(intensity), 0.0, 1.0)),
+        "nuance": truncate(nuance, NUANCE_CHARS) if nuance else cur.get("nuance", ""),
+        "source": source or "system",
+        "at": now,
+    }
+    state["episodes"] = episodes
+    return state
+
+
 def decay_episodes(state: dict[str, Any], now: float) -> dict[str, Any]:
     """Rule 33: each episode decays at its own source's half-life, then dies.
 

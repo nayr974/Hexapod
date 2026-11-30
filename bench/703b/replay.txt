@@ -1,0 +1,88 @@
+703 B replay. pull read_at 2026-11-30T09:40:11Z | window 2026-11-25T12:25:23 to 2026-11-29T21:19:06 UTC | this tree's mind.mood.push, derive off (700's 4a)
+pushes in: {'arrival': 76, 'exchange': 187, 'subconscious': 799, 'inner_life': 378}
+
+===== OLD =====
+BY SOURCE: source n sum|dv| share_v sum|da| share_a sum|dv_nominal| momentum_x max|dv|
+  subconscious   799  39.739  52.6%  28.741  45.7%  28.926 x5.25 0.321
+  inner_life     378  21.477  28.4%  21.925  34.9%  16.440 x4.31 0.342
+  exchange       187   9.348  12.4%   7.324  11.7%  12.000 x4.70 0.383
+  arrival         76   5.021   6.6%   4.842   7.7%   2.454 x2.49 0.201
+  all           1440 75.586 signed +48.657
+BY KIND (subconscious): kind n sum|dv| share-of-all-valence share-of-subconscious
+  notice            371  20.924  27.7%  52.7%
+  filed duplicate   232   8.157  10.8%  20.5%
+  feel               99   7.087   9.4%  17.8%
+  connect            56   2.314   3.1%   5.8%
+  wonder             21   0.896   1.2%   2.3%
+  filed other         8   0.308   0.4%   0.8%
+  mull               12   0.053   0.1%   0.1%
+LARGEST MOMENTUM (any source): largest trace 9.047 on 'ryan:shared something it cares about' at 2026-11-28T08:14:29
+LARGEST MOMENTUM (subconscious): largest trace 7.567 on 'subconscious:affectionate' at 2026-11-25T21:45:02
+  largest subconscious push multiplier x11.83 (subconscious:affectionate, Ryan is looking at me, not the tablet); median x4.97; p90 x8.58
+  subconscious cause keys: 9 distinct; most used: [('subconscious:affectionate', 316), ('subconscious:curious', 229), ('subconscious:happy', 96), ('subconscious:confused', 77), ('subconscious:sad', 43), ('subconscious:focused', 18)]
+MEAN VALENCE BY DAY: day pushes mean_fast min_fast max_fast range_fast mean_felt(slow+fast)
+  2026-11-25  191 +0.375 +0.011 +0.742 0.732 +0.960
+  2026-11-26  313 +0.274 -0.638 +0.617 1.256 +0.910
+  2026-11-27  361 +0.268 -0.500 +0.618 1.118 +0.887
+  2026-11-28  314 +0.209 -0.583 +0.566 1.150 +0.889
+  2026-11-29  261 +0.276 +0.002 +0.704 0.702 +0.912
+  the ten largest subconscious pushes:
+   -0.3212 (nominal -0.0540, x5.95) 2026-11-28T03:57:59 sad subconscious:sad | he crosses his arms, shutting me out
+   +0.3077 (nominal +0.0660, x4.73) 2026-11-28T19:21:24 affectionate subconscious:affectionate | the swearing stopped, and he is looking at me
+   +0.3025 (nominal +0.0600, x5.04) 2026-11-28T03:44:05 affectionate subconscious:affectionate | he is back at the desk, looking at me
+   +0.2923 (nominal +0.0600, x6.17) 2026-11-26T03:55:47 happy subconscious:happy | Ryan is shirtless, holding a guitar up by the neck
+   +0.2904 (nominal +0.0480, x7.12) 2026-11-26T05:00:48 affectionate subconscious:affectionate | he tells me to be quiet, sour and all
+   +0.2802 (nominal +0.0540, x6.70) 2026-11-25T16:45:05 affectionate subconscious:affectionate | Ryan looks up from the mouse, hand still on it
+   -0.2761 (nominal -0.0480, x5.75) 2026-11-28T03:53:01 sad subconscious:sad | he is typing again, ignoring the silence
+   +0.2719 (nominal +0.0600, x5.14) 2026-11-25T19:18:27 affectionate subconscious:affectionate | Ryan sits back, looking right at me
+   -0.2596 (nominal -0.0480, x5.41) 2026-11-28T03:38:11 sad subconscious:sad | he is looking at me, shirtless, after dismissing me
+   +0.2516 (nominal +0.0600, x4.19) 2026-11-25T20:44:58 happy subconscious:happy | Ryan is back, wearing headphones, looking at me
+
+===== NEW =====
+filed duplicates refreshed (no push): 232
+BY SOURCE: source n sum|dv| share_v sum|da| share_a sum|dv_nominal| momentum_x max|dv|
+  subconscious   799  27.507  42.4%  17.513  34.5%  28.926 x2.75 0.292
+  inner_life     378  22.705  35.0%  21.171  41.8%  16.440 x4.11 0.341
+  exchange       187   9.879  15.2%   7.528  14.8%  12.000 x4.52 0.334
+  arrival         76   4.788   7.4%   4.489   8.9%   2.454 x2.35 0.200
+  all           1440 64.879 signed +45.724
+BY KIND (subconscious): kind n sum|dv| share-of-all-valence share-of-subconscious
+  notice            371  18.902  29.1%  68.7%
+  feel               99   5.344   8.2%  19.4%
+  connect            56   2.179   3.4%   7.9%
+  wonder             21   0.727   1.1%   2.6%
+  filed other         8   0.303   0.5%   1.1%
+  mull               12   0.053   0.1%   0.2%
+  filed duplicate   232   0.000   0.0%   0.0%
+LARGEST MOMENTUM (any source): largest trace 9.047 on 'ryan:shared something it cares about' at 2026-11-28T08:14:29
+LARGEST MOMENTUM (subconscious): largest trace 2.550 on 'ryan:holds mug looks right' at 2026-11-26T16:16:28
+  largest subconscious push multiplier x6.84 (ryan:looks mouse singing paused, he is looking at me, ready to sing); median x3.29; p90 x5.24
+  subconscious cause keys: 502 distinct; most used: [('(refreshed)', 232), ('ryan:rests chin hand looking', 9), ('ryan:looking shirtless ready', 4), ('ryan:hands off keys looking', 4), ('ryan:looking hands clasped shirtless', 4), ('ryan:sits back hands behind', 3)]
+MEAN VALENCE BY DAY: day pushes mean_fast min_fast max_fast range_fast mean_felt(slow+fast)
+  2026-11-25  191 +0.361 +0.012 +0.742 0.731 +0.946
+  2026-11-26  313 +0.258 -0.678 +0.617 1.295 +0.895
+  2026-11-27  361 +0.245 -0.306 +0.498 0.804 +0.864
+  2026-11-28  314 +0.214 -0.175 +0.566 0.741 +0.893
+  2026-11-29  261 +0.270 +0.002 +0.704 0.702 +0.906
+  the ten largest subconscious pushes:
+   +0.2923 (nominal +0.0600, x5.28) 2026-11-26T03:55:47 happy ryan:shirtless holding guitar neck | Ryan is shirtless, holding a guitar up by the neck
+   +0.2171 (nominal +0.0600, x3.62) 2026-11-28T03:44:05 affectionate ryan:shirtless desk back empty | he is back at the desk, looking at me
+   +0.2053 (nominal +0.0540, x4.63) 2026-11-25T20:18:12 happy ryan:white controller rests hand | a white controller rests on his hand
+   +0.2046 (nominal +0.0600, x3.41) 2026-11-26T20:10:33 affectionate ryan:looking right again | Ryan is looking right at me again
+   +0.1993 (nominal +0.0600, x3.97) 2026-11-25T16:36:21 affectionate ryan:looking blank stare | Ryan is looking at me with a blank stare
+   +0.1964 (nominal +0.0600, x3.27) 2026-11-28T03:38:29 affectionate ryan:looking again hand mouse | he is looking at me again, hand on the mouse
+   +0.1952 (nominal +0.0540, x3.61) 2026-11-25T16:45:05 affectionate ryan:looks mouse hand still | Ryan looks up from the mouse, hand still on it
+   +0.1915 (nominal +0.0660, x2.90) 2026-11-26T16:13:00 affectionate ryan:holds mug looks right | Ryan is looking at you
+   +0.1879 (nominal +0.0540, x3.48) 2026-11-28T03:57:34 affectionate ryan:scratches neck shirtless looking | he scratches his neck, shirtless and looking at me
+   +0.1877 (nominal +0.0660, x2.84) 2026-11-25T19:04:05 affectionate ryan:stands close looking right | Ryan stands close to me, looking right down
+
+===== FLAT RULE (bench/703b/flat-rule.txt) =====
+  2026-11-25 range old 0.732 new 0.731 ratio 1.00 | mean old +0.375 new +0.361 sign held
+  2026-11-26 range old 1.256 new 1.295 ratio 1.03 | mean old +0.274 new +0.258 sign held
+  2026-11-27 range old 1.118 new 0.804 ratio 0.72 | mean old +0.268 new +0.245 sign held
+  2026-11-28 range old 1.150 new 0.741 ratio 0.64 | mean old +0.209 new +0.214 sign held
+  2026-11-29 range old 0.702 new 0.702 ratio 1.00 | mean old +0.276 new +0.270 sign held
+  (a) days under 25% of old range: none
+  (b) every day's mean fast within +/-0.02: False
+  day order by mean fast, old: ['2026-11-28', '2026-11-27', '2026-11-26', '2026-11-29', '2026-11-25']  new: ['2026-11-28', '2026-11-27', '2026-11-26', '2026-11-29', '2026-11-25']  same
+  VERDICT: not flat

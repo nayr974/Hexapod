@@ -51,7 +51,7 @@ difference.
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -321,14 +321,20 @@ def apply_emotion(
     nuance: str = "",
     source: str = "inner_voice",
     tz: str = DEFAULT_TZ,
+    cause: str | Callable[[Mapping[str, Any]], str] | None = None,
+    refresh: bool = False,
 ) -> bool:
     """`mood.py emotion`, in process (6.4: "no `/usr/bin/python3` fan-out").
 
-    BRIEF 628: there is no `refresh` any more. 457 (5)'s same-tag feeling
-    inside a live episode was refreshed to the larger of the two intensities
-    (max, no stacking) and pushed nothing; it is now a raise like any other
-    -- rule 31's build and 627's fast push for its cause -- so a thought that
-    keeps returning builds.
+    BRIEF 628: a same-tag feeling is a raise like any other -- rule 31's
+    build and 627's fast push for its cause -- so a thought that keeps
+    returning builds.
+
+    BRIEF 703 (1): `cause` is the push's cause key (default `"<source>:<tag>"`),
+    or a function of the mood row that names it, so a caller can key on a
+    live trace the row already holds. (2): `refresh=True` is a feeling of
+    something already felt -- the duplicate guard's repeat -- and refreshes
+    its episode with no push (`mood.refresh_episode`).
     """
     state = read_state(store, mood_engine.STATE)
     if not state:
@@ -336,6 +342,11 @@ def apply_emotion(
         # engine's own cold start, so the nudge is dropped and said so.
         log.info("effects: no mood state yet; the %s episode is dropped", tag)
         return False
+    if refresh:
+        mood_engine.refresh_episode(state, tag, intensity, now=now,
+                                    nuance=truncate(nuance, NUANCE_CHARS) or None,
+                                    source=source)
+        return save_guarded(store, mood_engine.STATE, state, writer=WRITER)
     mood_engine.raise_episode(
         state,
         tag,
@@ -343,6 +354,7 @@ def apply_emotion(
         now=now,
         nuance=truncate(nuance, NUANCE_CHARS) or None,
         source=source,
+        cause=cause(state) if callable(cause) else cause,
         tz=tz,  # BRIEF 627: the episode's fast-layer push re-derives the lines
     )
     return save_guarded(store, mood_engine.STATE, state, writer=WRITER)

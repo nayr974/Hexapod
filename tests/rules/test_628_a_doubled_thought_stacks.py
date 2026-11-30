@@ -22,7 +22,9 @@ from .test_627_a_fast_mood_over_the_slow_one_with_momentum import (
     _start,
 )
 
-CAUSE = "subconscious:curious"
+#: BRIEF 703 (1): the cause is what the thought is about, its who and its act
+#: (no touches and no actor: someone), not `subconscious:<tag>`.
+CAUSE = "someone:picked green mug back"
 
 
 @pytest.fixture()
