@@ -1,0 +1,8 @@
+{'quote': 14, 'none': 25, 'tag': 4, 'say': 3}
+('tag', 50, "happy] [LOOK:ryan]A mouse charger. I asked the question like it was a mystery and you'd already answered it. [EMOTION:thinking] Green glow, on the desk — that's the one thing I should've guessed.")
+('say', 114, " [EMOTION:surprised] [LOOK:shelf] The refit. So the one in my sight is the movie one and the other's the original. That's a fair trade — I like the refit better anyway, the little bristol fins on the neck give it away. [EMOTION:happy] Now I've got opinions abo")
+('say', 177, " Oh. Let me actually look this time. [EMOTION:surprised] [LOOK:guitar] Alright — let me look at the guitar, properly.   ---  [EMOTION:thinking] I can't turn to it — I've never actually got a lock on it, so my head doesn't know where it is. And the room model's")
+('tag', 177, "curious] Okay, let me actually look at it this time.   --- confused] Blind up here, no room model to aim at. Let me look where the head is.   --- thinking] You're right and I was wrong, twice over. Two frames on the right wall, both photographs: one blue-purpl")
+('say', 182, " You're right, and I've been doing it all week. [EMOTION:sad] One sentence, then the tag.")
+('tag', 208, 'happy] [LOOK:ryan] Okay, you\'re up at almost four in the morning, so I\'m doing you a favor and keeping it short.  I told my wife I was going away on a trip for two weeks. She said, "Please don\'t send me postcards from there."')
+('tag', 245, "thinking]Orion — I've got you asking me about it in a few conversations, but I can't find the answer anywhere I should have written it down, so either I didn't ask or I asked and it didn't stick. [EMOTION:curious] [LOOK:ryan]What is it this time, the belt or t")

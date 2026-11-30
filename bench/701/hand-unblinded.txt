@@ -1,0 +1,21 @@
+none {('unflagged', 'SPEECH'): 47, ('flagged', 'PLAN'): 7, ('flagged', 'SPEECH'): 1, ('unflagged', 'PLAN'): 2, ('unflagged', 'UNSURE'): 1}
+say {('unflagged', 'SPEECH'): 50}
+quote {('unflagged', 'SPEECH'): 44, ('unflagged', 'UNSURE'): 2, ('unflagged', 'PLAN'): 4, ('flagged', 'SPEECH'): 1, ('flagged', 'PLAN'): 1}
+tag {('unflagged', 'SPEECH'): 50}
+('none', 15, 'rule-flagged', 'PLAN', 59)
+('none', 38, 'rule-flagged', 'PLAN', 112)
+('none', 46, 'rule-flagged', 'PLAN', 174)
+('none', 88, 'rule-flagged', 'PLAN', 43)
+('none', 108, 'rule-flagged', 'PLAN', 98)
+('none', 145, 'rule-flagged', 'PLAN', 64)
+('none', 218, 'unflagged', 'PLAN', 40)
+('none', 244, 'rule-flagged', 'PLAN', 20)
+('none', 263, 'unflagged', 'PLAN', 56)
+('none', 270, 'unflagged', 'UNSURE', 103)
+('quote', 0, 'unflagged', 'PLAN', 55)
+('quote', 22, 'unflagged', 'PLAN', 19)
+('quote', 85, 'unflagged', 'UNSURE', 143)
+('quote', 112, 'unflagged', 'PLAN', 114)
+('quote', 135, 'unflagged', 'UNSURE', 3)
+('quote', 184, 'rule-flagged', 'PLAN', 185)
+('quote', 188, 'unflagged', 'PLAN', 205)

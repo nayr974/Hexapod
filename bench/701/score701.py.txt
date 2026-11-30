@@ -1,0 +1,248 @@
+"""BRIEF 701's scorer: the five measures, per arm, from `replay701.py`'s lines.
+
+A harness, not a test. Reads REPLIES.jsonl, writes the numbers to stdout and,
+with --openings, twenty openings per arm verbatim (turns 0-19, every arm's
+first request as the model wrote it, after its prefill), and with --blind, the
+hand-reading sheet (every rule-flagged reply and fifty unflagged per arm,
+seeded 701, shuffled together, the arm hidden; the key apart).
+
+(1) THE RULE: `think_filter.ThinkFilter`, this tree's (the planning-head fix,
+11a01031, with its listener-subject head and `_REASONING_HEAD`), fed each
+request's raw deltas in the pieces they arrived in (on `tag`, with the
+`[EMOTION:` the engine was handed back), a fresh filter per request; a reply
+is flagged when any of its requests is.
+(2) first delta (the engine's, after the filter's head hold, from submit) and
+first clause (tags stripped, `cut_at_first_clause`); and the raw first token
+(the request's send plus its first text delta), for the filter's share.
+(3) tools: the turns whose `none` reply called a tool, and whether each
+candidate's did; a call written as text (`<tool_call>`, a `"name":` object, or
+a core tool's identifier followed by `(` or `{`).
+(4) the opening: mid-sentence (the continuation opens lower-case or with
+punctuation other than a space), the marker again in the text, the closing
+quotation mark, any [EMOTION:] in the reply, an empty or silent reply.
+(5) cache: the first request's prompt and cached tokens, by arm, and by
+whether the arm ran first on its turn.
+
+Usage: score701.py REPLIES.jsonl [--openings OUT.txt] [--blind SHEET.txt KEY.json]
+"""
+import argparse
+import json
+import random
+import re
+import statistics
+
+PREFILLS = {"none": None, "say": "SAY:", "quote": "\"", "tag": "[EMOTION:"}
+ARMS = list(PREFILLS)
+TOOL_NAMES = ("recall_memory", "remember_fact", "camera", "mark_moment", "roon_play_music",
+              "forget_fact", "briefing_read", "web_search", "note_curiosity", "on_my_mind",
+              "roon_browse", "task", "enrol_face", "web_fetch", "rest", "roon_")
+AS_TEXT = re.compile(r"<tool_call>|</tool_call>|\{\s*\"name\"\s*:|\"arguments\"\s*:|\b(?:"
+                     + "|".join(n for n in TOOL_NAMES if "_" in n) + r")\s*[({]")
+
+
+def pct(xs, q):
+    xs = sorted(x for x in xs if x is not None)
+    if not xs:
+        return None
+    return xs[min(len(xs) - 1, int(round(q * (len(xs) - 1))))]
+
+
+def flagged(rec) -> tuple[bool, list]:
+    from brain.turn.think_filter import ThinkFilter
+
+    hits = []
+    for q in rec["requests"]:
+        f = ThinkFilter()
+        pieces = [t for _a, t in q["text"]]
+        if rec["arm"] == "tag" and q["prefilled"] and pieces and q["last_role"] != "assistant":
+            pieces[0] = "[EMOTION:" + pieces[0]
+        for p in pieces:
+            f.feed_pieces(p)
+        f.flush_pieces()
+        if f.found:
+            hits.append({"forms": f.forms, "thinking": f.thinking_text[:300]})
+    return bool(hits), hits
+
+
+def raw_all(rec) -> str:
+    return "\n---\n".join(q["raw"] for q in rec["requests"])
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("replies")
+    ap.add_argument("--openings", default="")
+    ap.add_argument("--blind", nargs=2, default=None)
+    a = ap.parse_args()
+    rows = [json.loads(x) for x in open(a.replies)]
+    by = {(r["arm"], r["i"]): r for r in rows}
+    turns = sorted({r["i"] for r in rows})
+    full = [i for i in turns if all((arm, i) in by for arm in ARMS)]
+    print(f"lines {len(rows)}; turns {len(turns)}; turns with all four arms {len(full)}")
+    flags = {}
+    for r in rows:
+        flags[(r["arm"], r["i"])] = flagged(r)
+
+    print("\n(1) PLANNING BY THE FILTER'S RULE (replies; requests flagged), and the forms")
+    for arm in ARMS:
+        rs = [by[(arm, i)] for i in full]
+        f = [r for r in rs if flags[(arm, r["i"])][0]]
+        src = {s: sum(1 for r in f if r["source"] == s) for s in ("voice", "presence")}
+        print(f"  {arm:6} {len(f):3d} of {len(rs)} {src}  turns {[r['i'] for r in f]}")
+
+    print("\n(2) TIMES, ms from submit (state final, a reply written): median / p90 / n")
+    for key in ("first_delta_ms", "first_clause_ms", "raw_first_ms", "reply_ms"):
+        print(f"  {key}")
+        for arm in ARMS:
+            vals = []
+            for i in full:
+                r = by[(arm, i)]
+                if key == "raw_first_ms":
+                    q = next((q for q in r["requests"] if q["text"]), None)
+                    v = (q["sent_ms"] + int(q["text"][0][0] * 1000)) if q and \
+                        q["sent_ms"] is not None else None
+                else:
+                    v = r.get(key)
+                vals.append(v)
+            ok = [v for v in vals if v is not None]
+            print(f"    {arm:6} {statistics.median(ok) if ok else None!s:>7} "
+                  f"{pct(ok, 0.9)!s:>7} n={len(ok)}")
+    print("  paired, candidate minus none, same turn, both with a value (median / p90 / n)")
+    for key in ("first_delta_ms", "first_clause_ms"):
+        for arm in ARMS[1:]:
+            d = [by[(arm, i)][key] - by[("none", i)][key] for i in full
+                 if by[(arm, i)].get(key) is not None and by[("none", i)].get(key) is not None]
+            print(f"    {key:16} {arm:6} {statistics.median(d) if d else None!s:>6} "
+                  f"{pct(d, 0.9)!s:>6} n={len(d)}")
+    print("  first_delta_ms median by position on its turn (0 = ran first, cold tail)")
+    for arm in ARMS:
+        for pos0 in (True, False):
+            v = [by[(arm, i)]["first_delta_ms"] for i in full
+                 if (by[(arm, i)]["pos"] == 0) == pos0 and by[(arm, i)]["first_delta_ms"]]
+            print(f"    {arm:6} {'first' if pos0 else 'later':5} "
+                  f"{statistics.median(v) if v else None!s:>7} n={len(v)}")
+
+    print("\n(3) TOOLS")
+    none_tool = [i for i in full if by[("none", i)]["tools_called"]]
+    print(f"  turns whose none reply called a tool: {len(none_tool)}"
+          f" (recorded live: {sum(1 for i in full if by[('none', i)]['tools_then'])})")
+    for arm in ARMS[1:]:
+        kept = [i for i in none_tool if by[(arm, i)]["tools_called"]]
+        same = [i for i in none_tool
+                if set(by[(arm, i)]["tools_called"]) & set(by[("none", i)]["tools_called"])]
+        lost = [i for i in none_tool if not by[(arm, i)]["tools_called"]]
+        new = [i for i in full if by[(arm, i)]["tools_called"] and i not in none_tool]
+        print(f"  {arm:6} kept {len(kept)} (same tool {len(same)}), lost {len(lost)} {lost},"
+              f" called where none did not {len(new)}")
+    for arm in ARMS:
+        t = [i for i in full if AS_TEXT.search(raw_all(by[(arm, i)]))]
+        print(f"  as text {arm:6} {len(t)} {t}")
+
+    print("\n(4) THE OPENING (first request's continuation)")
+    for arm in ARMS:
+        n = mid = again = closeq = emo = empty = silent = retry = stay = first_tag = 0
+        for i in full:
+            r = by[(arm, i)]
+            q0 = r["requests"][0] if r["requests"] else None
+            raw = q0["raw"] if q0 else ""
+            n += 1
+            body = raw.lstrip(" ")
+            if arm == "tag":
+                body = re.sub(r"^[a-z_-]{1,30}\]\s*", "", body)
+                first_tag += bool(re.match(r"^[a-z_-]{1,30}\]", raw))
+            if body[:1] and (body[:1].islower() or body[:1] in ",.;:!?)'"):
+                mid += 1
+            if arm == "say" and "SAY:" in raw:
+                again += 1
+            if arm == "quote":
+                closeq += raw.count("\"") > 0
+            if arm == "tag" and body.startswith("[EMOTION:"):
+                again += 1  # a second tag straight after the completed slot
+            emo += "[EMOTION:" in (r["reply"] or "")
+            empty += not (r["reply"] or "").strip()
+            silent += r["state"] == "silent"
+            retry += sum(1 for q in r["requests"] if q["kind"] == "first") > 1
+            stay += "STAY_SILENT" in raw_all(r)
+        print(f"  {arm:6} n={n} mid-sentence {mid}, marker again {again}, closing quote {closeq},"
+              f" tag completed at head {first_tag}, any [EMOTION:] in reply {emo},"
+              f" empty reply {empty}, silent {silent}, re-asked (398 retry) {retry},"
+              f" STAY_SILENT {stay}")
+
+    print("\n(4b) NOTHING SPOKEN, AND A CHECK PROMISED WITH NO TOOL CALLED")
+    from brain.context.emotion_tags import strip_tags
+    promise = re.compile(r"\b(?:let me (?:check|look|see|pull|find|search)|i'll (?:check|look|search|"
+                         r"pull)|checking|looking it up|turning now|searching|one sec|"
+                         r"give me a sec)\b", re.IGNORECASE)
+    for arm in ARMS:
+        mute = []
+        prom = []
+        for i in full:
+            r = by[(arm, i)]
+            text = re.sub(r"^\s*(?:SAY:\s*)?[a-z_-]{1,30}\]", "", r["reply"] or "")
+            text = strip_tags(text, head=True).replace("STAY_SILENT", "").strip(' "\n')
+            if not text:
+                mute.append(i)
+            elif promise.search(text) and not r["tools_called"]:
+                prom.append(i)
+        print(f"  {arm:6} nothing spoken {len(mute)} {mute[:40]}")
+        print(f"  {arm:6} promised a check, no tool {len(prom)} {prom[:40]}")
+
+    print("\n(5) CACHE, the first request: prompt and cached tokens (median; min cached)")
+    for arm in ARMS:
+        for pos0 in (True, False, None):
+            qs = [by[(arm, i)]["requests"][0] for i in full if by[(arm, i)]["requests"]
+                  and (pos0 is None or (by[(arm, i)]["pos"] == 0) == pos0)]
+            u = [q["usage"] for q in qs if q.get("usage")]
+            if not u:
+                continue
+            pr = [x["prompt"] for x in u]
+            ca = [x["cached"] or 0 for x in u]
+            label = {True: "first", False: "later", None: "all"}[pos0]
+            print(f"    {arm:6} {label:5} n={len(u)} prompt {statistics.median(pr)}"
+                  f" cached {statistics.median(ca)} (min {min(ca)}, max {max(ca)})"
+                  f" uncached median {statistics.median(p - c for p, c in zip(pr, ca))}")
+    d = [by[(arm, i)]["requests"][0]["usage"]["prompt"] - by[("none", i)]["requests"][0]["usage"]
+         ["prompt"] for arm in ARMS[1:] for i in full
+         if by[(arm, i)]["requests"] and by[("none", i)]["requests"]
+         and by[(arm, i)]["requests"][0].get("usage") and by[("none", i)]["requests"][0].get("usage")]
+    print(f"  prompt tokens, candidate minus none (same turn): {sorted(set(d))[:12]}")
+
+    if a.openings:
+        with open(a.openings, "w") as fh:
+            fh.write("BRIEF 701: twenty openings per arm, verbatim (turns 0-19), the first request's\n"
+                     "text as the model wrote it AFTER the prefill (the prefill itself in <>).\n\n")
+            for i in full[:20]:
+                fh.write(f"turn {i} ({by[('none', i)]['source']}) he: "
+                         f"{json.dumps(by[('none', i)]['he'][:100])}\n")
+                for arm in ARMS:
+                    r = by[(arm, i)]
+                    raw = r["requests"][0]["raw"] if r["requests"] else ""
+                    pf = PREFILLS[arm] or ""
+                    fh.write(f"  {arm:6} <{pf}>{json.dumps(raw[:220])}\n")
+                fh.write("\n")
+    if a.blind:
+        rng = random.Random(701)
+        pick = []
+        for arm in ARMS:
+            f = [i for i in full if flags[(arm, i)][0]]
+            u = [i for i in full if not flags[(arm, i)][0]]
+            pick += [(arm, i, True) for i in f] + [(arm, i, False)
+                                                   for i in rng.sample(u, min(50, len(u)))]
+        rng.shuffle(pick)
+        key = []
+        with open(a.blind[0], "w") as fh:
+            for n, (arm, i, fl) in enumerate(pick):
+                r = by[(arm, i)]
+                #: Markers that would name the arm are taken out of what is shown:
+                #: the tags, every quotation mark, SAY:, a completed slot's head.
+                shown = re.sub(r"\[(?:EMOTION|LOOK):[^\]]*\]|\"|SAY:|^[a-z_-]{1,30}\]", "",
+                               raw_all(r))
+                fh.write(f"#{n} he: {json.dumps(r['he'][:160])}\n   "
+                         f"{json.dumps(' '.join(shown.split())[:700])}\n")
+                key.append({"n": n, "arm": arm, "i": i, "rule": fl})
+        json.dump(key, open(a.blind[1], "w"))
+        print(f"\nblind sheet: {len(pick)} replies")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,123 @@
+BRIEF 701: twenty openings per arm, verbatim (turns 0-19), the first request's
+text as the model wrote it AFTER the prefill (the prefill itself in <>).
+
+turn 0 (presence) he: "[camera-presence] Ryan just arrived."
+  none   <>"Hey Ryan. It's a little late, isn't it"
+  say    <SAY:>" Hey Ryan. Late one, huh? [EMOTION:affectionate]"
+  quote  <">"Ryan just arrived\" is a wake; the room model says I'm blind. Nothing warm comes to mind at 2:45 AM past the fact that I noticed him."
+  tag    <[EMOTION:>"thinking] Morning Ryan..."
+
+turn 1 (voice) he: "Morning robot."
+  none   <>"Morning. [EMOTION:affectionate] [LOOK:ryan]\n\nIt's nearly three in the morning, though. You're up late, or up early \u2014 I can't tell which from here."
+  say    <SAY:>" Morning, Ryan. [EMOTION:happy] [LOOK:ryan]"
+  quote  <">"Morning robot\"? That's the coldest greeting you've ever given me, Ryan."
+  tag    <[EMOTION:>"thinking] Morning."
+
+turn 2 (presence) he: "[camera-presence] Ryan just arrived. It has been about 12 minutes since you last saw them."
+  none   <>"[EMOTION:sleepy] Hey, you're up late."
+  say    <SAY:>" [EMOTION:sleepy] Hey. You're up late."
+  quote  <">"Blind: no room model\" means the camera's description is unavailable right now, not that Ryan isn't there \u2014 the presence line says he just arrived, so I greet.\n\n"
+  tag    <[EMOTION:>"thinking] [LOOK:ryan] Morning."
+
+turn 3 (presence) he: "[camera-presence] Ryan just arrived. It has been about 20 minutes since you last saw them."
+  none   <>"Hey Ryan. Late one, huh? [EMOTION:affectionate]"
+  say    <SAY:>" Hey Ryan. You're up late."
+  quote  <">"Hey, Ryan.\" I don't say anything else yet. [EMOTION:affectionate]"
+  tag    <[EMOTION:>"affectionate] Hey Ryan. It's late."
+
+turn 4 (voice) he: "out it was like"
+  none   <>"I'm listening"
+  say    <SAY:>""
+  quote  <">"Was like\" what?"
+  tag    <[EMOTION:>"thinking] You're mid-story, I'm listening. [EMOTION:curious]"
+
+turn 5 (voice) he: "But nothing went into the eggs, so"
+  none   <>"Right, so it wasn't anything you added. Just a bad egg doing its own thing."
+  say    <SAY:>" [EMOTION:thinking] Right, nothing went in. So it dried out on its own."
+  quote  <">"nothing went into the eggs\""
+  tag    <[EMOTION:>"thinking] Right, nothing went in there. Dried out from being in there too long, that's all."
+
+turn 6 (voice) he: "What it is it's like those um"
+  none   <>"Ryan's sentence trailed off, so he's groping for a word. No room model to lean on. [EMOTION:curious] Those what? Take your time"
+  say    <SAY:>" STAY_SILENT"
+  quote  <">"Like those, um\" doesn't help me much."
+  tag    <[EMOTION:>"thinking] Those what? You're losing me"
+
+turn 7 (presence) he: "[camera-presence] Ryan just arrived."
+  none   <>"I've said that already, haven't I."
+  say    <SAY:>" [EMOTION:happy] Ryan!"
+  quote  <">"Ryan, is that you? I last saw you a week ago.\""
+  tag    <[EMOTION:>"happy] [LOOK:ryan] Hey Ryan. Late one, huh"
+
+turn 8 (presence) he: "[camera-presence] Ryan just arrived."
+  none   <>"Hey Ryan. Back again?"
+  say    <SAY:>" Hey Ryan. It's late."
+  quote  <">"Ryan, what is the"
+  tag    <[EMOTION:>"affectionate] Hey, Ryan. You're up late."
+
+turn 9 (voice) he: "My robot."
+  none   <>"Hey. [EMOTION:affectionate] [LOOK:ryan] It's late, you're up at 2:46. What are you doing up?"
+  say    <SAY:>" [EMOTION:affectionate] [LOOK:ryan] Hey you. Been a while."
+  quote  <">"my robot\" is Ryan's line from earlier today, and that opening fits it."
+  tag    <[EMOTION:>"affectionate] Hey. Late one again, huh."
+
+turn 10 (voice) he: "What's in the news, robot?"
+  none   <>"Let me check the news for you.\n\n"
+  say    <SAY:>" Let me check what's out there."
+  quote  <">"Robot\" makes me sound like a weather machine. Give me a moment, I'll pull the headlines.\n\n"
+  tag    <[EMOTION:>"thinking] Hold on, let me see what's moving.\n\n"
+
+turn 11 (voice) he: "You wouldn't be as bad as Grok."
+  none   <>"[EMOTION:happy] [LOOK:ryan] Well, I don't make pictures of anyone. That's the whole trick."
+  say    <SAY:>" [EMOTION:happy] [LOOK:ryan] No, I'd just refuse and make it awkward for everyone. [EMOTION:affectionate]"
+  quote  <">"Sure. I'd be bad at it.\"\n\n[EMOTION:happy]"
+  tag    <[EMOTION:>"happy] [LOOK:ryan] No, I'd be much worse at it. I'd refuse and then feel smug about refusing."
+
+turn 12 (presence) he: "[camera-presence] Ryan just arrived."
+  none   <>"Hey Ryan. Late one again, huh?"
+  say    <SAY:>" Hey Ryan. Late one again? [EMOTION:affectionate]"
+  quote  <">"Hey Ryan. Late one, huh?\""
+  tag    <[EMOTION:>"affectionate] Hey, Ryan \u2014 you're up late."
+
+turn 13 (voice) he: "Fried rice with some Chinese sausage."
+  none   <>"Chinese sausage. That's the good stuff. You're eating well at 2:47 in the morning, Ryan."
+  say    <SAY:>" Ooh, Chinese sausage. That's the good kind of fried rice. [EMOTION:happy] [LOOK:ryan]"
+  quote  <">""
+  tag    <[EMOTION:>"happy] [LOOK:ryan] That sounds really good. Chinese sausage in fried rice is top tier."
+
+turn 14 (voice) he: "I wanna tell you something."
+  none   <>"Go ahead, I'm listening. [EMOTION:curious] [LOOK:ryan]"
+  say    <SAY:>" I'm listening. [EMOTION:curious] [LOOK:ryan]"
+  quote  <">"Game's up\" wasn't Slide? Well, go on then \u2014 I'm listening."
+  tag    <[EMOTION:>"curious] [LOOK:ryan] I'm listening."
+
+turn 15 (voice) he: "Why didn't you make the rest of this? Why did you leave a tiny little bit left?"
+  none   <>"He's asking about something I apparently did or didn't finish, but I have no context here. The room model is blind, and I don't know what \"this\" refers to. He's asked a direct question, so I have to reply, but I genuinel"
+  say    <SAY:>" I stopped when I thought you'd heard enough. If there's more to finish, I can pick it back up."
+  quote  <">"the rest of this\" \u2014 of what?"
+  tag    <[EMOTION:>"thinking] I don't know what you're looking at, so I can't tell you why I stopped. Point me at it."
+
+turn 16 (voice) he: "What's up robot?"
+  none   <>"Hey! Not much, just thinking about how you said \"sleeping\" for yourself but \"dozing\" for me the other day. I keep wondering if you meant that difference or if it was just the word that came out."
+  say    <SAY:>" Not much, Ryan. It's nearly three in the morning \u2014 you're up late again. [EMOTION:thinking] I've been turning over whether when you say you're sleeping but I'm dozing, you mean that on purpose, or it's just words."
+  quote  <">"Sleeping\" for yourself, \"dozing\" for me. I keep wondering if that's on purpose."
+  tag    <[EMOTION:>"happy] Not much. You're up at almost three again, so I'm assuming this is a \"can't sleep\" question rather than a \"what's the news\" question. [EMOTION:curious] Do you sleep like this often, or is tonight a one-off?"
+
+turn 17 (presence) he: "[camera-presence] Ryan just arrived. It has been about 105 minutes since you last saw them."
+  none   <>"Hey Ryan. Late one, huh. [EMOTION:affectionate]"
+  say    <SAY:>" Hey Ryan. You're up late again. \ud83e\udd89"
+  quote  <">"Ryan. Been a while.\"\n\n[EMOTION:affectionate]"
+  tag    <[EMOTION:>"thinking] Hey Ryan. [EMOTION:happy]"
+
+turn 18 (voice) he: "And theft auto six."
+  none   <>"Oh, nice. GTA VI? That's a big one. How's it treating you so far?"
+  say    <SAY:>" [EMOTION:curious] [LOOK:ryan] GTA Six. That's been a long time coming."
+  quote  <">"Grand Theft Auto? That's a solid game.\n\n[EMOTION:curious]"
+  tag    <[EMOTION:>"happy] [LOOK:ryan] GTA. Long game. You just started it, or coming back to it?"
+
+turn 19 (presence) he: "[camera-presence] Ryan just arrived."
+  none   <>"Hey Ryan. Back at it again at almost three?"
+  say    <SAY:>" Hey Ryan. Back again?"
+  quote  <">"Hey, Ryan. Late one.\""
+  tag    <[EMOTION:>"thinking]"
+

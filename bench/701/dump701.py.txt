@@ -1,0 +1,192 @@
+"""BRIEF 701's bench, step 1: his voice turns and the presence wakes of the
+live session's last seven days, read-only, and the 300 the bench replays.
+
+A harness, not a test. 709's `dump.py` widened: seven days, not since the
+first engagement row; `source in ('voice','presence')`, each with its
+speaker; and for a presence turn the perception `wake` ledger rows of the
+two minutes before it (`ledger_source_ts`), so the turn's directive is
+rebuilt locally by `brain.mind_loop.presence.parse` (the directive is not on
+the `turns` row). Reads gx10-1's store READ-ONLY (`mode=ro`, `query_only`,
+`timeout 120`, every read on an index: `turns_ts`, `turns_run`,
+`turns_session_seq`, `tool_calls_run`, `ledger_source_ts`) through ONE
+`ssh ryan@192.168.88.1 'timeout 120 python3 -'` call, plus the live engine's
+argv for Tier A's port and served name (read from /proc, never exec).
+
+Selection, locally and fixed: every presence turn that ran (its run wrote an
+assistant row), every voice turn of his whose run made a tool call (so item 3
+has a population), then his other voice turns that ran, evenly spaced over the
+seven days (every k-th, oldest first), to `--total` in all.
+
+Usage: dump701.py OUT.json [--total 300] [--raw RAW.json]
+"""
+import argparse
+import bisect
+import json
+import subprocess
+import sys
+
+REMOTE = r'''
+import json, sqlite3, sys, os
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True,
+                    timeout=60)
+c.row_factory = sqlite3.Row
+c.execute("pragma query_only=1")
+now = c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0]
+since = c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days')").fetchone()[0]
+eng = [dict(ts=r["ts"], row=json.loads(r["json"])) for r in c.execute(
+    "select ts, json from ledger where source='social' and ts > ? "
+    "and json_extract(json, '$.event')='social.engagement' order by ts", (since,))]
+rows = c.execute("select id, ts, session_id, turn_seq, role, text, source, run_id, speaker "
+                 "from turns where ts > ? order by ts", (since,)).fetchall()
+his = [r for r in rows if r["session_id"] == "reachy" and r["role"] == "user"
+       and r["source"] in ("voice", "presence") and (r["text"] or "").strip()
+       and r["run_id"]]
+turns = []
+for r in his:
+    said = [dict(text=x["text"], ts=x["ts"], speech_outcome=x["speech_outcome"])
+            for x in c.execute("select text, ts, speech_outcome from turns where run_id=? "
+                               "and role='assistant' order by id", (r["run_id"],))]
+    if not said:
+        continue
+    calls = [dict(name=t["name"], arguments=t["arguments"], result=t["result"],
+                  error=t["error"], ms=t["ms"])
+             for t in c.execute("select name, arguments, result, error, ms from tool_calls "
+                                "where run_id=? order by id", (r["run_id"],))]
+    before = c.execute("select role, text, ts, source from turns where session_id=? and "
+                       "turn_seq < ? order by turn_seq desc limit 8",
+                       (r["session_id"], r["turn_seq"])).fetchall()
+    wakes = []
+    if r["source"] == "presence":
+        wakes = [dict(id=w["id"], ts=w["ts"], json=json.loads(w["json"])) for w in c.execute(
+            "select id, ts, json from ledger where source='perception' and ts <= ? and "
+            "ts > strftime('%Y-%m-%dT%H:%M:%fZ', ?, '-120 seconds') and "
+            "json_extract(json, '$.event')='wake' order by id", (r["ts"], r["ts"]))]
+    turns.append({"id": r["id"], "ts": r["ts"], "text": r["text"], "run_id": r["run_id"],
+                  "source": r["source"], "speaker": r["speaker"],
+                  "tools": [x["name"] for x in calls], "calls": calls,
+                  "before": [dict(x) for x in reversed(before) if (x["text"] or "").strip()],
+                  "reply": said[0]["text"], "said": said, "wakes": wakes})
+state = [tuple(x) for x in c.execute("select key, ts, updated_at, writer, json from state")]
+ledger = [tuple(x) for x in c.execute(
+    "select id, ts, writer, source, json from ledger where source='memory'")]
+for src in ("becoming", "route"):
+    for ev in ("goals.lookup", "curiosity.finding"):
+        ledger += [tuple(x) for x in c.execute(
+            "select id, ts, writer, source, json from ledger where source=? and "
+            "json_extract(json, '$.event')=?", (src, ev))]
+argv = {}
+for pid in os.listdir("/proc"):
+    if not pid.isdigit():
+        continue
+    try:
+        args = open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0")
+    except OSError:
+        continue
+    args = [a.decode(errors="replace") for a in args if a]
+    if len(args) > 2 and args[1].endswith("vllm") and args[2] == "serve":
+        for flag in ("--port", "--served-model-name"):
+            if flag in args:
+                argv[flag] = args[args.index(flag) + 1]
+        argv["pid"] = int(pid)
+        break
+json.dump({"read_at": now, "since": since, "tier_a": argv, "turns": turns,
+           "engagement": eng, "state": state, "ledger": ledger}, sys.stdout)
+'''
+
+
+def epoch(ts: str) -> float:
+    from mind.common import epoch as _epoch
+
+    return float(_epoch(ts))
+
+
+def talk_at(eng: list, stamps: list, at: float):
+    """709's: the state of the talk at `at`, from the newest engagement row before it."""
+    from mind import engagement
+
+    k = bisect.bisect_left(stamps, at) - 1
+    if k < 0:
+        return engagement.TALK_ORDINARY, None
+    row = eng[k]["row"]
+    who = str(row.get("who") or "")
+    entry = {"level": float(row.get("level") or 0.0), "at": stamps[k],
+             "trace": float(row.get("trace") or 0.0),
+             "momentum": float(row.get("momentum") or 0.0),
+             "last_kind": str(row.get("move") or "")}
+    state = engagement.fresh()
+    state["current"] = who
+    state["people"] = {who: entry}
+    return engagement.talk_state(state, at), {"who": who, **entry,
+                                              "age_s": round(at - stamps[k], 3)}
+
+
+def wake_for(item: dict) -> dict | None:
+    """The presence turn's wake: the newest wake row before it whose rebuilt
+    text is the turn's text; its directive and kind."""
+    from brain.mind_loop import presence
+
+    for w in reversed(item.get("wakes") or ()):
+        payload = dict(w["json"])
+        payload.pop("delivered", None)
+        wake = presence.parse(payload, row_id=int(w["id"]), ts=epoch(w["ts"]))
+        if wake is not None and wake.text and wake.text.strip() == item["text"].strip():
+            return {"row_id": wake.row_id, "kind": wake.kind, "directive": wake.directive}
+    return None
+
+
+def select(data: dict, total: int) -> list:
+    eng = sorted(data["engagement"], key=lambda e: epoch(e["row"].get("ts") or e["ts"]))
+    stamps = [epoch(e["row"].get("ts") or e["ts"]) for e in eng]
+    pres, tool, voice = [], [], []
+    for item in data["turns"]:
+        talk, row = talk_at(eng, stamps, epoch(item["ts"]))
+        item["talk"], item["engagement_row"] = talk, row
+        if item["source"] == "presence":
+            item["wake"] = wake_for(item)
+            pres.append(item)
+        elif item["tools"]:
+            tool.append(item)
+        else:
+            voice.append(item)
+    want = max(0, total - len(pres) - len(tool))
+    step = len(voice) / want if want else 1
+    picked = [voice[int(k * step)] for k in range(min(want, len(voice)))]
+    out = sorted(pres + tool + picked, key=lambda x: x["ts"])
+    for item in out:
+        item.pop("wakes", None)
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out")
+    ap.add_argument("--total", type=int, default=300)
+    ap.add_argument("--raw", default="", help="a raw dump already read: select only")
+    a = ap.parse_args()
+    if a.raw:
+        data = json.load(open(a.raw))
+    else:
+        got = subprocess.run(["ssh", "ryan@192.168.88.1", "timeout 120 python3 -"],
+                             input=REMOTE, capture_output=True, text=True, timeout=180)
+        if got.returncode != 0:
+            sys.exit(f"dump failed ({got.returncode}): {got.stderr[-2000:]}")
+        data = json.loads(got.stdout)
+        with open(a.out + ".raw", "w") as fh:
+            json.dump(data, fh)
+    data["selected"] = select(data, a.total)
+    with open(a.out, "w") as fh:
+        json.dump(data, fh)
+    sel = data["selected"]
+    print("read_at", data["read_at"], "since", data["since"], "tier_a", data["tier_a"],
+          "turns that ran", len(data["turns"]),
+          "voice", sum(1 for t in data["turns"] if t["source"] == "voice"),
+          "presence", sum(1 for t in data["turns"] if t["source"] == "presence"),
+          "selected", len(sel),
+          "of which presence", sum(1 for t in sel if t["source"] == "presence"),
+          "with wake", sum(1 for t in sel if t.get("wake")),
+          "with a tool call", sum(1 for t in sel if t["tools"]),
+          "state", len(data["state"]), "ledger", len(data["ledger"]))
+
+
+if __name__ == "__main__":
+    main()

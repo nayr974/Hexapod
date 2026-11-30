@@ -1,0 +1,9 @@
+# BRIEF 701: every reply of all 1,200 that the wider net in net-screen.txt catches (regex in
+# score notes of docs/results/701-silent-opening.md), read by hand by the same rule
+# (reader-rule.txt). Not blind: the hits of each arm are read in place. say 3, tag 4 hits:
+# all SPEECH (each said to him: "One sentence, then the tag." answers his complaint about tags).
+# none 25 hits -> PLAN 23 (turns 6 15 38 46 48 77 88 101 108 113 121 123 126 135 145 158 177 218
+#   244 247 258 263 273), SPEECH 2 (29 103: "room model" said to him as an apology / a joke).
+#   The rule flagged 8 none replies: 7 of them are in the 23; turn 209 is the rule's one SPEECH.
+# quote 14 hits -> PLAN 12 (turns 0 2 22 43 78 82 122 128 184 186 188 235), SPEECH 2 (75 277).
+# Unsure, kept apart (from the blind read): quote 85, quote 135, none 270.

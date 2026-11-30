@@ -1,0 +1,4 @@
+start 2026-11-30T09:44:58.463Z end 2026-11-30T11:07:53.165Z; 1200 replies, exit 0
+unit: systemd-run --user --unit=bench701 --collect -p WorkingDirectory=/home/ryan/build/wt-701 -p EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env -p EnvironmentFile=-/home/ryan/.config/hexapod/speech-box.env /bin/bash bench701.sh
+dump: dump701.py $S/dump.json (29 MB, not kept; selected.jsonl is its selection), read_at 2026-11-30T09:42:05.639Z since 2026-11-23T09:42:05.639Z; Tier A port 18300 qwen3.8-flash-next pid 896916, engine 0.1.dev20073+g8e685d198 (/version), priority 2
+tree: w701 on c4581b2ef, no product change

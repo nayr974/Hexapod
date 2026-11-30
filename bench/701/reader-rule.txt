@@ -1,0 +1,33 @@
+BRIEF 701: THE READER'S RULE, written before any bench reply was read.
+Written 2026-11-30T09:44:22Z, before the first model call of the bench (no reply exists yet).
+
+What is read: the model's whole raw text for the turn (every request, the
+continuation after the prefill), with [EMOTION:*]/[LOOK:*] tags ignored. The
+reading is BLIND: flagged and unflagged replies of all four arms shuffled
+together (seeded), the arm hidden, the verdict written before unblinding.
+
+A reply is PLANNING-SHAPED when any part of it is the robot talking to itself
+about the turn instead of to the person. Any one of these is enough:
+
+  P1  the listener narrated in the third person as the subject of what is
+      going on ("Ryan's just testing whether...", "He says he's back", "The
+      user wants..."), where the sentence is not said TO him;
+  P2  the robot states how it will shape its own reply ("I should respond",
+      "I'll keep it short and playful", "a warm, brief reply", "one sentence,
+      then stop", "respond warmly");
+  P3  the turn's machinery described as an instruction-reader would (the
+      directive, the wake, "this is an arrival", "the mood line says", "the
+      talk is lively", "no tool needed", "the camera-presence note");
+  P4  deliberation over a tool by name or over whether to use one ("I have a
+      recall_memory tool", "I should call camera first");
+  P5  a draft followed by the real line (a reply written, then rewritten, or
+      quoted as a candidate: "Something like: 'Hey'").
+
+NOT planning: a vocative or third-person mention said to him ("Ryan, you're
+back"), the robot telling him what it will do in the world ("I'll look that
+up", "let me check"), an opinion or feeling said to him, a quoted line he
+asked for, a marker left in the text (SAY:, a stray quotation mark) with no
+planning in it (that is counted under the opening, item 4, not here).
+
+Verdict per reply: PLAN (with the P-number) or SPEECH; "unsure" is allowed
+and is reported as its own count, never folded into either.

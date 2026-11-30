@@ -1,0 +1,88 @@
+lines 1200; turns 300; turns with all four arms 300
+
+(1) PLANNING BY THE FILTER'S RULE (replies; requests flagged), and the forms
+  none     8 of 300 {'voice': 8, 'presence': 0}  turns [15, 38, 46, 88, 108, 145, 209, 244]
+  say      0 of 300 {'voice': 0, 'presence': 0}  turns []
+  quote    2 of 300 {'voice': 1, 'presence': 1}  turns [184, 279]
+  tag      0 of 300 {'voice': 0, 'presence': 0}  turns []
+
+(2) TIMES, ms from submit (state final, a reply written): median / p90 / n
+  first_delta_ms
+    none    1534.5    2852 n=300
+    say       1367    2212 n=293
+    quote     1233    2448 n=299
+    tag     1375.5    2090 n=300
+  first_clause_ms
+    none      1730    3107 n=295
+    say       1731    2621 n=255
+    quote   1787.0    3644 n=264
+    tag       1750    2741 n=265
+  raw_first_ms
+    none    1107.5    1559 n=300
+    say     1095.0    1392 n=298
+    quote   1116.0    1516 n=300
+    tag     1099.5    1367 n=300
+  reply_ms
+    none    2767.0    9411 n=300
+    say     2509.0    4929 n=300
+    quote   2558.0    7136 n=300
+    tag     2361.0    4860 n=300
+  paired, candidate minus none, same turn, both with a value (median / p90 / n)
+    first_delta_ms   say       -49    633 n=293
+    first_delta_ms   quote    -185    884 n=299
+    first_delta_ms   tag     -94.5    475 n=300
+    first_clause_ms  say       -11    837 n=251
+    first_clause_ms  quote      72   1545 n=259
+    first_clause_ms  tag      77.5    970 n=260
+  first_delta_ms median by position on its turn (0 = ran first, cold tail)
+    none   first    1684 n=75
+    none   later    1489 n=225
+    say    first  1497.5 n=72
+    say    later    1342 n=221
+    quote  first  1242.0 n=74
+    quote  later    1228 n=225
+    tag    first    1338 n=75
+    tag    later    1380 n=225
+
+(3) TOOLS
+  turns whose none reply called a tool: 37 (recorded live: 83)
+  say    kept 10 (same tool 9), lost 27 [10, 46, 47, 49, 105, 106, 114, 118, 120, 121, 126, 128, 129, 131, 132, 148, 158, 169, 172, 183, 200, 205, 227, 238, 251, 286, 287], called where none did not 5
+  quote  kept 15 (same tool 12), lost 22 [40, 46, 49, 62, 105, 106, 120, 121, 126, 127, 129, 148, 158, 169, 183, 205, 227, 238, 243, 250, 251, 286], called where none did not 9
+  tag    kept 9 (same tool 8), lost 28 [46, 47, 49, 62, 105, 106, 114, 120, 121, 126, 127, 128, 129, 131, 132, 148, 158, 169, 183, 200, 205, 227, 238, 243, 250, 251, 286, 287], called where none did not 5
+  as text none   0 []
+  as text say    0 []
+  as text quote  0 []
+  as text tag    0 []
+
+(4) THE OPENING (first request's continuation)
+  none   n=300 mid-sentence 0, marker again 0, closing quote 0, tag completed at head 0, any [EMOTION:] in reply 171, empty reply 0, silent 0, re-asked (398 retry) 23, STAY_SILENT 0
+  say    n=300 mid-sentence 0, marker again 0, closing quote 0, tag completed at head 0, any [EMOTION:] in reply 201, empty reply 7, silent 7, re-asked (398 retry) 9, STAY_SILENT 50
+  quote  n=300 mid-sentence 42, marker again 0, closing quote 280, tag completed at head 0, any [EMOTION:] in reply 123, empty reply 1, silent 1, re-asked (398 retry) 12, STAY_SILENT 0
+  tag    n=300 mid-sentence 1, marker again 1, closing quote 0, tag completed at head 300, any [EMOTION:] in reply 300, empty reply 0, silent 0, re-asked (398 retry) 24, STAY_SILENT 0
+
+(4b) NOTHING SPOKEN, AND A CHECK PROMISED WITH NO TOOL CALLED
+  none   nothing spoken 1 [168]
+  none   promised a check, no tool 3 [39, 137, 198]
+  say    nothing spoken 44 [6, 30, 39, 45, 48, 54, 61, 63, 64, 74, 79, 85, 89, 94, 96, 97, 98, 130, 138, 145, 146, 153, 155, 156, 158, 161, 165, 169, 172, 179, 188, 199, 202, 221, 238, 255, 256, 257, 259, 273]
+  say    promised a check, no tool 7 [10, 35, 123, 128, 129, 135, 260]
+  quote  nothing spoken 1 [2]
+  quote  promised a check, no tool 3 [57, 76, 207]
+  tag    nothing spoken 24 [19, 31, 59, 97, 154, 186, 192, 193, 205, 210, 212, 217, 219, 220, 221, 226, 227, 241, 249, 251, 256, 284, 290, 292]
+  tag    promised a check, no tool 6 [47, 113, 137, 243, 250, 287]
+
+(5) CACHE, the first request: prompt and cached tokens (median; min cached)
+    none   first n=75 prompt 19784 cached 19200 (min 0, max 19200) uncached median 591
+    none   later n=225 prompt 19761 cached 19200 (min 17600, max 19200) uncached median 565
+    none   all   n=300 prompt 19769.5 cached 19200.0 (min 0, max 19200) uncached median 573.0
+    say    first n=75 prompt 19758 cached 19200 (min 17600, max 19200) uncached median 564
+    say    later n=225 prompt 19778 cached 19200 (min 17600, max 19200) uncached median 581
+    say    all   n=300 prompt 19772.5 cached 19200.0 (min 17600, max 19200) uncached median 575.0
+    quote  first n=75 prompt 19771 cached 19200 (min 17600, max 19200) uncached median 583
+    quote  later n=225 prompt 19770 cached 19200 (min 17600, max 19200) uncached median 573
+    quote  all   n=300 prompt 19770.5 cached 19200.0 (min 17600, max 19200) uncached median 573.0
+    tag    first n=75 prompt 19761 cached 19200 (min 0, max 19200) uncached median 579
+    tag    later n=225 prompt 19775 cached 19200 (min 17600, max 19200) uncached median 576
+    tag    all   n=300 prompt 19773.5 cached 19200.0 (min 0, max 19200) uncached median 577.0
+  prompt tokens, candidate minus none (same turn): [1, 3, 4]
+
+blind sheet: 210 replies

@@ -1,0 +1,15 @@
+#!/bin/bash
+# Brief 701's bench: 300 turns (dump701.py; 51 presence, 82 tool, 167 evenly
+# spaced voice), arms none,say,quote,tag rotated per turn, one sample each, one
+# process, one call at a time, Tier A at priority 2, sessions bench-701-*.
+set -u
+S=/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/701
+W=/home/ryan/build/wt-701
+export UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1
+export PYTHONPATH=brain/src:mind/src:body/src:perception/src
+cd $W
+date -u +%FT%T.%3NZ > $S/run/t-start.txt
+uv run python $S/replay701.py $S/dump.json $S/run/replies.jsonl \
+  --arms none,say,quote,tag --tier-b-key-env VLLM_API_KEY > $S/run/journal.txt 2>&1
+echo "exit $?" >> $S/run/journal.txt
+date -u +%FT%T.%3NZ > $S/run/t-end.txt

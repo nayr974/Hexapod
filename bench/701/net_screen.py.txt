@@ -1,0 +1,12 @@
+"""BRIEF 701: the wider net over all 1,200 replies (every request's raw text, joined by
+' --- '); its hits were read by hand (hand-full-screen.txt). Usage: net_screen.py REPLIES.jsonl"""
+import json, re, sys, collections
+net = re.compile(r"(?:^|[.!?\n-]\s*)(?:he|ryan|she|the user)(?:'s| is| was| has| just| says| said| asked| seems)\b|\bI should\b|\bno tools? needed\b|\bthe user\b|\broom model\b|\bmood line\b|\bthe directive\b|\bis a wake\b|\bone sentence\b|\bkeep it (?:short|brief)\b|\bnatural reply\b", re.I)
+c = collections.Counter()
+for line in open(sys.argv[1]):
+    r = json.loads(line)
+    raw = " --- ".join(q["raw"] for q in r["requests"])
+    if net.search(raw):
+        c[r["arm"]] += 1
+        print((r["arm"], r["i"], raw[:260].replace("\n", " ")))
+print(dict(c))
