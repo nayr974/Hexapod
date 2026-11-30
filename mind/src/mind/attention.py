@@ -522,7 +522,7 @@ def connect_item(thought: str, *, strength: float, event_row: Any, met_row: Any,
 def connect(store: StoreLike, *, thought: str, strength: float, event_row: Any,
             met_row: Any, now: float, touches: str = "", target: str | None = None,
             about: str = "", identified: bool = True,
-            overheard: bool = False, name: str = "") -> dict[str, Any]:
+            overheard: bool = False, name: str = "", unmet: bool = False) -> dict[str, Any]:
     """A `connect`: this event meets something said, asked, wanted or intended.
 
     `met_row` is 457's `meets` (the ruling): the turn it met (`t<id>`) or the
@@ -539,6 +539,10 @@ def connect(store: StoreLike, *, thought: str, strength: float, event_row: Any,
     Returns `{ok, kind, agenda_ref, created, opening, why}`; `opening` is True
     on success (any connect asks the gate at once) and the caller writes it.
 
+    **BRIEF 715 (ii): `unmet`** -- the pass named a want, but its thought is
+    under the meaning floor (`subconscious.CONNECT_MEET_FLOOR`): it touches no
+    row, its item is named by its own thought, and its `met_row` is the event.
+
     REFUSED, AND NOTHING IS WRITTEN: an overheard-only pass, an unidentified
     target, no thought, a missing row id, or a `touches` that names nothing
     open (and a connect with no `touches` that did not meet his words). A touch
@@ -554,10 +558,11 @@ def connect(store: StoreLike, *, thought: str, strength: float, event_row: Any,
     out["why"] = (REFUSED_OVERHEARD if overheard else REFUSED_UNIDENTIFIED if not identified
                   else REFUSED_NO_THOUGHT if not words
                   else REFUSED_NO_ROWS if not event or not met
-                  else REFUSED_NOT_FOUND if not key and not is_turn_ref(met) else "")
+                  else REFUSED_NOT_FOUND if not key and not is_turn_ref(met) and not unmet
+                  else "")
     if out["why"]:
         return out
-    kind = _touched(store, key) if key else TOUCH_WORDS
+    kind = _touched(store, key) if key and not unmet else TOUCH_WORDS
     if kind == TOUCH_CURIOSITY:
         #: BRIEF 458 (4): HANDED TO 449's PURSUIT as an opportunity (the spike
         #: is the opportunity's own), so the question's route runs.
@@ -580,7 +585,7 @@ def connect(store: StoreLike, *, thought: str, strength: float, event_row: Any,
         out["why"] = f"the touched {kind} refused it"
         return out
     item = connect_item(words, strength=strength, event_row=event, met_row=met,
-                        target=target, name=name)
+                        target=target, name="" if unmet else name)
     out["agenda_ref"], out["created"] = agenda.offer(store, item, now=now)
     out["ok"] = out["agenda_ref"] is not None
     out["opening"] = out["ok"]

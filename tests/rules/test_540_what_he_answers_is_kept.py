@@ -49,7 +49,11 @@ def _question(store, *, at: float, question: str = QUESTION, topic: str | None =
     return key
 
 
-def _turn(store, text: str, source: str) -> dict:
+def _turn(store, text: str, source: str, *, asked: str = QUESTION) -> dict:
+    #: BRIEF 715 (6): his answer follows a spoken line of the robot's that
+    #: put the question to him; only then is it a fact he told it.
+    store.append("turns", {"session_id": SESSION, "role": "assistant", "text": asked,
+                           "speech_outcome": "spoken"}, writer="test")
     turn_id = store.append("turns", {"session_id": SESSION, "role": "user",
                                      "source": source, "text": text}, writer="test")
     return store.query("turns", where={"id": turn_id}, limit=1)[0]
@@ -129,7 +133,7 @@ def test_A_RESOLVE_CITING_HIS_TURN_WRITES_THE_TOLD_FACT_TOO(store):
 
 @pytest.mark.asyncio
 async def test_A_PERSON_WITH_NO_RECORD_GETS_THE_FACT_UNDER_THEIR_KEY(store):
-    turn = _turn(store, WHO_ANSWER, "voice")
+    turn = _turn(store, WHO_ANSWER, "voice", asked=WHO_QUESTION)
     at = epoch(turn["ts"])
     key = _question(store, at=at - 600.0, question=WHO_QUESTION, topic="Allison")
     assert "allison" not in (people.load(store).get("people") or {})

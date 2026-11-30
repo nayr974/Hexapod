@@ -1,0 +1,6 @@
+{
+ "rule": "Written before any cosine was computed. A connect pair MEETS when the event's thought is about the same specific thing the want asks or wants -- the same object, person, phrase or matter, so that the event bears on the want's question or step. Sharing a word, a name in passing, or a general theme (the robot's errors, the desk, his day) is NOT a meet. One reader, by hand, from the thought and the want's words alone.",
+ "population": "every subconscious.thought row of kind connect on gx10-1 whose met want resolved to an open-or-closed curiosity row (effect.attention.about), 42 of 158 connect rows (pull2.py); goal, intention and topic wants carry no resolvable text on the row and are not in the sample",
+ "meets": [6650702, 7405797, 7494530, 7497148, 7621220, 7656744, 7857049, 7871098, 7887074],
+ "not_meets": [6047861, 6078239, 6543599, 6570947, 6589210, 6718648, 6758376, 6852810, 6863237, 6994384, 7098537, 7167676, 7238965, 7367950, 7404849, 7511480, 7527196, 7574235, 7644987, 7669788, 7694442, 7705801, 7708007, 7712863, 7803007, 7879637, 7883063, 7897380, 7904720, 7928268, 7939725, 7988233, 8006302]
+}

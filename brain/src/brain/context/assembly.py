@@ -632,6 +632,9 @@ class LiveReads:
     lexicon: Any
     own_line: str
     bid: Any
+    #: BRIEF 715 (c): the record's section for a turn of his that challenges
+    #: a recount (`social.log_check.block`), searched here; "" otherwise.
+    log_check: str = ""
 
 
 class LiveBlockSource:
@@ -678,9 +681,10 @@ class LiveBlockSource:
         #: (`serving`), or None: read live.
         self._ahead: LiveReads | None = None
 
-    def take_ahead(self, session_id: str | None) -> LiveReads:
+    def take_ahead(self, session_id: str | None, *, user_text: str = "") -> LiveReads:
         """BRIEF 618: every read one build makes here, for a worker thread.
-        Reads only: no clock, no render, nothing kept on this object."""
+        Reads only: no clock, no render, nothing kept on this object. BRIEF 715
+        (c): `user_text` is his turn, for the challenge's search of the log."""
         states = {key: self._read_state(key) for key in LIVE_STATE_KEYS}
         try:
             entities = tuple(scan_entities(self.store, persons=self.person_limit,
@@ -696,6 +700,7 @@ class LiveBlockSource:
         from mind import subject
 
         from ..social import last_bid as _last_bid
+        from ..social import log_check as _log_check
         from ..social import own_line as _own_line
 
         session = str(session_id or "")
@@ -703,7 +708,9 @@ class LiveBlockSource:
             session_id=session, states=states, entities=entities, events=events,
             lexicon=subject.lexicon(self.store),
             own_line=_own_line.block(self.store, session_id=session),
-            bid=_last_bid.block_reads(self.store))
+            bid=_last_bid.block_reads(self.store),
+            log_check=_log_check.block(self.store, session_id=session,
+                                       user_text=str(user_text or "")))
 
     @contextlib.contextmanager
     def serving(self, ahead: LiveReads | None) -> Iterator[None]:
@@ -863,6 +870,16 @@ class LiveBlockSource:
 
         return _own_line.block(self.store, session_id=session_id)
 
+    def log_check(self, session_id: str, user_text: str, now: float) -> str:
+        """BRIEF 715 (c): the record's section for a turn of his that
+        challenges a recount, from `ahead` (searched by `take_ahead` on a worker
+        thread, BRIEF 715 (i)); "" with no reads taken ahead -- the search is
+        never made on the loop. Never raises."""
+        ahead = self._ahead
+        if ahead is not None and ahead.session_id == str(session_id or ""):
+            return str(getattr(ahead, "log_check", "") or "")
+        return ""
+
     def bid_cause(self, now: float) -> tuple[str, dict[str, Any] | None]:
         """BRIEF 556: the line for the robot's own last wordless act and its
         record (`brain.social.last_bid.block`), or ("", None). Read-only."""
@@ -1015,6 +1032,12 @@ PAGE_ON_TURN_SLOT = "page_on_turn"
 #: words, protected, and the budget widens by its size, so nothing else in
 #: the tail gives ground for it. No slot at all otherwise (110 B.2's rule).
 OWN_LINE_SLOT = "own_line"
+#: BRIEF 715 (c): his turn challenges what the robot said passed between them
+#: ("When did you ask that?", "Show me the line.", "There's nothing in the log
+#: about that."): what its recent lines claimed and what the live log's search
+#: returned (`brain.social.log_check`), just above his words, protected. No
+#: slot otherwise.
+LOG_CHECK_SLOT = "log_check"
 #: BRIEF 556: why the robot just moved on its own (`brain.social.last_bid.
 #: line`): one plain line, just above his words, protected, the budget widened
 #: by its size (506's rule), spent by 355's take-up. No slot otherwise.
@@ -1613,13 +1636,19 @@ class ContextAssembler:
         return body
 
     # -- per turn ----------------------------------------------------------
-    def take_ahead(self, session_id: str | None) -> LiveReads | None:
+    def take_ahead(self, session_id: str | None, *, user_text: str = "") -> LiveReads | None:
         """BRIEF 618: the live source's reads for one build of `session_id`,
         for a worker thread (`asyncio.to_thread`); `build(..., ahead=)` then
         renders from them. None with no live source (or one that predates
-        this): the build reads as it did."""
+        this): the build reads as it did. BRIEF 715 (c): `user_text` is his
+        turn, for the challenge's search of the log."""
         take = getattr(self.live, "take_ahead", None)
-        return None if take is None else take(session_id)
+        if take is None:
+            return None
+        try:
+            return take(session_id, user_text=user_text)
+        except TypeError:  # a live source (or double) before 715
+            return take(session_id)
 
     def build(self, user_text: str, *, recall: str = "", room: str | None = None,
               self_block: str | None = None, speaker: str | None = None,
@@ -1911,6 +1940,15 @@ class ContextAssembler:
                 slots.insert([s.name for s in slots].index("user"),
                              TailBlock(OWN_LINE_SLOT, own, protected=True))
                 budget += self.count_tokens(own)
+            #: BRIEF 715 (c): challenged, the record's search, above his words.
+            checked = ""
+            if (not inner_life and session_id and user_text and self.live is not None
+                    and hasattr(self.live, "log_check")):
+                checked = self.live.log_check(session_id, user_text, stamp)
+            if checked:
+                slots.insert([s.name for s in slots].index("user"),
+                             TailBlock(LOG_CHECK_SLOT, checked, protected=True))
+                budget += self.count_tokens(checked)
             #: BRIEF 556: why it just moved, nearest his words of all.
             if (not inner_life and self.live is not None
                     and hasattr(self.live, "bid_cause")):

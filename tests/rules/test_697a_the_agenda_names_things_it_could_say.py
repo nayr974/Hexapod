@@ -73,10 +73,12 @@ def _idea(store, line: str, now: float = 1_000_000.0) -> tuple[str, dict]:
 def test_an_ideas_new_topic_is_named_by_its_subject_and_keeps_its_routing(store):
     """664's live line, verbatim. MUTATION: mint `line[:500]` again in
     `_idea_topic` and the question carries the pipe and "next time"."""
-    key, row = _idea(store, "IDEA the red box on his desk this morning | next time he's "
+    #: BRIEF 715 (3): an IDEA becomes a question only as a line to him, so
+    #: 664's "on his desk" is said "on your desk" here.
+    key, row = _idea(store, "IDEA the red box on your desk this morning | next time he's "
                             "back at the desk and it's in view, ask what it was rather "
                             "than describing it")
-    assert row["question"] == "the red box on his desk this morning"
+    assert row["question"] == "the red box on your desk this morning"
     assert row[topics.IDEA_WHY_FIELD] == ("next time he's back at the desk and it's in "
                                           "view, ask what it was rather than describing it")
     assert topics.IDEA_MOMENT_FIELD not in row

@@ -288,6 +288,18 @@ def told_fact(store: StoreLike, row: Mapping[str, Any], answer: str, *, curiosit
     if not words or not str(source or "").startswith("turn:"):
         return None
     question = truncate(" ".join(str(row.get("question") or "").split()), 200)
+    #: **BRIEF 715 (6): "ASKED X, HE SAID Y" ONLY WHEN X WAS ASKED, ALOUD, AND
+    #: HE HEARD IT**, and Y is his reply to that turn (`recount.
+    #: asked_in_heard_turn`). 11-30 22:25Z: two questions never put to him
+    #: were filed as asked, with "There's absolutely nothing in the log about
+    #: that." as his answer.
+    from . import recount
+
+    turn = str(source)[len("turn:"):]
+    if question and (not turn.isdigit()
+                     or recount.asked_in_heard_turn(store, question, int(turn)) is None):
+        log.info("people: %r was not asked in a turn he heard; no told fact", question[:60])
+        return None
     who = told_about(row)
     text = f'Asked "{question}", he said: "{words}"' if question else words
     key = fact_key(who, TOLD_KIND, text)

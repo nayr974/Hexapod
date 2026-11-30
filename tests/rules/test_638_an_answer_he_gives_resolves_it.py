@@ -92,9 +92,20 @@ def row(store: Any, key: str) -> dict[str, Any]:
 
 def turn(store: Any, role: str, text: str, *, run_id: str, source: str | None) -> int:
     payload = {"session_id": SESSION, "role": role, "text": text, "run_id": run_id}
+    if role == "assistant":
+        #: BRIEF 715 (6): a line he heard; only an asking he heard files a fact.
+        payload["speech_outcome"] = "spoken"
     if source is not None:
         payload["source"] = source
     return int(store.append("turns", payload, writer=WRITER))
+
+
+def heard_replies(store: Any) -> None:
+    """BRIEF 715 (6): the robot's replies so far reached him to their end (no
+    speech engine here records it): only an asking he heard files a fact."""
+    for r in store.query("turns", where={"session_id": SESSION, "role": "assistant"}):
+        if not r.get("speech_outcome"):
+            store.set_speech_outcome(int(r["id"]), outcome="spoken", writer=WRITER)
 
 
 def numbers_of(req: Any, *needles: str) -> list[int]:
@@ -230,6 +241,7 @@ async def test_AN_AGENDA_RAISED_QUESTION_HE_ANSWERS_IS_RESOLVED(store):
     await engine.submit(Turn(text="There's no green lamp on my desk. What are you on about?"))
     await settled(engine, host)
     assert curiosity.is_open(row(store, raised)), "his first reply was not the answer"
+    heard_replies(store)
     run2, _ = await engine.submit(Turn(text=ANSWER))
     await settled(engine, host)
 
@@ -363,6 +375,8 @@ async def test_TWO_IDENTS_OF_ONE_QUESTION_BOTH_CLOSE(store):
     tier_b = TierB(lambda req: {"answered": numbers_of(req, SIBLING)[:1]})
     app = judge(store, tier_b, t0)
     before = slow(store)
+    #: BRIEF 715 (6): the question was put to him, and he heard it.
+    turn(store, "assistant", SIBLING, run_id="r-0", source=None)
 
     await exchange(app, store, ANSWER, "The mouse charger, then.", "r-1")
 

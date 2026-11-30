@@ -1011,15 +1011,24 @@ UNSPEAKABLE_TAG_ALONE = "tag_alone"
 UNSPEAKABLE_ECHO = "directive_echo"
 #: A line the remark hold withheld for a reason it did not name.
 UNSPEAKABLE_WITHHELD = "withheld"
+#: **BRIEF 715 (b): A RECOUNT WITH NOTHING UNDER IT.** A line claiming he said
+#: or did something, or that the robot asked him something, is searched
+#: against his live-session turns (and its own spoken asking there,
+#: `mind.recount.search`); a claim the record does not hold is this reason.
+#: 11-30 22:24Z: "I asked you straight whether the head wobbles bother you"
+#: passed every 690 check (it shared "asked", "straight" with its item).
+UNSPEAKABLE_UNSUPPORTED = "unsupported_recount"
 UNSPEAKABLE: tuple[str, ...] = (UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                                 UNSPEAKABLE_NARRATION,
                                 UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
-                                UNSPEAKABLE_ECHO, UNSPEAKABLE_WITHHELD, "overlong")
+                                UNSPEAKABLE_ECHO, UNSPEAKABLE_WITHHELD, "overlong",
+                                UNSPEAKABLE_UNSUPPORTED)
 #: The reasons a line is asked for once more (the echo's retry is the
 #: engine's own, 398's; 219's overlong keeps its glance; 660 never retries).
 RETRY_REASONS = frozenset({UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                            UNSPEAKABLE_NARRATION,
-                           UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM})
+                           UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
+                           UNSPEAKABLE_UNSUPPORTED})
 RETRY_WORDS: dict[str, str] = {
     UNSPEAKABLE_TAG_ALONE: "it had no words, only a tag",
     UNSPEAKABLE_THINKING: "it was your thinking aloud, not a line to him",
@@ -1028,6 +1037,11 @@ RETRY_WORDS: dict[str, str] = {
     UNSPEAKABLE_THIRD_PERSON: ("it spoke of him as “he” or by name instead "
                                "of to him"),
     UNSPEAKABLE_OFF_ITEM: "it was not about the thing you meant to say",
+    #: BRIEF 715 (b): asked once more WITHOUT the claim.
+    UNSPEAKABLE_UNSUPPORTED: ("it said he said or did something, or that you "
+                              "asked him something, and the record of what he "
+                              "said holds no such thing; say it without claiming "
+                              "anything passed between you"),
 }
 RETRY_FRAME = (
     "\n\nA moment ago you were asked for this line and it was not said, because "
@@ -1139,19 +1153,69 @@ def unspeakable(text: Any, *, subject: str = "", note: str = "", why: str = "",
 #: submit's return and the note) and forgotten at its terminal.
 _CONTEXT: dict[str, dict[str, Any]] = {}
 _FLAGGED: dict[str, str] = {}
+#: BRIEF 715 (b): the store a run's recount is searched in, by run id, and
+#: (i) the search's verdict, made OFF THE LOOP before the hold's terminal
+#: (`precheck_run`, on a worker thread) and only read by `check_run`.
+_STORES: dict[str, Any] = {}
+_RECOUNTED: dict[str, str] = {}
 CONTEXT_KEPT = 64
 
 
-def _note_context(run_id: str, ctx: Mapping[str, Any]) -> None:
+def _note_context(run_id: str, ctx: Mapping[str, Any], store: Any = None) -> None:
     _CONTEXT[str(run_id)] = dict(ctx)
     while len(_CONTEXT) > CONTEXT_KEPT:
         _CONTEXT.pop(next(iter(_CONTEXT)))
+    if store is not None:
+        _STORES[str(run_id)] = store
+        while len(_STORES) > CONTEXT_KEPT:
+            _STORES.pop(next(iter(_STORES)))
+
+
+def unsupported_recount(store: Any, text: Any) -> str:
+    """BRIEF 715 (b): `UNSPEAKABLE_UNSUPPORTED` when the line claims an
+    exchange the live session's record does not hold, else "". The store's
+    search (`mind.recount.rests_on`, the live session whole, the transcript's
+    variants read). "" with no store. Never raises."""
+    if store is None:
+        return ""
+    try:
+        from mind import recount
+
+        from ..context.emotion_tags import parse_reply
+
+        speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
+        if recount.is_recount(speech) and recount.rests_on(store, speech) is None:
+            return UNSPEAKABLE_UNSUPPORTED
+    except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
+        log.warning("l4: the recount was not searched", exc_info=True)
+    return ""
 
 
 def _forget_run(run_id: str) -> str:
     """Forget a run's context; its flagged reason, taken once ("" for none)."""
     _CONTEXT.pop(str(run_id or ""), None)
+    _STORES.pop(str(run_id or ""), None)
+    _RECOUNTED.pop(str(run_id or ""), None)
     return _FLAGGED.pop(str(run_id or ""), "")
+
+
+def precheck_run(run_id: Any, text: Any) -> str:
+    """**BRIEF 715 (i): THE RECOUNT'S SEARCH, OFF THE LOOP.** BLOCKING: the
+    engine runs it on a worker thread at the remark's terminal, before the
+    hold's flush (`gates.precheck_hold`); `check_run` on the loop then reads
+    its verdict. "" for a run `words` did not note. Never raises."""
+    key = str(run_id or "")
+    try:
+        if key not in _CONTEXT:
+            return ""
+        reason = unsupported_recount(_STORES.get(key), text)
+        _RECOUNTED[key] = reason
+        while len(_RECOUNTED) > CONTEXT_KEPT:
+            _RECOUNTED.pop(next(iter(_RECOUNTED)))
+        return reason
+    except Exception:  # noqa: BLE001 - a search that cannot judge lets it pass
+        log.warning("l4: the recount was not prechecked", exc_info=True)
+        return ""
 
 
 def check_run(run_id: Any, text: Any) -> str:
@@ -1163,7 +1227,9 @@ def check_run(run_id: Any, text: Any) -> str:
         ctx = _CONTEXT.get(str(run_id or ""))
         if ctx is None:
             return ""
-        reason = unspeakable(text, **ctx)
+        #: BRIEF 715 (i): the recount's verdict was searched off the loop
+        #: (`precheck_run`); the hold's terminal on the loop only reads it.
+        reason = unspeakable(text, **ctx) or _RECOUNTED.get(str(run_id or ""), "")
         if reason:
             _FLAGGED[str(run_id)] = reason
             while len(_FLAGGED) > CONTEXT_KEPT:
@@ -1512,7 +1578,7 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                     "run_id": sent.get("run_id")}
         run_id = str(sent.get("run_id") or "")
         if checked and run_id:
-            _note_context(run_id, ctx)
+            _note_context(run_id, ctx, store)
         started = time.monotonic()
         try:
             from ..mind_loop.deliver import await_terminal
@@ -1781,6 +1847,7 @@ __all__ = [
     "UNSPEAKABLE",
     "bears_on_item",
     "check_run",
+    "precheck_run",
     "follow_audio",
     "heard_of",
     "on_onset",

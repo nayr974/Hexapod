@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from . import agenda, cooling, curiosity, residents, topics
+from . import agenda, cooling, curiosity, recount, residents, topics
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -302,6 +302,11 @@ def apply(
     #: the line.
     thought = {"thought": realization}
     line, not_said = residents.to_him_line(reply.get(residents.TO_HIM_FIELD))
+    #: BRIEF 715 (a): a line that recounts an exchange rests on a live turn
+    #: of his among the beats it was shown, or it stays the thought.
+    line, rests, why = recount.gate_line(
+        store, line, shown=recount.shown_turn_ids(b.id for b in beats))
+    not_said = why or not_said
     if not line:
         return _record(store, now, spec, {
             "armed": None, "why": not_said, **thought,
@@ -386,12 +391,14 @@ def apply(
         expires_in_s=spec.arm_ttl_s,
         beat_ids=[b.id for b in beats],
     )
+    recount.stamp_rests_on(store, key, rests)
     return _record(
         store,
         now,
         spec,
         {
             "armed": key,
+            recount.RESTS_ON_FIELD: [f"t{i}" for i in rests],
             "arm_id": arm_id,
             "realization": realization,
             residents.TO_HIM_FIELD: line,

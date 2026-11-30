@@ -2081,7 +2081,7 @@ class RemarkHold(SilenceHold):
     with no predicate speaks NOTHING, because no predicate is not a pass.
     """
 
-    __slots__ = ("check", "edit", "guard", "run_id", "speak", "withheld")
+    __slots__ = ("check", "edit", "guard", "precheck", "run_id", "speak", "withheld")
 
     #: Read by `engine._flush_hold`: this hold is not flushed by a mid-run
     #: event. The ToolCallDelta branch flushes the ordinary head-hold on
@@ -2091,7 +2091,7 @@ class RemarkHold(SilenceHold):
     #: deliberation to the speaker through the one door this step closes.
     holds_to_terminal = True
 
-    def __init__(self, speak: Any = None, check: Any = None) -> None:
+    def __init__(self, speak: Any = None, check: Any = None, precheck: Any = None) -> None:
         # `max_chars` is the base class's 512-character fail-open and is DEAD
         # here -- `feed` below never consults it. Set to 0 rather than left at
         # 512 so a reader who prints this hold's `max_chars` is not told a
@@ -2111,6 +2111,10 @@ class RemarkHold(SilenceHold):
         #: `app.py`): `(run_id, text)` in, a reason out ("" speaks). The run id
         #: is the engine's, set on the hold it makes (`_hold_for`).
         self.check: Any = check
+        #: BRIEF 715 (i): the line's BLOCKING checks (`l4.precheck_run`: the
+        #: recount's search of the store), run on a worker thread by
+        #: `precheck_hold` before the terminal; `check` then reads the verdict.
+        self.precheck: Any = precheck
         self.run_id: str = ""
 
     def feed(self, text: str) -> str:
@@ -5076,7 +5080,27 @@ class GateStack:
         write_row(store, row, writer=self.writer)
 
 
+
+async def precheck_hold(hold: Any) -> str:
+    """**BRIEF 715 (i): A HOLD'S BLOCKING CHECK RUNS OFF THE LOOP.** At a
+    remark's terminal, before the hold's (synchronous) flush: its `precheck`
+    on the held text, on a worker thread (`asyncio.to_thread`), so a search
+    of the store never holds the loop (decision 216; the loop watch's 200 ms).
+    Returns the verdict ("" for none). Never raises."""
+    import asyncio
+
+    pre = getattr(hold, "precheck", None)
+    held = str(getattr(hold, "held", "") or "")
+    if pre is None or not held.strip() or getattr(hold, "_flushed", False):
+        return ""
+    try:
+        return str(await asyncio.to_thread(pre, getattr(hold, "run_id", ""), held) or "")
+    except Exception:  # noqa: BLE001 - an unrun precheck withholds nothing
+        log.warning("remark hold: the precheck failed", exc_info=True)
+        return ""
+
 __all__ = [
+    "precheck_hold",
     "CONTAINS_SENTINEL_RE",
     "DOZE_INTENT_TTL_S",
     "FLOOR_CLASSIFY_DEADLINE_S",

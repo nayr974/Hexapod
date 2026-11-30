@@ -821,6 +821,58 @@ def want_name(state: Mapping[str, Any], meets: str) -> str:
     return ""
 
 
+#: **BRIEF 715 (ii): WHO SAYS A CONNECT MEETS A WANT: THE PASS, BY ITS ID.**
+#: A connect meets a want ONLY when the pass named that want's id (`meets`)
+#: AND the id was among the wants it was shown (`validate`'s `meetable`, and
+#: `attend` reads it again off the pass's own `wants`). No word matcher ever
+#: stands in for it (bench/715: all ten labelled pairs, the nine real meets
+#: and the instance's false one, were matched by the pass's id).
+#:
+#: 707's EMBEDDER IS ONLY A FLOOR THAT REFUSES THE ABSURD. It cannot judge a
+#: meet: it put the instance's false one (0.7192) above eight of the nine real
+#: ones. The floor sits AT OR UNDER THE LOWEST real meet of the labelled sample
+#: (bench/715/bar715.py over labels715.json: lowest real 0.5883 -> 0.58), so
+#: no real meet of the sample is refused; it refuses 16 of its 33 wrong pairs.
+#: Under the floor the connect touches no want and is named by its own
+#: thought (`attention.connect(unmet=)`); no vector (no embedder, a failure)
+#: refuses nothing: the pass's id stands.
+CONNECT_MEET_FLOOR = 0.58
+WHY_UNMET = "under the meaning floor"
+
+
+def want_line(state: Mapping[str, Any], meets: str) -> str:
+    """BRIEF 715 (ii): the line the pass was shown for the want `meets` names
+    (`question: ...`, `goal: ...`), or "" when it names none. PURE."""
+    for want in state.get("wants") or ():
+        if isinstance(want, Mapping) and str(want.get("id")) == str(meets or ""):
+            return str(want.get("line") or "").strip()
+    return ""
+
+
+def cosine(a: Sequence[float], b: Sequence[float]) -> float:
+    """The cosine of two vectors (707's are unit vectors already). PURE."""
+    dot = sum(float(x) * float(y) for x, y in zip(a, b, strict=False))
+    na = math.sqrt(sum(float(x) * float(x) for x in a))
+    nb = math.sqrt(sum(float(y) * float(y) for y in b))
+    return dot / (na * nb) if na and nb else 0.0
+
+
+def lent_name(state: Mapping[str, Any], meets: str) -> str:
+    """**BRIEF 715 (2): A WANT LENDS ITS NAME ONLY WHEN IT IS A LINE TO HIM**
+    by 697 B's rule (`residents.to_him_line`: to him, short, not of him in the
+    third person nor of the robot in the first) and recounts nothing that
+    passed between them (`mind.recount`): "I asked you that one straight and
+    you gave me the name of the thing ..." is not a name. "" otherwise, and
+    the connect is named by its own thought. PURE."""
+    from mind import recount, residents
+
+    name = want_name(state, meets)
+    line, _why = residents.to_him_line(name)
+    if not line or recount.is_recount(line):
+        return ""
+    return line
+
+
 def build_wants(store: Any, now: float) -> list[dict[str, str]]:
     """Part 2: up to twelve wants, each with an id derived from its row
     (`want_id`). Never raises."""
@@ -1953,8 +2005,9 @@ class Subconscious:
         #: BRIEF 707 (2): a connect's thought is embedded before it is filed,
         #: so its taste is read at its making, before the gate it opens.
         vector = await self._connect_vector(thought)
+        meet = await self._meet_cosine(state, thought, vector)
         out = self.apply(state, thought, events, now=now, frame=bool(frame),
-                         latency_ms=latency_ms, eye=eye)
+                         latency_ms=latency_ms, eye=eye, meet_cosine=meet)
         if vector is not None:
             from . import want_taste
 
@@ -1988,6 +2041,31 @@ class Subconscious:
             log.warning("subconscious: the connect was not embedded", exc_info=True)
             return None
 
+    async def _meet_cosine(self, state: Mapping[str, Any], t: Thought,
+                           vector: Sequence[float] | None) -> float | None:
+        """BRIEF 715 (ii): how near in meaning a connect's thought is to the
+        want it says it meets (`cosine` of 707's vectors), for the floor; None
+        when it cannot be judged (the pass's id then stands) or names no want
+        (a turn of his, or no connect at all). Never raises."""
+        from mind import attention
+
+        if t.kind != KIND_CONNECT or not t.meets or attention.is_turn_ref(t.meets):
+            return None
+        line = want_line(state, t.meets)
+        embed = getattr(getattr(self.mind, "gateway", None), "embed", None)
+        if vector is None or not line or embed is None:
+            return None
+        try:
+            from . import want_taste
+
+            got = await embed([line], deadline_s=want_taste.EMBED_DEADLINE_S,
+                              priority=want_taste.EMBED_PRIORITY,
+                              tags={"consumer": want_taste.CONSUMER})
+            return round(cosine(vector, got[0]), 4) if got else None
+        except Exception:  # noqa: BLE001 - an unjudged meet refuses nothing
+            log.warning("subconscious: the want was not embedded", exc_info=True)
+            return None
+
     def hear_own(self, state: dict[str, Any], talk: Sequence[Said]) -> int:
         """BRIEF 464 (1): the robot's spoken lines into the day's stream, one
         line each and once each (`said_through`, a turn id, is the cursor),
@@ -2005,9 +2083,12 @@ class Subconscious:
 
     def apply(self, state: dict[str, Any], t: Thought, events: Sequence[Event], *,
               now: float, frame: bool, latency_ms: int | None = None,
-              eye: str | None = None) -> dict[str, Any]:
+              eye: str | None = None, meet_cosine: float | None = None) -> dict[str, Any]:
         """Brief 457 (5): the stream, one ledger row, and the kind's effect.
-        BRIEF 476 (1): `eye` is which eye the pass had (`a`, `b`, `none`)."""
+        BRIEF 476 (1): `eye` is which eye the pass had (`a`, `b`, `none`).
+        BRIEF 715 (ii): `meet_cosine` is how near in meaning a connect is to
+        the want it names (`_meet_cosine`), for the floor; None is unjudged
+        (the pass's id stands)."""
         from . import route_effects
 
         effect: dict[str, Any] = {}
@@ -2039,7 +2120,8 @@ class Subconscious:
                                 cites=[e.cite() for e in events])
             effect["wonder"] = {"action": got.get("action"), "key": got.get("key")}
         if t.kind in (KIND_NOTICE, KIND_CONNECT):
-            effect["attention"] = self.attend(state, t, events, now=now)
+            effect["attention"] = self.attend(state, t, events, now=now,
+                                              meet_cosine=meet_cosine)
         if t.kind == KIND_CONNECT and t.meets:
             self.note_met(state, t, effect.get("attention") or {}, now=now)
         row = {
@@ -2277,7 +2359,7 @@ class Subconscious:
         return text, True, ""
 
     def attend(self, state: Mapping[str, Any], t: Thought, events: Sequence[Event], *,
-               now: float) -> dict[str, Any]:
+               now: float, meet_cosine: float | None = None) -> dict[str, Any]:
         """BRIEF 458 (7)'s callers: a `notice` adds to attention, a `connect`
         offers its one item, and a strong thought or any connect writes ONE
         `noticed` opening so the gate is asked at once. An overheard-only pass
@@ -2306,18 +2388,32 @@ class Subconscious:
                 event = (first.row_id if first is not None and first.table == "ledger"
                          else first.ref if first is not None else "")
                 his = attention.is_turn_ref(t.meets)
+                #: BRIEF 715 (ii): a want is met when the pass named its id
+                #: among the wants it was shown, and the meaning floor does not
+                #: call it absurd; else the connect touches no want and is
+                #: named by its own thought.
+                #: `want_ref` is set only for an id among the wants this pass
+                #: was shown (`_target`; `validate` refused any other).
+                wanted = bool(want_ref) and not his
+                met = wanted and (meet_cosine is None or meet_cosine >= CONNECT_MEET_FLOOR)
+                unmet = wanted and not met
                 got = attention.connect(
                     self.store, thought=t.thought, strength=float(t.strength),
-                    event_row=event, met_row=t.meets if his else (want_ref or t.meets),
-                    now=now, touches=want_ref,
+                    event_row=event,
+                    met_row=t.meets if his else (event if unmet else (want_ref or t.meets)),
+                    now=now, touches="" if unmet else want_ref,
                     target=self._him(names) if his else None,
                     about=target or met_target, identified=identified,
-                    overheard=overheard,
-                    #: BRIEF 697c (2): named by the want it meets.
-                    name=want_name(state, t.meets))
+                    overheard=overheard, unmet=unmet,
+                    #: BRIEF 697c (2): named by the want it meets -- BRIEF 715
+                    #: (2): only when that name is a line to him.
+                    name=lent_name(state, t.meets) if met else "")
                 out = {"target": target, "ok": got["ok"], "touched": got["kind"],
                        "agenda_ref": got["agenda_ref"], "why": got["why"],
                        "about": target or met_target}
+                if wanted:
+                    out["meet_cosine"] = meet_cosine
+                    out["met"] = met
                 opens = bool(got["opening"])
             else:
                 return {}

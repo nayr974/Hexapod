@@ -335,7 +335,8 @@ GRAMMAR = "\n".join([
     "REMEMBER the kettle is the loud one",
     #: BRIEF 697c (2): a WONDER carries its line to him.
     "WONDER why that kettle whistles so loudly | Why does your kettle whistle so loudly?",
-    "IDEA ask him about the kettle | pause_after_speech",
+    #: BRIEF 715 (3): an IDEA is a question only as a line to him.
+    "IDEA the kettle on your stove at night | pause_after_speech",
     "GOAL g1 done",
 ])
 

@@ -249,7 +249,8 @@ def _raised_question(store) -> tuple[str, agenda.Item, float]:
     state = agenda.load(store, now=raised)
     agenda.add(state, item, now=raised)
     assert agenda.save(store, state)
-    store.append("turns", {"session_id": SESSION, "role": "assistant", "text": RAISE_LINE},
+    store.append("turns", {"session_id": SESSION, "role": "assistant", "text": RAISE_LINE,
+                           "speech_outcome": "spoken"},  # BRIEF 715 (6): heard
                  writer="test")
     assert perform._mark_raised(store, {"agenda_id": item.ident(), "origin": "topic"},
                                 at=raised, session_id=SESSION)
@@ -296,7 +297,9 @@ def test_a_real_answer_still_resolves_as_his(store):
     _his(store, "It searches the moments first, then the facts.")
     agenda.collect(store, now=raised + cooling.WINDOW_S + 1.0)
     assert curiosity.answered_by_him(_row(store, key))
-    assert len(_facts(store)) == 1
+    #: BRIEF 715 (6): the raise (11-26's, about remembering) never put the
+    #: recall-tool question to him, so his answer is no fact he told it.
+    assert len(_facts(store)) == 0
 
 
 def test_the_judgement_of_an_exchange_answers_nothing_on_a_denial(store):
@@ -340,7 +343,11 @@ def test_nothing_the_subconscious_notices_in_that_exchange_arms_a_want_on_it(sto
     assert fac.filed_by_not_his(other, [event]).kind == sc.KIND_NOTICE
 
 
-def test_the_sweep_withdraws_the_one_fact_a_denial_stored(store):
+def test_the_sweep_withdraws_the_one_fact_a_denial_stored(store, monkeypatch):
+    #: what the route before 715 (6) wrote, whatever the raise said
+    from mind import recount
+
+    monkeypatch.setattr(recount, "asked_in_heard_turn", lambda *_a, **_k: 1)
     key, _item, _raised = _raised_question(store)
     turn = _his(store)
     #: what 22:46:52Z wrote: resolved as his answer, a told fact as his words

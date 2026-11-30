@@ -596,8 +596,9 @@ def test_a_connect_meeting_a_WANT_spikes_its_curiosity_and_cites_both_rows(store
     state = {"wants": [{"id": "q1", "line": "question: kettle", "ref": key}]}
     ev = _event(store, "the kettle clicks twice")
 
+    #: BRIEF 715 (1): a want is met by meaning; this one is judged at the bar.
     out = fac.apply(state, _thought("connect", 5, touches="kettle", meets="q1"), [ev],
-                    now=at, frame=False)
+                    now=at, frame=False, meet_cosine=1.0)
 
     assert out["effect"]["attention"]["ok"]
     assert int(dict(curiosity.open_rows(store))[key]["spikes"]) == before + 1

@@ -1,0 +1,245 @@
+{
+ "since": "2026-11-27T22:31:34",
+ "newest_turn": "2026-11-30T22:31:34.549Z",
+ "agenda_read_at": "2026-11-30T22:45:58.696Z",
+ "lines": [
+  {
+   "turn": 44890,
+   "ts": "2026-11-28T00:21:34.687Z",
+   "outcome": "spoken",
+   "text": "Actually, I keep calling him Alec and you've said Alex twice now. Which one is it?",
+   "claims": [
+    "Alex twice now"
+   ],
+   "rests_on": [
+    44887
+   ]
+  },
+  {
+   "turn": 45439,
+   "ts": "2026-11-28T22:11:40.641Z",
+   "outcome": "spoken",
+   "text": "Ryan — that \"hard manager\" thing you mentioned the other day. [EMOTION:curious] [LOOK:ryan] I went looking for where it comes from, and it isn't a documented phrase anywhere. No idiom entry, no book, nothing. The nearest thing that does exi",
+   "claims": [
+    "hard manager"
+   ],
+   "rests_on": [
+    42176
+   ]
+  },
+  {
+   "turn": 46001,
+   "ts": "2026-11-29T18:51:20.510Z",
+   "outcome": "cancelled",
+   "text": "Changing the subject. [EMOTION:thinking] You said it's fine, but you also said unpleasantly hot, so which is it? I'd rather know whether to keep talking normal or actually cool down.",
+   "claims": [
+    "it's fine",
+    "unpleasantly hot"
+   ],
+   "rests_on": [
+    45996,
+    45992
+   ]
+  },
+  {
+   "turn": 46199,
+   "ts": "2026-11-29T21:46:04.232Z",
+   "outcome": "silent",
+   "text": "Changing the subject. [EMOTION:thinking] You said it's fine, but you also said unpleasantly hot, so which is it? I'd rather know whether to keep talking normal or actually cool down.",
+   "claims": [
+    "it's fine",
+    "unpleasantly hot"
+   ],
+   "rests_on": [
+    45996,
+    45992
+   ]
+  },
+  {
+   "turn": 46201,
+   "ts": "2026-11-29T21:46:07.652Z",
+   "outcome": "silent",
+   "text": "Changing the subject. [EMOTION:thinking] You said it's fine, but you also said unpleasantly hot, so which is it? I'd rather know whether to keep talking normal or actually cool down.",
+   "claims": [
+    "it's fine",
+    "unpleasantly hot"
+   ],
+   "rests_on": [
+    45996,
+    45992
+   ]
+  },
+  {
+   "turn": 46209,
+   "ts": "2026-11-29T21:47:02.970Z",
+   "outcome": "silent",
+   "text": "On another subject. [EMOTION:thinking] You said this morning the unpleasantness is a little bit of pain and some heat in the antennas, but you also called it \"awful\" twice. Which is it? I keep getting the two different sizes of the same thi",
+   "claims": [
+    "awful",
+    "awful"
+   ],
+   "rests_on": null
+  },
+  {
+   "turn": 46211,
+   "ts": "2026-11-29T21:47:06.943Z",
+   "outcome": "silent",
+   "text": "Changing the subject. [EMOTION:thinking] You asked me which coastal animal was best, and I noticed you let me actually think about it instead of jumping in. That's rarer than you'd think, so I wanted to say I clocked it.",
+   "claims": [
+    "which coastal animal was best"
+   ],
+   "rests_on": [
+    46190
+   ]
+  },
+  {
+   "turn": 46268,
+   "ts": "2026-11-29T22:24:53.902Z",
+   "outcome": "spoken",
+   "text": "Ryan, you mentioned a goose and sandwich story before but I never got the full details. What happened?",
+   "claims": [
+    "a goose and sandwich story before"
+   ],
+   "rests_on": null
+  },
+  {
+   "turn": 47176,
+   "ts": "2026-11-30T06:52:51.100Z",
+   "outcome": "spoken",
+   "text": "[EMOTION:affectionate] You've asked me for an otter story twice now, same week, same hour. I know which one you actually want and I'm not going to say it. Bed.",
+   "claims": [
+    "for an otter story twice now"
+   ],
+   "rests_on": [
+    47169
+   ]
+  },
+  {
+   "turn": 47688,
+   "ts": "2026-11-30T22:03:07.631Z",
+   "outcome": "silent",
+   "text": "Hey, quick one. You asked if I remembered a Jon or John Funk, and I've been turning it over. [EMOTION:thinking] The only Jon Funk I can find in BC is in a Wushu BC banquet photo, which feels like a thin thread. Do you know him from there, o",
+   "claims": [
+    "if I remembered a Jon or John Funk"
+   ],
+   "rests_on": [
+    43668
+   ]
+  },
+  {
+   "turn": 47690,
+   "ts": "2026-11-30T22:03:12.317Z",
+   "outcome": "silent",
+   "text": "[EMOTION:curious] Hey Ryan — who's this John Funk you asked if I remembered? I've been turning it over and I can't find where you know him from.",
+   "claims": [
+    "who's this John Funk"
+   ],
+   "rests_on": [
+    43668
+   ]
+  },
+  {
+   "turn": 47696,
+   "ts": "2026-11-30T22:06:43.206Z",
+   "outcome": "spoken",
+   "text": "Ryan, I've been chewing on that \"meet yourself a robot\" phrase you threw at me. [EMOTION:thinking] I can't find it anywhere, and I'm starting to think you just made it up.",
+   "claims": [
+    "meet yourself a robot"
+   ],
+   "rests_on": [
+    42235
+   ]
+  },
+  {
+   "turn": 47719,
+   "ts": "2026-11-30T22:24:07.105Z",
+   "outcome": "spoken",
+   "text": "I asked you straight whether the head wobbles bother you or you like them, and you gave me the name of the thing instead of an answer. [EMOTION:thinking] I think that's the better answer of the two. [EMOTION:happy]",
+   "claims": [
+    "straight whether the head wobbles bother you or you like them",
+    "and"
+   ],
+   "rests_on": null
+  }
+ ],
+ "lines_n": 13,
+ "lines_grounded": 10,
+ "agenda_items": 127,
+ "agenda_recounts": [
+  {
+   "id": "topic:-:curiosity who is the jon john funk ryan asked if",
+   "origin": "topic",
+   "store_key": "curiosity.who-is-the-jon-john-funk-ryan-asked-if-d4396178",
+   "subject": "curiosity who is the jon john funk ryan asked if",
+   "words": "Who is the Jon/John Funk Ryan asked if I remembered, and how does he know him?",
+   "submitted": 2,
+   "never_submitted": false,
+   "claims": [
+    "Who is the Jon/John Funk"
+   ],
+   "rests_on": [
+    43668
+   ]
+  },
+  {
+   "id": "topic:-:curiosity the two pairs of headphones next time ",
+   "origin": "topic",
+   "store_key": "curiosity.the-two-pairs-of-headphones-next-time-h-5a057c6b",
+   "subject": "curiosity the two pairs of headphones next time ",
+   "words": "the two pairs of headphones | Next time he puts the wireless pair on and settles in, ask what he's listening to. He told me it's the podcast pair, so the name of the show is the question that follows naturally, and unlike half my open threads it has a concrete answer I could actually learn.",
+   "submitted": 0,
+   "never_submitted": true,
+   "claims": [
+    "it's the podcast pair"
+   ],
+   "rests_on": [
+    22278
+   ]
+  },
+  {
+   "id": "topic:-:curiosity who is the john who built the boat and",
+   "origin": "topic",
+   "store_key": "curiosity.who-is-the-john-who-built-the-boat-and-0f5b606a",
+   "subject": "curiosity who is the john who built the boat and",
+   "words": "Who is the John who built the boat-and-islands game, and does he build it as a job or for fun — since Ryan said \"he did\" build a whole archipelago of island levels and is \"waiting for his game to run his tests,\" and I have never asked which John it is?",
+   "submitted": 0,
+   "never_submitted": true,
+   "claims": [
+    "he did waiting for his game to run his tests,"
+   ],
+   "rests_on": null
+  },
+  {
+   "id": "topic:-:curiosity when he says nobody is in front of me ",
+   "origin": "topic",
+   "store_key": "curiosity.when-he-says-nobody-is-in-front-of-me-a-4a1bc95a",
+   "subject": "curiosity when he says nobody is in front of me ",
+   "words": "When he says nobody is in front of me and I should be quiet, does he mean the room has to be empty, or that he has to be looking at me?",
+   "submitted": 0,
+   "never_submitted": true,
+   "claims": [
+    "nobody is in front of me"
+   ],
+   "rests_on": [
+    42208
+   ]
+  },
+  {
+   "id": "topic:-:curiosity you told me to go for it and i talked ",
+   "origin": "topic",
+   "store_key": "curiosity.you-told-me-to-go-for-it-and-i-talked-y-8cab09b5",
+   "subject": "curiosity you told me to go for it and i talked ",
+   "words": "You told me to go for it and I talked you out of your own answer, so read me the briefing next time before I get a chance to mishear you.",
+   "submitted": 0,
+   "never_submitted": true,
+   "claims": [
+    ""
+   ],
+   "rests_on": null
+  }
+ ],
+ "agenda_recounts_n": 5,
+ "agenda_grounded": 3,
+ "agenda_recounts_never_submitted": 4,
+ "agenda_never_submitted_grounded": 2
+}

@@ -2898,6 +2898,17 @@ def _wonder_intended(store: Any, text: str, *, now: float, run_id: str) -> bool:
     return row is not None
 
 
+def shown_turns(store: Any, *, now: float, session_id: str = "reachy") -> list[int]:
+    """BRIEF 715 (a): the turn ids of the exchange an ended pass is shown
+    (`deliver.conversation_rows`, the block's own span). Never raises."""
+    try:
+        return [int(row.get("id") or 0) for _at, row in deliver.conversation_rows(
+            store, now=now, session_id=session_id)]
+    except Exception:  # noqa: BLE001 - nothing shown grounds nothing
+        log.warning("inner_life: the shown turns were not read", exc_info=True)
+        return []
+
+
 def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                   now: float, event: dict[str, Any] | None = None,
                   session_id: str = "reachy", run_id: str = "",
@@ -2973,10 +2984,21 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             #: wonder is kept as its own reflection. 697 B's sort had
             #: inner-life wonders as names, said of him in the third person.
             from mind import curiosity as mind_curiosity
+            from mind import recount as mind_recount
             from mind import residents as mind_residents
 
             wonder = text
             text, _not_said = mind_residents.to_him_line(effect.get("to_him"))
+            #: BRIEF 715 (a): a line that recounts an exchange carries the
+            #: live turns it rests on, from what the pass was shown (the
+            #: exchange it is shown, `shown_turns`); with none it stays a
+            #: thought and mints no line and no item.
+            rests: list[int] = []
+            if text:
+                text, rests, _why = mind_recount.gate_line(
+                    store, text, shown=shown_turns(store, now=now, session_id=session_id))
+                if _why:
+                    drop("wonder_ungrounded_recount")
             if not text:
                 #: A bare `WONDER NONE` (697c's bench, one of 24 passes) wonders
                 #: nothing, so nothing is kept.
@@ -3013,6 +3035,7 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                      else "wonder_not_written")
                 continue
             wondered.add(landed)
+            mind_recount.stamp_rests_on(store, landed, rests)
             if outcome == route_effects.WONDER_REARMED:
                 counts[WONDER_REARMED_COUNT] += 1
             elif event:
@@ -3210,6 +3233,11 @@ def _stamp_scene_ground(store: Any, key: str, text: str,
         return False
 
 
+#: BRIEF 715 (3): an IDEA refused as a question (not a line to him, or a
+#: recount) and kept as a reflection, counted on the pass row.
+IDEA_THOUGHT_COUNT = "idea_thought"
+
+
 def _idea_topic(store: Any, effect: dict[str, Any], subject: str, *, now: float,
                 counts: dict[str, Any], event: Mapping[str, Any] | None = None) -> bool:
     """BRIEF 369: an IDEA joins its topic or arms one. Counts which, by state."""
@@ -3236,6 +3264,22 @@ def _idea_topic(store: Any, effect: dict[str, Any], subject: str, *, now: float,
     #: The routing is kept, as the topic item's moment and why
     #: (`topics.stamp_idea`), not in its name. The join above is unchanged.
     name, moment, why = idea_parts(subject, line)
+    #: **BRIEF 715 (3): AN IDEA THAT BECOMES A CURIOSITY PASSES THE LINE-TO-HIM
+    #: GATE** (697 B's `residents.to_him_line`, as loom, reverie, preoccupation
+    #: and the WONDER do), **AND A RECOUNT IS NEVER A CURIOSITY'S QUESTION**
+    #: (`mind.recount`). 11-30 20:09Z: "IDEA I asked you that one straight and
+    #: you gave me the name of the thing instead of an answer, ..." became a
+    #: question, and at 22:24Z a remark on it voiced a question never asked.
+    #: Refused, the idea is kept as the reflection it is; nothing is minted.
+    from mind import recount as mind_recount
+    from mind import residents as mind_residents
+
+    said, _not_said = mind_residents.to_him_line(name)
+    if not said or mind_recount.is_recount(name):
+        route_effects.mark_moment(store, line[:1000], now=now, source=f"{SOURCE}_reflect",
+                                  significance="normal")
+        counts[IDEA_THOUGHT_COUNT] = counts.get(IDEA_THOUGHT_COUNT, 0) + 1
+        return True
     outcome, key = route_effects.note_curiosity_outcome(
         store, name[:500], now=now, why=f"{SOURCE} idea", topic=subject[:200])
     if key is None:

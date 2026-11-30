@@ -1,0 +1,147 @@
+8004941 2026-11-30T22:13:04.358Z social {"event": "topic.work", "topic": "curiosity.what-are-you-printing-then-three-more-p-2dc6214b", "state": "work", "kind": "reflection", "joined": true, "work": 1,
+8004942 2026-11-30T22:13:04.398Z social {"event": "topic.work", "topic": "curiosity.what-is-he-printing-on-those-plates-and-56518e80", "state": "work", "kind": "detail", "joined": false, "work": 1, "w
+8004953 2026-11-30T22:13:07.570Z social {"event": "social.initiate", "ts": "2026-11-30T22:13:07.570Z", "occasion": "mu3210731", "opening": null, "who": null, "skipped_answered": 0, "drained": {"agenda
+8005219 2026-11-30T22:15:12.295Z social {"event": "social.openness", "ts": "2026-11-30T22:15:12.295Z", "openness": "absorbed", "from": "engaged", "why": "activity", "policy": "explore", "interruptible
+8005220 2026-11-30T22:15:12.295Z social {"event": "social.focus", "ts": "2026-11-30T22:15:12.295Z", "who": "id:Ryan", "f": 0.5988, "from_band": "high", "band": "trailing", "raised_by": "own_thought"}
+8005314 2026-11-30T22:15:43.727Z social {"event": "social.openness", "ts": "2026-11-30T22:15:43.727Z", "openness": "engaged", "from": "absorbed", "why": "focus", "policy": "follow", "interruptible": "
+8005315 2026-11-30T22:15:43.728Z social {"event": "social.focus", "ts": "2026-11-30T22:15:43.728Z", "who": "id:Ryan", "f": 1.0, "from_band": "trailing", "band": "high", "raised_by": "look"}
+8005325 2026-11-30T22:15:46.276Z social {"event": "social.opening", "ts": "2026-11-30T22:15:46.275Z", "kind": "attentive_episode", "strength": 0.994, "detector": "attentive_hold", "window_s": 5.0, "wh
+8005330 2026-11-30T22:15:47.615Z social {"event": "social.initiate", "ts": "2026-11-30T22:15:47.615Z", "occasion": "op8005325", "opening": "social.opening", "who": null, "skipped_answered": 0, "draine
+8005345 2026-11-30T22:15:48.958Z social {"event": "social.act", "ts": "2026-11-30T22:15:48.958Z", "kind": "composed", "rung": 2, "who": "id:Ryan", "why": "curiosity.still-haven-t-asked-whether-the-hea
+8005356 2026-11-30T22:15:50.298Z social {"event": "social.act", "ts": "2026-11-30T22:15:49.005Z", "kind": "remark", "rung": 4, "who": "id:Ryan", "why": "curiosity", "opening": "attentive_episode", "de
+8005369 2026-11-30T22:15:53.254Z social {"event": "social.outcome", "ts": "2026-11-30T22:15:53.254Z", "act": "curiosity.still-haven-t-asked-whether-the-head-wo-6eb89e27", "kind": "composed", "rung": 2
+8005475 2026-11-30T22:16:27.800Z social {"event": "social.initiate", "ts": "2026-11-30T22:16:27.800Z", "occasion": "mu3210931", "opening": null, "who": null, "skipped_answered": 0, "drained": {"agenda
+8005485 2026-11-30T22:16:31.466Z social {"event": "social.initiate", "ts": "2026-11-30T22:16:31.466Z", "occasion": "mu3210935", "opening": null, "who": null, "skipped_answered": 0, "drained": {"agenda
+8005526 2026-11-30T22:17:05.638Z social {"event": "agenda.not_his", "topic_key": "1ff4e20d361a4fde", "factor": 0.5, "unanswered": 1, "window_s": 180.0, "at": 1796077025.515, "origin": "topic"}
+8005527 2026-11-30T22:17:05.638Z social {"event": "agenda.family_cooled", "family": "curiosity.does-he-let-the-bad-ones-go-because-cor-b4af5230", "state": "cooling", "step": 1, "at": 1796077025.515, "
+8005531 2026-11-30T22:17:06.094Z social {"event": "agenda.source_closed", "agenda_ref": "85a64b4c057ba7c7", "origin": "topic", "topic": "curiosity.does-he-let-the-bad-ones-go-because-cor-b4af5230", "a
+8005533 2026-11-30T22:17:06.937Z social {"event": "agenda.created", "agenda_ref": "51abaf4e4a311087", "origin": "curiosity", "best_moment": "any", "shelf_life_s": 86400.0, "at": 1796077025.515, "ts": 
+8005534 2026-11-30T22:17:06.941Z social {"event": "agenda.cooled", "family": "curiosity.does-he-let-the-bad-ones-go-because-cor-b4af5230", "state": "cooling", "step": 1, "at": 1796077025.515, "until":
+8005535 2026-11-30T22:17:06.945Z social {"event": "agenda_collect", "added": 116, "dropped": 0, "items": 131, "writers_failed": 0, "cooled": 0, "answered": 0, "pending": 0}
+8005539 2026-11-30T22:17:07.281Z social {"event": "agenda.source_closed", "agenda_ref": "85a64b4c057ba7c7", "origin": "topic", "topic": "curiosity.does-he-let-the-bad-ones-go-because-cor-b4af5230", "a
+8005673 2026-11-30T22:18:03.862Z social {"event": "social.opening", "ts": "2026-11-30T22:18:03.862Z", "kind": "attentive_episode", "strength": 1.0, "detector": "attentive_hold", "window_s": 5.0, "who"
+8005674 2026-11-30T22:18:04.753Z social {"event": "social.initiate", "ts": "2026-11-30T22:18:04.753Z", "occasion": "op8005673", "opening": "social.opening", "who": null, "skipped_answered": 0, "draine
+8005943 2026-11-30T22:21:09.993Z social {"event": "social.initiate", "ts": "2026-11-30T22:21:09.993Z", "occasion": "mu3211213", "opening": null, "who": null, "skipped_answered": 0, "drained": {"agenda
+8006263 2026-11-30T22:23:57.879Z social {"event": "topic.work", "topic": "curiosity.what-are-you-printing-then-three-more-p-2dc6214b", "state": "work", "kind": "detail", "joined": false, "work": 2, "w
+8006267 2026-11-30T22:23:57.949Z social {"event": "topic.work", "topic": "curiosity.any-when-the-allison-topic-is-up-and-he-8de070e3", "state": "rederived", "kind": "reflection", "joined": true, "work
+8006270 2026-11-30T22:23:57.954Z social {"event": "topic.work", "topic": "curiosity.what-are-you-printing-then-three-more-p-2dc6214b", "state": "rederived", "kind": "detail", "joined": false, "work": 
+8006275 2026-11-30T22:23:57.993Z social {"event": "topic.work", "topic": "curiosity.any-when-the-allison-topic-is-up-and-he-8de070e3", "state": "rederived", "kind": "reflection", "joined": true, "work
+8006284 2026-11-30T22:24:00.303Z social {"event": "social.openness", "ts": "2026-11-30T22:24:00.303Z", "openness": "absorbed", "from": "engaged", "why": "activity", "policy": "explore", "interruptible
+8006285 2026-11-30T22:24:00.305Z social {"event": "social.focus", "ts": "2026-11-30T22:24:00.305Z", "who": "id:Ryan", "f": 0.5418, "from_band": "high", "band": "trailing", "raised_by": "look"}
+8006287 2026-11-30T22:24:00.404Z social {"event": "social.initiate", "ts": "2026-11-30T22:24:00.404Z", "occasion": "mu3211384", "opening": null, "who": null, "skipped_answered": 0, "drained": {"agenda
+8006293 2026-11-30T22:24:01.320Z social {"event": "social.openness", "ts": "2026-11-30T22:24:01.320Z", "openness": "engaged", "from": "absorbed", "why": "focus", "policy": "follow", "interruptible": "
+8006294 2026-11-30T22:24:01.320Z social {"event": "social.focus", "ts": "2026-11-30T22:24:01.320Z", "who": "id:Ryan", "f": 0.9984, "from_band": "trailing", "band": "high", "raised_by": "own_thought"}
+8006300 2026-11-30T22:24:01.987Z social {"event": "agenda.created", "agenda_ref": "9eca7efc7f642fcb", "origin": "connect", "best_moment": "any", "shelf_life_s": 300.0, "at": 1796077438.996, "ts": "202
+8006301 2026-11-30T22:24:01.988Z social {"event": "social.opening", "ts": "2026-11-30T22:23:58.995Z", "kind": "noticed", "strength": 0.7, "detector": "subconscious", "window_s": 0.0, "who": null}
+8006309 2026-11-30T22:24:03.183Z social {"event": "social.initiate", "ts": "2026-11-30T22:24:03.183Z", "occasion": "op8006301", "opening": "social.opening", "who": null, "skipped_answered": 0, "draine
+8006311 2026-11-30T22:24:03.716Z social {"event": "social.submit", "delivered": true, "reason": "", "admission": "run_now", "run_id": "r7470550cce00", "agenda_id": "connect:-:i asked you that one stra
+8006329 2026-11-30T22:24:07.171Z social {"event": "social.addressing", "ts": "2026-11-30T22:24:07.171Z", "from": "closed", "to": "opening", "reason": "remark", "who": "id:Ryan", "token": null, "chars"
+8006339 2026-11-30T22:24:08.918Z social {"event": "social.act", "ts": "2026-11-30T22:24:08.918Z", "kind": "composed", "rung": 2, "who": "id:Ryan", "why": "curiosity.still-haven-t-asked-whether-the-hea
+8006341 2026-11-30T22:24:09.015Z social {"event": "social.engagement", "ts": "2026-11-30T22:24:07.105Z", "who": "speaker_1", "move": "spend", "why": "volunteered", "before": 0.0, "level": 0.0, "delta"
+8006344 2026-11-30T22:24:09.595Z social {"event": "activity.stop", "activity": "watch", "reason": "conversation opened", "held_s": 771.8, "reverted": true, "signature": {"policy": "follow"}}
+8006350 2026-11-30T22:24:10.259Z social {"event": "social.initiate", "ts": "2026-11-30T22:24:10.258Z", "occasion": "dc3211394", "opening": null, "who": null, "skipped_answered": 0, "drained": {}, "dra
+8006364 2026-11-30T22:24:13.701Z social {"event": "social.outcome", "ts": "2026-11-30T22:24:13.701Z", "act": "curiosity.still-haven-t-asked-whether-the-head-wo-6eb89e27", "kind": "composed", "rung": 2
+8006377 2026-11-30T22:24:19.276Z social {"event": "agenda.raised", "agenda_ref": "9eca7efc7f642fcb", "origin": "connect", "at": 1796077443.185, "ts": "2026-11-30T22:24:03.184Z"}
+8006379 2026-11-30T22:24:19.410Z social {"event": "social.act", "ts": "2026-11-30T22:24:03.184Z", "kind": "remark", "rung": 4, "who": null, "why": "event 8006277 met curiosity.i-asked-you-that-one-str
+8006407 2026-11-30T22:24:24.716Z social {"event": "social.addressing", "ts": "2026-11-30T22:24:24.716Z", "from": "opening", "to": "open", "reason": "reply", "who": "speaker_1", "token": null, "chars":
+8006430 2026-11-30T22:24:25.760Z social {"event": "social.own_line.taken_up", "at": 1796077464.73, "turn": 47720, "run_id": "rbd0bbc684b1f", "line_turn": 47719, "agenda": "9eca7efc7f642fcb", "assent":
+8006435 2026-11-30T22:24:25.997Z social {"event": "social.engagement", "ts": "2026-11-30T22:24:24.730Z", "who": "speaker_1", "move": "rise", "why": "volunteered", "before": 0.0, "level": 0.2106, "delt
+8006450 2026-11-30T22:24:29.844Z social {"event": "social.outcome", "ts": "2026-11-30T22:24:29.844Z", "act": "event 8006277 met curiosity.i-asked-you-that-one-straight-and-you-g-4756bfac: the C is his
+8006477 2026-11-30T22:24:32.214Z social {"event": "social.initiate", "ts": "2026-11-30T22:24:32.213Z", "occasion": "mu3211416", "opening": null, "who": null, "skipped_answered": 0, "drained": {"agenda
+8006506 2026-11-30T22:24:34.489Z social {"event": "social.engagement", "ts": "2026-11-30T22:24:31.699Z", "who": "speaker_1", "move": "rise", "why": "reply", "before": 0.2051, "level": 0.5461, "delta":
+8006511 2026-11-30T22:24:35.687Z social {"event": "social.initiate", "ts": "2026-11-30T22:24:35.687Z", "occasion": "dc3211419", "opening": null, "who": null, "skipped_answered": 0, "drained": {}, "dra
+8006616 2026-11-30T22:24:53.819Z social {"event": "social.engagement", "ts": "2026-11-30T22:24:48.530Z", "who": "speaker_1", "move": "rise", "why": "reply", "before": 0.5118, "level": 0.8026, "delta":
+8006212 2026-11-30T22:23:21.700Z preoccupation {"event": "reflective_pass", "family": "preoccupation", "faculty": "preoccupation", "ts": 1796077400.4781168, "at": "2026-11-30T22:23:20.478Z", "concern"
+8005530 2026-11-30T22:17:06.055Z belief {"event": "reflective_pass", "family": "belief", "ts": 1796077025.6936693, "at": "2026-11-30T22:17:05.693Z", "tally": {"bucket": "afternoon", "t0": 1796076125.6
+8004855 2026-11-30T22:12:17.526Z becoming {"event": "page.filed", "page": "ryan", "ref": "fact.ryan.state.ryan-s-3d-printer-is-running-as-of-nov-0de09561", "kind": "fact", "via": "writer", "words": []
+8004948 2026-11-30T22:13:05.314Z becoming {"event": "interests.fed", "at": 1796076681.258, "ts": "2026-11-30T22:11:21.258Z", "goal": "", "ref": "mind.inner_life.mull:racff4247400e", "result": "reinfor
+8005483 2026-11-30T22:16:30.714Z becoming {"event": "goals.step_written", "at": 1796076987.829, "goal": "clarify the disregard and curiosity prompt", "day": "2026-11-30", "by": "mull", "slot": "own", 
+8006279 2026-11-30T22:23:58.803Z becoming {"event": "interests.fed", "at": 1796077269.996, "ts": "2026-11-30T22:21:09.995Z", "goal": "", "ref": "mind.inner_life.mull:r5e89e03254f8", "result": "reinfor
+8005003 2026-11-30T22:13:39.493Z appraiser {"event": "subconscious.look", "origin": "subconscious", "at": 1796076813.951406, "tier": "a", "cancelled": null, "ms": 5476, "close_ms": null, "ok": true, "
+8005008 2026-11-30T22:13:40.856Z appraiser {"event": "subconscious.thought", "origin": "subconscious", "at": 1796076813.951406, "thought": "his hand is on his chest, not the mouse", "kind": "notice", 
+8005017 2026-11-30T22:13:46.592Z appraiser {"event": "subconscious.look", "origin": "subconscious", "at": 1796076820.8571146, "tier": "a", "cancelled": null, "ms": 5655, "close_ms": null, "ok": true, 
+8005019 2026-11-30T22:13:47.932Z appraiser {"event": "subconscious.thought", "origin": "subconscious", "at": 1796076820.8571146, "thought": "Ryan is shirtless, a change in his state", "kind": "notice"
+8005342 2026-11-30T22:15:48.625Z appraiser {"event": "subconscious.thought", "origin": "subconscious", "at": 1796076947.639812, "thought": "", "kind": "nothing", "strength": 0, "touches": "", "meets":
+8005610 2026-11-30T22:17:32.423Z appraiser {"event": "subconscious.look", "origin": "subconscious", "at": 1796077045.7119637, "tier": "a", "cancelled": null, "ms": 6457, "close_ms": null, "ok": true, 
+8005612 2026-11-30T22:17:33.594Z appraiser {"event": "subconscious.thought", "origin": "subconscious", "at": 1796077045.7119637, "thought": "he scratches his eye, hand off the mouse", "kind": "nothing
+8005629 2026-11-30T22:17:48.064Z appraiser {"event": "subconscious.look", "origin": "subconscious", "at": 1796077063.8005064, "tier": "a", "cancelled": null, "ms": 4117, "close_ms": null, "ok": true, 
+8005635 2026-11-30T22:17:50.517Z appraiser {"event": "subconscious.thought", "origin": "subconscious", "at": 1796077063.8005064, "thought": "Ryan is shirtless, a change in his state", "kind": "nothing
+8005691 2026-11-30T22:18:19.556Z appraiser {"event": "subconscious.look", "origin": "subconscious", "at": 1796077096.2575643, "tier": "a", "cancelled": null, "ms": 3195, "close_ms": null, "ok": true, 
+8005696 2026-11-30T22:18:21.733Z appraiser {"event": "subconscious.thought", "origin": "subconscious", "at": 1796077096.2575643, "thought": "Ryan is typing on the keyboard again", "kind": "nothing", "
+8005823 2026-11-30T22:19:49.464Z appraiser {"event": "subconscious.look", "origin": "subconscious", "at": 1796077185.2004507, "tier": "a", "cancelled": null, "ms": 4177, "close_ms": null, "ok": true, 
+8005829 2026-11-30T22:19:51.912Z appraiser {"event": "subconscious.thought", "origin": "subconscious", "at": 1796077185.2004507, "thought": "switches from typing to using a mouse", "kind": "nothing", 
+8006302 2026-11-30T22:24:01.995Z appraiser {"event": "subconscious.thought", "origin": "subconscious", "at": 1796077438.9959962, "thought": "the C is his to tell me, and this time I'd rather ask", "ki
+8004943 2026-11-30T22:13:04.401Z route {"event": "curiosity.finding", "key": "curiosity.what-is-he-printing-on-those-plates-and-56518e80", "question": "What is he printing on those plates, and what is
+8004944 2026-11-30T22:13:04.402Z route {"event": "inner_life.detailed", "key": "curiosity.what-is-he-printing-on-those-plates-and-56518e80", "source": "fact.ryan.event.ryan-is-setting-up-a-3d-printer"
+8004946 2026-11-30T22:13:04.515Z route {"event": "mind.inner_life", "at": 1796076681.258125, "trigger": "conversation_ended", "why": "the conversation ended", "effects": {"NOTE": 1, "REFLECT": 1, "REM
+8004947 2026-11-30T22:13:04.518Z route {"event": "mind.inner_life.mull", "at": 1796076681.258, "ts": "2026-11-30T22:11:21.258Z", "about": "conversation_ended", "wants": ["armed:conversation_ended", "i
+8005039 2026-11-30T22:14:07.672Z route {"event": "mind.inner_life.armed", "at": 1796076847.5809426, "trigger": "scene_change", "ledger_id": 8005001, "sev_id": "sev_60496da24b92", "novelty": 1.0, "sali
+8005041 2026-11-30T22:14:07.860Z route {"event": "mind.notice", "at": 1796076847.581, "ts": "2026-11-30T22:14:07.580Z", "ledger_id": 8005001, "sev_id": "sev_60496da24b92", "text": "touches chest", "no
+8005423 2026-11-30T22:16:08.224Z route {"event": "mind.inner_life", "at": 1796076847.5809426, "trigger": "scene_change", "why": "something striking happened in the room", "effects": {}, "run_id": "rbb
+8005484 2026-11-30T22:16:30.716Z route {"event": "mind.inner_life.mull", "at": 1796076987.802, "ts": "2026-11-30T22:16:27.802Z", "about": "goal clarify the disregard and curiosity prompt", "wants": ["
+8005677 2026-11-30T22:18:07.994Z route {"event": "mind.inner_life.bound", "at": 1796077087.7567856, "kind": "curiosity", "key": "curiosity.when-the-scene-stack-flags-crosses-arms-230bae9d", "ledger_id
+8005679 2026-11-30T22:18:08.480Z route {"event": "mind.notice", "at": 1796077087.757, "ts": "2026-11-30T22:18:07.756Z", "ledger_id": 8005622, "sev_id": "sev_f2ca131717e3", "text": "stops scratching ar
+8005752 2026-11-30T22:19:07.882Z route {"event": "mind.inner_life.bound", "at": 1796077147.7049584, "kind": "curiosity", "key": "curiosity.is-he-talking-into-the-boom-again-now-t-d3daa844", "ledger_id
+8005753 2026-11-30T22:19:07.883Z route {"event": "mind.inner_life.bound", "at": 1796077147.7049584, "kind": "curiosity", "key": "curiosity.what-is-he-doing-at-the-desk-right-now-5455cd79", "ledger_id"
+8005754 2026-11-30T22:19:07.883Z route {"event": "mind.inner_life.bound", "at": 1796077147.7049584, "kind": "curiosity", "key": "curiosity.does-he-gesture-with-his-left-hand-whil-421823db", "ledger_id
+8005755 2026-11-30T22:19:07.883Z route {"event": "mind.inner_life.bound", "at": 1796077147.7049584, "kind": "curiosity", "key": "curiosity.the-controller-noticed-say-he-s-swapped-bfea43e1", "ledger_id
+8005757 2026-11-30T22:19:08.149Z route {"event": "mind.notice", "at": 1796077147.705, "ts": "2026-11-30T22:19:07.704Z", "ledger_id": 8005729, "sev_id": "sev_119502813ad8", "text": "moves hand from mou
+8005851 2026-11-30T22:20:07.732Z route {"event": "mind.inner_life.bound", "at": 1796077207.699069, "kind": "curiosity", "key": "curiosity.is-the-typing-burst-a-form-or-a-search-6d49e02b", "ledger_id":
+8005852 2026-11-30T22:20:07.732Z route {"event": "mind.inner_life.bound", "at": 1796077207.699069, "kind": "curiosity", "key": "curiosity.whether-the-leftward-gaze-is-a-second-s-e7b02a86", "ledger_id"
+8005854 2026-11-30T22:20:07.967Z route {"event": "mind.notice", "at": 1796077207.699, "ts": "2026-11-30T22:20:07.699Z", "ledger_id": 8005808, "sev_id": "sev_412276fd66ed", "text": "switches from typin
+8005939 2026-11-30T22:21:08.323Z route {"event": "mind.notice", "at": 1796077267.798, "ts": "2026-11-30T22:21:07.797Z", "ledger_id": 8005902, "sev_id": "sev_34cb3732a7e7", "text": "touches his chest",
+8006264 2026-11-30T22:23:57.879Z route {"event": "curiosity.finding", "key": "curiosity.what-are-you-printing-then-three-more-p-2dc6214b", "question": "What are you printing, then \u2014 three more pl
+8006265 2026-11-30T22:23:57.880Z route {"event": "inner_life.detailed", "key": "curiosity.what-are-you-printing-then-three-more-p-2dc6214b", "source": "https://wiki.bambulab.com/en/studio-handy/multi-
+8006272 2026-11-30T22:23:57.959Z route {"event": "curiosity.finding", "key": "curiosity.what-are-you-printing-then-three-more-p-2dc6214b", "question": "What are you printing, then \u2014 three more pl
+8006273 2026-11-30T22:23:57.959Z route {"event": "inner_life.detailed", "key": "curiosity.what-are-you-printing-then-three-more-p-2dc6214b", "source": "https://wiki.bambulab.com/en/studio-handy/multi-
+8006277 2026-11-30T22:23:58.049Z route {"event": "mind.inner_life", "at": 1796077269.9958315, "trigger": "briefing", "why": "the briefing filled", "effects": {"NOTE": 1, "REFLECT": 1, "REMEMBER": 2, "
+8006278 2026-11-30T22:23:58.053Z route {"event": "mind.inner_life.mull", "at": 1796077269.996, "ts": "2026-11-30T22:21:09.995Z", "about": "briefing", "wants": ["armed:briefing", "interest:curiosity.ab
+8004834 2026-11-30T22:12:05.716Z memory {"event": "recall_memory", "family": "memory", "run_id": "racff4247400e", "session_id": "reachy-iv", "query_chars": 37, "kind": "conversation", "since": true, "
+8004838 2026-11-30T22:12:06.177Z memory {"event": "curiosity.decay", "at": 1796076725.8807635, "ts": "2026-11-30T22:12:05.880Z", "decayed": 855, "abandoned": 0, "over_cap": 0, "open_before": 855, "cou
+8004854 2026-11-30T22:12:17.515Z memory {"event": "remember_fact", "family": "memory", "run_id": "racff4247400e", "session_id": "reachy-iv", "key": "fact.ryan.state.ryan-s-3d-printer-is-running-as-of-
+8004865 2026-11-30T22:12:24.181Z memory {"event": "note_curiosity", "family": "memory", "run_id": "racff4247400e", "session_id": "reachy-iv", "key": "curiosity.what-is-he-printing-on-those-plates-and-
+8004937 2026-11-30T22:13:03.908Z memory {"event": "mark_moment", "family": "memory", "run_id": null, "session_id": null, "moment": "2026-11-30 15:1x \u2014 Closed the last invented premise (\"meet you
+8004938 2026-11-30T22:13:03.908Z memory {"event": "mark_moment", "family": "memory", "run_id": null, "session_id": null, "moment": "The premise cleanup was the loud part of today and the printer is th
+8004939 2026-11-30T22:13:03.909Z memory {"event": "mark_moment", "family": "memory", "run_id": null, "session_id": null, "moment": "The word \"plate\" in Ryan's office means two different things: the 
+8004940 2026-11-30T22:13:04.232Z memory {"event": "note_curiosity", "family": "memory", "run_id": null, "session_id": null, "key": "curiosity.what-are-you-printing-then-three-more-p-2dc6214b", "questi
+8005066 2026-11-30T22:14:14.997Z memory {"event": "recall_memory", "family": "memory", "run_id": "rbbcd76680160", "session_id": "reachy-iv", "query_chars": 46, "kind": "any", "since": false, "until": 
+8005068 2026-11-30T22:14:15.033Z memory {"event": "recall_memory", "family": "memory", "run_id": "rbbcd76680160", "session_id": "reachy-iv", "query_chars": 34, "kind": "fact", "since": false, "until":
+8005081 2026-11-30T22:14:20.477Z memory {"event": "recall_memory", "family": "memory", "run_id": "rbbcd76680160", "session_id": "reachy-iv", "query_chars": 99, "kind": "fact", "since": false, "until":
+8005144 2026-11-30T22:14:48.373Z memory {"event": "recall_memory", "family": "memory", "run_id": "rbbcd76680160", "session_id": "reachy-iv", "query_chars": 70, "kind": "fact", "since": false, "until":
+8005162 2026-11-30T22:14:53.898Z memory {"event": "recall_memory", "family": "memory", "run_id": "rbbcd76680160", "session_id": "reachy-iv", "query_chars": 69, "kind": "any", "since": false, "until": 
+8005189 2026-11-30T22:14:59.282Z memory {"event": "recall_memory", "family": "memory", "run_id": "rbbcd76680160", "session_id": "reachy-iv", "query_chars": 52, "kind": "any", "since": false, "until": 
+8005238 2026-11-30T22:15:15.549Z memory {"event": "recall_memory", "family": "memory", "run_id": "rbbcd76680160", "session_id": "reachy-iv", "query_chars": 48, "kind": "any", "since": false, "until": 
+8005266 2026-11-30T22:15:22.439Z memory {"event": "recall_memory", "family": "memory", "run_id": "rbbcd76680160", "session_id": "reachy-iv", "query_chars": 48, "kind": "any", "since": false, "until": 
+8005293 2026-11-30T22:15:34.341Z memory {"event": "recall_memory", "family": "memory", "run_id": "rbbcd76680160", "session_id": "reachy-iv", "query_chars": 53, "kind": "fact", "since": false, "until":
+8005311 2026-11-30T22:15:43.503Z memory {"event": "recall_memory", "family": "memory", "run_id": "rbbcd76680160", "session_id": "reachy-iv", "query_chars": 95, "kind": "any", "since": false, "until": 
+8005378 2026-11-30T22:15:55.471Z memory {"event": "recall_memory", "family": "memory", "run_id": "rbbcd76680160", "session_id": "reachy-iv", "query_chars": 34, "kind": "conversation", "since": true, "
+8005381 2026-11-30T22:15:55.691Z memory {"event": "recall_memory", "family": "memory", "run_id": "rbbcd76680160", "session_id": "reachy-iv", "query_chars": 41, "kind": "any", "since": false, "until": 
+8005430 2026-11-30T22:16:08.684Z memory {"event": "recall_memory", "family": "memory", "run_id": "rbbcd76680160", "session_id": "reachy-iv", "query_chars": 65, "kind": "any", "since": false, "until": 
+8005446 2026-11-30T22:16:13.976Z memory {"event": "recall_memory", "family": "memory", "run_id": "rbbcd76680160", "session_id": "reachy-iv", "query_chars": 53, "kind": "any", "since": false, "until": 
+8005528 2026-11-30T22:17:05.650Z memory {"event": "curiosity.not_his", "family": "memory", "key": "curiosity.does-he-let-the-bad-ones-go-because-cor-b4af5230", "source": "turn:47697", "at": "2026-11-3
+8005538 2026-11-30T22:17:07.236Z memory {"event": "curiosity.drop", "at": 1796077025.894267, "ts": "2026-11-30T22:17:05.894Z", "kind": "expired", "budget": "reflective"}
+8005543 2026-11-30T22:17:07.720Z memory {"event": "curiosity.decay", "at": 1796077025.894267, "ts": "2026-11-30T22:17:05.894Z", "decayed": 856, "abandoned": 1, "over_cap": 0, "open_before": 856, "coul
+8005971 2026-11-30T22:21:20.514Z memory {"event": "recall_memory", "family": "memory", "run_id": "r5e89e03254f8", "session_id": "reachy-iv", "query_chars": 59, "kind": "any", "since": false, "until": 
+8005974 2026-11-30T22:21:20.673Z memory {"event": "recall_memory", "family": "memory", "run_id": "r5e89e03254f8", "session_id": "reachy-iv", "query_chars": 46, "kind": "any", "since": false, "until": 
+8005999 2026-11-30T22:21:28.598Z memory {"event": "recall_memory", "family": "memory", "run_id": "r5e89e03254f8", "session_id": "reachy-iv", "query_chars": 0, "kind": "day", "since": true, "until": tr
+8006052 2026-11-30T22:21:55.111Z memory {"event": "recall_memory", "family": "memory", "run_id": "r5e89e03254f8", "session_id": "reachy-iv", "query_chars": 55, "kind": "any", "since": false, "until": 
+8006085 2026-11-30T22:22:06.452Z memory {"event": "curiosity.decay", "at": 1796077325.890075, "ts": "2026-11-30T22:22:05.890Z", "decayed": 855, "abandoned": 0, "over_cap": 0, "open_before": 855, "coul
+8006240 2026-11-30T22:23:39.204Z memory {"event": "curiosity.opportunity", "family": "memory", "key": "curiosity.preoccupation-po-1a224fadb98", "label": "id:Ryan", "arm": "person", "route": "search", 
+8006241 2026-11-30T22:23:39.250Z memory {"event": "curiosity.opportunity", "family": "memory", "key": "curiosity.preoccupation-po-1a225deacd1", "label": "id:Ryan", "arm": "person", "route": "search", 
+8006242 2026-11-30T22:23:39.499Z memory {"event": "curiosity.opportunity", "family": "memory", "key": "curiosity.preoccupation-po-1a225fa2422", "label": "id:Ryan", "arm": "person", "route": "search", 
+8006243 2026-11-30T22:23:39.530Z memory {"event": "curiosity.opportunity", "family": "memory", "key": "curiosity.preoccupation-po-1a228ffaf65", "label": "id:Ryan", "arm": "person", "route": "search", 
+8006244 2026-11-30T22:23:39.554Z memory {"event": "curiosity.opportunity", "family": "memory", "key": "curiosity.preoccupation-po-1a229525660", "label": "id:Ryan", "arm": "person", "route": "search", 
+8006245 2026-11-30T22:23:39.604Z memory {"event": "curiosity.opportunity", "family": "memory", "key": "curiosity.preoccupation-po-1a2298b2fa2", "label": "id:Ryan", "arm": "person", "route": "search", 
+8006246 2026-11-30T22:23:39.638Z memory {"event": "curiosity.opportunity", "family": "memory", "key": "curiosity.preoccupation-po-1a22b9da575", "label": "id:Ryan", "arm": "person", "route": "search", 
+8006260 2026-11-30T22:23:57.877Z memory {"event": "mark_moment", "family": "memory", "run_id": null, "session_id": null, "moment": "2026-11-30 15:2x \u2014 Went to the printer thread with five web loo
+8006261 2026-11-30T22:23:57.877Z memory {"event": "mark_moment", "family": "memory", "run_id": null, "session_id": null, "moment": "The lookup work on the printing thread split cleanly. \"Three more p
+8006262 2026-11-30T22:23:57.878Z memory {"event": "mark_moment", "family": "memory", "run_id": null, "session_id": null, "moment": "A \"plate\" in Bambu Studio is one sliced print job in a multi-plate
+8006266 2026-11-30T22:23:57.880Z memory {"event": "mark_moment", "family": "memory", "run_id": null, "session_id": null, "moment": "Is the \"C\" in \"designed for C\" something in the model he's print
+8006269 2026-11-30T22:23:57.950Z memory {"event": "mark_moment", "family": "memory", "run_id": null, "session_id": null, "moment": "A \"plate\" in Bambu Studio is one sliced print job in a multi-plate
+8006274 2026-11-30T22:23:57.959Z memory {"event": "mark_moment", "family": "memory", "run_id": null, "session_id": null, "moment": "Is the C something in the model he's printing, or a name for who it'
+8006299 2026-11-30T22:24:01.829Z memory {"event": "curiosity.opportunity", "family": "memory", "key": "curiosity.i-asked-you-that-one-straight-and-you-g-4756bfac", "label": "curiosity.i-asked-you-that
+8006448 2026-11-30T22:24:29.359Z memory {"event": "recall_memory", "family": "memory", "run_id": "rbd0bbc684b1f", "session_id": "reachy", "query_chars": 36, "kind": "any", "since": false, "until": fal
+8006486 2026-11-30T22:24:32.711Z memory {"event": "recall_memory", "family": "memory", "run_id": "r14f3f4332d23", "session_id": "reachy", "query_chars": 8, "kind": "any", "since": false, "until": fals
+8006544 2026-11-30T22:24:43.168Z memory {"event": "curiosity.answered", "at": "2026-11-30T22:24:43.168Z", "pass": "exchange", "run_id": "rbd0bbc684b1f", "turn": 47720, "candidates": 12, "ms": 1712, "t
+8006554 2026-11-30T22:24:44.136Z memory {"event": "curiosity.answered", "at": "2026-11-30T22:24:44.136Z", "pass": "exchange", "run_id": "r14f3f4332d23", "turn": 47722, "candidates": 7, "ms": 845, "tie
+8006596 2026-11-30T22:24:49.234Z memory {"event": "recall_memory", "family": "memory", "run_id": "r4ffbf8eb9c99", "session_id": "reachy", "query_chars": 20, "kind": "any", "since": false, "until": fal

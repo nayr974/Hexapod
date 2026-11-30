@@ -102,7 +102,8 @@ def _raise(store, question: str, line: str) -> tuple[str, agenda.Item, float]:
     state = agenda.load(store, now=raised)
     agenda.add(state, item, now=raised)
     assert agenda.save(store, state)
-    store.append("turns", {"session_id": SESSION, "role": "assistant", "text": line},
+    store.append("turns", {"session_id": SESSION, "role": "assistant", "text": line,
+                           "speech_outcome": "spoken"},  # BRIEF 715 (6): heard
                  writer="test")
     assert perform._mark_raised(store, {"agenda_id": item.ident(), "origin": "topic"},
                                 at=raised, session_id=SESSION)
@@ -255,7 +256,12 @@ def _stored_as_answer(store, question: str, line: str, said: str, source: str = 
     return key
 
 
-def test_the_reclose_tool_dry_runs_then_recloses_once_and_deletes_nothing(store, tmp_path):
+def test_the_reclose_tool_dry_runs_then_recloses_once_and_deletes_nothing(store, tmp_path,
+                                                                          monkeypatch):
+    #: the rows 11-27 held, written by the route before 715 (6)
+    from mind import recount
+
+    monkeypatch.setattr(recount, "asked_in_heard_turn", lambda *_a, **_k: 1)
     tool = _tool()
     small = _stored_as_answer(store, SMALL_Q, SMALL_RAISE, NONSENSE)
     right = _stored_as_answer(store, RIGHT_Q, RIGHT_RAISE, VAGUE_HEARD, source="overheard")

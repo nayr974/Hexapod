@@ -3840,6 +3840,7 @@ class RunEngine:
             self._disarm_echo(run)
             self._disarm_watchdog(run)
             session.stream = None
+        await self._precheck_terminal(run)
         return self._terminal_for(session, run)
 
     def _arm_echo(self, run: Run, prior: str, *, session: _Session | None = None) -> None:
@@ -4056,6 +4057,7 @@ class RunEngine:
         finally:
             self._disarm_watchdog(run)
             session.stream = None
+        await self._precheck_terminal(run)
         return self._terminal_for(session, run)
 
     async def _stream_first_clause_hold(
@@ -4167,6 +4169,7 @@ class RunEngine:
                 #: BRIEF 645: a fold cut request 1 at a sentence end; the
                 #: tool loop folds and continues (no hold, no request 2).
                 self._release_head_before_tools(run)
+                await self._precheck_terminal(run)
                 return self._terminal_for(session, run)
 
             progress = self._progress_for(run.session_id)
@@ -4191,6 +4194,7 @@ class RunEngine:
             else:
                 await self._await_first_clause_hold(session, run, progress)
             if run.finalized or self._closed:
+                await self._precheck_terminal(run)
                 return self._terminal_for(session, run)
 
             # One continuation, to the end of the reply cap. `text` is what
@@ -4207,6 +4211,7 @@ class RunEngine:
         finally:
             self._disarm_watchdog(run)
             session.stream = None
+        await self._precheck_terminal(run)
         return self._terminal_for(session, run)
 
     async def _stream_one_request(
@@ -4244,6 +4249,7 @@ class RunEngine:
         finally:
             self._disarm_watchdog(run)
             session.stream = None
+        await self._precheck_terminal(run)
         return self._terminal_for(session, run)
 
     def _note_one_request_cut(self, run: Run, text: str, clause: str) -> None:
@@ -5316,6 +5322,22 @@ class RunEngine:
             self._emit_delta(session, run, released)
         return declined
 
+    async def _precheck_terminal(self, run: Run) -> None:
+        """**BRIEF 715 (i): A REMARK'S BLOCKING CHECK, OFF THE LOOP, BEFORE ITS
+        TERMINAL.** The hold's `precheck` (`l4.precheck_run`: the recount's
+        search of the store) on the held text, on a worker thread
+        (`gates.precheck_hold`), so `_terminal_for`'s synchronous flush only
+        reads its verdict. Not at a tool loop's mid-run pass (the reply is not
+        finished). Never raises."""
+        if getattr(run, "pending_tool_calls", None) or getattr(run, "late_fold", None) is not None:
+            return
+        hold = self._holds.get(run.run_id)
+        if hold is None:
+            return
+        from .gates import precheck_hold
+
+        await precheck_hold(hold)
+
     def _terminal_for(self, session: _Session, run: Run) -> tuple[RunState, str]:
         # **TASK 219 STEP 2: THIS IS CALLED PER TOOL-LOOP ITERATION AND IS NOT
         # ALWAYS THE TERMINAL.** `_tool_loop` runs `_stream_once` in a while
@@ -5881,7 +5903,17 @@ class RunEngine:
         take = getattr(self.assembler, "take_ahead", None)
         if take is None:
             return None
-        reading = asyncio.ensure_future(asyncio.to_thread(take, run.session_id))
+        #: BRIEF 715 (c): his words ride along, so a challenge's search of
+        #: the log is made here, off the loop (`LiveReads.log_check`).
+        words = str(getattr(getattr(run, "turn", None), "text", "") or "")
+
+        def _take() -> Any:
+            try:
+                return take(run.session_id, user_text=words)
+            except TypeError:  # an assembler (or double) before 715
+                return take(run.session_id)
+
+        reading = asyncio.ensure_future(asyncio.to_thread(_take))
         self._reading_ahead.add(reading)
         reading.add_done_callback(self._reading_ahead.discard)
         try:

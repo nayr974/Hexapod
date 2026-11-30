@@ -2575,6 +2575,7 @@ class Brain:
         from .gateway import GatewayConfig, ModelGateway, TierConfig, store_ledger_sink
         from .social import rows as _social_rows
         from .social.l4 import check_run as _l4_check_run
+        from .social.l4 import precheck_run as _l4_precheck_run
         from .social.l4 import speakable as _l4_speakable
         from .store import Store, StoreServer
         from .turn import LoopClock, RunEngine
@@ -3110,7 +3111,9 @@ class Brain:
             remark_silence=(
                 #: BRIEF 690 (5): and a rung-4 line's checks (`l4.check_run`,
                 #: keyed by the run the engine sets on the hold).
-                (lambda: RemarkHold(speak=_l4_speakable, check=_l4_check_run))
+                #: BRIEF 715 (i): and the recount's search, off the loop.
+                (lambda: RemarkHold(speak=_l4_speakable, check=_l4_check_run,
+                                    precheck=_l4_precheck_run))
                 if cfg.silence else None
             ),
             # Task 11 Part C: the recall block on the interactive turn, and the

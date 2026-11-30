@@ -210,6 +210,10 @@ def test_his_answer_keyed_under_a_subject_is_not_a_person(store) -> None:
                    {"question": "Where do the barn owls nest?", "topic": "barn owls"})
     assert asked["ok"], asked
     row = store.get("state", asked["key"])["json"]
+    #: BRIEF 715 (6): the question was put to him aloud and he heard it.
+    store.append("turns", {"session_id": H.SESSION, "role": "assistant",
+                           "text": "Where do the barn owls nest?",
+                           "speech_outcome": "spoken"}, writer=H.WRITER)
     turn = H.his_turn(store, "In the old silo past the creek")
     key = people.told_fact(store, row, "In the old silo past the creek",
                            curiosity=asked["key"], source=f"turn:{turn}", now=at)

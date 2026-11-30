@@ -585,7 +585,9 @@ async def test_A_PASS_CUT_SHORT_KEEPS_WHAT_IT_HAD_ALREADY_WRITTEN(store):
     assert load_agenda(store)["items"] == []
     topics_of = [r["json"].get("topic") for r in store.query("state", order="key asc")
                  if str(r["key"]).startswith("curiosity.")]
-    assert "tell him abo" in topics_of
+    #: BRIEF 715 (3): and no longer a curiosity either: "tell him abo" is no
+    #: line to him (697 B's gate), so it is kept as a reflection.
+    assert "tell him abo" not in topics_of
 
 
 # ------------------------------------------------------ what reads it back

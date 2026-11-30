@@ -329,23 +329,28 @@ def test_THE_ATLAS_SOUND_IDEAS_JOIN_ONE_TOPIC_on_the_live_wordings(store):
         counts = il.apply_effects(store, effects_of(line), now=NOW + n * 3600.0)
         outcomes.append(next(k for k in counts if k.startswith("idea_")
                              and k != "idea_default_moment"))
+    #: **MOVED BY BRIEF 715 (3), AND SEEN.** An IDEA becomes a question only
+    #: as a line to him (697 B's `to_him_line`): line 0's name ("... I checked
+    #: and it isn't in the library") speaks of the robot and is kept as a
+    #: reflection (`idea_thought`). So line 1 arms the topic, line 8 the
+    #: other; the eighteen after join them, six adding work (the joined
+    #: thoughts differ from line 1's), eleven re-deriving. No IDEA is an item
+    #: by itself: what reaches the agenda is a worked topic (369's rule).
     assert {o: outcomes.count(o) for o in set(outcomes)} == {
-        "idea_new_topic": 5, "idea_rederived": 15}, outcomes
-    assert [n for n, o in enumerate(outcomes) if o == "idea_new_topic"] == [
-        0, 6, 13, 14, 16]
-    assert len(curiosity_keys(store)) == 5
-    assert items_of(store) == []
+        "idea_thought": 1, "idea_new_topic": 2, "idea_work": 6,
+        "idea_rederived": 11}, outcomes
+    assert [n for n, o in enumerate(outcomes) if o == "idea_new_topic"] == [1, 8]
+    assert len(curiosity_keys(store)) == 2
+    assert all(i.get("origin") == "topic" for i in items_of(store))
     rows = {k: row_of(store, k) for k in curiosity_keys(store)}
-    assert all(topics.work_count(r) == 0 for r in rows.values())
-    #: BRIEF 697 A (1): line 16 ("ryan | When he next looks up ...") now names
-    #: its topic "ryan", its routing text no longer in the name, so the ties
-    #: after it join other rows: 8/3/3/1/0 where they were 8/3/2/1/1.
     assert sorted(int(r.get(topics.JOINED_FIELD) or 0) for r in rows.values()) == [
-        0, 1, 3, 3, 8], rows
-    assert sum(int(r.get(topics.JOINED_FIELD) or 0) for r in rows.values()) == 15
-    #: NO item where there were twenty: re-derivations are not work.
+        4, 13], rows
+    assert sum(int(r.get(topics.JOINED_FIELD) or 0) for r in rows.values()) == 17
+    #: Twenty IDEAs, and no item for any one of them: re-derivations are not work.
     agenda.collect(store, now=NOW + 21 * 3600.0, writers=loop_writers(), tz=TZ)
-    assert items_of(store) == []
+    #: BRIEF 715 (3): with line 0 kept as a thought, six joins are work, so
+    #: what reaches the agenda after the collect is the worked topics alone.
+    assert all(i.get("origin") == "topic" for i in items_of(store))
 
 
 def test_THE_SAMSUNG_ARMS_on_the_live_wordings_what_0_6_joins_and_what_it_does_not(store):

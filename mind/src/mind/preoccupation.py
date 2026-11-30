@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from . import curiosity, residents
+from . import curiosity, recount, residents
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -514,8 +514,12 @@ def apply(
     #: 697 B, planning's ruling: the concern is the thought and is kept as
     #: always; only the line to him may arm (`_commit`).
     line, not_said = residents.to_him_line(reply.get(residents.TO_HIM_FIELD))
+    #: BRIEF 715 (a): a recount rests on a live turn among the cited beats.
+    line, rests, why = recount.gate_line(
+        store, line, shown=recount.shown_turn_ids(b.id for b in cited))
+    not_said = why or not_said
     return _commit(store, now, text, cited, watch, to_him=line, not_said=not_said,
-                   lines=getattr(pass_, "lines", None))
+                   lines=getattr(pass_, "lines", None), rests=rests)
 
 
 @row_writer
@@ -529,6 +533,7 @@ def _commit(
     to_him: str = "",
     not_said: str = "",
     lines: Mapping[str, Sequence[float]] | None = None,
+    rests: Sequence[int] = (),
 ) -> dict[str, Any]:
     """`preoccupation.py:61-87`: reinforce on a shared beat, else add. BRIEF
     590: no count cuts the concerns (it kept the two strongest). 697 B: the
@@ -618,6 +623,9 @@ def _commit(
                 person=ARM_PERSON,
                 beat_ids=beat_ids,
             )
+            #: BRIEF 715 (iii): the arm carries the turns its line rests on,
+            #: as loom's and the WONDER's do.
+            recount.stamp_rests_on(store, armed, rests)
     return _record(
         store,
         now,
@@ -631,6 +639,7 @@ def _commit(
                if repeat is not None and rearmed == repeat[0] else {}),
             residents.TO_HIM_FIELD: to_him,
             "beat_ids": beat_ids,
+            recount.RESTS_ON_FIELD: [f"t{int(i)}" for i in rests],
             "why": (curiosity.WHY_REPEAT if repeat is not None and rearmed == repeat[0]
                     else "" if to_him else not_said),
         },

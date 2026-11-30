@@ -585,6 +585,37 @@ def _recall_turns(store: Any, source: str, query: str, session_id: str,
     return out
 
 
+#: BRIEF 715 (7): the most of his own words the his-words leg returns.
+HIS_WORDS_LINES = 5
+
+
+def _recall_his_words(store: Any, query: str, counts: dict[str, int]) -> list[str]:
+    """**BRIEF 715 (7): HIS WORDS, ON THE LIVE SESSION, ALL DAYS, BY THE
+    TRANSCRIPT'S VARIANTS.** The conversation leg is scoped to the CALLER's
+    session by rule, so the inner voice (`reachy-iv`) searching whether he
+    said a thing searched only its own private turns: on 11-30 it concluded
+    "the transcript has no line where he asked that" of "It's a John Funk."
+    (turn 43668, 11-26) and of "Meet yourself a robot." (36942, 11-21), then
+    told him both were its own. This leg reads his words alone
+    (`mind.recount.his_rows`: `is_his_words` on the live session, never
+    another session's) and matches the query by `recount`'s skeletons, so
+    "Jon Funk" finds "John Funk". A miss here is the tool's empty note: not
+    found, never "he did not say it" (`recount.NOT_FOUND_WORDS`)."""
+    from mind import recount
+
+    words = str(query or "").strip()
+    if not words:
+        return []
+    claim = recount.Claim(recount.HIS, words, words)
+    out = []
+    for row in recount.search(store, claim, limit=HIS_WORDS_LINES):
+        stamp = str(row.get("ts") or "")[:16].replace("T", " ")
+        out.append(f"[his words, {stamp}Z, turn {row.get('id')}] Ryan said: "
+                   f"\"{str(row.get('text') or '').strip()[:300]}\"")
+        counts["conversation"] += 1
+    return out
+
+
 def _week_span(week: str) -> tuple[str, str] | None:
     """`YYYY-Www` to the Monday and the Sunday it covers, both inclusive.
 
@@ -1004,9 +1035,12 @@ def empty_note(*, query: str, about: str, kind: str, since: str | None,
     if kind in STORY_KINDS and first_day and end and end < first_day:
         return (f"No {what} exist {span}; your day notes begin {first_day}. "
                 "That is before anything was written down, not a fault.")
+    #: BRIEF 715 (7): a miss is "I can't find it", never "it was not said".
     return (f"No {what} found for {subject or 'anything'} {span}. The store "
-            f"holds nothing for that ({what} searched); that is a miss in what "
-            "was recorded, not a fact that it never happened.")
+            f"holds nothing for that ({what} searched, and his own words on the "
+            "live session, all days); that is a miss in what was recorded, not a "
+            "fact that it never happened -- say you can't find it, never that he "
+            "did not say it.")
 
 
 def _answered(store: Any, question: str) -> tuple[str, str] | None:
@@ -2888,6 +2922,10 @@ def build(config: ToolsConfig) -> list[Tool]:
                 lines += _recall_turns(
                     ctx.store, source, query, ctx.session_id, counts,
                     robot_label=robot_label)
+                #: BRIEF 715 (7): his words on the live session, all days,
+                #: FIRST, so the ten-line cut never drops what he said.
+                if query:
+                    lines[:0] = _recall_his_words(ctx.store, query, counts)
             lines = lines[:RECALL_MAX_LINES]
             if not story_recall or kind not in (*STORY_KINDS, "any"):
                 return lines, counts
