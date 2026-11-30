@@ -1,0 +1,1 @@
+voiced rows opening with a tag and a head starter: 919; byte-identical at all four sizes: 907; read differently by chunk size: 0

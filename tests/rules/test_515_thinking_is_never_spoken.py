@@ -80,7 +80,9 @@ FORMS = [
     ("tag pair mid-reply", chunks("Okay then, <think>pick jazz</think>here is jazz."),
      "Okay then, here is jazz.", "tag_pair"),
     ("unclosed", chunks("<think>He is asking about the weather, so"), "", "unclosed"),
-    ("close tag alone", [TextDelta(text="planning the answer.</think>"),
+    #: BRIEF prefix: a head still HELD when the tag arrives (an obligation
+    #: head, under 12 words); one past its decision point is spoken.
+    ("close tag alone", [TextDelta(text="I need to plan the answer.</think>"),
                          TextDelta(text="It is sunny.")], "It is sunny.", "close_only"),
     ("thinking prefix", chunks("Thinking: he wants the time. It is noon."), "", "prefix"),
     ("okay so the user", chunks("Okay, so the user wants music. I'll play some."), "",

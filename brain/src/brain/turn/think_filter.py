@@ -83,6 +83,18 @@ releases them first, where they were. An unclosed "[" is held at most 41
 characters ("[" and `_TAG_BODY_MAX`), to a newline or to the end, then
 released as before.
 
+BRIEF prefix (planning's ruling, 2026-11-30): the voice is a function of the
+reply's text, never of how the stream cut it. Every head rule decides at its
+DECISION POINT, the first character at which the head stops holding (where a
+stream of one-character deltas decides), and reads the head to there only; the
+suspect tail and a lone `</think>` likewise. A reply that arrived whole was
+read to its end, so 670's tool identifier deep in his answer about its tools
+(3498, 19661, 19667, 19728) was dropped whole and spoken split; it is spoken
+at every size, and one AT the head ("I should call enrol_face", 7705) is
+caught at every size. No hold is lengthened: one-character streams decide
+where they did. The property is a test
+(`tests/rules/test_a_head_is_decided_on_its_prefix_however_the_reply_splits.py`).
+
 Inner-life passes and goal steps are not filtered (`filtered_trigger`): only
 a reply that is spoken.
 """
@@ -639,13 +651,14 @@ class ThinkFilter:
             if closing:
                 # A `</think>` with no opener: what came before it was thinking,
                 # if none of it has been spoken; otherwise only the tag goes.
+                #: BRIEF prefix: what came before it is read first, so a head
+                #: past its decision point is spoken as a split stream speaks it.
                 self._note(FORM_CLOSE_ONLY)
+                out += self._plain(before)
                 if self._to_end or not self._spoken_any:
-                    self.thinking.append("".join(self._head) + before)
+                    self.thinking.append("".join(self._head))
                     self._head, self._head_done, self._to_end = [], False, False
                     self._suspect = False  # what follows the tag is the answer
-                else:
-                    out += self._plain(before)
                 continue
             out += self._plain(before)
             self._note(FORM_TAG_PAIR)
@@ -665,33 +678,44 @@ class ThinkFilter:
             self._spoken_any = True
             return [text]
         if self._suspect:
-            self._head.append(text)
-            return self._suspect_read(final=False)
+            return self._suspect_feed(text)
         if self._narrated and not self._head:
             #: BRIEF sixteen: the space after a dropped sentence is not spoken.
             text = text.lstrip()
             if not text:
                 return []
             self._narrated = False
-        self._head.append(text)
-        state = _head_state("".join(self._head), self.listener, self.asked)
-        if state == "hold":
+        #: BRIEF prefix: the head is decided at its DECISION POINT, the first
+        #: character at which it stops holding, whatever the piece around it
+        #: (a live stream of one-character deltas decides there). The rules
+        #: read the head to that point only; the piece is kept whole.
+        held = "".join(self._head)
+        for at in range(1, len(text) + 1):
+            state = _head_state(held + text[:at], self.listener, self.asked)
+            if state != "hold":
+                break
+        else:
+            self._head.append(text)
             return []
+        self._head.append(text)
         if state == "speech":
             head, self._head, self._head_done = self._head, [], True
             self._spoken_any = True
             return head
-        return self._decide()
+        return self._decide(len(held) + at)
 
-    def _decide(self) -> list[str]:
+    def _decide(self, point: int | None = None) -> list[str]:
+        """Decide the held head on its text to `point` (its decision point;
+        None, all of it: the request or reply ended)."""
         pieces, self._head, self._head_done = self._head, [], True
-        head = "".join(pieces)
+        whole = "".join(pieces)
+        head = whole if point is None else whole[:point]
         if is_reasoning_head(head):
             s = _LEADING_TAGS_RE.sub("", head, count=1).lower()
             self._note(FORM_PREFIX if re.match(r"(?:thinking|reasoning|thought|internal)", s)
                        else FORM_UNTAGGED)
             self._to_end = True
-            self.thinking.append(head)
+            self.thinking.append(whole)
             return []
         if self.listener:
             lead = _LEADING_TAGS_RE.match(head).end()
@@ -707,10 +731,21 @@ class ThinkFilter:
                 self.thinking.append(head[:lead] + s[:end])
                 self._head_done, self._narrated = False, True
                 self._suspect = True
-                rest = s[end:].lstrip()
+                rest = whole[lead + end:].lstrip()
                 return self._plain(rest) if rest else []
-        self._spoken_any = self._spoken_any or bool(head)
+        self._spoken_any = self._spoken_any or bool(whole)
         return pieces
+
+    def _suspect_feed(self, text: str) -> list[str]:
+        """BRIEF prefix: the suspect reading at its decision point too, one
+        character at a time until it releases; the rest leaves as it came."""
+        out: list[str] = []
+        for at, ch in enumerate(text):
+            if not self._suspect:
+                return out + self._plain(text[at:])
+            self._head.append(ch)
+            out += self._suspect_read(final=False)
+        return out
 
     def _suspect_read(self, *, final: bool) -> list[str]:
         """BRIEF suspect (a): the held text after a dropped head, read by

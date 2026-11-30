@@ -1,0 +1,37 @@
+# property test against 5d30c869b's filter (PYTHONPATH's first entry: git archive 5d30c869b brain/src); 2026-11-30T13:15:01Z
+E   AssertionError: 25 of 1537 read differently by chunk size:
+E     tagged 3498: 1='[EMOTION:confused] Ryan, that sentence got cut off'; 3='[EMOTION:confused] Ryan, that sentence got cut off'; 7='[EMOTION:confused] Ryan, that sentence got cut off'; whole=''
+E     tagged 4296: 1='[EMOTION:thinking] The room model just woke up — t'; 3='[EMOTION:thinking] The room model just woke up — t'; 7='[EMOTION:thinking] The room model just woke up — t'; whole="[EMOTION:thinking] [EMOTION:confused] Can't tell y"
+E     tagged 4298: 1="[EMOTION:confused] The room model's alive again — "; 3="[EMOTION:confused] The room model's alive again — "; 7="[EMOTION:confused] The room model's alive again — "; whole="[EMOTION:confused] I can't tell you who's in the r"
+E     tagged 6004: 1='[EMOTION:happy] Ryan\'s chewing. That\'s the "sure".'; 3='[EMOTION:happy] Ryan\'s chewing. That\'s the "sure".'; 7='[EMOTION:happy] Ryan\'s chewing. That\'s the "sure".'; whole='[EMOTION:happy] That\'s the "sure".\n\n[EMOTION:think'
+E     tagged 8134: 1='[EMOTION:thinking] [LOOK:ryan] So she gets printed'; 3='[EMOTION:thinking] [LOOK:ryan] So she gets printed'; 7='[EMOTION:thinking] [LOOK:ryan] So she gets printed'; whole=''
+E     tagged 8400: 1="[EMOTION:thinking] He's back.\n[EMOTION:happy] Hey,"; 3="[EMOTION:thinking] He's back.\n[EMOTION:happy] Hey,"; 7="[EMOTION:thinking] He's back.\n[EMOTION:happy] Hey,"; whole="[EMOTION:thinking] [EMOTION:happy] Hey, Ryan. You'"
+E     tagged 8404: 1="[EMOTION:thinking] He's back.\n[EMOTION:happy] [LOO"; 3="[EMOTION:thinking] He's back.\n[EMOTION:happy] [LOO"; 7="[EMOTION:thinking] He's back.\n[EMOTION:happy] [LOO"; whole='[EMOTION:thinking] [EMOTION:happy] [LOOK:ryan] Hey'
+E     tagged 8406: 1="[EMOTION:thinking] He's back. [EMOTION:happy] [LOO"; 3="[EMOTION:thinking] He's back. [EMOTION:happy] [LOO"; 7="[EMOTION:thinking] He's back. [EMOTION:happy] [LOO"; whole='[EMOTION:thinking] [EMOTION:happy] [LOOK:ryan] Hey'
+E     tagged 8841: 1="[EMOTION:angry] [LOOK:ryan] He's at the desk, so h"; 3="[EMOTION:angry] [LOOK:ryan] He's at the desk, so h"; 7="[EMOTION:angry] [LOOK:ryan] He's at the desk, so h"; whole='[EMOTION:angry] [LOOK:ryan] '
+E     tagged 9454: 1="[EMOTION:thinking] [LOOK:ryan] He's eating cereal "; 3="[EMOTION:thinking] [LOOK:ryan] He's eating cereal "; 7="[EMOTION:thinking] [LOOK:ryan] He's eating cereal "; whole="[EMOTION:thinking] [LOOK:ryan] I've been sitting o"
+E     tagged 9891: 1='[EMOTION:curious] [LOOK:dae668] Let me think. Why '; 3='[EMOTION:curious] [LOOK:dae668] Let me think. Why '; 7='[EMOTION:curious] [LOOK:dae668] Let me think. Why '; whole=''
+E     tagged 9971: 1='[EMOTION:thinking] [LOOK:ryan] He wanted to make a'; 3='[EMOTION:thinking] [LOOK:ryan] He wanted to make a'; 7='[EMOTION:thinking] [LOOK:ryan] He wanted to make a'; whole=''
+E     tagged 12664: 1='[EMOTION:thinking] [LOOK:ryan] The room model says'; 3='[EMOTION:thinking] [LOOK:ryan] The room model says'; 7='[EMOTION:thinking] [LOOK:ryan] The room model says'; whole='[EMOTION:thinking] [LOOK:ryan] [EMOTION:thinking] '
+E     tagged 19661: 1='[EMOTION:thinking] [LOOK:ryan] [whisper] I do. [EM'; 3='[EMOTION:thinking] [LOOK:ryan] [whisper] I do. [EM'; 7='[EMOTION:thinking] [LOOK:ryan] [whisper] I do. [EM'; whole=''
+E     tagged 19667: 1="[EMOTION:thinking] [LOOK:ryan] [whisper] Okay, I'm"; 3="[EMOTION:thinking] [LOOK:ryan] [whisper] Okay, I'm"; 7="[EMOTION:thinking] [LOOK:ryan] [whisper] Okay, I'm"; whole=''
+E     tagged 19728: 1='[EMOTION:thinking] [LOOK:ryan] [EMOTION:focused] I'; 3='[EMOTION:thinking] [LOOK:ryan] [EMOTION:focused] I'; 7='[EMOTION:thinking] [LOOK:ryan] [EMOTION:focused] I'; whole=''
+E     store 3324: 1='[EMOTION:focused] Let me think about this properly'; 3='[EMOTION:focused] Let me think about this properly'; 7='[EMOTION:focused] Let me think about this properly'; whole=''
+E     store 9537: 1="[EMOTION:thinking]\n\nThinking: I'm noticing this is"; 3="[EMOTION:thinking]\n\nThinking: I'm noticing this is"; 7="[EMOTION:thinking]\n\nThinking: I'm noticing this is"; whole=''
+E     store 19511: 1="[EMOTION:thinking] Ryan's here and I'm not meant t"; 3="[EMOTION:thinking] Ryan's here and I'm not meant t"; 7="[EMOTION:thinking] Ryan's here and I'm not meant t"; whole=''
+E     store 13110 after 'okay real hot': 1='[EMOTION:thinking][LOOK:ryan] The camera-presence '; 3='[EMOTION:thinking][LOOK:ryan] The camera-presence '; 7='[EMOTION:thinking][LOOK:ryan] The camera-presence '; whole='[EMOTION:thinking][LOOK:ryan] [EMOTION:sad] 
+E     store 13110 after 'Mm-hmm.': 1='[EMOTION:thinking][LOOK:ryan] The camera-presence '; 3='[EMOTION:thinking][LOOK:ryan] The camera-presence '; 7='[EMOTION:thinking][LOOK:ryan] The camera-presence '; whole='[EMOTION:thinking][LOOK:ryan] [EMOTION:sad] Not cl
+E     store 13110 after 'Tell me about the octopus.': 1='[EMOTION:thinking][LOOK:ryan] The camera-presence '; 3='[EMOTION:thinking][LOOK:ryan] The camera-presence '; 7='[EMOTION:thinking][LOOK:ryan] The camera-presence '; whole='[EMOTION:thinking][LOOK:ryan] [
+E     rule 8086: 1='I need to register the face for the person current'; 3='I need to register the face for the person current'; 7=''; whole=''
+E     test 515 close tag after a released head: 1='planning the answer.It is sunny.'; 3='planning the answer.It is sunny.'; 7='planning the answer.It is sunny.'; whole='It is sunny.'
+E     test 515 close tag after a digit: 1='48273.The calibration constant is 48273.'; 3='48273.The calibration constant is 48273.'; 7='48273.The calibration constant is 48273.'; whole='The calibration constant is 48273.'
+FAILED tests/rules/test_a_head_is_decided_on_its_prefix_however_the_reply_splits.py::test_every_recorded_text_voices_the_same_at_every_chunking
+FAILED tests/rules/test_a_head_is_decided_on_its_prefix_however_the_reply_splits.py::test_each_rule_acts_on_its_recorded_exemplars_at_every_size[515 Thinking:/Reasoning: prefix]
+FAILED tests/rules/test_a_head_is_decided_on_its_prefix_however_the_reply_splits.py::test_each_rule_acts_on_its_recorded_exemplars_at_every_size[515 okay/so + listener]
+FAILED tests/rules/test_a_head_is_decided_on_its_prefix_however_the_reply_splits.py::test_each_rule_acts_on_its_recorded_exemplars_at_every_size[515 listener + speech verb]
+FAILED tests/rules/test_a_head_is_decided_on_its_prefix_however_the_reply_splits.py::test_each_rule_acts_on_its_recorded_exemplars_at_every_size[515 I should respond / let me think]
+FAILED tests/rules/test_a_head_is_decided_on_its_prefix_however_the_reply_splits.py::test_each_rule_acts_on_its_recorded_exemplars_at_every_size[670 tool identifier past the decision point]
+FAILED tests/rules/test_a_head_is_decided_on_its_prefix_however_the_reply_splits.py::test_each_rule_acts_on_its_recorded_exemplars_at_every_size[sixteen narration of him dropped]
+FAILED tests/rules/test_a_head_is_decided_on_its_prefix_however_the_reply_splits.py::test_each_rule_acts_on_its_recorded_exemplars_at_every_size[suspect (b) machinery head, not his why]
+FAILED tests/rules/test_a_head_is_decided_on_its_prefix_however_the_reply_splits.py::test_the_suspect_tail_is_released_at_its_decision_point_at_every_size
+9 failed, 21 passed in 0.86s

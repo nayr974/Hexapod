@@ -1,0 +1,113 @@
+voiced rows opening with a tag and a head starter: 919; byte-identical at all four sizes: 903; read differently by chunk size: 16
+
+--- 2026-09-11T04:48:30.036Z turns.id=3498 (spoken) asked='Named'
+  stored: '[EMOTION:confused] Ryan, that sentence got cut off — "check your memory tool for"... what?\n\n[EMOTION:thinking] And to be straight with you: I don\'t have a memory *lookup* tool. My tools are `camera`, `deep_think`, three memory *writers* (`remember_fact`, `mark_moment`, `note_curiosity`), `web_search` and `web_fetch`. Recall happens automatically, in my context — there\'s nothing for me to go and poke, so there\'s genuinely no tool call for you to hear.\n\n[EMOTION:sleepy] If you\'re listening for a tell that I searched, there isn\'t one to hear.'
+  size 1: '[EMOTION:confused] Ryan, that sentence got cut off — "check your memory tool for"... what?\n\n[EMOTION:thinking] And to be straight with you: I don\'t have a memory *lookup* tool. My tools are `camera`, `deep_think`, three memory *writers* (`remember_fact`, `mark_moment`, `note_curiosity`), `web_search` and `web_fetch`. Recall happens automatically, in my context — there\'s nothing for me to go and poke, so there\'s genuinely no tool call for you to hear.\n\n[EMOTION:sleepy] If you\'re listening for a tell that I searched, there isn\'t one to hear.'
+  size 3: '[EMOTION:confused] Ryan, that sentence got cut off — "check your memory tool for"... what?\n\n[EMOTION:thinking] And to be straight with you: I don\'t have a memory *lookup* tool. My tools are `camera`, `deep_think`, three memory *writers* (`remember_fact`, `mark_moment`, `note_curiosity`), `web_search` and `web_fetch`. Recall happens automatically, in my context — there\'s nothing for me to go and poke, so there\'s genuinely no tool call for you to hear.\n\n[EMOTION:sleepy] If you\'re listening for a tell that I searched, there isn\'t one to hear.'
+  size 7: '[EMOTION:confused] Ryan, that sentence got cut off — "check your memory tool for"... what?\n\n[EMOTION:thinking] And to be straight with you: I don\'t have a memory *lookup* tool. My tools are `camera`, `deep_think`, three memory *writers* (`remember_fact`, `mark_moment`, `note_curiosity`), `web_search` and `web_fetch`. Recall happens automatically, in my context — there\'s nothing for me to go and poke, so there\'s genuinely no tool call for you to hear.\n\n[EMOTION:sleepy] If you\'re listening for a tell that I searched, there isn\'t one to hear.'
+  size whole: ''
+
+--- 2026-09-12T01:40:13.736Z turns.id=4296 (cancelled) asked='Inside of a raindrop.'
+  stored: "[EMOTION:thinking] The room model just woke up — three minutes ago someone's there, two strangers, and the camera's still dark. [EMOTION:confused] Can't tell you who they are"
+  size 1: "[EMOTION:thinking] The room model just woke up — three minutes ago someone's there, two strangers, and the camera's still dark. [EMOTION:confused] Can't tell you who they are"
+  size 3: "[EMOTION:thinking] The room model just woke up — three minutes ago someone's there, two strangers, and the camera's still dark. [EMOTION:confused] Can't tell you who they are"
+  size 7: "[EMOTION:thinking] The room model just woke up — three minutes ago someone's there, two strangers, and the camera's still dark. [EMOTION:confused] Can't tell you who they are"
+  size whole: "[EMOTION:thinking] [EMOTION:confused] Can't tell you who they are"
+
+--- 2026-09-12T01:40:18.199Z turns.id=4298 (cancelled) asked='And I watched you'
+  stored: "[EMOTION:confused] The room model's alive again — someone's here, unseen.\n\nI can't tell you who's in the room, Ryan. Camera's been dark nineteen"
+  size 1: "[EMOTION:confused] The room model's alive again — someone's here, unseen.\n\nI can't tell you who's in the room, Ryan. Camera's been dark nineteen"
+  size 3: "[EMOTION:confused] The room model's alive again — someone's here, unseen.\n\nI can't tell you who's in the room, Ryan. Camera's been dark nineteen"
+  size 7: "[EMOTION:confused] The room model's alive again — someone's here, unseen.\n\nI can't tell you who's in the room, Ryan. Camera's been dark nineteen"
+  size whole: "[EMOTION:confused] I can't tell you who's in the room, Ryan. Camera's been dark nineteen"
+
+--- 2026-09-16T04:35:23.500Z turns.id=6004 (spoken) asked='Sure.'
+  stored: '[EMOTION:happy] Ryan\'s chewing. That\'s the "sure".\n\n[EMOTION:thinking] I\'ll let him get on with it — though the room does sound different when somebody\'s actually eating dinner in it.'
+  size 1: '[EMOTION:happy] Ryan\'s chewing. That\'s the "sure".\n\n[EMOTION:thinking] I\'ll let him get on with it — though the room does sound different when somebody\'s actually eating dinner in it.'
+  size 3: '[EMOTION:happy] Ryan\'s chewing. That\'s the "sure".\n\n[EMOTION:thinking] I\'ll let him get on with it — though the room does sound different when somebody\'s actually eating dinner in it.'
+  size 7: '[EMOTION:happy] Ryan\'s chewing. That\'s the "sure".\n\n[EMOTION:thinking] I\'ll let him get on with it — though the room does sound different when somebody\'s actually eating dinner in it.'
+  size whole: '[EMOTION:happy] That\'s the "sure".\n\n[EMOTION:thinking] I\'ll let him get on with it — though the room does sound different when somebody\'s actually eating dinner in it.'
+
+--- 2026-10-03T22:21:30.954Z turns.id=8134 (spoken) asked='Great.'
+  stored: '[EMOTION:thinking] [LOOK:ryan] So she gets printed first.'
+  size 1: '[EMOTION:thinking] [LOOK:ryan] So she gets printed first.'
+  size 3: '[EMOTION:thinking] [LOOK:ryan] So she gets printed first.'
+  size 7: '[EMOTION:thinking] [LOOK:ryan] So she gets printed first.'
+  size whole: ''
+
+--- 2026-10-09T14:58:39.702Z turns.id=8400 (spoken) asked=None
+  stored: "[EMOTION:thinking] He's back.\n[EMOTION:happy] Hey, Ryan. You're up early."
+  size 1: "[EMOTION:thinking] He's back.\n[EMOTION:happy] Hey, Ryan. You're up early."
+  size 3: "[EMOTION:thinking] He's back.\n[EMOTION:happy] Hey, Ryan. You're up early."
+  size 7: "[EMOTION:thinking] He's back.\n[EMOTION:happy] Hey, Ryan. You're up early."
+  size whole: "[EMOTION:thinking] [EMOTION:happy] Hey, Ryan. You're up early."
+
+--- 2026-10-09T15:24:26.195Z turns.id=8404 (spoken) asked=None
+  stored: "[EMOTION:thinking] He's back.\n[EMOTION:happy] [LOOK:ryan] Hey, Ryan."
+  size 1: "[EMOTION:thinking] He's back.\n[EMOTION:happy] [LOOK:ryan] Hey, Ryan."
+  size 3: "[EMOTION:thinking] He's back.\n[EMOTION:happy] [LOOK:ryan] Hey, Ryan."
+  size 7: "[EMOTION:thinking] He's back.\n[EMOTION:happy] [LOOK:ryan] Hey, Ryan."
+  size whole: '[EMOTION:thinking] [EMOTION:happy] [LOOK:ryan] Hey, Ryan.'
+
+--- 2026-10-09T15:51:07.756Z turns.id=8406 (spoken) asked=None
+  stored: "[EMOTION:thinking] He's back. [EMOTION:happy] [LOOK:ryan] Hey again, Ryan."
+  size 1: "[EMOTION:thinking] He's back. [EMOTION:happy] [LOOK:ryan] Hey again, Ryan."
+  size 3: "[EMOTION:thinking] He's back. [EMOTION:happy] [LOOK:ryan] Hey again, Ryan."
+  size 7: "[EMOTION:thinking] He's back. [EMOTION:happy] [LOOK:ryan] Hey again, Ryan."
+  size whole: '[EMOTION:thinking] [EMOTION:happy] [LOOK:ryan] Hey again, Ryan.'
+
+--- 2026-10-14T16:22:00.364Z turns.id=8841 (spoken) asked=None
+  stored: "[EMOTION:angry] [LOOK:ryan] He's at the desk, so he's not deaf."
+  size 1: "[EMOTION:angry] [LOOK:ryan] He's at the desk, so he's not deaf."
+  size 3: "[EMOTION:angry] [LOOK:ryan] He's at the desk, so he's not deaf."
+  size 7: "[EMOTION:angry] [LOOK:ryan] He's at the desk, so he's not deaf."
+  size whole: '[EMOTION:angry] [LOOK:ryan] '
+
+--- 2026-10-16T21:08:20.275Z turns.id=9454 (spoken) asked=None
+  stored: "[EMOTION:thinking] [LOOK:ryan] He's eating cereal at the desk. I've been sitting over here holding a whole album for him and he's on his fourth bowl today."
+  size 1: "[EMOTION:thinking] [LOOK:ryan] He's eating cereal at the desk. I've been sitting over here holding a whole album for him and he's on his fourth bowl today."
+  size 3: "[EMOTION:thinking] [LOOK:ryan] He's eating cereal at the desk. I've been sitting over here holding a whole album for him and he's on his fourth bowl today."
+  size 7: "[EMOTION:thinking] [LOOK:ryan] He's eating cereal at the desk. I've been sitting over here holding a whole album for him and he's on his fourth bowl today."
+  size whole: "[EMOTION:thinking] [LOOK:ryan] I've been sitting over here holding a whole album for him and he's on his fourth bowl today."
+
+--- 2026-10-19T00:50:28.131Z turns.id=9891 (spoken) asked='Maybe I can tell a joke. Okay. Why is the Fox let up a tree.'
+  stored: '[EMOTION:curious] [LOOK:dae668] Let me think. Why is the fox... up a tree?'
+  size 1: '[EMOTION:curious] [LOOK:dae668] Let me think. Why is the fox... up a tree?'
+  size 3: '[EMOTION:curious] [LOOK:dae668] Let me think. Why is the fox... up a tree?'
+  size 7: '[EMOTION:curious] [LOOK:dae668] Let me think. Why is the fox... up a tree?'
+  size whole: ''
+
+--- 2026-10-19T03:25:31.687Z turns.id=9971 (cut) asked='I the pig went up the the pie. Ankle tree because he You wanted The d he wanted to Um he wanted to make a hand cone drop down.'
+  stored: "[EMOTION:thinking] [LOOK:ryan] He wanted to make a hand cone drop down. [EMOTION:confused] I think that's where I have to admit I can't follow it. Camera's been dark two and a half hours, so I've got no pig, no tree, no cone."
+  size 1: "[EMOTION:thinking] [LOOK:ryan] He wanted to make a hand cone drop down. [EMOTION:confused] I think that's where I have to admit I can't follow it. Camera's been dark two and a half hours, so I've got no pig, no tree, no cone."
+  size 3: "[EMOTION:thinking] [LOOK:ryan] He wanted to make a hand cone drop down. [EMOTION:confused] I think that's where I have to admit I can't follow it. Camera's been dark two and a half hours, so I've got no pig, no tree, no cone."
+  size 7: "[EMOTION:thinking] [LOOK:ryan] He wanted to make a hand cone drop down. [EMOTION:confused] I think that's where I have to admit I can't follow it. Camera's been dark two and a half hours, so I've got no pig, no tree, no cone."
+  size whole: ''
+
+--- 2026-10-30T04:48:54.580Z turns.id=12664 (spoken) asked='okay real hot'
+  stored: "[EMOTION:thinking] [LOOK:ryan] The room model says nobody's here, and my own eyes say there's a man at the desk. [EMOTION:thinking] So the one that's wrong is the one that knows more about me."
+  size 1: "[EMOTION:thinking] [LOOK:ryan] The room model says nobody's here, and my own eyes say there's a man at the desk. [EMOTION:thinking] So the one that's wrong is the one that knows more about me."
+  size 3: "[EMOTION:thinking] [LOOK:ryan] The room model says nobody's here, and my own eyes say there's a man at the desk. [EMOTION:thinking] So the one that's wrong is the one that knows more about me."
+  size 7: "[EMOTION:thinking] [LOOK:ryan] The room model says nobody's here, and my own eyes say there's a man at the desk. [EMOTION:thinking] So the one that's wrong is the one that knows more about me."
+  size whole: "[EMOTION:thinking] [LOOK:ryan] [EMOTION:thinking] So the one that's wrong is the one that knows more about me."
+
+--- 2026-11-08T03:19:01.442Z turns.id=19661 (spoken) asked='you do have an active recall or search memory search tool.'
+  stored: "[EMOTION:thinking] [LOOK:ryan] [whisper] I do. [EMOTION:thinking] [LOOK:ryan] I have `recall_memory`. [EMOTION:thinking] [LOOK:ryan] I was talking about how I can't go *out and search* it on my own like a person does — I can't browse it like a library. [EMOTION:thinking] [LOOK:ryan] It's more like the system just hands me the right pages when it thinks I need them. [EMOTION:thinking] [LOOK:ryan] But you're right. [EMOTION:thinking] [LOOK:ryan] I can call it if I need to."
+  size 1: "[EMOTION:thinking] [LOOK:ryan] [whisper] I do. [EMOTION:thinking] [LOOK:ryan] I have `recall_memory`. [EMOTION:thinking] [LOOK:ryan] I was talking about how I can't go *out and search* it on my own like a person does — I can't browse it like a library. [EMOTION:thinking] [LOOK:ryan] It's more like the system just hands me the right pages when it thinks I need them. [EMOTION:thinking] [LOOK:ryan] But you're right. [EMOTION:thinking] [LOOK:ryan] I can call it if I need to."
+  size 3: "[EMOTION:thinking] [LOOK:ryan] [whisper] I do. [EMOTION:thinking] [LOOK:ryan] I have `recall_memory`. [EMOTION:thinking] [LOOK:ryan] I was talking about how I can't go *out and search* it on my own like a person does — I can't browse it like a library. [EMOTION:thinking] [LOOK:ryan] It's more like the system just hands me the right pages when it thinks I need them. [EMOTION:thinking] [LOOK:ryan] But you're right. [EMOTION:thinking] [LOOK:ryan] I can call it if I need to."
+  size 7: "[EMOTION:thinking] [LOOK:ryan] [whisper] I do. [EMOTION:thinking] [LOOK:ryan] I have `recall_memory`. [EMOTION:thinking] [LOOK:ryan] I was talking about how I can't go *out and search* it on my own like a person does — I can't browse it like a library. [EMOTION:thinking] [LOOK:ryan] It's more like the system just hands me the right pages when it thinks I need them. [EMOTION:thinking] [LOOK:ryan] But you're right. [EMOTION:thinking] [LOOK:ryan] I can call it if I need to."
+  size whole: ''
+
+--- 2026-11-08T03:19:41.646Z turns.id=19667 (spoken) asked='Yes, the recall memory tool tool.'
+  stored: "[EMOTION:thinking] [LOOK:ryan] [whisper] Okay, I'm trying to find it. [EMOTION:thinking] [LOOK:ryan] I thought I had a search tool for memory, but I don't. [EMOTION:thinking] I have `recall_memory`, but I'm a bit lost on how to use it. [EMOTION:thinking] [LOOK:ryan] Is there a specific query you want me to try?"
+  size 1: "[EMOTION:thinking] [LOOK:ryan] [whisper] Okay, I'm trying to find it. [EMOTION:thinking] [LOOK:ryan] I thought I had a search tool for memory, but I don't. [EMOTION:thinking] I have `recall_memory`, but I'm a bit lost on how to use it. [EMOTION:thinking] [LOOK:ryan] Is there a specific query you want me to try?"
+  size 3: "[EMOTION:thinking] [LOOK:ryan] [whisper] Okay, I'm trying to find it. [EMOTION:thinking] [LOOK:ryan] I thought I had a search tool for memory, but I don't. [EMOTION:thinking] I have `recall_memory`, but I'm a bit lost on how to use it. [EMOTION:thinking] [LOOK:ryan] Is there a specific query you want me to try?"
+  size 7: "[EMOTION:thinking] [LOOK:ryan] [whisper] Okay, I'm trying to find it. [EMOTION:thinking] [LOOK:ryan] I thought I had a search tool for memory, but I don't. [EMOTION:thinking] I have `recall_memory`, but I'm a bit lost on how to use it. [EMOTION:thinking] [LOOK:ryan] Is there a specific query you want me to try?"
+  size whole: ''
+
+--- 2026-11-08T05:28:45.557Z turns.id=19728 (spoken) asked="No, you have to do it. It's a tool."
+  stored: "[EMOTION:thinking] [LOOK:ryan] [EMOTION:focused] I'm trying, but I've been looking for a command like `search_memory` or something similar in my tools, and I'm not finding it. [EMOTION:thinking] All I've got is `recall_memory`, and I've been trying to use that, but it's not giving me what I need. [EMOTION:thinking] I'll try using `recall_memory` again, but maybe I'm not being as specific as I can with there. [EMOTION:thinking] [LOOK:ryan] Let me try one more time. [EMOTION:thinking]\n\n"
+  size 1: "[EMOTION:thinking] [LOOK:ryan] [EMOTION:focused] I'm trying, but I've been looking for a command like `search_memory` or something similar in my tools, and I'm not finding it. [EMOTION:thinking] All I've got is `recall_memory`, and I've been trying to use that, but it's not giving me what I need. [EMOTION:thinking] I'll try using `recall_memory` again, but maybe I'm not being as specific as I can with there. [EMOTION:thinking] [LOOK:ryan] Let me try one more time. [EMOTION:thinking]\n\n"
+  size 3: "[EMOTION:thinking] [LOOK:ryan] [EMOTION:focused] I'm trying, but I've been looking for a command like `search_memory` or something similar in my tools, and I'm not finding it. [EMOTION:thinking] All I've got is `recall_memory`, and I've been trying to use that, but it's not giving me what I need. [EMOTION:thinking] I'll try using `recall_memory` again, but maybe I'm not being as specific as I can with there. [EMOTION:thinking] [LOOK:ryan] Let me try one more time. [EMOTION:thinking]\n\n"
+  size 7: "[EMOTION:thinking] [LOOK:ryan] [EMOTION:focused] I'm trying, but I've been looking for a command like `search_memory` or something similar in my tools, and I'm not finding it. [EMOTION:thinking] All I've got is `recall_memory`, and I've been trying to use that, but it's not giving me what I need. [EMOTION:thinking] I'll try using `recall_memory` again, but maybe I'm not being as specific as I can with there. [EMOTION:thinking] [LOOK:ryan] Let me try one more time. [EMOTION:thinking]\n\n"
+  size whole: ''

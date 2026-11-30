@@ -1,0 +1,36 @@
+{
+ "identifier": [
+  {
+   "id": 3486,
+   "ts": "2026-09-11T04:44:52.077Z",
+   "outcome": "spoken",
+   "text": "Yes, I have access to the web_search tool, though I haven't used it yet in our current conversation.",
+   "asked": "Have you used the web search tool"
+  },
+  {
+   "id": 7705,
+   "ts": "2026-09-28T09:04:44.189Z",
+   "outcome": "spoken",
+   "text": "I should call enrol_face with the name I've been using — Ryan — and say back that I've done it. The system says the face isn't registered, and I have a name.\nI tried and it wouldn't take. [EMOTION:thinking] There's someone right here, but the face hasn't landed in my system. [EMOTION:curious] If you want me to actually learn it, look at me for a second and hold still. Otherwise I'll just keep answering to the name.",
+   "asked": null
+  },
+  {
+   "id": 8086,
+   "ts": "2026-10-03T07:33:21.113Z",
+   "outcome": "spoken",
+   "text": "I need to register the face for the person currently in view. The system tells me to call enrol_face with the name I have for them. I have been calling this person \"Ryan\" in earlier turns (I said \"Ryan, is that you?\" multiple times, and greeted Ryan). The room model shows anon:5d0daa. I have a name I've been using: Ryan. Per the system_context, I should call enrol_face with that name provisionally.\n\n[EMOTION:thinking][LOOK:ryan]Tried to put that name on your face and it bounced — nobody's looking at me, so I can't tell which face is yours. Look over here for a second.",
+   "asked": null
+  }
+ ],
+ "tool_available": [
+  {
+   "id": 22000,
+   "ts": "2026-11-12T01:58:20.770Z",
+   "outcome": null,
+   "text": "I don't have a tool available to make calls.",
+   "asked": null
+  }
+ ],
+ "short_reply": [],
+ "respond_briefly": []
+}

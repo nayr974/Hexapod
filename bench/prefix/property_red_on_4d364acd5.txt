@@ -1,0 +1,14 @@
+# property test against 4d364acd5's filter (PYTHONPATH's first entry: git archive 4d364acd5 brain/src); 2026-11-30T13:15:03Z
+E   AssertionError: 8 of 1537 read differently by chunk size:
+E     tagged 3498: 1='[EMOTION:confused] Ryan, that sentence got cut off'; 3='[EMOTION:confused] Ryan, that sentence got cut off'; 7='[EMOTION:confused] Ryan, that sentence got cut off'; whole=''
+E     tagged 19661: 1='[EMOTION:thinking] [LOOK:ryan] [whisper] I do. [EM'; 3='[EMOTION:thinking] [LOOK:ryan] [whisper] I do. [EM'; 7='[EMOTION:thinking] [LOOK:ryan] [whisper] I do. [EM'; whole=''
+E     tagged 19667: 1="[EMOTION:thinking] [LOOK:ryan] [whisper] Okay, I'm"; 3="[EMOTION:thinking] [LOOK:ryan] [whisper] Okay, I'm"; 7="[EMOTION:thinking] [LOOK:ryan] [whisper] Okay, I'm"; whole=''
+E     tagged 19728: 1='[EMOTION:thinking] [LOOK:ryan] [EMOTION:focused] I'; 3='[EMOTION:thinking] [LOOK:ryan] [EMOTION:focused] I'; 7='[EMOTION:thinking] [LOOK:ryan] [EMOTION:focused] I'; whole=''
+E     store 19511: 1="[EMOTION:thinking] Ryan's here and I'm not meant t"; 3="[EMOTION:thinking] Ryan's here and I'm not meant t"; 7="[EMOTION:thinking] Ryan's here and I'm not meant t"; whole=''
+E     rule 8086: 1='I need to register the face for the person current'; 3='I need to register the face for the person current'; 7=''; whole=''
+E     test 515 close tag after a released head: 1='planning the answer.It is sunny.'; 3='planning the answer.It is sunny.'; 7='planning the answer.It is sunny.'; whole='It is sunny.'
+E     test 515 close tag after a digit: 1='48273.The calibration constant is 48273.'; 3='48273.The calibration constant is 48273.'; 7='48273.The calibration constant is 48273.'; whole='The calibration constant is 48273.'
+FAILED tests/rules/test_a_head_is_decided_on_its_prefix_however_the_reply_splits.py::test_every_recorded_text_voices_the_same_at_every_chunking
+FAILED tests/rules/test_a_head_is_decided_on_its_prefix_however_the_reply_splits.py::test_each_rule_acts_on_its_recorded_exemplars_at_every_size[670 tool identifier past the decision point]
+FAILED tests/rules/test_a_head_is_decided_on_its_prefix_however_the_reply_splits.py::test_the_suspect_tail_is_released_at_its_decision_point_at_every_size
+3 failed, 27 passed in 0.96s

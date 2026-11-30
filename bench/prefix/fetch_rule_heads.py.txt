@@ -1,0 +1,26 @@
+# BRIEF prefix: assistant rows (any outcome) since 2026-09-01, read-only on turns_ts,
+# whose first 120 characters (tags stripped) carry a planning form the store had no
+# fixture for: a tool identifier, "tool available", "a short ... reply", "respond briefly".
+import sqlite3, json, re, sys
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+c.execute("pragma query_only=1")
+RX = {
+    "identifier": re.compile(r"\b[a-z]+_[a-z]+(?:_[a-z]+)*\b"),
+    "tool_available": re.compile(r"\b(?:I have an? [\w-]+ tool|tool available|I should use (?:it|the|that))\b", re.I),
+    "short_reply": re.compile(r"^(?:a|my)\s+(?:short|brief|quick|warm|simple|natural)\b[^.!?]{0,60}\b(?:reply|response|answer)\b", re.I),
+    "respond_briefly": re.compile(r"^(?:respond|reply)\s+(?:briefly|warmly|naturally|with)\b", re.I),
+}
+out = {k: [] for k in RX}
+for i, ts, so, t in c.execute(
+        "select id, ts, speech_outcome, text from turns indexed by turns_ts where ts >= '2026-09-01' "
+        "and role = 'assistant'"):
+    s = re.sub(r"^(?:\s*\[[^\]\n]{0,40}\])*\s*", "", t or "", count=1)[:120]
+    for k, rx in RX.items():
+        if len(out[k]) < 6 and rx.search(s):
+            row = c.execute("select session_id, turn_seq from turns where id = ?", (i,)).fetchone()
+            prev = c.execute("select source, text from turns where session_id = ? and turn_seq < ? "
+                             "and role = 'user' order by turn_seq desc limit 1", row).fetchone()
+            out[k].append({"id": i, "ts": ts, "outcome": so, "text": t,
+                           "asked": prev[1] if prev and prev[0] in ("voice", "web") else None})
+print(c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0], file=sys.stderr)
+print(json.dumps(out))

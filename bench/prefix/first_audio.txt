@@ -1,0 +1,4 @@
+# since-670 (bench/prefix/texts_since_670.json + 398's two), new vs 4d364acd5's filter:
+texts: 249; first voiced character at chunk size 1: same 249, earlier 0, LATER 0
+# all 1537 property fixtures (tests/rules/fixtures/head_rules_split.json + 398's two), same command:
+texts: 1537; first voiced character at chunk size 1: same 1537, earlier 0, LATER 0
