@@ -1,0 +1,76 @@
+"""Brief 704 follow-up: clause-start differences per arm, numerically.
+
+For each sentence s0..s2 and each arm's render (out/pcm/<arm>/sK.pcm, 24 kHz int16):
+- SNR against live (dB) over the clause's first 0.4 s and first 1.0 s;
+- log-spectral distance (LSD, dB) against live over the same spans: 20 ms Hann
+  frames, 10 ms hop, |STFT| in dB floored at -100, RMS over bins, mean over frames
+  (frames where both are below -60 dBFS are skipped: silence carries no word);
+- the same two numbers for live against the codec's one-shot decode of
+  (all reference + all generated codes) (out/pcm/live/sK.off.pcm), which says
+  whether live's own clause start is what the codec makes undisturbed;
+- the "I" of s2: the onset (first 10 ms frame within 20 dB of the clip's peak) and
+  the LSD per 80 ms codec frame over the first 0.64 s (chunk 0), every arm.
+usage: python compare.py <out dir> <arm> ...
+"""
+import sys
+
+import numpy as np
+
+OUT, arms = sys.argv[1], sys.argv[2:]
+SR = 24000
+
+
+def load(path):
+    return np.frombuffer(open(path, "rb").read(), np.int16).astype(np.float64) / 32768.0
+
+
+def spec(x):
+    n, h = 480, 240
+    w = np.hanning(n)
+    fr = [x[i:i + n] * w for i in range(0, max(1, len(x) - n + 1), h)]
+    s = np.abs(np.fft.rfft(np.array(fr), axis=1))
+    lv = np.array([20 * np.log10(np.sqrt(np.mean(f ** 2)) + 1e-12) for f in fr])
+    return np.maximum(20 * np.log10(s + 1e-12), -100.0), lv
+
+
+def lsd(a, b):
+    sa, la = spec(a)
+    sb, lb = spec(b)
+    k = min(len(sa), len(sb))
+    keep = (la[:k] > -60) | (lb[:k] > -60)
+    if not keep.any():
+        return 0.0
+    d = np.sqrt(np.mean((sa[:k] - sb[:k]) ** 2, axis=1))
+    return float(np.mean(d[keep]))
+
+
+def snr(a, b):
+    n = min(len(a), len(b))
+    e = np.sum((a[:n] - b[:n]) ** 2)
+    return float(10 * np.log10(np.sum(a[:n] ** 2) / e)) if e > 0 else float("inf")
+
+
+def onset(x):
+    f = [np.sqrt(np.mean(x[i:i + 240] ** 2)) + 1e-12 for i in range(0, len(x) - 240, 240)]
+    pk = max(f)
+    return next(i for i, v in enumerate(f) if 20 * np.log10(v / pk) > -20) * 10
+
+
+print("arm        sent  SNR0.4  SNR1.0  LSD0.4  LSD1.0   (against live; live row = against the one-shot decode)")
+for k in range(3):
+    live = load(f"{OUT}/pcm/live/s{k}.pcm")
+    off = load(f"{OUT}/pcm/live/s{k}.off.pcm")
+    s4, s10 = int(0.4 * SR), int(1.0 * SR)
+    print(f"{'live/off':10s} s{k}   {snr(off[:s4], live[:s4]):6.1f}  {snr(off[:s10], live[:s10]):6.1f}  "
+          f"{lsd(off[:s4], live[:s4]):6.2f}  {lsd(off[:s10], live[:s10]):6.2f}   whole clip SNR {snr(off, live):.1f}")
+    for a in arms:
+        x = load(f"{OUT}/pcm/{a}/s{k}.pcm")
+        print(f"{a:10s} s{k}   {snr(live[:s4], x[:s4]):6.1f}  {snr(live[:s10], x[:s10]):6.1f}  "
+              f"{lsd(live[:s4], x[:s4]):6.2f}  {lsd(live[:s10], x[:s10]):6.2f}")
+print()
+live = load(f"{OUT}/pcm/live/s2.pcm")
+print(f"s2 ('I will back you up.') onset in live: {onset(live)} ms; LSD against live per 80 ms codec frame, frames 0-7:")
+for a in ["live/off"] + arms:
+    x = load(f"{OUT}/pcm/live/s2.off.pcm") if a == "live/off" else load(f"{OUT}/pcm/{a}/s2.pcm")
+    row = [lsd(live[i * 1920:(i + 1) * 1920], x[i * 1920:(i + 1) * 1920]) for i in range(8)]
+    print(f"{a:10s} " + " ".join(f"{v:5.1f}" for v in row))

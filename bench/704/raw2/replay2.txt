@@ -1,0 +1,3 @@
+r25ramp358   replies=50 dries=21 replies_with=14 total_dry_s=8.77 median_dry_ms=91 clause0 first_byte p50=190 ms, first_audible p50=260 ms p90=1146 (n=50)
+r40ramp358   replies=50 dries=32 replies_with=18 total_dry_s=12.76 median_dry_ms=77 clause0 first_byte p50=197 ms, first_audible p50=265 ms p90=1061 (n=50)
+r50ramp358   replies=50 dries=38 replies_with=28 total_dry_s=9.25 median_dry_ms=49 clause0 first_byte p50=204 ms, first_audible p50=252 ms p90=1001 (n=50)

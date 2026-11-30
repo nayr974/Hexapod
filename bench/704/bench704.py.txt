@@ -214,14 +214,24 @@ def gen_loop(talker, tie, tam, tth, tpe, config, pg, tg, schedule, timers=None,
 def decode_loop(text, schedule=(8,), ref_ctx=None, timers=None, codec_rows=None):
     """model.generate_voice_clone_streaming's hybrid decode, copied, over gen_loop.
     Yields (pcm float32, info). ref_ctx=None keeps all reference codes as phase-1
-    context (the library); an int keeps the last ref_ctx of them."""
+    context (the library); an int keeps the last ref_ctx of them; a dict
+    {"start": s} keeps ref_codes[s:], and "sil_after": n appends n frames of the
+    codec's own encoding of digital silence after the kept context (704 follow-up).
+    OFFLINE[0] is set to the one-shot decode of (all reference + all generated
+    codes), the codec's undisturbed output, for comparison."""
     m, talker, config, tie, tam, tth, tpe, ref_codes = tts._prepare_generation(
         text=text, language=LIVE["language"], ref_audio=LIVE["ref_audio"], ref_text=LIVE["ref_text"],
         xvec_only=False, non_streaming_mode=True, append_silence=True,
         voice_clone_prompt=VCP, instruct=None)
-    if ref_codes is not None and ref_ctx is not None:
-        ref_codes = ref_codes[-ref_ctx:] if ref_ctx > 0 else None
+    full_ref = ref_codes
     tok = m.speech_tokenizer
+    if ref_codes is not None and isinstance(ref_ctx, dict):
+        ref_codes = ref_codes[ref_ctx.get("start", 0):]
+        n = int(ref_ctx.get("sil_after", 0))
+        if n:
+            ref_codes = torch.cat([ref_codes, silence_codes(tok)[:n].to(ref_codes.device)], 0)
+    elif ref_codes is not None and ref_ctx is not None:
+        ref_codes = ref_codes[-ref_ctx:] if ref_ctx > 0 else None
     context_frames = 25
     min_cal = max(context_frames, schedule[-1])
     all_codes, prev_len, spf = [], 0, None
@@ -263,6 +273,26 @@ def decode_loop(text, schedule=(8,), ref_ctx=None, timers=None, codec_rows=None)
             codec_rows.append({"phase": phase, "frames_in": int(frames_in), "new": n_new, "ms": dec_ms})
         info = dict(info, frames=n_new, decode_ms=dec_ms, phase=phase)
         yield new, info
+    if OFFLINE_ON[0] and all_codes:
+        flat = torch.cat(all_codes, dim=0)
+        ci = torch.cat([full_ref.to(flat.device), flat], 0) if full_ref is not None else flat
+        wl, _ = tok.decode({"audio_codes": ci.unsqueeze(0)})
+        a = wl[0]
+        a = a.flatten().cpu().numpy() if hasattr(a, "cpu") else a.flatten()
+        cut = int(full_ref.shape[0] / ci.shape[0] * len(a)) if full_ref is not None else 0
+        OFFLINE[0] = a[cut:]
+
+
+OFFLINE = [None]
+OFFLINE_ON = [False]
+_SIL = {}
+
+
+def silence_codes(tok):
+    if "c" not in _SIL:
+        z = np.zeros(2 * SR, dtype=np.float32)
+        _SIL["c"] = tok.encode(z, sr=SR).audio_codes[0]
+    return _SIL["c"]
 
 
 def render(text, path="mine", schedule=(8,), ref_ctx=None, timers=None, codec_rows=None,
@@ -283,7 +313,9 @@ def render(text, path="mine", schedule=(8,), ref_ctx=None, timers=None, codec_ro
         chunks.append({"t_ms": (time.perf_counter() - t0) * 1000.0, "bytes": len(b),
                        "frames": info.get("frames", info.get("chunk_steps")),
                        "decode_ms": info.get("decode_ms"), "prefill_ms": info.get("prefill_ms")})
-    total = (time.perf_counter() - t0) * 1000.0
+    # The last chunk's arrival, so an offline decode after it (704 follow-up)
+    # is never counted in the render's time.
+    total = chunks[-1]["t_ms"] if chunks else (time.perf_counter() - t0) * 1000.0
     pcm = b"".join(pcm)
     audio_s = len(pcm) / 2 / SR
     fb = chunks[0]["t_ms"] if chunks else None
@@ -415,6 +447,7 @@ def job(spec):
             set_codec_compile(spec["codec_compile"], spec.get("dynamic", True))
         return {"state": dict(STATE)}
     if kind == "render":
+        OFFLINE_ON[0] = bool(spec.get("offline"))
         rows = []
         for i, t in enumerate(spec["texts"]):
             for rep in range(spec.get("reps", 1)):
@@ -424,6 +457,11 @@ def job(spec):
                 rows.append(r)
                 if spec.get("wav") and rep == 0:
                     save_wav(f"{OUT}/wav/{spec['tag']}/{i:03d}.wav", pcm)
+                if spec.get("offline") and rep == 0 and OFFLINE[0] is not None:
+                    os.makedirs(f"{OUT}/pcm/{spec['tag']}", exist_ok=True)
+                    with open(f"{OUT}/pcm/{spec['tag']}/{spec.get('ids', list(range(len(spec['texts']))))[i]}.off.pcm", "wb") as f:
+                        f.write(to_pcm16(OFFLINE[0]))
+                OFFLINE[0] = None
                 if spec.get("pcm") and rep == 0:
                     os.makedirs(f"{OUT}/pcm/{spec['tag']}", exist_ok=True)
                     with open(f"{OUT}/pcm/{spec['tag']}/{spec.get('ids', list(range(len(spec['texts']))))[i]}.pcm", "wb") as f:

@@ -19,3 +19,9 @@ replies:  ssh ryan@192.168.88.1 'timeout 120 python3 -' < bench/704/q_clauses.py
 tables:   python3 an_steps.py.txt <steps json> > steps_table.txt ; python3 -I summarize.py.txt sampler.csv . <prefix> <tags> > arms_table.txt
 clips:    python3 -I clips.py.txt $S/out bench/704/clips live8 f2 f3 f4 ref25 m1024r25ramp358
 live log: grep tts.chunk ~/.local/state/hexapod/log/tts-qwen3-vc.log (per-day p50/p90 of decode_ms/8 for steps=8 idx>0; since_accept_ms at idx=0)
+FOLLOW-UP (raw2/, scratch 704f, bench copy at KV 1024: sh start.sh.txt $S 1024):
+  arms 90: python3 -I arms.py $S texts3.json 90 '{"live":{"offline":true},"r25":{"ref_ctx":25},"snap104":{"ref_ctx":{"start":104}},"r32":{"ref_ctx":32},"r40":{"ref_ctx":40},"r50":{"ref_ctx":50},"r72":{"ref_ctx":72},"r25sil6":{"ref_ctx":{"start":100,"sil_after":6}},"silonly":{"ref_ctx":{"start":121,"sil_after":21}}}' 3 pcm
+  compare: python bench/704/compare.py.txt $S/out r25 snap104 r32 r40 r50 r72 r25sil6 silonly > raw2/compare.txt
+  arms 91: '{"live":{},"r25":{"ref_ctx":25},"r40":{"ref_ctx":40},"r50":{"ref_ctx":50},"r72":{"ref_ctx":72},"r40ramp":{"ref_ctx":40,"schedule":[3,5,8]},"r50ramp":{"ref_ctx":50,"schedule":[3,5,8]},"r25ramp":{"ref_ctx":25,"schedule":[3,5,8]}}' 5
+  arms 73: python3 -I arms.py $S clause_texts.json 73 '{"r25ramp358":{...25},"r40ramp358":{...40},"r50ramp358":{...50}}' 1 pcm ; replay.py.txt clauses.json (and clauses_idle.json: replies whose clauses were all idle in all three arms) -> raw2/replay2*.txt
+  clips2: python3 -I clips.py.txt $S/out bench/704/clips2 snap104 r32 r40 r50 r72 r25sil6 silonly ; ref energy -> raw2/ref_energy.txt

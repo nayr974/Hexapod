@@ -7,15 +7,12 @@ Brief: `docs/tasks/704-why-is-the-voice-model-slow-here.md`. Box: gx10-2, 2026-1
 ## Setup
 
 - **Bench copy.** `bench/704/start.sh.txt` follows 674's stand-in route (`bench/674/start.sh`) under a new unit name: `systemd-run --user --unit=bench704-tts --collect` around `docker run --rm --name bench704-tts` of the live image **by its pinned id** `sha256:85d459f3...44d16`. It runs with `--network none` and publishes no port. Mounts are read-only: the HF cache, a scratch copy of the live `voices.json`, `voice.wav` and `speakers/ref_voice.pt` (the padded reference, as live), and the driver `bench/704/bench704.py.txt`. The only rw mount is a scratch `/out`.
-  - The driver loads the model as `openai_server.main` does (bf16, `max_seq_len 4096`), warms up as `run_server._do_warmup` does, then runs job files (`job.py.txt`, `arms.py.txt`).
-  - Per-request arguments are the live wrapper's: English, `non_streaming_mode=True`, temperature 0.8, top_k 50, top_p 0.9, seed 1234, chunk 8.
+  - The driver loads the model as `openai_server.main` does (bf16, `max_seq_len 4096`), warms up as `run_server._do_warmup` does, then runs job files (`job.py.txt`, `arms.py.txt`); per-request arguments are the live wrapper's (English, `non_streaming_mode=True`, temperature 0.8, top_k 50, top_p 0.9, seed 1234, chunk 8).
   - Its decode loop is the library's `fast_generate_streaming` plus the wrapper's hybrid decode, copied, with a chunk schedule, a reference-context knob and timers. With schedule [8] it gives **byte-identical PCM** to the library's own `generate_voice_clone_streaming` (`raw/01_parity.json`).
 - **Two starts.** 12:41:54Z and 13:16:38Z. The first was stopped by me at 13:14Z after a torch.compile hang (see (2)). `systemctl --user stop` left the `--rm` container running, so I stopped it by its name `bench704-tts`. `memwatch.sh.txt` now does both.
 - **Memory.** The copy reserves 5.2 GiB of CUDA memory. MemAvailable was 46.7 GiB before the start, and the minimum while it ran was 33.3 GiB (`raw/memwatch.log`). The 24 GiB guard never tripped. Ended 14:47:09Z. The unit is inactive and no `bench704` container is left.
 - **Versions** (`raw/00_info.json`): torch 2.14.0+cu130, CUDA 13.0, cuDNN 92400, transformers 4.57.6, qwen-tts 0.1.1, faster-qwen3-tts 0.2.6 at 5ae964a39 (tag 0.2.6), triton 3.8.0, Python 3.12.3.
-  - GPU: NVIDIA GB10 (sm_121, 48 SMs).
-  - Talker, predictor and codec are bf16. Attention is sdpa; flash and mem-efficient SDP are enabled.
-  - Static caches are StaticCache for both graphs. The reference prompt is 125 codec frames.
+  - GPU: NVIDIA GB10 (sm_121, 48 SMs); talker, predictor and codec bf16; sdpa (flash and mem-efficient SDP on); StaticCache for both graphs; the reference prompt is 125 codec frames.
 - **What ran beside each arm.** The side sampler (`sampler.sh.txt` -> `raw/sampler.csv`, 1 Hz) records MemAvailable, GPU utilisation and clock, and Tier B's `/metrics` (running, waiting, generated tokens). Every render is tagged **idle** or **busy** from it (`summarize.py.txt`).
   - Tier B beside: another subagent's bench (unit `bench697b`, `reflective.py`, Tier B at priority 10, the same as 703 A's bench) ran 12:24Z-12:48Z and 13:16Z-13:46:36Z. I did not start a Tier B load of my own: 697b was exactly that load (`tierb_load.py.txt` is written but was not run). A few renders in the quiet window fell on live Tier B turns and are tagged busy.
   - Land suites, each CPU-only: 697b `pytest tests/rules/` from 12:49:56Z, wt-707 `pytest tests/rules` from 12:57:40Z, and wt-tag `pytest -m "not replay and not live" tests/contract/` from 13:03:36Z. Per-step timings under them match the live log (below), so they did not visibly move them and no arm was re-timed for them. None was running at 14:47Z.
@@ -164,3 +161,39 @@ Disabling each graph in the bench copy, each 342 steps alone (`raw/21_*`, `23_*`
 Clips (24 kHz mono, about 714 KB each, 4.2 MB in all): `bench/704/clips/{live8,f2,f3,f4,ref25,m1024r25ramp358}.wav`, each the same three sentences. KV 1024 alone and KV 1024 + ref25 are byte-identical to live8 and ref25, so they have no clip of their own.
 Every command: `bench/704/raw/commands.txt`; job specs are inside each raw JSON.
 make lint: results only, no personality.md row moved.
+
+## Follow-up: the distortion on "I" (Ryan: options 2 and 3 distort "I will back you up."; "cut the reference clip at an awkward spot?")
+
+Bench copy at KV 1024 (as live since 16:00:57Z), 17:14-17:58Z. Commands are in `raw/commands.txt` (FOLLOW-UP); raw data in `raw2/`.
+His clips are reproduced byte-identically: `ref25.wav` and `live8.wav` against the KV-1024 renders.
+- **(1) Live does not have it.** "I" is the clause's first word (onset 40 ms), so it is decoded on chunk 0, in phase 1, with the reference as codec context.
+  - Live's first 0.4 s against the codec's one-shot decode of (all reference + all codes): SNR 37.3 / 37.6 / 37.3 dB on the three sentences.
+  - Log-spectral distance (LSD) on the "I" frames (80 ms codec frames 0-3) is 2.5-4.1 dB.
+  - ref25 against live on "I will back you up.": SNR **-1.5 dB** over the first 0.4 s. LSD on frames 1-3 is 10.0 / 10.6 / 8.3 dB (`raw2/compare.txt`, `compare.py.txt`).
+- **(2) Where the cut falls.** The 25-frame context starts at reference frame 100. That frame is inside the 0.4 s pause after "...what you'd like to do," (frames 100-104, -61 to -66 dBFS), not mid-word (`raw2/ref_energy.txt`, 80 ms frames of voice.wav + 0.3 s pad).
+  - So the context is [pause, "and I'll do my best to help.", 0.32 s of digital silence]. It already ends in the reference's trailing silence.
+  - Moving the cut does not help; more context does. Arms, against live over the first 0.4 s (SNR dB / LSD dB) on s0, s1, s2 ("I will..."):
+
+| context (frames of reference) | s0 | s1 | s2 "I" | LSD on "I" frames 1-3 |
+|---|---|---|---|---|
+| 25 (option 2) | 14.7 / 5.1 | 10.9 / 5.3 | **-1.5 / 8.8** | 10.0 10.6 8.3 |
+| snapped to the pause minimum (frame 104, 21 frames) | 15.6 / 4.9 | 11.4 / 5.3 | -0.3 / 7.5 | 9.7 8.3 5.7 |
+| 32 | 13.7 / 4.9 | 9.5 / 5.2 | -2.5 / 9.2 | 9.7 10.8 9.8 |
+| 25 + 6 frames of encoded silence after | 14.7 / 5.0 | 10.9 / 5.3 | -1.8 / 9.1 | 9.7 10.8 9.6 |
+| encoded silence only (25) | 10.5 / 6.1 | 1.6 / 6.2 | -2.7 / 9.2 | 9.7 10.8 9.7 |
+| **40** | 22.3 / 3.4 | 18.4 / 3.8 | **14.2 / 4.0** | 3.3 4.0 4.6 |
+| **50** | 23.5 / 3.5 | 21.7 / 4.0 | **18.3 / 4.4** | 3.2 4.9 5.3 |
+| 72 (the codec decoder's attention window) | 30.0 / 2.8 | 29.8 / 3.3 | 26.4 / 3.7 | 2.6 3.6 5.0 |
+
+- **(3) Timing** beside option 2, three sentences x 5, 17:32-17:38Z, Tier B idle on 14 of 15 per arm (`raw2/arms_table.txt`), first byte p50 / x real time at KV 1024: live (125 frames) 459 / 1.54; 25 (option 2) 400 / 1.71; 40 406 / 1.68; 50 415 / 1.66; 72 430 / 1.62; with the 3,5,8 ramp (option 3) 25 / 40 / 50 give 187 / 194 / 202 and 1.69 / 1.65 / 1.63.
+- **Dry replay**, 155 clauses with ramp 3,5,8, 17:38-17:58Z.
+  - About 20 renders per arm had Tier B busy beside them (bench697c stayed active; 711 held), so whole-set dries are inflated: 21 / 32 / 38 for 25 / 40 / 50.
+  - On the 27 replies whose clauses were idle in all three arms (`raw2/replay2_idle.txt`), dries / total / first audible p50: 25 3 / 1.70 s / 231 ms; 40 5 / 1.91 s / 247 ms; 50 11 (median 12 ms) / 1.48 s / 244 ms.
+  - The morning's fully idle run of 25 gave 17 dries (0.4 s) over all 50 replies.
+- **Clips** `bench/704/clips2/`: `snap104`, `r32`, `r25sil6`, `silonly`, `r40`, `r50`, `r72` (.wav, the same three sentences).
+- **RECOMMEND 50 frames of reference as phase-1 codec context** (r50), in place of option 2's 25. With the ramp it replaces option 3.
+  - It takes "I will back you up." from -1.5 to 18.3 dB against live, and its "I" frames to within about 1-2 dB LSD of live's own distance from the one-shot decode.
+  - The cost against option 2 is 15 ms of first byte and 0.05x real time. It is still -44 ms and +0.12x against live.
+  - With the ramp: first byte 202 ms and first audible 244 ms p50, its dries short (median 12 ms on the idle subset).
+  - If his ear still hears it at 50 (`clips2/r50.wav`), 72 is the next step (26.4 dB), at 430 ms and 1.62x.
+  - 40 also clears most of it (14.2 dB), at 6 ms less.

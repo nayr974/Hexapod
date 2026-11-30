@@ -1,0 +1,22 @@
+live       idle n= 14 first_byte p50=   459 p90=   467 xrt p50=1.54 xrt_after_first p50=1.57 first_piece_audio=640ms gap p50/p90/max=367/438/444
+live       busy n=  1 first_byte p50=   504 p90=   504 xrt p50=1.01 xrt_after_first p50=0.97 first_piece_audio=640ms gap p50/p90/max=790/902/902
+r25        idle n= 14 first_byte p50=   400 p90=   405 xrt p50=1.71 xrt_after_first p50=1.73 first_piece_audio=640ms gap p50/p90/max=366/376/469
+r25        busy n=  1 first_byte p50=   480 p90=   480 xrt p50=0.96 xrt_after_first p50=0.94 first_piece_audio=640ms gap p50/p90/max=698/841/841
+r40        idle n= 14 first_byte p50=   406 p90=   414 xrt p50=1.68 xrt_after_first p50=1.71 first_piece_audio=640ms gap p50/p90/max=369/386/394
+r40        busy n=  1 first_byte p50=   410 p90=   410 xrt p50=1.71 xrt_after_first p50=1.73 first_piece_audio=640ms gap p50/p90/max=367/386/386
+r50        idle n= 14 first_byte p50=   415 p90=   421 xrt p50=1.66 xrt_after_first p50=1.69 first_piece_audio=640ms gap p50/p90/max=368/395/459
+r50        busy n=  1 first_byte p50=   415 p90=   415 xrt p50=1.21 xrt_after_first p50=1.18 first_piece_audio=640ms gap p50/p90/max=543/684/684
+r72        idle n= 14 first_byte p50=   430 p90=   435 xrt p50=1.62 xrt_after_first p50=1.65 first_piece_audio=640ms gap p50/p90/max=368/405/412
+r72        busy n=  1 first_byte p50=   429 p90=   429 xrt p50=1.68 xrt_after_first p50=1.70 first_piece_audio=640ms gap p50/p90/max=362/409/409
+r25ramp    idle n= 14 first_byte p50=   187 p90=   192 xrt p50=1.69 xrt_after_first p50=1.72 first_piece_audio=240ms gap p50/p90/max=364/376/477
+r25ramp    busy n=  1 first_byte p50=   194 p90=   194 xrt p50=1.44 xrt_after_first p50=1.45 first_piece_audio=240ms gap p50/p90/max=366/678/731
+r40ramp    idle n= 14 first_byte p50=   194 p90=   195 xrt p50=1.65 xrt_after_first p50=1.69 first_piece_audio=240ms gap p50/p90/max=365/386/391
+r40ramp    busy n=  1 first_byte p50=   194 p90=   194 xrt p50=1.56 xrt_after_first p50=1.57 first_piece_audio=240ms gap p50/p90/max=365/389/570
+r50ramp    idle n= 13 first_byte p50=   202 p90=   205 xrt p50=1.63 xrt_after_first p50=1.68 first_piece_audio=240ms gap p50/p90/max=365/392/398
+r50ramp    busy n=  2 first_byte p50=   483 p90=   766 xrt p50=1.07 xrt_after_first p50=1.13 first_piece_audio=240ms gap p50/p90/max=433/769/792
+r25ramp358 idle n=134 first_byte p50=   191 p90=   285 xrt p50=1.58 xrt_after_first p50=1.65 first_piece_audio=240ms gap p50/p90/max=369/472/877
+r25ramp358 busy n= 21 first_byte p50=   243 p90=  1448 xrt p50=1.05 xrt_after_first p50=1.18 first_piece_audio=240ms gap p50/p90/max=469/835/1142
+r40ramp358 idle n=135 first_byte p50=   197 p90=   303 xrt p50=1.54 xrt_after_first p50=1.60 first_piece_audio=240ms gap p50/p90/max=374/479/896
+r40ramp358 busy n= 20 first_byte p50=   517 p90=  2250 xrt p50=0.96 xrt_after_first p50=1.23 first_piece_audio=240ms gap p50/p90/max=472/791/873
+r50ramp358 idle n=135 first_byte p50=   204 p90=   306 xrt p50=1.51 xrt_after_first p50=1.57 first_piece_audio=240ms gap p50/p90/max=372/479/901
+r50ramp358 busy n= 20 first_byte p50=   358 p90=  1426 xrt p50=0.97 xrt_after_first p50=1.05 first_piece_audio=240ms gap p50/p90/max=472/800/881

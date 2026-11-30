@@ -19,7 +19,7 @@ for i, t in enumerate(texts):
             spec = {"job": "render", "texts": [t], "ids": [ids[i]], "tag": a, "reps": 1,
                     "schedule": cfg.get("schedule", [8]), "ref_ctx": cfg.get("ref_ctx"),
                     "path": cfg.get("path", "mine"), "parity": cfg.get("parity", False),
-                    "pcm": pcm and rep == 0, "wav": False}
+                    "pcm": pcm and rep == 0, "wav": False, "offline": cfg.get("offline", False)}
             res = f"{S}/out/res/{name}.json"
             json.dump(spec, open(f"{S}/out/cmd/.{name}.tmp", "w"))
             os.rename(f"{S}/out/cmd/.{name}.tmp", f"{S}/out/cmd/{name}.json")
