@@ -696,7 +696,7 @@ flowchart TD
     opening["An opening: a held look, a pause, an arrival, a notice"] --> offers["Every due want is priced together"]
     agendaItems["Agenda items due at this moment"] & curios["The strongest open questions"] & attn["Attention from the subconscious"] & mullc["The mull"] --> offers
     offers --> drive["drive = value + banked pressure - dampers, floored at 0"]
-    drive --> actp["act_p = drive x (1 + gain): gain 0.15 to 0.43 when its person is present, else 0"]
+    drive --> actp["act_p = drive x (1 + gain): gain 0.25 when its person is present, else 0; the value was already scaled by how it feels"]
     offers --> floorN["floor = rung cost x availability + what it has lately said and done"]
     actp & floorN --> cmp{"benefit = act_p x welcome, intrude = floor x (1 - welcome)"}
     cmp -->|"benefit larger, and the most want left"| act["Performed first, at its rung"]
@@ -793,8 +793,8 @@ By design a feeling multiplies a want that already exists. The mood reaches beha
 | Which emotion a wordless act shows | The tag only. The mood has no say in whether the act happens | `moment.py: wordless_candidates` |
 | The prompt and the voice | Colour only: the reply model reads the line and may speak from it | The outlets table under Mood |
 
-- `Gate._gain` (`brain/src/brain/social/moment.py`) is 0.25 times three affect terms when the want's person is present, and 0.0 when the want is aimed at nobody present or at any rest depth (698). Each term keeps half of its designed swing (`moment.AFFECT_SHARE = 0.5`): mood 0.75 to 1.25, need 1.0 to 1.16, taste 0.8 to 1.2, so the gain runs from 0.15 to 0.43. In quiet hours (23:00 to 08:00) the product is capped at 1.0, so affect can only subtract.
-- **Measured effect: small.** The gain applies only to a want aimed at a person, and most remarks are not aimed. On 96 recorded occasions it changed 1 or 2 of 54 decisions.
+- While a known person is present, the affect product multiplies the VALUE of every want of the robot's own before the dampers, whether or not the want is aimed at him (`brain/src/brain/social/moment.py: Gate.price`, `felt_drive`, `known_present`; 698b). Each term keeps half of its designed swing (`moment.AFFECT_SHARE = 0.5`): mood 0.75 to 1.25, need 1.0 to 1.16, taste 0.8 to 1.2. In quiet hours (23:00 to 08:00) the product is capped at 1.0, so affect can only subtract. An obligation and a correction of its own reply are exempt (`affect_why`), and a want of zero drive stays refused at every mood. `Gate._gain` is the flat 0.25 for a want aimed at a present person.
+- **Measured effect on replay.** Remarks afforded went from 54 to 58 on 96 recorded occasions and from 35 to 42 over seven days: 13 to 19 when keyed up, 21 to 21 in the middle, 20 to 18 when flat. At a share of 1.0 the totals are 60 and 44. The decision row's `affect` key holds the three terms, their sources, the factor and the value after; Speaking up prints `value 9 -> 9.6 ... felt x1.07`.
 - **Where the three terms read from.** Mood is the stance's readiness. Need is the connection need (`moment.py: GAIN_DRIVE`), fed by the presence samples (705). Taste has two sources and makes no model call at the gate (707):
   - A want that comes from a record (a topic, a curiosity, a goal) reads that record's history: the passes and steps spent on it, its reinforcements, the days it was returned to, and whether he took it up when it was last raised (`mind/src/mind/spent.py: taste_of_history`). A new record is neutral, spend only raises the taste, and only an unanswered raise lowers it.
   - A want with no record (a notice, a connection, a ritual's greeting) reads the nearest of the robot's opinions by meaning, at cosine 0.78 or more (`spent.py: OPINION_BAR`). Its subject is embedded with bge-small when the want is made (`brain/src/brain/mind_loop/want_taste.py`), and opinion vectors live in `scene_vectors` under their own kind.

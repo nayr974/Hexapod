@@ -642,8 +642,8 @@ it (665; Ryan, decision 264: "it almost always takes a full 10+ seconds to reply
 if the prompt is fully uncached").
 
 How lively the talk is has a level of its own, for the person it is talking with, made
-only from his turns: a turn with content raises it, more when it comes quickly or answers
-something the robot volunteered; an acknowledgement or a command leaves it; a miss cuts
+only from his turns: a turn with content raises it, more when it comes quickly or when he
+starts it unprompted; an acknowledgement or a command leaves it; a miss cuts
 it and a second returns it to nothing; "not now", a barge-in, a mute or rest end it; each
 line the robot volunteers spends some; it halves in three minutes by itself. In a lively
 exchange the reluctance to speak soon after his turn falls with the level, so that when
@@ -765,6 +765,16 @@ faculties keep their realisation as a thought and write, separately, one line to
 at most fourteen words about him and his world, or none; only that line names an agenda
 item (697 B; on replay answerable names rose from 23 to 59 percent and the system's
 words fell from 37 to 2).
+
+A line that was heard is not called unheard: the gateway marks a clause as being
+produced from its request to its end, and neither of l4's timers runs while one is
+(seven lines spoken since 693 had settled as errors and kept their wants). The second
+listen is `parakeet-tdt-0.6b-v2`, English only, converted on gx10-2 with the server's
+own converter and live since 2026-11-30 19:37Z on Ryan's word, with the gateway reading
+the served model's id from the server; 710's script guard stays. A new line to him that
+means what an open item's line means reinforces that item (cosine 0.87 or more), a
+WONDER carries its own line to him or none, a connect's item is named by the want it
+meets, and the loom sees the robot's reply beside his turn (697c).
 A wordless act of the robot's own (a glance, a flash of the eyes, a small sound) is
 told to his next turn in a slot of its own just above his words: the act as he saw it,
 the reason in the robot's own words (a curiosity's own question, the opening it was
@@ -1065,16 +1075,17 @@ which is sent the mood whenever it changes and shows the change as one low gestu
 that fades, 5.1) and *gain* (the multiplier at the
 gate). Feelings never fire behaviour directly.
 
-As built the second channel is live and small. At the social gate the gain is 0.25
-times three affect terms for a want whose person is present, and nothing otherwise or
-at any rest depth (`brain/src/brain/social/moment.py`, `Gate._gain`; 698, on Ryan's
-ruling of half the designed effect): mood 0.75 to 1.25, need 1.0 to 1.16, taste 0.85 to
-1.15, the product capped at 1.0 in quiet hours. Because it reaches only a want aimed at
-a person it moved one or two of 54 decisions on replay; whether affect should scale
-every want while someone is present is Ryan's to rule (replayed: 54 to 50). The need's
-input was repaired in 705 and taste's source is 707 (what a record has had spent on
-it, or the nearest opinion by meaning). The stimulation need still enters as value
-(the mull, the activity picker), not as gain.
+As built the second channel is live. While a known person is present, the affect
+product of three terms multiplies the VALUE of every want of the robot's own at the
+gate, aimed at him or not (`brain/src/brain/social/moment.py`, `Gate.price`,
+`felt_drive`; 698 and 698b, on Ryan's rulings of half the designed effect and of every
+remark): mood 0.75 to 1.25, need 1.0 to 1.16, taste 0.8 to 1.2, the product capped at
+1.0 in quiet hours. An obligation and a correction of its own reply are exempt, and a
+want of zero drive is refused at every mood. On replay it speaks more (54 to 58 on 96
+occasions, 35 to 42 over seven days), the gain falling when it is keyed up (13 to 19)
+and a little lost when it is flat (20 to 18). The need's input was repaired in 705 and
+taste's source is 707 (what a record has had spent on it, or the nearest opinion by
+meaning). The stimulation need still enters as value (the mull, the activity picker).
 
 <a id="s5-1"></a>
 **5.1 Mood.** Core affect (valence and arousal) decays toward a circadian
