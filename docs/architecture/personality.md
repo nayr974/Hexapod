@@ -712,6 +712,19 @@ minute, only his words discharge the need, and a stale input is marked on /healt
 the Feel page (705). 708 replayed a week of gate occasions with each input blanked:
 welcome, banked pressure, the his-turn damper and mute decide; mood, need, taste,
 cooling and the rhythm's expectations flipped nothing.
+
+The rhythm's baseline had been folded from three days of rows that were not presence
+samples and said he was never present; it is kept under a dated key and the live one
+was refolded from 28 days of presence rebuilt from enter and leave rows (1.44 percent
+disagreement with the gate's own room read), and an hour needs two folded days of its
+class before it can raise a deviation (706). An offer after a reply now always leaves a
+row; the door that refuses it is named by who shut it (`his_turn` or the robot's own
+`speaking`); a follow-up waits for its own reply's audio; and an addition's bar rises
+by 2.7 for each second the reply ran past 11.6 s, a correction exempt (693b). Under a
+mute a correction of the reply just spoken skips the mute and post-unmute dampers and
+nothing else does (693c; decision 295). Both are landed and unproven until a first
+heard instance: of the eight offers before them four were priced out by the mute and
+in four he spoke first, which is the design working (decision 216).
 A wordless act of the robot's own (a glance, a flash of the eyes, a small sound) is
 told to his next turn in a slot of its own just above his words: the act as he saw it,
 the reason in the robot's own words (a curiosity's own question, the opening it was
