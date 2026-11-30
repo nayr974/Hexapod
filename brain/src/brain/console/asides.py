@@ -65,6 +65,8 @@ CHECK_SOURCE, CHECK_EVENT = "gateway", "afterthought"
 DROP_EVENT = "afterthought.dropped"
 #: BRIEF 693b: an offer's end (`afterthought.SETTLED_EVENT`), how and why.
 SETTLED_EVENT = "afterthought.settled"
+#: BRIEF 693c: the decider's verdict per offer (`rows.AFTERTHOUGHT_DECISION`).
+DECISION_EVENT = "social.afterthought"
 ACT_SOURCE, ACT_EVENT = "social", "social.act"
 #: `agenda.AFTERTHOUGHT_ORIGIN`: the origin of an afterthought's follow-up.
 AFTERTHOUGHT_ORIGIN = "afterthought"
@@ -312,8 +314,10 @@ def afterthought_line(check: Mapping[str, Any], fate: str) -> str | None:
     bears = _quote(check.get("bears_on") or "")
     on = f" on “{bears}”" if bears else ""
     cost = reply_cost_words(check)
+    #: BRIEF 693c: why the mute did not hold a correction of its own reply.
+    exempt = str(check.get("mute_exempt") or "")
     return (f"after the reply · {kind.replace('_', ' ')}{on} · {fate}"
-            + (f" · {cost}" if cost else ""))
+            + (f" · {cost}" if cost else "") + (f" · {exempt}" if exempt else ""))
 
 
 # ----------------------------------------------------------------- the remarks
@@ -486,6 +490,19 @@ def _settled_for(store: Any, agenda_id: str) -> dict[str, Any] | None:
     return None
 
 
+def _mute_exempt_for(store: Any, agenda_id: str) -> str:
+    """BRIEF 693c: the decider's reason a correction of its own reply was not
+    held by the mute (`social.afterthought`'s `mute_exempt`), or ""."""
+    if not agenda_id:
+        return ""
+    for r in _query(store, "ledger", where={"source": ACT_SOURCE, "event": DECISION_EVENT},
+                    order="id desc", limit=CHECK_SCAN):
+        body = _json(r)
+        if str(body.get("agenda_id") or "") == agenda_id and body.get("mute_exempt"):
+            return str(body["mute_exempt"])
+    return ""
+
+
 def _follow_up_for(store: Any, check: Mapping[str, Any]) -> dict[str, Any] | None:
     """The follow-up's own `social.act` row: an afterthought origin whose cause
     is the reply's run (its item's `event_id`) or the check's agenda item."""
@@ -548,13 +565,16 @@ def afterthought_entry(store: Any, check: Mapping[str, Any]) -> dict[str, Any] |
                       act=_json(act) if act else None, delay_s=delay)
     if settled is not None:
         fate = _CHECK_FATE.get(str(_json(settled).get("outcome") or ""), fate)
-    line = afterthought_line(info, fate)
+    exempt = _mute_exempt_for(store, str(info.get("agenda_id") or "")) \
+        if kind != "none" else ""
+    line = afterthought_line({**info, "mute_exempt": exempt} if exempt else info, fate)
     fields = {"kind": kind, "bears_on": info.get("bears_on") or None,
               "outcome": info.get("outcome"), "fate": fate if kind != "none" else None,
               "delay_s": delay, "reply_run": reply_run,
               "drop_reason": _json(dropped).get("reason") if dropped else None,
               "follow_up_run": (_json(act).get("parts") or [None])[0] if act else None,
-              "reply_s": info.get("reply_s"), "reply_cost": info.get("reply_cost")}
+              "reply_s": info.get("reply_s"), "reply_cost": info.get("reply_cost"),
+              "mute_exempt": exempt or None}
     return _entry(AFTERTHOUGHT_EVENT, row=check, key=f"at:{reply_run or check.get('id')}",
                   anchor=reply, line=line, fields=fields, rows=rows,
                   faint=kind == "none", session=info.get("session_id"))

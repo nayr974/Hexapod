@@ -413,6 +413,11 @@ CORRECTION_RUNS_KEPT = 64
 #: BRIEF 693b (2): each standing offer's reply seconds and what they add to
 #: its floor, by its agenda item id (`reply_cost_of`, read by the decider).
 _REPLY: dict[str, tuple[float | None, float]] = {}
+#: BRIEF 693c: each standing offer's reply, by its agenda item id, and the
+#: newest exchange's reply (`Afterthought.exchange`, every FINAL reply on the
+#: robot's session): `of_its_own_exchange`, read by the decider.
+_OFFER_RUN: dict[str, str] = {}
+_LATEST_RUN: list[str] = [""]
 
 
 def shelf_life_s() -> float:
@@ -427,6 +432,14 @@ def offer_stands(agenda_id: str) -> bool:
     """BRIEF 693b: is this agenda item an afterthought offer still standing
     (not said, withdrawn, expired or dropped)?"""
     return str(agenda_id or "") in _KINDS
+
+
+def of_its_own_exchange(agenda_id: str) -> bool:
+    """BRIEF 693c: is this standing offer on the reply's OWN exchange -- the
+    reply it follows still the newest one? A correction there finishes its
+    own turn; one left over from an older exchange would start one."""
+    run = _OFFER_RUN.get(str(agenda_id or ""), "")
+    return bool(run) and run == _LATEST_RUN[0]
 
 
 def reply_cost_of(agenda_id: str) -> tuple[float | None, float]:
@@ -848,7 +861,11 @@ class Afterthought:
         """The reply's last token (`engine.exchange_done`). A FINAL reply on
         the robot's session starts the check; True when it started."""
         try:
-            if not final or session_id != self.session_id or not str(heard or "").strip():
+            if not final or session_id != self.session_id:
+                return False
+            #: BRIEF 693c: a new reply on the session: the newest exchange.
+            _LATEST_RUN[0] = str(run_id)
+            if not str(heard or "").strip():
                 return False
             from ..context.emotion_tags import parse_reply
 
@@ -1128,6 +1145,7 @@ class Afterthought:
             _BEARS[ex.run_id] = verdict.bears_on
         _KINDS[item.ident()] = verdict.kind
         _REPLY[item.ident()] = (ex.reply_s, reply_cost(verdict.kind, ex.reply_s))
+        _OFFER_RUN[item.ident()] = ex.run_id
         if verdict.kind == UNDONE_ACT:
             _UNDONE[item.ident()] = verdict.tool
         taken = []
@@ -1182,6 +1200,7 @@ class Afterthought:
                 _UNDONE.pop(offer.ident, None)
                 _KINDS.pop(offer.ident, None)
                 _REPLY.pop(offer.ident, None)
+                _OFFER_RUN.pop(offer.ident, None)
                 ended.append((offer, TOLD, SETTLE_REASONS[TOLD]))
                 continue
             present = any(str(r.get("id")) == offer.ident for r in state.get("items") or ())
@@ -1193,6 +1212,7 @@ class Afterthought:
             _UNDONE.pop(offer.ident, None)
             _KINDS.pop(offer.ident, None)
             _REPLY.pop(offer.ident, None)
+            _OFFER_RUN.pop(offer.ident, None)
             ending = WITHDRAWN if onset else EXPIRED
             ended.append((offer, ending, SETTLE_REASONS[ending]
                           if onset or present else GONE_REASON))
@@ -1345,6 +1365,7 @@ class Afterthought:
         _UNDONE.pop(offer.ident, None)
         _KINDS.pop(offer.ident, None)
         _REPLY.pop(offer.ident, None)
+        _OFFER_RUN.pop(offer.ident, None)
         state = agenda.load(self.store, now=self.now())
         if agenda.drop(state, offer.ident):
             agenda.save(self.store, state)
@@ -1378,6 +1399,7 @@ __all__ = [
     "bears_on_exchange", "bears_on_of", "dropped", "edit_follow_up",
     "exchange_closed", "exchange_of", "restates_him",
     "is_correction_offer", "is_correction_run", "note_correction_run",
+    "of_its_own_exchange",
     "offer_stands", "reply_cost", "reply_cost_of", "REPLY_MEDIAN_S", "REPLY_P90_S",
     "REPLY_SLOPE", "SETTLED_EVENT",
     "third_person", "undone_act_of",

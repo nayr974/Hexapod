@@ -1135,7 +1135,9 @@ def afterthought_decision_row(*, ts: str, occasion: str, candidate: Any,
             "floor": decision.get("floor"), "welcome": decision.get("welcome"),
             "held_by": decision.get("held_by") or "",
             "rung_cost": pressures.get("rung_cost"),
-            "reply_s": decision.get("reply_s"), "reply_cost": decision.get("reply_cost")}
+            "reply_s": decision.get("reply_s"), "reply_cost": decision.get("reply_cost"),
+            #: BRIEF 693c: why the mute did not hold a correction of its reply.
+            "mute_exempt": decision.get("mute_exempt") or ""}
 
 
 def best_first(priced: Sequence[tuple[Any, Mapping[str, Any] | None]]) -> list[Any]:
@@ -5815,6 +5817,28 @@ def _reply_term(candidate: Any) -> tuple[float | None, float]:
         return None, 0.0
 
 
+#: BRIEF 693c: the decision row's and the chat log's reason a correction of
+#: its own reply was not damped by the mute or the quiet after it.
+MUTE_EXEMPT_WHY = "a correction of its own reply: the mute doesn't hold it"
+
+
+def corrects_its_own_reply(candidate: Any) -> bool:
+    """BRIEF 693c: an afterthought CORRECTION (`corrects_the_reply`) offered
+    on its reply's OWN exchange (`afterthought.of_its_own_exchange`: that
+    reply still the newest). It finishes the reply's turn; it starts none.
+    Never raises."""
+    if not corrects_the_reply(candidate):
+        return False
+    try:
+        from ..turn.afterthought import of_its_own_exchange
+
+        meta = getattr(candidate, "meta", None) or {}
+        return of_its_own_exchange(str(meta.get("agenda_id") or ""))
+    except Exception:  # noqa: BLE001 - not known is not exempt
+        log.debug("gate: the correction's exchange was not read", exc_info=True)
+        return False
+
+
 def corrects_the_reply(candidate: Any) -> bool:
     """BRIEF 660 (planning's ruling): is this want an afterthought CORRECTION
     (an agenda item of origin `afterthought`, kind `correction`)? The one want
@@ -6675,8 +6699,18 @@ class Gate:
         bar_factor = _bar_factor(engagement) if starts else 1.0
         #: Planning's ruling (a): his turn's damper by `1 - level`.
         his_factor = _his_turn_factor(engagement) if starts else 1.0
+        #: **BRIEF 693c: A CORRECTION FINISHES ITS OWN TURN UNDER THE MUTE.**
+        #: The mute and the quiet after it damp what the robot STARTS (Ryan:
+        #: mute "usually means there's someone else"); a correction of the
+        #: reply it just spoke, on that reply's own exchange, starts nothing
+        #: (`corrects_its_own_reply`), so neither arm applies to it. An
+        #: addition, a question, an undone act and a correction of an older
+        #: exchange keep both. Named on the row (`mute_exempt`).
+        own = corrects_its_own_reply(candidate)
+        mute_exempt = MUTE_EXEMPT_WHY if own and (muted or unmuted_at is not None) else ""
         damper_total, damper_why = self._dampers(
-            now=now, muted=muted, unmuted_at=unmuted_at, speaking=speaking,
+            now=now, muted=muted and not own, unmuted_at=None if own else unmuted_at,
+            speaking=speaking,
             his_turn=not continues_exchange(candidate), his_scale=his_factor)
         #: **TASK 139.2: THIS WAS THE LITERAL `0.0`.** D1 built the pressure, design
         #: 3.4 says "wants below threshold accumulate rather than vanish", and the one
@@ -6911,6 +6945,8 @@ class Gate:
             decision["reply_s"] = reply_s
             decision["reply_cost"] = round(reply_added, 4)
             decision["pressures"][REPLY_HELD_BY] = round(reply_added, 4)
+            #: BRIEF 693c: why the mute did not hold it, or "".
+            decision["mute_exempt"] = mute_exempt
         return decision
 
     def _commit(self, candidate: Any, decision: dict[str, Any]) -> dict[str, Any]:
