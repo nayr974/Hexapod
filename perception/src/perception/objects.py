@@ -150,6 +150,8 @@ from .row_keys import (
     OBJECTS_REHYDRATED,
     STAGE_BLIND,
 )
+from .vocabulary import POLL_S as VOCAB_POLL_S
+from .vocabulary import SLOT_SHARES, TRIAL, TierBook, VocabularyWorker, cosine
 
 log = logging.getLogger(__name__)
 
@@ -482,6 +484,8 @@ class ObjectCounters:
     releaves_suppressed: int = 0
     #: BRIEF 414 (4): `stage.blind` rows written (`ObjectsStage._blind_*`).
     blind_rows: int = 0
+    #: BRIEF 702b: new lists written into the detector between ticks.
+    vocabulary_sets: int = 0
 
 
 class ObjectModel:
@@ -936,6 +940,35 @@ class ObjectModel:
         return [e for e in self.admitted() if object_is_located(e.persistence)]
 
 
+SLOT_SHARES_TRIAL = SLOT_SHARES[TRIAL]
+
+
+def _build_vocabulary(detector: ObjectDetector, store: Any) -> tuple[TierBook, VocabularyWorker]:
+    """BRIEF 702b: the tiers seeded with the detector's list, the feature cache
+    seeded with the plan's seed features, and the off-tick worker whose
+    encoder is the offline-built plan beside the detector's."""
+    import numpy as np
+
+    from .text_encoder import FeatureCache, TextEncoder
+
+    cache = FeatureCache()
+    seed = detector.onnx_path.with_name(detector.onnx_path.stem + ".seed.npz")
+    cache.load(seed)
+    try:
+        cache.load()
+    except Exception:  # noqa: BLE001 -- a lost cache is re-encoded, never fatal
+        log.warning("perception.objects: the text-feature cache could not be read",
+                    exc_info=True)
+    if detector._feats is not None:
+        cache.put(list(detector.classes),
+                  np.asarray(detector._feats[0, :len(detector.classes)]))
+    model_dir = detector.onnx_path.parent
+    book = TierBook(detector.classes, similar=cosine(cache))
+    worker = VocabularyWorker(store, cache,
+                              encoder_factory=lambda: TextEncoder(model_dir=model_dir))
+    return book, worker
+
+
 class ObjectsStage:
     """One `Stage`, named `objects`. Detect at 1 fps, remember, write rows."""
 
@@ -949,7 +982,8 @@ class ObjectsStage:
                  heartbeat_s: float = ENTITY_HEARTBEAT_S,
                  entities: bool = True, build: bool = True,
                  rehydrate: bool = True,
-                 rehydrate_limit: int = OBJECT_REHYDRATE_LIMIT) -> None:
+                 rehydrate_limit: int = OBJECT_REHYDRATE_LIMIT,
+                 vocabulary: Any = None, start_worker: bool = True) -> None:
         self.faces = faces
         self.persons = persons
         #: TASK 111 D.1. `body_pose.PoseReader`, or None. With one, every object
@@ -1001,6 +1035,25 @@ class ObjectsStage:
                 self.build_error = f"{type(exc).__name__}: {exc}"
                 log.exception("perception.objects: detector did not build; "
                               "the stage is a no-op and says so on tick_started")
+        #: BRIEF 702b: what the detector looks for. A `(book, worker)` pair is
+        #: supplied by a test; otherwise built here whenever the detector takes
+        #: a list (the YOLOE class-input graph), and absent for a baked one.
+        self.book: Any = None
+        self.worker: Any = None
+        self.vocabulary_error: str | None = None
+        self._vocab_restored = False
+        self._vocab_published_at: float | None = None
+        if vocabulary is not None:
+            self.book, self.worker = vocabulary
+        elif self.detector is not None and getattr(self.detector, "takes_vocabulary", False):
+            try:
+                self.book, self.worker = _build_vocabulary(self.detector, store)
+            except Exception as exc:  # noqa: BLE001 -- no tiers is the fixed seed, said so
+                self.vocabulary_error = f"{type(exc).__name__}: {exc}"
+                log.exception("perception.objects: the vocabulary did not build; "
+                              "the detector keeps its seed list")
+        if self.worker is not None and start_worker:
+            self.worker.start()
 
     # ---- the stage ---------------------------------------------------
 
@@ -1134,6 +1187,8 @@ class ObjectsStage:
             return
         if not self._due(now):
             return
+        if self.book is not None:
+            self._vocabulary_step()
         frame = getattr(self.faces, "_frame", None)
         last = getattr(self.faces, "last", None)
         fresh = bool(getattr(last, "fresh", False))
@@ -1158,6 +1213,9 @@ class ObjectsStage:
             self._blind_account("error")
             return
         self.detect_ms = (time.perf_counter() - t0) * 1000.0
+        if self.book is not None:
+            # BRIEF 702b (4b): a miss counts only for a name that WAS on the list.
+            self.book.observe(found, list(self.detector.classes))
         self.last = found
         self.last_run_at = now
         self._last_etag = etag
@@ -1189,6 +1247,43 @@ class ObjectsStage:
         self._drain_events()
         if self.write_entities:
             self._write_entities()
+
+    # ---- BRIEF 702b: the list the detector is given ------------------
+
+    def _vocabulary_step(self) -> None:
+        """Between ticks: the look's names, the nightly's set, the tiers'
+        transitions, and -- when the list changed and every name on it is
+        encoded -- one `set_vocabulary`. Pure Python and one array copy; the
+        encoder runs on the worker's thread, never here."""
+        import numpy as np
+
+        book, worker, det = self.book, self.worker, self.detector
+        if not self._vocab_restored:
+            self._vocab_restored = True
+            row = worker.read_state() if worker is not None else None
+            if row:
+                book.restore(row)
+        if worker is not None:
+            looks, standing = worker.take()
+            for names in looks:
+                book.propose(names)
+            if standing:
+                book.apply_standing(standing.get("names") or (), built=standing.get("at"),
+                                    joins=standing.get("joins") or ())
+        book.step()
+        listed = book.listed()
+        if worker is not None:
+            worker.want(listed + book.candidates()[:SLOT_SHARES_TRIAL])
+        cache = getattr(worker, "cache", None)
+        ready = [n for n in listed if cache is not None and cache.get(n) is not None]
+        if ready and ready != list(det.classes):
+            det.set_vocabulary(ready, np.stack([cache.get(n) for n in ready]))
+            self.counters.vocabulary_sets += 1
+        wall = self._wall()
+        if worker is not None and (self._vocab_published_at is None
+                                   or wall - self._vocab_published_at >= VOCAB_POLL_S):
+            self._vocab_published_at = wall
+            worker.publish(book.snapshot())
 
     # ---- BRIEF 414 (4): the stage's blind intervals ------------------
 
@@ -1583,6 +1678,10 @@ class ObjectsStage:
                 "last_row": self.last_blind,
             },
         }
+        out["vocabulary"] = (
+            {"error": self.vocabulary_error} if self.book is None else
+            {"size": len(self.book.listed()), "shares": dict(SLOT_SHARES),
+             "worker": self.worker.describe() if self.worker is not None else None})
         if self.detector is not None:
             out["detector"] = self.detector.describe()
         else:
@@ -1595,6 +1694,9 @@ class ObjectsStage:
         # the downtime to `restart` from here and not from the last heartbeat.
         with contextlib.suppress(Exception):
             self._blind_persist(self._wall(), force=True)
+        if self.worker is not None:
+            with contextlib.suppress(Exception):
+                self.worker.close()
         if self.detector is not None:
             self.detector.close()
 

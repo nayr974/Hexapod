@@ -1,0 +1,63 @@
+"""702b: the tokenizer, the rebuilt encoder, its ONNX and its plan, against the
+shipped TorchScript, on every name of 702's seven-day list plus the live 40.
+Then the cosine of every pair of names (the near-name bar's data).
+gx10-1, 702's bench venv, under nice -n 19, PYTHONPATH=<worktree copy of perception/src>.
+  python parity.py [--trt]     (numbers only are written; no frame is read)"""
+import json, sys, time
+from pathlib import Path
+import numpy as np, torch
+import clip
+from perception.text_encoder import ClipTokenizer, TextEncoder, BPE_NAME, ENCODER_BATCH
+from perception.object_plans import eager_text_encoder
+
+M = Path("/home/ryan/models/hexapod/702b")
+O = Path("/home/ryan/build/bench702b/out")
+TS = Path("/home/ryan/build/bench702/models/mobileclip2_b.ts")
+live40 = json.loads(Path("/home/ryan/models/hexapod/31/yolo_world_v2s_640.classes.json").read_text())["classes"]
+list7 = json.loads(Path("/home/ryan/build/bench702/out/list7d.json").read_text())
+names = live40 + [n for n in list7 if n not in live40]
+rep = {"names": len(names), "torch": torch.__version__}
+
+ref_tok = clip.tokenize(names, truncate=True).numpy().astype(np.int32)
+mine = ClipTokenizer.from_file(M / BPE_NAME)(names)
+same = [bool((a == b).all()) for a, b in zip(ref_tok, mine)]
+rep["tokens_equal"] = sum(same)
+rep["tokens_differ"] = [n for n, s in zip(names, same) if not s]
+
+eager, ts = eager_text_encoder(TS)
+with torch.inference_mode():
+    ref = torch.cat([ts(torch.from_numpy(ref_tok[i:i + 64])) for i in range(0, len(names), 64)]).float().numpy()
+    eag = torch.cat([eager(torch.from_numpy(ref_tok[i:i + 64])) for i in range(0, len(names), 64)]).float().numpy()
+
+def cmp(a, b):
+    cos = (a * b).sum(1) / np.linalg.norm(a, axis=1) / np.linalg.norm(b, axis=1)
+    return {"max_abs": float(np.abs(a - b).max()), "min_cos": float(cos.min())}
+
+rep["eager_vs_torchscript"] = cmp(eag, ref)
+enc = TextEncoder(model_dir=M, prefer="tensorrt" if "--trt" in sys.argv else "cpu")
+rep["runtime"] = enc.describe()["runtime"]
+t0 = time.perf_counter(); got = enc.encode(names); dt = time.perf_counter() - t0
+rep["encoder_vs_torchscript"] = cmp(got, ref)
+rep["encode_all_s"] = round(dt, 3)
+ts1 = []
+for _ in range(20):
+    t0 = time.perf_counter(); enc.encode(names[:ENCODER_BATCH]); ts1.append((time.perf_counter() - t0) * 1e3)
+rep["ms_per_call_of_16_p50"] = round(sorted(ts1)[10], 3)
+
+f = ref / np.linalg.norm(ref, axis=1, keepdims=True)
+cos = f @ f.T
+iu = np.triu_indices(len(names), 1)
+vals = cos[iu]
+rep["pair_cos"] = {"pairs": int(vals.size), **{f"p{p}": round(float(np.percentile(vals, p)), 4) for p in (50, 90, 99, 99.9)},
+                   "max": round(float(vals.max()), 4)}
+order = np.argsort(-vals)[:60]
+rep["top_pairs"] = [(names[iu[0][k]], names[iu[1][k]], round(float(vals[k]), 4)) for k in order]
+want = [("toy airplane", "model rocket"), ("lamp", "lamp shade"), ("lamp shade", "lamp base"), ("bottle", "water bottle"),
+        ("monitor", "screen"), ("monitor", "computer monitor"), ("shelf", "bookshelf"), ("record", "vinyl record"),
+        ("phone", "smartphone"), ("cup", "mug"), ("blinds", "blind"), ("shelf", "shelve")]
+idx = {n: i for i, n in enumerate(names)}
+rep["named_pairs"] = [(a, b, round(float(cos[idx[a], idx[b]]), 4)) for a, b in want if a in idx and b in idx]
+for t in (0.85, 0.9, 0.92, 0.95):
+    rep[f"pairs_ge_{t}"] = int((vals >= t).sum())
+(O / ("parity-trt.json" if "--trt" in sys.argv else "parity.json")).write_text(json.dumps(rep, indent=1))
+print(json.dumps({k: v for k, v in rep.items() if k != "top_pairs"}, indent=1))

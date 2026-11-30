@@ -84,6 +84,11 @@ from ..row_keys import (
     SEV_SALIENCE,
     SEV_TEXT,
     SEV_TRIGGER,
+    STANDING_STATE_KEY,
+    VOCAB_CHANGES_LAST_HOUR,
+    VOCAB_SIZE,
+    VOCAB_STATE_KEY,
+    VOCAB_TIERS,
 )
 from . import ledger_views
 from .domain_views import _epoch, _payload, scan_cap
@@ -279,6 +284,68 @@ def scene(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAULT,
         },
         "events": events,
         "counts": counts,
+        "limit": limit,
+        "absent": absent,
+    }
+
+
+# ---- World: what the detector looks for (BRIEF 702b (5)) ---------------------
+
+#: Perception's three tiers, in the order the list is spent
+#: (`perception/vocabulary.py:TIERS`).
+VOCAB_TIER_NAMES = ("standing", "recent", "trial")
+
+
+def vocabulary(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAULT,
+               now: float | None = None) -> dict[str, Any]:
+    """`state.perception.objects.vocabulary`: each tier's names with each
+    name's evidence and source, the aliases, the list's size and its changes
+    in the last hour; and the nightly's `state.mind.objects.standing`.
+    `limit` bounds the names shown a tier; `days` is accepted and unused (one
+    row, no history)."""
+    now = _now(now)
+    absent: dict[str, str] = {}
+    rows = _states(store, (VOCAB_STATE_KEY, STANDING_STATE_KEY), absent)
+    body = _payload(rows[VOCAB_STATE_KEY]) if VOCAB_STATE_KEY in rows else {}
+    nightly = _payload(rows[STANDING_STATE_KEY]) if STANDING_STATE_KEY in rows else {}
+    if not body:
+        absent["vocabulary"] = absent.get("_table.state", (
+            "no vocabulary row: perception has not written its tiers (the detector "
+            "is the baked YOLO-World graph, or the YOLOE switch has not landed)"))
+    tiers = _mapping(body.get(VOCAB_TIERS))
+    out_tiers: dict[str, list[dict[str, Any]]] = {}
+    for tier in VOCAB_TIER_NAMES:
+        names = _mapping(tiers.get(tier))
+        listed = []
+        for name, raw in sorted(names.items(),
+                                key=lambda kv: -(_num(_mapping(kv[1]).get("confirmations")) or 0)):
+            ev = _mapping(raw)
+            listed.append({"name": str(name), "source": _label(ev.get("source")),
+                           "confirmations": _num(ev.get("confirmations")),
+                           "named": _num(ev.get("named")),
+                           "last_confirmed_age_s": _age(ev.get("last_confirmed"), now),
+                           "trial": ev.get("trial") if isinstance(ev.get("trial"), list) else None,
+                           "tried": _num(ev.get("tried")), "cost": _num(ev.get("cost")),
+                           "aliases": [str(a) for a in ev.get("aliases") or ()]})
+        out_tiers[tier] = listed[:limit]
+    return {
+        "ts": _stamp(now),
+        "age_s": _age(body.get("at"), now) if body else None,
+        "summary": {
+            "size": _num(body.get(VOCAB_SIZE)),
+            "changes_last_hour": _num(body.get(VOCAB_CHANGES_LAST_HOUR)),
+            **{tier: len(_mapping(tiers.get(tier))) for tier in VOCAB_TIER_NAMES},
+        },
+        "shares": dict(_mapping(body.get("shares"))),
+        "tiers": out_tiers,
+        "aliases": {str(k): str(v) for k, v in _mapping(body.get("aliases")).items()},
+        "pending_joins": list(body.get("pending_joins") or ()),
+        "changes": list(body.get("changes") or ())[-limit:],
+        "standing": None if not nightly else {
+            "at": nightly.get("at"), "built_for": nightly.get("built_for"),
+            "names": len(nightly.get("names") or ()),
+            "entered": list(nightly.get("entered") or ()),  # row-keys-lint: ignore
+            "left": list(nightly.get("left") or ())},
         "limit": limit,
         "absent": absent,
     }
