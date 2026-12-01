@@ -1,0 +1,31 @@
+E        +  where 31 = spoken_len('[EMOTION:curious] I was reading about lighthouses')
+
+tests/rules/test_718_the_standing_instructions_say_what_is_true.py:252: AssertionError
+tokenizers: 6 declared, 5 resolved, 1 skipped by name on this box (nvidia/Qwen3.8-Flash-Next-FP4-Local)
+=========================== short test summary info ============================
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_no_sealed_line_names_a_thing_the_system_does_not_have[--classes]
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_no_sealed_line_names_a_thing_the_system_does_not_have[--kind]
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_no_sealed_line_names_a_thing_the_system_does_not_have[--person]
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_no_sealed_line_names_a_thing_the_system_does_not_have[--stakes]
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_no_sealed_line_names_a_thing_the_system_does_not_have[--verbs]
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_no_sealed_line_names_a_thing_the_system_does_not_have[ENROLL_VOICE]
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_no_sealed_line_names_a_thing_the_system_does_not_have[GOALS.md]
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_no_sealed_line_names_a_thing_the_system_does_not_have[INTENTION DUE]
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_no_sealed_line_names_a_thing_the_system_does_not_have[INTERESTS.md]
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_no_sealed_line_names_a_thing_the_system_does_not_have[MEMORY.md]
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_no_sealed_line_names_a_thing_the_system_does_not_have[OPINIONS.md]
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_no_sealed_line_names_a_thing_the_system_does_not_have[PRESENCE.md]
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_no_sealed_line_names_a_thing_the_system_does_not_have[[proactive]]
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_a_file_the_prompt_names_is_one_it_is_shown
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_no_flag_is_named
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_a_tag_the_prompt_names_is_one_the_body_acts_on
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_the_vocabulary_line_names_the_acted_tags_and_is_sealed_once
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_the_enrolment_tool_that_exists_is_never_denied
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_the_memory_it_can_search_is_never_called_unsearchable
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_his_ruled_line_is_gone
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_the_tag_rule_is_the_landed_one
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_an_emotion_that_fits_none_is_focused_never_omitted
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_a_barged_reply_is_sealed_as_the_words_he_heard
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_the_cut_point_is_the_playback_position_the_body_reported
+24 failed, 12 passed in 0.72s
+12c852feacf16f50888e4e7d895aea83bf91db23

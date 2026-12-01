@@ -1,0 +1,18 @@
+#!/bin/bash
+# Brief 718's bench: eighty of his turns (tests/bench718/dump.py; read_at in the dump),
+# arms old (AGENTS.md, TOOLS.md of origin/main 12c852fea) and new (this tree), interleaved per
+# turn, five samples each, one process, Tier A priority 2, no Tier B call.
+set -u
+S=/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/718
+W=/home/ryan/build/wt-718
+export UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1
+export PYTHONPATH=brain/src:mind/src:body/src:perception/src:.
+cd $W
+date -u +%FT%T.%3NZ > $S/run/t-start.txt
+free -g > $S/run/mem-start.txt
+uv run python tests/bench718/replay.py $S/dump.json $S/run/replies.jsonl \
+  --arms old,new --samples 5 --populations lively,ordinary,tool,presence \
+  --old-ref 12c852fea > $S/run/journal.txt 2>&1
+echo "exit $?" >> $S/run/journal.txt
+free -g > $S/run/mem-end.txt
+date -u +%FT%T.%3NZ > $S/run/t-end.txt

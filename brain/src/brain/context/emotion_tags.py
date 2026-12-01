@@ -225,9 +225,12 @@ UNKNOWN_BRACKET_MAX_CHARS = 46
 #: BRIEF 400 (3): the one line of `prompts/AGENTS.md` that states the
 #: vocabulary, here so the test can hold the prompt to it verbatim. It
 #: REPLACES the "Voice delivery" line, which invited `[whisper]`.
+#: BRIEF 718: the two the body ACTS on. `[FACE_TRACKING:x]` and `[STOP]` were
+#: named here and send no frame (`body/emotion.py`: "It sends no frame for
+#: `[DANCE:x]`, `[STOP]` or `[FACE_TRACKING:x]`"); the parser still strips them.
 VOCABULARY_PROMPT_LINE = (
-    "**Nothing else goes in brackets.** `[EMOTION:x]`, `[LOOK:x]`, "
-    "`[FACE_TRACKING:on|off]` and `[STOP]` are the only tags there are. Never "
+    "**Nothing else goes in brackets.** `[EMOTION:x]` and `[LOOK:x]` "
+    "are the only tags there are. Never "
     "write a stage direction or a voice cue in square brackets: the driver "
     "deletes anything else in brackets before it is spoken, so say it in "
     "words or leave it out.")

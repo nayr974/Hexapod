@@ -3090,9 +3090,9 @@ class Brain:
         # order of the wrappers is still the order the frames are decided in.
         #
         # It differs from `look_at` in exactly one way and it is deliberate:
-        # MANY per reply, not one per run. `prompts/AGENTS.md` asks for the tag
-        # "very often -- multiple per reply, freely mid-sentence as mood
-        # shifts", and the body's bump is additive with decay. The per-run
+        # MANY per reply, not one per run. `prompts/AGENTS.md` asked for the
+        # tag "very often -- multiple per reply" until brief 718 (a reply may
+        # still carry more than one), and the body's bump is additive with decay. The per-run
         # count goes on a `body.emotion` ledger row carrying `run_id`
         # (`brain/body/emotion.py:_write_row` says why it is not a column on
         # `runs`). The ledger sink is the telemetry one, so the expression and

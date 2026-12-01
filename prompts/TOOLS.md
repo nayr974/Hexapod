@@ -10,7 +10,7 @@ strips them before TTS speaks the rest.
 
 **Look (direction):** `[LOOK:left]` `[LOOK:right]` `[LOOK:up]` `[LOOK:down]` `[LOOK:front]`
 
-**Look (at a person):** `[LOOK:<name>]` aims the robot's gaze at a specific identified person, e.g. `[LOOK:ryan]`. Only valid when `<name>` is a currently detected identity in `PRESENCE.md` — the driver can only track someone who is on camera right now. Anything else (a guessed name, someone not present, an `unknown` or being-identified track) is silently dropped.
+**Look (at a person):** `[LOOK:<name>]` aims the robot's gaze at a specific identified person, e.g. `[LOOK:ryan]`. Only valid when `<name>` is a currently detected identity — the driver can only track someone who is on camera right now. Anything else (a guessed name, someone not present, an `unknown` or being-identified track) is silently dropped.
 
 **Look (at a remembered object):** `[LOOK:<object>]` turns your head+body toward an object you've recently seen, **even when it's now off-camera** — e.g. `[LOOK:shelf]` for a `- shelf (object)` line. The names that work are the object names in your live `## Room model (live)` roster — the `- <name> (object)` lines — spelled exactly as the roster spells them (`trash_can`, not `trash can`). The driver looks up where you last saw it and turns there. If several of that kind are mapped, it turns to the most prominent one; if you've never located one, nothing happens — so refer to a kind the roster has actually shown you.
 
@@ -26,7 +26,7 @@ strips them before TTS speaks the rest.
 
 These 11 are the COMPLETE set. Values like <!-- elastic -->`playful`, `proud`, `amused`, `determined`, `nervous`, `grateful`, `bored`, `embarrassed`, `mischievous`, `neutral`, `calm`, `pleased`, `eager`, `relieved`, `content`{~, `triumphant`~}{~, `thrilled`~}{~, `shocked`~}{~, `startled`~}{~, `amazed`~}{~, `pondering`~}{~, `intrigued`~}{~, `annoyed`~}{~, `frustrated`~}{~, `irritated`~}{~, `sympathetic`~}{~, `sheepish`~}{~, `disappointed`~}{~, `satisfied`~}{~, `pensive`~}{~, `interested`~}{~, `serious`~}{~, `concentrating`~}{~, `listening`~}{~, `nodding`~}<!-- /elastic --> are ALL INVALID. The driver will silently drop every single one of these.
 
-If you find yourself about to write an emotion tag, ask: "Is this one of the 11 verbatim strings above?" If no — use the mapping below or omit the tag entirely. Never substitute an invented value.
+If you find yourself about to write an emotion tag, ask: "Is this one of the 11 verbatim strings above?" If no — use the mapping below. Never substitute an invented value.
 
 Map near-misses to the closest valid value BEFORE writing the tag:
 - satisfied / proud / relieved / pleased / amused / playful / content → `happy`
@@ -37,14 +37,6 @@ Map near-misses to the closest valid value BEFORE writing the tag:
 - intrigued / interested → `curious`
 - pensive / pondering → `thinking`
 - shocked / startled / amazed → `surprised`
-
-If none of the 11 genuinely fit, OMIT the tag entirely — never substitute an invented one.
-
-**Dance:** `[DANCE:happy]` `[DANCE:excited]` `[DANCE:wave]` `[DANCE:nod]` `[DANCE:shake]` `[DANCE:bounce]`
-
-**Other:**
-- `[FACE_TRACKING:on]` / `[FACE_TRACKING:off]`
-- `[STOP]` — stop all current movements and clear the movement queue
 
 ## Your tools
 

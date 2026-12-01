@@ -34,8 +34,10 @@ MANY PER REPLY, WHICH IS THE ONE PLACE THIS DIFFERS FROM `LookAtTap`
 
   `LookAtTap` spends one look per run on purpose (`look.py:260`): contract 4.11
   is a one-shot turn. This is deliberately the other way round.
-  `prompts/AGENTS.md` asks for `[EMOTION:*]` "**very often** -- multiple per
-  reply, freely mid-sentence as mood shifts", the body's `queue_emotion` is an
+  `prompts/AGENTS.md` asked for `[EMOTION:*]` "**very often** -- multiple per
+  reply, freely mid-sentence as mood shifts" until brief 718 resolved that
+  against the one-sentence reply (662's tag after the first sentence stands);
+  a reply may still carry more than one, the body's `queue_emotion` is an
   ADDITIVE bump with per-emotion decay built for exactly that (the manager's
   exclusive policy resolves the overlap), and the old app fired one tool call
   per tag occurrence (`audio_coordinator.py:1914` -> `core_tools:_handle_emotion`).
