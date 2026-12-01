@@ -8,47 +8,24 @@ Bench window 22:10:37Z-22:40:57Z, 2026-11-30 (box clock).
 
 ## Setup
 
-- **Bench copy.** `bench/714/start.sh.txt` runs unit `bench714-tts`: the live image by id, `127.0.0.1:8016` only, no key. It is the voice as live runs it now:
-  - `run_server.py` from `/home/ryan/build/wt-704b` (the file the live 704b drop-in mounts);
-  - `TTS_REF_CONTEXT_FRAMES=50`, `--max-seq-len 1024`;
-  - the live `voice.wav` and `ref_voice.pt` (copies).
-- **The measure route.** `launcher.py.txt` imports that server unchanged and adds `/bench/measure` only.
-- **Requests** go through `/v1/audio/speech` as the brain sends them: voice, input, `instruct`, pcm.
-- **Sampling arms** are extra voices in a scratch `voices.json` (`raw/bench_voices.json`): the same reference, with another `temperature` or `seed`.
-- **Memory.** Two starts (22:10Z, then 22:39Z to add take voices). The 24 GiB guard never tripped; the lowest MemAvailable was 42.4 GiB.
-- **Stopped.** Unit and container were stopped by name at 22:40:57Z; both are gone.
-- **What ran beside.**
-  - Tier B was busy on 72 of 1,758 sampled seconds. Renders are tagged and the "busy" column counts them.
-  - 686's `tests/rules` suite ran in `/home/ryan/build/wt-686` from 22:03:25Z (CPU only).
-  - 661b-2's FULL ran on gx10-1, the other box.
-  - Pitch and similarity do not depend on timing, so no arm was re-run.
+- **Bench copy:** unit `bench714-tts` (`start.sh.txt`), the live image by id on `127.0.0.1:8016`, no key, run as live: wt-704b's `run_server.py`, `TTS_REF_CONTEXT_FRAMES=50`, `--max-seq-len 1024`, copies of the live `voice.wav` and `ref_voice.pt`. `launcher.py.txt` imports that server unchanged and adds `/bench/measure`. Requests go through `/v1/audio/speech` as the brain sends them; sampling arms are extra voices (`raw/bench_voices.json`).
+- **Run:** starts at 22:10Z and 22:39Z; lowest MemAvailable 42.4 GiB (the 24 GiB guard never tripped); stopped by name at 22:40:57Z, unit and container gone.
+- **Beside:** Tier B busy on 72 of 1,758 sampled seconds (renders tagged); 686's `tests/rules` in wt-686 from 22:03:25Z (CPU); 661b-2's FULL on gx10-1. Pitch and similarity do not depend on timing, so no arm was re-run.
 - **Versions** are as in 704: torch 2.14.0+cu130, faster-qwen3-tts 0.2.6 @5ae964a39, qwen-tts 0.1.1, live image sha256:85d459f3...44d16. Every command is in `bench/714/commands.txt`.
 
 ## Read first: what the library and the live request do with a short text
 
-- **No special case for short text.** Neither the library (README, BLOG.md, `model.py`) nor qwen-tts has one. The only length guard is `min_new_tokens=2`.
-- **The prompt ends on the reference.** ICL mode puts the whole reference (text and codes) before the target, so the talker always continues from the reference's last frames. Since 674 those frames are 0.3 s of padding silence.
-- **Sampling is the same on every request.** Voice keys: seed 1234, the server's temperature 0.8, top_k 50, top_p 0.9.
-  - The codebook predictor's sampling is fixed in its CUDA graph at 0.9 / 50 / 1.0 (704), so temperature reaches only codebook 0.
-  - **A given text with a given instruct therefore always renders the same audio.** "Sometimes" can only come from which text and which instruct.
-- **Where the instruct comes from.** `EmotionSpan.instruct()` (`brain/src/brain/context/emotion_tags.py:584`) gives a sentence after an `[EMOTION:x]` tag the "dramatic" string, then "subtle".
-  - Otherwise it gives the MOOD BASELINE (`baseline()`: the mood tag, subtle register, above the intensity floor).
-  - "excited, energetic" is the excited/subtle string, i.e. the baseline of an excited mood.
+- **No special case for short text** in the library (README, BLOG.md, `model.py`) or qwen-tts; the only length guard is `min_new_tokens=2`. ICL puts the whole reference (text and codes) before the target, so the talker always continues from the reference's last frames (0.3 s of padding since 674).
+- **Sampling is the same on every request** (seed 1234, temperature 0.8, top_k 50, top_p 0.9; the predictor's is fixed in its graph at 0.9 / 50 / 1.0, so temperature reaches codebook 0 only). **A given text with a given instruct always renders the same audio**; "sometimes" can only come from which text and which instruct.
+- **The instruct:** `EmotionSpan.instruct()` (`brain/src/brain/context/emotion_tags.py:584`) gives a sentence after an `[EMOTION:x]` tag its "dramatic" then "subtle" string, else the MOOD BASELINE (`baseline()`). "excited, energetic" is the excited/subtle string, the baseline of an excited mood.
 
 ## (a) The instance, and every short clause 0 in two days
 
 `q_short.py.txt` reads gx10-1's store read-only: every `tts_trace` of session reachy from 2026-11-28T22:00Z, with each run's `turn_marks`, `decode_pacing` and `commit_to_submit` (`raw/short.json`).
 
-**The instance.** Run `rd9a9b182347c`, 21:58:38Z, clause 0 "Yeah, it does.":
-- instruct "excited, energetic"; emit boundary;
-- one request (`decode_pacing.one_request` true); speculation adopted (lead 437 ms);
-- engine first byte 536 ms, 0.88 s of audio;
-- clause 1 was asked "speak with bright, delighted happiness, energetic and warm", clause 2 "speak happily, warm and bright".
+**The instance.** Run `rd9a9b182347c`, 21:58:38Z, clause 0 "Yeah, it does.": instruct "excited, energetic", emit boundary, one request, speculation adopted (lead 437 ms), engine first byte 536 ms, 0.88 s of audio. Clauses 1 and 2 were asked the happy dramatic and subtle strings.
 
-**Every clause 0.** 269 replies have one, and **127 (47%) are three words or fewer**:
-- 125 of the 127 carry an instruct: "excited, energetic" 75, the delighted-happiness string 14, warm/gentle 9, thoughtful 8, warm-affectionate 7, curious 7, others 5. Two had none.
-- One request on 104 (the other 23 predate it); speculation adopted 44, aborted 17, none 66.
-- Pre-synthesis (663) is not recorded per run, only as `/health.voice.first_clause_presynth` counts.
+**Every clause 0.** 269 replies have one, and **127 (47%) are three words or fewer**. 125 of the 127 carry an instruct ("excited, energetic" 75, delighted happiness 14, warm/gentle 9, thoughtful 8, warm-affectionate 7, curious 7, others 5; none 2). One request on 104 (the other 23 predate it); speculation adopted 44, aborted 17, none 66. Pre-synthesis (663) is not recorded per run, only as `/health.voice.first_clause_presynth` counts.
 
 **Its audio.** The ring (`ring_features.py.txt` via `ring_run.py.txt`) returned features for 195-199 of the 200 slots. The ring rolls, so the count moved by four between two reads.
 - For each slot: the speaker encoder's 128-bin log-mel and the YIN pitch (`ring_table.py.txt` -> `raw/ring_table.txt`).
@@ -60,17 +37,8 @@ Bench window 22:10:37Z-22:40:57Z, 2026-11-30 (box clock).
 
 - **Speaker similarity** is the cosine to the reference's embedding from the model's OWN speaker encoder (`extract_speaker_embedding`, the x-vector the prompt is built from), on the clip with silence trimmed at -40 dB.
 - **Validation** (`raw/validate.json`):
-  - the reference against itself: 1.000;
-  - live8's three sentences: 0.988-0.991; r50: 0.993;
-  - three other speakers (upstream's `ref_audio*.wav` in the image): 0.913-0.939.
-- **Short clips score low whatever the voice.** Slices of the voice's own 15-word renders (`floor.py.txt`, 60 each):
-
-| slice length | 0.25 s | 0.35 s | 0.5 s | 0.7 s | 1.0 s | 1.4 s |
-|---|---|---|---|---|---|---|
-| median | 0.916 | 0.938 | 0.950 | 0.961 | 0.971 | 0.976 |
-| p10 | 0.873 | 0.895 | 0.916 | 0.936 | 0.954 | 0.965 |
-
-  So a short clause is read as **dsim** = similarity less this floor at its own duration.
+  the reference against itself 1.000; live8's three sentences 0.988-0.991, r50 0.993; three other speakers (upstream's `ref_audio*.wav`) 0.913-0.939.
+- **Short clips score low whatever the voice.** Slices of the voice's own 15-word renders (`floor.py.txt`, 60 each) at 0.25 / 0.35 / 0.5 / 0.7 / 1.0 / 1.4 s: median 0.916 / 0.938 / 0.950 / 0.961 / 0.971 / 0.976, p10 0.873 / 0.895 / 0.916 / 0.936 / 0.954 / 0.965. So a short clause is read as **dsim** = similarity less this floor at its own duration.
 - **The ring's mel** (numpy, on gx10-1) equals the model's own: 9 clips agree to 4 decimals (`ring_embed.py.txt`).
 - **Pitch:** YIN in numpy (`ring_features.py.txt` `pitch`), the same function on the ring and the bench. The reference is 243.9 Hz (pyin 241.4). Against pyin on 120 renders: median 0.06 st (p10 -1.5, p90 +2.8).
 
@@ -197,3 +165,31 @@ The README warns `instruct` "behaved much more predictably in ICL mode". Measure
 - Each is one voice-prompt swap with no first-audio cost (x-vector: -45 ms). Either would change every clause, which measures the same as live on long clauses.
 - Not recommended: inside a longer request (+550 ms), best of three (+1.7 s), the pitch shift (measures less like the voice).
 - If neither clip passes his ear, the remaining lever is outside this brief: a different reference recording.
+
+## Round three: "tailother" beside the live prompt (Ryan: "tailother sounds better than xvec"; x-vector is out)
+
+Bench copy at the live settings, 01:14-01:15Z 2026-12-01 (`round3.py.txt`, `raw3/`). Round one's setup and instance prose was condensed to fit this section.
+- **Beside:** Tier B busy on 1 of 113 sampled seconds; the LIGHT land suite in `/home/ryan/build/wt-stack3` (`pytest -p pytest_clock_shift` at +30/180/400 days, from 01:11:07Z, CPU).
+- **What "tailother" is:** a RE-ORDER of voice.wav (`prep2.py.txt`), nothing re-recorded. The prompt audio is voice.wav 3.20 s to end (80 ms frames 40 on: "and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help."), 0.3 s of zeros, voice.wav 0-2.72 s (frames 0-33: "Hello there. I'm your robot assistant,"), then **the live 0.3 s padding, kept**. Its ref_text is those words in that order, built as live's was by qwen-tts's `create_voice_clone_prompt` (ICL, 123 codec frames against 125). It ends on "assistant," (a comma, +0.2 st) instead of "help."; everything else is live (seed 1234, sampling, instruct, KV 1024, 50 frames).
+- **The live prompt's renders are the live voice:** the three sentences are byte-equal to `r50.wav`, and the bench's "Yeah, it does." is the ring's own instance (0.954, -6.5 st).
+
+Per clip, live prompt -> tailother: first-0.8 s similarity, whole-clip similarity, pitch distance of the first 0.8 s (st), first byte (ms).
+
+| clip | 0.8 s similarity | whole similarity | pitch \|dst\| | first byte |
+|---|---|---|---|---|
+| r50 s0 "Karaoke..." | 0.964 -> 0.969 | 0.991 -> 0.990 | 1.9 -> 3.0 | 501 -> 429 |
+| r50 s1 "I would pick..." | 0.979 -> 0.972 | 0.988 -> **0.987** | 1.8 -> 3.0 | 413 -> 428 |
+| r50 s2 "I will back you up..." | 0.966 -> 0.960 | 0.989 -> **0.987** | 4.2 -> 2.1 | 415 -> 431 |
+| Ah, I see. | 0.924 -> 0.950 | 0.944 -> 0.970 | 1.9 -> 3.1 | 441 -> 438 |
+| On another subject. | 0.968 -> 0.974 | 0.977 -> 0.980 | 1.3 -> 2.2 | 418 -> 464 |
+| Good call. | 0.952 -> 0.962 | same | 4.0 -> 4.4 | 409 -> 416 |
+| Ah, sleeves. | 0.921 -> 0.940 | 0.961 -> 0.953 | 8.9 -> 2.6 | 431 -> 436 |
+| Ah, the plates. | 0.945 -> 0.967 | 0.954 -> 0.978 | 4.3 -> 2.2 | 437 -> 442 |
+| Hey, you're back. | 0.950 -> 0.965 | 0.966 -> 0.968 | 6.0 -> 4.7 | 430 -> 416 |
+| You're right. | 0.965 -> 0.963 | same | 4.1 -> 4.4 | 439 -> 440 |
+| Fair enough. | 0.908 -> 0.933 | same | 8.3 -> 9.7 | 409 -> 414 |
+| Yeah, me neither. | 0.950 -> 0.968 | 0.965 -> 0.972 | 6.2 -> 2.1 | 441 -> 435 |
+| Yeah, it does. | 0.954 -> 0.976 | same | 6.5 -> 2.2 | 413 -> 415 |
+
+- **Short openings:** more like the voice on 8 of 10 (0.8 s median 0.950 -> 0.964), nearer its pitch on 6 of 10, same first byte. **Long sentences (the bar):** tailother's whole-clip similarity is **0.990 / 0.987 / 0.987 against live's 0.991 / 0.988 / 0.989**. It falls 0.001-0.002 below live's range on two of three: inside both the 0.986-0.990 spread of round two's 30 long clauses and live's own 0.984 worst tenth, but below the line as drawn.
+- **Clips**, `bench/714/clips3/`: `r50_live.wav` (byte-equal to r50.wav), `r50_tailother.wav`, `openings10_live.wav`, `openings10_tailother.wav`, `openings10_ab.wav` (each opening live, then tailother).

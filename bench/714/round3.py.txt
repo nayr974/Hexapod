@@ -1,0 +1,113 @@
+"""714 round three: "tailother" beside the live prompt, at the live settings.
+
+(a) r50's three sentences (no instruct, as r50 was made), live prompt and
+    tailother; the live render is checked byte-equal to bench/704/clips2/r50.wav.
+(b) ten of his real short openings (clause 0s of three words or fewer, the most
+    recent distinct ten, read-only from gx10-1 by q_short.py.txt), ONE take
+    each as live renders it: voice seed 1234, live sampling, each opening's OWN
+    instruct as it was sent; live prompt and tailother.
+Numbers per clip: first-0.8 s speaker similarity and pitch |semitones from
+243.9 Hz| (the ring's YIN), whole-clip similarity, first byte.
+Clips: r50_live.wav / r50_tailother.wav (three sentences, 400 ms apart),
+openings10_live.wav / openings10_tailother.wav (ten openings, 600 ms apart),
+openings10_ab.wav (each opening live then tailother, 300 ms between the pair,
+900 ms between openings).
+usage: python round3.py.txt <scratch> <openings10.json> <r50.wav> <out dir>
+"""
+import json
+import math
+import sys
+import time
+import urllib.request
+import wave
+
+import numpy as np
+
+S, openp, r50p, OUT = sys.argv[1:5]
+URL = "http://127.0.0.1:8016"
+src = open(__file__.replace("round3.py.txt", "ring_features.py.txt")).read()
+ns = {}
+exec("import numpy as np\n" + src[src.index("def trim"):src.index("out = []")], ns)
+SENT = ["Karaoke. I have been sitting here philosophizing about a goose while you were warming up your voice.",
+        "I would pick something with a chorus I could get wrong convincingly.",
+        "I will back you up. But I am doing it lying down."]
+
+
+def speak(text, voice, instruct=None):
+    body = {"model": "tts-1", "input": text, "voice": voice, "response_format": "pcm"}
+    if instruct:
+        body["instruct"] = instruct
+    req = urllib.request.Request(f"{URL}/v1/audio/speech", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
+    t0 = time.perf_counter()
+    first, out = None, b""
+    with urllib.request.urlopen(req, timeout=120) as r:
+        while True:
+            b = r.read(4096)
+            if not b:
+                break
+            if first is None:
+                first = (time.perf_counter() - t0) * 1000.0
+            out += b
+    return out, first
+
+
+def measure(path, head):
+    req = urllib.request.Request(f"{URL}/bench/measure", headers={"Content-Type": "application/json"},
+                                 data=json.dumps({"items": [{"path": path.replace(S + "/out", "/out"), "kind": "pcm"}],
+                                                  "head_s": head, "pitch": False}).encode())
+    return json.loads(urllib.request.urlopen(req, timeout=300).read())["items"][0]["sim"]
+
+
+def row(name, pcm, fb):
+    p = f"{S}/out/{name}.pcm"
+    open(p, "wb").write(pcm)
+    a = ns["trim"](np.frombuffer(pcm, np.int16).astype(np.float32) / 32768)[:int(0.8 * 24000)]
+    f0 = ns["pitch"](a)[0]
+    return {"name": name, "first_byte_ms": fb, "audio_s": len(pcm) / 48000, "sim08": measure(p, 0.8),
+            "sim_whole": measure(p, None), "f0_08": f0, "dst08": abs(12 * math.log2(f0 / 243.9)) if f0 else None}
+
+
+def wav(name, pieces):
+    with wave.open(f"{OUT}/{name}.wav", "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(b"".join(pieces))
+
+
+def z(ms):
+    return b"\0" * (2 * 24000 * ms // 1000)
+
+
+import os  # noqa: E402
+os.makedirs(OUT, exist_ok=True)
+res = {"a": [], "b": []}
+pcm = {}
+for v in ("ref_voice", "tailother"):
+    for k, t in enumerate(SENT):
+        p, fb = speak(t, v)
+        pcm[(v, "s", k)] = p
+        res["a"].append(dict(row(f"a_{v}_s{k}", p, fb), voice=v, text=t))
+live = b"".join(pcm[("ref_voice", "s", k)] + z(400) for k in range(3))
+with wave.open(r50p) as w:
+    r50 = w.readframes(w.getnframes())
+res["live_equals_r50"] = live == r50
+wav("r50_live", [pcm[("ref_voice", "s", k)] + z(400) for k in range(3)])
+wav("r50_tailother", [pcm[("tailother", "s", k)] + z(400) for k in range(3)])
+ops = json.load(open(openp))
+for k, o in enumerate(ops):
+    for v in ("ref_voice", "tailother"):
+        p, fb = speak(o["text"], v, o["style"])
+        pcm[(v, "o", k)] = p
+        res["b"].append(dict(row(f"b_{v}_{k}", p, fb), voice=v, text=o["text"], instruct=o["style"], run=o["run"], ts=o["ts"]))
+wav("openings10_live", [pcm[("ref_voice", "o", k)] + z(600) for k in range(len(ops))])
+wav("openings10_tailother", [pcm[("tailother", "o", k)] + z(600) for k in range(len(ops))])
+wav("openings10_ab", [pcm[("ref_voice", "o", k)] + z(300) + pcm[("tailother", "o", k)] + z(900) for k in range(len(ops))])
+json.dump(res, open(f"{S}/raw/round3.json", "w"), indent=1)
+print("live render byte-equal to r50.wav:", res["live_equals_r50"])
+for part in ("a", "b"):
+    rows = res[part]
+    for i in range(0, len(rows) if part == "b" else 3):
+        pair = [r for r in rows if r["text"] == rows[i]["text"]] if part == "a" else rows[2 * i:2 * i + 2] if 2 * i < len(rows) else []
+        if not pair:
+            break
+        line = " | ".join(f"{r['voice'][:9]:9s} sim08 {r['sim08']:.3f} whole {r['sim_whole']:.3f} dst08 {r['dst08'] if r['dst08'] is None else round(r['dst08'], 1)} fb {r['first_byte_ms']:.0f}" for r in pair)
+        print(f"({part}) {pair[0]['text'][:40]!r:42s} {line}")

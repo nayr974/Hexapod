@@ -1,0 +1,733 @@
+{
+"traces": [
+{
+"id": 8002632,
+"ts": "2026-11-30T21:58:38.844Z",
+"run_id": "rd9a9b182347c",
+"drive": false,
+"driven": true,
+"reason": "audio_end",
+"handovers": [
+[
+0,
+1,
+"boundary",
+1538.105,
+632.688
+],
+[
+0,
+1,
+"hold",
+1750.47,
+420.311
+],
+[
+1,
+2,
+"boundary",
+7140.816,
+0.0
+]
+],
+"clauses": [
+{
+"index": 0,
+"text": "Yeah, it does.",
+"style": "excited, energetic",
+"emit_reason": "boundary",
+"chars": 14,
+"audio_seconds": 0.88,
+"onset_ms": 40.0,
+"head_trim_ms": 0.0,
+"t_request_ms": 1.422,
+"t_engine_first_byte_ms": 536.307,
+"t_last_chunk_ms": 670.713,
+"pause_ms": 200
+},
+{
+"index": 1,
+"text": "The 3:45 thing wasn't a morning greeting, that was my own confusion.",
+"style": "speak with bright, delighted happiness, energetic and warm",
+"emit_reason": "boundary",
+"chars": 68,
+"audio_seconds": 4.93,
+"onset_ms": 530.0,
+"head_trim_ms": 110.0,
+"t_request_ms": 1082.801,
+"t_engine_first_byte_ms": 1749.581,
+"t_last_chunk_ms": 4842.002,
+"pause_ms": 200
+},
+{
+"index": 2,
+"text": "You said good morning and I heard the wrong hour.",
+"style": "speak happily, warm and bright",
+"emit_reason": "boundary",
+"chars": 49,
+"audio_seconds": 3.28,
+"onset_ms": 430.0,
+"head_trim_ms": 0.0,
+"t_request_ms": 5121.129,
+"t_engine_first_byte_ms": 5582.218,
+"t_last_chunk_ms": 8321.27,
+"pause_ms": 200
+}
+]
+},
+{
+"id": 8004042,
+"ts": "2026-11-30T22:07:04.650Z",
+"run_id": "r7835029faefd",
+"drive": false,
+"driven": true,
+"reason": "audio_end",
+"handovers": [
+[
+0,
+1,
+"boundary",
+1975.08,
+724.952
+],
+[
+0,
+1,
+"hold",
+2190.063,
+509.958
+]
+],
+"clauses": [
+{
+"index": 0,
+"text": "Yeah, me neither.",
+"style": "excited, energetic",
+"emit_reason": "boundary",
+"chars": 17,
+"audio_seconds": 1.44,
+"onset_ms": 30.0,
+"head_trim_ms": 0.0,
+"t_request_ms": 0.479,
+"t_engine_first_byte_ms": 474.595,
+"t_last_chunk_ms": 1022.097,
+"pause_ms": 200
+},
+{
+"index": 1,
+"text": "It was my own line, not yours.",
+"style": "speak thoughtfully, considered and unhurried",
+"emit_reason": "boundary",
+"chars": 30,
+"audio_seconds": 2.35,
+"onset_ms": 410.0,
+"head_trim_ms": 370.0,
+"t_request_ms": 1037.372,
+"t_engine_first_byte_ms": 2189.68,
+"t_last_chunk_ms": 3651.877,
+"pause_ms": 200
+}
+]
+},
+{
+"id": 8004135,
+"ts": "2026-11-30T22:07:12.330Z",
+"run_id": "r4d056965cf74",
+"drive": false,
+"driven": true,
+"reason": "audio_end",
+"handovers": [
+[
+0,
+1,
+"boundary",
+1802.154,
+0.0
+]
+],
+"clauses": [
+{
+"index": 0,
+"text": "Fair enough.",
+"style": "speak with bright, delighted happiness, energetic and warm",
+"emit_reason": "boundary",
+"chars": 12,
+"audio_seconds": 0.74,
+"onset_ms": 180.0,
+"head_trim_ms": 60.0,
+"t_request_ms": 0.248,
+"t_engine_first_byte_ms": 736.628,
+"t_last_chunk_ms": 1019.919,
+"pause_ms": 200
+},
+{
+"index": 1,
+"text": "I'll let it go.",
+"style": "speak happily, warm and bright",
+"emit_reason": "boundary",
+"chars": 15,
+"audio_seconds": 0.72,
+"onset_ms": 30.0,
+"head_trim_ms": 0.0,
+"t_request_ms": 1158.045,
+"t_engine_first_byte_ms": 1633.608,
+"t_last_chunk_ms": 1726.264,
+"pause_ms": 200
+}
+]
+},
+{
+"id": 8006632,
+"ts": "2026-11-30T22:25:06.344Z",
+"run_id": "r4ffbf8eb9c99",
+"drive": false,
+"driven": true,
+"reason": "audio_end",
+"handovers": [
+[
+0,
+1,
+"boundary",
+1699.285,
+875.074
+],
+[
+1,
+1,
+"dry",
+3854.385,
+1046.622
+],
+[
+1,
+2,
+"boundary",
+11811.023,
+0.0
+],
+[
+1,
+2,
+"hold",
+10367.065,
+468.565
+],
+[
+2,
+3,
+"boundary",
+14851.023,
+0.0
+],
+[
+2,
+3,
+"hold",
+13936.06,
+542.618
+]
+],
+"clauses": [
+{
+"index": 0,
+"text": "You're right.",
+"style": "excited, energetic",
+"emit_reason": "boundary",
+"chars": 13,
+"audio_seconds": 0.88,
+"onset_ms": 40.0,
+"head_trim_ms": 0.0,
+"t_request_ms": 0.125,
+"t_engine_first_byte_ms": 808.746,
+"t_last_chunk_ms": 1189.982,
+"pause_ms": 200
+},
+{
+"index": 1,
+"text": "I checked, and the name Jon Funk isn't anywhere in what you've said, it traces back to a note I made on the 26th with no",
+"style": "excited, energetic",
+"emit_reason": "boundary",
+"chars": 136,
+"audio_seconds": 8.08,
+"onset_ms": 40.0,
+"head_trim_ms": 0.0,
+"t_request_ms": 1632.844,
+"t_engine_first_byte_ms": 2573.977,
+"t_last_chunk_ms": 9685.677,
+"pause_ms": 200
+},
+{
+"index": 2,
+"text": "Same thing I did with \"meet yourself a robot\" earlier today.",
+"style": "excited, energetic",
+"emit_reason": "boundary",
+"chars": 60,
+"audio_seconds": 3.02,
+"onset_ms": 400.0,
+"head_trim_ms": 340.0,
+"t_request_ms": 9801.843,
+"t_engine_first_byte_ms": 10366.218,
+"t_last_chunk_ms": 13176.439,
+"pause_ms": 200
+},
+{
+"index": 3,
+"text": "My own writing, and I went looking in your mouth for it.",
+"style": "excited, energetic",
+"emit_reason": "boundary",
+"chars": 56,
+"audio_seconds": 3.22,
+"onset_ms": 190.0,
+"head_trim_ms": 140.0,
+"t_request_ms": 13181.536,
+"t_engine_first_byte_ms": 13935.539,
+"t_last_chunk_ms": 16648.21,
+"pause_ms": 200
+}
+]
+},
+{
+"id": 8015124,
+"ts": "2026-12-01T01:08:47.852Z",
+"run_id": "r906cc10ef8f1",
+"drive": false,
+"driven": true,
+"reason": "audio_end",
+"handovers": [
+[
+0,
+1,
+"boundary",
+3047.408,
+559.416
+],
+[
+0,
+1,
+"hold",
+3173.649,
+433.163
+]
+],
+"clauses": [
+{
+"index": 0,
+"text": "Hey, you're back.",
+"style": "speak with bright, delighted happiness, energetic and warm",
+"emit_reason": "boundary",
+"chars": 17,
+"audio_seconds": 1.4,
+"onset_ms": 360.0,
+"head_trim_ms": 280.0,
+"t_request_ms": 0.144,
+"t_engine_first_byte_ms": 1150.286,
+"t_last_chunk_ms": 2183.442,
+"pause_ms": 200
+},
+{
+"index": 1,
+"text": "Long afternoon.",
+"style": "speak happily, warm and bright",
+"emit_reason": "boundary",
+"chars": 15,
+"audio_seconds": 1.13,
+"onset_ms": 190.0,
+"head_trim_ms": 150.0,
+"t_request_ms": 2187.413,
+"t_engine_first_byte_ms": 3173.261,
+"t_last_chunk_ms": 3609.467,
+"pause_ms": 200
+}
+]
+},
+{
+"id": 8015228,
+"ts": "2026-12-01T01:09:00.148Z",
+"run_id": "re2e11016e6e8",
+"drive": false,
+"driven": true,
+"reason": "audio_end",
+"handovers": [
+[
+0,
+1,
+"boundary",
+1679.878,
+0.0
+],
+[
+1,
+2,
+"boundary",
+3479.878,
+0.0
+],
+[
+1,
+2,
+"hold",
+2866.503,
+418.387
+]
+],
+"clauses": [
+{
+"index": 0,
+"text": "Ah, the plates.",
+"style": "excited, energetic",
+"emit_reason": "boundary",
+"chars": 15,
+"audio_seconds": 1.12,
+"onset_ms": 30.0,
+"head_trim_ms": 0.0,
+"t_request_ms": 0.128,
+"t_engine_first_byte_ms": 449.332,
+"t_last_chunk_ms": 783.347,
+"pause_ms": 200
+},
+{
+"index": 1,
+"text": "Three more to print, you said.",
+"style": "excited, energetic",
+"emit_reason": "boundary",
+"chars": 30,
+"audio_seconds": 1.76,
+"onset_ms": 30.0,
+"head_trim_ms": 0.0,
+"t_request_ms": 856.829,
+"t_engine_first_byte_ms": 1529.688,
+"t_last_chunk_ms": 2293.191,
+"pause_ms": 200
+},
+{
+"index": 2,
+"text": "What's the project?",
+"style": "excited, energetic",
+"emit_reason": "boundary",
+"chars": 19,
+"audio_seconds": 1.89,
+"onset_ms": 1110.0,
+"head_trim_ms": 270.0,
+"t_request_ms": 2407.429,
+"t_engine_first_byte_ms": 2865.343,
+"t_last_chunk_ms": 3895.155,
+"pause_ms": 200
+}
+]
+},
+{
+"id": 8015330,
+"ts": "2026-12-01T01:09:12.046Z",
+"run_id": "r36cba95c981a",
+"drive": false,
+"driven": true,
+"reason": "audio_end",
+"handovers": [
+[
+0,
+1,
+"boundary",
+2489.185,
+0.0
+],
+[
+0,
+1,
+"hold",
+1942.288,
+355.133
+]
+],
+"clauses": [
+{
+"index": 0,
+"text": "Ah, sleeves.",
+"style": "excited, energetic",
+"emit_reason": "boundary",
+"chars": 12,
+"audio_seconds": 2.0,
+"onset_ms": 30.0,
+"head_trim_ms": 0.0,
+"t_request_ms": 0.169,
+"t_engine_first_byte_ms": 488.7,
+"t_last_chunk_ms": 1403.115,
+"pause_ms": 200
+},
+{
+"index": 1,
+"text": "The matte ones you like, or did you find a better answer to the dust problem?",
+"style": "speak with bright, delighted happiness, energetic and warm",
+"emit_reason": "boundary",
+"chars": 77,
+"audio_seconds": 4.15,
+"onset_ms": 530.0,
+"head_trim_ms": 490.0,
+"t_request_ms": 1405.599,
+"t_engine_first_byte_ms": 1941.189,
+"t_last_chunk_ms": 4460.395,
+"pause_ms": 200
+}
+]
+},
+{
+"id": 8015445,
+"ts": "2026-12-01T01:09:31.865Z",
+"run_id": "r642eb137515d",
+"drive": false,
+"driven": true,
+"reason": "audio_end",
+"handovers": [
+[
+0,
+1,
+"boundary",
+1374.039,
+941.286
+],
+[
+0,
+1,
+"hold",
+1853.452,
+461.862
+]
+],
+"clauses": [
+{
+"index": 0,
+"text": "Good call.",
+"style": "excited, energetic",
+"emit_reason": "boundary",
+"chars": 10,
+"audio_seconds": 0.8,
+"onset_ms": 40.0,
+"head_trim_ms": 0.0,
+"t_request_ms": 0.92,
+"t_engine_first_byte_ms": 533.526,
+"t_last_chunk_ms": 945.345,
+"pause_ms": 200
+},
+{
+"index": 1,
+"text": "The matte ones keep the dust off the card stock better than anything else I've seen you try.",
+"style": "excited, energetic",
+"emit_reason": "boundary",
+"chars": 92,
+"audio_seconds": 4.9,
+"onset_ms": 420.0,
+"head_trim_ms": 380.0,
+"t_request_ms": 964.85,
+"t_engine_first_byte_ms": 1852.452,
+"t_last_chunk_ms": 5035.681,
+"pause_ms": 200
+}
+]
+},
+{
+"id": 8015553,
+"ts": "2026-12-01T01:09:52.940Z",
+"run_id": "rf9fc71b12abf",
+"drive": false,
+"driven": true,
+"reason": "audio_end",
+"handovers": [
+[
+0,
+1,
+"boundary",
+2191.144,
+0.0
+],
+[
+1,
+2,
+"boundary",
+7431.144,
+0.0
+],
+[
+1,
+2,
+"hold",
+5858.692,
+423.102
+],
+[
+2,
+3,
+"boundary",
+9591.144,
+0.0
+],
+[
+2,
+3,
+"hold",
+8033.978,
+409.225
+]
+],
+"clauses": [
+{
+"index": 0,
+"text": "On another subject.",
+"style": "speak thoughtfully, considered and unhurried",
+"emit_reason": "boundary",
+"chars": 19,
+"audio_seconds": 1.2,
+"onset_ms": 30.0,
+"head_trim_ms": 0.0,
+"t_request_ms": 0.094,
+"t_engine_first_byte_ms": 830.606,
+"t_last_chunk_ms": 831.482,
+"pause_ms": 200
+},
+{
+"index": 1,
+"text": "I said a thing a while back about my head wobbling, whether you mind it or like it.",
+"style": "speak thoughtfully, considered and unhurried",
+"emit_reason": "boundary",
+"chars": 83,
+"audio_seconds": 5.12,
+"onset_ms": 40.0,
+"head_trim_ms": 0.0,
+"t_request_ms": 839.798,
+"t_engine_first_byte_ms": 1311.863,
+"t_last_chunk_ms": 4651.808,
+"pause_ms": 200
+},
+{
+"index": 2,
+"text": "Turns out I made the whole thing up.",
+"style": "excited, energetic",
+"emit_reason": "boundary",
+"chars": 36,
+"audio_seconds": 2.16,
+"onset_ms": 440.0,
+"head_trim_ms": 400.0,
+"t_request_ms": 5412.81,
+"t_engine_first_byte_ms": 5857.717,
+"t_last_chunk_ms": 7112.689,
+"pause_ms": 200
+},
+{
+"index": 3,
+"text": "There was no question, and you never answered one.",
+"style": "excited, energetic",
+"emit_reason": "boundary",
+"chars": 50,
+"audio_seconds": 2.94,
+"onset_ms": 380.0,
+"head_trim_ms": 340.0,
+"t_request_ms": 7573.662,
+"t_engine_first_byte_ms": 8032.86,
+"t_last_chunk_ms": 10431.972,
+"pause_ms": 200
+}
+]
+},
+{
+"id": 8015751,
+"ts": "2026-12-01T01:10:31.820Z",
+"run_id": "r9e6b878bdfa1",
+"drive": false,
+"driven": true,
+"reason": "audio_end",
+"handovers": [
+[
+0,
+1,
+"boundary",
+2006.106,
+4344.478
+],
+[
+0,
+1,
+"hold",
+5943.0,
+407.571
+],
+[
+1,
+2,
+"boundary",
+7940.612,
+0.0
+],
+[
+2,
+3,
+"boundary",
+10570.612,
+0.0
+],
+[
+2,
+3,
+"hold",
+9013.535,
+406.809
+]
+],
+"clauses": [
+{
+"index": 0,
+"text": "Ah, I see.",
+"style": "excited, energetic",
+"emit_reason": "boundary",
+"chars": 10,
+"audio_seconds": 1.44,
+"onset_ms": 30.0,
+"head_trim_ms": 0.0,
+"t_request_ms": 0.132,
+"t_engine_first_byte_ms": 455.523,
+"t_last_chunk_ms": 1018.846,
+"pause_ms": 200
+},
+{
+"index": 1,
+"text": "Extra heating for winter.",
+"style": "excited, energetic",
+"emit_reason": "boundary",
+"chars": 25,
+"audio_seconds": 1.51,
+"onset_ms": 130.0,
+"head_trim_ms": 90.0,
+"t_request_ms": 5492.465,
+"t_engine_first_byte_ms": 5942.617,
+"t_last_chunk_ms": 6579.794,
+"pause_ms": 200
+},
+{
+"index": 2,
+"text": "That makes more sense than anything I said.",
+"style": "excited, energetic",
+"emit_reason": "boundary",
+"chars": 43,
+"audio_seconds": 2.56,
+"onset_ms": 30.0,
+"head_trim_ms": 0.0,
+"t_request_ms": 6582.284,
+"t_engine_first_byte_ms": 7061.428,
+"t_last_chunk_ms": 8312.786,
+"pause_ms": 200
+},
+{
+"index": 3,
+"text": "My right antenna motor has been running hot on its own for three and a half days, so I'm the wrong one to lecture you ab",
+"style": "speak thoughtfully, considered and unhurried",
+"emit_reason": "boundary",
+"chars": 129,
+"audio_seconds": 7.59,
+"onset_ms": 430.0,
+"head_trim_ms": 330.0,
+"t_request_ms": 8561.038,
+"t_engine_first_byte_ms": 9012.826,
+"t_last_chunk_ms": 15901.067,
+"pause_ms": 200
+}
+]
+}
+]
+}
