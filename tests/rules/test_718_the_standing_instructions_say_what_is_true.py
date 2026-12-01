@@ -301,7 +301,8 @@ def test_the_rest_tool_says_what_it_is_for_and_never_on_an_arrival():
     assert "drowses on its own" in text
 
 
-# ================ planning's ruling (i): `rest` refused in code where it is wrong
+# ======== planning's rulings (i) and the nap gap: `rest` is refused in code
+# ======== ONLY on an arrival or presence turn; his own words are never gated
 
 def _rest_tool(store, clock):
     from brain.tools.rest import build
@@ -312,11 +313,20 @@ def _rest_tool(store, clock):
     return stack, build(stack.rest)[0]
 
 
-def _ctx(store, source, text):
-    from brain.tools.registry import ToolContext
+def _ctx_from_engine(store, clock, text, trigger):
+    """The `ToolContext` the engine itself hands a call of this turn
+    (`RunEngine._tool_context`, the one place it is built for the loop), so
+    the test reads whatever the engine passes the tool, whatever that is."""
+    from brain.turn.engine import RunEngine
+    from brain.turn.turns import Run, Turn
 
-    return ToolContext(store=store, session_id="bench-718-rest", run_id="r718",
-                       tool_name="rest", turn_source=source, turn_text=text)
+    engine = RunEngine.__new__(RunEngine)
+    engine.store, engine.gateway = store, None
+    turn = Turn(text=text, trigger=trigger, speaker="Ryan" if trigger == "voice" else None,
+                via="voice" if trigger == "voice" else None)
+    run = Run(run_id="r718", session_id="bench-718-rest", turn=turn, generation=0,
+              started_at=clock.now())
+    return engine._tool_context(None, run, watched=False)
 
 
 def _open_exchange(store):
@@ -331,50 +341,32 @@ def _open_exchange(store):
 
 
 @pytest.mark.asyncio
-async def test_an_arrival_wake_that_calls_rest_is_refused_with_why(store):
-    """Proves: on a `presence` turn the executor refuses, arms nothing (the
-    terminal does not sink W), and hands back an error result naming why --
-    an error result is what the tool loop reads and carries on from (plan
-    432), so the reply goes on."""
-    from brain.turn import ManualClock
-
-    clock = ManualClock(1_000.0)
-    stack, tool = _rest_tool(store, clock)
-    got = await tool.executor({"action": "doze"},
-                              _ctx(store, "presence", "[camera-presence] Ryan just arrived."))
-    assert got["ok"] is False and got.get("refused") is True
-    assert "arriv" in got["error"]
-    from brain.turn import RunState
+async def test_an_arrival_wake_that_calls_rest_is_refused_and_the_reply_goes_on(store):
+    """Proves: on an arrival (`presence`) turn the executor refuses, arms
+    nothing (the terminal leaves W at 1.0), and hands back an error result
+    naming why -- an error result is a result the tool loop reads and goes on
+    from (plan 432), so the reply carries on."""
+    from brain.turn import ManualClock, RunState
 
     from tests.rules.test_rest_nap_tool import a_run
 
+    clock = ManualClock(1_000.0)
+    stack, tool = _rest_tool(store, clock)
+    ctx = _ctx_from_engine(store, clock, "[camera-presence] Ryan just arrived.", "presence")
+    got = await tool.executor({"action": "doze"}, ctx)
+    assert got["ok"] is False and got.get("refused") is True
+    assert "arriv" in got["error"]
     stack.on_terminal(a_run(clock), RunState.FINAL)
     assert stack.rest.w == 1.0, "a refused call armed the doze anyway"
 
 
 @pytest.mark.asyncio
-async def test_mid_exchange_rest_is_refused_unless_he_says_goodnight(store):
-    """Proves: with a conversation open, his turn that is not a goodnight is
-    refused; his "Goodnight, Reachy." (afterthought's farewell reading, the
-    one existing reader of it) is not, and the doze is armed for the
-    terminal as before."""
-    from brain.turn import ManualClock
-
-    clock = ManualClock(1_000.0)
-    _open_exchange(store)
-    stack, tool = _rest_tool(store, clock)
-    no = await tool.executor({"action": "doze"},
-                             _ctx(store, "voice", "That just means it's morning."))
-    assert no["ok"] is False and no.get("refused") is True
-    yes = await tool.executor({"action": "doze"}, _ctx(store, "voice", "Goodnight, Reachy."))
-    assert yes["ok"] is True and yes["armed"] is True
-
-
-@pytest.mark.asyncio
-async def test_goodnight_still_dozes_after_it_lands(store):
-    """Proves the whole route is unchanged for a goodnight in an open
-    exchange: the call arms, the run that spoke ends, and W sinks below the
-    rest line at the terminal (test_rest_nap_tool's shape)."""
+@pytest.mark.parametrize("his_words", ["go to sleep", "take a nap", "Okay, goodnight Reachy"])
+async def test_he_can_always_tell_it_to_sleep_in_any_words(store, his_words):
+    """Planning's nap-gap ruling: inside an OPEN conversation his own turn,
+    in any words, arms the doze and it dozes after the reply lands. Red on
+    210655811, whose in-conversation branch refused all three (it read only a
+    farewell-opening line of four words or fewer)."""
     from brain.turn import ManualClock, RunState
     from brain.turn.gates import REST_REST_AT
 
@@ -383,10 +375,10 @@ async def test_goodnight_still_dozes_after_it_lands(store):
     clock = ManualClock(1_000.0)
     _open_exchange(store)
     stack, tool = _rest_tool(store, clock)
-    got = await tool.executor({"action": "doze"}, _ctx(store, "voice", "Goodnight, Reachy."))
-    assert got["ok"] is True
-    run = a_run(clock)
-    stack.on_terminal(run, RunState.FINAL)
+    got = await tool.executor({"action": "doze"},
+                              _ctx_from_engine(store, clock, his_words, "voice"))
+    assert got["ok"] is True and got["armed"] is True, got
+    stack.on_terminal(a_run(clock), RunState.FINAL)
     assert stack.rest.w < REST_REST_AT
 
 
@@ -413,16 +405,3 @@ def test_remember_fact_says_a_fact_is_what_he_said():
     #: ... and it is the description the offered tool carries.
     src = (REPO / "brain/src/brain/tools/memory.py").read_text("utf-8")
     assert 'name="remember_fact",\n            description=REMEMBER_DESCRIPTION,' in src
-
-
-def test_the_engine_hands_rest_his_words_only_on_his_turn():
-    """Proves the wiring: `RunEngine._tool_context`'s `turn_text` is his
-    turn's text on a voice turn and empty on an arrival wake, so a wake's
-    text can never read as his goodnight."""
-    from brain.turn.engine import _his_text
-    from brain.turn.turns import Turn
-
-    assert _his_text(Turn(text="Goodnight, Reachy.", trigger="voice", speaker="Ryan",
-                          via="voice")) == "Goodnight, Reachy."
-    assert _his_text(Turn(text="[camera-presence] Ryan just arrived.",
-                          trigger="presence", via=None)) == ""

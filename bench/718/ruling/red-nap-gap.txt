@@ -1,0 +1,11 @@
+# red on 210655811 (planning's nap-gap ruling), the tests written before the narrowing
+E       AssertionError: {'ok': False, 'refused': True, 'armed': False, 'error': 'not called: you are in the middle of a conversation and he has not told you to sleep; answer him and stay awake'}
+E       assert (False is True)
+E       AssertionError: {'ok': False, 'refused': True, 'armed': False, 'error': 'not called: you are in the middle of a conversation and he has not told you to sleep; answer him and stay awake'}
+E       assert (False is True)
+E       AssertionError: {'ok': False, 'refused': True, 'armed': False, 'error': 'not called: you are in the middle of a conversation and he has not told you to sleep; answer him and stay awake'}
+E       assert (False is True)
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_he_can_always_tell_it_to_sleep_in_any_words[go to sleep]
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_he_can_always_tell_it_to_sleep_in_any_words[take a nap]
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_he_can_always_tell_it_to_sleep_in_any_words[Okay, goodnight Reachy]
+3 failed, 1 passed, 38 deselected in 0.50s
