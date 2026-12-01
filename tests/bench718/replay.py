@@ -41,6 +41,7 @@ request's prompt and cached tokens.
 
 Usage: replay.py DUMP.json OUT.jsonl [--arms old,new] [--samples 5]
        [--populations lively,ordinary,tool,presence] [--limit N] [--old-ref REF]
+       [--arm NAME=DIR ...]   (a further arm: DIR's AGENTS.md and TOOLS.md)
 """
 import argparse
 import asyncio
@@ -70,13 +71,21 @@ ARMS = ("old", "new")
 FILES = ("AGENTS.md", "TOOLS.md")
 
 
+#: `--arm NAME=DIR`: a further arm whose AGENTS.md and TOOLS.md are DIR's.
+EXTRA: dict[str, pathlib.Path] = {}
+
+
 def prompts_for(arm: str, root: pathlib.Path, old_ref: str) -> pathlib.Path:
-    """This tree's `prompts/`, with the two files from `old_ref` on `old`."""
+    """This tree's `prompts/`, with the two files from `old_ref` on `old`
+    and from the named directory on an `--arm`."""
     out = root / f"prompts-{arm}"
     if out.exists():
         return out
     shutil.copytree(REPO / "prompts", out)
-    if arm == "old":
+    if arm in EXTRA:
+        for name in FILES:
+            (out / name).write_text((EXTRA[arm] / name).read_text("utf-8"), "utf-8")
+    elif arm == "old":
         for name in FILES:
             text = subprocess.run(["git", "-C", str(REPO), "show", f"{old_ref}:prompts/{name}"],
                                   capture_output=True, text=True, check=True).stdout
@@ -146,7 +155,11 @@ async def main() -> None:
     ap.add_argument("--populations", default="lively,ordinary,tool,presence")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--old-ref", default="origin/main")
+    ap.add_argument("--arm", action="append", default=[], help="NAME=DIR, a further arm")
     args = ap.parse_args()
+    for spec in args.arm:
+        name, _, folder = spec.partition("=")
+        EXTRA[name] = pathlib.Path(folder)
 
     from brain.gateway import GatewayConfig, ModelGateway, TierConfig
     from brain.store import Store
