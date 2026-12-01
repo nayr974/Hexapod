@@ -1650,7 +1650,7 @@ def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
                                family=family,
                                #: BRIEF 440: the curiosity this raise names by
                                #: its key, so his reply can close it.
-                               curiosity=str(item.store_key or ""),
+                               curiosity=agenda.met_curiosity(item),
                                #: BRIEF 441: the goal this raise names by its
                                #: id, so his reply reaches its log.
                                goal=((_goal_of_store_key(item.store_key)

@@ -1,0 +1,7 @@
+import sqlite3, json
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+ids = [8006300,8006309,8006311,8006377,8006379,8006829,8006830,8006831,8006832,8006833,8006834,8006836,8006661,8006671,8006672,8006364,8006339,8006430,
+       8015471,8015476,8015555,8015556,8015590,8015626,8015662,8015663,8016254,8016255,8016256,8016259,8016260,8016262,8015699,8015759]
+for i in ids:
+    r = c.execute("select id, ts, writer, json from ledger where id=?", (i,)).fetchone()
+    print("=====", r[0], r[1], r[2]); print(r[3])

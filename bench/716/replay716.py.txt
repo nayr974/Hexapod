@@ -1,0 +1,62 @@
+"""716 DONE: the two raises replayed on the live rows (bench/716/replay_in_716.json,
+turns 46800-47785 of session 'reachy'; the price rows 8006309 and 8015471).
+
+For each raise: the offer's subject term on the pre-716 rule (git show origin/main's
+subject.py is what produced the live rows: replayed as the live `subject` 3.5988)
+and on this tree's (`subject.lines_of` with the challenge rule; the offer's note
+without own-error findings), and the floor re-summed: recorded floor - recorded
+subject + replayed subject, against the recorded want. Also whether the asked
+route would offer the record at all (`pursuit` own-error gate)."""
+import json, sys
+from mind import subject
+from mind.common import epoch, is_his_words
+from mind.recount import own_error
+from mind.topics import with_details
+from mind.common import truncate
+from mind import residents
+D = json.load(open(sys.argv[1]))
+st = D["state"]
+lex = subject.lexicon_from(st["mind.goals"], st["mind.interests"])
+FRIDAY_Q = "Something I said to you on Friday about my head — did you actually say it, or did I invent it?"
+F1 = "The Friday line about his head was never his and the matter is now closed from the other side: today he asked whether my explanation made sense and agreed it did, so the mishearing thread has an answer and needs no revisit."
+F2 = "It was not Friday and it was two separate statements rather than one: the wobble-as-earthquake line and the antennas-off line, both from today, eight turns apart. What I invented was the day, and the mystery that went with it."
+row = {"question": FRIDAY_Q, "work": [{"kind": "detail", "text": F1}, {"kind": "detail", "text": F2}],
+       "details": [{"text": F1}, {"text": F2}]}
+L = residents.NOTE_CHARS
+note_before = truncate(with_details(row, chars=L // 4, question_chars=L // 3), L)
+note_after = truncate(with_details(row, chars=L // 4, question_chars=L // 3, own_errors=False), L)
+cases = [
+  ("raise 1 (47719, 8006309 chosen)", "2026-11-30T22:24:03.183Z", 47718,
+   ["i asked you that one straight and you gave me th", ""], ["i asked you that one straight and you gave me th", ""],
+   {"want": 13.5648, "floor": 9.1861, "subject": 0.0}),
+  ("raise 2 (47769, 8015471 chosen)", "2026-12-01T01:09:38.297Z", 47768,
+   ["curiosity something i said to you on friday abou", "", note_before],
+   ["curiosity something i said to you on friday abou", "", note_after],
+   {"want": 14.6584, "floor": 13.2189, "subject": 3.5988}),
+]
+def term(upto, now, texts):
+    rows = [r for r in D["turns"] if r["id"] <= upto and (r["role"] == "assistant" or is_his_words(r))][-subject.SCAN:]
+    turns = []
+    for r in rows:
+        at = epoch(r["ts"])
+        if at is None or at < now - subject.LOOKBACK_S: continue
+        r = dict(r); r["at"] = at; turns.append(r)
+    lines = subject.lines_of(turns)
+    offer = subject.union(*(subject.words(t) for t in texts if t))
+    m = subject.subject_matches(lines, offer, lexicon=lex)
+    p, w = subject.pressure_from(m, now=now)
+    return p, w, subject.said_lately(lines, m, now=now)
+out = []
+for name, ts, upto, before_t, after_t, rec in cases:
+    now = epoch(ts)
+    p_after, w_after, said = term(upto, now, after_t)
+    p_full, w_full, said_full = term(upto, now, before_t)
+    floor_after = rec["floor"] - rec["subject"] + p_after
+    floor_full = rec["floor"] - rec["subject"] + p_full
+    out.append({"raise": name, "recorded": rec,
+                "subject_716_note_as_live": round(p_full, 4), "floor_716_note_as_live": round(floor_full, 4),
+                "held_716_note_as_live": rec["want"] < floor_full, "said_716": subject.said_lately_words(said_full),
+                "subject_716_note_716": round(p_after, 4), "floor_716_note_716": round(floor_after, 4),
+                "held_716_note_716": rec["want"] < floor_after})
+out.append({"asked_route_offers_6bd61f12_after_716": not own_error(FRIDAY_Q)})
+print(json.dumps(out, indent=1))

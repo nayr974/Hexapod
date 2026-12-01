@@ -1,0 +1,17 @@
+"""716 DONE, BEFORE: of the unprompted spoken raises in the three days to the read
+(raises3d_716.json, now 2026-12-01T01:38:16.654Z, gx10-1's clock), how many had a
+subject within subject.MEANING_BAR (cosine, 707's bge-small) of a robot line spoken in
+the previous four hours; and, beside it, by the words matcher. Lines with no content
+word are never matched (the rule). Input: pairs_716.json (pairs_716.py.txt)."""
+import json, sys
+from mind import subject
+P = json.load(open(sys.argv[1]))
+raises = sorted({p["raise"] for p in P})
+def ok(p):
+    return subject.words(p["raise_text"]) and subject.words(p["earlier_text"]) and p["dt_min"] <= 240
+by_meaning = sorted({p["raise"] for p in P if ok(p) and p["cos"] >= subject.MEANING_BAR})
+by_words = sorted({p["raise"] for p in P if ok(p) and p["lex"]})
+print(json.dumps({"raises": len(raises), "repeat_within_4h_by_meaning": len(by_meaning),
+                  "which_by_meaning": by_meaning,
+                  "repeat_within_4h_by_words": len(by_words), "which_by_words": by_words,
+                  "either": len(set(by_meaning) | set(by_words))}, indent=1))

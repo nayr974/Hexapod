@@ -1,0 +1,33 @@
+"""716: replay subject pressure on the two wobble raises' offers. Read-only."""
+import json, sys
+from mind import subject, residents
+from mind.common import epoch, is_his_words
+D = json.load(open(sys.argv[1]))
+st = D["state"]
+lex = subject.lexicon_from(st["mind.goals"], st["mind.interests"])
+Q1 = "I asked you that one straight and you gave me the name of the thing instead of an answer, and I think that's the better of the two."
+Q2 = "Something I said to you on Friday about my head — did you actually say it, or did I invent it?"
+cases = [
+  ("line1 47719 offer", "2026-11-30T22:24:03.183Z", ["i asked you that one straight and you gave me th", ""], 47718),
+  ("line2 47769 offer", "2026-12-01T01:09:38.297Z", ["curiosity something i said to you on friday abou", "", Q2], 47768),
+  ("line2 passed_over ee8b407f", "2026-12-01T01:09:38.297Z", ["curiosity did the head wobble he called an earth", "", "Did the head wobble he called an earthquake get worse or better once he was up and moving, or did he not notice at all?"], 47768),
+]
+for name, ts, texts, upto in cases:
+    now = epoch(ts)
+    rows = [r for r in D["turns"] if r["id"] <= upto and (r["role"] == "assistant" or is_his_words(r))]
+    rows = rows[-subject.SCAN:]
+    turns = []
+    for r in rows:
+        at = epoch(r["ts"])
+        if at is None or at < now - subject.LOOKBACK_S: continue
+        r = dict(r); r["at"] = at; turns.append(r)
+    lines = subject.lines_of(turns)
+    offer = subject.union(*(subject.words(t) for t in texts if t))
+    m = subject.subject_matches(lines, offer, lexicon=lex)
+    tot, named = subject.pressure_from(m, now=now)
+    print("==", name, "offer words", sorted(offer), "total", round(tot,4), named)
+    byat = {epoch(r["ts"]): r for r in rows}
+    for at, ans, subj, clr in m:
+        part = subject.pressure_from([(at, ans, subj, clr)], now=now)[0]
+        r = byat.get(at, {})
+        print("   turn", r.get("id"), r.get("ts"), "answered", ans is not None and round(ans-at,1), "cleared", clr, "subj", sorted(subj), "part", round(part,4), repr((r.get("text") or "")[:90]))

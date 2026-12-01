@@ -1,0 +1,4 @@
+708 {'agenda.cooled': 45, 'agenda.answered': 28, 'agenda.not_his': 1, 'agenda.raised': 39} distinct keys settled 37 keys settled >1 time 3
+  by origin [(('agenda.cooled', None), 35), (('agenda.answered', 'curiosity'), 10), (('agenda.answered', 'topic'), 7), (('agenda.cooled', 'curiosity'), 5), (('agenda.answered', 'goal'), 5), (('agenda.answered', 'connect'), 4), (('agenda.cooled', 'night'), 2), (('agenda.cooled', 'goal'), 2), (('agenda.cooled', 'topic'), 1), (('agenda.answered', 'night'), 1), (('agenda.answered', 'afterthought'), 1), (('agenda.not_his', 'curiosity'), 1)]
+tonight {'agenda.cooled': 3, 'agenda.answered': 3, 'agenda.not_his': 2, 'agenda.raised': 4} distinct keys settled 6 keys settled >1 time 2
+  by origin [(('agenda.cooled', None), 2), (('agenda.not_his', 'topic'), 2), (('agenda.cooled', 'curiosity'), 1), (('agenda.answered', 'goal'), 1), (('agenda.answered', 'connect'), 1), (('agenda.answered', 'curiosity'), 1)]

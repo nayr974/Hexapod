@@ -1,0 +1,3 @@
+items 124 with topic_key 119 by origin without {'reaction': 2, 'ritual': 2, 'curiosity': 1}
+cooling keys 2 below 1.0 0
+cooling keys that are an item's topic_key 1

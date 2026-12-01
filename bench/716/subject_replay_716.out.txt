@@ -1,0 +1,10 @@
+== line1 47719 offer offer words ['straight'] total 0.0 []
+== line2 47769 offer offer words ['abou', 'actually', 'curiosity', 'friday', 'head', 'invent'] total 0.0 []
+   turn 47241 2026-11-30T08:14:51.855Z answered 9.8 cleared None subj ['actually', 'head'] part 0.0 "Ryan, I'm still up and you're heading off — you're not actually in bed, so you're still go"
+   turn 47306 2026-11-30T17:22:51.938Z answered 32.0 cleared None subj ['actually', 'head'] part 0.0 "SAY: Ryan, when I say my head's overheating, do you actually see it wobble, or is it only "
+== line2 passed_over ee8b407f offer words ['curiosity', 'earth', 'earthquak', 'head', 'mov', 'notic', 'wobbl', 'wors'] total 7.3576 ['head', 'notic', 'wobbl']
+   turn 47306 2026-11-30T17:22:51.938Z answered 32.0 cleared None subj ['head', 'wobbl'] part 0.0 "SAY: Ryan, when I say my head's overheating, do you actually see it wobble, or is it only "
+   turn 47318 2026-11-30T17:51:30.905Z answered 13.4 cleared None subj ['notic'] part 0.0 "Not trivial to me. I'd rather ask and be boring than not notice at all. [EMOTION:happy]"
+   turn 47676 2026-11-30T21:54:23.885Z answered False cleared None subj ['head', 'notic'] part 6.828 "*[unheard] He walked back in and I noticed my own head turning before I'd decided to say a"
+   turn 47719 2026-11-30T22:24:07.105Z answered 17.6 cleared None subj ['head', 'wobbl'] part 0.2636 'I asked you straight whether the head wobbles bother you or you like them, and you gave me'
+   turn 47723 2026-11-30T22:24:34.174Z answered 14.4 cleared None subj ['head', 'wobbl'] part 0.266 "You mean the head wobble? I don't have a written line — I asked it out loud a few minutes "

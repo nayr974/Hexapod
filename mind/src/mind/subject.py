@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import common as _common
+from . import cooling
 from .common import epoch
 from .common import pressure as common_pressure
 
@@ -67,6 +68,9 @@ LOOKBACK_S = SUBJECT_HL_S * math.log2(W_SUBJECT / SUBJECT_PRUNE)
 SCAN = 400
 #: The term's name on the gate's decision (`held_by`, `subject_by`).
 SUBJECT_BAR = "subject"
+#: BRIEF 716: how much of a line `lines_of` keeps (the rule on his reply reads
+#: it; the price row quotes it).
+LINE_TEXT = 300
 
 #: Whose turns are HIS: `common.HIS_SOURCES`, mind's half of
 #: `brain.row_keys.HIS_TURN_SOURCES` (BRIEF 687: the one tuple, not a copy).
@@ -591,11 +595,22 @@ def lines_of(turns: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
             if not said:
                 continue
             pending = {"at": at, "words": said, "his_before": his_open,
-                       "answered_at": None, "later": his, "later_from": len(his)}
+                       "answered_at": None, "later": his, "later_from": len(his),
+                       #: BRIEF 716: the line's own id and words, for the
+                       #: meaning table's join and the rule on his reply.
+                       "id": turn.get("id"), "text": str(turn.get("text") or "")[:LINE_TEXT]}
             out.append(pending)
             his_open = frozenset()
             continue
         if role != ROLE_HIS or source not in HIS_SOURCES:
+            continue
+        #: **BRIEF 716 (b): A REBUKE IS NOT A TAKE-UP.** His challenge of the
+        #: line ("When did you ask that?"), a denial, "you already said that",
+        #: or a bare assent to a confession (`cooling.not_taken_up`) neither
+        #: takes the line up (its weight keeps the ignored half-life) nor is
+        #: him raising the subject himself (it clears nothing).
+        if pending is not None and cooling.not_taken_up(turn.get("text"), pending["text"]):
+            his_open = frozenset()
             continue
         his_open_before = his_open
         #: BRIEF 506 (2): a short assent says the line's subject back (and a
@@ -697,6 +712,157 @@ def pressure_from(matches: Iterable[SubjectMatch], *, now: float) -> tuple[float
     return total, sorted(named)
 
 
+# ------------------------------------------- BRIEF 716 (a): THE SUBJECT IS ITS MEANING
+#
+# 11-30 22:24Z the robot said "I asked you straight whether the head wobbles
+# bother you" (an item of origin `connect`) and 12-01 01:09Z "I said a thing a
+# while back about my head wobbling ... I made the whole thing up" (a
+# curiosity of the asked route): two records, two cooling keys, two families,
+# nothing joining them but what they were about. The words matcher above
+# joins two texts on two shared content words; a line in other words on the
+# same subject shares one or none. So a spoken line's subject is ALSO its
+# meaning: 707's embedder (bge-small, in process) embeds each spoken line of
+# the live session and each open agenda item's own line OFF THE VOICE PATH
+# (`brain.mind_loop.said_meaning`, on the inner life's minute tick, beside
+# 707's `taste_new`), and the pairs at or over `MEANING_BAR` are kept here by
+# the item's ref. The gate reads them as subject matches of today's weight
+# and half-lives (`meaning_matches`); the settle cools an open item near a
+# rebuked line by them (`agenda.cool_neighbours`). No count, no cap.
+
+MEANING_STATE = "mind.said_meaning"
+MEANING_ITEMS_KEY = "items"
+#: THE BAR, from a labelled sample of this week's repeats (bench/716,
+#: `bar716.json`, `bar716.py.txt`): the 19 spoken raises of the three days to
+#: 12-01 01:38Z, each against every robot line in the subject term's
+#: look-back; the 105 pairs at cosine 0.70 or over (or joined by the words
+#: matcher) labelled by hand, 15 the same subject. 0.78 has the fewest errors
+#: (8 repeats missed, 0 different subjects joined); 697c's 0.87 misses 13 and
+#: joins none. A line with no content word (`words` empty: "Hey Ryan.") is
+#: never matched.
+MEANING_BAR = 0.78
+
+
+def offer_texts(store: Any, meta: Mapping[str, Any]) -> list[str]:
+    """BRIEF 500 -> 716: the texts an offer would raise -- its subject, the
+    event it is bound to, the note its record resolves to
+    (`residents.note_for_key`) and, for a goal, the goal's title, subject and
+    step. ONE speller: the gate (`moment.Gate._offer_texts`), the meaning
+    tick and the neighbours' cooling read it. Never raises: an unread note is
+    fewer words."""
+    texts = [str(meta.get("subject") or ""), str(meta.get("event_text") or "")]
+    try:
+        store_key = str(meta.get("store_key") or "")
+        if store_key:
+            from . import residents
+
+            texts.append(residents.note_for_key(store, store_key))
+        if str(meta.get("origin") or "") == "goal":
+            from . import goals
+
+            state = goals.load(store)
+            goal = (goals.find(state, goals.goal_of_key(store_key))
+                    if goals.goal_of_key(store_key)
+                    else goals.find(state, meta.get("subject")))
+            if goal is not None:
+                texts += [str(goal.get(f) or "") for f in ("title", "subject", "next_step")]
+    except Exception:  # noqa: BLE001 - an unread note is fewer words, not a crash
+        log.warning("subject: an offer's words could not be read", exc_info=True)
+    return texts
+
+
+def item_line(store: Any, row: Mapping[str, Any]) -> str:
+    """BRIEF 716: an agenda item's OWN LINE, the text its meaning is read
+    from: its record's note when it has one, else its event, else its
+    subject. Never raises."""
+    store_key = str(row.get("store_key") or "")
+    note = ""
+    if store_key:
+        try:
+            from . import residents
+
+            note = residents.note_for_key(store, store_key)
+        except Exception:  # noqa: BLE001 - an unread note is the subject
+            log.warning("subject: an item's note could not be read", exc_info=True)
+    return (note or str(row.get("event_text") or "") or str(row.get("subject") or "")).strip()
+
+
+def meaning_ids(row: Mapping[str, Any] | None, ref: str) -> frozenset[int]:
+    """The spoken lines' turn ids near item `ref` in meaning. Pure."""
+    items = (row or {}).get(MEANING_ITEMS_KEY) if isinstance(row, Mapping) else None
+    got = items.get(str(ref or "")) if isinstance(items, Mapping) else None
+    out: set[int] = set()
+    for value in got or ():
+        try:
+            out.add(int(value))
+        except (TypeError, ValueError):
+            continue
+    return frozenset(out)
+
+
+def meaning_matches(lines: Sequence[Mapping[str, Any]], ids: Iterable[int], *,
+                    lexicon: Lexicon | None = None,
+                    skip: Iterable[float] = ()) -> list[SubjectMatch]:
+    """BRIEF 716 (a): the lines whose turn id is in `ids` (near the offer in
+    meaning), as `subject_matches` would match them -- the subject is the
+    line's own words; nothing from a line whose take-up turn was on it (he
+    raised it), cleared once he raised it again himself -- less the lines
+    already matched by words (`skip`, their instants). Pure."""
+    want = {int(i) for i in ids}
+    if not want:
+        return []
+    done = {float(a) for a in skip}
+    out: list[SubjectMatch] = []
+    for line in lines:
+        try:
+            ident = int(line.get("id"))
+        except (TypeError, ValueError):
+            continue
+        if ident not in want or float(line["at"]) in done:
+            continue
+        mine = frozenset(line.get("words") or ())
+        if not mine or turn_on_words(line.get("his_before") or (), mine, lexicon):
+            continue
+        later = (line.get("later") or [])[int(line.get("later_from") or 0):]
+        cleared = min((float(at) for at, said in later
+                       if turn_on_words(said, mine, lexicon)), default=None)
+        answered = line.get("answered_at")
+        out.append((float(line["at"]), float(answered) if answered is not None else None,
+                    mine, cleared))
+    return out
+
+
+def said_lately(lines: Sequence[Mapping[str, Any]], matches: Iterable[SubjectMatch], *,
+                now: float) -> dict[str, Any] | None:
+    """BRIEF 716 (d): the matched line weighing most now, as the price row and
+    Speaking up show it: `{minutes, line, weight}` ("said N min ago: <its
+    line>"), or None. Pure."""
+    best: tuple[float, float, frozenset[str]] | None = None
+    for match in matches:
+        part = pressure_from([match], now=now)[0]
+        if part >= SUBJECT_PRUNE and (best is None or part > best[1]):
+            best = (float(match[0]), part, frozenset(match[2]))
+    if best is None:
+        return None
+    #: The line of that instant whose words hold the matched subject (two
+    #: lines may share a stamp).
+    said = next((str(line.get("text") or "") for line in lines
+                 if float(line["at"]) == best[0]
+                 and best[2] <= frozenset(line.get("words") or ())),
+                next((str(line.get("text") or "") for line in lines
+                      if float(line["at"]) == best[0]), ""))
+    line = re.sub(r"\s+", " ", _TAG_RE.sub(" ", said)).strip()
+    return {"minutes": int(max(0.0, float(now) - best[0]) // 60), "line": line[:160],
+            "weight": round(best[1], 4)}
+
+
+def said_lately_words(said: Mapping[str, Any] | None) -> str:
+    """BRIEF 716 (d): "said N min ago: <its line>" (weight W). Pure."""
+    if not isinstance(said, Mapping) or not said.get("line"):
+        return ""
+    return (f"said {int(said.get('minutes') or 0)} min ago: {said['line']} "
+            f"(weight {float(said.get('weight') or 0.0):.1f})")
+
+
 def read_turns(store: Any, *, now: float, session: str) -> list[dict[str, Any]]:
     """The live session's robot lines and his turns inside `LOOKBACK_S`,
     oldest first, at most `SCAN`. Raises on a store fault (the caller's
@@ -759,7 +925,9 @@ __all__ = ["DISTINCT_MAX", "EMPTY", "HIS_SOURCES", "LOOKBACK_S", "Lexicon",
            "Words", "as_lexicon", "assents", "lexicon", "lexicon_from", "match", "match_words",
            "SCAN", "SUBJECT_ANSWERED_HL_S", "SUBJECT_BAR", "SUBJECT_HL_S", "SUBJECT_PRUNE",
            "W_SUBJECT", "SubjectMatch", "lines_of", "newest_turn_id", "pressure_from",
-           "pressure_on", "subject_matches",
+           "pressure_on", "subject_matches", "MEANING_BAR", "MEANING_ITEMS_KEY",
+           "MEANING_STATE", "item_line", "meaning_ids", "meaning_matches", "offer_texts",
+           "said_lately", "said_lately_words", "LINE_TEXT",
            "max_turn_id", "read_turns", "same_question", "session_turns", "shared", "stem",
            "turn_on", "turn_on_words", "union",
            "words"]

@@ -1,0 +1,12 @@
+import sqlite3, json
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+c.row_factory = sqlite3.Row
+print([r[0] for r in c.execute("select name from sqlite_master where type='table'")])
+print([tuple(r) for r in c.execute("pragma table_info(turns)")])
+print([r[0] for r in c.execute("select sql from sqlite_master where type='index' and tbl_name in ('turns','ledger')")])
+mx = c.execute("select max(id) from turns").fetchone()[0]
+print("maxturn", mx)
+for r in c.execute("select id, ts, session_id, role, source, text from turns where id > ? and ts >= '2026-11-30T22:00' order by id", (mx-3000,)):
+    t = r["text"] or ""
+    if "wobbl" in t.lower() or "made the whole thing up" in t.lower():
+        print(dict(r))

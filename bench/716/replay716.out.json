@@ -1,0 +1,35 @@
+[
+ {
+  "raise": "raise 1 (47719, 8006309 chosen)",
+  "recorded": {
+   "want": 13.5648,
+   "floor": 9.1861,
+   "subject": 0.0
+  },
+  "subject_716_note_as_live": 0.0,
+  "floor_716_note_as_live": 9.1861,
+  "held_716_note_as_live": false,
+  "said_716": "",
+  "subject_716_note_716": 0.0,
+  "floor_716_note_716": 9.1861,
+  "held_716_note_716": false
+ },
+ {
+  "raise": "raise 2 (47769, 8015471 chosen)",
+  "recorded": {
+   "want": 14.6584,
+   "floor": 13.2189,
+   "subject": 3.5988
+  },
+  "subject_716_note_as_live": 18.1886,
+  "floor_716_note_as_live": 27.8087,
+  "held_716_note_as_live": true,
+  "said_716": "said 165 min ago: You mean the head wobble? I don't have a written line \u2014 I asked it out loud a few minutes ago, whether they bother you or you like them. (weight 7.4)",
+  "subject_716_note_716": 18.0116,
+  "floor_716_note_716": 27.6317,
+  "held_716_note_716": true
+ },
+ {
+  "asked_route_offers_6bd61f12_after_716": false
+ }
+]

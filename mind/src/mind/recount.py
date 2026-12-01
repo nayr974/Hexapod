@@ -189,6 +189,41 @@ def is_recount(text: Any) -> bool:
     return bool(claims(text))
 
 
+# --------------------------------------------- BRIEF 716: its own error, said
+
+#: **BRIEF 716 (b, c): A LINE ABOUT THE ROBOT'S OWN ERROR.** 12-01 01:09Z it
+#: said to him "I said a thing a while back about my head wobbling ... Turns
+#: out I made the whole thing up. There was no question, and you never
+#: answered one." -- from a curiosity whose question was "did you actually say
+#: it, or did I invent it?" and whose finding was "What I invented was the
+#: day". 697 B keeps its own errors as thoughts; THIS is the one reading of
+#: one, shared by the line-to-him gate on the agenda's asked route
+#: (`pursuit.agenda_items`), the finding quoted to him (`residents.
+#: note_for_key`) and the settle that closes a heard confession as told
+#: (`cooling.reading`). First person, an error verb or an error noun of its
+#: own; a question to him about HIS making something up ("did you make that
+#: up?") is not one.
+_OWN_ERROR_RE = re.compile(
+    r"\b(?:did|do|have|had)\s+i\s+(?:just\s+)?(?:invent|imagine|coin|make\s+(?:\w+\s+){0,3}up|"
+    r"mishear|misread|mix\s+up|confuse|get\s+(?:\w+\s+){0,2}wrong)\b"
+    r"|\bi(?:'ve|\s+have|\s+had)?\s+(?:just\s+|actually\s+|probably\s+)?"
+    r"(?:invented|imagined|coined|misheard|misread|mixed\s+up|confused|"
+    r"made\s+(?:\w+\s+){0,3}up|got\s+(?:\w+\s+){0,2}wrong|was\s+wrong|had\s+it\s+wrong)\b"
+    r"|\bwhat\s+i\s+invented\b|\bi\s+made\s+it\s+up\b"
+    r"|\bmy\s+own\s+(?:mistake|error|invention|confusion|line|writing|guess|note)\b"
+    r"|\bmy\s+(?:mistake|error|invention)\b|\bthat'?s\s+on\s+me\b"
+    r"|\bthere\s+was\s+no\s+question\b|\bwas\s+never\s+(?:his|yours|said|asked)\b"
+    r"|\bnever\s+happened\b",
+    re.I)
+
+
+def own_error(text: Any) -> bool:
+    """BRIEF 716: is this line (or question, or finding) about the robot's
+    own error -- something it made up, misheard or got wrong? PURE."""
+    plain = _TAG_RE.sub(" ", str(text or "")).replace("’", "'")
+    return bool(_OWN_ERROR_RE.search(plain))
+
+
 def _fts_terms(words: str) -> str:
     """The FTS5 query for a claim's words: each subject word's first letters
     AND its skeleton's, as prefixes, OR'd ("Jon" asks `"jon"*` and `"jo"*`,
@@ -432,6 +467,7 @@ __all__ = [
     "his_rows",
     "is_check",
     "is_recount",
+    "own_error",
     "rests_on",
     "search",
     "shown_turn_ids",

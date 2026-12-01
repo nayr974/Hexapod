@@ -1,0 +1,23 @@
+"""716 (a): THE BAR from a labelled sample of this week's repeats. Each spoken raise
+of the three days to 12-01 01:38Z against every robot line in the subject term's
+look-back (pairs_716.json); the pairs at cosine 0.70 or over, or joined by the words
+matcher, labelled by hand (SAME below; every other such pair is a different subject;
+a line with no content word is never matched and is left out). Errors at each
+hundredth: repeats missed (same, under the bar) + different subjects joined."""
+import json, sys
+from mind import subject
+P = json.load(open(sys.argv[1]))
+SAME = {(45361, 45036), (47104, 47100), (47104, 47094), (47104, 47098), (47104, 46507),
+        (47176, 46217), (47176, 46235), (47176, 46340), (47326, 45985), (47326, 47265),
+        (47326, 47330), (47360, 47287), (47719, 47306), (47769, 47719), (47769, 47723),
+        (47769, 47306)}
+S = [p for p in P if (p["cos"] >= 0.70 or p["lex"]) and subject.words(p["raise_text"])
+     and subject.words(p["earlier_text"])]
+rows = []
+for b in [x / 100 for x in range(70, 95)]:
+    missed = sum(1 for p in S if (p["raise"], p["earlier"]) in SAME and p["cos"] < b)
+    joined = sum(1 for p in S if (p["raise"], p["earlier"]) not in SAME and p["cos"] >= b)
+    rows.append({"bar": b, "missed": missed, "joined": joined, "errors": missed + joined})
+best = min(rows, key=lambda r: (r["errors"], -r["bar"]))
+print(json.dumps({"labelled": len(S), "same": sum(1 for p in S if (p["raise"], p["earlier"]) in SAME),
+                  "best": best, "at_0.87": next(r for r in rows if r["bar"] == 0.87), "by_bar": rows}, indent=1))

@@ -1,0 +1,7 @@
+import sqlite3, json
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+for lo, hi in (("2026-11-30T22:24:00","2026-11-30T22:31:00"),("2026-12-01T01:09:40","2026-12-01T01:14:00")):
+    for i, ts, w, j in c.execute("select id, ts, writer, json from ledger where source='memory' and ts between ? and ? order by id", (lo, hi)):
+        d = json.loads(j)
+        if d.get("event") in ("curiosity.answered","curiosity.resolved","curiosity.declined","curiosity.not_his") or "answer" in str(d.get("event")):
+            print(i, ts, w, json.dumps(d)[:1500])

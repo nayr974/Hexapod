@@ -1,0 +1,18 @@
+"""716 (c): of the open rows the asked route would raise (pursuit.route_of == asked,
+not an arm, about him or the room), how many 697 B's line-to-him gate and the
+own-error test refuse, and why. Offline over open_rows_716.json."""
+import json, sys, collections
+from mind import pursuit, residents
+from mind.recount import own_error
+rows = json.load(open(sys.argv[1]))
+asked = [(k, r) for k, r in rows.items() if pursuit.route_of(k, r) == pursuit.ROUTE_ASKED
+         and not residents.is_arm(k, r) and pursuit.about_him_or_the_room(r)]
+why = collections.Counter(); ex = collections.defaultdict(list)
+for k, r in asked:
+    q = str(r.get("question") or "")
+    line, w = residents.to_him_line(q)
+    tag = "own error" if own_error(q) else (w or "passes")
+    why[tag] += 1; ex[tag].append(q[:110])
+print(len(asked), "asked-route rows;", dict(why))
+for t, qs in ex.items():
+    print("==", t); [print("  ", q) for q in qs[:6]]

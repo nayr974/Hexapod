@@ -1,0 +1,11 @@
+"""716: the live cooling table against its items -- how many items carry a topic_key, and which keys survive. Read-only."""
+import sqlite3, json, collections
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+a = json.loads(c.execute("select json from state where key='mind.agenda'").fetchone()[0])
+items = a.get("items") or []
+print("items", len(items), "with topic_key", sum(1 for i in items if i.get("topic_key")),
+      "by origin without", dict(collections.Counter(i.get("origin") for i in items if not i.get("topic_key"))))
+cool = a.get("cooling") or {}
+print("cooling keys", len(cool), "below 1.0", sum(1 for v in cool.values() if isinstance(v, dict) and float(v.get("factor", 1)) < 1))
+tks = {i.get("topic_key") for i in items}
+print("cooling keys that are an item's topic_key", sum(1 for k in cool if k in tks))

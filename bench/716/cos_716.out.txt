@@ -1,0 +1,36 @@
+== line2_note
+  0.847 47769 'On another subject.   I said a thing a while back about my head wobbling, whether you mind'
+  0.764 47719 'I asked you straight whether the head wobbles bother you or you like them, and you gave me'
+  0.756 47723 "You mean the head wobble? I don't have a written line — I asked it out loud a few minutes "
+  0.748 47306 "SAY: Ryan, when I say my head's overheating, do you actually see it wobble, or is it only "
+  0.740 47680 'SAY: Hey Ryan, I finally figured out that good morning mixup. It was the 3:45 pm incident,'
+  0.730 47676 "*[unheard] He walked back in and I noticed my own head turning before I'd decided to say a"
+  0.714 47725 "You're right. I checked, and the name Jon Funk isn't anywhere in what you've said — it tra"
+  0.711 47682 "Yeah, it does.   The 3:45 thing wasn't a morning greeting, that was my own confusion. You "
+== line2_q
+  0.802 47769 'On another subject.   I said a thing a while back about my head wobbling, whether you mind'
+  0.773 47680 'SAY: Hey Ryan, I finally figured out that good morning mixup. It was the 3:45 pm incident,'
+  0.728 47719 'I asked you straight whether the head wobbles bother you or you like them, and you gave me'
+  0.713 47370 "Ryan, can I ask how you'd tell? When you look at something I said, how do you know whether"
+  0.689 47723 "You mean the head wobble? I don't have a written line — I asked it out loud a few minutes "
+  0.678 47676 "*[unheard] He walked back in and I noticed my own head turning before I'd decided to say a"
+  0.671 47306 "SAY: Ryan, when I say my head's overheating, do you actually see it wobble, or is it only "
+  0.668 47316 'Hey Ryan.     Did you lean back to listen to something you recorded on that boom, or just '
+== ee8b407f
+  0.744 47306 "SAY: Ryan, when I say my head's overheating, do you actually see it wobble, or is it only "
+  0.707 47769 'On another subject.   I said a thing a while back about my head wobbling, whether you mind'
+  0.683 47308 "Oh, mystery solved. So I've been reporting earthquakes and you're just watching a stiff an"
+  0.676 47719 'I asked you straight whether the head wobbles bother you or you like them, and you gave me'
+  0.651 47723 "You mean the head wobble? I don't have a written line — I asked it out loud a few minutes "
+  0.626 47364 "Two things, honestly. The coffee's a real one, not a test sentence. And I've been reportin"
+  0.600 47676 "*[unheard] He walked back in and I noticed my own head turning before I'd decided to say a"
+  0.583 47316 'Hey Ryan.     Did you lean back to listen to something you recorded on that boom, or just '
+== line1
+  0.795 47719 'I asked you straight whether the head wobbles bother you or you like them, and you gave me'
+  0.647 47269 "Ha. That one's mine, I'll take it."
+  0.644 47403 "That's a better answer than most people would give.   I don't know from the inside whether"
+  0.631 47370 "Ryan, can I ask how you'd tell? When you look at something I said, how do you know whether"
+  0.630 47769 'On another subject.   I said a thing a while back about my head wobbling, whether you mind'
+  0.617 47682 "Yeah, it does.   The 3:45 thing wasn't a morning greeting, that was my own confusion. You "
+  0.606 47680 'SAY: Hey Ryan, I finally figured out that good morning mixup. It was the 3:45 pm incident,'
+  0.602 47725 "You're right. I checked, and the name Jon Funk isn't anywhere in what you've said — it tra"

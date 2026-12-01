@@ -1,0 +1,19 @@
+"""716: three days of spoken raises (social.act from perform, delivered words) and the live session's turns. Read-only."""
+import sqlite3, json, datetime
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+c.row_factory = sqlite3.Row
+now = c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now')").fetchone()[0]
+lo = (datetime.datetime.strptime(now[:19], "%Y-%m-%dT%H:%M:%S") - datetime.timedelta(days=3, hours=8)).strftime("%Y-%m-%dT%H:%M:%S")
+acts = []
+for r in c.execute("select id, ts, writer, json from ledger where source='social' and json_extract(json,'$.event')='social.act' and ts >= ? order by id", (lo,)):
+    if r["writer"] != "brain.social.perform": continue
+    d = json.loads(r["json"])
+    acts.append({"id": r["id"], "ts": d.get("ts"), "kind": d.get("kind"), "origin": d.get("origin"), "why": d.get("why"),
+                 "want": d.get("want"), "parts": d.get("parts"), "outcome": d.get("outcome"), "who": d.get("who")})
+runs = sorted({p for a in acts for p in (a["parts"] or []) if isinstance(p, str) and p.startswith("r")})
+lines = {}
+for run in runs:
+    for t in c.execute("select id, ts, role, speech_outcome, text from turns where run_id=? and session_id='reachy' and role='assistant'", (run,)):
+        lines.setdefault(run, []).append(dict(t))
+turns = [dict(t) for t in c.execute("select id, ts, role, source, speech_outcome, superseded_by, text from turns where session_id='reachy' and ts >= ? order by id", (lo,))]
+print(json.dumps({"now": now, "lo": lo, "acts": acts, "lines": lines, "turns": turns}))

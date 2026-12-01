@@ -1,0 +1,168 @@
+{
+ "labelled": 105,
+ "same": 15,
+ "best": {
+  "bar": 0.78,
+  "missed": 8,
+  "joined": 0,
+  "errors": 8
+ },
+ "at_0.87": {
+  "bar": 0.87,
+  "missed": 13,
+  "joined": 0,
+  "errors": 13
+ },
+ "by_bar": [
+  {
+   "bar": 0.7,
+   "missed": 2,
+   "joined": 44,
+   "errors": 46
+  },
+  {
+   "bar": 0.71,
+   "missed": 4,
+   "joined": 36,
+   "errors": 40
+  },
+  {
+   "bar": 0.72,
+   "missed": 4,
+   "joined": 24,
+   "errors": 28
+  },
+  {
+   "bar": 0.73,
+   "missed": 5,
+   "joined": 19,
+   "errors": 24
+  },
+  {
+   "bar": 0.74,
+   "missed": 5,
+   "joined": 13,
+   "errors": 18
+  },
+  {
+   "bar": 0.75,
+   "missed": 7,
+   "joined": 7,
+   "errors": 14
+  },
+  {
+   "bar": 0.76,
+   "missed": 7,
+   "joined": 5,
+   "errors": 12
+  },
+  {
+   "bar": 0.77,
+   "missed": 8,
+   "joined": 3,
+   "errors": 11
+  },
+  {
+   "bar": 0.78,
+   "missed": 8,
+   "joined": 0,
+   "errors": 8
+  },
+  {
+   "bar": 0.79,
+   "missed": 9,
+   "joined": 0,
+   "errors": 9
+  },
+  {
+   "bar": 0.8,
+   "missed": 10,
+   "joined": 0,
+   "errors": 10
+  },
+  {
+   "bar": 0.81,
+   "missed": 10,
+   "joined": 0,
+   "errors": 10
+  },
+  {
+   "bar": 0.82,
+   "missed": 11,
+   "joined": 0,
+   "errors": 11
+  },
+  {
+   "bar": 0.83,
+   "missed": 12,
+   "joined": 0,
+   "errors": 12
+  },
+  {
+   "bar": 0.84,
+   "missed": 13,
+   "joined": 0,
+   "errors": 13
+  },
+  {
+   "bar": 0.85,
+   "missed": 13,
+   "joined": 0,
+   "errors": 13
+  },
+  {
+   "bar": 0.86,
+   "missed": 13,
+   "joined": 0,
+   "errors": 13
+  },
+  {
+   "bar": 0.87,
+   "missed": 13,
+   "joined": 0,
+   "errors": 13
+  },
+  {
+   "bar": 0.88,
+   "missed": 14,
+   "joined": 0,
+   "errors": 14
+  },
+  {
+   "bar": 0.89,
+   "missed": 14,
+   "joined": 0,
+   "errors": 14
+  },
+  {
+   "bar": 0.9,
+   "missed": 14,
+   "joined": 0,
+   "errors": 14
+  },
+  {
+   "bar": 0.91,
+   "missed": 14,
+   "joined": 0,
+   "errors": 14
+  },
+  {
+   "bar": 0.92,
+   "missed": 14,
+   "joined": 0,
+   "errors": 14
+  },
+  {
+   "bar": 0.93,
+   "missed": 14,
+   "joined": 0,
+   "errors": 14
+  },
+  {
+   "bar": 0.94,
+   "missed": 14,
+   "joined": 0,
+   "errors": 14
+  }
+ ]
+}

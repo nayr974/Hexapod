@@ -1,0 +1,34 @@
+"""716: the labelled sample's candidates -- each spoken raise in the three days to the
+read's own clock, against every earlier robot line (spoken or cut) within the subject
+term's look-back (subject.LOOKBACK_S), cosine by 707's embedder (bge-small)."""
+import json, sys, re
+from brain.gateway.embed import BgeSmallEmbedder
+from mind import subject
+from mind.common import epoch
+D = json.load(open(sys.argv[1]))
+E = BgeSmallEmbedder(); E.load()
+tag = re.compile(r"\[[A-Z_]+(?::[^\]]*)?\]")
+def clean(t): return re.sub(r"\s+", " ", tag.sub(" ", re.sub(r"^\s*SAY:\s*", "", t or ""))).strip()
+def cos(a,b):
+    n=sum(x*y for x,y in zip(a,b)); d=(sum(x*x for x in a)*sum(y*y for y in b))**.5; return n/d
+start = epoch(D["now"]) - 3*86400
+robot = [t for t in D["turns"] if t["role"]=="assistant" and t["speech_outcome"] in ("spoken","cut") and clean(t["text"])]
+vec = dict(zip([t["id"] for t in robot], E.encode([clean(t["text"]) for t in robot])))
+raises = []
+for a in D["acts"]:
+    if a["outcome"] not in ("spoken", None): continue
+    ls = [l for p in (a["parts"] or []) for l in D["lines"].get(p, []) if l.get("speech_outcome") in ("spoken","cut")]
+    if not ls or epoch(ls[0]["ts"]) < start: continue
+    raises.append((a, ls[0]))
+out = []
+for a, L in raises:
+    at = epoch(L["ts"])
+    for t in robot:
+        if t["id"] >= L["id"]: continue
+        if at - epoch(t["ts"]) > subject.LOOKBACK_S: continue
+        out.append({"raise": L["id"], "earlier": t["id"], "dt_min": round((at-epoch(t["ts"]))/60,1),
+                    "cos": round(cos(vec[L["id"]], vec[t["id"]]),4),
+                    "lex": bool(subject.match(clean(L["text"]), clean(t["text"]))),
+                    "raise_text": clean(L["text"])[:140], "earlier_text": clean(t["text"])[:140]})
+json.dump(out, open(sys.argv[2], "w"), indent=0)
+print(len(raises), "raises", len(out), "pairs")

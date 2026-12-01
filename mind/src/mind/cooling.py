@@ -213,6 +213,8 @@ EVENT_ANSWERED = "agenda.answered"
 #: subject or would not take it (`declined`): cooled as an unanswered raise is,
 #: and the curiosity the raise named is closed as not his to answer.
 EVENT_NOT_HIS = "agenda.not_his"
+#: BRIEF 716 (b): a raise confessing its own error that he heard: told once.
+EVENT_TOLD = "agenda.told"
 
 # ------------------------------------------- BRIEF 654 (3): "what?" is not an answer
 #
@@ -268,6 +270,28 @@ NOT_HIS_PHRASES: tuple[str, ...] = (
     "do not think we ever talked about", "do not think we talked about",
     "we never talked about",
 )
+#: **BRIEF 716 (b): HIS CHALLENGE OF WHAT IT SAID, AND "YOU ALREADY SAID
+#: THAT".** 11-30 22:24Z it told him "I asked you straight whether the head
+#: wobbles bother you" (never asked) and he said "When did you ask that?",
+#: "Show me the line." and "There's absolutely nothing in the log about
+#: that." -- each read as his answer: the cooling cleared, the line counted as
+#: taken up, two questions closed with the last as their answer. A reply that
+#: asks for the line's ground, says the record has none, or says it was said
+#: already is a refusal of the line, by the same rule as a denial.
+REBUKE_PHRASES: tuple[str, ...] = (
+    "when did you ask", "when did you say", "when did you tell", "when did i ask",
+    "when did i say", "when did i tell", "when was that", "show me the line",
+    "show me where", "show me that line", "where did i say", "where did you get that",
+    "where did you hear that", "nothing in the log", "not in the log", "no record of",
+    "isn't in the log", "is not in the log", "no such line", "that never happened",
+    "you made that up", "you made it up", "you're making that up", "you are making that up",
+    "you already said", "you already asked", "you already told", "you've already said",
+    "you've already asked", "you've already told", "you said that already",
+    "you asked that already", "you asked me that already", "you told me that already",
+    "you said that before", "you asked me that before", "you keep saying",
+    "you keep asking", "you keep bringing", "same thing again", "heard that already",
+    "i heard you the first time", "we've been over this", "we went over this",
+)
 NOT_HIS_WHOLE: tuple[str, ...] = (
     "what", "huh", "pardon", "sorry", "excuse me", "what's that", "what is that",
     "i don't know", "i do not know", "dunno", "no idea", "i have no idea", "no clue",
@@ -292,7 +316,7 @@ def declined(text: Any) -> bool:
     if not plain:
         return False
     padded = f" {plain} "
-    if any(f" {p} " in padded for p in NOT_HIS_PHRASES):
+    if any(f" {p} " in padded for p in (*NOT_HIS_PHRASES, *REBUKE_PHRASES)):
         return True
     words = plain.split()
     while words and words[0] in _FILLER:
@@ -300,6 +324,70 @@ def declined(text: Any) -> bool:
     while words and words[-1] in _FILLER:
         words.pop()
     return " ".join(words) in NOT_HIS_WHOLE
+
+
+#: BRIEF 716 (b): a bare assent, all he said (less a filler word at either
+#: end). After a line confessing its own error it is his hearing of it, not
+#: an answer: 12-01 01:09Z "Turns out I made the whole thing up." -- "That is
+#: true." closed the confession's curiosity with "That is true." as its answer.
+ASSENT_WHOLE: tuple[str, ...] = (
+    "yes", "yeah", "yep", "yup", "true", "that is true", "that's true", "it is true",
+    "right", "that's right", "that is right", "correct", "that's correct", "exactly",
+    "i know", "sure", "mm hmm", "mm-hmm", "uh huh", "uh-huh", "indeed", "it is",
+    "you did", "fair", "fair enough", "i figured", "i know you did", "agreed",
+)
+
+
+def bare_assent(text: Any) -> bool:
+    """BRIEF 716: is this reply a bare assent and nothing more? Pure."""
+    words = _plain(text).split()
+    while words and words[0] in _FILLER:
+        words.pop(0)
+    while words and words[-1] in _FILLER:
+        words.pop()
+    return " ".join(words) in ASSENT_WHOLE
+
+
+#: BRIEF 716 (b): what his reply made of a line of the robot's -- ONE stated
+#: rule on his words together with what the line was.
+READ_REFUSED = "refused"
+READ_TOLD = "told"
+READ_ANSWERED = "answered"
+READ_SILENT = "silent"
+
+
+def reading(reply_text: Any, line_text: Any = "", *, heard: bool = False,
+            replied: bool = True) -> str:
+    """BRIEF 716 (b): THE RULE. Pure.
+
+    * A line confessing the robot's own error (`recount.own_error`) that he
+      HEARD to its end is TOLD: his hearing it once closes it, whatever he
+      said back (decision: a confession is told, not asked).
+    * Otherwise his rebuff, denial, challenge or "you already said that"
+      (`declined`) is REFUSED.
+    * A bare assent after a confession he did not hear whole is TOLD too.
+    * Any other reply is ANSWERED; no reply is SILENT.
+
+    Not a take-up, not an answer and not a win: REFUSED and TOLD."""
+    from .recount import own_error
+
+    confession = own_error(line_text)
+    if confession and heard:
+        return READ_TOLD
+    if not replied:
+        return READ_SILENT
+    if declined(reply_text):
+        return READ_REFUSED
+    if confession and bare_assent(reply_text):
+        return READ_TOLD
+    return READ_ANSWERED
+
+
+def not_taken_up(reply_text: Any, line_text: Any = "") -> bool:
+    """BRIEF 716 (b): his turn after a line is NOT his take-up of it (the
+    subject term's `lines_of`, the answer judgement): a refusal, or a bare
+    assent to a confession. Pure."""
+    return reading(reply_text, line_text, heard=False) in (READ_REFUSED, READ_TOLD)
 
 
 def _rows(state: Mapping[str, Any]) -> dict[str, Any]:
@@ -627,6 +715,36 @@ def _answered(store: Any, check: Mapping[str, Any]) -> bool:
     return reply(store, check) is not None
 
 
+#: BRIEF 716: a line he heard to its end (`turns.speech_outcome`).
+HEARD_OUTCOME = "spoken"
+#: BRIEF 716: how much of the line and his reply a settled check carries.
+LINE_CHARS = 300
+
+
+def raised_line(store: Any, check: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """BRIEF 716: the robot's line this raise spoke: its first own row on the
+    raise's session after the check's turn cursor, inside the window. None
+    when it cannot be read. Never raises."""
+    session = str(check.get("session_id") or "")
+    cursor = as_int(check.get("cursor"))
+    where: dict[str, Any] = {"id": {">": cursor}, "role": ROBOT_ROLE}
+    if session:
+        where["session_id"] = session
+    try:
+        rows = store.query("turns", where=where, order="id asc", limit=4)
+    except Exception:  # noqa: BLE001 - an unread line is no confession
+        log.warning("cooling: the raised line could not be read", exc_info=True)
+        return None
+    end = as_float(check.get("due_ts"))
+    for row in rows:
+        at = epoch(row.get("ts"))
+        if at is not None and end and at > end:
+            return None
+        if str(row.get("text") or "").strip():
+            return row
+    return None
+
+
 def _asked(check: Mapping[str, Any], reply: Mapping[str, Any] | None) -> dict[str, Any]:
     """BRIEF 440: the curiosity his reply answered, or {}.
 
@@ -702,15 +820,33 @@ def settle(store: Any, state: dict[str, Any], *, now: float,
             continue
         window = as_float(check.get("window_s"), WINDOW_S)
         got = reply(store, check)
+        #: BRIEF 716 (b): THE LINE IT RAISED, read beside his reply, so the
+        #: one rule (`reading`) judges his words together with what it said.
+        line = raised_line(store, check)
+        line_text = str((line or {}).get("text") or "")
+        heard = str((line or {}).get("speech_outcome") or "") == HEARD_OUTCOME
+        read = reading((got or {}).get("text"), line_text, heard=heard,
+                       replied=got is not None)
         asked = _asked(check, got)
-        #: BRIEF 654 (3): a reply that did not take the subject cools it as
-        #: silence does, and says so on its own row.
-        refused = got is not None and declined(got.get("text"))
-        if refused:
+        if read == READ_TOLD and not asked and str(check.get("curiosity") or ""):
+            #: A confession he heard is closed by his hearing it, reply or none.
+            asked = {"curiosity": str(check["curiosity"]),
+                     "turn_id": as_int((line or {}).get("id")), "text": ""}
+        if read == READ_REFUSED:
+            #: BRIEF 654 (3), 716: a reply that did not take the subject cools
+            #: it as silence does, and says so on its own row.
             row = cool(state, key, now=now)
             event = EVENT_NOT_HIS
             if asked:
                 asked["declined"] = True
+        elif read == READ_TOLD:
+            #: BRIEF 716: told once, not answered and not to be said again.
+            row = cool(state, key, now=now)
+            event = EVENT_TOLD
+            if asked:
+                asked["told"] = True
+                asked["line_turn"] = as_int((line or {}).get("id"))
+                asked.pop("goal", None)
         elif got is not None:
             row = clear(state, key, now=now)
             event = EVENT_ANSWERED
@@ -726,7 +862,14 @@ def settle(store: Any, state: dict[str, Any], *, now: float,
                         "family": str(check.get("family") or ""),
                         "raised_ts": as_float(check.get("raised_ts")),
                         #: BRIEF 654 (3): what `agenda.apply_settled` cools.
-                        "declined": refused,
+                        "declined": read == READ_REFUSED,
+                        #: BRIEF 716: told, and the line and his words, for
+                        #: the neighbours' cooling and the Wanting page.
+                        "told": read == READ_TOLD,
+                        "line_turn": as_int((line or {}).get("id")),
+                        "line_text": line_text[:LINE_CHARS],
+                        "reply_turn": as_int((got or {}).get("id")),
+                        "reply_text": str((got or {}).get("text") or "")[:LINE_CHARS],
                         #: BRIEF 440: what `agenda.resolve_asked` reads.
                         "asked": asked})
     state[PENDING_KEY] = keep
@@ -752,6 +895,17 @@ __all__ = [
     "EVENT_ANSWERED",
     "EVENT_COOLED",
     "EVENT_NOT_HIS",
+    "EVENT_TOLD",
+    "ASSENT_WHOLE",
+    "REBUKE_PHRASES",
+    "READ_ANSWERED",
+    "READ_REFUSED",
+    "READ_SILENT",
+    "READ_TOLD",
+    "bare_assent",
+    "not_taken_up",
+    "raised_line",
+    "reading",
     "NOT_HIS_PHRASES",
     "NOT_HIS_WHOLE",
     "FLOOR",

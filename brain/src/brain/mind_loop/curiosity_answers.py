@@ -127,6 +127,8 @@ SWEEPS = (PASS_SWEEP, PASS_SETTLE)
 
 JUDGED = "judged"
 FAILED = "failed"
+#: BRIEF 716 (b): his words refused the line or heard a confession: not judged.
+NOT_AN_ANSWER = "not_an_answer"
 
 SYSTEM = (
     "You judge whether what a person said answers questions a small robot "
@@ -409,7 +411,8 @@ class AnswerJudge:
         self.scopes: list[deferrable.DeferrableScope] = []
         self.counters: dict[str, int] = {
             "exchanges": 0, "no_candidates": 0, JUDGED: 0, "answered": 0, "closed": 0,
-            "settled": 0, FAILED: 0, "aborted_onset": 0, "aborted_reply": 0, "swept": 0}
+            "settled": 0, FAILED: 0, "aborted_onset": 0, "aborted_reply": 0, "swept": 0,
+            NOT_AN_ANSWER: 0}
 
     # -- the two entries --------------------------------------------------
 
@@ -576,6 +579,19 @@ class AnswerJudge:
         if cooling.declined(heard):
             picked = ([], [])
             row["declined"] = True
+        #: **BRIEF 716 (b): NOR A CHALLENGE, NOR HIS HEARING A CONFESSION.**
+        #: 11-30 22:25Z "There's absolutely nothing in the log about that."
+        #: closed two head-wobble questions as his answer (a challenge is now
+        #: `declined`, above); 12-01 01:10Z "That is true.", to "Turns out I
+        #: made the whole thing up", closed the confession's question with it.
+        #: The one rule on his words with the line before them
+        #: (`cooling.not_taken_up`): nothing answered, nothing settled.
+        elif cooling.not_taken_up(heard, ex.asked if ex.asked is not None
+                                  else robot_before(self.store, ex.session_id, int(turn_id))):
+            picked = ([], [])
+            row["declined"] = True
+            row["reading"] = cooling.READ_TOLD
+            self.counters[NOT_AN_ANSWER] += 1
         keys = [pool[i][0] for i in picked[0]]
         closed = close(self.store, keys, answer=heard, turn_id=turn_id, now=now) \
             if keys else []

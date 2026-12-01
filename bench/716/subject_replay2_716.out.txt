@@ -1,0 +1,10 @@
+NOTE: Something I said to you on Friday about my head — did you actually say it, or did I invent it? -- what I've found: The Friday line about his head was never his and the matter is now closed from t; It was not Friday and it was two separate statements rather than one: the wobble
+offer ['abou', 'actually', 'clos', 'curiosity', 'friday', 'head', "i'v", 'invent', 'lin', 'matter', 'rather', 'separat', 'statement', 'wobbl'] total 3.3856 ['actually', 'head', "i'v", 'wobbl']
+  turn 47241 2026-11-30T08:14:51.855Z answered+s 9.8 subj ['actually', 'head'] part 0.0 "Ryan, I'm still up and you're heading off — you're not actually in bed, so you'r"
+  turn 47261 2026-11-30T15:52:03.219Z answered+s 40.9 subj ['head', 'lin'] part 0.0 "Morning, Ryan. [EMOTION:happy] Rain's coming in this morning with gusts near sev"
+  turn 47267 2026-11-30T15:54:11.421Z answered+s 26.4 subj ['lin'] part 0.0 "You're the one who told me not to brief you, so I'm holding the line. That one's"
+  turn 47306 2026-11-30T17:22:51.938Z answered+s 32.0 subj ['actually', 'head', 'wobbl'] part 0.0 "SAY: Ryan, when I say my head's overheating, do you actually see it wobble, or i"
+  turn 47308 2026-11-30T17:23:26.503Z answered+s None subj ['actually', "i'v"] part 3.122 "Oh, mystery solved. So I've been reporting earthquakes and you're just watching "
+  turn 47364 2026-11-30T19:45:36.991Z answered+s 14.3 subj ["i'v", 'wobbl'] part 0.0 "Two things, honestly. The coffee's a real one, not a test sentence. And I've bee"
+  turn 47698 2026-11-30T22:07:01.738Z answered+s 7.6 subj ['lin'] part 0.0 'Yeah, me neither. [EMOTION:thinking] It was my own line, not yours.'
+  turn 47719 2026-11-30T22:24:07.105Z answered+s 17.6 subj ['head', 'wobbl'] part 0.2636 'I asked you straight whether the head wobbles bother you or you like them, and y'

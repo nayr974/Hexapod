@@ -1,0 +1,8 @@
+"""716: the open curiosity rows (status open or blank), question and routing fields only. Read-only."""
+import sqlite3, json
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+out = {}
+for k, j in c.execute("select key, json from state where key >= 'curiosity.' and key < 'curiosity/' and coalesce(nullif(json_extract(json, '$.status'), ''), 'open') = 'open'"):
+    d = json.loads(j)
+    out[k] = {f: d.get(f) for f in ("question", "topic", "about", "resolve_via", "kind", "origin", "why", "status", "merged_into", "expires_at", "work", "details", "salience", "glance", "arm")}
+print(json.dumps(out))

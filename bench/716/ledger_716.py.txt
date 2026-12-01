@@ -1,0 +1,12 @@
+import sqlite3, json
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+c.row_factory = sqlite3.Row
+print([tuple(r) for r in c.execute("pragma table_info(ledger)")])
+rows = c.execute("select id, ts, source, writer, json from ledger where source='social' and ts between '2026-11-30T22:23:30' and '2026-11-30T22:30:00' order by id").fetchall()
+for r in rows:
+    j = json.loads(r["json"])
+    print(r["id"], r["ts"], r["writer"], j.get("event"), len(r["json"]))
+rows = c.execute("select id, ts, source, writer, json from ledger where source='social' and ts between '2026-12-01T01:09:30' and '2026-12-01T01:14:00' order by id").fetchall()
+for r in rows:
+    j = json.loads(r["json"])
+    print(r["id"], r["ts"], r["writer"], j.get("event"), len(r["json"]))

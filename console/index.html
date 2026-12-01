@@ -5453,6 +5453,20 @@ function agendaBody(d) {
             isNum(b.factor) ? "want ×" + b.factor : "", isNum(b.unanswered) ? b.unanswered + " unanswered" : ""]
             .filter(Boolean).join(" · "));
     }) : el("p", { class: "note bad" }, absentOf(v, "raised", "not read")),
+    //: BRIEF 716 (d): a record his words closed -- refused, or its own error
+    //: told and heard -- with his words and the line they answered.
+    el("h3", null, "closed by what he said (716)"),
+    (v.closed_by_him || []).length ? table(["at", "how", "it said", "he said"], v.closed_by_him, (x, c) => {
+      const b = x.json || {};
+      return c === "at" ? el("td", { class: "dim" }, ago(x.ts))
+        : c === "how" ? el("td", null, badge(b.how === "told" ? "told, not asked" : "not his to answer",
+            b.how === "told" ? "" : "warn"))
+        : c === "it said" ? el("td", { class: "wrap dim" }, b.line ? "“" + b.line + "”" : "—")
+        : el("td", { class: "wrap" }, b.his_words ? "“" + b.his_words + "”" : "(he heard it)");
+    }) : el("p", { class: "note dim2" }, absentOf(v, "closed_by_him", "Nothing closed by his words yet. "
+      + "His rebuff, challenge or \u201cyou already said that\u201d closes the record raised as not his to "
+      + "answer, and a confession of its own error he heard is closed as told; either cools every open item "
+      + "near the line in words or in meaning.")),
     el("h3", null, "what is cooling (" + num((v.families || {}).holding) + " subjects held down, "
       + num(cool.cooled) + " topics cooled, " + num(cool.pending) + " replies awaited)"),
     table(["subject", "state", "step", "raised", "rests", "pressure", "holds now"], fam, (r, c) =>
@@ -5621,7 +5635,9 @@ function speakingBody(d) {
         : c === "what happened" ? el("td", { class: "wrap" }, x.sentence)
         : c === "the gate's draws" ? el("td", { class: "mono dim" },
             (Array.isArray(b.welcome) ? b.welcome : []).map(w => Number(w).toFixed(2)).join(" "))
-        : el("td", { class: "wrap dim" }, [b.want, cause.why].filter(Boolean).join(" · "));
+        : el("td", { class: "wrap dim" }, [b.want, cause.why,
+            //: BRIEF 716 (d): the said-lately line the subject term weighed.
+            (b.chosen || {}).said_lately, (b.passed_over || {}).said_lately].filter(Boolean).join(" · "));
     }) : el("p", { class: "note bad" }, absentOf(v, "decisions", "not read")),
     el("p", { class: "note dim2" }, "Acted is an act it made or a line it put forward; held is an occasion a "
       + "pressure held back (the term is named); declined is the gate refusing, or the robot asleep, speaking "

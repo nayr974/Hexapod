@@ -1259,8 +1259,16 @@ def sweep(state: dict[str, Any], *, now: float, tz: str = DEFAULT_TZ) -> list[st
     #: BRIEF 646: and the afterthought's one key, which every follow-up shares
     #: and none outlives by more than its minute: it is the follow-ups' own
     #: record of going unanswered, so it is kept between them.
-    cooling.prune(state, [*(str(r.get("topic_key") or "") for r in kept),
-                          AFTERTHOUGHT_TOPIC_KEY])
+    #: **BRIEF 716: BY THE ONE SPELLER OF THE KEY** (`key_for`). The row's
+    #: `topic_key` field alone was read here, so every item that had none (an
+    #: asked curiosity, a connect, a goal: the key is the subject's hash) lost
+    #: its cooling at the next sweep, ten minutes after it was cooled -- one of
+    #: the reasons 708 found cooling flipped nothing.
+    keys = []
+    for r in kept:
+        item = from_row(r) if isinstance(r, Mapping) else None
+        keys.append(key_for(item) if item is not None else str(r.get("topic_key") or ""))
+    cooling.prune(state, [*keys, AFTERTHOUGHT_TOPIC_KEY])
     return dropped
 
 
@@ -1499,6 +1507,18 @@ def moment_matches(item: Item, moment: str | None) -> bool:
     if item.best_moment == MOMENT_ANY:
         return True
     return item.best_moment == moment
+
+
+def met_curiosity(item: Item) -> str:
+    """BRIEF 716 (b): the curiosity a raise of this item puts to him, so his
+    reply can close it: its `store_key`, else a family that is a curiosity's
+    key (a `connect` that met a curiosity is filed under it, `attention.
+    connect_item`). "" for neither. Pure."""
+    key = str(item.store_key or "")
+    if key.startswith("curiosity."):
+        return key
+    family = str(item.family or "")
+    return family if family.startswith("curiosity.") else key
 
 
 def key_for(item: Item) -> str:
@@ -2194,13 +2214,104 @@ def apply_settled(state: dict[str, Any], settled: Sequence[Mapping[str, Any]], *
             event = EVENT_TAKEN_UP
         else:
             #: BRIEF 654 (3): a reply that would not take the subject cools
-            #: its family as a raise he let pass does.
+            #: its family as a raise he let pass does. BRIEF 716 (b): and a
+            #: confession he heard (told), whatever he said back.
             row = family_cool(state, family, raised_ts=raised,
-                              rebuffed=bool(check.get("declined")))
+                              rebuffed=bool(check.get("declined") or check.get("told")))
             event = EVENT_STEPPED
         if row is not None:
             out.append((event, {FAMILY_FIELD: family, **row}))
     return out
+
+
+#: BRIEF 716 (d): one row per record his words closed, with his words and
+#: the line they answered, for the Wanting page.
+EVENT_CLOSED_BY_HIM = "agenda.closed_by_him"
+CLOSED_NOT_HIS = "not his"
+CLOSED_TOLD = "told"
+#: BRIEF 716 (b): one row per open item cooled as a rebuked line's neighbour.
+EVENT_NEIGHBOUR_COOLED = "agenda.neighbour_cooled"
+VIA_WORDS = "words"
+VIA_MEANING = "meaning"
+
+
+def closed_by_him(store: Any, check: Mapping[str, Any], *, key: str, how: str,
+                  now: float) -> None:
+    """BRIEF 716 (d): the record his words closed, his words and its line.
+    Never raises."""
+    try:
+        append_ledger(store, LEDGER_SOURCE, {
+            "event": EVENT_CLOSED_BY_HIM, "key": str(key)[:STORE_KEY_CHARS], "how": how,
+            "his_words": str(check.get("reply_text") or "")[:cooling.LINE_CHARS],
+            "reply_turn": as_int(check.get("reply_turn")),
+            "line": str(check.get("line_text") or "")[:cooling.LINE_CHARS],
+            "line_turn": as_int(check.get("line_turn")), "at": round(float(now), 3)},
+            writer=WRITER)
+    except Exception:  # noqa: BLE001 - the record never costs the close
+        log.warning("agenda: the closed-by-him row was not written", exc_info=True)
+
+
+def cool_neighbours(store: Any, state: dict[str, Any],
+                    settled: Sequence[Mapping[str, Any]], *, now: float) -> int:
+    """**BRIEF 716 (b): A REBUKE COOLS WHAT IS NEAR WHAT IT REBUKED.** For each
+    settled raise he refused (`declined`) or heard confessed (`told`), every
+    OTHER open item whose own line is on the raised line's subject -- by the
+    one words matcher (`subject.match_words`, the store's lexicon) or in
+    meaning (`subject.meaning_ids`: the meaning tick found the line near the
+    item at `subject.MEANING_BAR`) -- has its family cooled by the family
+    weights (`family_cool`, rebuffed) and its cooling key halved, whatever
+    record, family or label it is filed under. One `agenda.neighbour_cooled`
+    row each. Returns how many. Never raises."""
+    from . import subject
+    from .common import read_state
+
+    rebuked = [c for c in settled if (c.get("declined") or c.get("told"))
+               and str(c.get("line_text") or "").strip()]
+    if not rebuked:
+        return 0
+    try:
+        lexicon = subject.lexicon(store)
+        meaning = read_state(store, subject.MEANING_STATE)
+        stamp_families(store, state)
+    except Exception:  # noqa: BLE001 - an unread lexicon cools by meaning only
+        log.warning("agenda: the neighbours' lexicon could not be read", exc_info=True)
+        lexicon, meaning = subject.EMPTY, None
+    cooled = 0
+    for check in rebuked:
+        said = subject.words(check.get("line_text"))
+        line_turn = as_int(check.get("line_turn"))
+        own = str(check.get("family") or "")
+        for row in list(state.get("items") or ()):
+            if not isinstance(row, Mapping):
+                continue
+            ident = str(row.get("id") or "")
+            family = family_of_row(state, ident) or str(row.get(FAMILY_FIELD) or "")
+            item = from_row(row)
+            if item is None or item.obligation or (own and family == own):
+                continue
+            via = ""
+            if line_turn and line_turn in subject.meaning_ids(meaning, ref_for(ident)):
+                via = VIA_MEANING
+            elif said:
+                offer = subject.union(*(subject.words(t)
+                                        for t in subject.offer_texts(store, row) if t))
+                if offer and subject.match_words(said, offer, lexicon):
+                    via = VIA_WORDS
+            if not via:
+                continue
+            if family:
+                family_cool(state, family, raised_ts=as_float(check.get("raised_ts"), now),
+                            rebuffed=True)
+            cooling.cool(state, key_for(item), now=now)
+            cooled += 1
+            try:
+                append_ledger(store, LEDGER_SOURCE, {
+                    "event": EVENT_NEIGHBOUR_COOLED, "agenda_ref": ref_for(ident),
+                    "family": family[:STORE_KEY_CHARS], "via": via, "line_turn": line_turn,
+                    "at": round(float(now), 3)}, writer=WRITER)
+            except Exception:  # noqa: BLE001
+                log.warning("agenda: the neighbour row was not written", exc_info=True)
+    return cooled
 
 
 def resolve_asked(store: Any, settled: Sequence[Mapping[str, Any]], *,
@@ -2229,11 +2340,21 @@ def resolve_asked(store: Any, settled: Sequence[Mapping[str, Any]], *,
             row = curiosity._raw_row(store, key)
             if row is None or not curiosity.is_open(row) or turn_id <= 0:
                 continue
+            if asked.get("told"):
+                #: BRIEF 716 (b): ITS OWN ERROR, HEARD ONCE: told, not asked.
+                #: Closed by his hearing it, no answer and no fact kept.
+                if curiosity.told(store, key,
+                                  line_turn=as_int(asked.get("line_turn")) or turn_id,
+                                  reply_turn=as_int(check.get("reply_turn")), now=now):
+                    closed_by_him(store, check, key=key, how=CLOSED_TOLD, now=now)
+                    log.info("agenda: curiosity %s closed as told (turn %s)", key, turn_id)
+                continue
             if asked.get("declined"):
                 #: BRIEF 654 (3): HE DID NOT RECOGNISE IT OR WOULD NOT TAKE IT.
                 #: Nothing is answered and no fact is his; the record is
                 #: closed as not his to answer and never raised again.
                 if curiosity.decline(store, key, turn_id=turn_id, now=now):
+                    closed_by_him(store, check, key=key, how=CLOSED_NOT_HIS, now=now)
                     log.info("agenda: curiosity %s closed as not his to answer "
                              "(turn %s)", key, turn_id)
                 continue
@@ -2566,6 +2687,8 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     #: family with new work on its topic is re-opened.
     for event, fam in apply_settled(state, settled, now=now):
         _log_family(store, event, str(fam.get(FAMILY_FIELD)), fam, now=now)
+    #: BRIEF 716 (b): a rebuke or a heard confession cools its neighbours.
+    cool_neighbours(store, state, settled, now=now)
     resolve_asked(store, settled, now=now)
     #: BRIEF 711 (c): his response moves the standing of the raise's KIND.
     worth.learn(store, settled, now=now)
@@ -2668,6 +2791,13 @@ def count(state: Mapping[str, Any]) -> int:
 
 
 __all__ = [
+    "CLOSED_NOT_HIS",
+    "CLOSED_TOLD",
+    "EVENT_CLOSED_BY_HIM",
+    "EVENT_NEIGHBOUR_COOLED",
+    "closed_by_him",
+    "cool_neighbours",
+    "met_curiosity",
     "REACTION_KEPT_S",
     "REACTION_ORIGIN",
     "REACTION_SHELF_S",

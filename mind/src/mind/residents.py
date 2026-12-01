@@ -1420,8 +1420,10 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS) -> str:
     if row.get("work"):
         from .topics import with_details
 
+        #: BRIEF 716 (c): never a finding about its own error, said to him.
         return truncate(with_details(row, chars=int(limit) // 4,
-                                     question_chars=int(limit) // 3), int(limit))
+                                     question_chars=int(limit) // 3, own_errors=False),
+                        int(limit))
     return truncate(question.strip(), int(limit))
 
 

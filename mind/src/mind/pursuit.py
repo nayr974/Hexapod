@@ -558,10 +558,17 @@ def asked_rows(store: StoreLike, *, now: float) -> list[tuple[str, dict[str, Any
     """Open, asked-route questions (never an arm: 440's asked path closes only a
     question) about him or the room, loudest first."""
     from . import curiosity, residents
+    from .recount import own_error
 
+    #: **BRIEF 716 (c): ITS OWN ERROR IS NOT A QUESTION FOR HIM.** This route
+    #: (origin `curiosity`, `agenda_items` below) raised "Something I said to
+    #: you on Friday about my head -- did you actually say it, or did I invent
+    #: it?" at 12-01 01:09Z, with its finding "What I invented was the day":
+    #: 697 B keeps its own errors as thoughts, and this writer was outside its
+    #: rule. A question about its own error (`recount.own_error`) is not asked.
     out = [(k, r) for k, r in curiosity.open_rows(store)
            if route_of(k, r) == ROUTE_ASKED and not residents.is_arm(k, r)
-           and about_him_or_the_room(r)]
+           and about_him_or_the_room(r) and not own_error(r.get("question"))]
     out.sort(key=lambda kr: -curiosity.effective_salience(kr[1], now))
     return out
 

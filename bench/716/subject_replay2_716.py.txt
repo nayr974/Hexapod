@@ -1,0 +1,32 @@
+"""716: line 2's offer with its worked note (question + details), as note_for_key builds it."""
+import json, sys, ast
+from mind import subject, residents
+from mind.topics import with_details
+from mind.common import epoch, is_his_words, truncate
+D = json.load(open(sys.argv[1]))
+raw = open(sys.argv[2]).read()
+import re
+blk = raw.split("===== curiosity.something-i-said-to-you-on-friday-about-6bd61f12\n")[1].split("\n=====")[0]
+row = json.loads(ast.literal_eval(blk)[5])
+L = residents.NOTE_CHARS
+note = truncate(with_details(row, chars=L // 4, question_chars=L // 3), L)
+print("NOTE:", note)
+st = D["state"]
+lex = subject.lexicon_from(st["mind.goals"], st["mind.interests"])
+now = epoch("2026-12-01T01:09:38.297Z")
+rows = [r for r in D["turns"] if r["id"] <= 47768 and (r["role"] == "assistant" or is_his_words(r))][-subject.SCAN:]
+turns = []
+for r in rows:
+    at = epoch(r["ts"])
+    if at is None or at < now - subject.LOOKBACK_S: continue
+    r = dict(r); r["at"] = at; turns.append(r)
+lines = subject.lines_of(turns)
+offer = subject.union(subject.words("curiosity something i said to you on friday abou"), subject.words(note))
+m = subject.subject_matches(lines, offer, lexicon=lex)
+tot, named = subject.pressure_from(m, now=now)
+print("offer", sorted(offer), "total", round(tot, 4), named)
+byat = {epoch(r["ts"]): r for r in rows}
+for at, ans, subj, clr in m:
+    part = subject.pressure_from([(at, ans, subj, clr)], now=now)[0]
+    r = byat.get(at, {})
+    print("  turn", r.get("id"), r.get("ts"), "answered+s", None if ans is None else round(ans - at, 1), "subj", sorted(subj), "part", round(part, 4), repr((r.get("text") or "")[:80]))

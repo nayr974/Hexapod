@@ -1,0 +1,10 @@
+import sqlite3
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+c.row_factory = sqlite3.Row
+for r in c.execute("select id, ts, session_id, role, source, speech_outcome, text from turns where id > 47773 order by id"):
+    print(r["id"], r["ts"], r["session_id"], r["role"], r["source"], r["speech_outcome"], repr((r["text"] or "")[:300]))
+print("----")
+for r in c.execute("select id, ts, session_id, role, speech_outcome, text from turns where ts >= '2026-11-30T12:00' and session_id='reachy' and role='assistant' order by id"):
+    t=(r["text"] or "").lower()
+    if ("wobbl" in t) or ("made" in t and "up" in t and "head" in t):
+        print(r["id"], r["ts"], r["speech_outcome"], repr(r["text"][:300]))

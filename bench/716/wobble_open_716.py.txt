@@ -1,0 +1,23 @@
+import sqlite3, json
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+for k, ts, up, j in c.execute("select key, ts, updated_at, json from state where key >= 'curiosity.' and key < 'curiosity/'"):
+    try: d = json.loads(j)
+    except Exception: continue
+    q = str(d.get("question") or "") + " " + json.dumps(d.get("details") or "")
+    if "wobbl" in q.lower() or "made the whole" in q.lower() or "invent" in str(d.get("question") or "").lower():
+        print(k, d.get("status"), d.get("why"), d.get("held"), d.get("resolved_why") or d.get("archived_why"), "|", repr(d.get("question"))[:160], "| ans:", repr(d.get("answer"))[:80])
+r = c.execute("select json from state where key='mind.agenda'").fetchone()
+if r:
+    a = json.loads(r[0])
+    print("agenda keys", list(a.keys()))
+    for it in a.get("items", []):
+        s = json.dumps(it).lower()
+        if "wobbl" in s or "head" in s and "friday" in s:
+            print("ITEM", json.dumps(it)[:600])
+    fam = a.get("families") or a.get("family") or {}
+    for k,v in (fam.items() if isinstance(fam, dict) else []):
+        if "wobbl" in k or "friday" in k or "4756bfac" in k or "6eb89e27" in k:
+            print("FAM", k, v)
+    cool = a.get("cooling") or {}
+    for k in ("7a209af77a035260","fe7882c1c075dec3","1ff4e20d361a4fde"):
+        print("COOL", k, cool.get(k))

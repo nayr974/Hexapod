@@ -1215,6 +1215,60 @@ def decline(store: StoreLike, key: str, *, turn_id: int, now: float | None = Non
     return True
 
 
+# ------------------------------------------- BRIEF 716 (b): told, not asked
+
+#: The row's mark: the robot's own line that told him (`turn:<id>`).
+TOLD_FIELD = "told"
+TOLD_PREFIX = "told:"
+TOLD_WHY = "told him: its own error, heard once, not a question of his"
+TOLD_EVENT = "curiosity.told"
+
+
+def told_to_him(row: Mapping[str, Any]) -> bool:
+    """BRIEF 716: a row closed because the robot TOLD him (its own error,
+    heard): never his answer (`answered_by_him` needs `turn:`)."""
+    return isinstance(row, Mapping) and bool(row.get(TOLD_FIELD)) and \
+        str(row.get("resolved_source") or "").startswith(TOLD_PREFIX)
+
+
+def told(store: StoreLike, key: str, *, line_turn: int, reply_turn: int = 0,
+         now: float | None = None, why: str = TOLD_WHY) -> bool:
+    """BRIEF 716 (b): CLOSE a question about the robot's own error once he has
+    HEARD it told: `status` resolved with no answer (a held one kept as
+    `answer_was`), `resolved_source` `told:turn:<line>`, `TOLD_FIELD` the line
+    and his reply. NO `fact.*` row, no lift; not minted again (`answered`
+    covers it from its own words and details, as `decline`'s). A row already
+    told is left alone. Returns whether it closed."""
+    now = time.time() if now is None else now
+    source = f"{TOLD_PREFIX}{TOLD_SOURCE_PREFIX}{int(line_turn)}"
+
+    def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
+        if row is None or told_to_him(row) or declined_by_him(row):
+            return None
+        if not is_open(row) and str(row.get("status") or "") != RESOLVED:
+            return None
+        if row.get("answer"):
+            row["answer_was"] = truncate(str(row.get("answer") or ""), 600)
+        row["status"] = RESOLVED
+        row["answer"] = ""
+        row["resolved_at"] = iso(now)
+        row["resolved_frivolous"] = False
+        row["resolved_source"] = source
+        row["resolved_why"] = why
+        row[TOLD_FIELD] = {"line_turn": int(line_turn), "reply_turn": int(reply_turn or 0)}
+        row["last_touched_ts"] = now
+        return row
+
+    row = cas_row(store, key, change, writer=ROW_WRITER)
+    if row is None:
+        return False
+    append_ledger(store, LEDGER_SOURCE, {
+        "event": TOLD_EVENT, "family": LEDGER_SOURCE, "key": key, "source": source,
+        "at": iso(now)}, writer=ROW_WRITER)
+    _render(store, now)
+    return True
+
+
 def subject_words(row: Mapping[str, Any]) -> set[str]:
     """BRIEF 654 (3): the content words of what a record holds on its
     subject -- its question and its details. Pure."""
@@ -1245,7 +1299,7 @@ def covers(row: Mapping[str, Any], question: str) -> bool:
     if len(new) < topics.MIN_SHARED:
         return False
     held = topics.words(row.get("question") or "") | topics.words(row.get("answer") or "")
-    if declined_by_him(row):
+    if declined_by_him(row) or told_to_him(row):
         for d in row.get("details") or ():
             if isinstance(d, Mapping):
                 held |= topics.words(d.get("text") or "")
@@ -1275,7 +1329,8 @@ def answered(store: StoreLike, question: str, *,
     for key, row in pool:
         #: BRIEF 654 (3): one he would not take is covered as an answer is.
         if not isinstance(row, Mapping) or not (answered_by_him(row)
-                                                or declined_by_him(row)):
+                                                or declined_by_him(row)
+                                                or told_to_him(row)):
             continue
         if covers(row, question):
             return str(key)
@@ -1685,6 +1740,11 @@ def _warm(people: Any, about: str, warm: float) -> None:
 
 __all__ = [
     "LINE_REPEAT_BAR",
+    "TOLD_EVENT",
+    "TOLD_FIELD",
+    "TOLD_WHY",
+    "told",
+    "told_to_him",
     "WHY_REPEAT",
     "open_lines",
     "repeat_of",

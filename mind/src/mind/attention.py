@@ -493,7 +493,8 @@ def is_turn_ref(ref: Any) -> bool:
 
 
 def connect_item(thought: str, *, strength: float, event_row: Any, met_row: Any,
-                 target: str | None = None, name: str = "") -> agenda.Item:
+                 target: str | None = None, name: str = "",
+                 family: str = "") -> agenda.Item:
     """THE ONE agenda item a `connect` offers (brief 458 (4)): the thought as
     the want, at `any`, worth 8 + 0.5 x strength CAPPED at 11.5 (the ruling:
     never above an intention) for 300 s, its `why` citing BOTH rows (the event
@@ -504,7 +505,14 @@ def connect_item(thought: str, *, strength: float, event_row: Any, met_row: Any,
     met want's own words, `subconscious.want_name`), and the connect's
     sentence is kept as its why. 697 B's second sort had connect thoughts as
     names ("he clarifies the voice is Allison's"). With no name (a caller
-    before 697c), the thought, as before."""
+    before 697c), the thought, as before.
+
+    **BRIEF 716 (b): A CONNECT THAT MET A CURIOSITY IS FILED UNDER IT**
+    (`family`, the curiosity's key): its raise names that curiosity
+    (`agenda.met_curiosity`), so his reply closes it as it would the
+    curiosity's own raise, and its family cools with it. 11-30 22:24Z the
+    connect on `...-4756bfac` carried neither, and his "When did you ask
+    that?" could close nothing."""
     words = truncate(str(thought or "").strip(), THOUGHT_CHARS)
     named = truncate(str(name or "").strip(), THOUGHT_CHARS) or words
     amount = min(max(as_float(strength), 0.0), STRENGTH_MAX)
@@ -516,7 +524,7 @@ def connect_item(thought: str, *, strength: float, event_row: Any, met_row: Any,
                         CONNECT_VALUE_BASE + CONNECT_VALUE_PER_STRENGTH * amount),
         shelf_life_s=CONNECT_SHELF_S,
         why=truncate(f"event {event} met {met}: {words}", WHY_CHARS),
-        event_id=str(event), event_text=named)
+        event_id=str(event), event_text=named, family=str(family or ""))
 
 
 def connect(store: StoreLike, *, thought: str, strength: float, event_row: Any,
@@ -585,7 +593,8 @@ def connect(store: StoreLike, *, thought: str, strength: float, event_row: Any,
         out["why"] = f"the touched {kind} refused it"
         return out
     item = connect_item(words, strength=strength, event_row=event, met_row=met,
-                        target=target, name="" if unmet else name)
+                        target=target, name="" if unmet else name,
+                        family=key if kind == TOUCH_CURIOSITY else "")
     out["agenda_ref"], out["created"] = agenda.offer(store, item, now=now)
     out["ok"] = out["agenda_ref"] is not None
     out["opening"] = out["ok"]

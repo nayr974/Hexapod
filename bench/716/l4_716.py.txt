@@ -1,0 +1,9 @@
+import sqlite3, json
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+for i in (8006376, 8015554, 8014075):
+    r = c.execute("select id, ts, writer, source, json from ledger where id=?", (i,)).fetchone()
+    print(r)
+# fact rows written from 47724 / 47770
+for k, ts, j in c.execute("select key, ts, json from state where key >= 'fact.' and key < 'fact/' and ts >= '2026-11-30T22:20' order by ts"):
+    if "47724" in j or "47770" in j or "47720" in j:
+        print("FACT", k, ts, j[:400])

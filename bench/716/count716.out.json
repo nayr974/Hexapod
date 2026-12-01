@@ -1,0 +1,19 @@
+{
+ "raises": 19,
+ "repeat_within_4h_by_meaning": 3,
+ "which_by_meaning": [
+  47104,
+  47360,
+  47769
+ ],
+ "repeat_within_4h_by_words": 6,
+ "which_by_words": [
+  46237,
+  47104,
+  47326,
+  47360,
+  47719,
+  47769
+ ],
+ "either": 6
+}

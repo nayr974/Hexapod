@@ -1,0 +1,5 @@
+import sqlite3
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+c.row_factory = sqlite3.Row
+for r in c.execute("select id, ts, role, source, speech_outcome, text from turns where id between 47680 and 47785 and session_id='reachy' order by id"):
+    print(r["id"], r["ts"], r["role"], r["source"], r["speech_outcome"], repr((r["text"] or "")[:400]))

@@ -1,0 +1,12 @@
+import sqlite3, json
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+for k, ts, j in c.execute("select key, ts, json from state where key >= 'fact.' and key < 'fact/' and ts >= '2026-11-30T21:00' order by ts"):
+    if any(s in k for s in ("6bd61f12","ee8b407f","e80dfc09","1a22eab59ee","6eb89e27","2a68a1b7")) or "47770" in j:
+        d = json.loads(j); print(k, ts, d.get("status"), d.get("fact","")[:200])
+for k in ("curiosity.loom-1a22eab59ee","curiosity.since-the-antennas-are-turned-off-and-s-e80dfc09"):
+    r = c.execute("select json from state where key=?", (k,)).fetchone()
+    print(k, r[0][:900] if r else None)
+a = json.loads(c.execute("select json from state where key='mind.agenda'").fetchone()[0])
+for it in a["items"]:
+    if any(s in json.dumps(it) for s in ("ee8b407f","e80dfc09","1a22eab59ee","6bd61f12")):
+        print("ITEM", it.get("id"), it.get("origin"), it.get("store_key"), it.get("family"))

@@ -180,11 +180,18 @@ def standing(state: Mapping[str, Any] | None, kind: str) -> dict[str, Any]:
 
 def verdict_of(settled: Mapping[str, Any]) -> str:
     """A settled raise as the welcome arithmetic's verdict: an answer is
-    positive, a brush-off (654's `declined`) negative, silence neutral."""
+    positive, a brush-off (654's `declined`) negative, silence neutral.
+
+    BRIEF 716 (b): his challenge of the line ("When did you ask that?",
+    "nothing in the log", "you already said that") is a brush-off by the one
+    rule (`cooling.reading`, which sets `declined`), never a win; a
+    confession he heard (`told`) is neither: he was told, not asked."""
     from . import cooling, receptivity
 
     if settled.get("declined"):
         return receptivity.NEGATIVE
+    if settled.get("told"):
+        return receptivity.NEUTRAL
     if settled.get("event") == cooling.EVENT_ANSWERED:
         return receptivity.POSITIVE
     return receptivity.NEUTRAL

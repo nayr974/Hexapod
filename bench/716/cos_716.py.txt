@@ -1,0 +1,21 @@
+"""716: cosines (bge-small, 707's embedder) of the two raises' offers against the robot's lines."""
+import json, sys, re
+from brain.gateway.embed import BgeSmallEmbedder
+D = json.load(open(sys.argv[1]))
+E = BgeSmallEmbedder(); E.load()
+def cos(a,b):
+    n=sum(x*y for x,y in zip(a,b)); d=(sum(x*x for x in a)*sum(y*y for y in b))**.5; return n/d
+tag=re.compile(r"\[[A-Z_]+(?::[^\]]*)?\]")
+offers = {
+ "line2_note": "Something I said to you on Friday about my head — did you actually say it, or did I invent it? -- what I've found: The Friday line about his head was never his and the matter is now closed from t; It was not Friday and it was two separate statements rather than one: the wobble",
+ "line2_q": "Something I said to you on Friday about my head — did you actually say it, or did I invent it?",
+ "ee8b407f": "Did the head wobble he called an earthquake get worse or better once he was up and moving, or did he not notice at all?",
+ "line1": "I asked you that one straight and you gave me the name of the thing instead of an answer, and I think that's the better of the two.",
+}
+lines = [(r["id"], tag.sub(" ", r["text"] or "").strip()) for r in D["turns"] if r["role"]=="assistant" and r["id"]>=47200 and (r["text"] or "").strip()]
+vo = dict(zip(offers, E.encode(list(offers.values()))))
+vl = E.encode([t for _,t in lines])
+for name, v in vo.items():
+    sc = sorted(((cos(v,w), i, t) for (i,t), w in zip(lines, vl)), reverse=True)[:8]
+    print("==", name)
+    for s,i,t in sc: print(f"  {s:.3f} {i} {t[:90]!r}")

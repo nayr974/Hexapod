@@ -4181,6 +4181,11 @@ class InnerLife:
         from . import want_taste
 
         await want_taste.taste_new(store, getattr(self.mind, "gateway", None), now=now)
+        #: BRIEF 716 (a): each spoken line's subject by meaning, against every
+        #: open item's own line, the same minute (never at the gate).
+        from . import said_meaning
+
+        await said_meaning.tick(store, getattr(self.mind, "gateway", None), now=now)
         #: BRIEF 711 (b): the one Tier B question (does it join what it holds),
         #: once per curiosity, when it first stands on the agenda; one a tick.
         from . import ask_worth

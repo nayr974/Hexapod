@@ -472,12 +472,18 @@ def _strength(row: Mapping[str, Any]) -> float:
 
 
 def with_details(row: Mapping[str, Any], *, limit: int = 2, chars: int = 160,
-                 question_chars: int | None = None) -> str:
+                 question_chars: int | None = None, own_errors: bool = True) -> str:
     """A topic as words: its question, then what has been found on it.
 
     `question_chars` bounds the question so a long realization cannot push
     its own findings out of a bounded note (`residents.note_for_key`).
+
+    BRIEF 716 (c): `own_errors=False` leaves out a finding about its own
+    error (`recount.own_error`): the note quoted to him (`note_for_key`) said
+    "What I invented was the day" at 12-01 01:09Z, a thought that 697 B keeps.
     """
+    from .recount import own_error
+
     text = _question(row)
     if question_chars is not None:
         text = truncate(text, question_chars)
@@ -487,7 +493,7 @@ def with_details(row: Mapping[str, Any], *, limit: int = 2, chars: int = 160,
         found = [truncate(str(p.get("text") or "").strip(), chars)
                  for p in (row.get(WORK_FIELD) or ())
                  if isinstance(p, Mapping) and p.get("kind") == KIND_DETAIL]
-    found = [f for f in found if f][-limit:]
+    found = [f for f in found if f and (own_errors or not own_error(f))][-limit:]
     if found:
         text += " -- what I've found: " + "; ".join(found)
     return text
@@ -523,8 +529,12 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
     del tz
     items: list[agenda.Item] = []
     rows = live(store, now)
+    from .recount import own_error
+
     for key, row in rows:
-        if not raisable(row):
+        #: BRIEF 716 (c): a topic about its own error is kept as a thought,
+        #: never raised (the asked route's rule, `pursuit.asked_rows`).
+        if not raisable(row) or own_error(_question(row)):
             continue
         moment, why = idea_routing(row)
         items.append(agenda.Item(

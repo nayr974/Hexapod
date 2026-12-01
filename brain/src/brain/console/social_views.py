@@ -550,6 +550,9 @@ def agenda(store: Any, *, limit: int = ROWS_DEFAULT, days: int = DAYS_DEFAULT,
         "raised": _events(store, AGENDA_RAISE_EVENTS, limit, absent, "raised"),
         "lifecycle": _events(store, AGENDA_LIFE_EVENTS, limit, absent, "lifecycle"),
         "say": _events(store, (SAY_EVENT,), limit, absent, "say"),
+        #: BRIEF 716 (d): each record his words closed, with his words.
+        "closed_by_him": _events(store, (agenda_mod.EVENT_CLOSED_BY_HIM,), limit, absent,
+                                 "closed_by_him"),
         "counts": counts,
         "limit": limit,
         "order": "the decider's: `mind.agenda.by_want`, value times cooling now, "

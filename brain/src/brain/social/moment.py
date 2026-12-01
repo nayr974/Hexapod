@@ -1092,8 +1092,19 @@ def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None
 #: BRIEF 505 (4): the decision fields `choice_of` carries beside its offer's.
 CHOICE_FIELDS = ("rung", "value", "want", "floor", "dampers", "damper_why",
                  "welcome", "why", "held_by", "pressures",
+                 #: BRIEF 716 (d): "said N min ago: <its line>".
+                 "said_lately",
                  #: BRIEF 698b: the flat gain and the ONE affect term.
                  "gain", "affect")
+
+
+def _said_lately_words(said: Any) -> str:
+    """BRIEF 716 (d): `subject.said_lately_words`, "" for none. Pure."""
+    if not said:
+        return ""
+    from mind import subject
+
+    return subject.said_lately_words(said)
 
 
 def choice_of(candidate: Any, decision: Mapping[str, Any]) -> dict[str, Any]:
@@ -6913,9 +6924,9 @@ class Gate:
         #: not take it up and faster once he did, and nothing once he raised
         #: it himself. A SPOKEN rung's floor, as `said`; an offer on another
         #: subject pays none. Named `held_by` "subject" when it held the bid.
-        subject_p, subject_words = (self._subject_pressure(candidate)
-                                    if rung in (rows.RUNG_WORDS, rows.RUNG_OPEN)
-                                    else (0.0, []))
+        subject_p, subject_words, said_lately = (self._subject_pressure(candidate)
+                                                 if rung in (rows.RUNG_WORDS, rows.RUNG_OPEN)
+                                                 else (0.0, [], None))
         floor += subject_p
         #: **BRIEF 693b (2): AN ADDITION COSTS MORE AFTER A LONG REPLY.** The
         #: seconds the reply it follows spoke raise its floor
@@ -7030,6 +7041,9 @@ class Gate:
             #: BRIEF 500: the subject's pressure (in `floor`) and the words the
             #: offer shares with what was said.
             "subject_pressure": round(subject_p, 4), "subject_words": subject_words,
+            #: BRIEF 716 (d): the line it weighs on, "said N min ago: <its
+            #: line>" with its weight, when the said-lately subject term applies.
+            "said_lately": _said_lately_words(said_lately),
             #: BRIEF 505 (2): what its acts this episode added (in `said_added`
             #: on a spoken rung, else on its own), and the subject they key.
             "episode_said": round(episode_said, 4), "episode_subject": subject,
@@ -7277,29 +7291,56 @@ class Gate:
         self._origin_bar_cache[origin] = (wall, value)
         return value, name
 
-    def _subject_pressure(self, candidate: Any) -> tuple[float, list[str]]:
-        """BRIEF 500 (1): `(pressure, shared words)` of what the conversation
-        has said on this offer's subject (`mind.subject.pressure_on`). Read on
-        the WALL clock (the turns are stamped in it). The lines are re-read
+    def _subject_pressure(self, candidate: Any) -> tuple[float, list[str], Any]:
+        """BRIEF 500 (1): `(pressure, shared words, said)` of what the
+        conversation has said on this offer's subject (`mind.subject`). Read
+        on the WALL clock (the turns are stamped in it). The lines are re-read
         only when a newer turn has landed. Never raises.
 
         BRIEF 650: the lines matched against the offer's words are the ones
         `ahead_of_tick` matched on the worker thread (`_subject_found`); here
         they are only aged (`subject.pressure_from`). An offer nothing matched
         ahead (one first weighed in this tick, or lines newer than the ones
-        matched) is matched here once and kept for the rest of the tick."""
+        matched) is matched here once and kept for the rest of the tick.
+
+        BRIEF 716 (a): AND BY MEANING. The lines the meaning tick found near
+        this offer's item (`subject.MEANING_STATE`, read ahead of the tick)
+        weigh as matches of the same weight and half-lives, less any already
+        matched by words; `said` is the line weighing most (716 (d))."""
         from mind import subject
 
         offer = self._offer_words(candidate)
-        if not offer:
-            return 0.0, []
         wall = self._wall()
         try:
             lines = self._conversation_lines(wall)
-            return subject.pressure_from(self._matched(lines, offer), now=wall)
+            found = list(self._matched(lines, offer)) if offer else []
+            ids = self._meaning_ids(candidate)
+            if ids:
+                found += subject.meaning_matches(lines, ids, lexicon=self._subject_lexicon,
+                                                 skip=[m[0] for m in found])
+            if not found:
+                return 0.0, [], None
+            p, words = subject.pressure_from(found, now=wall)
+            return p, words, subject.said_lately(lines, found, now=wall)
         except Exception:  # noqa: BLE001 - a reading never costs a decision
             log.warning("gate: the subject pressure could not be read", exc_info=True)
-            return 0.0, []
+            return 0.0, [], None
+
+    def _meaning_ids(self, candidate: Any) -> frozenset[int]:
+        """BRIEF 716 (a): the spoken lines near this offer's item in meaning,
+        from the row read ahead of the tick. Never raises."""
+        from mind.candidates import ref_for
+
+        from mind import subject
+
+        meta = getattr(candidate, "meta", None) or {}
+        ident = str(meta.get("agenda_id") or "")
+        if not ident:
+            return frozenset()
+        try:
+            return subject.meaning_ids(getattr(self, "_meaning_row", None), ref_for(ident))
+        except Exception:  # noqa: BLE001 - an unread table is no meaning match
+            return frozenset()
 
     def _matched(self, lines: list[dict[str, Any]], offer: frozenset[str]) -> list[Any]:
         """BRIEF 650: the offer's `subject.subject_matches` over `lines`, kept
@@ -7337,31 +7378,11 @@ class Gate:
         return lines
 
     def _offer_texts(self, candidate: Any) -> list[str]:
-        """BRIEF 500: the texts an offer would raise: its subject, the note
-        its row resolves to (`residents.note_for_key`), the event it is bound
-        to and, for a goal, the goal's title, subject and step. Never raises:
-        an unread note is fewer words."""
-        meta = getattr(candidate, "meta", None) or {}
-        texts = [str(meta.get("subject") or ""), str(meta.get("event_text") or "")]
-        try:
-            store_key = str(meta.get("store_key") or "")
-            if store_key:
-                from mind import residents
+        """BRIEF 500 -> 716: the texts an offer would raise, by the one
+        speller (`subject.offer_texts`). Never raises."""
+        from mind import subject
 
-                texts.append(residents.note_for_key(self._store, store_key))
-            if str(meta.get("origin") or "") == "goal":
-                from mind import goals
-
-                state = goals.load(self._store)
-                goal = (goals.find(state, goals.goal_of_key(store_key))
-                        if goals.goal_of_key(store_key)
-                        else goals.find(state, meta.get("subject")))
-                if goal is not None:
-                    texts += [str(goal.get(f) or "") for f in ("title", "subject",
-                                                                "next_step")]
-        except Exception:  # noqa: BLE001 - an unread note is fewer words, not a crash
-            log.warning("gate: an offer's words could not be read", exc_info=True)
-        return texts
+        return subject.offer_texts(self._store, getattr(candidate, "meta", None) or {})
 
     @staticmethod
     def _offer_key(candidate: Any) -> str:
@@ -7444,6 +7465,10 @@ class Gate:
                 if offer:
                     self._matched(lines, offer)
             self._text_words = made
+            #: BRIEF 716 (a): the meaning tick's table, read here, off the loop.
+            from mind.common import read_state
+
+            self._meaning_row = read_state(self._store, subject.MEANING_STATE)
         except Exception:  # noqa: BLE001 - the tick matches what is not ready
             log.warning("gate: the subject matching could not be done ahead of the tick",
                         exc_info=True)
