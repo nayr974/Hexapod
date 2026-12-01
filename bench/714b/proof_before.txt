@@ -1,0 +1,4 @@
+2026-12-01T01:22Z (staged) / 01:23Z (before), bench copy bench714-tts at the live settings (wt-704b run_server.py, TTS_REF_CONTEXT_FRAMES=50, --max-seq-len 1024, image sha256:85d459f3...44d16), /config = copies of the CURRENT live store's files (ref_voice.pt 27e01afa..., voices.json 2f7e1aab...).
+python3 -I bench/714b/live_check.py --url http://127.0.0.1:8016 --keyfile none
+against the live      clips: sentences BYTE-EQUAL, openings BYTE-EQUAL
+against the tailother clips: sentences differ, openings differ

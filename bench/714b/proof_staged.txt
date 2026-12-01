@@ -1,0 +1,17 @@
+2026-12-01T01:22Z (staged) / 01:23Z (before), bench copy bench714-tts at the live settings (wt-704b run_server.py, TTS_REF_CONTEXT_FRAMES=50, --max-seq-len 1024, image sha256:85d459f3...44d16), /config = copies of the STAGED live/ files (ref_voice.pt 9037db35..., voices.json d00d7d46..., voice.wav unchanged).
+python3 -I bench/714b/live_check.py --url http://127.0.0.1:8016 --keyfile none
+sentence 'Karaoke. I have been sitting here philos': first byte 459 ms, 5.84 s
+sentence 'I would pick something with a chorus I c': first byte 431 ms, 3.76 s
+sentence 'I will back you up. But I am doing it ly': first byte 413 ms, 3.36 s
+opening 'Ah, I see.'             (excited, energetic): first byte 425 ms, 1.36 s
+opening 'On another subject.'    (speak thoughtfully, considered and unhurried): first byte 493 ms, 1.20 s
+opening 'Good call.'             (excited, energetic): first byte 412 ms, 0.88 s
+opening 'Ah, sleeves.'           (excited, energetic): first byte 443 ms, 1.28 s
+opening 'Ah, the plates.'        (excited, energetic): first byte 414 ms, 1.44 s
+opening "Hey, you're back."      (speak with bright, delighted happiness, energetic and warm): first byte 407 ms, 1.28 s
+opening "You're right."          (excited, energetic): first byte 408 ms, 0.72 s
+opening 'Fair enough.'           (speak with bright, delighted happiness, energetic and warm): first byte 414 ms, 0.80 s
+opening 'Yeah, me neither.'      (excited, energetic): first byte 408 ms, 1.28 s
+opening 'Yeah, it does.'         (excited, energetic): first byte 428 ms, 1.20 s
+against the live      clips: sentences differ, openings differ
+against the tailother clips: sentences BYTE-EQUAL, openings BYTE-EQUAL

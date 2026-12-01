@@ -247,6 +247,33 @@ sha256 `27e01afa18f103620e73bb6c4db1afa2f38ca72d0fc079570475a2638e3edd47`
 (arm c03). The swap keeps the old file as `ref_voice.pt.bak-20261128`. Cloned
 voices get the same pad when registered (`voice_store.PAD_S`, `TTS_REF_PAD_S`).
 
+**714b: the re-ordered prompt (Ryan, on brief 714's clips: "tailother is the best of the three").**
+The prompt is `voice.wav` RE-ORDERED to end on a mid-phrase comma; `voice.wav` itself is unchanged (sha256
+`3833d22d...c04ab`). The audio is `voice.wav` from 3.20 s to its end ("and I'm glad to be here with you today.
+Let me know what you'd like to do, and I'll do my best to help."), 0.3 s of zeros, `voice.wav` from 0 to 2.72 s
+("Hello there. I'm your robot assistant,"), then 674b's 0.3 s padding, kept. `ref_text` is those words in that
+order, and lives in `voices.json` (a dict-form ICL prompt takes its text from the request,
+faster_qwen3_tts `_resolve_precomputed_voice_clone_prompt`), so `voices.json` changes in `ref_text` alone.
+Built by `deploy/tts-qwen3-vc/reorder_prompt.py` (test: `tests/deploy/test_714b_reorder_prompt.py`):
+
+| file | what | sha256 |
+|---|---|---|
+| `voice-reordered.wav` | the re-ordered audio, 9.80 s, 470,444 B (provenance only: the server never reads it) | `6990abfb21deb54607b87f0b33c71c76fcf51b2da4b134f1883c8bc74d76ae26` |
+| `ref_voice.pt` | the prompt: `create_voice_clone_prompt` in-context mode, `ref_code` 123 x 16, 37,557 B | `9037db35f04b435c888f129ee3f9ea972747e01b344d383605175581e5c5dd52` |
+| `voices.json` | the live store's, with `ref_voice.ref_text` re-ordered and nothing else | `d00d7d46c892181cec30b3848855fa6dfa3e12bee6aabe9b631723a84cef9d42` |
+
+Rebuild (writes only to `<dir>`): `python3 deploy/tts-qwen3-vc/reorder_prompt.py audio --voice voice.wav --out <dir>`;
+`... voices --voices <live voices.json> --out <dir>`; then the prompt inside the live image by id, GPU, offline:
+`docker run --rm --network none --device nvidia.com/gpu=all -e HOME=/tmp -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1
+--user 1000:1000 -v ~/.cache/huggingface:/hf:ro -v deploy/tts-qwen3-vc/reorder_prompt.py:/srv/reorder_prompt.py:ro
+-v <dir>:/stage:rw sha256:85d459f3...44d16 python3 /srv/reorder_prompt.py prompt --model
+/hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3 --out /stage`
+(run as unit `bench714-tts`, 2026-12-01). On the bench copy at the live settings (KV 1024,
+`TTS_REF_CONTEXT_FRAMES=50`), these three files loaded as the live unit loads them render brief 714's
+`clips3/*_tailother.wav` byte for byte, and the store before them renders `clips3/*_live.wav`
+(`bench/714b/proof*.txt`). The swap keeps the old files as `ref_voice.pt.bak-20261130` and
+`voices.json.bak-20261130`.
+
 `voice.wav` and `voice.txt` are Ryan's owner-provided reference, copied from
 the RRRobot repository (`cortex/engines/fish-s2/ref/`, commit 60f97ac) on
 2026-09-05. Provenance and consent: `bench/05/ref/PROVENANCE.md`.
