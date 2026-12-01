@@ -1447,13 +1447,16 @@ def _withdraw(store: Any, source: str, key: str, base: Mapping[str, Any], *,
 # the three tools
 # --------------------------------------------------------------------------
 
+#: BRIEF 718 (planning's ruling (3), 715's rule): its last sentence. The new
+#: prompt's bench filed inferences, glosses and a search result as his facts.
 REMEMBER_DESCRIPTION = (
     "Remember one durable fact about a person -- who they are, what they like, "
     "how they are related to someone, something true of them that will still "
     "be true tomorrow. One fact per call, stated plainly. Not for passing "
     "events (use mark_moment) and not for things you want to find out (use "
     "note_curiosity). It is stored immediately and you can recall it later in "
-    "this conversation."
+    "this conversation. A fact is what he said, in his meaning: never your guess, "
+    "a gloss on his words, a search result, or a reading of something misheard."
 )
 
 REMEMBER_PARAMETERS: Mapping[str, Any] = {

@@ -383,6 +383,10 @@ class ToolContext:
     #: the TIGHT direction: a caller that never sets it is treated as not his
     #: turn, which costs a shorter answer and never a longer prefill.
     turn_source: str | None = None
+    #: BRIEF 718 (planning's ruling (i)): HIS words on the asking turn, when
+    #: it is his (`turn_source` in `HIS_TURN_SOURCES`), else "". `rest`
+    #: reads it to tell a goodnight from any other turn in an open exchange.
+    turn_text: str = ""
     #: BRIEF 621: the searches already made for the goal this run's step is
     #: on that came back empty or could not be read (`web.search_key` each),
     #: off the run's `Turn.searched_empty`; `web_search` does not make them

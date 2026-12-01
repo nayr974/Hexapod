@@ -94,6 +94,48 @@ PARAMETERS: dict[str, Any] = {
 }
 
 
+#: BRIEF 718, PLANNING'S RULING (i): what the refusal says, so the reply goes
+#: on with the reason in hand (an error result is a result the loop reads).
+REFUSED_ARRIVAL = ("not called: someone has just arrived; greet them and stay awake "
+                   "(rest is for when he tells you to sleep or says goodnight)")
+REFUSED_MID_EXCHANGE = ("not called: you are in the middle of a conversation and he has "
+                        "not told you to sleep; answer him and stay awake")
+
+
+def refused_because(ctx: Any) -> str:
+    """Why `rest` may not arm on this call, or "" when it may.
+
+    BRIEF 718, planning's ruling (i), after the cut prompt's bench put the
+    robot to sleep on 4 arrival wakes of 400 and its bisect named no line:
+
+    * an arrival or presence wake (`turn_source` `presence`) never arms it;
+    * his turn (`HIS_TURN_SOURCES`) while a conversation is open
+      (`social.scene.in_conversation`, the one reader of the scene row) arms
+      it only when his words are a goodnight -- `afterthought.is_farewell`,
+      the existing reading of one (no new phrase list);
+    * every other caller is as before. No context (a direct call, a test) is
+      as before.
+    """
+    if ctx is None:
+        return ""
+    source = getattr(ctx, "turn_source", None)
+    if source == "presence":
+        return REFUSED_ARRIVAL
+    from ..row_keys import HIS_TURN_SOURCES
+
+    if source not in HIS_TURN_SOURCES:
+        return ""
+    from ..social import scene as social_scene
+    from ..turn.afterthought import is_farewell
+
+    store = getattr(ctx, "store", None)
+    if store is None or not social_scene.in_conversation(store):
+        return ""
+    if is_farewell(getattr(ctx, "turn_text", "") or ""):
+        return ""
+    return REFUSED_MID_EXCHANGE
+
+
 def build(rest: Any | Callable[[], Any]) -> list[Tool]:
     """The `rest` family: one tool, over the live `RestScalar`.
 
@@ -109,6 +151,10 @@ def build(rest: Any | Callable[[], Any]) -> list[Tool]:
         action = str((arguments or {}).get("action", "doze")).strip().lower()
         if action not in ACTIONS:
             return {"ok": False, "error": f"unknown action {action!r} (use 'doze' or 'drowsy')"}
+        why = refused_because(ctx)
+        if why:
+            log.info("rest tool: refused on run %s (%s)", getattr(ctx, "run_id", "?"), why)
+            return {"ok": False, "refused": True, "armed": False, "error": why}
         target = scalar()
         if target is None:
             return {"ok": False, "error": "rest unavailable (no rest scalar)"}
@@ -134,4 +180,5 @@ def build(rest: Any | Callable[[], Any]) -> list[Tool]:
     ]
 
 
-__all__ = ["ACTIONS", "DESCRIPTION", "DISABLED_NOTE", "FAMILY", "NOTES", "PARAMETERS", "build"]
+__all__ = ["ACTIONS", "DESCRIPTION", "DISABLED_NOTE", "FAMILY", "NOTES", "PARAMETERS",
+           "REFUSED_ARRIVAL", "REFUSED_MID_EXCHANGE", "build", "refused_because"]

@@ -1,0 +1,16 @@
+# uv run python bench/718/ruling/overlap.py.txt   (worktree root, PYTHONPATH with mind/src)
+# Share of each filed fact's content words (mind.cooling.tokens, less ryan/ryan's/reachy) found
+# in his turn's, for every remember_fact the new arm ran in the first bench: the code check
+# planning offered, measured before building it.
+import json
+from mind.cooling import tokens
+for line in open("bench/718/replies.jsonl"):
+    r = json.loads(line)
+    if r["arm"] != "new":
+        continue
+    for c in r["tools_run"]:
+        if c["name"] == "remember_fact":
+            ft = tokens(c["arguments"]["fact"]) - {"ryan", "ryan's", "reachy"}
+            ht = tokens(r["he"])
+            print(f"{len(ft & ht) / max(1, len(ft)):.2f} {r['population']} {r['i']} s{r['sample']} "
+                  f"| {r['he'][:60]!r} | {sorted(ft & ht)}")
