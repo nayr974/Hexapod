@@ -1955,17 +1955,12 @@ class GistStage:
             self.counters.call_ms.append(result.call_ms)
         self.last = result
         if result.ok:
-            self.counters.ok += 1
             self.last_good = result
             self.last_good_at = self._clock()
             # Only a SUCCESSFUL gist votes: a failed or aborted call is not a
             # reading of the room, and letting one vote `unknown` would make an
             # engine outage look like a change of activity.
             self.activity.offer(result.activity)
-        elif result.aborted:
-            self.counters.aborted += 1
-        else:
-            self.counters.failed += 1
         # THE WHOLE ROW, NOT A PREFIX. The first Part D cell logged this
         # `[:600]` and two of its three gists were cut mid-string, so
         # `encode_ms` and `call_ms` -- the two numbers the cell exists to
@@ -1975,6 +1970,18 @@ class GistStage:
         # TASK 36 PART B.2: and the same call, without the prose, on a row the
         # store keeps. Queued, not appended -- see `ROWS_MAX`.
         self._queue_row(self._call_row(result))
+        # BRIEF 476: THE COUNTER IS THE LAST WRITE. `ok`/`aborted`/`failed`
+        # say "this call is finished", and a reader that settles on them (a
+        # test, `describe()`) then drains on the next tick; bumped before the
+        # row was queued, that drain could run with no row yet (a FULL gate's
+        # +30 d clock run, `rows(ROW_CALL)[0]` -> IndexError). The row is
+        # built after the vote above (it carries `activity_confirmed`).
+        if result.ok:
+            self.counters.ok += 1
+        elif result.aborted:
+            self.counters.aborted += 1
+        else:
+            self.counters.failed += 1
 
     # ---- what the publisher folds ------------------------------------
 

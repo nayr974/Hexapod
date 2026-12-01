@@ -526,6 +526,33 @@ def test_the_gist_picks_its_tier_by_the_same_switch(state, onset_busy, tripped, 
         stage.close()
 
 
+def test_the_call_row_is_queued_before_the_counter_says_the_call_is_done():
+    """WHAT REDS THIS: `_do` bumped `ok`/`aborted`/`failed` and only then
+    built and queued the `gist_call` row, so a tick that settled on the
+    counter could drain before the row existed. A FULL gate's +30 d clock
+    run read `rows(ROW_CALL)[0]` -> IndexError once. The worker is held
+    0.3 s inside `_call_row` here, which is where a loaded box preempted it.
+    """
+    store = _GistStore([_scene_row("idle")])
+    a, b = _Client("a"), _Client("b")
+    stage = _gist(store, _GistOnset(False), a, b)
+    built = stage._call_row
+
+    def slow_call_row(result):
+        time.sleep(0.3)
+        return built(result)
+
+    stage._call_row = slow_call_row
+    try:
+        stage(_slot())
+        assert _settle(lambda: stage.counters.ok + stage.counters.aborted
+                       + stage.counters.failed == 1)
+        stage(_slot())  # drains the row
+        assert len(store.rows(gist_mod.ROW_CALL)) == 1
+    finally:
+        stage.close()
+
+
 def test_an_onset_closes_the_gists_tier_a_call_and_its_row_reads_cancelled_onset():
     store = _GistStore([_scene_row("idle")])
     a, b = _Client("a"), _Client("b")
