@@ -120,6 +120,7 @@ from ..row_keys import (
 from ..tools import ToolContext, ToolResult, error_result, parse_arguments
 from ..tools import enrolment as _enrolment
 from ..tools.registry import READ_ONLY_TURN_LINE
+from . import asked_again as _asked
 from . import binder as _binder
 from . import directive_echo, why
 from . import enrolment_wake as _enrolment_wake
@@ -844,6 +845,12 @@ class RunEngine:
         #: wired by `brain.app`: started from `exchange_done`, stopped here when
         #: another reply becomes certain (`_reply_coming`). None: no check.
         self.afterthought: Any = None
+        #: BRIEF 727 (b): the check of a reply's opening question against the
+        #: questions he has answered (`turn.asked_again.Checker`), wired by
+        #: `brain.app`; None: no reply is checked.
+        self.asked_again: Any = None
+        #: BRIEF 727 (b): each run's guard over its opening, by run id.
+        self._asked_guards: dict[str, Any] = {}
         #: BRIEF 670: the runs whose continuation his onset may cancel (a
         #: promise's, or an undone act's follow-up), by run id.
         self._continuing: set[str] = set()
@@ -3148,6 +3155,9 @@ class RunEngine:
             # vector, never the turn (`bench/11/partC/ASSEMBLY-NOTE.md`).
             if user_turn_id is not None:
                 self._embed_row(run, user_turn_id, run.turn.text)
+            #: BRIEF 727 (b): what a head question is checked against, read
+            #: and embedded now, beside recall, never on the reply's path.
+            self._prepare_asked(run)
             # Recall: after the ack (so the ack is never delayed by it) and
             # before the first request (so a paced reply's every burst carries
             # the same block). p95 is 7 ms on this store, 60 ms at 50,000 rows,
@@ -3182,7 +3192,10 @@ class RunEngine:
             if gate is not None:
                 #: BRIEF 600: the one wait decision 216 allows a reply.
                 await gate(run.session_id)
-            state, reason = await self._stream_his(session, run)
+            try:
+                state, reason = await self._stream_his(session, run)
+            except _asked.AskedAgain as hit:
+                state, reason = await self._retry_asked_again(session, run, hit)
             if run.directive_refusal is not None:
                 state, reason = await self._retry_without_directive(
                     session, run, state, reason)
@@ -3255,6 +3268,122 @@ class RunEngine:
         if think is not None:
             think.restart()
 
+    # ------------------------------------------------ BRIEF 727 (b): asked again
+
+    def _prepare_asked(self, run: Run) -> None:
+        """At his turn's commit: the session's resolved voiced questions read
+        and embedded as a task (`asked_again.Checker.prepare`). Never raises."""
+        checker = self.asked_again
+        if checker is None:
+            return
+        try:
+            if self._late_serves(run):
+                checker.prepare(run.run_id)
+        except Exception:  # noqa: BLE001 - a check unprepared is a check later
+            log.debug("asked again: nothing prepared for %s", run.run_id, exc_info=True)
+
+    def _asked_guard_for(self, run: Run) -> Any:
+        """This run's guard over its opening, made on its first released text:
+        his voice or web turn (`_late_serves`), the first attempt, nothing of
+        the reply out yet. None otherwise (and for good, once decided)."""
+        if run.run_id in self._asked_guards:
+            return self._asked_guards[run.run_id]
+        guard = None
+        try:
+            if (self.asked_again is not None and not run.asked_retried
+                    and not run.text and not run.seq and self._late_serves(run)):
+                guard = _asked.HeadGuard()
+        except Exception:  # noqa: BLE001 - no guard is the reply as it was
+            guard = None
+        self._asked_guards[run.run_id] = guard
+        return guard
+
+    def _asked_feed(self, run: Run, text: str) -> str:
+        """Text on its way to the voice, through the opening's guard."""
+        if not text:
+            return text
+        guard = self._asked_guard_for(run)
+        if guard is None or not guard.active:
+            return text
+        return guard.feed(text)
+
+    def _asked_unchecked(self, session: _Session, run: Run) -> str:
+        """A stretch ended where no check can be awaited (a tool call, the
+        terminal's synchronous flush): what the guard holds goes on as it is."""
+        guard = self._asked_guards.get(run.run_id)
+        if guard is None or not guard.active:
+            return ""
+        return self._onward(session, run, guard.release())
+
+    async def _settle_asked(self, session: _Session, run: Run, *, final: bool = False) -> str:
+        """BRIEF 727 (b): settle the opening's guard. `final`: the stream ended,
+        so what it holds is decided now. A question it holds is checked
+        (`Checker.check`, the embed on the gateway's worker thread): a miss
+        sends the held text on (returned, as `_consume` returns what it
+        emitted); a hit drops it, closes the stream and raises `AskedAgain`
+        out of the attempt, before any audio. Returns "" otherwise."""
+        guard = self._asked_guards.get(run.run_id)
+        if guard is None or not guard.active:
+            return ""
+        if final and not guard.waiting:
+            out = guard.finish()
+            if out:
+                return self._onward(session, run, out)
+        if not guard.waiting:
+            return ""
+        t0 = time.perf_counter()
+        hit, cost = await self.asked_again.check(run.run_id, guard.question)
+        cost["check_ms"] = round((time.perf_counter() - t0) * 1000, 3)
+        if run.finalized or self._closed:
+            guard.drop()
+            return ""
+        self._record_asked(run, guard.question, hit, cost)
+        if hit is None:
+            return self._onward(session, run, guard.release())
+        dropped = guard.drop()
+        stream = session.stream
+        if stream is not None:
+            with contextlib.suppress(Exception):
+                await stream.aclose()
+        raise _asked.AskedAgain(hit, dropped)
+
+    def _record_asked(self, run: Run, question: str, hit: Any,
+                      cost: Mapping[str, Any]) -> None:
+        """One `asked_again` row per check (`source='gateway'`): the head
+        question, the outcome, what it was compared with and what it cost.
+        A record never costs the turn."""
+        try:
+            asked = hit.asked if hit is not None else None
+            self.store.append("ledger", {"source": "gateway", "json": {
+                "event": _asked.EVENT, "run_id": run.run_id, "session_id": run.session_id,
+                "outcome": _asked.OUTCOME_HIT if hit is not None else _asked.OUTCOME_MISS,
+                "question": question, "score": getattr(hit, "score", None),
+                "asked": asked.question if asked else None,
+                "asked_key": asked.key if asked else None,
+                "asked_at": asked.at if asked else None,
+                "answer": asked.answer if asked else None,
+                "how": asked.how if asked else None,
+                **dict(cost)}}, writer=self.writer)
+        except Exception:  # noqa: BLE001 - a record never costs the turn
+            log.debug("asked_again row failed for %s", run.run_id, exc_info=True)
+
+    async def _retry_asked_again(self, session: _Session, run: Run,
+                                 hit: Any) -> tuple[RunState, str]:
+        """BRIEF 727 (b): THE HIT'S ONE MORE REQUEST. Nothing of the attempt
+        reached the voice (`_settle_asked` raised before any delta of it). The
+        reply is requested once more on the same run with one tail line
+        (`asked_again.line_for`: what it asked, when, and his words), riding
+        the run's late tail so the request carries it where 645's results
+        ride. That attempt is not checked again; it is the reply."""
+        line = _asked.line_for(hit.hit, getattr(self.asked_again, "tz", None))
+        held = _late_tail_of(self, run)
+        self._restart_attempt(run)
+        run.asked_retried = True
+        run.prompt_base = None
+        run.late_tail = f"{held}\n\n{line}" if held else line
+        self._asked_guards.pop(run.run_id, None)
+        return await self._stream_his(session, run)
+
     @staticmethod
     def _recovers(run: Run) -> bool:
         """BRIEF 534: a VOICE turn of his. `turns.source` is the one definition
@@ -3280,7 +3409,7 @@ class RunEngine:
         returned as the ERROR `_drive` would have finalized it with."""
         try:
             return await self._stream(session, run)
-        except asyncio.CancelledError:
+        except (asyncio.CancelledError, _asked.AskedAgain):
             raise
         except Exception as exc:  # noqa: BLE001 - the drive's own guard, one level down
             log.exception("run %s crashed in its stream", run.run_id)
@@ -3847,6 +3976,8 @@ class RunEngine:
             async for delta in stream:
                 self._arm_watchdog(session, run)  # inactivity timer, 6.1 as corrected
                 self._consume(session, run, delta)
+                await self._settle_asked(session, run)
+            await self._settle_asked(session, run, final=True)
             self._finish_echo(session, run)
             # BRIEF 657: did this request end ON its bound? The finish reason
             # seen from its own usage (the deltas carry none).
@@ -4023,9 +4154,11 @@ class RunEngine:
                     async for delta in stream:
                         self._arm_watchdog(session, run)
                         text = self._consume(session, run, delta, add_usage=True)
+                        text += await self._settle_asked(session, run)
                         if text:
                             parts.append(text)
                     held = self._release_think_head(session, run)
+                    held += await self._settle_asked(session, run, final=True)
                     if held:
                         parts.append(held)
                 except GatewayError as exc:
@@ -4649,6 +4782,9 @@ class RunEngine:
                         held, pending = pending, ""
                         self._release_held_tail(session, run, held, parts)
                 emitted = self._consume(session, run, release, add_usage=True)
+                #: BRIEF 727 (b): a held opening question is checked here, off
+                #: the loop; a hit raises out of the attempt before any audio.
+                emitted += await self._settle_asked(session, run)
                 if emitted:
                     parts.append(emitted)
                     if stop_at_first_clause or (one_stream and run.first_clause_cut_at is None):
@@ -4677,6 +4813,7 @@ class RunEngine:
                 # at the request's end, so `text` (the continuation's prefix)
                 # is what was spoken.
                 held = self._release_think_head(session, run)
+                held += await self._settle_asked(session, run, final=True)
                 if held:
                     parts.append(held)
             if pending and not bounded and bound_chars is not None:
@@ -4922,6 +5059,8 @@ class RunEngine:
             # BRIEF 515: a head the thinking filter still holds goes first.
             self._flush_think(session, run)
             self._flush_hold(session, run, mid_run=True)
+            #: BRIEF 727 (b): speech in front of a tool goes now, unchecked.
+            self._asked_unchecked(session, run)
             if run.tool_specs:
                 run.pending_tool_calls.append(delta)
             else:
@@ -4999,6 +5138,14 @@ class RunEngine:
             text = guard.feed(text)
             if not text:
                 return ""
+        #: BRIEF 727 (b): an opening question is held for its check.
+        text = self._asked_feed(run, text)
+        if not text:
+            return ""
+        return self._onward(session, run, text)
+
+    def _onward(self, session: _Session, run: Run, text: str) -> str:
+        """Released text past the echo guard onto the run and the voice."""
         if run.echo is not None:
             # D-E2: a continuation that re-says the reply says it once.
             text = run.echo.feed(text)
@@ -5074,13 +5221,11 @@ class RunEngine:
         text = guard.finish()
         if not text:
             return ""
-        if run.echo is not None:
-            text = run.echo.feed(text)
-            if not text:
-                return ""
-        run.text += text
-        self._emit_delta(session, run, text)
-        return text
+        #: BRIEF 727 (b): the opening's check sees it too.
+        text = self._asked_feed(run, text)
+        if not text:
+            return ""
+        return self._onward(session, run, text)
 
     def _record_read_back(self, run: Run) -> None:
         """BRIEF 692: one `read_back_dropped` row for a run whose guard dropped
@@ -5339,6 +5484,9 @@ class RunEngine:
             if guard is not None and guard.active:
                 released = guard.feed(released) + guard.finish()
         if released:
+            #: BRIEF 727 (b): a head the hold kept is the reply's opening too.
+            released = self._asked_feed(run, released)
+        if released:
             run.text += released
             self._emit_delta(session, run, released)
         return declined
@@ -5374,6 +5522,8 @@ class RunEngine:
         self._flush_think(session, run)
         declined = self._flush_hold(
             session, run, mid_run=bool(run.pending_tool_calls) or run.late_fold is not None)
+        #: BRIEF 727 (b): nothing is left held past a stretch's end.
+        self._asked_unchecked(session, run)
         if declined:
             # Rules 4, "Whole-turn SILENT test": the head never became speech.
             # `engine.py:1444-1456`: a SILENT on a direct turn is a misfire,
@@ -7934,6 +8084,11 @@ class RunEngine:
         self._flush_hold(session, run)
         self._holds.pop(run.run_id, None)
         self._guarded.pop(run.run_id, None)
+        #: BRIEF 727 (b): the opening's guard and its prepared read go with it.
+        self._asked_guards.pop(run.run_id, None)
+        if self.asked_again is not None:
+            with contextlib.suppress(Exception):
+                self.asked_again.forget(run.run_id)
         run.finalized = True
         run.state = state
         run.reason = reason
@@ -8338,6 +8493,19 @@ class RunEngine:
         # imports nothing but the standard library and never raises out.
         from ..mind_loop.speech_outcome import RECORDER
 
+        #: BRIEF 727 (a): A SPOKEN-KIND REPLY THAT ENDED SILENT WITH NOTHING
+        #: SENT is `silent` on the row from the instant it exists, before any
+        #: await: the history's refresh after a reply (the per-turn seal) read
+        #: such a row before the recorder's mark landed (turn 48147's row and
+        #: its mark 5 ms apart) and kept a line nobody heard as said. The
+        #: recorder writes the same outcome at the terminal; a held mark (a
+        #: barge's `cancelled`) is applied over it just below.
+        if run.state is RunState.SILENT and not run.seq \
+                and filtered_trigger(run.turn.trigger):
+            setter = getattr(self.store, "set_speech_outcome", None)
+            if callable(setter):
+                with contextlib.suppress(Exception):
+                    setter(turn_id, outcome="silent", writer=self.writer)
         RECORDER.apply_pending(run.run_id, turn_id, store=self.store)
         self._spend_noticed(run, turn_id)
         return turn_id

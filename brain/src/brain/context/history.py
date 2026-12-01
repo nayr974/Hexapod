@@ -1533,6 +1533,11 @@ class SessionHistory:
         #: BRIEF 687: lines he talked past, left out at ingest (the merged
         #: run's row carries their words).
         self.superseded_cut = 0
+        #: BRIEF 727 (a): robot lines nobody heard (`UNDELIVERED_OUTCOMES`),
+        #: left out at ingest (`append_rows`).
+        self.unheard_cut = 0
+        #: BRIEF 727 (a): the pending run holds a line of his.
+        self._pending_his = False
         #: Task 14 Part E.2, `per_turn` only: the summary block that replaced
         #: the sealed blocks at the ceiling, its words (counted inside
         #: `lines_words`, so the filler bookkeeping needs no second case), and
@@ -1662,6 +1667,8 @@ class SessionHistory:
         self.promises_cut = 0
         self.spoke_skipped = 0
         self.superseded_cut = 0
+        self.unheard_cut = 0
+        self._pending_his = False
         self.summary = ""
         self.summary_words = 0
         self.summary_at = None
@@ -1784,6 +1791,7 @@ class SessionHistory:
                 added += self._flush_pending()
                 self._pending_run = run
                 self._pending_inner = False
+                self._pending_his = False
             if not self._pending:
                 self._day_before_pending = self._last_day
             if role == "user" and row.get("source") == INNER_LIFE_ROW_SOURCE:
@@ -1792,7 +1800,25 @@ class SessionHistory:
                 #: BRIEF 687: never an entry, so never a line or a day marker.
                 self.superseded_cut += 1
                 entry = None
+            elif (role == "assistant" and not self._pending_inner
+                  and str(row.get("speech_outcome") or "") in UNDELIVERED_OUTCOMES):
+                #: BRIEF 727 (a): A LINE THAT WAS NOT HEARD IS NOT IN THE
+                #: HISTORY AS SAID, as the tail leaves it out (`said_line`) and
+                #: 718 (5) ends a barged one where he stopped hearing it. A
+                #: reply to him is his turn's silence (the marker an empty
+                #: SILENT run gets); a line the robot started itself and never
+                #: said leaves the region whole, its marker line with it. At
+                #: ingest, so no sealed byte moves; the row is untouched.
+                self.unheard_cut += 1
+                if self._pending_his:
+                    entry = self._entry(row_id, run, role, {**row, "text": ""})
+                else:
+                    self._pending.clear()
+                    self._last_day = self._day_before_pending
+                    entry = None
             else:
+                if role == "user" and row_label(row).kind == "his":
+                    self._pending_his = True
                 entry = self._entry(row_id, run, role, row,
                                     inner=role == "assistant" and self._pending_inner)
             if (entry is not None and role == "assistant"
@@ -1836,6 +1862,7 @@ class SessionHistory:
                 added += self._flush_pending()
                 self._pending_run = None
                 self._pending_inner = False
+                self._pending_his = False
                 # Task 18 Part E: the silence timer arms on every terminal
                 # turn, whether or not this region is anywhere near its
                 # ceiling. It is the session's clock, not the fold's.

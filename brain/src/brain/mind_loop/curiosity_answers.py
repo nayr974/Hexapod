@@ -334,6 +334,17 @@ def validate(reply: Any, n: int,
     return answered, closed
 
 
+def _said_at(line: Mapping[str, Any]) -> float | None:
+    """BRIEF 727: when the line was said, from its `turns` row's stamp."""
+    import datetime
+
+    try:
+        return datetime.datetime.fromisoformat(
+            str(line.get("ts") or "").replace("Z", "+00:00")).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
 def denied_of(reply: Any, voiced: int) -> list[int]:
     """BRIEF 726 ruling (1): the 0-based indices of the rows ASKED ALOUD (the
     first `voiced`) whose premise his words denied. Anything else is no
@@ -1129,7 +1140,8 @@ class AnswerJudge:
                 out.append({"question": question, "key": key,
                             "how": voiced.MINTED if key else voiced.NONE})
         if not dry and run_id:
-            await asyncio.to_thread(voiced.book, self.store, run_id, out, now=self.now())
+            await asyncio.to_thread(voiced.book, self.store, run_id, out, now=self.now(),
+                                    said_at=_said_at(line))
             self.counters["booked"] += 1
         return out
 

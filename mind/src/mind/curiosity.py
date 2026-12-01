@@ -24,6 +24,7 @@ this module is s4.5's integrator, which is that replacement.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Mapping, Sequence
 from datetime import date as _date
@@ -1129,9 +1130,9 @@ def resolve(
         mood = mood if mood is not None else mood_engine.nudge_hook(
             store, now=now, source=MOOD_SOURCE)
         emote = emote if emote is not None else mood_engine.emote_hook(
-            store, now=now, source=MOOD_SOURCE, nuance=f"worked out {truncate(question, 60)}")
+            store, now=now, source=MOOD_SOURCE, nuance=resolved_cause(row))
     if mood is not None:
-        _nudge(mood, *RESOLVE_MOOD, f"resolved: {truncate(question, 60)}")
+        _nudge(mood, *RESOLVE_MOOD, f"resolved: {subject_of(row)}")
     if emote is not None:
         _emote(emote, *RESOLVE_EMOTE)
     about = str(row.get("about") or "")
@@ -1142,6 +1143,62 @@ def resolve(
     if told:
         out["told"] = told
     return out
+
+
+# ------------------------------------------- BRIEF 727 (c): the mood's cause
+
+#: A page question's own subject ("About talking phone: Where ...").
+_ABOUT_RE = re.compile(r"^\s*About ([^:?]{1,60}):")
+#: A row's `about` is a slug with its kind first ("activity-talking-phone").
+_ABOUT_KINDS = ("activity-", "person-", "thing-", "object-", "place-", "topic-", "page-")
+#: The few words a cause names its subject in.
+SUBJECT_WORDS = 4
+
+
+def subject_of(row: Mapping[str, Any]) -> str:
+    """BRIEF 727 (c): WHAT A QUESTION WAS ABOUT, IN A FEW WORDS, never its
+    wording. "worked out <the question verbatim>" (12-01 18:17Z, "worked out
+    About talking phone: Where the white phone he picks up goes") put the
+    question back in the frame. The page's subject ("About X:"), else the
+    row's `about` slug, else its first few content words in order; never a
+    sentence, never a "?". Pure."""
+    question = str(row.get("question") or "")
+    m = _ABOUT_RE.match(question)
+    if m:
+        return " ".join(m.group(1).split()).lower()
+    about = str(row.get("about") or "").strip().lower()
+    if about and not about.startswith("id:"):
+        for kind in _ABOUT_KINDS:
+            if about.startswith(kind):
+                about = about[len(kind):]
+                break
+        words = [w for w in re.split(r"[-_\s]+", about) if w]
+        if words:
+            return " ".join(words[:SUBJECT_WORDS])
+    from . import topics
+
+    content = topics.words(question)
+    kept = [w for w in re.findall(r"[a-z0-9']+", question.lower()) if w in content]
+    seen: list[str] = []
+    for w in kept:
+        if w not in seen:
+            seen.append(w)
+    return " ".join(seen[:SUBJECT_WORDS]) or "a question"
+
+
+def resolved_cause(row: Mapping[str, Any]) -> str:
+    """BRIEF 727 (c): the mood episode's cause for a resolve: what happened,
+    by its subject. His premise-denial (726's `ask_premise_denied`) is not
+    "worked out": he set the robot straight. His answer is what he told it;
+    anything else it worked out itself. Pure."""
+    from .worth import DENIED_FIELD
+
+    subject = subject_of(row)
+    if row.get(DENIED_FIELD):
+        return f"set straight about {subject}"
+    if str(row.get("resolved_source") or "").startswith(TOLD_SOURCE_PREFIX):
+        return f"he told me about {subject}"
+    return f"worked out {subject}"
 
 
 # ------------------------------------------- BRIEF 638: what he answered
@@ -1740,6 +1797,8 @@ def _warm(people: Any, about: str, warm: float) -> None:
 
 __all__ = [
     "LINE_REPEAT_BAR",
+    "resolved_cause",
+    "subject_of",
     "TOLD_EVENT",
     "TOLD_FIELD",
     "TOLD_WHY",

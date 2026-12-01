@@ -3251,6 +3251,9 @@ class Brain:
         #: the same last token, ahead of the appraisal, offering to the agenda
         #: (decision 220: live, no knob).
         self.afterthought = self._build_afterthought()
+        #: BRIEF 727 (b): a reply does not ask again what he has answered --
+        #: its opening question checked against the session's resolved ones.
+        self.asked_again = self._build_asked_again()
         self.hub.on_robot_overflow = self.engine.on_robot_overflow
         closed = self.engine.reconcile_boot()
         log.info("boot reconcile: %d non-terminal run(s) closed as error", len(closed))
@@ -7010,6 +7013,19 @@ class Brain:
         if callable(gateway_yield):
             TIER_B_YIELD.listen(gateway_yield, key="gateway")
         return late
+
+    def _build_asked_again(self) -> Any:
+        """BRIEF 727 (b): the opening-question check
+        (`turn.asked_again.Checker`) on 707's embedder, handed to the engine;
+        None in a brain with no engine or no embedder."""
+        embed = getattr(self.gateway, "embed", None)
+        if self.engine is None or embed is None:
+            return None
+        from .turn.asked_again import Checker
+
+        checker = Checker(self.store, embed, tz=getattr(self.assembler, "tz", None))
+        self.engine.asked_again = checker
+        return checker
 
     def _build_afterthought(self) -> Any:
         """BRIEF 646: the afterthought check (`turn.afterthought.Afterthought`)

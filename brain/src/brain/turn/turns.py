@@ -592,6 +592,9 @@ class Run:
     directive_refusal: Any = None
     directive_refused_text: str = ""
     directive_attempt: int = 1
+    #: BRIEF 727 (b): this run's reply is the one more request a repeated,
+    #: answered question earned (`RunEngine._retry_asked_again`); not checked.
+    asked_retried: bool = False
     #: BRIEF 534: set when his voice turn failed before any audio and was
     #: answered anyway -- `retried:<cause>` after the one retry, or
     #: `lost_line:<cause>` when `LOST_LINE` was its reply. The FINAL `runs`

@@ -169,13 +169,17 @@ def note_frame(store: Any, run_id: str, keys: Sequence[str], *, origin: str,
 
 
 def book(store: Any, run_id: str, booked: Sequence[Mapping[str, Any]], *,
-         now: float | None = None) -> bool:
-    """What the line asked, each question with the row it voiced. Once."""
+         now: float | None = None, said_at: float | None = None) -> bool:
+    """What the line asked, each question with the row it voiced. Once.
+    BRIEF 727: `said_at`, when the line was said (its `turns` row), so a
+    reply that would ask it again can say when it was asked."""
     at = time.time() if now is None else float(now)
 
     def update(line: dict[str, Any]) -> None:
         line["booked"] = [dict(b) for b in booked]
         line["booked_at"] = round(at, 3)
+        if said_at is not None:
+            line["said_at"] = round(float(said_at), 3)
 
     try:
         return _merge(store, run_id, update)
