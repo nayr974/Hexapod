@@ -806,6 +806,18 @@ soul is a living document (686): observations about itself stand on lived rows o
 distinct days in a self-ledger, a standing one may change the soul by one checked
 sentence at the 04:00 re-seal, his first three changes and every change to a seeded
 sentence wait for his approval, and fading alone never removes a seed.
+
+A passing gesture is not a thing to remark on (720, 723). The camera's lines that ride
+a reply (Scene, Doing, Happening, the Just-noticed line) leave out a passing moment of
+his body or posture; a scene event rides only if confirmed or scored 0.6 or more, ranked
+by that score and never by novelty (of 1,622 events in three days, 130 ride); a
+Just-noticed line is at most 600 s old; every camera line sits under one caution (its
+own account, never fact, never his purpose); and his correction of a sighting closes
+those scene events for the frames that follow. A curiosity about a moment of his body
+starts at half worth, halves every ten minutes and is let go at an hour; a finding about
+his body that only the camera saw is left out of a topic's words after the hour and
+stays on the record; a lull's topic turn is asked for without example openers and writes
+its own decision row.
 A wordless act of the robot's own (a glance, a flash of the eyes, a small sound) is
 told to his next turn in a slot of its own just above his words: the act as he saw it,
 the reason in the robot's own words (a curiosity's own question, the opening it was
