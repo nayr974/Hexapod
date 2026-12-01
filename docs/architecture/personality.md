@@ -829,6 +829,27 @@ what its line asked, a line that was never spoken books and closes nothing, the 
 own words are never his answer, and a request to be told is answered by nothing but the
 telling. The open backlog is put to the same judgement once, yielding to the voice, and
 is applied only after its dry run has been read.
+
+The detector looks for a list that moves (702b, 702c). YOLOE-26 s takes its class list
+as an input of up to 160 names in three tiers: 96 standing names rebuilt each night, 48
+recent names that three confirmed ticks have earned, and 16 trial names promoted only by
+confirmation; near names are joined. An object is a thing in a place and its label is an
+attribute with a history: a better name renames the thing and mints nothing, it decays
+only on ticks when its name was listed and its place in view, and a curiosity about a new
+object needs a new thing, never a new word, a trial name or a thing held under a former
+name.
+
+Each call is sampled for the work it does (721), and words it reaches for too often can
+be turned down (722). Speaking (the reply, its speculative start, the unprompted lines)
+takes the console's setting, 0.7 as first set; thinking (the inner voice and the
+reflective faculties) 0.7 with top-p 0.8, top-k 20 and a presence penalty of 1.5; judging
+and filing 0.2 with no presence penalty; describing what the camera shows 0.2; the
+enrolment extractions keep the 0.7 they were measured at and the floor classifier stays
+greedy. His word list (up to 24 words or short phrases) puts a bias on the first token
+of each form of an entry at one of three strengths, or bans the form outright, on
+speaking and, by a tick, on thinking, never on judging or describing; an entry whose
+first token also starts other common words is shown with five of them and is saved only
+on his confirmation.
 A wordless act of the robot's own (a glance, a flash of the eyes, a small sound) is
 told to his next turn in a slot of its own just above his words: the act as he saw it,
 the reason in the robot's own words (a curiosity's own question, the opening it was
