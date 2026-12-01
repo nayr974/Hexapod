@@ -55,6 +55,7 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from ..store.errors import ColumnError, KnobBoundsError, TableKindError, UnknownTableError
+from ..turn.sampling import CONSOLE_KNOBS
 from . import (
     domain_views,
     ledger_views,
@@ -70,6 +71,7 @@ from . import (
 from . import knobs as knobmod
 from . import prompt_views as promptmod
 from . import soul as soulmod
+from . import turn_sampling as sampmod
 from . import voice as voicemod
 from .errors import ConsoleError
 from .events import (
@@ -85,6 +87,10 @@ from .pulls import FACES, OBJECT_BEARING, REFRESH_TARGET, PullCounters
 log = logging.getLogger("brain.console")
 
 WRITER = "brain.console"
+
+#: The reply's sampling rows, `knobs` name -> field (`turn/sampling.py`).
+SAMPLING_FIELDS: dict[str, str] = {
+    name: field for field, name in CONSOLE_KNOBS.items()}
 
 #: TASK 114 PART D: the longest message the chat panel may send. Ryan types
 #: these; a sentence is under two hundred characters and a pasted page is not
@@ -454,6 +460,9 @@ class ConsoleAPI:
         self.brain = brain
         self.hub = hub if hub is not None else getattr(brain, "hub", None)
         self.engine = engine if engine is not None else getattr(brain, "engine", None)
+        #: `PUT /api/turn/sampling`'s write, bound by `build_router`, so the
+        #: generic knob route hands the four sampling rows to it.
+        self.turn_sampling_write: Any = None
         self.session_id = session_id
         #: TASK 191: the inner life's session, resolved from the MIND's own
         #: config by `brain.app._mount_console` and never typed here. `None`
@@ -1861,6 +1870,14 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             )
         if name in knobmod.SFX_LEVEL_KNOBS:
             return await _sfx_level_write(api, request, name, row, body)
+        if name in SAMPLING_FIELDS:
+            done = await api.turn_sampling_write(request, {SAMPLING_FIELDS[name]: body["value"]})
+            field = SAMPLING_FIELDS[name]
+            return {"name": name, "value": done["changes"][field]["new"],
+                    "previous": done["changes"][field]["old"], "restart_required": False,
+                    "applied": done["reply"][field]["source"], "error": None,
+                    "note": f"in use on the next reply: {field}="
+                            f"{done['reply'][field]['in_use']} ({done['reply'][field]['source']})"}
         value = knobmod.validate(name, row, body["value"])
         try:
             api.store.set("knobs", name, {"value": value}, writer=WRITER)
@@ -2048,6 +2065,41 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                               "restart_required": bool(row.get("restart_required"))}
         api.ledger(request, "voice_settings", {"settings": written})
         return {"settings": written}
+
+    @router.get("/turn/sampling", summary="the voice reply's sampling in use, and the others'")
+    async def turn_sampling_get(request: Request) -> dict[str, Any]:
+        """The reply's temperature, top_p, top_k and presence penalty IN USE,
+        each with its source (console, env, unset), and the inner-voice
+        passes' and Tier B's sampling, read-only (`console/turn_sampling.py`)."""
+        api.authorize(request)
+        rows = await asyncio.to_thread(sampmod.read_rows, api.store)
+        return sampmod.describe(api.engine, rows)
+
+    @router.put("/turn/sampling", summary="set or clear (null) the voice reply's sampling")
+    async def turn_sampling_put(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        return await _turn_sampling_write(request, await _json_body(request))
+
+    async def _turn_sampling_write(request: Request, body: dict[str, Any]) -> dict[str, Any]:
+        """400 outside the bounds; else the rows, a read-back, the install on
+        the running engine, and ONE ledger row with every field's old and new."""
+        typed = sampmod.parse_body(body)
+        rows = await asyncio.to_thread(sampmod.read_rows, api.store)
+        changes = sampmod.write(api.store, rows, typed, writer=WRITER)
+        rows = await asyncio.to_thread(sampmod.read_rows, api.store)
+        sampmod.install(api.engine, rows)
+        view = sampmod.describe(api.engine, rows)
+        api.ledger(request, sampmod.LEDGER_EVENT, {
+            "changes": changes, "in_use": view["in_use"],
+            "env_default": sampmod.env_default(api.engine).as_request_kwargs(),
+            "applied": api.engine is not None,
+        })
+        return {"changes": changes, **view}
+
+    #: The generic knob route hands these four names to the route above, so
+    #: Settings > Knobs and the sampling card share one validation (400) and
+    #: one ledger row, and a write there reaches the running engine too.
+    api.turn_sampling_write = _turn_sampling_write
 
     @router.get("/stt/substitutions", summary="the hearing fixes: built-in and console")
     async def stt_substitutions_get(request: Request) -> dict[str, Any]:

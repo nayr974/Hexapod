@@ -968,6 +968,11 @@ class Store:
         """Contract rule 3: reject a value outside `min`/`max` or `choices`."""
         if "value" not in payload:
             return payload
+        if payload["value"] is None:
+            #: NULL is UNSET, and an unset value has no bound to break: the
+            #: reply's sampling rows (`brain/turn/sampling.py`,
+            #: `CONSOLE_KNOBS`) are cleared back to their env default so.
+            return payload
         stored = self.get("knobs", key) or {}
         knob_type = payload.get("type", stored.get("type"))
         value = _coerce_knob(key, knob_type, payload["value"])

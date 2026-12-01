@@ -9570,9 +9570,12 @@ function relabelForm(key, session, reload) {
 }
 
 VIEWS.push({ id: "voice", mode: "settings", label: "Voice", render(root) {
-  const c = card("How the robot speaks"), clone = card("A new voice");
+  const c = card("How the robot speaks"), clone = card("A new voice"),
+        sampling = card("How it chooses its words (sampling)");
   root.appendChild(c);
+  root.appendChild(sampling);
   root.appendChild(clone);
+  samplingCard(sampling);
   const NAMES = ["tts.voice", "tts.speed", "tts.volume", "tts.instruct"];
   const FIELD = { "tts.voice": "voice", "tts.speed": "speed", "tts.volume": "volume", "tts.instruct": "instruct" };
   //: Outside the card, so the reload after a save does not erase its result.
@@ -9615,6 +9618,66 @@ VIEWS.push({ id: "voice", mode: "settings", label: "Voice", render(root) {
   load();
   return null;
 }});
+
+//: THE REPLY'S SAMPLING (Ryan, 2026-11-30: "add a setting and I can adjust it
+//: to experiment"). `GET /api/turn/sampling` gives each field IN USE with its
+//: source; `PUT` sets one, or clears it with null back to the BRAIN_TURN_*
+//: env default, live on the next reply with no restart, and refuses a value
+//: outside its bounds as 400. Every other caller's sampling is shown, read-only.
+async function samplingCard(host) {
+  let r;
+  try { r = await api("/api/turn/sampling"); }
+  catch (e) { return fill(host, el("div", { class: "err" }, errText(e))); }
+  const out = el("div", { class: "note" });
+  const send = async body => {
+    try {
+      const res = await postJson("/api/turn/sampling", body, "PUT");
+      out.textContent = "in use on the next reply: " + j(res.in_use); out.className = "note ok";
+      setTimeout(() => samplingCard(host), 600);
+    } catch (e) { out.textContent = errText(e) + " " + j(e.detail || {}); out.className = "note bad"; }
+  };
+  const fields = Object.keys(r.reply);
+  const shown = v => v === null || v === undefined ? "\u2014" : String(v);
+  fill(host, el("div", null,
+    el("p", { class: "note" }, "This setting " + r.applies_to + "."),
+    table(["setting", "in use", "from", "env default", "new", ""], fields, (f, col) => {
+      const x = r.reply[f];
+      if (col === "setting") return el("td", null, el("strong", null, f),
+        el("div", { class: "dim2 mono" }, x.bounds));
+      if (col === "in use") return el("td", { class: "mono" }, shown(x.in_use));
+      if (col === "from") return el("td", null, badge(x.source, x.source === "console" ? "ok" : ""));
+      if (col === "env default") return el("td", { class: "mono" }, shown(x.env_default),
+        el("div", { class: "dim2 mono" }, x.env_knob));
+      if (col === "new") {
+        const a = { type: "number", step: x.type === "int" ? 1 : "any", min: x.min };
+        if (x.max !== null) a.max = x.max;
+        const input = el("input", a);
+        x._input = input;
+        return el("td", null, input);
+      }
+      return el("td", null,
+        el("button", { class: "p", onclick: () => {
+          const v = x.type === "int" ? parseInt(x._input.value, 10) : parseFloat(x._input.value);
+          if (Number.isNaN(v)) { out.textContent = "type a number first"; out.className = "note bad"; return; }
+          send({ [f]: v });
+        } }, "set"),
+        " ",
+        el("button", { disabled: x.console === null ? "" : null, onclick: () => send({ [f]: null }) },
+          "clear to env"));
+    }),
+    out,
+    el("p", { class: "note dim2" }, "Clear sends ", el("code", null, r.clear_with),
+      ": the field goes back to its env default, or to nothing sent when the env sets none. "
+      + "Every change is a ledger row (turn_sampling) with the old and new values."),
+    el("h3", null, "Not moved by this setting (read-only)"),
+    table(["caller", "tier", "sampling", "from"], r.others, (o, col) => {
+      if (col === "caller") return el("td", null, o.name);
+      if (col === "tier") return el("td", { class: "mono" }, o.tier.toUpperCase());
+      if (col === "sampling") return el("td", { class: "mono" },
+        Object.keys(o.sampling).length ? j(o.sampling) : "none sent (checkpoint default, 1.0)");
+      return el("td", { class: "dim2 mono" }, o.from);
+    })));
+}
 
 //: TASK 119 PART E: the clone form. It is drawn only when `/api/health` carries
 //: the `voice_clone` block, which is how a brain says it FORWARDS the clip to
