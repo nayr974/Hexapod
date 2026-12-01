@@ -595,16 +595,6 @@ REPLY_TRIGGERS: frozenset[str] = frozenset(
     {*speech_onset.VOICE_TRIGGERS, *SPOKEN_ROBOT_TRIGGERS})
 
 
-def _his_text(turn: Any) -> str:
-    """BRIEF 718: the turn's text when the turn is his (`HIS_TURN_SOURCES`),
-    else "": an arrival's wake text or a note is never read as his words."""
-    from ..row_keys import HIS_TURN_SOURCES
-
-    if turn is None or _turn_source(turn) not in HIS_TURN_SOURCES:
-        return ""
-    return str(getattr(turn, "text", "") or "")
-
-
 def _turn_source(turn: Any) -> str | None:
     """The `turns.source` for one turn: a person's channel, one of the robot's
     four internal paths, or nothing.
@@ -6581,8 +6571,6 @@ class RunEngine:
             #: BRIEF 406: whose turn asked, by the same column every rule
             #: counts his turns by. `recall_memory` reads it for its budget.
             turn_source=_turn_source(getattr(run, "turn", None)),
-            #: BRIEF 718: his words, on his turn only (`rest` reads them).
-            turn_text=_his_text(getattr(run, "turn", None)),
             #: BRIEF 621: its goal's empty or lost searches, not made again.
             searched_empty=tuple(getattr(run.turn, "searched_empty", ()) or ()),
         )
