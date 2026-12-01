@@ -575,6 +575,18 @@ def restates_him(text: str, heard: str) -> bool:
     return bool(own) and len(own & his) / len(own) >= RESTATES_SHARE
 
 
+def is_farewell(text: str) -> bool:
+    """A short line (at most `SHORT_WORDS` words) that opens with one of
+    `FAREWELLS`. PURE. `drop_reason`'s farewell reading, and since brief 718
+    the `rest` tool's reading of his goodnight: one table, one rule."""
+    import re
+
+    words = re.findall(r"[a-z']+", str(text or "").replace("\u2019", "'").lower())
+    line = " ".join(words)
+    return 0 < len(words) <= SHORT_WORDS and any(
+        line == f or line.startswith(f + " ") for f in FAREWELLS)
+
+
 def drop_reason(text: str, reply: str, *, who: str = "", heard: str = "") -> str:
     """Why this follow-up is not spoken, or "" when it may be. PURE."""
     import re
@@ -594,7 +606,7 @@ def drop_reason(text: str, reply: str, *, who: str = "", heard: str = "") -> str
     if len(words) <= SHORT_WORDS:
         if any(line == g or line.startswith(g + " ") for g in GREETINGS):
             return DROP_GREETING
-        if any(line == f or line.startswith(f + " ") for f in FAREWELLS):
+        if is_farewell(speech):
             return DROP_FAREWELL
     reply_speech = parse_reply(str(reply or ""), head=True)[0]
     if third_person(speech, context=f"{heard or ''} {reply_speech}", who=who):

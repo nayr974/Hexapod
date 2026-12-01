@@ -197,6 +197,9 @@ def main() -> None:
     ap.add_argument("--since", default="2026-11-25", help="the presence wakes' window")
     ap.add_argument("--presence-ids", default="",
                     help="comma list: these arrival wakes, in this order, and no other population")
+    ap.add_argument("--turn-ids", default="",
+                    help="POP:ID,...: these voice turns of his, each under its population, "
+                         "its talk read at its instant; no other population")
     a = ap.parse_args()
     data = remote(FIRST, a.since)
     pops = d709.select(data, a.per)
@@ -205,14 +208,26 @@ def main() -> None:
         #: Planning's 718 re-run: the arrival wakes the first bench replayed.
         by_id = {int(x["id"]): x for x in data["presence"]}
         pops = {"presence": [by_id[int(i)] for i in a.presence_ids.split(",")]}
-    for item in (() if a.presence_ids else data["presence"]):
+    if a.turn_ids:
+        #: Planning's 718 ruling (3): the five turns of the remember_fact read.
+        eng = sorted(data["engagement"], key=lambda e: d709.epoch(e["row"].get("ts") or e["ts"]))
+        stamps = [d709.epoch(e["row"].get("ts") or e["ts"]) for e in eng]
+        by_id = {int(x["id"]): x for x in data["turns"]}
+        pops = {}
+        for spec in a.turn_ids.split(","):
+            pop, _, ident = spec.partition(":")
+            item = by_id[int(ident)]
+            item["talk"], item["engagement_row"] = d709.talk_at(eng, stamps,
+                                                                d709.epoch(item["ts"]))
+            pops.setdefault(pop, []).append(item)
+    for item in (() if a.presence_ids or a.turn_ids else data["presence"]):
         words = len((item.get("reply") or "").split())
         if item["tools"] or words > 40 or not item.get("reply"):
             continue
         presence.append(item)
         if len(presence) >= a.per:
             break
-    if not a.presence_ids:
+    if not a.presence_ids and not a.turn_ids:
         pops["presence"] = presence
     ids = [str(item["id"]) for items in pops.values() for item in items]
     hist = remote(SECOND, ",".join(ids))

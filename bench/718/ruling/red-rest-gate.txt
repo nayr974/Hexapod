@@ -1,0 +1,6 @@
+# red first, planning ruling (i), before the gate (HEAD 8d9c7bc23 + the ToolContext field)
+E       assert (True is False)
+E       assert (True is False)
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_an_arrival_wake_that_calls_rest_is_refused_with_why
+FAILED tests/rules/test_718_the_standing_instructions_say_what_is_true.py::test_mid_exchange_rest_is_refused_unless_he_says_goodnight
+2 failed, 4 passed, 34 deselected in 1.17s

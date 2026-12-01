@@ -299,3 +299,130 @@ def test_the_rest_tool_says_what_it_is_for_and_never_on_an_arrival():
     assert "tells you to sleep" in text and "goodnight" in text
     assert "Never call it when someone arrives or in the middle of a conversation" in text
     assert "drowses on its own" in text
+
+
+# ================ planning's ruling (i): `rest` refused in code where it is wrong
+
+def _rest_tool(store, clock):
+    from brain.tools.rest import build
+
+    from tests.rules.test_rest_nap_tool import awake_stack
+
+    stack = awake_stack(store, clock)
+    return stack, build(stack.rest)[0]
+
+
+def _ctx(store, source, text):
+    from brain.tools.registry import ToolContext
+
+    return ToolContext(store=store, session_id="bench-718-rest", run_id="r718",
+                       tool_name="rest", turn_source=source, turn_text=text)
+
+
+def _open_exchange(store):
+    """The scene row says a conversation is in progress (`scene.in_conversation`)."""
+    from brain.social import rows as social_rows
+    from brain.social import scene
+
+    state = sorted(social_rows.CONVERSATION_ACTIVE_STATES)[0]
+    store.set("state", social_rows.SCENE_STATE, {"json": {"conversation": {"state": state}}},
+              writer="test")
+    assert scene.in_conversation(store)
+
+
+@pytest.mark.asyncio
+async def test_an_arrival_wake_that_calls_rest_is_refused_with_why(store):
+    """Proves: on a `presence` turn the executor refuses, arms nothing (the
+    terminal does not sink W), and hands back an error result naming why --
+    an error result is what the tool loop reads and carries on from (plan
+    432), so the reply goes on."""
+    from brain.turn import ManualClock
+
+    clock = ManualClock(1_000.0)
+    stack, tool = _rest_tool(store, clock)
+    got = await tool.executor({"action": "doze"},
+                              _ctx(store, "presence", "[camera-presence] Ryan just arrived."))
+    assert got["ok"] is False and got.get("refused") is True
+    assert "arriv" in got["error"]
+    from brain.turn import RunState
+
+    from tests.rules.test_rest_nap_tool import a_run
+
+    stack.on_terminal(a_run(clock), RunState.FINAL)
+    assert stack.rest.w == 1.0, "a refused call armed the doze anyway"
+
+
+@pytest.mark.asyncio
+async def test_mid_exchange_rest_is_refused_unless_he_says_goodnight(store):
+    """Proves: with a conversation open, his turn that is not a goodnight is
+    refused; his "Goodnight, Reachy." (afterthought's farewell reading, the
+    one existing reader of it) is not, and the doze is armed for the
+    terminal as before."""
+    from brain.turn import ManualClock
+
+    clock = ManualClock(1_000.0)
+    _open_exchange(store)
+    stack, tool = _rest_tool(store, clock)
+    no = await tool.executor({"action": "doze"},
+                             _ctx(store, "voice", "That just means it's morning."))
+    assert no["ok"] is False and no.get("refused") is True
+    yes = await tool.executor({"action": "doze"}, _ctx(store, "voice", "Goodnight, Reachy."))
+    assert yes["ok"] is True and yes["armed"] is True
+
+
+@pytest.mark.asyncio
+async def test_goodnight_still_dozes_after_it_lands(store):
+    """Proves the whole route is unchanged for a goodnight in an open
+    exchange: the call arms, the run that spoke ends, and W sinks below the
+    rest line at the terminal (test_rest_nap_tool's shape)."""
+    from brain.turn import ManualClock, RunState
+    from brain.turn.gates import REST_REST_AT
+
+    from tests.rules.test_rest_nap_tool import a_run
+
+    clock = ManualClock(1_000.0)
+    _open_exchange(store)
+    stack, tool = _rest_tool(store, clock)
+    got = await tool.executor({"action": "doze"}, _ctx(store, "voice", "Goodnight, Reachy."))
+    assert got["ok"] is True
+    run = a_run(clock)
+    stack.on_terminal(run, RunState.FINAL)
+    assert stack.rest.w < REST_REST_AT
+
+
+# =============== planning's ruling (3): a fact is what he said, in his meaning
+
+#: The line, on remember_fact's own description (715's rule, his words).
+FACT_IS_HIS = ("A fact is what he said, in his meaning: never your guess, a gloss on "
+               "his words, a search result, or a reading of something misheard.")
+
+
+def test_remember_fact_says_a_fact_is_what_he_said():
+    """Proves ONLY that the model is offered the rule, on the tool it calls:
+    the description is the one deterministic thing a unit test can hold. No
+    code gate is added, because the obvious one fails his own words: the
+    share of a filed fact's content words found in his turn (`cooling.tokens`)
+    over the 18 calls the new arm made is 0.08-0.21 on the three inferences
+    planning named (rows 1, 4, 12) and ALSO 0.08-0.21 on six he said ("it was
+    hilarious", "they're all attempts at saying robot"), so any threshold that
+    refuses rows 1, 4 and 12 refuses those too (`bench/718/ruling/overlap.txt`).
+    Whether the line moves the model is the bench's (`bench/718/ruling/`)."""
+    from brain.tools import memory
+
+    assert FACT_IS_HIS in memory.REMEMBER_DESCRIPTION
+    #: ... and it is the description the offered tool carries.
+    src = (REPO / "brain/src/brain/tools/memory.py").read_text("utf-8")
+    assert 'name="remember_fact",\n            description=REMEMBER_DESCRIPTION,' in src
+
+
+def test_the_engine_hands_rest_his_words_only_on_his_turn():
+    """Proves the wiring: `RunEngine._tool_context`'s `turn_text` is his
+    turn's text on a voice turn and empty on an arrival wake, so a wake's
+    text can never read as his goodnight."""
+    from brain.turn.engine import _his_text
+    from brain.turn.turns import Turn
+
+    assert _his_text(Turn(text="Goodnight, Reachy.", trigger="voice", speaker="Ryan",
+                          via="voice")) == "Goodnight, Reachy."
+    assert _his_text(Turn(text="[camera-presence] Ryan just arrived.",
+                          trigger="presence", via=None)) == ""

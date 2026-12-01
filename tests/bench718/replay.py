@@ -177,9 +177,11 @@ async def main() -> None:
     tools_json = live["tools"] if isinstance(live["tools"], list) else json.loads(live["tools"])
     if args.tree_descriptions:
         #: Planning's 718 ruling: the offered spec carries this tree's words.
+        from brain.tools import memory as memory_tool
         from brain.tools import rest as rest_tool
 
-        tree = {"rest": rest_tool.DESCRIPTION}
+        tree = {"rest": rest_tool.DESCRIPTION,
+                "remember_fact": memory_tool.REMEMBER_DESCRIPTION}
         for spec in tools_json:
             fn = spec.get("function", spec)
             if fn["name"] in args.tree_descriptions.split(","):

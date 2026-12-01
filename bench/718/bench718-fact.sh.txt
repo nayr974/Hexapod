@@ -1,0 +1,15 @@
+#!/bin/bash
+# Planning's 718 ruling (3): the five turns of the remember_fact read (rows 1, 4, 12: lively 47969,
+# 47932, ordinary 47904; rows 5, 6: lively 47811, ordinary 47991; tests/bench718/dump.py --turn-ids),
+# arm new with rest's and remember_fact's descriptions from this tree, five samples, priority 2.
+set -u
+R=/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/718f
+cd /home/ryan/build/wt-718
+export UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1
+export PYTHONPATH=brain/src:mind/src:body/src:perception/src:.
+date -u +%FT%T.%3NZ > $R/t-start.txt
+uv run python tests/bench718/replay.py $R/dump.json $R/replies-fact.jsonl --arms new \
+  --samples 5 --populations lively,ordinary --tree-descriptions rest,remember_fact \
+  > $R/journal-fact.txt 2>&1
+echo "exit $?" >> $R/journal-fact.txt
+date -u +%FT%T.%3NZ > $R/t-end.txt
