@@ -213,10 +213,11 @@ class TurnRequest(_Header):
     #: omitted from the body when None, exactly as `temperature` above is, so
     #: **a request that sets none of them serialises byte-for-byte as it did
     #: before these fields existed** -- which is task 94 Part B's control arm.
-    #: They are here and not on `CompletionRequest`/`JsonRequest` on purpose:
-    #: a presence penalty under a JSON-schema consumer is not wanted, and an
-    #: engine-wide `--override-generation-config` would be exactly that
-    #: (`brain/turn/sampling.py` has the reasoning and the card's numbers).
+    #: BRIEF 721: `top_p`, `top_k` and `presence_penalty` are on
+    #: `CompletionRequest`/`JsonRequest` too, so every caller sends its row of
+    #: the sampling table (`brain/turn/sampling.py`, `TABLE`); which row a
+    #: JSON-schema consumer reads is the table's to say (JUDGING sends no
+    #: presence penalty), never an engine-wide `--override-generation-config`.
     #: `_body` reads them through `getattr`, so a caller's request double that
     #: predates them is unchanged.
     top_p: float | None = None
@@ -246,6 +247,11 @@ class CompletionRequest(_Header):
     max_tokens: int | None = None
     stop: Sequence[str] | None = None
     temperature: float | None = None
+    #: BRIEF 721: the rest of the sampler a table row may carry (`brain/turn/
+    #: sampling.py`, `TABLE`), each omitted from the body when None.
+    top_p: float | None = None
+    top_k: int | None = None
+    presence_penalty: float | None = None
 
 
 @dataclass(kw_only=True, slots=True)
@@ -258,6 +264,11 @@ class JsonRequest(_Header):
     max_tokens: int | None = None
     stop: Sequence[str] | None = None
     temperature: float | None = None
+    #: BRIEF 721: the rest of the sampler a table row may carry (`brain/turn/
+    #: sampling.py`, `TABLE`), each omitted from the body when None.
+    top_p: float | None = None
+    top_k: int | None = None
+    presence_penalty: float | None = None
 
 
 # --------------------------------------------------------------------------

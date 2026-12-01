@@ -110,6 +110,7 @@ from mind import reverie as reverie_engine
 from ..gateway import AmbientAborted, AmbientHeld, BadJson, JsonRequest, deferrable
 from ..scheduler.hold import ask_deferrable, wait_to_start
 from ..scheduler.jobs import JobSpec
+from ..turn import sampling as _sampling
 
 log = logging.getLogger("brain.mind_loop.reflective")
 
@@ -617,7 +618,8 @@ class ReflectiveJobs:
                 schema=pass_.schema,
                 schema_name=consumer.split(".")[-1],
                 max_tokens=int(getattr(pass_, "max_tokens", 200)),
-                temperature=0.0,
+                #: BRIEF 721: a faculty's pass is the robot thinking.
+                **_sampling.request_kwargs(_sampling.THINKING),
                 tags={"consumer": consumer},
             )
         )
@@ -1297,7 +1299,8 @@ class ReflectiveJobs:
                 schema=preoccupation_engine.RESOLVED_CHECK_SCHEMA,
                 schema_name="resolved_check",
                 max_tokens=preoccupation_engine.RESOLVED_CHECK_MAX_TOKENS,
-                temperature=0.0,
+                #: BRIEF 721: a closed yes/no on a concern is judging.
+                **_sampling.request_kwargs(_sampling.JUDGING),
                 tags={"consumer": preoccupation_engine.RESOLVED_CHECK_CONSUMER},
             )
         )

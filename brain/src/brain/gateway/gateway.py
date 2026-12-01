@@ -1686,9 +1686,10 @@ def _body(cfg: TierConfig, req: Any, *, stream: bool) -> dict[str, Any]:
         body["temperature"] = req.temperature
     # TASK 94 A.1. The rest of the sampler, the same way and for the same
     # reason: present only when the request set it. Read through `getattr`
-    # because only `TurnRequest` carries them -- a presence penalty under a
-    # JSON-schema consumer is not wanted -- and because a request double in a
-    # test that predates the fields must still build a body.
+    # because a request double in a test that predates the fields must still
+    # build a body. BRIEF 721: `CompletionRequest` and `JsonRequest` carry
+    # `top_p`, `top_k` and `presence_penalty` too, so the sampling table's row
+    # (`brain/turn/sampling.py`) is what every caller actually sends.
     #
     # **With none of them set this block writes nothing**, so the body is
     # byte-for-byte what it was before task 94. That is the control arm of the

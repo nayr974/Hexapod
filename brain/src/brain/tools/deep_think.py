@@ -173,6 +173,7 @@ def build(config: ToolsConfig) -> list[Tool]:
         TextDelta,
         TurnRequest,
     )
+    from ..turn import sampling as _sampling
 
     def record(ctx: Any, row: dict[str, Any]) -> None:
         """One `ledger` row per call: what the thinking cost and how it ended.
@@ -221,6 +222,8 @@ def build(config: ToolsConfig) -> list[Tool]:
                     },
                 ],
                 max_tokens=FALLBACK_MAX_TOKENS,
+                #: BRIEF 721: answering from its own reasoning is thinking.
+                **_sampling.request_kwargs(_sampling.THINKING),
                 tags={"tool": "deep_think", "phase": "fallback"},
             )
         )
@@ -261,6 +264,8 @@ def build(config: ToolsConfig) -> list[Tool]:
                         {"role": "user", "content": question},
                     ],
                     max_tokens=config.deep_think_max_tokens,
+                    #: BRIEF 721: thinking on stays on its card; nothing sent.
+                    **_sampling.request_kwargs(_sampling.ON_CARD),
                     tags={"tool": "deep_think"},
                 )
             )

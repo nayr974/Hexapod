@@ -72,6 +72,7 @@ from mind import people as people_engine
 from ..context.emotion_tags import parse_reply
 from ..gateway import AmbientAborted, AmbientHeld, BadJson, JsonRequest, deferrable
 from ..scheduler.hold import wait_to_start
+from ..turn import sampling as _sampling
 
 log = logging.getLogger("brain.mind_loop.exchange_appraisal")
 
@@ -90,7 +91,7 @@ DEADLINE_S = 6.0
 #: `{"landed": "disliked", "strength": 2, "cause": "<six words>", "feeling":
 #: "affectionate"}` is under 40 tokens; twice that is the margin.
 MAX_TOKENS = 80
-TEMPERATURE = 0.0
+#: BRIEF 721: sampled as JUDGING (`turn/sampling.py`, `TABLE`); no temperature of its own.
 
 #: Exchanges one appraisal covers at most (a run of aborts piles them up);
 #: the oldest go first. Each side's text is cut to `TEXT_CHARS`.
@@ -406,7 +407,7 @@ class ExchangeAppraiser:
                       {"role": "user",
                        "content": user_message(self.store, batch, now=self.now())}],
             schema=schema(), schema_name="exchange_appraisal", max_tokens=MAX_TOKENS,
-            temperature=TEMPERATURE, tags={"consumer": CONSUMER})
+            **_sampling.request_kwargs(_sampling.JUDGING), tags={"consumer": CONSUMER})
         return await asyncio.wait_for(self.gateway.complete_json(req), DEADLINE_S + 1.0)
 
     # -- the effect ---------------------------------------------------------

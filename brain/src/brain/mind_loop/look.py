@@ -69,6 +69,7 @@ from ..row_keys import (
     LOOK_OBJECTS_REFUSED,
     LOOK_TIER,
 )
+from ..turn import sampling as _sampling
 
 log = logging.getLogger("brain.mind_loop.look")
 
@@ -85,7 +86,7 @@ DEADLINE_S = 20.0
 #: also lists up to `MAX_LOOK_OBJECTS` names of one to three words (about five
 #: tokens each with the separator), so the bound grows by that list's worth.
 MAX_TOKENS = 200
-TEMPERATURE = 0.2
+#: BRIEF 721: sampled as DESCRIBING (`turn/sampling.py`, `TABLE`); no temperature of its own.
 ONSET_POLL_S = 0.05
 #: After `abort_ambient`, how long the closed call is given to unwind before
 #: its task is cancelled outright.
@@ -275,7 +276,8 @@ async def look(gateway: Any, frame_url: str, *,
     out = Look()
     req = CompletionRequest(tier=TIER, priority=PRIORITY, deadline_s=deadline_s,
                             messages=messages(frame_url), max_tokens=MAX_TOKENS,
-                            temperature=TEMPERATURE, tags={"consumer": CONSUMER})
+                            **_sampling.request_kwargs(_sampling.DESCRIBING),
+                            tags={"consumer": CONSUMER})
     t0 = time.monotonic()
     try:
         call = asyncio.ensure_future(gateway.complete(req))

@@ -287,8 +287,10 @@ async def test_a_visual_start_carries_one_image_and_a_spoken_one_none(store):
     assert len(frames) == 1
     req = gw.calls[0]
     #: BRIEF 467 (2): the cap is derived from the schema's longest line.
+    #: BRIEF 721: the subconscious THINKS (it was temperature 0.3).
     assert (req.tier, req.priority, req.max_tokens, req.temperature) == (
-        "b", 1, sc().token_cap(), 0.3)
+        "b", 1, sc().token_cap(), 0.7)
+    assert (req.top_p, req.top_k, req.presence_penalty) == (0.8, 20, 1.5)
     assert req.deadline_s <= 3.0 and req.tags["consumer"] == "subconscious"
     assert [r["frame"] for r in rows(store)] == [True, False]
 

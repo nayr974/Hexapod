@@ -118,6 +118,7 @@ from ..row_keys import (
     is_superseded,
 )
 from ..scheduler.hold import wait_to_start
+from ..turn import sampling as _sampling
 from . import brief as brief_mod
 from . import look as look_mod
 
@@ -151,7 +152,7 @@ DEADLINE_S = 3.0
 #: schema it must fit: it was a typed 60, and 462's third post-wake call was
 #: cut there (`finish_reason: length` at 60 completion tokens), so no thought
 #: was made in the minutes after he woke it.
-TEMPERATURE = 0.3
+#: BRIEF 721: sampled as THINKING (`turn/sampling.py`, `TABLE`); no temperature of its own.
 FRAME_PX = 640
 ONSET_POLL_S = 0.05
 #: A pass closed by a new onset (the gist's word, `gist.py:280`), and one the
@@ -1837,7 +1838,8 @@ class Subconscious:
             seq0 = None
         req = JsonRequest(tier=TIER, priority=PRIORITY, deadline_s=max(0.1, budget_s),
                           messages=messages, schema=schema(), schema_name="subconscious",
-                          max_tokens=MAX_TOKENS, temperature=TEMPERATURE,
+                          max_tokens=MAX_TOKENS,
+                          **_sampling.request_kwargs(_sampling.THINKING),
                           tags={"consumer": SOURCE})
         #: BRIEF 599: deferrable work, so a reply coming aborts it in flight
         #: (`ModelGateway.abort_deferrable`); the task carries the scope.

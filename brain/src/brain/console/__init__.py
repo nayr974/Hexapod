@@ -157,6 +157,12 @@ def mount_console(
         installed = turn_sampling.install(api.engine, turn_sampling.read_rows(store))
         log.info("console: reply sampling from the console: %s",
                  ", ".join(f"{k}={v}" for k, v in installed.items()) or "none (env default)")
+        #: Brief 721: the table's groups, installed by the same call.
+        from ..turn import sampling as _table
+
+        log.info("console: sampling groups from the console: %s",
+                 "; ".join(f"{g} {d}" for g, d in _table.installed_groups().items())
+                 or "none (the table's defaults)")
 
     # TASK 116: the console's STT rules, live from boot. Only a STORED table is
     # installed (a store with no row leaves the process's rules as they are),
