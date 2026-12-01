@@ -178,6 +178,33 @@ def classify(why: str, *, audio_started: bool, spoken_chars: int, emitted_chars:
     return "cut" if spoken_chars > 0 else "cancelled"
 
 
+def heard_chars(observer: Any, run_id: str) -> int | None:
+    """BRIEF 718 (5): the characters of `run_id`'s reply the body reported as
+    PLAYED (`playback` frame, `text_played`, contract 3.8), or None.
+
+    The review found the cut point was the clauses SENT (`SpeechProgress.
+    spoken_chars`, credited when a clause's frames go to the socket), up to
+    about two seconds ahead of what he heard, so the line he barged was kept
+    longer than he heard it. The body's last position frame for THIS run is
+    what was played; a frame of another run (the reply before), or none,
+    says nothing about this one and the caller keeps the sent count."""
+    session = getattr(observer, "session_id", None)
+    if not session or not run_id:
+        return None
+    try:
+        from ..context.emotion_tags import spoken_len
+        from ..gateway_voice.playback import PLAYBACK
+
+        window = PLAYBACK.window(str(session))
+    except Exception:  # noqa: BLE001 - a position unread is the sent count
+        log.debug("speech outcome: no playback window for %s", session, exc_info=True)
+        return None
+    if not window.seen or str(window.run_id or "") != str(run_id) or not window.text_played:
+        return None
+    heard = spoken_len(window.text_played)
+    return heard if heard > 0 else None
+
+
 class _Audio:
     """One run's audio, as this process saw it."""
 
@@ -642,6 +669,10 @@ class SpeechOutcomeRecorder:
                 why, audio_started=audio_started, spoken_chars=spoken,
                 emitted_chars=emitted, terminal=terminal,
             )
+        #: BRIEF 718 (5): a cut's point is what the LISTENER heard -- the
+        #: body's own `text_played` for this run -- and only failing that the
+        #: clauses sent, which run up to two seconds ahead of the sound.
+        cut_at = (heard_chars(observer, run_id) or spoken) if outcome == "cut" else None
         turn_id = self._turn_for(store, run_id)
         if turn_id is None:
             # Ruling 3: the row is not there YET. The reply's row is written
@@ -651,8 +682,7 @@ class SpeechOutcomeRecorder:
             # it. A reply a gate dropped never persists a row, and its held mark
             # falls out of `_runs` with the run.
             with self._lock:
-                self._state(run_id).pending = (outcome, spoken_ms, chunks,
-                                               spoken if outcome == "cut" else None,
+                self._state(run_id).pending = (outcome, spoken_ms, chunks, cut_at,
                                                why, terminal)
             log.debug("speech outcome: %s held for run %s until its turn is written",
                       outcome, run_id)
@@ -661,7 +691,7 @@ class SpeechOutcomeRecorder:
             turn_id, outcome=outcome, spoken_ms=spoken_ms, chunks=chunks, writer=self._writer
         )
         self._stamp(store, turn_id, run_id, outcome, spoken_ms, chunks, why, terminal,
-                    spoken_chars=spoken if outcome == "cut" else None)
+                    spoken_chars=cut_at)
 
     def _stamp(self, store: Any, turn_id: int, run_id: str, outcome: str,
                spoken_ms: int | None, chunks: int | None, why: str,

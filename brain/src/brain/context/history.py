@@ -1623,6 +1623,8 @@ class SessionHistory:
         #: re-renders the region from its lines and one trailing filler, so a
         #: seal moves every byte after the transcript's end.)
         self._sealed_text = ""
+        #: BRIEF 718 (5): the cut points of the rows `append_rows` is taking.
+        self._cut_points: dict[int, int] = {}
         #: How many entries `_sealed_text` already contains.
         self.sealed_entries = 0
         #: `per_turn` only, task 14 Part F.6: `sealed_entries` as it stood
@@ -1697,7 +1699,8 @@ class SessionHistory:
 
     def append_rows(self, rows: Sequence[Mapping[str, Any]],
                     *, tool_calls_by_run: Mapping[str, int] | None = None,
-                    superseded: Sequence[int] | set[int] | None = None) -> int:
+                    superseded: Sequence[int] | set[int] | None = None,
+                    cut_points: Mapping[int, int] | None = None) -> int:
         """Take `turns` rows in id order; return how many entries were added.
 
         A run's rows are held back until its assistant row lands, so a turn
@@ -1733,9 +1736,16 @@ class SessionHistory:
         (the ids `HistorySource.refresh` read back as marked) names it. It
         joins the region only when a later run's row flushes it, and by then
         that row exists and the mark with it, so no sealed byte ever moves.
+
+        BRIEF 718 (5). A LINE HE BARGED IS THE WORDS HE HEARD. `cut_points`
+        (`turns.id -> spoken_chars`, `HistorySource.cut_points`) ends a cut
+        reply where the tail ends it (`said_line`), at ingest like the cuts
+        above, so the region never keeps what he did not hear and no sealed
+        byte moves. A cut with no point known is kept whole, as the tail does.
         """
         added = 0
         calls = tool_calls_by_run or {}
+        self._cut_points = dict(cut_points or {})
         cut = set(superseded or ())
         if cut and self._pending:
             kept = [e for e in self._pending if not (e.role == "user" and e.row_id in cut)]
@@ -1859,6 +1869,9 @@ class SessionHistory:
             # reads back the `[whisper]` the speaker never said and writes
             # more of it. The `turns` row is untouched.
             text = _collapse(strip_unknown_brackets(text))
+            if row.get("speech_outcome") == "cut" and text:
+                #: BRIEF 718 (5): as the tail ends it (`cut_line`).
+                text = cut_line(text, self._cut_points.get(row_id))
             # `compaction.py:43-52`: the marker, never the draft. This brain
             # persists `""` for a SILENT run, so empty *is* the silence.
             body = text or SILENT_MARKER
@@ -3422,9 +3435,12 @@ class HistorySource:
             self.log.debug("history: turns unreadable for %s", history.session_id,
                            exc_info=True)
             return 0
+        cut = [r for r in rows if r.get("role") == "assistant"
+               and r.get("speech_outcome") == "cut"]
         return history.append_rows(self.labelled(rows),
                                    tool_calls_by_run=self.tool_calls_by_run(rows),
-                                   superseded=self.superseded_pending(history, rows))
+                                   superseded=self.superseded_pending(history, rows),
+                                   cut_points=self.cut_points(cut) if cut else None)
 
     def superseded_pending(self, history: SessionHistory,
                            rows: Sequence[Mapping[str, Any]]) -> set[int]:
