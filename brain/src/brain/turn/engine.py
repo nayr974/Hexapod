@@ -125,6 +125,7 @@ from . import directive_echo, why
 from . import enrolment_wake as _enrolment_wake
 from . import late_context as _late
 from . import rows as turn_rows
+from . import sampling as _sampling
 from . import speculation as _spec
 from .clock import Clock, LoopClock
 from .committed import COMMITS, KEY_UNMATCHED
@@ -859,6 +860,14 @@ class RunEngine:
         #: continuation is not the same decode as the opening it continues,
         #: the same argument `thinking` above is pinned by.
         self.sampling = sampling or TurnSampling()
+        #: THE CONSOLE'S SETTING for the voice reply (`turn/sampling.py`,
+        #: `CONSOLE_KNOBS`): `{field: value}` of the fields set in the
+        #: `knobs` table, installed at the console's mount from the stored
+        #: rows and replaced WHOLE by `PUT /api/turn/sampling` after its
+        #: store write -- never mutated, so a request reads one instant's
+        #: setting. Read at request time by `_sampling_for`, over the env
+        #: default above. Empty: the env default alone, as before.
+        self.console_sampling: Mapping[str, Any] = {}
         self.deadline_s = deadline_s
         self.stall_timeout_s = stall_timeout_s
         self.queue_age_cap_s = queue_age_cap_s
@@ -5573,8 +5582,8 @@ class RunEngine:
             tools=run.tool_specs,
             max_tokens=max_tokens,
             continue_final_message=bool(text_so_far),
-            # TASK 94 A.1. Empty with the knobs unset; see `self.sampling`.
-            **self.sampling.as_request_kwargs(),
+            # TASK 94 A.1, and the console's setting over it for a reply.
+            **self._sampling_for(run),
             ledger_extra=self._finish_probe(run, run.requests_sent),
             tags={
                 "consumer": "turn",
@@ -5612,12 +5621,31 @@ class RunEngine:
             messages=messages,
             tools=run.tool_specs,
             max_tokens=self.token_bound(run),
-            # TASK 94 A.1. Empty with the knobs unset; see `self.sampling`.
-            **self.sampling.as_request_kwargs(),
+            # TASK 94 A.1, and the console's setting over it for a reply.
+            **self._sampling_for(run),
             ledger_extra=self._finish_probe(run, run.requests_sent),
             tags={"consumer": "turn", "run_id": run.run_id, "session": run.session_id,
                   **self._correction_tags(run)},
         )
+
+    def _sampling_for(self, run: Run) -> dict[str, Any]:
+        """The sampling fields this run's requests carry: the env default
+        (`self.sampling`) with the console's set fields over it, read from
+        `self.console_sampling` at the run's FIRST request and kept on the
+        run, so every burst decodes as its opening did even if the setting
+        moves mid-reply.
+
+        EVERY run of this engine, exactly where `BRAIN_TURN_*` applied
+        before: the spoken reply, its speculative start, the unprompted
+        lines AND the inner voice's passes, which are turns on this same
+        engine. A split between them is planning's to rule, not this
+        method's.
+        """
+        kept = getattr(run, "sampling_sent", None)
+        if kept is None:
+            kept = _sampling.overlay(self.sampling, self.console_sampling).as_request_kwargs()
+            run.sampling_sent = kept
+        return dict(kept)
 
     def _correction_tags(self, run: Run) -> dict[str, str]:
         """BRIEF 660 (planning's ruling): a correction's follow-up passes the

@@ -148,6 +148,16 @@ def mount_console(
             ", ".join(added) or "-",
         )
 
+    # The voice reply's sampling (`console/turn_sampling.py`): the stored
+    # console values installed on the running engine, over its env default.
+    # No row, or a NULL one, leaves the env default as it was.
+    with contextlib.suppress(Exception):
+        from . import turn_sampling
+
+        installed = turn_sampling.install(api.engine, turn_sampling.read_rows(store))
+        log.info("console: reply sampling from the console: %s",
+                 ", ".join(f"{k}={v}" for k, v in installed.items()) or "none (env default)")
+
     # TASK 116: the console's STT rules, live from boot. Only a STORED table is
     # installed (a store with no row leaves the process's rules as they are),
     # and a table stored before task 116 that the stricter rules refuse is

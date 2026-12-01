@@ -1,5 +1,11 @@
 """The voice turn's sampling parameters, task 94 Part A.
 
+**2026-11-30: the env knobs are the BOOT DEFAULT.** The console sets four of
+these fields live (`CONSOLE_KNOBS`, at the end of this module, and
+`brain/console/turn_sampling.py`); a set console field overrides its env
+value on the next run, and null clears it back. The history below is task
+94's and describes the env knobs alone.
+
 **Today the voice turn sends none of them.** `gateway._body` forwards
 `temperature` only when the request sets one, and until this module there was
 no `top_p`, `top_k`, `min_p`, `presence_penalty` or `seed` field on any
@@ -49,9 +55,10 @@ refusing to start and not silently decoding differently.
 from __future__ import annotations
 
 import logging
+import math
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from typing import Any
 
 log = logging.getLogger("brain.turn.sampling")
@@ -139,3 +146,115 @@ class TurnSampling:
             return ("turn sampling: nothing sent; the engine decodes at the "
                     "checkpoint's generation_config (today's body)")
         return "turn sampling: " + ", ".join(f"{k}={v}" for k, v in set_.items())
+
+
+# --------------------------------------------------------------------------
+# THE CONSOLE'S SETTING (Ryan, 2026-11-30, through planning: "add a setting
+# and I can adjust it to experiment"). Four of the six fields above are a
+# console setting for the VOICE REPLY. The env knob stays the BOOT DEFAULT:
+# a field the console has set overrides it, and a field the console has
+# cleared (null) falls back to it. The values live in the `knobs` table,
+# store contract rule 3's one write path for runtime tuning, as the four rows
+# `CONSOLE_KNOBS` names; `PUT /api/turn/sampling` (and `PUT /api/knobs/{name}`
+# for these names) is the only writer. A row is written on the first set and
+# its NULL value is "unset", which is why these four are not in the console's
+# seeded catalogue: a seeded default would be a value, and the point of the
+# row is that it may have none.
+#
+# WHERE IT APPLIES is exactly where `BRAIN_TURN_*` applied before it: every
+# run of the turn engine (`engine._sampling_for`) -- the spoken reply, its
+# speculative start, the unprompted lines AND the inner voice's passes, which
+# are turns on that same engine. Every other caller (Tier A's look, the taste
+# verdict, deep_think; Tier B's judgements) sends its own and reads neither.
+# --------------------------------------------------------------------------
+
+#: The console's fields and the `knobs` row each lives in.
+CONSOLE_KNOBS: dict[str, str] = {
+    "temperature": "turn.temperature",
+    "top_p": "turn.top_p",
+    "top_k": "turn.top_k",
+    "presence_penalty": "turn.presence_penalty",
+}
+
+#: The bounds a console value is refused outside, at the API boundary (400).
+#: `low_open` marks an exclusive lower bound. temperature: Ryan's 0.1-1.5.
+#: top_p: vLLM's own `(0, 1]`. top_k: a whole number of candidates, at least
+#: one (vLLM's "disabled" spellings 0 and -1 are what CLEARING is for, here).
+#: presence_penalty: vLLM's `[-2, 2]`.
+CONSOLE_BOUNDS: dict[str, dict[str, Any]] = {
+    "temperature": {"type": "float", "min": 0.1, "max": 1.5, "low_open": False},
+    "top_p": {"type": "float", "min": 0.0, "max": 1.0, "low_open": True},
+    "top_k": {"type": "int", "min": 1, "max": None, "low_open": False},
+    "presence_penalty": {"type": "float", "min": -2.0, "max": 2.0, "low_open": False},
+}
+
+
+def bounds_words(field: str) -> str:
+    """`0.1 <= temperature <= 1.5`, as the 400 and the page say it."""
+    b = CONSOLE_BOUNDS[field]
+    low = f"{b['min']} {'<' if b['low_open'] else '<='} {field}"
+    kind = " (a whole number)" if b["type"] == "int" else ""
+    return low + (f" <= {b['max']}" if b["max"] is not None else "") + kind
+
+
+class SamplingValueError(ValueError):
+    """A console value outside its field's bounds, or of the wrong type."""
+
+    def __init__(self, field: str, value: Any, why: str) -> None:
+        super().__init__(f"{field}={value!r} is refused: {why}; "
+                         f"the bounds are {bounds_words(field)}")
+        self.field = field
+        self.value = value
+
+
+def check_console_value(field: str, value: Any) -> float | int | None:
+    """The typed value, or `SamplingValueError`. None is CLEAR and passes."""
+    if field not in CONSOLE_BOUNDS:
+        raise KeyError(field)
+    if value is None:
+        return None
+    b = CONSOLE_BOUNDS[field]
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise SamplingValueError(field, value, "not a number")
+    if b["type"] == "int":
+        if isinstance(value, float) and not value.is_integer():
+            raise SamplingValueError(field, value, "not a whole number")
+        typed: float | int = int(value)
+    else:
+        typed = float(value)
+        if not math.isfinite(typed):
+            raise SamplingValueError(field, value, "not a finite number")
+    low, high = b["min"], b["max"]
+    if typed < low or (b["low_open"] and typed == low):
+        raise SamplingValueError(field, value, "below the bound")
+    if high is not None and typed > high:
+        raise SamplingValueError(field, value, "above the bound")
+    return typed
+
+
+def console_from_rows(rows: Mapping[str, Any]) -> dict[str, Any]:
+    """`{field: value}` for every console row that holds a value in bounds.
+
+    `rows` is `{knob name: knobs row (or None)}`. A NULL value is unset and
+    contributes nothing; a value the bounds now refuse (a row edited by hand)
+    is skipped with a warning, so the env default stands rather than a value
+    the API would never have accepted.
+    """
+    out: dict[str, Any] = {}
+    for field, name in CONSOLE_KNOBS.items():
+        row = rows.get(name)
+        raw = None if row is None else row.get("value")
+        if raw is None:
+            continue
+        try:
+            out[field] = check_console_value(field, raw)
+        except SamplingValueError as exc:
+            log.warning("knobs.%s ignored: %s", name, exc)
+    return out
+
+
+def overlay(base: TurnSampling, console: Mapping[str, Any]) -> TurnSampling:
+    """`base` (the env default) with each console field that is set on top."""
+    set_ = {k: v for k, v in (console or {}).items()
+            if k in CONSOLE_KNOBS and v is not None}
+    return replace(base, **set_) if set_ else base

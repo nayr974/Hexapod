@@ -600,6 +600,10 @@ class Run:
     request_at_bound: bool = False
     pass_closing: bool = False
     bound_reason: str | None = None
+    #: The sampling fields this reply's requests carry, fixed at its first
+    #: request (`RunEngine._sampling_for`): the console's setting read then,
+    #: over the env default. None until that request.
+    sampling_sent: dict[str, Any] | None = None
 
     @property
     def priority(self) -> int:

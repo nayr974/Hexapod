@@ -153,6 +153,8 @@ ARMS: tuple[tuple[str, str, str, Any], ...] = (
     ("POST", "/api/robot/{action}", "/api/robot/volume", {"level": 40}),
     ("POST", "/api/robot/{action}", "/api/robot/app_restart", {}),
     ("PUT", "/api/voice/settings", "/api/voice/settings", {"speed": 1.0}),
+    ("GET", "/api/turn/sampling", "/api/turn/sampling", None),
+    ("PUT", "/api/turn/sampling", "/api/turn/sampling", {"temperature": 0.6}),
     ("GET", "/api/stt/substitutions", "/api/stt/substitutions", None),
     ("POST", "/api/danger/wipe", "/api/danger/wipe", {"dry_run": True}),
     ("POST", "/api/speakers/{id}/relabel", "/api/speakers/speaker_0/relabel",

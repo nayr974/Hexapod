@@ -136,6 +136,9 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("POST", "/api/robot/{action}"),
     ("POST", "/api/voice/clone"),
     ("PUT", "/api/voice/settings"),
+    # The voice reply's sampling as a console setting (Ryan, 2026-11-30).
+    ("GET", "/api/turn/sampling"),
+    ("PUT", "/api/turn/sampling"),
     ("PUT", "/api/stt/substitutions"),
     # Task 116: the STT table's read, and the danger ops' wipe.
     ("GET", "/api/stt/substitutions"),

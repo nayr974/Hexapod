@@ -50,6 +50,7 @@ from typing import Any
 
 from ..turn import gates as gates_mod
 from ..turn.gates import GateConfig
+from ..turn.sampling import CONSOLE_KNOBS
 from .errors import ConsoleError
 
 log = logging.getLogger("brain.console.knobs")
@@ -613,7 +614,9 @@ def public(
     out = dict(row)
     out["choices"] = row_bounds(row)["choices"]
     out["restart_required"] = bool(row.get("restart_required"))
-    out["live"] = row.get("key") in APPLIERS
+    #: The reply's sampling rows are live too: `PUT /api/knobs/{name}` hands
+    #: them to `PUT /api/turn/sampling`, which installs them on the engine.
+    out["live"] = row.get("key") in APPLIERS or row.get("key") in CONSOLE_KNOBS.values()
     key = row.get("key")
     out["source"] = "stored"
     if live and key in LIVE_FROM_CONFIG and key in live:

@@ -170,6 +170,7 @@ CONTRACT_PATHS = {
     "/api/robot/{}",
     "/api/voice/clone",
     "/api/voice/settings",
+    "/api/turn/sampling",
     "/api/stt/substitutions",
     "/api/speakers/{}/relabel",
     "/api/session/reset",
