@@ -164,6 +164,19 @@ def mount_console(
                  "; ".join(f"{g} {d}" for g, d in _table.installed_groups().items())
                  or "none (the table's defaults)")
 
+    # BRIEF 722: the console's word list, installed on the running engine from
+    # the stored row (no row: nothing turned down). A row that does not parse
+    # is logged and installs nothing.
+    try:
+        from . import word_bias as _word_bias
+
+        groups = _word_bias.install(api.engine, _word_bias.read_row(store))
+        log.info("console: word list from the console: %s",
+                 "; ".join(f"{g} {len(v['entries'])} entr(ies)" for g, v in groups.items())
+                 or "none")
+    except Exception:
+        log.exception("console: the stored word list was not installed")
+
     # TASK 116: the console's STT rules, live from boot. Only a STORED table is
     # installed (a store with no row leaves the process's rules as they are),
     # and a table stored before task 116 that the stricter rules refuse is
