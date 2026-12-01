@@ -35,6 +35,7 @@ from .test_638_an_answer_he_gives_resolves_it import (
     row,
     seed,
     start,
+    stated,
     turn,
 )
 from .test_tool_loop import make_engine, text
@@ -109,7 +110,7 @@ class HeldTierB:
         finally:
             if scope is not None:
                 scope.untrack(call)
-        return {"answered": numbers_of(req, "green glow")}
+        return stated(req, {"answered": numbers_of(req, "green glow")})
 
 
 def his_answer(store: Any, run_id: str = "r-1") -> None:

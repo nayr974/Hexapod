@@ -98,6 +98,33 @@ because the robot's reply listed them. Now:
   can close are only those shown: the voiced ones and those his words bear
   on by meaning. The ledger row names what was shown (`shown`, `voiced`).
 
+BRIEF 725c: A NEIGHBOUR CLOSES ONLY ON A STATEMENT THAT ANSWERS IT. The
+backlog's dry run (turns 32717 to 45893) closed NEAREST rows his words only
+touched: "Doing what?" closed "What are you making?", "Hungry?" a dish row,
+"Eat yourself robot." settled a reverie, and "Reachy has a bug right now" the
+question of WHICH bug. For a row the line before his turn did NOT ask aloud
+(a nearest row, any loom or reverie row not voiced) -- `hold_to_statement`:
+
+* (i) his turn that is itself a question, a request or a command (no
+  sentence of it states anything: `turn_asks`) answers none of them, in code,
+  whatever the judgement said.
+* (ii) the judgement writes, per pick, ONE STATEMENT of his answer drawn from
+  his words alone (`statements` in the schema). A pick with none is refused,
+  and the statement must answer what the question asks (`answers_it`, a
+  deterministic floor under the prompt's instruction): drawn from his words
+  and the question's own (no third word), and carrying something of his the
+  question did not already say -- a "what" or "which" the thing named, a
+  "did" or "is" that, or his yes or no. A conclusion is decided by his words
+  on its own subject, or his yes or no.
+* (iii) his words are read against the voiced rows first: what a voiced row
+  he answered spent (the words of his in its statement, or all of his words
+  when it was given none) is not spent again on a neighbour, which must carry
+  an answer of its own.
+
+The VOICED rows are judged as before. The answer stored is his words, as
+before; the statement is kept on the ledger row (`statements`), with each
+refused pick and why (`refused`).
+
 Decision 220: it lands live; there is no switch. No counter, timer or cap
 decides anything here: the judgement decides.
 """
@@ -107,6 +134,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import logging
+import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -143,6 +171,10 @@ DEADLINE_S = 8.0
 MAX_TOKENS_BASE = 24
 MAX_TOKENS_PER = 4
 #: BRIEF 721: sampled as JUDGING (`turn/sampling.py`, `TABLE`); no temperature of its own.
+#: BRIEF 725c: each pick's statement (`STATEMENT_CHARS` at most), budgeted per
+#: row shown: the bound only keeps the reply whole, it decides nothing.
+STATEMENT_CHARS = 240
+STATEMENT_TOKENS = 64
 TEXT_CHARS = 600
 QUESTION_CHARS = 240
 
@@ -210,9 +242,22 @@ SYSTEM = (
     "with the exchange, decide it -- they confirm it, or they contradict it "
     "(what he says outranks what the robot inferred). It is not settled when "
     "his words only touch its topic.\n"
+    "Read his words against the questions marked as asked him aloud FIRST. "
+    "Every other question or conclusion (one NOT asked him aloud) he can only "
+    "have answered in passing, and it is answered or settled only when you "
+    "can write his answer to it as ONE STATEMENT drawn from his words alone "
+    "that answers what it asks: a \"which\" names one, a \"did\" or \"is\" "
+    "says yes or no, a \"what\" gives the thing; for a conclusion, the "
+    "statement confirms or contradicts it. Words that only touch its topic "
+    "do not answer it. When his words are themselves a question, a request "
+    "or a command, they answer none of the questions not asked aloud. Words "
+    "that answer a question asked aloud are not also the answer to another "
+    "unless they answer that one on their own.\n"
     "Answer with `answered`: the numbers of the questions his words answer, "
-    "and `settled`: the numbers of the conclusions his words settle or "
-    "contradict; either may be an empty list."
+    "`settled`: the numbers of the conclusions his words settle or "
+    "contradict, and `statements`: for every number you give, its one "
+    "statement in his own words (\"he has two pairs, one wireless\"); any "
+    "may be an empty list."
 )
 
 
@@ -223,13 +268,20 @@ def schema(n: int, questions: int | None = None) -> dict[str, Any]:
     return {
         "type": "object",
         "additionalProperties": False,
-        "required": ["answered", "settled"],
+        "required": ["answered", "settled", "statements"],
         "properties": {
             "answered": {"type": "array",
                          "items": {"type": "integer", "minimum": 1, "maximum": max(1, q)}},
             "settled": {"type": "array",
                         "items": {"type": "integer", "minimum": q + 1,
                                   "maximum": max(q + 1, n)}},
+            #: BRIEF 725c (ii): per number given, his answer as one statement.
+            "statements": {"type": "array", "items": {
+                "type": "object", "additionalProperties": False,
+                "required": ["number", "statement"],
+                "properties": {
+                    "number": {"type": "integer", "minimum": 1, "maximum": max(1, n)},
+                    "statement": {"type": "string", "maxLength": STATEMENT_CHARS}}}},
         },
     }
 
@@ -261,6 +313,213 @@ def validate(reply: Any, n: int,
     if answered is None or closed is None:
         return None
     return answered, closed
+
+
+def statements_of(reply: Any, n: int) -> dict[int, str]:
+    """BRIEF 725c (ii): the reply's statements, by 0-based index: the first
+    non-empty one given for each number in range. A malformed item is no
+    statement (its pick is then refused, not the whole reply)."""
+    out: dict[int, str] = {}
+    items = reply.get("statements") if isinstance(reply, dict) else None
+    if not isinstance(items, list):
+        return out
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        number, text = item.get("number"), item.get("statement")
+        if isinstance(number, bool) or not isinstance(number, int) \
+                or not isinstance(text, str) or not 1 <= number <= n:
+            continue
+        text = " ".join(text.split())
+        if text and number - 1 not in out:
+            out[number - 1] = text
+    return out
+
+
+# ------------------------------------------------- BRIEF 725c: the neighbours
+
+#: (i) a sentence that opens on these asks the robot for something.
+_REQUEST_OPEN = ("can you", "could you", "would you", "will you", "won't you", "please",
+                 "let's", "let us", "let me", "i want you", "i need you", "you should",
+                 "you need to", "you have to", "you gotta", "go ahead")
+#: (i) a sentence that opens on one of these verbs is a command ("Eat yourself
+#: robot."). A floor, not a grammar: the prompt's instruction holds the rest.
+IMPERATIVES = frozenset("""
+eat go come stop look tell show give say do don't be get put take turn play listen
+wait shut move try make keep check find remember forget ask sing dance read write
+open close call bring help hold leave quit start run pick set use watch think guess
+imagine describe explain repeat speak talk answer ignore calm relax chill hush shush
+mute unmute sit stand follow focus drink sleep wake shout whisper count spell name
+""".split())
+_TURN_FILLER = frozenset((*_FILLER, "oh", "hmm", "hm", "ah", "yeah", "yes", "no", "nope",
+                          "yep", "like", "and", "but", "now"))
+_SENTENCE_RE = re.compile(r"[^.!?]+[.!?]*")
+_WORD_RE = re.compile(r"[a-z0-9']+")
+#: The question words that open a question, after an "About X:" head.
+_ABOUT_RE = re.compile(r"^\s*about\s+[^:?]{1,160}:\s*", re.I)
+_YES_NO = frozenset("""did does do is are was were has have had can could would will should
+whether if shall may might am""".split())
+#: Words that are never his answer's content: the function words, and the
+#: vague ones that name nothing ("a bug right now").
+_NOT_CONTENT = frozenset("""
+a an the and or but so of to in on at by for from with into onto about as than then
+i me my mine you your yours he him his she her it its it's we us our they them their
+this that these those there here what which who whom whose where when why how whether
+if is are was were be been being am do does did done doing has have had having can
+could would will should shall may might must not no yes yeah yep nope okay ok oh um uh
+well just like really kind sort thing things stuff something anything everything right
+now currently today actually basically maybe probably also too very there's that's
+i'm i've i'd i'll you're he's she's they're we're it'd got get gets one ones robot
+reachy ryan say says said tell told
+""".split())
+_POLAR = frozenset("yes yeah yep yup no nope nah not never none nothing neither nor".split())
+
+
+def _sentences(text: Any) -> list[str]:
+    plain = " ".join(str(text or "").replace("\u2019", "'").split())
+    return [x.strip() for x in _SENTENCE_RE.findall(plain) if x.strip()]
+
+
+def _sentence_reading(sentence: str) -> str | None:
+    """A sentence of his: "question", "request", "command", or "" for one
+    that states something; None for filler alone ("Um.")."""
+    words = _WORD_RE.findall(sentence.lower())
+    while words and words[0] in _TURN_FILLER:
+        words.pop(0)
+    if not words:
+        return None
+    plain = " ".join(words)
+    if asks_the_robot(plain) or any(plain == p or plain.startswith(p + " ")
+                                    for p in _REQUEST_OPEN):
+        return "request"
+    from mind.pursuit import _QUESTION_OPEN_RE
+
+    if sentence.endswith("?") or (_QUESTION_OPEN_RE.match(plain)
+                                  and not sentence.endswith((".", "!"))):
+        return "question"
+    if words[0] in IMPERATIVES:
+        return "command"
+    return ""
+
+
+def turn_asks(heard: Any) -> str:
+    """BRIEF 725c (i): is his turn itself a question, a request or a command
+    -- no sentence of it states anything? Returns that reading, or "" for a
+    turn that states something (or holds filler alone). Pure."""
+    readings = [r for r in (_sentence_reading(x) for x in _sentences(heard)) if r is not None]
+    if not readings or "" in readings:
+        return ""
+    return readings[0]
+
+
+def _stems(text: Any) -> set[str]:
+    from mind.subject import stem
+
+    out = set()
+    for raw in _WORD_RE.findall(str(text or "").lower().replace("\u2019", "'")):
+        word = raw[:-2] if raw.endswith("'s") else raw
+        if word in _NOT_CONTENT or word in _POLAR or (len(word) < 3 and not word.isdigit()):
+            continue
+        out.add(stem(word))
+    return out
+
+
+def _polar(text: Any) -> bool:
+    words = _WORD_RE.findall(str(text or "").lower().replace("\u2019", "'"))
+    return any(w in _POLAR or w.endswith("n't") for w in words)
+
+
+def question_word(question: Any) -> str:
+    """BRIEF 725c: what the question asks for: "which", "yes/no" (a did, is,
+    whether ...) or "what" (every other: the thing itself). Pure."""
+    plain = _ABOUT_RE.sub("", str(question or "")).strip().lstrip("\"'“")
+    first = (_WORD_RE.findall(plain.lower()) or [""])[0]
+    if first == "which":
+        return "which"
+    if first in _YES_NO:
+        return "yes/no"
+    return "what"
+
+
+def answers_it(question: Any, statement: Any, heard: Any, *, conclusion: bool = False,
+               spent: set[str] | frozenset[str] = frozenset()) -> str:
+    """BRIEF 725c (ii, iii): "" when the statement answers what the question
+    asks, else why not. Deterministic, the floor under the prompt:
+
+    * the statement is drawn from his words alone: each content word of it is
+      his or the question's own (stems, `mind.subject.stem`);
+    * a QUESTION is answered by something of his it did not already say (his
+      content words the question lacks, the vague ones out): what a "what"
+      gives and a "which" names; a "did" or "is" may instead be his yes or no
+      (a polarity word in his words and in the statement);
+    * a CONCLUSION is decided by words of his said of its own subject (the
+      statement holds a content word of his and one of the conclusion's), or
+      his yes or no;
+    * (iii) `spent`: the words a voiced row he answered already took; what is
+      left of his own after them must answer this row on its own."""
+    said = _stems(statement)
+    his = _stems(heard)
+    asks = _stems(question)
+    if not said and not _polar(statement):
+        return "an empty statement"
+    if said - asks - his:
+        return "not drawn from his words alone: " + ", ".join(sorted(said - asks - his))
+    own = (said & his) - asks
+    yes_no = _polar(statement) and _polar(heard)
+    if conclusion:
+        if not (said & his) and not yes_no:
+            return "nothing of his words"
+        if not (said & asks) and not yes_no:
+            return "not on its subject"
+    elif not own and not (yes_no and question_word(question) == "yes/no"):
+        return "only touches its topic"
+    if spent and not ((said & his) if conclusion else own) - spent:
+        return "spent on the question asked aloud"
+    return ""
+
+
+def hold_to_statement(heard: Any, pool: Sequence[tuple[str, Mapping[str, Any], float]],
+                      nvoiced: int, picked: tuple[list[int], list[int]],
+                      statements: Mapping[int, str]
+                      ) -> tuple[tuple[list[int], list[int]], list[dict[str, str]],
+                                 dict[str, str]]:
+    """BRIEF 725c: the picks the rule admits. The voiced rows (`pool[:nvoiced]`)
+    pass as before; every other pick needs (i) a turn of his that states
+    something, (ii) a statement that answers it (`answers_it`) and (iii) an
+    answer left after what the voiced rows he answered spent. Returns the
+    admitted picks, the refused (key, why, statement) and the admitted
+    statements by key. Pure."""
+    reading = turn_asks(heard)
+    q = split(pool)
+    #: (iii) what the voiced rows he answered took of his words: the words of
+    #: his in each one's statement, or ALL of them when it gave none.
+    spent: set[str] = set()
+    for i in picked[0] + picked[1]:
+        if i < nvoiced:
+            given = statements.get(i)
+            spent |= (_stems(given) & _stems(heard)) if given else _stems(heard)
+    refused: list[dict[str, str]] = []
+    kept: dict[str, str] = {}
+
+    def admit(i: int) -> bool:
+        if i < nvoiced:
+            return True
+        key, row, _s = pool[i]
+        said = statements.get(i, "")
+        why = f"his words are a {reading}" if reading else ""
+        if not why and not said:
+            why = "no statement"
+        if not why:
+            why = answers_it(row.get("question") or row.get("text"), said, heard,
+                             conclusion=i >= q, spent=frozenset(spent))
+        if why:
+            refused.append({"key": key, "why": why, "statement": said})
+            return False
+        kept[key] = said
+        return True
+
+    out = ([i for i in picked[0] if admit(i)], [i for i in picked[1] if admit(i)])
+    return out, refused, kept
 
 
 # ------------------------------------------------------------ the exchange
@@ -880,7 +1139,7 @@ class AnswerJudge:
                       {"role": "user", "content": user_message(asked, heard, said, pool,
                                                                nvoiced)}],
             schema=schema(len(pool), split(pool)), schema_name="curiosity_answer",
-            max_tokens=MAX_TOKENS_BASE + MAX_TOKENS_PER * len(pool),
+            max_tokens=MAX_TOKENS_BASE + (MAX_TOKENS_PER + STATEMENT_TOKENS) * len(pool),
             **_sampling.request_kwargs(_sampling.JUDGING), tags={"consumer": CONSUMER})
         if self.yielding is not None:
             return await self.yielding.call(lambda: asyncio.wait_for(
@@ -935,6 +1194,14 @@ class AnswerJudge:
             row["declined"] = True
             row["reading"] = cooling.READ_TOLD
             self.counters[NOT_AN_ANSWER] += 1
+        #: BRIEF 725c: a row not asked aloud closes only on a statement of his
+        #: that answers it; the voiced rows as before.
+        picked, refused, stated = hold_to_statement(heard, pool, nvoiced, picked,
+                                                    statements_of(reply, len(pool)))
+        if refused:
+            row["refused"] = refused
+        if stated:
+            row["statements"] = stated
         keys = [pool[i][0] for i in picked[0]]
         closed = close(self.store, keys, answer=heard, turn_id=turn_id, now=now) \
             if keys else []
@@ -1082,9 +1349,14 @@ class AnswerJudge:
         if picked is not None and (asks_the_robot(heard) or cooling.declined(heard)
                                    or cooling.not_taken_up(heard, asked)):
             reading, picked = "not an answer", ([], [])
+        refused: list[dict[str, str]] = []
+        if picked is not None:
+            picked, refused, _stated = hold_to_statement(heard, pool, nvoiced, picked,
+                                                         statements_of(reply, len(pool)))
         out = {"turn": int(turn_id), "heard": heard, "asked": asked,
                "shown": [k for k, _r, _s in pool], "voiced": nvoiced,
-               "error": error, "reading": reading, "closes": [], "settles": []}
+               "error": error, "reading": reading, "closes": [], "settles": [],
+               "refused": refused}
         for index in (picked or ([], []))[0]:
             key, row, _s = pool[index]
             out["closes"].append({"key": key, "question": str(row.get("question") or ""),
@@ -1142,6 +1414,7 @@ class AnswerJudge:
 
 __all__ = [
     "CONCLUSIONS_HEAD", "CONSUMER", "LEDGER_EVENT", "LEDGER_SOURCE", "PASS_SETTLE", "STATE",
-    "SYSTEM", "TIER", "AnswerJudge", "Exchange", "candidates", "close", "his_turn",
-    "robot_before", "schema", "settle", "split", "user_message", "validate",
+    "SYSTEM", "TIER", "AnswerJudge", "Exchange", "answers_it", "candidates", "close",
+    "his_turn", "hold_to_statement", "question_word", "robot_before", "schema", "settle",
+    "split", "statements_of", "turn_asks", "user_message", "validate",
 ]

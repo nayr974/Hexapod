@@ -365,7 +365,14 @@ said (`tests/contract/test_console_social.py` holds each to the writer):
   `brain/mind_loop/curiosity_answers.py`) is one **judgement** of an
   exchange, not one answer: it names the curiosities his words answered, the
   siblings closed with them and the realizations they settled. An answered
-  question is the curiosity row itself, resolved with his turn as its source.
+  question is the curiosity row itself, resolved with his turn as its source
+  (its `answer` his words). *(brief 725c)* `statements` maps each row closed
+  or settled that was NOT asked aloud to the judgement's one statement of his
+  answer, and `refused` lists the picks of such rows the rule refused, each
+  `{key, why, statement}` (`why`: his words are a question, request or
+  command; no statement; not drawn from his words alone; only touches its
+  topic; not on its subject; spent on the question asked aloud). Both are
+  absent when empty.
 
 `GET /api/mind/agenda` reads `mind.agenda` and never calls `agenda.load`
 (which writes). `items` is every item in `mind.agenda.by_want`'s order, each

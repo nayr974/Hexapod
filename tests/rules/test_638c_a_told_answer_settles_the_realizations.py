@@ -141,9 +141,13 @@ def settles_the_glow(req: Any) -> dict[str, Any]:
     about the green light, lamp or glow; they answer none of the questions."""
     if req.tags.get("consumer") == "exchange_appraisal":
         return {"landed": "nothing", "strength": 0, "cause": "", "feeling": ""}
-    return {"answered": [],
-            "settled": [n for n, text in conclusions_in(req).items()
-                        if any(w in text for w in ("green", "glow", "lamp", "light"))]}
+    settled = {n: next(w for w in ("green", "glow", "lamp", "light") if w in text)
+               for n, text in conclusions_in(req).items()
+               if any(w in text for w in ("green", "glow", "lamp", "light"))}
+    #: BRIEF 725c: one statement per conclusion, his answer said of its subject.
+    return {"answered": [], "settled": list(settled),
+            "statements": [{"number": n, "statement": f"The {w} is a mouse charger."}
+                           for n, w in settled.items()]}
 
 
 def seed_the_glow(store: Any, *, born: float) -> tuple[list[str], list[str], str]:

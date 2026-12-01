@@ -133,7 +133,19 @@ class TierB:
 
     async def complete_json(self, req: Any) -> dict[str, Any]:
         self.requests.append(req)
-        return self.answers.pop(0)(req)
+        return stated(req, self.answers.pop(0)(req))
+
+
+def stated(req: Any, reply: dict[str, Any]) -> dict[str, Any]:
+    """BRIEF 725c: the judgement writes, per number it gives, one statement
+    of his answer; these doubles write his words, as said."""
+    if "statements" in reply:
+        return reply
+    text = str(req.messages[-1]["content"])
+    head = 'The person said: "'
+    his = text[text.index(head) + len(head):].split('"\n', 1)[0] if head in text else ""
+    numbers = [*reply.get("answered", ()), *reply.get("settled", ())]
+    return {**reply, "statements": [{"number": n, "statement": his} for n in numbers]}
 
 
 def judge(store: Any, tier_b: Any, now: float, *, hold: Any = None):

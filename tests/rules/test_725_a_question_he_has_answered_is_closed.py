@@ -125,6 +125,8 @@ from brain.social import perform  # noqa: E402
 
 from mind import agenda, cooling  # noqa: E402
 
+from .test_638_an_answer_he_gives_resolves_it import stated  # noqa: E402
+
 try:  # the tests read red, one by one, on the tree before 725
     from mind import voiced
 except ImportError:  # pragma: no cover - pre-725
@@ -168,7 +170,7 @@ class Gateway:
 
     async def complete_json(self, req: Any) -> dict[str, Any]:
         self.requests.append(req)
-        return self.answer(req)
+        return stated(req, self.answer(req))
 
     async def embed(self, texts, **_kw) -> list[list[float]]:
         self.embedded.extend(texts)
