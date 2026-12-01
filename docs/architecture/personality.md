@@ -854,6 +854,24 @@ same-frame overlap of 0.9 or more, and a box is never matched to another name's 
 while that thing's own name is in the frame. The Objects page shows the room now first
 (702d).
 
+A thing the camera saw is asked about only when it matters to something (726). A row
+that rests on the camera alone (his activity, his posture, a thing coming, going or
+moving) is a candidate for speech by two doors only: it joins a held line that is not
+itself the camera's and shares a subject word with it, or it is unusual (a label new
+to the room in full; a seen activity by one over its sightings). Camera-only follows
+what the row was built from, so a notes page made from a seen activity is the camera's
+too. What does not reach speech stays inner life. A reply of his that denies a
+question's premise closes it, counts as a brush-off for its kind, retires the page's gap
+line and corrects the sighting.
+
+A reply does not ask again what he has answered (727). A line that was not heard is
+not in the history as said: silent and cancelled drafts are left out, and a speak-first
+line's control cue is stripped before it is recorded. When a reply opens with a
+question, that question is compared by meaning with the questions of this session he
+answered or whose premise he denied; on a match the run is dropped before any audio and
+requested once more, told when it asked and what he said. The mood's cause names a
+subject and never a question's wording.
+
 The detector looks for a list that moves (702b, 702c). YOLOE-26 s takes its class list
 as an input of up to 160 names in three tiers: 96 standing names rebuilt each night, 48
 recent names that three confirmed ticks have earned, and 16 trial names promoted only by
