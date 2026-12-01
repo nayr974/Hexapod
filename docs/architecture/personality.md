@@ -818,6 +818,17 @@ starts at half worth, halves every ten minutes and is let go at an hour; a findi
 his body that only the camera saw is left out of a topic's words after the hour and
 stays on the record; a lull's topic turn is asked for without example openers and writes
 its own decision row.
+
+A question he has answered is closed (725). Every line the robot speaks is booked for
+what it asked: the row the line was given by id when a question is on it by meaning,
+else the nearest open question, else a new question row minted from the spoken words (a
+reply's question only when it asks about him and offers nothing). After his turn one
+judgement is shown the booked rows first, as they were asked aloud (a loom or reverie
+row too), and the six open questions nearest his words in meaning; a raise closes only
+what its line asked, a line that was never spoken books and closes nothing, the robot's
+own words are never his answer, and a request to be told is answered by nothing but the
+telling. The open backlog is put to the same judgement once, yielding to the voice, and
+is applied only after its dry run has been read.
 A wordless act of the robot's own (a glance, a flash of the eyes, a small sound) is
 told to his next turn in a slot of its own just above his words: the act as he saw it,
 the reason in the robot's own words (a curiosity's own question, the opening it was
