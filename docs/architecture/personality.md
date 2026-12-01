@@ -830,6 +830,15 @@ own words are never his answer, and a request to be told is answered by nothing 
 telling. The open backlog is put to the same judgement once, yielding to the voice, and
 is applied only after its dry run has been read.
 
+A question he was not just asked aloud closes only on a statement (725c). For an open
+question picked because his words were near it in meaning, and for a loom or reverie
+row that was not voiced, a turn of his that is a question, a request or a command
+answers nothing; the judgement must write the answer as one statement drawn from his
+words, and code refuses it unless every content word is his or the question's own and
+the statement adds something of his that the question did not hold; what his words
+answered in the question that was voiced is not spent again on a neighbour. Each
+refusal is on the ledger with its reason. A doubt leaves the question open.
+
 The detector looks for a list that moves (702b, 702c). YOLOE-26 s takes its class list
 as an input of up to 160 names in three tiers: 96 standing names rebuilt each night, 48
 recent names that three confirmed ticks have earned, and 16 trial names promoted only by
