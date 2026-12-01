@@ -133,6 +133,7 @@ WHAT IS NOT ON THAT ROW, AND WHY: `text`. See `_call_row`.
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import logging
 import os
@@ -145,6 +146,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import sampling as _sampling
 from .ingest_head import (
     RUN_LIVE,
     RUN_LOOKBACK_S,
@@ -1093,6 +1095,9 @@ class TierBClient:
         self.model = model or _env("PERCEPTION_GIST_MODEL", "BRAIN_TIER_B_MODEL",
                                    default="tier-b")
         self.timeout_s = timeout_s
+        #: BRIEF 721: the store the console's sampling rows are read through
+        #: (`sampling.request_fields`), set by the stage; None is the table.
+        self.store: Any = None
         #: BRIEF 476 (2): the same client serves the gist on Tier A
         #: (`tier_a_client`); the tier names itself on its errors.
         self.tier = tier
@@ -1193,6 +1198,9 @@ class TierBClient:
             "priority": PRIORITY,
             "chat_template_kwargs": {"enable_thinking": False},
             "max_tokens": GIST_MAX_TOKENS,
+            #: BRIEF 721: the sampling table's JUDGING row (the gist is a
+            #: sentence and three closed lines), mirrored in `sampling.py`.
+            **_sampling.request_fields(_sampling.JUDGING, self.store),
         }).encode("utf-8")
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
         if self.key:
@@ -1334,6 +1342,11 @@ class GistStage:
         # and there is nothing there for the gist to take the mouth from. The
         # reason is on `describe()`, never inferred.
         self.store = store
+        #: BRIEF 721: both clients read the console's sampling rows through it.
+        for each in (self.client, self.client_a):
+            if each is not None and getattr(each, "store", None) is None:
+                with contextlib.suppress(Exception):
+                    each.store = store
         self._yield_off_why = ""
         if not yield_to_speech:
             self.speech, self._yield_off_why = None, "yield_to_speech=False"

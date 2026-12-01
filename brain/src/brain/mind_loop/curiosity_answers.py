@@ -121,6 +121,7 @@ from ..context.emotion_tags import parse_reply
 from ..gateway import AmbientAborted, AmbientHeld, BadJson, JsonRequest, deferrable
 from ..row_keys import HIS_TURN_SOURCES, is_his_words
 from ..scheduler.hold import wait_to_start
+from ..turn import sampling as _sampling
 
 log = logging.getLogger("brain.mind_loop.curiosity_answers")
 
@@ -141,7 +142,7 @@ DEADLINE_S = 8.0
 #: The answer is a short list of numbers.
 MAX_TOKENS_BASE = 24
 MAX_TOKENS_PER = 4
-TEMPERATURE = 0.0
+#: BRIEF 721: sampled as JUDGING (`turn/sampling.py`, `TABLE`); no temperature of its own.
 TEXT_CHARS = 600
 QUESTION_CHARS = 240
 
@@ -880,7 +881,7 @@ class AnswerJudge:
                                                                nvoiced)}],
             schema=schema(len(pool), split(pool)), schema_name="curiosity_answer",
             max_tokens=MAX_TOKENS_BASE + MAX_TOKENS_PER * len(pool),
-            temperature=TEMPERATURE, tags={"consumer": CONSUMER})
+            **_sampling.request_kwargs(_sampling.JUDGING), tags={"consumer": CONSUMER})
         if self.yielding is not None:
             return await self.yielding.call(lambda: asyncio.wait_for(
                 self.gateway.complete_json(req), DEADLINE_S + 1.0))

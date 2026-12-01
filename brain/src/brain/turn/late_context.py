@@ -96,7 +96,7 @@ DEADLINE_S = 4.0
 #: `{"web_query": "<a few words>", "memory_query": "<a few words>"}` is under
 #: 40 tokens; three times that is the margin.
 MAX_TOKENS = 120
-TEMPERATURE = 0.0
+#: BRIEF 721: sampled as JUDGING (`turn/sampling.py`, `TABLE`); no temperature of its own.
 #: The conversation lines the judgement reads, each cut to `LINE_CHARS`.
 HISTORY_LINES = 6
 LINE_CHARS = 300
@@ -655,6 +655,7 @@ class LateContext:
 
     async def _call(self, heard: str, lines: Sequence[str], *, run_id: str = "") -> Any:
         from ..gateway import HOLD_EXEMPT_TAG, HOLD_EXEMPT_TURN_PATH, JsonRequest
+        from . import sampling as _sampling
 
         if self.gateway is None:
             raise RuntimeError("no gateway")
@@ -663,7 +664,7 @@ class LateContext:
             messages=[{"role": "system", "content": SYSTEM},
                       {"role": "user", "content": user_message(heard, lines)}],
             schema=schema(), schema_name="late_context", max_tokens=MAX_TOKENS,
-            temperature=TEMPERATURE,
+            **_sampling.request_kwargs(_sampling.JUDGING),
             #: `for_run`, never `run_id`: a `run_id` tag is how the gateway knows
             #: the reply holder's own audio (`test_yield`'s census), and this
             #: call is not that.

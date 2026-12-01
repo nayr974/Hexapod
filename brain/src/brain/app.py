@@ -160,6 +160,7 @@ from .speaking_state import writer as speaking_writer
 from .speech_onset import writer as onset_writer
 from .tools import DEFAULT_TOOL_TIMEOUT_S, ToolRegistry
 from .tools.memory import recall_budgets as _recall_budgets
+from .turn import sampling as _sampling_table
 from .turn.directive_echo import COUNTS as DIRECTIVE_COUNTS
 from .turn.echo import DEFAULT_HOLD_MS as ECHO_GUARD_HOLD_MS
 from .turn.echo import DEFAULT_SIMILARITY as ECHO_GUARD_SIMILARITY
@@ -4852,6 +4853,8 @@ class Brain:
                 messages=built.messages,
                 tools=specs,
                 max_tokens=self.config.prefix_warm_max_tokens,
+                #: BRIEF 721: its decode is discarded; nothing sent.
+                **_sampling_table.request_kwargs(_sampling_table.ON_CARD),
                 tags=({"consumer": "warm", HOLD_EXEMPT_TAG: HOLD_EXEMPT_TURN_PATH}
                       if audio_ok else {"consumer": "warm"}),
                 # TASK 46 ITEM 3. Resolved by the gateway at ledger-row time,
@@ -7232,7 +7235,8 @@ class Brain:
             thinking=False,
             messages=messages,
             max_tokens=max_tokens,
-            temperature=0.0,
+            #: BRIEF 721: the fold is filing (it was greedy, 0.0, until then).
+            **_sampling_table.request_kwargs(_sampling_table.JUDGING),
             tags=tags,
         )
         parts: list[str] = []

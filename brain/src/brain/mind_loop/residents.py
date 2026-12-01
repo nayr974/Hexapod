@@ -66,6 +66,7 @@ from ..gateway import AmbientAborted, AmbientHeld, JsonRequest
 from ..room_sight import ROOM_FRESH_S, room_sight
 from ..row_keys import HIS_TURN_SOURCES, ROOM_CAMERA_OK, ROOM_UNKNOWNS
 from ..scheduler.hold import ask_deferrable
+from ..turn import sampling as _sampling
 
 log = logging.getLogger("brain.mind_loop.residents")
 
@@ -495,7 +496,7 @@ async def extract_intents(
                     schema=INTENT_SCHEMA,
                     schema_name="intent",
                     max_tokens=INTENT_MAX_TOKENS,
-                    temperature=0.0,
+                    **_sampling.request_kwargs(_sampling.JUDGING),
                     tags={"consumer": "mind.intent"},
                 )))
         except (AmbientHeld, AmbientAborted) as exc:

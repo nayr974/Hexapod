@@ -288,14 +288,17 @@ def test_the_cards_non_thinking_setting_rides_both_constructions() -> None:
         assert "min_p" not in body and "seed" not in body, label
 
 
-def test_the_fields_ride_the_turn_request_only() -> None:
-    """A presence penalty under a JSON-schema consumer is not wanted, so the
-    fields are on `TurnRequest` and nowhere else; `_body` reads them through
-    `getattr` so every other request type keeps its body unchanged."""
+def test_the_fields_ride_every_request_the_table_fills() -> None:
+    """BRIEF 721: `top_p`, `top_k` and `presence_penalty` are on every request
+    type, so the sampling table's row is what each caller sends (JUDGING sends
+    no presence penalty: the table's choice, not the type's). `min_p` and
+    `seed` stay the turn's alone."""
     from brain.gateway.types import CompletionRequest, JsonRequest
 
     for kind in (CompletionRequest, JsonRequest):
-        assert not set(SAMPLING_KEYS[1:]) & set(kind.__dataclass_fields__)
+        assert {"temperature", "top_p", "top_k", "presence_penalty"} <= set(
+            kind.__dataclass_fields__)
+        assert not {"min_p", "seed"} & set(kind.__dataclass_fields__)
     assert set(SAMPLING_KEYS) <= set(TurnRequest.__dataclass_fields__)
 
 
