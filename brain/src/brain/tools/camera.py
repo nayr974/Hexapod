@@ -674,6 +674,7 @@ def build(
         LOOK_ENDED_VOICE,
     )
     from ..gateway import CompletionRequest
+    from ..turn import sampling as _sampling
 
     def _close() -> Any:
         if close_look is None or isinstance(close_look, cl.CloseLook):
@@ -791,6 +792,7 @@ def build(
                     messages=describe_messages(jpeg, question),
                     max_tokens=config.camera_max_tokens,
                     thinking=False,
+                    **_sampling.request_kwargs(_sampling.DESCRIBING),
                     tags={"tool": "camera", "tier": tier,
                           "detail": "1" if detail else "0"},
                 )

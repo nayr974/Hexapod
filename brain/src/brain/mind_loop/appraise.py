@@ -43,6 +43,7 @@ from typing import Any
 from mind.common import as_float, as_int, clamp, truncate
 
 from ..gateway import AmbientAborted, JsonRequest
+from ..turn import sampling as _sampling
 
 log = logging.getLogger("brain.mind_loop.appraise")
 
@@ -59,7 +60,7 @@ FELT_ADMIT_CONF = 0.8
 
 #: `model:135`, `model:134-135`, `model:158`.
 MAX_TOKENS = 90
-TEMPERATURE = 0.3
+#: BRIEF 721: sampled as JUDGING (`turn/sampling.py`, `TABLE`); no temperature of its own.
 TIMEOUT_S = 10.0
 
 #: `model:598-599`, verbatim.
@@ -113,7 +114,6 @@ class AppraiserConfig:
     priority: int = 1
     timeout_s: float = TIMEOUT_S
     max_tokens: int = MAX_TOKENS
-    temperature: float = TEMPERATURE
     prompts_root: str = "prompts"
 
 
@@ -262,7 +262,7 @@ async def appraise(
                 schema=SCHEMA,
                 schema_name="appraisal",
                 max_tokens=cfg.max_tokens,
-                temperature=cfg.temperature,
+                **_sampling.request_kwargs(_sampling.JUDGING),
                 tags={"consumer": "appraiser"},
             )
         )
@@ -310,7 +310,6 @@ __all__ = [
     "MAX_TOKENS",
     "PROMPT_FILE",
     "SCHEMA",
-    "TEMPERATURE",
     "TIMEOUT_S",
     "USER_SUFFIX",
     "VALID_DRIVE",

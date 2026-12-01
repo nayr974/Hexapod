@@ -70,6 +70,7 @@ nothing, and computes its own delta with the module-level `pose_shift_px`.
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import logging
 import math
@@ -84,6 +85,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from . import sampling as _sampling
 from .gist import SpeechProbe, _env
 from .ingest_head import FrameSlot, _iso, _split_url
 from .row_keys import (
@@ -416,7 +418,9 @@ KEYFRAME_KEEP_S = 1800.0
 #: a dead feed rather than a parse error. Both halves, together, plus the
 #: defensive `</think>` strip at the parse site.
 MAX_TOKENS = 256
-TEMPERATURE = 0.2
+#: BRIEF 721: the temperature is the sampling table's DESCRIBING row
+#: (`perception/sampling.py`, mirrored from `brain/turn/sampling.py`), read at
+#: each call so the console's setting reaches it; 0.2 is that row's default.
 
 #: Section 4, CARRIED, non-negotiable: "a live resident turn (priority=0)
 #: preempts SEV vision under vLLM `--scheduling-policy priority`, so speech
@@ -2047,6 +2051,9 @@ class TierAClient:
         self.model = model or _env("PERCEPTION_SEV_MODEL", "BRAIN_TIER_A_MODEL",
                                    default="tier-a")
         self.timeout_s = float(timeout_s)
+        #: BRIEF 721: the store the console's sampling rows are read through
+        #: (`sampling.request_fields`), set by the stage; None is the table.
+        self.store: Any = None
         # -- TASK 54 PART B.3: THE CANCEL SEAM ---------------------------
         #: `conn` was a method local and nothing outside `complete()` could
         #: reach it (results 54 A.3: `grep -nE 'self\.conn|def abort|shutdown|
@@ -2145,7 +2152,7 @@ class TierAClient:
             "priority": PRIORITY,
             "chat_template_kwargs": {"enable_thinking": False},
             "max_tokens": MAX_TOKENS,
-            "temperature": TEMPERATURE,
+            **_sampling.request_fields(_sampling.DESCRIBING, self.store),
         }).encode("utf-8")
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
         if self.key:
@@ -2203,7 +2210,8 @@ class TierAClient:
     def describe(self) -> dict[str, Any]:
         return {"url": self.url, "model": self.model, "keyed": bool(self.key),
                 "tier": TIER, "priority": PRIORITY, "max_tokens": MAX_TOKENS,
-                "temperature": TEMPERATURE, "timeout_s": self.timeout_s,
+                "sampling": _sampling.request_fields(_sampling.DESCRIBING),
+                "timeout_s": self.timeout_s,
                 # TASK 54 B.3: the cancel seam, on the surface, so "SEV can be
                 # aborted" is a readable fact and not a claim in a docstring.
                 "abortable": True, "aborts": self.aborts,
@@ -2481,6 +2489,10 @@ class SevStage:
         self.persons = persons
         self.store = store
         self.client = client if client is not None else TierAClient()
+        #: BRIEF 721: the client reads the console's sampling rows through it.
+        if getattr(self.client, "store", None) is None:
+            with contextlib.suppress(Exception):
+                self.client.store = store
         self._clock = clock
         self._wall = wall
         self.buffer = buffer if buffer is not None else ClipBuffer(
@@ -4487,7 +4499,7 @@ __all__ = [
     "HOLD_AT_SEND", "ONSET_ENV", "ONSET_ERROR_REASONS", "ONSET_PATH_ENV",
     "ONSET_WATCH_ENV", "ONSET_WATCH_S",
     "ROWS_MAX", "SAMPLE_HZ", "SEV_WRITER", "SILENT_AFTER_S",
-    "SILENT_REPORT_EVERY_S", "TEMPERATURE", "TIER", "TRIGGER_LOWMOTION",
+    "SILENT_REPORT_EVERY_S", "TIER", "TRIGGER_LOWMOTION",
     "TRIGGER_MOTION", "W_MOTION", "W_NOVELTY", "W_VL",
     "Clip", "ClipBuffer", "Confirmation", "Confirmer", "MotionScore",
     "NoveltyRing", "NoveltyResult", "Reply", "SevCounters", "SevStage",

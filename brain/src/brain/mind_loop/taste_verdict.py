@@ -94,6 +94,7 @@ from mind.taste import Verdict
 
 from ..decision import questions as _q
 from ..gateway import JsonRequest
+from ..turn import sampling as _sampling
 
 log = logging.getLogger("brain.mind_loop.taste_verdict")
 
@@ -293,7 +294,7 @@ def _request(state: str, tier: str, deadline_s: float) -> JsonRequest:
         schema=VERDICT_SCHEMA,
         schema_name=_q.VERDICT.kind,
         max_tokens=MAX_TOKENS,
-        temperature=0.0,
+        **_sampling.request_kwargs(_sampling.JUDGING),
         tags={"consumer": "mind.taste_verdict"},
     )
 

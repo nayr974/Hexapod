@@ -9623,7 +9623,8 @@ VIEWS.push({ id: "voice", mode: "settings", label: "Voice", render(root) {
 //: to experiment"). `GET /api/turn/sampling` gives each field IN USE with its
 //: source; `PUT` sets one, or clears it with null back to the BRAIN_TURN_*
 //: env default, live on the next reply with no restart, and refuses a value
-//: outside its bounds as 400. Every other caller's sampling is shown, read-only.
+//: outside its bounds as 400. Brief 721: the table's three groups below it,
+//: and the callers no setting moves, read-only.
 async function samplingCard(host) {
   let r;
   try { r = await api("/api/turn/sampling"); }
@@ -9669,14 +9670,53 @@ async function samplingCard(host) {
     el("p", { class: "note dim2" }, "Clear sends ", el("code", null, r.clear_with),
       ": the field goes back to its env default, or to nothing sent when the env sets none. "
       + "Every change is a ledger row (turn_sampling) with the old and new values."),
-    el("h3", null, "Not moved by this setting (read-only)"),
-    table(["caller", "tier", "sampling", "from"], r.others, (o, col) => {
-      if (col === "caller") return el("td", null, o.name);
+    //: BRIEF 721: THE TABLE'S THREE GROUPS, each field settable with the same
+    //: bounds (400 outside them), a ledger row per change, live on the next call.
+    ...(r.groups ? Object.keys(r.groups).map(g => samplingGroup(g, r.groups[g], send)) : []),
+    el("h3", null, "Not moved by any setting (read-only)"),
+    table(["caller", "tier", "work", "sampling", "why"], r.others, (o, col) => {
+      if (col === "caller") return el("td", null, o.name, el("div", { class: "dim2 mono" }, o.from));
       if (col === "tier") return el("td", { class: "mono" }, o.tier.toUpperCase());
+      if (col === "work") return el("td", { class: "mono" }, o.work);
       if (col === "sampling") return el("td", { class: "mono" },
-        Object.keys(o.sampling).length ? j(o.sampling) : "none sent (checkpoint default, 1.0)");
-      return el("td", { class: "dim2 mono" }, o.from);
+        Object.keys(o.sampling).length ? j(o.sampling) : "none sent (the checkpoint's card)");
+      return el("td", { class: "dim2" }, o.why || "");
     })));
+}
+
+//: BRIEF 721: one group of the sampling table (THINKING, JUDGING, DESCRIBING).
+//: `send` is the card's PUT; a group's body is {"<group>": {"<field>": v}}.
+function samplingGroup(name, g, send) {
+  const shown = v => v === null || v === undefined ? "\u2014" : String(v);
+  const fields = Object.keys(g.fields);
+  return el("div", null,
+    el("h3", null, name.toUpperCase() + " \u2014 sends " + j(g.in_use)),
+    el("p", { class: "note dim2" }, "For " + g.applies_to + "."),
+    table(["setting", "in use", "from", "table default", "new", ""], fields, (f, col) => {
+      const x = g.fields[f];
+      if (col === "setting") return el("td", null, el("strong", null, f),
+        el("div", { class: "dim2 mono" }, x.bounds));
+      if (col === "in use") return el("td", { class: "mono" }, shown(x.in_use));
+      if (col === "from") return el("td", null, badge(x.source, x.source === "console" ? "ok" : ""));
+      if (col === "table default") return el("td", { class: "mono" }, shown(x.default),
+        el("div", { class: "dim2 mono" }, x.knob));
+      if (col === "new") {
+        const a = { type: "number", step: x.type === "int" ? 1 : "any", min: x.min };
+        if (x.max !== null) a.max = x.max;
+        const input = el("input", a);
+        x._input = input;
+        return el("td", null, input);
+      }
+      return el("td", null,
+        el("button", { class: "p", onclick: () => {
+          const v = x.type === "int" ? parseInt(x._input.value, 10) : parseFloat(x._input.value);
+          if (Number.isNaN(v)) { return; }
+          send({ [name]: { [f]: v } });
+        } }, "set"),
+        " ",
+        el("button", { disabled: x.console === null ? "" : null,
+          onclick: () => send({ [name]: { [f]: null } }) }, "clear to table"));
+    }));
 }
 
 //: TASK 119 PART E: the clone form. It is drawn only when `/api/health` carries
