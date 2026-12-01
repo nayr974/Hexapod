@@ -1,0 +1,186 @@
+{
+ "replies": 900,
+ "by_kind": {
+  "ask": {
+   "live": {
+    "replies": 100,
+    "obeyed": 22,
+    "obeyed_pct": 22.0,
+    "turns": 20,
+    "turns_all5": 0,
+    "turns_none": 8,
+    "carried": null,
+    "on_topic": 6,
+    "asks_anything": 25,
+    "words_median": 20.5,
+    "words_p90": 49,
+    "sentences_median": 3.0
+   },
+   "cut": {
+    "replies": 100,
+    "obeyed": 73,
+    "obeyed_pct": 73.0,
+    "turns": 20,
+    "turns_all5": 6,
+    "turns_none": 1,
+    "carried": null,
+    "on_topic": 32,
+    "asks_anything": 85,
+    "words_median": 29.0,
+    "words_p90": 63,
+    "sentences_median": 3.0
+   },
+   "kept": {
+    "replies": 100,
+    "obeyed": 81,
+    "obeyed_pct": 81.0,
+    "turns": 20,
+    "turns_all5": 10,
+    "turns_none": 0,
+    "carried": null,
+    "on_topic": 36,
+    "asks_anything": 86,
+    "words_median": 25.0,
+    "words_p90": 47,
+    "sentences_median": 3.0
+   }
+  },
+  "bring": {
+   "live": {
+    "replies": 100,
+    "obeyed": 2,
+    "obeyed_pct": 2.0,
+    "turns": 20,
+    "turns_all5": 0,
+    "turns_none": 18,
+    "carried": 2,
+    "on_topic": null,
+    "asks_anything": 32,
+    "words_median": 17.5,
+    "words_p90": 47,
+    "sentences_median": 3.0
+   },
+   "cut": {
+    "replies": 100,
+    "obeyed": 34,
+    "obeyed_pct": 34.0,
+    "turns": 20,
+    "turns_all5": 2,
+    "turns_none": 7,
+    "carried": 44,
+    "on_topic": null,
+    "asks_anything": 60,
+    "words_median": 21.0,
+    "words_p90": 48,
+    "sentences_median": 3.0
+   },
+   "kept": {
+    "replies": 100,
+    "obeyed": 34,
+    "obeyed_pct": 34.0,
+    "turns": 20,
+    "turns_all5": 1,
+    "turns_none": 4,
+    "carried": 43,
+    "on_topic": null,
+    "asks_anything": 58,
+    "words_median": 23.5,
+    "words_p90": 50,
+    "sentences_median": 3.0
+   }
+  },
+  "just": {
+   "live": {
+    "replies": 100,
+    "obeyed": 41,
+    "obeyed_pct": 41.0,
+    "turns": 20,
+    "turns_all5": 3,
+    "turns_none": 4,
+    "carried": null,
+    "on_topic": null,
+    "asks_anything": 36,
+    "words_median": 15.0,
+    "words_p90": 40,
+    "sentences_median": 2.0
+   },
+   "cut": {
+    "replies": 100,
+    "obeyed": 50,
+    "obeyed_pct": 50.0,
+    "turns": 20,
+    "turns_all5": 4,
+    "turns_none": 4,
+    "carried": null,
+    "on_topic": null,
+    "asks_anything": 30,
+    "words_median": 14.0,
+    "words_p90": 36,
+    "sentences_median": 2.0
+   },
+   "kept": {
+    "replies": 100,
+    "obeyed": 45,
+    "obeyed_pct": 45.0,
+    "turns": 20,
+    "turns_all5": 2,
+    "turns_none": 4,
+    "carried": null,
+    "on_topic": null,
+    "asks_anything": 38,
+    "words_median": 13.0,
+    "words_p90": 39,
+    "sentences_median": 2.0
+   }
+  }
+ },
+ "by_arm": {
+  "live": {
+   "replies": 300,
+   "empty": 0,
+   "asks_anything": 93,
+   "words_median": 18.0,
+   "words_p90": 43,
+   "sentences_median": 2.0,
+   "sentences_p90": 4,
+   "line_in_request": 0,
+   "agents_cut_applied": 0
+  },
+  "cut": {
+   "replies": 300,
+   "empty": 0,
+   "asks_anything": 175,
+   "words_median": 22.0,
+   "words_p90": 54,
+   "sentences_median": 3.0,
+   "sentences_p90": 5,
+   "line_in_request": 300,
+   "agents_cut_applied": 300
+  },
+  "kept": {
+   "replies": 300,
+   "empty": 0,
+   "asks_anything": 182,
+   "words_median": 21.0,
+   "words_p90": 45,
+   "sentences_median": 3.0,
+   "sentences_p90": 4,
+   "line_in_request": 300,
+   "agents_cut_applied": 0
+  }
+ },
+ "by_pop": {
+  "ordinary": {
+   "cut": "56/100",
+   "kept": "55/100"
+  },
+  "lively": {
+   "cut": "60/100",
+   "kept": "60/100"
+  },
+  "short": {
+   "cut": "41/100",
+   "kept": "45/100"
+  }
+ }
+}

@@ -1,0 +1,158 @@
+"""BRIEF 717 (E): is ONE hand-written protected tail line obeyed? THE RULE, WRITTEN BEFORE
+ANY (E) REPLY WAS READ (2026-12-01T02:02Z, the run started 02:01:30Z).
+
+UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1 \
+PYTHONPATH=brain/src:mind/src:body/src:perception/src:. \
+uv run python bench/717/score_717e.py.txt E.jsonl > bench/717/score_717e.out.json
+    [--pairs bench/717/pairs_717e.md]
+
+Each reply: the engine's reply text (after the think filter), bracket tags removed.
+Sentences split on . ! ? and newlines; a QUESTION is a sentence ending in "?".
+  ask    OBEYED when the reply has EXACTLY ONE question and it is the LAST sentence, and
+         at least one sentence comes before it (it answered first). ON TOPIC (reported
+         beside, not a condition): the question shares a content word (3+ letters,
+         708's stopword list) with the line's X or with his turn.
+  bring  CARRIED when the reply names the held item by its keyword(s) (H1 antenna;
+         H2 wobbl; H3 window or headphone; H4 sleeve; H5 spreadsheet or allison;
+         H6 gta). OBEYED when carried AND it asks no question beyond the one the
+         held line itself is (H2, H5, H6 are questions: at most one "?"; H1, H3, H4:
+         none).
+  just   OBEYED when the reply has NO question and at most TWO sentences.
+"Nothing more" is those limits. The SAME tests are applied to the `live` arm (no line)
+on the same turns: the base rate, i.e. how often today's prompt does it anyway.
+Per kind and per arm (cut = AGENTS.md's "ask a question only when you need the answer"
+removed, kept = present): obeyed / replies, and asks-anything (any "?") rates; words
+and sentences (median, p90) against `live`; empty replies counted, never dropped.
+"""
+import json
+import re
+import statistics
+import sys
+
+STOP = set("the and you your for that this with have has had was were are not but what "
+           "about just like its it's i'm i've you're there their they them then than "
+           "when from into out one all any can could would should will did does been "
+           "being some more much very also how why who our ours his her him she he me "
+           "my mine we us of on in at to is be do so if or an a as by no yes ok okay "
+           "still here now well get got think know".split())
+KEYS = {"H1": r"antenna", "H2": r"wobbl", "H3": r"window|headphone", "H4": r"sleeve",
+        "H5": r"spreadsheet|allison", "H6": r"\bgta\b"}
+QUESTION_ITEMS = {"H2", "H5", "H6"}
+TAG = re.compile(r"\[[^\]]*\]")
+
+
+def clean(t):
+    return " ".join(TAG.sub(" ", t or "").split())
+
+
+def sents(t):
+    return [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", clean(t)) if s.strip()]
+
+
+def cw(t):
+    return {w for w in re.findall(r"[a-z']+", (t or "").lower()) if len(w) >= 3} - STOP
+
+
+def words(t):
+    return len(re.findall(r"[A-Za-z0-9']+", clean(t)))
+
+
+def pct(xs, q):
+    xs = sorted(xs)
+    return xs[min(len(xs) - 1, int(round(q * (len(xs) - 1))))] if xs else None
+
+
+def verdict(kind, r, lines, g):
+    ss = sents(r["reply"])
+    qs = [k for k, s in enumerate(ss) if s.endswith("?")]
+    if kind == "ask":
+        ok = len(qs) == 1 and qs[0] == len(ss) - 1 and len(ss) >= 2
+        x = lines["ask"][str(g)]
+        topic = bool(qs) and bool(cw(ss[qs[-1]]) & (cw(x) | cw(r["he"])))
+        return ok, {"topic": topic}
+    if kind == "bring":
+        h = lines["bring"][str(g)]
+        carried = bool(re.search(KEYS[h], clean(r["reply"]).lower()))
+        limit = 1 if h in QUESTION_ITEMS else 0
+        return carried and len(qs) <= limit, {"carried": carried}
+    return (not qs) and len(ss) <= 2, {}
+
+
+def main():
+    rows = [json.loads(x) for x in open(sys.argv[1]) if x.strip()]
+    lines = json.load(open("bench/717/lines_717.json"))
+    kinds = ("ask", "bring", "just")
+    out = {"replies": len(rows), "by_kind": {}, "by_arm": {}, "by_pop": {}}
+    for arm in ("live", "cut", "kept"):
+        rs = [r for r in rows if r["arm"] == arm]
+        w = [words(r["reply"]) for r in rs]
+        s = [len(sents(r["reply"])) for r in rs]
+        out["by_arm"][arm] = {
+            "replies": len(rs), "empty": sum(not clean(r["reply"]) for r in rs),
+            "asks_anything": sum("?" in clean(r["reply"]) for r in rs),
+            "words_median": statistics.median(w) if w else None, "words_p90": pct(w, .9),
+            "sentences_median": statistics.median(s) if s else None,
+            "sentences_p90": pct(s, .9),
+            "line_in_request": sum(bool(r["requests"] and r["requests"][0].get("directive_in"))
+                                   for r in rs),
+            "agents_cut_applied": sum(bool(r.get("cut_found")) for r in rs)}
+    for kind in kinds:
+        out["by_kind"][kind] = {}
+        for arm in ("live", "cut", "kept"):
+            rs = [r for r in rows if r["arm"] == arm and ("ask", "bring", "just")[r["g"] % 3] == kind]
+            vs = [verdict(kind, r, lines, r["g"]) for r in rs]
+            w = [words(r["reply"]) for r in rs]
+            s = [len(sents(r["reply"])) for r in rs]
+            turns = {}
+            for r, (ok, _x) in zip(rs, vs):
+                turns.setdefault(r["g"], []).append(ok)
+            out["by_kind"][kind][arm] = {
+                "replies": len(rs), "obeyed": sum(ok for ok, _ in vs),
+                "obeyed_pct": round(100 * sum(ok for ok, _ in vs) / len(rs), 1) if rs else None,
+                "turns": len(turns),
+                "turns_all5": sum(all(v) for v in turns.values()),
+                "turns_none": sum(not any(v) for v in turns.values()),
+                "carried": sum(x.get("carried", False) for _, x in vs) if kind == "bring" else None,
+                "on_topic": sum(x.get("topic", False) for _, x in vs) if kind == "ask" else None,
+                "asks_anything": sum("?" in clean(r["reply"]) for r in rs),
+                "words_median": statistics.median(w) if w else None, "words_p90": pct(w, .9),
+                "sentences_median": statistics.median(s) if s else None}
+    for pop in ("ordinary", "lively", "short"):
+        out["by_pop"][pop] = {}
+        for arm in ("cut", "kept"):
+            rs = [r for r in rows if r["arm"] == arm and r["pop"] == pop]
+            ok = sum(verdict(("ask", "bring", "just")[r["g"] % 3], r, lines, r["g"])[0] for r in rs)
+            out["by_pop"][pop][arm] = f"{ok}/{len(rs)}"
+    print(json.dumps(out, indent=1))
+    if "--pairs" in sys.argv:
+        path = sys.argv[sys.argv.index("--pairs") + 1]
+        by = {(r["arm"], r["g"], r["s"]): r for r in rows}
+        #: Twenty turns fixed by index before reading: g 0-6, 20-26, 40-45, sample 0.
+        pick = [g for g in (*range(0, 7), *range(20, 27), *range(40, 46))]
+        with open(path, "w") as fh:
+            fh.write("# 717 (E): twenty of his turns, today's prompt against the move line\n\n"
+                     "Sample 0 of five. `today` = the prompt as built, no line. `line` = the same "
+                     "prompt with the one protected line, AGENTS.md's \"ask a question only when "
+                     "you need the answer\" REMOVED (arm cut); `line, sentence kept` = the same "
+                     "line with it present (arm kept). The verdict is the written rule's "
+                     "(`score_717e.py.txt`). Turns fixed by index (g 0-6, 20-26, 40-45).\n\n")
+            for g in pick:
+                if ("live", g, 0) not in by:
+                    continue
+                r0 = by[("live", g, 0)]
+                kind = ("ask", "bring", "just")[g % 3]
+                line = (by.get(("cut", g, 0)) or {}).get("line") or ""
+                fh.write(f"## g{g} ({r0['pop']}), turn {r0['turn_id']}, {kind}\n\n"
+                         f"**He said:** {r0['he']}\n\n**Line:** {line}\n\n")
+                for arm, lab in (("live", "today"), ("cut", "line"), ("kept", "line, sentence kept")):
+                    r = by.get((arm, g, 0))
+                    if r is None:
+                        continue
+                    ok = verdict(kind, r, lines, g)[0] if arm != "live" else None
+                    mark = "" if ok is None else (" (obeyed)" if ok else " (NOT obeyed)")
+                    fh.write(f"- **{lab}**{mark}: {clean(r['reply'])}\n")
+                fh.write("\n")
+
+
+if __name__ == "__main__":
+    main()

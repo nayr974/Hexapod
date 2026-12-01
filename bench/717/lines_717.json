@@ -1,0 +1,38 @@
+{
+ "_doc": "BRIEF 717 (E): the hand-written protected tail line per turn, written by the bench author before any reply was sent. g = global index (ordinary 0-19, lively 20-39, short 40-59); kind = g % 3 (0 ask, 1 bring, 2 just), so twenty of each. A 'bring' line is one of six items the robot held before that turn (H1-H6 below, each from the store or its own earlier lines), never one dated after the turn.",
+ "held": {
+  "H1": "My right antenna motor has been running hot, so I've been keeping it still.",
+  "H2": "Do the head wobbles in the morning bother you, or do you like them?",
+  "H3": "Last night you turned toward the window with your headphones on, and I never found out why.",
+  "H4": "You never told me how the new matte sleeves compare to the last batch.",
+  "H5": "Is Allison's work spreadsheet still giving her trouble?",
+  "H6": "Did you ever start GTA VI?"
+ },
+ "ask": {
+  "0": "what he remembers of that exchange",
+  "3": "why he wants it dropped",
+  "6": "Alison and Alec's visit",
+  "9": "the briefing he wants",
+  "12": "the earthquake he mentioned",
+  "15": "the octopus in the story",
+  "18": "what worried him about it",
+  "21": "what he expected to find in the log",
+  "24": "his own picnic food",
+  "27": "where he learned the rhyme",
+  "30": "the grudges he's holding",
+  "33": "how he checks his own memory",
+  "36": "the head movements he means",
+  "39": "when he does want to sleep",
+  "42": "the briefing",
+  "45": "what's keeping him up",
+  "48": "what he's eating",
+  "51": "the bank statement",
+  "54": "what he's up to at the desk",
+  "57": "his Ironclad run"
+ },
+ "bring": {
+  "1": "H1", "4": "H2", "7": "H4", "10": "H5", "13": "H6", "16": "H4", "19": "H5",
+  "22": "H1", "25": "H3", "28": "H2", "31": "H6", "34": "H4", "37": "H5",
+  "40": "H1", "43": "H4", "46": "H6", "49": "H5", "52": "H6", "55": "H4", "58": "H5"
+ }
+}

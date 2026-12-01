@@ -1,0 +1,15 @@
+#!/bin/bash
+# BRIEF 717: one pass of the bench, detached:
+#   systemd-run --user --unit=bench-717-<part> --collect -p WorkingDirectory=/home/ryan/build/wt-717 \
+#     /bin/bash /home/ryan/build/wt-717/bench/717/run_717.sh.txt <part> <arms> <only>
+# Tier A only (no Tier B call, no key read). One call at a time.
+set -u
+S=/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/717
+export UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1
+export PYTHONPATH=brain/src:mind/src:body/src:perception/src:.
+cd /home/ryan/build/wt-717
+PART=$1
+date -u +%FT%T.%3NZ > $S/$PART.t-start.txt
+uv run python bench/717/bench_717.py.txt $S/dump.json $S/$PART.jsonl --arms "$2" --only "$3" > $S/$PART.journal.txt 2>&1
+echo "exit $?" >> $S/$PART.journal.txt
+date -u +%FT%T.%3NZ > $S/$PART.t-end.txt

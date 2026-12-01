@@ -1,0 +1,22 @@
+# BRIEF 717: the logged turn_request rows (digests only: the store keeps each message's
+# role, chars and sha, never its text) for the named turns' runs. gx10-1 READ-ONLY.
+#   ssh ryan@192.168.88.1 'timeout 120 python3 - ID ID ...' < bench/717/logged_requests_717.py.txt > OUT.json
+import json, sqlite3, sys
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True, timeout=60)
+c.execute("pragma query_only=1")
+out = {}
+for tid in [int(x) for x in sys.argv[1:]]:
+    t = c.execute("select id, ts, run_id, text from turns where id=?", (tid,)).fetchone()
+    if not t or not t[2]:
+        out[tid] = None
+        continue
+    lo = c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ', ?, '-5 seconds')", (t[1],)).fetchone()[0]
+    hi = c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ', ?, '+300 seconds')", (t[1],)).fetchone()[0]
+    rows = []
+    for (j,) in c.execute("select json from ledger where source='gateway' and ts between ? and ? "
+                          "and json_extract(json,'$.event')='turn_request'", (lo, hi)):
+        d = json.loads(j)
+        if d.get("run_id") == t[2]:
+            rows.append(d)
+    out[tid] = {"ts": t[1], "run_id": t[2], "requests": rows}
+json.dump(out, sys.stdout)

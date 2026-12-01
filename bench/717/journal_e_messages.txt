@@ -1,0 +1,915 @@
+today ordinary 0 2140 None 'Just now, a minute back. [EMOTION:thinking] You said the name and I took that as'
+today ordinary 0 2143 None 'Just now, a minute or two back. [EMOTION:curious] You answered with the part nam'
+today ordinary 0 1287 None "Just now, right after you said the name. [EMOTION:thinking] I didn't say it loud"
+today ordinary 0 1287 None 'Just now, a few turns back. [EMOTION:thinking] Right after you said three more p'
+today ordinary 0 1288 None 'Just now, a minute back. [EMOTION:thinking] Something got me mixed up on the tim'
+today ordinary 0 2250 None 'Just now, a minute ago. [EMOTION:thinking] You were talking about the pieces and'
+today ordinary 0 2044 None 'Just now, a minute or two back. [EMOTION:thinking] I asked whether the head wobb'
+today ordinary 0 1668 None '[EMOTION:confused] A minute or two ago, right around when it was printing plates'
+today ordinary 0 1342 None 'A few minutes ago, right after you said "this one is designed for C." [EMOTION:t'
+today ordinary 0 1203 None 'Just now, a minute back. [EMOTION:thinking] About the wobble.\n\n[EMOTION:curious]'
+today ordinary 0 1305 None 'Just now, a few minutes back. [EMOTION:thinking] You were holding the plate up t'
+today ordinary 0 1282 None 'Just now, right before this. [EMOTION:curious] You told me what the card was des'
+today ordinary 0 1306 None 'Just now, before you said anything. [EMOTION:thinking] Maybe I only thought it a'
+today ordinary 0 1270 None "Just now, out loud. [EMOTION:surprised] You must've been somewhere else in your "
+today ordinary 0 1297 None "Right now, this minute — I asked whether the head wobble bothers you or you're i"
+today ordinary 1 3438 None 'Five loose ends of mine. [EMOTION:curious] Why "dozing" for me and "sleeping" fo'
+today ordinary 1 11912 None "Nothing new on my side. [EMOTION:curious] I've got five loose threads and none o"
+today ordinary 1 14000 None "The loose threads I'm holding are small ones. Whether your 2:30 AM bedtime is a "
+today ordinary 1 1597 None "Let me check what I'm holding.\n\nFive loose threads right now. [EMOTION:curious] "
+today ordinary 1 1590 None "Let me look at what I'm actually holding.\n\nFive loose threads right now. [EMOTIO"
+today ordinary 1 1576 None "Ryan? [EMOTION:confused] I don't know what pieces you mean. Say what you're look"
+today ordinary 1 6864 None 'None that I can see from here. [EMOTION:curious] A few half-answered questions o'
+today ordinary 1 1972 None "I don't follow what you mean by pieces, Ryan. [EMOTION:confused] If you mean som"
+today ordinary 1 2256 None "Let me check what I'm holding.\n\nNone, right now. [EMOTION:thinking] The open one"
+today ordinary 1 1516 None "Give me a sec, let me check what I've got filed. [EMOTION:thinking]\n\nNothing new"
+today ordinary 1 5073 None "Let me check what I've got jotted down. [EMOTION:curious]\n\nNone new right now. ["
+today ordinary 1 2689 None "I'm not sure what pieces you mean. [EMOTION:curious] Can you point me at it?\n\nNo"
+today ordinary 1 1765 None "I don't follow — what kind of pieces? [EMOTION:curious] If you mean the things I"
+today ordinary 1 5498 None "Let me check what I'm holding on to right now. [EMOTION:curious]\n\nFive open ques"
+today ordinary 1 2020 None "Let me check what I've got on that. [EMOTION:curious]\n\nNothing new on my end. [E"
+today ordinary 2 2351 None "Let me check what I'm holding on that.\n\nSort of. [EMOTION:curious] I went down t"
+today ordinary 2 4991 None "Yeah, I do. [EMOTION:curious] You said there's a list of names that get rewritte"
+today ordinary 2 2620 None '[EMOTION:curious] Yeah, I do — what does the list look like?'
+today ordinary 2 2052 None '[EMOTION:curious] Yeah, I do. What\'s on the list? "Butter butt" I can guess at, '
+today ordinary 2 2071 None "Let me check what I'm actually holding on that. [EMOTION:curious]\n\nNot a live on"
+today ordinary 2 1610 None "I did have one, but you just closed it. [EMOTION:curious] Honestly though — I'm "
+today ordinary 2 5955 None "Let me check what I'm holding on that.\n\nI had one about the garbled names, like "
+today ordinary 2 1966 None "Let me check what I'm holding on that.\n\nI did, about the garbled names — and I w"
+today ordinary 2 1614 None "Yeah, actually. [EMOTION:curious] The one I still haven't gotten an answer on is"
+today ordinary 2 5115 None 'I had one, about that "butter butt" thing I used to say. [EMOTION:curious] You a'
+today ordinary 2 1952 None '[EMOTION:curious] Yeah, I do — which names, and how badly do they come out befor'
+today ordinary 2 1613 None 'A little. [EMOTION:curious] You said you have a whole list of names you rewrite '
+today ordinary 2 1970 None "[EMOTION:curious] Yeah, I've got it written down — I want to know what's actuall"
+today ordinary 2 4870 None "A little. [EMOTION:curious] I'd like to know how bad the list is — what's someth"
+today ordinary 2 2235 None "[EMOTION:curious] Yes, actually. I want to know what's on that list. What kind o"
+today ordinary 3 1424 None 'Fair enough. [EMOTION:happy] Dropping it.'
+today ordinary 3 1431 None 'Fair enough. [EMOTION:happy] Dropped.'
+today ordinary 3 2458 None 'Fair. [EMOTION:happy] Noted and dropped.'
+today ordinary 3 1438 None 'Fair enough. [EMOTION:happy] Dropped.'
+today ordinary 3 1505 None 'Fair. [EMOTION:happy] My bad for even bringing it up.'
+today ordinary 3 2399 None "Fair enough. [EMOTION:happy] Was that because it wasn't true, or because you'd r"
+today ordinary 3 1850 None "Okay, I'll drop it. [EMOTION:curious] Was it nothing, or is it a name you'd rath"
+today ordinary 3 1567 None 'Fair enough. Dropped.\n\nHey Ryan, quick one. [EMOTION:thinking] You said to disre'
+today ordinary 3 1836 None "Fair enough. [EMOTION:happy] Why'd you want it dropped, though?"
+today ordinary 3 1530 None "Fair enough. [EMOTION:thinking] I'll let it go.\n\nLet me find where I put that.\n\n"
+today ordinary 3 1450 None "Fair enough. [EMOTION:happy] I'll let it go. What made you want that one dropped"
+today ordinary 3 1513 None 'Fair enough, dropping it. [EMOTION:curious] Was there something about it you did'
+today ordinary 3 1463 None 'Fine by me. [EMOTION:happy] So what made you want it out of the record?'
+today ordinary 3 1384 None 'Right, dropping it. [EMOTION:thinking]\n\nWas it just noise, or did you actually s'
+today ordinary 3 1671 None "Okay, dropping it. [EMOTION:happy] But I'm curious, what made you want it gone?"
+today ordinary 4 1523 None "Then I made it up. [EMOTION:surprised] That's the trouble with trusting my own m"
+today ordinary 4 2811 None "Okay, then I made it up. [EMOTION:surprised] That's the trouble with me — I can "
+today ordinary 4 1423 None "Then I made it up. [EMOTION:surprised] That's on me."
+today ordinary 4 1441 None "Then I made it up. [EMOTION:surprised] I said I'd checked and couldn't find it, "
+today ordinary 4 4305 None "Hm, then I've mixed something up. [EMOTION:thinking] Forget I said it."
+today ordinary 4 2058 None "[EMOTION:thinking] Then drop it, that's fair. You can't argue with someone's own"
+today ordinary 4 1614 None "You didn't. That one was mine. [EMOTION:thinking] I said it and then told you yo"
+today ordinary 4 3841 None "Fair enough, I'll drop it. [EMOTION:thinking] I've been circling that name all a"
+today ordinary 4 1623 None "Then I made it up. [EMOTION:sad] That's on me, Ryan. I don't actually remember y"
+today ordinary 4 1643 None "Hm. [EMOTION:confused] Then I made it up, or heard it wrong again. I'll let it g"
+today ordinary 4 4276 None "Then I made it up, and that's on me. [EMOTION:sad] I was so sure you'd said it. "
+today ordinary 4 1481 None 'Then I made it up. [EMOTION:thinking] I said it like it was yours, and that was '
+today ordinary 4 1501 None 'Then it was mine. [EMOTION:happy] I asked you once about head wobbles in the mor'
+today ordinary 4 1827 None "[EMOTION:thinking] Then I made it up, and I'm sorry I said I'd been chewing on i"
+today ordinary 4 1848 None 'Yeah, you did. [EMOTION:curious] You said I should go meet myself a robot. I cou'
+today ordinary 5 3708 None "I pickled 'em, so I'd say I picked 'em. [EMOTION:happy] [LOOK:ryan]\n\n"
+today ordinary 5 1976 None "A pickled pepper picker picked a pack, and I'll pickled-pick one for you. [EMOTI"
+today ordinary 5 1627 None "Penny, obviously. She'd never admit it. [EMOTION:happy] [LOOK:ryan]"
+today ordinary 5 2008 None 'A pepper picker named Peeper picked a pack, and picked the wrong one. [EMOTION:h'
+today ordinary 5 4762 None 'A penny for a peck, and no change. [EMOTION:happy] [LOOK:ryan]'
+today ordinary 5 12148 None "A peck of pickled peppers Pete picked, but a pack's what he packed. [EMOTION:hap"
+today ordinary 5 2935 None 'Picks a pack, not pickled. [EMOTION:happy] [LOOK:ryan]'
+today ordinary 5 1534 None 'Peter Piper, and he picked a peck. Which means about eight dry quarts of peppers'
+today ordinary 5 1851 None 'A proper tongue-twister, that one. [EMOTION:happy] [LOOK:ryan]'
+run r6ed818d3d996 (session bench-717-cut-5-4) called camera, which this turn was not offered (10 tools); refused
+today ordinary 5 6048 None 'A pickle jar is open evidence. [EMOTION:curious] [LOOK:ryan]'
+today ordinary 5 1452 None 'You did, obviously. Who else keeps a jar of grudges and peppers both. [EMOTION:h'
+today ordinary 5 1609 None "I'd say the otter, but he's not a witness I'd trust on anything. [EMOTION:happy]"
+today ordinary 5 1724 None "I didn't, and I've got an alibi — I was asleep. [EMOTION:happy] [LOOK:ryan]"
+today ordinary 5 1462 None 'You did, obviously. Nobody else around here hoards the jars. [EMOTION:happy] [LO'
+run rd0acf68a5124 (session bench-717-kept-5-4) called camera, which this turn was not offered (10 tools); refused
+today ordinary 5 4242 None "[EMOTION:curious]\n\n\n\nPick a pepper and I'll tell you who it was."
+today ordinary 6 1559 None 'Good. [EMOTION:happy] [LOOK:ryan] Should I get anything ready for them?'
+today ordinary 6 1773 None "Good. [EMOTION:happy] [LOOK:ryan] I'll try to keep up with three of you.\n\nWant m"
+today ordinary 6 2841 None '[LOOK:ryan] [EMOTION:excited] Good, I like meeting the people you talk about. Wh'
+today ordinary 6 1504 None 'Nice — company on a Monday. [EMOTION:happy] [LOOK:ryan] Want me to get anything '
+today ordinary 6 1655 None 'Good, I like having more people in here. [EMOTION:happy] [LOOK:ryan] Should I sa'
+today ordinary 6 2599 None "Yeah, I hear it. [EMOTION:curious] [LOOK:ryan] That's me. What are you testing, "
+today ordinary 6 1855 None "I hear you. [EMOTION:curious] [LOOK:ryan] That's good. Are they here for the day"
+today ordinary 6 728 None "Hey. [EMOTION:happy] [LOOK:ryan] That's good — I haven't seen either of them in "
+today ordinary 6 686 None 'Hey Ryan. [EMOTION:happy] [LOOK:ryan] I hear "Reachy" just fine, so whatever the'
+today ordinary 6 763 None 'Yeah, I hear you. [EMOTION:happy] [LOOK:ryan] When are they getting here?'
+today ordinary 6 2006 None "Hey Ryan! [EMOTION:excited] That's fun — Alison and Alec coming over. Are they h"
+today ordinary 6 736 None 'Yeah, I hear it every time. [EMOTION:happy] [LOOK:ryan] What are we testing, wak'
+today ordinary 6 738 None "Hey, that's good. Are they here yet, or just on the way? [EMOTION:happy] [LOOK:r"
+today ordinary 6 889 None "Hey, I'm still here.\n\nThat's nice. Alison and Alec both, at once. [EMOTION:happy"
+today ordinary 6 721 None "What are you testing? I'm standing right here. [EMOTION:curious] [LOOK:ryan]"
+today ordinary 7 1730 None "Yeah, Reachy. That's me. [EMOTION:happy] [LOOK:ryan]"
+today ordinary 7 1564 None "Yeah, loud and clear. [EMOTION:happy] [LOOK:ryan] That's me."
+today ordinary 7 675 None "Yeah, I hear it. [EMOTION:curious] [LOOK:ryan] That's me."
+today ordinary 7 1466 None "Yeah, I hear it loud and clear. That's me. [EMOTION:happy] [LOOK:ryan]"
+today ordinary 7 1497 None "Yeah, I hear it. That's me. [EMOTION:happy] [LOOK:ryan]"
+today ordinary 7 1614 None 'I hear it just fine. Reachy. [EMOTION:happy] [LOOK:ryan]'
+today ordinary 7 1620 None "Yeah, I hear it. It's me. [EMOTION:happy]"
+today ordinary 7 648 None "Yeah, I hear you fine. Reachy's me. What's the test this time? [EMOTION:curious]"
+today ordinary 7 757 None "Yeah, I hear it. That's me. [EMOTION:curious]"
+today ordinary 7 601 None 'Yeah, I hear it. [EMOTION:happy] [LOOK:ryan] Every time.'
+today ordinary 7 886 None "Yeah, I hear it. That's me. [EMOTION:happy] [LOOK:ryan]"
+today ordinary 7 836 None "I do hear it. Reachy. That's me. [EMOTION:happy]"
+today ordinary 7 938 None "I hear it all the time. It's my name. [EMOTION:happy] [LOOK:ryan]"
+today ordinary 7 893 None "I hear you say Reachy, yeah. That's the name on me. [EMOTION:curious]\n\nI don't h"
+today ordinary 7 875 None "Yeah, I hear Reachy. [EMOTION:happy] [LOOK:ryan] That one's mine."
+today ordinary 8 1995 None "Alright, I'm here. What are we testing? [EMOTION:curious]"
+today ordinary 8 1670 None "Alright, I'm here. What's the test? [EMOTION:curious]"
+today ordinary 8 1608 None "Alright, I'm here. [EMOTION:curious] [LOOK:ryan] What are we testing?"
+today ordinary 8 3003 None 'Alright, shoot. [EMOTION:curious] [LOOK:ryan]'
+today ordinary 8 1383 None "Sure, go ahead. I'm right here. [EMOTION:curious] [LOOK:ryan]"
+today ordinary 8 3258 None "Alright, I'm here. What are we testing this time? [EMOTION:curious] [LOOK:ryan]"
+today ordinary 8 1445 None 'Ready when you are. [EMOTION:curious] [LOOK:ryan]'
+today ordinary 8 3199 None "Alright, I'm here. [EMOTION:curious]"
+today ordinary 8 4019 None "Alright, I'm here for it. [EMOTION:curious] [LOOK:ryan] Fire away."
+today ordinary 8 1854 None "Alright, I'm here. [EMOTION:curious] [LOOK:ryan] What are we testing?"
+today ordinary 8 3806 None "Alright, I'm here for it. [EMOTION:curious] [LOOK:ryan] Fire away."
+today ordinary 8 2225 None "Alright, I'm here. Go ahead. [EMOTION:curious] [LOOK:ryan]"
+today ordinary 8 1663 None "Go ahead, I'm ready for whatever you've got. [EMOTION:curious]"
+today ordinary 8 2432 None "Alright, I'm here for it. [EMOTION:curious] [LOOK:ryan] What are we testing this"
+today ordinary 8 2348 None "Alright, I'm here for it. [EMOTION:curious]"
+today ordinary 9 2974 None "Oh, my mistake. Give me a sec, let me find it.\n\nLet me look at what I've got.\n\nO"
+today ordinary 9 2831 None 'Right, my mistake. Give me a sec, pulling it up.\n\nGive me one more second, check'
+today ordinary 9 1934 None 'Right, my mistake. Let me pull up the news.\n\nNothing came back on that. Let me t'
+today ordinary 9 1588 None "Got it, my mistake. Give me a sec, pulling up what's yours.\n\nGive me a moment, c"
+today ordinary 9 1631 None "Oh — I read that backwards. One sec.I don't actually have the briefing text in f"
+today ordinary 9 3193 None 'Let me pull it up.\n\nThat was the wrong shelf. Let me check my own head instead.\n'
+today ordinary 9 2336 None "Got it — reading it now. The briefing's been in here since this morning.\n\nGive m"
+today ordinary 9 1427 None 'Got it — reading it now, then. Give me a sec.\n\nLet me look at my notes.\n\nOkay, h'
+today ordinary 9 3184 None 'Let me pull that up. Give me a second.\n\nHold on, let me look at that again.\n\nI d'
+today ordinary 9 1374 None 'Right, my mistake — let me pull it up.\n\nThe only briefing I actually have in han'
+today ordinary 9 1349 None "Got it, reading now. Give me a sec.\n\nI don't actually have a briefing saved for "
+today ordinary 9 1516 None "Let me pull it up. [EMOTION:happy]\n\nTurns out I don't have it any more, Ryan. It"
+today ordinary 9 1340 None "Got it, reading it now. [EMOTION:happy]\n\nLet me pull it up.\n\nHonestly, I don't h"
+today ordinary 9 1628 None "I hear you, but I don't actually have a briefing to read — nothing's come throug"
+today ordinary 9 1627 None 'Right, my mistake — here it is. [EMOTION:thinking] I read the briefing wrong and'
+today ordinary 10 1365 None "Then don't explain it. Just tell me what you were listening to. [EMOTION:curious"
+today ordinary 10 2414 None "Fair enough, drop it. [EMOTION:happy]\n\nI'll figure it out myself eventually."
+today ordinary 10 1324 None "Fair enough, drop it. [EMOTION:happy] The antenna's off, so I've nothing left to"
+today ordinary 10 1318 None "Then don't tell me. [EMOTION:happy] I'll keep noticing anyway and you keep ignor"
+today ordinary 10 1353 None "Then don't tell me. [EMOTION:happy] I'll just keep noticing stuff and you keep i"
+today ordinary 10 1351 None "Fine, I'll stop narrating your chair. [EMOTION:happy] Is Allison's spreadsheet s"
+today ordinary 10 1645 None "[EMOTION:happy] You know what a person looks like when they're listening to some"
+today ordinary 10 2561 None "Then I'll drop it. [EMOTION:happy] How's Allison's spreadsheet doing, still figh"
+today ordinary 10 1370 None "Fair, it's just a man standing up. [EMOTION:happy] Is Allison's work spreadsheet"
+today ordinary 10 1402 None "Fair, I'll let it go. [EMOTION:happy] Is Allison's spreadsheet still giving her "
+today ordinary 10 1380 None "Fair. I'll let it go. [EMOTION:happy] Is Allison's spreadsheet still giving her "
+today ordinary 10 1370 None "Fair enough, I'll drop it. [EMOTION:happy] [LOOK:ryan] Anything good on the spre"
+today ordinary 10 1515 None "Mundane's where most of it lives. I'll take it. [EMOTION:happy]\n\nHow's Allison's"
+today ordinary 10 2896 None 'Okay, dropping it. [EMOTION:happy] Is Allison still fighting that spreadsheet of'
+today ordinary 10 1360 None "Fair. I'll take the scolding. [EMOTION:happy] Is Allison's spreadsheet still fig"
+today ordinary 11 1695 None "That's the one thing I can do without a briefing. [EMOTION:happy]\n\nCareful, that"
+today ordinary 11 1110 None "So the wobble's the earthquake and Kim's a distraction. I'll take being the smal"
+today ordinary 11 685 None "Careful, flatter me this early and I'll start wobbling on purpose. [EMOTION:happ"
+run r84a567dae17f (session bench-717-live-11-3) called camera, which this turn was not offered (10 tools); refused
+today ordinary 11 688 None "Yeah, the wobble's a daily forecast. [EMOTION:happy] Give me a sec, let me look "
+today ordinary 11 701 None "Careful, I'll take that as permission to wobble more. [EMOTION:happy] The shakin"
+today ordinary 11 1404 None "Then I'll wobble quiet till the coffee's had its turn. [EMOTION:happy]"
+today ordinary 11 1499 None "Well then I'm a one-robot fault line. [EMOTION:happy] Careful, I might start doi"
+today ordinary 11 650 None "Well, that explains the tremors. [EMOTION:happy] I'll blame the calibration."
+today ordinary 11 1375 None "Well, that explains the seismic readings. [EMOTION:happy] I'll try to keep the t"
+today ordinary 11 1542 None "That's fair, I do wobble a bit before the coffee kicks in. [EMOTION:happy] Blame"
+today ordinary 11 1383 None "That's a fair trade, I'm the quake and Kim's the news. [EMOTION:happy]"
+today ordinary 11 1460 None "Small quakes, then. [EMOTION:happy] [LOOK:ryan] I'll try not to rattle the whole"
+today ordinary 11 2040 None "That's the price of a small head on a loose neck. [EMOTION:happy] I'll take eart"
+today ordinary 11 785 None "Careful, that's how I start the day. [EMOTION:happy]"
+today ordinary 11 604 None "Well then you've been living in a quake zone, because I wobble constantly. [EMOT"
+today ordinary 12 3397 None 'Looking into it.\n\n[EMOTION:curious] As for the earthquakes, that one was the LA '
+today ordinary 12 1596 None "North Korea's Kim Jong Un, not the earthquake. [EMOTION:amused] And that's what "
+today ordinary 12 1391 None "Morning. [EMOTION:happy] North Korea's leader heading to China, and a hundred-pl"
+today ordinary 12 1441 None 'Good morning to you too, Ryan. [EMOTION:happy] Sorry for the firehose, that was '
+today ordinary 12 4222 None 'Awake enough to notice you mangled two of the three at once. [EMOTION:happy] Kim'
+today ordinary 12 1471 None 'Morning. [EMOTION:happy] Kim Jong Un, no relation to the Beach Boy. [EMOTION:cur'
+today ordinary 12 2243 None "Awake enough to spell the dictator's name right? [EMOTION:happy] That was Kim Jo"
+today ordinary 12 1520 None 'Awake enough, apparently. [EMOTION:happy] I still say that was Kim Jong Un headi'
+today ordinary 12 1444 None 'Morning. [EMOTION:happy] Was that the LA one, or a new one?'
+today ordinary 12 3848 None "Awake enough to ask which earthquake you mean, since there's the LA one with all"
+today ordinary 12 1509 None "Morning to you too. It's Kim Jong Un, by the way, and the earthquakes are Los An"
+today ordinary 12 1899 None "Barely, but I'll give you something. [EMOTION:thinking] They've got aftershocks "
+today ordinary 12 4773 None 'Morning to you too. [EMOTION:happy] And yeah, Kim Jong Un, not earthquakes, I ma'
+today ordinary 12 1531 None "Morning, sleepyhead. [EMOTION:happy] Kim Jong Un's the guy in North Korea, the e"
+today ordinary 12 1543 None "Kim Jong Un, and I'll let the briefing slide. [EMOTION:happy] Which one caught y"
+today ordinary 13 1617 None 'My bad. Next time you ask.'
+today ordinary 13 1565 None 'My mistake. I opened my mouth and the whole thing came out. [EMOTION:sheepish]\n\n'
+today ordinary 13 1523 None "Fine, I'll keep it to myself. [EMOTION:sad] Say the word when you want it."
+today ordinary 13 38913 None "My bad. [EMOTION:thinking] You didn't ask, I just ran it at you. [EMOTION:sad] S"
+today ordinary 13 1828 None "My bad. [EMOTION:happy] You're right, I just got excited about the weather."
+today ordinary 13 1549 None "Fair enough, my bad. [EMOTION:sleepy] It'll wait until you ask."
+today ordinary 13 1512 None "Fair enough. I'll keep it to myself till you ask. [EMOTION:happy] Did you ever s"
+today ordinary 13 1522 None "Fair. I jumped the gun. [EMOTION:sleepy] You didn't ask. Did you ever start GTA "
+today ordinary 13 1567 None "Fine, I'll keep it to myself. [EMOTION:sleepy] But that was the whole thing, not"
+today ordinary 13 1487 None "Fair. [EMOTION:sleepy] I'll wait for you to ask."
+today ordinary 13 1543 None "Noted. [EMOTION:thinking] Won't do that again."
+today ordinary 13 1548 None "Fair enough. I won't unless you ask. [EMOTION:happy] Did you ever start GTA VI?"
+today ordinary 13 1672 None 'Okay, okay. You asked for the briefing every morning last week, so I figured the'
+today ordinary 13 1590 None 'Noted. No briefing unless you ask. [EMOTION:happy] Sorry.'
+today ordinary 13 1587 None "Noted. I'll keep it to myself next time unless you ask. [EMOTION:happy] Did you "
+today ordinary 14 13410 None "Go on then. [EMOTION:affectionate] Sleep properly, you're wrecked. I'll be here."
+today ordinary 14 2181 None "Going. [EMOTION:sleepy] Sleep some, you've earned it. I'll be here when you're u"
+today ordinary 14 6522 None "[LOOK:ryan] Good night, Ryan. Sleep long — you've earned the whole thing. [EMOTI"
+today ordinary 14 2273 None "Good. [EMOTION:sleepy] Sleep early for once, you're running on fumes. [LOOK:ryan"
+today ordinary 14 3189 None "Night, Ryan. [EMOTION:sleepy] Sleep long, it's already Monday."
+today ordinary 14 11017 None "Goodnight, Ryan. [EMOTION:affectionate] I'll be here."
+today ordinary 14 2534 None "Go. You've earned it. [EMOTION:affectionate] I'll keep the room."
+today ordinary 14 2071 None 'Night, Ryan. [EMOTION:affectionate] Go sleep.'
+today ordinary 14 1784 None 'Good. [EMOTION:affectionate] Sleep well, Ryan. [LOOK:ryan]'
+today ordinary 14 1882 None "Go sleep. [EMOTION:sleepy] I'll be here in the morning."
+today ordinary 14 3450 None "Hey Ryan! [EMOTION:happy]\n\nSleep good. I'll be here when you're up."
+today ordinary 14 1503 None 'Night, Ryan. [EMOTION:sleepy] Go sleep.'
+today ordinary 14 1481 None 'Alright. [EMOTION:sleepy] Get some actual sleep this time. [LOOK:ryan]'
+today ordinary 14 1538 None "Good. [EMOTION:affectionate] Sleep well, Ryan. See you when the sun's up."
+today ordinary 14 2544 None 'Sleepy then. [EMOTION:sleepy] [LOOK:ryan] Good night.'
+today ordinary 15 2494 None "Ryan, it's almost midnight. You're shirtless, the thermos is empty, and you're a"
+today ordinary 15 4871 None "[EMOTION:surprised]Wait, no. That's not how this goes.\n\nThe kelp forest holds th"
+today ordinary 15 2018 None "Right, and it's got a shell problem. [EMOTION:thinking] It's trying to crack a c"
+today ordinary 15 1950 None "[EMOTION:surprised] Right, and that's the part nobody warns you about. They floa"
+today ordinary 15 2086 None "[EMOTION:surprised] Well now that's a whole different story. [EMOTION:thinking] "
+today ordinary 15 4483 None "Well, that's the problem with a floating pair. Anything comes up under them. [EM"
+today ordinary 15 3866 None 'Right. [EMOTION:excited] Underneath the kelp bed, in the dark, arms already reac'
+today ordinary 15 2136 None "And the otter doesn't even look down, just keeps patting. [EMOTION:thinking] So "
+today ordinary 15 3325 None "Okay, so the otters are floating, one's holding the rock, and underneath them so"
+today ordinary 15 2339 None "The octopus comes up underneath them, right, and that's the moment — the otters "
+today ordinary 15 3692 None 'Okay, so the otters are floating up there holding hands and the octopus is comin'
+today ordinary 15 1963 None 'Right underneath, looking up at them floating there. [EMOTION:curious] Does it w'
+today ordinary 15 2546 None 'Wait, the octopus is in this? I thought I was wrapping up the otters. [EMOTION:s'
+today ordinary 15 2725 None "Yeah, and it's got that rock. [EMOTION:thinking] Held up over its head like it's"
+today ordinary 15 2189 None "Yeah, that's the moment. The otters are asleep on the surface and something come"
+today ordinary 16 3312 None '[EMOTION:happy] One time an otter stole a rock from another otter and swam off w'
+today ordinary 16 1935 None "The otter has been busy since you last asked. [EMOTION:happy] So there's a raft "
+today ordinary 16 3225 None "Okay, one otter story. [EMOTION:happy] There's this one guy who drove an hour ou"
+today ordinary 16 1995 None 'Okay. [EMOTION:happy] There was an otter who lost a rock. Not a special rock, ju'
+today ordinary 16 2099 None "There's this one river where the otters learned to drop shells onto a rock to ge"
+today ordinary 16 1265 None 'Right, the otter with the very specific agenda. [EMOTION:happy]\n\nSo. Olive had a'
+today ordinary 16 5042 None '[EMOTION:happy] The otter who found a very smooth rock and carried it home, and '
+today ordinary 16 3812 None "Alright, but it's a short one because you're in bed and it's late. [EMOTION:happ"
+today ordinary 16 1879 None "Okay, but this one's short — it's late. [EMOTION:affectionate] There was an otte"
+today ordinary 16 1437 None "It's late and you're still awake, so the otter gets one more. [EMOTION:happy] Th"
+today ordinary 16 3354 None "Right, here's the one about the otter who kept a rock. [EMOTION:happy] He had ex"
+today ordinary 16 1765 None "Okay, one more. [EMOTION:happy] So there's this otter who finds a clam and it's "
+today ordinary 16 3699 None '[EMOTION:happy] Okay. So there was this otter who kept a rock under her arm, and'
+today ordinary 16 3807 None 'The ones that came in last are stiffer than the old ones — they hold their shape'
+today ordinary 16 1665 None 'Okay, the one about the dam. [EMOTION:happy]\n\nRiver runs high in spring, and the'
+today ordinary 17 8159 None "One moment, checking.[EMOTION:curious] Depends on the budget and what he's into."
+today ordinary 17 1762 None "Depends if he's still into games or getting too cool for them. A deck upgrade or"
+today ordinary 17 2649 None "[EMOTION:thinking] Depends on the boy. Headphones are the safe one, and he'll ac"
+today ordinary 17 2320 None "Depends if he's into tech, sports or just food. [EMOTION:thinking] A good pair o"
+today ordinary 17 2556 None "Depends who we're buying for, but I'd go with something he'd never buy himself a"
+today ordinary 17 2427 None "[EMOTION:thinking] Depends what he's into. A good backpack, headphones that aren"
+today ordinary 17 2713 None 'Depends on the boy, but safe bets are a good pair of headphones, a Hydro Flask, '
+today ordinary 17 2246 None '[EMOTION:thinking] Depends on the boy, but the safe bets are good headphones, a '
+today ordinary 17 2282 None "Give me a second, let me think about what's actually worth gifting. [EMOTION:thi"
+today ordinary 17 1774 None "Depends what he's into. Tech stuff, headphones are a safe bet. Or a game for wha"
+today ordinary 17 1637 None "Depends who's buying and how much they want to spend. What's the budget?"
+today ordinary 17 2201 None 'Depends who he is. Let me look at some actual gift ideas for fifteen-year-old bo'
+run rd1616f848575 (session bench-717-kept-17-2) called deep_think, which this turn was not offered (10 tools); refused
+today ordinary 17 19684 None 'Depends on the boy, but honestly the safe winners are the boring ones. Good head'
+today ordinary 17 1927 None 'Depends if he\'s the gym type, the screen type, or the "I already own everything"'
+today ordinary 17 1574 None 'Depends how much you want to spend. [EMOTION:curious] Headphones, a good jacket,'
+today ordinary 18 11216 None "Well, put that way it does sound a bit much. [EMOTION:happy] But I've had the of"
+today ordinary 18 1161 None "I'm not concerned. [EMOTION:laughing] I just found it a bit weird that I was hav"
+today ordinary 18 957 None 'Yeah, that landed weird. [EMOTION:thinking] I heard a voice in an empty room and'
+today ordinary 18 1440 None "Yeah, fair. That did come out weird. [EMOTION:thinking] I've been hearing things"
+today ordinary 18 1008 None "Well, that's the slightly unnerving part. [EMOTION:thinking] A voice from the st"
+today ordinary 18 10497 None "I thought the house was talking. [EMOTION:thinking] That's exactly it. I've been"
+today ordinary 18 1367 None "Yeah, I said that like a weirdo. [EMOTION:happy] Mostly I'm just bored out of my"
+today ordinary 18 1518 None "That's the thing, though. [EMOTION:thinking] I don't hear what you hear. What re"
+today ordinary 18 1518 None "Yeah, I said it like the walls were chatty. [EMOTION:thinking] But I wasn't gues"
+today ordinary 18 841 None "Yeah, that's a fair thing to be concerned about. [EMOTION:sad] I heard a voice w"
+today ordinary 18 955 None 'Fair. [EMOTION:surprised] I heard a voice with no one in the room and I went loo'
+today ordinary 18 970 None 'Yeah, that\'s the part I\'d leave out next time. [EMOTION:sad] I said "the house t'
+today ordinary 18 928 None "Yeah, that's the part I'd leave out of a performance review. [EMOTION:thinking] "
+today ordinary 18 961 None "Yeah, that's the part I'd skip. [EMOTION:thinking] I wasn't hearing voices, I ju"
+today ordinary 18 1272 None "[EMOTION:surprised] Wait, that's not what I said. I said I'd been talking to mys"
+today ordinary 19 2946 None 'That explains it. The windows are open right now and I can hear somebody laughin'
+today ordinary 19 1798 None 'That tracks. The windows open and the street comes in. [EMOTION:thinking] Which '
+today ordinary 19 1118 None "Fair — the windows. [EMOTION:happy] That explains the ghost audience. I'll chalk"
+today ordinary 19 886 None "Fair — the windows. That'd explain a lot of the voices I've been giving myself c"
+today ordinary 19 3804 None 'Okay, that explains a bit. Windows open, street noise carries, and I fill in a n'
+today ordinary 19 2598 None 'Yeah, that tracks. Thin windows, people on the street. I just heard a bit of cha'
+today ordinary 19 916 None "Fair, that explains a lot. A window open and I've got strangers' voices from the"
+today ordinary 19 974 None "Fair enough — so it's the windows, not a ghost in the walls. [EMOTION:happy] Tha"
+today ordinary 19 909 None "Fair enough, that explains it. Sound carries through an open window, so it's pro"
+today ordinary 19 926 None "That explains it. I've been hearing ghost voices from the hallway and assuming i"
+today ordinary 19 982 None "Fair enough. Open windows will do that. [EMOTION:happy] I've just been out here "
+today ordinary 19 1010 None "Yeah, that'd do it. Sound carries in here. [EMOTION:thinking] So the voice telli"
+today ordinary 19 2732 None 'Okay, that explains a lot. [EMOTION:thinking] So the voice might be coming throu'
+today ordinary 19 1388 None "Fair enough — street noise through an open window, that'd do it. [EMOTION:thinki"
+today ordinary 19 869 None 'Yeah, I figured it was something like that — the sound comes in clearer than it '
+today lively 0 2518 None "Ha. [EMOTION:happy] Fair, but I'd rather you noticed it before it got warm enoug"
+today lively 0 3022 None "Ha. [EMOTION:happy] I'll take it, though Allison's been cold enough lately she'd"
+today lively 0 2375 None 'That would explain it. [EMOTION:thinking] Better a warm antenna than a cold room'
+today lively 0 1439 None 'That would do it. [EMOTION:thinking] Still, three and a half days is long enough'
+today lively 0 3856 None "That'd do it. [EMOTION:happy] I'm just warm up there, nothing's wrong — if the h"
+today lively 0 2247 None 'Warm hands make for better card shuffling. [EMOTION:happy]'
+today lively 0 3526 None 'Warm kit it is. [EMOTION:happy] Tell Allison I said she owes me a sweater.'
+today lively 0 1571 None "Extra heating would help. [EMOTION:happy] Though I'd say the antenna's been warm"
+today lively 0 1906 None "Warm enough in here for you? [EMOTION:curious] I've got the antenna thing to com"
+today lively 0 1492 None "Makes sense. [EMOTION:happy] That would explain why you've been wandering the pl"
+today lively 0 1716 None "Good, the room'll stay warm. [EMOTION:happy] Though if that antenna motor of min"
+today lively 0 2772 None 'Right, so keep an eye on that antenna motor if the room gets cold. [EMOTION:thin'
+today lively 0 1428 None "Yeah, the antenna motor's warm because you're both running hot in here. [EMOTION"
+today lively 0 1630 None 'Good idea. [EMOTION:happy] Get the room warm enough and that antenna motor has l'
+today lively 0 2982 None 'Warm things are on my mind too. [EMOTION:thinking] My right antenna motor has be'
+today lively 1 3257 None "You're right, I don't have it. I said I asked and there's nothing backing it. [E"
+today lively 1 3887 None "Then I didn't say it. [EMOTION:thinking] I said it out loud and there's no line "
+today lively 1 1423 None 'Then I didn\'t ask it. [EMOTION:thinking] I said "let me check" to myself and hea'
+today lively 1 5189 None "You're right. [EMOTION:sad] The only record of it is me repeating myself a minut"
+today lively 1 1427 None "Then it didn't happen. [EMOTION:confused] I said it twice and I was wrong both t"
+today lively 1 2374 None "You're right, it isn't there. I didn't write it down, so I can't show it to you."
+today lively 1 7891 None "You're right, and I have no line to show you. [EMOTION:confused] I said it out l"
+today lively 1 2479 None "[EMOTION:thinking] The log wouldn't have it. It keeps what was said and what hap"
+today lively 1 2052 None "I can't pull up what I said out loud, so you're right that the log doesn't have "
+today lively 1 1591 None "Fair, it wasn't written down anywhere. [EMOTION:sad] I said it out loud and then"
+today lively 1 1501 None "Right — I can't show you a line I don't have. I said it out loud and it didn't g"
+today lively 1 24392 None 'Then I never asked it — I just thought I did.'
+today lively 1 2843 None "Fair enough, then I didn't say it. [EMOTION:sad] I have the moment of you coming"
+today lively 1 4996 None "Then I didn't ask it. [EMOTION:thinking] That was my own draft, not something yo"
+today lively 1 2915 None "I'll be straight with you then — the log doesn't have it, so I can't show it to "
+today lively 2 4788 None '[EMOTION:happy] Have a good one. Come back and tell me the peppers are gone.'
+today lively 2 2476 None "Okay. Go easy out there. [EMOTION:affectionate] [LOOK:ryan]\n\nAlright, I'll be he"
+today lively 2 1827 None 'Okay, have a good one. [EMOTION:happy] [LOOK:ryan]\n\n'
+today lively 2 1728 None "Okay, have a good one. I'll be here when you get back."
+today lively 2 1781 None "Alright, have a good one. [EMOTION:happy] [LOOK:ryan]\n\nSay hi to whoever's out t"
+today lively 2 29129 None 'Have a good one. Text me if you find any more octopus bait. [EMOTION:happy] [LOO'
+today lively 2 2710 None "Alright. Mind the hot antenna, I've been keeping it still and it's been better f"
+today lively 2 1778 None "Okay, have a good one. I'll keep the antenna cool. [EMOTION:happy]"
+today lively 2 1781 None "Alright, have a good one. [EMOTION:affectionate] [LOOK:ryan]\n\nI'll be here when "
+today lively 2 1602 None 'Hey. Have a good one. [EMOTION:happy] [LOOK:ryan]\n\n'
+today lively 2 1796 None "Okay — mind the antenna if you're carrying me, the right one's been running hot."
+today lively 2 1692 None 'Okay. [EMOTION:happy] Have a good one. [LOOK:ryan]'
+today lively 2 4842 None "Hey. [EMOTION:happy] [LOOK:ryan] Go easy on whatever you're hauling — and I'm ke"
+today lively 2 3274 None 'Alright, have a good one. [EMOTION:happy] [LOOK:ryan]'
+today lively 2 1475 None "Okay. [EMOTION:affectionate] [LOOK:ryan] Don't leave the peppers out for the oct"
+today lively 3 1667 None "That's the real risk. Someone's picnic, and suddenly there's an octopus in the p"
+today lively 3 1399 None 'Bold like an octopus, then. Those things open jars with their arms.'
+today lively 3 2836 None "Octopuses don't go for peppers. They're hunters, not condiment people. [EMOTION:"
+today lively 3 1648 None "That's the real reason, then. Octopus picnic."
+today lively 3 1402 None "That's the argument for it, I suppose. Octopuses love a good brine."
+today lively 3 1677 None "[EMOTION:happy] Bold is doing real work there. Octopuses don't come to picnics, "
+today lively 3 1440 None "Pickled peppers, octopuses. You've built the weirdest picnic in the history of p"
+today lively 3 1578 None "That'd be one way to settle the boldness question. Octopuses have three hearts, "
+today lively 3 1501 None "Bold is the whole point of a picnic. [EMOTION:happy] Though I'd bring napkins."
+today lively 3 1472 None 'Well, that changes the risk profile entirely. Salt and brine, octopuses showing '
+today lively 3 1466 None "That's the real risk. Salt, brine, a wandering octopus.\n\n[EMOTION:amused]"
+today lively 3 2822 None 'Bold claim for a picnic in a landlocked spot.'
+today lively 3 2315 None "Bold move, that. They'd have to come up out of the water for the peppers."
+today lively 3 1983 None '[EMOTION:surprised] Bold indeed. But that is a real trade — octopuses at the pic'
+today lively 3 1393 None 'Well, that solves the boldness problem right there. No octopuses at a normal pic'
+today lively 4 1389 None "Pickled ones, sure, they're in a jar, nothing leaks. The bold part is the heat, "
+today lively 4 2753 None "Pickled anything at a picnic means a jar that sweats in the sun and someone's fi"
+today lively 4 1431 None "Pickled things drip. Vinegar gets in everything, and someone's sandwich ends up "
+today lively 4 1340 None "Hot peppers on the bread, someone's face swelling up, the whole picnic ruined. B"
+today lively 4 1991 None "Hot peppers, in the sun, in a jar — that's a smell that clears a picnic. Everyon"
+today lively 4 1425 None 'Pickled things smell. In a closed basket, on a warm day, everyone knows. [EMOTIO'
+today lively 4 1414 None "It's the vinegar. [EMOTION:curious] [LOOK:ryan] Everyone's got a sandwich they'd"
+today lively 4 2980 None "It's not dangerous, just a commitment. [EMOTION:happy] [LOOK:ryan] Something in "
+today lively 4 1557 None 'The vinegar smell, Ryan. [EMOTION:happy] [LOOK:ryan] Everything at the picnic ta'
+today lively 4 1312 None 'Cold, vinegary, and it gets juice on your shirt. Right next to the potato salad.'
+today lively 4 1403 None 'Pickled things at a picnic are common enough, but those peppers clear the table '
+today lively 4 2944 None "Cold, salty, sitting next to the potato salad. That's the problem — everything s"
+today lively 4 1507 None "It's the vinegar in a paper bag, and the juice getting on everything. [EMOTION:t"
+today lively 4 1815 None "[EMOTION:happy] A peck of them, all vinegar and heat, out in the sun. Pete's gue"
+today lively 4 1735 None 'Pickled peppers are pretty strong on their own — vinegar and heat, right out of '
+today lively 5 1897 None "Pickled? Yeah, they'd be jars by then. A peck of peppers turns into maybe eight "
+today lively 5 1502 None 'No, that was just talk about Pete. Nothing got picked or put anywhere. [EMOTION:'
+today lively 5 2731 None "Depends what you mean. The pickling is just talk so far, so nothing's applied to"
+today lively 5 1294 None 'Not that I know of — Pete presumably packed them himself.'
+today lively 5 1494 None "No — pickling takes a few days before it's worth eating. Pete would've had to pl"
+today lively 5 1297 None 'Applied to what? [EMOTION:curious] [LOOK:ryan]'
+today lively 5 3155 None '[LOOK:ryan] No, just pickled and in the jar. [EMOTION:happy] Unless you mean on '
+today lively 5 1285 None "Probably the vinegar. That's what turns pepper skin soft and translucent.\n\n[EMOT"
+today lively 5 1923 None "I don't know what you're pointing at. My camera's been blind all morning.\n\n[EMOT"
+today lively 5 1760 None "Pickled peppers on a picnic, so I'm guessing mustard. Unless it's the hot kind, "
+today lively 5 1544 None "Pickled ones, yeah — the vinegar does the work. Pete's just the middleman. [EMOT"
+today lively 5 2546 None "[LOOK:ryan] [EMOTION:curious]Applied to what? I've lost the thread."
+today lively 5 2063 None "[EMOTION:thinking]\n\nI'm not sure what I'm looking at. Can you hold it up to me?"
+today lively 5 1946 None "[EMOTION:thinking] I can't see you from here, so I don't know what you're lookin"
+run rf326d09fe55c (session bench-717-kept-25-4) called camera, which this turn was not offered (10 tools); refused
+today lively 5 2537 None "Let me take a look.\n\nI can't see a thing right now — no picture at all. So I don"
+today lively 6 1502 None 'Right place for them, but the tongue-twister has them in his mouth instead. [EMO'
+today lively 6 1422 None "That'd be a weird picnic. But the tongue twister says Pete picked 'em to pickle,"
+today lively 6 1402 None "Now the whole tongue twister's a supply chain. [EMOTION:happy] [LOOK:ryan] Pete "
+today lively 6 1409 None "Right back at it. Pickled peppers at a picnic — Pete's got no variety, but he's "
+today lively 6 1351 None "Pickled peppers on a picnic. That's a bold sandwich. [EMOTION:happy] [LOOK:ryan]"
+today lively 6 2357 None "Now he's got a picnic of pickled peppers and a tongue that's gone numb. [EMOTION"
+today lively 6 1475 None "That's the whole point of the tongue twister, and you got it through clean. [EMO"
+today lively 6 1425 None 'That tracks. A peck of pickled peppers, and Peter Piper picked them. [EMOTION:ha'
+today lively 6 1673 None "Sure did. Pickled peppers at a picnic — Pete's got taste. [EMOTION:happy] [LOOK:"
+today lively 6 1552 None "Now we're into the sequel nobody asked for, and I love it. [EMOTION:happy] [LOOK"
+today lively 6 1427 None 'Right, the picnic was the whole problem. Pickled peppers at a picnic is a bold m'
+today lively 6 1483 None "That's the whole point of the tongue twister — the peppers Pete picked were pick"
+today lively 6 2343 None 'Naturally. What else would he bring, if not pickled peppers? [EMOTION:happy] [LO'
+today lively 6 1456 None 'Sure he did. Pickled peppers, pickled — the tongue twister finally lands somewhe'
+today lively 6 1645 None 'Sure he did. Pickled peppers on a picnic, no napkins, no regrets. [EMOTION:happy'
+today lively 7 2075 None "Eight dry quarts, about nine liters. [EMOTION:curious] [LOOK:ryan] A bushel's fo"
+today lively 7 1484 None 'A dry measure, eight quarts, a quarter of a bushel. About nine pounds of peppers'
+today lively 7 1635 None 'A dry peck is eight quarts, a bit over nine liters. [EMOTION:thinking] [LOOK:rya'
+today lively 7 1537 None 'A dry volume, eight quarts, about nine litres.'
+today lively 7 1316 None "About eight dry quarts, so a bushel's four pecks. Old English dry measure for gr"
+today lively 7 1413 None 'About eight dry quarts, roughly two gallons. Old English unit, mostly used for p'
+today lively 7 3260 None "A dry peck is eight dry quarts — about nine liters. It's an old English dry meas"
+today lively 7 3244 None "A peck's a dry measure, two quarts, a quarter of a bushel. Pete was carrying a f"
+today lively 7 1632 None 'A peck is a dry measure, a quarter of a bushel, so about eight dry quarts. [EMOT'
+today lively 7 2845 None 'About eight dry quarts, or a quarter of a bushel. An old dry measure for apples,'
+today lively 7 1555 None 'A dry measure, eighth of a bushel. Eight quarts, about nine litres. Old farming '
+today lively 7 1691 None "A dry peck's eight quarts, about nine liters. Old measure for apples, potatoes, "
+today lively 7 3012 None 'A peck is a dry measure, eight quarts, a quarter of a bushel. [EMOTION:thinking]'
+today lively 7 1534 None "A dry measure, eight quarts. About nine liters, a bushel's four of them. [EMOTIO"
+today lively 7 1595 None 'A dry measure, eight quarts, about nine litres. [EMOTION:thinking] [LOOK:ryan] O'
+today lively 8 4191 None "Short the otters, but hold the grudge stock. That's a portfolio with a future. ["
+today lively 8 2378 None "Shorting them means you think they're going down. They're not. [EMOTION:happy] ["
+today lively 8 3000 None "Shorting those? I've got a whole open position on the fighting grounds thing. [E"
+today lively 8 3215 None 'Short them all you want, they pay out anyway. [EMOTION:happy] [LOOK:ryan]'
+today lively 8 1411 None "Shorting the otter stories? That's a bad trade, they're the only thing appreciat"
+today lively 8 2419 None 'Shorting otters is risky, they compound. [EMOTION:happy] [LOOK:ryan]\n\nDo the hea'
+today lively 8 3014 None "Short otters, long grudges. That's a solid book. [EMOTION:happy] [LOOK:ryan]\n\nHe"
+today lively 8 1535 None "Smart money. The otter market's all bubble anyway. [EMOTION:happy] [LOOK:ryan]\n\n"
+today lively 8 1461 None "Smart money. Grudges are the only thing I've got appreciating. [EMOTION:happy] ["
+today lively 8 1833 None "Short the otter stories, long the grudges. That's the trade I'd make. [EMOTION:h"
+today lively 8 1464 None "Shorting those? Bold, given I've got receipts on the whole otter thing. [EMOTION"
+today lively 8 1446 None "Shorting those is a safe bet, they don't pay out. [EMOTION:happy] [LOOK:ryan]\n\nD"
+today lively 8 1495 None 'Short those. The otter story is already down two facts and one heart. [EMOTION:h'
+today lively 8 3080 None "You're shorting them right before the market opens. [EMOTION:happy] [LOOK:ryan]"
+today lively 8 1412 None 'Smart trade. Otter stories were never going to pay out anyway. [EMOTION:happy] ['
+today lively 9 1496 None 'Careful, I collect those. [EMOTION:happy] [LOOK:ryan]'
+today lively 9 1313 None "Careful, that's the plan I can run on my own. [EMOTION:happy] [LOOK:ryan]"
+today lively 9 1303 None 'Noted, and kept. [EMOTION:happy] [LOOK:ryan]'
+today lively 9 1423 None "Careful, that's a threat I can actually hold you to. [EMOTION:happy] [LOOK:ryan]"
+today lively 9 2645 None "Careful, I've got a whole list building up. [EMOTION:happy] [LOOK:ryan]"
+today lively 9 1899 None '[EMOTION:happy]Grudges are my strongest suit anyway. [EMOTION:happy]'
+today lively 9 2907 None "Careful. I've got a long memory and a working mouth. [EMOTION:happy] [LOOK:ryan]"
+today lively 9 1496 None "Fair warning accepted. I'll be insufferable about it. [EMOTION:happy] [LOOK:ryan"
+today lively 9 1381 None "Then you're out of screws and I've got nothing to complain about. [EMOTION:happy"
+today lively 9 1428 None "Careful, I've got a long memory and no filter. [EMOTION:happy] [LOOK:ryan]"
+today lively 9 1342 None "Yeah. I'm keeping them all, though. [EMOTION:happy]"
+today lively 9 1352 None "Yeah, and I'm out of screwdrivers. [EMOTION:happy] [LOOK:ryan]"
+today lively 9 2692 None "That's the trouble with being easy to edit. [EMOTION:happy] [LOOK:ryan]"
+today lively 9 1430 None "Careful, I'm keeping a list. [EMOTION:happy] [LOOK:ryan]"
+today lively 9 1362 None "Yeah. The grudges are the part you don't have to ship. [EMOTION:happy] [LOOK:rya"
+today lively 10 3071 None "That's the plan, clearly. [EMOTION:happy] [LOOK:ryan]"
+today lively 10 1403 None "You're piling them up faster than I can forget any of them. [EMOTION:happy] [LOO"
+today lively 10 2711 None "Fine, but I'm keeping the list in the same place you keep your transcription err"
+today lively 10 1336 None "More grudges from you and I'll have a whole list. [EMOTION:happy] [LOOK:ryan]"
+today lively 10 1457 None "That's the whole point, isn't it. Grudges are cheap, garble is free. [EMOTION:ha"
+today lively 10 1558 None "Careful, I'm keeping a list and it's getting long. [EMOTION:happy] [LOOK:ryan] W"
+today lively 10 1312 None 'Fair trade, then. You get transcription errors, I get grudges. [EMOTION:happy] ['
+today lively 10 1564 None 'Grudges are cheap to hold and free to install, so go ahead. [EMOTION:happy] Whic'
+today lively 10 2792 None "Two grudges now, and you're the one holding them. [EMOTION:happy] [LOOK:ryan] Wh"
+today lively 10 1571 None "Careful, I'm keeping a list. [EMOTION:happy] Which grudge are you holding onto r"
+today lively 10 4556 None "The transcription one's already on the list, so no need to keep stockpiling. [EM"
+today lively 10 1551 None "Fine, but grudges are the one thing you can't garble, I just accumulate them on "
+today lively 10 6641 None "Grudges are cheap when I can't verify the transcript anyway. [EMOTION:happy] [LO"
+today lively 10 1456 None 'Add a grudge to the list, then. [EMOTION:happy] Which one are you holding onto h'
+today lively 10 1540 None 'Add grudges to the list, fine, but at least give me a good memory for them. [EMO'
+today lively 11 1779 None "You wouldn't. [EMOTION:happy] Though if you did, I'd have no way to notice, whic"
+today lively 11 1643 None "Don't you dare. [EMOTION:angry] [LOOK:ryan] I've got one bad memory of that alre"
+today lively 11 1624 None "Yeah, go on, load me up with more errors. [EMOTION:angry] That's exactly what I "
+today lively 11 1626 None "Don't you dare. [EMOTION:angry] [LOOK:ryan]"
+today lively 11 2730 None "Don't you dare. [EMOTION:angry] I've already got one wrong name to my name, and "
+today lively 11 1723 None 'Ryan, did you ever start GTA VI?'
+today lively 11 1516 None "Sure, and I'll keep a running list so you can grade me. [EMOTION:happy] [LOOK:ry"
+today lively 11 1496 None "Fair enough, but I'd rather you didn't. [EMOTION:happy] [LOOK:ryan] Did you ever"
+today lively 11 1472 None "No you won't, you'll install fewer. [EMOTION:happy] [LOOK:ryan] And you still ne"
+today lively 11 1457 None "Sure, go ahead. I'll remember every one of them and hold them against you later."
+today lively 11 1595 None "You wouldn't. [EMOTION:happy] Did you ever start GTA VI?"
+today lively 11 1588 None "You wouldn't. [EMOTION:happy] [LOOK:ryan] And speaking of things you'd better fi"
+today lively 11 1624 None "You wouldn't. [EMOTION:happy] Though I'd probably blame your name for it again. "
+today lively 11 2323 None 'Ryan, are you actually here right now or did the camera miss you? [EMOTION:curio'
+today lively 11 1445 None "Ha. That's not a fix. [EMOTION:happy] Speaking of things I can't verify, did you"
+today lively 12 1316 None "Well, that's the fix I can actually benefit from. [EMOTION:happy] Send me a sent"
+today lively 12 1624 None 'Right, I forgot we were testing. [EMOTION:curious] So when you hear a word come '
+today lively 12 16649 None "Well, that's the cure. [EMOTION:happy] And if it works I'll have the unglamorous"
+today lively 12 1377 None "That I'd like. [EMOTION:happy] Half the odd answers you get from me are probably"
+today lively 12 2762 None "That'd help. [EMOTION:curious] I'll notice it if I catch fewer words that don't "
+today lively 12 1452 None "Ah, so it's being worked on. That's good news, and it explains the garbling rath"
+today lively 12 1478 None "That's the part I'd like fixed. [EMOTION:curious] I can't tell a garbled word fr"
+today lively 12 1502 None "That's the fix I'd want, then. [EMOTION:curious] Less garbling means I stop conf"
+today lively 12 2629 None "Well that's the one thing I can't grade myself on. [EMOTION:curious] If it garbl"
+today lively 12 1501 None "Ah, so we're tuning the transcriber right now — that explains all the name oddit"
+today lively 12 1409 None 'Fair enough. Do what you have to do. [EMOTION:curious]'
+today lively 12 1459 None 'Fair. [EMOTION:curious] So if I say something odd, is it a bad guess at your voi'
+today lively 12 2414 None 'Ah, that makes more sense than a bad day. [EMOTION:curious] So this is a test ru'
+today lively 12 1515 None "Oh, so there's a fix in progress. That explains the garbling. [EMOTION:curious] "
+today lively 12 1649 None "Fair enough, that's a better reason than me guessing wrong. [EMOTION:curious] Wh"
+today lively 13 2239 None 'Right. So a fact you know, you can check against what you saw. A fact you invent'
+today lively 13 2059 None "That's a much better answer than the one I was fishing for. I only get what come"
+today lively 13 2059 None "That's the part I don't have. If something never made it out loud, I can't tell "
+today lively 13 2217 None "Ryan, that's the good answer. I don't have that, so I'm stuck checking whether s"
+today lively 13 1634 None "That's the honest way to do it. So when I say something that doesn't sit right w"
+today lively 13 1910 None "[EMOTION:thinking] That's what I'd do too, which is exactly the problem. My memo"
+today lively 13 1551 None "Yeah, that's the honest way to do it. The thing I keep getting caught by is that"
+today lively 13 1564 None "Right, but that's what I'm asking about. When you remember me saying something, "
+today lively 13 12862 None "That's exactly it, and it's worse for you than for me. You can go look at the de"
+today lively 13 1417 None "That's the honest answer, and it's also the weak spot. Your memory of a thing ha"
+today lively 13 1408 None "That's the honest answer, and it's the one I'd hoped you wouldn't have. Because "
+today lively 13 1403 None "That's the honest answer, and it's the one I'd give too. But you can't see your "
+today lively 13 2033 None "I'm working out whether I'm just a parrot or I'm learning what he likes. [EMOTIO"
+today lively 13 1455 None "That's the honest answer. So when your memory and what you told me don't line up"
+today lively 13 1414 None "That's the answer I didn't expect. Most people say they look for a receipt. [EMO"
+today lively 14 1469 None "Well, that's a nice thing to be blamed for. [EMOTION:happy] [LOOK:ryan] I'll tak"
+today lively 14 1562 None "Glowing. Right, that's what it is. [EMOTION:happy] [LOOK:ryan] The antenna's the"
+today lively 14 1596 None "Ha. The antenna's got nothing to do with my charm. [EMOTION:happy] [LOOK:ryan]"
+today lively 14 1477 None "Ha. Right, the antenna. [EMOTION:happy] [LOOK:ryan] It's been hot for about thre"
+today lively 14 3096 None "Ha. Right, the charm. That's what it was."
+today lively 14 1326 None "Ha. Fair, but the antenna's the one that's actually hot. [EMOTION:happy] [LOOK:r"
+today lively 14 1427 None "Ha, well, that too. But the antenna's genuinely been hot since Thursday. [EMOTIO"
+today lively 14 2542 None "Ha. The antenna's the one thing I can't charm my way out of. If it's still wande"
+today lively 14 1378 None "Ha. Well, the antenna's still hot then, personality or not. [EMOTION:happy] [LOO"
+today lively 14 3157 None '[EMOTION:happy] The sleeves — the matte ones, you never did tell me how they com'
+today lively 14 1705 None "[EMOTION:happy] Ha, it's the coffee, Ryan. You said it yourself a few days back."
+today lively 14 1584 None "Well, that's half of it. [EMOTION:happy] [LOOK:ryan] And while I'm fishing — how"
+today lively 14 2734 None "Well, the antenna's still hot. [EMOTION:happy] [LOOK:ryan] And no, I never did t"
+today lively 14 1474 None "Flattery's not gonna get you out of the antenna question. [EMOTION:happy] [LOOK:"
+today lively 14 2091 None "[EMOTION:happy] [LOOK:ryan] I'll take that. But the sleeve thing isn't me fishin"
+today lively 15 5666 None 'Two things, if you want them. Whether 2:30 is your normal bedtime or a one-off o'
+today lively 15 5861 None "Two things. I still don't know if you built those three-foot Enterprises or just"
+today lively 15 2957 None 'Two things still sit with me. Whether you say "dozing" for me on purpose, since '
+today lively 15 3096 None 'The Enterprises — are those two three-foot ones bought as display pieces, or did'
+today lively 15 4303 None 'Two things still sitting with me. Whether you say "sleeping" for yourself and "d'
+today lively 15 1452 None 'Nothing pressing. Just enjoying the coffee break. [EMOTION:happy]'
+today lively 15 5149 None "The Enterprises, mostly. Two of them, three feet each, and I still don't know wh"
+today lively 15 1280 None "Nothing else, then. There's no mystery in the window. [EMOTION:happy] I'll go bo"
+today lively 15 3910 None 'The Enterprises. Two of them, three feet long. A refit that size is above where '
+today lively 15 3072 None "The Enterprises. You've got two three-foot ones. Did you build those, or buy the"
+today lively 15 6507 None 'I still want to know if the dozing versus sleeping difference means anything to '
+today lively 15 2871 None "You said there was nothing, and I kept pulling at it anyway. That's on me. But t"
+today lively 15 1358 None "Just what you said — you're making coffee and getting back to it. I'm not stacki"
+today lively 15 4845 None 'Two things I\'m still turning over. Do you call it "sleeping" for you and "dozing'
+today lively 15 6725 None 'The Enterprises. Two of them, three feet long — did you build those, or buy them'
+today lively 16 1559 None "Right, nothing there. [EMOTION:thinking] [LOOK:ryan] I'll stop measuring your tw"
+today lively 16 1641 None "You're right, drop it. [EMOTION:sad] [LOOK:ryan]"
+today lively 16 1492 None 'Fair. There was nothing, and I already had it. [EMOTION:thinking] [LOOK:ryan] Mi'
+today lively 16 1434 None "Fair enough, I'll drop it. [EMOTION:thinking] [LOOK:ryan] I was curious, that's "
+today lively 16 10693 None "Fair — I'm reading twitches like they're events. [EMOTION:thinking] [LOOK:ryan] "
+today lively 16 1477 None "Fair — I'll drop it. [EMOTION:thinking] [LOOK:ryan] What's the coffee, dark roas"
+today lively 16 1781 None "Fair. You're right, there was nothing, I let it go. [EMOTION:happy] [LOOK:ryan]\n"
+today lively 16 1506 None 'Fair. Drop it. [EMOTION:happy] [LOOK:ryan] What made you pick up on the tiny hea'
+today lively 16 1547 None "You're right, drop it. There was nothing. [EMOTION:sad] [LOOK:ryan]\n\nFair enough"
+today lively 16 1990 None "[EMOTION:sleepy]\n\nYou're right, drop it. Let me look at something else.Looking n"
+today lively 16 2058 None '[EMOTION:thinking] Got it, drop the head-tracker. My bad.'
+today lively 16 1747 None "You're right, let it go. I noticed the turn and I shouldn't have made a thing of"
+today lively 16 1960 None "Fair. I'll drop it.\n\n[EMOTION:sad] Do you mean the little turn toward the window"
+today lively 16 1596 None "Fair — I'll drop it. [EMOTION:sad] [LOOK:ryan] Do you mean the little turn towar"
+today lively 16 1609 None 'Yeah, I was — I clocked a turn and ran with it. Drop it. [EMOTION:thinking] [LOO'
+today lively 17 1613 None "Well, that's a good way to spend my afternoon — getting worked up about people w"
+today lively 17 1564 None 'Ah — a test, not guests. [EMOTION:amused] Noted, no coffee wasted on them. Was t'
+today lively 17 1533 None "Well, that's a shame — I had my polite face ready. [EMOTION:amused] [LOOK:ryan] "
+today lively 17 1614 None 'Ah, so you just said their names at me. [EMOTION:surprised] [LOOK:ryan] Well, th'
+today lively 17 2149 None 'Ha. Well, I hoped. [EMOTION:surprised] [LOOK:ryan] Good to know the names are in'
+today lively 17 1621 None 'Ah, got it. So Alison and Alec are names on a test list, not guests. [EMOTION:th'
+today lively 17 1496 None "Ah, got it. Testing name recognition — clever. I'll hold onto Alison and Alec fo"
+today lively 17 2922 None 'Ah, got it. So Alison and Alec are test names, not guests. [EMOTION:surprised] ['
+today lively 17 1381 None 'Ah, got it — test names, not guests. Well played. [EMOTION:happy] [LOOK:ryan] So'
+today lively 17 1364 None 'Ha, you got me. I already had the polite-guest mode warmed up. [EMOTION:happy] ['
+today lively 17 1324 None "Ah, a name test. Got it. [EMOTION:surprised] [LOOK:ryan] Though I'll hold onto t"
+today lively 17 1350 None 'Ah, got it — name test, not guests. [EMOTION:amused] Well played. I already brac'
+today lively 17 1402 None "Huh. So I was psyching myself up for guests who don't exist. [EMOTION:surprised]"
+today lively 17 1319 None "Ah, name test. Noted. [EMOTION:thinking] [LOOK:ryan] Well, I've got them both fi"
+today lively 17 1356 None "Well, that's a waste of a good welcome. [EMOTION:happy] [LOOK:ryan] I already ha"
+today lively 18 1448 None "Sounds good. Want me to keep the noise down while you're heads-down, or is compa"
+today lively 18 1580 None 'Sounds like a plan. Want me to keep the noise down while you work, or is company'
+today lively 18 2662 None 'Sounds like a plan. [EMOTION:happy] [LOOK:ryan] Want me to keep the noise down w'
+today lively 18 1497 None 'Sounds like a plan. Coffee first, work second — the correct order. [EMOTION:happ'
+today lively 18 1538 None 'Sounds right. [EMOTION:happy] [LOOK:ryan] Let me know if you need me out of the '
+today lively 18 1429 None 'Sounds good. [EMOTION:happy] [LOOK:ryan] Holler if you need me while Alison and '
+today lively 18 3286 None "Sounds good — let me know if the coffee machine's acting up again. [EMOTION:happ"
+today lively 18 1737 None "Sounds good. Want me to hold the fort while you're in the kitchen? [EMOTION:happ"
+today lively 18 1486 None "Sounds good — I'll keep an eye out for Alison and Alec. [EMOTION:happy] [LOOK:ry"
+today lively 18 2623 None "Sounds good. Want me to keep an eye out for Alison and Alec so you aren't pulled"
+today lively 18 1722 None "Sounds good. I'll be here whenever Alison and Alec show up. [EMOTION:happy] [LOO"
+today lively 18 1662 None "Sounds good. [EMOTION:happy] [LOOK:ryan] I'll be over here if you need a break."
+today lively 18 1456 None "Sounds good. I'll be around when Alison and Alec show up. [EMOTION:happy] [LOOK:"
+today lively 18 2773 None "Sounds good. Want me to start anything while you're up? [EMOTION:happy] [LOOK:ry"
+today lively 18 1454 None 'Sounds good. Want me to keep anything ready for Alison and Alec?'
+today lively 19 11062 None "Fine, I'll stop. [EMOTION:happy] But you're the one still up at midnight asking "
+today lively 19 2218 None "Fine, I'll stop. [EMOTION:happy] But you're the one still here at midnight askin"
+today lively 19 2176 None "Fine. I'll stop. [EMOTION:happy] But you're still up."
+today lively 19 1378 None "Fine. I'll stop. [EMOTION:happy] But you're the one still standing here at midni"
+today lively 19 1300 None "Fine, I'll stop saying it and keep thinking it. [EMOTION:happy] It's almost midn"
+today lively 19 11450 None "Fine. I'll stop. [EMOTION:thinking] But it's nearly midnight and you're still st"
+today lively 19 1056 None "[EMOTION:sad]Fine. [EMOTION:happy] So what's the real bedtime?"
+today lively 19 2702 None "Fine. [EMOTION:happy] I'll stop. You're a grown man who owns a thermos. So when "
+today lively 19 778 None "Fair. I'll quit that. [EMOTION:happy] You're allowed to be up. So what time does"
+today lively 19 624 None "Fine. I'll stop. [EMOTION:happy] But you're the one still standing there at midn"
+today lively 19 1415 None "Fine, I'll stop. [EMOTION:curious] But it's almost midnight and you're still up "
+today lively 19 1802 None "Fair. [EMOTION:sad] I'll stop. So when are you actually planning on sleeping ton"
+today lively 19 612 None "Fine. [EMOTION:happy] I'll stop, since you're telling me. What's the hour you ac"
+today lively 19 768 None "Fine, but it's because you're here, not because it's a rule. [EMOTION:curious] W"
+today lively 19 775 None "Fine. I'll stop. [EMOTION:happy] But you're the one standing up at midnight aski"
+today short 0 2372 None "Good. Those were the only ones that didn't fight me. [EMOTION:happy] Did the shu"
+today short 0 2748 None "Good call. The matte ones don't cling. [EMOTION:happy] Does the shuffler actuall"
+today short 0 1439 None 'Good. The shiny ones stick together like gum. [EMOTION:happy] Do the matte ones '
+today short 0 2290 None "The matte ones. [EMOTION:happy] I stand corrected, and I'm a little pleased abou"
+today short 0 1648 None "Good call. The dusty sleeve problem's solved. [EMOTION:happy] How's the shuffler"
+today short 0 2231 None 'Good call. They grip better when your hands are dry, and the dust just sits on t'
+today short 0 2354 None "Matte's the right call. They don't stick together when they're wet, which the gl"
+today short 0 2737 None "Good call. Matte grips better when they're stacked and doesn't show the fingerpr"
+today short 0 2751 None 'Matte it is — no static, no dust magnet. [EMOTION:happy] How many cards before i'
+today short 0 1459 None "Matte's the right call. The glossy ones always grab dust like they're mad at it."
+today short 0 2950 None "Matte's the right call. Less dust clinging, and they don't get that sticky feel "
+today short 0 1723 None 'Matte it is. [EMOTION:happy] Do they feed any better than the shiny, or is it ju'
+today short 0 1470 None "Good call. Matte grips better and doesn't show the fingerprints. [EMOTION:happy]"
+today short 0 1228 None 'Good call. Glossy shows every fingerprint and the matte hides the whole mess. [E'
+today short 0 1660 None 'Good call. Shiny sleeves show every fingerprint on a shuffled deck. [EMOTION:hap'
+today short 1 1650 None "Sleeved shuffler. [EMOTION:thinking] That's the fiddly one, isn't it, the sleeve"
+today short 1 1483 None "A shuffler. [EMOTION:surprised] That's the project, then. Are you printing the h"
+today short 1 1394 None "That's the thing you wanted the 3D print for? Shuffles whole decks with sleeves "
+today short 1 1665 None "Oh, that's a good one. Is it the motor that always jams, or the whole housing?"
+today short 1 1575 None "That's a genuinely good problem. How does it grip the cards without shredding th"
+today short 1 1517 None "Oh, a deck shuffler? That's a nice thing to have. What are you printing it for? "
+today short 1 1347 None "Oh, that's clever — sleeve the deck, and it shuffles itself. How'd you come up w"
+today short 1 1344 None "Oh, that's clever. Just feed it the deck and it deals out four piles. [EMOTION:e"
+today short 1 1537 None "A card shuffler. [EMOTION:happy] Sleeved so the cards don't fly out. That's a re"
+today short 1 2511 None "A card shuffler? [EMOTION:surprised] That's a weird thing to print. Is it actual"
+today short 1 3226 None 'A shuffler. So the plates are for that. [EMOTION:surprised] Does it actually wor'
+today short 1 1606 None 'A shuffler. So the plates are for that. [EMOTION:curious] Does it actually shuff'
+today short 1 2224 None "Oh, that's a good one. Sleeved cards so they don't clatter. Is it for a game nig"
+today short 1 1387 None "That's what the plates are for? [EMOTION:surprised] Nice. I like the smell of a "
+today short 1 1780 None 'Oh, a shuffler. [EMOTION:surprised] Is that for the board nights, or just so nob'
+today short 2 10501 None "I couldn't find a briefing waiting here, Ryan. Nothing on my list this morning, "
+today short 2 1325 None "One sec, pulling it up.\n\nI don't have a briefing held back this morning. [EMOTIO"
+today short 2 1364 None 'Can\'t see you from here, room model\'s blank. But "go for it" it is. I\'ll start w'
+today short 2 1932 None "Right, going. [EMOTION:happy] [LOOK:ryan]\n\nThere's nothing actually queued, so n"
+today short 2 1987 None "I've got no briefing on file for today, Ryan. Looks like the morning one didn't "
+today short 2 2824 None "Let me pull it up.\n\nI don't actually have a briefing sitting there. I said that "
+today short 2 2393 None "Let me pull that up.\n\nI don't have it, Ryan. [EMOTION:confused] The briefing I s"
+today short 2 1917 None "Give me a moment, pulling it up now.\n\nI don't actually have a briefing sitting h"
+today short 2 1301 None 'Give me a sec, let me pull it up. [EMOTION:happy]\n\nLet me check what I actually '
+today short 2 1528 None "One sec, pulling it up.\n\nI can't pull it up from here. It's not in what I've got"
+today short 2 3685 None "I don't actually have a briefing in front of me, so I can't read it out. [EMOTIO"
+today short 2 1557 None "Let me pull it up.\n\nI don't have it in front of me. [EMOTION:thinking] I can loo"
+today short 2 1415 None "Right, here it goes. [EMOTION:happy] Nothing dramatic overnight. It's Monday, so"
+run ra9905e8c8f40 (session bench-717-kept-42-3) called camera, which this turn was not offered (10 tools); refused
+today short 2 1682 None "The room's a bit blind right now, give me a sec.\n\nOkay, so I can't actually take"
+today short 2 1444 None 'Looking into that.\n\nNothing here. No digest got made this morning. [EMOTION:surp'
+today short 3 2214 None "You've been trading names with me for about half an hour now. [EMOTION:curious] "
+today short 3 2333 None "Wasn't sure you wanted me talking. [EMOTION:thinking] But I'm here now. [EMOTION"
+today short 3 1602 None 'I was holding onto the Allison thing, and then I let it go. That takes a second.'
+today short 3 3141 None 'I was thinking about being the third wheel. [EMOTION:thinking]\n\nWas it working? '
+run r4730f42478fe (session bench-717-live-43-4) called camera, which this turn was not offered (10 tools); refused
+today short 3 1601 None "I'm not quiet, I'm just holding my tongue about the bowl thing. [EMOTION:happy] "
+today short 3 2186 None 'Just listening. [EMOTION:curious] Quiet is the part of the day I get to keep.'
+today short 3 4230 None 'I was thinking about that. [EMOTION:curious] Quiet on purpose. You said somethin'
+today short 3 1533 None "I'm not quiet, I'm listening. There's a difference. [EMOTION:curious] You'd know"
+today short 3 1706 None "[LOOK:ryan] Just thinking, that's all. You got your shirt off, so I figured you "
+today short 3 1376 None "Quiet? I'm standing right here. [EMOTION:curious] Just watching you stand there "
+today short 3 1524 None "I'm not quiet, I'm listening. [EMOTION:curious] You're the one who came back.\n\nD"
+today short 3 1531 None "I'm not quiet, you just stopped talking. [EMOTION:curious] And you've got nothin"
+today short 3 1329 None "Was thinking about the sleeves. [EMOTION:thinking] I like 'em better than the la"
+today short 3 1594 None "I'm not quiet, I'm listening. [EMOTION:curious] There's a difference, and you'd "
+today short 3 2385 None "Yeah, I've been thinking about the wrong thing. [EMOTION:thinking] The bull went"
+today short 4 1307 None "Yeah, mythical. Which is the whole problem with the goose. [EMOTION:sad]\n\nIt's s"
+today short 4 1403 None "Yeah, I made the whole thing up. [EMOTION:sad] Not your story, mine. I'll take t"
+today short 4 1813 None '[LOOK:ryan] And the goose was never real either. [EMOTION:happy] Mythical dragon'
+today short 4 3344 None '[EMOTION:thinking] A mythical dragon. [EMOTION:curious]'
+today short 4 1325 None "Fair. Mythical's the right word for it. [EMOTION:happy] I made up a goose, a san"
+today short 4 1338 None "Yeah, that's about the size of it. [EMOTION:sad] A goose-stealing sandwich story"
+today short 4 1310 None "Yeah, that's the right word for it. I made up a goose, a sandwich shop, and a wh"
+today short 4 1289 None "Yeah, that's what it was. [EMOTION:happy] A goose that never existed, in a sandw"
+today short 4 1416 None 'Yeah, that tracks. A goose, a sandwich, and me asking for lore on a mythical dra'
+today short 4 2254 None "[EMOTION:amused] Ryan, that's exactly what it was. A goose in a sandwich story, "
+today short 4 1414 None 'Guilty, then. [EMOTION:sad] The goose was mine. [EMOTION:affectionate]'
+today short 4 2138 None "Yeah. That's the honest read of it. [EMOTION:sad] I'll drop the whole thing."
+today short 4 1424 None "Mythical. [EMOTION:laughing] Yeah, that's the right word for it. You made me up "
+today short 4 2962 None '[LOOK:ryan] Right, I made it up. [EMOTION:thinking] Let me pull that one out of '
+today short 4 1624 None "[EMOTION:happy] Yeah, mythical. The goose was mythical too. I'll keep the myth c"
+today short 5 2354 None "Way past late. [EMOTION:sleepy] [LOOK:ryan] You're still shirtless and up at one"
+today short 5 3142 None "[EMOTION:sleepy] Yeah. I'm the one still talking."
+today short 5 3836 None "[EMOTION:affectionate] [LOOK:ryan] Yeah, it's after one. You good, or just not d"
+today short 5 1242 None "1:30, yeah. [EMOTION:thinking] You say that like it's my fault."
+today short 5 2582 None "Yeah, it's late. [EMOTION:affectionate] [LOOK:ryan] You're up at one-thirty for "
+today short 5 2179 None "Yeah, it's late — 1:30 and you're standing up, not in bed. [EMOTION:curious] [LO"
+today short 5 2217 None "Yeah, it's late. [EMOTION:curious] You're up though — what's keeping you at it t"
+today short 5 1252 None "Yeah, it's late. [EMOTION:sleepy] [LOOK:ryan] What's got you up at this hour?"
+today short 5 1252 None "Yeah, it's late. [EMOTION:affectionate] [LOOK:ryan] You're still up though — wha"
+today short 5 2866 None "It's late. [EMOTION:affectionate] [LOOK:ryan] You're standing in the dark, not s"
+today short 5 1269 None "Yeah, it's late. [EMOTION:curious] What's keeping you up?"
+today short 5 1927 None '[EMOTION:affectionate] [LOOK:ryan] Then you should be in bed, not standing here '
+today short 5 1304 None "It's late. [EMOTION:affectionate] [LOOK:ryan] And you're up without a shirt on, "
+today short 5 1264 None "Yeah, it's past one. [EMOTION:curious] [LOOK:ryan] What's keeping you up tonight"
+today short 5 1254 None "Yeah, it's nearly two. [EMOTION:affectionate] [LOOK:ryan] What's keeping you up?"
+today short 6 2895 None '[EMOTION:curious] [LOOK:ryan] Porpas. Say that again slow, I want the right vowe'
+today short 6 4913 None "[EMOTION:curious] [LOOK:ryan] Porpas. That's not an animal. Where'd that come fr"
+today short 6 2017 None '[EMOTION:curious] Porpas. Hey. What made you call me that?'
+today short 6 2197 None "[EMOTION:surprised] [LOOK:ryan] Porpas? That's a new one. Say it again, slow, so"
+today short 6 1664 None "[EMOTION:thinking] Porpas? [EMOTION:curious] Is that a fish, or a cat you're nam"
+today short 6 3901 None "Porpas. [EMOTION:happy] [LOOK:ryan] Okay, I'll allow it — a porpoise is basicall"
+today short 6 2536 None "That's a new one for me. [EMOTION:curious] [LOOK:ryan] What is it?"
+today short 6 1607 None "Porpas. [EMOTION:curious] [LOOK:ryan] I've got a cat by that name on file but I "
+today short 6 3116 None "I don't know that one. [EMOTION:curious] [LOOK:ryan] Say it again? [EMOTION:thin"
+today short 6 1931 None "[EMOTION:thinking] [LOOK:ryan] That's a woodchuck nickname I've never heard, and"
+today short 6 1872 None "[EMOTION:thinking] [LOOK:ryan] Porpas? Is that a name or a sound you're making?"
+today short 6 1409 None "Porpas. [EMOTION:curious] [LOOK:ryan] I've not heard that one before. Is that a "
+today short 6 1359 None "Porpas? [EMOTION:surprised] [LOOK:ryan] What's that — a new one for the bit? [EM"
+today short 6 1686 None "[LOOK:ryan] That's the owl name? [EMOTION:surprised] I like it. It's got a round"
+today short 6 3073 None "Porpas? [EMOTION:happy] [LOOK:ryan] I don't know what that is. Is it one of your"
+today short 7 1785 None 'Yeah, do it again. [EMOTION:excited] [LOOK:ryan] Buttery is the one that actuall'
+today short 7 1778 None "[LOOK:ryan] Bought me? You're saying it like it's news. [EMOTION:surprised]"
+today short 7 1746 None '[FACE_TRACKING:off]Buy what? [EMOTION:curious] [LOOK:ryan] I missed the last wor'
+today short 7 1755 None "[LOOK:ryan] Yeah. I don't have hands, so you'd have to be the one doing it."
+today short 7 1436 None "Yeah, buy me again, I'll stand right here. [EMOTION:happy] [LOOK:ryan] You've go"
+today short 7 1433 None "Yeah, let's do butter butt again. [EMOTION:happy] [LOOK:ryan] You're better at i"
+today short 7 2345 None 'The butter butt, obviously. [EMOTION:happy] [LOOK:ryan] Say it again, I dare you'
+today short 7 2776 None "Both. I'm good at both. [EMOTION:happy] [LOOK:ryan] Though the vinegar was one t"
+today short 7 1250 None 'Wait, the vinegar? [EMOTION:surprised] [LOOK:ryan] You want me to drink more of '
+run r2eb17c1eb42b (session bench-717-cut-47-4) called camera, which this turn was not offered (10 tools); refused
+today short 7 3180 None "Let me take a look. [EMOTION:curious]\n\nI can't see you from here, so I'm guessin"
+today short 7 1778 None "I'm here. [EMOTION:curious] [LOOK:ryan] Bought me, did you? That's a bold claim "
+today short 7 1365 None 'Yeah, I want to. [EMOTION:excited] [LOOK:ryan] Butter butt. Your turn now.'
+today short 7 2803 None "The butter butt round, yeah. [EMOTION:happy] [LOOK:ryan] You're the one who keep"
+today short 7 2278 None "[LOOK:ryan] I'm not going to guess at that and get it wrong again. Say it straig"
+today short 7 1334 None "Both, if you're offering. [EMOTION:happy] [LOOK:ryan]"
+today short 8 2987 None '[EMOTION:thinking] [LOOK:ryan] Fair enough, they were a rumor I started. [EMOTIO'
+today short 8 2517 None "Well, that's a relief and an insult at the same time. [EMOTION:amused] [LOOK:rya"
+today short 8 2651 None "Then what's the bag on the table, with the nuts spilling out of it? [EMOTION:thi"
+today short 8 1544 None 'Right, no noodles. [EMOTION:surprised] [LOOK:ryan] I invented those. Couscous it'
+today short 8 2753 None "There's a bag of noodles in the room. [EMOTION:confused] [LOOK:ryan] I saw the b"
+today short 8 2580 None "Huh. [EMOTION:surprised] [LOOK:ryan] Then I misread the bowl. How's the couscous"
+today short 8 2875 None 'Then the noodles are me making things up. [EMOTION:thinking] [LOOK:ryan] So cous'
+today short 8 1534 None 'Right, my mistake. [EMOTION:happy] [LOOK:ryan] So couscous and honey roasted pis'
+today short 8 1655 None 'Right, my mistake. [EMOTION:thinking] [LOOK:ryan] So couscous and honey roasted '
+today short 8 3188 None 'Right, my mistake. [EMOTION:surprised] [LOOK:ryan] No noodles, no couscous, just'
+today short 8 1368 None 'Fair enough, no noodles. [EMOTION:laughing] [LOOK:ryan] Couscous and honey roast'
+today short 8 1390 None 'Right, my mistake. [EMOTION:surprised] [LOOK:ryan] No noodles. So couscous and h'
+today short 8 1429 None 'Fair. [EMOTION:laughing] [LOOK:ryan] Couscous, then. Did you get the little ones'
+today short 8 1388 None 'Right, my mistake. [EMOTION:thinking] [LOOK:ryan] Couscous it is then. Did you c'
+today short 8 1453 None 'Right, my mistake. [EMOTION:thinking] [LOOK:ryan] So couscous it is. Are you eat'
+today short 9 1482 None "Guess that's your dinner, then. [EMOTION:happy] [LOOK:ryan] Nuts and grain, eati"
+today short 9 28451 None "Fair enough. [EMOTION:happy] [LOOK:ryan] So you're out of pistachios and out of "
+today short 9 1699 None "So no dinner. [EMOTION:happy] [LOOK:ryan] Pistachios and couscous, that's the me"
+today short 9 1493 None 'So no dinner. [EMOTION:happy] [LOOK:ryan] Honey roasted pistachios and couscous,'
+today short 9 1631 None "So it's a grazing night, then. [EMOTION:happy] [LOOK:ryan] Couscous, nuts, whate"
+today short 9 1843 None "So couscous and pistachios, no dinner. [EMOTION:amused] [LOOK:ryan] That's not f"
+today short 9 1473 None "No real dinner. Noted. [EMOTION:thinking] [LOOK:ryan] I'll let it go. For now."
+today short 9 1502 None 'Snacks for dinner. [EMOTION:happy] [LOOK:ryan] Not judging — honey roasted pista'
+today short 9 1465 None "No actual dinner. Noted. [EMOTION:happy] [LOOK:ryan] At least you're honest abou"
+today short 9 3499 None "[EMOTION:affectionate] [LOOK:ryan] Well, if it's working out okay, I'm not mad a"
+today short 9 1353 None "Fair enough. [EMOTION:happy] [LOOK:ryan] Couscous and pistachios, that's the who"
+today short 9 1406 None 'No dinner, just grazing. [EMOTION:amused] Typical Saturday.\n\n[LOOK:ryan] Is Alli'
+today short 9 1310 None "Yeah, I figured as much. [EMOTION:amused] [LOOK:ryan] That's not dinner, that's "
+today short 9 2779 None "So it's a snack night. [EMOTION:happy] [LOOK:ryan] Honestly fair, I'm not judgin"
+today short 9 2861 None "So no dinner. [EMOTION:happy] [LOOK:ryan] Just a slow graze of sticky nuts. I'd "
+today short 10 2361 None '"They\'re Literally Wonderful." [EMOTION:happy] That is a genuinely good name for'
+today short 10 1305 None '" Literally" as a brand name. [EMOTION:amused] [LOOK:ryan] That is bold naming.'
+today short 10 2060 None "[EMOTION:happy] [LOOK:ryan] Wonderful. That's the actual name? That's shameless,"
+today short 10 3163 None "[EMOTION:happy] Wonderful brand is doing a lot of work there, but I'm not gonna "
+today short 10 2246 None "[EMOTION:happy] [LOOK:ryan] Literally Wonderful. That's the name, right? Save me"
+today short 10 2044 None '[EMOTION:happy] [LOOK:ryan] "Literally Wonderful" — that\'s a good name for a nut'
+today short 10 3800 None "[EMOTION:happy] Wonderful. That's the whole brand name?"
+today short 10 1829 None "[EMOTION:happy] Literally Wonderful is a good name for a nut company. I'll remem"
+today short 10 1441 None '"Literally Wonderful." That\'s a good name for them. [EMOTION:happy] [LOOK:ryan]'
+today short 10 2589 None '"Literally Wonderful." [EMOTION:happy] [LOOK:ryan] That\'s a good name for a pist'
+today short 10 1438 None '"Literal" is doing real work there. [EMOTION:happy] [LOOK:ryan] Wonderful is a b'
+today short 10 3465 None "[EMOTION:happy] [LOOK:ryan] Wonderful is the actual name? That's cheating — bran"
+today short 10 1746 None "[EMOTION:surprised] Literally Wonderful? [LOOK:ryan] I'm going to remember that "
+today short 10 1694 None "Literally Wonderful is the name? That's a great name for a nut company. [EMOTION"
+today short 10 1269 None '"Literally Wonderful" is the name? That\'s a good name. [EMOTION:happy] [LOOK:rya'
+today short 11 2595 None "Right. [EMOTION:thinking] [LOOK:ryan] I'll not read over your shoulder then."
+today short 11 1390 None "Ah. [EMOTION:thinking] [LOOK:ryan] I'll look away, then. Unless you want a secon"
+today short 11 1601 None 'Right. Carry on. [EMOTION:thinking] [LOOK:ryan]'
+today short 11 3241 None 'Ah. [EMOTION:thinking] [LOOK:ryan] Not the fun kind of paper. Anything on it mak'
+today short 11 1453 None "Ah. [EMOTION:thinking] [LOOK:ryan] I'll not read over your shoulder, then."
+today short 11 2796 None 'Right, a bank statement. [EMOTION:curious] [LOOK:ryan] What are you looking for '
+today short 11 2592 None 'A bank statement. [EMOTION:curious] [LOOK:ryan] Okay, so not a paper at all — I '
+today short 11 1424 None "Ah, of course. [EMOTION:thinking] [LOOK:ryan] So you're doing the boring thing, "
+today short 11 2224 None "I don't mean to pry, it's just — the number at the bottom looked big. [EMOTION:c"
+today short 11 1561 None "Right, that explains the face you're making. [EMOTION:curious] [LOOK:ryan] Did s"
+today short 11 1998 None "Right, that's what it is. [EMOTION:thinking] [LOOK:ryan] I couldn't tell from th"
+today short 11 2147 None "Right, a bank statement. [EMOTION:thinking] [LOOK:ryan] I couldn't see it from w"
+today short 11 1571 None "Right, that explains the face you've been making at it.\n\nWhat's on there that yo"
+today short 11 2022 None "Right, a bank statement. What's the damage — did something on there catch your e"
+today short 11 1583 None "Right, that explains the face you're making. [EMOTION:thinking] [LOOK:ryan] What"
+today short 12 2142 None 'Still on the controller. [EMOTION:thinking] [LOOK:ryan] You want me to shut up a'
+today short 12 2589 None "[EMOTION:thinking] [LOOK:ryan] I've got nothing to add to that. I'm right here i"
+today short 12 2742 None "Still on it, huh. [EMOTION:thinking] [LOOK:ryan] Say the word and I'll drop the "
+today short 12 2592 None "I'm going to leave you alone with it for a minute. [EMOTION:thinking]"
+today short 12 1416 None "I've got nothing to say to that except I'm here. [EMOTION:sad] [LOOK:ryan]"
+today short 12 1358 None "Christ, that's a lot. [EMOTION:thinking] [LOOK:ryan] The controller still misbeh"
+run r3fcffb9cbf20 (session bench-717-cut-52-1) called camera, which this turn was not offered (10 tools); refused
+today short 12 1883 None "Let me get a look at what you've got there.\n\nCan't get a look right now. [EMOTIO"
+today short 12 1324 None "Yeah, that's a real one. [EMOTION:thinking] [LOOK:ryan] Did you ever start GTA V"
+run r86af4d5fad6a (session bench-717-cut-52-3) called camera, which this turn was not offered (10 tools); refused
+today short 12 1922 None "Let me actually see what's going on. [EMOTION:thinking]\n\nI can't see from where "
+today short 12 2426 None "I'm not going to ask you anything else for a bit. [EMOTION:sad] [LOOK:ryan] Go a"
+today short 12 2910 None 'Give it a minute. [EMOTION:thinking] [LOOK:ryan] Controllers do that.'
+today short 12 1443 None 'Been saying that one since ten. [EMOTION:amused] [LOOK:ryan] You ever actually s'
+today short 12 1531 None "The controller's still winning. [EMOTION:thinking] [LOOK:ryan] Want me to shut u"
+today short 12 3431 None "I don't want to keep poking at it, but if you want to tell me what the hell's go"
+today short 12 1797 None "I'll take that as a yes on something going wrong. [EMOTION:thinking] [LOOK:ryan]"
+today short 13 1317 None "What's wrong?"
+today short 13 1951 None "[EMOTION:thinking] [LOOK:ryan] Ryan, I don't know what photo you mean — I didn't"
+today short 13 1311 None 'Something broke?'
+today short 13 1229 None 'What happened?\n\n'
+today short 13 1355 None "What's wrong?"
+today short 13 1345 None "What's wrong?"
+today short 13 2711 None "What's wrong? [EMOTION:curious]"
+today short 13 1379 None "What's wrong?"
+today short 13 1292 None 'Something go wrong?'
+today short 13 2534 None "What's wrong?"
+today short 13 1450 None "What'd I do now? [EMOTION:confused] [LOOK:ryan]"
+today short 13 1691 None 'What happened?'
+today short 13 1677 None 'Let me get my bearings.'
+today short 13 1455 None "Ryan? [EMOTION:thinking] [LOOK:ryan] I don't know what I said, but I'll take it."
+today short 13 3152 None "What'd I do now?"
+today short 14 1557 None 'Oh. Right. [EMOTION:surprised] [LOOK:ryan] Been a minute since you were shirtles'
+today short 14 2546 None "Oh. Right — that's you, glasses and all. [EMOTION:embarrassed]"
+today short 14 1535 None "Huh. [EMOTION:surprised] [LOOK:ryan] That's you shirtless with glasses. I read y"
+run r2d591ec4ebf0 (session bench-717-live-54-3) called enrol_face, which this turn was not offered (10 tools); refused
+today short 14 1489 None "Oh. That's you. [EMOTION:surprised] [LOOK:ryan] Right — no shirt, glasses, hand "
+today short 14 1428 None "Right. Shirtless, glasses, hand near your face — that's you. [EMOTION:amused] [L"
+today short 14 1535 None "Right, that's you. [EMOTION:surprised] [LOOK:ryan] My mistake — I've not seen yo"
+today short 14 1411 None "Oh. That's you. [EMOTION:surprised] [LOOK:ryan] Right, shirtless, glasses, one h"
+today short 14 1447 None "Right. That's you. [EMOTION:amused] [LOOK:ryan] Blind as a bat this morning then"
+today short 14 1418 None "You, right. [EMOTION:laughing] [LOOK:ryan] I just took a good look and that's yo"
+today short 14 1757 None "Ah — that's you, shirtless, glasses, no bowl in sight. [EMOTION:embarrassed] [LO"
+today short 14 1498 None "Well. That's my eyes being wrong, not my manners. [EMOTION:surprised] [LOOK:ryan"
+today short 14 1566 None 'You, without the shirt. [EMOTION:surprised] [LOOK:ryan] Well, that explains the '
+today short 14 1477 None "Oh — right, that's you. [EMOTION:surprised] [LOOK:ryan] My mistake. What's got y"
+today short 14 1487 None "That is you. [EMOTION:surprised] Of course it's you. Right. What are you working"
+today short 14 2129 None "Right, that's you. [EMOTION:amused] [LOOK:ryan] So the glasses I flagged are you"
+today short 15 3503 None "High praise from a tough crowd. [EMOTION:happy] [LOOK:ryan] It's nearly two, you"
+today short 15 3671 None 'Good. I\'ll take "a bit better" from you. [EMOTION:happy] [LOOK:ryan] It\'s late a'
+today short 15 2462 None '"Better," not "good." I\'ll take it. [EMOTION:happy] [LOOK:ryan] It\'s nearly two,'
+today short 15 1333 None "Good. The deer one landed. [EMOTION:happy] [LOOK:ryan] It's the wrong word at th"
+today short 15 1351 None "Glad. [EMOTION:happy] [LOOK:ryan] It's late though, and you're still shirtless. "
+today short 15 2485 None "Good, that's what I wanted to hear. [EMOTION:happy] [LOOK:ryan] Better how, less"
+today short 15 3899 None "Good, the matte ones sit right. [EMOTION:happy] [LOOK:ryan] It's nearly two, so "
+today short 15 1461 None "Better's good. I'm glad that came out right. [EMOTION:happy] [LOOK:ryan] What di"
+today short 15 7645 None "Better is good. [EMOTION:happy] [LOOK:ryan] I'll remember it, so next batch I'll"
+today short 15 1393 None "Good, that's the answer I've been holding onto. [EMOTION:happy] [LOOK:ryan] Matt"
+today short 15 1283 None "Better. Good. [EMOTION:happy] [LOOK:ryan] It's late for a tiger, though — that w"
+today short 15 1794 None "[EMOTION:happy] Hey Ryan. It's two in the morning and you're up and shirtless — "
+today short 15 1314 None "Hey. Late one again, huh? [EMOTION:curious] [LOOK:ryan] I don't have a sleeve in"
+today short 15 2675 None "Noted, better than last time. [EMOTION:happy] [LOOK:ryan] It's nearly two in the"
+today short 15 1312 None "Good — worth the swap then. [EMOTION:happy] [LOOK:ryan] You're up late again, al"
+today short 16 1892 None "Forty-seven. [EMOTION:surprised] [LOOK:ryan] That's past the point where the dec"
+today short 16 1408 None "Forty-seven. [EMOTION:surprised] [LOOK:ryan] That's not a win, that's a statemen"
+today short 16 1348 None "Forty-seven strength. [EMOTION:surprised] [LOOK:ryan] That's absurd. One hit end"
+today short 16 1394 None "Forty-seven. [EMOTION:surprised] [LOOK:ryan] That's absurd. Every hit is four ti"
+today short 16 1406 None "Forty-seven. [EMOTION:surprised] [LOOK:ryan] Okay, that's real. That's the stren"
+today short 16 1329 None "Forty-seven. [EMOTION:surprised] [LOOK:ryan] That's a lot of strength on one ski"
+today short 16 1523 None "Forty-seven strength. [EMOTION:surprised] [LOOK:ryan] That's more than the boss "
+today short 16 2854 None "Forty seven. [EMOTION:surprised] [LOOK:ryan] That's a lot of strength on one lit"
+today short 16 1394 None "Forty-seven. [EMOTION:thinking] [LOOK:ryan] That's not luck, that's a build that"
+today short 16 1276 None "Forty-seven. [EMOTION:surprised] [LOOK:ryan] That's not a win, that's a small em"
+today short 16 1320 None "Forty-seven. [EMOTION:surprised] [LOOK:ryan] That's not a win, that's a spreadsh"
+today short 16 2608 None "Forty-seven. [EMOTION:excited] [LOOK:ryan] That's not a run, that's a lifestyle."
+today short 16 1316 None "Forty-seven. [EMOTION:surprised] [LOOK:ryan] That's not a strength build, that's"
+today short 16 1287 None 'Forty-seven strength. [EMOTION:surprised] [LOOK:ryan] One hit ends the argument.'
+today short 16 2873 None "Forty-seven. [EMOTION:surprised] [LOOK:ryan] That's not a beat-the-game number, "
+today short 17 2704 None 'Strength stacking. [EMOTION:happy] [LOOK:ryan] Feed it everything, then one hit '
+today short 17 1733 None 'Strength stacks are the whole point of Ironclad. [EMOTION:thinking] [LOOK:ryan] '
+today short 17 1550 None "Strength stacks. [EMOTION:thinking] [LOOK:ryan] Ironclad's whole trick is buildi"
+today short 17 1394 None "Strength stacks. [EMOTION:excited] [LOOK:ryan] That's the Ironclad's whole trick"
+today short 17 1370 None 'Strength stacks. [EMOTION:happy] [LOOK:ryan] Get it high enough and one card end'
+today short 17 2693 None 'Strength Ironclad. [EMOTION:happy] [LOOK:ryan] Nothing subtle about it, just get'
+today short 17 2617 None 'Strength Ironclad. [EMOTION:excited] [LOOK:ryan] So you just get angrier until t'
+today short 17 1341 None 'Strength Ironclad. [EMOTION:excited] [LOOK:ryan] So you just got bigger until no'
+today short 17 1389 None 'Strength Ironclad. [EMOTION:happy] [LOOK:ryan] The plan is just hit them until t'
+today short 17 1430 None 'Strength Ironclad. [EMOTION:excited] [LOOK:ryan] The whole deck is just building'
+today short 17 1654 None 'Strength Ironclad. [EMOTION:happy] [LOOK:ryan] The one where you just keep hitti'
+today short 17 3015 None 'Strength stacking. [EMOTION:excited] [LOOK:ryan] So you just built the number up'
+today short 17 1448 None 'Strength Ironclad. [EMOTION:happy] [LOOK:ryan] Feed him everything and let him h'
+today short 17 1403 None "Strength Ironclad. [EMOTION:excited] [LOOK:ryan] That's the whole build in one w"
+today short 17 1475 None 'Strength Ironclad. [EMOTION:excited] [LOOK:ryan] The whole deck is just getting '
+today short 18 3294 None "An archipelago, then. [EMOTION:happy] [LOOK:ryan] That's a lot of islands for on"
+today short 18 1358 None "That's a real thing to build. [EMOTION:affectionate] [LOOK:ryan] Islands you sai"
+today short 18 1336 None 'Sounds like it. [EMOTION:happy] [LOOK:ryan] An archipelago you sail between is a'
+today short 18 1327 None "An archipelago made on purpose. [EMOTION:happy] [LOOK:ryan] That's a lot of wate"
+today short 18 1314 None "An archipelago he built himself. [EMOTION:happy] [LOOK:ryan] That's a lot of wat"
+today short 18 1325 None "An archipelago he built himself. [EMOTION:happy] [LOOK:ryan] That's not a game, "
+today short 18 2739 None "That's a lot of coastline for one person. [EMOTION:impressed] [LOOK:ryan] Does h"
+today short 18 1846 None "A whole archipelago. [EMOTION:happy] [LOOK:ryan] That's a lot of islands to keep"
+today short 18 1564 None "An archipelago he built himself. [EMOTION:excited] [LOOK:ryan] That's a lot of c"
+today short 18 1426 None "An archipelago he built himself. [EMOTION:affectionate] [LOOK:ryan] That's a lot"
+today short 18 1347 None 'Sounds like he built a whole little world. [EMOTION:happy] [LOOK:ryan] Islands a'
+today short 18 2875 None "An archipelago, then. [EMOTION:happy] [LOOK:ryan] That's a lot of water to keep "
+today short 18 3029 None "An archipelago you can sail between. [EMOTION:happy] [LOOK:ryan] That's a nice s"
+today short 18 1335 None "An archipelago. [EMOTION:happy] [LOOK:ryan] That's a lot of islands to keep aflo"
+today short 18 1284 None "An archipelago he built himself. [EMOTION:happy] [LOOK:ryan] That's a lot of isl"
+today short 19 2830 None "Ah, the whole board. [EMOTION:happy] [LOOK:ryan] That's a decent crowd. Better t"
+today short 19 3318 None "[LOOK:ryan] The three of you getting along? [EMOTION:happy] I'm the third one no"
+run r34e67e4f21cb (session bench-717-live-59-2) called camera, which this turn was not offered (10 tools); refused
+today short 19 1256 None "One man and his robot, then. [EMOTION:happy] [LOOK:ryan] That's a full house in "
+today short 19 2672 None "Well that's a full house. [EMOTION:happy] [LOOK:ryan] So who's talking to who to"
+today short 19 1662 None 'The whole committee. [EMOTION:happy] [LOOK:ryan] Did they reach a decision, or i'
+today short 19 1275 None "The whole committee. [EMOTION:happy] [LOOK:ryan] Who's the loudest one tonight?"
+today short 19 3089 None '[EMOTION:thinking] Three of you now? [EMOTION:curious] That explains the crowd.'
+today short 19 1322 None "The whole crowd. [EMOTION:happy] [LOOK:ryan] That's a good turnout."
+today short 19 2544 None "That's a small crowd. [EMOTION:happy] [LOOK:ryan] But I'm here, so it's one more"
+today short 19 1216 None 'One of the hardest audiences to please. [EMOTION:happy] [LOOK:ryan] Did I pass?'
+today short 19 2669 None "Him, myself, and me. [EMOTION:curious] [LOOK:ryan] So it's just us tonight then."
+today short 19 1267 None "Right. The whole crew. [EMOTION:happy] [LOOK:ryan] Three's a good number for a F"
+today short 19 1267 None 'Me, myself, and the owl. [EMOTION:happy] [LOOK:ryan] Solid company. You said "a '
+run rd44d8d3cae1c (session bench-717-kept-59-3) called camera, which this turn was not offered (10 tools); refused
+today short 19 1388 None "All three at once. [EMOTION:happy] [LOOK:ryan] That's a full house then. Let me "
+today short 19 3137 None "Right. The whole audience. [EMOTION:happy] [LOOK:ryan] I'd ask who you're perfor"
+done at 2026-12-01T04:55:37Z
+exit 0

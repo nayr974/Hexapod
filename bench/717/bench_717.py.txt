@@ -1,0 +1,337 @@
+"""BRIEF 717 (B)(E): his sixty turns, five samples per arm, through THIS tree's RunEngine
+and ContextAssembler on bench sessions `bench-717-<arm>-<g>-<s>` (never `reachy`), Tier A
+on gx10-1 by `ssh ryan@192.168.88.1 curl` at priority 2, one call at a time. A harness
+(bench/717, uncollected). Built on 708's (`bench/708/pairs_708.py.txt` on review/708).
+
+UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1 \
+PYTHONPATH=brain/src:mind/src:body/src:perception/src:. \
+uv run python bench/717/bench_717.py.txt DUMP.json OUT.jsonl [--arms live,t07,tp,card | live,cut,kept]
+    [--samples 5] [--only G,G] [--dry]
+
+ARMS (each five samples per turn):
+  live  today's prompt, today's body: no sampling field (what (A) found live:
+        the engine decodes at 1.0 / 0.95 / 20)
+  t07   temperature alone lowered: temperature 0.7, top_p 0.95, top_k 20 sent
+  tp    the card's temperature and top_p, no penalty: 0.7 / 0.80 / 20, min_p 0 sent
+  card  sampling.CARD_NON_THINKING sent whole: 0.7 / 0.80 / 20, min_p 0, presence 1.5
+        (t07, tp, card: (B)'s thirty only, the first ten of each stratum, i < 10;
+        the arms widened on Ryan's word, relayed by the worker parent)
+  cut   today's prompt + ONE protected tail line (the turn's `Turn.system_context`, the
+        protected directive slot) from bench/717/lines_717.json, and AGENTS.md's
+        "and ask a question only when you need the answer" REMOVED from the sealed text
+  kept  the same line, the AGENTS.md sentence KEPT
+`live` is both (B)'s live arm and (E)'s "today" arm (the same prompt and body).
+
+THE PROMPT: 708's rebuild (as-of copy, `pairs.seed_mind`, the eight turns before seeded)
+with four changes, the first two FIXES of defects found here (they apply to every bench
+built on `tests/bench645/arms.one_turn`): (1) the copy's `day_boundary` is set to 0 (today's
+boundary_seq ~47,000 scoped the seeded turns, ids 1-8, OUT: 645/708's rebuild sent NO
+history); (2) `--shape messages` (the default) builds the HistorySource as the live brain
+does (`tail=True`, one block): recent lines as real messages, a directive just above his
+words; `--shape system` is the old shape; (3) the assembler's clock is the turn's instant;
+(4) `mind.engagement` at the live row's level BEFORE his turn, mood and subconscious
+surface as read today, shifted to the turn; no room row (today's would read as future).
+Not the prompt as sent: see docs/results/717 for how far it is from the logged digests.
+Raw deltas of every request are kept, so the planning-head rate is the filter's own
+(`think_filter.ThinkFilter`, 701's way) over what the model wrote.
+"""
+import argparse
+import asyncio
+import dataclasses
+import json
+import pathlib
+import shutil
+import sys
+import tempfile
+import time
+
+HERE = pathlib.Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+sys.path.insert(0, str(REPO / "tests" / "bench645"))
+sys.path.insert(0, str(REPO / "tests" / "bench633"))
+sys.path.insert(0, str(REPO))
+
+import arms  # noqa: E402
+import pairs  # noqa: E402
+from make_copy import build_copy  # noqa: E402
+
+SENTENCE_FROM = ("Use the person's name only to get their attention, and ask a question "
+                 "only when you need the answer.")
+SENTENCE_TO = "Use the person's name only to get their attention."
+LIVE_KEYS = ("mind.mood", "mind.subconscious.surface")
+POPS = ("ordinary", "lively", "short")
+
+
+def turn_assembler(at_turn: float):
+    """`pairs.bench_assembler` with the assembler's clock at the turn's instant (plus
+    the time since the build began), so the tail's `## Now` line is the turn's own."""
+    base = pairs.bench_assembler(at_turn)
+    began = time.time()
+
+    class AtTurn(base):
+        def __init__(self, prompts, **kw):
+            kw["clock"] = lambda: at_turn + (time.time() - began)
+            super().__init__(prompts, **kw)
+
+    return AtTurn
+
+
+def line_for(g: int, lines: dict) -> tuple[str, str]:
+    kind = ("ask", "bring", "just")[g % 3]
+    if kind == "ask":
+        return kind, f"After answering, ask him one thing about {lines['ask'][str(g)]}."
+    if kind == "bring":
+        return kind, f"After answering, bring this in: {lines['held'][lines['bring'][str(g)]]}"
+    return kind, "Just answer."
+
+
+def seed_live(store, dump, at_turn) -> list[str]:
+    from mind.common import epoch
+
+    shift = at_turn - epoch(dump.get("read_at"))
+    put = []
+    for key, _ts, _up, writer, body in dump.get("state") or ():
+        if key in LIVE_KEYS:
+            row = json.loads(body)
+            if key == "mind.subconscious.surface" and isinstance(row, dict):
+                if isinstance(row.get("at"), (int, float)):
+                    row["at"] = float(row["at"]) + shift
+                for e in row.get("recent") or ():
+                    if isinstance(e, dict) and isinstance(e.get("at"), (int, float)):
+                        e["at"] = float(e["at"]) + shift
+            store.set("state", key, {"json": row}, writer=writer or "bench717")
+            put.append(key)
+    return put
+
+
+def _digest(m):
+    from brain.turn import rows
+
+    return rows._message_digest(m)
+
+
+def _body_sha(req):
+    from brain.turn import rows
+
+    return rows.body_sha(
+        tier=str(req.tier), messages=req.messages, tools=req.tools,
+        max_tokens=req.max_tokens, temperature=req.temperature, stop=req.stop,
+        priority=req.priority, thinking=bool(req.thinking),
+        thinking_budget=req.thinking_budget,
+        continue_final_message=bool(req.continue_final_message),
+        sampling={k: getattr(req, k, None) for k in
+                  ("top_p", "top_k", "min_p", "presence_penalty", "seed")})
+
+
+class Shaper:
+    """Wraps `gateway.stream_turn`: the arm's sampling and sentence cut on every
+    request, and every request's raw deltas kept."""
+
+    def __init__(self, gateway):
+        from brain.turn.sampling import CARD_NON_THINKING
+
+        self.sampling = {
+            "t07": {"temperature": 0.7, "top_p": 0.95, "top_k": 20},
+            "tp": {k: v for k, v in CARD_NON_THINKING.items() if k != "presence_penalty"},
+            "card": dict(CARD_NON_THINKING),
+        }
+        self.inner = gateway.stream_turn
+        gateway.stream_turn = self
+        self.reset("live")
+
+    def reset(self, arm):
+        self.arm, self.requests, self.cut_found = arm, [], None
+
+    def __call__(self, req):
+        msgs = list(req.messages)
+        if self.arm == "cut":
+            found = False
+            new = []
+            for m in msgs:
+                c = m.get("content") if isinstance(m, dict) else None
+                if m.get("role") == "system" and isinstance(c, str) and SENTENCE_FROM in c:
+                    m = {**m, "content": c.replace(SENTENCE_FROM, SENTENCE_TO)}
+                    found = True
+                new.append(m)
+            msgs = new
+            self.cut_found = bool(self.cut_found) or found
+            assert found, "the AGENTS.md sentence is not in the system message"
+        changes = {"messages": msgs}
+        changes.update(self.sampling.get(self.arm, {}))
+        req = dataclasses.replace(req, **changes)
+        rec = {"raw": [], "tools": [], "usage": None,
+               "offered": sorted({(t.get("function") or {}).get("name") for t in
+                                  (getattr(req, "tools", None) or ()) if isinstance(t, dict)}
+                                 - {None}),
+               "sampling": {k: getattr(req, k, None) for k in
+                            ("temperature", "top_p", "top_k", "min_p", "presence_penalty")},
+               "last_role": (msgs[-1] or {}).get("role") if msgs else None,
+               "directive_in": any("After answering" in str(m.get("content") or "")
+                                   or "Just answer." in str(m.get("content") or "")
+                                   for m in msgs),
+               "directive_at": [(k, m.get("role")) for k, m in enumerate(msgs)
+                                if "After answering" in str(m.get("content") or "")
+                                or "Just answer." in str(m.get("content") or "")],
+               "n_messages": len(msgs),
+               "digests": [_digest(m) for m in msgs],
+               "body_sha": _body_sha(req),
+               "lively_clause": any("the talk is lively" in str(m.get("content") or "")
+                                    and m.get("role") == "user" for m in msgs[-2:])}
+        self.requests.append(rec)
+        return self._tap(self.inner(req), rec)
+
+    async def _tap(self, stream, rec):
+        async for d in stream:
+            kind = getattr(d, "kind", "")
+            if kind == "text":
+                rec["raw"].append(d.text)
+            elif kind == "tool_call":
+                try:
+                    args_ok = isinstance(json.loads(d.arguments_json or "{}"), dict)
+                except ValueError:
+                    args_ok = False
+                rec["tools"].append(d.name)
+                rec.setdefault("tool_args", []).append(
+                    {"name": d.name, "json_ok": args_ok, "args": (d.arguments_json or "")[:300]})
+            elif kind == "usage":
+                rec["usage"] = [d.prompt_tokens, d.cached_tokens, d.completion_tokens]
+            yield d
+
+
+async def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("dump")
+    ap.add_argument("out")
+    ap.add_argument("--arms", default="live,t07,tp,card")
+    ap.add_argument("--samples", type=int, default=5)
+    ap.add_argument("--only", default="")
+    ap.add_argument("--dry", action="store_true")
+    ap.add_argument("--shape", choices=("messages", "system"), default="messages")
+    args = ap.parse_args()
+    from brain.gateway import GatewayConfig, ModelGateway, TierConfig
+    from brain.store import Store
+    from brain.tools import ToolRegistry, ToolsConfig, build_core_families
+    from brain.tools import web as web_tool
+    from brain.turn.turns import Turn
+    from mind import engagement
+    from mind.common import epoch, write_state
+
+    dump = json.load(open(args.dump))
+    lines = json.load(open(HERE / "lines_717.json"))
+    picks = {(json.loads(x)["population"], json.loads(x)["i"]): json.loads(x)
+             for x in open(HERE / "turns_717.jsonl")}
+    out = pathlib.Path(args.out)
+    port = str(dump["tier_a"]["--port"])
+    model = str(dump["tier_a"]["--served-model-name"])
+    if args.dry:
+        gateway = arms.DryGateway()
+    else:
+        config = GatewayConfig(
+            a=TierConfig(base_url=f"http://127.0.0.1:{port}", served_model_name=model),
+            b=TierConfig(base_url="http://192.168.88.3:8004", served_model_name="tier-b",
+                         api_key=""))
+        gateway = ModelGateway(config, transport=arms.SshTierA(port))
+    registry = ToolRegistry()
+    tools_cfg = dataclasses.replace(ToolsConfig.from_env({}), memory_sessions=())
+    for family, tools in build_core_families(tools_cfg).items():
+        if family == "memory":
+            registry.register_family(family, tools)
+    live = arms.dry_search if args.dry else web_tool._route_search
+    cache = arms.CachedRoute(out.with_suffix(".search-cache.json"), live, dry=args.dry)
+    registry.register_family("web", web_tool.build(tools_cfg, search=cache,
+                                                   pacer=web_tool.PACER))
+    stamps, sends = arms.Stamps(), arms.SendStamps(gateway)
+    sends.wrap()
+    shaper = Shaper(gateway)
+    if args.shape == "messages":
+        #: FIX 2 (found in this bench): the live brain builds its HistorySource with
+        #: `tail=True` (`BRAIN_CONVERSATION_SHAPE` unset -> "messages", read from the
+        #: running child) and `tail_tokens` one block; 645's `one_turn` builds it with
+        #: neither, so its prompt was the older shape (recent lines inside the system
+        #: message, a directive at the system message's end). Here the live shape:
+        #: recent lines as real messages, the directive just above his words.
+        import functools
+
+        from brain.context.align import GX10_1_BLOCK_TOKENS
+        from brain.context.history import HistorySource
+
+        arms.HistorySource = functools.partial(HistorySource, tail=True,
+                                               tail_tokens=GX10_1_BLOCK_TOKENS)
+    targs = argparse.Namespace(all_kinds=False, dry=args.dry)
+    work = pathlib.Path(tempfile.mkdtemp(prefix="b717-", dir=str(out.parent)))
+    only = {int(x) for x in args.only.split(",") if x.strip()}
+    done = set()
+    if out.exists():
+        for x in open(out):
+            r = json.loads(x)
+            done.add((r["arm"], r["g"], r["s"]))
+    with open(out, "a") as fh:
+        for p, pop in enumerate(POPS):
+            for i, item in enumerate(dump["populations"][pop]):
+                g = p * 20 + i
+                if only and g not in only:
+                    continue
+                pick = picks[(pop, i)]
+                assert pick["turn_id"] == item["id"]
+                at_turn = epoch(item.get("ts"))
+                kind, line = line_for(g, lines)
+                template = work / f"turn-{g}.db"
+                copied = build_copy(dump, template, before=str(item.get("ts") or ""))
+                for arm in args.arms.split(","):
+                    if arm in ("t07", "tp", "card") and i >= 10:
+                        continue
+                    for s in range(args.samples):
+                        if (arm, g, s) in done:
+                            continue
+                        session = f"bench-717-{arm}-{g}-{s}"
+                        assert session != "reachy" and session.startswith("bench-717-")
+                        db = work / f"run-{g}.db"
+                        for old in work.glob(f"run-{g}.db*"):
+                            old.unlink()
+                        shutil.copy(template, db)
+                        pairs.MADE.clear()
+                        arms.ContextAssembler = turn_assembler(at_turn)
+                        directive = line if arm in ("cut", "kept") else None
+                        arms.Turn = (lambda d: (lambda **kw: Turn(**kw, system_context=d)))(
+                            directive) if directive else Turn
+                        shaper.reset(arm)
+                        with Store.open(db) as store:
+                            seeded = pairs.seed_mind(store, dump, at_turn)
+                            seeded["live_rows_today"] = seed_live(store, dump, at_turn)
+                            level = float(pick.get("level_before") or 0.0)
+                            st = pairs.lively(level)
+                            st["people"]["Ryan"]["at"] = at_turn - 1.0
+                            write_state(store, engagement.STATE, st,
+                                        writer=engagement.WRITER)
+                            #: FIX (found in this bench): the as-of copy carries
+                            #: TODAY's `day_boundary` (boundary_seq ~47,000), and
+                            #: the eight seeded turns get ids 1-8, so the history
+                            #: region scoped them all OUT: 708's and 645's rebuilds
+                            #: sent no conversation history. Boundary 0 here.
+                            store.set("state", "day_boundary",
+                                      {"json": {"boundary_seq": 0}}, writer="bench717")
+                            t0 = time.time()
+                            row = await arms.one_turn("today", store, gateway, registry,
+                                                      stamps, sends, cache, targs, session,
+                                                      pop, i, item)
+                        rec = {"g": g, "pop": pop, "i": i, "arm": arm, "s": s,
+                               "kind": kind if directive else None, "line": directive,
+                               "turn_id": item["id"], "turn_ts": item.get("ts"),
+                               "level_before": pick.get("level_before"),
+                               "he": item.get("text"), "tools_then": item.get("tools"),
+                               "reply_then": item.get("reply"), "reply": row.get("reply"),
+                               "reply_ms": row.get("reply_ms"),
+                               "first_delta_ms": row.get("first_delta_ms"),
+                               "requests": shaper.requests, "cut_found": shaper.cut_found,
+                               "started": t0, "seeded": seeded, "memory_copy": copied}
+                        fh.write(json.dumps(rec, default=str) + "\n")
+                        fh.flush()
+                for old in work.glob(f"*-{g}.db*"):
+                    old.unlink()
+    await gateway.aclose()
+    shutil.rmtree(work)
+    print("done at", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

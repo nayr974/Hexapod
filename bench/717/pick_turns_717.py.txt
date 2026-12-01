@@ -1,0 +1,54 @@
+# BRIEF 717 (B)(E): sixty of his recent voice turns to it, three strata of twenty, newest
+# first, each with a turn_request row (live session, role user, source voice). gx10-1
+# READ-ONLY, indexed reads.
+#   ssh ryan@192.168.88.1 'timeout 120 python3 -' < bench/717/pick_turns_717.py.txt > bench/717/turns_717.jsonl
+# lively:   the engagement level BEFORE his turn (its social.engagement row's `before`) >= 0.5
+#           (engagement.LIVELY_AT), so the tail carried "the talk is lively"
+# short:    an answer of his of four words or fewer, right after an assistant line that
+#           ended in "?", level before < 0.5
+# ordinary: five words or more, level before < 0.5, not after an assistant question
+# Excluded everywhere: a turn with no text, no run, or no turn_request row.
+# The first ten of each stratum are (B)'s thirty.
+import json, re, sqlite3
+c = sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True, timeout=60)
+c.execute("pragma query_only=1")
+since = c.execute("select strftime('%Y-%m-%dT%H:%M:%fZ','now','-14 days')").fetchone()[0]
+reqs = set()
+for (j,) in c.execute("select json from ledger where source='gateway' and "
+                      "json_extract(json,'$.event')='turn_request' and ts >= ?", (since,)):
+    d = json.loads(j)
+    if d.get("session_id") == "reachy":
+        reqs.add(d.get("run_id"))
+before = {}
+for (j,) in c.execute("select json from ledger where source='social' and "
+                      "json_extract(json,'$.event')='social.engagement' and ts >= ?", (since,)):
+    d = json.loads(j)
+    if d.get("turn_id") is not None and d["turn_id"] not in before:
+        before[d["turn_id"]] = float(d.get("before") or 0.0)
+want = {"lively": 20, "short": 20, "ordinary": 20}
+got = {k: 0 for k in want}
+for tid, ts, text, run, seq in c.execute(
+        "select id, ts, text, run_id, turn_seq from turns where ts >= ? and session_id='reachy' and "
+        "role='user' and source='voice' and run_id is not null order by ts desc", (since,)):
+    if not (text or "").strip() or run not in reqs:
+        continue
+    prev = c.execute("select role, text from turns where session_id='reachy' and turn_seq < ? "
+                     "order by turn_seq desc limit 1", (seq,)).fetchone()
+    asked = bool(prev and prev[0] == "assistant" and re.search(r"\?\s*(\[[^\]]*\]\s*)*$", prev[1] or ""))
+    lvl = before.get(tid)
+    words = len(text.split())
+    if lvl is not None and lvl >= 0.5:
+        s = "lively"
+    elif asked and words <= 4:
+        s = "short"
+    elif words >= 5 and not asked:
+        s = "ordinary"
+    else:
+        continue
+    if got[s] >= want[s]:
+        continue
+    print(json.dumps({"population": s, "i": got[s], "turn_id": tid, "ts": ts, "run_id": run,
+                      "words": words, "level_before": lvl}))
+    got[s] += 1
+    if all(got[k] >= want[k] for k in want):
+        break

@@ -1,0 +1,207 @@
+"""BRIEF 717 (B): the four sampling arms on the same thirty turns, five resends each.
+
+UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1 \
+PYTHONPATH=brain/src:mind/src:body/src:perception/src:. \
+uv run python bench/717/score_717b.py.txt B.jsonl DUMP.json > bench/717/score_717b.out.json
+  [--quartets bench/717/quartets.md]
+
+PER ARM (rules fixed before the first reply was read):
+- SUBSTANCE: 708's written rule (`bench/708/score_708.py.txt` on review/708: content-word
+  Jaccard < 0.5, or exactly one asks "?", or the numbers differ, or exactly one made a
+  tool round), applied to every pair of the five resends of a turn (ten pairs a turn,
+  300 an arm); "turns where any pair differs" and "share of pairs that differ". 708's
+  "asks differ" is the same rule's (b) alone.
+- ASKS: a reply asks him anything when its tag-stripped text contains "?".
+- WORDS / SENTENCES: tag-stripped words ([A-Za-z0-9']+), sentences by
+  `brain.turn.echo.sentences`; median, p90, max over the 150 replies.
+- PLANNING HEAD: `think_filter.ThinkFilter` fed each request's raw pieces as they
+  arrived, a fresh filter per request (701's way); a reply is flagged when any is.
+- TOOLS: on the turns whose live run called a tool (`tools_then` non-empty): samples
+  that made a structured call ("kept"), and of those the calls VALID = the name was on
+  the request's offered list and its arguments parse as a JSON object. Also any call
+  WRITTEN AS TEXT (701's pattern) in any sample, any turn.
+- TAGS: bracket tags ([EMOTION:..], [LOOK:..], any [UPPER..]) per reply in the raw text.
+- EXACT REPEATS: a sentence of the reply (tag-stripped, lower case, whitespace folded,
+  four words or more) equal to a sentence of one of the robot's own lines in the turn's
+  seeded history (the eight turns before); count of replies with one.
+"""
+import itertools
+import json
+import re
+import statistics
+import sys
+
+sys.path.insert(0, "bench/717")
+ARMS = ("live", "t07", "tp", "card")
+LABEL = {"live": "1 LIVE 1.0/0.95/20", "t07": "2 temp 0.7/0.95/20",
+         "tp": "3 card temp+top_p 0.7/0.80/20", "card": "4 card full 0.7/0.80/20 +presence 1.5"}
+STOP = set("the and you your for that this with have has had was were are not but what "
+           "about just like its it's i'm i've you're there their they them then than "
+           "when from into out one all any can could would should will did does been "
+           "being some more much very also how why who our ours his her him she he me "
+           "my mine we us of on in at to is be do so if or an a as by no yes ok okay "
+           "still here now well get got think know".split())
+TAG = re.compile(r"\[[A-Z_]+(?::[^\]]*)?\]")
+TOOL_NAMES = ("recall_memory", "remember_fact", "mark_moment", "roon_play_music",
+              "forget_fact", "briefing_read", "web_search", "note_curiosity", "on_my_mind",
+              "roon_browse", "enrol_face", "web_fetch")
+AS_TEXT = re.compile(r"<tool_call>|</tool_call>|\{\s*\"name\"\s*:|\"arguments\"\s*:|\b(?:"
+                     + "|".join(TOOL_NAMES) + r")\s*[({]")
+
+
+def norm(t):
+    return re.sub(r"\[[^\]]*\]", " ", t or "").lower()
+
+
+def cwords(t):
+    return {w for w in re.findall(r"[a-z']+", norm(t)) if len(w) >= 3} - STOP
+
+
+def requests_n(r):
+    return len(r["requests"])
+
+
+def differs(a, b):
+    wa, wb = cwords(a["reply"]), cwords(b["reply"])
+    j = len(wa & wb) / len(wa | wb) if (wa | wb) else 1.0
+    why = []
+    if j < 0.5:
+        why.append("words")
+    if ("?" in norm(a["reply"])) != ("?" in norm(b["reply"])):
+        why.append("question")
+    if set(re.findall(r"\d+", norm(a["reply"]))) != set(re.findall(r"\d+", norm(b["reply"]))):
+        why.append("numbers")
+    if (requests_n(a) > 1) != (requests_n(b) > 1):
+        why.append("tool round")
+    return bool(why), why
+
+
+def pct(xs, q):
+    xs = sorted(xs)
+    return xs[min(len(xs) - 1, int(round(q * (len(xs) - 1))))] if xs else None
+
+
+def flagged(r):
+    from brain.turn.think_filter import ThinkFilter
+
+    for q in r["requests"]:
+        f = ThinkFilter()
+        for p in q["raw"]:
+            f.feed_pieces(p)
+        f.flush_pieces()
+        if f.found:
+            return True
+    return False
+
+
+def sent_set(text):
+    out = set()
+    for s in re.split(r"(?<=[.!?])\s+|\n+", TAG.sub(" ", text or "")):
+        s = " ".join(s.lower().split()).strip(" .!?\"'")
+        if len(s.split()) >= 4:
+            out.add(s)
+    return out
+
+
+def main():
+    from brain.turn.echo import sentences
+
+    rows = [json.loads(x) for x in open(sys.argv[1]) if x.strip()]
+    dump = json.load(open(sys.argv[2]))
+    before = {it["id"]: it.get("before") or () for items in dump["populations"].values()
+              for it in items}
+    by = {}
+    for r in rows:
+        by.setdefault((r["arm"], r["g"]), []).append(r)
+    turns = sorted({r["g"] for r in rows if all((a, r["g"]) in by for a in ARMS)})
+    out = {"turns_complete": len(turns), "arms": {}}
+    for arm in ARMS:
+        rs = [r for g in turns for r in sorted(by[(arm, g)], key=lambda r: r["s"])]
+        pairs_n = diff_n = asks_differ = 0
+        turns_any = 0
+        why_c = {}
+        for g in turns:
+            group = by[(arm, g)]
+            anyd = False
+            for a, b in itertools.combinations(group, 2):
+                d, why = differs(a, b)
+                pairs_n += 1
+                diff_n += d
+                anyd |= d
+                asks_differ += "question" in why
+                for w in why:
+                    why_c[w] = why_c.get(w, 0) + 1
+            turns_any += anyd
+        words = [len(re.findall(r"[A-Za-z0-9']+", TAG.sub(" ", r["reply"] or ""))) for r in rs]
+        sents = [sentences(TAG.sub(" ", r["reply"] or "")) for r in rs]
+        raw = ["".join(p for q in r["requests"] for p in q["raw"]) for r in rs]
+        tags = [len(TAG.findall(x)) for x in raw]
+        tool_turns = [r for r in rs if r.get("tools_then")]
+        kept = [r for r in tool_turns if any(q["tools"] for q in r["requests"])]
+        calls = [(c, q.get("offered") or []) for r in rs for q in r["requests"]
+                 for c in q.get("tool_args") or ()]
+        valid = [c for c, off in calls if c["json_ok"] and c["name"] in off]
+        astext = sum(bool(AS_TEXT.search(x)) for x in raw)
+        reps = 0
+        rep_ex = []
+        for r in rs:
+            own = set()
+            for b in before.get(r["turn_id"], ()):
+                if b.get("role") == "assistant":
+                    own |= sent_set(b.get("text"))
+            hit = sent_set(r["reply"]) & own
+            if hit:
+                reps += 1
+                rep_ex.append({"g": r["g"], "s": r["s"], "line": sorted(hit)[0]})
+        empty = sum(not (r["reply"] or "").strip() for r in rs)
+        out["arms"][arm] = {
+            "label": LABEL[arm], "replies": len(rs), "empty_replies": empty,
+            "pairs": pairs_n, "pairs_differ": diff_n,
+            "pairs_differ_pct": round(100 * diff_n / pairs_n, 1) if pairs_n else None,
+            "turns_any_pair_differs": turns_any, "pairs_asks_differ": asks_differ,
+            "why_counts": why_c,
+            "asks": sum("?" in norm(r["reply"]) for r in rs),
+            "words": {"median": statistics.median(words), "p90": pct(words, 0.9),
+                      "max": max(words)},
+            "sentences": {"median": statistics.median(sents), "p90": pct(sents, 0.9),
+                          "max": max(sents)},
+            "planning_head": sum(flagged(r) for r in rs),
+            "tool_turn_samples": len(tool_turns), "tool_kept": len(kept),
+            "tool_calls_all": len(calls), "tool_calls_valid": len(valid),
+            "tool_calls_as_text": astext,
+            "tags": {"total": sum(tags), "median": statistics.median(tags),
+                     "max": max(tags), "replies_without": sum(t == 0 for t in tags)},
+            "exact_repeats": reps, "repeat_examples": rep_ex[:8],
+            "first_delta_ms_median": statistics.median(
+                [r["first_delta_ms"] for r in rs if r.get("first_delta_ms") is not None]),
+        }
+    print(json.dumps(out, indent=1))
+    if "--quartets" in sys.argv:
+        path = sys.argv[sys.argv.index("--quartets") + 1]
+        #: Ten turns, fixed before reading: the first three and a half of each stratum
+        #: by index (g 0,1,2,20,21,22,40,41,42 and 3), sample 0 of each arm.
+        pick = [g for g in (0, 1, 2, 3, 20, 21, 22, 40, 41, 42) if g in turns]
+        with open(path, "w") as fh:
+            fh.write("# 717 (B): ten of his turns in the four sampling arms\n\n"
+                     "Sample 0 of five per arm, the same prompt, only the sampling differs. "
+                     "Arms: 1 LIVE (nothing sent; the engine's 1.0 / 0.95 / 20), "
+                     "2 temperature 0.7 alone, 3 the card's 0.7 / 0.80, "
+                     "4 the card's full set with presence 1.5. Tags as the model wrote them. "
+                     "The turns are fixed by index (g 0-3, 20-22, 40-42), not chosen by "
+                     "reading the replies.\n\n")
+            for g in pick:
+                r0 = by[("live", g)][0]
+                fh.write(f"## g{g} ({r0['pop']}), his turn {r0['turn_id']} at "
+                         f"{r0['turn_ts'][:16]}Z\n\n**He said:** {r0['he']}\n\n")
+                fh.write(f"*(live then: {(r0.get('reply_then') or '').strip()})*\n\n")
+                for arm in ARMS:
+                    r = sorted(by[(arm, g)], key=lambda r: r["s"])[0]
+                    raw = "".join(p for q in r["requests"] for p in q["raw"])
+                    tools = [c for q in r["requests"] for c in q["tools"]]
+                    fh.write(f"- **{LABEL[arm]}**: {' '.join(raw.split())}"
+                             + (f" *(tool: {', '.join(tools)})*" if tools else "") + "\n")
+                fh.write("\n")
+
+
+if __name__ == "__main__":
+    main()
