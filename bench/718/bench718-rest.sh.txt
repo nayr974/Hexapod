@@ -1,0 +1,13 @@
+#!/bin/bash
+# Planning's 718 ruling (2): the 20 arrival wakes of the first bench (by id, tests/bench718/dump.py
+# --presence-ids), arm new with rest's description from this tree, five samples, Tier A priority 2.
+set -u
+R=/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/718r
+cd /home/ryan/build/wt-718
+export UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1
+export PYTHONPATH=brain/src:mind/src:body/src:perception/src:.
+date -u +%FT%T.%3NZ > $R/t-start.txt
+uv run python tests/bench718/replay.py $R/dump.json $R/replies-rest.jsonl --arms new \
+  --samples 5 --populations presence --tree-descriptions rest > $R/journal-rest.txt 2>&1
+echo "exit $?" >> $R/journal-rest.txt
+date -u +%FT%T.%3NZ > $R/t-end.txt

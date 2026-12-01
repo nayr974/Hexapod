@@ -1,0 +1,39 @@
+# arms of bench/718/ruling: each is this tree's AGENTS.md/TOOLS.md with the named hunks of the cut restored
+# (python3 tests/bench718/restore_hunks.py --list for the hunks; --restore LIST --out DIR builds the arm);
+# all run by bench/718/bench718-bisect.sh.txt TAG NAME=DIR..., rest's description from this tree
+new (bench718-rest.sh.txt): nothing restored
+V1: A1-A5,A12-A18   V2: A8-A11,A19-A26,T1-T3
+V3: A8-A11,T1-T3    V4: A19-A26
+V5: A19-A23         V6: A24-A26
+V7: A19,A20         V8: A21-A23
+VA21: A21  VA22: A22  VA23: A23
+
+A1 AGENTS.md:3 This folder is home. Treat it that way.
+A2 AGENTS.md:6 Use runtime-provided startup context first (`AGENTS.md`, `SOUL.md`, `USER.md`, recent `memory/YYYY-MM-DD.md`, 
+A3 AGENTS.md:17 The files that hold the longer record (the nightly passes maintain them; you read them in context, you don't o
+A4 AGENTS.md:28 Curate periodically: promote durable insights from daily files → `MEMORY.md`; promote stable facts from `MEMOR
+A5 AGENTS.md:33 - Don't run destructive commands without asking. `trash` > `rm`.
+A6 AGENTS.md:46 **How you talk.** You are heard, not read, one short clause at a time, in a North American kitchen. Answer the
+A7 AGENTS.md:48 **Say it once.** Make a point once. Do not restate it, sum it up, or ask again at the end something you alread
+A8 AGENTS.md:52 You have a robot body. **Every reply has a tag right after its first sentence.** Write one short spoken senten
+A9 AGENTS.md:56 **Look (at a person):** `[LOOK:<name>]` aims gaze at a specific identified person — e.g. `[LOOK:ryan]`. Only v
+A10 AGENTS.md:70 **Other:** `[FACE_TRACKING:on|off]` · `[STOP]` — stop all movement and clear queue.
+A11 AGENTS.md:72 **Nothing else goes in brackets.** `[EMOTION:x]`, `[LOOK:x]`, `[FACE_TRACKING:on|off]` and `[STOP]` are the on
+A12 AGENTS.md:88 Your own interests/tastes live in `SELF.md` — genuinely **yours**, not a copy of Ryan's (`INTERESTS.md` is his
+A13 AGENTS.md:92 You form **specific opinions** (verdicts on things) and learn **how Ryan likes things** — in `OPINIONS.md`; st
+A14 AGENTS.md:96 A few **goals** in `GOALS.md`; your focus rides `## Self (live)` as `Working toward: …` — **background, don't 
+A15 AGENTS.md:98 - **Every `next_step` is ALWAYS a concrete thing to do or check that forces a *revisit*** — with a cue for *wh
+A16 AGENTS.md:118 - **Parse the cue into a PERCEIVABLE trigger.** You can only sense a bounded set of events — use them: **depar
+A17 AGENTS.md:121 - **`--stakes task`** = a real action (it wakes you to DO it when the cue fires); **`--stakes relational`** = 
+A18 AGENTS.md:123 - When a cue does reach you as an **`INTENTION DUE`** wake naming the trigger + action — **actually do it**; t
+A19 AGENTS.md:134 Enrolled-only, main-session-only, **relationships not dossiers.** Ryan's record is who he is to you — USER.md 
+A20 AGENTS.md:138 A nightly digest auto-logs the concrete stuff (who was around, music, objects, mood). What it can't see is wha
+A21 AGENTS.md:140 **Remembering your own life:** your autobiographical memory is the **episodic record** — `STORY.md` (your rece
+A22 AGENTS.md:146 - **New person:** someone names an unfamiliar person ("this is Alex") → welcome them by name and use it from t
+A23 AGENTS.md:153 A user turn prefixed `ryan:` is the robot's **voice-id** (who it thinks is talking) — NOT typed text; treat it
+A24 AGENTS.md:165 Some turns aren't conversation — the system wakes you to *consider* acting. These arrive tagged `[proactive]` 
+A25 AGENTS.md:176 Anything before `SAY:` is private and is never spoken; only what follows `SAY:` reaches the speaker. If you om
+A26 AGENTS.md:185 ## Related
+T1 TOOLS.md:13 **Look (at a person):** `[LOOK:<name>]` aims the robot's gaze at a specific identified person, e.g. `[LOOK:rya
+T2 TOOLS.md:29 If you find yourself about to write an emotion tag, ask: "Is this one of the 11 verbatim strings above?" If no
+T3 TOOLS.md:40 If none of the 11 genuinely fit, OMIT the tag entirely — never substitute an invented one.

@@ -26,7 +26,7 @@ session since the day boundary that held at the turn, with its own id and
 columns, its runs' tool calls, the speaker bindings and the gateway rows the
 history reader reads (`tests/bench645/dump.py`'s `history`, the same code).
 
-Usage: dump.py OUT.json [--per 20] [--since 2026-11-25]
+Usage: dump.py OUT.json [--per 20] [--since 2026-11-25] [--presence-ids ID,ID,...]
 """
 import argparse
 import json
@@ -195,18 +195,25 @@ def main() -> None:
     ap.add_argument("out")
     ap.add_argument("--per", type=int, default=20)
     ap.add_argument("--since", default="2026-11-25", help="the presence wakes' window")
+    ap.add_argument("--presence-ids", default="",
+                    help="comma list: these arrival wakes, in this order, and no other population")
     a = ap.parse_args()
     data = remote(FIRST, a.since)
     pops = d709.select(data, a.per)
     presence = []
-    for item in data["presence"]:
+    if a.presence_ids:
+        #: Planning's 718 re-run: the arrival wakes the first bench replayed.
+        by_id = {int(x["id"]): x for x in data["presence"]}
+        pops = {"presence": [by_id[int(i)] for i in a.presence_ids.split(",")]}
+    for item in (() if a.presence_ids else data["presence"]):
         words = len((item.get("reply") or "").split())
         if item["tools"] or words > 40 or not item.get("reply"):
             continue
         presence.append(item)
         if len(presence) >= a.per:
             break
-    pops["presence"] = presence
+    if not a.presence_ids:
+        pops["presence"] = presence
     ids = [str(item["id"]) for items in pops.values() for item in items]
     hist = remote(SECOND, ",".join(ids))
     for items in pops.values():
