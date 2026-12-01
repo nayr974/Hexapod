@@ -1929,6 +1929,22 @@ def strip_lead(text: str) -> str:
         out = out[match.end() :]
 
 
+#: BRIEF 727 (d): THE CONTROL CUE AT THE HEAD OF A SPEAK-FIRST LINE, after
+#: any leading tags (kept where they are). The voice already drops it at the
+#: head (`emotion_tags.SAY_PREFIX_RE`, `parse_delta(head=True)`), but the
+#: line left this hold with it, so `run.text` -- the `turns` row, the history,
+#: recall's "said aloud" line, the Self block's "Just now: you said" -- kept
+#: it: 9 spoken remark rows in seven days (47005 to 48153), retried or not.
+#: Only the head: a "say:" inside the line is his words or the robot's.
+_HEAD_SAY_RE = re.compile(r"^(\s*(?:\[[^\]\n]*\]\s*)*)SAY[ \t]*:[ \t]*", re.IGNORECASE)
+
+
+def strip_say(text: str) -> str:
+    """BRIEF 727 (d): `text` without a `SAY:` cue at its head (after leading
+    tags, which stay). Anything else is untouched. Pure."""
+    return _HEAD_SAY_RE.sub(r"\1", text or "", count=1)
+
+
 def contains_sentinel(text: str) -> bool:
     return bool(CONTAINS_SENTINEL_RE.search(text))
 
@@ -2143,6 +2159,8 @@ class RemarkHold(SilenceHold):
             self._declined = True
             return "", True
         held = self._edited(held)
+        #: BRIEF 727 (d): the speak-first line's control cue is not its words.
+        held = strip_say(held)
         if held and self._speakable(held) and not self._dropped(held) \
                 and not self._unspeakable(held):
             return held, False
@@ -5130,6 +5148,7 @@ __all__ = [
     "SilenceHold",
     "classify_head",
     "contains_sentinel",
+    "strip_say",
     "floor_score",
     "gaze_on_robot",
     "is_quiet",

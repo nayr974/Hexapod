@@ -344,3 +344,41 @@ def test_the_cause_names_the_page_subject_not_its_wording(fx):
     assert "talking phone" in cause
     assert "Where the white phone" not in cause and "?" not in cause
     assert not cause.startswith("worked out")
+
+
+# ======================================================================
+# (d) a speak-first line's control cue is neither voiced nor written
+# ======================================================================
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("ident", [48153])
+async def test_a_speak_first_lines_say_cue_is_not_its_words(tmp_path, fx, ident):
+    """Turn 48153 (a retried remark) was written "SAY: Hey, ..." and read back
+    as said ("Just now: you said “SAY: Hey ...”" in the 18:17:50 frame)."""
+    from brain.turn.gates import RemarkHold
+
+    line = turn_of(fx, ident)["text"]
+    assert line.startswith("SAY: ")
+    with Store.open(tmp_path / "say-727.db") as db:
+        gateway = Gateway([words(line)])
+        engine, sink = engine_for(db, gateway, [], late=False)
+        engine.remark_silence = lambda: RemarkHold(speak=lambda text: True)
+        engine.silence = engine.remark_silence
+        await engine.submit(Turn(text="(nothing was said to you)", session_id=SESSION,
+                                 trigger="proactive", via="social"))
+        await engine.settle()
+        rows = [r["text"] for r in db.query("turns", where={"role": "assistant"})]
+    out = spoken(sink)
+    assert "SAY" not in out, out
+    assert out == line[len("SAY: "):]
+    assert rows == [line[len("SAY: "):]]
+
+
+def test_only_the_head_cue_goes():
+    from brain.turn.gates import strip_say
+
+    assert strip_say("[EMOTION:happy] SAY: Hey.") == "[EMOTION:happy] Hey."
+    assert strip_say("say:Hey.") == "Hey."
+    assert strip_say("You said say: twice.") == "You said say: twice."
+    assert strip_say("Hey. SAY: no.") == "Hey. SAY: no."
