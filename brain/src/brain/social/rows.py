@@ -1296,6 +1296,12 @@ ACT = "social.act"
 #: the mute damper left no row naming it (11-29 22:53:29Z, 23:29:52Z,
 #: 23:42:12Z, 23:48:29Z).
 AFTERTHOUGHT_DECISION = "social.afterthought"
+#: BRIEF 723: THE GATE'S DECISION ON A LULL TOPIC TURN, one row per topic turn
+#: it acted on (`moment.topic_turn_decision_row`): the whole price, worth and
+#: affect included. Before it the occasion row named only its FIRST act, and
+#: the lull topic turn of turn 47892 (act ledger 8031611) followed the mull at
+#: its occasion and left no row with its decision on it.
+TOPIC_TURN_DECISION = "social.topic_turn"
 #: The act row's keys, DECLARED (task 138 E3.1). Every other row in this module has a
 #: key set and this one did not, which a test discovered by naming a constant that was
 #: not there. It matters more now than it did: `perform` writes an act row for a

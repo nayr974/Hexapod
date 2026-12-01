@@ -683,11 +683,14 @@ AFTERTHOUGHT_FRAME = (
 
 #: BRIEF 632 (rider 2): AT A LULL IN A LIVELY EXCHANGE, A TURN OF TOPIC IS
 #: SAID AS ONE. Appended to the speak-first frame when the decider turned the
-#: topic at the pause after its reply (`moment.TOPIC_TURN_KEY`).
+#: topic at the pause after its reply (`moment.TOPIC_TURN_KEY`). BRIEF 723: NO
+#: EXAMPLE OPENER. The model copied the two it was offered word for word ("On
+#: another subject." opened three lines he heard, "Changing the subject" three
+#: more), as 697 B found of every example; it turns as a person does.
 TOPIC_TURN_FRAME = (
     "\n\nYou and he have just been talking about something else, and this is a "
-    "change of subject: say so plainly as you begin (for instance \u201cOn another "
-    "subject,\u201d or \u201cChanging the subject,\u201d), then say it."
+    "change of subject. Turn to it the way a person does in conversation, without "
+    "announcing it: no opening words that name the change, just say the new thing."
 )
 
 

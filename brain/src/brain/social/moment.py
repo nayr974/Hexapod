@@ -1127,6 +1127,20 @@ def choice_of(candidate: Any, decision: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
+def topic_turn_decision_row(*, ts: str, occasion: str, candidate: Any,
+                            decision: Mapping[str, Any]) -> dict[str, Any]:
+    """BRIEF 723: `social.topic_turn`, the gate's decision on one lull topic
+    turn, as `choice_of` reads an occasion's choice (rung, value, want, floor
+    and its terms, welcome, affect, margin) with its item, its verdict and
+    711's worth and 712's yield already inside the value. Pure."""
+    meta = getattr(candidate, "meta", None) or {}
+    return {"event": rows.TOPIC_TURN_DECISION, "ts": ts, "occasion": occasion,
+            "agenda_id": str(meta.get("agenda_id") or ""),
+            "act": bool(decision.get("act")), "act_p": decision.get("act_p"),
+            "worth": decision.get("worth"), "yield": decision.get("yield"),
+            **choice_of(candidate, decision)}
+
+
 def afterthought_decision_row(*, ts: str, occasion: str, candidate: Any,
                               decision: Mapping[str, Any]) -> dict[str, Any]:
     """BRIEF 693b: `social.afterthought`, the gate's verdict on one
@@ -3581,6 +3595,12 @@ class MomentTask:
                     if ((opening or {}).get(LULL_KEY) and spoken
                             and not getattr(candidate, "obligation", False)):
                         decision[TOPIC_TURN_KEY] = True
+                        #: BRIEF 723: ITS DECISION ROW, whichever act of the
+                        #: occasion `chosen` names.
+                        self._append(topic_turn_decision_row(
+                            ts=_iso(self._moment.wall_now()), occasion=episode,
+                            candidate=candidate,
+                            decision=seen[-1] if len(seen) > before else decision))
                     decisions.append(decision)
             chosen, passed_over = _chosen_and_passed(weighed)
             #: BRIEF 693b: AN OFFER ALWAYS LEAVES A ROW WITH ITS REASON: the
