@@ -10,9 +10,11 @@ open rows nearest in meaning beside them, a request of his answering nothing.
 DRY RUN IS THE DEFAULT: the store is opened read-only, every vector is held
 in this process, and nothing is written -- not a booking, a mint, a close nor
 a ledger row (the gateway's own call rows go nowhere). It prints the counts
-and every closing it WOULD make, each with his words and his turn, a row it
-would mint as `(minted)`; a row is counted once, at the first turn that
-closes it. `--apply` runs the same turns through the live path (`judge`,
+and every closing it WOULD make, each with his words, his turn and (725c)
+the judgement's statement, a row it would mint as `(minted)`; a row is
+counted once, at the first turn that closes it. BRIEF 725c: the picks the
+rule refused are listed too (`refused`, once per key at its first turn) and
+counted by reason (`refused_by_why`). `--apply` runs the same turns through the live path (`judge`,
 ledger pass `backlog`): bookings, mints, closes and their facts, as the hook.
 
 The tiers' addresses come from the brain's env file, read by the brain's own
@@ -164,6 +166,16 @@ async def run(args: argparse.Namespace) -> dict:
     return report
 
 
+def refused_by_why(report: dict) -> dict[str, int]:
+    """BRIEF 725c: the dry run's refused picks counted by reason (a reason's
+    detail after its colon, the words not his, is left out of the count)."""
+    out: dict[str, int] = {}
+    for r in report.get("refused") or ():
+        why = str(r.get("why") or "").split(":", 1)[0]
+        out[why] = out.get(why, 0) + 1
+    return dict(sorted(out.items(), key=lambda kv: (-kv[1], kv[0])))
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     ap.add_argument("--db", default=str(DB))
@@ -180,6 +192,8 @@ def main(argv: list[str] | None = None) -> int:
                                        "errors", "seconds")}
     summary["closes"] = len(report["closes"])
     summary["settles"] = len(report["settles"])
+    summary["refused"] = len(report.get("refused") or ())
+    summary["refused_by_why"] = refused_by_why(report)
     print(json.dumps(summary))
     for c in report["closes"][:20]:
         print(json.dumps(c, ensure_ascii=False))

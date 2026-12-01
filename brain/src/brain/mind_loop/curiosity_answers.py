@@ -1334,12 +1334,20 @@ class AnswerJudge:
         """One exchange judged by 725's rules and WRITTEN NOWHERE: what it
         was shown and what it would close (a row it would mint is
         `MINT_KEY`). None when there was nothing to ask about."""
-        from mind import cooling
-
         prepared = await self.gather(ex, pass_name=PASS_EXCHANGE, dry=True)
         if prepared is None:
             return None
         turn_id, heard, asked, pool, nvoiced = prepared
+        return await self.verdict(ex, turn_id, heard, asked, pool, nvoiced)
+
+    async def verdict(self, ex: Exchange, turn_id: int, heard: str, asked: str,
+                      pool: Sequence[tuple[str, Mapping[str, Any], float]],
+                      nvoiced: int) -> dict[str, Any]:
+        """One call on this pool and the rules after it, WRITTEN NOWHERE:
+        what closes and settles, each with its statement, and (725c) each
+        pick of a row not asked aloud that the rule refused."""
+        from mind import cooling
+
         try:
             reply, error = await self._call(asked, heard, ex.said, pool, nvoiced), None
         except Exception as exc:  # noqa: BLE001 - a failed call closes nothing
@@ -1349,22 +1357,61 @@ class AnswerJudge:
         if picked is not None and (asks_the_robot(heard) or cooling.declined(heard)
                                    or cooling.not_taken_up(heard, asked)):
             reading, picked = "not an answer", ([], [])
-        refused: list[dict[str, str]] = []
+        refused: list[dict[str, Any]] = []
+        said = statements_of(reply, len(pool)) if picked is not None else {}
         if picked is not None:
-            picked, refused, _stated = hold_to_statement(heard, pool, nvoiced, picked,
-                                                         statements_of(reply, len(pool)))
+            picked, refused, _stated = hold_to_statement(heard, pool, nvoiced, picked, said)
+        questions = {k: str(r.get("question") or r.get("text") or "") for k, r, _s in pool}
+        voiced_keys = {k for k, _r, _s in pool[:nvoiced]}
         out = {"turn": int(turn_id), "heard": heard, "asked": asked,
                "shown": [k for k, _r, _s in pool], "voiced": nvoiced,
                "error": error, "reading": reading, "closes": [], "settles": [],
-               "refused": refused}
+               "refused": [{**r, "question": questions.get(r["key"], ""),
+                            "voiced": r["key"] in voiced_keys} for r in refused]}
         for index in (picked or ([], []))[0]:
             key, row, _s = pool[index]
             out["closes"].append({"key": key, "question": str(row.get("question") or ""),
-                                  "voiced": index < nvoiced})
+                                  "voiced": index < nvoiced,
+                                  "statement": said.get(index, "")})
         for index in (picked or ([], []))[1]:
             key, row, _s = pool[index]
-            out["settles"].append({"key": key, "question": str(row.get("question") or "")})
+            out["settles"].append({"key": key, "question": str(row.get("question") or ""),
+                                   "statement": said.get(index, "")})
         return out
+
+    async def rejudge(self, ex: Exchange, *, voiced_keys: Sequence[str],
+                      keys: Sequence[str]) -> dict[str, Any] | None:
+        """BRIEF 725c: a past judgement asked again, WRITTEN NOWHERE. The pool
+        is the rows that judgement had as voiced (shown first, as the line
+        asked them when its booking holds the words) and `keys`, the rows it
+        closed that were not, shown whatever their status now. None when his
+        turn cannot be read or none of the rows exists."""
+        from mind import voiced as voiced_book
+
+        read = await asyncio.to_thread(self._read, ex)
+        if read is None:
+            return None
+        turn_id, heard, line, asked, _live, entry = read
+        spoken = {str(b.get("key") or ""): str(b.get("question") or "")
+                  for b in voiced_book.booked(entry) or ()}
+
+        def rows() -> tuple[list[Any], list[Any]]:
+            first, rest = [], []
+            for key in voiced_keys:
+                got = curiosity_engine._raw_row(self.store, key)
+                if got is not None and key not in keys:
+                    first.append((key, {**got, "question": spoken.get(key) or got.get(
+                        "question") or got.get("text"), "kind": "question"}, 1.0))
+            asks = [(k, r, 1.0) for k in keys
+                    if (r := curiosity_engine._raw_row(self.store, k)) is not None]
+            rest = [x for x in asks if not curiosity_engine.is_realization(x[0], x[1])] + \
+                [x for x in asks if curiosity_engine.is_realization(x[0], x[1])]
+            return first, rest
+
+        first, rest = await asyncio.to_thread(rows)
+        if not rest:
+            return None
+        return await self.verdict(ex, turn_id, heard, asked, [*first, *rest], len(first))
 
     async def backlog(self, *, apply: bool = False,
                       upto: int | None = None) -> dict[str, Any]:
@@ -1375,8 +1422,11 @@ class AnswerJudge:
         counted once, at the first turn that closes it."""
         todo = await asyncio.to_thread(self.sweep_turns, after=0, upto=upto)
         report: dict[str, Any] = {"turns": len(todo), "judged": 0, "closes": [],
-                                  "settles": [], "mints": 0, "requests": 0, "errors": 0}
+                                  "settles": [], "refused": [], "mints": 0, "requests": 0,
+                                  "errors": 0}
         seen: set[str] = set()
+        #: BRIEF 725c: a refused key is reported once, at its first turn.
+        seen_refused: set[str] = set()
         for ex in todo:
             if apply:
                 row = await self.judge(ex, pass_name=PASS_BACKLOG)
@@ -1403,6 +1453,13 @@ class AnswerJudge:
                 if c["key"] not in seen:
                     seen.add(c["key"])
                     report["settles"].append({"turn": got["turn"], "heard": got["heard"], **c})
+            for r in got["refused"]:
+                if r["key"] not in seen_refused:
+                    seen_refused.add(r["key"])
+                    report["refused"].append({
+                        "turn": got["turn"], "heard": got["heard"], "key": r["key"],
+                        "question": r["question"], "statement": r["statement"],
+                        "why": r["why"], "voiced": r["voiced"]})
         return report
 
     def health(self) -> dict[str, Any]:
