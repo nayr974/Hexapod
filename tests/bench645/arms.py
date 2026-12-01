@@ -46,6 +46,14 @@ unspoken live; the bench writes them out for his reading), and every
 follow-up is recorded as he would hear it through THIS tree's own cut and
 drop (`heard_as`).
 
+BRIEF 724, A BENCH SENDS THE PROMPT THE ROBOT SENDS (`live_shape.py`): the
+assembler is the brain's own (`brain.app.build_assembler`: the recent lines
+as real messages, the directive above his words), the turn's history is the
+day's rows with their own ids under the boundary that held (`dump.py`'s
+`history`), written row by row (`live_shape.walk_day`), and every row and
+printed figure says `rebuilt`: the prompt is not proven to be the request
+(`match.py` is that proof, and says how far it goes).
+
 Usage: arms.py DUMP.json MASTER.db OUT.jsonl [--arms today,early,fold]
                [--limit N] [--tier-b-url URL] [--tier-b-key-env NAME] [--dry]
                [--memory as_of|today] [--session-prefix P] [--all-kinds]
@@ -66,9 +74,8 @@ import threading
 import time
 
 import httpx
-from brain.context.assembly import ContextAssembler, LiveBlockSource
+from brain.context.assembly import ContextAssembler
 from brain.context.blocks import approx_tokens
-from brain.context.history import HistorySource
 from brain.gateway import GatewayConfig, ModelGateway, TextDelta, TierConfig, UsageDelta
 from brain.store import Store
 from brain.tools import ToolRegistry, ToolsConfig, build_core_families
@@ -78,8 +85,10 @@ from brain.turn import late_context as late_mod
 from brain.turn.turns import Turn
 
 try:  #: run as a script (`tests/bench645` on sys.path) or imported as a module
+    import live_shape
     from make_copy import build_copy
 except ImportError:  # pragma: no cover
+    from tests.bench645 import live_shape
     from tests.bench645.make_copy import build_copy
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -311,6 +320,9 @@ class Stamps:
 
 
 def seed(store, session: str, before) -> None:
+    """BEFORE 724, AND STILL IMPORTED BY BENCHES THAT ARE NOT THIS ONE: the
+    lines with fresh ids 1..n, which a copy carrying the live day boundary
+    excludes (717). `one_turn` seeds through `live_shape.seed_turn`."""
     for i, line in enumerate(before):
         store.append("turns", {"session_id": session, "turn_seq": i + 1,
                                "role": line["role"], "text": line["text"],
@@ -508,9 +520,15 @@ async def one_turn(arm, store, gateway, registry, stamps, sends, cache, args, se
     """One replayed turn on its own engine over `store`."""
     from brain.context.recall import recall_for_turn
 
-    asm = ContextAssembler(REPO / "prompts", count_tokens=approx_tokens,
-                           live=LiveBlockSource(store), history=HistorySource(store))
+    #: BRIEF 724: the brain's own construction (582's shape, 583's tail),
+    #: through this module's `ContextAssembler` so a bench's subclass still
+    #: takes (709's `ArmAssembler`, 701, 708).
+    asm = live_shape.live_assembler(store, cls=ContextAssembler, count_tokens=approx_tokens)
     asm.align(approx_tokens)
+    #: BRIEF 724 (a): the day's rows with their own ids and the day's boundary,
+    #: written row by row as the brain read them.
+    turns, seeded = live_shape.seed_turn(store.path, item, session=session)
+    live_shape.walk_day(store.path, asm, session=session, turns=turns)
     cls = EarlyOnly if arm in ("early", "afterthought") else RunEngine
     engine = cls(store=store, gateway=gateway, assembler=asm, broadcast=stamps,
                  tools=registry, recall=recall_for_turn, priority=PRIORITY,
@@ -536,7 +554,6 @@ async def one_turn(arm, store, gateway, registry, stamps, sends, cache, args, se
         engine.afterthought = after
         engine.exchange_done = after.exchange
         after.session_id = session
-    seed(store, session, item.get("before") or ())
     if args.dry:
         gateway.replies[session] = item.get("reply") or "All right."
         gateway.population = population
@@ -574,6 +591,11 @@ async def one_turn(arm, store, gateway, registry, stamps, sends, cache, args, se
     reply = "".join(text for _t, text in deltas)
     post = [c for c in calls if c.get("method") == "stream_turn"][1:]
     row = {
+        #: BRIEF 724 (c): this prompt was rebuilt, never matched to the
+        #: request (`match.py` is the proof of the shape; no figure here is
+        #: the request's own).
+        "prompt": live_shape.REBUILT,
+        "history_seeded": seeded,
         "arm": arm, "population": population, "i": i, "turn_id": item["id"],
         "turn_ts": item.get("ts"),
         "text": item["text"], "reply": reply, "reply_then": item.get("reply"),
@@ -606,7 +628,8 @@ async def one_turn(arm, store, gateway, registry, stamps, sends, cache, args, se
                  for x in (late.holding.of_run(run_id or "") if late is not None else ())],
     }
     print(arm, population, i, row["first_delta_ms"],
-          (late_row or {}).get("folds"), repr(reply[:80]), flush=True)
+          (late_row or {}).get("folds"), repr(reply[:80]), f"[{live_shape.REBUILT}]",
+          flush=True)
     await engine.aclose()
     return row
 
@@ -640,7 +663,8 @@ async def main() -> None:
         if arm not in ARMS:
             sys.exit(f"unknown arm {arm!r}")
         await one_arm(arm, dump, args.master, out, args, cache)
-    print("searches asked", cache.asked, "reached the site", cache.reached)
+    print("searches asked", cache.asked, "reached the site", cache.reached,
+          f"[{live_shape.REBUILT}]")
 
 
 if __name__ == "__main__":

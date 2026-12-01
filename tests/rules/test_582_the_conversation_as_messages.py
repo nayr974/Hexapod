@@ -649,12 +649,16 @@ def test_the_brain_holds_the_tail_by_default_and_the_spellings_agree(monkeypatch
     import inspect
     import re
 
-    from brain.app import Brain, Config
+    from brain.app import Brain, Config, build_assembler
     from brain.mind_loop import deliver
     from brain.social import addressing
 
+    #: BRIEF 724: the construction is `build_assembler`, which `Brain.start`
+    #: calls (and a bench calls, so it sends the shape the robot sends).
     assert re.search(r"HistorySource\([^)]*\btail=cfg\.conversation_shape == \"messages\"[,)]",
-                     inspect.getsource(Brain.start)), "the brain's source does not hold the tail"
+                     inspect.getsource(build_assembler)), \
+        "the brain's source does not hold the tail"
+    assert "self.assembler = build_assembler(" in inspect.getsource(Brain.start)
     monkeypatch.delenv("BRAIN_CONVERSATION_SHAPE", raising=False)
     assert Config.from_env().conversation_shape == "messages", "the new shape is not the default"
     monkeypatch.setenv("BRAIN_CONVERSATION_SHAPE", "system")

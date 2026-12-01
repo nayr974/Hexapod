@@ -873,6 +873,10 @@ class RunEngine:
         self.queue_age_cap_s = queue_age_cap_s
         self.coalesce_max_chars = coalesce_max_chars
         self.record_requests = bool(record_requests)
+        #: BRIEF 724 (2): the `prompt_text` shas this process stored or found,
+        #: and the sessions whose prompt text is kept at all (the live one).
+        self._prompt_texts: set[str] = set()
+        self.replay_sessions: frozenset[str] = turn_rows.REPLAY_SESSIONS
         self.merge_window_s = merge_window_s
         self.merge_max_chars = merge_max_chars
         self.writer = writer
@@ -5768,6 +5772,10 @@ class RunEngine:
         floor no reconstruction can get under. This row is that floor removed
         for every request after it.
 
+        BRIEF 724 amends the next paragraph: the request's text rides the
+        row's `tail` and the `prompt_text` rows (`_store_prompt_text`), so a
+        past request replays exactly; the other fields are as it says.
+
         THE PRIVACY RULE IS ENFORCED IN THE BUILDER, NOT HERE, and it is
         absolute: his text is a length and a hash. `messages` never carries
         content, the system message is `row_keys.system_sha` (the same one
@@ -5791,6 +5799,15 @@ class RunEngine:
         try:
             region = self._history_region(run.session_id)
             entries = list(getattr(region, "entries", ()) or ())
+            #: BRIEF 724 (2): the tail on the row (only what the run's previous
+            #: request did not carry), so this request can be replayed exactly
+            #: -- on the live session only (`replay_sessions`); any other
+            #: session's row keeps its shas.
+            kept = run.session_id in getattr(self, "replay_sessions", turn_rows.REPLAY_SESSIONS)
+            tail = None
+            if kept:
+                tail, run.request_keys = turn_rows.tail_record(
+                    request.messages, run.request_keys)
             row = turn_rows.build_turn_request_row(
                 run_id=run.run_id,
                 session_id=run.session_id,
@@ -5829,13 +5846,54 @@ class RunEngine:
                 noticed=run.noticed,
                 bid_cause=run.bid_cause,
                 sightings=run.sightings,
+                tail=tail,
             )
+            #: BRIEF 724 (2): the prefix and the tools once each by sha.
+            listed = list(request.messages or ()) if kept else []
+            if listed and isinstance(listed[0], Mapping) and listed[0].get("role") == "system":
+                self._store_prompt_text("system", row["messages"][0]["sha"],
+                                        listed[0].get("content"))
+            if kept and row[turn_rows.TURN_REQUEST_TOOLS_SHA]:
+                self._store_prompt_text("tools", row[turn_rows.TURN_REQUEST_TOOLS_SHA],
+                                        list(request.tools or ()))
             self.store.append(
                 "ledger", {"source": "gateway", "json": row}, writer=self.writer
             )
         except Exception:
             log.exception("the turn_request ledger row for %s was not stored",
                           run.run_id)
+
+    #: BRIEF 724 (2): how far back the store is looked at for a text already
+    #: kept, on a sha this process has not seen (`ledger_source_event_id`).
+    PROMPT_TEXT_SCAN = 64
+
+    def _store_prompt_text(self, kind: str, sha: str | None, text: Any) -> None:
+        """One `prompt_text` row for `sha`, ONCE: a sha this process stored or
+        found is never written again, and a sha it has not seen is looked for
+        among the newest `PROMPT_TEXT_SCAN` such rows first (a restart re-seals
+        the same prefix). Raises what the store raises; the caller's `try`
+        costs the row and nothing else."""
+        if not sha or text is None:
+            return
+        seen = getattr(self, "_prompt_texts", None)
+        if seen is None:  # an engine a test made without `__init__`
+            seen = self._prompt_texts = set()
+        if sha in seen:
+            return
+        found = self.store.query("ledger", where={"source": "gateway",
+                                                  "event": turn_rows.PROMPT_TEXT_EVENT},
+                                 order="id desc", limit=self.PROMPT_TEXT_SCAN)
+        if len(seen) > 4096:
+            seen.clear()
+        if any(isinstance(r.get("json"), Mapping) and r["json"].get("sha") == sha
+               for r in found):
+            seen.add(sha)
+            return
+        self.store.append("ledger", {"source": "gateway",
+                                     "json": turn_rows.build_prompt_text_row(
+                                         kind=kind, sha=sha, text=text)},
+                          writer=self.writer)
+        seen.add(sha)
 
     def _start_invited_reads(self, run: Run) -> asyncio.Future[Any] | None:
         """BRIEF 641: the invited section's reads, started on a worker thread,

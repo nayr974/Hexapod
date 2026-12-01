@@ -15,8 +15,12 @@ The three populations of spec section 10, newest first, his turns only
   ordinary  a turn of four words or more whose run made no tool call (40)
   followup  a turn of eight words or fewer leaning on what came before
             (a pronoun or a deictic), whose run made no web search (20)
-Each carries the eight turns before it in its session (the history the bench
-seeds into a bench session of its own) and the reply the robot gave.
+Each carries the eight turns before it in its session, the reply the robot
+gave, and (BRIEF 724) `history`: every row of the session since the day
+boundary that held at the turn, with its own id and columns, its runs' tool
+calls, the speaker bindings and the gateway rows the history reader reads,
+and that boundary -- what `live_shape.seed_turn` seeds, so the bench sends
+the history the robot sent.
 
 BRIEF 660: `--turns-of RUN.jsonl` dumps the SAME populations an earlier run
 replayed (its rows' `population`, `i` and `turn_id`, in that order), each turn
@@ -58,6 +62,50 @@ def before(r):
                     "turn_seq < ? order by turn_seq desc limit 8",
                     (r["session_id"], r["turn_seq"])).fetchall()
     return [dict(x) for x in reversed(out) if (x["text"] or "").strip()]
+#: BRIEF 724 (a): the day's history as the reader took it -- every row of the
+#: session since the boundary that held at the turn, with its own id, and what
+#: the reader reads beside them. The boundary is the live row's when the turn
+#: is after it, else the row's own instant k days earlier and the highest turn
+#: id before it (`turns_ts`), as `Store.day_boundary` computes it.
+import datetime as _dt
+_b = c.execute("select json from state where key='day_boundary'").fetchone()
+_b = json.loads(_b[0]) if _b else {"at": "1970-01-01T00:00:00.000Z", "boundary_seq": 0}
+def _iso(t):
+    return t.strftime("%Y-%m-%dT%H:%M:%S.") + f"{t.microsecond // 1000:03d}Z"
+def boundary_for(ts):
+    at = _dt.datetime.fromisoformat(str(_b["at"]).replace("Z", "+00:00"))
+    t = _dt.datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+    if t >= at:
+        return int(_b.get("boundary_seq") or 0), str(_b["at"])
+    k = -((t - at) // _dt.timedelta(days=1))
+    inst = _iso(at - _dt.timedelta(days=k))
+    seq = c.execute("select max(id) from turns where ts < ?", (inst,)).fetchone()[0]
+    return int(seq or 0), inst
+def history(r):
+    seq, at = boundary_for(r["ts"])
+    rows = [dict(x) for x in c.execute("select * from turns where id > ? and id < ?",
+                                       (seq, r["id"])) if x["session_id"] == r["session_id"]]
+    runs = sorted({x["run_id"] for x in rows if x["run_id"] and x["role"] == "assistant"})
+    calls = []
+    for run in runs:
+        calls += [dict(x) for x in c.execute("select * from tool_calls where run_id=?", (run,))]
+    binds = []
+    for x in rows:
+        if x["role"] == "user" and x["speaker"] and x["speaker_epoch"] and \
+                x["turn_seq"] is not None:
+            key = f'{x["speaker_epoch"]}:{x["turn_seq"]}:{x["speaker"]}'
+            binds += [dict(y) for y in c.execute(
+                "select * from speaker_bindings where key=?", (key,))]
+    floor = c.execute("select id from ledger where source='gateway' and ts >= ? "
+                      "order by ts asc limit 1", (at,)).fetchone()
+    gw = []
+    for ev in ("speech_outcome_set", "overheard.during_track"):
+        gw += [dict(x) for x in c.execute(
+            "select id, ts, writer, source, json from ledger where source='gateway' and "
+            "json_extract(json, '$.event')=? and id >= ? and ts < ?",
+            (ev, int(floor[0]) if floor else 0, r["ts"]))]
+    return {"boundary_seq": seq, "boundary_at": at, "turns": rows, "tool_calls": calls,
+            "speaker_bindings": binds, "ledger": gw}
 def reply(r):
     got = c.execute("select text from turns where run_id=? and role='assistant' limit 1",
                     (r["run_id"],)).fetchone()
@@ -77,6 +125,7 @@ if wanted is not None:
             item = {"id": r["id"], "ts": r["ts"], "text": r["text"], "run_id": r["run_id"],
                     "tools": tools_of(r["run_id"]) if r["run_id"] else []}
             item["before"] = before(r)
+            item["history"] = history(r)
             item["reply"] = reply(r) if r["run_id"] else ""
             pops.setdefault(pop, []).append(item)
 for r in his:
@@ -94,6 +143,7 @@ for r in his:
     else:
         continue
     item["before"] = before(r)
+    item["history"] = history(r)
     item["reply"] = reply(r)
     if all(len(pops[k]) >= n for k, n in (("search", n_search), ("ordinary", n_ord),
                                            ("followup", n_follow))):

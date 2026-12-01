@@ -17,6 +17,11 @@ from collections import Counter, defaultdict
 
 from brain.turn.afterthought import drop_reason
 
+try:  #: BRIEF 724 (c): every figure carries its label
+    import live_shape
+except ImportError:  # pragma: no cover
+    from tests.bench645 import live_shape
+
 argv = sys.argv[1:]
 
 
@@ -33,6 +38,7 @@ n = int(opt("--n", "20"))
 command = opt("--command", "")
 rows = [json.loads(line) for line in open(argv[0]) if line.strip()]
 rows = [r for r in rows if r.get("arm") in ("afterthought", "both")]
+print = live_shape.printer(rows)  # noqa: A001 - BRIEF 724 (c): every figure labelled
 out = argv[1] if len(argv) > 1 else ""
 
 

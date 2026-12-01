@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -372,6 +373,16 @@ __all__ = [
     "TURN_REQUEST_BID_CAUSE",
     "TURN_REQUEST_NOTICED",
     "TURN_REQUEST_SIGHTINGS",
+    "PROMPT_TEXT_EVENT",
+    "REPLAY_SESSIONS",
+    "TURN_REQUEST_TAIL",
+    "TURN_REQUEST_TOOLS_SHA",
+    "build_prompt_text_row",
+    "message_key",
+    "replay_request",
+    "secret_shaped",
+    "tail_record",
+    "tools_digest",
     "digest",
 ]
 
@@ -407,6 +418,10 @@ __all__ = [
 # bytes are ours, because the history region and the recall block are inside
 # it; it is hashed with `row_keys.system_sha`, the same one recipe the
 # gateway's own row uses, so the two are comparable.
+#
+# BRIEF 724 AMENDS THIS (decision 107 ended the privacy rule): the request's
+# text now rides `tail` and the `prompt_text` row, so a past request replays
+# exactly; every OTHER field keeps the length-and-hash shape described here.
 
 #: A.1 FIELD 1, ON THE `tool_loop` ROW. How many `ToolCallDelta`s reached
 #: `engine._consume` in this turn AT ALL, and how many of those were thrown
@@ -502,6 +517,52 @@ TURN_REQUEST_BID_CAUSE = "bid_cause"
 #: closure audited (`social.sight_close`).
 TURN_REQUEST_SIGHTINGS = "sightings"
 
+#: BRIEF 724 (2): A PAST TURN IS REPLAYED EXACTLY. Before it, the row kept role,
+#: length and sha per message and the engine's log keeps no text, so no past
+#: request could be rebuilt byte for byte (717's bench sent a prompt the robot
+#: never sent and nobody could tell). Now:
+#:
+#:   * the SEALED PREFIX -- the system message, ~80-120 KB, the same bytes
+#:     until the history re-seals -- is stored ONCE by its sha (the sha the
+#:     row's `messages[0]` already carries) on a `prompt_text` row, the first
+#:     time a request carries it; the tool definitions likewise, by
+#:     `tools_sha`;
+#:   * each request's TAIL -- every message after the system message -- rides
+#:     its own row under `tail`, as `{"keep": n, "messages": [...]}`: the first
+#:     `n` are the previous request's of the same run (a continuation or a
+#:     tool round only appends), so a request pays for what is new.
+#:
+#: `replay_request` puts them back together; `body_sha` is the check.
+#: NEVER A SECRET: decision 107 lets a row carry his words and the robot's,
+#: and nothing in the prompt is meant to carry a key, but a tool result or a
+#: file could; text that looks like one (`secret_shaped`) is WITHHELD, the row
+#: says so, and that request is rebuilt rather than replayed.
+PROMPT_TEXT_EVENT = "prompt_text"
+#: THE SESSIONS WHOSE TEXT IS KEPT (planning, 724's amend): the live session
+#: only, about 17 MB a day. Every other session's requests (`reachy-iv`, the
+#: inner life's tool loops, ~11 MB a day of tail alone) keep their shas, and a
+#: bench replaying one says `rebuilt`. Nothing deletes these rows.
+REPLAY_SESSIONS = frozenset({"reachy"})
+TURN_REQUEST_TAIL = "tail"
+TURN_REQUEST_TOOLS_SHA = "tools_sha"
+#: What a withheld text's field says.
+SECRET_WITHHELD = "secret-shaped"
+
+#: Key-shaped strings, by the issuers' own prefixes and the PEM header. A
+#: match withholds the text; it is a guard, not a scanner of anything stored.
+_SECRET_PATTERNS = tuple(re.compile(p) for p in (
+    r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}",
+    r"\bhf_[A-Za-z0-9]{30,}",
+    r"\bgh[pousr]_[A-Za-z0-9]{30,}",
+    r"\bgithub_pat_[A-Za-z0-9_]{40,}",
+    r"\bAKIA[0-9A-Z]{16}\b",
+    r"\bxox[abprs]-[A-Za-z0-9-]{10,}",
+    r"\bAIza[0-9A-Za-z_-]{35}\b",
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
+    r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{24,}",
+    r"(?i)\b(?:api[_-]?key|token|secret|password)\s*[=:]\s*['\"]?[A-Za-z0-9._~+/-]{20,}",
+))
+
 #: Every key `build_turn_request_row` writes. A reader names one of these or
 #: it names nothing -- `pcm_sec`/`pcm_seconds` and
 #: `present_duration_s`/`present_s` were both a reader and a writer each
@@ -526,6 +587,9 @@ TURN_REQUEST_WRITES = frozenset({
     TURN_REQUEST_BID_CAUSE,
     # BRIEF 720: key presence; None is "no room block rode".
     TURN_REQUEST_SIGHTINGS,
+    # BRIEF 724, added 2026-12-01: key presence; a row before it has neither,
+    # and its request can only be rebuilt, never replayed.
+    TURN_REQUEST_TAIL, TURN_REQUEST_TOOLS_SHA,
 })
 
 
@@ -659,6 +723,10 @@ def build_turn_request_row(
     bid_cause: Mapping[str, Any] | None = None,
     #: BRIEF 720 (3): the camera lines the fitted tail carried, or None.
     sightings: Mapping[str, Any] | None = None,
+    #: BRIEF 724 (2): `tail_record`'s record for this request (the engine
+    #: holds the run's previous keys), or None: not kept (a session outside
+    #: `REPLAY_SESSIONS`, or a caller that predates 724).
+    tail: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Enough to rebuild this request's body exactly, and nothing else.
 
@@ -772,6 +840,10 @@ def build_turn_request_row(
                 "by": [int(i) for i in (sightings["closed"].get("by") or ())],
             }),
         },
+        #: BRIEF 724 (2): the request's tail text, and its tools by sha (the
+        #: definitions are on their own `prompt_text` row, once).
+        TURN_REQUEST_TAIL: dict(tail) if tail is not None else None,
+        TURN_REQUEST_TOOLS_SHA: tools_digest(tools),
     }
 
 
@@ -783,3 +855,100 @@ def _spec_name(spec: Any) -> str | None:
     if isinstance(function, Mapping):
         return function.get("name")
     return spec.get("name")
+
+
+# =====================================================================
+# BRIEF 724 (2): the prefix once by its sha, the tail per request.
+# =====================================================================
+
+
+def secret_shaped(text: object) -> bool:
+    """Does `text` (or any string inside it) look like a credential?"""
+    if text is None:
+        return False
+    if not isinstance(text, str):
+        text = json.dumps(text, sort_keys=True, ensure_ascii=False, default=str)
+    return any(p.search(text) for p in _SECRET_PATTERNS)
+
+
+def message_key(message: Any) -> str:
+    """One whole message's identity (content, calls, ids), for `keep`."""
+    blob = json.dumps(message, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:SYSTEM_SHA_CHARS]
+
+
+def tools_digest(tools: Any) -> str | None:
+    """The tool definitions' sha, None when the request offered none."""
+    listed = list(tools or ())
+    return digest(listed) if listed else None
+
+
+def tail_record(messages: Any, previous: Sequence[str] = ()
+                ) -> tuple[dict[str, Any], list[str]]:
+    """A request's tail (every message after the system message) as the row
+    keeps it, and its message keys for the next request of the run. `keep` is
+    how many leading messages are the previous request's; only the rest is
+    written. A secret-shaped tail is withheld (`messages` None)."""
+    listed = list(messages or ())
+    tail = listed[1:] if listed and _role(listed[0]) == "system" else listed
+    keys = [message_key(m) for m in tail]
+    keep = 0
+    for mine, theirs in zip(keys, previous, strict=False):
+        if mine != theirs:
+            break
+        keep += 1
+    new = [dict(m) if isinstance(m, Mapping) else m for m in tail[keep:]]
+    if secret_shaped(new):
+        return {"keep": keep, "messages": None, "withheld": SECRET_WITHHELD}, keys
+    return {"keep": keep, "messages": new}, keys
+
+
+def _role(message: Any) -> Any:
+    return message.get("role") if isinstance(message, Mapping) else getattr(
+        message, "role", None)
+
+
+def build_prompt_text_row(*, kind: str, sha: str, text: Any) -> dict[str, Any]:
+    """The one `prompt_text` row for a sealed prefix (`kind` "system", `text`
+    the message's content) or a tool list (`kind` "tools", `text` the list),
+    by its sha. Withheld, not written, when it looks like a secret."""
+    row: dict[str, Any] = {"event": PROMPT_TEXT_EVENT, "kind": str(kind), "sha": str(sha)}
+    if secret_shaped(text):
+        row.update(text=None, withheld=SECRET_WITHHELD)
+    else:
+        row["text"] = text
+    row["chars"] = len(text if isinstance(text, str) else
+                       json.dumps(text, sort_keys=True, ensure_ascii=False, default=str))
+    return row
+
+
+def replay_request(row: Mapping[str, Any], stored: Mapping[str, Any],
+                   chain: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any] | None:
+    """A past request put back together from 724's rows: the system message
+    by `messages[0].sha` and the tools by `tools_sha` out of `stored` (sha ->
+    its `prompt_text` row's `text`), and the tail through `chain` (the run's
+    earlier `turn_request` rows, oldest first) then `row`. None when any
+    piece is missing or withheld -- that request is rebuilt, not replayed.
+    `body_sha` over the result is the check."""
+    digests = list(row.get("messages") or ())
+    if not digests or TURN_REQUEST_TAIL not in row:
+        return None
+    tail: list[Any] = []
+    for step in [*chain, row]:
+        rec = step.get(TURN_REQUEST_TAIL)
+        if not isinstance(rec, Mapping) or rec.get("messages") is None:
+            return None
+        tail = tail[:int(rec.get("keep") or 0)] + list(rec["messages"])
+    messages: list[Any] = []
+    if digests[0].get("role") == "system":
+        system = stored.get(str(digests[0].get("sha")))
+        if not isinstance(system, str):
+            return None
+        messages.append({"role": "system", "content": system})
+    messages.extend(tail)
+    tools: Any = []
+    if row.get(TURN_REQUEST_TOOLS_SHA):
+        tools = stored.get(str(row[TURN_REQUEST_TOOLS_SHA]))
+        if not isinstance(tools, list):
+            return None
+    return {"messages": messages, "tools": tools}

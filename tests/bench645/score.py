@@ -8,6 +8,11 @@ import statistics
 import sys
 from collections import defaultdict
 
+try:  #: BRIEF 724 (c): every figure carries its label
+    import live_shape
+except ImportError:  # pragma: no cover
+    from tests.bench645 import live_shape
+
 
 def q(xs, p):
     xs = sorted(x for x in xs if x is not None)
@@ -20,6 +25,7 @@ def med(xs):
 
 
 rows = [json.loads(line) for line in open(sys.argv[1]) if line.strip()]
+print = live_shape.printer(rows)  # noqa: A001 - BRIEF 724 (c): every figure labelled
 groups = defaultdict(list)
 for r in rows:
     groups[(r["arm"], r["population"])].append(r)

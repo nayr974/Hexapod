@@ -229,13 +229,16 @@ def test_the_brain_pads_by_default_and_bounds_the_tail(monkeypatch):
     import inspect
     import re
 
-    from brain.app import Brain, Config
+    from brain.app import Brain, Config, build_assembler
 
     monkeypatch.delenv("BRAIN_TAIL_PAD", raising=False)
     assert Config.from_env().tail_pad is True
     monkeypatch.setenv("BRAIN_TAIL_PAD", "0")
     assert Config.from_env().tail_pad is False
-    assert re.search(r"tail_tokens=self\.block_size\.tokens if cfg\.tail_pad else 0",
+    #: BRIEF 724: one construction, `build_assembler`, on the boot's block.
+    assert re.search(r"tail_tokens=block if cfg\.tail_pad else 0",
+                     inspect.getsource(build_assembler))
+    assert re.search(r"build_assembler\(\s*cfg, self\.store, block=self\.block_size\.tokens",
                      inspect.getsource(Brain.start))
 
 

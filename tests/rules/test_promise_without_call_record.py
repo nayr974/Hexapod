@@ -428,14 +428,14 @@ async def test_the_row_carries_the_tools_the_thinking_and_the_shape(store, clock
     assert row["system_sha"] is None or isinstance(row["system_sha"], str)
 
 
-async def test_not_one_byte_of_his_turn_is_on_the_request_row(store, clock):
-    """THE PRIVACY RULE, asserted rather than intended.
+async def test_his_turn_is_on_the_request_row_only_in_its_tail(store, clock):
+    """THE DIGESTS STAY DIGESTS; THE TEXT RIDES ONE FIELD (BRIEF 724).
 
-    His turns, the conversation and recall content are recorded as a LENGTH
-    and a HASH, never as text -- the same rule the TTS timing lines (task 72)
-    and the clip ledger follow. The row has to be able to say how long each
-    message was and whether two requests carried the same one, and nothing
-    more than that.
+    Until 724 this asserted that not one byte of his turn was on the row
+    ("a LENGTH and a HASH, never text"). Decision 107 ended the privacy rule
+    and 724 (2) needs the text to replay a past request exactly, so his words
+    now ride the row's `tail` and nowhere else: `messages` is still role,
+    length and digest per message, so every reader of it is unchanged.
     """
     secret = "the shelf in the back bedroom, the one by the window"
     gateway = ScriptedGateway([text(PROMISE)])
@@ -444,9 +444,10 @@ async def test_not_one_byte_of_his_turn_is_on_the_request_row(store, clock):
     #: BRIEF 670: a promise with no call is now continued once; request 1 is
     #: the row these read, the continuation writes request 2.
     row = ledger(store, TURN_REQUEST_EVENT)[0]
-    blob = json.dumps(row)
-    assert secret not in blob
-    assert "back bedroom" not in blob
+    rest = json.dumps({k: v for k, v in row.items() if k != "tail"})
+    assert secret not in rest
+    assert "back bedroom" not in rest
+    assert row["tail"]["messages"][-1]["content"] == secret
     # What IS there: one entry per message, with its length and its digest.
     assert [m["role"] for m in row["messages"]] == ["user"]
     assert row["messages"][0]["chars"] == len(secret)

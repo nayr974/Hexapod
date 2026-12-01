@@ -84,7 +84,7 @@ import re
 import sys
 import time
 from collections.abc import Awaitable, Callable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from . import __version__
@@ -173,6 +173,9 @@ from .turn.engine import (
 from .turn.gates import GateConfig, read_room
 from .turn.pacing import PROGRESS, PacingConfig
 from .turn.sampling import TurnSampling
+
+if TYPE_CHECKING:  # BRIEF 724: `build_assembler`'s annotations only
+    from .context import ContextAssembler
 
 log = logging.getLogger("brain.app")
 
@@ -1005,6 +1008,57 @@ def _history_layout(value: str | None) -> str:
 #: kept for the bench's baseline (`tools/bench_582.py --shape baseline`).
 CONVERSATION_SHAPES = ("messages", "system")
 DEFAULT_CONVERSATION_SHAPE = "messages"
+
+
+def build_assembler(cfg: Config, store: Any, *, block: int,
+                    prompt_vars: Mapping[str, Any] | None = None,
+                    swallowed: Callable[[str, BaseException], None] | None = None,
+                    on_history_reseed: Callable[..., Any] | None = None,
+                    cls: type[ContextAssembler] | None = None,
+                    **extra: Any) -> ContextAssembler:
+    """The brain's `ContextAssembler` over `store`, as `Brain` builds it at boot.
+
+    BRIEF 724: ONE construction, so a bench that replays a turn sends the
+    prompt the robot sends -- the conversation's end as real messages and the
+    directive above his words (`BRAIN_CONVERSATION_SHAPE=messages`, 582), the
+    tail bounded to about one block (583) -- by calling this, never a copy of
+    it (`tests/bench645/live_shape.py`). `block` is the engine block the brain
+    resolved at boot (`resolve_block_size`); `cfg.history_max_blocks` is read
+    as the boot left it. `cls` and `extra` are a bench's seam (a subclass, a
+    token counter, a prelude); the brain passes neither.
+    """
+    from .context import ContextAssembler, HistorySource, LiveBlockSource
+
+    return (cls or ContextAssembler)(
+        pathlib.Path(cfg.prompts_root).expanduser(),
+        block=block,
+        prompt_vars=None if prompt_vars is None else dict(prompt_vars),
+        # Task 11 Part D.1: the `Room model` and `Self` blocks read the
+        # store's `state` and `entities` rows on every turn. Read, never
+        # cached: a cached room model is the ghost roster the 06-10 camera
+        # outage put in front of the model (rules section 8).
+        live=LiveBlockSource(store),
+        # Task 13 Part E: the session's own turns, read from the same
+        # store, scoped to the day boundary, appended to the stable prefix
+        # once each run is terminal. `BRAIN_HISTORY=0` hands it `None` and
+        # the prompt is the one task 12 sealed.
+        #: BRIEF 582: the conversation's end is the message list, held out
+        #: of the region until it leaves the tail (`BRAIN_CONVERSATION_SHAPE`).
+        history=(HistorySource(store, logger=log, swallowed=swallowed,
+                               tail=cfg.conversation_shape == "messages",
+                               #: BRIEF 583: about one block.
+                               tail_tokens=block if cfg.tail_pad else 0)
+                 if cfg.history else None),
+        history_max_blocks=cfg.history_max_blocks,
+        history_robot_label=cfg.history_robot_label,
+        # Task 14 Part E.2: `spend_down` or `per_turn`, one per process.
+        history_layout=cfg.history_layout,
+        # Task 18 Part E: the fold's silence gate and its backstop.
+        history_fold_silence_s=cfg.history_fold_silence_s,
+        history_fold_backstop_blocks=cfg.history_fold_backstop_blocks,
+        on_history_reseed=on_history_reseed,
+        **extra,
+    )
 
 
 def _conversation_shape(value: str | None) -> str:
@@ -2590,12 +2644,7 @@ class Brain:
         from .body.telemetry import WRITER as TELEMETRY_WRITER
         from .console import EventBus as ConsoleEventBus
         from .console import frame_tap as console_frame_tap
-        from .context import (
-            ContextAssembler,
-            HistorySource,
-            LiveBlockSource,
-            resolve_block_size,
-        )
+        from .context import resolve_block_size
         from .context.recall import embed_turn, recall_for_turn
         from .gateway import GatewayConfig, ModelGateway, TierConfig, store_ledger_sink
         from .social import rows as _social_rows
@@ -2758,34 +2807,11 @@ class Brain:
         cfg.history_max_blocks = history_ceiling(cfg.history_max_blocks,
                                                  self.block_size.tokens)
         from .tools.camera import prompt_variables
-        self.assembler = ContextAssembler(
-            pathlib.Path(cfg.prompts_root).expanduser(),
-            block=self.block_size.tokens,
+        self.assembler = build_assembler(
+            cfg, self.store, block=self.block_size.tokens,
             # Brief 430: the same boot read the camera tool was built with.
             prompt_vars=prompt_variables(self.camera_look_ms),
-            # Task 11 Part D.1: the `Room model` and `Self` blocks read the
-            # store's `state` and `entities` rows on every turn. Read, never
-            # cached: a cached room model is the ghost roster the 06-10 camera
-            # outage put in front of the model (rules section 8).
-            live=LiveBlockSource(self.store),
-            # Task 13 Part E: the session's own turns, read from the same
-            # store, scoped to the day boundary, appended to the stable prefix
-            # once each run is terminal. `BRAIN_HISTORY=0` hands it `None` and
-            # the prompt is the one task 12 sealed.
-            #: BRIEF 582: the conversation's end is the message list, held out
-            #: of the region until it leaves the tail (`BRAIN_CONVERSATION_SHAPE`).
-            history=(HistorySource(self.store, logger=log, swallowed=self._record_swallow,
-                                   tail=cfg.conversation_shape == "messages",
-                                   #: BRIEF 583: about one block.
-                                   tail_tokens=self.block_size.tokens if cfg.tail_pad else 0)
-                     if cfg.history else None),
-            history_max_blocks=cfg.history_max_blocks,
-            history_robot_label=cfg.history_robot_label,
-            # Task 14 Part E.2: `spend_down` or `per_turn`, one per process.
-            history_layout=cfg.history_layout,
-            # Task 18 Part E: the fold's silence gate and its backstop.
-            history_fold_silence_s=cfg.history_fold_silence_s,
-            history_fold_backstop_blocks=cfg.history_fold_backstop_blocks,
+            swallowed=self._record_swallow,
             on_history_reseed=self._on_history_reseed,
         )
         # BRIEF 686 (5): THE SOUL AS LOADED IS SEEDED ONCE into the robot's
