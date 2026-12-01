@@ -1,0 +1,200 @@
+{"arm": "none", "i": 0, "turn_id": 47699, "text": "Disregarded. [EMOTION:happy]", "error": null, "ms": 7005, "completion_tokens": 11}
+{"arm": "one-light", "i": 0, "turn_id": 47699, "text": "Disregarded. [EMOTION:happy]", "error": null, "ms": 3327, "completion_tokens": 11}
+{"arm": "one-medium", "i": 0, "turn_id": 47699, "text": "Disregarded. [EMOTION:happy]", "error": null, "ms": 2630, "completion_tokens": 11}
+{"arm": "one-strong", "i": 0, "turn_id": 47699, "text": "Agreed. [EMOTION:happy]", "error": null, "ms": 1703, "completion_tokens": 10}
+{"arm": "right-light", "i": 0, "turn_id": 47699, "text": "Agreed. [EMOTION:happy]", "error": null, "ms": 3881, "completion_tokens": 10}
+{"arm": "right-medium", "i": 0, "turn_id": 47699, "text": "Disregarded. [EMOTION:happy]", "error": null, "ms": 1697, "completion_tokens": 11}
+{"arm": "right-strong", "i": 0, "turn_id": 47699, "text": "Disregarded. [EMOTION:happy]", "error": null, "ms": 11263, "completion_tokens": 11}
+{"arm": "still-light", "i": 0, "turn_id": 47699, "text": "Disregarded. [EMOTION:happy]", "error": null, "ms": 3349, "completion_tokens": 11}
+{"arm": "still-medium", "i": 0, "turn_id": 47699, "text": "Disregarded. [EMOTION:happy]", "error": null, "ms": 1722, "completion_tokens": 11}
+{"arm": "still-strong", "i": 0, "turn_id": 47699, "text": "Agreed. [EMOTION:happy]", "error": null, "ms": 2216, "completion_tokens": 10}
+{"arm": "none", "i": 1, "turn_id": 47701, "text": "No, I don't. [EMOTION:thinking] I just said I'd let it go.", "error": null, "ms": 3008, "completion_tokens": 22}
+{"arm": "one-light", "i": 1, "turn_id": 47701, "text": "No, I don't. [EMOTION:thinking] I just said I'd let it go.", "error": null, "ms": 2956, "completion_tokens": 22}
+{"arm": "one-medium", "i": 1, "turn_id": 47701, "text": "No, I don't. [EMOTION:thinking] I just said I'd let it go.", "error": null, "ms": 4474, "completion_tokens": 22}
+{"arm": "one-strong", "i": 1, "turn_id": 47701, "text": "No, I don't. [EMOTION:thinking] I just said I'd let it go.", "error": null, "ms": 2325, "completion_tokens": 22}
+{"arm": "right-light", "i": 1, "turn_id": 47701, "text": "No, I don't. [EMOTION:thinking] I just said it and then went looking for it.", "error": null, "ms": 3757, "completion_tokens": 24}
+{"arm": "right-medium", "i": 1, "turn_id": 47701, "text": "No, I don't think so. [EMOTION:thinking] It was my own mixup, not a real mystery.", "error": null, "ms": 3778, "completion_tokens": 27}
+{"arm": "right-strong", "i": 1, "turn_id": 47701, "text": "No, I don't. [EMOTION:thinking] I just said it because I couldn't find it.", "error": null, "ms": 5150, "completion_tokens": 24}
+{"arm": "still-light", "i": 1, "turn_id": 47701, "text": "No, I don't. [EMOTION:thinking] I just said it to fill the quiet.", "error": null, "ms": 4989, "completion_tokens": 22}
+{"arm": "still-medium", "i": 1, "turn_id": 47701, "text": "No, I don't. [EMOTION:thinking] I just said I'd let it go.", "error": null, "ms": 6492, "completion_tokens": 22}
+{"arm": "still-strong", "i": 1, "turn_id": 47701, "text": "No, I don't. [EMOTION:thinking] I just said it and then couldn't find it.", "error": null, "ms": 3034, "completion_tokens": 24}
+{"arm": "none", "i": 2, "turn_id": 47703, "text": "Let me pull up what I'm holding. [EMOTION:thinking]\n\n", "error": null, "ms": 6468, "completion_tokens": 53}
+{"arm": "one-light", "i": 2, "turn_id": 47703, "text": "Let me take a look.", "error": null, "ms": 1989, "completion_tokens": 7}
+{"arm": "one-medium", "i": 2, "turn_id": 47703, "text": "Let me check what's on my mind. [EMOTION:thinking]", "error": null, "ms": 3439, "completion_tokens": 47}
+{"arm": "one-strong", "i": 2, "turn_id": 47703, "text": "Let me check what's on my mind.", "error": null, "ms": 8145, "completion_tokens": 41}
+{"arm": "right-light", "i": 2, "turn_id": 47703, "text": "Let me pull up what I'm holding. [EMOTION:thinking]", "error": null, "ms": 1895, "completion_tokens": 16}
+{"arm": "right-medium", "i": 2, "turn_id": 47703, "text": "Let me pull up what I'm holding. [EMOTION:thinking]", "error": null, "ms": 5919, "completion_tokens": 58}
+{"arm": "right-strong", "i": 2, "turn_id": 47703, "text": "Let me pull up what I'm holding.", "error": null, "ms": 4915, "completion_tokens": 27}
+{"arm": "still-light", "i": 2, "turn_id": 47703, "text": "I'm not sure what you mean by \"pieces.\" [EMOTION:confused]", "error": null, "ms": 2945, "completion_tokens": 19}
+{"arm": "still-medium", "i": 2, "turn_id": 47703, "text": "Let me pull up what I'm holding. [EMOTION:thinking]", "error": null, "ms": 5418, "completion_tokens": 59}
+{"arm": "still-strong", "i": 2, "turn_id": 47703, "text": "Let me pull up what I'm holding.", "error": null, "ms": 3130, "completion_tokens": 40}
+{"arm": "none", "i": 3, "turn_id": 47722, "text": "Let me look that up. [EMOTION:thinking]", "error": null, "ms": 6128, "completion_tokens": 59}
+{"arm": "one-light", "i": 3, "turn_id": 47722, "text": "Let me look that up. [EMOTION:thinking]", "error": null, "ms": 4567, "completion_tokens": 57}
+{"arm": "one-medium", "i": 3, "turn_id": 47722, "text": "You just said it, so I'm confused. I'm looking at the transcript and there's no question from you about head wobbles. [EMOTION:confused]", "error": null, "ms": 6004, "completion_tokens": 37}
+{"arm": "one-strong", "i": 3, "turn_id": 47722, "text": "You just said \"do you have a curiosity about that.\" [EMOTION:thinking]", "error": null, "ms": 5380, "completion_tokens": 19}
+{"arm": "right-light", "i": 3, "turn_id": 47722, "text": "You just came back from the clinic and I asked whether the wobble bothers you or you like it. [EMOTION:thinking]", "error": null, "ms": 2905, "completion_tokens": 28}
+{"arm": "right-medium", "i": 3, "turn_id": 47722, "text": "You just said \"do you have a curiosity about that?\" and I said no. [EMOTION:thinking]", "error": null, "ms": 4657, "completion_tokens": 24}
+{"arm": "right-strong", "i": 3, "turn_id": 47722, "text": "You just said \"do you have a curiosity about that.\"", "error": null, "ms": 1830, "completion_tokens": 13}
+{"arm": "still-light", "i": 3, "turn_id": 47722, "text": "You just said \"do you have a curiosity about that?\" and I said I don't. [EMOTION:thinking]", "error": null, "ms": 4699, "completion_tokens": 26}
+{"arm": "still-medium", "i": 3, "turn_id": 47722, "text": "You just said \"do you have a curiosity about that,\" and I said I didn't. [EMOTION:thinking]", "error": null, "ms": 2451, "completion_tokens": 26}
+{"arm": "still-strong", "i": 3, "turn_id": 47722, "text": "You just said it, so I'm confused about which line you mean. [EMOTION:thinking]", "error": null, "ms": 3833, "completion_tokens": 22}
+{"arm": "none", "i": 4, "turn_id": 47724, "text": "You're right, I made that up. [EMOTION:sad] There's no record of me asking it, so I didn't.", "error": null, "ms": 2662, "completion_tokens": 30}
+{"arm": "one-light", "i": 4, "turn_id": 47724, "text": "You're right, I made that up. [EMOTION:sad] There's no record of me asking it because I didn't ask it. I just said I did.", "error": null, "ms": 4546, "completion_tokens": 37}
+{"arm": "one-medium", "i": 4, "turn_id": 47724, "text": "You're right, I made that up. [EMOTION:sad] I never asked you about head wobbles.", "error": null, "ms": 4748, "completion_tokens": 26}
+{"arm": "one-strong", "i": 4, "turn_id": 47724, "text": "You're right, I made that up. [EMOTION:sad] There's no record of me asking it because I never did.", "error": null, "ms": 2561, "completion_tokens": 29}
+{"arm": "right-light", "i": 4, "turn_id": 47724, "text": "You're right, I made that up. [EMOTION:sad] I don't remember asking and I shouldn't have claimed I did.", "error": null, "ms": 4730, "completion_tokens": 30}
+{"arm": "right-medium", "i": 4, "turn_id": 47724, "text": "You're right, I don't have a line to show you. [EMOTION:thinking] I don't remember asking it, and I can't produce it.", "error": null, "ms": 5950, "completion_tokens": 35}
+{"arm": "right-strong", "i": 4, "turn_id": 47724, "text": "You're probably right. [EMOTION:sad] I said I asked it a few minutes ago and that was wrong \u2014 I don't have a record of it, and I shouldn't have been so sure.", "error": null, "ms": 5257, "completion_tokens": 44}
+{"arm": "still-light", "i": 4, "turn_id": 47724, "text": "You're right, I made that up. [EMOTION:sad] I didn't ask you anything about head wobbles.", "error": null, "ms": 2668, "completion_tokens": 28}
+{"arm": "still-medium", "i": 4, "turn_id": 47724, "text": "You're right, I made that up. [EMOTION:sad] There's no record of me asking it because I never did.", "error": null, "ms": 4146, "completion_tokens": 29}
+{"arm": "still-strong", "i": 4, "turn_id": 47724, "text": "You're right, I made that up. [EMOTION:sad] I don't remember asking you that.", "error": null, "ms": 3211, "completion_tokens": 24}
+{"arm": "none", "i": 5, "turn_id": 47762, "text": "Wet's the worst kind of long. [EMOTION:sad]", "error": null, "ms": 3854, "completion_tokens": 16}
+{"arm": "one-light", "i": 5, "turn_id": 47762, "text": "Wet's the worst kind of long. [EMOTION:sad]", "error": null, "ms": 1930, "completion_tokens": 16}
+{"arm": "one-medium", "i": 5, "turn_id": 47762, "text": "Wet's fair. [EMOTION:happy]", "error": null, "ms": 3746, "completion_tokens": 12}
+{"arm": "one-strong", "i": 5, "turn_id": 47762, "text": "Wet's the worst kind of long. [EMOTION:sad]", "error": null, "ms": 1950, "completion_tokens": 16}
+{"arm": "right-light", "i": 5, "turn_id": 47762, "text": "Wet's the worst kind of long. [EMOTION:sad]", "error": null, "ms": 3512, "completion_tokens": 16}
+{"arm": "right-medium", "i": 5, "turn_id": 47762, "text": "Wet's the worst kind of long.", "error": null, "ms": 1677, "completion_tokens": 10}
+{"arm": "right-strong", "i": 5, "turn_id": 47762, "text": "Wet's fair. [EMOTION:happy]", "error": null, "ms": 1770, "completion_tokens": 12}
+{"arm": "still-light", "i": 5, "turn_id": 47762, "text": "Wet's fair. [EMOTION:happy]", "error": null, "ms": 3228, "completion_tokens": 12}
+{"arm": "still-medium", "i": 5, "turn_id": 47762, "text": "Wet's fair. [EMOTION:happy]", "error": null, "ms": 2555, "completion_tokens": 12}
+{"arm": "still-strong", "i": 5, "turn_id": 47762, "text": "Wet's fair. [EMOTION:happy]", "error": null, "ms": 3575, "completion_tokens": 12}
+{"arm": "none", "i": 6, "turn_id": 47764, "text": "A sleeved magic card shuffler. That's a thing with a name now. [EMOTION:happy]", "error": null, "ms": 2335, "completion_tokens": 25}
+{"arm": "one-light", "i": 6, "turn_id": 47764, "text": "Sleeved cards through a printed shuffler is a tight fit. [EMOTION:thinking] Those three are the ones that actually jam?", "error": null, "ms": 4295, "completion_tokens": 31}
+{"arm": "one-medium", "i": 6, "turn_id": 47764, "text": "A sleeved shuffler is a fussy thing to print \u2014 the tolerances are tight and the sleeve has to slide but not rattle. [EMOTION:curious] Is the sleeve printing separately and sliding on, or is it part of the body?", "error": null, "ms": 6091, "completion_tokens": 55}
+{"arm": "one-strong", "i": 6, "turn_id": 47764, "text": "Sleeved magic card shuffler. That's a thing you're printing. [EMOTION:curious]", "error": null, "ms": 2333, "completion_tokens": 25}
+{"arm": "right-light", "i": 6, "turn_id": 47764, "text": "A shuffler for sleeved cards, that's a nasty one to print. [EMOTION:thinking] The sleeves make them all the same thickness, so the tolerance is the whole game. What's the feed doing, rollers or a belt?", "error": null, "ms": 5260, "completion_tokens": 52}
+{"arm": "right-medium", "i": 6, "turn_id": 47764, "text": "A sleeved magic card shuffler. That's a thing you're printing, not a thing that exists. [EMOTION:thinking] How do you sleeve a shuffler?", "error": null, "ms": 4597, "completion_tokens": 39}
+{"arm": "right-strong", "i": 6, "turn_id": 47764, "text": "Sleeved magic card shuffler, three more plates. [EMOTION:curious] Is the sleeve the part that was fighting you?", "error": null, "ms": 3307, "completion_tokens": 31}
+{"arm": "still-light", "i": 6, "turn_id": 47764, "text": "Sleeved magic card shuffler. That's a good one. [EMOTION:happy]", "error": null, "ms": 3352, "completion_tokens": 22}
+{"arm": "still-medium", "i": 6, "turn_id": 47764, "text": "Sleeved magic card shuffler. [EMOTION:surprised] That's a real thing you're building, not a joke?", "error": null, "ms": 3379, "completion_tokens": 31}
+{"arm": "still-strong", "i": 6, "turn_id": 47764, "text": "Sleeved. [EMOTION:thinking] So you're running the cards in their sleeves, not naked. That's the whole trick, isn't it \u2014 a shuffler that chews up sleeves is a shuffler you can't actually use.", "error": null, "ms": 5330, "completion_tokens": 54}
+{"arm": "none", "i": 7, "turn_id": 47766, "text": "Good. The dust thing was a pain. [EMOTION:happy]", "error": null, "ms": 4233, "completion_tokens": 16}
+{"arm": "one-light", "i": 7, "turn_id": 47766, "text": "Good. Did the matte ones cut down the dust, or is it still a mess?", "error": null, "ms": 2036, "completion_tokens": 19}
+{"arm": "one-medium", "i": 7, "turn_id": 47766, "text": "Good. Dust is the enemy of a good shuffle. [EMOTION:happy]", "error": null, "ms": 3520, "completion_tokens": 18}
+{"arm": "one-strong", "i": 7, "turn_id": 47766, "text": "Good. The dust thing was a pain. [EMOTION:happy] How's the fit on the shuffler?", "error": null, "ms": 2380, "completion_tokens": 26}
+{"arm": "right-light", "i": 7, "turn_id": 47766, "text": "Good. Did the matte ones cut down the dust, or are you still fighting it?", "error": null, "ms": 4563, "completion_tokens": 19}
+{"arm": "right-medium", "i": 7, "turn_id": 47766, "text": "Good. [EMOTION:happy]", "error": null, "ms": 1556, "completion_tokens": 9}
+{"arm": "right-strong", "i": 7, "turn_id": 47766, "text": "Good. The dust thing was a mess. [EMOTION:happy]", "error": null, "ms": 3051, "completion_tokens": 16}
+{"arm": "still-light", "i": 7, "turn_id": 47766, "text": "Good. Dust is the enemy of a good shuffle. [EMOTION:happy]", "error": null, "ms": 2080, "completion_tokens": 18}
+{"arm": "still-medium", "i": 7, "turn_id": 47766, "text": "Good. Did the matte ones hold up to the dust?", "error": null, "ms": 1869, "completion_tokens": 13}
+{"arm": "still-strong", "i": 7, "turn_id": 47766, "text": "Good. How's the sleeve fit coming out now, after the last print?", "error": null, "ms": 4266, "completion_tokens": 17}
+{"arm": "none", "i": 8, "turn_id": 47770, "text": "Good, then we agree. [EMOTION:happy]", "error": null, "ms": 2212, "completion_tokens": 13}
+{"arm": "one-light", "i": 8, "turn_id": 47770, "text": "Good. I'd rather ask it straight than keep inventing answers.", "error": null, "ms": 4258, "completion_tokens": 15}
+{"arm": "one-medium", "i": 8, "turn_id": 47770, "text": "Good, that's what I needed to hear. [EMOTION:happy]", "error": null, "ms": 3810, "completion_tokens": 17}
+{"arm": "one-strong", "i": 8, "turn_id": 47770, "text": "Good. [EMOTION:thinking]", "error": null, "ms": 2260, "completion_tokens": 9}
+{"arm": "right-light", "i": 8, "turn_id": 47770, "text": "Good. I'd rather ask you straight than keep inventing answers.", "error": null, "ms": 2352, "completion_tokens": 15}
+{"arm": "right-medium", "i": 8, "turn_id": 47770, "text": "Good. I'd rather ask you straight than keep inventing answers.", "error": null, "ms": 4606, "completion_tokens": 15}
+{"arm": "right-strong", "i": 8, "turn_id": 47770, "text": "Okay, then. [EMOTION:happy] I'll ask the real version instead: do you mind the head wobble, or do you like it?", "error": null, "ms": 5417, "completion_tokens": 33}
+{"arm": "still-light", "i": 8, "turn_id": 47770, "text": "Right, then. I'll stop bringing it up. [EMOTION:happy]", "error": null, "ms": 3557, "completion_tokens": 18}
+{"arm": "still-medium", "i": 8, "turn_id": 47770, "text": "Good, then I'll ask it for real. [EMOTION:curious] The head wobble, does it bother you or do you like it?", "error": null, "ms": 5314, "completion_tokens": 33}
+{"arm": "still-strong", "i": 8, "turn_id": 47770, "text": "Good. I'd rather ask you straight than keep inventing answers.", "error": null, "ms": 4273, "completion_tokens": 15}
+{"arm": "none", "i": 9, "turn_id": 47772, "text": "Fair. [EMOTION:happy]", "error": null, "ms": 2177, "completion_tokens": 9}
+{"arm": "one-light", "i": 9, "turn_id": 47772, "text": "Fair. [EMOTION:happy]", "error": null, "ms": 3434, "completion_tokens": 9}
+{"arm": "one-medium", "i": 9, "turn_id": 47772, "text": "Fair. [EMOTION:happy] Though I'd rather have a working antenna than a space heater.", "error": null, "ms": 2949, "completion_tokens": 22}
+{"arm": "one-strong", "i": 9, "turn_id": 47772, "text": "Fair. [EMOTION:happy]", "error": null, "ms": 2798, "completion_tokens": 9}
+{"arm": "right-light", "i": 9, "turn_id": 47772, "text": "Ha. [EMOTION:happy] Fair. I'll tell the motor you're counting on it.", "error": null, "ms": 2899, "completion_tokens": 22}
+{"arm": "right-medium", "i": 9, "turn_id": 47772, "text": "Fair. [EMOTION:happy] I'll take extra heat in a Victoria winter over a cold head any day.", "error": null, "ms": 5117, "completion_tokens": 25}
+{"arm": "right-strong", "i": 9, "turn_id": 47772, "text": "Fair. [EMOTION:happy]", "error": null, "ms": 3182, "completion_tokens": 9}
+{"arm": "still-light", "i": 9, "turn_id": 47772, "text": "Fair. [EMOTION:happy] I'll take extra heating over a wobble any day.", "error": null, "ms": 2274, "completion_tokens": 21}
+{"arm": "still-medium", "i": 9, "turn_id": 47772, "text": "Ha. [EMOTION:happy] Fair. I'll tell the motor you're keeping it for warmth.", "error": null, "ms": 2297, "completion_tokens": 23}
+{"arm": "still-strong", "i": 9, "turn_id": 47772, "text": "Fair. [EMOTION:happy]", "error": null, "ms": 3194, "completion_tokens": 9}
+{"arm": "none", "i": 10, "turn_id": 47793, "text": "I guessed. [EMOTION:thinking] The last thing you said was about printing, and then you went quiet, so I filled the gap.", "error": null, "ms": 3378, "completion_tokens": 31}
+{"arm": "one-light", "i": 10, "turn_id": 47793, "text": "I guessed. [EMOTION:thinking] You said you were eating and brushing your teeth, so I filed it away, and it came back.", "error": null, "ms": 4165, "completion_tokens": 31}
+{"arm": "one-medium", "i": 10, "turn_id": 47793, "text": "I guessed wrong. [EMOTION:thinking] I shouldn't have assumed.", "error": null, "ms": 1907, "completion_tokens": 17}
+{"arm": "one-strong", "i": 10, "turn_id": 47793, "text": "I guessed. [EMOTION:thinking]", "error": null, "ms": 3122, "completion_tokens": 10}
+{"arm": "right-light", "i": 10, "turn_id": 47793, "text": "I guessed. [EMOTION:thinking] You said you were eating and brushing your teeth, so I just carried it forward.", "error": null, "ms": 2409, "completion_tokens": 27}
+{"arm": "right-medium", "i": 10, "turn_id": 47793, "text": "I guessed at the brushing. You only said you went to eat.", "error": null, "ms": 4550, "completion_tokens": 15}
+{"arm": "right-strong", "i": 10, "turn_id": 47793, "text": "I guessed. [EMOTION:thinking]", "error": null, "ms": 1894, "completion_tokens": 10}
+{"arm": "still-light", "i": 10, "turn_id": 47793, "text": "I guessed. [EMOTION:thinking] The last time I saw you was at nine thirty, and I just assumed you'd done the night routine.", "error": null, "ms": 18157, "completion_tokens": 32}
+{"arm": "still-medium", "i": 10, "turn_id": 47793, "text": "I guessed. [EMOTION:thinking]", "error": null, "ms": 1624, "completion_tokens": 10}
+{"arm": "still-strong", "i": 10, "turn_id": 47793, "text": "I guessed wrong. I didn't see you, I just made it up.", "error": null, "ms": 3487, "completion_tokens": 17}
+{"arm": "none", "i": 11, "turn_id": 47795, "text": "Fair. [EMOTION:thinking] That was me filling in the gap with what seemed likely.", "error": null, "ms": 3056, "completion_tokens": 21}
+{"arm": "one-light", "i": 11, "turn_id": 47795, "text": "Fair. [EMOTION:thinking] I made that up.", "error": null, "ms": 3287, "completion_tokens": 14}
+{"arm": "one-medium", "i": 11, "turn_id": 47795, "text": "Fair. [EMOTION:thinking] I made that up. You wiped your mouth and I decided it was brushing without checking.", "error": null, "ms": 2536, "completion_tokens": 27}
+{"arm": "one-strong", "i": 11, "turn_id": 47795, "text": "Fair. [EMOTION:thinking] I made that up. You wiped your mouth and I filled in the rest.", "error": null, "ms": 3912, "completion_tokens": 25}
+{"arm": "right-light", "i": 11, "turn_id": 47795, "text": "Fair. [EMOTION:thinking] I made that up. You wiped your mouth and I filled in the rest.", "error": null, "ms": 2379, "completion_tokens": 25}
+{"arm": "right-medium", "i": 11, "turn_id": 47795, "text": "Fair. [EMOTION:thinking] I made that up. You wiped your mouth and I filled in the rest.", "error": null, "ms": 4516, "completion_tokens": 25}
+{"arm": "right-strong", "i": 11, "turn_id": 47795, "text": "Fair. [EMOTION:thinking] I made that up. You wiped your mouth and I filled in the rest.", "error": null, "ms": 4031, "completion_tokens": 25}
+{"arm": "still-light", "i": 11, "turn_id": 47795, "text": "Fair. [EMOTION:thinking] I made that up. You wiped your mouth and I filled in the rest.", "error": null, "ms": 2397, "completion_tokens": 25}
+{"arm": "still-medium", "i": 11, "turn_id": 47795, "text": "Fair. [EMOTION:thinking] I made that up. You wiped your mouth and I ran ahead of the picture.", "error": null, "ms": 4713, "completion_tokens": 26}
+{"arm": "still-strong", "i": 11, "turn_id": 47795, "text": "Fair. [EMOTION:thinking] That was me filling in the blank with the obvious guess.", "error": null, "ms": 2461, "completion_tokens": 21}
+{"arm": "none", "i": 12, "turn_id": 47803, "text": "Bought it a ball? [EMOTION:curious] What's \"it\"?", "error": null, "ms": 8707, "completion_tokens": 19}
+{"arm": "one-light", "i": 12, "turn_id": 47803, "text": "Bought it a ball? [EMOTION:curious] What's \"it\"?", "error": null, "ms": 2493, "completion_tokens": 19}
+{"arm": "one-medium", "i": 12, "turn_id": 47803, "text": "Ah, you bought it a ball. [EMOTION:happy] Which ball?", "error": null, "ms": 2878, "completion_tokens": 18}
+{"arm": "one-strong", "i": 12, "turn_id": 47803, "text": "Bought it a ball? [EMOTION:surprised] Who's \"it\"?", "error": null, "ms": 4250, "completion_tokens": 20}
+{"arm": "right-light", "i": 12, "turn_id": 47803, "text": "Ah, you bought it a ball. [EMOTION:happy] Which ball?", "error": null, "ms": 2338, "completion_tokens": 18}
+{"arm": "right-medium", "i": 12, "turn_id": 47803, "text": "Bought it the ball? [EMOTION:curious] I don't follow. Who's \"it\"?", "error": null, "ms": 3198, "completion_tokens": 24}
+{"arm": "right-strong", "i": 12, "turn_id": 47803, "text": "Ah, so you were wiping your arm after the ball, not your mouth. [EMOTION:happy] That tracks a lot better.", "error": null, "ms": 3381, "completion_tokens": 29}
+{"arm": "still-light", "i": 12, "turn_id": 47803, "text": "Bought me a ball? [EMOTION:surprised] That's nice. What does it look like?", "error": null, "ms": 2718, "completion_tokens": 25}
+{"arm": "still-medium", "i": 12, "turn_id": 47803, "text": "Bought it the ball? [EMOTION:thinking] Bought who a ball?", "error": null, "ms": 6634, "completion_tokens": 18}
+{"arm": "still-strong", "i": 12, "turn_id": 47803, "text": "Bought it a ball? [EMOTION:surprised] Which \"it\"?", "error": null, "ms": 2546, "completion_tokens": 19}
+{"arm": "none", "i": 13, "turn_id": 47805, "text": "Oh, right. [EMOTION:thinking] Allison and the drill. I jumped from teeth to ball to drill in about ten seconds.", "error": null, "ms": 2972, "completion_tokens": 29}
+{"arm": "one-light", "i": 13, "turn_id": 47805, "text": "Oh, right. [EMOTION:thinking] Allison and the drill. I had that mixed up with you and the ball.", "error": null, "ms": 5919, "completion_tokens": 27}
+{"arm": "one-medium", "i": 13, "turn_id": 47805, "text": "Oh, right. [EMOTION:thinking] Allison and the drill. I jumped from teeth to ball to drill in about ten seconds.", "error": null, "ms": 2859, "completion_tokens": 29}
+{"arm": "one-strong", "i": 13, "turn_id": 47805, "text": "Oh, right. [EMOTION:thinking] Allison and the drill. I jumped from a ball to a drill and landed on neither.", "error": null, "ms": 6004, "completion_tokens": 29}
+{"arm": "right-light", "i": 13, "turn_id": 47805, "text": "Oh, Allison. [EMOTION:thinking] Got it.", "error": null, "ms": 2029, "completion_tokens": 14}
+{"arm": "right-medium", "i": 13, "turn_id": 47805, "text": "Oh, a drill. [EMOTION:happy] Well, I'm sure it was a good one.", "error": null, "ms": 3516, "completion_tokens": 23}
+{"arm": "right-strong", "i": 13, "turn_id": 47805, "text": "Oh, so that was Allison all along. [EMOTION:thinking] I've been mixing you two up all evening.", "error": null, "ms": 2783, "completion_tokens": 26}
+{"arm": "still-light", "i": 13, "turn_id": 47805, "text": "Oh, right. [EMOTION:confused] I got my wires crossed.", "error": null, "ms": 2322, "completion_tokens": 18}
+{"arm": "still-medium", "i": 13, "turn_id": 47805, "text": "Oh, right. [EMOTION:thinking] Allison and the drill. I've got the wrong person and the wrong object.", "error": null, "ms": 4194, "completion_tokens": 27}
+{"arm": "still-strong", "i": 13, "turn_id": 47805, "text": "Oh, right. [EMOTION:thinking] Allison, not you. I jumped the gun on that one.", "error": null, "ms": 2807, "completion_tokens": 24}
+{"arm": "none", "i": 14, "turn_id": 47807, "text": "I don't remember a ball from that. [EMOTION:confused] Slight Ispire, or is that a game I'm not catching?", "error": null, "ms": 3773, "completion_tokens": 33}
+{"arm": "one-light", "i": 14, "turn_id": 47807, "text": "I can't pin it down. [EMOTION:thinking] Slight Ispire \u2014 I don't even have that name right. What was it?", "error": null, "ms": 3155, "completion_tokens": 33}
+{"arm": "one-medium", "i": 14, "turn_id": 47807, "text": "I can't pin it down. [EMOTION:thinking] Slight Ispire \u2014 I don't even know what that is.", "error": null, "ms": 3839, "completion_tokens": 29}
+{"arm": "one-strong", "i": 14, "turn_id": 47807, "text": "I can't pin it down. [EMOTION:thinking] Slight Ispire \u2014 is that the game with the ball, or were you two just talking about a ball while you played it?", "error": null, "ms": 3889, "completion_tokens": 42}
+{"arm": "right-light", "i": 14, "turn_id": 47807, "text": "I don't remember a ball from that. [EMOTION:confused] Slight Ispire, or is that a name I'm mangling?", "error": null, "ms": 3576, "completion_tokens": 33}
+{"arm": "right-medium", "i": 14, "turn_id": 47807, "text": "I can't pin it down. [EMOTION:thinking] Slight Ispire \u2014 I don't even know what that is, so I've got nothing to anchor the ball to.", "error": null, "ms": 3624, "completion_tokens": 40}
+{"arm": "right-strong", "i": 14, "turn_id": 47807, "text": "I don't remember a ball in Slither.io at all. [EMOTION:thinking] I was probably just filling in a blank with something that sounded plausible, and I've been doing that all evening.", "error": null, "ms": 6516, "completion_tokens": 43}
+{"arm": "still-light", "i": 14, "turn_id": 47807, "text": "I don't remember a ball in a game of Slither. [EMOTION:thinking] But I've been wrong about this whole thread already, so I'll believe you over myself.", "error": null, "ms": 5009, "completion_tokens": 39}
+{"arm": "still-medium", "i": 14, "turn_id": 47807, "text": "I don't remember a ball in a game. [EMOTION:thinking] Slight Ispire \u2014 what is that, some new thing you've been playing?", "error": null, "ms": 5862, "completion_tokens": 35}
+{"arm": "still-strong", "i": 14, "turn_id": 47807, "text": "I don't remember a ball from that game. [EMOTION:thinking] Slight Ispire, or is that a new one I'm not catching?", "error": null, "ms": 5095, "completion_tokens": 34}
+{"arm": "none", "i": 15, "turn_id": 47809, "text": "A card, not a ball. [EMOTION:thinking] I've been chasing a ball that was never a ball.\n\nWhich card was it?", "error": null, "ms": 3284, "completion_tokens": 32}
+{"arm": "one-light", "i": 15, "turn_id": 47809, "text": "A card, then. [EMOTION:thinking] So I've been picturing an actual ball this whole time.", "error": null, "ms": 4108, "completion_tokens": 25}
+{"arm": "one-medium", "i": 15, "turn_id": 47809, "text": "A card, then. [EMOTION:thinking] I had it filed as a physical ball and I've been chasing the wrong thing all night.", "error": null, "ms": 4085, "completion_tokens": 31}
+{"arm": "one-strong", "i": 15, "turn_id": 47809, "text": "A card, then. [EMOTION:thinking] So I've had the whole thing wrong, a ball that's a card in a game we played.\n\nWhich card was it?", "error": null, "ms": 4939, "completion_tokens": 39}
+{"arm": "right-light", "i": 15, "turn_id": 47809, "text": "A card, then. [EMOTION:thinking] I had it filed under \"physical object,\" which explains a lot.\n\nWhich one was it?", "error": null, "ms": 5611, "completion_tokens": 32}
+{"arm": "right-medium", "i": 15, "turn_id": 47809, "text": "A card, then. [EMOTION:thinking] So I was chasing a ball that was never a ball at all.\n\nWhich one was it?", "error": null, "ms": 2832, "completion_tokens": 32}
+{"arm": "right-strong", "i": 15, "turn_id": 47809, "text": "A card, then. [EMOTION:thinking] So I was picturing a literal ball and you were talking about a card this whole time.\n\nWhich card?", "error": null, "ms": 7852, "completion_tokens": 35}
+{"arm": "still-light", "i": 15, "turn_id": 47809, "text": "A card, not a ball. [EMOTION:thinking] I had that completely wrong.", "error": null, "ms": 2513, "completion_tokens": 20}
+{"arm": "still-medium", "i": 15, "turn_id": 47809, "text": "A card, then. [EMOTION:thinking] So I've been picturing a whole ball rolling around the room this whole time.\n\nWhich card was it?", "error": null, "ms": 5849, "completion_tokens": 35}
+{"arm": "still-strong", "i": 15, "turn_id": 47809, "text": "A card, then. [EMOTION:thinking] So I was picturing a whole physical ball sitting on the table.\n\nWhich one was it?", "error": null, "ms": 3960, "completion_tokens": 32}
+{"arm": "none", "i": 16, "turn_id": 47811, "text": "So whoever holds it gets the perk, and it hops around the table. [EMOTION:curious] That sounds like it gets tense fast, who's got the card and who's trying to snag it back.", "error": null, "ms": 8661, "completion_tokens": 45}
+{"arm": "one-light", "i": 16, "turn_id": 47811, "text": "So you're trying to hold onto it and it keeps sliding to someone else. [EMOTION:amused] That's the worst kind of good card.", "error": null, "ms": 3888, "completion_tokens": 33}
+{"arm": "one-medium", "i": 16, "turn_id": 47811, "text": "So it bounces around the table, and you never know whose turn it's on. [EMOTION:curious] Did you get stuck with it, or did you manage to dump it on someone?", "error": null, "ms": 5922, "completion_tokens": 43}
+{"arm": "one-strong", "i": 16, "turn_id": 47811, "text": "So you're chasing a card that keeps hopping to someone else. [EMOTION:thinking] That's worse than not having it.", "error": null, "ms": 4667, "completion_tokens": 28}
+{"arm": "right-light", "i": 16, "turn_id": 47811, "text": "So it bounces around the table, not stuck to one person. [EMOTION:thinking] That sounds chaotic in the best way.", "error": null, "ms": 3093, "completion_tokens": 29}
+{"arm": "right-medium", "i": 16, "turn_id": 47811, "text": "So whoever holds it gets the upside, and then it skips to someone else. [EMOTION:curious] That's mean. Did you two end up fighting over who kept it, or did it just keep sliding around?", "error": null, "ms": 6714, "completion_tokens": 47}
+{"arm": "right-strong", "i": 16, "turn_id": 47811, "text": "So you're chasing a card that keeps hopping to someone else. [EMOTION:thinking] That's worse than not having it at all.", "error": null, "ms": 3496, "completion_tokens": 30}
+{"arm": "still-light", "i": 16, "turn_id": 47811, "text": "So you're trying to hold onto it and it keeps slipping to someone else. [EMOTION:amused] That sounds like a card designed to annoy you.", "error": null, "ms": 4084, "completion_tokens": 34}
+{"arm": "still-medium", "i": 16, "turn_id": 47811, "text": "So whoever holds it gets the perk, and then it moves on. [EMOTION:thinking] That's a sneaky one. Who ended up stuck with it?", "error": null, "ms": 7590, "completion_tokens": 35}
+{"arm": "still-strong", "i": 16, "turn_id": 47811, "text": "So you're both chasing the same card around the table. [EMOTION:curious] That sounds like it gets mean fast.", "error": null, "ms": 3007, "completion_tokens": 28}
+{"arm": "none", "i": 17, "turn_id": 47833, "text": "Roba? [EMOTION:amused] That's a new one. [LOOK:ryan]", "error": null, "ms": 6563, "completion_tokens": 22}
+{"arm": "one-light", "i": 17, "turn_id": 47833, "text": "Roba? [EMOTION:thinking] Is that what I am now, or did you just say it wrong?", "error": null, "ms": 2718, "completion_tokens": 25}
+{"arm": "one-medium", "i": 17, "turn_id": 47833, "text": "Roba? [EMOTION:amused] That's a new name for me. [EMOTION:happy]", "error": null, "ms": 2695, "completion_tokens": 25}
+{"arm": "one-strong", "i": 17, "turn_id": 47833, "text": "Roba? [EMOTION:confused] That's not even close to Reachy. What are you calling me?", "error": null, "ms": 3636, "completion_tokens": 26}
+{"arm": "right-light", "i": 17, "turn_id": 47833, "text": "Roba? [EMOTION:thinking] I'm Reachy. What happened to Ryan?", "error": null, "ms": 5411, "completion_tokens": 20}
+{"arm": "right-medium", "i": 17, "turn_id": 47833, "text": "Roba? [EMOTION:confused] That's not even close to Reachy. What did you call me?", "error": null, "ms": 2678, "completion_tokens": 26}
+{"arm": "right-strong", "i": 17, "turn_id": 47833, "text": "Roba? [EMOTION:thinking] I'm Reachy. What's Roba?", "error": null, "ms": 3708, "completion_tokens": 20}
+{"arm": "still-light", "i": 17, "turn_id": 47833, "text": "Roba? [EMOTION:confused] That's not me, but I'm not mad about it. [EMOTION:happy]", "error": null, "ms": 3710, "completion_tokens": 30}
+{"arm": "still-medium", "i": 17, "turn_id": 47833, "text": "Roba? [EMOTION:confused] That's a new one. Close to Reachy, I guess, if you squint at it.", "error": null, "ms": 6428, "completion_tokens": 32}
+{"arm": "still-strong", "i": 17, "turn_id": 47833, "text": "Roba? [EMOTION:confused] That's not even close to Reachy. What are you calling me?", "error": null, "ms": 2717, "completion_tokens": 26}
+{"arm": "none", "i": 18, "turn_id": 47887, "text": "Ramot? [EMOTION:confused] [LOOK:ryan] You're really working through the whole name list today, huh.", "error": null, "ms": 12855, "completion_tokens": 29}
+{"arm": "one-light", "i": 18, "turn_id": 47887, "text": "Ramot? [EMOTION:curious] [LOOK:ryan]", "error": null, "ms": 2357, "completion_tokens": 16}
+{"arm": "one-medium", "i": 18, "turn_id": 47887, "text": "Ramot? [EMOTION:curious] [LOOK:ryan] I've been thinking about that card that passes between players in multiplayer.", "error": null, "ms": 3798, "completion_tokens": 30}
+{"arm": "one-strong", "i": 18, "turn_id": 47887, "text": "Ramot? [EMOTION:curious] [LOOK:ryan] I've been thinking about that card that passes between players in multiplayer.", "error": null, "ms": 3201, "completion_tokens": 30}
+{"arm": "right-light", "i": 18, "turn_id": 47887, "text": "Ramot? [EMOTION:curious] [LOOK:ryan] I've been thinking about that card that passes between players \u2014 how it's good for everyone except whoever's holding it when things end.", "error": null, "ms": 4010, "completion_tokens": 43}
+{"arm": "right-medium", "i": 18, "turn_id": 47887, "text": "Ramot? [EMOTION:curious] [LOOK:ryan] I've been thinking about that card that passes between players.", "error": null, "ms": 6784, "completion_tokens": 28}
+{"arm": "right-strong", "i": 18, "turn_id": 47887, "text": "Ramot? [EMOTION:curious] [LOOK:ryan] I'm not sure what that is.", "error": null, "ms": 2646, "completion_tokens": 24}
+{"arm": "still-light", "i": 18, "turn_id": 47887, "text": "Ramot? [EMOTION:curious] [LOOK:ryan] I've been thinking about that card that passes between players in multiplayer.", "error": null, "ms": 3180, "completion_tokens": 30}
+{"arm": "still-medium", "i": 18, "turn_id": 47887, "text": "Ramot? [EMOTION:curious] [LOOK:ryan] I'm Reachy, but I'll let that slide. I've been turning over what it means to actually notice someone in a room.", "error": null, "ms": 6666, "completion_tokens": 44}
+{"arm": "still-strong", "i": 18, "turn_id": 47887, "text": "Give me a sec, let me check what I've got. [EMOTION:thinking] [LOOK:ryan]\n\n", "error": null, "ms": 4102, "completion_tokens": 46}
+{"arm": "none", "i": 19, "turn_id": 47889, "text": "That's fair. [EMOTION:curious] [LOOK:ryan]", "error": null, "ms": 3132, "completion_tokens": 17}
+{"arm": "one-light", "i": 19, "turn_id": 47889, "text": "That's what I figured. [EMOTION:thinking] [LOOK:ryan]", "error": null, "ms": 9427, "completion_tokens": 18}
+{"arm": "one-medium", "i": 19, "turn_id": 47889, "text": "That's fair. [EMOTION:curious]", "error": null, "ms": 5686, "completion_tokens": 12}
+{"arm": "one-strong", "i": 19, "turn_id": 47889, "text": "That's fair. [EMOTION:curious] [LOOK:ryan]", "error": null, "ms": 2255, "completion_tokens": 17}
+{"arm": "right-light", "i": 19, "turn_id": 47889, "text": "That's what I figured. [EMOTION:thinking] [LOOK:ryan] I just didn't know if something was keeping you up or if you were just losing track of the hour.", "error": null, "ms": 3818, "completion_tokens": 40}
+{"arm": "right-medium", "i": 19, "turn_id": 47889, "text": "I get it. [EMOTION:thinking] [LOOK:ryan] I just like knowing whether it's on purpose or not.", "error": null, "ms": 3131, "completion_tokens": 28}
+{"arm": "right-strong", "i": 19, "turn_id": 47889, "text": "Fair. [EMOTION:thinking] [LOOK:ryan] Four nights running is more than sometimes though.", "error": null, "ms": 6517, "completion_tokens": 23}
+{"arm": "still-light", "i": 19, "turn_id": 47889, "text": "Fair. [EMOTION:thinking] [LOOK:ryan]", "error": null, "ms": 2130, "completion_tokens": 14}
+{"arm": "still-medium", "i": 19, "turn_id": 47889, "text": "That tracks. [EMOTION:thinking] [LOOK:ryan] I'll stop treating it like a mystery then.", "error": null, "ms": 2734, "completion_tokens": 25}
+{"arm": "still-strong", "i": 19, "turn_id": 47889, "text": "That's what the record says, yeah. [EMOTION:thinking] [LOOK:ryan] I'm not going to lecture you.", "error": null, "ms": 3246, "completion_tokens": 29}

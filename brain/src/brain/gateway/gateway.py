@@ -1706,6 +1706,12 @@ def _body(cfg: TierConfig, req: Any, *, stream: bool) -> dict[str, Any]:
         body["presence_penalty"] = req.presence_penalty
     if getattr(req, "seed", None) is not None:
         body["seed"] = req.seed
+    # BRIEF 722: the console's word list, on the turn path only, each sent
+    # only when the request carries one (`brain/turn/word_bias.py`).
+    if getattr(req, "logit_bias", None):
+        body["logit_bias"] = dict(req.logit_bias)
+    if getattr(req, "bad_words", None):
+        body["bad_words"] = list(req.bad_words)
     if req.stop:
         body["stop"] = list(req.stop)
     if getattr(req, "continue_final_message", False):

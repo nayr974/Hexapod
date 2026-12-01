@@ -9571,11 +9571,14 @@ function relabelForm(key, session, reload) {
 
 VIEWS.push({ id: "voice", mode: "settings", label: "Voice", render(root) {
   const c = card("How the robot speaks"), clone = card("A new voice"),
-        sampling = card("How it chooses its words (sampling)");
+        sampling = card("How it chooses its words (sampling)"),
+        words = card("Words it reaches for too often");
   root.appendChild(c);
   root.appendChild(sampling);
+  root.appendChild(words);
   root.appendChild(clone);
   samplingCard(sampling);
+  wordBiasCard(words);
   const NAMES = ["tts.voice", "tts.speed", "tts.volume", "tts.instruct"];
   const FIELD = { "tts.voice": "voice", "tts.speed": "speed", "tts.volume": "volume", "tts.instruct": "instruct" };
   //: Outside the card, so the reload after a save does not erase its result.
@@ -9682,6 +9685,148 @@ async function samplingCard(host) {
         Object.keys(o.sampling).length ? j(o.sampling) : "none sent (the checkpoint's card)");
       return el("td", { class: "dim2" }, o.why || "");
     })));
+}
+
+//: BRIEF 722: WORDS IT REACHES FOR TOO OFTEN CAN BE TURNED DOWN (Ryan:
+//: "can we put a setting the console for words with negative modifiers?").
+//: `GET /api/turn/word_bias` is the list as stored, what each entry turns down
+//: form by form, and each entry's rate before and since; `POST .../preview`
+//: expands an edited list without saving (the forms and the shared-token
+//: warnings); `PUT` saves it, answering 409 while a shared first token is not
+//: acknowledged, so the warning always comes BEFORE the save. The helper is
+//: its thirty most-used words and phrases this week against his rate, each
+//: with an add button (added to the edit, saved with the list).
+async function wordBiasCard(host) {
+  let r;
+  try { r = await api("/api/turn/word_bias"); }
+  catch (e) { return fill(host, el("div", { class: "err" }, errText(e))); }
+  const out = el("div", { class: "note" });
+  const shownForms = el("div");
+  const helperBox = el("div");
+  const edit = r.entries.map(e => ({ text: e.text, strength: e.strength,
+    thinking: !!e.thinking, shared: e.shared || "skip" }));
+  const rateOf = {};
+  (r.rates || []).forEach(x => { rateOf[x.text.toLowerCase()] = x; });
+  const per = x => x && x.per_1000 !== null && x.per_1000 !== undefined
+    ? x.per_1000 + " /1000 (" + x.uses + " in " + x.replies + " replies)" : "—";
+  const body = () => ({ entries: edit.map(e => Object.assign({}, e)) });
+  const formsTable = entries => table(["entry", "form", "tokens", "turned down", "shared with", "sent"],
+    [].concat(...entries.map(e => e.forms.map(f => Object.assign({ _e: e }, f)))), (f, col) => {
+      if (col === "entry") return el("td", null, el("strong", null, f._e.text),
+        el("div", { class: "dim2" }, f._e.strength + (f._e.thinking ? " · thinking too" : "")));
+      if (col === "form") return el("td", { class: "mono" }, JSON.stringify(f.form));
+      if (col === "tokens") return el("td", { class: "mono" }, f.tokens.join(" | "));
+      if (col === "turned down") return el("td", { class: "mono" },
+        f.turned_tokens.join("") + " (" + f.turned.join(",") + ")");
+      if (col === "shared with") return el("td", null, f.shared_with.length
+        ? f.shared_with.join(", ") + (f.shared_count > f.shared_with.length ? " +" + (f.shared_count - f.shared_with.length) : "")
+        : "—");
+      return el("td", null, f.biased ? badge(f._e.strength === "ban" ? "banned" : "biased", "ok")
+                                     : badge("not sent", "warn"));
+    });
+  const preview = async () => {
+    try {
+      const p = await postJson("/api/turn/word_bias/preview", body());
+      fill(shownForms, el("div", null,
+        el("h3", null, "What will be turned down"),
+        p.entries.length ? formsTable(p.entries) : el("p", { class: "note dim2" }, "nothing"),
+        ...p.warnings.map(w => el("p", { class: "note bad" }, "⚠ " + w.message))));
+      return p;
+    } catch (e) { out.textContent = errText(e) + " " + j(e.detail || {}); out.className = "note bad"; return null; }
+  };
+  const save = async () => {
+    const p = await preview();
+    if (!p) return;
+    if (p.warnings.length) {
+      const words = p.warnings.map(w => w.text + ": would also turn down " + w.would_also_turn_down.join(", ")
+        + (w.will_bias_shared ? " (it WILL, shared: include)" : " (that form is left alone, shared: skip)"));
+      if (!window.confirm("A first token is shared:\n\n" + words.join("\n") + "\n\nSave anyway?")) {
+        out.textContent = "not saved"; out.className = "note"; return;
+      }
+    }
+    const warned = new Set(p.warnings.map(w => w.index));
+    const sent = { entries: edit.map((e, i) => Object.assign({}, e, warned.has(i) ? { acknowledged: true } : {})) };
+    try {
+      await postJson("/api/turn/word_bias", sent, "PUT");
+      out.textContent = "saved: on the next reply"; out.className = "note ok";
+      setTimeout(() => wordBiasCard(host), 600);
+    } catch (e) { out.textContent = errText(e) + " " + j(e.detail || {}); out.className = "note bad"; }
+  };
+  const rows = el("div");
+  const draw = () => fill(rows, table(["word or phrase", "strength", "thinking too", "shared token",
+      "rate before", "rate since", ""], edit, (e, col) => {
+    if (col === "word or phrase") {
+      const i = el("input", { type: "text", maxlength: String(r.limits.chars), value: e.text });
+      i.addEventListener("input", () => { e.text = i.value; });
+      return el("td", null, i);
+    }
+    if (col === "strength") {
+      const s = el("select", null, ...r.strength_order.map(k => el("option",
+        k === e.strength ? { value: k, selected: "" } : { value: k },
+        k + (r.strengths[k] === null ? " (bad_words)" : " (" + r.strengths[k] + ")"))));
+      s.addEventListener("change", () => { e.strength = s.value; });
+      return el("td", null, s);
+    }
+    if (col === "thinking too") {
+      const t = el("input", e.thinking ? { type: "checkbox", checked: "" } : { type: "checkbox" });
+      t.addEventListener("change", () => { e.thinking = t.checked; });
+      return el("td", null, t);
+    }
+    if (col === "shared token") {
+      const s = el("select", null,
+        el("option", e.shared === "skip" ? { value: "skip", selected: "" } : { value: "skip" }, "leave it alone"),
+        el("option", e.shared === "include" ? { value: "include", selected: "" } : { value: "include" }, "turn it down too"));
+      s.addEventListener("change", () => { e.shared = s.value; });
+      return el("td", null, s);
+    }
+    const rt = rateOf[(e.text || "").toLowerCase()];
+    if (col === "rate before") return el("td", { class: "mono" }, per(rt && rt.before));
+    if (col === "rate since") return el("td", { class: "mono" }, per(rt && rt.since),
+      rt && rt.added_at ? el("div", { class: "dim2 mono" }, "added " + rt.added_at) : null);
+    return el("td", null, el("button", { onclick: () => { edit.splice(edit.indexOf(e), 1); draw(); } }, "remove"));
+  }));
+  const add = text => {
+    if (edit.length >= r.limits.entries) { out.textContent = "at most " + r.limits.entries + " entries"; out.className = "note bad"; return; }
+    if (edit.some(e => e.text.toLowerCase() === text.toLowerCase())) return;
+    edit.push({ text, strength: "light", thinking: false, shared: "skip" }); draw();
+    out.textContent = "added “" + text + "”: not saved yet"; out.className = "note";
+  };
+  const loadHelper = async () => {
+    fill(helperBox, el("p", { class: "note dim" }, "reading..."));
+    let h;
+    try { h = await api("/api/turn/word_bias/helper"); }
+    catch (e) { return fill(helperBox, el("div", { class: "err" }, errText(e))); }
+    fill(helperBox, el("div", null,
+      el("p", { class: "note dim2" }, "Last " + h.days + " days: " + h.its_replies + " spoken replies ("
+        + h.its_words + " words) against his " + h.his_turns + " turns (" + h.his_words + " words). " + h.rule + "."),
+      table(["word or phrase", "its uses", "its /1000", "his /1000", "x his", ""], h.top, (x, col) => {
+        if (col === "word or phrase") return el("td", null, el("strong", null, x.text));
+        if (col === "its uses") return el("td", { class: "mono" }, String(x.its_uses));
+        if (col === "its /1000") return el("td", { class: "mono" }, String(x.its_per_1000));
+        if (col === "his /1000") return el("td", { class: "mono" }, String(x.his_per_1000));
+        if (col === "x his") return el("td", { class: "mono" }, x.ratio === null ? "never his" : String(x.ratio));
+        return el("td", null, x.listed ? badge("listed", "ok")
+          : el("button", { class: "p", onclick: () => add(x.text) }, "add"));
+      })));
+  };
+  draw();
+  fill(host, el("div", null,
+    el("p", { class: "note" }, "This list " + r.applies_to),
+    el("p", { class: "note" }, el("strong", null, r.strength_line)),
+    el("p", { class: "note dim2" }, "How: " + r.expansion_rule + ". Shared: " + r.common_rule + ". "
+      + r.speculative_decoding),
+    rows,
+    el("div", { class: "row" },
+      el("button", { onclick: () => add("") }, "add a row"), " ",
+      el("button", { onclick: preview }, "show what will be turned down"), " ",
+      el("button", { class: "p", onclick: save }, "save")),
+    out,
+    r.entries.length ? el("div", null, el("h3", null, "In use now"), formsTable(r.entries)) : null,
+    shownForms,
+    el("h3", null, "What it reaches for (helper)"),
+    el("div", { class: "row" }, el("button", { onclick: loadHelper }, "show its thirty most-used words and phrases")),
+    helperBox,
+    el("p", { class: "note dim2" }, "Every save is a ledger row (word_bias) with the old and new list.")));
 }
 
 //: BRIEF 721: one group of the sampling table (THINKING, JUDGING, DESCRIBING).

@@ -1,0 +1,11 @@
+$ (tree = git archive ab19c75c7, the parent; the new test file copied in) pytest -q tests/rules/test_722_words_it_reaches_for_can_be_turned_down.py
+ImportError while importing test module '/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/722/base/tests/rules/test_722_words_it_reaches_for_can_be_turned_down.py'.
+E   ImportError: cannot import name 'word_bias' from 'brain.turn' (/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/722/base/brain/src/brain/turn/__init__.py)
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.91s
+exit=2
+
+AMEND (bare form, scale): $ pytest -q tests/rules/test_722_words_it_reaches_for_can_be_turned_down.py -k 'bare_lower or two_five', before the code change
+FAILED tests/rules/test_722_words_it_reaches_for_can_be_turned_down.py::test_the_bare_lower_case_form_is_turned_down_too
+FAILED tests/rules/test_722_words_it_reaches_for_can_be_turned_down.py::test_the_scale_is_two_five_fifteen_and_a_ban
+2 failed, 31 deselected, 2 warnings in 0.33s

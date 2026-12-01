@@ -370,6 +370,7 @@ __all__ = [
     "build_turn_request_row",
     "TURN_REQUEST_ROOM_BLOCK",
     "TURN_REQUEST_BID_CAUSE",
+    "TURN_REQUEST_WORD_BIAS",
     "TURN_REQUEST_NOTICED",
     "digest",
 ]
@@ -494,6 +495,11 @@ TURN_REQUEST_NOTICED = "noticed"
 #: tail carried none. Text, because the line is the robot's own reason.
 TURN_REQUEST_BID_CAUSE = "bid_cause"
 
+#: BRIEF 722: the console's word-list entries THIS request carried
+#: (`[{"text", "strength"}]`), or None. The ids and strings themselves are in
+#: `sampling` (`logit_bias`, `bad_words`), as sent.
+TURN_REQUEST_WORD_BIAS = "word_bias"
+
 #: Every key `build_turn_request_row` writes. A reader names one of these or
 #: it names nothing -- `pcm_sec`/`pcm_seconds` and
 #: `present_duration_s`/`present_s` were both a reader and a writer each
@@ -516,6 +522,8 @@ TURN_REQUEST_WRITES = frozenset({
     TURN_REQUEST_NOTICED,
     # BRIEF 556, added 2026-11-18: key presence, None is "no line".
     TURN_REQUEST_BID_CAUSE,
+    # BRIEF 722, added 2026-12-01: key presence, None is "no list".
+    TURN_REQUEST_WORD_BIAS,
 })
 
 
@@ -647,6 +655,8 @@ def build_turn_request_row(
     noticed: Mapping[str, Any] | None = None,
     #: BRIEF 556: the bid's cause line the fitted tail carried, or None.
     bid_cause: Mapping[str, Any] | None = None,
+    #: BRIEF 722: the word-list entries the request carried, or None.
+    word_bias: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Enough to rebuild this request's body exactly, and nothing else.
 
@@ -752,6 +762,9 @@ def build_turn_request_row(
             "state": bid_cause.get("state"),
             "text": str(bid_cause.get("text") or ""),
         },
+        TURN_REQUEST_WORD_BIAS: None if not word_bias else [
+            {"text": str(e.get("text") or ""), "strength": e.get("strength")}
+            for e in word_bias],
     }
 
 
