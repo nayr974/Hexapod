@@ -61,6 +61,10 @@ def _raise(store, key: str, *, at: float) -> agenda.Item:
     assert agenda.save(store, state)
     assert perform._mark_raised(store, {"agenda_id": item.ident(), "origin": "topic"},
                                 at=at, session_id=SESSION)
+    #: BRIEF 725 (C2): the raise's own line, which ASKED this question; a row
+    #: is closed only by an answer to what its line asked.
+    store.append("turns", {"session_id": SESSION, "role": "assistant", "text": QUESTION,
+                           "speech_outcome": "spoken"}, writer="test")
     return item
 
 

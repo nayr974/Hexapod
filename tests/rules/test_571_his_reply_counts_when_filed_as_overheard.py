@@ -127,6 +127,10 @@ class _Question:
         state = agenda.load(store, now=at)
         agenda.add(state, item, now=at)
         assert agenda.save(store, state)
+        #: BRIEF 725 (C2): the raise's own line asked this question (the
+        #: speech path writes the line, then marks the raise).
+        store.append("turns", {"session_id": SESSION, "role": "assistant",
+                               "text": QUESTION, "speech_outcome": "spoken"}, writer="test")
         assert perform._mark_raised(store, {"agenda_id": item.ident(), "origin": "topic"},
                                     at=at, session_id=SESSION)
 

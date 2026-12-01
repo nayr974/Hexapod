@@ -214,7 +214,10 @@ def test_an_answered_row_is_a_judgement_of_an_exchange_not_an_answer() -> None:
     apply = answers.split("    def apply(self, ex: Exchange", 1)[1].split("\n    def ", 1)[0]
     assert ('"event": LEDGER_EVENT, "at": iso(now), "pass": pass_name, "run_id": ex.run_id,'
             in apply)
-    assert '"turn": int(turn_id), "candidates": len(pool), "ms": ms, "tier": TIER}' in apply
+    assert '"turn": int(turn_id), "candidates": len(pool), "ms": ms, "tier": TIER,' in apply
+    #: BRIEF 725 (C5): and what the call was shown, the voiced rows first.
+    assert '"shown": [k for k, _r, _s in pool], "voiced": [k for k, _r, _s in pool[:nvoiced]]}' \
+        in apply
     assert "row.update(outcome=JUDGED, answered=keys, closed=closed, settled=settled)" in apply
     assert 'row.update(outcome=FAILED, error=error or "not an answer")' in apply
     assert re.search(r'^JUDGED = "judged"$', answers, re.M)

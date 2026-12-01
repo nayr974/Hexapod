@@ -766,7 +766,8 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: as evidence the guard was working.
         if spoke:
             await asyncio.to_thread(_mark_raised, store, decision, at=row_at,
-                                    session_id=session_id)
+                                    session_id=session_id,
+                                    run_id=str(said.get("run_id") or ""))
             #: BRIEF 367 (3a): raising an item drawn from a curiosity spends it.
             await asyncio.to_thread(_habituate, store, decision, at=float(row_at))
         #: **TASK 324: A RAISED GOAL STAMPS `last_proactive_at`, HERE, GATED ON
@@ -1588,7 +1589,7 @@ def _drop_item(store: Any, decision: Mapping[str, Any]) -> bool:
 
 def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
                  session_id: str = "", arm_check: bool = True,
-                 invited: bool = False) -> bool:
+                 invited: bool = False, run_id: str = "") -> bool:
     """Spend the agenda item's day and record the raise. Never raises.
 
     Returns whether the state write took, so a caller could branch on it; today
@@ -1651,12 +1652,22 @@ def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
                                #: BRIEF 440: the curiosity this raise names by
                                #: its key, so his reply can close it.
                                curiosity=agenda.met_curiosity(item),
+                               #: BRIEF 725 (C2): the line's run, whose booking
+                               #: says what it actually asked.
+                               run_id=str(run_id or ""),
                                #: BRIEF 441: the goal this raise names by its
                                #: id, so his reply reaches its log.
                                goal=((_goal_of_store_key(item.store_key)
                                       or str(item.subject or ""))
                                      if str(item.origin or "") == GOAL_ORIGIN else ""))
         saved = bool(agenda.save(store, state))
+        #: BRIEF 725 (C3): THE FRAME, by id: the row this raise put to the line,
+        #: so the judgement on his next turn checks the line asked it.
+        if saved and run_id and item is not None:
+            from mind import voiced
+
+            voiced.note_frame(store, str(run_id), [agenda.met_curiosity(item)],
+                              origin=voiced.ORIGIN_RAISE, now=float(at))
         if saved:
             agenda.log_lifecycle(store, agenda.EVENT_RAISED, ident=ident,
                                  origin=str(decision.get("origin") or ""),
@@ -1691,7 +1702,7 @@ def invited_raise(store: Any, item: Mapping[str, Any], *, at: float, said: str =
                 "store_key": str(item.get("store_key") or "")}
     try:
         raised = _mark_raised(store, decision, at=float(at), session_id=session_id,
-                              invited=True)
+                              invited=True, run_id=run_id)
         _habituate(store, decision, at=float(at))
         if str(item.get("origin") or "") == GOAL_ORIGIN and \
                 _goal_of_store_key(decision["store_key"]):
@@ -1726,7 +1737,8 @@ def taken_up_raise(store: Any, key: str, text: str = "", *, at: float, said: str
             return _habituate(store, {"store_key": ident}, at=float(at))
         decision = {"agenda_id": str(row.get("id") or ""), "origin": agenda.TAKEN_UP_ORIGIN,
                     "store_key": str(row.get("store_key") or "")}
-        raised = _mark_raised(store, decision, at=float(at), session_id=session_id)
+        raised = _mark_raised(store, decision, at=float(at), session_id=session_id,
+                              run_id=run_id)
         _habituate(store, decision, at=float(at))
         if str(row.get("origin") or "") == GOAL_ORIGIN and \
                 _goal_of_store_key(decision["store_key"]):

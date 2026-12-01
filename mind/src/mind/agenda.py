@@ -2332,11 +2332,30 @@ def resolve_asked(store: Any, settled: Sequence[Mapping[str, Any]], *,
     `cooling.ASKED_WINDOW_S`, resolves that row with
     his words as the answer, `resolve_via: asked` and the turn as provenance
     (`turn:<id>`); not frivolous, because he answered. A row already closed is
-    left alone, and so is an ARM (`residents.is_arm`): a loom or reverie topic
-    he replied to is taken up (368), not answered -- only a question closes.
-    Logged per row; never raises: the record never costs the collect.
+    left alone. Logged per row; never raises: the record never costs the collect.
+
+    **BRIEF 725 (C2): ONLY WHAT THE LINE ASKED.** 11-29/30: four raises named
+    one row while their lines asked another ("which coastal animal is the
+    best one?" under a row about the transcriber's names), and his replies to
+    those lines closed the named rows. The line's booking (`mind.voiced`,
+    written by the answer judgement on his next turn) says which rows it
+    voiced:
+
+    * BOOKED: his words were judged against what the line asked, with that
+      row always shown (`brain.mind_loop.curiosity_answers`), so the answer
+      is the judgement's and nothing is resolved here; a denial closes the
+      row only when the line voiced it.
+    * NOT BOOKED (his reply was room speech, which no judgement reads, or no
+      judgement ran): as before 725, the raise's named row. The words
+      matcher was tried here and refused true raises ("What's over there on
+      your right?" shares one word with its row), so a line is read for what
+      it asked by meaning, in the judgement, or not at all.
+
+    **(C4)** A loom, reverie or preoccupation row the line voiced is
+    answerable like any question, by the judgement; unbooked, an arm he
+    replied to is still taken up (368), not answered.
     """
-    from . import curiosity, residents
+    from . import curiosity, residents, voiced
 
     closed = 0
     for check in settled:
@@ -2358,6 +2377,12 @@ def resolve_asked(store: Any, settled: Sequence[Mapping[str, Any]], *,
                     closed_by_him(store, check, key=key, how=CLOSED_TOLD, now=now)
                     log.info("agenda: curiosity %s closed as told (turn %s)", key, turn_id)
                 continue
+            line = voiced.entry(store, str(check.get("line_run") or ""))
+            booking = voiced.booked(line)
+            if booking is not None and key not in voiced.voiced_keys(line):
+                log.info("agenda: curiosity %s was named by the raise but its line did "
+                         "not ask it; nothing closed (turn %s)", key, turn_id)
+                continue
             if asked.get("declined"):
                 #: BRIEF 654 (3): HE DID NOT RECOGNISE IT OR WOULD NOT TAKE IT.
                 #: Nothing is answered and no fact is his; the record is
@@ -2367,7 +2392,13 @@ def resolve_asked(store: Any, settled: Sequence[Mapping[str, Any]], *,
                     log.info("agenda: curiosity %s closed as not his to answer "
                              "(turn %s)", key, turn_id)
                 continue
+            if booking is not None:
+                #: The judgement read his words against what the line asked,
+                #: an arm the line voiced included (C4).
+                continue
             if residents.is_arm(key, row):
+                #: Unbooked, nothing says the line ASKED the arm: a loom or
+                #: reverie topic he replied to is taken up (368), not answered.
                 continue
             out = curiosity.resolve(store, key, str(asked.get("text") or ""), now=now,
                                     via="asked", source=f"turn:{turn_id}")

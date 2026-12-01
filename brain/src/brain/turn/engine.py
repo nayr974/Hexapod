@@ -5923,6 +5923,41 @@ class RunEngine:
 
         self._spawn(_run(), f"taken-up:{run.run_id}")
 
+    def _note_voiced(self, run: Run, state: RunState) -> None:
+        """BRIEF 725 (C3): THE FRAME OF A REPLY, BY ID. The On-my-mind items a
+        lively reply was offered and its words are on, and an invited reply's
+        item, are noted against the reply's run (`mind.voiced.note_frame`), so
+        the answer judgement on his next turn books a question the reply
+        asked against its row. On a worker thread after the reply's row; a
+        reply with no such item notes nothing (its question is booked by
+        meaning). Never raises."""
+        if self.store is None or state is not RunState.FINAL or not (run.text or "").strip():
+            return
+        try:
+            from mind import subject
+
+            keys = [k for k, t in (getattr(run, "offered", ()) or ())
+                    if str(k or "").startswith("curiosity.") and subject.turn_on(run.text, t)]
+            item = getattr(run, "invited", None) or {}
+            store_key = str(item.get("store_key") or "") if isinstance(item, dict) else ""
+            if store_key.startswith("curiosity.") and \
+                    subject.turn_on(run.text, str(item.get("text") or "")):
+                keys.append(store_key)
+        except Exception:  # noqa: BLE001 - an unread frame is a booking by meaning
+            log.debug("engine: the voiced frame was not read", exc_info=True)
+            return
+        if not keys:
+            return
+        from mind import voiced
+
+        store, run_id = self.store, run.run_id
+
+        async def _run() -> None:
+            await asyncio.to_thread(voiced.note_frame, store, run_id, keys,
+                                    origin=voiced.ORIGIN_REPLY)
+
+        self._spawn(_run(), f"voiced:{run.run_id}")
+
     async def _take_ahead(self, run: Run) -> Any:
         """BRIEF 618: the assembler's live-block reads for this run's build,
         awaited on a worker thread (`ContextAssembler.take_ahead`), so the
@@ -7837,6 +7872,7 @@ class RunEngine:
             self._exchange_done(run, state)
             self._raise_invited(run, state)
             self._raise_taken_up(run, state)
+            self._note_voiced(run, state)
         self._record_thinking(run)
         self._record_read_back(run)
         self._record_pacing(run)

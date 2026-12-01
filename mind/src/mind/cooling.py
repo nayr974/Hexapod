@@ -507,7 +507,8 @@ def note_raise(store: Any, state: dict[str, Any], *, key: str, ident: str,
                origin: str = "", session_id: str = "", now: float,
                window_s: float = WINDOW_S, tz: str = DEFAULT_TZ,
                family: str = "", curiosity: str = "",
-               goal: str = "", spoken: bool = True) -> dict[str, Any] | None:
+               goal: str = "", spoken: bool = True,
+               run_id: str = "") -> dict[str, Any] | None:
     """A want was raised IN WORDS: count the day's raise and arm one check.
 
     Returns the pending check, or `None` when there is nothing to watch (no
@@ -555,6 +556,10 @@ def note_raise(store: Any, state: dict[str, Any], *, key: str, ident: str,
     goal = str(goal or "").strip()
     if goal:
         check["goal"] = goal
+    #: BRIEF 725 (C2): the run of the line that raised it, so the settle reads
+    #: what that line ASKED (`mind.voiced`) before anything is closed.
+    if run_id:
+        check["run_id"] = str(run_id)
     pending = [p for p in _pending(state) if p.get("key") != key]
     pending.append(check)
     state[PENDING_KEY] = pending[-PENDING_CAP:]
@@ -717,16 +722,49 @@ def _answered(store: Any, check: Mapping[str, Any]) -> bool:
 
 #: BRIEF 716: a line he heard to its end (`turns.speech_outcome`).
 HEARD_OUTCOME = "spoken"
+#: BRIEF 725 (C5): a line that never reached the room (`turns.speech_outcome`):
+#: it raised nothing, so its check neither cools nor clears nor closes.
+UNSPOKEN_OUTCOMES = ("silent", "cancelled")
+EVENT_UNSPOKEN = "agenda.unspoken"
 #: BRIEF 716: how much of the line and his reply a settled check carries.
 LINE_CHARS = 300
 
 
+#: BRIEF 725: how long before the raise's stamp its own line may have been
+#: written. The raise is marked AFTER the words are said (`perform`'s `spoke`
+#: gate), so the line's row is usually at or before the check's cursor: live
+#: 11-26 to 12-01 the line preceded the stamp by 0.1 s to 13 s.
+LINE_BEFORE_S = 30.0
+
+
 def raised_line(store: Any, check: Mapping[str, Any]) -> Mapping[str, Any] | None:
-    """BRIEF 716: the robot's line this raise spoke: its first own row on the
-    raise's session after the check's turn cursor, inside the window. None
-    when it cannot be read. Never raises."""
+    """BRIEF 716: the robot's line this raise spoke. BRIEF 725: the line of
+    the raise's own run when the check names it; else its own row at or just
+    before the check's cursor (`LINE_BEFORE_S`), the order the speech path
+    writes them in; else its first own row after the cursor inside the
+    window. None when it cannot be read. Never raises."""
     session = str(check.get("session_id") or "")
     cursor = as_int(check.get("cursor"))
+    run_id = str(check.get("run_id") or "")
+    try:
+        if run_id:
+            rows = store.query("turns", where={"run_id": run_id, "role": ROBOT_ROLE},
+                               order="id asc", limit=1)
+            if rows and str(rows[0].get("text") or "").strip():
+                return rows[0]
+        if cursor:
+            where_before: dict[str, Any] = {"id": {"<=": cursor}, "role": ROBOT_ROLE}
+            if session:
+                where_before["session_id"] = session
+            rows = store.query("turns", where=where_before, order="id desc", limit=1)
+            at = epoch(rows[0].get("ts")) if rows else None
+            raised = as_float(check.get("raised_ts"))
+            if rows and at is not None and raised and \
+                    at >= raised - LINE_BEFORE_S and \
+                    str(rows[0].get("text") or "").strip():
+                return rows[0]
+    except Exception:  # noqa: BLE001 - an unread line is read the old way
+        log.warning("cooling: the raise's own line could not be read", exc_info=True)
     where: dict[str, Any] = {"id": {">": cursor}, "role": ROBOT_ROLE}
     if session:
         where["session_id"] = session
@@ -825,6 +863,15 @@ def settle(store: Any, state: dict[str, Any], *, now: float,
         line = raised_line(store, check)
         line_text = str((line or {}).get("text") or "")
         heard = str((line or {}).get("speech_outcome") or "") == HEARD_OUTCOME
+        if str((line or {}).get("speech_outcome") or "") in UNSPOKEN_OUTCOMES:
+            #: BRIEF 725 (C5): 11-30 19:46Z and 19:52Z the robot's raises went
+            #: unspoken (`silent`) and his next words closed their rows. A
+            #: line nobody heard books no raise: nothing cools, clears or closes.
+            log_cooling(store, EVENT_UNSPOKEN, source=ledger_source, key=key,
+                        factor=as_float((_rows(state).get(key) or {}).get("factor"), 1.0),
+                        unanswered_n=unanswered(state, key), window_s=window,
+                        origin=str(check.get("origin") or ""), now=now)
+            continue
         read = reading((got or {}).get("text"), line_text, heard=heard,
                        replied=got is not None)
         asked = _asked(check, got)
@@ -870,6 +917,9 @@ def settle(store: Any, state: dict[str, Any], *, now: float,
                         "line_text": line_text[:LINE_CHARS],
                         "reply_turn": as_int((got or {}).get("id")),
                         "reply_text": str((got or {}).get("text") or "")[:LINE_CHARS],
+                        #: BRIEF 725 (C2): the run of the line it raised, whose
+                        #: booking (`mind.voiced`) says what it asked.
+                        "line_run": str((line or {}).get("run_id") or check.get("run_id") or ""),
                         #: BRIEF 440: what `agenda.resolve_asked` reads.
                         "asked": asked})
     state[PENDING_KEY] = keep

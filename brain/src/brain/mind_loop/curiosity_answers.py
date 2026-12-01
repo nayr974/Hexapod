@@ -70,6 +70,34 @@ is felt. The loom and reverie are shown what he told on their beats' topic
 alone, from the five days of beats before the oldest live one
 (`loom.LIVED_S`), with its own cursor.
 
+BRIEF 725: A QUESTION HE HAS ANSWERED IS CLOSED. The live store, 11-26 to
+12-01 (bench/725): the word filter above kept the asked row out of the call
+whenever his short answer shared fewer than its floor's words with a long
+question ("Karaoke." to the mic, "No, I don't have a red box." to the red
+box: 0.2 against 0.25); a raise closed the row its item named though its line
+asked another; a question asked inside a reply was booked nowhere; and one
+turn, "Tell me all the things you're curious about.", closed 24 questions
+because the robot's reply listed them. Now:
+
+* (C3) THE LINE BEFORE HIS TURN IS BOOKED (`mind.voiced`): each question it
+  asked against the row it voiced -- a row of its frame (the raise's item,
+  the reply's On-my-mind or invited item, by id) the question is ON by
+  meaning (`VOICED_BAR`), else the nearest open row at that bar, else a
+  question row MINTED from the spoken words (`voiced.mintable`), so his
+  answer has something to close and becomes his told fact.
+* (C1) THE CALL ALWAYS SEES THE ROWS THE LINE VOICED, first, each as the
+  question was spoken, and beside them the few open rows NEAREST IN MEANING
+  to the line and his words (`NEAR_BAR`, at most `NEAR_FEW`): the store's
+  embedder (bge-small, `Gateway.embed`), the rows' vectors held in this
+  process and made on worker threads, never on the loop. The word filter is
+  only the fallback of a brain with no embedder.
+* (C4) a loom, reverie or preoccupation row the line voiced is shown as the
+  question it asked, and closes like any other.
+* (C5) the robot's own words are never his answer (`SYSTEM`), a request of
+  his to the robot answers nothing (`asks_the_robot`), and the rows a turn
+  can close are only those shown: the voiced ones and those his words bear
+  on by meaning. The ledger row names what was shown (`shown`, `voiced`).
+
 Decision 220: it lands live; there is no switch. No counter, timer or cap
 decides anything here: the judgement decides.
 """
@@ -117,10 +145,43 @@ TEMPERATURE = 0.0
 TEXT_CHARS = 600
 QUESTION_CHARS = 240
 
+#: BRIEF 725: the two meaning bars, cosine under bge-small (symmetric encode),
+#: from the instances (bench/725/b1_bars.py; gx10-2, 2026-12-01):
+#: VOICED -- a spoken question against the row it was asked from: on 0.60 to
+#: 0.89 (median 0.73), off 0.45 to 0.62 (the black case against the black
+#: cylinder, 0.62, the top). At 0.65 every clear one is on and none off; a
+#: weak one under it is minted, not lost.
+VOICED_BAR = 0.65
+#: NEAR -- the line and his words against an open question: bearing on it
+#: 0.55 to 0.83, not 0.45 to 0.54 ("Tell me all the things you're curious
+#: about." against the Alec rows, 0.45 to 0.54). Few: the call is shown the
+#: nearest `NEAR_FEW` at or above it.
+NEAR_BAR = 0.55
+NEAR_FEW = 6
+#: The rows' vectors are made a batch at a time on a worker thread.
+EMBED_BATCH = 64
+EMBED_DEADLINE_S = 20.0
+EMBED_PRIORITY = 2
+#: The robot line's outcomes that reached the room (`turns.speech_outcome`;
+#: None is a row from before the column).
+HEARD_OUTCOMES = ("spoken", "cut", None, "")
+
+#: BRIEF 725 (C5): his words that ask the ROBOT to tell or list: they answer
+#: none of its questions, whatever its reply then said. 12-01 05:45Z, "Tell me
+#: all the things you're curious about." closed 24.
+ASKS_THE_ROBOT: tuple[str, ...] = (
+    "tell me", "list", "what are you curious", "what are you wondering",
+    "what's on your mind", "what is on your mind", "what do you want to know",
+    "what are you thinking", "ask me", "what questions", "anything you want to",
+)
+_FILLER = ("so", "okay", "ok", "well", "um", "uh", "hey", "robot", "reachy", "alright")
+
 PASS_EXCHANGE = "exchange"
 PASS_SWEEP = "sweep"
 #: BRIEF 638c: the one-time pass for the realizations, after 638's.
 PASS_SETTLE = "settle"
+#: BRIEF 725: the backlog's pass, run by `tools/answer_backlog_725.py`.
+PASS_BACKLOG = "backlog"
 #: The one-time passes, in order; each keeps its cursor under its own name
 #: in `STATE`.
 SWEEPS = (PASS_SWEEP, PASS_SETTLE)
@@ -139,7 +200,10 @@ SYSTEM = (
     "not answered when he declines or puts it off (\"not now\"), changes the "
     "subject, asks something back, only mentions the topic, or when the "
     "answer is the robot's own guess rather than what he said. A question "
-    "that asks something more than his words settle is not answered.\n"
+    "that asks something more than his words settle is not answered. The "
+    "robot's own words -- what it said before, its reply, a list it gave -- "
+    "are never the person's answer, and a request of his (\"tell me ...\") "
+    "answers nothing.\n"
     "Then the robot's own conclusions may follow, numbered on: statements it "
     "drew itself, not questions. A conclusion is SETTLED when his words, read "
     "with the exchange, decide it -- they confirm it, or they contradict it "
@@ -253,6 +317,70 @@ def robot_before(store: Any, session_id: str, turn_id: int) -> str:
     return _speech(rows[0].get("text")) if rows else ""
 
 
+def line_before(store: Any, session_id: str, turn_id: int) -> dict[str, Any] | None:
+    """BRIEF 725: the robot's line before his turn, as its row (its run and
+    its speech outcome), or None."""
+    try:
+        rows = store.query("turns", where={"session_id": session_id, "role": "assistant",
+                                           "id": {"<": int(turn_id)}},
+                           order="id desc", limit=1)
+    except Exception:  # noqa: BLE001 - no line before is an exchange without one
+        return None
+    return dict(rows[0]) if rows else None
+
+
+class RowVectors:
+    """BRIEF 725 (C1): the open rows' vectors, held in this process, each with
+    the words it was made from (a row whose question changed is made again).
+    Made by `Gateway.embed` on its worker thread; read on a worker thread."""
+
+    def __init__(self) -> None:
+        self.held: dict[str, tuple[str, list[float]]] = {}
+
+    @staticmethod
+    def text(row: Mapping[str, Any]) -> str:
+        return _clip(str(row.get("question") or row.get("text") or ""), TEXT_CHARS)
+
+    def missing(self, live: Sequence[tuple[str, Mapping[str, Any]]]) -> list[tuple[str, str]]:
+        out = []
+        for key, row in live:
+            words = self.text(row)
+            if words and self.held.get(key, ("",))[0] != words:
+                out.append((key, words))
+        return out
+
+    def keep(self, rows: Sequence[tuple[str, str]], vectors: Sequence[Sequence[float]]) -> None:
+        for (key, words), vector in zip(rows, vectors, strict=False):
+            self.held[key] = (words, [float(x) for x in vector])
+
+    def prune(self, keys: set[str]) -> None:
+        for key in [k for k in self.held if k not in keys]:
+            del self.held[key]
+
+    def nearest(self, vector: Sequence[float], keys: Sequence[str], *, bar: float,
+                few: int) -> list[tuple[str, float]]:
+        """The `few` of `keys` nearest `vector`, at or above `bar` (cosine:
+        the vectors are unit length), nearest first."""
+        got = [(k, self.held[k][1]) for k in keys if k in self.held]
+        if not got:
+            return []
+        try:
+            import numpy as np
+
+            sims = np.asarray([v for _k, v in got], dtype=np.float32) @ \
+                np.asarray(vector, dtype=np.float32)
+            scored = [(k, float(x)) for (k, _v), x in zip(got, sims, strict=False)]
+        except ImportError:  # pragma: no cover - numpy is onnxruntime's
+            scored = [(k, sum(a * b for a, b in zip(v, vector, strict=False))) for k, v in got]
+        scored = [ks for ks in scored if ks[1] >= bar]
+        scored.sort(key=lambda ks: -ks[1])
+        return scored[:few]
+
+
+def cosine(a: Sequence[float], b: Sequence[float]) -> float:
+    return float(sum(x * y for x, y in zip(a, b, strict=False)))
+
+
 def candidates(store: Any, texts: Sequence[str], *, who: str = "",
                now: float, questions: bool = True) -> list[tuple[str, dict[str, Any], float]]:
     """The live curiosities close to the exchange: the questions closest
@@ -300,8 +428,28 @@ def split(pool: Sequence[tuple[str, Mapping[str, Any], float]]) -> int:
 CONCLUSIONS_HEAD = "The robot's own conclusions (statements it drew itself, not questions):"
 
 
+#: BRIEF 725: the key a dry run gives a row it would mint.
+MINT_KEY = "(minted)"
+#: BRIEF 725 (C1): the mark on a question the robot asked him aloud in the
+#: line before his words.
+ASKED_ALOUD = "(asked him aloud just before)"
+
+
+def asks_the_robot(heard: Any) -> bool:
+    """BRIEF 725 (C5): are his words a request to the robot to tell or list
+    (`ASKS_THE_ROBOT`, at their start, less a filler word)? Pure."""
+    import re as _re
+
+    words = _re.findall(r"[a-z0-9']+", str(heard or "").lower().replace("\u2019", "'"))
+    while words and words[0] in _FILLER:
+        words.pop(0)
+    plain = " ".join(words)
+    return any(plain == p or plain.startswith(p + " ") for p in ASKS_THE_ROBOT)
+
+
 def user_message(asked: str, heard: str, said: str,
-                 pool: Sequence[tuple[str, Mapping[str, Any], float]]) -> str:
+                 pool: Sequence[tuple[str, Mapping[str, Any], float]],
+                 voiced: int = 0) -> str:
     lines = []
     if asked:
         lines.append(f"The robot had said: \"{_clip(asked)}\"")
@@ -317,7 +465,8 @@ def user_message(asked: str, heard: str, said: str,
             lines.append("")
             lines.append(CONCLUSIONS_HEAD)
         question = str(row.get("question") or row.get("text") or "")
-        lines.append(f"{n}. {_clip(question, QUESTION_CHARS)}")
+        mark = f" {ASKED_ALOUD}" if n <= voiced else ""
+        lines.append(f"{n}. {_clip(question, QUESTION_CHARS)}{mark}")
     lines.append("")
     if q == len(pool):
         lines.append("Which of these do the person's words answer?")
@@ -412,7 +561,9 @@ class AnswerJudge:
         self.counters: dict[str, int] = {
             "exchanges": 0, "no_candidates": 0, JUDGED: 0, "answered": 0, "closed": 0,
             "settled": 0, FAILED: 0, "aborted_onset": 0, "aborted_reply": 0, "swept": 0,
-            NOT_AN_ANSWER: 0}
+            NOT_AN_ANSWER: 0, "booked": 0, "minted": 0, "requests": 0, "by_words": 0}
+        #: BRIEF 725 (C1): the open rows' vectors.
+        self.vectors = RowVectors()
 
     # -- the two entries --------------------------------------------------
 
@@ -483,15 +634,16 @@ class AnswerJudge:
             #: The reads (every curiosity row, scored) and below the writes (a
             #: resolve re-renders, a sibling scan reads them all again) are on
             #: a worker thread: 618's reason, the loop is the reply's.
-            prepared = await asyncio.to_thread(self.prepare, ex, pass_name=pass_name)
+            prepared = await self.gather(ex, pass_name=pass_name)
             if prepared is None:
                 return None
-            turn_id, heard, asked, pool = prepared
+            turn_id, heard, asked, pool, nvoiced = prepared
             t0 = time.monotonic()
             with deferrable.deferrable(CONSUMER, nested=True) as scope:
                 self.scopes.append(scope)
                 try:
-                    reply, error = await self._call(asked, heard, ex.said, pool), None
+                    reply, error = await self._call(asked, heard, ex.said, pool,
+                                                    nvoiced), None
                 except AmbientAborted:
                     reply, error = None, None if scope.lost else "aborted"
                 except AmbientHeld as exc:
@@ -518,7 +670,176 @@ class AnswerJudge:
                 continue
             ms = int((time.monotonic() - t0) * 1000)
             return await asyncio.to_thread(self.apply, ex, turn_id, heard, pool, reply,
-                                           error=error, ms=ms, pass_name=pass_name)
+                                           error=error, ms=ms, pass_name=pass_name,
+                                           nvoiced=nvoiced)
+
+    # -- BRIEF 725: what the line asked, and the rows nearest in meaning ------
+
+    def _embedder(self) -> Any:
+        return getattr(self.gateway, "embed", None) if self.gateway is not None else None
+
+    async def _embed(self, texts: Sequence[str]) -> list[list[float]]:
+        embed = self._embedder()
+        if not texts:
+            return []
+        return [list(v) for v in await embed(list(texts), deadline_s=EMBED_DEADLINE_S,
+                                             priority=EMBED_PRIORITY,
+                                             tags={"consumer": CONSUMER})]
+
+    async def index(self, live: Sequence[tuple[str, Mapping[str, Any]]]) -> int:
+        """Make the vectors of the open rows not yet held, a batch at a time
+        (the embedder's worker thread). Returns how many were made."""
+        todo = self.vectors.missing(live)
+        for at in range(0, len(todo), EMBED_BATCH):
+            chunk = todo[at:at + EMBED_BATCH]
+            self.vectors.keep(chunk, await self._embed([w for _k, w in chunk]))
+        self.vectors.prune({k for k, _r in live})
+        return len(todo)
+
+    def _read(self, ex: Exchange) -> tuple[int, str, dict[str, Any] | None, str,
+                                            list[tuple[str, dict[str, Any]]],
+                                            dict[str, Any] | None] | None:
+        """On a worker thread: his turn, the line before it (its row and its
+        speech), the open rows, and the line's frame and booking."""
+        from mind import voiced
+
+        turn_id, heard = ex.turn_id, ex.heard
+        if not turn_id:
+            found = his_turn(self.store, ex.run_id)
+            if found is None:
+                return None
+            turn_id, heard = found
+        line = line_before(self.store, ex.session_id, turn_id)
+        asked = ex.asked if ex.asked is not None else (_speech(line.get("text"))
+                                                        if line else "")
+        live = topics.live(self.store, self.now())
+        entry = voiced.entry(self.store, str((line or {}).get("run_id") or ""))
+        return turn_id, heard, line, asked, live, entry
+
+    async def book(self, line: Mapping[str, Any] | None, entry: Mapping[str, Any] | None,
+                   live: Sequence[tuple[str, Mapping[str, Any]]], *,
+                   dry: bool = False) -> list[dict[str, Any]]:
+        """BRIEF 725 (C3): what the line before his turn asked, each question
+        against the row it voiced (`mind.voiced`); booked once. A line that
+        never reached the room asks nothing. `dry` writes nothing (a row that
+        would be minted is named `MINT_KEY`)."""
+        from mind import voiced
+
+        got = voiced.booked(entry)
+        if got is not None:
+            return got
+        if line is None or line.get("speech_outcome") not in HEARD_OUTCOMES:
+            return []
+        run_id = str(line.get("run_id") or "")
+        asked = voiced.questions_in(_speech(line.get("text")))
+        origin = str((entry or {}).get("origin") or voiced.ORIGIN_REPLY)
+        frame = [str(k) for k in (entry or {}).get("frame") or ()]
+        rows = await asyncio.to_thread(
+            lambda: {k: r for k in frame if (r := curiosity_engine._raw_row(self.store, k))})
+        out: list[dict[str, Any]] = []
+        #: A line with no question that put a frame row to him (a raise said as
+        #: a statement) is read whole, against its frame alone.
+        whole = not asked and bool(rows)
+        if whole:
+            asked = [_clip(_speech(line.get("text")), QUESTION_CHARS)]
+        if asked:
+            vectors = await self._embed([*asked, *(RowVectors.text(r) for r in rows.values())])
+            q_vecs, f_vecs = vectors[:len(asked)], dict(zip(rows, vectors[len(asked):],
+                                                            strict=False))
+            keys = [k for k, _r in live]
+            for question, vector in zip(asked, q_vecs, strict=False):
+                scored = sorted(((cosine(vector, v), k) for k, v in f_vecs.items()),
+                                reverse=True)
+                if scored and scored[0][0] >= VOICED_BAR:
+                    out.append({"question": question, "key": scored[0][1], "how": voiced.FRAME,
+                                "score": round(scored[0][0], 4)})
+                    continue
+                if whole:
+                    out.append({"question": question, "key": "", "how": voiced.NONE})
+                    continue
+                near = self.vectors.nearest(vector, keys, bar=VOICED_BAR, few=1)
+                if near:
+                    out.append({"question": question, "key": near[0][0],
+                                "how": voiced.MEANING, "score": round(near[0][1], 4)})
+                    continue
+                key = ""
+                if voiced.mintable(question, origin=origin):
+                    if dry:
+                        key = MINT_KEY
+                    else:
+                        made = await asyncio.to_thread(
+                            curiosity_engine.add, self.store, question, now=self.now(),
+                            resolve_via=curiosity_engine.ROUTE_ASKED,
+                            origin=voiced.MINT_ORIGIN)
+                        key = str(made.get("key") or "")
+                        if key:
+                            self.counters["minted"] += 1
+                out.append({"question": question, "key": key,
+                            "how": voiced.MINTED if key else voiced.NONE})
+        if not dry and run_id:
+            await asyncio.to_thread(voiced.book, self.store, run_id, out, now=self.now())
+            self.counters["booked"] += 1
+        return out
+
+    async def gather(self, ex: Exchange, *, pass_name: str = PASS_EXCHANGE,
+                     dry: bool = False) -> tuple[int, str, str, list[Any], int] | None:
+        """His turn, the line before it, and the pool: the rows the line
+        voiced first (C1, C4), then the open rows nearest in meaning to the
+        line and his words. None when there is nothing to ask about. With no
+        embedder (or a failed embed) the word filter's pool, as before 725."""
+        if self._embedder() is None:
+            got = await asyncio.to_thread(self.prepare, ex, pass_name=pass_name)
+            return None if got is None else (*got, 0)
+        read = await asyncio.to_thread(self._read, ex)
+        if read is None:
+            return None
+        turn_id, heard, line, asked, live, entry = read
+        try:
+            await self.index(live)
+            booking = [] if pass_name == PASS_SETTLE else await self.book(
+                line, entry, live, dry=dry)
+            query = (await self._embed([" ".join(f"{asked} {heard}".split())]))[0]
+        except Exception:  # noqa: BLE001 - an embed that failed is the word filter
+            log.warning("answers: the meaning pool failed for turn %s; the word filter",
+                        turn_id, exc_info=True)
+            got = await asyncio.to_thread(self.prepare, ex, pass_name=pass_name)
+            return None if got is None else (*got, 0)
+        rows = dict(live)
+        #: A row the booking just minted (or one the live read did not hold).
+        extra = [str(b.get("key") or "") for b in booking
+                 if b.get("key") and b.get("key") != MINT_KEY and b.get("key") not in rows]
+        if extra:
+            rows.update(await asyncio.to_thread(lambda: {
+                k: r for k in extra
+                if (r := curiosity_engine._raw_row(self.store, k)) is not None
+                and curiosity_engine.is_open(r)}))
+        voiced_pool: list[tuple[str, dict[str, Any], float]] = []
+        for b in booking:
+            key = str(b.get("key") or "")
+            if not key or any(key == k for k, _r, _s in voiced_pool):
+                continue
+            if key == MINT_KEY:
+                shown = {"question": b.get("question"), "kind": "question"}
+            elif key in rows:
+                #: C4: shown as the question it asked, whatever the row's kind.
+                shown = {**rows[key], "question": b.get("question"), "kind": "question"}
+            else:
+                continue
+            voiced_pool.append((key, shown, 1.0))
+        taken = {k for k, _r, _s in voiced_pool}
+        settle_only = pass_name == PASS_SETTLE
+        keys = [k for k, r in live if k not in taken
+                and (curiosity_engine.is_realization(k, r) or not settle_only)]
+        near = self.vectors.nearest(query, keys, bar=NEAR_BAR, few=NEAR_FEW)
+        asks = [(k, rows[k], sc) for k, sc in near
+                if not curiosity_engine.is_realization(k, rows[k])]
+        thoughts = [(k, rows[k], sc) for k, sc in near
+                    if curiosity_engine.is_realization(k, rows[k])]
+        pool = [*voiced_pool, *asks, *thoughts]
+        if not pool:
+            self.counters["no_candidates"] += 1
+            return None
+        return turn_id, heard, asked, pool, len(voiced_pool)
 
     def prepare(self, ex: Exchange, *,
                 pass_name: str = PASS_EXCHANGE) -> tuple[int, str, str, list[Any]] | None:
@@ -541,13 +862,15 @@ class AnswerJudge:
         return turn_id, heard, asked, pool
 
     async def _call(self, asked: str, heard: str, said: str,
-                    pool: Sequence[tuple[str, Mapping[str, Any], float]]) -> Any:
+                    pool: Sequence[tuple[str, Mapping[str, Any], float]],
+                    nvoiced: int = 0) -> Any:
         if self.gateway is None:
             raise RuntimeError("no gateway")
         req = JsonRequest(
             tier=TIER, priority=PRIORITY, deadline_s=DEADLINE_S,
             messages=[{"role": "system", "content": SYSTEM},
-                      {"role": "user", "content": user_message(asked, heard, said, pool)}],
+                      {"role": "user", "content": user_message(asked, heard, said, pool,
+                                                               nvoiced)}],
             schema=schema(len(pool), split(pool)), schema_name="curiosity_answer",
             max_tokens=MAX_TOKENS_BASE + MAX_TOKENS_PER * len(pool),
             temperature=TEMPERATURE, tags={"consumer": CONSUMER})
@@ -558,13 +881,15 @@ class AnswerJudge:
     def apply(self, ex: Exchange, turn_id: int, heard: str,
               pool: Sequence[tuple[str, Mapping[str, Any], float]], reply: Any, *,
               error: str | None = None, ms: int = 0,
-              pass_name: str = PASS_EXCHANGE) -> dict[str, Any]:
+              pass_name: str = PASS_EXCHANGE, nvoiced: int = 0) -> dict[str, Any]:
         """One judgement: what it closed, and its ledger row."""
         now = self.now()
         picked = None if error else validate(reply, len(pool), split(pool))
         row: dict[str, Any] = {
             "event": LEDGER_EVENT, "at": iso(now), "pass": pass_name, "run_id": ex.run_id,
-            "turn": int(turn_id), "candidates": len(pool), "ms": ms, "tier": TIER}
+            "turn": int(turn_id), "candidates": len(pool), "ms": ms, "tier": TIER,
+            #: BRIEF 725 (C5): what the call was shown, the voiced rows first.
+            "shown": [k for k, _r, _s in pool], "voiced": [k for k, _r, _s in pool[:nvoiced]]}
         if picked is None:
             self.counters[FAILED] += 1
             row.update(outcome=FAILED, error=error or "not an answer")
@@ -576,7 +901,14 @@ class AnswerJudge:
         #: answer and settle nothing, whatever the judgement read in them.
         from mind import cooling
 
-        if cooling.declined(heard):
+        if asks_the_robot(heard):
+            #: BRIEF 725 (C5): a request of his to the robot answers nothing,
+            #: whatever the robot's reply then listed.
+            picked = ([], [])
+            row["declined"] = True
+            row["reading"] = "request"
+            self.counters["requests"] += 1
+        elif cooling.declined(heard):
             picked = ([], [])
             row["declined"] = True
         #: **BRIEF 716 (b): NOR A CHALLENGE, NOR HIS HEARING A CONFESSION.**
@@ -717,6 +1049,78 @@ class AnswerJudge:
         log.info("answers: the one-time %s pass judged %s turn(s) and closed %s row(s)",
                  pass_name, sweep.get("judged"), sweep.get("closed"))
         return sweep
+
+    # -- BRIEF 725: the backlog, dry first -----------------------------------
+
+    async def would_close(self, ex: Exchange) -> dict[str, Any] | None:
+        """One exchange judged by 725's rules and WRITTEN NOWHERE: what it
+        was shown and what it would close (a row it would mint is
+        `MINT_KEY`). None when there was nothing to ask about."""
+        from mind import cooling
+
+        prepared = await self.gather(ex, pass_name=PASS_EXCHANGE, dry=True)
+        if prepared is None:
+            return None
+        turn_id, heard, asked, pool, nvoiced = prepared
+        try:
+            reply, error = await self._call(asked, heard, ex.said, pool, nvoiced), None
+        except Exception as exc:  # noqa: BLE001 - a failed call closes nothing
+            reply, error = None, f"{type(exc).__name__}: {exc}"
+        picked = None if error else validate(reply, len(pool), split(pool))
+        reading = ""
+        if picked is not None and (asks_the_robot(heard) or cooling.declined(heard)
+                                   or cooling.not_taken_up(heard, asked)):
+            reading, picked = "not an answer", ([], [])
+        out = {"turn": int(turn_id), "heard": heard, "asked": asked,
+               "shown": [k for k, _r, _s in pool], "voiced": nvoiced,
+               "error": error, "reading": reading, "closes": [], "settles": []}
+        for index in (picked or ([], []))[0]:
+            key, row, _s = pool[index]
+            out["closes"].append({"key": key, "question": str(row.get("question") or ""),
+                                  "voiced": index < nvoiced})
+        for index in (picked or ([], []))[1]:
+            key, row, _s = pool[index]
+            out["settles"].append({"key": key, "question": str(row.get("question") or "")})
+        return out
+
+    async def backlog(self, *, apply: bool = False,
+                      upto: int | None = None) -> dict[str, Any]:
+        """BRIEF 725: his voice and web turns since the oldest open row was
+        born, oldest first, judged by 725's rules. DRY by default: what each
+        would close, written nowhere; `apply` judges each as the hook does
+        (`judge`, ledger pass `backlog`). A row a dry turn would close is
+        counted once, at the first turn that closes it."""
+        todo = await asyncio.to_thread(self.sweep_turns, after=0, upto=upto)
+        report: dict[str, Any] = {"turns": len(todo), "judged": 0, "closes": [],
+                                  "settles": [], "mints": 0, "requests": 0, "errors": 0}
+        seen: set[str] = set()
+        for ex in todo:
+            if apply:
+                row = await self.judge(ex, pass_name=PASS_BACKLOG)
+                if row is not None:
+                    report["judged"] += 1
+                    report["closes"].extend({"turn": ex.turn_id, "key": c["key"]}
+                                            for c in row.get("closed") or ())
+                continue
+            got = await self.would_close(ex)
+            if got is None:
+                continue
+            report["judged"] += 1
+            report["errors"] += bool(got["error"])
+            report["requests"] += got["reading"] == "not an answer"
+            for c in got["closes"]:
+                if c["key"] == MINT_KEY:
+                    report["mints"] += 1
+                elif c["key"] in seen:
+                    continue
+                seen.add(c["key"])
+                report["closes"].append({"turn": got["turn"], "heard": got["heard"],
+                                         "asked": got["asked"], **c})
+            for c in got["settles"]:
+                if c["key"] not in seen:
+                    seen.add(c["key"])
+                    report["settles"].append({"turn": got["turn"], "heard": got["heard"], **c})
+        return report
 
     def health(self) -> dict[str, Any]:
         return {"pending": len(self.pending),
