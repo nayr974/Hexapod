@@ -187,7 +187,7 @@ The cards, by stage (old addresses in brackets still land):
 | Feel | Mood (`mood-now`, `valence`, `arousal`), What moved it (and how each exchange landed), Drives, Rest and sleep (`rest`), Body feel, Opinions, Tastes, Interests |
 | Think | Agenda, Speaking up, What he answers, Decisions, Its own thinking, Noticed, Questions for him, Curiosities, Reverie, Preoccupation (`preoccupation-row`), Realizations, Goals, Beliefs, Intentions, Tasks, Rituals, Its own activities, Rhythm (`rhythm-row`), Expectation, What it was told (the reply settings beside it), Soul, Kinds of thought (`domains`) |
 | Act | Conversation, Speech today, Runs, Speed (`first-sound`, `time-to-first-token`, `total-run-time`, `where-the-time-went`), Voice and sounds (also Settings › Voice; the sound levels beside it), Mute, Head and gaze (`body-pose`), Movement limits (also Settings › Health's Body card), Expression, Tools (per tool and day; the outside services) |
-| Remember | Last night (the Nights page; also Settings › Jobs), Becoming, Episodes (`chapters`), People it knows (`people`), Notes, Topic pages, Links, Recall (its time limit beside it), Store |
+| Remember | Last night (the Nights page; also Settings › Jobs), Soul (the text, each sentence with whose it is and its strength, what it stands on, the changes waiting for him: the first three and every change to a seeded sentence, and the versions), Becoming, Episodes (`chapters`), People it knows (`people`), Notes, Topic pages, Links, Recall (its time limit beside it), Store |
 
 A card for a faculty whose switch is off in the running brain says "switched
 off", read from `/api/health` or `/api/knobs` and never assumed; a reading

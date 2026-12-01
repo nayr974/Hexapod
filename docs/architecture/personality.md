@@ -793,6 +793,19 @@ measured against what the record already holds (712). A belief is a situation an
 outcome, held from a first confirmation and weakened only by a tested miss (713). The
 voice decodes a clause's start over the reference's last 50 frames (704b step 1) from a
 prompt re-ordered to end mid-phrase (714).
+
+A thing it has raised is not raised again (716): each spoken line's said-lately weight
+falls on every open item near it in meaning as well as in words; his challenge, denial
+or "you already said that" is a refusal, and a confession of its own error that he has
+heard is told once; neither is a take-up, an answer or a win; a refusal cools the
+item's neighbours; and the agenda's sweep keeps cooling for every kind of item, where it
+had dropped it ten minutes after it was set for all but topics. The reply's sampling is
+a console setting (Settings, Voice), read at a run's first request; since 2026-12-01 the
+reply runs at temperature 0.7 on his word, having sent none and run at 1.0 before. The
+soul is a living document (686): observations about itself stand on lived rows on
+distinct days in a self-ledger, a standing one may change the soul by one checked
+sentence at the 04:00 re-seal, his first three changes and every change to a seeded
+sentence wait for his approval, and fading alone never removes a seed.
 A wordless act of the robot's own (a glance, a flash of the eyes, a small sound) is
 told to his next turn in a slot of its own just above his words: the act as he saw it,
 the reason in the robot's own words (a curiosity's own question, the opening it was
