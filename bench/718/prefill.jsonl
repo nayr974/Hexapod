@@ -1,0 +1,12 @@
+{"arm": "old", "trial": 0, "ms": 9482.9, "prompt_tokens": 13715, "cached": 0, "at": "2026-12-01T18:15:28Z"}
+{"arm": "new", "trial": 0, "ms": 7341.1, "prompt_tokens": 12672, "cached": 0, "at": "2026-12-01T18:15:35Z"}
+{"arm": "new", "trial": 1, "ms": 8381.4, "prompt_tokens": 12669, "cached": 0, "at": "2026-12-01T18:15:43Z"}
+{"arm": "old", "trial": 1, "ms": 8006.7, "prompt_tokens": 13715, "cached": 0, "at": "2026-12-01T18:15:51Z"}
+{"arm": "old", "trial": 2, "ms": 9288.4, "prompt_tokens": 13714, "cached": 0, "at": "2026-12-01T18:16:01Z"}
+{"arm": "new", "trial": 2, "ms": 7386.5, "prompt_tokens": 12674, "cached": 0, "at": "2026-12-01T18:16:08Z"}
+{"arm": "new", "trial": 3, "ms": 7540.2, "prompt_tokens": 12671, "cached": 0, "at": "2026-12-01T18:16:16Z"}
+{"arm": "old", "trial": 3, "ms": 9098.2, "prompt_tokens": 13715, "cached": 0, "at": "2026-12-01T18:16:25Z"}
+{"arm": "old", "trial": 4, "ms": 7842.1, "prompt_tokens": 13713, "cached": 0, "at": "2026-12-01T18:16:33Z"}
+{"arm": "new", "trial": 4, "ms": 7377.3, "prompt_tokens": 12674, "cached": 0, "at": "2026-12-01T18:16:40Z"}
+{"arm": "new", "trial": 5, "ms": 7257.4, "prompt_tokens": 12675, "cached": 0, "at": "2026-12-01T18:16:47Z"}
+{"arm": "old", "trial": 5, "ms": 9461.8, "prompt_tokens": 13710, "cached": 0, "at": "2026-12-01T18:16:57Z"}

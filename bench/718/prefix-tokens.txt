@@ -1,0 +1,5 @@
+AGENTS old 27801 B 6905 tok; new 24270 B 5983 tok
+TOOLS old 21916 B 5777 tok; new 21542 B 5657 tok
+AGENTS cut-only 24567 B 6052 tok
+five bootstrap files as headed: old 13655 tok; new 12613 tok; cut-only 12682 tok
+tokenizer /home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/

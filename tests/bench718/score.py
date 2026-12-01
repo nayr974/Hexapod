@@ -128,6 +128,14 @@ def main() -> None:
           ["arm", "replies", "replies that ran a tool", "turns with a call in any sample",
            "refused calls (tool population)", "refused calls (all)"], lines)
     print(f"\nTool turns lost (old called in some sample, new in none): {lost or 'none'} {LABEL}")
+    kept = {}
+    for arm in arms:
+        turns = sorted({r["i"] for r in rows if r["arm"] == arm and r["population"] == "tool"})
+        kept[arm] = sum(1 for i in turns if any(
+            {c["name"] for c in r.get("tools_run") or ()} & set(r.get("tools_then") or ())
+            for r in by[(arm, "tool", i)]))
+    print("Tool turns where some sample called a tool the live run called: "
+          + ", ".join(f"{arm} {kept[arm]} of 20" for arm in arms) + f" {LABEL}")
     names = {}
     for arm in arms:
         names[arm] = sorted({c["name"] for r in rows if r["arm"] == arm

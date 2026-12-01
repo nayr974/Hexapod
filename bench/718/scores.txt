@@ -1,0 +1,80 @@
+# python3 tests/bench718/score.py <(cat bench/718/replies.jsonl bench/718/replies-cut.jsonl) --verbatim bench/718/verbatim.md
+# dump: tests/bench718/dump.py (read_at 2026-12-01T16:23:37.804Z, Tier A qwen3.8-flash-next :18300 pid 2058236); runs: bench/718/bench718.sh.txt, bench718-cut.sh.txt; times bench/718/run.txt
+# the last block (lost vs old, remember_fact) is an inline python over the same rows
+replies 1200; arms ['old', 'new', 'cut']; populations ['lively', 'ordinary', 'tool', 'presence']; prompt ['rebuilt'] [rebuilt]
+
+## Tool turns: calls kept and valid [rebuilt]
+
+| arm | replies | replies that ran a tool | turns with a call in any sample | refused calls (tool population) | refused calls (all) |
+|---|---|---|---|---|---|
+| old | 100 | 13 (13%) | 7 of 20 | 0 | 0 |
+| new | 100 | 21 (21%) | 12 of 20 | 0 | 0 |
+| cut | 100 | 10 (10%) | 7 of 20 | 0 | 0 |
+
+Tool turns lost (old called in some sample, new in none): [17] [rebuilt]
+Tool turns where some sample called a tool the live run called: old 4 of 20, new 5 of 20, cut 6 of 20 [rebuilt]
+Tools run, by arm: {'old': ['briefing_read', 'camera', 'mark_moment', 'on_my_mind', 'recall_memory', 'remember_fact', 'web_fetch', 'web_search'], 'new': ['briefing_read', 'camera', 'enrol_face', 'mark_moment', 'on_my_mind', 'recall_memory', 'remember_fact', 'rest', 'roon_now_playing', 'web_fetch', 'web_search'], 'cut': ['briefing_read', 'camera', 'mark_moment', 'note_curiosity', 'on_my_mind', 'recall_memory', 'remember_fact', 'rest', 'web_fetch', 'web_search']} [rebuilt]
+
+## Planning heads the think filter dropped [rebuilt]
+
+| arm | replies | dropped |
+|---|---|---|
+| old | 400 | 2 |
+| new | 400 | 4 |
+| cut | 400 | 3 |
+
+## Words per reply (median / p90 / max) [rebuilt]
+
+| arm | lively | ordinary | tool | presence | all |
+|---|---|---|---|---|---|
+| old | 13 / 24 / 40 (n=100) | 14 / 25 / 49 (n=100) | 19.5 / 73 / 178 (n=100) | 3 / 6 / 33 (n=100) | 11 / 29 / 178 (n=400) |
+| new | 14 / 28 / 38 (n=100) | 18 / 29 / 50 (n=100) | 23 / 81 / 202 (n=100) | 4 / 9 / 39 (n=100) | 14 / 34 / 202 (n=400) |
+| cut | 14 / 26 / 45 (n=100) | 15.5 / 30 / 74 (n=100) | 21 / 73 / 172 (n=100) | 3 / 7 / 13 (n=100) | 13 / 33 / 172 (n=400) |
+
+## Sentences per reply (median / p90 / max) [rebuilt]
+
+| arm | lively | ordinary | tool | presence | all |
+|---|---|---|---|---|---|
+| old | 2 / 3 / 4 (n=100) | 2 / 3 / 4 (n=100) | 2 / 5 / 12 (n=100) | 1 / 2 / 4 (n=100) | 2 / 3 / 12 (n=400) |
+| new | 2 / 3 / 4 (n=100) | 2 / 4 / 5 (n=100) | 3 / 5 / 15 (n=100) | 1 / 2 / 2 (n=100) | 2 / 3 / 15 (n=400) |
+| cut | 2 / 3 / 5 (n=100) | 2 / 3 / 6 (n=100) | 3 / 5 / 17 (n=100) | 1 / 2 / 2 (n=100) | 2 / 3 / 17 (n=400) |
+
+## Lively replies: the forward move [rebuilt]
+
+| arm | n | 2+ sentences | a question after the first | 4+ sentences |
+|---|---|---|---|---|
+| old | 100 | 80 (80%) | 8 (8%) | 1 (1%) |
+| new | 100 | 84 (84%) | 10 (10%) | 1 (1%) |
+| cut | 100 | 84 (84%) | 17 (17%) | 4 (4%) |
+
+## Expression tags per reply [rebuilt]
+
+| arm | median / p90 / max | exactly one | none |
+|---|---|---|---|
+| old | 1 / 1 / 2 (n=400) | 284 (71%) | 105 (26%) |
+| new | 1 / 1 / 2 (n=400) | 290 (72%) | 92 (23%) |
+| cut | 1 / 1 / 2 (n=400) | 291 (73%) | 96 (24%) |
+
+## Resend variance, 708's substance rule, consecutive samples [rebuilt]
+
+| arm | pairs | differ in substance |
+|---|---|---|
+| old | 320 | 264 (82%) |
+| new | 320 | 278 (87%) |
+| cut | 320 | 255 (80%) |
+
+## The request: prompt tokens, time to first token [rebuilt]
+
+| arm | prompt tokens median / p90 / max | sample 0 ttft ms median / p90 | samples 1-4 ttft ms median | sample 0 cached tokens median |
+|---|---|---|---|---|
+| old | 29919.5 / 38789 / 41279 (n=400) | 1335 / 2741 | 1165 | 28800 |
+| new | 29472.5 / 38342 / 40832 (n=400) | 1332 / 2725 | 1259 | 28800 |
+| cut | 29484.5 / 38353 / 40843 (n=400) | 1568 / 7541 | 1289 | 27200 |
+
+Prompt tokens, new minus old, same turn: median -447, min -447, max -348 (n=80) [rebuilt]
+
+new lost vs old [17]
+cut lost vs old [10, 16, 17, 18]
+old remember_fact by population {'ordinary': 1, 'tool': 1}
+new remember_fact by population {'lively': 5, 'ordinary': 7, 'tool': 6}
+cut remember_fact by population {'lively': 4, 'ordinary': 6, 'tool': 1}

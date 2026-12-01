@@ -1,0 +1,16 @@
+# uv run python - SNAPSHOT_DIR < bench/718/prefix_tokens.py.txt   (from the worktree root)
+import sys, subprocess, pathlib
+from tokenizers import Tokenizer
+tok = Tokenizer.from_file(str(pathlib.Path(sys.argv[1]) / "tokenizer.json"))
+def n(t): return len(tok.encode(t).ids)
+names = ("AGENTS","SOUL","TOOLS","IDENTITY","USER")
+def section(get):
+    return "\n\n".join(f"## {x}.md\n\n{get(x).strip()}" for x in names)
+old = lambda x: subprocess.run(["git","show",f"12c852fea:prompts/{x}.md"],capture_output=True,text=True).stdout
+new = lambda x: pathlib.Path(f"prompts/{x}.md").read_text()
+cut = lambda x: pathlib.Path("bench/718/AGENTS.cut-only.md").read_text() if x == "AGENTS" else new(x)
+for x in ("AGENTS","TOOLS"):
+    print(x, "old", len(old(x).encode()), "B", n(old(x)), "tok; new", len(new(x).encode()), "B", n(new(x)), "tok")
+print("AGENTS cut-only", len(cut("AGENTS").encode()), "B", n(cut("AGENTS")), "tok")
+print("five bootstrap files as headed: old", n(section(old)), "tok; new", n(section(new)), "tok; cut-only", n(section(cut)), "tok")
+print("tokenizer", sys.argv[1])
