@@ -1322,8 +1322,12 @@ def _read(page: Mapping[str, Any], reply: Mapping[str, Any],
         if len(unsure) < UNSURE_MAX:
             unsure.append({"text": truncate(" ".join(str(item["text"]).split()), LINE_CHARS),
                            "refs": refs})
+    #: BRIEF 726: a gap line he denied the premise of is retired; the writer
+    #: never writes it back.
+    gone = retired_ids(page)
     missing = [truncate(" ".join(str(m).split()), LINE_CHARS)
-               for m in (reply.get("missing") or ()) if str(m or "").strip()][:MISSING_MAX]
+               for m in (reply.get("missing") or ()) if str(m or "").strip()
+               and kid(" ".join(str(m).split())) not in gone][:MISSING_MAX]
     return ({"gist": gist, "gist_from": gist_from, "summary": summary,
              "summary_from": summary_from, "known": known, "missing": missing,
              "unsure": unsure}, counts, notes)
@@ -2667,6 +2671,51 @@ def arms(page: Mapping[str, Any]) -> bool:
     """Has this page gaps to arm (or questions it armed to follow) tonight?"""
     return steers(page) and bool(page.get("missing") or page.get("unsure")
                                  or page.get("asks"))
+
+
+#: BRIEF 726: a page's retired gap lines (`retire_gap`).
+RETIRED_FIELD = "retired"
+
+
+def retired_ids(page: Mapping[str, Any]) -> set[str]:
+    """The ids (`kid`) of the gap lines retired from this page. Pure."""
+    return {str(r.get("id")) for r in (page.get(RETIRED_FIELD) or ())
+            if isinstance(r, Mapping) and r.get("id")}
+
+
+@interests.one_writer
+def retire_gap(store: StoreLike, pid: str, key: str, *, by: str, why: str,
+               now: float) -> str:
+    """BRIEF 726 ruling (1): HIS REPLY DENIED THE PREMISE of the question the
+    gap line `key` armed. The line is RETIRED, not deleted: it leaves the
+    page's `missing` and `unsure` for its `retired` list, with who retired it
+    and why; its `asks` entry says so; the card's writer never writes it back
+    (`_read`), so no question is minted from it again. Returns the line, or
+    "" when the page armed no such line."""
+    page = pages.load_page(store, pid)
+    if page is None:
+        return ""
+    asks = dict(page.get("asks") or {})
+    lid = next((i for i, a in asks.items()
+                if isinstance(a, Mapping) and str(a.get("key") or "") == key), "")
+    if not lid:
+        return ""
+    line = str(asks[lid].get("line") or "")
+    if lid in retired_ids(page):
+        return line
+    flat = " ".join(line.split())
+    page["missing"] = [m for m in (page.get("missing") or ())
+                       if " ".join(str(m).split()) != flat]
+    page["unsure"] = [u for u in (page.get("unsure") or ())
+                      if not (isinstance(u, Mapping)
+                              and " ".join(str(u.get("text") or "").split()) == flat)]
+    page[RETIRED_FIELD] = [*(page.get(RETIRED_FIELD) or ()),
+                           {"id": lid, "text": line, "by": str(by), "why": str(why),
+                            "at": iso(now)}]
+    asks[lid] = {**asks[lid], "status": RETIRED_FIELD, "retired_by": str(by)}
+    page["asks"] = asks
+    pages.save_page(store, page, now=now)
+    return line
 
 
 @interests.one_writer

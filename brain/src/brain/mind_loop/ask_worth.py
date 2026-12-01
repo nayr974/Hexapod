@@ -43,14 +43,17 @@ SYSTEM = (
     "thing only: does the question join something the robot ALREADY HOLDS -- an open "
     "topic it is thinking about, one of its goals, one of its opinions, or what it "
     "knows of Ryan? 2 = plainly builds on something listed; 1 = loosely; 0 = it stands "
-    "alone (a stray glimpse or a stray phrase). Judge only from what is given. Answer "
-    "with one JSON object: {\"joins\": 0|1|2, \"why\": \"<one short line>\"}.")
+    "alone (a stray glimpse or a stray phrase). Judge only from what is given. Name "
+    "the numbered line it builds on, or 0 when none. Answer with one JSON object: "
+    "{\"joins\": 0|1|2, \"line\": <number or 0>, \"why\": \"<one short line>\"}.")
 
 SCHEMA: dict[str, Any] = {
     "type": "object", "additionalProperties": False,
     "properties": {"joins": {"type": "integer", "enum": [0, 1, 2]},
+                   #: BRIEF 726: the numbered held line it builds on, 0 for none.
+                   "line": {"type": "integer", "minimum": 0},
                    "why": {"type": "string"}},
-    "required": ["joins", "why"]}
+    "required": ["joins", "line", "why"]}
 
 
 def held(store: Any, *, skip: str = "") -> dict[str, list[str]]:
@@ -62,9 +65,15 @@ def held(store: Any, *, skip: str = "") -> dict[str, list[str]]:
 
     out: dict[str, list[str]] = {"topics": [], "goals": [], "opinions": [], "him": []}
     try:
+        #: BRIEF 726: a glimpse never joins a glimpse: an open row resting on
+        #: the camera alone is not something it holds for this question.
         rows = [(k, r) for k, r in curiosity.open_rows(store) if k != skip]
         rows.sort(key=lambda kr: -float(kr[1].get("salience") or 0.0))
-        out["topics"] = [str(r.get("question") or "")[:TEXT_CHARS] for _k, r in rows[:HELD_SHOWN]]
+        for k, r in rows:
+            if len(out["topics"]) >= HELD_SHOWN:
+                break
+            if not worth.camera_only(store, r, k):
+                out["topics"].append(str(r.get("question") or "")[:TEXT_CHARS])
     except Exception:  # noqa: BLE001
         log.warning("ask worth: the open topics were not read", exc_info=True)
     try:
@@ -90,10 +99,22 @@ def held(store: Any, *, skip: str = "") -> dict[str, list[str]]:
     return out
 
 
+def numbered(holds: Mapping[str, Sequence[str]]) -> list[str]:
+    """BRIEF 726: every held line in the order `user_message` numbers them."""
+    return [x for name in ("topics", "goals", "opinions", "him")
+            for x in (holds.get(name) or ()) if x]
+
+
 def user_message(question: str, holds: Mapping[str, Sequence[str]]) -> str:
+    count = [0]
+
     def block(name: str, lines: Sequence[str]) -> str:
         lines = [x for x in lines if x]
-        return f"{name}:\n" + ("\n".join(f"- {x}" for x in lines) if lines else "- (none)")
+        out = []
+        for x in lines:
+            count[0] += 1
+            out.append(f"{count[0]}. {x}")
+        return f"{name}:\n" + ("\n".join(out) if out else "- (none)")
 
     return "\n\n".join([
         f"The question it wants to ask Ryan:\n\"{question}\"",
@@ -111,6 +132,16 @@ def read_reply(reply: Any) -> tuple[int, str] | None:
     if isinstance(score, bool) or not isinstance(score, int) or score not in (0, 1, 2):
         return None
     return score, str(reply.get("why") or "")
+
+
+def held_line(reply: Any, holds: Mapping[str, Sequence[str]]) -> str:
+    """BRIEF 726: the held line the answer named, or "" (none, or a number
+    out of range)."""
+    n = reply.get("line") if isinstance(reply, Mapping) else None
+    lines = numbered(holds)
+    if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= len(lines):
+        return ""
+    return lines[n - 1]
 
 
 async def score_new(store: Any, gateway: Any, *, now: float) -> dict[str, Any]:
@@ -140,7 +171,8 @@ async def score_new(store: Any, gateway: Any, *, now: float) -> dict[str, Any]:
         if got is None:
             out["error"] = "not an answer"
             return out
-        await asyncio.to_thread(worth.note_joins, store, key, got[0], got[1], now=now)
+        await asyncio.to_thread(worth.note_joins, store, key, got[0], got[1], now=now,
+                                held=held_line(reply, holds), question=question)
         out["scored"] = 1
     except Exception as exc:  # noqa: BLE001 - a judgement never costs the tick
         out["error"] = f"{type(exc).__name__}: {exc}"
@@ -148,5 +180,6 @@ async def score_new(store: Any, gateway: Any, *, now: float) -> dict[str, Any]:
     return out
 
 
-__all__ = ["CONSUMER", "PRIORITY", "SCHEMA", "SYSTEM", "TIER", "held", "read_reply",
+__all__ = ["CONSUMER", "PRIORITY", "SCHEMA", "SYSTEM", "TIER", "held", "held_line", "numbered",
+           "read_reply",
            "score_new", "user_message"]

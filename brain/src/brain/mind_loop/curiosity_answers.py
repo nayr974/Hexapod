@@ -267,7 +267,12 @@ SYSTEM = (
     "contradict, and `statements`: for every number you give, its one "
     "statement in his own words that names what it is about in that "
     "question's own words (\"the headphones: he has two pairs, one wireless\"); "
-    "any may be an empty list."
+    "any may be an empty list.\n"
+    "Last, `denied`: the numbers of the questions asked him aloud whose PREMISE "
+    "his words deny -- the thing the question took as given is not so (asked "
+    "where the white phone goes, he says he has no white phone; asked about the "
+    "game he held, he says it was not the game). A plain answer is not a "
+    "denial; may be an empty list."
 )
 
 
@@ -278,13 +283,17 @@ def schema(n: int, questions: int | None = None) -> dict[str, Any]:
     return {
         "type": "object",
         "additionalProperties": False,
-        "required": ["answered", "settled", "statements"],
+        "required": ["answered", "settled", "statements", "denied"],
         "properties": {
             "answered": {"type": "array",
                          "items": {"type": "integer", "minimum": 1, "maximum": max(1, q)}},
             "settled": {"type": "array",
                         "items": {"type": "integer", "minimum": q + 1,
                                   "maximum": max(q + 1, n)}},
+            #: BRIEF 726 ruling (1): the questions asked aloud whose premise
+            #: his words deny.
+            "denied": {"type": "array",
+                       "items": {"type": "integer", "minimum": 1, "maximum": max(1, q)}},
             #: BRIEF 725c (ii): per number given, his answer as one statement.
             "statements": {"type": "array", "items": {
                 "type": "object", "additionalProperties": False,
@@ -323,6 +332,40 @@ def validate(reply: Any, n: int,
     if answered is None or closed is None:
         return None
     return answered, closed
+
+
+def denied_of(reply: Any, voiced: int) -> list[int]:
+    """BRIEF 726 ruling (1): the 0-based indices of the rows ASKED ALOUD (the
+    first `voiced`) whose premise his words denied. Anything else is no
+    denial: a number out of range, a row not asked aloud, a malformed list."""
+    items = reply.get("denied") if isinstance(reply, dict) else None
+    if not isinstance(items, list):
+        return []
+    got = _numbers([i for i in items if isinstance(i, int) and not isinstance(i, bool)],
+                   1, max(0, int(voiced)))
+    return got or []
+
+
+def deny(store: Any, keys: Sequence[str], *, turn_id: int, now: float) -> list[str]:
+    """BRIEF 726 ruling (1): HIS PREMISE-DENIAL. Each row is kept as denied
+    (`worth.note_denied`: the kind's standing reads it as a brush-off, never
+    a win), and a page's question has its gap line RETIRED
+    (`page_cards.retire_gap`), so it is never minted again from it. The row
+    itself closes through `close` beside the answered ones. Never raises."""
+    from mind import page_cards, worth
+
+    out: list[str] = []
+    for key in keys:
+        try:
+            worth.note_denied(store, key, turn_id=turn_id, now=now)
+            row = curiosity_engine._raw_row(store, key) or {}
+            if str(row.get("origin") or "") == page_cards.ASK_ORIGIN and row.get("about"):
+                page_cards.retire_gap(store, str(row["about"]), key, by=f"turn:{int(turn_id)}",
+                                      why="he denied its premise", now=now)
+            out.append(key)
+        except Exception:  # noqa: BLE001 - a denial unkept is the plain close
+            log.warning("answers: the denial of %s was not kept", key, exc_info=True)
+    return out
 
 
 def statements_of(reply: Any, n: int) -> dict[int, str]:
@@ -1245,6 +1288,13 @@ class AnswerJudge:
         if stated:
             row["statements"] = stated
         keys = [pool[i][0] for i in picked[0]]
+        #: BRIEF 726 ruling (1): A ROW ASKED ALOUD WHOSE PREMISE HE DENIED is
+        #: closed with his words (never asked again), whatever reading above
+        #: emptied the picks, and kept as denied.
+        denied = [pool[i][0] for i in denied_of(reply, nvoiced)]
+        keys += [k for k in denied if k not in keys]
+        if denied:
+            row["denied"] = deny(self.store, denied, turn_id=turn_id, now=now)
         closed = close(self.store, keys, answer=heard, turn_id=turn_id, now=now) \
             if keys else []
         #: BRIEF 638c: the realizations his words settled or contradicted.
@@ -1520,4 +1570,5 @@ __all__ = [
     "SYSTEM", "TIER", "AnswerJudge", "Exchange", "answers_it", "candidates", "close",
     "his_turn", "hold_to_statement", "question_word", "robot_before", "schema", "settle",
     "split", "statements_of", "turn_asks", "user_message", "validate",
+    "denied_of", "deny",
 ]

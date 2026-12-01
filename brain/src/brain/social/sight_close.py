@@ -62,6 +62,27 @@ def _shown(store: Any, run_id: str) -> tuple[list[tuple[int, str]], str]:
     return [], ""
 
 
+#: BRIEF 726: how many of the answer judgement's rows are read for denials.
+DENIALS_BACK = 20
+
+
+def denials(store: Any) -> frozenset[int]:
+    """BRIEF 726 ruling (1): his turns the answer judgement found DENYING the
+    premise of a question asked him (`curiosity_answers`' `denied`)."""
+    from ..mind_loop import curiosity_answers as answers
+
+    try:
+        rows = store.query("ledger", where={"source": answers.LEDGER_SOURCE,
+                                            "event": answers.LEDGER_EVENT},
+                           order="id desc", limit=DENIALS_BACK) or ()
+    except Exception:  # noqa: BLE001
+        log.warning("sight_close: the denials were not read", exc_info=True)
+        return frozenset()
+    return frozenset(int(b["turn"]) for r in rows
+                     if isinstance(b := (r.get("json") or {}), Mapping) and b.get("denied")
+                     and isinstance(b.get("turn"), int))
+
+
 def reads(store: Any, *, session_id: str, user_text: str = "") -> Mapping[str, Any]:
     """`{"ids", "stems", "by"}`: the scene events closed, the words closed and
     the robot's lines whose correction closed them; `EMPTY` for none."""
@@ -89,13 +110,18 @@ def reads(store: Any, *, session_id: str, user_text: str = "") -> Mapping[str, A
         ids: set[int] = set()
         stems: set[str] = set()
         by: list[int] = []
+        denied = denials(store)
         for (who, line), (nxt, his) in zip(seq, seq[1:], strict=False):
             if who != "robot" or nxt != "his":
                 continue
             events, noticed = _shown(store, str(line.get("run_id") or "")) \
                 if line.get("run_id") else ([], "")
             shown = [t for _, t in events] + ([noticed] if noticed else [])
-            if not sighting.corrected(his.get("text"), line.get("text"), shown):
+            #: BRIEF 726 ruling (1): HIS PREMISE-DENIAL of a question the line
+            #: asked (the answer judgement's `denied`) is a correction of what
+            #: it saw, whatever words he used ("it's a rocket").
+            if not (sighting.corrected(his.get("text"), line.get("text"), shown)
+                    or his.get("id") in denied):
                 continue
             closed = sighting.closing_stems(line.get("text"), shown, his=his.get("text"))
             stems |= closed
@@ -110,4 +136,4 @@ def reads(store: Any, *, session_id: str, user_text: str = "") -> Mapping[str, A
         return EMPTY
 
 
-__all__ = ["EMPTY", "ROWS_BACK", "WINDOW_S", "reads"]
+__all__ = ["DENIALS_BACK", "EMPTY", "ROWS_BACK", "WINDOW_S", "denials", "reads"]

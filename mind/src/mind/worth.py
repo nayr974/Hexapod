@@ -381,6 +381,10 @@ def learn(store: Any, settled: Sequence[Mapping[str, Any]], *, now: float) -> in
                 #: not stamped yet (the collect stamps it after this): the rule
                 kind = kind_of(record.get("question"), str(record.get("origin") or ""))
             verdict = verdict_of(check)
+            #: BRIEF 726 ruling (1): his reply denied the question's premise:
+            #: closed, and a brush-off for the kind, never a win.
+            if record.get(DENIED_FIELD):
+                verdict = receptivity.NEGATIVE
             if verdict == receptivity.NEUTRAL:
                 continue
             moved.append((kind, verdict))
@@ -454,6 +458,237 @@ def check_words(note: str) -> str:
             f"never state it as a fact about his room. What you wondered: {note}")
 
 
+# ------------------------------------------ 726: the camera alone, two doors
+
+#: BRIEF 726. Ryan, 2026-12-01: "The object questions are still very mundane:
+#: 'Where does the white phone go when you carry it out of my sight?' and
+#: 'You've been typing and reaching for the mouse in bursts ...'". The trace:
+#: both rows rested on the camera alone, were kinded "a thing" (no shelf),
+#: and were "joined" by the Tier B judgement to a goal and a topic that had
+#: nothing to do with them. A ROW RESTING ON THE CAMERA ALONE reaches speech
+#: by two doors and no other: it JOINS a held line that is not itself the
+#: camera's and shares a subject word with it, or it is UNUSUAL against what
+#: is usual here (a weight from the thing's own history). Shut out, it is no
+#: candidate at the gate's one crossing; it stays a row, a thought, a topic's
+#: work: nothing is deleted.
+
+#: Words that say a question is about what the camera showed of HIS ACTIVITY
+#: at the desk or of A THING COMING, GOING OR MOVING (his posture is 723's
+#: `about_body`). A thing standing in the room asked about for what it is is
+#: none of these.
+_CAMERA = (r"(typing|keyboard|\bmouse\b|in bursts|\bpicks? (it |that |this )?up\b|"
+           r"\bpicked (it |that |this )?up\b|\bputs? (it |that |this )?down\b|"
+           r"\bcarr(y|ies|ying|ied)\b|out of (frame|sight|view)|\bcomes? back\b|"
+           r"\bcame back\b|\b(leaves|left) the (room|desk|frame)\b|\bwalk(s|ed)? (in|out)\b|"
+           r"\bmov(es|ed|ing) (it|the)\b)")
+#: A piece's source that says it is his words (with or without turn ids).
+_HIS_PIECE = re.compile(r"(\bturns? \d|his turns?|recall|day notes|he said|you said|"
+                        r"his words|\bfact\b|\btold\b)", re.I)
+_TURN_IDS = re.compile(r"\bturns?\s+(\d+)(?:\s*[-\u2013]\s*(\d+))?", re.I)
+#: How many of his turns a range in a source is read for.
+TURNS_READ = 12
+#: Words that name no subject: the camera's own verbs and frame, and the
+#: frame of a question.
+_NOT_SUBJECT = frozenset("""carry carries carrying carried frame sight view burst bursts
+minute minutes time times each inside given quick question about where what when goes
+went whether thing things something kind sort while""".split())
+#: A page line's ref that is a scene event (SEV), not his words.
+_SEV_REF = re.compile(r"^(sev[_:]|ledger:|scene)", re.I)
+ACTIVITY_PAGE = "activity-"
+PAGE_ORIGIN = "page"
+KIND_VIEW_OBJECT = "view.object"
+VIEW_OBJECT_PREFIX = "curiosity.view.object."
+#: The JOINS door: the Tier B score at least this, AND a named held line
+#: sharing a subject word (`joins_held`). The score alone opens nothing.
+JOINS_DOOR_SCORE = 1
+DOOR_JOINS = "joins"
+DOOR_UNUSUAL = "unusual"
+
+
+def subject_words(text: Any) -> set[str]:
+    """The words that name what a line is about: content words, less 720's
+    body, motion, meal, desk and function vocabulary and a question's frame.
+    PURE."""
+    from . import topics
+
+    return {w for w in topics.words(strip_tags(text).lower())
+            if w not in _VOCAB and w not in _NOT_SUBJECT}
+
+
+def joins_held(question: Any, line: Any) -> set[str]:
+    """The subject words a question shares with a held line. PURE."""
+    return subject_words(question) & subject_words(line)
+
+
+def _turn_texts(store: Any, source: str) -> list[str] | None:
+    """His turns a piece's source names, as text; None when a source of his
+    names no turn, or the turns cannot be read (then it counts as his)."""
+    ids: list[int] = []
+    for m in _TURN_IDS.finditer(source):
+        lo = int(m.group(1))
+        hi = int(m.group(2)) if m.group(2) else lo
+        ids.extend(range(lo, min(hi, lo + TURNS_READ - 1) + 1))
+    if not ids:
+        return None
+    try:
+        rows = store.query("turns", where={"id": ids[:TURNS_READ]}) or ()
+    except Exception:  # noqa: BLE001 - unread is his
+        log.warning("ask worth: the turns of a piece were not read", exc_info=True)
+        return None
+    texts = [str(r.get("text") or "") for r in rows
+             if isinstance(r, Mapping) and r.get("role") == "user"]
+    return texts or None
+
+
+def _his_piece_about(store: Any, record: Mapping[str, Any], question: str) -> bool:
+    """Does a piece of the row (a detail) carry words of HIS that the question
+    is about: his turn sharing a subject word with it? A piece of his whose
+    words cannot be read is taken as about it."""
+    subject = subject_words(question)
+    for detail in record.get("details") or ():
+        if not isinstance(detail, Mapping):
+            continue
+        source = str(detail.get("source") or "")
+        if not _HIS_PIECE.search(source):
+            continue
+        texts = _turn_texts(store, source)
+        if texts is None:
+            return True
+        if any(subject & subject_words(t) for t in texts):
+            return True
+    return False
+
+
+def _page_ground(store: Any, record: Mapping[str, Any], key: str) -> bool:
+    """A page's question: is the line it armed the camera's alone? The page
+    was made from a seen activity and the line has no refs, or only scene
+    events' refs; or, on any page, its refs are all scene events'."""
+    from . import pages
+
+    pid = str(record.get("about") or "")
+    if not pid:
+        return False
+    page = read_state(store, pages.page_key(pid)) or {}
+    line = ""
+    for ask in dict(page.get("asks") or {}).values():
+        if isinstance(ask, Mapping) and str(ask.get("key") or "") == key:
+            line = str(ask.get("line") or "")
+            break
+    refs: list[str] = []
+    for item in page.get("unsure") or ():
+        if isinstance(item, Mapping) and line and str(item.get("text") or "") == line:
+            refs = [str(r) for r in (item.get("refs") or ())]
+    if refs:
+        return all(_SEV_REF.search(r) for r in refs)
+    activity = str(page.get("name") or pid).startswith(ACTIVITY_PAGE)
+    return activity
+
+
+def camera_only(store: Any, record: Mapping[str, Any] | None, key: str = "") -> bool:
+    """BRIEF 726 (2): DOES THIS ROW REST ON THE CAMERA ALONE, by what it was
+    built from? Never one he answered, one citing his turn, one whose words
+    are his, a person's. By origin: a seen activity's mint and a glance at a
+    label new to the room are the camera's; a page's question is the
+    camera's when the line it armed is (`_page_ground`); any other (a live
+    wonder, a topic) when its words are of his activity, his posture or a
+    thing coming, going or moving (`_CAMERA`, `about_body`). Then a piece of the row
+    carrying his words that the question is about makes it not the camera's
+    alone. Never raises (an unreadable ground is not the camera's)."""
+    rec = record if isinstance(record, Mapping) else {}
+    if not rec or rec.get("resolved_source") or rec.get("answer"):
+        return False
+    origin = str(rec.get("origin") or "")
+    if origin in NOT_SEEN_ORIGINS and origin != PAGE_ORIGIN:
+        return False
+    cites = rec.get("cites")
+    if isinstance(cites, list) and any(isinstance(c, Mapping) and c.get("table") == "turns"
+                                       for c in cites):
+        return False
+    question = strip_tags(rec.get("question") or "")
+    low = question.lower()
+    if re.search(_HIS, low):
+        return False
+    try:
+        if origin == PAGE_ORIGIN:
+            if not _page_ground(store, rec, key):
+                return False
+        elif not (origin in MOMENT_ORIGINS or rec.get("kind") == KIND_VIEW_OBJECT
+                  or key.startswith(VIEW_OBJECT_PREFIX)
+                  or re.search(_CAMERA, low) or about_body(question)):
+            return False
+        return not _his_piece_about(store, rec, question)
+    except Exception:  # noqa: BLE001
+        log.warning("ask worth: the ground of %s was not read", key, exc_info=True)
+        return False
+
+
+def unusual_of(store: Any, record: Mapping[str, Any] | None, key: str = "") -> float:
+    """BRIEF 726 (a) UNUSUAL, a weight in [0, 1] from the thing's own history:
+    a glance at a label new to the room (444/448's rule) is 1.0; a seen
+    activity is one over its sightings in the what-is-usual ledger
+    (`seen_activity.known`: first seen, 1.0; seen every day, near nothing);
+    anything else the camera saw is what is usual here, 0.0 (381's rule:
+    unknown is never novel). Never raises."""
+    rec = record if isinstance(record, Mapping) else {}
+    if rec.get("kind") == KIND_VIEW_OBJECT or key.startswith(VIEW_OBJECT_PREFIX):
+        return 1.0
+    about = str(rec.get("about") or "")
+    if str(rec.get("origin") or "") in MOMENT_ORIGINS and about.startswith(ACTIVITY_PAGE):
+        from . import seen_activity
+
+        try:
+            known = seen_activity.known(read_state(store, seen_activity.LEDGER_STATE) or {},
+                                        read_state(store, seen_activity.DAY_STATE) or {})
+        except Exception:  # noqa: BLE001
+            log.warning("ask worth: the seen-activity ledger was not read", exc_info=True)
+            return 0.0
+        phrase = about[len(ACTIVITY_PAGE):].replace("-", " ").strip()
+        count = int(as_float((known.get(phrase) or {}).get("count")))
+        return round(1.0 / max(1, count), 4)
+    return 0.0
+
+
+def _stamp_camera(store: Any, row: dict[str, Any], record: Mapping[str, Any] | None,
+                  key: str) -> None:
+    camera = camera_only(store, record, key) if record else False
+    row[CAMERA_FIELD] = camera
+    row[UNUSUAL_FIELD] = unusual_of(store, record, key) if camera else None
+    if camera:
+        #: 726 (2): no origin exempts it from 711's check of what it saw.
+        row[EYES_FIELD] = True
+
+
+def door_of(row: Mapping[str, Any], joined: Mapping[str, Any] | None) -> tuple[str, float]:
+    """BRIEF 726: a camera-only row's door and its weight: `("joins", 1.0)`
+    when the Tier B answer named a held line sharing a subject word,
+    `("unusual", w)` for an unusual thing's weight, else `("", 0.0)`: no
+    candidate. PURE."""
+    j = joined if isinstance(joined, Mapping) else {}
+    score = j.get("score")
+    if (isinstance(score, (int, float)) and not isinstance(score, bool)
+            and score >= JOINS_DOOR_SCORE and j.get("shares")):
+        return DOOR_JOINS, 1.0
+    unusual = as_float(row.get(UNUSUAL_FIELD))
+    if unusual > 0.0:
+        return DOOR_UNUSUAL, unusual
+    return "", 0.0
+
+
+def note_denied(store: Any, key: str, *, turn_id: int, now: float) -> bool:
+    """BRIEF 726 ruling (1): his reply denied the question's premise. Kept on
+    the row: the kind's standing reads it as a brush-off (`learn`)."""
+    entry = {"turn": int(turn_id), "at": round(float(now), 3)}
+
+    def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
+        return None if row is None else {**row, DENIED_FIELD: entry}
+
+    try:
+        return cas_row(store, key, change, writer=WRITER) is not None
+    except Exception:  # noqa: BLE001
+        log.warning("ask worth: the denial on %s was not kept", key, exc_info=True)
+        return False
+
+
 # ---------------------------------------------------------------- the record
 
 KIND_FIELD = "ask_kind"
@@ -462,8 +697,14 @@ EYES_FIELD = "ask_eyes_only"
 #: BRIEF 723: a passing moment about his body (`body_of`), on the item row.
 BODY_FIELD = "ask_body"
 JOINS_FIELD = "ask_joins"
+#: BRIEF 726: the row rests on the camera alone (`camera_only`), and how
+#: unusual the thing it saw is (`unusual_of`), both stamped at first touch.
+CAMERA_FIELD = "ask_camera"
+UNUSUAL_FIELD = "ask_unusual"
+#: BRIEF 726: his reply denied the question's premise (`note_denied`).
+DENIED_FIELD = "ask_premise_denied"
 #: What `agenda.add`'s upsert carries over from the row it replaces.
-ITEM_FIELDS = (KIND_FIELD, MOMENT_FIELD, EYES_FIELD, BODY_FIELD)
+ITEM_FIELDS = (KIND_FIELD, MOMENT_FIELD, EYES_FIELD, BODY_FIELD, CAMERA_FIELD, UNUSUAL_FIELD)
 
 
 def _record(store: Any, key: str) -> dict[str, Any] | None:
@@ -490,6 +731,12 @@ def stamp(store: Any, state: dict[str, Any]) -> int:
     stamped = 0
     for row in rows:
         if KIND_FIELD in row:
+            #: BRIEF 726: an item stamped before 726 is read for the camera once.
+            if CAMERA_FIELD not in row:
+                key = sighting.source_key(row)
+                record = _record(store, key) if key and row.get(KIND_FIELD) else None
+                _stamp_camera(store, row, record, key)
+                stamped += 1
             #: BRIEF 723: a passing moment or a thing stamped before 723 is
             #: read for its body once.
             if row.get(KIND_FIELD) in (PASSING, THING) and BODY_FIELD not in row:
@@ -508,6 +755,7 @@ def stamp(store: Any, state: dict[str, Any]) -> int:
         record = _record(store, key) if key else None
         if record is None:
             row[KIND_FIELD] = ""
+            row[CAMERA_FIELD] = False
             stamped += 1
             continue
         kind = str(record.get(KIND_FIELD) or "")
@@ -521,6 +769,8 @@ def stamp(store: Any, state: dict[str, Any]) -> int:
         row[BODY_FIELD] = body
         row[MOMENT_FIELD] = moment_of(record) or as_float(row.get("created_ts")) or None
         row[EYES_FIELD] = eyes_only(record)
+        #: BRIEF 726: does it rest on the camera alone, and how unusual is it.
+        _stamp_camera(store, row, record, key or "")
         stamped += 1
     if stamped:
         state["items"] = rows
@@ -584,12 +834,22 @@ def factor(row: Mapping[str, Any], state: Mapping[str, Any] | None, *,
     shelf = shelf_factor(kind, age, body=body)
     joins = joins_factor(score)
     stand = standing(state, kind)
+    #: BRIEF 726: A ROW ON THE CAMERA ALONE passes one of two doors or is no
+    #: candidate (`agenda.to_candidate` reads `camera` and `door`).
+    camera = bool(row.get(CAMERA_FIELD))
+    door, weight = door_of(row, joined) if camera else (None, 1.0)
     return {"kind": kind, "body": body, "age_s": None if age is None else round(age, 1),
             "shelf": round(shelf, 4), "joins": round(joins, 4),
             "joins_score": score, "joins_why": joined.get("why") if joined else None,
             "standing": stand["factor"], "standing_mean": stand["mean"],
             "eyes_only": bool(row.get(EYES_FIELD)),
-            "product": round(shelf * joins * stand["factor"], 6)}
+            "camera": camera, "door": door, "door_weight": round(weight, 4),
+            "product": round(shelf * joins * stand["factor"] * weight, 6)}
+
+
+def shut(worth_of: Mapping[str, Any] | None) -> bool:
+    """BRIEF 726: a camera-only row that passed neither door. PURE."""
+    return bool(worth_of) and bool(worth_of.get("camera")) and not worth_of.get("door")
 
 
 def read(store: Any) -> dict[str, Any]:
@@ -601,10 +861,16 @@ def read(store: Any) -> dict[str, Any]:
         return {}
 
 
-def note_joins(store: Any, key: str, score: int, why: str, *, now: float) -> bool:
+def note_joins(store: Any, key: str, score: int, why: str, *, now: float,
+               held: str = "", question: str = "") -> bool:
     """The one Tier B question's answer, kept on the curiosity's own row and
-    in the state row the gate reads once a tick."""
-    entry = {"score": int(score), "why": str(why or "")[:240], "at": round(float(now), 3)}
+    in the state row the gate reads once a tick. BRIEF 726: with the held
+    line it named (`held`, never a camera-only one: `ask_worth.held` leaves
+    them out) and the subject words it shares with the question (`shares`):
+    the JOINS door of a camera-only row."""
+    entry: dict[str, Any] = {"score": int(score), "why": str(why or "")[:240],
+                             "at": round(float(now), 3), "held": str(held or "")[:240],
+                             "shares": sorted(joins_held(question, held)) if held else []}
 
     def on_record(row: dict[str, Any] | None) -> dict[str, Any] | None:
         return None if row is None else {**row, JOINS_FIELD: entry}
@@ -630,7 +896,8 @@ def unjoined(store: Any, state: Mapping[str, Any] | None = None) -> list[tuple[s
     FIRST becomes a candidate to raise, never when minted."""
     from . import agenda, sighting
 
-    done = set(((state if state is not None else read(store)).get(JOINS_KEY) or {}).keys())
+    joins_of = dict((state if state is not None else read(store)).get(JOINS_KEY) or {})
+    done = set(joins_of.keys())
     out: list[tuple[str, str]] = []
     seen: set[str] = set()
     for row in agenda.load(store).get("items") or ():
@@ -639,7 +906,10 @@ def unjoined(store: Any, state: Mapping[str, Any] | None = None) -> list[tuple[s
         if str(row.get(KIND_FIELD) or "") not in KINDS:
             continue
         key = sighting.source_key(row)
-        if not key or key in done or key in seen:
+        #: BRIEF 726: a camera-only row judged before 726 named no held line:
+        #: asked again, once, so its JOINS door can open.
+        stale = bool(row.get(CAMERA_FIELD)) and "held" not in (joins_of.get(key) or {})
+        if not key or (key in done and not stale) or key in seen:
             continue
         record = _record(store, key)
         if record is None:
@@ -650,6 +920,9 @@ def unjoined(store: Any, state: Mapping[str, Any] | None = None) -> list[tuple[s
 
 
 __all__ = [
+    "CAMERA_FIELD", "DENIED_FIELD", "DOOR_JOINS", "DOOR_UNUSUAL", "UNUSUAL_FIELD",
+    "camera_only", "door_of", "joins_held", "note_denied", "shut", "subject_words",
+    "unusual_of",
     "BODY_DISCOUNT", "BODY_FIELD", "BODY_HALF_LIFE_S", "BODY_LET_GO_S", "DUE_BODY_FADED",
     "about_body", "body_moment", "body_of", "fade_reason", "finding_let_go", "half_life_s",
     "let_go_s", "words",

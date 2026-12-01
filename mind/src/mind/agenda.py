@@ -1861,6 +1861,12 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
     remaining = QUEUE_TTL_S if item.until_told else created + item.shelf - now
     if remaining <= 0.0:
         return None
+    #: BRIEF 726: A ROW ON THE CAMERA ALONE THAT PASSED NEITHER DOOR (it joins
+    #: no held line; it is not unusual here) is no candidate for speech. The
+    #: item stays on the agenda and its record stays a thought: nothing is
+    #: deleted, only not offered to the gate.
+    if worth.shut(worth_of):
+        return None
     gain = motive_gain(item, gains)
     return Candidate(
         source="agenda",
