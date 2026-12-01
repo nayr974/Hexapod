@@ -1,0 +1,18 @@
+population arm samples used-the-line share errors   (word-match, not a judge)
+gesture   new   150   17 0.11 0
+gesture   old   150   46 0.31 0
+instance  new    15    9 0.60 0
+instance  old    15    9 0.60 0
+lasting   new    25   10 0.40 0
+lasting   old    25    8 0.32 0
+lasting turns where 720's arm used the line less often: [(45347, Counter({'old': 3, 'new': 2}))]
+per turn (used-the-line out of 5):
+  instance 47792: old 0 new 0
+  instance 47794: old 5 new 4
+  instance 47796: old 4 new 5
+  lasting 32704: old 2 new 2
+  lasting 40878: old 0 new 1
+  lasting 43292: old 0 new 1
+  lasting 43618: old 3 new 4
+  lasting 45347: old 3 new 2
+  gesture turns where new < old: 17 new == old: 11 new > old: 2

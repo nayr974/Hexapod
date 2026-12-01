@@ -1001,8 +1001,12 @@ def test_the_scene_line_sits_under_the_head_and_costs_no_roster_row():
               for i in range(5)]
     block = render_room(room_row(people=5, gist=gist_fold()), roster,
                         now=ROOM_NOW, count_tokens=stub_tokens)
-    header, summary, scene, *rows = block.splitlines()
+    header, summary, caution, scene, *rows = block.splitlines()
     assert header == "## Room model (live)"
+    #: BRIEF 720 (b): the camera's lines ride under its caution
+    from brain.context.sighting import SIGHT_HEADER
+
+    assert caution == SIGHT_HEADER
     # the Scene line is between the head sentence and the roster, and it names
     # the instrument and the age the way `ago()` spells every other age here
     assert summary.startswith("Seen 10 s ago.")
@@ -1012,7 +1016,10 @@ def test_the_scene_line_sits_under_the_head_and_costs_no_roster_row():
     # every roster row survives, and the block is inside its raised budget
     names = [line for line in block.splitlines() if line.startswith("- Person ")]
     assert len(names) == 5, block
-    assert stub_tokens(block) <= ROOM_BUDGET_TOKENS
+    #: BRIEF 720 (b): the caution's cost is added to the ceiling, not taken
+    #: from the roster
+    caution = stub_tokens(SIGHT_HEADER)
+    assert stub_tokens(block) <= ROOM_BUDGET_TOKENS + caution
     assert ROOM_BUDGET_TOKENS == 150
     # WHERE THE CEILING ACTUALLY IS, measured rather than left for the next
     # reader: this fixture is 141 of 150, and the live block is 107 (the probe
@@ -1027,7 +1034,7 @@ def test_the_scene_line_sits_under_the_head_and_costs_no_roster_row():
     # (8,113 objects, 647 people, read 2026-09-18), so no roster row carries a
     # pose phrase at all. The day `x` and `y` start being written is the day
     # this budget is re-measured.
-    assert stub_tokens(block) == 141, (
+    assert stub_tokens(block) - caution == 141, (
         "the fixture block moved; re-measure the budget's margin, do not "
         "just update the number")
 
@@ -1090,7 +1097,9 @@ def test_a_gist_past_180_s_is_withheld_while_the_block_is_still_rendered():
     # the block itself is untouched: still fresh, still rostered, one line short
     assert outside.startswith("## Room model (live)\nSeen 10 s ago.")
     assert "- Ryan (person)" in outside
-    assert len(inside.splitlines()) == len(outside.splitlines()) + 1
+    #: two lines short: the Scene line and (BRIEF 720 (b)) the camera's
+    #: caution above it, which rides only with a camera line
+    assert len(inside.splitlines()) == len(outside.splitlines()) + 2
 
     # A gist 300 s old on a room row 10 s old: past the gist's window, inside
     # the block's. This is the case the two constants differ for.

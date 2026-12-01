@@ -635,6 +635,9 @@ class LiveReads:
     #: BRIEF 715 (c): the record's section for a turn of his that challenges
     #: a recount (`social.log_check.block`), searched here; "" otherwise.
     log_check: str = ""
+    #: BRIEF 720 (c): the camera lines his corrections closed for this
+    #: exchange (`social.sight_close.reads`): `{"ids", "stems", "by"}`.
+    sight_closed: Mapping[str, Any] = dataclasses.field(default_factory=dict)
 
 
 class LiveBlockSource:
@@ -680,6 +683,9 @@ class LiveBlockSource:
         #: BRIEF 618: the reads `take_ahead` took for the build now running
         #: (`serving`), or None: read live.
         self._ahead: LiveReads | None = None
+        #: BRIEF 720 (3): the scene events the last rendered room block
+        #: carried (ledger ids), for the turn_request row. Set by every render.
+        self.shown_events: tuple[int, ...] = ()
 
     def take_ahead(self, session_id: str | None, *, user_text: str = "") -> LiveReads:
         """BRIEF 618: every read one build makes here, for a worker thread.
@@ -702,6 +708,7 @@ class LiveBlockSource:
         from ..social import last_bid as _last_bid
         from ..social import log_check as _log_check
         from ..social import own_line as _own_line
+        from ..social import sight_close as _sight_close
 
         session = str(session_id or "")
         return LiveReads(
@@ -710,7 +717,9 @@ class LiveBlockSource:
             own_line=_own_line.block(self.store, session_id=session),
             bid=_last_bid.block_reads(self.store),
             log_check=_log_check.block(self.store, session_id=session,
-                                       user_text=str(user_text or "")))
+                                       user_text=str(user_text or "")),
+            sight_closed=_sight_close.reads(self.store, session_id=session,
+                                            user_text=str(user_text or "")))
 
     @contextlib.contextmanager
     def serving(self, ahead: LiveReads | None) -> Iterator[None]:
@@ -741,7 +750,8 @@ class LiveBlockSource:
     def room(self, now: float) -> str:
         return self.room_and_gist(now)[0]
 
-    def room_and_gist(self, now: float) -> tuple[str, Mapping[str, Any] | None]:
+    def room_and_gist(self, now: float, *,
+                      for_reply: bool = True) -> tuple[str, Mapping[str, Any] | None]:
         """The rendered room block, and the scene gist the row carried.
 
         Two returns from one read, and the second is task 98's whole reason for
@@ -771,11 +781,14 @@ class LiveBlockSource:
             except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
                 self.log.debug("live blocks: scene events unreadable", exc_info=True)
                 events = []
+        shown: list[int] = []
         text = render_room(room, entities, now=now,
                            budget=self.room_budget, count_tokens=self.count_tokens,
                            provisional=self._provisional(now),
                            seeing_after_blind_s=self._blind_transition(room, now),
-                           events=events)
+                           events=events, closed=self.sight_closed(), shown=shown,
+                           for_reply=for_reply)
+        self.shown_events = tuple(shown)
         gist = room.get(ROOM_GIST) if isinstance(room, Mapping) else None
         return text, (gist if isinstance(gist, Mapping) else None)
 
@@ -870,6 +883,16 @@ class LiveBlockSource:
 
         return _own_line.block(self.store, session_id=session_id)
 
+    def sight_closed(self, session_id: str | None = None) -> Mapping[str, Any]:
+        """BRIEF 720 (c): what his corrections closed, from `ahead` (read by
+        `take_ahead` on a worker thread); `{}` with no reads taken ahead, or
+        for another session's build. Never raises."""
+        ahead = self._ahead
+        if ahead is None or (session_id is not None
+                             and ahead.session_id != str(session_id or "")):
+            return {}
+        return dict(getattr(ahead, "sight_closed", None) or {})
+
     def log_check(self, session_id: str, user_text: str, now: float) -> str:
         """BRIEF 715 (c): the record's section for a turn of his that
         challenges a recount, from `ahead` (searched by `take_ahead` on a worker
@@ -963,6 +986,10 @@ class AssembledContext:
     #: engine marks one the reply took up raised (`_raise_taken_up`).
     talk: str = ""
     offered: tuple[tuple[str, str], ...] = ()
+    #: BRIEF 720 (3): the camera lines this prompt carried and what was closed:
+    #: `{"happening_ids": [...], "closed": {"ids", "stems", "by"}}`, or None
+    #: when no room block rode. The engine records it on the request's row.
+    sightings: Mapping[str, Any] | None = None
 
     @property
     def slot_names(self) -> tuple[str, ...]:
@@ -1793,6 +1820,9 @@ class ContextAssembler:
         noticed: dict[str, Any] | None = None
         picked: dict[str, Any] | None = None
         bid_cause: dict[str, Any] | None = None
+        #: BRIEF 720 (3): the camera lines the fitted room block carried.
+        sightings: dict[str, Any] | None = None
+        rendered_room = False
         #: BRIEF 641: the invited section's item, as the fitted tail carried it.
         asked: dict[str, Any] | None = None
         #: BRIEF 633 (1): the talk's state, and what a lively reply may go on to.
@@ -1817,9 +1847,16 @@ class ContextAssembler:
                 if self.live is None:
                     room = ""
                 elif hasattr(self.live, "room_and_gist"):
-                    room, room_gist = self.live.room_and_gist(stamp)
+                    #: BRIEF 720: the inner life's pass keeps its passing moments.
+                    try:
+                        room, room_gist = self.live.room_and_gist(
+                            stamp, for_reply=not inner_life)
+                    except TypeError:  # a source (or double) before 720
+                        room, room_gist = self.live.room_and_gist(stamp)
+                    rendered_room = not inner_life
                 else:
                     room = self.live.room(stamp)
+                    rendered_room = True
             if self_block is None:
                 self_block = (self._live_self_block(stamp, inner=inner_life,
                                                     turn=user_text)
@@ -1945,9 +1982,12 @@ class ContextAssembler:
                     and hasattr(self.live, "subconscious_surface")):
                 carried = (self.live.subconscious_carried()
                            if hasattr(self.live, "subconscious_carried") else ())
+                closed_now = (self.live.sight_closed(session_id)
+                              if hasattr(self.live, "sight_closed") else {})
                 picked = pick_noticed(
                     self.live.subconscious_surface(), now=stamp, carried=carried,
-                    last_turn_at=region.last_turn_at if region is not None else None)
+                    last_turn_at=region.last_turn_at if region is not None else None,
+                    closed_stems=tuple(closed_now.get("stems") or ()))
                 if picked is not None:
                     slots.insert([s.name for s in slots].index("recall"),
                                  TailBlock(NOTICED_SLOT, noticed_line(picked)))
@@ -2024,6 +2064,11 @@ class ContextAssembler:
                              TailBlock(LATE_SLOT, late))
             fitted, tail_tokens, truncated = fit_tail(
                 slots, budget=budget, count_tokens=self.count_tokens)
+            if rendered_room and any(b.name == ROOM_SLOT and b.text for b in fitted):
+                sightings = {
+                    "happening_ids": list(getattr(self.live, "shown_events", ()) or ()),
+                    "closed": (dict(self.live.sight_closed(session_id))
+                               if hasattr(self.live, "sight_closed") else {}) or None}
             if picked is not None and any(b.name == NOTICED_SLOT for b in fitted):
                 noticed = {"text": picked["text"], "strength": picked["strength"],
                            "ledger_id": picked["ledger_id"], "key": picked["key"],
@@ -2131,7 +2176,7 @@ class ContextAssembler:
             history_turns=region.turns if region is not None else 0,
             history_blocks=region.blocks if region is not None else 0,
             noticed=noticed, bid_cause=bid_cause, tail=tail, invited=asked,
-            talk=talk, offered=offered)
+            talk=talk, offered=offered, sightings=sightings)
 
     def invited_reads(self, now: float | None = None) -> InvitedMind | None:
         """BRIEF 641: the invited section's reads (`invited.read_invited`) on

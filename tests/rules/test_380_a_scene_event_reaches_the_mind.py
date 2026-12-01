@@ -182,17 +182,20 @@ def test_the_room_block_carries_a_happening_line_and_none_for_a_stale_event(stor
 
     text = LiveBlockSource(store).room(now)
 
-    assert blocks.HAPPENING_HEADER in text, text
+    #: BRIEF 720: the camera's lines ride under its caution, worded as seen;
+    #: the real writer confirms by persistence, so the striking event rides,
+    #: and the faint "shifts in the chair" and the steady "typing at the desk"
+    #: are passing moments about his posture, which do not.
+    from brain.context import sighting
+
+    assert sighting.SIGHT_HEADER in text, text
     lines = text.splitlines()
     hit = [ln for ln in lines if STRONG_TEXT in ln]
-    assert hit == [f"- {STRONG_TEXT} (strong, 12 s ago)"], text
-    assert [ln for ln in lines if FAINT_TEXT in ln] == [f"- {FAINT_TEXT} (faint, 40 s ago)"]
-    #: strongest first
-    assert lines.index(hit[0]) < lines.index(f"- {FAINT_TEXT} (faint, 40 s ago)")
+    assert hit == [f"- seen 12 s ago: {STRONG_TEXT}"], text
+    assert FAINT_TEXT not in text
     assert stale not in text, "an event past 180 s was rendered"
     assert unemitted not in text, "an event the detector did not emit was rendered"
-    #: `room_now.doing`, the sustained state, read as declared.
-    assert "Doing (sev, 20 s ago): typing at the desk" in text, text
+    assert "typing at the desk" not in text, text
 
 
 def test_happening_is_the_top_five_by_salience():

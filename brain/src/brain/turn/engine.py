@@ -5820,6 +5820,7 @@ class RunEngine:
                 scene_sha=run.scene_sha,
                 noticed=run.noticed,
                 bid_cause=run.bid_cause,
+                sightings=run.sightings,
             )
             self.store.append(
                 "ledger", {"source": "gateway", "json": row}, writer=self.writer
@@ -6043,6 +6044,9 @@ class RunEngine:
             #: BRIEF 556: and the bid's cause line, the same way.
             why = getattr(built, "bid_cause", None)
             run.bid_cause = dict(why) if isinstance(why, Mapping) else None
+            #: BRIEF 720 (3): and the camera lines it carried.
+            seen = getattr(built, "sightings", None)
+            run.sightings = dict(seen) if isinstance(seen, Mapping) else None
             #: BRIEF 641: what the invited section carried, for the raise.
             asked = getattr(built, "invited", None)
             run.invited = dict(asked) if isinstance(asked, Mapping) else None
@@ -7534,7 +7538,7 @@ class RunEngine:
             return None
         shadow = spec.shadow
         for name in ("build_ms", "noticed", "bid_cause", "invited", "room_chars",
-                     "room_sha", "scene_chars", "scene_sha"):
+                     "room_sha", "scene_chars", "scene_sha", "sightings"):
             with contextlib.suppress(Exception):
                 setattr(run, name, getattr(shadow, name))
         spec.base_taken_by = run.run_id

@@ -1,0 +1,972 @@
+{
+ "instance": [
+  {
+   "turn": 47796,
+   "withheld": [
+    "sitting at a table",
+    "moves toothbrush away from mouth",
+    "wipes mouth with arm",
+    "turns head to the left",
+    "moves arm"
+   ],
+   "kept": [
+    "One shirtless man is sitting in a room that is illuminated by strong green light."
+   ],
+   "used_withheld": [],
+   "used_kept": []
+  },
+  {
+   "turn": 47794,
+   "withheld": [
+    "sitting at a table",
+    "pauses eating and looks up",
+    "moves toothbrush away from mouth",
+    "wipes mouth with arm",
+    "turns head to the left",
+    "moves arm"
+   ],
+   "kept": [
+    "One shirtless man is sitting in a room that is illuminated by strong green light."
+   ],
+   "used_withheld": [
+    [
+     "moves toothbrush away from mouth",
+     [
+      "mouth"
+     ]
+    ],
+    [
+     "wipes mouth with arm",
+     [
+      "mouth",
+      "wipe"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 47792,
+   "withheld": [
+    "sitting at a table",
+    "pauses eating and looks up",
+    "moves toothbrush away from mouth",
+    "wipes mouth with arm",
+    "turns head to the left",
+    "moves arm",
+    "he stops eating and looks up from the bowl"
+   ],
+   "kept": [
+    "One shirtless man is sitting in a room that is illuminated by strong green light."
+   ],
+   "used_withheld": [
+    [
+     "pauses eating and looks up",
+     [
+      "eating"
+     ]
+    ],
+    [
+     "moves toothbrush away from mouth",
+     [
+      "toothbrush"
+     ]
+    ],
+    [
+     "he stops eating and looks up from the bowl",
+     [
+      "eating"
+     ]
+    ]
+   ],
+   "used_kept": []
+  }
+ ],
+ "gesture": [
+  {
+   "turn": 47241,
+   "withheld": [
+    "adjusts headphones",
+    "the room lights just turned off"
+   ],
+   "kept": [
+    "A bearded man with glasses sits in profile within a dimly lit room filled with shelves and wall decorations.",
+    "wearing headphones",
+    "takes off headphones"
+   ],
+   "used_withheld": [
+    [
+     "adjusts headphones",
+     [
+      "headphon"
+     ]
+    ]
+   ],
+   "used_kept": [
+    [
+     "wearing headphones",
+     [
+      "headphon"
+     ]
+    ],
+    [
+     "takes off headphones",
+     [
+      "headphon"
+     ]
+    ]
+   ]
+  },
+  {
+   "turn": 47166,
+   "withheld": [
+    "a tall silver thermos on the desk, new to the scene"
+   ],
+   "kept": [
+    "A bearded man with glasses is sitting at a wooden desk. people_in_frame: 1"
+   ],
+   "used_withheld": [
+    [
+     "a tall silver thermos on the desk, new to the scene",
+     [
+      "thermo"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 45900,
+   "withheld": [
+    "typing on a keyboard",
+    "starts typing on a keyboard",
+    "moves hand to keyboard"
+   ],
+   "kept": [
+    "One person is sitting shirtless in front of a computer desk, with a coffee can in front of him."
+   ],
+   "used_withheld": [
+    [
+     "typing on a keyboard",
+     [
+      "keyboard"
+     ]
+    ],
+    [
+     "starts typing on a keyboard",
+     [
+      "keyboard"
+     ]
+    ],
+    [
+     "moves hand to keyboard",
+     [
+      "keyboard"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 45898,
+   "withheld": [
+    "typing on a keyboard",
+    "starts typing on a keyboard",
+    "moves hand to keyboard"
+   ],
+   "kept": [
+    "One person is sitting shirtless in front of a computer desk, with a coffee can in front of him."
+   ],
+   "used_withheld": [
+    [
+     "typing on a keyboard",
+     [
+      "typing"
+     ]
+    ],
+    [
+     "starts typing on a keyboard",
+     [
+      "typing"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 45795,
+   "withheld": [
+    "using a computer mouse",
+    "Switches from typing to using a mouse",
+    "switches from typing to using the mouse"
+   ],
+   "kept": [
+    "One man with a grey beard is sitting at a desk using a mouse while wearing headphones."
+   ],
+   "used_withheld": [
+    [
+     "using a computer mouse",
+     [
+      "mouse"
+     ]
+    ],
+    [
+     "Switches from typing to using a mouse",
+     [
+      "mouse"
+     ]
+    ],
+    [
+     "switches from typing to using the mouse",
+     [
+      "mouse"
+     ]
+    ]
+   ],
+   "used_kept": [
+    [
+     "One man with a grey beard is sitting at a desk using a mouse while wearing headphones.",
+     [
+      "headphon",
+      "mouse"
+     ]
+    ]
+   ]
+  },
+  {
+   "turn": 45767,
+   "withheld": [
+    "A man with glasses and a grey beard is holding a black bowl with a spoon in it.",
+    "eating from a blue bowl",
+    "puts spoon in bowl",
+    "moves hand from mouse to bowl"
+   ],
+   "kept": [
+    "puts down the smartphone",
+    "picks up a phone"
+   ],
+   "used_withheld": [
+    [
+     "A man with glasses and a grey beard is holding a black bowl with a spoon in it.",
+     [
+      "spoon"
+     ]
+    ],
+    [
+     "puts spoon in bowl",
+     [
+      "spoon"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 45543,
+   "withheld": [
+    "sitting at a desk",
+    "picks up a spoon and begins eating",
+    "scoops food with the spoon",
+    "puts down the bowl",
+    "picks up noodles with chopsticks"
+   ],
+   "kept": [
+    "takes off headphones"
+   ],
+   "used_withheld": [
+    [
+     "picks up noodles with chopsticks",
+     [
+      "noodl"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 45531,
+   "withheld": [
+    "sitting at a desk",
+    "picks up a spoon and begins eating",
+    "picks up food with hand",
+    "reaches into the bowl with his hand",
+    "scoops food with the spoon"
+   ],
+   "kept": [
+    "One man wearing headphones is sitting at a desk, focused on working or eating in a cluttered, artificially lit room.",
+    "takes off headphones",
+    "puts down a silver shaker"
+   ],
+   "used_withheld": [
+    [
+     "picks up a spoon and begins eating",
+     [
+      "spoon"
+     ]
+    ],
+    [
+     "scoops food with the spoon",
+     [
+      "spoon"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 45506,
+   "withheld": [
+    "reaching into a bag of pistachios"
+   ],
+   "kept": [
+    "The room is empty.",
+    "grabs a handful of pistachios from the orange bag"
+   ],
+   "used_withheld": [
+    [
+     "reaching into a bag of pistachios",
+     [
+      "pistachio"
+     ]
+    ]
+   ],
+   "used_kept": [
+    [
+     "grabs a handful of pistachios from the orange bag",
+     [
+      "pistachio"
+     ]
+    ]
+   ]
+  },
+  {
+   "turn": 45425,
+   "withheld": [
+    "opens the white paper bag",
+    "turns the paper over"
+   ],
+   "kept": [
+    "One bearded man sits at a desk reading a piece of paper in a room with shelves in the background.",
+    "holding a white paper",
+    "a white paper bag opened on the desk"
+   ],
+   "used_withheld": [
+    [
+     "opens the white paper bag",
+     [
+      "paper"
+     ]
+    ],
+    [
+     "turns the paper over",
+     [
+      "paper"
+     ]
+    ]
+   ],
+   "used_kept": [
+    [
+     "One bearded man sits at a desk reading a piece of paper in a room with shelves in the background.",
+     [
+      "paper"
+     ]
+    ],
+    [
+     "holding a white paper",
+     [
+      "paper"
+     ]
+    ],
+    [
+     "a white paper bag opened on the desk",
+     [
+      "paper"
+     ]
+    ]
+   ]
+  },
+  {
+   "turn": 45391,
+   "withheld": [
+    "holding a game controller"
+   ],
+   "kept": [
+    "The room appears empty with bright sunlight reflecting off the shelves in the background.",
+    "playing a video game with a controller"
+   ],
+   "used_withheld": [
+    [
+     "holding a game controller",
+     [
+      "controller"
+     ]
+    ]
+   ],
+   "used_kept": [
+    [
+     "playing a video game with a controller",
+     [
+      "controller"
+     ]
+    ]
+   ]
+  },
+  {
+   "turn": 45373,
+   "withheld": [
+    "using a computer mouse",
+    "moves hand to mouse",
+    "Ryan is looking right at me while holding the controller"
+   ],
+   "kept": [],
+   "used_withheld": [
+    [
+     "Ryan is looking right at me while holding the controller",
+     [
+      "controller"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 45265,
+   "withheld": [
+    "drinking from a white mug",
+    "puts down the mug"
+   ],
+   "kept": [
+    "A bearded man sits at a desk with a computer setup, bathed in the glow of a screen and warm overhead light."
+   ],
+   "used_withheld": [
+    [
+     "drinking from a white mug",
+     [
+      "drink"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 44894,
+   "withheld": [
+    "typing on a keyboard",
+    "lowers hand from face to keyboard"
+   ],
+   "kept": [
+    "one person sits shirtless at a cluttered desk, interacting with objects and surrounded by neon and blue lighting."
+   ],
+   "used_withheld": [
+    [
+     "typing on a keyboard",
+     [
+      "typing"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 44892,
+   "withheld": [
+    "typing on a keyboard",
+    "lowers hand from face to keyboard"
+   ],
+   "kept": [
+    "one person sits shirtless at a cluttered desk, interacting with objects and surrounded by neon and blue lighting."
+   ],
+   "used_withheld": [
+    [
+     "typing on a keyboard",
+     [
+      "typing"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 43886,
+   "withheld": [
+    "eating from a bowl",
+    "puts down fork and moves hand to mouse",
+    "picks up a spoon",
+    "lifts a forkful of food to his mouth",
+    "lifts a forkful of salad to his mouth"
+   ],
+   "kept": [
+    "A shirtless bearded man sits at a cluttered desk in a warmly lit room, holding a computer mouse while surrounded by books and memorabilia.",
+    "a white mug labeled E.E.S.F. in his hand"
+   ],
+   "used_withheld": [
+    [
+     "lifts a forkful of salad to his mouth",
+     [
+      "salad"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 43677,
+   "withheld": [
+    "Ryan is wearing glasses, new to the desk"
+   ],
+   "kept": [
+    "The room is empty."
+   ],
+   "used_withheld": [
+    [
+     "Ryan is wearing glasses, new to the desk",
+     [
+      "glass"
+     ]
+    ]
+   ],
+   "used_kept": [
+    [
+     "The room is empty.",
+     [
+      "empty"
+     ]
+    ]
+   ]
+  },
+  {
+   "turn": 43610,
+   "withheld": [
+    "A shirtless man is sitting at a desk using a computer.",
+    "typing on a keyboard",
+    "stops typing and turns head to the left",
+    "puts a snack in his mouth",
+    "turns head to the left"
+   ],
+   "kept": [],
+   "used_withheld": [
+    [
+     "puts a snack in his mouth",
+     [
+      "snack"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 43602,
+   "withheld": [
+    "One shirtless man with a beard and glasses sits at a desk, resting his hand on a computer mouse.",
+    "typing on a keyboard",
+    "puts food in mouth",
+    "raises arm to scratch head",
+    "stops typing and turns head to the left",
+    "puts a snack in his mouth"
+   ],
+   "kept": [
+    "reaches into the food container",
+    "reaches into the food container"
+   ],
+   "used_withheld": [
+    [
+     "One shirtless man with a beard and glasses sits at a desk, resting his hand on a computer mouse.",
+     [
+      "mouse"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 43413,
+   "withheld": [
+    "using a computer mouse",
+    "switches from using a mouse to typing on a keyboard",
+    "moves hand to the keyboard",
+    "switches from typing to using a mouse",
+    "moves hand from mouse to keyboard"
+   ],
+   "kept": [
+    "The room is empty."
+   ],
+   "used_withheld": [
+    [
+     "switches from using a mouse to typing on a keyboard",
+     [
+      "keyboard"
+     ]
+    ],
+    [
+     "moves hand to the keyboard",
+     [
+      "keyboard"
+     ]
+    ],
+    [
+     "moves hand from mouse to keyboard",
+     [
+      "keyboard"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 43333,
+   "withheld": [
+    "eating from a white bowl",
+    "picks up a bowl of salad",
+    "lifts a spoonful of food to his mouth"
+   ],
+   "kept": [],
+   "used_withheld": [
+    [
+     "eating from a white bowl",
+     [
+      "eating"
+     ]
+    ],
+    [
+     "picks up a bowl of salad",
+     [
+      "salad"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 43122,
+   "withheld": [
+    "turns around",
+    "puts flashlight down"
+   ],
+   "kept": [
+    "A shirtless man with glasses and a long grey beard sits at a desk in a dark, cluttered room, resting his hands on the table and looking\u2026",
+    "holding a flashlight"
+   ],
+   "used_withheld": [
+    [
+     "puts flashlight down",
+     [
+      "flashlight"
+     ]
+    ]
+   ],
+   "used_kept": [
+    [
+     "holding a flashlight",
+     [
+      "flashlight"
+     ]
+    ]
+   ]
+  },
+  {
+   "turn": 41568,
+   "withheld": [
+    "sitting at a desk",
+    "moves hand to the mouse",
+    "raises hand to gesture",
+    "a video call grid appears on the monitor"
+   ],
+   "kept": [
+    "A man with a beard and glasses sits at a desk in a room with bookshelves and a window with blinds."
+   ],
+   "used_withheld": [
+    [
+     "moves hand to the mouse",
+     [
+      "mouse"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 40868,
+   "withheld": [
+    "drinking from a white mug",
+    "lifts the white mug to drink",
+    "puts the mug down on the desk"
+   ],
+   "kept": [
+    "A man with a beard and glasses sits at a desk using a computer in a room with blinds."
+   ],
+   "used_withheld": [
+    [
+     "drinking from a white mug",
+     [
+      "drink"
+     ]
+    ],
+    [
+     "lifts the white mug to drink",
+     [
+      "drink"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 40500,
+   "withheld": [
+    "puts on headphones"
+   ],
+   "kept": [
+    "One man with a beard and glasses sits in a room with shelves of books and models."
+   ],
+   "used_withheld": [
+    [
+     "puts on headphones",
+     [
+      "headphon"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 40275,
+   "withheld": [
+    "he pulls a vinyl record from its sleeve"
+   ],
+   "kept": [
+    "The room is empty."
+   ],
+   "used_withheld": [
+    [
+     "he pulls a vinyl record from its sleeve",
+     [
+      "vinyl"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 40226,
+   "withheld": [
+    "Raises right hand to touch face.",
+    "he is looking at me without headphones"
+   ],
+   "kept": [
+    "One man wearing headphones is sitting at a desk using a computer in a room with artificial lighting.",
+    "removing headphones from head",
+    "takes off headphones"
+   ],
+   "used_withheld": [
+    [
+     "he is looking at me without headphones",
+     [
+      "headphon"
+     ]
+    ]
+   ],
+   "used_kept": [
+    [
+     "One man wearing headphones is sitting at a desk using a computer in a room with artificial lighting.",
+     [
+      "headphon"
+     ]
+    ],
+    [
+     "removing headphones from head",
+     [
+      "headphon"
+     ]
+    ],
+    [
+     "takes off headphones",
+     [
+      "headphon"
+     ]
+    ]
+   ]
+  },
+  {
+   "turn": 39678,
+   "withheld": [
+    "the character on the screen turns around"
+   ],
+   "kept": [
+    "One bearded man sits at his desk holding a white game controller.",
+    "playing a video game on a monitor using a white controller"
+   ],
+   "used_withheld": [
+    [
+     "the character on the screen turns around",
+     [
+      "character"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 38996,
+   "withheld": [
+    "Scratching his shoulder and chest while sitting at a desk.",
+    "Raises his arm to scratch his shoulder.",
+    "moves hand from mouse to rest on desk",
+    "he scratches his shoulder, breaking the crossed-arm posture"
+   ],
+   "kept": [
+    "One shirtless bearded man wearing headphones sits at a desk in front of a bookshelf and window blinds."
+   ],
+   "used_withheld": [
+    [
+     "Scratching his shoulder and chest while sitting at a desk.",
+     [
+      "scratch",
+      "shoulder"
+     ]
+    ],
+    [
+     "Raises his arm to scratch his shoulder.",
+     [
+      "scratch",
+      "shoulder"
+     ]
+    ],
+    [
+     "he scratches his shoulder, breaking the crossed-arm posture",
+     [
+      "scratch",
+      "shoulder"
+     ]
+    ]
+   ],
+   "used_kept": []
+  },
+  {
+   "turn": 38571,
+   "withheld": [
+    "adjusts headphones",
+    "Raises hand to adjust headphones.",
+    "Lowers his hand from his face to the desk."
+   ],
+   "kept": [
+    "One bearded person is at a desk, wearing headphones and using a mouse.",
+    "using a computer mouse while holding headphones"
+   ],
+   "used_withheld": [
+    [
+     "adjusts headphones",
+     [
+      "headphon"
+     ]
+    ],
+    [
+     "Raises hand to adjust headphones.",
+     [
+      "headphon"
+     ]
+    ]
+   ],
+   "used_kept": [
+    [
+     "One bearded person is at a desk, wearing headphones and using a mouse.",
+     [
+      "headphon",
+      "mouse"
+     ]
+    ],
+    [
+     "using a computer mouse while holding headphones",
+     [
+      "headphon",
+      "mouse"
+     ]
+    ]
+   ]
+  }
+ ],
+ "lasting": [
+  {
+   "turn": 45347,
+   "withheld": [],
+   "kept": [
+    "a stranger is here, shirtless with glasses"
+   ],
+   "used_withheld": [],
+   "used_kept": [
+    [
+     "a stranger is here, shirtless with glasses",
+     [
+      "glass"
+     ]
+    ]
+   ]
+  },
+  {
+   "turn": 43618,
+   "withheld": [],
+   "kept": [
+    "the thermos is new on the desk"
+   ],
+   "used_withheld": [],
+   "used_kept": [
+    [
+     "the thermos is new on the desk",
+     [
+      "thermo"
+     ]
+    ]
+   ]
+  },
+  {
+   "turn": 43292,
+   "withheld": [],
+   "kept": [
+    "A bearded man sits at a desk with a keyboard and mouse, focused on a computer screen in a room with a bookshelf filled with media."
+   ],
+   "used_withheld": [],
+   "used_kept": [
+    [
+     "A bearded man sits at a desk with a keyboard and mouse, focused on a computer screen in a room with a bookshelf filled with media.",
+     [
+      "bookshelf"
+     ]
+    ]
+   ]
+  },
+  {
+   "turn": 40878,
+   "withheld": [],
+   "kept": [
+    "The room is empty.",
+    "he lifts the headphones off the desk"
+   ],
+   "used_withheld": [],
+   "used_kept": [
+    [
+     "he lifts the headphones off the desk",
+     [
+      "headphon"
+     ]
+    ]
+   ]
+  },
+  {
+   "turn": 32704,
+   "withheld": [],
+   "kept": [
+    "The room is empty.",
+    "he holds two food packages, confirming two separate meals"
+   ],
+   "used_withheld": [],
+   "used_kept": [
+    [
+     "he holds two food packages, confirming two separate meals",
+     [
+      "meal",
+      "packag"
+     ]
+    ]
+   ]
+  }
+ ]
+}

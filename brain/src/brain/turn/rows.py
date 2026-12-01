@@ -371,6 +371,7 @@ __all__ = [
     "TURN_REQUEST_ROOM_BLOCK",
     "TURN_REQUEST_BID_CAUSE",
     "TURN_REQUEST_NOTICED",
+    "TURN_REQUEST_SIGHTINGS",
     "digest",
 ]
 
@@ -494,6 +495,13 @@ TURN_REQUEST_NOTICED = "noticed"
 #: tail carried none. Text, because the line is the robot's own reason.
 TURN_REQUEST_BID_CAUSE = "bid_cause"
 
+#: BRIEF 720 (3): the camera lines THIS request carried and what his
+#: corrections closed: `{"happening_ids": [ledger ids of the scene events
+#: that rode], "closed": {"ids", "stems", "by"} or None}`, or None when no
+#: room block rode. Ids and words, so a correction can be read back and the
+#: closure audited (`social.sight_close`).
+TURN_REQUEST_SIGHTINGS = "sightings"
+
 #: Every key `build_turn_request_row` writes. A reader names one of these or
 #: it names nothing -- `pcm_sec`/`pcm_seconds` and
 #: `present_duration_s`/`present_s` were both a reader and a writer each
@@ -516,6 +524,8 @@ TURN_REQUEST_WRITES = frozenset({
     TURN_REQUEST_NOTICED,
     # BRIEF 556, added 2026-11-18: key presence, None is "no line".
     TURN_REQUEST_BID_CAUSE,
+    # BRIEF 720: key presence; None is "no room block rode".
+    TURN_REQUEST_SIGHTINGS,
 })
 
 
@@ -647,6 +657,8 @@ def build_turn_request_row(
     noticed: Mapping[str, Any] | None = None,
     #: BRIEF 556: the bid's cause line the fitted tail carried, or None.
     bid_cause: Mapping[str, Any] | None = None,
+    #: BRIEF 720 (3): the camera lines the fitted tail carried, or None.
+    sightings: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Enough to rebuild this request's body exactly, and nothing else.
 
@@ -751,6 +763,14 @@ def build_turn_request_row(
             "at": bid_cause.get("at"),
             "state": bid_cause.get("state"),
             "text": str(bid_cause.get("text") or ""),
+        },
+        TURN_REQUEST_SIGHTINGS: None if not sightings else {
+            "happening_ids": [int(i) for i in (sightings.get("happening_ids") or ())],
+            "closed": (None if not sightings.get("closed") else {
+                "ids": [int(i) for i in (sightings["closed"].get("ids") or ())],
+                "stems": [str(w) for w in (sightings["closed"].get("stems") or ())],
+                "by": [int(i) for i in (sightings["closed"].get("by") or ())],
+            }),
         },
     }
 

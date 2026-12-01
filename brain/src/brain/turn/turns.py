@@ -493,6 +493,9 @@ class Run:
     #: BRIEF 556: the bid's cause line this run's prompt carried
     #: (`AssembledContext.bid_cause`), or None; recorded on each request's row.
     bid_cause: dict[str, Any] | None = None
+    #: BRIEF 720 (3): the camera lines this run's prompt carried
+    #: (`AssembledContext.sightings`), or None; recorded on each request's row.
+    sightings: dict[str, Any] | None = None
     #: BRIEF 641: on his turn asking what is on its mind, the invited
     #: section's reads (`ContextAssembler.invited_reads`), taken on a worker
     #: thread while recall ran, and what the built prompt carried

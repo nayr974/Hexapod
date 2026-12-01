@@ -69,6 +69,7 @@ from ..row_keys import (
     SEV_TS,
 )
 from ..social.last_bid import STATE_KEY as LAST_BID_STATE_KEY
+from . import sighting as _sighting
 
 DEFAULT_TZ = "America/Vancouver"
 TAIL_BUDGET_TOKENS = 500
@@ -190,7 +191,10 @@ HAPPENING_EVENT_CHARS = 100
 #: Five clamped events at about 20 tokens each.
 HAPPENING_BUDGET_TOKENS = 110
 HAPPENING_HEADER = "Happening (scene events, last 3 min, strongest first):"
-DOING_PREFIX = "Doing ("
+#: BRIEF 720 (b): the steady state is worded as seen, never as an activity.
+DOING_PREFIX = "- seen steadily ("
+#: The inner life's own block keeps 380's line (`render_room(for_reply=False)`).
+DOING_PREFIX_INNER = "Doing ("
 
 #: How recently an `entities` row must have been seen to be one of the people
 #: the head names, and -- since task 34 -- one of the people the ROSTER
@@ -379,8 +383,20 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
                 present_s: float = ROOM_PRESENT_S,
                 provisional: Mapping[str, str] = MappingProxyType({}),
                 seeing_after_blind_s: float | None = None,
-                events: Sequence[Mapping[str, Any]] = ()) -> str:
+                events: Sequence[Mapping[str, Any]] = (),
+                closed: Mapping[str, Any] | None = None,
+                shown: list[int] | None = None,
+                for_reply: bool = True) -> str:
     """The room the robot believes it is in, or the blind block.
+
+    BRIEF 720: the camera's lines (Scene, the steady state, the scene events)
+    ride only as `sighting` allows -- no passing moment about his body or
+    posture, no event the detector did not stand behind, nothing his
+    correction closed (``closed``, `social.sight_close.reads`) -- and under
+    `sighting.SIGHT_HEADER`, worded as seen. ``shown``, when given, receives
+    the ledger ids of the scene events that rode, for the turn_request row.
+    ``for_reply`` False is the inner life's own pass: its block keeps every
+    line as 380 rendered it (a passing moment stays the inner life's).
 
     ``events`` (BRIEF 380) are `sev_event` ledger rows, newest first as
     `assembly.scan_scene_events` reads them; the HAPPENING lines are rendered
@@ -460,19 +476,57 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
         lines.append(f"(Seeing again, after {lasting(seeing_after_blind_s)} blind; "
                      "anything said earlier about not being able to see is out "
                      "of date.)")
+    if not for_reply:
+        scene = _gist_line(room, now=now)
+        if scene:
+            lines.append(scene)
+        sev_lines = [x for x in (_doing_line(room, now=now, for_reply=False),) if x]
+        sev_lines += happening_lines(happening(events, now=now), now=now)
+        lines += sev_lines
+        if budget is not None and sev_lines:
+            budget += min(HAPPENING_BUDGET_TOKENS, count_tokens("\n".join(sev_lines)))
+        return _finish_room(lines, ordered_all, now=now, present_s=present_s,
+                            max_entities=max_entities, provisional=provisional,
+                            budget=budget, count_tokens=count_tokens)
+    closed_ids = {int(i) for i in ((closed or {}).get("ids") or ()) if isinstance(i, int)}
+    closed_stems = tuple((closed or {}).get("stems") or ())
     scene = _gist_line(room, now=now)
-    if scene:
-        lines.append(scene)
+    if scene and not _sight_rides(_text(room.get(ROOM_GIST) or {}), closed_stems):
+        scene = ""
     #: BRIEF 380 (1): what the detector says he is doing, and what just
     #: happened. After the Scene line and ABOVE the roster, with the block's
     #: ceiling grown by exactly what these lines cost (up to
     #: `HAPPENING_BUDGET_TOKENS`), so a striking event is never the first line
     #: the budget drops and never costs the roster a name.
-    sev_lines = [x for x in (_doing_line(room, now=now),) if x]
-    sev_lines += happening_lines(happening(events, now=now), now=now)
+    #: BRIEF 720: only what `sighting` lets ride, worded as seen, under the
+    #: camera's caution.
+    sev_lines = [x for x in (_doing_line(room, now=now, closed_stems=closed_stems),) if x]
+    riding = riding_events(events, now=now, closed_ids=closed_ids, closed_stems=closed_stems)
+    sev_lines += [f"{_sighting.SEEN_PREFIX}{ago(e['age_s'])}: "
+                  f"{_clamp(str(e['text']), HAPPENING_EVENT_CHARS)}" for e in riding]
+    if shown is not None:
+        shown.extend(e["ledger_id"] for e in riding if isinstance(e.get("ledger_id"), int))
+    if scene or sev_lines:
+        lines.append(_sighting.SIGHT_HEADER)
+        #: the caution is paid for by the block's ceiling, as the HAPPENING
+        #: lines are, so it never costs the roster a name
+        if budget is not None:
+            budget += count_tokens(_sighting.SIGHT_HEADER)
+    if scene:
+        lines.append(scene)
     lines += sev_lines
     if budget is not None and sev_lines:
         budget += min(HAPPENING_BUDGET_TOKENS, count_tokens("\n".join(sev_lines)))
+    return _finish_room(lines, ordered_all, now=now, present_s=present_s,
+                        max_entities=max_entities, provisional=provisional,
+                        budget=budget, count_tokens=count_tokens)
+
+
+def _finish_room(lines: list[str],
+                 ordered_all: Sequence[Mapping[str, Any]], *, now: float,
+                 present_s: float, max_entities: int, provisional: Mapping[str, str],
+                 budget: int | None, count_tokens: TokenCounter) -> str:
+    """The roster under the head and the camera's lines, capped."""
     collapsed = _collapse_objects(
         [e for e in ordered_all if _roster_admits(e, now=now, present_s=present_s)])
     ordered = collapsed[:max_entities]
@@ -618,6 +672,43 @@ def happening(rows: Sequence[Mapping[str, Any]], *, now: float,
     return out[:max(0, int(top_n))]
 
 
+def _sight_rides(text: str, closed_stems: Sequence[str] = ()) -> bool:
+    """BRIEF 720 (a), (c): a camera line rides unless it is a passing moment
+    about his body or posture, or shares a word his correction closed."""
+    return bool(text) and not _sighting.passing(text) and not (
+        closed_stems and _sighting.overlaps(text, closed_stems))
+
+
+def riding_events(rows: Sequence[Mapping[str, Any]], *, now: float,
+                  closed_ids: Iterable[int] = (), closed_stems: Sequence[str] = (),
+                  max_age_s: float = HAPPENING_MAX_AGE_S,
+                  top_n: int = HAPPENING_TOP_N) -> list[dict[str, Any]]:
+    """BRIEF 720: the scene events that ride a reply. `happening`'s rows (the
+    emitted events of the last `max_age_s`), then (b) only those the detector
+    stood behind (`sighting.stood_behind`: confirmed, or the describe model's
+    own score at `SIGHT_VL_BAR`), (a) no passing moment about his body or
+    posture, (c) nothing his correction closed -- all BEFORE the top-`top_n`
+    cut, ranked by the model's own score and then recency, never by salience
+    (a quarter novelty: the misread toothbrush was promoted by being new).
+    PURE."""
+    shut = {int(i) for i in closed_ids}
+    out: list[tuple[tuple[float, float], dict[str, Any]]] = []
+    for row in rows or ():
+        body = _payload(row)
+        if body is None or not _sighting.stood_behind(body):
+            continue
+        lid = row.get("id") if isinstance(row, Mapping) and "json" in row else None
+        if isinstance(lid, int) and lid in shut:
+            continue
+        if not _sight_rides(_text(body.get(SEV_TEXT)), closed_stems):
+            continue
+        for entry in happening([row], now=now, max_age_s=max_age_s, top_n=1):
+            out.append((_sighting.rank(body), entry))
+    out.sort(key=lambda pair: (pair[0], pair[1]["ts"]), reverse=True)
+    aged = [entry for _, entry in out]
+    return aged[:max(0, int(top_n))]
+
+
 def happening_lines(events: Sequence[Mapping[str, Any]], *, now: float) -> list[str]:
     """The HAPPENING header and one line per event, or `[]` when none."""
     del now
@@ -630,7 +721,8 @@ def happening_lines(events: Sequence[Mapping[str, Any]], *, now: float) -> list[
 
 
 def _doing_line(room: Mapping[str, Any], *, now: float,
-                max_age_s: float = GIST_MAX_AGE_S) -> str:
+                max_age_s: float = GIST_MAX_AGE_S,
+                closed_stems: Sequence[str] = (), for_reply: bool = True) -> str:
     """BRIEF 380 (1): `state.room_now.doing` -- SEV's sustained state -- or "".
 
     `perception/room.py:_sev_fold` withholds it past the detector's liveness
@@ -647,7 +739,14 @@ def _doing_line(room: Mapping[str, Any], *, now: float,
     age = max(0.0, now - seen)
     if age > max_age_s:
         return ""
-    return f"{DOING_PREFIX}sev, {ago(age)}): {_clamp(text, HAPPENING_EVENT_CHARS)}"
+    if not for_reply:
+        return f"{DOING_PREFIX_INNER}sev, {ago(age)}): {_clamp(text, HAPPENING_EVENT_CHARS)}"
+    #: BRIEF 720: a steady state rides only once the detector confirmed it
+    #: (seen again over its recurrence window) and only when it is no passing
+    #: moment about his body or posture -- worded as seen, not as "doing".
+    if doing.get("confirmed") is not True or not _sight_rides(text, closed_stems):
+        return ""
+    return f"{DOING_PREFIX}{ago(age)}): {_clamp(text, HAPPENING_EVENT_CHARS)}"
 
 
 def scene_line(block: str) -> str:
@@ -1502,10 +1601,24 @@ def _noticed_entry(entry: Any) -> dict[str, Any] | None:
             NOTICED_SOURCE: str(entry.get(NOTICED_SOURCE) or "")}
 
 
+def _noticed_rides(entry: Mapping[str, Any], closed_stems: Sequence[str] = ()) -> bool:
+    """BRIEF 720 (a), (c): a camera-given thought that is a passing moment
+    about his body or posture does not ride the reply (it stays the
+    subconscious's own); nor does one sharing a word his correction closed.
+    A thought from his words or words overheard is no sighting, and rides."""
+    text = str(entry.get("text") or "")
+    if closed_stems and _sighting.overlaps(text, closed_stems):
+        return False
+    if entry.get(NOTICED_SOURCE) in (NOTICED_FROM_HIS, NOTICED_FROM_OVERHEARD):
+        return True
+    return not _sighting.passing(text)
+
+
 def pick_noticed(surface: Mapping[str, Any] | None, *, now: float,
                  last_turn_at: float | None = None, carried: Any = (),
                  min_strength: int = NOTICED_MIN_STRENGTH,
-                 max_age_s: float = NOTICED_MAX_AGE_S) -> dict[str, Any] | None:
+                 max_age_s: float = NOTICED_MAX_AGE_S,
+                 closed_stems: Sequence[str] = ()) -> dict[str, Any] | None:
     """BRIEF 463: the thought the reply carries, or None.
 
     FRESH first: among the surface's `recent` thoughts, the strongest (then
@@ -1514,6 +1627,14 @@ def pick_noticed(surface: Mapping[str, Any] | None, *, now: float,
     nothing is fresh. Then STANDING: the surface's own line at `min_strength`
     or more inside `max_age_s`, as 457 rendered it. A thought whose key is in
     `carried` is spent and is neither. The result carries `rule`.
+
+    BRIEF 720 (1): a FRESH thought is bounded by `max_age_s` too. Live
+    2026-12-01 01:58Z a notice made 19 min 48 s earlier ("he stops eating and
+    looks up from the bowl") rode a greeting as fresh, because the last reply
+    was 48 min old. Over 387 carried lines (2026-11-25 to 12-01, results in
+    `bench/720/noticed_ages.json`) the age is p50 10 s, p75 92 s, and a tail to
+    39 min; the standing rule's own 600 s drops 50 of them (12.9%), every one
+    a thought from before a gap. (a), (c): `_noticed_rides`.
     """
     if not isinstance(surface, Mapping):
         return None
@@ -1521,7 +1642,9 @@ def pick_noticed(surface: Mapping[str, Any] | None, *, now: float,
     if last_turn_at is not None:
         fresh = [e for e in (_noticed_entry(x) for x in surface.get(NOTICED_RECENT) or ())
                  if e is not None and e["strength"] >= NOTICED_FRESH_MIN_STRENGTH
-                 and e["at"] > float(last_turn_at) and e["key"] not in spent]
+                 and e["at"] > float(last_turn_at) and e["key"] not in spent
+                 and float(now) - e["at"] <= max(0.0, float(max_age_s))
+                 and _noticed_rides(e, closed_stems)]
         if fresh:
             best = max(fresh, key=lambda e: (e["strength"], e["at"]))
             return {**best, "rule": "fresh"}
@@ -1530,6 +1653,8 @@ def pick_noticed(surface: Mapping[str, Any] | None, *, now: float,
             or standing["key"] in spent:
         return None
     if float(now) - standing["at"] > max(0.0, float(max_age_s)):
+        return None
+    if not _noticed_rides(standing, closed_stems):
         return None
     return {**standing, "rule": "standing"}
 

@@ -447,13 +447,16 @@ def test_the_surface_line_renders_at_5_and_not_at_4_or_after_ten_minutes(store):
     from brain.context.blocks import render_noticed
 
     now = seeded_now(store)
+    #: BRIEF 720: a lasting thing; a gesture with the mug is a passing moment
+    #: about his body, which no longer rides (`blocks._noticed_rides`).
+    text = "he picked up a green notebook"
     for strength, age, want in ((5, 0.0, True), (4, 0.0, False), (5, 601.0, False),
                                 (9, 599.0, True)):
         write_state(store, "mind.subconscious.surface",
-                    {"text": "he picked the green mug back up", "at": now - age,
+                    {"text": text, "at": now - age,
                      "strength": strength}, writer="test")
         line = render_noticed(LiveBlockSource(store).subconscious_surface(), now=now)
-        assert (line == "Just noticed: he picked the green mug back up") is want, (strength, age)
+        assert (line == f"Just noticed: {text}") is want, (strength, age)
 
 
 @pytest.mark.asyncio

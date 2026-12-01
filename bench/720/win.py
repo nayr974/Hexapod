@@ -1,0 +1,6 @@
+import sqlite3,json
+c=sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)
+for r in c.execute("select id,ts,json_extract(json,'$.thought'),json_extract(json,'$.strength') from ledger where source='appraiser' and json_extract(json,'$.event')='subconscious.thought' and id>7700000 and (json_extract(json,'$.thought') like '%window%' or json_extract(json,'$.thought') like '%lean%back%' or json_extract(json,'$.thought') like '%coffee%' or json_extract(json,'$.thought') like '%mug%' or json_extract(json,'$.thought') like '%honey%' or json_extract(json,'$.thought') like '%finger%' or json_extract(json,'$.thought') like '%tooth%')"):
+    print(r)
+for r in c.execute("select id,ts,json_extract(json,'$.text'),json_extract(json,'$.doing'),json_extract(json,'$.emitted') from ledger where source='perception' and json_extract(json,'$.event')='sev_event' and id>7700000 and (json_extract(json,'$.text') like '%window%' or json_extract(json,'$.text') like '%tooth%' or json_extract(json,'$.doing') like '%tooth%' or json_extract(json,'$.text') like '%finger%' or json_extract(json,'$.text') like '%lick%' or (json_extract(json,'$.text') like '%lean%back%' and ts like '2026-11-30T17%'))"):
+    print(r)
