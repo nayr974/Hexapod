@@ -6252,6 +6252,37 @@ function vocabBody(v) {
     el("h3", null, "on trial (proposed by the look, not yet confirmed)"), tierTable(tiers.trial),
     absentList(v));
 }
+//: BRIEF 702d: the Objects leaf. The route leads with what the room model
+//: admits now, then the newest seen; a row unseen for over a day is behind
+//: a fold, and the page says how many of the store's rows it is showing.
+const OLD_OBJECT_S = 86400;
+const OBJ_COLS = ["key", "label", "here", "frame", "x", "y", "bearing", "seen"];
+const objCell = (o, c) => {
+  if (c === "key") return el("td", null,
+    el("a", { class: "mono", href: "#/world/obj/" + encodeURIComponent(o.key) }, o.key));
+  if (c === "label") return el("td", null, o.label || "—");
+  if (c === "here") return el("td", null, o.in_view ? badge("in view", "ok") : el("span", { class: "dim2" }, "no"));
+  if (c === "frame") return el("td", { class: "dim" }, o.frame || "—");
+  if (c === "x" || c === "y") return el("td", { class: "mono" }, isNum(o[c]) ? o[c].toFixed(2) : "—");
+  if (c === "bearing") return el("td", { class: "mono" }, isNum(o.map_bearing_deg) ? o.map_bearing_deg + "°" : "—");
+  return el("td", { class: "dim" }, ageOr(o.last_seen_age_s));
+};
+function objectsBody(r) {
+  const rows = (r && r.objects) || [];
+  const old = o => !o.in_view && !(isNum(o.last_seen_age_s) && o.last_seen_age_s <= OLD_OBJECT_S);
+  const now = rows.filter(o => !old(o)), gone = rows.filter(old);
+  const notes = Object.keys((r && r.absent) || {}).map(k => el("li", null, el("code", null, k), " ", r.absent[k]));
+  const n = v => (isNum(v) ? v.toLocaleString("en") : num(v));
+  r = r || {};
+  return el("div", null,
+    el("p", { class: "note" + (r.truncated ? " warn" : "") }, n(r.returned) + " of " + n(r.total)
+      + " objects the store holds" + (r.cap && r.cap.capped ? " (or more: the read stops at " + n(r.cap.value) + ")" : "")
+      + ", in view first, then the newest seen. " + rows.filter(o => o.in_view).length + " in view now."),
+    table(OBJ_COLS, now, objCell),
+    gone.length ? el("details", { class: "blk" },
+      el("summary", null, gone.length + " not seen for over a day"), table(OBJ_COLS, gone, objCell)) : null,
+    notes.length ? el("ul", { class: "note absent" }, notes) : null);
+}
 //: Drawn under the Objects page (the objects are the things; this is the
 //: list of names the detector looks for them by).
 const VOCAB = {
@@ -6960,19 +6991,7 @@ const DOMAINS = [
         over: comingsOver, gload: comingsLoad, under: comingsUnder, body: comingsBody
       }],
       ["Objects", Object.assign(listRows("/api/perception/objects", { limit: 50 }, r => r.objects,
-        ["key", "label", "frame", "x", "y", "bearing", "seen"],
-        (o, c) => {
-          if (c === "key") return el("td", null,
-            el("a", { class: "mono", href: "#/world/obj/" + encodeURIComponent(o.key) }, o.key));
-          if (c === "label") return el("td", null, o.label || "—");
-          if (c === "frame") return el("td", { class: "dim" }, o.frame || "—");
-          if (c === "x") return el("td", { class: "mono" }, o.x === null ? "—" : o.x.toFixed(2));
-          if (c === "y") return el("td", { class: "mono" }, o.y === null ? "—" : o.y.toFixed(2));
-          if (c === "bearing") return el("td", { class: "mono" },
-            o.map_bearing_deg === null || o.map_bearing_deg === undefined ? "—" : o.map_bearing_deg + "°");
-          return el("td", { class: "dim" },
-            o.last_seen_age_s === null || o.last_seen_age_s === undefined ? "—" : agoS(o.last_seen_age_s));
-        }), { fig: "objects",
+        OBJ_COLS, objCell), { fig: "objects", body: objectsBody,
         //: BRIEF 702b (5): the three tiers of names the detector looks for.
         more: (root, isLive) => {
           root.appendChild(bodyCard("World › What it looks for", VOCAB, isLive));

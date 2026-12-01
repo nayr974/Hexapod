@@ -221,11 +221,26 @@ def mount_console(
         if directory.is_dir():
             from starlette.staticfiles import StaticFiles
 
+            class _RevalidatedPage(StaticFiles):
+                """BRIEF 702d: the PAGE is revalidated on every load.
+
+                With no Cache-Control a browser caches it by heuristic (a
+                fraction of its age since Last-Modified), and Ryan read a
+                landed page as missing. `no-cache` asks each time; the ETag
+                and Last-Modified the mount already sends keep an unchanged
+                page a 304, which carries the header too."""
+
+                def file_response(self, full_path: Any, *args: Any, **kwargs: Any) -> Any:
+                    response = super().file_response(full_path, *args, **kwargs)
+                    if str(full_path).endswith(".html"):
+                        response.headers["Cache-Control"] = "no-cache"
+                    return response
+
             # The bundle itself is unauthenticated: it is HTML and JavaScript
             # and carries no data. Everything it then asks for -- every /api/*
             # route and the SSE stream -- carries the token.
             app.mount(
-                CONSOLE_PATH, StaticFiles(directory=str(directory), html=True), name="console"
+                CONSOLE_PATH, _RevalidatedPage(directory=str(directory), html=True), name="console"
             )
             log.info("console: serving %s/ from %s", CONSOLE_PATH, directory)
         else:

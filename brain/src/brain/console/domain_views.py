@@ -64,6 +64,7 @@ from mind.residents import SENTENCE_FIELD as CURIOSITY_SENTENCE_FIELD
 from mind.residents import curiosity_kind
 from mind.reverie import REVERIE as _REVERIE_SPEC
 
+from ..row_keys import OBJECT_KEY, ROOM_OBJECTS
 from . import faculty_views
 
 log = logging.getLogger(__name__)
@@ -806,8 +807,10 @@ def objects(store: Any, *, now: float | None = None,
     now = float(now if now is not None else _dt.datetime.now(_dt.UTC).timestamp())
     want = ITEM_LIMIT if limit is None else max(1, min(int(limit), ITEM_LIMIT))
     try:
+        #: BRIEF 702d: newest seen first. The store's own order is oldest
+        #: written first, so the page of 50 out of 5,000 was 80-day-old rows.
         rows = list(store.query("entities", where={"kind": "object"},
-                                limit=OBJECT_SCAN))
+                                order="last_seen desc", limit=OBJECT_SCAN))
     except Exception:  # noqa: BLE001
         log.warning("console: entities could not be read for objects", exc_info=True)
         rows = []
@@ -815,6 +818,15 @@ def objects(store: Any, *, now: float | None = None,
         pose = _payload(store.get("state", "body_pose"))
     except Exception:  # noqa: BLE001
         pose = {}
+    #: BRIEF 702d: what the room model admits on this tick leads the page
+    #: (`room_now.objects`, the same mark the Room page's `admitted` is),
+    #: read through the gates' one declared reader of the row.
+    from ..turn.gates import read_room
+
+    room = read_room(store) or {}
+    in_view = {o.get(OBJECT_KEY) for o in (room.get(ROOM_OBJECTS) or [])
+               if isinstance(o, Mapping)}
+    rows.sort(key=lambda r: r.get("key") not in in_view)
 
     out = []
     without_xy = 0
@@ -833,6 +845,7 @@ def objects(store: Any, *, now: float | None = None,
             "confidence": row.get("confidence"),
             "source": row.get("source"),
             "last_seen_age_s": _age(row.get("last_seen"), now),
+            "in_view": row.get("key") in in_view,
             #: From the MAP ORIGIN, and named that way. Not a bearing from the
             #: robot, which the store cannot give.
             "map_bearing_deg": round(math.degrees(math.atan2(y, x)), 2)

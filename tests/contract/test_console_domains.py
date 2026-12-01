@@ -202,6 +202,30 @@ def test_an_object_without_a_pose_carries_nulls_not_zeros(seeded):
     assert one["map_bearing_deg"] is None and one["map_range_m"] is None
 
 
+def test_702d_the_objects_page_is_the_room_now_first(seeded):
+    """BRIEF 702d. The route sliced the store's own order (oldest written
+    first), so 50 of 5,000 led with an 80-day-old keyboard. What is in view
+    leads, then the newest seen; the oldest is what the limit cuts."""
+    import datetime as dt
+
+    now = dt.datetime.now(dt.UTC).timestamp()
+    at = lambda age: dt.datetime.fromtimestamp(now - age, dt.UTC).isoformat()  # noqa: E731
+    seeded.set("entities", "obj:ancient", {"kind": "object", "label": "keyboard",
+               "last_seen": at(80 * 86400)}, writer="test")
+    seeded.set("entities", "obj:inview", {"kind": "object", "label": "cup",
+               "last_seen": at(600)}, writer="test")
+    seeded.set("entities", "obj:fresh", {"kind": "object", "label": "lamp",
+               "last_seen": at(5)}, writer="test")
+    seeded.set("state", "room_now", {"json": {"objects": [{"key": "obj:inview"}]}},
+               writer="test")
+
+    body = domain_views.objects(seeded, now=now, limit=2)
+    keys = [o["key"] for o in body["objects"]]
+    assert keys == ["obj:inview", "obj:fresh"]
+    assert [o["in_view"] for o in body["objects"]] == [True, False]
+    assert body["truncated"] == "limit"
+
+
 # ------------------------------------------------- run derivations
 
 
