@@ -55,7 +55,6 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from ..store.errors import ColumnError, KnobBoundsError, TableKindError, UnknownTableError
-from ..turn.sampling import CONSOLE_KNOBS
 from . import (
     domain_views,
     ledger_views,
@@ -88,9 +87,9 @@ log = logging.getLogger("brain.console")
 
 WRITER = "brain.console"
 
-#: The reply's sampling rows, `knobs` name -> field (`turn/sampling.py`).
-SAMPLING_FIELDS: dict[str, str] = {
-    name: field for field, name in CONSOLE_KNOBS.items()}
+#: The sampling rows, `knobs` name -> path (`turn/sampling.py`): the reply's
+#: field, or `<group>.<field>` for a group of the table (brief 721).
+SAMPLING_FIELDS: dict[str, str] = sampmod.knob_paths()
 
 #: TASK 114 PART D: the longest message the chat panel may send. Ryan types
 #: these; a sentence is under two hundred characters and a pasted page is not
@@ -1871,13 +1870,16 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         if name in knobmod.SFX_LEVEL_KNOBS:
             return await _sfx_level_write(api, request, name, row, body)
         if name in SAMPLING_FIELDS:
-            done = await api.turn_sampling_write(request, {SAMPLING_FIELDS[name]: body["value"]})
-            field = SAMPLING_FIELDS[name]
-            return {"name": name, "value": done["changes"][field]["new"],
-                    "previous": done["changes"][field]["old"], "restart_required": False,
-                    "applied": done["reply"][field]["source"], "error": None,
-                    "note": f"in use on the next reply: {field}="
-                            f"{done['reply'][field]['in_use']} ({done['reply'][field]['source']})"}
+            path = SAMPLING_FIELDS[name]
+            group, _, field = path.rpartition(".")
+            sent = {group: {field: body["value"]}} if group else {field: body["value"]}
+            done = await api.turn_sampling_write(request, sent)
+            view = sampmod.path_view(done, path)
+            return {"name": name, "value": done["changes"][path]["new"],
+                    "previous": done["changes"][path]["old"], "restart_required": False,
+                    "applied": view["source"], "error": None,
+                    "note": f"in use on the next call: {path}="
+                            f"{view['in_use']} ({view['source']})"}
         value = knobmod.validate(name, row, body["value"])
         try:
             api.store.set("knobs", name, {"value": value}, writer=WRITER)
@@ -2066,7 +2068,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         api.ledger(request, "voice_settings", {"settings": written})
         return {"settings": written}
 
-    @router.get("/turn/sampling", summary="the voice reply's sampling in use, and the others'")
+    @router.get("/turn/sampling", summary="the reply's sampling and the table's groups in use")
     async def turn_sampling_get(request: Request) -> dict[str, Any]:
         """The reply's temperature, top_p, top_k and presence penalty IN USE,
         each with its source (console, env, unset), and the inner-voice
@@ -2075,7 +2077,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         rows = await asyncio.to_thread(sampmod.read_rows, api.store)
         return sampmod.describe(api.engine, rows)
 
-    @router.put("/turn/sampling", summary="set or clear (null) the voice reply's sampling")
+    @router.put("/turn/sampling", summary="set or clear (null) the reply's or a group's sampling")
     async def turn_sampling_put(request: Request) -> dict[str, Any]:
         api.authorize(request)
         return await _turn_sampling_write(request, await _json_body(request))
@@ -2091,6 +2093,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         view = sampmod.describe(api.engine, rows)
         api.ledger(request, sampmod.LEDGER_EVENT, {
             "changes": changes, "in_use": view["in_use"],
+            #: Brief 721: what each group of the table sends after this write.
+            "groups_in_use": {g: v["in_use"] for g, v in view["groups"].items()},
             "env_default": sampmod.env_default(api.engine).as_request_kwargs(),
             "applied": api.engine is not None,
         })

@@ -1872,6 +1872,7 @@ def summarize_handler(
             return _unavailable(state, "no gateway")
 
         from ..gateway.types import CompletionRequest
+        from ..turn import sampling as _sampling
 
         messages = prompt(rows, at.date())
         bound = _bound(at)
@@ -1902,6 +1903,7 @@ def summarize_handler(
                         deadline_s=SUMMARY_DEADLINE_S,
                         tags={"consumer": "briefing_summarize"},
                         messages=list(messages),
+                        **_sampling.request_kwargs(_sampling.JUDGING),
                     ))
                 text = str(getattr(completion, "text", "") or "").strip()
                 if not text:

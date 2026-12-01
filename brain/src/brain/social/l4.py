@@ -456,6 +456,7 @@ def parse_interpretation(payload: Any) -> tuple[str | None, str]:
 def interpret_request(brief: str) -> Any:
     """The `JsonRequest` for one interpretation. Tier B, ambient, closed schema."""
     from ..gateway import JsonRequest
+    from ..turn import sampling as _sampling
 
     return JsonRequest(
         tier=INTERPRET_TIER,
@@ -468,6 +469,7 @@ def interpret_request(brief: str) -> Any:
         schema=INTERPRET_SCHEMA,
         schema_name="interpretation",
         max_tokens=INTERPRET_MAX_TOKENS,
+        **_sampling.request_kwargs(_sampling.JUDGING),
         tags={"consumer": "social.interpret"},
     )
 

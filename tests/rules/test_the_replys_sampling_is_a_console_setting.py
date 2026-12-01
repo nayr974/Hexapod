@@ -11,8 +11,8 @@ built and serialised by the gateway's own `_body`.
 * unset (never set, or cleared with null) is the `BRAIN_TURN_*` env default;
 * a value outside its bounds is a 400 and changes nothing;
 * each change is ONE ledger row carrying every field's old and new value;
-* it applies where `BRAIN_TURN_*` applies, the inner voice's passes too, and
-  says so; every other caller is shown read-only with its own sampling;
+* it applies to the reply and (brief 721) NOT the inner voice's passes, and
+  says so; callers outside the reply and the table's groups are read-only;
 * the `turn_request` row records the sampling the request actually carried.
 """
 
@@ -240,51 +240,43 @@ def test_each_change_is_one_ledger_row_with_old_and_new(store, tmp_path):
 
 
 @pytest.mark.parametrize("turn", [
-    {}, {"trigger": INNER_LIFE_TRIGGER}, {"trigger": IV_PROPOSAL_TRIGGER, "read_only": True},
+    {"trigger": INNER_LIFE_TRIGGER}, {"trigger": IV_PROPOSAL_TRIGGER, "read_only": True},
     {"pass_kind": "quiet_pressure"},
 ])
-def test_it_applies_where_the_env_knob_applies_inner_passes_too(store, tmp_path, turn):
-    """Planning's correction: the inner voice's passes are turns on the same
-    engine and `BRAIN_TURN_*` already applies to them, so the console's value
-    does too -- no split here, and the page says so in words."""
+def test_it_applies_to_the_reply_and_not_to_the_inner_voices_passes(store, tmp_path, turn):
+    """Brief 721 (planning, on Ryan's word) reverses the first ruling: the
+    inner voice's passes leave the reply's setting for the table's THINKING
+    row (`test_721_each_call_is_sampled_for_the_work_it_does.py`), and the
+    page says so in words."""
     engine = _engine()
     client = _console(store, engine, tmp_path)
     client.put("/api/turn/sampling", headers=_auth(),
                json={"temperature": 0.3, "presence_penalty": 1.0})
-    assert _sampled(_wire(engine, **turn)) == {"temperature": 0.3, "top_p": 0.95,
-                                               "top_k": 20, "presence_penalty": 1.0}
+    assert _sampled(_wire(engine)) == {"temperature": 0.3, "top_p": 0.95,
+                                       "top_k": 20, "presence_penalty": 1.0}
+    assert _sampled(_wire(engine, **turn)) == {"temperature": 0.7, "top_p": 0.8,
+                                               "top_k": 20, "presence_penalty": 1.5}
     words = client.get("/api/turn/sampling", headers=_auth()).json()["applies_to"]
-    assert "the spoken reply AND the inner voice's passes" in words
+    assert "the spoken reply" in words and "never take it" in words
 
 
-def test_the_other_callers_are_shown_read_only_with_their_own_values(store, tmp_path):
-    import importlib
-
-    from brain.console.turn_sampling import OTHER_CALLERS
+def test_the_callers_outside_the_reply_and_the_groups_are_shown_read_only(store, tmp_path):
+    from brain.turn import sampling as table
     from brain.turn.sampling import CONSOLE_KNOBS as CODE
 
     assert CODE == CONSOLE_KNOBS
     client = _console(store, _engine(), tmp_path)
     client.put("/api/turn/sampling", headers=_auth(), json={"temperature": 0.3})
-    others = {o["name"]: o for o in
-              client.get("/api/turn/sampling", headers=_auth()).json()["others"]}
-    assert len(others) == len(OTHER_CALLERS)
+    view = client.get("/api/turn/sampling", headers=_auth()).json()
+    others = {o["name"]: o for o in view["others"]}
     assert all(o["settable"] is False for o in others.values())
-    for name, tier, path, attr, fallback, _note in OTHER_CALLERS:
-        want = getattr(importlib.import_module(path), attr) if attr else fallback
-        assert others[name]["tier"] == tier
-        assert others[name]["sampling"] == ({} if want is None else {"temperature": want})
-        if attr and hasattr(importlib.import_module(path), "TIER"):
-            assert importlib.import_module(path).TIER == tier, name
-    #: The values planning named, so a constant that moves is seen here.
-    assert others["look"]["sampling"] == {"temperature": 0.2}
-    assert others["subconscious (minute gist)"]["sampling"] == {"temperature": 0.3}
-    assert others["taste verdict"]["sampling"] == {"temperature": 0.0}
-    assert others["social interpret"]["sampling"] == {}
-    assert others["nightly jobs"]["sampling"] == {}
-    #: The console's 0.3 moved none of them.
-    assert not [n for n, o in others.items() if o["sampling"].get("temperature") == 0.3
-                and n not in ("subconscious (minute gist)", "mood appraiser")]
+    assert others["floor classifier"]["sampling"] == {"temperature": 0.0}
+    assert others["deep_think (thinking on)"]["sampling"] == {}
+    #: Every caller is listed with its kind of work, and the reply's 0.3 moved
+    #: no group.
+    assert {c["name"]: c["work"] for c in view["callers"]} == {
+        c.name: c.work for c in table.CALLERS}
+    assert all(g["in_use"] == table.TABLE[name] for name, g in view["groups"].items())
 
 
 # ------------------------------------------------- the turn_request row

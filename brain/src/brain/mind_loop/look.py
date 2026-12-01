@@ -66,6 +66,7 @@ from ..row_keys import (
     LOOK_MS,
     LOOK_TIER,
 )
+from ..turn import sampling as _sampling
 
 log = logging.getLogger("brain.mind_loop.look")
 
@@ -79,7 +80,7 @@ PRIORITY = AMBIENT_PRIORITY
 #: Nobody waits on it; the bound only keeps a wedged call from holding a pass.
 DEADLINE_S = 20.0
 MAX_TOKENS = 160
-TEMPERATURE = 0.2
+#: BRIEF 721: sampled as DESCRIBING (`turn/sampling.py`, `TABLE`); no temperature of its own.
 ONSET_POLL_S = 0.05
 #: After `abort_ambient`, how long the closed call is given to unwind before
 #: its task is cancelled outright.
@@ -177,7 +178,8 @@ async def look(gateway: Any, frame_url: str, *,
     out = Look()
     req = CompletionRequest(tier=TIER, priority=PRIORITY, deadline_s=deadline_s,
                             messages=messages(frame_url), max_tokens=MAX_TOKENS,
-                            temperature=TEMPERATURE, tags={"consumer": CONSUMER})
+                            **_sampling.request_kwargs(_sampling.DESCRIBING),
+                            tags={"consumer": CONSUMER})
     t0 = time.monotonic()
     try:
         call = asyncio.ensure_future(gateway.complete(req))

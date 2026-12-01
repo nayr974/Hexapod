@@ -31,7 +31,7 @@ log = logging.getLogger(__name__)
 TIER = "b"
 PRIORITY = 1
 DEADLINE_S = 8.0
-TEMPERATURE = 0.0
+#: BRIEF 721: sampled as JUDGING (`turn/sampling.py`, `TABLE`); no temperature of its own.
 MAX_TOKENS = 120
 CONSUMER = "ask_worth.joins"
 #: How much of what it holds is shown beside the question.
@@ -126,6 +126,7 @@ async def score_new(store: Any, gateway: Any, *, now: float) -> dict[str, Any]:
         holds = await asyncio.to_thread(held, store, skip=key)
         from ..gateway import JsonRequest
         from ..scheduler.hold import wait_to_start
+        from ..turn import sampling as _sampling
 
         await wait_to_start(getattr(gateway, "ambient_hold", None))
         req = JsonRequest(
@@ -133,7 +134,7 @@ async def score_new(store: Any, gateway: Any, *, now: float) -> dict[str, Any]:
             messages=[{"role": "system", "content": SYSTEM},
                       {"role": "user", "content": user_message(question, holds)}],
             schema=SCHEMA, schema_name="ask_worth_joins", max_tokens=MAX_TOKENS,
-            temperature=TEMPERATURE, tags={"consumer": CONSUMER})
+            **_sampling.request_kwargs(_sampling.JUDGING), tags={"consumer": CONSUMER})
         reply = await asyncio.wait_for(gateway.complete_json(req), DEADLINE_S + 1.0)
         got = read_reply(reply)
         if got is None:

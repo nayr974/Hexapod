@@ -249,6 +249,7 @@ def gateway_caller(
         JsonReply,
         JsonRequest,
     )
+    from ..turn import sampling as _sampling
 
     def replied(out: Mapping[str, Any]) -> JsonReply:
         """BRIEF 555: the object, with the engine's finish reason kept on it
@@ -309,6 +310,7 @@ def gateway_caller(
                     schema=dict(req.get("schema") or {}),
                     schema_name=str(req.get("schema_name") or "response"),
                     max_tokens=req.get("max_tokens"),
+                    **_sampling.request_kwargs(_sampling.JUDGING),
                 ))
                 return replied(out)
             log.info("nightly: this gateway has no stream_json; %s falls back to "
@@ -320,12 +322,14 @@ def gateway_caller(
                 schema=dict(req.get("schema") or {}),
                 schema_name=str(req.get("schema_name") or "response"),
                 max_tokens=req.get("max_tokens"),
+                **_sampling.request_kwargs(_sampling.JUDGING),
             ))
             return replied(out)
         completion = await gateway.complete(CompletionRequest(
             tier=tier, priority=priority, deadline_s=req.get("deadline_s"), tags=tags,
             messages=list(req.get("messages") or []),
             max_tokens=req.get("max_tokens"),
+            **_sampling.request_kwargs(_sampling.JUDGING),
         ))
         return {"text": completion.text}
 

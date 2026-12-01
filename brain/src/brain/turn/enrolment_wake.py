@@ -110,6 +110,7 @@ from ..gateway.types import JsonRequest
 from ..tools import reserved_names
 from ..tools.enrolment import MAX_NAME, NAME_RE, read_provisional
 from . import fixups
+from . import sampling as _sampling
 
 log = logging.getLogger(__name__)
 
@@ -232,9 +233,9 @@ def is_robot_name(name: str | None) -> bool:
 #: See the header's table. 64, and the observed maximum is 19.
 MAX_TOKENS = 64
 
-#: The temperature the 56/56 was measured at. Not lowered to 0 on the way past:
-#: 0.7 is the number that has evidence behind it, twice.
-TEMPERATURE = 0.7
+#: BRIEF 721: sampled as JUDGING (`turn/sampling.py`, `TABLE`): an extraction
+#: parsed as JSON. The 56/56 above was measured at temperature 0.7; the table's
+#: 0.2 is a narrower decode of the same constrained schema.
 
 #: A hard stop, and seven times the p50. Measured twice: standalone, p50 727 ms
 #: over 56 calls (`bench/32/route2/01-accuracy.txt`); and INSIDE the real turn,
@@ -521,7 +522,7 @@ async def extract(
         schema=SCHEMA,
         schema_name=SCHEMA_NAME,
         max_tokens=MAX_TOKENS,
-        temperature=TEMPERATURE,
+        **_sampling.request_kwargs(_sampling.JUDGING),
         tags={"consumer": "enrolment_wake", "run_id": run_id, "session": session_id},
     )
     started = time.perf_counter()
@@ -580,7 +581,7 @@ async def extract_assent(
     """Did they just agree that their name is `name`? **Never raises.**
 
     The same call as `extract` in every respect that was measured -- thinking
-    off, no `tools` field, no history, `MAX_TOKENS`, `TEMPERATURE`, the same
+    off, no `tools` field, no history, `MAX_TOKENS`, the JUDGING sampling, the same
     deadline -- with a different schema and a different system line.
 
     **Why the brain asks this at all.** Tonight, 2026-09-12: the robot said
@@ -606,7 +607,7 @@ async def extract_assent(
         schema=CONFIRM_SCHEMA,
         schema_name=CONFIRM_SCHEMA_NAME,
         max_tokens=MAX_TOKENS,
-        temperature=TEMPERATURE,
+        **_sampling.request_kwargs(_sampling.JUDGING),
         tags={"consumer": "enrolment_wake.confirm", "run_id": run_id,
               "session": session_id},
     )
@@ -643,7 +644,6 @@ __all__ = [
     "SCHEMA_NAME",
     "SYSTEM",
     "SYSTEM_LINE",
-    "TEMPERATURE",
     "ROBOT_NAMES",
     "TOOL_WRITER",
     "Assent",

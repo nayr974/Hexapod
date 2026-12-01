@@ -127,6 +127,7 @@ from ..row_keys import (
     SWALLOWED_SITE_GATE_REST,
 )
 from . import look_back
+from . import sampling as _sampling
 from .clock import Clock, LoopClock
 from .fixups import MISHEARD_AS_REACHY
 from .gate import GateDecision
@@ -3393,7 +3394,7 @@ class GateStack:
                 schema=FLOOR_CLASSIFY_SCHEMA,
                 schema_name=FLOOR_CLASSIFY_SCHEMA_NAME,
                 max_tokens=self.config.floor_max_tokens,
-                temperature=0.0,
+                **_sampling.request_kwargs(_sampling.PINNED),
                 tags={"kind": "floor-classify"},
             )
             payload = await asyncio.wait_for(
