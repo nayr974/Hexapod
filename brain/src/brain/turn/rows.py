@@ -371,6 +371,7 @@ __all__ = [
     "build_turn_request_row",
     "TURN_REQUEST_ROOM_BLOCK",
     "TURN_REQUEST_BID_CAUSE",
+    "TURN_REQUEST_WORD_BIAS",
     "TURN_REQUEST_NOTICED",
     "TURN_REQUEST_SIGHTINGS",
     "PROMPT_TEXT_EVENT",
@@ -562,6 +563,10 @@ _SECRET_PATTERNS = tuple(re.compile(p) for p in (
     r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{24,}",
     r"(?i)\b(?:api[_-]?key|token|secret|password)\s*[=:]\s*['\"]?[A-Za-z0-9._~+/-]{20,}",
 ))
+#: BRIEF 722: the console's word-list entries THIS request carried
+#: (`[{"text", "strength"}]`), or None. The ids and strings themselves are in
+#: `sampling` (`logit_bias`, `bad_words`), as sent.
+TURN_REQUEST_WORD_BIAS = "word_bias"
 
 #: Every key `build_turn_request_row` writes. A reader names one of these or
 #: it names nothing -- `pcm_sec`/`pcm_seconds` and
@@ -590,6 +595,8 @@ TURN_REQUEST_WRITES = frozenset({
     # BRIEF 724, added 2026-12-01: key presence; a row before it has neither,
     # and its request can only be rebuilt, never replayed.
     TURN_REQUEST_TAIL, TURN_REQUEST_TOOLS_SHA,
+    # BRIEF 722, added 2026-12-01: key presence, None is "no list".
+    TURN_REQUEST_WORD_BIAS,
 })
 
 
@@ -727,6 +734,8 @@ def build_turn_request_row(
     #: holds the run's previous keys), or None: not kept (a session outside
     #: `REPLAY_SESSIONS`, or a caller that predates 724).
     tail: Mapping[str, Any] | None = None,
+    #: BRIEF 722: the word-list entries the request carried, or None.
+    word_bias: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Enough to rebuild this request's body exactly, and nothing else.
 
@@ -844,6 +853,9 @@ def build_turn_request_row(
         #: definitions are on their own `prompt_text` row, once).
         TURN_REQUEST_TAIL: dict(tail) if tail is not None else None,
         TURN_REQUEST_TOOLS_SHA: tools_digest(tools),
+        TURN_REQUEST_WORD_BIAS: None if not word_bias else [
+            {"text": str(e.get("text") or ""), "strength": e.get("strength")}
+            for e in word_bias],
     }
 
 

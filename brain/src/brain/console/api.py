@@ -51,10 +51,12 @@ import re
 import time
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from ..store.errors import ColumnError, KnobBoundsError, TableKindError, UnknownTableError
+from ..turn import word_bias as wbcore
 from . import (
     domain_views,
     ledger_views,
@@ -72,6 +74,7 @@ from . import prompt_views as promptmod
 from . import soul as soulmod
 from . import turn_sampling as sampmod
 from . import voice as voicemod
+from . import word_bias as wbmod
 from .errors import ConsoleError
 from .events import (
     HEARTBEAT_S,
@@ -462,6 +465,16 @@ class ConsoleAPI:
         #: `PUT /api/turn/sampling`'s write, bound by `build_router`, so the
         #: generic knob route hands the four sampling rows to it.
         self.turn_sampling_write: Any = None
+        #: BRIEF 722: `PUT /api/turn/word_bias`'s write, bound by
+        #: `build_router`, so the generic knob route hands `turn.word_bias` to it.
+        self.word_bias_write: Any = None
+        #: BRIEF 722: `encode(text) -> (ids, token strings)` for the word
+        #: list's expansion; None is Tier A's `/tokenize` from the brain's
+        #: config (`console/word_bias.tokenizer_for`). A test sets its own.
+        self.word_bias_encode: Any = None
+        #: BRIEF 722: the clock the word list stamps `added_at` with and reads
+        #: its windows from; None is the wall clock (a test sets its own).
+        self.word_bias_now: Any = None
         self.session_id = session_id
         #: TASK 191: the inner life's session, resolved from the MIND's own
         #: config by `brain.app._mount_console` and never typed here. `None`
@@ -1878,6 +1891,22 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             )
         if name in knobmod.SFX_LEVEL_KNOBS:
             return await _sfx_level_write(api, request, name, row, body)
+        if name == wbcore.KNOB:
+            #: BRIEF 722: the word list has one writer and one validation.
+            raw = body["value"]
+            if isinstance(raw, str):
+                try:
+                    raw = json.loads(raw)
+                except ValueError:
+                    raise ConsoleError(400, "turn.word_bias is a JSON {\"entries\": [...]}",
+                                       {"name": name}) from None
+            if not isinstance(raw, dict):
+                raise ConsoleError(400, "turn.word_bias is {\"entries\": [...]}", {"name": name})
+            done = await api.word_bias_write(request, raw)
+            return {"name": name, "value": wbcore.dump({"entries": done["entries"]}),
+                    "previous": done["old"], "restart_required": False,
+                    "applied": "console", "error": None,
+                    "note": "in use on the next reply"}
         if name in SAMPLING_FIELDS:
             path = SAMPLING_FIELDS[name]
             group, _, field = path.rpartition(".")
@@ -2187,6 +2216,124 @@ def build_router(api: ConsoleAPI) -> APIRouter:
     #: Settings > Knobs and the sampling card share one validation (400) and
     #: one ledger row, and a write there reaches the running engine too.
     api.turn_sampling_write = _turn_sampling_write
+
+    # ------------------------------------------------------------------
+    # BRIEF 722: words it reaches for too often can be turned down.
+
+    def _word_bias_read(now: Any) -> tuple[Any, dict[str, Any]]:
+        """The row and the corpus the views need. Synchronous: a worker
+        thread runs it, never the loop."""
+        row = wbmod.read_row(api.store)
+        since = now - wbmod._dt.timedelta(days=max(wbcore.COMMON_DAYS,
+                                                    wbmod.RATE_DAYS * 2, wbmod.HELPER_DAYS))
+        try:
+            corpus = wbmod.read_corpus(api.store, api.session_id or "reachy", since)
+        except Exception:
+            log.exception("the word list's corpus read failed")
+            corpus = {"its": [], "his": []}
+        return row, corpus
+
+    def _word_bias_check(raw: Any) -> list[dict[str, Any]]:
+        """The typed list, or a 400 naming the entry and field."""
+        try:
+            entries = wbmod.check_entries(raw)
+        except wbmod.WordBiasError as exc:
+            raise ConsoleError(400, str(exc), {"index": exc.index, "field": exc.field,
+                                               "value": exc.value,
+                                               "strengths": list(wbcore.STRENGTH_ORDER),
+                                               "max_entries": wbcore.MAX_ENTRIES}) from None
+        return entries
+
+    async def _word_bias_expanded(raw: Any) -> dict[str, Any]:
+        """Validate (400), read and expand on worker threads. 503 when no
+        tokenizer answers: nothing is saved half-expanded."""
+        entries = _word_bias_check(raw)
+        now = wbmod._now(api)
+        row, corpus = await asyncio.to_thread(_word_bias_read, now)
+        if not entries:
+            #: An empty list turns nothing down and needs no tokenizer.
+            return {"entries": [], "warnings": [], "row": row, "corpus": corpus,
+                    "now": now, "common_words": 0}
+        encode = wbmod.tokenizer_for(api)
+        if encode is None:
+            raise ConsoleError(503, "no tokenizer: Tier A's URL is not configured", {})
+        common = wbmod.common_from(corpus)
+        try:
+            expanded = await asyncio.to_thread(wbmod.expand_all, entries, encode, common)
+        except (httpx.HTTPError, KeyError, RuntimeError, ValueError) as exc:
+            raise ConsoleError(503, f"Tier A's /tokenize did not answer: {exc}", {}) from None
+        for e, typed in zip(expanded, entries, strict=True):
+            e["acknowledged"] = typed["acknowledged"]
+        return {"entries": expanded, "warnings": wbcore.warnings(expanded), "row": row,
+                "corpus": corpus, "now": now, "common_words": len(common)}
+
+    @router.get("/turn/word_bias", summary="the words it reaches for, turned down")
+    async def word_bias_get(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        now = wbmod._now(api)
+        row, corpus = await asyncio.to_thread(_word_bias_read, now)
+        return wbmod.describe(api.engine, row, corpus, now)
+
+    @router.post("/turn/word_bias/preview", summary="expand a word list without saving it")
+    async def word_bias_preview(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        body = await _json_body(request)
+        done = await _word_bias_expanded(body.get("entries"))
+        return {"entries": done["entries"], "warnings": done["warnings"],
+                "compiled": wbcore.compile_groups(done["entries"]),
+                "common_words": done["common_words"],
+                "expansion_rule": wbmod.EXPANSION_RULE, "common_rule": wbmod.COMMON_RULE}
+
+    @router.put("/turn/word_bias", summary="replace the word list")
+    async def word_bias_put(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        return await _word_bias_write(request, await _json_body(request))
+
+    async def _word_bias_write(request: Request, body: dict[str, Any]) -> dict[str, Any]:
+        """400 for a refused list; 409 while a shared first token is not
+        acknowledged (the warning, nothing written); else the row, a
+        read-back, the install on the running engine, ONE ledger row."""
+        if set(body) - {"entries"}:
+            raise ConsoleError(400, "the body is {\"entries\": [...]}",
+                               {"unknown": sorted(set(body) - {"entries"})})
+        done = await _word_bias_expanded(body.get("entries"))
+        unacked = [w for w in done["warnings"]
+                   if not done["entries"][w["index"]].get("acknowledged")]
+        if unacked:
+            raise ConsoleError(409, "a first token is shared: acknowledge each warning "
+                               "before saving", {"warnings": unacked,
+                                                 "entries": done["entries"]})
+        old = wbmod.stored(done["row"])["entries"]
+        before = {e["text"].lower(): e for e in old}
+        stamp = wbmod._iso(done["now"])
+        new: list[dict[str, Any]] = []
+        for entry in done["entries"]:
+            prior = before.get(entry["text"].lower())
+            kept = {k: v for k, v in entry.items() if k != "acknowledged"}
+            kept["added_at"] = (prior or {}).get("added_at") or stamp
+            new.append(kept)
+        wbmod.write(api.store, done["row"], new, writer=WRITER)
+        row = await asyncio.to_thread(wbmod.read_row, api.store)
+        groups = wbmod.install(api.engine, row)
+        api.ledger(request, wbmod.LEDGER_EVENT, {
+            "old": wbcore.summary(old), "new": wbcore.summary(new),
+            "in_use": {g: {"logit_bias": v["logit_bias"], "bad_words": v["bad_words"]}
+                       for g, v in groups.items()},
+            "applied": api.engine is not None,
+        })
+        return {"old": wbcore.summary(old),
+                **wbmod.describe(api.engine, row, done["corpus"], done["now"])}
+
+    api.word_bias_write = _word_bias_write
+
+    @router.get("/turn/word_bias/helper",
+                summary="the words and phrases its replies used most, against his rate")
+    async def word_bias_helper(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        now = wbmod._now(api)
+        row, corpus = await asyncio.to_thread(_word_bias_read, now)
+        return await asyncio.to_thread(
+            wbmod.helper, corpus, now, wbmod.stored(row)["entries"])
 
     @router.get("/stt/substitutions", summary="the hearing fixes: built-in and console")
     async def stt_substitutions_get(request: Request) -> dict[str, Any]:
