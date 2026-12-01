@@ -664,6 +664,24 @@ are the history region's, written by `Brain._record_history_row`.
   `last_bid` state (`want`, `cause`, `none`), `text` the line, which is the
   robot's own reason. `null` is "no line"; branch on KEY PRESENCE across
   the landing restart.
+* **`turn_request.tail` and `turn_request.tools_sha`, added 2026-12-01 (brief
+  724), and the `prompt_text` row.** `tail` is `{keep, messages}`: every
+  message after the system message, verbatim, less the first `keep`, which are
+  the previous request's of the same run (`rows.tail_record`). `tools_sha` is
+  the tool definitions' sha, `null` when none were offered. The system message
+  (the sealed prefix) and the tool list are stored ONCE each, by sha, on a
+  `prompt_text` row `{event, kind: system|tools, sha, text, chars}` (the
+  system sha is the one `messages[0].sha` already carries); the engine writes
+  it the first time a request carries that sha. `rows.replay_request` puts a
+  request back together and `body_sha` checks it. So the room block's text is
+  now on the row inside `tail` (decision 107), while `room_block` itself stays
+  a length and a hash. A text that looks like a credential
+  (`rows.secret_shaped`) is withheld: `messages`/`text` `null` with
+  `withheld: "secret-shaped"`. Branch on KEY PRESENCE across the landing
+  restart: a row without `tail` can only be rebuilt, never replayed. **The
+  LIVE session only** (`rows.REPLAY_SESSIONS`, `reachy`, about 17 MB a day):
+  every other session's row (`reachy-iv`'s included) has `tail: null` and
+  writes no `prompt_text`, keeping its shas. Nothing deletes these rows.
 * **`history_reseed.promises_cut`, added 2026-09-25 (task 104 item 4).** The
   region's count of bare-promise turns task 73 D.1 did not carry, at that seal.
   It is **not** `dropped`, which is the ceiling shedding its oldest entries.

@@ -9,6 +9,11 @@ import json
 import sys
 from collections import Counter
 
+try:  #: BRIEF 724 (c): every figure carries its label
+    import live_shape
+except ImportError:  # pragma: no cover
+    from tests.bench645 import live_shape
+
 argv = sys.argv[1:]
 n = 20
 if "--n" in argv:
@@ -17,6 +22,8 @@ if "--n" in argv:
     del argv[i:i + 2]
 runs = {name: [json.loads(x) for x in open(path) if x.strip()]
         for name, path in zip(("before", "after"), argv[:2], strict=True)}
+print = live_shape.printer(  # noqa: A001 - BRIEF 724 (c): every figure labelled
+    [r for rs in runs.values() for r in rs])
 KINDS = ("correction", "addition", "question", "undone_act")
 
 

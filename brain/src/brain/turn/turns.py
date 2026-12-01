@@ -496,6 +496,9 @@ class Run:
     #: BRIEF 720 (3): the camera lines this run's prompt carried
     #: (`AssembledContext.sightings`), or None; recorded on each request's row.
     sightings: dict[str, Any] | None = None
+    #: BRIEF 724 (2): the message keys of this run's last recorded request
+    #: (`rows.tail_record`), so the next row keeps only what is new.
+    request_keys: list[str] = dataclasses.field(default_factory=list)
     #: BRIEF 641: on his turn asking what is on its mind, the invited
     #: section's reads (`ContextAssembler.invited_reads`), taken on a worker
     #: thread while recall ran, and what the built prompt carried
