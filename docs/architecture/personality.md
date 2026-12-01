@@ -843,10 +843,21 @@ question and is not made only of words the question already quotes, so one remar
 closes no unrelated neighbour and a bare yes or no closes only the question that was
 asked aloud; a command is a sentence that opens on a bare verb.
 
+Where two things sit never makes them one thing (702e; decision 330). Box overlap
+joins no names: the flip path and the nightly's pending pairs are gone. Two names
+become one only by their words: text features at 0.95 or more, or, between 0.80 and
+0.95, one Tier B judgement on the two names alone, cached per pair, that answers which
+is the general name or that they differ; a join is a row with its rule and evidence and
+can be undone. The look and the detector disagreeing at a place renames that one thing
+to the look's name and makes no alias. Two boxes are one thing named twice only at a
+same-frame overlap of 0.9 or more, and a box is never matched to another name's thing
+while that thing's own name is in the frame. The Objects page shows the room now first
+(702d).
+
 The detector looks for a list that moves (702b, 702c). YOLOE-26 s takes its class list
 as an input of up to 160 names in three tiers: 96 standing names rebuilt each night, 48
 recent names that three confirmed ticks have earned, and 16 trial names promoted only by
-confirmation; near names are joined. An object is a thing in a place and its label is an
+confirmation. An object is a thing in a place and its label is an
 attribute with a history: a better name renames the thing and mints nothing, it decays
 only on ticks when its name was listed and its place in view, and a curiosity about a new
 object needs a new thing, never a new word, a trial name or a thing held under a former
