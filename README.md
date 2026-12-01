@@ -14,7 +14,7 @@ This repository is the software of a Reachy Mini on Ryan's desk: a head on a tur
 | Machine | Runs |
 |---|---|
 | The Pi in the robot (the Reachy Mini's CM4) | `body/`: microphones, speaker, camera, motors, eyes, touch. It runs no model. |
-| gx10-1 (ASUS Ascent GX10) | The brain (FastAPI); perception (SCRFD, AdaFace, YOLO-World on TensorRT); Tier A, Qwen3.8-Flash-Next; the store (SQLite with sqlite-vec and FTS5) |
+| gx10-1 (ASUS Ascent GX10) | The brain (FastAPI); perception (SCRFD, AdaFace, YOLOE-26 on TensorRT); Tier A, Qwen3.8-Flash-Next; the store (SQLite with sqlite-vec and FTS5) |
 | gx10-2 (ASUS Ascent GX10) | Streaming STT (Nemotron) and a second listen (Parakeet); the cloned voice (Qwen3-TTS); Tier B, Qwen3.6-35B-A3B; the decision engine (d3-flash) |
 
 **The numbers that matter** (measured on different days; full table under [How response time is minimised](#how-response-time-is-minimised))
@@ -187,7 +187,7 @@ Every model is local. The brain reaches the language models through one gateway 
 | Voice activity detection | Silero VAD v5 | gx10-1, inside the brain | ONNX Runtime on CPU, 32 ms windows |
 | Face detection | SCRFD-10GF | gx10-1, perception | TensorRT, else ONNX Runtime CUDA, else CPU (`perception/src/perception/onnx_runtimes.py`) |
 | Face identity | AdaFace IR-101 (MS1MV2), 512-d | gx10-1, perception | same |
-| Object detection | YOLO-World v2 (`yolov8s-worldv2`), a 40-class vocabulary baked into the graph | gx10-1, perception | same |
+| Object detection | YOLOE-26 s, its class list a graph input of up to 160 names (`ObjectDetector.set_vocabulary`): standing 96, rebuilt nightly; recent 48; trial 16, promoted only by confirmation; names from MobileCLIP2-B text features; YOLO-World v2 is one env line back | gx10-1, perception | same |
 
 - Scene description has no model of its own: clips go to Tier A and the minute gist to Tier B.
 - A second-listen alternative (Granite Speech, `deploy/gx10-2/stt-granite.service`) was tried and is out of the live path.
@@ -595,7 +595,7 @@ Detail: [5.2 Needs](docs/architecture/personality.md#s5-2), [4.4 Own activities]
 
 A curiosity is one `state` row keyed `curiosity.<slug>`: a question, a route (`search`, `look`, `observe` or `asked`), a salience from 0 to 1 and its history (`mind/src/mind/curiosity.py`, row shape in `residents.py`). A topic is the same row with work attached (`mind/src/mind/topics.py`). Salience prices the question at the gate: it jumps when the question's trigger appears in the room and decays with time. A question closes on his answer, on sourced research or on neglect.
 
-- A curiosity is minted by: the reply model's `note_curiosity` tool; the inner voice's `WONDER`; the subconscious's `wonder`; the moment, when an object label is new to the room (never held, or not for 30 days: `residents.py: VIEW_FORGOTTEN_S`) or the activity changes; loom, reverie and preoccupation, each from its line to him; a topic page's missing line, asked as one question by the page's display name (`mind/src/mind/page_cards.py: display_name`); the nightly integrator, at most 3 a night (`curiosity.py: ADD_MAX = 3`).
+- A curiosity is minted by: the reply model's `note_curiosity` tool; the inner voice's `WONDER`; the subconscious's `wonder`; the moment, when an object label is new to the room (never held, under that name or any former or joined name of the thing, or not for 30 days: `residents.py: VIEW_FORGOTTEN_S`, `label_held_before`) or the activity changes; loom, reverie and preoccupation, each from its line to him; a topic page's missing line, asked as one question by the page's display name (`mind/src/mind/page_cards.py: display_name`); the nightly integrator, at most 3 a night (`curiosity.py: ADD_MAX = 3`).
 - Four classes have separate rules, so a fleeting wondering cannot crowd out a standing question (`residents.py: BUDGET_NAMES`): durable, ephemeral, glance, reflective. A question is never archived by count; the numbers that remain say how many of each class the gate is offered per tick (8 durable: `DURABLE_OFFERED_PER_TICK`).
 - Two guards at the mint (`curiosity.add`): a question close to an open one re-arms that one (`near_open`, `REARM_OVERLAP = 0.5`, a `curiosity.rearmed` row), and a question his stored answer already covers is refused (`curiosity.answered`).
 
