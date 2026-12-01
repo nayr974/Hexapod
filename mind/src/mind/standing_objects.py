@@ -16,8 +16,12 @@ in the last 24 hours, its count of such hours and its tier):
     night to the next;
   * at most `STANDING_SHARE` = 96 names (the tier's slot share), the most
     confirmed hours first, kept names ahead of new ones at a tie;
-  * the joins perception held for the night (two standing names the detector
-    flips between on one box) are applied: the alias leaves the set.
+  * BRIEF 702e: IT JOINS NOTHING. 702b applied every pair perception held
+    for the night (two standing names the detector "flipped" between on one
+    box) unconditionally, and that made "microphone arm" an alias of "model
+    rocket". A join is now a fact about words, made by perception alone
+    (`vocabulary.py`); a pre-702e row's `pending_joins` is not read, and
+    `joins` is written empty for the readers that expect the key.
 
 A night with no evidence row at all writes nothing: a dark day is not a day
 on which the room emptied. The numbers are perception's
@@ -50,11 +54,9 @@ def rebuild(vocab: dict[str, Any]) -> dict[str, Any]:
     day = vocab.get("day") or {}
     tiers = vocab.get("tiers") or {}
     standing_now = set((tiers.get("standing") or {}).keys())
-    joins = [list(p)[:2] for p in vocab.get("pending_joins") or () if len(p) >= 2]
-    gone = {alias for _keep, alias in joins}
     scored: list[tuple[int, int, str]] = []
     for name, ev in day.items():
-        if name in gone or not isinstance(ev, dict):
+        if not isinstance(ev, dict):
             continue
         hours = int(ev.get("hours") or 0)
         bar = STANDING_KEEP_HOURS if name in standing_now else STANDING_ENTER_HOURS
@@ -65,7 +67,7 @@ def rebuild(vocab: dict[str, Any]) -> dict[str, Any]:
     return {"names": names,
             "entered": sorted(set(names) - standing_now),
             "left": sorted(standing_now - set(names)),
-            "joins": joins,
+            "joins": [],
             "rule": {"enter_hours": STANDING_ENTER_HOURS, "keep_hours": STANDING_KEEP_HOURS,
                      "share": STANDING_SHARE}}
 

@@ -153,15 +153,16 @@ from .row_keys import (
     OBJECTS_REHYDRATED,
     STAGE_BLIND,
 )
+from .vocabulary import POLL_S as VOCAB_POLL_S
 from .vocabulary import (
-    FLIP_IOU,
     SLOT_SHARES,
     TRIAL,
+    NameJudge,
     TierBook,
     VocabularyWorker,
     cosine,
+    exchange,
 )
-from .vocabulary import POLL_S as VOCAB_POLL_S
 
 log = logging.getLogger(__name__)
 
@@ -235,8 +236,10 @@ ENTITY_HEARTBEAT_S = HEARTBEAT_S
 #   thing in the same place: the bearing-and-size clause (the body-frame angle
 #   within `OBJECT_MATCH_BEARING_DEG`, the width within
 #   `OBJECT_MATCH_SIZE_RATIO`, both MEASURED for task 36) AND the box's IoU
-#   at `RENAME_IOU` -- 702's own flip definition (`vocabulary.FLIP_IOU`, "a
-#   box whose best IoU >= 0.5 match on the next tick carries the other name")
+#   at `RENAME_IOU` -- 702's own flip definition ("a box whose best IoU >=
+#   0.5 match on the next tick carries the other name"; BRIEF 702e removed
+#   it from the vocabulary, where it joined NAMES, and it stays here, where
+#   it is about one thing)
 #   -- which is waived only when the head has moved between the two sightings
 #   (the camera boxes are then in two frames and the body angle is the only
 #   comparison). A rehydrated row, which has no width, is never renamed until
@@ -244,11 +247,18 @@ ENTITY_HEARTBEAT_S = HEARTBEAT_S
 #   history (`ObjectEntity.names`, sightings under each; `renames`), the
 #   leader is the label, and a name overtakes only by out-counting it -- or at
 #   once when the old name is an alias of the new one (`resolve_label`, the
-#   book's table). A rename writes one `object.rename` row and mints NOTHING;
+#   book's table). BRIEF 702e (3): or at once when the LOOK gave the new name
+#   more lately than the label (`look_named`, the book's `label_named`): the
+#   detector and the look disagreeing at a place is about that one thing, so
+#   the look's name becomes its label and the detector's its former name, and
+#   the vocabulary gains no alias. A name never out-counts a label the look
+#   gave more lately than it. A rename writes one `object.rename` row and mints NOTHING;
 #   the key keeps the name it was minted under, as identity and never as label
 #   (`obj:<first name>:<n>`, the format every existing row already carries).
-#   Two boxes of two names on one frame at `RENAME_IOU` are one thing named
-#   twice: the second is a vote for the first's entity, never a key.
+#   Two boxes of two names on one frame at `SAME_FRAME_IOU` (BRIEF 702e:
+#   0.9, was `RENAME_IOU`) are one thing named twice: the second is a vote
+#   for the first's entity, never a key. And a box never lands on another
+#   name's thing while that thing's own name is on the same frame.
 # * (b) A MISS COUNTS ONLY WHEN IT WAS LOOKED FOR (`ObjectModel.looked_for`,
 #   set by the stage): an entity decays, and its viewpoint counter moves, only
 #   on ticks when its name (its label, an alias of it, or any name in its
@@ -261,7 +271,16 @@ ENTITY_HEARTBEAT_S = HEARTBEAT_S
 #   (`_dropped`, the admitted things this process let go), never renamed, and
 #   its name not a TRIAL name (the stage asks the book). The brain's
 #   curiosity reads it (`brain/social/moment.py:interesting_view`).
-RENAME_IOU = FLIP_IOU
+RENAME_IOU = 0.5
+#: BRIEF 702e: two boxes of two names on ONE frame are one thing named twice
+#: only when they coincide. In 702b's 133 frames (`bench/702b/raw/per-frame-
+#: tpe40.json`, every pair of different names at score >= 0.35 in one frame),
+#: the overlaps of two things ran to 0.5 (89 pairs; glasses/headphones,
+#: desk/keyboard, bottle/model rocket), lamp/lamp shade sat at 0.6-0.7, and
+#: one thing named twice clustered at or above 0.9 (29 pairs, 25 of them the
+#: rocket called "toy airplane"); 0.5 to 0.9 held two pairs. At 0.5 a cup in
+#: front of a bottle was a vote for the bottle, and enough of them renamed it.
+SAME_FRAME_IOU = 0.9
 #: The camera's half field: an object's place is in view within it.
 VIEW_HALF_FOV_DEG = HFOV_DEG / 2.0
 #: How old the head pose read on the detect path may be and still say where
@@ -626,6 +645,8 @@ class ObjectModel:
         self.looked_for: Callable[[ObjectEntity], bool] | None = None
         #: BRIEF 702b (a): a label through the book's alias table.
         self.resolve_label: Callable[[str], str] = lambda label: label
+        #: BRIEF 702e (3): when the look last gave a label (wall), or None.
+        self.look_named: Callable[[str], float | None] = lambda label: None
         self.wall: Callable[[], float] = time.time
         self.renames = 0
         self.rename_events: list[dict[str, Any]] = []
@@ -772,7 +793,8 @@ class ObjectModel:
 
     def _match(self, det: ObjectDetection, frame_wh: tuple[int, int],
                claimed: set[str],
-               head_yaw_deg: float | None = None) -> ObjectEntity | None:
+               head_yaw_deg: float | None = None,
+               frame_labels: frozenset[str] = frozenset()) -> ObjectEntity | None:
         """Task 36 C.1. Same class AND (the same bearing and size, OR the same
         box). The 4x4 grid cell is gone; `persistence.OBJECT_MATCH_BEARING_DEG`
         carries the whole derivation and the cost.
@@ -857,6 +879,11 @@ class ObjectModel:
             if entity.key in claimed:
                 continue
             if entity.label != det.label:
+                if entity.label in frame_labels:
+                    # BRIEF 702e: the thing's own name is on THIS frame, so a
+                    # box of another name near it is another thing (a cup in
+                    # front of a bottle), never this one renamed.
+                    continue
                 delta = self._same_thing(entity, det, bearing_deg, width,
                                          det_body_deg, head_yaw_deg)
                 if delta is not None:
@@ -945,7 +972,17 @@ class ObjectModel:
         old = entity.label
         if name == old:
             return
-        if self.resolve_label(old) == name or entity.names[name] > entity.names.get(old, 0):
+        given_new, given_old = self.look_named(name), self.look_named(old)
+        if self.resolve_label(old) == name:
+            why = "alias"
+        elif given_new is not None and (given_old is None or given_new > given_old):
+            why = "look"
+        elif (entity.names[name] > entity.names.get(old, 0)
+              and (given_old is None or (given_new is not None and given_new >= given_old))):
+            why = "outcounted"
+        else:
+            why = ""
+        if why:
             entity.label = name
             at = _iso(self.wall())
             entity.renames = (entity.renames + [[at, old, name]])[-RENAMES_KEEP:]
@@ -953,8 +990,7 @@ class ObjectModel:
             self._keys_per_label[name] = self._keys_per_label.get(name, 0) + 1
             self.rename_events.append({
                 "event": OBJECT_RENAME, "key": entity.key, "from": old, "to": name,
-                "names": dict(entity.names),
-                "why": ("alias" if self.resolve_label(old) == name else "outcounted"),
+                "names": dict(entity.names), "why": why,
             })
 
     @staticmethod
@@ -987,13 +1023,14 @@ class ObjectModel:
         """
         boosted: set[str] = set()
         claimed: set[str] = set()
+        frame_labels = frozenset(d.label for d in detections)
         #: BRIEF 702b (a): the boxes this frame has landed, and on what.
         landed: list[tuple[tuple[float, float, float, float], ObjectEntity]] = []
         for det in detections:
-            entity = self._match(det, frame_wh, claimed, head_yaw_deg)
+            entity = self._match(det, frame_wh, claimed, head_yaw_deg, frame_labels)
             if entity is None:
                 twin = next((e for box, e in landed if e.label != det.label
-                             and iou(box, det.bbox) >= RENAME_IOU), None)
+                             and iou(box, det.bbox) >= SAME_FRAME_IOU), None)
                 if twin is not None:
                     # One thing named twice on one frame: a vote, not a key.
                     self.same_frame_votes += 1
@@ -1149,6 +1186,22 @@ class ObjectModel:
 SLOT_SHARES_TRIAL = SLOT_SHARES[TRIAL]
 
 
+def _name_judge(store: Any) -> NameJudge | None:
+    """BRIEF 702e (2): the name judgement on Tier B through the gist's own
+    client (its address, key, model, priority and the 721 JUDGING row read
+    through `store`), with a one-word reply's ceiling. None when no Tier B
+    address is set: the band is then not asked."""
+    from .gist import TierBClient
+    from .vocabulary import JUDGE_MAX_TOKENS
+
+    client = TierBClient()
+    if not client.url:
+        return None
+    client.store = store
+    client.max_tokens = JUDGE_MAX_TOKENS
+    return NameJudge(client)
+
+
 def _build_vocabulary(detector: ObjectDetector, store: Any) -> tuple[TierBook, VocabularyWorker]:
     """BRIEF 702b: the tiers seeded with the detector's list, the feature cache
     seeded with the plan's seed features, and the off-tick worker whose
@@ -1171,7 +1224,8 @@ def _build_vocabulary(detector: ObjectDetector, store: Any) -> tuple[TierBook, V
     model_dir = detector.onnx_path.parent
     book = TierBook(detector.classes, similar=cosine(cache))
     worker = VocabularyWorker(store, cache,
-                              encoder_factory=lambda: TextEncoder(model_dir=model_dir))
+                              encoder_factory=lambda: TextEncoder(model_dir=model_dir),
+                              judge=_name_judge(store))
     return book, worker
 
 
@@ -1214,11 +1268,14 @@ class ObjectsStage:
         #: and what a label resolves to; see the block above `RENAME_IOU`.
         self.model.looked_for = self._looked_for
         self.model.resolve_label = self._resolve_label
+        self.model.look_named = self._look_named
         self.model.wall = wall
         self._listed_labels: frozenset[str] | None = None
         self._listed_from: tuple[str, ...] | None = None
         self._label_aliases: dict[str, str] = {}
         self._label_tiers: dict[str, str] = {}
+        #: BRIEF 702e (3): when the look last gave each label (the book's).
+        self._label_named: dict[str, float] = {}
         #: `(head yaw deg, wall)` read on the detect path, or None.
         self._view_head: tuple[float, float] | None = None
         self._names_saved_at: float | None = None
@@ -1500,6 +1557,9 @@ class ObjectsStage:
     def _resolve_label(self, label: str) -> str:
         return self._label_aliases.get(label, label)
 
+    def _look_named(self, label: str) -> float | None:
+        return self._label_named.get(label)
+
     def label_aliases(self) -> dict[str, str]:
         """BRIEF 702b (d): the one alias table, label spelling: the fixed
         entries and the book's joins. `room_now.object_aliases`."""
@@ -1606,9 +1666,12 @@ class ObjectsStage:
             looks, standing = worker.take()
             for names in looks:
                 book.propose(names)
+            if looks or not self._label_named:
+                self._label_named = book.label_named()
             if standing:
-                book.apply_standing(standing.get("names") or (), built=standing.get("at"),
-                                    joins=standing.get("joins") or ())
+                # BRIEF 702e: the nightly's set; it joins nothing.
+                book.apply_standing(standing.get("names") or (), built=standing.get("at"))
+            exchange(book, worker)
         book.step()
         listed = book.listed()
         if worker is not None:

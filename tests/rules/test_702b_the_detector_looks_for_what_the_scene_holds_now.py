@@ -389,31 +389,32 @@ def test_two_near_names_by_their_text_become_one_with_an_alias():
     assert book.tier("trial") == ["dvd"]                  # 0.945 is two things
 
 
-def test_two_names_the_detector_flips_between_on_one_box_become_one():
-    """702's rocket: 'toy airplane' and 'model rocket' trade one box."""
+def test_two_names_the_detector_flips_between_on_one_box_stay_two_names():
+    """CHANGED BY BRIEF 702e (was `..._become_one`): 702b joined two names the
+    detector traded on one box; geometry never joins names now (a cup set
+    where a bottle stood is two things). The two names stay listed, no alias."""
     book = _book(seed=("lamp",))
     for n in ("toy airplane", "model rocket"):
         book.propose([n])
     book.step()
-    for i in range(voc.PROMOTE_TICKS + voc.FLIP_TICKS + 1):
-        a, b = ("model rocket", "toy airplane") if i % 2 else ("toy airplane", "model rocket")
-        extra = [_box("model rocket", x=900.0)] if i < 2 else []   # rocket confirmed more
-        book.observe([_box(a), *extra], book.listed())
+    for i in range(voc.PROMOTE_TICKS + 10):
+        a = "model rocket" if i % 2 else "toy airplane"
+        book.observe([_box(a)], book.listed())
         book.step()
-        del b
-    assert book.aliases.get("toy airplane") == "model rocket"
-    assert "toy airplane" not in book.listed()
-    assert book.resolve("toy airplane") == "model rocket"
+    assert book.aliases == voc.FIXED_ALIASES
+    assert {"toy airplane", "model rocket"} <= set(book.listed())
 
 
-def test_a_join_that_would_move_a_standing_name_waits_for_the_nightly():
+def test_two_standing_names_traded_on_one_box_hold_nothing_for_the_nightly():
+    """CHANGED BY BRIEF 702e (was `test_a_join_that_would_move_a_standing_name_
+    waits_for_the_nightly`): no pair is held, and the nightly joins nothing."""
     book = _book(seed=("toy airplane", "model rocket"))
-    for i in range(2 * voc.FLIP_TICKS + 2):
+    for i in range(20):
         name = "toy airplane" if i % 2 else "model rocket"
         book.observe([_box(name)], book.listed())
         book.step()
     assert set(book.tier("standing")) == {"toy airplane", "model rocket"}
-    assert book.pending and set(book.pending[0]) == {"toy airplane", "model rocket"}
+    assert "pending_joins" not in book.snapshot() and book.joins == []
 
 
 def test_the_standing_set_changes_only_at_its_rebuild():
@@ -436,8 +437,11 @@ def test_the_nightly_enters_at_three_hours_and_keeps_at_one():
         "day": {"lamp": {"hours": 1}, "desk": {"hours": 0}, "mug": {"hours": 3},
                 "cup": {"hours": 2}, "rocket": {"hours": 9}, "toy plane": {"hours": 9}},
         "pending_joins": [["rocket", "toy plane"]]})
-    assert out["names"] == ["rocket", "mug", "lamp"]
-    assert out["entered"] == ["mug", "rocket"] and out["left"] == ["desk"]
+    # CHANGED BY BRIEF 702e: a held pair is not read; "toy plane" stands on
+    # its own nine hours (it was dropped as the pair's alias).
+    assert out["names"] == ["rocket", "toy plane", "mug", "lamp"]
+    assert out["entered"] == ["mug", "rocket", "toy plane"] and out["left"] == ["desk"]
+    assert out["joins"] == []
 
 
 def test_the_nightly_writes_nothing_on_a_day_with_no_evidence():

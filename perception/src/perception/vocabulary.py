@@ -50,15 +50,34 @@ WHAT MAKES IT STABLE (each number is the DONE's):
     tried: of 75,855 pairs among 702's 390 names, the five at or above 0.95
     are each one thing twice (shelf/shelve, walk/walking, bookshelf/bookcase,
     computer monitor/computer screen, monitor/computer monitor) and the next,
-    dvd/cd at 0.945, is two (`bench/702b/raw/parity.json`). And two listed
-    names the detector FLIPS between on one box (a box whose best IoU >= 0.5
-    match on the next tick carries the other name, 702's own definition) on
-    `FLIP_TICKS` = 3 ticks are joined under the one it confirms best, the
-    other kept as an alias: 702's s labelled its rocket both "toy airplane"
-    and "model rocket" with 10 of its 12 flips on that one object, every
-    other pair at most once.
-  * The standing set changes only at its daily rebuild: a join that would
-    remove a standing name is held as `pending` for the nightly.
+    dvd/cd at 0.945, is two (`bench/702b/raw/parity.json`).
+  * BRIEF 702e: A NAME JOINS ANOTHER BY WHAT THE WORDS MEAN, NEVER BY WHERE
+    THE BOXES ARE. 702b also joined two listed names the detector "flipped"
+    between on one box; live, that made "microphone arm" an alias of "model
+    rocket", and Ryan: "objects are often placed in front of or beside
+    eachother and moved around". No box overlap, in one tick or across
+    ticks, makes an alias. A proposed name whose cosine to a listed name is
+    BELOW 0.95 but at or above `JUDGE_COS` = 0.80 is put to ONE Tier B
+    judgement off the tick (`NameJudge`, on the worker's thread), cached per
+    unordered pair on the state row (`judgements`) and never asked twice:
+    "same kind of thing" joins the MORE SPECIFIC name under the general one,
+    "different" joins nothing. 0.80, from the same 75,855 pairs: it is above
+    the population's p99 (0.75), so at most about one pair in a hundred is
+    ever asked; it is above toy airplane/model rocket (0.78), the two kinds
+    702's own rocket was called; and it is below bottle/water bottle
+    (0.818), the lowest one-kind pair 702 named (cup/mug 0.851,
+    phone/smartphone 0.868). The encoder is not on gx10-2, so cup/bottle and
+    chair/bowl were not encoded for this bar; the judgement is the guard on
+    whatever sits in the band.
+  * A JOIN IS A RECORD (`joins` on the row): its rule (`near_text`,
+    `judged`, `direct`), the cosine, the judgement, when, and whether it
+    stands; `unjoin(alias)` restores both names and marks the pair
+    different, so no rule joins it again by itself.
+  * THE DETECTOR AND THE LOOK DISAGREEING AT A PLACE is about that one thing,
+    never the vocabulary: `label_named` tells the object model when the look
+    last gave each label, and the look's name becomes that thing's label
+    (`objects.ObjectModel._vote`, why `look`).
+  * The standing set changes only at its daily rebuild, which joins nothing.
 
 IT IS SEEN (5): `state.perception.objects.vocabulary`, each tier's names with
 each name's evidence and source, the list's size and its changes in the last
@@ -112,8 +131,13 @@ RECENT_HOLD_TICKS = 7200
 RETRY_BASE_S = 1800.0
 RETRY_COST_HALF_LIFE_S = 86400.0
 NEAR_TEXT_COS = 0.95
-FLIP_TICKS = 3
-FLIP_IOU = 0.5
+#: BRIEF 702e: the bottom of the band a Tier B judgement settles (module
+#: docstring). A pair whose judgement failed is asked again after this long.
+JUDGE_COS = 0.80
+JUDGE_RETRY_S = 1800.0
+#: The judgement's reply: one word (`NameJudge`).
+JUDGE_REPLIES = ("FIRST", "SECOND", "DIFFERENT")
+JUDGE_MAX_TOKENS = 4
 STANDING_ENTER_HOURS = 3
 STANDING_KEEP_HOURS = 1
 #: The look's list is clipped here (the prompt states this number: brief 613).
@@ -202,6 +226,12 @@ class NameRecord:
     #: Hours (epoch // 3600) with a confirmation, the last day of them.
     hours: list[int] = field(default_factory=list)
     aliases: list[str] = field(default_factory=list)
+    #: BRIEF 702e: the look's namings this record was credited under an alias's
+    #: spelling, per alias, so an `unjoin` hands them back exactly.
+    named_across: dict[str, int] = field(default_factory=dict)
+    #: BRIEF 702e: namings credited across joins made before 702e, which
+    #: cannot be separated (`tools/object_joins_repair_702e.py`).
+    named_across_joins: dict[str, Any] | None = None
 
     def cost_now(self, wall: float) -> float:
         if self.cost <= 0:
@@ -228,7 +258,7 @@ class NameRecord:
             "name", "tier", "source", "first_at", "named", "last_named", "confirmations",
             "last_confirmed", "best_score", "looked_ticks", "since_confirmed",
             "trial_ticks", "trial_hits", "cost", "cost_at", "last_trial_end", "tried",
-            "left_at", "hours", "aliases")}
+            "left_at", "hours", "aliases", "named_across", "named_across_joins")}
 
 
 def _iso(wall: float | None) -> str | None:
@@ -238,11 +268,10 @@ def _iso(wall: float | None) -> str | None:
             .replace("+00:00", "Z"))
 
 
-def _iou(a, b) -> float:
-    x1, y1, x2, y2 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
-    inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
-    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
-    return inter / union if union > 0 else 0.0
+def pair_key(a: str, b: str) -> str:
+    """One unordered pair of names, as the `judgements` key."""
+    x, y = sorted((str(a), str(b)))
+    return f"{x}|{y}"
 
 
 class TierBook:
@@ -262,10 +291,16 @@ class TierBook:
         #: alias -> the name it is joined under. BRIEF 702b (d): seeded with
         #: the fixed aliases of today, so they are entries in this one table.
         self.aliases: dict[str, str] = dict(FIXED_ALIASES)
-        #: Joins that would move a standing name, held for the nightly.
-        self.pending: list[list[str]] = []
-        self.flips: dict[tuple[str, str], int] = {}
-        self._prev: list[tuple[str, tuple[float, float, float, float]]] = []
+        #: BRIEF 702e: every join this book made, a record each (`join`).
+        self.joins: list[dict[str, Any]] = []
+        #: BRIEF 702e: Tier B's word on each unordered pair, by `pair_key`.
+        self.judgements: dict[str, dict[str, Any]] = {}
+        #: Pairs waiting for a judgement (`to_judge`), and failed asks' walls.
+        self._asking: dict[str, tuple[str, str, float]] = {}
+        self._ask_failed: dict[str, float] = {}
+        #: Whether a judge is wired (the worker has one); without it the band
+        #: is not asked and a name goes to its trial as before 702e.
+        self.can_judge = False
         #: (wall, name, "+tier" | "-tier") for the last hour.
         self.changes: list[tuple[float, str, str]] = []
         self.standing_built: str | None = None
@@ -336,6 +371,7 @@ class TierBook:
             n = clean_name(raw)
             if n is None:
                 continue
+            given = n
             n = self.resolve(n)
             rec = self.records.get(n)
             if rec is None:
@@ -343,7 +379,24 @@ class TierBook:
                 new.append(n)
             rec.named += 1
             rec.last_named = wall
+            if given != n:
+                rec.named_across[given] = rec.named_across.get(given, 0) + 1
+                own = self.records.get(given)
+                if own is not None:
+                    # When the look last gave THIS spelling: the object model
+                    # reads it (`label_named`), and an unjoin hands it back.
+                    own.last_named = wall
         return new
+
+    def label_named(self) -> dict[str, float]:
+        """BRIEF 702e (3): when the look last gave each label (its own record's
+        `last_named`, the label spelling). The object model's `look_named`."""
+        out: dict[str, float] = {}
+        for rec in self.records.values():
+            if rec.last_named is not None:
+                lab = label_of(rec.name)
+                out[lab] = max(out.get(lab, rec.last_named), rec.last_named)
+        return out
 
     # ---- the detector's evidence ------------------------------------
 
@@ -351,11 +404,9 @@ class TierBook:
         """One detector tick over `listed`. A miss counts only for a listed name."""
         wall = self._wall()
         hits: dict[str, float] = {}
-        boxes: list[tuple[str, tuple[float, float, float, float]]] = []
         for d in detections:
             name = getattr(d, "raw_label", None) or getattr(d, "label", "")
             score = float(getattr(d, "score", 0.0))
-            boxes.append((name, tuple(d.bbox)))
             if score >= CONFIRM_SCORE:
                 hits[name] = max(hits.get(name, 0.0), score)
         for name in listed:
@@ -378,20 +429,6 @@ class TierBook:
                     rec.trial_hits += 1
             else:
                 rec.since_confirmed += 1
-        self._count_flips(boxes, set(listed))
-        self._prev = boxes
-
-    def _count_flips(self, boxes, listed: set[str]) -> None:
-        for name, box in self._prev:
-            best, best_iou = None, 0.0
-            for other, obox in boxes:
-                v = _iou(box, obox)
-                if v > best_iou:
-                    best, best_iou = other, v
-            if (best is not None and best != name and best_iou >= FLIP_IOU
-                    and name in listed and best in listed):
-                key = (min(name, best), max(name, best))
-                self.flips[key] = self.flips.get(key, 0) + 1
 
     # ---- the transitions --------------------------------------------
 
@@ -409,7 +446,6 @@ class TierBook:
                     self._move(rec, None, wall)
             elif rec.tier == RECENT and rec.since_confirmed >= RECENT_HOLD_TICKS:
                 self._move(rec, None, wall)
-        self._join_flips(wall)
         recent = sorted(self.tier(RECENT),
                         key=lambda n: -(self.records[n].last_confirmed or 0.0))
         for n in recent[SLOT_SHARES[RECENT]:]:
@@ -434,8 +470,15 @@ class TierBook:
             rec.left_at = wall
         rec.tier = tier
 
-    def join(self, keep: str, alias: str) -> None:
-        """`alias` becomes a spelling of `keep`, and leaves the list."""
+    def join(self, keep: str, alias: str, *, rule: str = "direct",
+             **evidence: Any) -> dict[str, Any] | None:
+        """`alias` becomes a spelling of `keep`, and leaves the list.
+
+        BRIEF 702e (4): every join is a record on `joins` with its rule and
+        evidence, the two records as they were (so `unjoin` restores both),
+        and the aliases it re-pointed. A kept name with no tier takes the
+        alias's place (a general name proposed over a listed specific one).
+        Returns the record, or None when nothing was joined."""
         wall = self._wall()
         a = self.records.get(alias)
         k = self.records.get(keep)
@@ -443,39 +486,131 @@ class TierBook:
             # BRIEF 702b (d): a join that would make a cycle with an entry
             # already in the table (a fixed alias `monitor` -> `screen` and
             # a proposed `screen`) joins nothing.
-            return
+            return None
+        record: dict[str, Any] = {
+            "alias": alias, "keep": keep, "rule": rule, "at": _iso(wall),
+            "state": "applied",
+            "before": {"keep_tier": k.tier, "alias_tier": a.tier if a else None,
+                       "alias_left_at": a.left_at if a else None},
+            "moved": [], **evidence}
         self.aliases[alias] = keep
         if alias not in k.aliases:
             k.aliases.append(alias)
         if a is not None:
-            k.aliases += [x for x in a.aliases if x not in k.aliases and x != keep]
-            for x in a.aliases:
+            moved = [x for x in a.aliases if x != keep]
+            record["moved"] = moved
+            k.aliases += [x for x in moved if x not in k.aliases]
+            for x in moved:
                 self.aliases[x] = keep
+            if k.tier is None and a.tier is not None:
+                self._move(k, a.tier, wall)
             self._move(a, None, wall)
             self.changes.append((wall, alias, f"=>{keep}"))
+        self.joins.append(record)
+        return record
 
-    def _join_flips(self, wall: float) -> None:
-        for (a, b), n in list(self.flips.items()):
-            if n < FLIP_TICKS:
+    def unjoin(self, alias: str) -> bool:
+        """BRIEF 702e (5): undo the standing join of `alias`: both names are
+        their own again, each in the tier it had before the join (an alias
+        that had none is a candidate the look's next naming tries), the
+        namings credited across the join go back, and the pair is marked
+        different so no rule joins it again by itself. A fixed alias has no
+        record and is not unjoined. Returns whether a join was undone."""
+        wall = self._wall()
+        record = next((j for j in reversed(self.joins)
+                       if j.get("alias") == alias and j.get("state") == "applied"), None)
+        if record is None or self.aliases.get(alias) != record.get("keep"):
+            return False
+        keep = str(record["keep"])
+        before = record.get("before") or {}
+        del self.aliases[alias]
+        for x in record.get("moved") or ():
+            if self.aliases.get(x) == keep:
+                self.aliases[x] = alias
+        k = self.records.get(keep)
+        a = self.records.get(alias)
+        if k is not None:
+            gone = {alias, *(record.get("moved") or ())}
+            k.aliases = [x for x in k.aliases if x not in gone]
+            back = k.named_across.pop(alias, 0)
+            k.named = max(0, k.named - back)
+            if a is not None:
+                a.named += back
+            if before.get("keep_tier") is None and k.tier is not None \
+                    and before.get("alias_tier") is not None:
+                self._move(k, None, wall)
+        if a is not None:
+            tier = before.get("alias_tier")
+            if tier in TIERS and tier != TRIAL:
+                self._move(a, tier, wall)
+            else:
+                a.left_at = None
+        record["state"] = "unjoined"
+        record["unjoined_at"] = _iso(wall)
+        self.judgements[pair_key(keep, alias)] = {
+            "pair": sorted([keep, alias]), "verdict": "different", "general": None,
+            "by": "unjoin", "at": _iso(wall)}
+        self.changes.append((wall, alias, f"!=>{keep}"))
+        return True
+
+    # ---- BRIEF 702e: the judgement of near-but-below names -------------
+
+    def to_judge(self) -> list[tuple[str, str, float]]:
+        """The pairs waiting for Tier B's word (the worker asks them)."""
+        return list(self._asking.values())
+
+    def judged(self, result: Mapping[str, Any]) -> None:
+        """One answer from the worker: `{pair, cos, verdict, general}` or
+        `{pair, failed}`. A failure is asked again after `JUDGE_RETRY_S`."""
+        pair = [str(x) for x in result.get("pair") or ()][:2]
+        if len(pair) != 2:
+            return
+        key = pair_key(*pair)
+        self._asking.pop(key, None)
+        if result.get("failed"):
+            self._ask_failed[key] = self._wall()
+            return
+        if key in self.judgements or result.get("verdict") not in ("same", "different"):
+            return
+        self.judgements[key] = {
+            "pair": sorted(pair), "verdict": result["verdict"],
+            "general": result.get("general"), "cos": result.get("cos"),
+            "reply": result.get("reply"), "at": _iso(self._wall()), "by": "tier_b"}
+
+    def _band(self, name: str) -> list[tuple[float, str]]:
+        """Listed names in the judging band with `name`, nearest first."""
+        out = []
+        for other in self.listed():
+            if other == name:
                 continue
-            ra, rb = self.records.get(a), self.records.get(b)
-            if ra is None or rb is None or ra.tier is None or rb.tier is None:
-                del self.flips[(a, b)]
+            cos = self.similar(name, other)
+            if cos is not None and JUDGE_COS <= cos < NEAR_TEXT_COS:
+                out.append((cos, other))
+        out.sort(key=lambda t: (-t[0], t[1]))
+        return out
+
+    def _judge_join(self, name: str, wall: float) -> str:
+        """`joined`, `wait` (a judgement is out) or `trial` for a candidate."""
+        waiting = False
+        for cos, other in self._band(name):
+            key = pair_key(name, other)
+            verdict = self.judgements.get(key)
+            if verdict is None:
+                failed = self._ask_failed.get(key)
+                if failed is None or wall - failed >= JUDGE_RETRY_S:
+                    self._asking.setdefault(key, (name, other, round(cos, 4)))
+                    waiting = True
                 continue
-            keep, alias = ((ra, rb) if (ra.confirmations, ra.best_score)
-                           >= (rb.confirmations, rb.best_score) else (rb, ra))
-            if alias.tier == STANDING:
-                # The standing set changes only at its rebuild: two standing
-                # names wait for the nightly; a standing name is never the
-                # alias of a name from a faster tier.
-                if keep.tier == STANDING:
-                    if [keep.name, alias.name] not in self.pending:
-                        self.pending.append([keep.name, alias.name])
-                    del self.flips[(a, b)]
-                    continue
-                keep, alias = alias, keep
-            self.join(keep.name, alias.name)
-            del self.flips[(a, b)]
+            if verdict.get("verdict") != "same":
+                continue
+            general = verdict.get("general")
+            specific = other if general == name else name
+            if general not in (name, other):
+                continue
+            if self.join(general, specific, rule="judged", cos=round(cos, 4),
+                         judgement=dict(verdict)) is not None:
+                return "joined"
+        return "wait" if waiting else "trial"
 
     def _near(self, name: str) -> str | None:
         for other in self.listed():
@@ -483,6 +618,9 @@ class TierBook:
                 continue
             cos = self.similar(name, other)
             if cos is not None and cos >= NEAR_TEXT_COS:
+                verdict = self.judgements.get(pair_key(name, other))
+                if verdict is not None and verdict.get("verdict") == "different":
+                    continue
                 return other
         return None
 
@@ -505,22 +643,23 @@ class TierBook:
                 continue                      # not encoded yet: the worker is on it
             near = self._near(name)
             if near is not None and self.resolve(near) != name:
-                self.join(near, name)
+                self.join(near, name, rule="near_text",
+                          cos=round(float(self.similar(name, near) or 0.0), 4))
                 continue
+            if self.can_judge:
+                settled = self._judge_join(name, wall)
+                if settled != "trial":
+                    continue
             self._move(self.records[name], TRIAL, wall)
             free -= 1
 
     # ---- the nightly's rebuild --------------------------------------
 
-    def apply_standing(self, names: Iterable[str], *, built: str | None = None,
-                       joins: Iterable[Iterable[str]] = ()) -> None:
-        """The nightly's standing set replaces the tier. The only place it changes."""
+    def apply_standing(self, names: Iterable[str], *, built: str | None = None) -> None:
+        """The nightly's standing set replaces the tier. The only place it
+        changes. BRIEF 702e: it joins nothing (a standing row's `joins`, from
+        before 702e, is not read)."""
         wall = self._wall()
-        for pair in joins:
-            keep, alias = list(pair)[:2]
-            if keep in self.records:
-                self.join(keep, alias)
-        self.pending = [p for p in self.pending if p[1] not in self.aliases]
         want = {n for n in (clean_name(x) for x in names) if n}
         for rec in self.records.values():
             if rec.tier == STANDING and rec.name not in want:
@@ -540,7 +679,11 @@ class TierBook:
         changes = [c for c in self.changes if c[0] >= wall - CHANGES_WINDOW_S]
         return {
             "at": _iso(wall), "size": len(listed), "slots": SLOTS, "shares": dict(SLOT_SHARES),
-            "tiers": tiers, "aliases": dict(self.aliases), "pending_joins": list(self.pending),
+            "tiers": tiers, "aliases": dict(self.aliases),
+            #: BRIEF 702e: every join with its rule and evidence, and Tier B's
+            #: word on each pair it was asked (never asked twice).
+            "joins": [dict(j) for j in self.joins],
+            "judgements": {k: dict(v) for k, v in self.judgements.items()},
             "changes_last_hour": len(changes),
             "changes": [[_iso(w), n, what] for w, n, what in changes[-50:]],
             "standing_built": self.standing_built,
@@ -567,9 +710,63 @@ class TierBook:
             self.records[rec.name] = rec
             n += 1
         self.aliases.update({str(k): str(v) for k, v in (row.get("aliases") or {}).items()})
-        self.pending = [list(p) for p in row.get("pending_joins") or ()]
+        # BRIEF 702e: a row's `pending_joins` (pre-702e) is not read: the
+        # nightly joins nothing, and no pair is held for it.
+        self.joins = [dict(j) for j in row.get("joins") or () if isinstance(j, Mapping)]
+        self.judgements = {str(k): dict(v) for k, v in (row.get("judgements") or {}).items()
+                           if isinstance(v, Mapping)}
         self.standing_built = row.get("standing_built")
         return n
+
+
+class NameJudge:
+    """BRIEF 702e (2): ONE Tier B judgement of two names' TEXT -- no image,
+    no place -- through the client the gist already uses
+    (`gist.TierBClient.complete`, the 721 JUDGING sampling row, its own
+    deadline). The reply is validated at this boundary: exactly one of
+    `JUDGE_REPLIES`, else `ValueError` (a refused reply is a failed ask)."""
+
+    SYSTEM = ("You judge two names from a robot's list of the objects it looks for. "
+              "Reply with exactly one word.")
+
+    def __init__(self, client: Any) -> None:
+        self.client = client
+        self.asked = self.refused = 0
+
+    @staticmethod
+    def messages(first: str, second: str) -> list[dict[str, str]]:
+        return [{"role": "system", "content": NameJudge.SYSTEM},
+                {"role": "user", "content": (
+                    f'First name: "{first}"\nSecond name: "{second}"\n'
+                    "Do both names name the same kind of thing? If they do, reply with "
+                    "the position of the MORE GENERAL name: FIRST or SECOND. If they "
+                    "name different kinds of things, reply DIFFERENT.")}]
+
+    def ask(self, first: str, second: str) -> dict[str, Any]:
+        """`{verdict: same|different, general: name|None, reply}`."""
+        self.asked += 1
+        text, _usage, _finish = self.client.complete(self.messages(first, second))
+        word = str(text or "").strip().strip(".!\"'` ").upper()
+        if word not in JUDGE_REPLIES:
+            self.refused += 1
+            raise ValueError(f"the name judgement replied outside {JUDGE_REPLIES}: "
+                             f"{str(text)[:40]!r}")
+        if word == "DIFFERENT":
+            return {"verdict": "different", "general": None, "reply": word}
+        return {"verdict": "same", "general": first if word == "FIRST" else second,
+                "reply": word}
+
+    def describe(self) -> dict[str, Any]:
+        return {"asked": self.asked, "refused": self.refused}
+
+
+def exchange(book: TierBook, worker: VocabularyWorker) -> None:
+    """BRIEF 702e: between ticks, the worker's answers go into the book and the
+    book's open pairs go to the worker. Pure Python; the call is the worker's."""
+    for result in worker.take_judged():
+        book.judged(result)
+    book.can_judge = worker.judge is not None
+    worker.want_judged(book.to_judge())
 
 
 class VocabularyWorker:
@@ -582,8 +779,13 @@ class VocabularyWorker:
     """
 
     def __init__(self, store: Any, cache: Any, *, encoder_factory: Callable[[], Any] | None = None,
-                 writer: str = "perception.objects", poll_s: float = POLL_S) -> None:
+                 writer: str = "perception.objects", poll_s: float = POLL_S,
+                 judge: NameJudge | None = None) -> None:
         self.store = store
+        #: BRIEF 702e: the Tier B name judgement, or None (nothing is asked).
+        self.judge = judge
+        self._to_judge: dict[str, tuple[str, str, float]] = {}
+        self._judged: list[dict[str, Any]] = []
         self.cache = cache
         self.encoder_factory = encoder_factory
         self.encoder: Any = None
@@ -618,6 +820,22 @@ class VocabularyWorker:
             looks, self._looks = self._looks, []
             standing, self._standing = self._standing, None
         return looks, standing
+
+    def want_judged(self, pairs: Iterable[tuple[str, str, float]]) -> None:
+        fresh = False
+        with self._lock:
+            for first, second, cos in pairs:
+                key = pair_key(first, second)
+                if key not in self._to_judge:
+                    self._to_judge[key] = (first, second, cos)
+                    fresh = True
+        if fresh:
+            self._wake.set()
+
+    def take_judged(self) -> list[dict[str, Any]]:
+        with self._lock:
+            out, self._judged = self._judged, []
+        return out
 
     def publish(self, snapshot: dict[str, Any]) -> None:
         with self._lock:
@@ -699,6 +917,22 @@ class VocabularyWorker:
             log.warning("perception.vocabulary: the feature cache could not be saved",
                         exc_info=True)
 
+    def _judge(self) -> None:
+        """Each open pair asked once, on this thread (never the tick's)."""
+        with self._lock:
+            todo, self._to_judge = list(self._to_judge.values()), {}
+        for first, second, cos in todo:
+            if self.judge is None:
+                return
+            try:
+                out = {"pair": [first, second], "cos": cos, **self.judge.ask(first, second)}
+            except Exception as exc:  # noqa: BLE001 -- a failed ask is asked again later
+                log.warning("perception.vocabulary: the name judgement of %r/%r failed: %s",
+                            first, second, exc)
+                out = {"pair": [first, second], "failed": f"{type(exc).__name__}"}
+            with self._lock:
+                self._judged.append(out)
+
     def _write(self) -> None:
         with self._lock:
             snap = self._snapshot
@@ -708,7 +942,8 @@ class VocabularyWorker:
         setter("state", VOCAB_STATE_KEY, {"json": snap}, writer=self.writer)
 
     def pump(self) -> None:
-        for step in (self._read_looks, self._read_standing, self._encode, self._write):
+        for step in (self._read_looks, self._read_standing, self._encode, self._judge,
+                     self._write):
             try:
                 step()
             except Exception:  # noqa: BLE001 -- one failed read costs one pass
@@ -747,6 +982,7 @@ class VocabularyWorker:
         return {"poll_s": self.poll_s, "cursor": self.cursor, "reads": self.reads,
                 "encoded": self.encoded, "errors": self.errors,
                 "cached": len(self.cache), "encoder_error": self.encoder_error,
+                "judge": self.judge.describe() if self.judge is not None else None,
                 "encoder": (self.encoder.describe() if self.encoder is not None
                             and hasattr(self.encoder, "describe") else None)}
 
@@ -768,11 +1004,11 @@ def cosine(cache: Any) -> Callable[[str, str], float | None]:
 
 
 __all__ = [
-    "CONFIRM_SCORE", "FLIP_IOU", "FLIP_TICKS", "MAX_LOOK_OBJECTS", "NEAR_TEXT_COS",
+    "CONFIRM_SCORE", "JUDGE_COS", "JUDGE_REPLIES", "MAX_LOOK_OBJECTS", "NEAR_TEXT_COS",
     "PROMOTE_TICKS", "RECENT", "RECENT_HOLD_TICKS", "RETRY_BASE_S",
     "FIXED_ALIASES", "RETRY_COST_HALF_LIFE_S", "SLOTS", "SLOT_SHARES", "STANDING",
     "STANDING_ENTER_HOURS",
     "STANDING_KEEP_HOURS", "TIERS", "TRIAL", "TRIAL_TICKS", "NameRecord", "TierBook",
-    "VocabularyWorker", "clean_name", "cosine",
+    "NameJudge", "VocabularyWorker", "clean_name", "cosine", "exchange", "pair_key",
     "label_of",
 ]

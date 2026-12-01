@@ -1095,6 +1095,9 @@ class TierBClient:
         self.model = model or _env("PERCEPTION_GIST_MODEL", "BRAIN_TIER_B_MODEL",
                                    default="tier-b")
         self.timeout_s = timeout_s
+        #: BRIEF 702e: the reply's ceiling; the gist's own unless a caller
+        #: (the vocabulary's one-word name judgement) sets it.
+        self.max_tokens = GIST_MAX_TOKENS
         #: BRIEF 721: the store the console's sampling rows are read through
         #: (`sampling.request_fields`), set by the stage; None is the table.
         self.store: Any = None
@@ -1197,7 +1200,7 @@ class TierBClient:
             "messages": messages,
             "priority": PRIORITY,
             "chat_template_kwargs": {"enable_thinking": False},
-            "max_tokens": GIST_MAX_TOKENS,
+            "max_tokens": self.max_tokens,
             #: BRIEF 721: the sampling table's JUDGING row (the gist is a
             #: sentence and three closed lines), mirrored in `sampling.py`.
             **_sampling.request_fields(_sampling.JUDGING, self.store),
@@ -1247,7 +1250,7 @@ class TierBClient:
 
     def describe(self) -> dict[str, Any]:
         return {"url": self.url, "model": self.model, "keyed": bool(self.key),
-                "tier": self.tier, "priority": PRIORITY, "max_tokens": GIST_MAX_TOKENS,
+                "tier": self.tier, "priority": PRIORITY, "max_tokens": self.max_tokens,
                 "timeout_s": self.timeout_s}
 
 
