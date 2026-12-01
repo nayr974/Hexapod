@@ -775,6 +775,24 @@ the served model's id from the server; 710's script guard stays. A new line to h
 means what an open item's line means reinforces that item (cosine 0.87 or more), a
 WONDER carries its own line to him or none, a connect's item is named by the want it
 meets, and the loom sees the robot's reply beside his turn (697c).
+
+It never recounts an exchange that did not happen (715): a connect meets a want only by
+the id the pass itself named, above a similarity floor; a want lends its name only as a
+line to him and never as a recount; an IDEA becomes a curiosity only through the
+line-to-him gate; an unprompted line that claims he said or did something, or that it
+asked him something, is searched against his live-session turns off the loop and, with
+no support, asked for once without the claim and otherwise dropped; when he asks when
+something was said or to be shown the line, the frame carries a search of the log and
+not-found is said as not found, with no time or occasion supplied; a told fact is filed
+only when the robot's own heard line asked it; and recall searches his words on the
+live session from any session, where the inner voice had searched only its own. A
+curiosity carries its kind, a passing moment is discounted and let go at a day, a
+question only its eyes reported is asked as a check, and his answers and brush-offs
+move a kind's standing (711). A record's value and taste follow its recent yield,
+measured against what the record already holds (712). A belief is a situation and an
+outcome, held from a first confirmation and weakened only by a tested miss (713). The
+voice decodes a clause's start over the reference's last 50 frames (704b step 1) from a
+prompt re-ordered to end mid-phrase (714).
 A wordless act of the robot's own (a glance, a flash of the eyes, a small sound) is
 told to his next turn in a slot of its own just above his words: the act as he saw it,
 the reason in the robot's own words (a curiosity's own question, the opening it was
