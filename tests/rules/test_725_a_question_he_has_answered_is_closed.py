@@ -450,3 +450,114 @@ def test_the_backlog_dry_run_names_its_closings_and_writes_nothing(store):
     assert report["closes"][0]["heard"] == "No, I don't have a red box."
     assert sorted((r["key"], str(r["json"])) for r in store.query("state")) == before_state
     assert len(store.query("ledger")) == before_ledger
+
+
+# ---- the backlog yields to the voice (decision 216) --------------------------
+#
+# The tool runs outside the brain; it reads the speech-onset file the brain
+# publishes (`busy`: his voice; `reply_coming`: 598's reply hold). Doubles:
+# the reader's states are scripted, the gateway's call waits until answered
+# or aborted (`abort_deferrable`, as the real gateway's closes the request).
+
+
+def _backlog_tool():
+    path = ROOT / "tools" / "answer_backlog_725.py"
+    spec = importlib.util.spec_from_file_location("answer_backlog_725", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class _State:
+    def __init__(self, busy: bool = False, reply_coming: tuple = ()) -> None:
+        self.busy, self.reply_coming = busy, reply_coming
+
+
+class Onset:
+    """The onset file, scripted: each read takes the next state; then clear."""
+
+    def __init__(self, *states: _State) -> None:
+        self.states = list(states)
+        self.reads = 0
+
+    def read(self) -> _State:
+        self.reads += 1
+        return self.states.pop(0) if self.states else _State()
+
+
+class SlowGateway:
+    """Each call waits until `answer()` or `abort_deferrable()`; `starts`
+    holds the onset reads made before each call began."""
+
+    def __init__(self, onset: Onset, *, hang_first: bool) -> None:
+        self.onset = onset
+        self.hang_first = hang_first
+        self.starts: list[int] = []
+        self.aborts = 0
+        self.pending: list[asyncio.Future] = []
+
+    async def complete_json(self, req: Any) -> dict[str, Any]:
+        from brain.gateway import AmbientAborted
+
+        self.starts.append(self.onset.reads)
+        if self.hang_first and len(self.starts) == 1:
+            fut = asyncio.get_running_loop().create_future()
+            self.pending.append(fut)
+            try:
+                return await fut
+            except asyncio.CancelledError:
+                raise AmbientAborted("aborted", tier="b", priority=1,
+                                     consumer="curiosity_answer") from None
+        return {"answered": [], "settled": []}
+
+    def abort_deferrable(self, *, reason: str = "") -> list[str]:
+        self.aborts += 1
+        for fut in self.pending:
+            fut.cancel()
+        return ["curiosity_answer"]
+
+
+def test_the_backlog_starts_no_call_while_the_voice_is_up(store):
+    """RED before the yield: the backlog's call went at once, with his voice
+    and a coming reply on the onset file."""
+    mod = _backlog_tool()
+    onset = Onset(_State(busy=True), _State(reply_coming=("r1",)), _State(busy=True))
+    gw = SlowGateway(onset, hang_first=False)
+    voice = mod.VoiceYield(gw, onset, poll_s=0.001)
+    got = asyncio.run(voice.call(lambda: gw.complete_json(None)))
+    assert got == {"answered": [], "settled": []}
+    assert gw.starts == [4], "the call began only on the first clear read"
+    assert voice.waits == 3 and voice.abandoned == 0
+
+
+def test_a_call_the_voice_needs_is_abandoned_and_issued_again(store):
+    """RED before the yield: a call in flight when his voice rose kept the
+    GPU. Now it is closed and asked again once the voice is down."""
+    mod = _backlog_tool()
+    onset = Onset(_State(), _State(busy=True), _State(busy=True))
+    gw = SlowGateway(onset, hang_first=True)
+    voice = mod.VoiceYield(gw, onset, poll_s=0.001)
+    #: bounded: a call that is never abandoned hangs, which is the defect
+    got = asyncio.run(asyncio.wait_for(voice.call(lambda: gw.complete_json(None)), 5.0))
+    assert got == {"answered": [], "settled": []}
+    assert len(gw.starts) == 2 and gw.aborts == 1 and voice.abandoned == 1
+    assert gw.starts[1] > gw.starts[0] + 1, "issued again only after the voice was down"
+
+
+def test_the_backlog_judgement_goes_through_the_yield(store):
+    mod = _backlog_tool()
+    red = _question(store, "the red box on his desk this morning | ask what it was")
+    _turn(store, "assistant", "And there's a red box in your hand -- what is it?",
+          run_id="r-line")
+    _turn(store, "user", "No, I don't have a red box.", run_id="r-his", source="voice")
+    _turn(store, "assistant", "Right, I made it up.", run_id="r-his")
+    gw = Gateway(answers_on("red box"))
+    gw.abort_deferrable = lambda **_kw: []
+    onset = Onset(_State(busy=True))
+    from brain.mind_loop.curiosity_answers import AnswerJudge
+
+    judge = AnswerJudge(store, gw, hold=lambda: None, now=time.time, session_id=SESSION,
+                        yielding=mod.VoiceYield(gw, onset, poll_s=0.001))
+    report = asyncio.run(judge.backlog())
+    assert [c["key"] for c in report["closes"]] == [red]
+    assert judge.yielding.calls == 1 and judge.yielding.waits == 1

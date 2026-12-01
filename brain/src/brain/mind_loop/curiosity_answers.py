@@ -548,9 +548,16 @@ class AnswerJudge:
     onset."""
 
     def __init__(self, store: Any, gateway: Any, *, hold: Callable[[], Any] | None = None,
-                 now: Callable[[], float] = time.time, session_id: str = "reachy") -> None:
+                 now: Callable[[], float] = time.time, session_id: str = "reachy",
+                 yielding: Any = None) -> None:
         self.store = store
         self.gateway = gateway
+        #: BRIEF 725: a judge run OUTSIDE the brain (the backlog tool) has no
+        #: gateway of the brain's to abort its calls: `yielding.call(make)`
+        #: waits out the voice, abandons a call the voice needs the GPU for and
+        #: issues it again (`tools/answer_backlog_725.py: VoiceYield`). None in
+        #: the brain, whose gateway yields its ambient calls itself.
+        self.yielding = yielding
         self._hold = hold or (lambda: getattr(gateway, "ambient_hold", None))
         self.now = now
         self.session_id = session_id
@@ -874,6 +881,9 @@ class AnswerJudge:
             schema=schema(len(pool), split(pool)), schema_name="curiosity_answer",
             max_tokens=MAX_TOKENS_BASE + MAX_TOKENS_PER * len(pool),
             temperature=TEMPERATURE, tags={"consumer": CONSUMER})
+        if self.yielding is not None:
+            return await self.yielding.call(lambda: asyncio.wait_for(
+                self.gateway.complete_json(req), DEADLINE_S + 1.0))
         return await asyncio.wait_for(self.gateway.complete_json(req), DEADLINE_S + 1.0)
 
     # -- the effect ---------------------------------------------------------
