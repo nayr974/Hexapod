@@ -837,7 +837,11 @@ answers nothing; the judgement must write the answer as one statement drawn from
 words, and code refuses it unless every content word is his or the question's own and
 the statement adds something of his that the question did not hold; what his words
 answered in the question that was voiced is not spent again on a neighbour. Each
-refusal is on the ledger with its reason. A doubt leaves the question open.
+refusal is on the ledger with its reason. A doubt leaves the question open. The
+statement must also be on its question (725d): it shares a content word with that
+question and is not made only of words the question already quotes, so one remark of his
+closes no unrelated neighbour and a bare yes or no closes only the question that was
+asked aloud; a command is a sentence that opens on a bare verb.
 
 The detector looks for a list that moves (702b, 702c). YOLOE-26 s takes its class list
 as an input of up to 160 names in three tiers: 96 standing names rebuilt each night, 48
