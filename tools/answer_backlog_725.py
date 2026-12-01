@@ -197,6 +197,9 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps(summary))
     for c in report["closes"][:20]:
         print(json.dumps(c, ensure_ascii=False))
+    #: BRIEF 725d: each failed call, its turn and cause (secrets redacted).
+    for e in report.get("error_rows") or ():
+        print(json.dumps(e, ensure_ascii=False))
     return 0
 
 

@@ -214,7 +214,9 @@ MUST_CLOSE = (
     (HEADPHONES_Q, HEADPHONE_WORDS,
      "He has two pairs: one is always there, and one is wireless and wanders."),
     (THAI_Q, THAI_WORDS,
-     "It was mashed into a curry with spices, and an Asian style one deep fried with fish."),
+     #: 725d (a): the statement names its subject in the question's words
+     "The Thai food was mashed into a curry with spices, and an Asian style one deep "
+     "fried with fish."),
 )
 
 
@@ -249,7 +251,9 @@ def test_ii_the_shape_check_by_question_word():
     assert question_word("Did he finish the session?") == "yes/no"
     assert question_word("Whether he's about to record something?") == "yes/no"
     # a "did" says yes or no, from his words
-    assert answers_it("Did he finish the session?", "No, he did not.", "Nope, not yet.") == ""
+    #: 725d (a, d): on its question, and with a word of his it lacks
+    assert answers_it("Did he finish the session?", "No, the session is not finished yet.",
+                      "Nope, the session's not finished yet.") == ""
     assert answers_it("Did he finish the session?", "No.", "The session.") != ""
     # a "which" names one
     assert answers_it(BUG_Q, "The bug is a stuck mic gate.", "It's a stuck mic gate.") == ""
@@ -288,7 +292,7 @@ def test_iii_what_the_voiced_row_spent_is_not_a_neighbours_answer(store, voiced_
     closes as before, with or without a statement; the neighbour does not.
     RED before 725c."""
     voiced, neighbour = _voiced_and_neighbour(store)
-    said = {LINE: voiced_statement, "Which restaurant": "Curry with spices."}
+    said = {LINE: voiced_statement, "Which restaurant": "The Thai food is curry with spices."}
     row = _his(store, Gateway(picks(said)), WORDS)
     assert row["voiced"] == [voiced] and neighbour in row["shown"]
     assert _row(store, voiced)["status"] == "resolved"
@@ -300,7 +304,8 @@ def test_iii_a_neighbour_his_words_answer_on_their_own_still_closes(store):
     """Green before and after: what is left after the voiced row's answer
     names the restaurant."""
     voiced, neighbour = _voiced_and_neighbour(store)
-    said = {LINE: "Curry with spices.", "Which restaurant": "From the place on Main."}
+    said = {LINE: "Curry with spices.",
+            "Which restaurant": "The Thai food comes from the place on Main."}
     row = _his(store, Gateway(picks(said)), WORDS)
     assert _row(store, voiced)["status"] == "resolved"
     assert _row(store, neighbour)["status"] == "resolved"

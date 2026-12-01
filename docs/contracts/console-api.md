@@ -370,8 +370,9 @@ said (`tests/contract/test_console_social.py` holds each to the writer):
   or settled that was NOT asked aloud to the judgement's one statement of his
   answer, and `refused` lists the picks of such rows the rule refused, each
   `{key, why, statement}` (`why`: his words are a question, request or
-  command; no statement; not drawn from his words alone; only touches its
-  topic; not on its subject; spent on the question asked aloud). Both are
+  command; no statement; not drawn from his words alone; shares no word with
+  its question *(725d)*; only touches its topic; not on its subject; spent
+  on the question asked aloud). Both are
   absent when empty.
 
 `GET /api/mind/agenda` reads `mind.agenda` and never calls `agenda.load`

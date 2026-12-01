@@ -138,14 +138,21 @@ class TierB:
 
 def stated(req: Any, reply: dict[str, Any]) -> dict[str, Any]:
     """BRIEF 725c: the judgement writes, per number it gives, one statement
-    of his answer; these doubles write his words, as said."""
+    of his answer; these doubles write his words, as said, after (725d) the
+    row's own words naming what it is about."""
     if "statements" in reply:
         return reply
     text = str(req.messages[-1]["content"])
     head = 'The person said: "'
     his = text[text.index(head) + len(head):].split('"\n', 1)[0] if head in text else ""
+    shown = {}
+    for line in text.splitlines():
+        number, _, rest = line.partition(". ")
+        if number.isdigit():
+            shown[int(number)] = rest.split(" (asked him aloud", 1)[0]
     numbers = [*reply.get("answered", ()), *reply.get("settled", ())]
-    return {**reply, "statements": [{"number": n, "statement": his} for n in numbers]}
+    return {**reply, "statements": [{"number": n, "statement": f"{shown.get(n, '')}: {his}"}
+                                    for n in numbers]}
 
 
 def judge(store: Any, tier_b: Any, now: float, *, hold: Any = None):

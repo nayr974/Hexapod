@@ -125,6 +125,15 @@ The VOICED rows are judged as before. The answer stored is his words, as
 before; the statement is kept on the ledger row (`statements`), with each
 refused pick and why (`refused`).
 
+BRIEF 725d (the 725c backlog re-run, ruled by planning): (a) a neighbour's
+statement must share a content word with THAT row's question, a yes or no
+too (one statement closed an Audi model row and two others, turn 43307);
+(b) a quote mark is no letter of his word (36212); (c) a command's verb opens
+its sentence, only a word calling the robot before it ("And play ..." is
+speech carried on, 38205); (d) a statement all in the question's own words
+only touches it, whatever polarity it holds (44924). The dry backlog keeps
+each failed call as {turn, error} (`scrub`).
+
 Decision 220: it lands live; there is no switch. No counter, timer or cap
 decides anything here: the judgement decides.
 """
@@ -256,8 +265,9 @@ SYSTEM = (
     "Answer with `answered`: the numbers of the questions his words answer, "
     "`settled`: the numbers of the conclusions his words settle or "
     "contradict, and `statements`: for every number you give, its one "
-    "statement in his own words (\"he has two pairs, one wireless\"); any "
-    "may be an empty list."
+    "statement in his own words that names what it is about in that "
+    "question's own words (\"the headphones: he has two pairs, one wireless\"); "
+    "any may be an empty list."
 )
 
 
@@ -344,6 +354,9 @@ _REQUEST_OPEN = ("can you", "could you", "would you", "will you", "won't you", "
                  "you need to", "you have to", "you gotta", "go ahead")
 #: (i) a sentence that opens on one of these verbs is a command ("Eat yourself
 #: robot."). A floor, not a grammar: the prompt's instruction holds the rest.
+#: BRIEF 725d (c): the verb must OPEN the sentence; only a word calling the
+#: robot (`_VOCATIVE`) may come before it. A conjunction or a filler before
+#: it ("And play some play the spire with Allison.") is speech carried on.
 IMPERATIVES = frozenset("""
 eat go come stop look tell show give say do don't be get put take turn play listen
 wait shut move try make keep check find remember forget ask sing dance read write
@@ -353,6 +366,7 @@ mute unmute sit stand follow focus drink sleep wake shout whisper count spell na
 """.split())
 _TURN_FILLER = frozenset((*_FILLER, "oh", "hmm", "hm", "ah", "yeah", "yes", "no", "nope",
                           "yep", "like", "and", "but", "now"))
+_VOCATIVE = frozenset(("robot", "reachy", "hey"))
 _SENTENCE_RE = re.compile(r"[^.!?]+[.!?]*")
 _WORD_RE = re.compile(r"[a-z0-9']+")
 #: The question words that open a question, after an "About X:" head.
@@ -375,6 +389,17 @@ reachy ryan say says said tell told
 _POLAR = frozenset("yes yeah yep yup no nope nah not never none nothing neither nor".split())
 
 
+#: BRIEF 725d: a secret's shapes in an error's text, cut before it is kept.
+_SECRET_RE = re.compile(
+    r"(?i)((?:bearer|api[_-]?key|token|authorization|password|secret)\s*[=:]?\s*)[^\s,;]+")
+
+
+def scrub(text: Any) -> str:
+    """BRIEF 725d: an error's text as kept on a report: a credential's value
+    after its name redacted, clipped to `TEXT_CHARS`. Pure."""
+    return _clip(_SECRET_RE.sub(r"\1[redacted]", str(text or "")), TEXT_CHARS)
+
+
 def _sentences(text: Any) -> list[str]:
     plain = " ".join(str(text or "").replace("\u2019", "'").split())
     return [x.strip() for x in _SENTENCE_RE.findall(plain) if x.strip()]
@@ -383,7 +408,10 @@ def _sentences(text: Any) -> list[str]:
 def _sentence_reading(sentence: str) -> str | None:
     """A sentence of his: "question", "request", "command", or "" for one
     that states something; None for filler alone ("Um.")."""
-    words = _WORD_RE.findall(sentence.lower())
+    words = _words(sentence)
+    called = words[:]
+    while called and called[0] in _VOCATIVE:
+        called.pop(0)
     while words and words[0] in _TURN_FILLER:
         words.pop(0)
     if not words:
@@ -397,7 +425,7 @@ def _sentence_reading(sentence: str) -> str | None:
     if sentence.endswith("?") or (_QUESTION_OPEN_RE.match(plain)
                                   and not sentence.endswith((".", "!"))):
         return "question"
-    if words[0] in IMPERATIVES:
+    if called and called[0] in IMPERATIVES:
         return "command"
     return ""
 
@@ -412,11 +440,18 @@ def turn_asks(heard: Any) -> str:
     return readings[0]
 
 
+def _words(text: Any) -> list[str]:
+    """BRIEF 725d (b): the words of a text, a quote mark around one not a
+    letter of it ("'programming'" is his "programming")."""
+    plain = str(text or "").lower().replace("\u2019", "'").replace("\u2018", "'")
+    return [w for w in (raw.strip("'") for raw in _WORD_RE.findall(plain)) if w]
+
+
 def _stems(text: Any) -> set[str]:
     from mind.subject import stem
 
     out = set()
-    for raw in _WORD_RE.findall(str(text or "").lower().replace("\u2019", "'")):
+    for raw in _words(text):
         word = raw[:-2] if raw.endswith("'s") else raw
         if word in _NOT_CONTENT or word in _POLAR or (len(word) < 3 and not word.isdigit()):
             continue
@@ -425,7 +460,7 @@ def _stems(text: Any) -> set[str]:
 
 
 def _polar(text: Any) -> bool:
-    words = _WORD_RE.findall(str(text or "").lower().replace("\u2019", "'"))
+    words = _words(text)
     return any(w in _POLAR or w.endswith("n't") for w in words)
 
 
@@ -433,7 +468,7 @@ def question_word(question: Any) -> str:
     """BRIEF 725c: what the question asks for: "which", "yes/no" (a did, is,
     whether ...) or "what" (every other: the thing itself). Pure."""
     plain = _ABOUT_RE.sub("", str(question or "")).strip().lstrip("\"'“")
-    first = (_WORD_RE.findall(plain.lower()) or [""])[0]
+    first = (_words(plain) or [""])[0]
     if first == "which":
         return "which"
     if first in _YES_NO:
@@ -448,10 +483,15 @@ def answers_it(question: Any, statement: Any, heard: Any, *, conclusion: bool = 
 
     * the statement is drawn from his words alone: each content word of it is
       his or the question's own (stems, `mind.subject.stem`);
+    * BRIEF 725d (a) a QUESTION's statement is ON it: it shares a content
+      word with that row's own question (its "About X:" head included), his
+      yes or no too;
     * a QUESTION is answered by something of his it did not already say (his
-      content words the question lacks, the vague ones out): what a "what"
-      gives and a "which" names; a "did" or "is" may instead be his yes or no
-      (a polarity word in his words and in the statement);
+      content words the question's own text lacks, its "About X:" head
+      aside, the vague ones out): what a "what" gives and a "which" names;
+      (d) a statement all in the question's own words only touches it, a
+      polarity word in it notwithstanding ("Grumpy Allison is not worth
+      knowing" to "Is 'Grumpy Allison is not worth knowing' about ...");
     * a CONCLUSION is decided by words of his said of its own subject (the
       statement holds a content word of his and one of the conclusion's), or
       his yes or no;
@@ -464,14 +504,16 @@ def answers_it(question: Any, statement: Any, heard: Any, *, conclusion: bool = 
         return "an empty statement"
     if said - asks - his:
         return "not drawn from his words alone: " + ", ".join(sorted(said - asks - his))
-    own = (said & his) - asks
+    own = (said & his) - _stems(_ABOUT_RE.sub("", str(question or "")))
     yes_no = _polar(statement) and _polar(heard)
     if conclusion:
         if not (said & his) and not yes_no:
             return "nothing of his words"
         if not (said & asks) and not yes_no:
             return "not on its subject"
-    elif not own and not (yes_no and question_word(question) == "yes/no"):
+    elif not said & asks:
+        return "shares no word with its question"
+    elif not own:
         return "only touches its topic"
     if spent and not ((said & his) if conclusion else own) - spent:
         return "spent on the question asked aloud"
@@ -1423,7 +1465,7 @@ class AnswerJudge:
         todo = await asyncio.to_thread(self.sweep_turns, after=0, upto=upto)
         report: dict[str, Any] = {"turns": len(todo), "judged": 0, "closes": [],
                                   "settles": [], "refused": [], "mints": 0, "requests": 0,
-                                  "errors": 0}
+                                  "errors": 0, "error_rows": []}
         seen: set[str] = set()
         #: BRIEF 725c: a refused key is reported once, at its first turn.
         seen_refused: set[str] = set()
@@ -1440,6 +1482,10 @@ class AnswerJudge:
                 continue
             report["judged"] += 1
             report["errors"] += bool(got["error"])
+            if got["error"]:
+                #: BRIEF 725d: each failed call's cause, not only its count.
+                report["error_rows"].append({"turn": got["turn"],
+                                             "error": scrub(got["error"])})
             report["requests"] += got["reading"] == "not an answer"
             for c in got["closes"]:
                 if c["key"] == MINT_KEY:
