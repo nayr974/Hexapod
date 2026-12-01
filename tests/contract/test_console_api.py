@@ -139,6 +139,11 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     # The voice reply's sampling as a console setting (Ryan, 2026-11-30).
     ("GET", "/api/turn/sampling"),
     ("PUT", "/api/turn/sampling"),
+    # Brief 722: words it reaches for too often can be turned down.
+    ("GET", "/api/turn/word_bias"),
+    ("PUT", "/api/turn/word_bias"),
+    ("POST", "/api/turn/word_bias/preview"),
+    ("GET", "/api/turn/word_bias/helper"),
     ("PUT", "/api/stt/substitutions"),
     # Task 116: the STT table's read, and the danger ops' wipe.
     ("GET", "/api/stt/substitutions"),

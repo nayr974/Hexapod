@@ -1,0 +1,311 @@
+{
+ "days": 7,
+ "its_replies": 857,
+ "his_turns": 899,
+ "its_words": 18988,
+ "his_words": 6774,
+ "rule": "its spoken replies (role assistant, speech_outcome spoken) against his voice and web turns, both on this session; ranked by its uses; an item made only of function words is left out, as is one used fewer than 5 times",
+ "top": [
+  {
+   "text": "one",
+   "words": 1,
+   "its_uses": 237,
+   "its_per_1000": 12.482,
+   "his_uses": 34,
+   "his_per_1000": 5.019,
+   "ratio": 2.49,
+   "listed": false
+  },
+  {
+   "text": "right",
+   "words": 1,
+   "its_uses": 116,
+   "its_per_1000": 6.109,
+   "his_uses": 31,
+   "his_per_1000": 4.576,
+   "ratio": 1.34,
+   "listed": false
+  },
+  {
+   "text": "still",
+   "words": 1,
+   "its_uses": 109,
+   "its_per_1000": 5.74,
+   "his_uses": 6,
+   "his_per_1000": 0.886,
+   "ratio": 6.48,
+   "listed": false
+  },
+  {
+   "text": "got",
+   "words": 1,
+   "its_uses": 106,
+   "its_per_1000": 5.582,
+   "his_uses": 22,
+   "his_per_1000": 3.248,
+   "ratio": 1.72,
+   "listed": false
+  },
+  {
+   "text": "thing",
+   "words": 1,
+   "its_uses": 95,
+   "its_per_1000": 5.003,
+   "his_uses": 6,
+   "his_per_1000": 0.886,
+   "ratio": 5.65,
+   "listed": false
+  },
+  {
+   "text": "back",
+   "words": 1,
+   "its_uses": 85,
+   "its_per_1000": 4.477,
+   "his_uses": 20,
+   "his_per_1000": 2.952,
+   "ratio": 1.52,
+   "listed": false
+  },
+  {
+   "text": "good",
+   "words": 1,
+   "its_uses": 85,
+   "its_per_1000": 4.477,
+   "his_uses": 37,
+   "his_per_1000": 5.462,
+   "ratio": 0.82,
+   "listed": false
+  },
+  {
+   "text": "say",
+   "words": 1,
+   "its_uses": 83,
+   "its_per_1000": 4.371,
+   "his_uses": 11,
+   "his_per_1000": 1.624,
+   "ratio": 2.69,
+   "listed": false
+  },
+  {
+   "text": "hey",
+   "words": 1,
+   "its_uses": 80,
+   "its_per_1000": 4.213,
+   "his_uses": 27,
+   "his_per_1000": 3.986,
+   "ratio": 1.06,
+   "listed": false
+  },
+  {
+   "text": "now",
+   "words": 1,
+   "its_uses": 67,
+   "its_per_1000": 3.529,
+   "his_uses": 24,
+   "his_per_1000": 3.543,
+   "ratio": 1.0,
+   "listed": false
+  },
+  {
+   "text": "said",
+   "words": 1,
+   "its_uses": 67,
+   "its_per_1000": 3.529,
+   "his_uses": 13,
+   "his_per_1000": 1.919,
+   "ratio": 1.84,
+   "listed": false
+  },
+  {
+   "text": "something",
+   "words": 1,
+   "its_uses": 65,
+   "its_per_1000": 3.423,
+   "his_uses": 16,
+   "his_per_1000": 2.362,
+   "ratio": 1.45,
+   "listed": false
+  },
+  {
+   "text": "desk",
+   "words": 1,
+   "its_uses": 64,
+   "its_per_1000": 3.371,
+   "his_uses": 8,
+   "his_per_1000": 1.181,
+   "ratio": 2.85,
+   "listed": false
+  },
+  {
+   "text": "like",
+   "words": 1,
+   "its_uses": 60,
+   "its_per_1000": 3.16,
+   "his_uses": 72,
+   "his_per_1000": 10.629,
+   "ratio": 0.3,
+   "listed": false
+  },
+  {
+   "text": "actually",
+   "words": 1,
+   "its_uses": 59,
+   "its_per_1000": 3.107,
+   "his_uses": 19,
+   "his_per_1000": 2.805,
+   "ratio": 1.11,
+   "listed": false
+  },
+  {
+   "text": "want",
+   "words": 1,
+   "its_uses": 55,
+   "its_per_1000": 2.897,
+   "his_uses": 17,
+   "his_per_1000": 2.51,
+   "ratio": 1.15,
+   "listed": false
+  },
+  {
+   "text": "two",
+   "words": 1,
+   "its_uses": 54,
+   "its_per_1000": 2.844,
+   "his_uses": 13,
+   "his_per_1000": 1.919,
+   "ratio": 1.48,
+   "listed": false
+  },
+  {
+   "text": "the one",
+   "words": 2,
+   "its_uses": 51,
+   "its_per_1000": 2.686,
+   "his_uses": 5,
+   "his_per_1000": 0.738,
+   "ratio": 3.64,
+   "listed": false
+  },
+  {
+   "text": "morning",
+   "words": 1,
+   "its_uses": 50,
+   "its_per_1000": 2.633,
+   "his_uses": 16,
+   "his_per_1000": 2.362,
+   "ratio": 1.11,
+   "listed": false
+  },
+  {
+   "text": "keep",
+   "words": 1,
+   "its_uses": 46,
+   "its_per_1000": 2.423,
+   "his_uses": 1,
+   "his_per_1000": 0.148,
+   "ratio": 16.37,
+   "listed": false
+  },
+  {
+   "text": "ryan",
+   "words": 1,
+   "its_uses": 46,
+   "its_per_1000": 2.423,
+   "his_uses": 3,
+   "his_per_1000": 0.443,
+   "ratio": 5.47,
+   "listed": false
+  },
+  {
+   "text": "whole",
+   "words": 1,
+   "its_uses": 46,
+   "its_per_1000": 2.423,
+   "his_uses": 4,
+   "his_per_1000": 0.59,
+   "ratio": 4.11,
+   "listed": false
+  },
+  {
+   "text": "fair",
+   "words": 1,
+   "its_uses": 45,
+   "its_per_1000": 2.37,
+   "his_uses": 2,
+   "his_per_1000": 0.295,
+   "ratio": 8.03,
+   "listed": false
+  },
+  {
+   "text": "go",
+   "words": 1,
+   "its_uses": 44,
+   "its_per_1000": 2.317,
+   "his_uses": 17,
+   "his_per_1000": 2.51,
+   "ratio": 0.92,
+   "listed": false
+  },
+  {
+   "text": "though",
+   "words": 1,
+   "its_uses": 43,
+   "its_per_1000": 2.265,
+   "his_uses": 9,
+   "his_per_1000": 1.329,
+   "ratio": 1.7,
+   "listed": false
+  },
+  {
+   "text": "say it",
+   "words": 2,
+   "its_uses": 40,
+   "its_per_1000": 2.107,
+   "his_uses": 1,
+   "his_per_1000": 0.148,
+   "ratio": 14.24,
+   "listed": false
+  },
+  {
+   "text": "three",
+   "words": 1,
+   "its_uses": 40,
+   "its_per_1000": 2.107,
+   "his_uses": 6,
+   "his_per_1000": 0.886,
+   "ratio": 2.38,
+   "listed": false
+  },
+  {
+   "text": "hot",
+   "words": 1,
+   "its_uses": 39,
+   "its_per_1000": 2.054,
+   "his_uses": 9,
+   "his_per_1000": 1.329,
+   "ratio": 1.55,
+   "listed": false
+  },
+  {
+   "text": "lost",
+   "words": 1,
+   "its_uses": 38,
+   "its_per_1000": 2.001,
+   "his_uses": 0,
+   "his_per_1000": 0.0,
+   "ratio": null,
+   "listed": false
+  },
+  {
+   "text": "the desk",
+   "words": 2,
+   "its_uses": 38,
+   "its_per_1000": 2.001,
+   "his_uses": 4,
+   "his_per_1000": 0.59,
+   "ratio": 3.39,
+   "listed": false
+  }
+ ],
+ "now": "2026-12-01T03:30:36Z"
+}

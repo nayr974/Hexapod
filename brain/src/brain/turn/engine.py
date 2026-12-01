@@ -127,6 +127,7 @@ from . import late_context as _late
 from . import rows as turn_rows
 from . import sampling as _sampling
 from . import speculation as _spec
+from . import word_bias as _word_bias
 from .clock import Clock, LoopClock
 from .committed import COMMITS, KEY_UNMATCHED
 from .committed import MAX_AGE_S as COMMITS_MAX_AGE_S
@@ -868,6 +869,13 @@ class RunEngine:
         #: setting. Read at request time by `_sampling_for`, over the env
         #: default above. Empty: the env default alone, as before.
         self.console_sampling: Mapping[str, Any] = {}
+        #: BRIEF 722: THE CONSOLE'S WORD LIST, compiled
+        #: (`word_bias.compile_groups`: `{group: {logit_bias, bad_words,
+        #: entries}}`), installed at the console's mount from the stored row
+        #: and replaced WHOLE by `PUT /api/turn/word_bias`. Read with the
+        #: sampling at a run's first request (`_sampling_for`); empty sends
+        #: nothing.
+        self.word_bias: Mapping[str, Any] = {}
         self.deadline_s = deadline_s
         self.stall_timeout_s = stall_timeout_s
         self.queue_age_cap_s = queue_age_cap_s
@@ -5647,11 +5655,21 @@ class RunEngine:
         """
         kept = getattr(run, "sampling_sent", None)
         if kept is None:
-            if _sampling.work_for_turn(getattr(run, "turn", None)) == _sampling.THINKING:
+            work = _sampling.work_for_turn(getattr(run, "turn", None))
+            if work == _sampling.THINKING:
                 kept = _sampling.request_kwargs(_sampling.THINKING)
             else:
                 kept = _sampling.overlay(self.sampling,
                                          self.console_sampling).as_request_kwargs()
+            #: BRIEF 722: the console's word list for this run's work
+            #: (SPEAKING, or THINKING for a ticked entry), kept with the
+            #: sampling so every burst carries what the opening did. Tier A
+            #: alone: the ids are its tokenizer's.
+            group = (_word_bias.THINKING if work == _sampling.THINKING
+                     else _word_bias.SPEAKING)
+            if str(self.tier) == "a":
+                kept = {**kept, **_word_bias.request_fields(self.word_bias, group)}
+                run.word_bias_sent = _word_bias.entries_for(self.word_bias, group) or None
             run.sampling_sent = kept
         return dict(kept)
 
@@ -5806,8 +5824,11 @@ class RunEngine:
                 sampling={
                     name: getattr(request, name, None)
                     for name in ("top_p", "top_k", "min_p",
-                                 "presence_penalty", "seed")
+                                 "presence_penalty", "seed",
+                                 # BRIEF 722: the word list as SENT.
+                                 "logit_bias", "bad_words")
                 },
+                word_bias=getattr(run, "word_bias_sent", None),
                 stop=request.stop,
                 priority=request.priority,
                 thinking=bool(request.thinking),

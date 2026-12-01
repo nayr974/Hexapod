@@ -1,0 +1,15 @@
+KILLED    expansion: bias the whole form, not its first token: 1 failed, 2 warnings in 0.33s
+KILLED    shared check off: 1 failed, 4 passed, 2 warnings in 2.21s
+KILLED    no warning before saving (409 gone): 1 failed, 3 passed, 2 warnings in 0.87s
+KILLED    thinking always gets the list: 1 failed, 2 warnings in 0.34s
+KILLED    judging/describing get the list: 1 failed, 6 passed, 2 warnings in 2.43s
+KILLED    body drops logit_bias: 1 failed, 4 passed, 2 warnings in 1.38s
+KILLED    body drops bad_words: 1 failed, 5 passed, 2 warnings in 1.36s
+KILLED    turn_request row does not record the bias: 1 failed, 12 passed, 2 warnings in 2.28s
+KILLED    no ledger row: 1 failed, 13 passed, 2 warnings in 1.83s
+KILLED    four-word phrases accepted: 1 failed, 16 passed, 2 warnings in 1.32s
+KILLED    tags counted as speech: 1 failed, 29 passed, 2 warnings in 2.31s
+KILLED    rate since counts from the window start: 1 failed, 28 passed, 2 warnings in 1.76s
+KILLED    the entry's own possessive counts as another word: 1 failed, 30 passed, 2 warnings in 1.94s
+KILLED    first-token ids not kept on the run (next reply only): 1 failed, 4 passed, 2 warnings in 0.65s
+14/14 killed

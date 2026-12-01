@@ -604,6 +604,9 @@ class Run:
     #: request (`RunEngine._sampling_for`): the console's setting read then,
     #: over the env default. None until that request.
     sampling_sent: dict[str, Any] | None = None
+    #: BRIEF 722: the console's word-list entries this run's requests carry
+    #: (`{text, strength}`), read with `sampling_sent`; None when none.
+    word_bias_sent: list[dict[str, Any]] | None = None
 
     @property
     def priority(self) -> int:

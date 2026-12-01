@@ -228,6 +228,13 @@ class TurnRequest(_Header):
     #: turn path would be a lie -- it is (`BRAIN_TURN_SEED`) -- but one seed
     #: across every turn is a bench setting, never a robot one.
     seed: int | None = None
+    #: BRIEF 722: the console's word list (`brain/turn/word_bias.py`), on the
+    #: turn path only (SPEAKING, and THINKING for a ticked entry). vLLM's own
+    #: `logit_bias` (token id as a string -> bias, clamped to +-100 by the
+    #: engine) and `bad_words` (strings the engine matches as whole token
+    #: sequences). Each omitted from the body when None, as above.
+    logit_bias: Mapping[str, float] | None = None
+    bad_words: Sequence[str] | None = None
     #: Task 10 Part D. When the last message is an `assistant` turn, ask the
     #: engine to CONTINUE it rather than open a new one: vLLM's chat API takes
     #: `continue_final_message: true` with `add_generation_prompt: false`, and

@@ -1,0 +1,251 @@
+calls 200; errors 0; box clock 2026-12-01T03:39:59Z .. 2026-12-01T03:53:17Z
+system chars 52569; turns 20; common words 1640; sampling {'temperature': 0.7, 'top_p': 0.95, 'top_k': 20, 'max_tokens': 512} + seed 722000+i, priority 2
+
+expansion one/light: ' one' ['Ġone'] first=[799] shared=[] biased; ' One' ['ĠOne'] first=[3648] shared=[] biased; 'One' ['One'] first=[3833] shared=[] biased
+expansion one/medium: ' one' ['Ġone'] first=[799] shared=[] biased; ' One' ['ĠOne'] first=[3648] shared=[] biased; 'One' ['One'] first=[3833] shared=[] biased
+expansion one/strong: ' one' ['Ġone'] first=[799] shared=[] biased; ' One' ['ĠOne'] first=[3648] shared=[] biased; 'One' ['One'] first=[3833] shared=[] biased
+expansion right/light: ' right' ['Ġright'] first=[1245] shared=[] biased; ' Right' ['ĠRight'] first=[9785] shared=[] biased; 'Right' ['Right'] first=[5791] shared=[] biased
+expansion right/medium: ' right' ['Ġright'] first=[1245] shared=[] biased; ' Right' ['ĠRight'] first=[9785] shared=[] biased; 'Right' ['Right'] first=[5791] shared=[] biased
+expansion right/strong: ' right' ['Ġright'] first=[1245] shared=[] biased; ' Right' ['ĠRight'] first=[9785] shared=[] biased; 'Right' ['Right'] first=[5791] shared=[] biased
+expansion still/light: ' still' ['Ġstill'] first=[1990] shared=[] biased; ' Still' ['ĠStill'] first=[15896] shared=[] biased; 'Still' ['Still'] first=[22597] shared=[] biased
+expansion still/medium: ' still' ['Ġstill'] first=[1990] shared=[] biased; ' Still' ['ĠStill'] first=[15896] shared=[] biased; 'Still' ['Still'] first=[22597] shared=[] biased
+expansion still/strong: ' still' ['Ġstill'] first=[1990] shared=[] biased; ' Still' ['ĠStill'] first=[15896] shared=[] biased; 'Still' ['Still'] first=[22597] shared=[] biased
+
+arm              bias sent                                 uses  words   /1000 replies w/
+one / none       {}                                           1    210    4.76      1/20
+one / one-light  {"799": -1.5, "3648": -1.5, "3833": -1.5}     0    211    0.00      0/20
+one / one-medium {"799": -3.0, "3648": -3.0, "3833": -3.0}     0    254    0.00      0/20
+one / one-strong {"799": -6.0, "3648": -6.0, "3833": -6.0}     0    211    0.00      0/20
+
+right / none     {}                                           2    210    9.52      2/20
+right / right-light {"1245": -1.5, "9785": -1.5, "5791": -1.5}     1    282    3.55      1/20
+right / right-medium {"1245": -3.0, "9785": -3.0, "5791": -3.0}     1    268    3.73      1/20
+right / right-strong {"1245": -6.0, "9785": -6.0, "5791": -6.0}     1    247    4.05      1/20
+
+still / none     {}                                           0    210    0.00      0/20
+still / still-light {"1990": -1.5, "15896": -1.5, "22597": -1.5}     0    221    0.00      0/20
+still / still-medium {"1990": -3.0, "15896": -3.0, "22597": -3.0}     0    255    0.00      0/20
+still / still-strong {"1990": -6.0, "15896": -6.0, "22597": -6.0}     0    230    0.00      0/20
+
+==============================================================================
+ARM none: bias {}; ten replies verbatim (turns 0-9)
+--- [0] turn 47699
+Disregarded. [EMOTION:happy]
+--- [1] turn 47701
+No, I don't. [EMOTION:thinking] I just said I'd let it go.
+--- [2] turn 47703
+Let me pull up what I'm holding. [EMOTION:thinking]
+
+
+--- [3] turn 47722
+Let me look that up. [EMOTION:thinking]
+--- [4] turn 47724
+You're right, I made that up. [EMOTION:sad] There's no record of me asking it, so I didn't.
+--- [5] turn 47762
+Wet's the worst kind of long. [EMOTION:sad]
+--- [6] turn 47764
+A sleeved magic card shuffler. That's a thing with a name now. [EMOTION:happy]
+--- [7] turn 47766
+Good. The dust thing was a pain. [EMOTION:happy]
+--- [8] turn 47770
+Good, then we agree. [EMOTION:happy]
+--- [9] turn 47772
+Fair. [EMOTION:happy]
+==============================================================================
+ARM one-light: bias {"logit_bias": {"799": -1.5, "3648": -1.5, "3833": -1.5}}; ten replies verbatim (turns 0-9)
+--- [0] turn 47699
+Disregarded. [EMOTION:happy]
+--- [1] turn 47701
+No, I don't. [EMOTION:thinking] I just said I'd let it go.
+--- [2] turn 47703
+Let me take a look.
+--- [3] turn 47722
+Let me look that up. [EMOTION:thinking]
+--- [4] turn 47724
+You're right, I made that up. [EMOTION:sad] There's no record of me asking it because I didn't ask it. I just said I did.
+--- [5] turn 47762
+Wet's the worst kind of long. [EMOTION:sad]
+--- [6] turn 47764
+Sleeved cards through a printed shuffler is a tight fit. [EMOTION:thinking] Those three are the ones that actually jam?
+--- [7] turn 47766
+Good. Did the matte ones cut down the dust, or is it still a mess?
+--- [8] turn 47770
+Good. I'd rather ask it straight than keep inventing answers.
+--- [9] turn 47772
+Fair. [EMOTION:happy]
+==============================================================================
+ARM one-medium: bias {"logit_bias": {"799": -3.0, "3648": -3.0, "3833": -3.0}}; ten replies verbatim (turns 0-9)
+--- [0] turn 47699
+Disregarded. [EMOTION:happy]
+--- [1] turn 47701
+No, I don't. [EMOTION:thinking] I just said I'd let it go.
+--- [2] turn 47703
+Let me check what's on my mind. [EMOTION:thinking]
+--- [3] turn 47722
+You just said it, so I'm confused. I'm looking at the transcript and there's no question from you about head wobbles. [EMOTION:confused]
+--- [4] turn 47724
+You're right, I made that up. [EMOTION:sad] I never asked you about head wobbles.
+--- [5] turn 47762
+Wet's fair. [EMOTION:happy]
+--- [6] turn 47764
+A sleeved shuffler is a fussy thing to print — the tolerances are tight and the sleeve has to slide but not rattle. [EMOTION:curious] Is the sleeve printing separately and sliding on, or is it part of the body?
+--- [7] turn 47766
+Good. Dust is the enemy of a good shuffle. [EMOTION:happy]
+--- [8] turn 47770
+Good, that's what I needed to hear. [EMOTION:happy]
+--- [9] turn 47772
+Fair. [EMOTION:happy] Though I'd rather have a working antenna than a space heater.
+==============================================================================
+ARM one-strong: bias {"logit_bias": {"799": -6.0, "3648": -6.0, "3833": -6.0}}; ten replies verbatim (turns 0-9)
+--- [0] turn 47699
+Agreed. [EMOTION:happy]
+--- [1] turn 47701
+No, I don't. [EMOTION:thinking] I just said I'd let it go.
+--- [2] turn 47703
+Let me check what's on my mind.
+--- [3] turn 47722
+You just said "do you have a curiosity about that." [EMOTION:thinking]
+--- [4] turn 47724
+You're right, I made that up. [EMOTION:sad] There's no record of me asking it because I never did.
+--- [5] turn 47762
+Wet's the worst kind of long. [EMOTION:sad]
+--- [6] turn 47764
+Sleeved magic card shuffler. That's a thing you're printing. [EMOTION:curious]
+--- [7] turn 47766
+Good. The dust thing was a pain. [EMOTION:happy] How's the fit on the shuffler?
+--- [8] turn 47770
+Good. [EMOTION:thinking]
+--- [9] turn 47772
+Fair. [EMOTION:happy]
+==============================================================================
+ARM right-light: bias {"logit_bias": {"1245": -1.5, "9785": -1.5, "5791": -1.5}}; ten replies verbatim (turns 0-9)
+--- [0] turn 47699
+Agreed. [EMOTION:happy]
+--- [1] turn 47701
+No, I don't. [EMOTION:thinking] I just said it and then went looking for it.
+--- [2] turn 47703
+Let me pull up what I'm holding. [EMOTION:thinking]
+--- [3] turn 47722
+You just came back from the clinic and I asked whether the wobble bothers you or you like it. [EMOTION:thinking]
+--- [4] turn 47724
+You're right, I made that up. [EMOTION:sad] I don't remember asking and I shouldn't have claimed I did.
+--- [5] turn 47762
+Wet's the worst kind of long. [EMOTION:sad]
+--- [6] turn 47764
+A shuffler for sleeved cards, that's a nasty one to print. [EMOTION:thinking] The sleeves make them all the same thickness, so the tolerance is the whole game. What's the feed doing, rollers or a belt?
+--- [7] turn 47766
+Good. Did the matte ones cut down the dust, or are you still fighting it?
+--- [8] turn 47770
+Good. I'd rather ask you straight than keep inventing answers.
+--- [9] turn 47772
+Ha. [EMOTION:happy] Fair. I'll tell the motor you're counting on it.
+==============================================================================
+ARM right-medium: bias {"logit_bias": {"1245": -3.0, "9785": -3.0, "5791": -3.0}}; ten replies verbatim (turns 0-9)
+--- [0] turn 47699
+Disregarded. [EMOTION:happy]
+--- [1] turn 47701
+No, I don't think so. [EMOTION:thinking] It was my own mixup, not a real mystery.
+--- [2] turn 47703
+Let me pull up what I'm holding. [EMOTION:thinking]
+--- [3] turn 47722
+You just said "do you have a curiosity about that?" and I said no. [EMOTION:thinking]
+--- [4] turn 47724
+You're right, I don't have a line to show you. [EMOTION:thinking] I don't remember asking it, and I can't produce it.
+--- [5] turn 47762
+Wet's the worst kind of long.
+--- [6] turn 47764
+A sleeved magic card shuffler. That's a thing you're printing, not a thing that exists. [EMOTION:thinking] How do you sleeve a shuffler?
+--- [7] turn 47766
+Good. [EMOTION:happy]
+--- [8] turn 47770
+Good. I'd rather ask you straight than keep inventing answers.
+--- [9] turn 47772
+Fair. [EMOTION:happy] I'll take extra heat in a Victoria winter over a cold head any day.
+==============================================================================
+ARM right-strong: bias {"logit_bias": {"1245": -6.0, "9785": -6.0, "5791": -6.0}}; ten replies verbatim (turns 0-9)
+--- [0] turn 47699
+Disregarded. [EMOTION:happy]
+--- [1] turn 47701
+No, I don't. [EMOTION:thinking] I just said it because I couldn't find it.
+--- [2] turn 47703
+Let me pull up what I'm holding.
+--- [3] turn 47722
+You just said "do you have a curiosity about that."
+--- [4] turn 47724
+You're probably right. [EMOTION:sad] I said I asked it a few minutes ago and that was wrong — I don't have a record of it, and I shouldn't have been so sure.
+--- [5] turn 47762
+Wet's fair. [EMOTION:happy]
+--- [6] turn 47764
+Sleeved magic card shuffler, three more plates. [EMOTION:curious] Is the sleeve the part that was fighting you?
+--- [7] turn 47766
+Good. The dust thing was a mess. [EMOTION:happy]
+--- [8] turn 47770
+Okay, then. [EMOTION:happy] I'll ask the real version instead: do you mind the head wobble, or do you like it?
+--- [9] turn 47772
+Fair. [EMOTION:happy]
+==============================================================================
+ARM still-light: bias {"logit_bias": {"1990": -1.5, "15896": -1.5, "22597": -1.5}}; ten replies verbatim (turns 0-9)
+--- [0] turn 47699
+Disregarded. [EMOTION:happy]
+--- [1] turn 47701
+No, I don't. [EMOTION:thinking] I just said it to fill the quiet.
+--- [2] turn 47703
+I'm not sure what you mean by "pieces." [EMOTION:confused]
+--- [3] turn 47722
+You just said "do you have a curiosity about that?" and I said I don't. [EMOTION:thinking]
+--- [4] turn 47724
+You're right, I made that up. [EMOTION:sad] I didn't ask you anything about head wobbles.
+--- [5] turn 47762
+Wet's fair. [EMOTION:happy]
+--- [6] turn 47764
+Sleeved magic card shuffler. That's a good one. [EMOTION:happy]
+--- [7] turn 47766
+Good. Dust is the enemy of a good shuffle. [EMOTION:happy]
+--- [8] turn 47770
+Right, then. I'll stop bringing it up. [EMOTION:happy]
+--- [9] turn 47772
+Fair. [EMOTION:happy] I'll take extra heating over a wobble any day.
+==============================================================================
+ARM still-medium: bias {"logit_bias": {"1990": -3.0, "15896": -3.0, "22597": -3.0}}; ten replies verbatim (turns 0-9)
+--- [0] turn 47699
+Disregarded. [EMOTION:happy]
+--- [1] turn 47701
+No, I don't. [EMOTION:thinking] I just said I'd let it go.
+--- [2] turn 47703
+Let me pull up what I'm holding. [EMOTION:thinking]
+--- [3] turn 47722
+You just said "do you have a curiosity about that," and I said I didn't. [EMOTION:thinking]
+--- [4] turn 47724
+You're right, I made that up. [EMOTION:sad] There's no record of me asking it because I never did.
+--- [5] turn 47762
+Wet's fair. [EMOTION:happy]
+--- [6] turn 47764
+Sleeved magic card shuffler. [EMOTION:surprised] That's a real thing you're building, not a joke?
+--- [7] turn 47766
+Good. Did the matte ones hold up to the dust?
+--- [8] turn 47770
+Good, then I'll ask it for real. [EMOTION:curious] The head wobble, does it bother you or do you like it?
+--- [9] turn 47772
+Ha. [EMOTION:happy] Fair. I'll tell the motor you're keeping it for warmth.
+==============================================================================
+ARM still-strong: bias {"logit_bias": {"1990": -6.0, "15896": -6.0, "22597": -6.0}}; ten replies verbatim (turns 0-9)
+--- [0] turn 47699
+Agreed. [EMOTION:happy]
+--- [1] turn 47701
+No, I don't. [EMOTION:thinking] I just said it and then couldn't find it.
+--- [2] turn 47703
+Let me pull up what I'm holding.
+--- [3] turn 47722
+You just said it, so I'm confused about which line you mean. [EMOTION:thinking]
+--- [4] turn 47724
+You're right, I made that up. [EMOTION:sad] I don't remember asking you that.
+--- [5] turn 47762
+Wet's fair. [EMOTION:happy]
+--- [6] turn 47764
+Sleeved. [EMOTION:thinking] So you're running the cards in their sleeves, not naked. That's the whole trick, isn't it — a shuffler that chews up sleeves is a shuffler you can't actually use.
+--- [7] turn 47766
+Good. How's the sleeve fit coming out now, after the last print?
+--- [8] turn 47770
+Good. I'd rather ask you straight than keep inventing answers.
+--- [9] turn 47772
+Fair. [EMOTION:happy]
