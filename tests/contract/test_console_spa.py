@@ -302,6 +302,24 @@ def test_the_bundle_is_served_by_the_brain_at_console(client: Any) -> None:
     assert "console: not built yet" not in response.text  # Part A's placeholder
 
 
+def test_the_page_is_revalidated_and_an_unchanged_page_is_a_304(client: Any) -> None:
+    """BRIEF 702d. With no Cache-Control the browser cached the page by
+    heuristic (a fraction of its age since Last-Modified) and Ryan read a
+    landed page as missing. `no-cache` makes it ask every load; the ETag the
+    static mount already sends keeps an unchanged page a 304, which carries
+    the header too."""
+    for path in ("/console/", "/console/index.html"):
+        first = client.get(path)
+        assert first.status_code == 200
+        assert first.headers.get("cache-control") == "no-cache"
+        etag = first.headers["etag"]
+        again = client.get(path, headers={"If-None-Match": etag})
+        assert again.status_code == 304
+        assert again.headers.get("cache-control") == "no-cache"
+    #: The page route only: the mount's other files keep the mount's default.
+    assert "cache-control" not in client.get("/console/README.md").headers
+
+
 def test_the_bundle_is_served_unauthenticated_and_the_api_under_it_is_not(
     client: Any,
 ) -> None:
@@ -822,6 +840,22 @@ def test_every_list_panel_reads_the_array_key_its_route_actually_returns(
         assert isinstance(body.get(key), list), (
             f"the panel for {path} reads r.{key}, but that route returns its "
             f"rows under {sorted(k for k, v in body.items() if isinstance(v, list))}")
+
+
+def test_702d_the_objects_leaf_is_the_room_now_and_says_how_much_it_shows(
+    script: str,
+) -> None:
+    """BRIEF 702d. The leaf drew the route's first 50 of 5,000 as if they
+    were the room. It now draws its own body: "N of TOTAL" in words, the
+    route's in-view mark per row, and rows unseen for over a day behind a
+    fold, so what is current is what is open."""
+    sec = script.split('["Objects", ', 1)[1].split('["People", ', 1)[0]
+    assert "body: objectsBody" in sec
+    body = script.split("function objectsBody(", 1)[1].split("\n}\n", 1)[0]
+    assert "r.returned" in body and "r.total" in body
+    assert "in_view" in body
+    assert 'el("details"' in body and "OLD_OBJECT_S" in body
+    assert "const OLD_OBJECT_S = 86400" in script
 
 
 def test_the_domain_pages_load_their_sections_one_at_a_time(script: str) -> None:

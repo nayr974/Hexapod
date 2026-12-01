@@ -883,7 +883,7 @@ def read_room(store: Any) -> dict[str, Any] | None:
     record, which is the instrument that would be read to find the next one of
     these.
     //
-    **EVERY CONSUMER, AND WHAT A STALE ROW DOES AT EACH.** Six, closed; by
+    **EVERY CONSUMER, AND WHAT A STALE ROW DOES AT EACH.** Seven, closed; by
     `file:symbol`, because these line numbers move.
     //
       1. `turn/gates.py:GateStack._room_seen` -- RECORD ONLY. Stale: `n_present`
@@ -919,6 +919,10 @@ def read_room(store: Any) -> dict[str, Any] | None:
          change it: `social/moment.py` was another agent's file in the hour
          this landed. Named here so the next reader does not have to
          rediscover it, and owed in results 219.
+      7. `console/domain_views.py:objects` (BRIEF 702d) -- DISPLAY ONLY: the
+         keys in `objects` lead the console's Objects page and carry
+         `in_view`. Stale => a frozen row's objects are marked in view; the
+         page shows each row's own `last_seen` age beside the mark.
     //
     For the record, the third spelling's consumers each bound for themselves
     where they bound at all: `mind/predict.py` at its own `ROOM_FRESH_S` 60 s,
