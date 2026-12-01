@@ -301,12 +301,18 @@ async def test_a_transport_failure_becomes_hold_and_still_writes_a_row(store):
 
 
 async def test_the_call_carries_the_rules_header(store):
-    """3.3: Tier A, priority 1, the 10 s timeout, 90 max tokens, temp 0.3."""
+    """3.3: Tier A, priority 1, the 10 s timeout, 90 max tokens; since brief
+    721 the sampling table's JUDGING row (it was temperature 0.3)."""
+    from brain.turn import sampling as table
+
     gateway = StubGateway([verdict()])
     await ap.appraise(gateway, "NOW: x", prompt="the prompt")
     req = gateway.requests[0]
     assert (req.tier, req.priority, req.deadline_s) == ("a", 1, ap.TIMEOUT_S)
-    assert (req.max_tokens, req.temperature) == (ap.MAX_TOKENS, ap.TEMPERATURE)
+    assert req.max_tokens == ap.MAX_TOKENS
+    assert {k: getattr(req, k) for k in ("temperature", "top_p", "top_k",
+                                         "presence_penalty")} == {
+        **table.TABLE[table.JUDGING], "presence_penalty": None}
     assert req.messages[0] == {"role": "system", "content": "the prompt"}
     # `model:598-599`, verbatim.
     assert req.messages[1]["content"].endswith("\n\nRespond with ONLY the JSON.")

@@ -1,4 +1,6 @@
-"""The voice turn's sampling parameters, task 94 Part A.
+"""The voice turn's sampling parameters, task 94 Part A, and since brief 721
+THE ONE SAMPLING TABLE BY KIND OF WORK that every Tier A and Tier B caller
+reads (`TABLE`, `request_kwargs`, `CALLERS`, at the end of this module).
 
 **2026-11-30: the env knobs are the BOOT DEFAULT.** The console sets four of
 these fields live (`CONSOLE_KNOBS`, at the end of this module, and
@@ -161,11 +163,11 @@ class TurnSampling:
 # seeded catalogue: a seeded default would be a value, and the point of the
 # row is that it may have none.
 #
-# WHERE IT APPLIES is exactly where `BRAIN_TURN_*` applied before it: every
-# run of the turn engine (`engine._sampling_for`) -- the spoken reply, its
-# speculative start, the unprompted lines AND the inner voice's passes, which
-# are turns on that same engine. Every other caller (Tier A's look, the taste
-# verdict, deep_think; Tier B's judgements) sends its own and reads neither.
+# WHERE IT APPLIES (brief 721): the SPEAKING runs of the turn engine
+# (`engine._sampling_for`) -- the spoken reply, its speculative start and the
+# unprompted lines. The inner voice's passes were turns on that same engine
+# and took this setting until 721; they now take THINKING from the table
+# below (`work_for_turn`), and every other caller reads its row of the table.
 # --------------------------------------------------------------------------
 
 #: The console's fields and the `knobs` row each lives in.
@@ -258,3 +260,210 @@ def overlay(base: TurnSampling, console: Mapping[str, Any]) -> TurnSampling:
     set_ = {k: v for k, v in (console or {}).items()
             if k in CONSOLE_KNOBS and v is not None}
     return replace(base, **set_) if set_ else base
+
+
+# --------------------------------------------------------------------------
+# BRIEF 721: EACH CALL IS SAMPLED FOR THE WORK IT DOES (Ryan, through
+# planning: "I think we should adjust the temperature settings appropriately
+# for the systems they control").
+#
+# ONE TABLE BY KIND OF WORK, and every Tier A and Tier B request in the tree
+# reads its row of it: `**sampling.request_kwargs(<work>)` at the request's
+# construction, never a temperature of its own. `CALLERS` names every site and
+# its kind; `tests/rules/test_721_each_call_is_sampled_for_the_work_it_does.py`
+# walks the source and fails a construction that names its own sampling
+# field, reads no row, or is missing from `CALLERS` (the census).
+#
+#   SPEAKING    the reply, its speculative start, the unprompted lines: the
+#               console setting above (`CONSOLE_KNOBS` over `BRAIN_TURN_*`),
+#               on the engine, UNTOUCHED. Not in `TABLE`: the engine owns it.
+#   THINKING    the inner voice's passes; the reflective faculties (loom,
+#               reverie, preoccupation, predict, goal_propose, goal_step,
+#               relief, replay, say); the subconscious; deep_think's salvage.
+#               The card's non-thinking values, 0.7 / 0.8 / 20, presence 1.5.
+#   JUDGING     judging and filing: the after-reply check, both appraisals,
+#               the answer judgement, late_context, ask_worth, the intent
+#               extraction, social.interpret, the taste verdict, the nightly's
+#               faculties, the gist, the briefing summary, the history fold
+#               -- anything parsed as JSON or a closed choice (the enrolment
+#               extractions excepted: VALIDATED). 0.2 / 0.8 / 20, NO presence.
+#   DESCRIBING  the look, the camera's detail, the scene-event description:
+#               temperature 0.2.
+#   ON_CARD     nothing sent: the checkpoint's generation_config. deep_think's
+#               thinking call (thinking on: the card's THINKING-mode values)
+#               and the prefix warm (eight discarded tokens; sampling renders
+#               no token of the prompt it warms).
+#   VALIDATED   a value that was MEASURED, kept: the enrolment extractions at
+#               0.7, the temperature their 56/56 was measured at
+#               (`bench/32/route2/01-accuracy.txt`). A value that was measured
+#               is not moved without a measurement.
+#   PINNED      greedy, 0.0, for a pinned output: the floor classifier alone
+#               (docs/rules/brain-core.md, "Classifier call shape: temperature
+#               0"; one word of three, read on his reply's critical path, and
+#               `tests/golden/test_gates_floor.py` holds it).
+#
+# THE THREE GROUPS ARE A CONSOLE SETTING TOO (Settings > Voice, the sampling
+# card; `brain/console/turn_sampling.py`), field by field with the reply's
+# bounds: a set field is the `knobs` row `GROUP_KNOBS[group][field]` over the
+# table's default, and null clears it back. The console installs the rows on
+# this process (`install_groups`), replaced WHOLE -- the engine-copy shape:
+# a request reads `_GROUPS` and never the store. Perception is its own
+# process and may not import `brain`; its two raw clients read the same rows
+# through `perception/sampling.py`, the table mirrored by contract and held
+# equal by the census test (the `row_keys` precedent).
+# --------------------------------------------------------------------------
+
+SPEAKING = "speaking"
+THINKING = "thinking"
+JUDGING = "judging"
+DESCRIBING = "describing"
+ON_CARD = "on_card"
+VALIDATED = "validated"
+PINNED = "pinned"
+
+#: The groups the console sets, in the card's order.
+GROUPS: tuple[str, ...] = (THINKING, JUDGING, DESCRIBING)
+
+#: THE TABLE. A field absent from a row is not sent.
+TABLE: dict[str, dict[str, float | int]] = {
+    THINKING: {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "presence_penalty": 1.5},
+    JUDGING: {"temperature": 0.2, "top_p": 0.8, "top_k": 20},
+    DESCRIBING: {"temperature": 0.2},
+    ON_CARD: {},
+    #: A value that was measured is not moved without a measurement: the
+    #: enrolment extractions' 56/56 at 0.7, `bench/32/route2/01-accuracy.txt`
+    #: (seven utterances x 8 repeats, live Tier A, 2026-09-12).
+    VALIDATED: {"temperature": 0.7},
+    PINNED: {"temperature": 0.0},
+}
+
+#: Each group's console field -> its `knobs` row.
+GROUP_KNOBS: dict[str, dict[str, str]] = {
+    group: {field: f"sampling.{group}.{field}" for field in CONSOLE_KNOBS}
+    for group in GROUPS
+}
+
+#: The console's set fields per group, installed WHOLE by `install_groups`
+#: and never mutated, so a request reads one instant's setting.
+_GROUPS: dict[str, dict[str, Any]] = {}
+
+
+def install_groups(values: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Replace the console's group setting on this process. Returns it."""
+    global _GROUPS
+    installed = {g: {f: v for f, v in (values.get(g) or {}).items()
+                     if f in CONSOLE_KNOBS and v is not None}
+                 for g in GROUPS}
+    _GROUPS = {g: d for g, d in installed.items() if d}
+    return {g: dict(d) for g, d in _GROUPS.items()}
+
+
+def installed_groups() -> dict[str, dict[str, Any]]:
+    return {g: dict(d) for g, d in _GROUPS.items()}
+
+
+def request_kwargs(work: str) -> dict[str, Any]:
+    """The sampling fields a request for `work` carries: its row of `TABLE`
+    with the console's set fields for that group over it. A fresh dict."""
+    if work == SPEAKING:
+        raise ValueError("SPEAKING is the engine's own (RunEngine._sampling_for)")
+    out = dict(TABLE[work])
+    if work in GROUPS:
+        out.update(_GROUPS.get(work, {}))
+    return out
+
+
+def groups_from_rows(rows: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """`{group: {field: value}}` for every group row holding a value in
+    bounds; a NULL is unset, a refused value is skipped with a warning."""
+    out: dict[str, dict[str, Any]] = {}
+    for group, names in GROUP_KNOBS.items():
+        for field, name in names.items():
+            row = rows.get(name)
+            raw = None if row is None else row.get("value")
+            if raw is None:
+                continue
+            try:
+                out.setdefault(group, {})[field] = check_console_value(field, raw)
+            except SamplingValueError as exc:
+                log.warning("knobs.%s ignored: %s", name, exc)
+    return out
+
+
+#: The turns that are the inner voice THINKING, not the robot speaking: the
+#: inner life's pass, the proposer's observation (`iv_proposal`, read-only),
+#: and any private pass by kind (`Turn.pass_kind`, set by `InnerLife.turn`).
+_THINKING_TRIGGERS = frozenset({"inner_life", "iv_proposal"})
+
+
+def work_for_turn(turn: Any) -> str:
+    """SPEAKING or THINKING for a run of the turn engine (brief 721)."""
+    if getattr(turn, "pass_kind", None):
+        return THINKING
+    return THINKING if getattr(turn, "trigger", None) in _THINKING_TRIGGERS else SPEAKING
+
+
+@dataclass(frozen=True, slots=True)
+class Caller:
+    """One Tier A / Tier B request site and the work it does."""
+
+    name: str
+    tier: str
+    work: str
+    module: str
+    function: str
+    sites: int = 1
+    why: str = ""
+
+
+#: EVERY REQUEST SITE IN THE TREE. `module`/`function` are where the request
+#: is constructed (the census matches them against the source); `sites` is
+#: how many constructions that function holds.
+CALLERS: tuple[Caller, ...] = (
+    Caller("the reply (and its speculative start, the unprompted lines)", "a", SPEAKING,
+           "brain.turn.engine", "_request_shape",
+           why="by turn: SPEAKING, or THINKING for an inner-voice pass (work_for_turn)"),
+    Caller("the reply's later bursts", "a", SPEAKING, "brain.turn.engine", "_burst_shape",
+           why="the run's opening sampling, kept on the run"),
+    Caller("prefix warm", "a", ON_CARD, "brain.app", "_issue",
+           why="eight discarded tokens; sampling renders no token of the prompt"),
+    Caller("history fold (summary)", "a", JUDGING, "brain.app", "_summary_completion"),
+    Caller("briefing summary", "a", JUDGING, "brain.integrations.briefing", "_run"),
+    Caller("mood appraiser", "a", JUDGING, "brain.mind_loop.appraise", "appraise"),
+    Caller("ask worth (joins)", "b", JUDGING, "brain.mind_loop.ask_worth", "score_new"),
+    Caller("curiosity answers (answer judgement)", "b", JUDGING,
+           "brain.mind_loop.curiosity_answers", "_call"),
+    Caller("exchange appraisal", "b", JUDGING, "brain.mind_loop.exchange_appraisal", "_call"),
+    Caller("look", "a", DESCRIBING, "brain.mind_loop.look", "look"),
+    Caller("reflective faculties (loom, reverie, preoccupation, predict, goal_propose, "
+           "goal_step, relief, replay, say)", "b", THINKING,
+           "brain.mind_loop.reflective", "_complete"),
+    Caller("preoccupation's resolved check", "b", JUDGING,
+           "brain.mind_loop.reflective", "_recheck_call"),
+    Caller("intent extraction", "b", JUDGING, "brain.mind_loop.residents", "extract_intents"),
+    Caller("subconscious", "b", THINKING, "brain.mind_loop.subconscious", "_call"),
+    Caller("taste verdict", "a", JUDGING, "brain.mind_loop.taste_verdict", "_request"),
+    Caller("nightly faculties", "a", JUDGING, "brain.scheduler.nightly", "issue_now", sites=3),
+    Caller("social interpret", "b", JUDGING, "brain.social.l4", "interpret_request"),
+    Caller("camera detail", "b", DESCRIBING, "brain.tools.camera", "camera"),
+    Caller("deep_think salvage (thinking off)", "a", THINKING,
+           "brain.tools.deep_think", "salvage"),
+    Caller("deep_think (thinking on)", "a", ON_CARD, "brain.tools.deep_think", "deep_think",
+           why="thinking on: the card's thinking-mode values, nothing sent"),
+    Caller("afterthought (the after-reply check)", "b", JUDGING,
+           "brain.turn.afterthought", "_ask"),
+    Caller("enrolment extraction", "a", VALIDATED, "brain.turn.enrolment_wake", "extract",
+           why="measured: 56/56 at 0.7, bench/32/route2/01-accuracy.txt; a value that "
+               "was measured is not moved without a measurement"),
+    Caller("enrolment assent", "a", VALIDATED, "brain.turn.enrolment_wake", "extract_assent",
+           why="measured: 56/56 at 0.7, bench/32/route2/01-accuracy.txt; a value that "
+               "was measured is not moved without a measurement"),
+    Caller("floor classifier", "b", PINNED, "brain.turn.gates", "_classify",
+           why="docs/rules/brain-core.md: temperature 0; one word of three on the "
+               "reply's critical path"),
+    Caller("early lookup judgement (late_context)", "b", JUDGING,
+           "brain.turn.late_context", "_call"),
+    #: PERCEPTION's two raw clients, through the mirror (`perception/sampling.py`).
+    Caller("scene-event description (sev)", "a", DESCRIBING, "perception.sev", "complete"),
+    Caller("the gist", "b", JUDGING, "perception.gist", "complete"),
+)

@@ -123,7 +123,7 @@ DEADLINE_S = 4.0
 #: BRIEF 660: 240 with `bears_on`, a quote beside the gist: at 160 one check
 #: of 100 on its bench came back cut inside the JSON (turn 7999, `BadJson`).
 MAX_TOKENS = 240
-TEMPERATURE = 0.0
+#: BRIEF 721: sampled as JUDGING (`turn/sampling.py`, `TABLE`); no temperature of its own.
 TEXT_CHARS = 600
 GIST_CHARS = 240
 
@@ -1078,6 +1078,7 @@ class Afterthought:
     async def _ask(self, ex: _Exchange, landed: Sequence[Any], flying: Sequence[Any],
                    agenda_row: Mapping[str, Any] | None) -> tuple[Verdict, str | None]:
         from ..gateway import JsonRequest
+        from . import sampling as _sampling
 
         if self.gateway is None:
             return Verdict(NONE), "no gateway"
@@ -1090,7 +1091,7 @@ class Afterthought:
                           [x.query for x in flying], agenda_line,
                           calls=ex.calls, acts=ex.acts)}],
             schema=schema(), schema_name="afterthought", max_tokens=MAX_TOKENS,
-            temperature=TEMPERATURE,
+            **_sampling.request_kwargs(_sampling.JUDGING),
             #: `for_run`, never `run_id`: that tag marks the reply holder's own
             #: continuation to the gateway, and this call is not one.
             tags={"consumer": CONSUMER, "for_run": ex.run_id})

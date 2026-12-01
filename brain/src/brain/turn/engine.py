@@ -5582,7 +5582,8 @@ class RunEngine:
             tools=run.tool_specs,
             max_tokens=max_tokens,
             continue_final_message=bool(text_so_far),
-            # TASK 94 A.1, and the console's setting over it for a reply.
+            # TASK 94 A.1; the console's setting for a reply, THINKING for an
+            # inner-voice pass (brief 721).
             **self._sampling_for(run),
             ledger_extra=self._finish_probe(run, run.requests_sent),
             tags={
@@ -5621,7 +5622,8 @@ class RunEngine:
             messages=messages,
             tools=run.tool_specs,
             max_tokens=self.token_bound(run),
-            # TASK 94 A.1, and the console's setting over it for a reply.
+            # TASK 94 A.1; the console's setting for a reply, THINKING for an
+            # inner-voice pass (brief 721).
             **self._sampling_for(run),
             ledger_extra=self._finish_probe(run, run.requests_sent),
             tags={"consumer": "turn", "run_id": run.run_id, "session": run.session_id,
@@ -5635,15 +5637,21 @@ class RunEngine:
         run, so every burst decodes as its opening did even if the setting
         moves mid-reply.
 
-        EVERY run of this engine, exactly where `BRAIN_TURN_*` applied
-        before: the spoken reply, its speculative start, the unprompted
-        lines AND the inner voice's passes, which are turns on this same
-        engine. A split between them is planning's to rule, not this
-        method's.
+        BRIEF 721: THE INNER VOICE LEAVES THE REPLY'S SETTING. A run that
+        SPEAKS (the reply, its speculative start, the unprompted lines) takes
+        the env default with the console's reply setting over it, as before.
+        A run that THINKS (`sampling.work_for_turn`: the inner life's pass,
+        the proposer's observation, any private pass by kind) takes the
+        table's THINKING row with the console's THINKING group over it, and
+        neither `BRAIN_TURN_*` nor the reply's console setting reaches it.
         """
         kept = getattr(run, "sampling_sent", None)
         if kept is None:
-            kept = _sampling.overlay(self.sampling, self.console_sampling).as_request_kwargs()
+            if _sampling.work_for_turn(getattr(run, "turn", None)) == _sampling.THINKING:
+                kept = _sampling.request_kwargs(_sampling.THINKING)
+            else:
+                kept = _sampling.overlay(self.sampling,
+                                         self.console_sampling).as_request_kwargs()
             run.sampling_sent = kept
         return dict(kept)
 

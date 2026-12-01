@@ -524,7 +524,9 @@ async def test_the_second_read_refuses_a_resolved_thread_through_the_wired_path(
     assert check.max_tokens == preoccupation.RESOLVED_CHECK_MAX_TOKENS
     assert check.deadline_s == preoccupation.RESOLVED_CHECK_TIMEOUT_S
     assert check.schema == preoccupation.RESOLVED_CHECK_SCHEMA
-    assert check.temperature == 0.0
+    #: BRIEF 721: a closed yes/no is JUDGING (it was greedy, 0.0).
+    assert (check.temperature, check.top_p, check.top_k, check.presence_penalty) == (
+        0.2, 0.8, 20, None)
     assert check.messages[0]["content"] == preoccupation.RESOLVED_CHECK_SYSTEM
     assert check.messages[1]["content"].startswith("CONCERN: the back gate is still unlatched")
 
