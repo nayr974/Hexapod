@@ -156,6 +156,8 @@ async def main() -> None:
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--old-ref", default="origin/main")
     ap.add_argument("--arm", action="append", default=[], help="NAME=DIR, a further arm")
+    ap.add_argument("--tree-descriptions", default="",
+                    help="comma list of tools whose description is THIS tree's, not the live one")
     args = ap.parse_args()
     for spec in args.arm:
         name, _, folder = spec.partition("=")
@@ -173,6 +175,15 @@ async def main() -> None:
     dump = json.load(open(args.dump))
     live = dump["live_request"]
     tools_json = live["tools"] if isinstance(live["tools"], list) else json.loads(live["tools"])
+    if args.tree_descriptions:
+        #: Planning's 718 ruling: the offered spec carries this tree's words.
+        from brain.tools import rest as rest_tool
+
+        tree = {"rest": rest_tool.DESCRIPTION}
+        for spec in tools_json:
+            fn = spec.get("function", spec)
+            if fn["name"] in args.tree_descriptions.split(","):
+                fn["description"] = tree[fn["name"]]
     sampling = live.get("sampling") or {}
     turn_sampling = TurnSampling(temperature=live.get("temperature"),
                                  top_p=sampling.get("top_p"), top_k=sampling.get("top_k"))

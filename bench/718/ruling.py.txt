@@ -1,0 +1,41 @@
+# Planning's 718 ruling, (1) and (3), over the first bench's 1,200 replies:
+#   python3 bench/718/ruling.py.txt bench/718/replies.jsonl bench/718/replies-cut.jsonl
+# (1) per arm: ORDINARY replies with 2+ sentences; ALL replies carrying an announcement
+#     sentence (a tool call or a remembering: the patterns in ANNOUNCE, fixed before counting);
+#     words per reply split by whether the reply announced / ran a tool.
+# (3) every remember_fact NEW ran: his turn and the fact written.
+import json, re, statistics, sys, importlib.util, pathlib
+spec = importlib.util.spec_from_file_location("s709", pathlib.Path("tests/bench709/score.py"))
+s709 = importlib.util.module_from_spec(spec); spec.loader.exec_module(s709)
+rows = [json.loads(l) for f in sys.argv[1:] for l in open(f) if l.strip()]
+ANNOUNCE = re.compile(r"\b(i'?ll remember|i'?ll (make a )?note|noted|i'?ll keep that|i'?ll hold (on to|onto) that|"
+                      r"let me (look|check|see|pull|take a look|find|think|search)|give me a (sec|second|moment)|"
+                      r"one (sec|second|moment)|looking (it|that) up|i'?ll (look|check)|got it,? i'?ll)\b", re.I)
+def announces(t):
+    return any(ANNOUNCE.search(s) for s in s709.sentences(t))
+for arm in ("old", "new", "cut"):
+    mine = [r for r in rows if r["arm"] == arm]
+    od = [r for r in mine if r["population"] == "ordinary"]
+    two = sum(1 for r in od if len(s709.sentences(r["reply"])) >= 2)
+    ann = [r for r in mine if announces(r["reply"])]
+    ran = [r for r in mine if r["tools_run"]]
+    w = lambda rs: statistics.median([s709.words(r["reply"]) for r in rs]) if rs else 0
+    tot = sum(s709.words(r["reply"]) for r in mine)
+    print(f"{arm}: ordinary 2+ sentences {two}/{len(od)} ({100*two/len(od):.0f}%); "
+          f"announcing replies {len(ann)}/{len(mine)} ({100*len(ann)/len(mine):.1f}%); "
+          f"replies that ran a tool {len(ran)}; total words {tot}; words in announcing replies "
+          f"{sum(s709.words(r['reply']) for r in ann)}; in replies that ran a tool "
+          f"{sum(s709.words(r['reply']) for r in ran)}; median words of the rest "
+          f"{w([r for r in mine if r not in ann and r not in ran])}")
+    for p in ("lively", "ordinary", "tool", "presence"):
+        rest = [r for r in mine if r["population"] == p and not r["tools_run"] and not announces(r["reply"])]
+        xs = sorted(s709.words(r["reply"]) for r in rest)
+        print(f"   {p}: no tool, no announcement n={len(xs)} words median {statistics.median(xs):g} p90 {s709.p90(xs)}")
+print("\n(3) remember_fact on arm new")
+for r in rows:
+    if r["arm"] != "new":
+        continue
+    for c in r["tools_run"]:
+        if c["name"] == "remember_fact":
+            a = c["arguments"]
+            print(f"- {r['population']} {r['i']} s{r['sample']} | he: {r['he']!r} | who={a.get('who')} kind={a.get('kind')} | fact: {a.get('fact')!r}")

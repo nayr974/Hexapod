@@ -1,0 +1,18 @@
+#!/bin/bash
+# Planning's 718 ruling (2), bisect: the 20 arrival wakes x 5 samples per arm, each arm this
+# tree's files with hunks of the cut restored (tests/bench718/restore_hunks.py --restore LIST --out DIR),
+# rest's description from this tree. Usage: bench718-bisect.sh.txt TAG NAME=DIR [NAME=DIR ...]
+set -u
+R=/tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/718r
+cd /home/ryan/build/wt-718
+export UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1
+export PYTHONPATH=brain/src:mind/src:body/src:perception/src:.
+TAG=$1; shift
+ARGS=(); NAMES=()
+for a in "$@"; do ARGS+=(--arm "$a"); NAMES+=("${a%%=*}"); done
+ARMS=$(IFS=,; echo "${NAMES[*]}")
+date -u +%FT%T.%3NZ > $R/$TAG-t-start.txt
+uv run python tests/bench718/replay.py $R/dump.json $R/replies-$TAG.jsonl --arms $ARMS "${ARGS[@]}" \
+  --samples 5 --populations presence --tree-descriptions rest > $R/journal-$TAG.txt 2>&1
+echo "exit $?" >> $R/journal-$TAG.txt
+date -u +%FT%T.%3NZ > $R/$TAG-t-end.txt

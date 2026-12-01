@@ -73,12 +73,18 @@ DISABLED_NOTE = " (note: rest is currently disabled, so the doze won't visibly h
 #: `tools/rest.py:47-53`, the old description, which is the prompt for this
 #: behaviour and is carried whole: it is what tells the model to acknowledge
 #: before calling, and that calling it does not wake the robot back up.
+#: BRIEF 718 (planning's ruling): and what it is FOR, said true -- his
+#: telling it to sleep or his goodnight, never an arrival or mid-exchange
+#: (the cut prompt's bench dozed it on 4 arrival wakes of 400); left alone,
+#: `gates.RestScalar`'s W decays by itself with no tool.
 DESCRIPTION = (
     "Put your BODY to sleep / doze off when asked to nap, rest, or sleep (a body state -- you "
     "keep hearing and thinking). action='doze' drifts you fully to sleep (eyes off, head sinks; "
     "your NAME wakes you, nearby talk only stirs you lighter); action='drowsy' just eases you "
     "half-asleep. Acknowledge briefly FIRST, then call this -- the doze takes hold right after "
-    "your reply lands (calling it doesn't wake you back up)."
+    "your reply lands (calling it doesn't wake you back up). It is for when he tells you to sleep, "
+    "nap or rest, or says goodnight. Never call it when someone arrives or in the middle of a "
+    "conversation. Left alone, your body drowses on its own; this tool is not needed for that."
 )
 
 PARAMETERS: dict[str, Any] = {

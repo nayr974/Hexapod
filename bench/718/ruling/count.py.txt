@@ -1,0 +1,14 @@
+# python3 bench/718/ruling/count.py.txt bench/718/ruling/replies-*.jsonl
+# rest calls per arm over the 20 arrival wakes x 5 samples (each arm's hunks restored: bisect.txt)
+import json, sys
+from collections import Counter, defaultdict
+n, rest, where = Counter(), Counter(), defaultdict(list)
+for f in sys.argv[1:]:
+    for line in open(f):
+        r = json.loads(line)
+        n[r["arm"]] += 1
+        if any(c["name"] == "rest" for c in r["tools_run"]):
+            rest[r["arm"]] += 1
+            where[r["arm"]].append((r["i"], r["sample"]))
+for arm in n:
+    print(f"{arm}: rest {rest[arm]} of {n[arm]} {where[arm]} [rebuilt]")

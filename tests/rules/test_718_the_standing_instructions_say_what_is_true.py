@@ -283,3 +283,19 @@ def store(tmp_path):
 
     with Store.open(tmp_path / "bench-718.db") as s:
         yield s
+
+
+# ============================ planning's ruling: what `rest` is for, said true
+
+def test_the_rest_tool_says_what_it_is_for_and_never_on_an_arrival():
+    """The bench put the robot to sleep on 4 arrival wakes of 400 under the
+    cut prompt (0 of 200 before it). The tool's own description says what is
+    true of it: his telling it to sleep or his goodnight; never someone
+    arriving, never mid-exchange; left alone the body drowses by itself
+    (`gates.RestScalar`: W decays with no interaction)."""
+    from brain.tools import rest
+
+    text = rest.DESCRIPTION
+    assert "tells you to sleep" in text and "goodnight" in text
+    assert "Never call it when someone arrives or in the middle of a conversation" in text
+    assert "drowses on its own" in text

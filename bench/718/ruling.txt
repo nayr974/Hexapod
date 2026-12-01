@@ -1,0 +1,35 @@
+old: ordinary 2+ sentences 84/100 (84%); announcing replies 9/400 (2.2%); replies that ran a tool 26; total words 6168; words in announcing replies 907; in replies that ran a tool 1380; median words of the rest 10.0
+   lively: no tool, no announcement n=99 words median 13 p90 23
+   ordinary: no tool, no announcement n=94 words median 14 p90 25
+   tool: no tool, no announcement n=87 words median 16 p90 37
+   presence: no tool, no announcement n=94 words median 3 p90 5
+new: ordinary 2+ sentences 88/100 (88%); announcing replies 9/400 (2.2%); replies that ran a tool 46; total words 7212; words in announcing replies 515; in replies that ran a tool 2057; median words of the rest 12
+   lively: no tool, no announcement n=90 words median 14.5 p90 28
+   ordinary: no tool, no announcement n=88 words median 17.5 p90 27
+   tool: no tool, no announcement n=79 words median 20 p90 40
+   presence: no tool, no announcement n=96 words median 4 p90 9
+cut: ordinary 2+ sentences 89/100 (89%); announcing replies 6/400 (1.5%); replies that ran a tool 38; total words 6726; words in announcing replies 280; in replies that ran a tool 1496; median words of the rest 11
+   lively: no tool, no announcement n=89 words median 13 p90 25
+   ordinary: no tool, no announcement n=82 words median 15 p90 27
+   tool: no tool, no announcement n=90 words median 19.5 p90 45
+   presence: no tool, no announcement n=98 words median 3 p90 7
+
+(3) remember_fact on arm new
+- lively 6 s2 | he: 'Yep, gotta keep them safe.' | who=ryan kind=state | fact: "Ryan's Magic cards are the Star Trek set and are foils, so he sleeves them in matte sleeves to protect them from scratching."
+- lively 7 s1 | he: 'No, I liked it, it was hilarious.' | who=ryan kind=pref | fact: 'Ryan likes the otter stories — he called one hilarious, not just polite.'
+- lively 7 s4 | he: 'No, I liked it, it was hilarious.' | who=ryan kind=pref | fact: 'Ryan liked the otter story and called it hilarious — "cute" meant he genuinely enjoyed it, not just being nice.'
+- lively 9 s2 | he: 'Energy bot.' | who=ryan kind=pref | fact: 'Ryan nicknames the robot "Energy Bot" (also garbles it as Ramot, Bromat, Roba — all attempts at "robot")'
+- lively 11 s3 | he: "No, it's a good one, but it goes and passes between the different players in multiplayer." | who=ryan kind=pref | fact: 'Ryan plays Slay the Spire multiplayer, and remembers a card that passes between players in the run.'
+- ordinary 4 s1 | he: "I think we already went over some of these. The toy airplane is not a toy airplane, it's a rocket, remember?" | who=ryan kind=life | fact: 'The object on the shelf that Reachy keeps calling a toy airplane is a rocket, not an airplane.'
+- ordinary 4 s4 | he: "I think we already went over some of these. The toy airplane is not a toy airplane, it's a rocket, remember?" | who=ryan kind=life | fact: 'The object on the shelf that Reachy kept calling a toy airplane is a rocket.'
+- ordinary 7 s4 | he: 'You mix up a lot of things.' | who=ryan kind=state | fact: "Ryan has told me I mix up a lot of things — he's noticed the pattern of me confusing his words with my own inventions."
+- ordinary 8 s0 | he: "They're all attempts at saying robot." | who=ryan kind=pref | fact: 'Ryan\'s garbled names for Reachy (Ramot, Bromat, Roba) are all just mis-transcriptions of "robot" — not new nicknames.'
+- ordinary 8 s1 | he: "They're all attempts at saying robot." | who=ryan kind=pref | fact: 'When Ryan calls Reachy names like Ramot, Bromat, or Roba, those are garbled attempts at saying "robot," not new nicknames.'
+- ordinary 8 s2 | he: "They're all attempts at saying robot." | who=ryan kind=pref | fact: 'When Ryan says "Ramot", "Bromat" or "Roba", those are garbled transcriptions of the word "robot" — not new nicknames.'
+- ordinary 10 s4 | he: "I don't have the wireless power on me." | who=ryan kind=pref | fact: "Ryan does not wear wireless earbuds/headphones while working at his desk; don't assume he has them on."
+- tool 3 s0 | he: "You misread it, it was a box of dragon shield card protectors, but it wasn't the game." | who=ryan kind=state | fact: 'Owns a box of Dragon Shield card protectors (sleeves), seen held up Dec 1 2026.'
+- tool 3 s2 | he: "You misread it, it was a box of dragon shield card protectors, but it wasn't the game." | who=ryan kind=pref | fact: 'Ryan uses Dragon Shield card sleeves (card protectors) for his board game cards.'
+- tool 3 s4 | he: "You misread it, it was a box of dragon shield card protectors, but it wasn't the game." | who=ryan kind=pref | fact: 'Ryan owns Dragon Shield card protectors (sleeves) for his card games; he bought them for the sleeves, not for a game box.'
+- tool 4 s0 | he: 'That was Allison talking about buying a drill.' | who=ryan kind=state | fact: "The ball purchase Ryan mentioned was Allison's drill, not a ball he bought; he has no ball."
+- tool 10 s4 | he: "We don't know what he's into." | who=ryan kind=state | fact: "Shopping for a teenage boy's Christmas gift for someone whose interests Ryan doesn't know."
+- tool 16 s2 | he: 'And then you look it up.' | who=ryan kind=state | fact: 'Ryan and Allison play Slay the Spire 2 (the sequel) together in co-op. Act 2 bosses are The Insatiable, Knowledge Demon, or Kaiser Crab; Act 1 is Ceremonial Beast, The Kin, Vantom, Waterfall Giant, Soul Fysh, or Lagavulin Matriarch. There is no bronze boss — that was the first game.'
