@@ -35,6 +35,9 @@ PASSING_Q = ("Last night you turned toward the window with your headphones on â€
              "that Allison talking, or something out there?")
 WORK_Q = "That Common Land card you pulled out the other day â€” what actually is it?"
 THING_Q = "What's the boom arm for, now?"
+#: BRIEF 723: a moment of his body (PASSING_Q's glance) has its own shelf in
+#: minutes; 711's twelve hours are shown on a passing moment of the room.
+SOUND_Q = "What was that sound behind you just now?"
 
 
 @pytest.fixture
@@ -111,9 +114,9 @@ def test_a_band_named_sound_is_not_a_passing_moment():
 
 def test_a_passing_moment_a_day_old_is_worth_less_than_a_fresh_one_and_a_lasting_one(store):
     now = time.time()
-    fresh = _record(store, PASSING_Q, at=now - 60.0)
-    old = _record(store, "You were rubbing your chest for a while, then your hands went "
-                         "still. Was that the new jumper?", at=now - 20 * HOUR)
+    fresh = _record(store, SOUND_Q, at=now - 60.0)
+    old = _record(store, "That noise from the hallway a while ago, was it the door?",
+                  at=now - 20 * HOUR)
     lasting = _record(store, WORK_Q, at=now - 20 * HOUR)
     for key in (fresh, old, lasting):
         _put(store, _item(key, key), now)
@@ -134,8 +137,8 @@ def test_a_passing_moment_a_day_old_is_worth_less_than_a_fresh_one_and_a_lasting
 
 def test_a_passing_moment_past_a_day_is_let_go_and_nothing_is_deleted(store):
     now = time.time()
-    key = _record(store, PASSING_Q, at=now - 25 * HOUR)
-    _put(store, _item(key, PASSING_Q), now)
+    key = _record(store, SOUND_Q, at=now - 25 * HOUR)
+    _put(store, _item(key, SOUND_Q), now)
     state = agenda.load(store, now=now)
     row = next(r for r in state["items"] if r["store_key"] == key)
     assert agenda.due_refusal(state, row, now=now, moment=agenda.MOMENT_ANY) == worth.DUE_FADED
@@ -277,8 +280,8 @@ def test_a_question_grounded_in_his_words_is_not_reworded(store):
 
 def test_the_worth_rides_the_candidate_and_the_price_beside_the_affect(store):
     now = time.time()
-    key = _record(store, PASSING_Q, at=now - HOUR)
-    _put(store, _item(key, PASSING_Q), now)
+    key = _record(store, SOUND_Q, at=now - HOUR)
+    _put(store, _item(key, SOUND_Q), now)
     clock = [0.0]
     moment = moment_mod.Moment(store, clock=lambda: clock[0], wall=lambda: now)
     task = moment_mod.MomentTask(store, moment, clock=lambda: clock[0])
@@ -322,8 +325,8 @@ def test_the_wanting_page_shows_kind_shelf_joins_and_the_kinds_standing(store):
     from brain.console import social_views
 
     now = time.time()
-    key = _record(store, PASSING_Q, at=now - HOUR)
-    _put(store, _item(key, PASSING_Q), now)
+    key = _record(store, SOUND_Q, at=now - HOUR)
+    _put(store, _item(key, SOUND_Q), now)
     worth.note_joins(store, key, 1, "it ties to Allison, whom it knows", now=now)
     agenda.load(store, now=now)  # the next tick's first touch stamps the kind
     got = social_views.agenda(store, now=now)

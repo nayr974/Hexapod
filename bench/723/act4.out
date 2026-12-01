@@ -1,0 +1,20 @@
+8031021 2026-12-01T03:19:05.201Z memory mind.pursuit {
+"event": "curiosity.opportunity",
+"family": "memory",
+"key": "curiosity.loom-1a22ace9299",
+"label": "screen",
+"arm": "object",
+"route": "search",
+"event_id": 8030937,
+"at": "2026-12-01T03:19:05.092Z"
+}
+-----
+8031610 2026-12-01T03:22:11.905Z social mind.agenda {
+"event": "agenda.raised",
+"agenda_ref": "7649e6117f6bda3b",
+"origin": "topic",
+"topic": "curiosity.loom-1a22ace9299",
+"at": 1796095313.722,
+"ts": "2026-12-01T03:21:53.721Z"
+}
+-----

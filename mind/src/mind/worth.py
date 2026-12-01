@@ -128,16 +128,170 @@ PASSING_HALF_LIFE_S = 12 * 3600.0
 PASSING_LET_GO_S = 24 * 3600.0
 DUE_FADED = "faded: a passing moment past a day"
 
+#: BRIEF 723: A MOMENT OF HIS BODY (`body_of`) HAS A SHELF IN MINUTES. From
+#: his three complaints: the arm across his face, asked at once and still
+#: "mundane" -- so fresh and alone it must NOT clear a remark (a curiosity's
+#: 9.0 x 0.5 = 4.5 against rung 4's 5.0), and joined to something it holds
+#: (joins 2, x1.2) it just does (5.4); the window glance a day later and the
+#: standing-up four and a half hours later -- so it is gone long before
+#: either. Halving every ten minutes, a joined one stops clearing a bare 5.0
+#: at about a minute (with the mood's x1.19 at about four); let go at an hour.
+BODY_DISCOUNT = 0.5
+BODY_HALF_LIFE_S = 10 * 60.0
+BODY_LET_GO_S = 3600.0
+DUE_BODY_FADED = "faded: a moment of his body past an hour"
 
-def shelf_factor(kind: str, age_s: float | None) -> float:
+
+def shelf_factor(kind: str, age_s: float | None, body: bool = False) -> float:
     """A passing moment's value now: the discount times its half-life decay,
-    0.0 once let go; every lasting kind 1.0. PURE."""
+    0.0 once let go; a moment of his body by its own shelf (723); every
+    lasting kind 1.0. PURE."""
     if kind != PASSING:
         return 1.0
     age = max(0.0, float(age_s or 0.0))
-    if age >= PASSING_LET_GO_S:
+    discount, half_life, let_go = ((BODY_DISCOUNT, BODY_HALF_LIFE_S, BODY_LET_GO_S) if body
+                                   else (PASSING_DISCOUNT, PASSING_HALF_LIFE_S,
+                                         PASSING_LET_GO_S))
+    if age >= let_go:
         return 0.0
-    return PASSING_DISCOUNT * 0.5 ** (age / PASSING_HALF_LIFE_S)
+    return discount * 0.5 ** (age / half_life)
+
+
+def let_go_s(row: Mapping[str, Any]) -> float:
+    """This row's let-go age: an hour for a moment of his body, else a day."""
+    return BODY_LET_GO_S if row.get(BODY_FIELD) else PASSING_LET_GO_S
+
+
+def half_life_s(row: Mapping[str, Any]) -> float:
+    return BODY_HALF_LIFE_S if row.get(BODY_FIELD) else PASSING_HALF_LIFE_S
+
+
+def fade_reason(row: Mapping[str, Any]) -> str:
+    return DUE_BODY_FADED if row.get(BODY_FIELD) else DUE_FADED
+
+
+#: A finding whose ground is the camera (or the scene line, the room model)
+#: and no word of his.
+_SEEN_SOURCE = r"(camera|scene event|room model|frame|\blook\b)"
+_HIS_SOURCE = r"(\bturns? \d|recall|day notes|he said|you said|his words|\bpage\b|https?:)"
+
+
+def finding_let_go(detail: Mapping[str, Any], *, now: float | None) -> bool:
+    """BRIEF 723: A FINDING ABOUT HIS BODY THAT ONLY THE CAMERA SAW, past
+    `BODY_LET_GO_S`, is not quoted in the raise's words (`topics.with_details`).
+    It stays on the record, and stays a piece of work. PURE."""
+    if now is None or not isinstance(detail, Mapping):
+        return False
+    at = as_float(detail.get("ts"))
+    if not at or float(now) - at < BODY_LET_GO_S:
+        return False
+    source = str(detail.get("source") or "").lower()
+    if not re.search(_SEEN_SOURCE, source) or re.search(_HIS_SOURCE, source):
+        return False
+    return about_body(detail.get("text"))
+
+
+# ------------------------------------------- 723: a moment of his body
+
+#: BRIEF 723. 720's caption test (`brain/context/sighting.py:body_moment`),
+#: MIRRORED here word for word because `brain.context` never imports `mind`,
+#: held equal by `tests/rules/test_723_a_moment_of_his_body_is_asked_about_in_
+#: the_moment_or_not_at_all.py`.
+#: His body, and what he wears on his face.
+_BODY = """head face nose mouth lips lip chin cheek cheeks beard neck chest back shoulder
+shoulders arm arms hand hands finger fingers thumb eye eyes ear ears hair forehead leg legs
+knee knees foot feet body palm palms wrist wrists fist elbow elbows glasses teeth jaw
+throat temple temples brow stomach belly lap shirt""".split()
+#: Gestures, posture and small motions. Inflected forms are listed whole.
+_MOTION = """move moves moving moved lower lowers lowering lowered raise raises raising
+raised lift lifts lifting lifted touch touches touching touched scratch scratches scratching
+scratched rub rubs rubbing rubbed wipe wipes wiping wiped turn turns turning turned look looks
+looking looked glance glances glancing glanced lean leans leaning leaned sit sits sitting sat
+seated stand stands standing stood stretch stretches stretching stretched yawn yawns yawning
+yawned nod nods nodding nodded shake shakes shaking shook tilt tilts tilting tilted rest rests
+resting rested put puts putting place places placing placed bring brings bringing brought
+gesture gestures gesturing gestured pause pauses pausing paused stop stops stopping stopped
+start starts starting started begin begins beginning reach reaches reaching reached cross
+crosses crossing crossed clasp clasps clasping clasped fold folds folding folded adjust
+adjusts adjusting adjusted hold holds holding held shift shifts shifting shifted smile smiles
+smiling smiled laugh laughs laughing laughed sigh sighs sighing blink blinks blinking cough
+coughs coughing sneeze sneezes point points pointing pointed wave waves waving waved clap
+claps tap taps tapping tapped drum drums drumming cover covers covering covered push pushes
+pushing pull pulls pulling swivel swivels swiveling rock rocks rocking bend bends bending
+bent sway sways relax relaxes relaxing relaxed slump slumps slumping settle settles
+settling continue continues continuing keep keeps keeping remain remains remaining get gets
+getting go goes going come comes coming switch switches switching return returns returning
+pick picks picking picked set sets setting take takes taking took lay lays laying grab grabs
+grabbing grabbed use uses using used talk talks talking speak speaks speaking say says
+saying gaze gazes gazing stare stares staring watch watches watching listen listens
+listening think thinks thinking lie lies lying wear wears wearing wore chew chews chewing
+swallow swallows swallowing sip sips
+sipping drink drinks drinking drank eat eats eating ate bite bites biting scoop scoops
+scooping scooped stir stirs stirring stirred type types typing typed click clicks clicking
+scroll scrolls scrolling walk walks walking walked step steps stepping enter enters
+entering leave leaves leaving""".split()
+#: Eating at the desk: the meal's micro-acts are a passing moment too.
+_MEAL = """spoon spoons fork forks chopsticks spoonful forkful mouthful bite bites food meal
+cereal noodles soup bowl plate snack contents mug mugs cup cups glass can bottle chip
+chips pretzel pretzels drink sip""".split()
+#: The desk he sits at, and the tools always on it (the roster names them).
+_DESK = """chair seat desk table mouse keyboard computer screen monitor""".split()
+#: Function words, directions, people words and the like.
+_FUNCTION = """a an the his her their its he she they him them someone person man woman
+ryan me it for shirtless bearded to from with at in on up down away back forward forwards backward
+backwards left right side sideways toward towards into onto out of off and or but while
+after before again then slightly briefly quickly slowly gently around over across behind
+near by under above below between both one two other another same frame view camera
+room position direction still again further little bit few some several upward upwards
+downward downwards front top bottom himself herself itself something thing is are was
+being been begins once more now new widely wide open white black red blue green yellow grey gray
+silver orange brown purple pink""".split()
+_VOCAB = frozenset(_BODY + _MOTION + _MEAL + _DESK + _FUNCTION)
+
+
+def words(text: Any) -> list[str]:
+    """The caption's words, lower-cased, letters and apostrophes only."""
+    return re.findall(r"[a-z']+", strip_tags(text).lower())
+
+
+def body_moment(text: Any) -> bool:
+    """720 (a), mirrored: every word is in the closed vocabulary above. PURE."""
+    ws = [w.strip("'") for w in words(text)]
+    ws = [w[:-2] if w.endswith("'s") else w for w in ws if w]
+    return bool(ws) and all(w in _VOCAB for w in ws)
+
+
+#: A SENTENCE (a question, a finding) is about his body when it names a
+#: posture or gesture of 720's own motions, or a part of him: standing,
+#: sitting, leaning, stretching, a hand to the face, a glance, a gesture.
+_POSTURE: frozenset[str] = frozenset("""stand stands standing stood sit sits sitting sat
+seated lean leans leaning leaned stretch stretches stretching stretched glance glances glancing
+glanced turn turns turning turned gesture gestures gesturing gestured yawn yawns yawning yawned
+rub rubs rubbing rubbed scratch scratches scratching scratched wipe wipes wiping wiped touch
+touches touching touched nod nods nodding nodded tilt tilts tilting tilted reach reaches
+reaching reached cross crosses crossing crossed slump slumps slumping""".split())
+#: His parts, less the words a sentence uses for other things ("back",
+#: "glasses", "shirt", "lap", "body", and the boom's "arm").
+_PARTS: frozenset[str] = frozenset(_BODY) - {"back", "glasses", "shirt", "lap", "body",
+                                             "arm", "arms"}
+
+
+def about_body(text: Any) -> bool:
+    """A caption about his body (720's rule), or a sentence naming his
+    posture, a gesture or a part of him. PURE."""
+    if body_moment(text):
+        return True
+    return bool(set(words(text)) & (_POSTURE | _PARTS))
+
+
+def body_of(text: Any, record_origin: str = "", agenda_origin: str = "") -> bool:
+    """BRIEF 723: a PASSING MOMENT ABOUT HIS BODY OR POSTURE: its words are
+    about his body, and 711's kind is a passing moment or names nothing
+    lasting (a thing) -- as 720 makes a body caption a passing moment
+    (`kind_of_sighting`). A sound or a thing that happened in the room is
+    not one; a person, a plan, his work or its own state never is. PURE."""
+    return (kind_of(text, record_origin, agenda_origin) in (PASSING, THING)
+            and about_body(text))
 
 
 # ------------------------------------------------------------------ the joins
@@ -305,9 +459,11 @@ def check_words(note: str) -> str:
 KIND_FIELD = "ask_kind"
 MOMENT_FIELD = "ask_moment_ts"
 EYES_FIELD = "ask_eyes_only"
+#: BRIEF 723: a passing moment about his body (`body_of`), on the item row.
+BODY_FIELD = "ask_body"
 JOINS_FIELD = "ask_joins"
 #: What `agenda.add`'s upsert carries over from the row it replaces.
-ITEM_FIELDS = (KIND_FIELD, MOMENT_FIELD, EYES_FIELD)
+ITEM_FIELDS = (KIND_FIELD, MOMENT_FIELD, EYES_FIELD, BODY_FIELD)
 
 
 def _record(store: Any, key: str) -> dict[str, Any] | None:
@@ -334,6 +490,19 @@ def stamp(store: Any, state: dict[str, Any]) -> int:
     stamped = 0
     for row in rows:
         if KIND_FIELD in row:
+            #: BRIEF 723: a passing moment or a thing stamped before 723 is
+            #: read for its body once.
+            if row.get(KIND_FIELD) in (PASSING, THING) and BODY_FIELD not in row:
+                key = sighting.source_key(row)
+                record = (_record(store, key) if key else None) or {}
+                body = body_of(record.get("question") or row.get("subject"),
+                               str(record.get("origin") or ""), str(row.get("origin") or ""))
+                row[BODY_FIELD] = body
+                if body:
+                    row[KIND_FIELD] = PASSING
+                    row[MOMENT_FIELD] = (row.get(MOMENT_FIELD) or moment_of(record)
+                                         or as_float(row.get("created_ts")) or None)
+                stamped += 1
             continue
         key = sighting.source_key(row)
         record = _record(store, key) if key else None
@@ -342,10 +511,14 @@ def stamp(store: Any, state: dict[str, Any]) -> int:
             stamped += 1
             continue
         kind = str(record.get(KIND_FIELD) or "")
+        words_, origins = (record.get("question") or row.get("subject"),
+                           (str(record.get("origin") or ""), str(row.get("origin") or "")))
         if kind not in KINDS:
-            kind = kind_of(record.get("question") or row.get("subject"),
-                           str(record.get("origin") or ""), str(row.get("origin") or ""))
-        row[KIND_FIELD] = kind
+            kind = kind_of(words_, *origins)
+        #: BRIEF 723: a moment of his body is a passing moment (720's rule).
+        body = kind in (PASSING, THING) and body_of(words_, *origins)
+        row[KIND_FIELD] = PASSING if body else kind
+        row[BODY_FIELD] = body
         row[MOMENT_FIELD] = moment_of(record) or as_float(row.get("created_ts")) or None
         row[EYES_FIELD] = eyes_only(record)
         stamped += 1
@@ -385,11 +558,12 @@ def _stamp_record(store: Any, key: str, kind: str) -> int:
 
 
 def faded(row: Mapping[str, Any], *, now: float) -> bool:
-    """A passing moment past `PASSING_LET_GO_S`: not due. PURE."""
+    """A passing moment past `PASSING_LET_GO_S`, or a moment of his body past
+    `BODY_LET_GO_S` (723): not due. PURE."""
     if str(row.get(KIND_FIELD) or "") != PASSING:
         return False
     at = as_float(row.get(MOMENT_FIELD))
-    return bool(at) and float(now) - at >= PASSING_LET_GO_S
+    return bool(at) and float(now) - at >= let_go_s(row)
 
 
 def factor(row: Mapping[str, Any], state: Mapping[str, Any] | None, *,
@@ -406,10 +580,11 @@ def factor(row: Mapping[str, Any], state: Mapping[str, Any] | None, *,
     age = max(0.0, float(now) - at) if at else None
     joined = ((state or {}).get(JOINS_KEY) or {}).get(sighting.source_key(row)) or {}
     score = joined.get("score") if isinstance(joined, Mapping) else None
-    shelf = shelf_factor(kind, age)
+    body = bool(row.get(BODY_FIELD))
+    shelf = shelf_factor(kind, age, body=body)
     joins = joins_factor(score)
     stand = standing(state, kind)
-    return {"kind": kind, "age_s": None if age is None else round(age, 1),
+    return {"kind": kind, "body": body, "age_s": None if age is None else round(age, 1),
             "shelf": round(shelf, 4), "joins": round(joins, 4),
             "joins_score": score, "joins_why": joined.get("why") if joined else None,
             "standing": stand["factor"], "standing_mean": stand["mean"],
@@ -475,6 +650,9 @@ def unjoined(store: Any, state: Mapping[str, Any] | None = None) -> list[tuple[s
 
 
 __all__ = [
+    "BODY_DISCOUNT", "BODY_FIELD", "BODY_HALF_LIFE_S", "BODY_LET_GO_S", "DUE_BODY_FADED",
+    "about_body", "body_moment", "body_of", "fade_reason", "finding_let_go", "half_life_s",
+    "let_go_s", "words",
     "DUE_FADED", "EVENT", "EVENT_JOINED", "EVENT_LEARNED", "EYES_FIELD", "ITEM_FIELDS",
     "JOINS_FIELD", "JOINS_KEY", "JOINS_RANGE", "KINDS", "KINDS_KEY", "KIND_FIELD",
     "LASTING", "MOMENT_FIELD", "OWN", "PASSING", "PASSING_DISCOUNT", "PASSING_HALF_LIFE_S",

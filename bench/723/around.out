@@ -1,0 +1,60 @@
+8031545 2026-12-01T03:21:54.251Z social brain.social.submit social.submit {"event": "social.submit", "delivered": true, "reason": "", "admission": "run_now", "run_id": "r3f1f7a392756", "agenda_id": "topic:-:curiosity loom 1a22ace9299", "why": "act", "directive_chars": 198, "rest_factor": 1.0, "shut": []}
+
+8031546 2026-12-01T03:21:54.254Z gateway brain.turn turn_admitted {"event": "turn_admitted", "session_id": "reachy", "run_id": "r3f1f7a392756", "turn_id": 47891, "turn_seq": 41824, "admitted_ts": 1796095314.254, "commit_ts": null, "commit_source": "none", "commit_to_admit_ms": null, "n_present": 1, "n_present_fresh": false, "room_age_s": null, "trigger": "proactive", "via": null, "speaker": null, "speaker_epoch": null, "merged_fragments": 0}
+
+8031547 2026-12-01T03:21:54.257Z model_gateway model_gateway None "{\"ts\": \"2026-12-01T03:21:54.256+00:00\", \"method\": \"stream_turn\", \"tier\": \"a\", \"priority\": 2, \"prefix_id\": null, \"deadline_s\": null, \"ttft_ms\": 2594.989, \"total_ms\": 12383.405, \"prompt_tokens\": 51907, \"cached_tokens\": null, \"completion_tokens\": 147, \"reasoning_tokens\": 0, \"finish_reason\": null, \"request_id\": \"chatcmpl-b66b2b1eb18c71e1\", \"system_sha\": \"18e449d0a01d200e\", \"error\": \"AmbientAborted\", \"error_message\": \"tier a: turn is ambient (priority 2) and was aborted_for_voice (reply coming (r3f1f7a392756)) after 12.383s\", \"tags\": {\"consumer\": \"turn\", \"run_id\": \"ra69c69ac4366\", \"session\": \"reachy-iv\"}, \"uncached_derived\": 4999, \"uncached_derived_from\": \"ttft_fit_results_69\"}"
+
+8031557 2026-12-01T03:21:54.585Z gateway brain.turn turn_request {"event": "turn_request", "run_id": "r3f1f7a392756", "session_id": "reachy", "request_index": 1, "tier": "a", "body_sha": "748bca09c3713f01", "system_sha": "d5443c1760a7037d", "directive": null, "directive_chars": 1334, "directive_sha": "4ed7b24865d28fe8", "tools": ["briefing_read", "camera", "deep_think", "enrol_face", "forget_fact", "ha_call_service", "ha_get_state", "ha_list_areas", "ha_list_entities", "intend", "mark_moment", "note_curiosity", "on_my_mind", "recall_memory", "remember_fact", "rest", "roon_browse", "roon_now_playing", "roon_play", "roon_play_music", "roon_search", "roon_transport", "roon_volume", "roon_zones", "task", "web_fetch", "web_search"], "tool_count": 27, "thinking": false, "thinking_budget": 21, "max_tokens": 512, "temperature": 0.7, "sampling": {"top_p": 0.95, "top_k": 20}, "continue_final_message": false, "stop": [], "priority": 1, "messages": [{"role": "system", "chars": 81433, "sha": "7e44e66610ab70e5"}, {"role": "user", "chars": 12, "sha": "da5fcc1f1f4c0747"}, {"role": "assistant", "chars": 32, "sha": "5157cc794175ba31"}, {"role": "user", "chars": 47, "sha": "64f08b4a4b63b4b9"}, {"role": "assistant", "chars": 274, "sha": "5780c0008ee306ad"}, {"role": "user", "chars": 61, "sha": "8bd601489dd95a8b"}, {"role": "assistant", "chars": 40, "sha": "1b47432ae2df05eb"}, {"role": "user", "chars": 2133, "sha": "62431b0d14ca146a"}], "history_row_ids": [47868, 47869, 47870, 47871, 47872, 47873, 47874, 47875, 47876, 47877, 47878, 47879, 47880, 47881, 47882, 47884], "history_run_ids": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, "r1f20a1b83217"], "fold": {"sealed_blocks": 2, "max_blocks": 8, "sealed_tokens": 3200, "lines_words": 297, "summary_words": 142, "summaries": 2, "summarised": 470, "reseeds": 24, "dropped": 0, "scale": 0.8034817542684969, "last_row_id": 47884, "boundary_seq": 47248, "layout": "per_turn", "at_ceiling": false, "at_backstop": false, "promises_cut": 0}, "room_block": {"chars": 0, "sha": null, "scene_chars": 0, "scene_sha": null}, "noticed": null, "bid_cause": null}
+
+8031558 2026-12-01T03:21:54.585Z gateway brain.turn commit_to_submit {"event": "commit_to_submit", "run_id": "r3f1f7a392756", "session_id": "reachy", "source": "social", "ms": 335, "recall_ms": 238, "recall_late": false, "legs": {"recall_ms": 238, "invited_ms": null, "embed_ms": null, "build_ms": 26}, "speculation": null}
+
+8031563 2026-12-01T03:21:55.674Z scheduler brain.loop_watch loop.reply_hold {"event": "loop.reply_hold", "ms": 60, "floor_ms": 32, "frame": "probe_http (health.py:211)", "task": "Task-60441", "stack": ["connection_pool.py:328 _assign_requests_to_connections", "connection_pool.py:25 assign_to_connection", "_synchronization.py:130 set", "_synchronization.py:122 setup", "_synchronization.py:26 current_async_library", "<frozen importlib._bootstrap>:1360 _find_and_load", "<frozen importlib._bootstrap>:1322 _find_and_load_unlocked", "<frozen importlib._bootstrap>:1262 _find_spec", "<frozen importlib._bootstrap_external>:1532 find_spec", "<frozen importlib._bootstrap_external>:1506 _get_spec", "<frozen importlib._bootstrap_external>:1605 find_spec", "<frozen importlib._bootstrap_external>:147 _path_stat"], "gc_ms": 1, "run_ids": ["r3f1f7a392756"]}
+
+8031575 2026-12-01T03:21:59.398Z model_gateway model_gateway None "{\"ts\": \"2026-12-01T03:21:59.398+00:00\", \"method\": \"stream_turn\", \"tier\": \"a\", \"priority\": 1, \"prefix_id\": null, \"deadline_s\": null, \"ttft_ms\": 757.468, \"total_ms\": 4811.951, \"prompt_tokens\": 27786, \"cached_tokens\": 27200, \"completion_tokens\": 60, \"reasoning_tokens\": 0, \"finish_reason\": \"stop\", \"request_id\": \"chatcmpl-8f170bc51a8f71f4\", \"system_sha\": \"d5443c1760a7037d\", \"error\": null, \"error_message\": null, \"tags\": {\"consumer\": \"turn\", \"run_id\": \"r3f1f7a392756\", \"session\": \"reachy\"}}"
+
+8031576 2026-12-01T03:21:59.444Z gateway brain.body body.sfx {"event": "body.sfx", "session_id": "reachy", "run_id": "r3f1f7a392756", "bank": "ack", "variant": null, "stop": false, "frame_ts": "2026-12-01T03:21:59.444Z"}
+
+8031577 2026-12-01T03:21:59.453Z gateway brain.turn tool_loop {"event": "tool_loop", "run_id": "r3f1f7a392756", "session_id": "reachy", "tools_offered": 27, "iterations": 0, "calls": 0, "ms": 0, "cap_hit": false, "final_no_tools": false, "truncated": 0, "refused_read_only": 0, "max_iterations": 8, "tool_deltas_seen": 0, "tool_deltas_dropped": 0, "request1_finish_reason": "stop", "opens_with_promise": false}
+
+8031578 2026-12-01T03:21:59.454Z gateway brain.turn recall {"event": "recall", "run_id": "r3f1f7a392756", "session_id": "reachy", "hits": 6, "legs": ["vec", "turns_fts", "ledger_fts"], "reason": "", "truncated": false, "chars": 468, "embed_ms": 40.302, "query_ms": 196.592, "total_ms": 236.894, "deadline_s": 0.4, "late": false, "late_ms": null, "marks": {"start_ms": 4, "deadline_ms": 404, "return_ms": 242}}
+
+8031579 2026-12-01T03:21:59.455Z gateway brain.body body.emotion {"event": "body.emotion", "run_id": "r3f1f7a392756", "session_id": "reachy", "sent": 1, "tags": ["thinking"], "mapped": 0, "dropped": 0, "capped": 0, "anchored": 1, "immediate": 0, "alpha": 0.533}
+
+8031580 2026-12-01T03:21:59.457Z scheduler brain.loop_watch loop.reply_hold {"event": "loop.reply_hold", "ms": 56, "floor_ms": 32, "frame": "_decode (store.py:908)", "task": "drive:r3f1f7a392756", "stack": ["engine.py:7978 _emit_delta", "engine.py:7982 _emit_raw", "emotion.py:403 __call__", "sfx.py:414 __call__", "look.py:451 __call__", "look.py:493 _observe", "look.py:262 look_at_for", "perception_views.py:2308 object_bearing", "perception_views.py:2069 _located_objects", "perception_views.py:365 _rows", "store.py:768 query", "store.py:908 _decode"], "gc_ms": 1, "run_ids": ["r3f1f7a392756"]}
+
+8031581 2026-12-01T03:21:59.459Z gateway brain.mind_loop.speech_outcome speech_outcome_set {"event": "speech_outcome_set", "turn_id": 47892, "run_id": "r3f1f7a392756", "outcome": "silent", "spoken_ms": null, "chunks": null, "why": "terminal final", "terminal": "final", "spoken_chars": null}
+
+60 ('gateway', 'brain.body', 'body.pose')
+17 ('perception', 'perception.objects', 'object.re_mint')
+13 ('model_gateway', 'model_gateway', None)
+5 ('perception', 'perception.objects', 'object.enter')
+3 ('gateway', 'brain.body', 'body.sfx')
+3 ('gateway', 'brain.turn', 'turn_request')
+3 ('perception', 'perception.objects', 'object.leave')
+3 ('social', 'brain.body.gaze_policy', 'social.gaze_policy')
+3 ('gateway', 'brain.body', 'body.doa')
+2 ('gateway', 'brain.tools.registry', 'tool_call')
+2 ('route', 'mind.inner_life', 'mind.inner_life')
+2 ('route', 'mind.inner_life', 'mind.inner_life.mull')
+2 ('social', 'brain.turn.gates', 'social.addressing')
+2 ('social', 'brain.social.moment', 'social.initiate')
+2 ('gateway', 'brain.turn', 'tool_loop')
+2 ('gateway', 'brain.turn', 'recall')
+2 ('scheduler', 'brain.loop_watch', 'loop.reply_hold')
+2 ('perception', 'perception.faces', 'faces.embed_divergence')
+1 ('gateway', 'brain.turn', 'echo_suppressed')
+1 ('memory', 'brain.tools.memory', 'curiosity.rearmed')
+1 ('appraiser', 'brain.mind_loop', 'subconscious.thought')
+1 ('memory', 'brain.tools.memory', 'remember_fact')
+1 ('becoming', 'mind.pages', 'page.filed')
+1 ('social', 'mind.engagement', 'social.engagement')
+1 ('social', 'brain.social.bid', 'social.act')
+1 ('becoming', 'mind.goals', 'goals.proposed')
+1 ('social', 'brain.social.submit', 'social.submit')
+1 ('gateway', 'brain.turn', 'turn_admitted')
+1 ('gateway', 'brain.turn', 'echo_guard')
+1 ('gateway', 'brain.turn', 'commit_to_submit')
+1 ('perception', 'brain.mind_loop', 'presence_sample')
+1 ('gateway', 'brain.body', 'body.emotion')
+1 ('gateway', 'brain.mind_loop.speech_outcome', 'speech_outcome_set')
+1 ('gateway', 'brain.body', 'body.tone')

@@ -1360,7 +1360,8 @@ def known_fixture(store: StoreLike, row: Mapping[str, Any]) -> bool:
 NOTE_CHARS = 320
 
 
-def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS) -> str:
+def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS,
+                 now: float | None = None) -> str:
     """TASK 219 step 1: one curiosity key in, that row's own `question` out.
 
     **THE ONE RESOLVER, and it lives here because this is where the row is
@@ -1424,11 +1425,16 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS) -> str:
     #: text is the row's own question and then its newest details, both
     #: written on this row; a row with no work reads exactly as before.
     if row.get("work"):
+        import time
+
         from .topics import with_details
 
         #: BRIEF 716 (c): never a finding about its own error, said to him.
+        #: BRIEF 723: on the wall's clock unless told, so a finding about his
+        #: body the camera saw past the hour is not in the words.
         return truncate(with_details(row, chars=int(limit) // 4,
-                                     question_chars=int(limit) // 3, own_errors=False),
+                                     question_chars=int(limit) // 3, own_errors=False,
+                                     now=time.time() if now is None else float(now)),
                         int(limit))
     return truncate(question.strip(), int(limit))
 

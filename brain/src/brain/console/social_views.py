@@ -362,9 +362,9 @@ def _worth(row: Mapping[str, Any], worth_state: Mapping[str, Any] | None,
         return None
     left = None
     if got["kind"] == worth.PASSING and got["age_s"] is not None:
-        left = round(max(0.0, worth.PASSING_LET_GO_S - got["age_s"]), 1)
+        left = round(max(0.0, worth.let_go_s(row) - got["age_s"]), 1)
     return {**got, "let_go_in_s": left,
-            "half_life_s": worth.PASSING_HALF_LIFE_S if got["kind"] == worth.PASSING else None}
+            "half_life_s": worth.half_life_s(row) if got["kind"] == worth.PASSING else None}
 
 
 #: BRIEF 711: how many brush-offs the page's damping line is stated for.

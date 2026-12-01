@@ -1651,9 +1651,10 @@ def due_refusal(state: Mapping[str, Any], row: Mapping[str, Any], *, now: float,
     if unlooked:
         return unlooked
     #: BRIEF 711: A PASSING MOMENT IS LET GO AT ABOUT A DAY (`worth.faded`):
-    #: not due, still a row, still a thought.
+    #: not due, still a row, still a thought. BRIEF 723: a moment of his body
+    #: at an hour (`worth.fade_reason`).
     if worth.faded(row, now=now):
-        return worth.DUE_FADED
+        return worth.fade_reason(row)
     if not moment_matches(item, moment):
         return DUE_MOMENT
     if item.target is not None and item.target not in tuple(present):

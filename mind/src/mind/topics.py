@@ -472,7 +472,8 @@ def _strength(row: Mapping[str, Any]) -> float:
 
 
 def with_details(row: Mapping[str, Any], *, limit: int = 2, chars: int = 160,
-                 question_chars: int | None = None, own_errors: bool = True) -> str:
+                 question_chars: int | None = None, own_errors: bool = True,
+                 now: float | None = None) -> str:
     """A topic as words: its question, then what has been found on it.
 
     `question_chars` bounds the question so a long realization cannot push
@@ -481,14 +482,18 @@ def with_details(row: Mapping[str, Any], *, limit: int = 2, chars: int = 160,
     BRIEF 716 (c): `own_errors=False` leaves out a finding about its own
     error (`recount.own_error`): the note quoted to him (`note_for_key`) said
     "What I invented was the day" at 12-01 01:09Z, a thought that 697 B keeps.
+    BRIEF 723: given `now`, a finding about his body that only the camera saw,
+    past the hour (`worth.finding_let_go`), is not quoted; it stays on the row.
     """
+    from . import worth
     from .recount import own_error
 
     text = _question(row)
     if question_chars is not None:
         text = truncate(text, question_chars)
     found = [truncate(str(d.get("text") or "").strip(), chars)
-             for d in (row.get("details") or ()) if isinstance(d, Mapping)]
+             for d in (row.get("details") or ())
+             if isinstance(d, Mapping) and not worth.finding_let_go(d, now=now)]
     if not found:
         found = [truncate(str(p.get("text") or "").strip(), chars)
                  for p in (row.get(WORK_FIELD) or ())
