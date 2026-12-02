@@ -1457,6 +1457,11 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS,
 
     if name.startswith(followups.KEY_PREFIX):
         return truncate(followups.note(store, name), int(limit))
+    #: BRIEF 730 (2): A STORY FROM THE FEEDS is the sixth.
+    from . import feed
+
+    if name.startswith(feed.KEY_PREFIX):
+        return truncate(feed.note(store, name), int(limit))
     if not name.startswith(CURIOSITY_PREFIX):
         return ""
     row = _raw(store, name)

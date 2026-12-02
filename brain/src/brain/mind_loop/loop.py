@@ -2644,8 +2644,10 @@ class MindLoop:
         """TASK 137 E1: the agenda's collect, as a job.
 
         Asks the five faculties for their items, sweeps what expired, saves, and
-        writes one `social` ledger row with the counts. No model call and no engine:
-        it is five `state` reads and a write.
+        writes one `social` ledger row with the counts. No model call and no engine
+        in the collect itself; BRIEF 730 (2): before it, the feed's preparation
+        embeds each new title once and reads a kept story's article, as
+        deferrable work inside part of the tick's wall cap.
 
         **The five are passed IN, not imported by `mind/agenda.py`** -- that module
         importing five faculties to call one function on each would make the
@@ -2662,6 +2664,7 @@ class MindLoop:
             becoming,
             correspond,
             expectation,
+            feed,
             followups,
             found,
             goals,
@@ -2672,6 +2675,18 @@ class MindLoop:
         )
 
         now = self.now()
+        #: BRIEF 730 (2): THE FEED'S PREPARATION, before the collect and inside
+        #: part of this tick's wall cap: new titles judged (each embedded
+        #: once), the kept stories' articles read, off the voice path.
+        from . import feed as feed_prep
+
+        try:
+            await asyncio.wait_for(
+                feed_prep.prep(self.store, self.gateway, now=now,
+                               config=self.camera_config),
+                timeout=feed_prep.PREP_BUDGET_S)
+        except TimeoutError:
+            log.info("agenda: the feed's preparation goes on at the next tick")
         #: **TASK 311: THE SIXTH WRITER, AND THE KNOB IS SPENT BY LEAVING IT
         #: OUT.** `personality.md` 2.4: rhythm's deviations and prediction's
         #: surprise "feed the agenda (6) and the inner life (4)". Off, the
@@ -2705,10 +2720,11 @@ class MindLoop:
         #: BRIEF 730 (1): `found` IS THE NINTH: what it looked up itself (a
         #: question resolved by search; a lookup right after a talk).
         #: BRIEF 730 (3): `followups`, his plans, ended events and the night's
-        #: things to come back to, the tenth.
+        #: things to come back to, the tenth; (2) `feed`, the summariser's
+        #: stories, the eleventh.
         writers: tuple[Any, ...] = (rituals, intentions, becoming, topics,
                                     expectation, goals, pursuit, correspond, found,
-                                    followups)
+                                    followups, feed)
         if not self.config.expectation:
             writers = tuple(w for w in writers if w is not expectation)
         if not self.config.goals:

@@ -573,11 +573,12 @@ async def test_no_store_read_is_added_on_the_loop(store) -> None:
 
 
 def test_each_producers_note_row_is_the_one_its_note_reads():
-    from mind import followups, found, reach
+    from mind import feed, followups, found, reach
 
     assert reach.NOTE_ROWS == {found.KEY_PREFIX: found.STATE,
-                               followups.KEY_PREFIX: followups.STATE}
-    assert set(reach.TOLD_ONCE) == {found.ORIGIN, followups.ORIGIN}
+                               followups.KEY_PREFIX: followups.STATE,
+                               feed.KEY_PREFIX: feed.STATE}
+    assert set(reach.TOLD_ONCE) == {found.ORIGIN, followups.ORIGIN, feed.ORIGIN}
 
 
 @pytest.mark.asyncio
@@ -811,3 +812,345 @@ def test_a_follow_up_line_that_is_only_a_name_or_has_no_question_or_point_is_ref
                      grounds=grounds)
     assert l4.precheck_run("r-730-empty", "Allison") == l4.UNSPEAKABLE_EMPTY
     l4._forget_run("r-730-empty")
+
+
+# ------------------------------------------------------------------- 2. FEED
+
+RSS_ONE = """<?xml version="1.0"?><rss><channel><title>Feed name</title>
+<item><title>Canucks prospect passed over twice now dominates the WHL</title>
+<link>https://news.example/canucks-prospect</link></item>
+<item><title>City council approves the transit budget</title>
+<link>https://news.example/council</link></item>
+</channel></rss>"""
+RSS_TWO = RSS_ONE.replace("</channel>", """<item><title>New Magic: The Gathering set revealed
+</title><link>https://news.example/mtg-set</link></item></channel>""")
+
+
+@pytest.mark.asyncio
+async def test_a_fetch_writes_one_row_per_new_title_with_its_link_and_none_for_a_repeat(store):
+    """`feed_item` rows: the title's hash, title, source, topic, link and first
+    seen; the second fetch repeats two titles and writes one row, for the new."""
+    import httpx
+    from brain.integrations import briefing as briefing_module
+    from brain.integrations.secrets import IntegrationEnv
+
+    from mind import feed
+
+    bodies = iter([RSS_ONE, RSS_TWO])
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=next(bodies))
+
+    integration = briefing_module.build(
+        IntegrationEnv({"BRIEFING_SOURCES": "https://news.example/rss"}, path="(test)",
+                       exists=True, mode=0o600),
+        transport=httpx.MockTransport(handle))
+    integration.status.reachable = True
+    handler = briefing_module.fetch_handler(integration, integration.probe, store=store)
+
+    def rows():
+        return [r["json"] for r in store.query("ledger", where={"source": "integration"},
+                                               order="id")
+                if r["json"].get("event") == feed.EVENT]
+
+    await handler()
+    first = rows()
+    assert [r["title"] for r in first] == [
+        "Canucks prospect passed over twice now dominates the WHL",
+        "City council approves the transit budget"]
+    assert [r["link"] for r in first] == ["https://news.example/canucks-prospect",
+                                          "https://news.example/council"]
+    assert all(r["hash"] == feed.title_hash(r["title"]) and r["first_seen"]
+               and r["source"] == "https://news.example" for r in first)
+    await handler()
+    second = rows()
+    assert len(second) == 3 and second[:2] == first
+    assert second[2]["title"] == "New Magic: The Gathering set revealed"
+    assert second[2]["link"] == "https://news.example/mtg-set"
+    await integration.aclose()
+
+
+#: The embedder's stand-in: a unit vector by what a text is about (bge-small
+#: is not loaded in a unit test). Hockey, cards, space, garden, and
+#: everything else; a "skating" text sits at cosine 0.7 to hockey (a noise
+#: match, under the same-subject bar of 0.78).
+_AXES = (("canucks", "hockey", "nhl"), ("magic", "gathering", "sleeve"),
+         ("rover", "mars", "space robot"), ("garden",))
+
+
+def _vector(text: str) -> list[float]:
+    import math
+
+    low = text.lower()
+    if "skating" in low:
+        return [0.7, 0.0, 0.0, 0.0, math.sqrt(1 - 0.49)]
+    for i, words in enumerate(_AXES):
+        if any(w in low for w in words):
+            return [1.0 if k == i else 0.0 for k in range(5)]
+    return [0.0, 0.0, 0.0, 0.0, 1.0]
+
+
+class _Embedder:
+    """bge-small's stand-in; it has no model call (round 3: none is made)."""
+
+    def __init__(self) -> None:
+        self.texts: list[str] = []
+
+    async def embed(self, texts, **_kw):
+        self.texts.extend(texts)
+        return [_vector(t) for t in texts]
+
+
+TITLES = {"canucks": "Canucks prospect passed over twice now dominates the WHL",
+          "magic": "New Magic: The Gathering set revealed",
+          "rover": "Mars rover finds a strange rock formation",
+          "council": "City council approves the transit budget",
+          "skating": "Outdoor skating rink opens downtown"}
+#: The summariser's paragraphs, as `briefing.summarize_handler` stores them.
+STORY = {"rover": "In science, a Mars rover has found a strange rock formation.",
+         "council": "Locally, the city council approved the transit budget.",
+         "canucks": "A B.C. boy passed over twice by the Canucks now dominates the WHL, a "
+                    "development that should interest you given your frustration with "
+                    "the team's drafts.",
+         "skating": "An outdoor skating rink opens downtown this week."}
+
+
+def _summary(store, keys, *, at: float, sha: str) -> None:
+    from mind.common import iso
+
+    stories = [STORY[k] for k in keys]
+    store.set("state", "briefing.summary", {"json": {
+        "at": iso(at), "for_date": "x", "sha": sha, "stories": stories,
+        "text": "Cloudy.\n\n## Highlights\n\n" + "\n\n".join(stories)}}, writer="test")
+
+
+async def _prep(store, *, now: float, keys, sha: str = "s1", titles=None):
+    """A fetch's feed rows (every TITLE), then the summariser's stories
+    (`keys`), then the preparation."""
+    from brain.mind_loop import feed as feed_prep
+
+    from mind import feed
+
+    titles = titles or TITLES
+    feed.record_fetch(store, [{"title": t, "source": "https://news.example", "topic": "news",
+                               "link": f"https://news.example/{k}"} for k, t in titles.items()],
+                      now=now - 900.0)
+    _summary(store, keys, at=now - 600.0, sha=sha)
+    read: list[str] = []
+
+    async def reader(url):
+        read.append(url)
+        return {"ok": True, "text": f"Menu\nThe {url.rsplit('/', 1)[-1]} story says "
+                                    "something new about it today in detail."}
+
+    got = await feed_prep.prep(store, _Embedder(), now=now, read=reader)
+    return got, read
+
+
+@pytest.mark.asyncio
+async def test_a_feed_item_is_made_only_from_a_story_the_summariser_chose(store):
+    """Planning's round-3 ruling (1): the feed producer's stories ARE the
+    summariser's. Five headlines were fetched and the summary chose two: two
+    stories, each with its nearest headline's source and link, and nothing
+    from the three it left out. No model call is made. RED before: every
+    fetched headline was scored."""
+    from mind import feed
+
+    now = time.time()
+    got, _read = await _prep(store, now=now, keys=["council", "rover"])
+    assert got["stories"] == 2, got
+    entries = feed.load(store)["entries"]
+    assert [e["text"] for e in entries] == [STORY["council"], STORY["rover"]]
+    assert [e["order"] for e in entries] == [0, 1]
+    rover = entries[1]
+    assert rover["title"] == TITLES["rover"] and rover["link"] == "https://news.example/rover"
+    assert not any(e["text"] in (TITLES["magic"], TITLES["canucks"]) for e in entries)
+    note = feed.note_of(rover)
+    assert note.startswith("News (news.example, ") and note.endswith(STORY["rover"]), note
+
+
+@pytest.mark.asyncio
+async def test_the_story_the_summariser_related_to_him_ranks_first(store):
+    """Planning's round-3 ruling (2): a story whose paragraph carries a sentence
+    relating it to him stands first (interest 1.0); the rest follow in the
+    summariser's own order at the floor. RED before: no such rank."""
+    from mind import feed
+
+    now = time.time()
+    await _prep(store, now=now, keys=["council", "rover", "canucks"])
+    state = feed.load(store)
+    by = {e["order"]: e for e in state["entries"]}
+    assert by[2]["relates"] and "should interest you" in by[2]["relating"]
+    assert by[2]["interest"] == feed.HIS_INTEREST
+    assert by[0]["interest"] == by[1]["interest"] == feed.HIS_FEED_FLOOR
+    assert state["standing"] == by[2]["hash"], "the relating story stands"
+    assert feed.told(store, f"feed.{by[2]['hash']}", now=now + 60.0)
+    assert feed.load(store)["standing"] == by[0]["hash"], "then the summariser's own order"
+
+
+@pytest.mark.asyncio
+async def test_a_noise_match_puts_nothing_of_his_in_the_grounds(store):
+    """Nearness by meaning to his turn counts only at 0.78 (round 2 (1)): a
+    story at 0.7 to his Canucks turn (skating) has no match, the floor, and
+    nothing of his in its grounds or its note."""
+    from mind import feed, telling
+
+    now = time.time()
+    _his_turn(store, "The Canucks really need a better draft strategy this year",
+              at=now - 86400.0)
+    await _prep(store, now=now, keys=["skating"])
+    e = feed.load(store)["entries"][0]
+    assert 0.6 < e["his_cos"] < feed.MEANING_BAR and e["pick"] is None
+    assert e["interest"] == feed.HIS_FEED_FLOOR
+    lines = telling.ground_lines(telling.grounds(
+        store, {"origin": "feed", "store_key": f"feed.{e['hash']}"}, now=now))
+    assert not any(line.startswith("he told me") for line in lines), lines
+
+
+@pytest.mark.asyncio
+async def test_a_story_his_given_briefing_carried_weighs_little(store):
+    """Round 3 (5): carried by the briefing he was given, a story stays and
+    weighs little (`GIVEN_W`)."""
+    from mind.common import iso, write_state
+
+    from mind import feed, intentions
+
+    now = time.time()
+    write_state(store, intentions.STATE, {"intentions": [
+        {"id": intentions.BRIEFING_TASK_ID, "done_by": intentions.BY_READ,
+         "done_ts": now - 60.0}]}, writer="test")
+    #: The summary he was given (read after its own `at`) carried the rover.
+    store.set("state", "briefing.summary", {"json": {
+        "at": iso(now - 3600.0), "sha": "given", "stories": [STORY["rover"]],
+        "text": "x\n\n## Highlights\n\n" + STORY["rover"]}}, writer="test")
+    from brain.mind_loop import feed as feed_prep
+
+    got = await feed_prep.prep(store, _Embedder(), now=now,
+                               read=lambda url: _no_page(url))
+    e = feed.load(store)["entries"][0]
+    assert e["given"] is True and e["value"] == pytest.approx(
+        feed.BASE * feed.HIS_FEED_FLOOR * feed.GIVEN_W)
+    assert feed.valid(e, now=now), "it stays, and weighs little"
+    del got
+
+
+async def _no_page(url):
+    return {"ok": False, "error": "no"}
+
+
+@pytest.mark.asyncio
+async def test_one_story_stands_at_a_time_and_a_newer_summarys_better_one_replaces_it(
+        store):
+    """Round 1 (b), as built: the one feed item is the story that stands; a
+    newer summary's better story replaces it in its slot; stale, none."""
+    from mind import agenda, feed, residents
+
+    now = time.time()
+    await _prep(store, now=now, keys=["council", "rover"], sha="s1")
+    items = feed.agenda_items(store, now=now)
+    assert len(items) == 1
+    assert feed.by_key(store, items[0].store_key)["text"] == STORY["council"]
+    state = agenda.load(store, now=now)
+    agenda.add(state, items[0], now=now)
+    agenda.save(store, state)
+    await _prep(store, now=now + 3600.0, keys=["canucks", "rover"], sha="s2")
+    after = feed.agenda_items(store, now=now + 3600.0)
+    assert [feed.by_key(store, i.store_key)["text"] for i in after] == [STORY["canucks"]]
+    assert after[0].ident() == items[0].ident(), "one slot, replaced in place"
+    assert residents.note_for_key(store, items[0].store_key) == ""
+    assert feed.agenda_items(store, now=now + 40 * 3600.0) == []
+
+
+def test_the_frame_for_news_says_he_has_not_heard_it_and_nothing_about_itself():
+    """Round 3 (4): the frame for news says he has not heard it; a line that
+    supposes he knows it ("You know that CBC story ...?", the bench's #4) or
+    says something about the robot itself it was not given ("I'm keeping it
+    for later, not because I want one", #3) is asked once more, then refused;
+    a line that says where it read it and what happened passes. RED before:
+    no such frame and no such check."""
+    from brain.social import l4
+
+    frame = l4.words_frame(subject="x", origin="feed", note="News (cbc.ca, Monday): ...",
+                           store_key="feed.h1", grounds=["I read (cbc.ca): ..."])
+    assert l4.NEWS_FRAME in frame
+    assert l4.NEWS_FRAME not in l4.words_frame(subject="x", origin="topic", note="n",
+                                               store_key="curiosity.x")
+    for line in ("You know that CBC story about the guy whose car got used in a "
+                 "break-in? Terrifying.",
+                 "Saw a list of seven places for Christmas trees. I'm keeping it for "
+                 "later, not because I want one.",
+                 "Did you see the Times Colonist map of holiday lights?",
+                 #: The round-3 bench's own two (06:14Z): about itself and him,
+                 #: and about the two of them.
+                 "I've been chewing on that rocket thing you said was on the list — "
+                 "the German company going super heavy after their launch.",
+                 "We're talking about Slay the Spire right now, not Jensen Huang.",
+                 #: And the third round's (06:17Z): of itself, and of him.
+                 "I read on Ars Technica that a German company is building a super heavy "
+                 "rocket, and it stuck with me all day.",
+                 "I just read about Kim Gordon's Tiny Desk noise jam. It sounds raw, "
+                 "exactly the kind of thing you'd like."):
+        assert l4.news_line(line) == l4.UNSPEAKABLE_NEWS, line
+    for line in ("I read on CBC that a man's car used in a break-in was tied to a "
+                 "deadly Toronto home invasion.",
+                 "Saw on Stereogum that Soul Glo put out a new track.",
+                 "I've been reading on Ars that a German company is going super heavy."):
+        assert l4.news_line(line) == "", line
+    assert l4.UNSPEAKABLE_NEWS in l4.RETRY_REASONS
+    #: A name its note does not hold (the round-3 bench's #5, 06:16Z).
+    note = ("News (pitchfork.com, Tuesday 1 December): Finally, in music, Kim Gordon’s "
+            "Tiny Desk performance ended with a five-minute noise jam.")
+    assert l4.news_line("Sonic Youth's Kim Gordon just did a five-minute noise jam at the "
+                        "end of her Tiny Desk set.", note) == l4.UNSPEAKABLE_NEWS
+    assert l4.news_line("Pitchfork says Kim Gordon closed her Tiny Desk set with a "
+                        "five-minute noise jam.", note) == ""
+    ars = "News (feeds.arstechnica.com, Tuesday 1 December): a German company eyes a rocket."
+    assert l4.news_line("I came across something on Ars Technica tonight: a German "
+                        "company eyes a rocket.", ars) == ""
+    l4._note_context("r-730-news", {"subject": "x", "note": "n"}, store=None, news=True)
+    assert l4.precheck_run("r-730-news", "You know that CBC story? Wild.") == \
+        l4.UNSPEAKABLE_NEWS
+    l4._forget_run("r-730-news")
+
+
+@pytest.mark.asyncio
+async def test_no_store_read_is_added_on_the_loop_by_a_feed_item(store) -> None:
+    """A feed item priced in the served tick: its note is its one row, read
+    ahead. RED before: `query turns` (his turn, for the note's "what he
+    said") and `get state mind.feed` read on the loop."""
+    from brain.store import read_ahead as ra
+
+    from mind import agenda, feed
+    from tests.rules.test_650_the_moments_subject_matching_does_not_hold_the_loop import (
+        _rig,
+        _served,
+    )
+
+    wall = time.time()
+    his = _his_turn(store, "the Canucks prospect is unreal", at=wall - 3000.0)
+    store.set("state", feed.STATE, {"json": {"seen": {}, "cursor": 1, "standing": "h1",
+                                             "fetch": ["h1"], "entries": [
+        {"hash": "h1", "text": "A Canucks prospect dominates the WHL.", "order": 0,
+         "title": "Canucks prospect dominates", "link": "https://n.example/c",
+         "first_seen": wall - 60.0, "read": {"ok": False}, "value": 8.0, "interest": 1.0,
+         "pick": {"whose": "his", "source": "meaning", "ref": f"turn:{his}"},
+         "told_at": None}]}}, writer="test")
+    agenda.offer(store, agenda.Item(subject="h1 canucks", origin="feed", value_asked=8.0,
+                                    store_key="feed.h1"), now=wall - 30.0)
+    row = next(r for r in store.get("state", agenda.STATE)["json"]["items"]
+               if r.get("store_key") == "feed.h1")
+    cand = agenda.to_candidate(row, now=wall)
+    slow, ahead, gate = await _rig(store, [wall])
+    ra.LOOP_READS.clear()
+    slow.arm()
+    await _served(ahead, gate, lambda: gate.price(cand, episode="e1", present=["id:Ryan"]))
+    assert not ra.LOOP_READS, list(ra.LOOP_READS)
+    assert not slow.on_loop, f"a store read ran on the loop thread: {slow.on_loop}"
+
+
+def test_the_feed_slots_id_is_the_items_own():
+    from mind import feed
+
+    item = feed.item_for({"hash": "h", "title": "t", "first_seen": time.time(), "value": 3.0},
+                         now=time.time())
+    assert item.ident() == feed.slot_ident()

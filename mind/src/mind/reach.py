@@ -119,17 +119,24 @@ def fresh(age_s: float, half_life_s: float) -> float:
     return FRESH_FLOOR + (1.0 - FRESH_FLOOR) * 0.5 ** (age / max(1.0, float(half_life_s)))
 
 
-def his_of(ctx: Context, *texts: str) -> float:
-    """Design 3.4's `his`: his un-preceded turns on the subject, aged. Pure."""
+def his_of(ctx: Context, *texts: str, strict: bool = False, on: Any = None) -> float:
+    """Design 3.4's `his`: his un-preceded turns on the subject, aged. Pure.
+
+    `strict`: a turn is on the subject by `subject.match_words` (shared words,
+    a distinctive word, an alias, initials) and NOT by the turn mode's "every
+    word of the shorter is in the longer", which lets a one-word turn of his
+    ("Power?") join every headline holding the word. `on` is any other test
+    of `(his words, the subject's words, lexicon)`."""
     about = subj.union(*(subj.words(t) for t in texts if t))
     if not about:
         return 0.0
+    on = on or (subj.match_words if strict else subj.turn_on_words)
     n = 0.0
     for t in ctx.his:
         age = ctx.now - t.at
         if age < 0 or age > HIS_WINDOW_S:
             continue
-        if not subj.turn_on_words(t.words, about, ctx.lexicon):
+        if not on(t.words, about, ctx.lexicon):
             continue
         #: A turn that answered a robot line on the subject is not him
         #: raising it (`subject.lines_of`'s `his_before`, the other way round).
@@ -139,12 +146,14 @@ def his_of(ctx: Context, *texts: str) -> float:
     return 1.0 - 0.5 ** (n / 2.0)
 
 
-def his_turns_on(ctx: Context, *texts: str, limit: int = 3) -> list[HisTurn]:
+def his_turns_on(ctx: Context, *texts: str, limit: int = 3,
+                 strict: bool = False, on: Any = None) -> list[HisTurn]:
     """His newest un-preceded turns on the subject, newest first. Pure."""
     about = subj.union(*(subj.words(t) for t in texts if t))
+    on = on or (subj.match_words if strict else subj.turn_on_words)
     out = []
     for t in sorted(ctx.his, key=lambda h: -h.at):
-        if about and subj.turn_on_words(t.words, about, ctx.lexicon) and not (
+        if about and on(t.words, about, ctx.lexicon) and not (
                 t.before and subj.match_words(t.before, about, ctx.lexicon)):
             out.append(t)
             if len(out) >= limit:
@@ -315,12 +324,14 @@ def context(store: StoreLike, *, now: float, session: str | None = None) -> Cont
 #: The producers whose item is told once: origin -> module. The act site
 #: (`brain.social.perform`) marks a spoken one told through `told` below and
 #: drops its item.
-TOLD_ONCE: dict[str, str] = {"found": "mind.found", "followup": "mind.followups"}
+TOLD_ONCE: dict[str, str] = {"found": "mind.found", "followup": "mind.followups",
+                             "feed": "mind.feed"}
 #: The row each producer's note is read from, by its items' `store_key`
 #: prefix: the gate holds that read ahead of its tick
 #: (`brain.social.moment.Gate._hold_offer_notes`), so pricing one of these
 #: items reads nothing on the loop.
-NOTE_ROWS: dict[str, str] = {"found.": "mind.found", "followup.": "mind.followups"}
+NOTE_ROWS: dict[str, str] = {"found.": "mind.found", "followup.": "mind.followups",
+                             "feed.": "mind.feed"}
 
 
 def told(store: StoreLike, origin: str, key: str, *, now: float) -> bool:

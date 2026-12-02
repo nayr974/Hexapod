@@ -1,0 +1,288 @@
+{
+ "read_at": "2026-12-02T06:14:12.825Z",
+ "since": "2026-11-25T06:14:12.825Z",
+ "producers": {
+  "feed": {
+   "items": [
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T04:30:05.643000Z",
+     "at": 1796185805.643,
+     "entry": {
+      "hash": "28596d5b0c4e0c57",
+      "text": "The B.C. government is planning a phased return-to-office plan for civil servants starting in January, according to a memo, with all public servants expected to be back in the office within a year.",
+      "order": 0,
+      "relates": false,
+      "relating": "",
+      "pick": null,
+      "title": "B.C. government planning phased return-to-office plan for civil servants starting January: memo",
+      "source": "https://www.cbc.ca",
+      "link": "",
+      "headline_cos": 0.9592,
+      "his_cos": 0.4907,
+      "first_seen": 1796185205.643,
+      "for_date": "2026-12-02",
+      "interest": 0.3,
+      "given": false,
+      "value": 2.4,
+      "read": {
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.28596d5b0c4e0c57",
+      "topic_key": "4879b88e600b28f0",
+      "created_ts": 1796185805.643
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": true,
+     "note": "News (cbc.ca, Tuesday 1 December): The B.C. government is planning a phased return-to-office plan for civil servants starting in January, according to a memo, with all public servants expected to be back in the office within a year.",
+     "grounds": [
+      "I read (cbc.ca, Tuesday 1 December): The B.C. government is planning a phased return-to-office plan for civil servants starting in January, according to a memo, with all public servants expected to be back in the office within a year."
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T04:30:05.643000Z",
+     "at": 1796185805.643,
+     "entry": {
+      "hash": "97d29e9e76843afb",
+      "text": "In local news, a B.C. boy who was passed over twice by the Canucks in the draft is now dominating the WHL, a story that stands out given the recent NHL roster moves.",
+      "order": 1,
+      "relates": false,
+      "relating": "",
+      "pick": null,
+      "title": "B.C. boy Canucks passed over twice in the draft is dominating WHL",
+      "source": "https://dailyhive.com",
+      "link": "",
+      "headline_cos": 0.926,
+      "his_cos": 0.4961,
+      "first_seen": 1796185205.643,
+      "for_date": "2026-12-02",
+      "interest": 0.3,
+      "given": false,
+      "value": 2.4,
+      "read": {
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.97d29e9e76843afb",
+      "topic_key": "36a151d38b85a378",
+      "created_ts": 1796185805.643
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (dailyhive.com, Tuesday 1 December): In local news, a B.C. boy who was passed over twice by the Canucks in the draft is now dominating the WHL, a story that stands out given the recent NHL roster moves.",
+     "grounds": [
+      "I read (dailyhive.com, Tuesday 1 December): In local news, a B.C. boy who was passed over twice by the Canucks in the draft is now dominating the WHL, a story that stands out given the recent NHL roster moves."
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T04:30:05.643000Z",
+     "at": 1796185805.643,
+     "entry": {
+      "hash": "ab6a2f0b4dd9b0ae",
+      "text": "From the technology section, a German company is setting its sights on a super heavy rocket following a historic launch, marking a significant step in space exploration.",
+      "order": 2,
+      "relates": false,
+      "relating": "",
+      "pick": null,
+      "title": "German company sets its sights on super heavy rocket after historic launch",
+      "source": "https://feeds.arstechnica.com",
+      "link": "",
+      "headline_cos": 0.9247,
+      "his_cos": 0.5665,
+      "first_seen": 1796185205.643,
+      "for_date": "2026-12-02",
+      "interest": 0.3,
+      "given": false,
+      "value": 2.4,
+      "read": {
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.ab6a2f0b4dd9b0ae",
+      "topic_key": "d7ad4fc90fa00e12",
+      "created_ts": 1796185805.643
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (feeds.arstechnica.com, Tuesday 1 December): From the technology section, a German company is setting its sights on a super heavy rocket following a historic launch, marking a significant step in space exploration.",
+     "grounds": [
+      "I read (feeds.arstechnica.com, Tuesday 1 December): From the technology section, a German company is setting its sights on a super heavy rocket following a historic launch, marking a significant step in space exploration."
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T04:30:05.643000Z",
+     "at": 1796185805.643,
+     "entry": {
+      "hash": "2898775066d36009",
+      "text": "In world news, Jensen Huang told US Congress he does not believe he gave sensitive information to an alleged China spy, addressing serious allegations regarding data security.",
+      "order": 3,
+      "relates": false,
+      "relating": "",
+      "pick": null,
+      "title": "Jensen Huang tells US Congress he doesn't believe he gave sensitive information to alleged China spy",
+      "source": "https://feeds.bbci.co.uk",
+      "link": "",
+      "headline_cos": 0.9406,
+      "his_cos": 0.4551,
+      "first_seen": 1796185205.643,
+      "for_date": "2026-12-02",
+      "interest": 0.3,
+      "given": false,
+      "value": 2.4,
+      "read": {
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.2898775066d36009",
+      "topic_key": "5c9c112d308398fd",
+      "created_ts": 1796185805.643
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (feeds.bbci.co.uk, Tuesday 1 December): In world news, Jensen Huang told US Congress he does not believe he gave sensitive information to an alleged China spy, addressing serious allegations regarding data security.",
+     "grounds": [
+      "I read (feeds.bbci.co.uk, Tuesday 1 December): In world news, Jensen Huang told US Congress he does not believe he gave sensitive information to an alleged China spy, addressing serious allegations regarding data security."
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T04:30:05.643000Z",
+     "at": 1796185805.643,
+     "entry": {
+      "hash": "b718864906e5d6aa",
+      "text": "Finally, in music, Kim Gordon\u2019s Tiny Desk performance ended with a five-minute noise jam, offering a raw and energetic look at her current artistic direction.",
+      "order": 4,
+      "relates": false,
+      "relating": "",
+      "pick": null,
+      "title": "Kim Gordon\u2019s Tiny Desk Ends With a Five-Minute Noise Jam",
+      "source": "https://pitchfork.com",
+      "link": "",
+      "headline_cos": 0.8796,
+      "his_cos": 0.5047,
+      "first_seen": 1796185205.643,
+      "for_date": "2026-12-02",
+      "interest": 0.3,
+      "given": false,
+      "value": 2.4,
+      "read": {
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.b718864906e5d6aa",
+      "topic_key": "da2b23a2833e2b8d",
+      "created_ts": 1796185805.643
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (pitchfork.com, Tuesday 1 December): Finally, in music, Kim Gordon\u2019s Tiny Desk performance ended with a five-minute noise jam, offering a raw and energetic look at her current artistic direction.",
+     "grounds": [
+      "I read (pitchfork.com, Tuesday 1 December): Finally, in music, Kim Gordon\u2019s Tiny Desk performance ended with a five-minute noise jam, offering a raw and energetic look at her current artistic direction."
+     ],
+     "form": "tell"
+    }
+   ],
+   "rate": {
+    "items": 5,
+    "hours_with_items": 1,
+    "max_per_hour": 5,
+    "hours_over_5": [],
+    "by_hour": {
+     "2026-12-02T04": 5
+    }
+   }
+  }
+ },
+ "summary": {
+  "at": "2026-12-02T04:20:05.643Z",
+  "for_date": "2026-12-02",
+  "fetched_at": "2026-12-02T04:20:05.594Z",
+  "sha": "1e5144118a26fbe4",
+  "text": "A mild start to the day in Victoria with a 30 percent chance of showers early this evening and a low of plus 3.\n\n## Highlights\n\nThe B.C. government is planning a phased return-to-office plan for civil servants starting in January, according to a memo, with all public servants expected to be back in the office within a year.\n\nIn local news, a B.C. boy who was passed over twice by the Canucks in the draft is now dominating the WHL, a story that stands out given the recent NHL roster moves.\n\nFrom the technology section, a German company is setting its sights on a super heavy rocket following a historic launch, marking a significant step in space exploration.\n\nIn world news, Jensen Huang told US Congress he does not believe he gave sensitive information to an alleged China spy, addressing serious allegations regarding data security.\n\nFinally, in music, Kim Gordon\u2019s Tiny Desk performance ended with a five-minute noise jam, offering a raw and energetic look at her current artistic direction.",
+  "stories": [
+   "The B.C. government is planning a phased return-to-office plan for civil servants starting in January, according to a memo, with all public servants expected to be back in the office within a year.",
+   "In local news, a B.C. boy who was passed over twice by the Canucks in the draft is now dominating the WHL, a story that stands out given the recent NHL roster moves.",
+   "From the technology section, a German company is setting its sights on a super heavy rocket following a historic launch, marking a significant step in space exploration.",
+   "In world news, Jensen Huang told US Congress he does not believe he gave sensitive information to an alleged China spy, addressing serious allegations regarding data security.",
+   "Finally, in music, Kim Gordon\u2019s Tiny Desk performance ended with a five-minute noise jam, offering a raw and energetic look at her current artistic direction."
+  ]
+ }
+}

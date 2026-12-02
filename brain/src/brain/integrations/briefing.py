@@ -558,6 +558,14 @@ def _host(url: str) -> str:
 _ENTRY_RE = re.compile(r"<(item|entry)\b.*?</\1>", re.IGNORECASE | re.DOTALL)
 _TITLE_RE = re.compile(r"<title\b[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 _CDATA_RE = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
+#: BRIEF 730 (2): THE ITEM'S LINK, so a story can be read before it is told.
+#: RSS `<link>url</link>`; Atom `<link href="url"/>`, its `rel="alternate"` (or
+#: no `rel`) the page, never `self`, `enclosure` or `replies`.
+_RSS_LINK_RE = re.compile(r"<link\b[^>]*>(.*?)</link>", re.IGNORECASE | re.DOTALL)
+_ATOM_LINK_RE = re.compile(r"<link\b([^>]*)/?>", re.IGNORECASE)
+_HREF_RE = re.compile(r"""\bhref\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+_REL_RE = re.compile(r"""\brel\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+LINK_CHARS = 500
 _TAG_RE = re.compile(r"<[^>]+>")
 
 
@@ -566,9 +574,10 @@ def parse_items(body: bytes | str, source: str, *,
                 url: str | None = None) -> list[dict[str, str]]:
     """The headlines in one feed body, in feed order, at most `limit`.
 
-    Titles only. The port's cache is what the nightly summary reads, and s21's
-    prompt is over headlines ("5-7 stories" from "top 30"); a body, a link and
-    a date would triple the row for nothing this slice reads.
+    Titles, and (BRIEF 730 (2)) each item's page link when the feed gives one,
+    so a story can be read before it is told (`mind.feed`). The port's cache
+    is what the nightly summary reads, and s21's prompt is over headlines
+    ("5-7 stories" from "top 30"); a body and a date are still not kept.
 
     **TASK 216: EACH ITEM CARRIES WHAT ITS FEED IS ABOUT, AND IT HAS TO BE
     STAMPED HERE.** `source` is `scheme://host` (`_host`), so by the time an
@@ -604,11 +613,31 @@ def parse_items(body: bytes | str, source: str, *,
         title = _clean(found.group(1))
         if not title:
             continue
+        link = item_link(match.group(0))
         out.append({"title": title[:TITLE_CHARS], "source": source,
-                    "topic": topic})
+                    "topic": topic, **({"link": link} if link else {})})
         if len(out) >= limit:
             break
     return out
+
+
+def item_link(entry: str) -> str:
+    """BRIEF 730 (2): one `<item>`'s or `<entry>`'s page link, or "". An http(s)
+    URL only; anything else is no link."""
+    for found in _RSS_LINK_RE.finditer(entry):
+        url = _clean(found.group(1))
+        if url.startswith(("http://", "https://")):
+            return url[:LINK_CHARS]
+    for found in _ATOM_LINK_RE.finditer(entry):
+        attrs = found.group(1)
+        rel = _REL_RE.search(attrs)
+        if rel and rel.group(1).strip().lower() != "alternate":
+            continue
+        href = _HREF_RE.search(attrs)
+        url = html.unescape(href.group(1)).strip() if href else ""
+        if url.startswith(("http://", "https://")):
+            return url[:LINK_CHARS]
+    return ""
 
 
 def _clean(raw: str) -> str:
@@ -1262,6 +1291,15 @@ def fetch_handler(
                 store.set("state", CACHE_KEY, {"json": record}, writer=writer)
             except Exception:  # noqa: BLE001
                 log.warning("briefing: state.%s could not be written", CACHE_KEY, exc_info=True)
+            #: BRIEF 730 (2): ONE `feed_item` ROW PER NEW TITLE (hash, title,
+            #: source, topic, link, first seen), none for a repeat, off the loop.
+            from mind import feed as mind_feed
+
+            new_rows = len(await _asyncio.to_thread(
+                mind_feed.record_fetch, store, record["items"],
+                now=_dt.datetime.fromisoformat(
+                    record["fetched_at"].replace("Z", "+00:00")).timestamp()))
+            log.info("briefing fetch: %d new title(s) kept as feed rows", new_rows)
         # The ledger row carries the counts, never the headlines: `ledger` is
         # never pruned (`docs/contracts/store.md` rule 2) and eight fetches a
         # day of a hundred titles each would be the whole news cycle, twice.

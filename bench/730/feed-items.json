@@ -1,0 +1,70 @@
+{
+ "read_at": "2026-12-02T02:20:53.626Z",
+ "since": "2026-11-25T02:20:53.626Z",
+ "producers": {
+  "feed": {
+   "items": [
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "052e55923ccfd9b4",
+      "title": "Add your home or business to our map of holiday light displays",
+      "source": "https://www.timescolonist.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8185744,
+      "his": 0.3986,
+      "mine": 0.0,
+      "via": [
+       "his"
+      ],
+      "page": "",
+      "turn": 41647,
+      "interest": "",
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "the cache row has no link (fetched before 730)"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:052e55923ccfd9b4 add your home or business to ou",
+      "subject": "052e55923ccfd9b4 add your home or business to ou",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.5769,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "a story near his; base 8 x interest 0.776 x fresh 0.9962 x new 0.8333 x grounded 0.5 x link 1",
+      "store_key": "feed.052e55923ccfd9b4",
+      "topic_key": "",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.5769,
+     "why": "a story near his; base 8 x interest 0.776 x fresh 0.9962 x new 0.8333 x grounded 0.5 x link 1",
+     "note": "News (timescolonist.com): Add your home or business to our map of holiday light displays. It touches what he said: \u201cLights will guide you home and\u201d.",
+     "grounds": [
+      "I read (timescolonist.com, Tuesday 1 December): only the headline: Add your home or business to our map of holiday light displays",
+      "he told me on Wednesday 25 November: \u201cLights will guide you home and\u201d"
+     ],
+     "form": "tell"
+    }
+   ],
+   "rate": {
+    "items": 1,
+    "hours_with_items": 1,
+    "max_per_hour": 1,
+    "hours_over_5": [],
+    "by_hour": {
+     "2026-12-02T01": 1
+    }
+   }
+  }
+ }
+}

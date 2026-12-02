@@ -114,6 +114,80 @@ def found_items(store, dump: dict) -> list[dict]:
     return out
 
 
+class LocalBge:
+    """bge-small in THIS process (the brain's own `BgeSmallEmbedder`, 133 MB of
+    ONNX on two CPU threads), behind the gateway's `embed` shape."""
+
+    def __init__(self) -> None:
+        from brain.gateway.embed import BgeSmallEmbedder
+
+        self.model = BgeSmallEmbedder()
+        assert self.model.available(), "no bge-small snapshot on this box"
+        self.model.load()
+        self.texts = 0
+
+    async def embed(self, texts, **_kw):
+        self.texts += len(texts)
+        return self.model.encode(list(texts))
+
+
+def feed_items(store, dump: dict) -> list[dict]:
+    """FEED, as ruled in round 3 (12-02): the stories are the briefing
+    summariser's. What exists on the store: the newest summarise run's row
+    (`briefing.summary`: its text and its stories; each run overwrites it, and
+    the ledger keeps counts and a sha per run, never the text) and the fetch
+    it read (`briefing.cache`, whose `fetched_at` the summary names). The
+    fetch's headlines are recorded as feed rows at their own `fetched_at`, and
+    THIS tree's `brain.mind_loop.feed.prep` takes the summary's stories (bge-
+    small in process for each story's headline and his turns; no model call),
+    chooses the one that stands, and the cache's rows carrying links, reads
+    nothing (a bench reads no page). Every story is returned, the one that
+    stands first, then in the producer's own rank."""
+    import asyncio
+
+    from brain.mind_loop import feed as feed_prep
+
+    from mind import feed, telling
+
+    cache = next(json.loads(b) for k, _t, _u, _w, b in dump["state"] if k == "briefing.cache")
+    summ = next(json.loads(b) for k, _t, _u, _w, b in dump["state"] if k == "briefing.summary")
+    at = epoch(cache["fetched_at"])
+    rows = [i for i in cache.get("items") or () if i.get("kind") != "weather" and i.get("title")]
+    feed.record_fetch(store, rows, now=at)
+    now = epoch(summ["at"]) + 600.0
+    bge = LocalBge()
+
+    async def no_page(url):
+        return {"ok": False, "error": "a bench reads no page"}
+
+    got = asyncio.run(feed_prep.prep(store, bge, now=now, read=no_page))
+    state = feed.load(store)
+    ranked = sorted(state["entries"], key=lambda e: (e["hash"] != state["standing"],
+                                                     -float(e.get("value") or 0.0),
+                                                     int(e.get("order") or 0)))
+    out = []
+    for e in ranked:
+        key = f"{feed.KEY_PREFIX}{e['hash']}"
+        decision = {"origin": "feed", "store_key": key}
+        item = feed.item_for(e, now=now)
+        out.append({
+            "producer": "feed", "ts": dt.datetime.fromtimestamp(now, dt.UTC).isoformat()
+            .replace("+00:00", "Z"), "at": now, "entry": e, "item": item.as_row(now=now),
+            "value": e.get("value"), "why": item.why, "stands": e["hash"] == state["standing"],
+            "note": feed.note_of(e),
+            "grounds": telling.ground_lines(telling.grounds(store, decision, now=now)),
+            "form": telling.form_of(store, decision, now=now)})
+    print("feed: summary", summ.get("at"), "stories", got.get("stories"), "headlines",
+          got.get("headlines"), "standing", state["standing"], flush=True)
+    SUMMARY.update({"at": summ.get("at"), "for_date": summ.get("for_date"),
+                    "fetched_at": summ.get("fetched_at"), "sha": summ.get("sha"),
+                    "text": summ.get("text"), "stories": summ.get("stories")})
+    return out
+
+
+SUMMARY: dict = {}
+
+
 def per_hour(items: list[dict]) -> dict:
     hours = Counter(dt.datetime.fromtimestamp(i["at"], dt.UTC).strftime("%Y-%m-%dT%H")
                     for i in items)
@@ -132,10 +206,11 @@ def main() -> None:
     work = pathlib.Path(tempfile.mkdtemp(prefix="b730-produce-", dir=str(out_path.parent)))
     db = work / "copy.db"
     build(dump, db)
-    result = {"read_at": dump["read_at"], "since": dump["since"], "producers": {}}
+    result = {"read_at": dump["read_at"], "since": dump["since"], "producers": {},
+              "summary": SUMMARY}
     with Store.open(db) as store:
         for name in producers:
-            items = {"found": found_items}[name](store, dump)
+            items = {"found": found_items, "feed": feed_items}[name](store, dump)
             result["producers"][name] = {"items": items, "rate": per_hour(items)}
             print(name, json.dumps(per_hour(items)["items"]),
                   "max/hour", per_hour(items)["max_per_hour"], flush=True)

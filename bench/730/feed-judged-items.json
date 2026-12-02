@@ -1,0 +1,3097 @@
+{
+ "read_at": "2026-12-02T04:58:49.417Z",
+ "since": "2026-11-25T04:58:49.417Z",
+ "producers": {
+  "feed": {
+   "items": [
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "ca9607e074e093db",
+      "title": "5 things to do in and around Victoria this Wednesday, December 2nd",
+      "source": "https://www.victoriabuzz.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219909,
+      "his_cos": 0.4902,
+      "mine_cos": 0.4892,
+      "pick": {
+       "whose": "mine",
+       "source": "judge",
+       "interest": "My own interest: Allison's presence",
+       "why": "The story lists things to do in Victoria, which is relevant to Allison's presence if she resides there or is active in that location."
+      },
+      "interest": 0.8,
+      "value": 6.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "the cache row has no link (fetched before 730)"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 6.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, a judge match with mine; base 8 x interest 0.8",
+      "store_key": "feed.ca9607e074e093db",
+      "topic_key": "6ac79fea8a72bf94",
+      "created_ts": 1796175005.361
+     },
+     "value": 6.4,
+     "why": "the story that stands, a judge match with mine; base 8 x interest 0.8",
+     "stands": true,
+     "note": "News (victoriabuzz.com): 5 things to do in and around Victoria this Wednesday, December 2nd. The story lists things to do in Victoria, which is relevant to Allison's presence if she resides there or is active in that location.",
+     "grounds": [
+      "I read (victoriabuzz.com, Tuesday 1 December): only the headline: 5 things to do in and around Victoria this Wednesday, December 2nd",
+      "I worked this out myself: my own interest: My own interest: Allison's presence"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "22967b0a959572e4",
+      "title": "6 Victoria-based charities to consider supporting this Giving Tuesday",
+      "source": "https://www.victoriabuzz.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219910,
+      "his_cos": 0.4778,
+      "mine_cos": 0.5427,
+      "pick": {
+       "whose": "mine",
+       "source": "judge",
+       "interest": "My own interest: Allison's presence",
+       "why": "The story lists Victoria-based charities to support, which relates to Allison's presence if she is a local entity or person involved in such causes."
+      },
+      "interest": 0.8,
+      "value": 6.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 6.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, a judge match with mine; base 8 x interest 0.8",
+      "store_key": "feed.22967b0a959572e4",
+      "topic_key": "799ea8bcf24ca775",
+      "created_ts": 1796175005.361
+     },
+     "value": 6.4,
+     "why": "the story that stands, a judge match with mine; base 8 x interest 0.8",
+     "stands": false,
+     "note": "News (victoriabuzz.com): 6 Victoria-based charities to consider supporting this Giving Tuesday. The story lists Victoria-based charities to support, which relates to Allison's presence if she is a local entity or person involved in such causes.",
+     "grounds": [
+      "I read (victoriabuzz.com, Tuesday 1 December): only the headline: 6 Victoria-based charities to consider supporting this Giving Tuesday",
+      "I worked this out myself: my own interest: My own interest: Allison's presence"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "5a4928b39e9f9f43",
+      "title": "7 places to get the perfect Christmas tree in and around Victoria",
+      "source": "https://www.victoriabuzz.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219913,
+      "his_cos": 0.441,
+      "mine_cos": 0.5112,
+      "pick": {
+       "whose": "mine",
+       "source": "judge",
+       "interest": "My own interest: Allison's presence",
+       "why": "The story lists places to get Christmas trees in Victoria, which is relevant to Allison's presence if she is located in or interested in that area."
+      },
+      "interest": 0.8,
+      "value": 6.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 6.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, a judge match with mine; base 8 x interest 0.8",
+      "store_key": "feed.5a4928b39e9f9f43",
+      "topic_key": "5c3b32a6e11c67ec",
+      "created_ts": 1796175005.361
+     },
+     "value": 6.4,
+     "why": "the story that stands, a judge match with mine; base 8 x interest 0.8",
+     "stands": false,
+     "note": "News (victoriabuzz.com): 7 places to get the perfect Christmas tree in and around Victoria. The story lists places to get Christmas trees in Victoria, which is relevant to Allison's presence if she is located in or interested in that area.",
+     "grounds": [
+      "I read (victoriabuzz.com, Tuesday 1 December): only the headline: 7 places to get the perfect Christmas tree in and around Victoria",
+      "I worked this out myself: my own interest: My own interest: Allison's presence"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "5aec2559fe703b72",
+      "title": "Man 'terrified' to learn car used in break-in at his home connected to deadly Toronto home invasion",
+      "source": "https://www.cbc.ca",
+      "topic": "news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219864,
+      "his_cos": 0.5735,
+      "mine_cos": 0.6602,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.5aec2559fe703b72",
+      "topic_key": "6adec054b1429cc8",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cbc.ca): Man 'terrified' to learn car used in break-in at his home connected to deadly Toronto home invasion. It is simply from his feed.",
+     "grounds": [
+      "I read (cbc.ca, Tuesday 1 December): only the headline: Man 'terrified' to learn car used in break-in at his home connected to deadly Toronto home invasion"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "488a9a73039b3cde",
+      "title": "Soul Glo \u2013 \u201cThe Hardest R\u201d",
+      "source": "https://stereogum.com",
+      "topic": "music",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219865,
+      "his_cos": 0.5536,
+      "mine_cos": 0.6737,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.488a9a73039b3cde",
+      "topic_key": "bafe8fa7f570485b",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (stereogum.com): Soul Glo \u2013 \u201cThe Hardest R\u201d It is simply from his feed.",
+     "grounds": [
+      "I read (stereogum.com, Tuesday 1 December): only the headline: Soul Glo \u2013 \u201cThe Hardest R\u201d"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "2b6484e7704ad51d",
+      "title": "you made me / skin on linen",
+      "source": "https://pitchfork.com",
+      "topic": "music",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219866,
+      "his_cos": 0.5927,
+      "mine_cos": 0.6616,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.2b6484e7704ad51d",
+      "topic_key": "a6701d312b68792d",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (pitchfork.com): you made me / skin on linen. It is simply from his feed.",
+     "grounds": [
+      "I read (pitchfork.com, Tuesday 1 December): only the headline: you made me / skin on linen"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "0c49eeabdcd294a2",
+      "title": "One Step Closer \u2013 \u201cAbout A Boy\u201d (Feat. Pat Flynn)",
+      "source": "https://stereogum.com",
+      "topic": "music",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219867,
+      "his_cos": 0.5552,
+      "mine_cos": 0.6573,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.0c49eeabdcd294a2",
+      "topic_key": "888465953097e16e",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (stereogum.com): One Step Closer \u2013 \u201cAbout A Boy\u201d (Feat. Pat Flynn). It is simply from his feed.",
+     "grounds": [
+      "I read (stereogum.com, Tuesday 1 December): only the headline: One Step Closer \u2013 \u201cAbout A Boy\u201d (Feat. Pat Flynn)"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "052e55923ccfd9b4",
+      "title": "Add your home or business to our map of holiday light displays",
+      "source": "https://www.timescolonist.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219868,
+      "his_cos": 0.5613,
+      "mine_cos": 0.6569,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.052e55923ccfd9b4",
+      "topic_key": "3047a1d0d1b05538",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (timescolonist.com): Add your home or business to our map of holiday light displays. It is simply from his feed.",
+     "grounds": [
+      "I read (timescolonist.com, Tuesday 1 December): only the headline: Add your home or business to our map of holiday light displays"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "ef451dba18931603",
+      "title": "Making cement in seconds just needs a really big microwave",
+      "source": "https://feeds.arstechnica.com",
+      "topic": "technology",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219869,
+      "his_cos": 0.623,
+      "mine_cos": 0.5621,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.ef451dba18931603",
+      "topic_key": "6d44c1e7a141785d",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (feeds.arstechnica.com): Making cement in seconds just needs a really big microwave. It is simply from his feed.",
+     "grounds": [
+      "I read (feeds.arstechnica.com, Tuesday 1 December): only the headline: Making cement in seconds just needs a really big microwave"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "04c7f4d707052da9",
+      "title": "Kora Puckett Announces Debut Album That High Lonesome Sound: Hear \u201cWhat Do I Need\u201d",
+      "source": "https://stereogum.com",
+      "topic": "music",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219870,
+      "his_cos": 0.5187,
+      "mine_cos": 0.6493,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.04c7f4d707052da9",
+      "topic_key": "060bbb8462eb0888",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (stereogum.com): Kora Puckett Announces Debut Album That High Lonesome Sound: Hear \u201cWhat Do I Need\u201d It is simply from his feed.",
+     "grounds": [
+      "I read (stereogum.com, Tuesday 1 December): only the headline: Kora Puckett Announces Debut Album That High Lonesome Sound: Hear \u201cWhat Do I Need\u201d"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "1ce2f58e7dcf19c8",
+      "title": "B.C. government planning phased return-to-office plan for civil servants starting January: memo",
+      "source": "https://www.cbc.ca",
+      "topic": "news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219871,
+      "his_cos": 0.5078,
+      "mine_cos": 0.6453,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.1ce2f58e7dcf19c8",
+      "topic_key": "4879b88e600b28f0",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cbc.ca): B.C. government planning phased return-to-office plan for civil servants starting January: memo. It is simply from his feed.",
+     "grounds": [
+      "I read (cbc.ca, Tuesday 1 December): only the headline: B.C. government planning phased return-to-office plan for civil servants starting January: memo"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "f974dd721d48694b",
+      "title": "Molly Santana, Chuquimamani-Condori, and More: This Week\u2019s Pitchfork Selects Playlist",
+      "source": "https://pitchfork.com",
+      "topic": "music",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219872,
+      "his_cos": 0.5967,
+      "mine_cos": 0.6448,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.f974dd721d48694b",
+      "topic_key": "9a64afe0c8b8f9bb",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (pitchfork.com): Molly Santana, Chuquimamani-Condori, and More: This Week\u2019s Pitchfork Selects Playlist. It is simply from his feed.",
+     "grounds": [
+      "I read (pitchfork.com, Tuesday 1 December): only the headline: Molly Santana, Chuquimamani-Condori, and More: This Week\u2019s Pitchfork Selects Playlist"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "0a0e7968da9bc81d",
+      "title": "Echoes of 2002: How a landmark court ruling could play into B.C.\u2019s SOGI decisions",
+      "source": "https://www.saanichnews.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219873,
+      "his_cos": 0.5583,
+      "mine_cos": 0.6412,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.0a0e7968da9bc81d",
+      "topic_key": "724359c1ecefcaae",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (saanichnews.com): Echoes of 2002: How a landmark court ruling could play into B.C.\u2019s SOGI decisions. It is simply from his feed.",
+     "grounds": [
+      "I read (saanichnews.com, Tuesday 1 December): only the headline: Echoes of 2002: How a landmark court ruling could play into B.C.\u2019s SOGI decisions"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "e2f83b994f70e343",
+      "title": "Forget the hyperbole. Here's what Anthropic's encryption paper really means.",
+      "source": "https://feeds.arstechnica.com",
+      "topic": "technology",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219874,
+      "his_cos": 0.6302,
+      "mine_cos": 0.6116,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.e2f83b994f70e343",
+      "topic_key": "a891b2445148ee03",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (feeds.arstechnica.com): Forget the hyperbole. Here's what Anthropic's encryption paper really means. It is simply from his feed.",
+     "grounds": [
+      "I read (feeds.arstechnica.com, Tuesday 1 December): only the headline: Forget the hyperbole. Here's what Anthropic's encryption paper really means."
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "3fb830117314be2b",
+      "title": "Jensen Huang tells US Congress he doesn't believe he gave sensitive information to alleged China spy",
+      "source": "https://feeds.bbci.co.uk",
+      "topic": "world news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219875,
+      "his_cos": 0.5124,
+      "mine_cos": 0.6296,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.3fb830117314be2b",
+      "topic_key": "5c9c112d308398fd",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (feeds.bbci.co.uk): Jensen Huang tells US Congress he doesn't believe he gave sensitive information to alleged China spy. It is simply from his feed.",
+     "grounds": [
+      "I read (feeds.bbci.co.uk, Tuesday 1 December): only the headline: Jensen Huang tells US Congress he doesn't believe he gave sensitive information to alleged China spy"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "cfda23c1ac393716",
+      "title": "Netflix\u2019s Lost Tupac Interview Series Is Too Scared to Confront His Legacy",
+      "source": "https://pitchfork.com",
+      "topic": "music",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219876,
+      "his_cos": 0.5141,
+      "mine_cos": 0.6263,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.cfda23c1ac393716",
+      "topic_key": "0422f2ffddb69ce7",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (pitchfork.com): Netflix\u2019s Lost Tupac Interview Series Is Too Scared to Confront His Legacy. It is simply from his feed.",
+     "grounds": [
+      "I read (pitchfork.com, Tuesday 1 December): only the headline: Netflix\u2019s Lost Tupac Interview Series Is Too Scared to Confront His Legacy"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "64a14a8f7e7e7fb2",
+      "title": "Latest scam sees fake court notice e-mails, says Nanaimo RCMP",
+      "source": "https://www.saanichnews.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219877,
+      "his_cos": 0.5341,
+      "mine_cos": 0.6252,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.64a14a8f7e7e7fb2",
+      "topic_key": "56730d8a5efae463",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (saanichnews.com): Latest scam sees fake court notice e-mails, says Nanaimo RCMP. It is simply from his feed.",
+     "grounds": [
+      "I read (saanichnews.com, Tuesday 1 December): only the headline: Latest scam sees fake court notice e-mails, says Nanaimo RCMP"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "f47c1bc80ff46fdc",
+      "title": "deBasement \u2013 \u201cNo Sleep Just Drugs\u201d (Feat. u.r.trax)",
+      "source": "https://stereogum.com",
+      "topic": "music",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219878,
+      "his_cos": 0.5382,
+      "mine_cos": 0.6304,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.f47c1bc80ff46fdc",
+      "topic_key": "3504a503ac6fe427",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (stereogum.com): deBasement \u2013 \u201cNo Sleep Just Drugs\u201d (Feat. u.r.trax). It is simply from his feed.",
+     "grounds": [
+      "I read (stereogum.com, Tuesday 1 December): only the headline: deBasement \u2013 \u201cNo Sleep Just Drugs\u201d (Feat. u.r.trax)"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "51c5c26b2f8e647a",
+      "title": "German company sets its sights on super heavy rocket after historic launch",
+      "source": "https://feeds.arstechnica.com",
+      "topic": "technology",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219879,
+      "his_cos": 0.6237,
+      "mine_cos": 0.5417,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.51c5c26b2f8e647a",
+      "topic_key": "d7ad4fc90fa00e12",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (feeds.arstechnica.com): German company sets its sights on super heavy rocket after historic launch. It is simply from his feed.",
+     "grounds": [
+      "I read (feeds.arstechnica.com, Tuesday 1 December): only the headline: German company sets its sights on super heavy rocket after historic launch"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "ed03224d65dbdc53",
+      "title": "Milobar tasked with finding \u2018sweet spot\u2019 for changes to ICBC\u2019s no-fault system",
+      "source": "https://www.saanichnews.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219880,
+      "his_cos": 0.5864,
+      "mine_cos": 0.6224,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.ed03224d65dbdc53",
+      "topic_key": "31bdfd9d1124e1fe",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (saanichnews.com): Milobar tasked with finding \u2018sweet spot\u2019 for changes to ICBC\u2019s no-fault system. It is simply from his feed.",
+     "grounds": [
+      "I read (saanichnews.com, Tuesday 1 December): only the headline: Milobar tasked with finding \u2018sweet spot\u2019 for changes to ICBC\u2019s no-fault system"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "479d483c9c63caa3",
+      "title": "The Femcels \u2013 \u201cPlastic Poppies\u201d",
+      "source": "https://stereogum.com",
+      "topic": "music",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219881,
+      "his_cos": 0.5874,
+      "mine_cos": 0.6233,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.479d483c9c63caa3",
+      "topic_key": "aad497c36fbdea21",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (stereogum.com): The Femcels \u2013 \u201cPlastic Poppies\u201d It is simply from his feed.",
+     "grounds": [
+      "I read (stereogum.com, Tuesday 1 December): only the headline: The Femcels \u2013 \u201cPlastic Poppies\u201d"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "2bb0572c3a8fc791",
+      "title": "Loblaw brand snack recalled in Canada and customers can get a refund",
+      "source": "https://dailyhive.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219882,
+      "his_cos": 0.5428,
+      "mine_cos": 0.5926,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.2bb0572c3a8fc791",
+      "topic_key": "84f8b68c48d810a5",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (dailyhive.com): Loblaw brand snack recalled in Canada and customers can get a refund. It is simply from his feed.",
+     "grounds": [
+      "I read (dailyhive.com, Tuesday 1 December): only the headline: Loblaw brand snack recalled in Canada and customers can get a refund"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "617404d1ee705742",
+      "title": "Vancouver officer describes department as 'paramilitary organization' during Myles Gray hearing",
+      "source": "https://www.cbc.ca",
+      "topic": "news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219883,
+      "his_cos": 0.5338,
+      "mine_cos": 0.6115,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.617404d1ee705742",
+      "topic_key": "d57ed77262aac822",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cbc.ca): Vancouver officer describes department as 'paramilitary organization' during Myles Gray hearing. It is simply from his feed.",
+     "grounds": [
+      "I read (cbc.ca, Tuesday 1 December): only the headline: Vancouver officer describes department as 'paramilitary organization' during Myles Gray hearing"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "a54200598c156b66",
+      "title": "New Kootenay Lake ferry draws large crowd ahead of official launch",
+      "source": "https://www.cbc.ca",
+      "topic": "news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219884,
+      "his_cos": 0.5353,
+      "mine_cos": 0.5049,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.a54200598c156b66",
+      "topic_key": "9dd5b15d35d1094d",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cbc.ca): New Kootenay Lake ferry draws large crowd ahead of official launch. It is simply from his feed.",
+     "grounds": [
+      "I read (cbc.ca, Tuesday 1 December): only the headline: New Kootenay Lake ferry draws large crowd ahead of official launch"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "54df747e7b7ec477",
+      "title": "Surrey offers free recreation passes to seniors",
+      "source": "https://www.cbc.ca",
+      "topic": "news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219885,
+      "his_cos": 0.4707,
+      "mine_cos": 0.5185,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.54df747e7b7ec477",
+      "topic_key": "cb4cea24efc4f35f",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cbc.ca): Surrey offers free recreation passes to seniors. It is simply from his feed.",
+     "grounds": [
+      "I read (cbc.ca, Tuesday 1 December): only the headline: Surrey offers free recreation passes to seniors"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "6a4fad63479bfced",
+      "title": "Judge scraps byelection, taps runner-up to fill vacant Surrey school board seat",
+      "source": "https://www.cbc.ca",
+      "topic": "news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219886,
+      "his_cos": 0.492,
+      "mine_cos": 0.5418,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.6a4fad63479bfced",
+      "topic_key": "3477dd0a6067e7b7",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cbc.ca): Judge scraps byelection, taps runner-up to fill vacant Surrey school board seat. It is simply from his feed.",
+     "grounds": [
+      "I read (cbc.ca, Tuesday 1 December): only the headline: Judge scraps byelection, taps runner-up to fill vacant Surrey school board seat"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "b7cc95ea7d162827",
+      "title": "P.E.I. couple says they\u2019re living in fear, with youths seemingly targeting their home",
+      "source": "https://www.cbc.ca",
+      "topic": "news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219887,
+      "his_cos": 0.597,
+      "mine_cos": 0.6099,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.b7cc95ea7d162827",
+      "topic_key": "37996c46bd46a548",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cbc.ca): P.E.I. couple says they\u2019re living in fear, with youths seemingly targeting their home. It is simply from his feed.",
+     "grounds": [
+      "I read (cbc.ca, Tuesday 1 December): only the headline: P.E.I. couple says they\u2019re living in fear, with youths seemingly targeting their home"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "bbb83ab38252df3e",
+      "title": "Accused sex offender Tony Humby hospitalized following N.L. jail beating, sources say",
+      "source": "https://www.cbc.ca",
+      "topic": "news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219888,
+      "his_cos": 0.4674,
+      "mine_cos": 0.5805,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.bbb83ab38252df3e",
+      "topic_key": "18553677b6c94e79",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cbc.ca): Accused sex offender Tony Humby hospitalized following N.L. jail beating, sources say. It is simply from his feed.",
+     "grounds": [
+      "I read (cbc.ca, Tuesday 1 December): only the headline: Accused sex offender Tony Humby hospitalized following N.L. jail beating, sources say"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "8254d46abed7e16e",
+      "title": "Ford government spent record $114M on taxpayer-funded ads: Ontario auditor general report",
+      "source": "https://www.cbc.ca",
+      "topic": "news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219889,
+      "his_cos": 0.5423,
+      "mine_cos": 0.5649,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.8254d46abed7e16e",
+      "topic_key": "2c39f8f6c0fc99f7",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cbc.ca): Ford government spent record $114M on taxpayer-funded ads: Ontario auditor general report. It is simply from his feed.",
+     "grounds": [
+      "I read (cbc.ca, Tuesday 1 December): only the headline: Ford government spent record $114M on taxpayer-funded ads: Ontario auditor general report"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "00b732ce6fde01e0",
+      "title": "Toronto-area trading card store owners devastated after thieves ram vehicles into shops, steal merchandise",
+      "source": "https://www.cbc.ca",
+      "topic": "news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219890,
+      "his_cos": 0.5485,
+      "mine_cos": 0.5754,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.00b732ce6fde01e0",
+      "topic_key": "6d0a0ae05deb2ce2",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cbc.ca): Toronto-area trading card store owners devastated after thieves ram vehicles into shops, steal merchandise. It is simply from his feed.",
+     "grounds": [
+      "I read (cbc.ca, Tuesday 1 December): only the headline: Toronto-area trading card store owners devastated after thieves ram vehicles into shops, steal merchandise"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "53b950688447fae6",
+      "title": "B.C. boy Canucks passed over twice in the draft is dominating WHL",
+      "source": "https://dailyhive.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219891,
+      "his_cos": 0.5321,
+      "mine_cos": 0.5847,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.53b950688447fae6",
+      "topic_key": "36a151d38b85a378",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (dailyhive.com): B.C. boy Canucks passed over twice in the draft is dominating WHL. It is simply from his feed.",
+     "grounds": [
+      "I read (dailyhive.com, Tuesday 1 December): only the headline: B.C. boy Canucks passed over twice in the draft is dominating WHL"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "72761a805c987154",
+      "title": "Ex-Canucks star Kuzmenko is officially out of the NHL",
+      "source": "https://dailyhive.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219892,
+      "his_cos": 0.4768,
+      "mine_cos": 0.5296,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.72761a805c987154",
+      "topic_key": "2805eff157d1ccd3",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (dailyhive.com): Ex-Canucks star Kuzmenko is officially out of the NHL. It is simply from his feed.",
+     "grounds": [
+      "I read (dailyhive.com, Tuesday 1 December): only the headline: Ex-Canucks star Kuzmenko is officially out of the NHL"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "5475a87ebe98fc74",
+      "title": "Seaspan acquires Ontario Shipyards in landmark Canadian shipbuilding deal",
+      "source": "https://dailyhive.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219893,
+      "his_cos": 0.5046,
+      "mine_cos": 0.5588,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.5475a87ebe98fc74",
+      "topic_key": "bf07aaa7873ec649",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (dailyhive.com): Seaspan acquires Ontario Shipyards in landmark Canadian shipbuilding deal. It is simply from his feed.",
+     "grounds": [
+      "I read (dailyhive.com, Tuesday 1 December): only the headline: Seaspan acquires Ontario Shipyards in landmark Canadian shipbuilding deal"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "d27db71240a1cb35",
+      "title": "Canada's only vegan night market takes place in Vancouver this week",
+      "source": "https://dailyhive.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219894,
+      "his_cos": 0.4695,
+      "mine_cos": 0.5668,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.d27db71240a1cb35",
+      "topic_key": "2bb2083a7dfeafd4",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (dailyhive.com): Canada's only vegan night market takes place in Vancouver this week. It is simply from his feed.",
+     "grounds": [
+      "I read (dailyhive.com, Tuesday 1 December): only the headline: Canada's only vegan night market takes place in Vancouver this week"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "5847c7535ffd8294",
+      "title": "Unusua",
+      "source": "https://pitchfork.com",
+      "topic": "music",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219895,
+      "his_cos": 0.5084,
+      "mine_cos": 0.5363,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.5847c7535ffd8294",
+      "topic_key": "29b407f138ed5f35",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (pitchfork.com): Unusua. It is simply from his feed.",
+     "grounds": [
+      "I read (pitchfork.com, Tuesday 1 December): only the headline: Unusua"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "e0970bb4ed79910b",
+      "title": "From the Land",
+      "source": "https://pitchfork.com",
+      "topic": "music",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219896,
+      "his_cos": 0.4963,
+      "mine_cos": 0.5533,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.e0970bb4ed79910b",
+      "topic_key": "dea41decd1a45b26",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (pitchfork.com): From the Land. It is simply from his feed.",
+     "grounds": [
+      "I read (pitchfork.com, Tuesday 1 December): only the headline: From the Land"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "2f3a9cea8cebb229",
+      "title": "The Universal Bubba",
+      "source": "https://pitchfork.com",
+      "topic": "music",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219897,
+      "his_cos": 0.516,
+      "mine_cos": 0.5347,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.2f3a9cea8cebb229",
+      "topic_key": "2d57210c434d5976",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (pitchfork.com): The Universal Bubba. It is simply from his feed.",
+     "grounds": [
+      "I read (pitchfork.com, Tuesday 1 December): only the headline: The Universal Bubba"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "fdaf08d931e676d4",
+      "title": "Mass Appeal",
+      "source": "https://pitchfork.com",
+      "topic": "music",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219898,
+      "his_cos": 0.5261,
+      "mine_cos": 0.5321,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.fdaf08d931e676d4",
+      "topic_key": "50831d084b4bb119",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (pitchfork.com): Mass Appeal. It is simply from his feed.",
+     "grounds": [
+      "I read (pitchfork.com, Tuesday 1 December): only the headline: Mass Appeal"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "a21570f8c3ddaa3e",
+      "title": "Power Trip Launch 2027 North American Tour",
+      "source": "https://pitchfork.com",
+      "topic": "music",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219899,
+      "his_cos": 0.5442,
+      "mine_cos": 0.5913,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.a21570f8c3ddaa3e",
+      "topic_key": "844f44f5748b929f",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (pitchfork.com): Power Trip Launch 2027 North American Tour. It is simply from his feed.",
+     "grounds": [
+      "I read (pitchfork.com, Tuesday 1 December): only the headline: Power Trip Launch 2027 North American Tour"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "b0ea1439eaec5c03",
+      "title": "Kim Gordon\u2019s Tiny Desk Ends With a Five-Minute Noise Jam",
+      "source": "https://pitchfork.com",
+      "topic": "music",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219900,
+      "his_cos": 0.4999,
+      "mine_cos": 0.5646,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.b0ea1439eaec5c03",
+      "topic_key": "da2b23a2833e2b8d",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (pitchfork.com): Kim Gordon\u2019s Tiny Desk Ends With a Five-Minute Noise Jam. It is simply from his feed.",
+     "grounds": [
+      "I read (pitchfork.com, Tuesday 1 December): only the headline: Kim Gordon\u2019s Tiny Desk Ends With a Five-Minute Noise Jam"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "27257157802da940",
+      "title": "Snail Mail Plots North American Solo Tour",
+      "source": "https://pitchfork.com",
+      "topic": "music",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219901,
+      "his_cos": 0.5016,
+      "mine_cos": 0.5868,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.27257157802da940",
+      "topic_key": "b11a47524b06da78",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (pitchfork.com): Snail Mail Plots North American Solo Tour. It is simply from his feed.",
+     "grounds": [
+      "I read (pitchfork.com, Tuesday 1 December): only the headline: Snail Mail Plots North American Solo Tour"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "14f95bea361f3a6e",
+      "title": "Hurray for the Riff Raff Preps New Album Utopian Impulse",
+      "source": "https://pitchfork.com",
+      "topic": "music",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219902,
+      "his_cos": 0.5613,
+      "mine_cos": 0.5789,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.14f95bea361f3a6e",
+      "topic_key": "4d4a82b83a71cc72",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (pitchfork.com): Hurray for the Riff Raff Preps New Album Utopian Impulse. It is simply from his feed.",
+     "grounds": [
+      "I read (pitchfork.com, Tuesday 1 December): only the headline: Hurray for the Riff Raff Preps New Album Utopian Impulse"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "876cbf5786d7d72b",
+      "title": "Nanaimo\u2019s council wants more resources available for the unhoused during extreme weather",
+      "source": "https://www.saanichnews.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219903,
+      "his_cos": 0.5522,
+      "mine_cos": 0.5852,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.876cbf5786d7d72b",
+      "topic_key": "6c6f32aa8f988083",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (saanichnews.com): Nanaimo\u2019s council wants more resources available for the unhoused during extreme weather. It is simply from his feed.",
+     "grounds": [
+      "I read (saanichnews.com, Tuesday 1 December): only the headline: Nanaimo\u2019s council wants more resources available for the unhoused during extreme weather"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "be304f0f6977382c",
+      "title": "Saanich bike lane motions draw packed chamber and sharp criticism",
+      "source": "https://www.saanichnews.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219904,
+      "his_cos": 0.5585,
+      "mine_cos": 0.5587,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.be304f0f6977382c",
+      "topic_key": "abbfe5bb772a2b12",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (saanichnews.com): Saanich bike lane motions draw packed chamber and sharp criticism. It is simply from his feed.",
+     "grounds": [
+      "I read (saanichnews.com, Tuesday 1 December): only the headline: Saanich bike lane motions draw packed chamber and sharp criticism"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "7b79a2ccf9651142",
+      "title": "Dozens speak out against Saanich bike-lane moratorium",
+      "source": "https://www.timescolonist.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219905,
+      "his_cos": 0.4982,
+      "mine_cos": 0.5079,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.7b79a2ccf9651142",
+      "topic_key": "e5af3ff82b6d76cb",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (timescolonist.com): Dozens speak out against Saanich bike-lane moratorium. It is simply from his feed.",
+     "grounds": [
+      "I read (timescolonist.com, Tuesday 1 December): only the headline: Dozens speak out against Saanich bike-lane moratorium"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "18bedf7b1c45b316",
+      "title": "Firefighters tackle blaze in commercial building at Bay and Douglas",
+      "source": "https://www.timescolonist.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219906,
+      "his_cos": 0.4836,
+      "mine_cos": 0.5162,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.18bedf7b1c45b316",
+      "topic_key": "0112dfd0ce365231",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (timescolonist.com): Firefighters tackle blaze in commercial building at Bay and Douglas. It is simply from his feed.",
+     "grounds": [
+      "I read (timescolonist.com, Tuesday 1 December): only the headline: Firefighters tackle blaze in commercial building at Bay and Douglas"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "549789164301ac39",
+      "title": "Vancouver\u2019s housing market entering \u2018period of uncertainty,\u2019 says city\u2019s housing policy director",
+      "source": "https://www.timescolonist.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219907,
+      "his_cos": 0.5537,
+      "mine_cos": 0.5935,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.549789164301ac39",
+      "topic_key": "bffade5cb04a4951",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (timescolonist.com): Vancouver\u2019s housing market entering \u2018period of uncertainty,\u2019 says city\u2019s housing policy director. It is simply from his feed.",
+     "grounds": [
+      "I read (timescolonist.com, Tuesday 1 December): only the headline: Vancouver\u2019s housing market entering \u2018period of uncertainty,\u2019 says city\u2019s housing policy director"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "2b8222b5f05a5680",
+      "title": "Christopher Nolan, Hugh Jackman and others honor Oscar winner Michael Caine after his death at 93",
+      "source": "https://www.timescolonist.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219908,
+      "his_cos": 0.4716,
+      "mine_cos": 0.5081,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.2b8222b5f05a5680",
+      "topic_key": "080bf8fbddc67ded",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (timescolonist.com): Christopher Nolan, Hugh Jackman and others honor Oscar winner Michael Caine after his death at 93. It is simply from his feed.",
+     "grounds": [
+      "I read (timescolonist.com, Tuesday 1 December): only the headline: Christopher Nolan, Hugh Jackman and others honor Oscar winner Michael Caine after his death at 93"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "3c668f7dacfa1d6d",
+      "title": "Nanaimo resident receives scam court summons email: RCMP",
+      "source": "https://www.victoriabuzz.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219911,
+      "his_cos": 0.505,
+      "mine_cos": 0.6166,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.3c668f7dacfa1d6d",
+      "topic_key": "54a203464a208aee",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (victoriabuzz.com): Nanaimo resident receives scam court summons email: RCMP. It is simply from his feed.",
+     "grounds": [
+      "I read (victoriabuzz.com, Tuesday 1 December): only the headline: Nanaimo resident receives scam court summons email: RCMP"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "cc2b665039d0bf1c",
+      "title": "Saanich bike lane debate requires second day after packed council meeting",
+      "source": "https://www.victoriabuzz.com",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219912,
+      "his_cos": 0.526,
+      "mine_cos": 0.5484,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.cc2b665039d0bf1c",
+      "topic_key": "9af05bfbc2c52745",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (victoriabuzz.com): Saanich bike lane debate requires second day after packed council meeting. It is simply from his feed.",
+     "grounds": [
+      "I read (victoriabuzz.com, Tuesday 1 December): only the headline: Saanich bike lane debate requires second day after packed council meeting"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "2673accea250485c",
+      "title": "Israeli extremists set fire to West Bank churches as US envoy condemns 'disgusting acts'",
+      "source": "https://feeds.bbci.co.uk",
+      "topic": "world news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219914,
+      "his_cos": 0.454,
+      "mine_cos": 0.477,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.2673accea250485c",
+      "topic_key": "a719ab6792a92da0",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (feeds.bbci.co.uk): Israeli extremists set fire to West Bank churches as US envoy condemns 'disgusting acts' It is simply from his feed.",
+     "grounds": [
+      "I read (feeds.bbci.co.uk, Tuesday 1 December): only the headline: Israeli extremists set fire to West Bank churches as US envoy condemns 'disgusting acts'"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "3dc41724f06eaaa9",
+      "title": "Spain's vote-winner vows to govern but not cling to power at all costs",
+      "source": "https://feeds.bbci.co.uk",
+      "topic": "world news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219915,
+      "his_cos": 0.5063,
+      "mine_cos": 0.5075,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.3dc41724f06eaaa9",
+      "topic_key": "d117e53eb64cf415",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (feeds.bbci.co.uk): Spain's vote-winner vows to govern but not cling to power at all costs. It is simply from his feed.",
+     "grounds": [
+      "I read (feeds.bbci.co.uk, Tuesday 1 December): only the headline: Spain's vote-winner vows to govern but not cling to power at all costs"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "3260a7a2f6595465",
+      "title": "UN says Israel and Hezbollah may have committed war crimes in Lebanon conflict",
+      "source": "https://feeds.bbci.co.uk",
+      "topic": "world news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219916,
+      "his_cos": 0.4788,
+      "mine_cos": 0.5159,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.3260a7a2f6595465",
+      "topic_key": "3650fec4b588e6d1",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (feeds.bbci.co.uk): UN says Israel and Hezbollah may have committed war crimes in Lebanon conflict. It is simply from his feed.",
+     "grounds": [
+      "I read (feeds.bbci.co.uk, Tuesday 1 December): only the headline: UN says Israel and Hezbollah may have committed war crimes in Lebanon conflict"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "40ee99ed8c4e702a",
+      "title": "Mass trial of more than 560 alleged gang members begins in El Salvador",
+      "source": "https://feeds.bbci.co.uk",
+      "topic": "world news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219917,
+      "his_cos": 0.4859,
+      "mine_cos": 0.4894,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.40ee99ed8c4e702a",
+      "topic_key": "d7f322ce916e8b85",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (feeds.bbci.co.uk): Mass trial of more than 560 alleged gang members begins in El Salvador. It is simply from his feed.",
+     "grounds": [
+      "I read (feeds.bbci.co.uk, Tuesday 1 December): only the headline: Mass trial of more than 560 alleged gang members begins in El Salvador"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "c2b48742c2bfb25b",
+      "title": "CHEK News celebrates 70 years on Vancouver Island: The story we\u2019re still telling",
+      "source": "https://cheknews.ca",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219918,
+      "his_cos": 0.5399,
+      "mine_cos": 0.574,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.c2b48742c2bfb25b",
+      "topic_key": "ed0f5ae19a81275d",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cheknews.ca): CHEK News celebrates 70 years on Vancouver Island: The story we\u2019re still telling. It is simply from his feed.",
+     "grounds": [
+      "I read (cheknews.ca, Tuesday 1 December): only the headline: CHEK News celebrates 70 years on Vancouver Island: The story we\u2019re still telling"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "76c3c0a3f21fdc9e",
+      "title": "Regional District of Nanaimo temporarily reduces bus service",
+      "source": "https://cheknews.ca",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219919,
+      "his_cos": 0.5007,
+      "mine_cos": 0.5657,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.76c3c0a3f21fdc9e",
+      "topic_key": "23d46f4c9a9bfe6d",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cheknews.ca): Regional District of Nanaimo temporarily reduces bus service. It is simply from his feed.",
+     "grounds": [
+      "I read (cheknews.ca, Tuesday 1 December): only the headline: Regional District of Nanaimo temporarily reduces bus service"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "29f89efe44cae9bd",
+      "title": "Harbour Air and Pacific Coastal unite under new B.C. regional aviation group",
+      "source": "https://cheknews.ca",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219920,
+      "his_cos": 0.4847,
+      "mine_cos": 0.5233,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.29f89efe44cae9bd",
+      "topic_key": "88d0ae6a9f016671",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cheknews.ca): Harbour Air and Pacific Coastal unite under new B.C. regional aviation group. It is simply from his feed.",
+     "grounds": [
+      "I read (cheknews.ca, Tuesday 1 December): only the headline: Harbour Air and Pacific Coastal unite under new B.C. regional aviation group"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "8f755f2f2eacb012",
+      "title": "Warren Buffett, Berkshire Hathaway\u2019s \u2018Oracle of Omaha\u2019 and billionaire philanthropist, dies at 96",
+      "source": "https://cheknews.ca",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219921,
+      "his_cos": 0.4968,
+      "mine_cos": 0.5156,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.8f755f2f2eacb012",
+      "topic_key": "4bf007577d049ce8",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cheknews.ca): Warren Buffett, Berkshire Hathaway\u2019s \u2018Oracle of Omaha\u2019 and billionaire philanthropist, dies at 96. It is simply from his feed.",
+     "grounds": [
+      "I read (cheknews.ca, Tuesday 1 December): only the headline: Warren Buffett, Berkshire Hathaway\u2019s \u2018Oracle of Omaha\u2019 and billionaire philanthropist, dies at 96"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "377a77fb4c83533f",
+      "title": "Washout closes road near Lake Cowichan",
+      "source": "https://cheknews.ca",
+      "topic": "local news",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219922,
+      "his_cos": 0.5543,
+      "mine_cos": 0.5929,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.377a77fb4c83533f",
+      "topic_key": "6c173efe2adf1451",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cheknews.ca): Washout closes road near Lake Cowichan. It is simply from his feed.",
+     "grounds": [
+      "I read (cheknews.ca, Tuesday 1 December): only the headline: Washout closes road near Lake Cowichan"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "f7c5e55388d9241c",
+      "title": "FAA's root cause analysis of nationwide ground stop may neglect bigger problem",
+      "source": "https://feeds.arstechnica.com",
+      "topic": "technology",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219923,
+      "his_cos": 0.5603,
+      "mine_cos": 0.5799,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.f7c5e55388d9241c",
+      "topic_key": "4d87ea62c31cf0b9",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (feeds.arstechnica.com): FAA's root cause analysis of nationwide ground stop may neglect bigger problem. It is simply from his feed.",
+     "grounds": [
+      "I read (feeds.arstechnica.com, Tuesday 1 December): only the headline: FAA's root cause analysis of nationwide ground stop may neglect bigger problem"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T01:30:05.361000Z",
+     "at": 1796175005.361,
+     "entry": {
+      "hash": "7ca8826189f50cec",
+      "title": "Xerox printers\u2019 QR codes send UK users to Chinese porn",
+      "source": "https://feeds.arstechnica.com",
+      "topic": "technology",
+      "link": "",
+      "first_seen": 1796174405.361,
+      "ledger_id": 8219924,
+      "his_cos": 0.6087,
+      "mine_cos": 0.5838,
+      "pick": null,
+      "interest": 0.3,
+      "value": 2.4,
+      "given": false,
+      "read": {
+       "at": 1796175005.361,
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129000.0,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.7ca8826189f50cec",
+      "topic_key": "c75c2d1ca6d231f3",
+      "created_ts": 1796175005.361
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (feeds.arstechnica.com): Xerox printers\u2019 QR codes send UK users to Chinese porn. It is simply from his feed.",
+     "grounds": [
+      "I read (feeds.arstechnica.com, Tuesday 1 December): only the headline: Xerox printers\u2019 QR codes send UK users to Chinese porn"
+     ],
+     "form": "tell"
+    }
+   ],
+   "rate": {
+    "items": 61,
+    "hours_with_items": 1,
+    "max_per_hour": 61,
+    "hours_over_5": [
+     "2026-12-02T01"
+    ],
+    "by_hour": {
+     "2026-12-02T01": 61
+    }
+   }
+  }
+ },
+ "judge": {
+  "calls": [
+   {
+    "priority": 2,
+    "tier": "b",
+    "user": "Headlines:\n[1] Man 'terrified' to learn car used in break-in at his home connected to deadly Toronto home invasion (news)\n[2] Soul Glo \u2013 \u201cThe Hardest R\u201d (music)\n[3] you made me / skin on linen (music)\n[4] One Step Closer \u2013 \u201cAbout A Boy\u201d (Feat. Pat Flynn) (music)\n[5] Add your home or business to our map of holiday light displays (local news)\n[6] Making cement in seconds just needs a really big microwave (technology)\n[7] Kora Puckett Announces Debut Album That High Lonesome Sound: Hear \u201cWhat Do I Need\u201d (music)\n[8] B.C. government planning phased return-to-office plan for civil servants starting January: memo (news)\n[9] Molly Santana, Chuquimamani-Condori, and More: This Week\u2019s Pitchfork Selects Playlist (music)\n[10] Echoes of 2002: How a landmark court ruling could play into B.C.\u2019s SOGI decisions (local news)\n[11] Forget the hyperbole. Here's what Anthropic's encryption paper really means. (technology)\n[12] Jensen Huang tells US Congress he doesn't believe he gave sensitive information to alleged China spy (world news)\n[13] Netflix\u2019s Lost Tupac Interview Series Is Too Scared to Confront His Legacy (music)\n[14] Latest scam sees fake court notice e-mails, says Nanaimo RCMP (local news)\n[15] deBasement \u2013 \u201cNo Sleep Just Drugs\u201d (Feat. u.r.trax) (music)\n[16] German company sets its sights on super heavy rocket after historic launch (technology)\n[17] Milobar tasked with finding \u2018sweet spot\u2019 for changes to ICBC\u2019s no-fault system (local news)\n[18] The Femcels \u2013 \u201cPlastic Poppies\u201d (music)\n[19] Loblaw brand snack recalled in Canada and customers can get a refund (local news)\n[20] Vancouver officer describes department as 'paramilitary organization' during Myles Gray hearing (news)\n[21] New Kootenay Lake ferry draws large crowd ahead of official launch (news)\n[22] Surrey offers free recreation passes to seniors (news)\n[23] Judge scraps byelection, taps runner-up to fill vacant Surrey school board seat (news)\n[24] P.E.I. couple says they\u2019re living in fear, with youths seemingly targeting their home (news)\n[25] Accused sex offender Tony Humby hospitalized following N.L. jail beating, sources say (news)\n[26] Ford government spent record $114M on taxpayer-funded ads: Ontario auditor general report (news)\n[27] Toronto-area trading card store owners devastated after thieves ram vehicles into shops, steal merchandise (news)\n[28] B.C. boy Canucks passed over twice in the draft is dominating WHL (local news)\n[29] Ex-Canucks star Kuzmenko is officially out of the NHL (local news)\n[30] Seaspan acquires Ontario Shipyards in landmark Canadian shipbuilding deal (local news)\n[31] Canada's only vegan night market takes place in Vancouver this week (local news)\n[32] Unusua (music)\n[33] From the Land (music)\n[34] The Universal Bubba (music)\n[35] Mass Appeal (music)\n[36] Power Trip Launch 2027 North American Tour (music)\n[37] Kim Gordon\u2019s Tiny Desk Ends With a Five-Minute Noise Jam (music)\n[38] Snail Mail Plots North American Solo Tour (music)\n[39] Hurray for the Riff Raff Preps New Album Utopian Impulse (music)\n[40] Nanaimo\u2019s council wants more resources available for the unhoused during extreme weather (local news)\n[41] Saanich bike lane motions draw packed chamber and sharp criticism (local news)\n[42] Dozens speak out against Saanich bike-lane moratorium (local news)\n[43] Firefighters tackle blaze in commercial building at Bay and Douglas (local news)\n[44] Vancouver\u2019s housing market entering \u2018period of uncertainty,\u2019 says city\u2019s housing policy director (local news)\n[45] Christopher Nolan, Hugh Jackman and others honor Oscar winner Michael Caine after his death at 93 (local news)\n[46] 5 things to do in and around Victoria this Wednesday, December 2nd (local news)\n[47] 6 Victoria-based charities to consider supporting this Giving Tuesday (local news)\n[48] Nanaimo resident receives scam court summons email: RCMP (local news)\n[49] Saanich bike lane debate requires second day after packed council meeting (local news)\n[50] 7 places to get the perfect Christmas tree in and around Victoria (local news)\n[51] Israeli extremists set fire to West Bank churches as US envoy condemns 'disgusting acts' (world news)\n[52] Spain's vote-winner vows to govern but not cling to power at all costs (world news)\n[53] UN says Israel and Hezbollah may have committed war crimes in Lebanon conflict (world news)\n[54] Mass trial of more than 560 alleged gang members begins in El Salvador (world news)\n[55] CHEK News celebrates 70 years on Vancouver Island: The story we\u2019re still telling (local news)\n[56] Regional District of Nanaimo temporarily reduces bus service (local news)\n[57] Harbour Air and Pacific Coastal unite under new B.C. regional aviation group (local news)\n[58] Warren Buffett, Berkshire Hathaway\u2019s \u2018Oracle of Omaha\u2019 and billionaire philanthropist, dies at 96 (local news)\n[59] Washout closes road near Lake Cowichan (local news)\n[60] FAA's root cause analysis of nationwide ground stop may neglect bigger problem (technology)\n[61] Xerox printers\u2019 QR codes send UK users to Chinese porn (technology)\n\nWhat is known of him, and the robot's own interests:\n- What I know of him: Ryan corrected multiple robot hallucinations (earthquake, Jon Funk, etc.). Confirms he is shirtless, programs for BCCOS, and prints a card s\n- He has told me: The spare key is in the blue tin on the kitchen shelf.\n- He has told me: The proof was in three long slips, and he had left them all together\n- He has told me: He finds the beauty of a woman's passion compelling \u2014 a recurring line for him lately.\n- He has told me: \"Say something to Richie\" is a barge-in test phrase, not a request to talk to a person named Richie \u2014 he speaks during the reply to check he can\n- He has told me: Ryan asked twice in a row who my favorite person is, then pushed back with \"Why?\" when I said it was him.\n- He has told me: Ryan mentioned a bloodstream measurement of 7.7, something he'd been tracking since the previous week.\n- He has told me: Ryan was up past midnight on Sunday testing Reachy's degraded mode with headphones on, and asked repeatedly whether Reachy was still there for h\n- He has told me: Ryan owns a Vectrex, the boxy cabinet arcade machine, and brought it out on the night he got back from Vancouver.\n- He has told me: Ryan bought a working Vectrex second-hand over the September 2026 concert weekend in Vancouver; he doesn't know who owned it before.\n- He has told me: Ryan is setting up a 3D printer.\n- He has told me: Ryan drinks coffee, not tea.\n- He has told me: Ryan calls me E sometimes.\n- He has told me: Called me \"Robert\" one morning in October 2026 \u2014 a slip for Reachy, or a new nickname. Worth asking which before I treat it as a thing.\n- My own interest: Magic: The Gathering\n- My own interest: Common Land card\n- My own interest: Ghost in the Shell manga\n- My own interest: Allison's presence\n- My own interest: Relationship with Ryan\n- My own interest: The robot's internal reflection on the unread offer to read something, which it \n- My own interest: Work\n- My own interest: Mute Command",
+    "reply": {
+     "picks": [
+      {
+       "story": 47,
+       "interest": "My own interest: Allison's presence",
+       "why": "The story lists Victoria-based charities to support, which relates to Allison's presence if she is a local entity or person involved in such causes."
+      },
+      {
+       "story": 46,
+       "interest": "My own interest: Allison's presence",
+       "why": "The story lists things to do in Victoria, which is relevant to Allison's presence if she resides there or is active in that location."
+      },
+      {
+       "story": 50,
+       "interest": "My own interest: Allison's presence",
+       "why": "The story lists places to get Christmas trees in Victoria, which is relevant to Allison's presence if she is located in or interested in that area."
+      }
+     ]
+    }
+   }
+  ],
+  "judge": {
+   "at": 1796175005.361,
+   "summary": 0,
+   "kept": [
+    {
+     "hash": "22967b0a959572e4",
+     "whose": "mine",
+     "source": "judge",
+     "interest": "My own interest: Allison's presence",
+     "why": "The story lists Victoria-based charities to support, which relates to Allison's presence if she is a local entity or person involved in such causes."
+    },
+    {
+     "hash": "ca9607e074e093db",
+     "whose": "mine",
+     "source": "judge",
+     "interest": "My own interest: Allison's presence",
+     "why": "The story lists things to do in Victoria, which is relevant to Allison's presence if she resides there or is active in that location."
+    },
+    {
+     "hash": "5a4928b39e9f9f43",
+     "whose": "mine",
+     "source": "judge",
+     "interest": "My own interest: Allison's presence",
+     "why": "The story lists places to get Christmas trees in Victoria, which is relevant to Allison's presence if she is located in or interested in that area."
+    }
+   ],
+   "dropped": [],
+   "shown": 61,
+   "listed": 22
+  },
+  "prep": {
+   "rows": 61,
+   "embedded": 61,
+   "his": 28,
+   "standing": "ca9607e074e093db",
+   "read": 1,
+   "summary": 0,
+   "picks": 3,
+   "dropped": 0,
+   "judge": ""
+  }
+ }
+}

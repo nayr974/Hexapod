@@ -20,3 +20,32 @@ FOLLOW-UPS (planning's rulings 12-02, on FOUND alone; branch w730-fu)
           runs 05:03:46Z, 05:06:17Z, 05:11Z, 05:13:24Z, 05:15:17Z, 05:17:06Z (the last kept: followups-lines.jsonl);
           sessions bench-730-followups-<i>, priority 2; each note and the wrong-day check at the item's instant.
   table:  uv run python tests/bench730/score.py $S/produce-fu.json $S/lines-fu.jsonl followups $S/fu-section.md
+FEED
+  items:  uv run python tests/bench730/produce.py $S/dump730.json $S/produce730-feed.json feed  -> feed-items.json
+          (the cache's last fetch, 65 headlines; bars tried in turn: 35, 10, 2, 1 kept; the committed bar keeps 1)
+  lines:  uv run python tests/bench730/lines.py $S/dump730.json $S/produce730-feed.json feed $S/lines730-feed.jsonl
+          2026-12-02T02:50:06Z to 02:50:15Z (after the ground-wording fix; a first call at 02:49:25Z said
+          "Hey Ryan, I saw the Times Colonist is building a map ..." on "I worked this out myself" grounds);
+          session bench-730-feed-0, priority 2.
+  table:  uv run python tests/bench730/score.py $S/produce730-feed.json $S/lines730-feed.jsonl feed $S/feed-section.md
+FEED, REVISED (planning's rulings 12-02)
+  dump:   python3 tests/bench730/dump.py $S/dump730.json   (re-read 2026-12-02T04:19:18.512Z, read-only, one ssh)
+  items:  uv run python tests/bench730/produce.py $S/dump730.json $S/produce-feed.json feed  -> feed-rev-items.json
+          (bge-small in process, LocalBge; 61 scored; ranked)
+  lines:  uv run python tests/bench730/lines.py $S/dump730.json $S/produce-feed.json feed $S/lines-feed.jsonl
+          the top five, 2026-12-02T04:20:05Z to 04:21:05Z, priority 2 -> feed-rev-lines.jsonl
+FEED, AS RULED SECOND (12-02; branch w730-feed)
+  titles: git show 5b5b04a50:bench/730/feed-rev-items.json > $S/feed-titles.json  (the same 61 headlines)
+  items:  BENCH730_TITLES=$S/feed-titles.json uv run python tests/bench730/produce.py $S/dump730.json $S/produce-feed.json feed
+          (dump read 2026-12-02T04:58:49.417Z; bge-small in process; ONE Tier B judging call at priority 2,
+          05:33:40Z to 05:33:48Z, Tier B's key read in process by app.load_env_file, never printed) -> feed-judged-items.json
+          (an earlier run at 05:32:52Z reached Tier B with no key: 401, no picks)
+  lines:  uv run python tests/bench730/lines.py $S/dump730.json $S/produce-feed.json feed $S/lines-feed.jsonl
+          the top five, 05:33:54Z to 05:34:48Z, priority 2 -> feed-judged-lines.jsonl
+FEED, ROUND 3 (12-02; branch w730-feed)
+  dump:   python3 tests/bench730/dump.py $S/dump730.json  (read 2026-12-02T06:14:12.825Z, read-only, one ssh)
+  items:  uv run python tests/bench730/produce.py $S/dump730.json $S/produce-feed.json feed  -> feed-summary-items.json
+          (the newest summarise run, 2026-12-02T04:20:05Z, and the fetch it read; bge-small in process; no model call)
+  lines:  uv run python tests/bench730/lines.py $S/dump730.json $S/produce-feed.json feed $S/lines-feed.jsonl
+          runs 06:14:37Z, 06:16:01Z, 06:17:26Z, 06:18:40Z (feed-summary-lines-run-*.jsonl, the last feed-summary-lines.jsonl);
+          five Tier A calls each, priority 2, one at a time.

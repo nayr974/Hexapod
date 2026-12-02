@@ -1,0 +1,563 @@
+"""BRIEF 730 (2): FEED. What came up in the news feeds reaches the agenda.
+
+Design `docs/research/what-it-brings-up-design-2026-12-01.md` 3.3, row `feed`,
+and planning's rulings on 730 (12-02, three rounds, Ryan's word). His words on
+news (answer 2): "Anything from the feeds, or that it's looked up itself".
+
+THE ROWS. Each fetch appends one `feed_item` ledger row per NEW title (source
+`integration`): the title's hash, the title, its source, topic, link and when
+it was first seen; a title already seen writes nothing (`record_fetch`). They
+give a story its link and its source.
+
+THE STORIES ARE THE SUMMARISER'S (round 3 (1)). Every fetch is followed by the
+briefing's summarise step (`brain.integrations.briefing.summarize_handler`),
+which picks about five stories from the fetch's headlines, judged by what HE
+would most want to hear, and writes a short paragraph about each; when a story
+is chosen for a reason the headline does not show, it says in a clause why it
+is for him. A feed item is made ONLY from a story the summariser chose, and no
+model call is made here. A summarise run stores, in `state.briefing.summary`
+(overwritten by each run): `at`, `for_date`, `text` (the whole reply), `stories`
+(the paragraphs after "## Highlights", in the order written), `text_chars`,
+`sha`, `items`, `sources`, `fetched_at`; its ledger row (`integration`,
+`briefing_summarize`) holds the counts and the `sha`, never the text.
+
+THE RANK (round 3 (2)): a story whose paragraph carries a sentence relating it
+to him ("...should interest you, given ...") first, interest 1.0; then the rest
+in the summariser's own order at the feed floor (0.3: every feed is one of his).
+Nearness by meaning at 716's same-subject bar (0.78) to an unprompted turn of
+his stays as an extra (interest 1.0); below it nothing of his goes anywhere.
+`value = BASE x interest`, and x `GIVEN_W` for a story the briefing he was given
+already carried (round 3 (5): it weighs little).
+
+THE NOTE (round 3 (3)): the summariser's sentence or two for that story, with
+its source and day; the article is read before it is due when a link exists.
+The frame says he has not heard it, and the line names where it read it and
+what happened, first (`brain.social.l4.NEWS_FRAME`, `l4.news_line`).
+
+ONE STORY STANDS (round 1 (b)): the highest-valued unread story of the newest
+summary is the one feed item on the agenda; a better one replaces it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import math
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Any
+
+from . import agenda, cooling
+from . import subject as subj
+from .common import (
+    DEFAULT_TZ,
+    StoreLike,
+    append_ledger,
+    epoch,
+    iso,
+    read_state,
+    truncate,
+    write_state,
+)
+
+log = logging.getLogger("mind.feed")
+
+ORIGIN = "feed"
+WRITER = "mind.feed"
+STATE = "mind.feed"
+KEY_PREFIX = "feed."
+GROUND_PREFIX = "feed:"
+LEDGER_SOURCE = "integration"
+EVENT = "feed_item"
+HASH_CHARS = 16
+SEEN_KEEP_S = 14 * 86400.0
+#: Design 3.4: off the list 36 h after first seen ("stale").
+SHELF_S = 36 * 3600.0
+#: Design 3.4's BASE for `feed`.
+BASE = 8.0
+#: Every feed is one of HIS feeds: the interest of a story with no relation.
+HIS_FEED_FLOOR = 0.3
+#: A story the summariser related to him, or one near his turn at the bar.
+HIS_INTEREST = 1.0
+#: A story the briefing he was given already carried weighs little.
+GIVEN_W = 0.3
+#: The summary the stories come from (`brain.integrations.briefing.SUMMARY_KEY`).
+SUMMARY_KEY = "briefing.summary"
+HIGHLIGHTS = "## Highlights"
+#: The same subject in meaning: 716's bar.
+MEANING_BAR = subj.MEANING_BAR
+#: A story's headline is the feed row nearest its paragraph at least this near.
+HEADLINE_BAR = 0.6
+#: His subjects: an unprompted turn of his counts with this many content words.
+TURN_MIN_WORDS = 3
+HIS_WINDOW_S = 30 * 86400.0
+#: The one agenda slot's subject: one feed item at a time.
+SLOT_SUBJECT = "feed story"
+TITLE_CHARS = 300
+LEDE_CHARS = 300
+NOTE_CHARS = 420
+STORY_CHARS = 360
+LEDE_MIN_WORDS = 8
+SCAN = 400
+KEPT = 40
+#: A sentence that speaks to him or of him: the summariser's relating clause.
+_RELATES_RE = re.compile(r"\b(?:you|your|yours|yourself|ryan)\b", re.I)
+
+def title_hash(title: Any) -> str:
+    text = " ".join(str(title or "").lower().split())
+    return hashlib.sha1(text.encode()).hexdigest()[:HASH_CHARS]
+
+
+def empty_state() -> dict[str, Any]:
+    return {"seen": {}, "cursor": None, "entries": [], "fetch": [], "standing": None}
+
+
+def load(store: StoreLike) -> dict[str, Any]:
+    row = read_state(store, STATE) or {}
+    return {"seen": dict(row.get("seen") or {}), "cursor": row.get("cursor"),
+            "entries": [dict(e) for e in row.get("entries") or () if isinstance(e, Mapping)],
+            "fetch": [str(h) for h in row.get("fetch") or ()],
+            "standing": row.get("standing"),
+            #: The summarise run (its `sha`) the current stories came from.
+            "summary": row.get("summary")}
+
+
+def save(store: StoreLike, state: Mapping[str, Any]) -> bool:
+    return write_state(store, STATE, state, writer=WRITER)
+
+
+# ------------------------------------------------------------------ the rows
+
+
+def record_fetch(store: StoreLike, items: Iterable[Mapping[str, Any]], *,
+                 now: float) -> list[int]:
+    """One `feed_item` ledger row per NEW title of a fetch; none for a title
+    seen in `SEEN_KEEP_S`. Returns the rows' ids. Never raises."""
+    try:
+        state = load(store)
+        seen = {h: float(at) for h, at in state["seen"].items()
+                if isinstance(at, (int, float)) and now - float(at) < SEEN_KEEP_S}
+        out: list[int] = []
+        for it in items or ():
+            if not isinstance(it, Mapping) or str(it.get("kind") or "") == "weather":
+                continue
+            title = " ".join(str(it.get("title") or "").split())
+            if not title:
+                continue
+            h = title_hash(title)
+            if h in seen:
+                continue
+            seen[h] = float(now)
+            row = append_ledger(store, LEDGER_SOURCE, {
+                "event": EVENT, "hash": h, "title": title[:TITLE_CHARS],
+                "source": str(it.get("source") or ""), "topic": str(it.get("topic") or ""),
+                "link": str(it.get("link") or ""), "first_seen": iso(now)}, writer=WRITER)
+            if row is not None:
+                out.append(int(row))
+        state["seen"] = seen
+        save(store, state)
+        return out
+    except Exception:  # noqa: BLE001 - the fetch is worth more than the rows
+        log.warning("feed: the fetch's rows were not written", exc_info=True)
+        return []
+
+
+def new_rows(store: StoreLike, cursor: Any, *, now: float) -> list[dict[str, Any]]:
+    """The `feed_item` rows after `cursor` (inside the shelf on a first read)."""
+    import json
+
+    if cursor is None:
+        rows = store.read_sql(  # type: ignore[attr-defined]
+            "SELECT id, ts, json FROM ledger WHERE source = ? AND "
+            "json_extract(json, '$.event') = ? AND ts >= ? ORDER BY id LIMIT ?",
+            (LEDGER_SOURCE, EVENT, iso(now - SHELF_S), SCAN))
+    else:
+        rows = store.read_sql(  # type: ignore[attr-defined]
+            "SELECT id, ts, json FROM ledger WHERE source = ? AND "
+            "json_extract(json, '$.event') = ? AND id > ? ORDER BY id LIMIT ?",
+            (LEDGER_SOURCE, EVENT, int(cursor), SCAN))
+    out = []
+    for r in rows:
+        d = dict(r)
+        body = d["json"]
+        payload = json.loads(body) if isinstance(body, str) else dict(body)
+        payload["ledger_id"] = int(d["id"])
+        out.append(payload)
+    return out
+
+
+# ----------------------------------------------------------------- the meaning
+
+
+def cosine(a: Sequence[float], b: Sequence[float]) -> float:
+    if not a or not b or len(a) != len(b):
+        return 0.0
+    dot = sum(x * y for x, y in zip(a, b, strict=False))
+    na = math.sqrt(sum(x * x for x in a))
+    nb = math.sqrt(sum(y * y for y in b))
+    return dot / (na * nb) if na and nb else 0.0
+
+
+# ------------------------------------------------------------- the meaning
+
+
+def embed_text(row: Mapping[str, Any]) -> str:
+    """What a feed row is embedded as: its headline and its topic."""
+    title = " ".join(str(row.get("title") or "").split())
+    topic = str(row.get("topic") or "").strip()
+    return f"{title} ({topic})" if topic else title
+
+
+def his_subjects(store: StoreLike, *, now: float,
+                 session: str | None = None) -> list[dict[str, Any]]:
+    """His subjects, rows to embed: ONLY his unprompted turns of 30 days (round
+    2 (2)). Never raises."""
+    out: list[dict[str, Any]] = []
+    try:
+        from . import reach
+
+        ctx = reach.context(store, now=now, session=session)
+        for t in ctx.his:
+            if t.before or now - t.at > HIS_WINDOW_S or len(t.words) < TURN_MIN_WORDS:
+                continue
+            out.append({"kind": "turn", "ref": f"turn:{t.id}",
+                        "text": truncate(" ".join(t.text.split()), 300), "vector": None,
+                        "at": t.at})
+    except Exception:  # noqa: BLE001 - fewer subjects, never a crash
+        log.warning("feed: his subjects could not all be read", exc_info=True)
+    return out
+
+
+def carried(vector: Sequence[float] | None,
+            given: Sequence[Sequence[float]] = ()) -> bool:
+    """Did the briefing he was given carry this story (by meaning)? Pure."""
+    return bool(vector) and any(cosine(vector, g) >= MEANING_BAR for g in given)
+
+
+# ------------------------------------------------------------- the stories
+
+
+_SPLIT = re.compile(r"(?<=[.!?])\s+")
+
+
+def summary(store: StoreLike) -> dict[str, Any]:
+    """The newest summarise run's row (`state.briefing.summary`), or {}."""
+    try:
+        row = (store.get("state", SUMMARY_KEY) or {}).get("json") or {}
+    except Exception:  # noqa: BLE001
+        return {}
+    return dict(row) if isinstance(row, Mapping) else {}
+
+
+def stories_of(row: Mapping[str, Any]) -> list[str]:
+    """The run's stories, in the order written: its `stories`, else the
+    paragraphs after "## Highlights" in its `text`. Pure."""
+    got = [" ".join(str(s).split()) for s in row.get("stories") or () if str(s).strip()]
+    if got:
+        return got
+    _head, sep, tail = str(row.get("text") or "").partition(HIGHLIGHTS)
+    return [" ".join(b.split()) for b in (tail if sep else "").split("\n\n") if b.strip()]
+
+
+def relating(paragraph: str) -> str:
+    """The paragraph's sentence that relates the story to him, or "". Pure."""
+    for sentence in _SPLIT.split(" ".join(str(paragraph or "").split())):
+        if _RELATES_RE.search(sentence):
+            return sentence
+    return ""
+
+
+def story_hash(row: Mapping[str, Any], i: int, paragraph: str) -> str:
+    text = f"{row.get('sha') or row.get('at')}:{i}:{paragraph}"
+    return hashlib.sha1(text.encode()).hexdigest()[:HASH_CHARS]
+
+
+def take_summary(store: StoreLike, *, now: float,
+                 vectors: Mapping[str, Sequence[float]] | None = None,
+                 headlines: Sequence[tuple[Mapping[str, Any], Sequence[float]]] = (),
+                 his: Sequence[Mapping[str, Any]] = (),
+                 given: Sequence[Sequence[float]] = ()) -> dict[str, Any]:
+    """The newest summary's stories as the current stories (once per run, by
+    its `sha`): each its paragraph, its order, whether it relates to him, its
+    headline's source and link (the feed row nearest it in meaning), its
+    value; then the story that stands chosen. `vectors` are the paragraphs'
+    (by index as text), `headlines` the fetch's feed rows with theirs. Saves.
+    Never raises."""
+    state = load(store)
+    try:
+        row = summary(store)
+        sha = str(row.get("sha") or row.get("at") or "")
+        paragraphs = stories_of(row)
+        if not paragraphs or not sha or state.get("summary") == sha:
+            choose(state, now=now)
+            save(store, state)
+            return state
+        at = epoch(row.get("at")) or now
+        vectors = vectors or {}
+        fetch: list[str] = []
+        for i, para in enumerate(paragraphs):
+            vec = vectors.get(str(i))
+            h = story_hash(row, i, para)
+            near = max(((cosine(vec, v), r) for r, v in headlines), default=(0.0, None),
+                       key=lambda x: x[0]) if vec else (0.0, None)
+            head = near[1] if near[0] >= HEADLINE_BAR else None
+            best_his = max(((cosine(vec, s["vector"]), s) for s in his if s.get("vector")),
+                           default=(0.0, None), key=lambda x: x[0]) if vec else (0.0, None)
+            rel = relating(para)
+            pick: dict[str, Any] | None = None
+            if rel:
+                pick = {"whose": "his", "source": "summary", "why": rel}
+            elif best_his[0] >= MEANING_BAR and best_his[1] is not None:
+                pick = {"whose": "his", "source": "meaning", "ref": best_his[1].get("ref"),
+                        "why": "", "cos": round(best_his[0], 4)}
+            given_hit = carried(vec, given)
+            interest = HIS_INTEREST if pick else HIS_FEED_FLOOR
+            value = BASE * interest * (GIVEN_W if given_hit else 1.0)
+            state["entries"].append({
+                "hash": h, "text": truncate(para, STORY_CHARS), "order": i,
+                "relates": bool(rel), "relating": rel, "pick": pick,
+                "title": str((head or {}).get("title") or ""),
+                "source": str((head or {}).get("source") or ""),
+                "link": str((head or {}).get("link") or ""),
+                "headline_cos": round(near[0], 4), "his_cos": round(best_his[0], 4),
+                "first_seen": at, "for_date": str(row.get("for_date") or ""),
+                "interest": interest, "given": given_hit, "value": round(value, 4),
+                "read": None if (head or {}).get("link") else {"ok": False, "lede": "",
+                                                               "why": "no link"},
+                "told_at": None})
+            fetch.append(h)
+        state["summary"] = sha
+        state["fetch"] = fetch
+        choose(state, now=now)
+        keep = set(fetch) | {state.get("standing")}
+        state["entries"] = [e for e in state["entries"] if e.get("hash") in keep][-KEPT:]
+    except Exception:  # noqa: BLE001
+        log.warning("feed: the summary's stories could not be taken", exc_info=True)
+    save(store, state)
+    return state
+
+
+def valid(entry: Mapping[str, Any] | None, *, now: float) -> bool:
+    """Unread (untold) and not stale. One the briefing he was given carried
+    stays, and weighs little (`GIVEN_W`)."""
+    return (isinstance(entry, Mapping) and not entry.get("told_at")
+            and now - float(entry.get("first_seen") or now) < SHELF_S)
+
+
+def choose(state: dict[str, Any], *, now: float) -> str | None:
+    """The story that stands: the standing one while it is valid and no story
+    of the newest summary is worth more; else the newest summary's best (its
+    value, then the summariser's own order)."""
+    by = {e.get("hash"): e for e in state.get("entries") or ()}
+    current = by.get(state.get("standing"))
+    if not valid(current, now=now):
+        current = None
+    best = max((by[h] for h in state.get("fetch") or () if h in by and valid(by[h], now=now)),
+               key=lambda e: (float(e.get("value") or 0.0), -int(e.get("order") or 0)),
+               default=None)
+    pick = current
+    if best is not None and (current is None
+                             or float(best["value"]) > float(current.get("value") or 0.0)):
+        pick = best
+    state["standing"] = pick.get("hash") if pick else None
+    return state["standing"]
+
+
+def standing(state: Mapping[str, Any], *, now: float) -> dict[str, Any] | None:
+    h = state.get("standing")
+    entry = next((e for e in state.get("entries") or () if e.get("hash") == h), None)
+    return dict(entry) if valid(entry, now=now) else None
+
+
+# ------------------------------------------------------------------- the read
+
+
+_SENTENCE = re.compile(r"(?<=[.!?])\s+")
+
+
+def lede(text: str, title: str) -> str:
+    """The article's first sentence on the headline's subject, or "". Pure."""
+    about = subj.words(title)
+    for line in str(text or "").split("\n"):
+        for sentence in _SENTENCE.split(" ".join(line.split())):
+            s = sentence.strip()
+            if len(s.split()) < LEDE_MIN_WORDS or s[-1:] not in ".!?":
+                continue
+            if about & subj.words(s):
+                return truncate(s, LEDE_CHARS)
+    return ""
+
+
+def to_read(state: Mapping[str, Any], *, now: float) -> list[dict[str, Any]]:
+    """The story that stands, when its article is not read yet."""
+    entry = standing(state, now=now)
+    return [entry] if entry is not None and entry.get("read") is None else []
+
+
+def note_read(store: StoreLike, h: str, page: Mapping[str, Any], *, now: float) -> bool:
+    """Keep what the article read gave: its lede, or why it was not read."""
+    state = load(store)
+    for e in state["entries"]:
+        if e.get("hash") != h:
+            continue
+        if page.get("aborted"):
+            return False
+        ok = bool(page.get("ok"))
+        e["read"] = {"at": round(float(now), 3), "ok": ok,
+                     "lede": lede(str(page.get("text") or ""), str(e.get("title"))) if ok else "",
+                     "why": "" if ok else truncate(str(page.get("error") or ""), 160)}
+        return save(store, state)
+    return False
+
+
+# ------------------------------------------------------------------- the item
+
+
+def given_stories(store: StoreLike) -> list[str]:
+    """The stories of the morning briefing he was given: the summary's
+    stories when his briefing task was read to him after it. Never raises."""
+    from . import intentions
+
+    try:
+        summary = (store.get("state", "briefing.summary") or {}).get("json") or {}
+        tasks = (read_state(store, intentions.STATE) or {}).get("intentions") or ()
+        task = next((t for t in tasks if isinstance(t, Mapping)
+                     and t.get("id") == intentions.BRIEFING_TASK_ID), None)
+        at = epoch(summary.get("at"))
+        if not task or task.get("done_by") != intentions.BY_READ:
+            return []
+        if at is None or float(task.get("done_ts") or 0.0) < at:
+            return []
+        text = str(summary.get("text") or "")
+        head, sep, tail = text.partition("## Highlights")
+        return [b.strip() for b in (tail if sep else "").split("\n\n") if b.strip()]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def by_key(store: StoreLike, key: str) -> dict[str, Any] | None:
+    h = str(key or "").removeprefix(KEY_PREFIX)
+    if not h or not str(key).startswith(KEY_PREFIX):
+        return None
+    return next((e for e in load(store)["entries"] if e.get("hash") == h), None)
+
+
+def _host(link: str, source: str) -> str:
+    from .telling import source_label
+
+    return source_label(link or source) if (link or source) else "the news summary"
+
+
+def note_of(entry: Mapping[str, Any]) -> str:
+    """The summariser's sentence or two for the story, with its source and day
+    (round 3 (3))."""
+    from .telling import day_words
+
+    host = _host(str(entry.get("link") or ""), str(entry.get("source") or ""))
+    day = day_words(entry.get("first_seen"))
+    where = ", ".join(x for x in (host, day) if x)
+    return truncate(f"News ({where}): {entry.get('text') or ''}", NOTE_CHARS)
+
+
+def note(store: StoreLike, key: str, *, now: float | None = None) -> str:
+    """The note of the story that stands, from its one row; "" for any other."""
+    import time
+
+    state = load(store)
+    entry = standing(state, now=time.time() if now is None else now)
+    if not entry or f"{KEY_PREFIX}{entry.get('hash')}" != str(key):
+        return ""
+    return note_of(entry)
+
+
+def grounds(store: StoreLike, key: str) -> list[Any]:
+    """The summariser's paragraph as read (its source and day), the article's
+    lede when it was read, and, for a match by meaning at the bar, his turn."""
+    from .telling import FOUND, Ground, his_turn
+
+    entry = by_key(store, key)
+    if not entry:
+        return []
+    source = str(entry.get("link") or entry.get("source") or "the news summary")
+    out = [Ground(standing=FOUND, text=str(entry.get("text") or ""),
+                  at=entry.get("first_seen"), source=source,
+                  ref=f"{GROUND_PREFIX}{entry.get('hash')}")]
+    lede_text = str((entry.get("read") or {}).get("lede") or "")
+    if lede_text:
+        out.append(Ground(standing=FOUND, text=lede_text, at=entry.get("first_seen"),
+                          source=source))
+    pick = entry.get("pick") or {}
+    if pick.get("source") == "meaning":
+        g = his_turn(store, str(pick.get("ref") or "").removeprefix("turn:"))
+        if g is not None:
+            out.append(g)
+    return out
+
+
+def told(store: StoreLike, key: str, *, now: float) -> bool:
+    state = load(store)
+    h = str(key or "").removeprefix(KEY_PREFIX)
+    hit = False
+    for e in state["entries"]:
+        if e.get("hash") == h and not e.get("told_at"):
+            e["told_at"] = round(float(now), 3)
+            hit = True
+    if hit:
+        choose(state, now=now)
+    return hit and save(store, state)
+
+
+def item_for(entry: Mapping[str, Any], *, now: float, slot_created: float | None = None
+             ) -> agenda.Item:
+    """THE ONE SLOT: the story that stands, as one agenda item whose ident is
+    the same for every story (`SLOT_SUBJECT`), so a better story REPLACES it
+    on the agenda; its shelf ends with the story's own; its cooling key is the
+    story's own (`topic_key`), so a story he passes on cools that story."""
+    left = SHELF_S - (now - float(entry.get("first_seen") or now))
+    held = max(0.0, now - float(slot_created)) if slot_created else 0.0
+    pick = entry.get("pick") or {}
+    touched = (f"a {pick.get('source')} match with {pick.get('whose')}" if pick
+               else "simply from his feed")
+    return agenda.Item(
+        subject=SLOT_SUBJECT, origin=ORIGIN, best_moment=agenda.MOMENT_ANY,
+        value_asked=max(float(entry.get("value") or 0.0), 0.01),
+        shelf_life_s=max(60.0, held + left),
+        why=truncate(f"the story that stands, {touched}; base {BASE:g} x interest "
+                     f"{entry.get('interest')}", 240),
+        store_key=f"{KEY_PREFIX}{entry['hash']}",
+        topic_key=cooling.topic_key(str(entry.get("title") or entry.get("text") or "")))
+
+
+def slot_ident() -> str:
+    """The one slot's agenda id (`agenda.Item.ident` of an untargeted item
+    whose subject is `SLOT_SUBJECT`), the same for every story."""
+    from .common import slug
+
+    return f"{ORIGIN}:-:{slug(SLOT_SUBJECT)[:agenda.SUBJECT_CHARS]}"
+
+
+def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[agenda.Item]:
+    """The agenda writer: the one story that stands, once its article was read
+    (or could not be). The scoring and the reading are the preparation's
+    (`brain.mind_loop.feed.prep`), before the collect."""
+    del tz
+    entry = standing(load(store), now=now)
+    if entry is None or entry.get("read") is None:
+        return []
+    created = None
+    try:
+        ident = slot_ident()
+        for r in agenda.load(store, now=now).get("items") or ():
+            if r.get("id") == ident:
+                created = float(r.get("created_ts") or 0.0) or None
+    except Exception:  # noqa: BLE001 - a slot read never costs the item
+        created = None
+    return [item_for(entry, now=now, slot_created=created)]
+
+
+__all__ = ["BASE", "EVENT", "GIVEN_W", "HIS_FEED_FLOOR", "HIS_INTEREST", "KEY_PREFIX",
+           "MEANING_BAR", "ORIGIN", "SLOT_SUBJECT", "STATE", "SUMMARY_KEY", "agenda_items",
+           "by_key", "carried", "choose", "given_stories", "grounds", "his_subjects",
+           "item_for", "lede", "note", "note_of", "note_read", "record_fetch", "relating",
+           "slot_ident", "standing", "stories_of", "summary", "take_summary", "title_hash",
+           "to_read", "told", "valid"]

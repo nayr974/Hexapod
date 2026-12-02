@@ -639,6 +639,14 @@ FOLLOWUP_ORIGIN = "followup"
 FOLLOWUP_ONLY_FRAME = (
     "\nOf what passed between us I refer only to what these quotes of his hold; "
     "nothing else of that day, and nothing we said or did that they do not show.")
+#: BRIEF 730 (planning's round-3 ruling (4)): THE FRAME FOR NEWS. He has not
+#: heard it; the line says where it read it and what happened, first; never
+#: "you know that story", and nothing about itself it was not given.
+NEWS_ORIGIN = "feed"
+NEWS_FRAME = (
+    "\nHe has not heard this news. I say first where I read it and what happened, "
+    "from the note alone. I do not suppose he knows it or has seen it, and I say "
+    "nothing about myself.")
 FORM_FRAMES: dict[str, str] = {
     TELL_FORM: ("\nI say the one thing to him, as “you”, in a sentence, the way a "
                 "person shares something, and stop: no question at the end."),
@@ -841,6 +849,8 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
     told = _listed(GROUNDS_FRAME, grounds) + _listed(KNOWS_FRAME, knows)
     if str(origin or "") == FOLLOWUP_ORIGIN:
         told += FOLLOWUP_ONLY_FRAME
+    if str(origin or "") == NEWS_ORIGIN:
+        told += NEWS_FRAME
     shape = FORM_FRAMES.get(str(form or ""), FORM_FRAMES[TELL_FORM])
     #: BRIEF 728b (item 9): a question is opened as a question for him.
     opening = ASK_WANT_FRAME if str(form or "") == ASK_FORM else WANT_FRAME
@@ -1104,19 +1114,24 @@ POINT_WORDS = 3
 #: question to him may use only content words its quoted grounds or its
 #: why-it-matters line hold (`unfounded_question`).
 UNSPEAKABLE_PREMISE = "unfounded_premise"
+#: BRIEF 730 (planning's round-3 ruling (4)): A LINE OF NEWS THAT SUPPOSES HE
+#: KNOWS IT ("You know that CBC story ...?") or says something about the robot
+#: itself it was not given ("I'm keeping it for later, not because I want
+#: one"): the bench's lines #4 and #3 (`news_line`).
+UNSPEAKABLE_NEWS = "news_presumed_or_self"
 UNSPEAKABLE: tuple[str, ...] = (UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                                 UNSPEAKABLE_NARRATION,
                                 UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
                                 UNSPEAKABLE_ECHO, UNSPEAKABLE_WITHHELD, "overlong",
                                 UNSPEAKABLE_UNSUPPORTED, UNSPEAKABLE_PREMISE,
-                                UNSPEAKABLE_WRONG_DAY, UNSPEAKABLE_EMPTY)
+                                UNSPEAKABLE_WRONG_DAY, UNSPEAKABLE_EMPTY, UNSPEAKABLE_NEWS)
 #: The reasons a line is asked for once more (the echo's retry is the
 #: engine's own, 398's; 219's overlong keeps its glance; 660 never retries).
 RETRY_REASONS = frozenset({UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                            UNSPEAKABLE_NARRATION,
                            UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
                            UNSPEAKABLE_UNSUPPORTED, UNSPEAKABLE_PREMISE,
-                           UNSPEAKABLE_WRONG_DAY, UNSPEAKABLE_EMPTY})
+                           UNSPEAKABLE_WRONG_DAY, UNSPEAKABLE_EMPTY, UNSPEAKABLE_NEWS})
 RETRY_WORDS: dict[str, str] = {
     UNSPEAKABLE_TAG_ALONE: "it had no words, only a tag",
     UNSPEAKABLE_THINKING: "it was my thinking aloud, not a line to him",
@@ -1125,6 +1140,9 @@ RETRY_WORDS: dict[str, str] = {
     UNSPEAKABLE_THIRD_PERSON: ("it spoke of him as “he” or by name instead "
                                "of to him"),
     UNSPEAKABLE_OFF_ITEM: "it was not about the thing I meant to say",
+    #: BRIEF 730 (round 3 (4)): asked once more, then refused.
+    UNSPEAKABLE_NEWS: ("it supposed he knew the news, or said something about me; he "
+                       "has not heard it, and I say where I read it and what happened"),
     #: BRIEF 715 (b): asked once more WITHOUT the claim.
     UNSPEAKABLE_UNSUPPORTED: ("it said he said or did something, or that I "
                               "asked him something, and the record of what he "
@@ -1265,8 +1283,95 @@ _GROUNDS: dict[str, list[str]] = {}
 CONTEXT_KEPT = 64
 
 
+#: BRIEF 730 (round 3 (4)): "you know that story", "did you see", "you've heard".
+_PRESUMES_RE = __import__("re").compile(
+    r"\byou(?:'ve|’ve| have)?\s+(?:probably\s+|might\s+have\s+|may\s+have\s+|already\s+)?"
+    r"(?:know|knew|saw|seen|heard|read|caught)\b|\bdid\s+you\s+(?:see|hear|catch|read)\b"
+    r"|\bremember\s+(?:that|the|when)\b"
+    #: ... and anything said between them: "you said it was on the list".
+    r"|\byou(?:'d|’d)?\s+(?:said|told|mentioned|asked|wanted)\b"
+    #: ... and the two of them: "we're talking about Slay the Spire".
+    r"|\bwe(?:'re|’re|'ve|’ve|'d|’d|\s+are|\s+were|\s+have|\s+had|\s+talked|\s+said"
+    r"|\s+just|\s+should)\b", __import__("re").I)
+#: Its own clauses: "I'm keeping", "I want", "I think" ... A clause of its
+#: reading ("I read", "I saw", "I came across", "I was reading") is where it
+#: read it, and passes.
+_SELF_RE = __import__("re").compile(
+    r"\bI(?:'m|’m|\s+am|\s+was|'ve|’ve|\s+have|\s+had|'d|’d|\s+would|'ll|’ll|\s+will)?"
+    r"\s+(?:not\s+|just\s+|really\s+|still\s+|also\s+)?(\w+)", __import__("re").I)
+_READING_WORDS = frozenset({"read", "reading", "saw", "seen", "came", "come", "noticed",
+                            "spotted", "found", "caught", "looking", "see"})
+_ABOUT_RE = __import__("re").compile(
+    r"\b(?:you|your|yours|yourself|you'd|you’d|you'll|you’ll|you're|you’re|you've|you’ve"
+    r"|me|my|mine|myself)\b", __import__("re").I)
+_BEEN_RE = __import__("re").compile(r"\bI(?:'ve|’ve|\s+have)\s+been\s+(\w+)", __import__("re").I)
+
+
+_NAME_RE = __import__("re").compile(r"(?<![.!?]\s)(?<!^)\b([A-Z][\w’'-]+)")
+_NAME_FREE = frozenset({"i", "hey", "ryan", "oh", "so", "and", "but", "news", "today",
+                        "tonight", "monday", "tuesday", "wednesday", "thursday", "friday",
+                        "saturday", "sunday"})
+
+
+def news_line(text: Any, note: str = "") -> str:
+    """BRIEF 730 (planning's round-3 ruling (4)): `UNSPEAKABLE_NEWS` when a
+    line of news supposes he knows it, says something about the robot itself
+    beyond where it read it, or (with its `note`) names a name its note does
+    not hold ("Sonic Youth's Kim Gordon" for "Kim Gordon's Tiny Desk"), else
+    "". Pure. Never raises."""
+    try:
+        from mind import recount
+
+        from ..context.emotion_tags import parse_reply
+
+        speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
+        if note:
+            held = {recount.skeleton(w) for w in __import__("re").findall(
+                r"[\w’'-]+", str(note))}
+            for sentence in recount._sentences(speech):
+                for m in _NAME_RE.finditer(sentence):
+                    if m.start() == 0:
+                        continue
+                    word = m.group(1).strip("’'").lower()
+                    #: A source's own name is in its host ("Ars" in
+                    #: feeds.arstechnica.com), so a part of the note will do.
+                    if (word in _NAME_FREE or recount.skeleton(word) in held
+                            or word in str(note).lower()):
+                        continue
+                    return UNSPEAKABLE_NEWS
+        if _PRESUMES_RE.search(speech):
+            return UNSPEAKABLE_NEWS
+        #: Nothing of him and nothing of itself: a line of news says where it
+        #: read it and what happened. "exactly the kind of thing you'd like",
+        #: "it stuck with me all day" (the round-3 bench, 06:17Z).
+        if _ABOUT_RE.search(speech):
+            return UNSPEAKABLE_NEWS
+        for m in _SELF_RE.finditer(speech):
+            word = m.group(1).lower()
+            if word == "been":
+                #: "I've been reading" is where it read it; "I've been
+                #: chewing on it" is about itself.
+                been = _BEEN_RE.search(speech, m.start())
+                if been and been.group(1).lower() in _READING_WORDS:
+                    continue
+                return UNSPEAKABLE_NEWS
+            if word not in _READING_WORDS:
+                return UNSPEAKABLE_NEWS
+    except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
+        log.warning("l4: the line of news was not checked", exc_info=True)
+    return ""
+
+
+#: BRIEF 730 (round 3 (4)): the runs that are a line of news.
+_NEWS: dict[str, bool] = {}
+
+
 def _note_context(run_id: str, ctx: Mapping[str, Any], store: Any = None,
-                  grounds: Sequence[str] | None = None) -> None:
+                  grounds: Sequence[str] | None = None, news: bool = False) -> None:
+    if news:
+        _NEWS[str(run_id)] = True
+        while len(_NEWS) > CONTEXT_KEPT:
+            _NEWS.pop(next(iter(_NEWS)))
     _CONTEXT[str(run_id)] = dict(ctx)
     while len(_CONTEXT) > CONTEXT_KEPT:
         _CONTEXT.pop(next(iter(_CONTEXT)))
@@ -1495,6 +1600,7 @@ def _forget_run(run_id: str) -> str:
     _STORES.pop(str(run_id or ""), None)
     _RECOUNTED.pop(str(run_id or ""), None)
     _GROUNDS.pop(str(run_id or ""), None)
+    _NEWS.pop(str(run_id or ""), None)
     return _FLAGGED.pop(str(run_id or ""), "")
 
 
@@ -1510,7 +1616,9 @@ def precheck_run(run_id: Any, text: Any) -> str:
         reason = unsupported_recount(_STORES.get(key), text, _GROUNDS.get(key)) or \
             unfounded_question(text, _GROUNDS.get(key)) or \
             wrong_day(text, _GROUNDS.get(key), str((_CONTEXT.get(key) or {}).get("note") or "")) \
-            or empty_line(text, _GROUNDS.get(key))
+            or empty_line(text, _GROUNDS.get(key)) or (
+                news_line(text, str((_CONTEXT.get(key) or {}).get("note") or ""))
+                if _NEWS.get(key) else "")
         _RECOUNTED[key] = reason
         while len(_RECOUNTED) > CONTEXT_KEPT:
             _RECOUNTED.pop(next(iter(_RECOUNTED)))
@@ -1901,9 +2009,11 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                     "run_id": sent.get("run_id")}
         run_id = str(sent.get("run_id") or "")
         if checked and run_id:
-            #: BRIEF 730: a follow-up's line is held to its grounds.
+            #: BRIEF 730: a follow-up's line is held to its grounds, and a line
+            #: of news to its note.
             _note_context(run_id, ctx, store,
-                          grounds=grounds if str(origin or "") == FOLLOWUP_ORIGIN else None)
+                          grounds=grounds if str(origin or "") == FOLLOWUP_ORIGIN else None,
+                          news=str(origin or "") == NEWS_ORIGIN)
         started = time.monotonic()
         try:
             from ..mind_loop.deliver import await_terminal

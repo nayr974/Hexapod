@@ -393,6 +393,12 @@ def _grounds(store: StoreLike, decision: Mapping[str, Any], *,
 
     if key.startswith(followups.KEY_PREFIX):
         return followups.grounds(store, key)
+    #: BRIEF 730 (2): a story from the feeds: as read (found), or the
+    #: headline alone before the read (thought), and the turn of his it touches.
+    from . import feed
+
+    if key.startswith(feed.KEY_PREFIX):
+        return feed.grounds(store, key)
     from . import correspond
 
     if key == correspond.STORE_KEY:

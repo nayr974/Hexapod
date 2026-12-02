@@ -42,6 +42,7 @@ from mind.agenda import (
 from mind import attention as attention_mod
 from mind import correspond as correspond_mod
 from mind import expectation as expectation_mod
+from mind import feed as feed_mod
 from mind import followups as followups_mod
 from mind import found as found_mod
 from mind import goals as goals_mod
@@ -140,6 +141,8 @@ NAMED_ORIGINS: dict[tuple[str, str], str] = {
     ("mind/found.py", "ORIGIN"): found_mod.ORIGIN,
     #: BRIEF 730 (3): a follow-up on a plan or an event of his (`followups.item_for`).
     ("mind/followups.py", "ORIGIN"): followups_mod.ORIGIN,
+    #: BRIEF 730 (2): a story from the feeds (`feed.item_for`).
+    ("mind/feed.py", "ORIGIN"): feed_mod.ORIGIN,
 }
 
 
@@ -292,6 +295,8 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
         "found": ["mind/found.py"],
         #: BRIEF 730 (3): the eighteenth writer, ONE site -- `followups.item_for`.
         "followup": ["mind/followups.py"],
+        #: BRIEF 730 (2): the nineteenth writer, ONE site -- `feed.item_for`.
+        "feed": ["mind/feed.py"],
     }, found
 
     #: ONE SITE PER ORIGIN, asserted separately, because the file-level
@@ -310,7 +315,7 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
         "goal": 3,
         "relief": 1, "deliberation": 1, "reaction": 1, "curiosity": 1,
         "connect": 1, "night": 1, "notice": 1, "afterthought": 1, "self": 1,
-        "found": 1, "followup": 1}, found
+        "found": 1, "followup": 1, "feed": 1}, found
 
     #: THE PLANTED WRITER, so a walk that matched nothing cannot read as a clean
     #: tree. Five instruments on these boxes in one night reported "no output".
