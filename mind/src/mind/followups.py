@@ -284,6 +284,7 @@ SCHEMA: dict[str, Any] = {
                     "when": {"type": "string"},
                     "matters": {"type": "string", "enum": list(MATTERS)},
                     "why": {"type": "string"},
+                    "date": {"type": "string"},
                 },
                 "required": ["about", "ask", "turns", "flag", "matters", "why"],
             },
@@ -317,8 +318,10 @@ def messages(turns: Sequence[Mapping[str, Any]], *, day: str,
         "would come back with, as you would say it to him; `turns`, the ids; `matters`: "
         "`plan`, `person`, `decision` or `waiting`; `why`, one line on why it matters to "
         "him; `flag`: `health` when it concerns his health or someone's, `person` when it "
-        "concerns another person, `work` when it concerns his work, else `none`; `when`, "
-        "the day or time it happens if he said one (ISO date, or empty).",
+        "concerns another person, `work` when it concerns his work, else `none`; `date`, "
+        "the date the thing falls on, resolved from his words and the day he said them "
+        "(\"tomorrow\" said on Monday is Tuesday), as an ISO date, or empty when it has "
+        "none.",
         f"At most {ITEMS_MAX}, the one that matters most first. None is a fine answer: "
         "an ordinary day may hold nothing worth coming back to.",
         "`not_private`: of the held follow-ups listed (his calendar and his plans, kept "
@@ -367,16 +370,20 @@ def accept(store: StoreLike, payload: Mapping[str, Any], *, session: str, now: f
             cites, rows = [c for c, _r in keep], [r for _c, r in keep]
         flag = str(raw.get("flag") or "")
         flag = flag if flag in FLAGS else ""
-        #: PLANNING'S RULING (c): due the next morning (or after the day he
-        #: named), and offered when he is next there (`offerable`).
-        when = str(raw.get("when") or "").strip()
+        #: PLANNING'S RULINGS (c) and (5): due only AFTER the date the thing
+        #: falls on has passed (the call resolves it: "tomorrow" said on
+        #: Monday is Tuesday), the next morning after it; with no date, the
+        #: morning after the day he said it. Offered when he is next there.
+        for_date = ""
         due = morning_after(day)
         try:
-            if when:
-                d = _dt.date.fromisoformat(when[:10])
-                due = max(due, day_end(d) + MORNING_HOUR * 3600.0)
+            named = str(raw.get("date") or raw.get("when") or "").strip()
+            if named:
+                d = _dt.date.fromisoformat(named[:10])
+                for_date = d.isoformat()
+                due = max(due, morning_after(d))
         except ValueError:
-            pass
+            for_date = ""
         rank = len(kept)
         matters = str(raw.get("matters") or "")
         kept.append({"id": _id(KIND_TALK, day, *sorted(int(c) for c in cites), about),
@@ -386,7 +393,7 @@ def accept(store: StoreLike, payload: Mapping[str, Any], *, session: str, now: f
                      "said": [{"id": int(r["id"]), "at": epoch(r.get("ts")),
                                "text": truncate(" ".join(str(r.get("text") or "").split()),
                                                 TURN_CHARS)} for r in rows],
-                     "day": day, "due_at": due, "flag": flag,
+                     "day": day, "for_date": for_date, "due_at": due, "flag": flag,
                      "matters": matters if matters in MATTERS else "",
                      "why": truncate(" ".join(str(raw.get("why") or "").split()), 200),
                      "rank": rank, "consequence": CONSEQUENCE[min(rank, len(CONSEQUENCE) - 1)],
@@ -496,30 +503,61 @@ def by_key(store: StoreLike, key: str) -> dict[str, Any] | None:
     return next((e for e in load(store)["entries"] if e.get("id") == ident), None)
 
 
-def note_of(entry: Mapping[str, Any]) -> str:
-    """What it knows first, then the one question."""
+def relative_day(day: Any, *, now: float, tz: str = DEFAULT_TZ) -> str:
+    """PLANNING'S RULING (5): a date as it stands to `now`, computed in code:
+    "today", "yesterday", the weekday within the last week, else the weekday
+    and date. "" with no date. Pure."""
+    try:
+        d = day if isinstance(day, _dt.date) else _dt.date.fromisoformat(str(day)[:10])
+    except ValueError:
+        return ""
+    today = _dt.datetime.fromtimestamp(float(now), ZoneInfo(tz)).date()
+    gap = (today - d).days
+    if gap == 0:
+        return "today"
+    if gap == 1:
+        return "yesterday"
+    if gap == -1:
+        return "tomorrow"
+    if 1 < gap < 7:
+        return f"last {d:%A}"
+    return f"{d:%A} {d.day} {d:%B}"
+
+
+def note_of(entry: Mapping[str, Any], *, now: float | None = None) -> str:
+    """What it knows first, the date it was for as it stands to now (ruling
+    (5)), then the one question."""
+    import time
+
+    at = time.time() if now is None else float(now)
     about = str(entry.get("about") or "")
     if entry.get("kind") == KIND_EVENT:
         when = entry.get("time") or ("all day" if entry.get("all_day") else "")
-        known = f"His calendar had {about} on {entry.get('day')}{f', {when}' if when else ''}."
+        rel = relative_day(entry.get("day"), now=at)
+        known = (f"His calendar had {about} {rel}{f', {when}' if when else ''} "
+                 f"({entry.get('day')}).")
         ask = f"How did {about} go?"
     elif entry.get("kind") == KIND_PLAN:
-        known = f"He told me he would {about} ({entry.get('day')})."
+        rel = relative_day(entry.get("day"), now=at)
+        known = f"He told me he would {about}; that was for {rel} ({entry.get('day')})."
         ask = "How did it go?"
     else:
-        known = f"He told me about {about}."
+        for_date = str(entry.get("for_date") or "")
+        rel = relative_day(for_date, now=at) if for_date else ""
+        known = f"He told me about {about}" + (
+            f"; that was for {rel} ({for_date})." if rel else ".")
         ask = str(entry.get("ask") or "How did it go?")
     return truncate(f"{known} {ask}", NOTE_CHARS)
 
 
-def note(store: StoreLike, key: str) -> str:
+def note(store: StoreLike, key: str, *, now: float | None = None) -> str:
     entry = by_key(store, key)
-    return note_of(entry) if entry else ""
+    return note_of(entry, now=now) if entry else ""
 
 
 def grounds(store: StoreLike, key: str) -> list[Any]:
     """His turns it cites (told), or his calendar's row (read)."""
-    from .telling import FOUND, TOLD, Ground
+    from .telling import FOUND, THOUGHT, TOLD, Ground
 
     entry = by_key(store, key)
     if not entry:
@@ -531,10 +569,16 @@ def grounds(store: StoreLike, key: str) -> list[Any]:
                        source="his calendar")]
     said = entry.get("said")
     if isinstance(said, list):
-        #: Every turn of his it rests on, quoted (planning's ruling (a)).
-        return [Ground(standing=TOLD, text=str(q.get("text") or ""), at=q.get("at"),
-                       ref=f"turn:{q.get('id')}") for q in said
-                if isinstance(q, Mapping) and str(q.get("text") or "").strip()]
+        #: Every turn of his it rests on, quoted (planning's ruling (a)), and
+        #: its why-it-matters line, its own judgement (ruling (6): a question
+        #: may use only words these hold).
+        out = [Ground(standing=TOLD, text=str(q.get("text") or ""), at=q.get("at"),
+                      ref=f"turn:{q.get('id')}") for q in said
+               if isinstance(q, Mapping) and str(q.get("text") or "").strip()]
+        why = str(entry.get("why") or "").strip()
+        if why:
+            out.append(Ground(standing=THOUGHT, text=f"why it matters to him: {why}"))
+        return out
     if str(said or "").strip():
         return [Ground(standing=TOLD, text=str(said).strip(), at=entry.get("said_at"),
                        ref=f"turn:{(entry.get('cites') or [''])[0]}")]

@@ -66,6 +66,9 @@ BOUND_ORIGINS: frozenset[str] = frozenset({"notice", "reaction"})
 #: How long a ground's text may be in the frame, and how many grounds.
 GROUND_CHARS = 200
 GROUNDS_MAX = 3
+#: BRIEF 730: a follow-up's grounds: every quoted turn (the night's call cites
+#: a few) and its why-it-matters line.
+FOLLOWUP_GROUNDS_MAX = 8
 #: How many lines recall may give the frame (design 3.1's `knows`, up to 4).
 KNOWS_MAX = 4
 #: A recalled row of its own (not a turn, not a fact) shorter than this is a
@@ -329,6 +332,9 @@ def grounds(store: StoreLike, decision: Mapping[str, Any], *,
             now: float | None = None, limit: int = GROUNDS_MAX) -> list[Ground]:
     """What the item rests on, from the refs it carries (the decision's
     `store_key`, `candidate_why`, `event_id`, `event_text`). Never raises."""
+    #: BRIEF 730: a follow-up carries every turn of his it rests on.
+    if str(decision.get("origin") or "") == "followup":
+        limit = max(int(limit), FOLLOWUP_GROUNDS_MAX)
     return all_grounds(store, decision, now=now)[: max(0, int(limit))]
 
 

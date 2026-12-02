@@ -1088,17 +1088,22 @@ UNSPEAKABLE_WITHHELD = "withheld"
 #: 11-30 22:24Z: "I asked you straight whether the head wobbles bother you"
 #: passed every 690 check (it shared "asked", "straight" with its item).
 UNSPEAKABLE_UNSUPPORTED = "unsupported_recount"
+#: BRIEF 730 (planning's ruling (6)): A FOLLOW-UP'S QUESTION THAT BRINGS ITS
+#: OWN PREMISE. "...did we settle on using the separate generic key?": a
+#: question to him may use only content words its quoted grounds or its
+#: why-it-matters line hold (`unfounded_question`).
+UNSPEAKABLE_PREMISE = "unfounded_premise"
 UNSPEAKABLE: tuple[str, ...] = (UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                                 UNSPEAKABLE_NARRATION,
                                 UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
                                 UNSPEAKABLE_ECHO, UNSPEAKABLE_WITHHELD, "overlong",
-                                UNSPEAKABLE_UNSUPPORTED)
+                                UNSPEAKABLE_UNSUPPORTED, UNSPEAKABLE_PREMISE)
 #: The reasons a line is asked for once more (the echo's retry is the
 #: engine's own, 398's; 219's overlong keeps its glance; 660 never retries).
 RETRY_REASONS = frozenset({UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                            UNSPEAKABLE_NARRATION,
                            UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
-                           UNSPEAKABLE_UNSUPPORTED})
+                           UNSPEAKABLE_UNSUPPORTED, UNSPEAKABLE_PREMISE})
 RETRY_WORDS: dict[str, str] = {
     UNSPEAKABLE_TAG_ALONE: "it had no words, only a tag",
     UNSPEAKABLE_THINKING: "it was my thinking aloud, not a line to him",
@@ -1112,6 +1117,9 @@ RETRY_WORDS: dict[str, str] = {
                               "asked him something, and the record of what he "
                               "said holds no such thing; I say it without claiming "
                               "anything passed between us"),
+    #: BRIEF 730 (6): asked once more, then refused.
+    UNSPEAKABLE_PREMISE: ("its question asked about something his words do not "
+                          "hold; I ask only about what he said"),
 }
 #: BRIEF 728: first person, as the frame it follows.
 RETRY_FRAME = (
@@ -1275,6 +1283,46 @@ def unsupported_recount(store: Any, text: Any, grounds: Sequence[str] | None = N
     return ""
 
 
+#: BRIEF 730 (6): the words a follow-up's question may use without its
+#: grounds holding them -- how a question is put, never what it is about
+#: (each as `recount.content` reads it, beside `recount.STOP`).
+ASK_FREE_WORDS = frozenset("""
+chance figure figured decide decided decision reach reached help helped
+work worked worker going went gone come came turn turned happen happened
+update news new still yet ever end ended ending finish finished done sort
+sorted manage managed okay alright right sure able make made try tried
+think thinking hope hoping quick question wonder wondering curious hear
+heard plan plans today week weekend day days night lately first how
+well good back around since look looking bit any everything thing
+add added get getting give gave take took
+""".split())
+
+
+def unfounded_question(text: Any, grounds: Sequence[str] | None) -> str:
+    """BRIEF 730 (planning's ruling (6)): `UNSPEAKABLE_PREMISE` when a question
+    in the line uses a content word (`recount.content`) that neither its
+    grounds (a follow-up's quoted turns and its why-it-matters line) nor
+    `ASK_FREE_WORDS` hold, else "". "" with no grounds. Pure. Never raises."""
+    if grounds is None:
+        return ""
+    try:
+        from mind import recount
+
+        from ..context.emotion_tags import parse_reply
+
+        speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
+        have = set().union(*(recount.content(str(g)) for g in grounds)) if grounds else set()
+        free = {recount.skeleton(w) for w in ASK_FREE_WORDS}
+        for sentence in recount._sentences(speech):
+            if not sentence.rstrip().endswith("?"):
+                continue
+            if recount.content(sentence) - have - free:
+                return UNSPEAKABLE_PREMISE
+    except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
+        log.warning("l4: the question's premise was not checked", exc_info=True)
+    return ""
+
+
 def _forget_run(run_id: str) -> str:
     """Forget a run's context; its flagged reason, taken once ("" for none)."""
     _CONTEXT.pop(str(run_id or ""), None)
@@ -1293,7 +1341,8 @@ def precheck_run(run_id: Any, text: Any) -> str:
     try:
         if key not in _CONTEXT:
             return ""
-        reason = unsupported_recount(_STORES.get(key), text, _GROUNDS.get(key))
+        reason = unsupported_recount(_STORES.get(key), text, _GROUNDS.get(key)) or \
+            unfounded_question(text, _GROUNDS.get(key))
         _RECOUNTED[key] = reason
         while len(_RECOUNTED) > CONTEXT_KEPT:
             _RECOUNTED.pop(next(iter(_RECOUNTED)))

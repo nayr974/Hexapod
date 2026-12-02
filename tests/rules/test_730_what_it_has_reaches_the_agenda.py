@@ -662,3 +662,76 @@ def test_a_follow_ups_frame_says_it_refers_only_to_its_quotes():
     other = l4.words_frame(subject="x", origin="topic", note="n", store_key="curiosity.x",
                            grounds=["he told me on Monday: “X”"])
     assert l4.FOLLOWUP_ONLY_FRAME not in other
+
+
+# ------------------------------------ 3. FOLLOW-UPS, planning's second rulings (12-02)
+
+
+def test_a_follow_up_is_for_the_date_it_falls_on_and_says_it_relative_to_now(store, him):
+    """Planning's ruling (5), the bench's #9: "Avoiding work tomorrow." said on
+    the 30th was asked about on the 1st as "yesterday". The call returns the
+    DATE it falls on (said on day D, "tomorrow" is D+1); it is due only after
+    that date has passed (the morning after it), never on it; its note says the
+    date as it stands to now, computed in code. RED before: due the morning
+    after the day he SAID it, which is the day itself, and no date in the note."""
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+
+    from mind.common import DEFAULT_TZ
+
+    from mind import followups
+
+    zone = ZoneInfo(DEFAULT_TZ)
+    said_day = dt.datetime.fromtimestamp(time.time(), zone).date() - dt.timedelta(days=5)
+    falls = said_day + dt.timedelta(days=1)
+    noon = dt.datetime(said_day.year, said_day.month, said_day.day, 12, tzinfo=zone).timestamp()
+    t = _his_turn(store, "Avoiding work tomorrow.", at=noon)
+    payload = {"followups": [{"about": "Avoiding work tomorrow", "turns": [t],
+                              "ask": "Did the break from work help?", "flag": "work",
+                              "matters": "plan", "why": "a day off he planned",
+                              "date": falls.isoformat()}]}
+    kept, _refused = followups.accept(store, payload, session=SESSION_LIVE, now=noon,
+                                      day=said_day.isoformat())
+    entry = kept[0]
+    assert entry["for_date"] == falls.isoformat()
+    assert entry["due_at"] == followups.morning_after(falls), "due after the day, not on it"
+    on_the_day = dt.datetime(falls.year, falls.month, falls.day, 9, tzinfo=zone).timestamp()
+    assert not followups.offerable(entry, now=on_the_day, there_since=on_the_day)
+    after = followups.morning_after(falls) + 3600.0
+    assert followups.offerable(entry, now=after, there_since=after)
+    note = followups.note_of(entry, now=after)
+    assert f"that was for yesterday ({falls.isoformat()})" in note, note
+    later = followups.note_of(entry, now=after + 2 * 86400.0)
+    assert f"that was for last {falls:%A}" in later, later
+
+
+#: The bench's #5, its quoted grounds and its why-it-matters line.
+PREMISE_LINE = ("Hey Ryan, did that guard comment get added to the Chef PR, and did we "
+                "settle on using the separate generic key?")
+PREMISE_GROUNDS = [
+    "he told me on Friday 27 November: “Um what was it? I've been reviewing the chef PR.”",
+    "he told me on Friday 27 November: “Have a separate guard just for the key and then "
+    "just the endpoints that we're expecting the key to come across. Use that guard?”",
+    "he told me on Friday 27 November: “API key, I kind of took it as like the intro key. "
+    "We could make it a chef's specific one if we wanna to close that public door.”",
+    "I worked this out myself: why it matters to him: he decided to tighten it up and "
+    "asked for a comment to be left on the PR regarding the guard."]
+
+
+def test_a_follow_ups_question_that_brings_its_own_premise_is_refused_after_a_retry():
+    """Planning's ruling (6), the bench's #5: "generic" is in neither its
+    quotes nor its why line. The question is refused (asked once more, then
+    not said: a retry reason); the same question without the premise passes.
+    RED before: no such check, and the line was spoken."""
+    from brain.social import l4
+
+    assert l4.unfounded_question(PREMISE_LINE, PREMISE_GROUNDS) == l4.UNSPEAKABLE_PREMISE
+    assert l4.UNSPEAKABLE_PREMISE in l4.RETRY_REASONS
+    clean = "Hey Ryan, did that guard comment get added to the Chef PR?"
+    assert l4.unfounded_question(clean, PREMISE_GROUNDS) == ""
+    #: Wired: a follow-up's run is held to it at the remark's terminal.
+    l4._note_context("r-730-premise", {"subject": "x", "note": "n"}, store=None,
+                     grounds=PREMISE_GROUNDS)
+    assert l4.precheck_run("r-730-premise", PREMISE_LINE) == l4.UNSPEAKABLE_PREMISE
+    assert l4.precheck_run("r-730-premise", clean) == ""
+    l4._forget_run("r-730-premise")
