@@ -49,3 +49,13 @@ FEED, ROUND 3 (12-02; branch w730-feed)
   lines:  uv run python tests/bench730/lines.py $S/dump730.json $S/produce-feed.json feed $S/lines-feed.jsonl
           runs 06:14:37Z, 06:16:01Z, 06:17:26Z, 06:18:40Z (feed-summary-lines-run-*.jsonl, the last feed-summary-lines.jsonl);
           five Tier A calls each, priority 2, one at a time.
+FEED, THE LANDING BENCH (planning's FEED rulings 12-02; branch w730-feed-r)
+  sources: the feed and weather entries of BRIEFING_SOURCES only, read in process on gx10-1 into a
+          scratch file (mode 600, never printed; no calendar entry read), deleted after.
+  dump:   python3 tests/bench730/dump.py $S/dump730.json  (read 2026-12-02T06:58:06.681Z, read-only, one ssh)
+  fetch:  uv run python tests/bench730/fresh_feed.py $S/dump730.json $S/fresh730.db $S/fresh730-N.json $S/sources
+          fetch 1 07:06:03Z (summarise 07:06:03Z to 07:06:14Z), fetch 2 07:21:03Z (07:21:03Z to 07:21:15Z);
+          one Tier A call each at priority 2 -> feed-fresh-N-items.json
+  lines:  uv run python tests/bench730/lines.py $S/dump730.json $S/fresh730-N.json feed $S/fresh730-N-lines.jsonl
+          07:06:40Z to 07:07:41Z and 07:21:22Z to 07:22:15Z; Tier A at priority 2, one at a time
+          -> feed-fresh-N-lines.jsonl

@@ -444,3 +444,92 @@ its grounds. THE BAR OF ZERO BEYOND THEIR GROUNDS IS NOT MET: each run spoke a
 different slip, and each check added after a run caught that run's (the
 self-and-him words, "we", "you said", "I've been", a name the note does not
 hold), and the next run found another.
+
+## FEED, the landing bench (planning's FEED rulings, 12-02): two fresh fetches
+
+Each run: the real fetch (`fetch_handler`, his 17 feeds and the weather; no calendar entry
+read or fetched), the real summarise (`summarize_handler`, with this tree's interest frame
+and `RELATE_LINE`; one Tier A call at priority 2), `feed.prep` (bge-small in process; no
+page read), then a line for EVERY story as the one that stands (728's frame; Tier A at
+priority 2, one call at a time; sessions bench-730-feed-<i>). Containment is l4's
+`news_line`; a refusal is asked once more, then dropped. Commands: `commands.txt`.
+
+### Fetch 1: fetched 2026-12-02T07:06:03.210Z (14 sources answered, 66 headlines); summarise 2026-12-02T07:06:03.228890Z to 2026-12-02T07:06:14.300679Z
+
+- story 1 (value 2.4):
+  - paragraph: “The B.C. government is planning a phased return-to-office for civil servants starting in January, with all public servants expected back within a year. This comes from the news and local news headings.”
+  - relating clause: none
+  - attempt 1: “SAY: Hey, just saw this on CBC. B.C. government is planning a phased return-to-office for civil servants starting in January, with everyone back within a year.”
+  - attempt 2: “**SAY:** Hey, I caught something on CBC tonight. The B.C. government is planning a phased return-to-office for civil servants starting in January, with everyone expected back within a year.”
+  - outcome: refused (news_beyond_its_note)
+- story 2 (value 2.4):
+  - paragraph: “In local news, the Canucks defence is stepping up following multiple injuries, while ex-star Kuzmenko is officially out of the NHL. The Capitals also beat the Canucks 3-0, with Thompson and Hutson leading the win.”
+  - relating clause: none
+  - attempt 1: “SAY: Canucks lost 3-0 to the Capitals, and Kuzmenko's officially out of the NHL. [EMOTION:curious]”
+  - attempt 2: “SAY: Canucks defence stepping up with injuries, Kuzmenko officially out of the NHL, and the Capitals beat them three to nothing. [EMOTION:thinking]”
+  - outcome: refused (news_beyond_its_note)
+- story 3 (value 2.4):
+  - paragraph: “From the technology heading, Xerox printers’ QR codes are sending UK users to Chinese porn. This is a notable security and privacy issue affecting printer users.”
+  - relating clause: none
+  - attempt 1: “SAY: Hey, I read something wild on Ars Technica — Xerox printers' QR codes are sending UK users to Chinese porn. [EMOTION:thinking]”
+  - attempt 2: “SAY: Hey, I read something tonight that's funny in the worst way. Xerox printers are sending UK users to Chinese porn through QR codes. [EMOTION:curious]”
+  - outcome: refused (news_beyond_its_note)
+- story 4 (value 2.4):
+  - paragraph: “In world news, Republicans claim Jensen Huang was evasive and displayed "wilful blindness" during a hearing regarding a Chinese spy scandal. This relates to high-level tech industry scrutiny.”
+  - relating clause: none
+  - attempt 1: “SAY: News from the BBC. Republicans claim Jensen Huang was evasive and displayed "wilful blindness" during a hearing regarding a Chinese spy scandal. [EMOTION:thinking]”
+  - outcome: SPOKEN
+- story 5 (value 8.0, stands):
+  - paragraph: “Finally, from the music heading, Kim Gordon’s Tiny Desk performance ended with a five-minute noise jam. This might appeal to your interest in compelling artistic expression.”
+  - relating clause: “This might appeal to your interest in compelling artistic expression.”
+  - attempt 1: “SAY: Hey, I read on Pitchfork that Kim Gordon’s Tiny Desk performance ended with a five-minute noise jam. [EMOTION:excited]”
+  - outcome: SPOKEN
+
+### Fetch 2: fetched 2026-12-02T07:21:03.578Z (14 sources answered, 66 headlines); summarise 2026-12-02T07:21:03.580155Z to 2026-12-02T07:21:15.968601Z
+
+- story 1 (value 8.0):
+  - paragraph: “The FAA’s root cause analysis of the nationwide ground stop may neglect a bigger problem, a topic relevant to your work on BCCOS and system reliability.”
+  - relating clause: “The FAA’s root cause analysis of the nationwide ground stop may neglect a bigger problem, a topic relevant to your work on BCCOS and system reliability.”
+  - attempt 1: “SAY: Hey, I read this on Ars Technica — the FAA's root cause analysis of the nationwide ground stop may be missing a bigger problem. [EMOTION:thinking]”
+  - attempt 2: “SAY: Hey, the FAA's root cause analysis on that nationwide ground stop might be missing a bigger problem. [EMOTION:curious]”
+  - outcome: refused (news_beyond_its_note)
+- story 2 (value 8.0):
+  - paragraph: “In technology news, Xerox printers’ QR codes are reportedly sending UK users to Chinese porn, a security flaw worth noting given your current setup of a 3D printer and other hardware.”
+  - relating clause: “In technology news, Xerox printers’ QR codes are reportedly sending UK users to Chinese porn, a security flaw worth noting given your current setup of a 3D printer and other hardware.”
+  - attempt 1: “Hey, I read something funny on Ars Technica. Apparently Xerox printers' QR codes are sending UK users to Chinese porn.”
+  - attempt 2: “I've been reading about a weird thing. Xerox printers' QR codes are reportedly sending UK users to Chinese porn. It's a security flaw worth noting given your 3D printer and other hardware.”
+  - outcome: refused (news_beyond_its_note)
+- story 3 (value 8.0):
+  - paragraph: “From the music section, Power Trip has launched their 2027 North American tour, which might be worth checking out if you are looking for live shows.”
+  - relating clause: “From the music section, Power Trip has launched their 2027 North American tour, which might be worth checking out if you are looking for live shows.”
+  - attempt 1: “Saw on Pitchfork that Power Trip just announced their 2027 North American tour. [EMOTION:curious]”
+  - attempt 2: “SAY: Hey, I saw on Pitchfork that Power Trip just launched their 2027 North American tour.”
+  - outcome: refused (news_beyond_its_note)
+- story 4 (value 2.4):
+  - paragraph: “The B.C. government is planning a phased return-to-office plan for civil servants starting in January, a change that could affect local logistics and commuting patterns.”
+  - relating clause: none
+  - attempt 1: “I read on CBC that the B.C. government is planning a phased return-to-office for civil servants starting in January.”
+  - outcome: SPOKEN
+- story 5 (value 8.0):
+  - paragraph: “Finally, the Shuswap Community Theatre is celebrating its 50th season, a milestone for local arts that might appeal to your interest in community events.”
+  - relating clause: “Finally, the Shuswap Community Theatre is celebrating its 50th season, a milestone for local arts that might appeal to your interest in community events.”
+  - attempt 1: “SAY: Hey, the Shuswap Community Theatre is celebrating its 50th season. [EMOTION:happy]”
+  - outcome: SPOKEN
+
+Words containment refused, by attempt (fetch.story): 1.1 "just", "everyone" / "caught",
+"something", "tonight", "everyone"; 1.2 "lost" / "three", "nothing"; 1.3 "something",
+"wild" / "something", "tonight", "funny", "worst", "way", "through"; 2.1 "missing" /
+"missing"; 2.2 "something", "funny" / "weird", "thing"; 2.3 "just", "announced" / "just".
+
+AGAINST THE CONDITION: four lines spoken of ten stories, each within its note by
+containment, none supposing he knows the story, none saying anything of him. Six
+stories were refused after their retry.
+
+THE GIVEN BRIEFING WITH THE FRAME (fetch 2's text, 07:21Z) beside the last live
+run's without it (04:20Z) is in `feed-fresh-2-items.json` (`summary.text`,
+`without_frame.text`). With the frame, four of fetch 2's five stories carry a
+clause of him, and three reach past the frame's lines: FAA ground stop "relevant
+to your work on BCCOS and system reliability", Xerox QR codes "given your current
+setup of a 3D printer", the Shuswap theatre "your interest in community events"
+(no such line); fetch 1's one clause, Kim Gordon "your interest in compelling
+artistic expression", stretches "the beauty of a woman's passion".

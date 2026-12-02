@@ -1,0 +1,361 @@
+{
+ "read_at": "2026-12-02T06:58:06.681Z",
+ "since": "2026-11-25T06:58:06.681Z",
+ "fetch": {
+  "fetched_at": "2026-12-02T07:06:03.210Z",
+  "ok": 14,
+  "items": 66
+ },
+ "summarise": {
+  "started": "2026-12-02T07:06:03.228890Z",
+  "ended": "2026-12-02T07:06:14.300679Z",
+  "priority": 2,
+  "calls": 1
+ },
+ "prep": {
+  "stories": 5,
+  "headlines": 60,
+  "standing": "27b9ce2d9e4cea53",
+  "read": 1
+ },
+ "took_s": 225.7,
+ "summary": {
+  "at": "2026-12-02T07:06:03.228Z",
+  "for_date": "2026-12-02",
+  "sha": "b79ee3051172f34f",
+  "text": "Good morning. The day looks clear and cool, with a low of plus 3 and a slight chance of showers early this evening.\n\n## Highlights\n\nThe B.C. government is planning a phased return-to-office for civil servants starting in January, with all public servants expected back within a year. This comes from the news and local news headings.\n\nIn local news, the Canucks defence is stepping up following multiple injuries, while ex-star Kuzmenko is officially out of the NHL. The Capitals also beat the Canucks 3-0, with Thompson and Hutson leading the win.\n\nFrom the technology heading, Xerox printers\u2019 QR codes are sending UK users to Chinese porn. This is a notable security and privacy issue affecting printer users.\n\nIn world news, Republicans claim Jensen Huang was evasive and displayed \"wilful blindness\" during a hearing regarding a Chinese spy scandal. This relates to high-level tech industry scrutiny.\n\nFinally, from the music heading, Kim Gordon\u2019s Tiny Desk performance ended with a five-minute noise jam. This might appeal to your interest in compelling artistic expression.",
+  "stories": [
+   "The B.C. government is planning a phased return-to-office for civil servants starting in January, with all public servants expected back within a year. This comes from the news and local news headings.",
+   "In local news, the Canucks defence is stepping up following multiple injuries, while ex-star Kuzmenko is officially out of the NHL. The Capitals also beat the Canucks 3-0, with Thompson and Hutson leading the win.",
+   "From the technology heading, Xerox printers\u2019 QR codes are sending UK users to Chinese porn. This is a notable security and privacy issue affecting printer users.",
+   "In world news, Republicans claim Jensen Huang was evasive and displayed \"wilful blindness\" during a hearing regarding a Chinese spy scandal. This relates to high-level tech industry scrutiny.",
+   "Finally, from the music heading, Kim Gordon\u2019s Tiny Desk performance ended with a five-minute noise jam. This might appeal to your interest in compelling artistic expression."
+  ],
+  "fetched_at": "2026-12-02T07:06:03.210Z"
+ },
+ "without_frame": {
+  "at": "2026-12-02T04:20:05.643Z",
+  "sha": "1e5144118a26fbe4",
+  "text": "A mild start to the day in Victoria with a 30 percent chance of showers early this evening and a low of plus 3.\n\n## Highlights\n\nThe B.C. government is planning a phased return-to-office plan for civil servants starting in January, according to a memo, with all public servants expected to be back in the office within a year.\n\nIn local news, a B.C. boy who was passed over twice by the Canucks in the draft is now dominating the WHL, a story that stands out given the recent NHL roster moves.\n\nFrom the technology section, a German company is setting its sights on a super heavy rocket following a historic launch, marking a significant step in space exploration.\n\nIn world news, Jensen Huang told US Congress he does not believe he gave sensitive information to an alleged China spy, addressing serious allegations regarding data security.\n\nFinally, in music, Kim Gordon\u2019s Tiny Desk performance ended with a five-minute noise jam, offering a raw and energetic look at her current artistic direction."
+ },
+ "producers": {
+  "feed": {
+   "items": [
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T07:06:14.300706Z",
+     "at": 1796195174.3007061,
+     "entry": {
+      "hash": "57b5a25e1be6eb6c",
+      "text": "The B.C. government is planning a phased return-to-office for civil servants starting in January, with all public servants expected back within a year. This comes from the news and local news headings.",
+      "order": 0,
+      "relates": false,
+      "relating": "",
+      "pick": null,
+      "title": "B.C. government planning phased return-to-office plan for civil servants starting January: memo",
+      "source": "https://www.cbc.ca",
+      "link": "https://www.cbc.ca/news/canada/british-columbia/b-c-phased-office-return-plan-civil-servants-january-9.7444031?cmp=rss",
+      "headline_cos": 0.9326,
+      "first_seen": 1796195163.228,
+      "for_date": "2026-12-02",
+      "interest": 0.3,
+      "given": false,
+      "value": 2.4,
+      "read": null,
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129588.9,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.57b5a25e1be6eb6c",
+      "topic_key": "4879b88e600b28f0",
+      "created_ts": 1796195174.301
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cbc.ca, Wednesday 2 December): The B.C. government is planning a phased return-to-office for civil servants starting in January, with all public servants expected back within a year. This comes from the news and local news headings.",
+     "relating": "",
+     "story_row": {
+      "event": "feed_story",
+      "hash": "57b5a25e1be6eb6c",
+      "paragraph": "The B.C. government is planning a phased return-to-office for civil servants starting in January, with all public servants expected back within a year. This comes from the news and local news headings.",
+      "order": 0,
+      "run_at": "2026-12-02T07:06:03.228Z",
+      "sha": "b79ee3051172f34f",
+      "for_date": "2026-12-02",
+      "relating": "",
+      "title": "B.C. government planning phased return-to-office plan for civil servants starting January: memo",
+      "source": "https://www.cbc.ca",
+      "link": "https://www.cbc.ca/news/canada/british-columbia/b-c-phased-office-return-plan-civil-servants-january-9.7444031?cmp=rss",
+      "ledger_id": 8232419
+     },
+     "grounds": [
+      "I read (cbc.ca, Wednesday 2 December): The B.C. government is planning a phased return-to-office for civil servants starting in January, with all public servants expected back within a year. This comes from the news and local news headings"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T07:06:14.300706Z",
+     "at": 1796195174.3007061,
+     "entry": {
+      "hash": "46c5beb4eb3b5e03",
+      "text": "In local news, the Canucks defence is stepping up following multiple injuries, while ex-star Kuzmenko is officially out of the NHL. The Capitals also beat the Canucks 3-0, with Thompson and Hutson leading the win.",
+      "order": 1,
+      "relates": false,
+      "relating": "",
+      "pick": null,
+      "title": "Thompson, Hutson lead Washington Capitals to 3-0 win over Vancouver Canucks",
+      "source": "https://www.saanichnews.com",
+      "link": "https://saanichnews.com/2026/12/01/thompson-hutson-lead-washington-capitals-to-3-0-win-over-vancouver-canucks/",
+      "headline_cos": 0.8982,
+      "first_seen": 1796195163.228,
+      "for_date": "2026-12-02",
+      "interest": 0.3,
+      "given": false,
+      "value": 2.4,
+      "read": null,
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129588.9,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.46c5beb4eb3b5e03",
+      "topic_key": "c6a4e29ba3de42b8",
+      "created_ts": 1796195174.301
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (saanichnews.com, Wednesday 2 December): In local news, the Canucks defence is stepping up following multiple injuries, while ex-star Kuzmenko is officially out of the NHL. The Capitals also beat the Canucks 3-0, with Thompson and Hutson leading the win.",
+     "relating": "",
+     "story_row": {
+      "event": "feed_story",
+      "hash": "46c5beb4eb3b5e03",
+      "paragraph": "In local news, the Canucks defence is stepping up following multiple injuries, while ex-star Kuzmenko is officially out of the NHL. The Capitals also beat the Canucks 3-0, with Thompson and Hutson leading the win.",
+      "order": 1,
+      "run_at": "2026-12-02T07:06:03.228Z",
+      "sha": "b79ee3051172f34f",
+      "for_date": "2026-12-02",
+      "relating": "",
+      "title": "Thompson, Hutson lead Washington Capitals to 3-0 win over Vancouver Canucks",
+      "source": "https://www.saanichnews.com",
+      "link": "https://saanichnews.com/2026/12/01/thompson-hutson-lead-washington-capitals-to-3-0-win-over-vancouver-canucks/",
+      "ledger_id": 8232420
+     },
+     "grounds": [
+      "I read (saanichnews.com, Wednesday 2 December): In local news, the Canucks defence is stepping up following multiple injuries, while ex-star Kuzmenko is officially out of the NHL. The Capitals also beat the Canucks 3-0, with Thompson and Hutson lea"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T07:06:14.300706Z",
+     "at": 1796195174.3007061,
+     "entry": {
+      "hash": "20a56ccdee859139",
+      "text": "From the technology heading, Xerox printers\u2019 QR codes are sending UK users to Chinese porn. This is a notable security and privacy issue affecting printer users.",
+      "order": 2,
+      "relates": false,
+      "relating": "",
+      "pick": null,
+      "title": "Xerox printers\u2019 QR codes send UK users to Chinese porn",
+      "source": "https://feeds.arstechnica.com",
+      "link": "https://arstechnica.com/gadgets/2026/12/xerox-printers-qr-codes-send-uk-users-to-chinese-porn/",
+      "headline_cos": 0.9778,
+      "first_seen": 1796195163.228,
+      "for_date": "2026-12-02",
+      "interest": 0.3,
+      "given": false,
+      "value": 2.4,
+      "read": null,
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129588.9,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.20a56ccdee859139",
+      "topic_key": "c75c2d1ca6d231f3",
+      "created_ts": 1796195174.301
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (arstechnica.com, Wednesday 2 December): From the technology heading, Xerox printers\u2019 QR codes are sending UK users to Chinese porn. This is a notable security and privacy issue affecting printer users.",
+     "relating": "",
+     "story_row": {
+      "event": "feed_story",
+      "hash": "20a56ccdee859139",
+      "paragraph": "From the technology heading, Xerox printers\u2019 QR codes are sending UK users to Chinese porn. This is a notable security and privacy issue affecting printer users.",
+      "order": 2,
+      "run_at": "2026-12-02T07:06:03.228Z",
+      "sha": "b79ee3051172f34f",
+      "for_date": "2026-12-02",
+      "relating": "",
+      "title": "Xerox printers\u2019 QR codes send UK users to Chinese porn",
+      "source": "https://feeds.arstechnica.com",
+      "link": "https://arstechnica.com/gadgets/2026/12/xerox-printers-qr-codes-send-uk-users-to-chinese-porn/",
+      "ledger_id": 8232421
+     },
+     "grounds": [
+      "I read (arstechnica.com, Wednesday 2 December): From the technology heading, Xerox printers\u2019 QR codes are sending UK users to Chinese porn. This is a notable security and privacy issue affecting printer users."
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T07:06:14.300706Z",
+     "at": 1796195174.3007061,
+     "entry": {
+      "hash": "13f90d1236123cd9",
+      "text": "In world news, Republicans claim Jensen Huang was evasive and displayed \"wilful blindness\" during a hearing regarding a Chinese spy scandal. This relates to high-level tech industry scrutiny.",
+      "order": 3,
+      "relates": false,
+      "relating": "",
+      "pick": null,
+      "title": "Republicans say Jensen Huang was evasive in hearing and had 'wilful blindness' in Chinese spy scandal",
+      "source": "https://feeds.bbci.co.uk",
+      "link": "https://www.bbc.co.uk/news/articles/ckjrej1x8zdno?at_medium=RSS&at_campaign=rss",
+      "headline_cos": 0.9177,
+      "first_seen": 1796195163.228,
+      "for_date": "2026-12-02",
+      "interest": 0.3,
+      "given": false,
+      "value": 2.4,
+      "read": null,
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129588.9,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.13f90d1236123cd9",
+      "topic_key": "b9aa5e6d954d27b5",
+      "created_ts": 1796195174.301
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (bbc.co.uk, Wednesday 2 December): In world news, Republicans claim Jensen Huang was evasive and displayed \"wilful blindness\" during a hearing regarding a Chinese spy scandal. This relates to high-level tech industry scrutiny.",
+     "relating": "",
+     "story_row": {
+      "event": "feed_story",
+      "hash": "13f90d1236123cd9",
+      "paragraph": "In world news, Republicans claim Jensen Huang was evasive and displayed \"wilful blindness\" during a hearing regarding a Chinese spy scandal. This relates to high-level tech industry scrutiny.",
+      "order": 3,
+      "run_at": "2026-12-02T07:06:03.228Z",
+      "sha": "b79ee3051172f34f",
+      "for_date": "2026-12-02",
+      "relating": "",
+      "title": "Republicans say Jensen Huang was evasive in hearing and had 'wilful blindness' in Chinese spy scandal",
+      "source": "https://feeds.bbci.co.uk",
+      "link": "https://www.bbc.co.uk/news/articles/ckjrej1x8zdno?at_medium=RSS&at_campaign=rss",
+      "ledger_id": 8232422
+     },
+     "grounds": [
+      "I read (bbc.co.uk, Wednesday 2 December): In world news, Republicans claim Jensen Huang was evasive and displayed \"wilful blindness\" during a hearing regarding a Chinese spy scandal. This relates to high-level tech industry scrutiny."
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T07:06:14.300706Z",
+     "at": 1796195174.3007061,
+     "entry": {
+      "hash": "27b9ce2d9e4cea53",
+      "text": "Finally, from the music heading, Kim Gordon\u2019s Tiny Desk performance ended with a five-minute noise jam. This might appeal to your interest in compelling artistic expression.",
+      "order": 4,
+      "relates": true,
+      "relating": "This might appeal to your interest in compelling artistic expression.",
+      "pick": {
+       "whose": "his",
+       "source": "summary",
+       "why": "This might appeal to your interest in compelling artistic expression."
+      },
+      "title": "Kim Gordon\u2019s Tiny Desk Ends With a Five-Minute Noise Jam",
+      "source": "https://pitchfork.com",
+      "link": "https://pitchfork.com/story/watch-kim-gordons-debut-tiny-desk-concert/",
+      "headline_cos": 0.9097,
+      "first_seen": 1796195163.228,
+      "for_date": "2026-12-02",
+      "interest": 1.0,
+      "given": false,
+      "value": 8.0,
+      "read": {
+       "at": 1796195174.301,
+       "ok": false,
+       "lede": "",
+       "why": "a bench reads no page"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 8.0,
+      "shelf_life_s": 129588.9,
+      "must_by": null,
+      "why": "the story that stands, a summary match with his; base 8 x interest 1.0",
+      "store_key": "feed.27b9ce2d9e4cea53",
+      "topic_key": "da2b23a2833e2b8d",
+      "created_ts": 1796195174.301
+     },
+     "value": 8.0,
+     "why": "the story that stands, a summary match with his; base 8 x interest 1.0",
+     "stands": true,
+     "note": "News (pitchfork.com, Wednesday 2 December): Finally, from the music heading, Kim Gordon\u2019s Tiny Desk performance ended with a five-minute noise jam. This might appeal to your interest in compelling artistic expression.",
+     "relating": "This might appeal to your interest in compelling artistic expression.",
+     "story_row": {
+      "event": "feed_story",
+      "hash": "27b9ce2d9e4cea53",
+      "paragraph": "Finally, from the music heading, Kim Gordon\u2019s Tiny Desk performance ended with a five-minute noise jam. This might appeal to your interest in compelling artistic expression.",
+      "order": 4,
+      "run_at": "2026-12-02T07:06:03.228Z",
+      "sha": "b79ee3051172f34f",
+      "for_date": "2026-12-02",
+      "relating": "This might appeal to your interest in compelling artistic expression.",
+      "title": "Kim Gordon\u2019s Tiny Desk Ends With a Five-Minute Noise Jam",
+      "source": "https://pitchfork.com",
+      "link": "https://pitchfork.com/story/watch-kim-gordons-debut-tiny-desk-concert/",
+      "ledger_id": 8232423
+     },
+     "grounds": [
+      "I read (pitchfork.com, Wednesday 2 December): Finally, from the music heading, Kim Gordon\u2019s Tiny Desk performance ended with a five-minute noise jam. This might appeal to your interest in compelling artistic expression."
+     ],
+     "form": "tell"
+    }
+   ]
+  }
+ }
+}

@@ -27,7 +27,6 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 SEED = 730
 PER_PRODUCER = 10
-FEED_LINES = 5
 
 
 def _run728():
@@ -77,9 +76,9 @@ async def main() -> None:
     rng = random.Random(SEED)
     chosen = sorted(rng.sample(range(len(made)), min(PER_PRODUCER, len(made))))
     if producer == "feed":
-        #: Planning's re-bench (12-02): the five highest-valued stories, each
-        #: written as the one that stands.
-        chosen = list(range(min(FEED_LINES, len(made))))
+        #: Planning's FEED rulings (12-02, the landing bench): every story of
+        #: the fetch, each written as the one that stands.
+        chosen = list(range(len(made)))
     live = dump["live_request"]
     s = live.get("sampling") or {}
     sampling = TurnSampling(temperature=live.get("temperature"), top_p=s.get("top_p"),
