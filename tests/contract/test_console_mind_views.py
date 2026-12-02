@@ -728,8 +728,21 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
         #: detail that says one of them again is recorded as nothing.
         "the mull's own row, its own event": {"at", "about", "wants", "got", "goal",
                                               "recent"},
+        #: **BRIEF 738 (5): A MULL OR PASS HIS VOICE HELD OR CANCELLED**,
+        #: `inner_life.held_row`, its own event (`mind.inner_life.held`):
+        #: `_inner_life_rows_sql`'s `$.event = LEDGER_EVENT` never reads it,
+        #: and it carries no `run_id`. Held (waited out the hold) and
+        #: cancelled (`lost`: what aborted its call). Asserted below.
+        "a mull the hold held, its own event": {"at", "outcome", "trigger", "what"},
+        "a mull or pass a reply cancelled, its own event":
+            {"at", "lost", "outcome", "trigger", "what"},
+        #: BRIEF 738 (5): `_stamp_cites` writes `cites` onto the CURIOSITY row
+        #: the mull minted, by `mind.common.cas_row` -- a state row under its
+        #: own key, never a ledger row of this view.
+        "the mull's question's grounds, by `cas_row` on the curiosity row": {"writer"},
     }
     assert _iv_mod.MULL_EVENT != _iv_mod.LEDGER_EVENT
+    assert _iv_mod.HELD_EVENT != _iv_mod.LEDGER_EVENT
     tree = ast.parse(_Path(_iv_mod.__file__).read_text(encoding="utf-8"))
     sites = [n for n in ast.walk(tree)
              if isinstance(n, ast.Call) and ast.unparse(n.func).endswith("_row")]
@@ -790,8 +803,11 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
 
     #: And the COUNT, last, because two sites could carry one keyword set and
     #: the two assertions above would both hold.
-    #: BRIEF 481: five, the mull's own row the fifth.
-    assert len(sites) == len(shapes) == 5, legend
+    #: BRIEF 481: five, the mull's own row the fifth. BRIEF 738 (5): eight
+    #: shapes at nine sites -- the cancelled `held_row` is written by the
+    #: mull and by a pass's Tier A drive, the two told apart by `what`.
+    assert len(sites) == len(shapes) + 1 == 9, legend
+    assert [ast.unparse(n.func) for n in sites].count("held_row") == 3, legend
 
     assert mind_views._is_pass(
         {"run_id": "r", "state": "FINAL", "effects": {"NOTE": 1}}) is True
