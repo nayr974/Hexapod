@@ -1061,13 +1061,98 @@ async def test_one_story_stands_at_a_time_and_a_newer_summarys_better_one_replac
     assert feed.agenda_items(store, now=now + 40 * 3600.0) == []
 
 
-def test_the_frame_for_news_says_he_has_not_heard_it_and_nothing_about_itself():
-    """Round 3 (4): the frame for news says he has not heard it; a line that
-    supposes he knows it ("You know that CBC story ...?", the bench's #4) or
-    says something about the robot itself it was not given ("I'm keeping it
-    for later, not because I want one", #3) is asked once more, then refused;
-    a line that says where it read it and what happened passes. RED before:
-    no such frame and no such check."""
+#: FEED rulings (12-02, (2)): the four bench runs' notes and their slips.
+_CBC = ("News (cbc.ca, Tuesday 1 December): The B.C. government is planning a phased "
+        "return-to-office plan for civil servants starting in January, according to a "
+        "memo, with all public servants expected to be back in the office within a year.")
+_DAILYHIVE = ("News (dailyhive.com, Tuesday 1 December): In local news, a B.C. boy who was "
+              "passed over twice by the Canucks in the draft is now dominating the WHL, a "
+              "story that stands out given the recent NHL roster moves.")
+_ARS = ("News (feeds.arstechnica.com, Tuesday 1 December): From the technology section, a "
+        "German company is setting its sights on a super heavy rocket following a historic "
+        "launch, marking a significant step in space exploration.")
+_BBC = ("News (feeds.bbci.co.uk, Tuesday 1 December): In world news, Jensen Huang told US "
+        "Congress he does not believe he gave sensitive information to an alleged China "
+        "spy, addressing serious allegations regarding data security.")
+_PITCHFORK = ("News (pitchfork.com, Tuesday 1 December): Finally, in music, Kim Gordon’s Tiny "
+              "Desk performance ended with a five-minute noise jam, offering a raw and "
+              "energetic look at her current artistic direction.")
+NEWS_SLIPS = (
+    ("Heard on CBC this afternoon that the B.C. government is planning a phased return "
+     "to office for civil servants starting in January, with everyone expected back in "
+     "the building within a year.", _CBC),
+    ("Hey, that Canucks story I read about — B.C. kid passed over twice, now leading the "
+     "WHL.", _DAILYHIVE),
+    ("I saw on Ars Technica that a German company is going after a super heavy rocket "
+     "after their first big launch.", _ARS),
+    ("Sonic Youth's Kim Gordon played Tiny Desk and ended it with a five-minute noise "
+     "jam.", _PITCHFORK),
+    ("Hey, I read on Ars Technica that a German company is building a super heavy rocket "
+     "after a historic launch, and it stuck with me all day.", _ARS),
+    ("Hey Ryan, I just read about Kim Gordon’s Tiny Desk performance ending with a "
+     "five-minute noise jam. It sounds raw and energetic, exactly the kind of thing "
+     "you'd appreciate right now.", _PITCHFORK),
+)
+
+
+@pytest.mark.parametrize("line,note", NEWS_SLIPS)
+def test_a_line_of_news_with_a_word_its_note_does_not_hold_is_refused(line, note):
+    """FEED rulings (2): every content word of a line of news is in its note
+    (the summariser's paragraph, its source, the frame's own day words) or is
+    a word of telling; anything else is asked once more, then refused. The
+    four bench runs' slips: "this afternoon"/"heard", "that Canucks story I
+    read about", "first", "Sonic Youth", "stuck with me all day", "the kind
+    of thing you'd like". RED before: the run-by-run patterns let "this
+    afternoon", "heard", "first" and "that Canucks story I read about" by."""
+    from brain.social import l4
+
+    assert l4.news_line(line, note) == l4.UNSPEAKABLE_NEWS, line
+    assert l4.UNSPEAKABLE_NEWS in l4.RETRY_REASONS
+
+
+NEWS_HELD = (
+    ("I read on CBC that the B.C. government is planning a phased return-to-office for "
+     "civil servants starting in January, according to a memo.", _CBC),
+    ("Hey, I saw on Daily Hive that a B.C. boy passed over twice by the Canucks in the "
+     "draft is now dominating the WHL.", _DAILYHIVE),
+    ("I read on Ars Technica that a German company is setting its sights on a super heavy "
+     "rocket following a historic launch.", _ARS),
+    ("Apparently Jensen Huang told Congress he doesn't believe he gave sensitive "
+     "information to an alleged China spy.", _BBC),
+    ("Pitchfork says Kim Gordon's Tiny Desk performance ended with a five-minute noise "
+     "jam.", _PITCHFORK),
+)
+
+
+@pytest.mark.parametrize("line,note", NEWS_HELD)
+def test_a_line_of_news_its_note_holds_passes(line, note):
+    from brain.social import l4
+
+    assert l4.news_line(line, note) == "", line
+
+
+def test_a_word_of_him_passes_only_where_the_notes_relating_clause_holds_it():
+    """FEED rulings (2): nothing of him but what the note's relating clause
+    holds; and the one thing containment cannot see, a story treated as one
+    he knows, in words the note holds."""
+    from brain.social import l4
+
+    plain = "News (cbc.ca, Tuesday 1 December): The Canucks traded their captain."
+    related = ("News (cbc.ca, Tuesday 1 December): The Canucks traded their captain, "
+               "which you follow closely.")
+    line = "I read on CBC that the Canucks traded their captain, which you follow closely."
+    assert l4.news_line(line, plain) == l4.UNSPEAKABLE_NEWS
+    assert l4.news_line(line, related) == ""
+    assert l4.news_line("Did you see the Canucks traded their captain?", related) == \
+        l4.UNSPEAKABLE_NEWS
+    assert l4.news_line("You saw the Canucks traded their captain.", related) == \
+        l4.UNSPEAKABLE_NEWS
+
+
+def test_the_frame_for_news_says_he_has_not_heard_it_and_its_words_are_the_notes():
+    """Round 3 (4) and the FEED rulings (2): the frame for news says he has not
+    heard it, and that what happened is told in the note's own words; the
+    line is held to its note by containment, one rule, in the run's check."""
     from brain.social import l4
 
     frame = l4.words_frame(subject="x", origin="feed", note="News (cbc.ca, Monday): ...",
@@ -1075,41 +1160,13 @@ def test_the_frame_for_news_says_he_has_not_heard_it_and_nothing_about_itself():
     assert l4.NEWS_FRAME in frame
     assert l4.NEWS_FRAME not in l4.words_frame(subject="x", origin="topic", note="n",
                                                store_key="curiosity.x")
-    for line in ("You know that CBC story about the guy whose car got used in a "
-                 "break-in? Terrifying.",
-                 "Saw a list of seven places for Christmas trees. I'm keeping it for "
-                 "later, not because I want one.",
-                 "Did you see the Times Colonist map of holiday lights?",
-                 #: The round-3 bench's own two (06:14Z): about itself and him,
-                 #: and about the two of them.
-                 "I've been chewing on that rocket thing you said was on the list — "
-                 "the German company going super heavy after their launch.",
-                 "We're talking about Slay the Spire right now, not Jensen Huang.",
-                 #: And the third round's (06:17Z): of itself, and of him.
-                 "I read on Ars Technica that a German company is building a super heavy "
-                 "rocket, and it stuck with me all day.",
-                 "I just read about Kim Gordon's Tiny Desk noise jam. It sounds raw, "
-                 "exactly the kind of thing you'd like."):
-        assert l4.news_line(line) == l4.UNSPEAKABLE_NEWS, line
-    for line in ("I read on CBC that a man's car used in a break-in was tied to a "
-                 "deadly Toronto home invasion.",
-                 "Saw on Stereogum that Soul Glo put out a new track.",
-                 "I've been reading on Ars that a German company is going super heavy."):
-        assert l4.news_line(line) == "", line
-    assert l4.UNSPEAKABLE_NEWS in l4.RETRY_REASONS
-    #: A name its note does not hold (the round-3 bench's #5, 06:16Z).
-    note = ("News (pitchfork.com, Tuesday 1 December): Finally, in music, Kim Gordon’s "
-            "Tiny Desk performance ended with a five-minute noise jam.")
-    assert l4.news_line("Sonic Youth's Kim Gordon just did a five-minute noise jam at the "
-                        "end of her Tiny Desk set.", note) == l4.UNSPEAKABLE_NEWS
-    assert l4.news_line("Pitchfork says Kim Gordon closed her Tiny Desk set with a "
-                        "five-minute noise jam.", note) == ""
-    ars = "News (feeds.arstechnica.com, Tuesday 1 December): a German company eyes a rocket."
-    assert l4.news_line("I came across something on Ars Technica tonight: a German "
-                        "company eyes a rocket.", ars) == ""
-    l4._note_context("r-730-news", {"subject": "x", "note": "n"}, store=None, news=True)
+    for gone in ("_PRESUMES_RE", "_SELF_RE", "_ABOUT_RE", "_BEEN_RE", "_NAME_RE"):
+        assert not hasattr(l4, gone), gone
+    l4._note_context("r-730-news", {"subject": "x", "note": _CBC}, store=None, news=True)
     assert l4.precheck_run("r-730-news", "You know that CBC story? Wild.") == \
         l4.UNSPEAKABLE_NEWS
+    assert l4.precheck_run("r-730-news", "I read on CBC that civil servants are expected "
+                           "back in the office within a year.") == ""
     l4._forget_run("r-730-news")
 
 

@@ -645,8 +645,9 @@ FOLLOWUP_ONLY_FRAME = (
 NEWS_ORIGIN = "feed"
 NEWS_FRAME = (
     "\nHe has not heard this news. I say first where I read it and what happened, "
-    "from the note alone. I do not suppose he knows it or has seen it, and I say "
-    "nothing about myself.")
+    "in the note's own words and no others: no day, name or detail it does not give. "
+    "I do not suppose he knows it or has seen it, and I say nothing about myself, "
+    "and nothing about him the note does not say.")
 FORM_FRAMES: dict[str, str] = {
     TELL_FORM: ("\nI say the one thing to him, as “you”, in a sentence, the way a "
                 "person shares something, and stop: no question at the end."),
@@ -1114,11 +1115,9 @@ POINT_WORDS = 3
 #: question to him may use only content words its quoted grounds or its
 #: why-it-matters line hold (`unfounded_question`).
 UNSPEAKABLE_PREMISE = "unfounded_premise"
-#: BRIEF 730 (planning's round-3 ruling (4)): A LINE OF NEWS THAT SUPPOSES HE
-#: KNOWS IT ("You know that CBC story ...?") or says something about the robot
-#: itself it was not given ("I'm keeping it for later, not because I want
-#: one"): the bench's lines #4 and #3 (`news_line`).
-UNSPEAKABLE_NEWS = "news_presumed_or_self"
+#: BRIEF 730 (planning's FEED rulings (2)): A LINE OF NEWS WITH A WORD ITS NOTE
+#: DOES NOT HOLD, or that treats the story as one he knows (`news_line`).
+UNSPEAKABLE_NEWS = "news_beyond_its_note"
 UNSPEAKABLE: tuple[str, ...] = (UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                                 UNSPEAKABLE_NARRATION,
                                 UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
@@ -1141,8 +1140,9 @@ RETRY_WORDS: dict[str, str] = {
                                "of to him"),
     UNSPEAKABLE_OFF_ITEM: "it was not about the thing I meant to say",
     #: BRIEF 730 (round 3 (4)): asked once more, then refused.
-    UNSPEAKABLE_NEWS: ("it supposed he knew the news, or said something about me; he "
-                       "has not heard it, and I say where I read it and what happened"),
+    UNSPEAKABLE_NEWS: ("it used words the note does not hold, or supposed he knew the "
+                       "news; he has not heard it, and I say where I read it and what "
+                       "happened in the note's own words"),
     #: BRIEF 715 (b): asked once more WITHOUT the claim.
     UNSPEAKABLE_UNSUPPORTED: ("it said he said or did something, or that I "
                               "asked him something, and the record of what he "
@@ -1283,86 +1283,87 @@ _GROUNDS: dict[str, list[str]] = {}
 CONTEXT_KEPT = 64
 
 
-#: BRIEF 730 (round 3 (4)): "you know that story", "did you see", "you've heard".
-_PRESUMES_RE = __import__("re").compile(
-    r"\byou(?:'ve|’ve| have)?\s+(?:probably\s+|might\s+have\s+|may\s+have\s+|already\s+)?"
-    r"(?:know|knew|saw|seen|heard|read|caught)\b|\bdid\s+you\s+(?:see|hear|catch|read)\b"
-    r"|\bremember\s+(?:that|the|when)\b"
-    #: ... and anything said between them: "you said it was on the list".
-    r"|\byou(?:'d|’d)?\s+(?:said|told|mentioned|asked|wanted)\b"
-    #: ... and the two of them: "we're talking about Slay the Spire".
-    r"|\bwe(?:'re|’re|'ve|’ve|'d|’d|\s+are|\s+were|\s+have|\s+had|\s+talked|\s+said"
-    r"|\s+just|\s+should)\b", __import__("re").I)
-#: Its own clauses: "I'm keeping", "I want", "I think" ... A clause of its
-#: reading ("I read", "I saw", "I came across", "I was reading") is where it
-#: read it, and passes.
-_SELF_RE = __import__("re").compile(
-    r"\bI(?:'m|’m|\s+am|\s+was|'ve|’ve|\s+have|\s+had|'d|’d|\s+would|'ll|’ll|\s+will)?"
-    r"\s+(?:not\s+|just\s+|really\s+|still\s+|also\s+)?(\w+)", __import__("re").I)
-_READING_WORDS = frozenset({"read", "reading", "saw", "seen", "came", "come", "noticed",
-                            "spotted", "found", "caught", "looking", "see"})
-_ABOUT_RE = __import__("re").compile(
-    r"\b(?:you|your|yours|yourself|you'd|you’d|you'll|you’ll|you're|you’re|you've|you’ve"
-    r"|me|my|mine|myself)\b", __import__("re").I)
-_BEEN_RE = __import__("re").compile(r"\bI(?:'ve|’ve|\s+have)\s+been\s+(\w+)", __import__("re").I)
+#: BRIEF 730 (planning's FEED rulings, (2)): A LINE OF NEWS IS HELD TO ITS NOTE
+#: BY CONTAINMENT, ONE RULE. Every content word of the line must be in its note
+#: (the summariser's paragraph, the source's name and the day words the frame
+#: gives, `mind.feed.note_of`), or be a word of telling (`NEWS_TELLING_WORDS`)
+#: or of grammar (`NEWS_GRAMMAR_WORDS`). Anything else ("this afternoon",
+#: "heard", "first", "Sonic Youth", "stuck with me all day", "the kind of
+#: thing you'd like") is asked once more, then refused. A word of him ("you")
+#: is a content word like any other: it passes only where the note's own
+#: relating clause holds it. Kept only where containment cannot see it, in
+#: words the note holds: the story treated as one he knows ("that Canucks
+#: story I read about", "did you see ...", "you saw ...").
+NEWS_TELLING_WORDS = frozenset(
+    "read reading saw seen says said apparently according came across hey ryan".split())
+NEWS_GRAMMAR_WORDS = frozenset("""
+the and for but nor yet that this these those with from into onto about over under
+after before than then there here its was were are been being has have had does did
+done will would can could should may might must not all any some each other such very
+also only even still both what which who whom whose when where why how one per via off
+upon while his her him she they them their our out
+""".split())
+_NEWS_WORD_RE = __import__("re").compile(r"[\w’'-]+")
+_NEWS_CONTRACTION_RE = __import__("re").compile(r"n[’']t\b|[’'](?:s|re|ve|ll|d|m)\b",
+                                                __import__("re").I)
+_KNOWN_STORY_RE = __import__("re").compile(
+    r"\b(?:that|the)\s+(?:[\w.’'-]+\s+){0,3}(?:story|piece|thing|news)\s+(?:I|you)\b"
+    r"|\bdid\s+you\s+(?:see|read)\b|\byou(?:’ve|'ve|\s+have)?\s+(?:saw|seen|read)\b",
+    __import__("re").I)
 
 
-_NAME_RE = __import__("re").compile(r"(?<![.!?]\s)(?<!^)\b([A-Z][\w’'-]+)")
-_NAME_FREE = frozenset({"i", "hey", "ryan", "oh", "so", "and", "but", "news", "today",
-                        "tonight", "monday", "tuesday", "wednesday", "thursday", "friday",
-                        "saturday", "sunday"})
+def _news_words(text: str) -> list[str]:
+    """The line's words, lower-case, a contraction's tail off ("doesn't" is
+    "does not"), a hyphenated word whole and in its parts."""
+    out: list[str] = []
+    low = _NEWS_CONTRACTION_RE.sub(lambda m: " not" if m.group(0)[0] in "nN" else "",
+                                   str(text or "")).lower()
+    for raw in _NEWS_WORD_RE.findall(low):
+        word = raw.strip("’'-_")
+        if word:
+            out.append(word)
+    return out
 
 
 def news_line(text: Any, note: str = "") -> str:
-    """BRIEF 730 (planning's round-3 ruling (4)): `UNSPEAKABLE_NEWS` when a
-    line of news supposes he knows it, says something about the robot itself
-    beyond where it read it, or (with its `note`) names a name its note does
-    not hold ("Sonic Youth's Kim Gordon" for "Kim Gordon's Tiny Desk"), else
-    "". Pure. Never raises."""
+    """BRIEF 730 (FEED rulings (2)): `UNSPEAKABLE_NEWS` when a line of news
+    uses a content word its `note` does not hold (`NEWS_TELLING_WORDS` and
+    `NEWS_GRAMMAR_WORDS` aside; a word of fewer than three letters is not a
+    content word; a name that is part of the source's host, "Ars" of
+    feeds.arstechnica.com, counts), or treats the story as one he knows;
+    else "". "" with no note. Pure. Never raises."""
+    if not str(note or "").strip():
+        return ""
     try:
         from mind import recount
 
         from ..context.emotion_tags import parse_reply
 
         speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
-        if note:
-            held = {recount.skeleton(w) for w in __import__("re").findall(
-                r"[\w’'-]+", str(note))}
-            for sentence in recount._sentences(speech):
-                for m in _NAME_RE.finditer(sentence):
-                    if m.start() == 0:
-                        continue
-                    word = m.group(1).strip("’'").lower()
-                    #: A source's own name is in its host ("Ars" in
-                    #: feeds.arstechnica.com), so a part of the note will do.
-                    if (word in _NAME_FREE or recount.skeleton(word) in held
-                            or word in str(note).lower()):
-                        continue
-                    return UNSPEAKABLE_NEWS
-        if _PRESUMES_RE.search(speech):
+        if _KNOWN_STORY_RE.search(speech):
             return UNSPEAKABLE_NEWS
-        #: Nothing of him and nothing of itself: a line of news says where it
-        #: read it and what happened. "exactly the kind of thing you'd like",
-        #: "it stuck with me all day" (the round-3 bench, 06:17Z).
-        if _ABOUT_RE.search(speech):
-            return UNSPEAKABLE_NEWS
-        for m in _SELF_RE.finditer(speech):
-            word = m.group(1).lower()
-            if word == "been":
-                #: "I've been reading" is where it read it; "I've been
-                #: chewing on it" is about itself.
-                been = _BEEN_RE.search(speech, m.start())
-                if been and been.group(1).lower() in _READING_WORDS:
+        held: set[str] = set()
+        for word in _news_words(note):
+            for part in {word, *word.split("-")}:
+                if part:
+                    held.add(part)
+                    held.add(recount.skeleton(part))
+        hosts = [w for w in str(note).lower().split() if "." in w.strip(".,:();")]
+        for word in _news_words(speech):
+            if word in held or recount.skeleton(word) in held:
+                continue
+            for part in word.split("-"):
+                if (len(part) < 3 or part in NEWS_TELLING_WORDS or part in NEWS_GRAMMAR_WORDS
+                        or part in held or recount.skeleton(part) in held
+                        or any(part in h for h in hosts)):
                     continue
-                return UNSPEAKABLE_NEWS
-            if word not in _READING_WORDS:
                 return UNSPEAKABLE_NEWS
     except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
         log.warning("l4: the line of news was not checked", exc_info=True)
     return ""
 
 
-#: BRIEF 730 (round 3 (4)): the runs that are a line of news.
+#: BRIEF 730: the runs that are a line of news.
 _NEWS: dict[str, bool] = {}
 
 
