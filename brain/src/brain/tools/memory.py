@@ -292,6 +292,12 @@ def ref_words(store: Any, ref: Mapping[str, Any]) -> str:
         if table == "turns":
             return str(row.get("text") or "")
         body = row.get("json") if isinstance(row.get("json"), Mapping) else {}
+        if table == "state":
+            #: A fact told in answer to its own question: his part alone is
+            #: his; its question's words hold nothing of him (741 (4)).
+            from mind.telling import his_part
+
+            return his_part(body.get("fact"))
         return " ".join(str(body.get(f) or "") for f in
                         ("fact", "moment", "text", "thought", "finding", "summary"))
     except Exception:  # noqa: BLE001

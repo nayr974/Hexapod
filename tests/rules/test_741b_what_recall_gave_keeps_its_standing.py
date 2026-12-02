@@ -278,3 +278,20 @@ def test_the_live_held_line_as_it_stands_is_still_held(store):
               {"json": row}, writer="test")
     assert not worth.own_line_seen(store, row)
     assert HELD in ask_worth.held(store)["topics"]
+
+
+def test_a_told_fact_is_cited_on_his_words_never_on_its_own_question(store):
+    """(2) RED: a told fact's own question ("Is the arm-pointing while
+    speaking into the mic ...") shared "mic" and "arm" with the note, so the
+    fact was cited though his words ("It was going to record me singing for
+    an assignment.") hold nothing of the point (the live recall 8309616)."""
+    key = "fact.ryan.state.asked-is-the-arm-pointing-while-speakin-199fb322"
+    store.set("state", key, {"json": {
+        "who": "ryan", "kind": "state", "provenance": "stated",
+        "fact": ('Asked "Is the arm-pointing while speaking into the mic him singing '
+                 'again?", he said: "It was going to record me singing for an assignment."')}},
+        writer="test")
+    told = int(store.get("state", key)["id"])
+    _recall_call(store, [{"table": "state", "id": told, "standing": "told"}])
+    cites = memory_tool.pass_cites(store, RUN, "quiet_pressure", note=f"{NOTE} {THOUGHT}")
+    assert not any(c.get("table") == "state" for c in cites), cites
