@@ -299,8 +299,8 @@ def test_each_state_renders_its_own_line_and_none_invents_a_cause(store, monkeyp
     #: in place of "you may say exactly that [nothing]".
     true = " " + last_bid.TRUE_ANSWER
     nothing = " " + last_bid.NOTHING_MORE
-    assert line == ("You looked over at Ryan, flashed your eyes and made a little "
-                    "sound a moment ago because this was on your mind: “A lamp "
+    assert line == ("I looked over at Ryan, flashed my eyes and made a little "
+                    "sound a moment ago because this was on my mind: “A lamp "
                     "base has appeared where there was none”." + nothing + true)
 
     r.advance(300.0)
@@ -309,7 +309,7 @@ def test_each_state_renders_its_own_line_and_none_invents_a_cause(store, monkeyp
     at = _kept_at(store)
     (line,) = _just_now(store, now=at + 5.0)
     #: THE DRIVE BY ITS NAME, in its producer's own words; untargeted, so nobody named.
-    assert line == ("You looked over, flashed your eyes and made a little sound a "
+    assert line == ("I looked over, flashed my eyes and made a little sound a "
                     "moment ago because the room felt out of its usual rhythm: "
                     "quiet, where there's usually music." + nothing + true)
 
@@ -319,7 +319,7 @@ def test_each_state_renders_its_own_line_and_none_invents_a_cause(store, monkeyp
     (line,) = _just_now(store, now=at + 5.0)
     #: BRIEF 556: a producer with no words is said by its true kind, plainly
     #: -- still never its slug.
-    assert line == ("You looked over, flashed your eyes and made a little sound a "
+    assert line == ("I looked over, flashed my eyes and made a little sound a "
                     "moment ago because the room felt out of its usual rhythm." +
                     nothing + true)
     assert "music_unusual" not in line

@@ -441,15 +441,15 @@ def cause_health(store: Any) -> dict[str, Any]:
 #: emotion frame is the eyes' colour and the antennas (`body.shell.eyes`).
 PART_WORDS: dict[str, str] = {
     "glance": "looked over",
-    "emotion": "flashed your eyes",
+    "emotion": "flashed my eyes",
     "sfx": "made a little sound",
 }
 #: A row with no parts (one kept before 556) is named by its rung.
 RUNG_WORDS: dict[int, str] = {
     rows.RUNG_GLANCE: "looked over",
-    rows.RUNG_EMOTION: "flashed your eyes",
-    rows.RUNG_COMPOSED: "looked over and flashed your eyes",
-    rows.RUNG_VALENCE: "flashed your eyes",
+    rows.RUNG_EMOTION: "flashed my eyes",
+    rows.RUNG_COMPOSED: "looked over and flashed my eyes",
+    rows.RUNG_VALENCE: "flashed my eyes",
 }
 #: The rungs whose line is the slot's (the wordless ones).
 SLOT_RUNGS: frozenset[int] = frozenset(RUNG_WORDS)
@@ -458,38 +458,41 @@ SLOT_STATES: tuple[str, ...] = (STATE_WANT, STATE_CAUSE, STATE_NONE)
 
 #: A cause by its producer's kind, in the robot's voice; `{words}` is
 #: `cause_words`. A kind this table does not hold is named as itself.
+#: BRIEF 730 (carried from 728's ruling 2): first person, him in the third.
 CAUSE_REASONS: dict[str, str] = {
-    "curiosity": "this was on your mind: “{words}”",
+    "curiosity": "this was on my mind: “{words}”",
     "rhythm": "the room felt out of its usual rhythm: {words}",
-    "mull": "you wanted something to think about ({words})",
-    "attention": "of what you had just noticed: “{words}”",
-    "event": "of what you had just seen: “{words}”",
+    "mull": "I wanted something to think about ({words})",
+    "attention": "of what I had just noticed: “{words}”",
+    "event": "of what I had just seen: “{words}”",
 }
 #: A track start's cause is the track (`Answerer.music_start`).
 MUSIC_REASON = "a new track had come on: {words}"
 #: A producer that gave no words still has a true kind of cause, said plainly.
 PLAIN_REASONS: dict[str, str] = {
     "rhythm": "the room felt out of its usual rhythm",
-    "mull": "you wanted something to think about",
+    "mull": "I wanted something to think about",
 }
 #: The opening the act was made at, as plain fact (`rows.OPENING_KINDS`).
 #: `{who}` is the person's name, or "someone".
 OPENING_WORDS: dict[str, str] = {
-    rows.OPENING_ATTENTIVE: "{who} looked your way",
+    rows.OPENING_ATTENTIVE: "{who} looked my way",
     rows.OPENING_ARRIVAL: "{who} came into view",
     rows.OPENING_PAUSE_AFTER_SPEECH: "{who} paused after speaking",
-    rows.OPENING_AMBIENT_GATE: "you heard talk in the room",
+    rows.OPENING_AMBIENT_GATE: "I heard talk in the room",
     rows.OPENING_ACTIVITY_CHANGE: "{who} changed what they were doing",
     rows.OPENING_QUIET_SETTLED: "{who} went quiet",
-    rows.OPENING_NOTICED: "something caught your notice",
+    rows.OPENING_NOTICED: "something caught my notice",
 }
 #: Nothing recorded behind it at all: the truth is that there was nothing.
 IDLE_REASON = "on an idle impulse, with nothing behind it"
 #: Said after every line: a fact the model may use, never a script.
-TRUE_ANSWER = "If asked what's up or why, that is your true answer."
+#: BRIEF 730: every line is first person now; `TRUE_ANSWER` is kept as the
+#: one spelling, worded as the want line's.
+TRUE_ANSWER = "If he asks what's up or why, that is my true answer."
 #: BRIEF 728: the want line's closing sentence, in the first person.
 TRUE_ANSWER_MINE = "If he asks what's up or why, that is my true answer."
-NOTHING_MORE = "You had nothing more to tell than that."
+NOTHING_MORE = "I had nothing more to tell him than that."
 
 
 def _name(who: Any) -> str:
@@ -591,7 +594,9 @@ def line(row: Mapping[str, Any] | None, *, now: float, window: float | None = No
     if (row.get("state") or STATE_WANT) == STATE_WANT:
         #: BRIEF 728: a want's line is the robot's own, first person.
         return f"I {_act_words(row)} {_ago(now - at)}, {because} {TRUE_ANSWER_MINE}"
-    return f"You {_act_words(row)} {_ago(now - at)} {because} {TRUE_ANSWER}"
+    #: BRIEF 730: the cause line and the line for an act with nothing behind
+    #: it are first person too, him in the third (they read "You ...").
+    return f"I {_act_words(row)} {_ago(now - at)} {because} {TRUE_ANSWER}"
 
 
 def block(store: Any, *, now: float) -> tuple[str, dict[str, Any] | None]:

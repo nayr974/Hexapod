@@ -120,18 +120,18 @@ def _act_music(store) -> Any:
 
 
 #: The line each emitter's act puts on his turn, whole.
-TRUE = " If asked what's up or why, that is your true answer."
+TRUE = " If he asks what's up or why, that is my true answer."
 EXPECTED: dict[str, str] = {
-    "curiosity": ("You looked over at Ryan, flashed your eyes and made a little sound "
-                  f"a moment ago because this was on your mind: “{QUESTION}”. It "
-                  "happened just as Ryan came into view. You had nothing more to "
-                  "tell than that." + TRUE),
-    "wordless": ("You flashed your eyes a moment ago because you heard talk in the "
+    "curiosity": ("I looked over at Ryan, flashed my eyes and made a little sound "
+                  f"a moment ago because this was on my mind: “{QUESTION}”. It "
+                  "happened just as Ryan came into view. I had nothing more to "
+                  "tell him than that." + TRUE),
+    "wordless": ("I flashed my eyes a moment ago because I heard talk in the "
                  "room; there was nothing more behind it." + TRUE),
-    "scene": ("You looked over at Ryan a moment ago because of what you had just "
-              f"seen: “{SEEN}”. You had nothing more to tell than that." + TRUE),
-    "music": ("You flashed your eyes at Ryan a moment ago because a new track had "
-              "come on: So What by Miles Davis. You had nothing more to tell than "
+    "scene": ("I looked over at Ryan a moment ago because of what I had just "
+              f"seen: “{SEEN}”. I had nothing more to tell him than that." + TRUE),
+    "music": ("I flashed my eyes at Ryan a moment ago because a new track had "
+              "come on: So What by Miles Davis. I had nothing more to tell him than "
               "that." + TRUE),
 }
 ACTS = {"curiosity": _act_curiosity, "wordless": _act_wordless,
@@ -214,10 +214,10 @@ def test_an_act_with_no_cause_says_its_honest_plain_cause_never_nothing():
         return last_bid.reason(base | {"cause": cause})
 
     assert said({"kind": "wordless", "why": "", "opening": rows.OPENING_AMBIENT_GATE}) == (
-        "because you heard talk in the room; there was nothing more behind it.")
+        "because I heard talk in the room; there was nothing more behind it.")
     assert said({"kind": "rhythm", "why": "", "opening": None}) == (
-        "because the room felt out of its usual rhythm. You had nothing more to "
-        "tell than that.")
+        "because the room felt out of its usual rhythm. I had nothing more to "
+        "tell him than that.")
     assert said({"kind": "wordless", "why": "", "opening": None}) == (
         "on an idle impulse, with nothing behind it.")
     for kind in rows.OPENING_KINDS:
@@ -226,7 +226,7 @@ def test_an_act_with_no_cause_says_its_honest_plain_cause_never_nothing():
     #: The line is never empty for a delivered own act inside the window.
     row = base | {"at": 1000.0, "cause": {"kind": "wordless", "why": "", "opening": None}}
     assert last_bid.line(row, now=1001.0) == (
-        "You flashed your eyes a moment ago on an idle impulse, with nothing behind "
+        "I flashed my eyes a moment ago on an idle impulse, with nothing behind "
         "it." + TRUE)
 
 
