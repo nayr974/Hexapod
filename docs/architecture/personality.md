@@ -906,6 +906,27 @@ A question row has its own frame (728b): it has a question to ask him, the answe
 his to give, and it never answers for him or speaks as "we" about what he does. A
 connection whose event was only overheard makes no line.
 
+What it has reaches the agenda (730; the redesign's second landing). Three producers
+write to the one list and each item is worded by the telling frame. FOUND
+(`mind/src/mind/found.py`): a question the inner life resolved by search, and a
+sourced detail written by the pass that follows a conversation, is offered as a
+telling of what it found, at once, grounded in the URL and the turn of his that
+raised it, fresh for hours, told once. FOLLOW-UPS (`mind/src/mind/followups.py`): his
+plans with a day, his ended calendar events, and at most three things a night that
+one Tier A call over his own turns of the day finds worth coming back to, each cite
+checked in code to be a turn of his; the day a follow-up falls on is worked out in
+code; the line asks how it went, in his words, and is refused when it names a wrong
+day, brings a premise its grounds do not hold, recounts what was not said, or is
+empty; one that concerns health, a person or work pays an added weight while anyone
+else is present and none when its subject is the talk in hand. FEED
+(`mind/src/mind/feed.py`): each fetch writes one `feed_item` row per new title with
+its link, the summariser's stories stand one at a time in its own order, and a story
+is told as news, with nothing about him attached and no judge of relevance; the line
+may say only that it read it, and its names, numbers and times must be the story's.
+A story the morning briefing already gave him, or one near a story already told
+(title embedding at 0.78), weighs little. Nothing is vetoed and no old writer is
+removed.
+
 The detector looks for a list that moves (702b, 702c). YOLOE-26 s takes its class list
 as an input of up to 160 names in three tiers: 96 standing names rebuilt each night, 48
 recent names that three confirmed ticks have earned, and 16 trial names promoted only by
