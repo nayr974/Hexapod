@@ -1296,6 +1296,7 @@ heard plan plans today week weekend day days night lately first how
 well good back around since look looking bit any everything thing
 add added get getting give gave take took
 arrive arrived hold held stay stayed land landed show showed
+pull pulled off out
 """.split())
 
 

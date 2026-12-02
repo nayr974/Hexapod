@@ -323,7 +323,9 @@ def messages(turns: Sequence[Mapping[str, Any]], *, day: str,
         "the date the thing falls on, resolved from his words and the day he said them "
         "(\"tomorrow\" said on Monday is Tuesday), as an ISO date, or empty when it has "
         "none. The `ask` names no day (no \"today\", \"tomorrow\", \"yesterday\"): "
-        "the day is said for it, as it stands when it is asked.",
+        "the day is said for it, as it stands when it is asked. The `ask` and the "
+        "`about` use only the words of the turns of his you cite (and of your `why`): "
+        "nothing he did not say.",
         f"At most {ITEMS_MAX}, the one that matters most first. None is a fine answer: "
         "an ordinary day may hold nothing worth coming back to.",
         "`not_private`: of the held follow-ups listed (his calendar and his plans, kept "
