@@ -734,6 +734,13 @@ def test_a_follow_ups_question_that_brings_its_own_premise_is_refused_after_a_re
     assert l4.UNSPEAKABLE_PREMISE in l4.RETRY_REASONS
     clean = "Hey Ryan, did that guard comment get added to the Chef PR?"
     assert l4.unfounded_question(clean, PREMISE_GROUNDS) == ""
+    #: How a thing turned out is asked with words of its own ("arrived",
+    #: "hold up"); a premise is a thing his words do not name.
+    antenna = ["he told me: “It'll probably be hot until I can get a replacement. I put "
+               "in a warranty request.”"]
+    assert l4.unfounded_question("Has the warranty replacement arrived yet?", antenna) == ""
+    assert l4.unfounded_question("Did support send a new motor?", antenna) == \
+        l4.UNSPEAKABLE_PREMISE
     #: Wired: a follow-up's run is held to it at the remark's terminal.
     l4._note_context("r-730-premise", {"subject": "x", "note": "n"}, store=None,
                      grounds=PREMISE_GROUNDS)
