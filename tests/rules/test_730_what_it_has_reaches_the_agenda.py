@@ -789,3 +789,25 @@ def test_a_follow_up_line_on_the_wrong_day_is_refused():
     #: And the fifth bench's: "It's been a couple days since you mentioned".
     assert l4.wrong_day("It's been a couple days since you mentioned the antenna.",
                         antenna, "", now=next_day) == l4.UNSPEAKABLE_WRONG_DAY
+
+
+def test_a_follow_up_line_that_is_only_a_name_or_has_no_question_or_point_is_refused():
+    """Planning's round-3 ruling, the bench's #8: "Allison". A follow-up's
+    line that is only a name, or has neither a question nor a point, is asked
+    once more, then refused; a question, or a line with a point, passes.
+    RED before: "Allison" passed every check and was spoken."""
+    from brain.social import l4
+
+    grounds = ["he told me on Saturday 28 November: “Allison says there's something "
+               "wrong with you.”"]
+    for line in ("Allison", "Allison.", "Hey Ryan.", "Hmm, Allison."):
+        assert l4.empty_line(line, grounds) == l4.UNSPEAKABLE_EMPTY, line
+    for line in ("What did Allison say was wrong?",
+                 "Allison thought something was wrong with my voice."):
+        assert l4.empty_line(line, grounds) == "", line
+    assert l4.empty_line("Allison", None) == "", "only a follow-up's line is held to it"
+    assert l4.UNSPEAKABLE_EMPTY in l4.RETRY_REASONS
+    l4._note_context("r-730-empty", {"subject": "x", "note": "n"}, store=None,
+                     grounds=grounds)
+    assert l4.precheck_run("r-730-empty", "Allison") == l4.UNSPEAKABLE_EMPTY
+    l4._forget_run("r-730-empty")

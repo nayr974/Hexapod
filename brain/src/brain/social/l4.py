@@ -1094,6 +1094,11 @@ UNSPEAKABLE_UNSUPPORTED = "unsupported_recount"
 #: dates its frame holds (when he said each quoted turn, the date the thing
 #: falls on) make true now, and one tied to his saying must be his saying's.
 UNSPEAKABLE_WRONG_DAY = "wrong_day"
+#: BRIEF 730 (planning's round-3 ruling): A FOLLOW-UP LINE WITH NOTHING IN
+#: IT -- only a name ("Allison", the bench's #8), or neither a question nor a
+#: point (no "?" and fewer than `POINT_WORDS` content words).
+UNSPEAKABLE_EMPTY = "no_question_or_point"
+POINT_WORDS = 3
 #: BRIEF 730 (planning's ruling (6)): A FOLLOW-UP'S QUESTION THAT BRINGS ITS
 #: OWN PREMISE. "...did we settle on using the separate generic key?": a
 #: question to him may use only content words its quoted grounds or its
@@ -1104,14 +1109,14 @@ UNSPEAKABLE: tuple[str, ...] = (UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                                 UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
                                 UNSPEAKABLE_ECHO, UNSPEAKABLE_WITHHELD, "overlong",
                                 UNSPEAKABLE_UNSUPPORTED, UNSPEAKABLE_PREMISE,
-                                UNSPEAKABLE_WRONG_DAY)
+                                UNSPEAKABLE_WRONG_DAY, UNSPEAKABLE_EMPTY)
 #: The reasons a line is asked for once more (the echo's retry is the
 #: engine's own, 398's; 219's overlong keeps its glance; 660 never retries).
 RETRY_REASONS = frozenset({UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                            UNSPEAKABLE_NARRATION,
                            UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
                            UNSPEAKABLE_UNSUPPORTED, UNSPEAKABLE_PREMISE,
-                           UNSPEAKABLE_WRONG_DAY})
+                           UNSPEAKABLE_WRONG_DAY, UNSPEAKABLE_EMPTY})
 RETRY_WORDS: dict[str, str] = {
     UNSPEAKABLE_TAG_ALONE: "it had no words, only a tag",
     UNSPEAKABLE_THINKING: "it was my thinking aloud, not a line to him",
@@ -1125,6 +1130,9 @@ RETRY_WORDS: dict[str, str] = {
                               "asked him something, and the record of what he "
                               "said holds no such thing; I say it without claiming "
                               "anything passed between us"),
+    #: BRIEF 730 (round 3): asked once more, then refused.
+    UNSPEAKABLE_EMPTY: ("it was only a name, or had neither a question nor a point; I "
+                        "ask him the one thing, or say the one thing, in a sentence"),
     #: BRIEF 730 (5): asked once more, then refused.
     UNSPEAKABLE_WRONG_DAY: ("it put a day on it that the dates I was given do not "
                             "make true; I say the day as it was given, or none"),
@@ -1393,6 +1401,30 @@ def _words_for(day: Any, today: Any) -> set[str]:
     return out
 
 
+def empty_line(text: Any, grounds: Sequence[str] | None) -> str:
+    """BRIEF 730 (planning's round-3 ruling): `UNSPEAKABLE_EMPTY` when a
+    follow-up's line is only a name or holds neither a question ("?") nor a
+    point (`POINT_WORDS` content words, `recount.content`), else "". "" with
+    no grounds (not a follow-up). Pure. Never raises."""
+    if grounds is None:
+        return ""
+    try:
+        from mind import recount
+
+        from ..context.emotion_tags import parse_reply
+
+        speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
+        if not speech:
+            return ""
+        if "?" in speech:
+            return ""
+        if len(recount.content(speech)) < POINT_WORDS:
+            return UNSPEAKABLE_EMPTY
+    except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
+        log.warning("l4: the line's point was not checked", exc_info=True)
+    return ""
+
+
 def wrong_day(text: Any, grounds: Sequence[str] | None, note: str = "",
               now: float | None = None) -> str:
     """BRIEF 730 (planning's ruling (5)): `UNSPEAKABLE_WRONG_DAY` when a day
@@ -1477,7 +1509,8 @@ def precheck_run(run_id: Any, text: Any) -> str:
             return ""
         reason = unsupported_recount(_STORES.get(key), text, _GROUNDS.get(key)) or \
             unfounded_question(text, _GROUNDS.get(key)) or \
-            wrong_day(text, _GROUNDS.get(key), str((_CONTEXT.get(key) or {}).get("note") or ""))
+            wrong_day(text, _GROUNDS.get(key), str((_CONTEXT.get(key) or {}).get("note") or "")) \
+            or empty_line(text, _GROUNDS.get(key))
         _RECOUNTED[key] = reason
         while len(_RECOUNTED) > CONTEXT_KEPT:
             _RECOUNTED.pop(next(iter(_RECOUNTED)))
