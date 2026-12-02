@@ -183,6 +183,11 @@ MAX_NAME_CHARS = 40
 #: How often the worker reads the looks and the standing row, and writes the
 #: state row: a minute, the gist's cadence; the look itself comes every ~7 min.
 POLL_S = 60.0
+#: The bound on `close()`'s wait for the reader, the gist's own join
+#: (`gist.py` close): a pass's store reads finish inside it. A Tier B
+#: judgement (25 s deadline) is not waited out -- the stop goes on inside the
+#: unit's 15 s and the daemon thread dies with the process.
+CLOSE_JOIN_S = 2.0
 #: The changes window /health reports.
 CHANGES_WINDOW_S = 3600.0
 #: Evidence kept for the nightly: the last day of confirmed hours.
@@ -1222,6 +1227,10 @@ class VocabularyWorker:
     def pump(self) -> None:
         for step in (self._read_looks, self._read_standing, self._encode, self._judge,
                      self._write):
+            if self._stop.is_set():
+                # A closed worker reads nothing more: its owner may close the
+                # store the moment `close()` returns.
+                return
             try:
                 step()
             except Exception:  # noqa: BLE001 -- one failed read costs one pass
@@ -1251,8 +1260,19 @@ class VocabularyWorker:
             self.errors += 1
 
     def close(self) -> None:
+        """Stop the reader and WAIT for it, so nothing reads the store after.
+
+        Setting the flag alone let a pass already in flight run on against a
+        store its owner closed next, and a stage built without its close
+        polled on for the life of the process (the 731+732 derive: two
+        WARNINGs a minute in whatever test was running). The join is bounded
+        by `CLOSE_JOIN_S`, so a slow Tier B judgement cannot hold a stop.
+        """
         self._stop.set()
         self._wake.set()
+        thread = self._thread
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(CLOSE_JOIN_S)
         if self.encoder is not None:
             self.encoder.close()
 
