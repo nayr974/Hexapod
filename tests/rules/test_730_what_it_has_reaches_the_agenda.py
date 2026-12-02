@@ -777,3 +777,12 @@ def test_a_follow_up_line_on_the_wrong_day_is_refused():
                  "Did the day off help?"):
         assert l4.wrong_day(good, grounds, note, now=now) == "", good
     assert l4.UNSPEAKABLE_WRONG_DAY in l4.RETRY_REASONS
+    #: The re-bench's #8: "You mentioned a few weeks ago about getting my
+    #: antenna replaced", the day after he said it.
+    antenna = [f"he told me on {said:%A} {said.day} {said:%B}: “Probably gonna be a few weeks "
+               "before we get a replacement for your antenna.”"]
+    next_day = dt.datetime(2026, 12, 1, 7, 10, tzinfo=zone).timestamp()
+    assert l4.wrong_day("You mentioned a few weeks ago about getting my antenna replaced.",
+                        antenna, "", now=next_day) == l4.UNSPEAKABLE_WRONG_DAY
+    assert l4.wrong_day("You said a day ago it would be a few weeks. Any update?",
+                        antenna, "", now=next_day) == ""

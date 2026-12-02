@@ -1353,6 +1353,27 @@ _GROUND_DAY_RE = __import__("re").compile(
     + "|".join(m.capitalize() for m in _MONTHS) + r")\b")
 _ISO_DAY_RE = __import__("re").compile(r"\((\d{4}-\d{2}-\d{2})\)")
 CLOCK = __import__("time").time
+#: "a few weeks ago", "two days ago", "last week": how far back, in days.
+_AGO_RE = __import__("re").compile(
+    r"\b(?:(\d+|a|an|one|two|three|four|five|six|a\s+couple\s+of|a\s+few|several)\s+"
+    r"(days?|weeks?|months?)\s+ago|last\s+(week|month))\b", __import__("re").I)
+_COUNT = {"a": (1, 1), "an": (1, 1), "one": (1, 1), "two": (2, 2), "three": (3, 3),
+          "four": (4, 4), "five": (5, 5), "six": (6, 6), "a couple of": (2, 3),
+          "a few": (2, 5), "several": (3, 9)}
+
+
+def _ago_span(m: Any) -> tuple[int, int]:
+    """The days back an "ago" phrase can mean, as `(least, most)`."""
+    if m.group(3):
+        return (2, 13) if m.group(3).lower() == "week" else (20, 62)
+    raw = " ".join(m.group(1).lower().split())
+    lo, hi = (int(raw), int(raw)) if raw.isdigit() else _COUNT.get(raw, (1, 9))
+    unit = m.group(2).lower().rstrip("s")
+    if unit == "day":
+        return lo, hi
+    if unit == "week":
+        return 7 * lo - 3, 7 * hi + 3
+    return 28 * lo - 7, 31 * hi + 7
 
 
 def _words_for(day: Any, today: Any) -> set[str]:
@@ -1424,6 +1445,11 @@ def wrong_day(text: Any, grounds: Sequence[str] | None, note: str = "",
                 return UNSPEAKABLE_WRONG_DAY
         for m in _DAY_WORD_RE.finditer(speech):
             if norm(m.group(0)) not in any_ok:
+                return UNSPEAKABLE_WRONG_DAY
+        #: "a few weeks ago", "last week": some date of the frame that far back.
+        for m in _AGO_RE.finditer(speech):
+            lo, hi = _ago_span(m)
+            if not any(lo <= (today - d).days <= hi for d in dates):
                 return UNSPEAKABLE_WRONG_DAY
     except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
         log.warning("l4: the line's day was not checked", exc_info=True)
