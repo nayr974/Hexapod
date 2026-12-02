@@ -1,0 +1,22 @@
+Brief 741's bench. S = /tmp/claude-1000/-home-ryan/<session>/scratchpad/741b (scratch, removed after).
+Env: UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1 PYTHONPATH=brain/src:mind/src:body/src:perception/src.
+lines (read-only, one ssh): ssh ryan@192.168.88.1 'python3 - lines' < tests/bench741/dump.py > $S/lines.json
+    read_at 2026-12-02T20:54:16.109Z; 115 lines the robot started itself on `reachy` since 2026-11-25T20:54:16Z.
+choice: twenty spoken lines that assert something about him, from 2026-12-01 16:00Z on (the first
+    `prompt_text` system rows are 12-01 15:58Z, so earlier requests cannot be re-sent whole):
+    48068 48084 48130 48139 48153 48165 48207 48264 48270 48284 48296 48302 48326 48463 48811
+    48854 48972 50235 50273 50618 (chosen by reading; this tree's check was not the filter).
+runs (read-only): ssh ryan@192.168.88.1 "python3 - runs <run ids>" < tests/bench741/dump.py > $S/runs.json
+    read_at 2026-12-02T20:55:05.576Z; rf17ec31fa09d (48972) re-read with a 5000-row window for its
+    system text (prompt_text 8253394, 3458 rows before its request).
+Tier A: qwen3.8-flash-next on 127.0.0.1:18300 (live argv, `docker inspect qwen38-flash`), by ssh curl,
+    priority 2, one call at a time, the request's own temperature, top_p, top_k and logit_bias, no
+    tools, thinking off; no session (direct calls), nothing written to any store.
+run 1 (check before the recount and indirect-question refinements): 2026-12-02T20:56:28Z..20:58:45Z,
+    $S/lines-741-first.jsonl (not kept): 9 of 20 old refused; it refused lines that repeated what he
+    had said (48302, 50235, 50273), which 715's recount search already holds to his turns.
+run 2 (this tree, w741 after the refinement): 2026-12-02T20:59:43Z..21:00:40Z
+    uv run python tests/bench741/run.py $S/runs.json $S/lines.json $S/ids.txt 18300 qwen3.8-flash-next $S/lines-741.jsonl
+table: python3 tests/bench741/score.py $S/lines-741.jsonl $S/runs.json bench/741/lines.md
+Every NEW line is the live request re-sent with 741's words (run.py's `rewrite`); grounds and recall
+are as they were live, nothing is re-read.
