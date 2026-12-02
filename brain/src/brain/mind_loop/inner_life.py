@@ -2917,7 +2917,8 @@ def shown_turns(store: Any, *, now: float, session_id: str = "reachy") -> list[i
 def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                   now: float, event: dict[str, Any] | None = None,
                   session_id: str = "reachy", run_id: str = "",
-                  lines: Mapping[str, Sequence[float]] | None = None) -> dict[str, int]:
+                  lines: Mapping[str, Sequence[float]] | None = None,
+                  trigger: str = "", talk_end: float | None = None) -> dict[str, int]:
     """Every parsed line, applied by the MIND. Never by the model.
 
     The counts are the row's payload and the only record of what a pass did;
@@ -2949,6 +2950,16 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
     counts[WONDER_REARMED_COUNT] = 0
     #: BRIEF 449 (3): the RESOLVEs this pass refused for want of a source.
     refused_resolves = 0
+    #: BRIEF 730 (1): WHICH PASS WROTE A RESOLVE OR A DETAIL, on its ledger
+    #: row, so `mind.found` can offer what the pass after a talk looked up at
+    #: once and link it to that talk. Present only when the caller says.
+    stamp: dict[str, Any] = {}
+    if trigger:
+        stamp = {"pass": str(trigger), "run_id": str(run_id or "")}
+        if trigger == TRIGGER_ENDED:
+            stamp["session"] = str(session_id or "")
+            if talk_end is not None:
+                stamp["talk_end"] = round(float(talk_end), 3)
 
     def drop(reason: str) -> None:
         counts["dropped"] += 1
@@ -3175,11 +3186,11 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                 #: BRIEF 449 (3): and COUNTED, the 443 way (one row per pass).
                 refused_resolves += 1
                 continue
-            if not _resolve_curiosity(store, effect, now=now):
+            if not _resolve_curiosity(store, effect, now=now, stamp=stamp):
                 drop("resolve_no_such_curiosity")
                 continue
         elif kind == "DETAIL":
-            if not _detail_curiosity(store, effect, now=now):
+            if not _detail_curiosity(store, effect, now=now, stamp=stamp):
                 drop("detail_no_such_curiosity")
                 continue
         elif kind == "REACT":
@@ -3512,7 +3523,8 @@ def _view_source(store: Any, ident: int) -> dict[str, Any] | None:
 WHY_NO_SOURCE = "a RESOLVE with no checkable source"
 
 
-def _resolve_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> bool:
+def _resolve_curiosity(store: Any, effect: dict[str, Any], *, now: float,
+                       stamp: Mapping[str, Any] | None = None) -> bool:
     """Close one curiosity, WITH its source. No source, no resolution.
 
     The row is the memory tool's own `curiosity.<slug>` key, so this reads and
@@ -3551,7 +3563,8 @@ def _resolve_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> boo
             return False
         append_ledger(
             store, LEDGER_SOURCE,
-            {"event": "inner_life.resolved", "key": key, "source": cited["source"]},
+            {"event": "inner_life.resolved", "key": key, "source": cited["source"],
+             **dict(stamp or {})},
             writer=WRITER,
         )
         return True
@@ -3573,13 +3586,14 @@ def _resolve_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> boo
     append_ledger(
         store, LEDGER_SOURCE,
         {"event": "inner_life.resolved", "key": key, "source": str(cited["source"])[:500],
-         "via": via},
+         "via": via, **dict(stamp or {})},
         writer=WRITER,
     )
     return True
 
 
-def _detail_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> bool:
+def _detail_curiosity(store: Any, effect: dict[str, Any], *, now: float,
+                      stamp: Mapping[str, Any] | None = None) -> bool:
     """Add one sourced detail to an open curiosity. TASK 258 step 2.
 
     `_resolve_curiosity`'s sibling and deliberately its shape -- same key
@@ -3648,7 +3662,7 @@ def _detail_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> bool
         #: thing a reader of this ledger needs and the thing an audit of
         #: "did it really look it up" is about.
         {"event": "inner_life.detailed", "key": key, "source": source[:500],
-         "chars": len(text), "kept": len(payload["details"])},
+         "chars": len(text), "kept": len(payload["details"]), **dict(stamp or {})},
         writer=WRITER,
     )
     return True
@@ -4445,10 +4459,16 @@ class InnerLife:
             self.store, getattr(self.mind, "gateway", None),
             [e.get("to_him") for e in effects if e.get("kind") == "WONDER"],
             cache=self.__dict__.setdefault("_line_cache", {}), now=now)
+        #: BRIEF 730 (1): the talk's end, read off the loop (a state read).
+        talk_end = (await asyncio.to_thread(self._ended_at, now)
+                    if trigger.kind == TRIGGER_ENDED else None)
         counts = await asyncio.to_thread(
             apply_effects, self.store, effects, now=now, lines=lines,
             event=(dict(trigger.cursor) if trigger.kind == TRIGGER_SCENE else None),
             run_id=str(run_id),
+            #: BRIEF 730 (1): the pass's trigger and, after a talk, its end.
+            trigger=trigger.kind,
+            talk_end=talk_end,
             session_id=str(getattr(getattr(self.mind, "config", None), "session_id",
                                    "reachy") or "reachy"),
         )

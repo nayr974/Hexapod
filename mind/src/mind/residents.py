@@ -1446,6 +1446,12 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS,
 
     if name.startswith(selfhood.OBS_PREFIX):
         return truncate(selfhood.note(store, name), int(limit))
+    #: BRIEF 730 (1): WHAT IT LOOKED UP ITSELF is the fifth, matched by its
+    #: own prefix and read by the module that harvested it.
+    from . import found
+
+    if name.startswith(found.KEY_PREFIX):
+        return truncate(found.note(store, name), int(limit))
     if not name.startswith(CURIOSITY_PREFIX):
         return ""
     row = _raw(store, name)

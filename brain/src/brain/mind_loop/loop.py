@@ -2662,6 +2662,7 @@ class MindLoop:
             becoming,
             correspond,
             expectation,
+            found,
             goals,
             intentions,
             pursuit,
@@ -2700,8 +2701,10 @@ class MindLoop:
         #: night's note; this writer re-offers it so its shelf ends six hours
         #: after his first visit following the night (the ruling, not a
         #: clock's noon), and offers nothing once that passed.
+        #: BRIEF 730 (1): `found` IS THE NINTH: what it looked up itself (a
+        #: question resolved by search; a lookup right after a talk).
         writers: tuple[Any, ...] = (rituals, intentions, becoming, topics,
-                                    expectation, goals, pursuit, correspond)
+                                    expectation, goals, pursuit, correspond, found)
         if not self.config.expectation:
             writers = tuple(w for w in writers if w is not expectation)
         if not self.config.goals:

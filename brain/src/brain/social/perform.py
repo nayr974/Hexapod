@@ -851,6 +851,11 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
             intention = None
         if _spent_intention(intention):
             await asyncio.to_thread(_drop_item, store, decision)
+        #: BRIEF 730: WHAT A PRODUCER OF WHAT IT HAS MADE IS TOLD ONCE (a
+        #: lookup, a story, a follow-up): marked told on the producer's own
+        #: row and its item dropped, after `_mark_raised`, as a finding is.
+        if spoke and _told_once(decision):
+            await asyncio.to_thread(_tell_produced, store, decision, at=row_at)
         #: BRIEF 445: the fired intention closes with the turn that carried it
         #: (None when the run said nothing), on every exit after the words.
         if intention is not None:
@@ -1400,6 +1405,25 @@ def _spoken_turn_id(store: Any, run_id: str) -> int | None:
         return None
     turn = rows[0].get("id") if rows else None
     return int(turn) if isinstance(turn, int) and not isinstance(turn, bool) else None
+
+
+def _told_once(decision: Mapping[str, Any]) -> bool:
+    """BRIEF 730: is the decision's origin one told once (`reach.TOLD_ONCE`)?"""
+    from mind import reach
+
+    return str(decision.get("origin") or "") in reach.TOLD_ONCE
+
+
+def _tell_produced(store: Any, decision: Mapping[str, Any], *, at: float) -> bool:
+    """BRIEF 730: mark the producer's entry told and drop its item. Never raises."""
+    from mind import reach
+
+    marked = reach.told(store, str(decision.get("origin") or ""),
+                        str(decision.get("store_key") or ""), now=float(at))
+    if not marked:
+        log.warning("perform: no %s entry answered to the told key", decision.get("origin"))
+    _drop_item(store, decision)
+    return marked
 
 
 def _goal_of_store_key(key: object) -> str:

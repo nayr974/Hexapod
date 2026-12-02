@@ -265,6 +265,10 @@ SHELF_LIFE_S: dict[str, float] = {
     #: BRIEF 686 (7): A DAY. A sentence that entered or left its soul is
     #: something it may say once that day or not at all (`selfhood._mint`).
     "self": DAY_S,
+    #: BRIEF 730 (1): A DAY, AND THE FALLBACK. `mind.found` states each
+    #: item's own shelf (a week for a question resolved by search, a day for
+    #: a lookup after a talk); this entry declares the origin.
+    "found": DAY_S,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
 #: BRIEF 686 (7): the origin of what it may say of its own soul changing.
@@ -403,6 +407,10 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     #: this entry declares the origin and is its `item_want` scale, under an
     #: intention's 12 (a promise).
     "afterthought": 11.0,
+    #: BRIEF 730 (1): EIGHT, design 3.4's BASE. Every item names its own
+    #: value (`reach.value`: BASE x interest x fresh x new x grounded x
+    #: link), so this is the scale and the base, not the price.
+    "found": 8.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability

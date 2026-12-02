@@ -375,6 +375,12 @@ def _grounds(store: StoreLike, decision: Mapping[str, Any], *,
 
     if key.startswith(goals.FINDING_KEY_PREFIX):
         return _finding_grounds(store, key)
+    #: BRIEF 730 (1): what it looked up itself: the URL and what it read
+    #: there, and the turn of his that raised it (`found.grounds`).
+    from . import found
+
+    if key.startswith(found.KEY_PREFIX):
+        return found.grounds(store, key)
     from . import correspond
 
     if key == correspond.STORE_KEY:
