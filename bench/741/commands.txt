@@ -13,10 +13,10 @@ Tier A: qwen3.8-flash-next on 127.0.0.1:18300 (live argv, `docker inspect qwen38
     priority 2, one call at a time, the request's own temperature, top_p, top_k and logit_bias, no
     tools, thinking off; no session (direct calls), nothing written to any store.
 run 1 (check before the recount and indirect-question refinements): 2026-12-02T20:56:28Z..20:58:45Z,
-    $S/lines-741-first.jsonl (not kept): 9 of 20 old refused; it refused lines that repeated what he
+    bench/741/lines-new-run1.jsonl: 9 of 20 old refused; it refused lines that repeated what he
     had said (48302, 50235, 50273), which 715's recount search already holds to his turns.
 run 2 (this tree, w741 after the refinement): 2026-12-02T20:59:43Z..21:00:40Z
-    uv run python tests/bench741/run.py $S/runs.json $S/lines.json $S/ids.txt 18300 qwen3.8-flash-next $S/lines-741.jsonl
+    uv run python tests/bench741/run.py $S/runs.json $S/lines.json $S/ids.txt 18300 qwen3.8-flash-next $S/lines-741.jsonl (kept as bench/741/lines-new.jsonl; the ids in bench/741/ids.txt)
 table: python3 tests/bench741/score.py $S/lines-741.jsonl $S/runs.json bench/741/lines.md
 Every NEW line is the live request re-sent with 741's words (run.py's `rewrite`); grounds and recall
 are as they were live, nothing is re-read.
