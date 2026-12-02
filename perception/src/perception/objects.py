@@ -250,15 +250,16 @@ ENTITY_HEARTBEAT_S = HEARTBEAT_S
 #   leader is the label, and a name overtakes only by out-counting it -- or at
 #   once when the old name is an alias of the new one (`resolve_label`, the
 #   book's table). BRIEF 702e (3): the detector and the look disagreeing at a
-#   place is about that one thing, never the vocabulary. BRIEF 702f (4): BY THE
-#   LOOK'S WEIGHT, NOT ITS LAST WORD (702e's "the look's latest name wins"
-#   renamed things 365 times in its first live hour, model_airplane ->
-#   spaceship_model 71 times): each naming by the look weighs on the one thing
-#   that carries the name (`ObjectModel.look`, `LOOK_WEIGHT_HALF_LIFE_S`), the
-#   label is the heaviest name and moves only when another passes it by
-#   `LOOK_RENAME_MARGIN`; the other names stay on the thing as `also_called`.
-#   The detector's out-counting renames only a thing the look has weighed no
-#   name of. A rename writes one `object.rename` row and mints NOTHING;
+#   place is about that one thing, never the vocabulary. BRIEF 702f (4) and
+#   its revision (C): ONE WEIGHT TABLE, NOT THE LOOK'S LAST WORD (702e's "the
+#   look's latest name wins" renamed things 365 times in its first live hour,
+#   model_airplane -> spaceship_model 71 times): the look's namings
+#   (`LOOK_WEIGHT`) and the detector's sightings (`DETECT_WEIGHT`) add
+#   decaying weight to a name on the thing, the label is the heaviest name
+#   and moves only when another passes it by `RENAME_MARGIN`; of two names
+#   related by kind (the book's relations) the more specific is kept; the
+#   other names stay on the thing as `also_called`. 702b's out-count rename
+#   is gone into the table. A rename writes one `object.rename` row and mints NOTHING;
 #   the key keeps the name it was minted under, as identity and never as label
 #   (`obj:<first name>:<n>`, the format every existing row already carries).
 #   Two boxes of two names on one frame at `SAME_FRAME_IOU` (BRIEF 702e:
@@ -301,20 +302,37 @@ NAMES_PERSIST_S = 60.0
 NAMES_KEEP = 1000
 #: Renames kept per thing.
 RENAMES_KEEP = 20
-#: BRIEF 702f (4): THE LOOK'S RENAME OF ONE THING NEEDS THE LOOK'S WEIGHT, NOT
-#: ITS LAST WORD. Each naming of a thing by the look adds 1 to that name's
-#: weight on that thing (`ObjectModel.look`), halving every
-#: `LOOK_WEIGHT_HALF_LIFE_S`; the label is the heaviest name, and changes only
-#: when another name's weight passes the label's by `LOOK_RENAME_MARGIN`. No
-#: count, cap or timer beyond the decay. The margin is ONE naming: a look that
-#: alternates two names for one thing leaves them within 1/(1+d) < 1 of each
-#: other (d the decay between two looks), so it never renames; a name the look
-#: gives steadily passes a label it no longer gives. The half-life is ten
-#: minutes: the first live hour after 702e had 23 looks (one every ~2.6 min),
-#: so about four namings make a half-life, and a name the look stopped giving
-#: is outweighed by a steady new one in about five looks.
-LOOK_WEIGHT_HALF_LIFE_S = 600.0
-LOOK_RENAME_MARGIN = 1.0
+#: BRIEF 702f (4) and its revision (C): ONE WEIGHT TABLE FOR A THING'S LABEL.
+#: Each naming of a thing by the look adds `LOOK_WEIGHT` to that name on that
+#: thing (`ObjectModel.look`), each detector sighting under a name adds
+#: `DETECT_WEIGHT` (`ObjectModel._vote`, the same-frame twin included), and
+#: every weight halves every `WEIGHT_HALF_LIFE_S`. The label is the heaviest
+#: name and changes only when another name's weight passes the label's by
+#: `RENAME_MARGIN`. No count, cap or timer beyond the decay; 702b's out-count
+#: rename is gone into this table.
+#:
+#: THE NUMBERS. The margin is ONE look naming: a look that alternates two
+#: names for one thing leaves them within 1/(1+d) < 1 of each other (d the
+#: decay between two looks), so it never renames; a detector that alternates
+#: two names (the arm cluster: lamp_arm / monitor_arm) leaves them within one
+#: sighting's weight. The half-life is ten minutes: 702e's first live hour had
+#: 23 looks (one every ~2.6 min), so about four namings make a half-life, and
+#: a name the look stopped giving is outweighed by a steady new one in about
+#: five looks. The detector's weight is a hundredth of a look's: that hour's
+#: detector made ~37,600 detections, ~10 a second over the twenty-odd things
+#: in view, ~0.4 a second each, which holds a name steady near 0.01 x 0.4 x
+#: 866 s = 3.5 (866 s = the half-life / ln 2), below a name the look gives
+#: every 2.6 min (steady 6.1); the detector alone moves a label only by
+#: calling a thing by another name for about 1.5 half-lives (15 min).
+LOOK_WEIGHT = 1.0
+DETECT_WEIGHT = 0.01
+WEIGHT_HALF_LIFE_S = 600.0
+RENAME_MARGIN = 1.0
+#: BRIEF 702f revision (B)(ii): a name counts as ON a thing, for "two related
+#: names on one thing keep the more specific", once its weight reaches this:
+#: five detector sightings within a half-life, or one look naming. A stray box
+#: is not a name the thing carries.
+PRESENT_WEIGHT = 0.05
 
 #: The bearing bucket the signature uses. `room_renderer`'s off-camera recall
 #: speaks in 15/50/105/165-degree buckets (rules 9), so a bearing change below a
@@ -481,9 +499,12 @@ class ObjectEntity:
     names: dict[str, int] = field(default_factory=dict)
     #: `[iso, from, to]`, the newest `RENAMES_KEEP`.
     renames: list[list[Any]] = field(default_factory=list)
-    #: BRIEF 702f (4): the look's weight per name on this thing, `[weight,
-    #: wall]` as of that wall (`ObjectModel.look`); decays, never counted.
-    look_weight: dict[str, list[float]] = field(default_factory=dict)
+    #: BRIEF 702f (C): the weight per name on this thing, `[weight, wall]` as
+    #: of that wall (the look's namings and the detector's sightings); decays.
+    weights: dict[str, list[float]] = field(default_factory=dict)
+    #: BRIEF 702f: how often the look named this thing by each name (its
+    #: `look` credit), for the record and the replay; never a rule.
+    look_names: dict[str, int] = field(default_factory=dict)
     #: BRIEF 702b (c): minted where an admitted thing had been let go.
     known_place: bool = False
     #: BRIEF 702b (c): came back from `entities`, so known before this run.
@@ -498,12 +519,15 @@ class ObjectEntity:
         return not (self.carried or self.known_place or self.renames)
 
     def weight(self, name: str, wall: float) -> float:
-        """BRIEF 702f (4): the look's weight on `name` now."""
-        got = self.look_weight.get(name)
+        """BRIEF 702f (C): the weight on `name` now."""
+        got = self.weights.get(name)
         if not got:
             return 0.0
         w, at = float(got[0]), float(got[1])
-        return w * 0.5 ** (max(0.0, wall - at) / LOOK_WEIGHT_HALF_LIFE_S)
+        return w * 0.5 ** (max(0.0, wall - at) / WEIGHT_HALF_LIFE_S)
+
+    def add_weight(self, name: str, w: float, wall: float) -> None:
+        self.weights[name] = [self.weight(name, wall) + w, wall]
 
     @property
     def also_called(self) -> list[str]:
@@ -684,6 +708,9 @@ class ObjectModel:
         self.looked_for: Callable[[ObjectEntity], bool] | None = None
         #: BRIEF 702b (a): a label through the book's alias table.
         self.resolve_label: Callable[[str], str] = lambda label: label
+        #: BRIEF 702f revision (B): the book's kind relations, label spelling,
+        #: `(specific, general)` pairs (the stage sets them).
+        self.relations: frozenset[tuple[str, str]] = frozenset()
         self.wall: Callable[[], float] = time.time
         self.renames = 0
         self.rename_events: list[dict[str, Any]] = []
@@ -916,10 +943,15 @@ class ObjectModel:
             if entity.key in claimed:
                 continue
             if entity.label != det.label:
-                if entity.label in frame_labels:
+                if entity.label in frame_labels and not (
+                        self.related(det.label, entity.label)
+                        or self.related(entity.label, det.label)):
                     # BRIEF 702e: the thing's own name is on THIS frame, so a
                     # box of another name near it is another thing (a cup in
-                    # front of a bottle), never this one renamed.
+                    # front of a bottle), never this one renamed. BRIEF 702f
+                    # revision (B)(ii): unless the two names are related by
+                    # kind (a mug and a coffee mug): then it may be one thing
+                    # named twice, if it is in its place.
                     continue
                 delta = self._same_thing(entity, det, bearing_deg, width,
                                          det_body_deg, head_yaw_deg)
@@ -1004,36 +1036,64 @@ class ObjectModel:
     def _vote(self, entity: ObjectEntity, name: str) -> None:
         """BRIEF 702b (a): one sighting of `entity` under `name`. The label
         changes, minting nothing, at once when the label is an alias of the
-        name; BRIEF 702f (4) when the name's look weight passes the label's by
-        `LOOK_RENAME_MARGIN` (normally settled at the look, `look`); and, on a
-        thing the look has weighed NO name of, when the detector's sightings
-        of the name out-count the label's (702b's rule). A detector count never
-        moves a label the look has weighed."""
+        name; otherwise by the weight table (BRIEF 702f (C), `_relabel`), in
+        which this sighting adds `DETECT_WEIGHT`."""
         entity.names[name] = entity.names.get(name, 0) + 1
-        old = entity.label
-        if name == old:
-            return
         wall = self.wall()
-        if self.resolve_label(old) == name:
+        entity.add_weight(name, DETECT_WEIGHT, wall)
+        if name != entity.label and self.resolve_label(entity.label) == name:
             self._rename(entity, name, "alias", wall)
-        elif self._heavier(entity, name, old, wall):
-            self._rename(entity, name, "look", wall)
-        elif (not entity.look_weight
-              and entity.names[name] > entity.names.get(old, 0)):
-            self._rename(entity, name, "outcounted", wall)
+            return
+        self._relabel(entity, wall, "detector")
 
-    def _heavier(self, entity: ObjectEntity, name: str, old: str, wall: float) -> bool:
-        return (self.resolve_label(name) == name
-                and entity.weight(name, wall) > entity.weight(old, wall) + LOOK_RENAME_MARGIN)
+    def related(self, a: str, b: str) -> bool:
+        """BRIEF 702f revision: is every `a` a kind of `b` (label spelling)?"""
+        return (a, b) in self.relations
+
+    def _relabel(self, entity: ObjectEntity, wall: float, cause: str) -> None:
+        """BRIEF 702f revision (B)(ii)(C): the label is the heaviest name.
+
+        Two names on the thing related by kind (`relations`) are one thing
+        named twice, and it keeps the MORE SPECIFIC: a name that is the
+        general of another name ON the thing (weight at `PRESENT_WEIGHT`) is
+        no candidate, and a general name's weight counts for its specific
+        ones (a coffee mug is a mug). Among the candidates the label changes
+        only when another passes it by `RENAME_MARGIN`; a label that is the
+        general of a name now on the thing gives way at once (why
+        `specific`)."""
+        names = [n for n in dict.fromkeys([*entity.names, *entity.weights])
+                 if self.resolve_label(n) == n]
+        if len(names) < 2:
+            return
+        w = {n: entity.weight(n, wall) for n in names}
+        on = [n for n in names if w[n] >= PRESENT_WEIGHT or n == entity.label]
+
+        def eff(n: str) -> float:
+            return w[n] + sum(w[g] for g in names if g != n and self.related(n, g))
+
+        def general_of_one_on(n: str) -> bool:
+            return any(self.related(x, n) and w[x] >= PRESENT_WEIGHT for x in on if x != n)
+
+        candidates = [n for n in on if not general_of_one_on(n)]
+        if not candidates:
+            return
+        best = max(candidates, key=lambda n: (eff(n), n == entity.label, n))
+        old = entity.label
+        if best == old:
+            return
+        if old not in candidates:
+            self._rename(entity, best, "specific", wall)
+        elif eff(best) > eff(old) + RENAME_MARGIN:
+            self._rename(entity, best, "look" if cause == "look" else "weight", wall)
 
     def _rename(self, entity: ObjectEntity, name: str, why: str, wall: float) -> None:
         old = entity.label
-        if why == "alias" and old in entity.look_weight:
+        if why == "alias" and old in entity.weights:
             # The old name is now a spelling of this one: its weight is this
-            # name's, or the old spelling would outweigh its own general name.
+            # name's, or the old spelling would outweigh its own name.
             w = entity.weight(old, wall) + entity.weight(name, wall)
-            del entity.look_weight[old]
-            entity.look_weight[name] = [w, wall]
+            del entity.weights[old]
+            entity.weights[name] = [w, wall]
         entity.label = name
         at = _iso(wall)
         entity.renames = (entity.renames + [[at, old, name]])[-RENAMES_KEEP:]
@@ -1042,20 +1102,19 @@ class ObjectModel:
         self.rename_events.append({
             "event": OBJECT_RENAME, "key": entity.key, "from": old, "to": name,
             "names": dict(entity.names), "why": why,
-            "weights": {n: round(entity.weight(n, wall), 3) for n in entity.look_weight},
+            "weights": {n: round(entity.weight(n, wall), 3) for n in entity.weights},
         })
 
     def look(self, labels: Iterable[str], *,
              in_view: Callable[[ObjectEntity], bool] | None = None) -> int:
-        """BRIEF 702f (4): one look's names (in the label spelling, through
+        """BRIEF 702f (4)(C): one look's names (in the label spelling, through
         the book's alias table). Each name is a naming of ONE thing: of the
         things in view that carry it (detected under it, or labelled it), the
         one the detector has seen under it most (all of them at a tie). That
-        thing's weight on the name grows by 1, and its label becomes the name
-        when the weight passes the label's by `LOOK_RENAME_MARGIN`. A name no
-        thing carries weighs nothing: the look's word reaches a thing only
-        through the detector's box of that name on it. Returns how many things
-        were weighed."""
+        thing's weight on the name grows by `LOOK_WEIGHT` and its label is
+        settled by the table (`_relabel`). A name no thing carries weighs
+        nothing: the look's word reaches a thing only through the detector's
+        box of that name on it. Returns how many things were weighed."""
         wall = self.wall()
         weighed = 0
         for lab in dict.fromkeys(str(x) for x in labels):
@@ -1068,11 +1127,11 @@ class ObjectModel:
             for e in carriers:
                 if e.names.get(lab, 0) != top:
                     continue
-                e.look_weight[lab] = [e.weight(lab, wall) + 1.0, wall]
+                e.add_weight(lab, LOOK_WEIGHT, wall)
                 e.names.setdefault(lab, 0)
+                e.look_names[lab] = e.look_names.get(lab, 0) + 1
                 weighed += 1
-                if e.label != lab and self._heavier(e, lab, e.label, wall):
-                    self._rename(e, lab, "look", wall)
+                self._relabel(e, wall, "look")
         return weighed
 
     @staticmethod
@@ -1107,11 +1166,13 @@ class ObjectModel:
         claimed: set[str] = set()
         frame_labels = frozenset(d.label for d in detections)
         #: BRIEF 702b (a): the boxes this frame has landed, and on what.
-        landed: list[tuple[tuple[float, float, float, float], ObjectEntity]] = []
+        landed: list[tuple[tuple[float, float, float, float], ObjectEntity, str]] = []
         for det in detections:
             entity = self._match(det, frame_wh, claimed, head_yaw_deg, frame_labels)
             if entity is None:
-                twin = next((e for box, e in landed if e.label != det.label
+                # BRIEF 702f revision: a twin is a box of ANOTHER NAME than the
+                # box that landed (the thing's label may by now be this name).
+                twin = next((e for box, e, said in landed if said != det.label
                              and iou(box, det.bbox) >= SAME_FRAME_IOU), None)
                 if twin is not None:
                     # One thing named twice on one frame: a vote, not a key.
@@ -1136,6 +1197,7 @@ class ObjectModel:
                     head_pose_source=head_pose_source,
                     known_place=self._place_known(det, frame_wh, head_yaw_deg),
                 )
+                entity.add_weight(det.label, DETECT_WEIGHT, self.wall())
                 self.entities[entity.key] = entity
             else:
                 entity.see(det, now, frame_wh, head_yaw_deg=head_yaw_deg,
@@ -1145,7 +1207,7 @@ class ObjectModel:
                 if boost:
                     entity.persistence = sight_object(entity.persistence)
             claimed.add(entity.key)
-            landed.append((det.bbox, entity))
+            landed.append((det.bbox, entity, det.label))
             #: TASK 151 STEP 4. This process has now SEEN this label, whether
             #: the detection landed on a new key or an existing one. Recorded
             #: after the mint above, so a re-mint on this same detection still
@@ -1355,6 +1417,7 @@ class ObjectsStage:
         self._listed_from: tuple[str, ...] | None = None
         self._label_aliases: dict[str, str] = {}
         self._label_tiers: dict[str, str] = {}
+        self._label_relations: list[list[str]] = []
         #: `(head yaw deg, wall)` read on the detect path, or None.
         self._view_head: tuple[float, float] | None = None
         self._names_saved_at: float | None = None
@@ -1631,10 +1694,18 @@ class ObjectsStage:
             labels |= {self.book.label(n) for n in classes}
             self._label_aliases = self.book.label_aliases()
             self._label_tiers = self.book.label_tiers()
+            # BRIEF 702f revision (B): the kind relations, label spelling.
+            self._label_relations = [list(r) for r in self.book.label_relations()]
+            self.model.relations = frozenset(tuple(r) for r in self._label_relations)
         self._listed_labels = frozenset(labels)
 
     def _resolve_label(self, label: str) -> str:
         return self._label_aliases.get(label, label)
+
+    def label_relations(self) -> list[list[str]]:
+        """BRIEF 702f revision (B)(i): the kind relations, `[specific,
+        general]`, label spelling. `room_now.object_relations`."""
+        return [list(r) for r in self._label_relations]
 
     def label_aliases(self) -> dict[str, str]:
         """BRIEF 702b (d): the one alias table, label spelling: the fixed
@@ -1698,11 +1769,11 @@ class ObjectsStage:
             renames = rec.get("renames")
             if isinstance(renames, list):
                 entity.renames = [list(r) for r in renames if isinstance(r, list)][-RENAMES_KEEP:]
-            look = rec.get("look")
-            if isinstance(look, dict):
-                # BRIEF 702f (4): the look's weights, `[weight, wall]` each.
-                entity.look_weight = {
-                    str(k): [float(v[0]), float(v[1])] for k, v in look.items()
+            weights = rec.get("weights")
+            if isinstance(weights, dict):
+                # BRIEF 702f (C): the weight table, `[weight, wall]` each.
+                entity.weights = {
+                    str(k): [float(v[0]), float(v[1])] for k, v in weights.items()
                     if isinstance(v, list) and len(v) == 2
                     and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v)}
 
@@ -1716,12 +1787,12 @@ class ObjectsStage:
                 and wall - self._names_saved_at < NAMES_PERSIST_S):
             return
         things = sorted((e for e in self.model.entities.values()
-                         if len(e.names) > 1 or e.renames or e.look_weight),
+                         if len(e.names) > 1 or e.renames),
                         key=lambda e: -e.last_seen)[:NAMES_KEEP]
         payload = {"at": _iso(wall), "things": {
             e.key: {"label": e.label, "names": dict(e.names), "renames": e.renames,
                     "also_called": e.also_called,
-                    "look": {n: [round(w, 4), at] for n, (w, at) in e.look_weight.items()}}
+                    "weights": {n: [round(w, 4), at] for n, (w, at) in e.weights.items()}}
             for e in things}}
         try:
             self.store.set("state", OBJECT_NAMES_STATE_KEY, {"json": payload},

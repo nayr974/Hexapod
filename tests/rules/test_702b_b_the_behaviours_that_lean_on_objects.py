@@ -62,12 +62,23 @@ def _iso(wall: float) -> str:
 
 
 def test_a_renamed_object_keeps_its_id_and_its_history():
+    """CHANGED BY 702f revision: 702b's out-count rename is gone into the
+    weight table (three detector sightings move no label), so the better name
+    comes from the look: two namings of "toy airplane" pass the detector's
+    "model rocket" by the margin. What 702b asserts holds: the id and the
+    history are kept and the rename mints nothing."""
     model = obj.ObjectModel()
+    clock = {"t": WALL0}
+    model.wall = lambda: clock["t"]
     for t in (0.0, 1.0):
         model.sight([_det("model rocket", 10.0)], t, (W, H))
     (key,) = model.entities
     for t in (2.0, 3.0, 4.0):
         model.sight([_det("toy airplane", 10.0)], t, (W, H))
+    assert model.entities[key].label == "model_rocket"
+    for _ in range(2):
+        clock["t"] += 60.0
+        model.look(["toy_airplane"])
     assert list(model.entities) == [key], "a better name mints nothing"
     thing = model.entities[key]
     assert thing.label == "toy_airplane"
@@ -76,7 +87,7 @@ def test_a_renamed_object_keeps_its_id_and_its_history():
     assert model.renames == 1 and model.re_mints == 0
     (event,) = model.rename_events
     assert (event["event"], event["key"], event["from"], event["to"], event["why"]) == (
-        pk.OBJECT_RENAME, key, "model_rocket", "toy_airplane", "outcounted")
+        pk.OBJECT_RENAME, key, "model_rocket", "toy_airplane", "look")
 
 
 def test_a_name_never_flickers_the_label_on_one_vote():
@@ -204,6 +215,8 @@ def _run(stage, mono, wall, seconds: float, step: float = 1.0) -> None:
 
 
 def test_existing_rows_are_carried_and_a_rename_survives_a_restart():
+    """CHANGED BY 702f revision: the rename is the look's (two namings of
+    "bookcase"), not two detector sightings out-counting one."""
     store = _Store()
     store.set("entities", "obj:shelf:12", {
         "kind": "object", "label": "shelf", "yaw": 0.0, "frame": "head_camera",
@@ -214,6 +227,11 @@ def test_existing_rows_are_carried_and_a_rename_survives_a_restart():
     _run(stage, mono, wall, 1.0)
     det.next = [_det("bookcase", 0.0, width_deg=30.0)]
     _run(stage, mono, wall, 2.0)
+    for _ in range(2):
+        wall.t += 60.0
+        stage.model.look(["bookcase"])
+        stage._names_dirty = True       # noqa: SLF001 -- the stage's own look path sets it
+    _run(stage, mono, wall, 1.0)
     assert list(stage.model.entities) == ["obj:shelf:12"], "a carried row, never re-minted"
     assert stage.model.entities["obj:shelf:12"].label == "bookcase"
     stage.close()
@@ -293,6 +311,9 @@ def test_a_place_out_of_view_is_not_charged_a_miss():
 
 
 def test_a_new_word_for_a_known_box_raises_no_curiosity():
+    """CHANGED BY 702f revision: three detector sightings of "desk lamp" no
+    longer rename the thing (the weight table); the new word lands on the
+    known thing as an also-called name, mints nothing, and raises nothing."""
     stage, det, mono, wall = _stage(("lamp", "desk lamp"))
     det.next = [_det("lamp", 0.0)]
     _run(stage, mono, wall, 2.0)
@@ -300,7 +321,8 @@ def test_a_new_word_for_a_known_box_raises_no_curiosity():
     assert stage.thing_new(thing), "a thing at a place where none was known"
     det.next = [_det("desk lamp", 0.0)]
     _run(stage, mono, wall, 3.0)
-    assert thing.label == "desk_lamp" and stage.thing_new(thing) is False
+    assert list(stage.model.entities.values()) == [thing]
+    assert thing.label == "lamp" and thing.also_called == ["desk_lamp"]
 
     entry = {"key": thing.key, "label": "desk_lamp", "bearing_deg": 0.0,
              bk.ROOM_OBJECT_THING_NEW: False}

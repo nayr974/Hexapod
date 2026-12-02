@@ -167,18 +167,20 @@ def test_a_near_name_below_the_text_bar_is_joined_after_one_judgement():
     from the row. RED on 589eeb518: no judgement exists; the name went to
     trial. CHANGED BY BRIEF 702f: the judgement is "is every A a kind of B?"
     asked both ways (two calls), and since "monitor" is a fixed alias of
-    "screen", the join is to the group's general name, "screen", which needs
-    its own verdict (two more calls): a group is one level deep."""
-    book, worker, client = _judged_book(("monitor",), "computer monitor", 0.90,
-                                        ["YES", "NO", "YES", "NO"])
-    assert len(client.calls) == 4
+    "screen", the join is to the group's head, "screen", which needs its own
+    verdict (two more calls): a group is one level deep. CHANGED BY 702f
+    revision: only a MUTUAL verdict joins (a kind is a relation), and the
+    newcomer must be the same name as every member: screen, laptop and
+    monitor (six calls in all, every answer YES)."""
+    book, worker, client = _judged_book(("monitor",), "computer monitor", 0.90, "YES")
+    assert len(client.calls) == 6
     assert book.aliases.get("computer monitor") == "screen"
     assert book.resolve("computer monitor") == book.resolve("monitor") == "screen"
     assert "computer monitor" not in book.listed()
     (join,) = [j for j in book.joins if j["alias"] == "computer monitor"]
-    assert join["rule"] == "judged" and join["keep"] == "screen"
+    assert join["rule"] == "mutual" and join["keep"] == "screen"
     assert join["asked_keep"] == "monitor"
-    assert join["cos"] == 0.9 and join["judgement"]["verdict"] == "kind"
+    assert join["cos"] == 0.9 and join["judgement"]["verdict"] == "mutual"
     # The call saw the two names' text and nothing else.
     text = json.dumps(client.calls[0])
     assert "computer monitor" in text and "monitor" in text and "image" not in text

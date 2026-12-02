@@ -1063,7 +1063,8 @@ STAGE_BLIND = "stage.blind"
 #: a line saying the robot forgot a lamp and minted it again.
 OBJECT_RE_MINT = "object.re_mint"
 #: BRIEF 702b (a): a thing's label changed and no key was minted --
-#: `{key, from, to, names, why}` (`why`: `alias` or `outcounted`), source
+#: `{key, from, to, names, why, weights}` (`why`: `alias`, `specific`, `look` or
+#: `weight`; BRIEF 702f), source
 #: `perception`, written by `objects.ObjectModel._vote`.
 OBJECT_RENAME = "object.rename"
 
@@ -2039,6 +2040,11 @@ ROOM_ANON_SUPPRESSED = "anon_suppressed"
 #: room line (`brain/context/blocks.py`) and the look-at route
 #: (`brain/console/perception_views.py:object_bearing`).
 ROOM_OBJECT_ALIASES = "object_aliases"
+#: BRIEF 702f revision (B)(i): the detector list's kind relations, label
+#: spelling, `[specific, general]` pairs (a relation, never an alias): a thing
+#: whose name is a kind of, or the general of, a name already held is not new
+#: (`mind/labels.former_names`, 702c's held-before read).
+ROOM_OBJECT_RELATIONS = "object_relations"
 
 ROOM_NOW_WRITES: frozenset[str] = frozenset({
     ROOM_TS, ROOM_CAMERA_OK, ROOM_PEOPLE, ROOM_UNKNOWNS, ROOM_LAST_PRESENT_TS,
@@ -2046,7 +2052,7 @@ ROOM_NOW_WRITES: frozenset[str] = frozenset({
     ROOM_FRAME_AGE_S, ROOM_LAST_FRAME_TS, ROOM_N_PRESENT, ROOM_IDENTITY_STATES,
     ROOM_ROSTER, ROOM_ROSTER_FRAME, ROOM_EVENTS, ROOM_LIGHTING, ROOM_GIST,
     ROOM_OBJECTS, ROOM_WRITER, ROOM_DOING, ROOM_ANON_SUPPRESSED,
-    ROOM_OBJECT_ALIASES,
+    ROOM_OBJECT_ALIASES, ROOM_OBJECT_RELATIONS,
 })
 
 ROOM_NOW_READS: frozenset[str] = frozenset({
@@ -2055,7 +2061,7 @@ ROOM_NOW_READS: frozenset[str] = frozenset({
     ROOM_LAST_FRAME_TS, ROOM_LAST_PRESENT_TS, ROOM_N_PRESENT,
     ROOM_IDENTITY_STATES, ROOM_ROSTER, ROOM_ROSTER_FRAME, ROOM_EVENTS,
     ROOM_LIGHTING, ROOM_GIST, ROOM_OBJECTS, ROOM_DOING, ROOM_ANON_SUPPRESSED,
-    ROOM_OBJECT_ALIASES,
+    ROOM_OBJECT_ALIASES, ROOM_OBJECT_RELATIONS,
 })
 
 ROSTER_KEY = "key"

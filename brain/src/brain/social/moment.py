@@ -2302,13 +2302,18 @@ class Moment:
         payload last seen (`_room_seen`): each object's name history
         (`room_now.objects[].names`) and the live alias table
         (`room_now.object_aliases`; the fixed entries when it carries none),
+        and (BRIEF 702f) the kind relations (`room_now.object_relations`),
         through `mind.labels.former_names`. Never raises; () when unreadable."""
         if not subject:
             return ()
         try:
             from mind.labels import former_names, resolve
 
-            from ..row_keys import ROOM_OBJECT_ALIASES, ROOM_OBJECT_NAMES
+            from ..row_keys import (
+                ROOM_OBJECT_ALIASES,
+                ROOM_OBJECT_NAMES,
+                ROOM_OBJECT_RELATIONS,
+            )
         except Exception:
             return ()
         room = getattr(self, "_room_seen", None)
@@ -2321,7 +2326,9 @@ class Moment:
                     and resolve(entry.get("label"), aliases) == want):
                 history.extend(n for n in entry.get(ROOM_OBJECT_NAMES) or ()
                                if isinstance(n, str))
-        return former_names(subject, aliases=aliases, names=history)[1:]
+        #: BRIEF 702f revision (B)(i): and every name related to it by kind.
+        return former_names(subject, aliases=aliases, names=history,
+                            relations=room.get(ROOM_OBJECT_RELATIONS))[1:]
 
     def _in_served_tick(self) -> bool:
         """BRIEF 557: is this the social moment's tick, served on the loop?"""

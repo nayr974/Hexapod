@@ -88,19 +88,21 @@ def _rows():
 
 
 def test_the_replay_refuses_the_chain_and_the_fixed_override():
+    """CHANGED BY 702f revision: a kind verdict (702e's "same", read as one)
+    is a relation, never an alias: the chain and the monitor override cannot
+    form at all, the table is the fixed three, and the arm conditions say
+    so."""
     mod = _tool()
     out = mod.run(_rows(), None, "recorded")
     j = out["joins"]
-    assert j["aliases"].get("record player") == "records"
-    assert j["aliases"].get("records") is None          # the last link refused
-    assert j["aliases"]["monitor"] == "screen"
-    blocked = {(r["alias"], tuple(sorted(r["blocked_by"])), r["why"]) for r in j["refusals"]}
-    assert ("records", ("record collection", "record player"), "different") in blocked
-    assert ("monitor", ("monitor", "screen"), "fixed_alias") in blocked
-    assert ["record player", "records"] in j["kind_of"]
+    assert j["aliases"] == {"laptop": "screen", "monitor": "screen", "water bottle": "bottle"}
+    assert ["record player", "records"] in j["relations"]
+    assert ["monitor", "monitor arm"] in j["relations"]
+    assert all(c["pass"] for k, c in out["arm"].items() if not k.startswith("3")), out["arm"]
     text = mod.render(out)
     assert "ALIAS TABLE (verbatim):" in text and "REFUSALS (" in text
-    assert "KIND-OF VERDICTS" in text
+    assert "RELATIONS (" in text and "ARM CONDITIONS:" in text
+    assert "THE THIRTY MOST-SEEN THINGS" in text
 
 
 def test_the_replay_counts_renames_against_the_hour():
@@ -110,6 +112,10 @@ def test_the_replay_counts_renames_against_the_hour():
     assert out["hour_rows"]["object.rename"] == 19
     assert r["renames_702e_replayed"] >= 15            # the calibration: the storm
     assert r["renames_702f"] <= 1                      # the weight: one label
+    (thing,) = r["thirty"]
+    assert thing["label_702f"] in ("model_airplane", "spaceship_model")
+    assert thing["look_gave"] == ["model_airplane", "spaceship_model"]
+    assert out["arm"]["3 renames under 58"]["pass"] is True
 
 
 def test_extract_reads_the_store_read_only(tmp_path):

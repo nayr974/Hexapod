@@ -136,6 +136,7 @@ from .row_keys import (
     RETIRED_WRITE_SUMMARY,
     ROOM_OBJECT_ALIASES,
     ROOM_OBJECT_NAMES,
+    ROOM_OBJECT_RELATIONS,
     ROOM_OBJECT_THING_NEW,
     ROOM_STATE_KEY,
     SCENE_LIGHTING_CHANGE,
@@ -774,6 +775,7 @@ class RoomStage:
             "gist": self._gist_fold(),
             "objects": self._objects(),
             ROOM_OBJECT_ALIASES: self._object_aliases(),
+            ROOM_OBJECT_RELATIONS: self._object_relations(),
             "doing": self._sev_fold(),
             "writer": self.writer,
             # BRIEF 414 (2): the phantom candidates, `PersonsStage.snapshot`'s.
@@ -877,6 +879,18 @@ class RoomStage:
         except Exception:  # noqa: BLE001 -- a table never costs the room row
             log.warning("perception.room: object alias fold failed", exc_info=True)
             return {}
+
+    def _object_relations(self) -> list[list[str]]:
+        """BRIEF 702f revision (B)(i): the kind relations, or [] with no
+        objects stage."""
+        table = getattr(self.objects, "label_relations", None)
+        if not callable(table):
+            return []
+        try:
+            return [list(r) for r in table()]
+        except Exception:  # noqa: BLE001 -- a relation never costs the room row
+            log.warning("perception.room: object relation fold failed", exc_info=True)
+            return []
 
     def _events(self, snapshot: Mapping[str, Any], *, mono: float,
                 wall: float) -> list[dict[str, Any]]:
@@ -1123,6 +1137,7 @@ class RoomStage:
             tuple((o["key"], o["label"], o.get(ROOM_OBJECT_THING_NEW))
                   for o in payload["objects"]),
             tuple(sorted((payload.get(ROOM_OBJECT_ALIASES) or {}).items())),
+            tuple(tuple(r) for r in payload.get(ROOM_OBJECT_RELATIONS) or ()),
         )
 
     def _maybe_write(self, payload: dict[str, Any], *, mono: float, wall: float,

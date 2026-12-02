@@ -208,7 +208,7 @@ class TierBJudge:
 
 def replay_joins(vocab: dict[str, Any], similar, judge, since: str, until: str,
                  *, all_pairs: bool = True) -> dict[str, Any]:
-    from perception.vocabulary import KIND, MUTUAL, TierBook, pair_key
+    from perception.vocabulary import MUTUAL, TierBook, pair_key
 
     clock = {"t": epoch(since)}
     book = TierBook((), wall=lambda: clock["t"], similar=similar)
@@ -245,8 +245,18 @@ def replay_joins(vocab: dict[str, Any], similar, judge, since: str, until: str,
                 return "wait"
         return out
 
+    # Which name of a pair was the LISTED one is not on the row; 702e's own
+    # join of the pair names the name it kept, else the plainer (shorter).
+    kept = {pair_key(j["alias"], j["keep"]): str(j["keep"])
+            for j in vocab.get("joins") or () if j.get("alias") and j.get("keep")}
+
+    def keep_of(a: str, b: str) -> tuple[str, str]:
+        k = kept.get(pair_key(a, b)) or min((a, b), key=lambda n: (len(n), n))
+        return k, (b if k == a else a)
+
     waits: list[list[str]] = []
-    joined_at: list[tuple[float, dict[str, str]]] = [(clock["t"], dict(book.aliases))]
+    joined_at: list[tuple[float, dict[str, str], list]] = [
+        (clock["t"], dict(book.aliases), book.label_relations())]
     for at, kind, data in steps:
         clock["t"] = at
         if kind == "pair":
@@ -254,18 +264,33 @@ def replay_joins(vocab: dict[str, Any], similar, judge, since: str, until: str,
             if not give(a, b):
                 continue
             v = book.verdict(a, b)
-            if v.get("verdict") != KIND:
+            # BRIEF 702f revision (A): only a MUTUAL verdict joins; a kind is
+            # a relation (`book.relations()`), never an alias.
+            if v.get("verdict") != MUTUAL:
+                joined_at.append((at, dict(book.aliases), book.label_relations()))
                 continue
-            out = attempt(str(v["general"]), str(v["specific"]), "judged", cos)
-            if out == "wait":
-                waits.append([str(v["specific"]), str(v["general"])])
+            keep, alias = keep_of(a, b)
+            if attempt(keep, alias, "mutual", cos) == "wait":
+                waits.append([alias, keep])
         else:
             keep, alias, cos = data
             if attempt(keep, alias, "near_text", cos) == "wait":
                 waits.append([alias, keep])
-        joined_at.append((at, dict(book.aliases)))
-    kinds = sorted([v["specific"], v["general"]] for v in book.judgements.values()
-                   if v.get("verdict") == KIND)
+        joined_at.append((at, dict(book.aliases), book.label_relations()))
+    kinds = book.relations()
+    from perception.vocabulary import FIXED_ALIASES, FIXED_KEEPS
+
+    pairs_ok = []
+    for alias, head in sorted(book.aliases.items()):
+        how = book.same(alias, head)
+        cos = similar(alias, head)
+        pairs_ok.append([alias, head, how, None if cos is None else round(cos, 4)])
+    arm = {
+        "aliases_near_text_mutual_or_fixed": all(
+            r[2] in ("near_text", "mutual", "fixed") for r in pairs_ok),
+        "fixed_kept": all(book.aliases.get(a) == v for a, v in FIXED_ALIASES.items())
+        and not any(k in book.aliases for k in FIXED_KEEPS),
+    }
     mutual = sorted(v["pair"] for v in book.judgements.values() if v.get("verdict") == MUTUAL)
     different = sorted(v["pair"] for v in book.judgements.values()
                        if v.get("verdict") == "different")
@@ -276,12 +301,13 @@ def replay_joins(vocab: dict[str, Any], similar, judge, since: str, until: str,
                 "moved": j.get("moved") or []}
                for j in book.joins if j.get("state") == "applied"]
     return {"aliases": dict(sorted(book.aliases.items())), "refusals": refusals,
-            "applied": applied, "kind_of": kinds, "mutual": mutual,
+            "applied": applied, "relations": kinds, "mutual": mutual,
             "different": len(different), "pairs": len(judgements),
             "pairs_in_hour": sum(1 for v in judgements.values()
                                  if since <= str(v.get("at") or "") < until),
             "waiting": waits, "unasked": sorted({tuple(sorted(p)) for p in judge.unasked}),
             "failed": list(getattr(judge, "failed", [])),
+            "alias_pairs": pairs_ok, "arm": arm,
             "_timeline": joined_at, "_key": pair_key}
 
 
@@ -294,7 +320,7 @@ def _resolver(timeline: list[tuple[float, dict[str, str]]]):
 
     def at(t: float):
         table = timeline[0][1]
-        for when, aliases in timeline:
+        for when, aliases, *_rel in timeline:
             if when <= t:
                 table = aliases
             else:
@@ -313,7 +339,7 @@ def _resolver(timeline: list[tuple[float, dict[str, str]]]):
     return at
 
 
-def live_timeline(vocab: dict[str, Any], since: str) -> list[tuple[float, dict[str, str]]]:
+def live_timeline(vocab: dict[str, Any], since: str) -> list[tuple]:
     """702e's alias table through the hour, from its own join records."""
     from perception.vocabulary import FIXED_ALIASES
 
@@ -383,7 +409,9 @@ def streams(ledger: list[dict[str, Any]], order: str = "interleave") -> tuple[di
                 frac = (i + 1) / len(seq)
                 votes.append((prev_t + (t - prev_t) * frac, n))
             prev_t, prev = t, {**prev, **{n: int(c) for n, c in names.items()}}
-        things[key] = {"first": first, "votes": votes, "life": life[key]}
+        last = max(snaps, key=lambda s: s[0])
+        things[key] = {"first": first, "votes": votes, "life": life[key],
+                       "seen": sum(int(c) for c in last[1].values()), "label_702e": last[2]}
     return things, sorted(looks)
 
 
@@ -392,6 +420,14 @@ def replay_renames(ledger, live_tl, new_tl, order: str = "interleave") -> dict[s
 
     things, looks = streams(ledger, order)
     live_at, new_at = _resolver(live_tl), _resolver(new_tl)
+
+    def relations_at(t: float) -> frozenset:
+        rel = new_tl[0][2] if len(new_tl[0]) > 2 else []
+        for when, _aliases, *more in new_tl:
+            if when > t:
+                break
+            rel = more[0] if more else rel
+        return frozenset(tuple(r) for r in rel)
 
     # 702e's rule, the calibration: the look's latest word on a label wins.
     def given(label: str, t: float, resolve) -> float | None:
@@ -437,6 +473,7 @@ def replay_renames(ledger, live_tl, new_tl, order: str = "interleave") -> dict[s
         clock["t"] = t
         resolve = new_at(t)
         model.resolve_label = resolve
+        model.relations = relations_at(t)
         if kind == "born":
             first = things[data]["first"]
             model.entities[data] = obj.ObjectEntity(
@@ -454,7 +491,18 @@ def replay_renames(ledger, live_tl, new_tl, order: str = "interleave") -> dict[s
         else:
             alive.discard(data)
     new_pairs = Counter((e["from"], e["to"]) for e in model.rename_events)
+    rel = model.relations
+    top = sorted(things, key=lambda k: (-things[k]["seen"], k))[:30]
+    thirty = []
+    for key in top:
+        e = model.entities[key]
+        given = sorted(e.look_names)
+        general = [g for g in given if (g, e.label) in rel]
+        thirty.append({"key": key, "seen": things[key]["seen"],
+                       "label_702e": things[key]["label_702e"], "label_702f": e.label,
+                       "look_gave": given, "more_general_than_the_look": general})
     return {"things": len(things), "looks": len(looks),
+            "thirty": thirty,
             "renames_702e_replayed": old_count,
             "renames_702f": model.renames,
             "renames_702f_by_why": dict(Counter(e["why"] for e in model.rename_events)),
@@ -480,7 +528,26 @@ def run(rows: dict[str, Any], feats: dict[str, Any] | None, judge_kind: str,
                for order in ("interleave", "blocks")}
     joins.pop("_key", None)
     hour = Counter(r["json"].get("event") for r in ledger)
-    return {"from": since, "to": until, "judge": judge_kind,
+    worst = max(x["renames_702f"] for x in renames.values())
+    flagged = [t["key"] for t in renames["interleave"]["thirty"]
+               if t["more_general_than_the_look"]]
+    bad_pairs = [p for p in joins["alias_pairs"]
+                 if p[2] not in ("near_text", "mutual", "fixed")]
+    arm = {
+        "1 every alias pair is near-text, mutual or fixed": {
+            "pass": joins["arm"]["aliases_near_text_mutual_or_fixed"],
+            "evidence": f"{len(joins['alias_pairs'])} pairs, not so: {bad_pairs}"},
+        "2 no fixed alias re-pointed": {
+            "pass": joins["arm"]["fixed_kept"],
+            "evidence": {a: joins["aliases"].get(a) for a in
+                         ("laptop", "monitor", "water bottle", "screen", "bottle")}},
+        "3 renames under 58": {
+            "pass": worst < 58,
+            "evidence": {k: v["renames_702f"] for k, v in renames.items()}},
+        "4 none of the thirty more general than the look gave it": {
+            "pass": not flagged, "evidence": f"flagged: {flagged}"},
+    }
+    return {"from": since, "to": until, "judge": judge_kind, "arm": arm,
             "hour_rows": {e: hour.get(e, 0) for e in (*OBJECT_EVENTS, LOOK_EVENT)},
             "joins": joins, "renames": renames}
 
@@ -496,8 +563,8 @@ def render(out: dict[str, Any]) -> str:
               for x in j["refusals"]]
     lines += ["", f"JOINS MADE ({len(j['applied'])}):"]
     lines += [f"  {x['alias']} -> {x['keep']} ({x['rule']})" for x in j["applied"]]
-    lines += ["", f"KIND-OF VERDICTS ({len(j['kind_of'])}), specific < general:"]
-    lines += [f"  {s} < {g}" for s, g in j["kind_of"]]
+    lines += ["", f"RELATIONS ({len(j['relations'])}), the kind-of verdicts, specific < general:"]
+    lines += [f"  {s} < {g}" for s, g in j["relations"]]
     lines += [f"MUTUAL ({len(j['mutual'])}): {j['mutual']}",
               f"DIFFERENT: {j['different']}",
               f"WAITING ON A VERDICT ({len(j['waiting'])}): {j['waiting']}",
@@ -516,6 +583,20 @@ def render(out: dict[str, Any]) -> str:
                   f"  top 702f: {x['top_702f']}"]
     lines += [f"the hour's other rows: enter {h['object.enter']}, leave "
               f"{h['object.leave']}, re_mint {h['object.re_mint']}"]
+    x = r["interleave"]
+    lines += ["", "THE THIRTY MOST-SEEN THINGS at the hour's end (streams=interleave):",
+              f"  {'key':34s} {'seen':>5s}  {'702e left':22s} {'702f':22s} look gave"]
+    lines += [f"  {t['key']:34s} {t['seen']:5d}  {str(t['label_702e']):22s} "
+              f"{t['label_702f']:22s} {','.join(t['look_gave']) or '-'}"
+              + (f"  MORE GENERAL THAN {t['more_general_than_the_look']}"
+                 if t["more_general_than_the_look"] else "")
+              for t in x["thirty"]]
+    lines += ["", "ALIAS PAIRS (alias, head, how, cosine):"]
+    lines += [f"  {a} -> {hd}: {how} {cos}" for a, hd, how, cos in j["alias_pairs"]]
+    arm = out["arm"]
+    lines += ["", "ARM CONDITIONS:"]
+    lines += [f"  {k}: {'PASS' if v['pass'] else 'FAIL'}  {v['evidence']}"
+              for k, v in arm.items()]
     return "\n".join(lines)
 
 

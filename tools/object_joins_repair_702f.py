@@ -8,8 +8,10 @@ record -> record player -> record -> records -> record collection, though
 record collection / record player was judged DIFFERENT), overrode the fixed
 aliases (monitor -> monitor arm, water bottle -> thermos, screen under
 computer monitor) and joined parts to wholes. 702f asks "is every A a kind of
-B?" both ways and joins one level deep (`perception/vocabulary.py`). This puts
-the live row right.
+B?" both ways, keeps a one-way kind as a relation and never an alias, and joins
+only spellings, mutual names and the fixed three (`perception/vocabulary.py`).
+Under that question no judged join of the hour stands, so all are retracted.
+This puts the live row right.
 
 WHAT IT DOES, on `state.perception.objects.vocabulary` (perception's book),
 through the book's own code (`TierBook.restore`, `TierBook.unjoin`):
@@ -224,8 +226,8 @@ def apply(store, *, since: str = SINCE, expect: tuple[int, int, int] | None = No
         "fixed_restored": p["fixed_restored"], "named_moved": p["named_moved"],
         "judgements_to_pre_702f": p["judgements_to_pre_702f"],
         "why": "702e's judge asked 'same kind of thing?' and its joins chained and "
-               "overrode the fixed aliases; 702f: a kind joins its general name, "
-               "one level deep"}}, writer=WRITER)
+               "overrode the fixed aliases; 702f: a kind is a relation, never an "
+               "alias, and an alias group is one name's spellings"}}, writer=WRITER)
     vocab = _json(store, VOCAB_KEY)
     row, _done = _repaired(vocab, since, at=at, ledger=by)
     store.set("state", VOCAB_KEY, {"json": row}, writer=WRITER)

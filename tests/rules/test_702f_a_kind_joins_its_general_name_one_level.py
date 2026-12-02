@@ -164,47 +164,57 @@ RECORD_KINDS = {
 }
 
 
+#: A chain of MUTUAL verdicts through record, broken by one DIFFERENT pair.
+RECORD_MUTUAL = {("record", "records"), ("records", "record"),
+                 ("record", "record collection"), ("record collection", "record")}
+
+
 def test_the_record_chain_is_refused_by_record_collection_and_record_player():
     """The live order: record player listed, then the look proposes vinyl
     record, record, records, record collection, and every pair but one is
-    judged a kind. The last join would put record player under record
-    collection, a pair judged DIFFERENT, so it is refused and the refusal names
-    that pair. RED on 6baccfe12: the join moved the alias's aliases with it and
-    record player ended under record collection."""
+    judged a kind. RED on 6baccfe12: the join moved the alias's aliases with it
+    and record player ended under record collection. CHANGED BY 702f
+    revision: a one-way kind joins nothing at all (a relation), so no chain can
+    start; and a chain of MUTUAL verdicts is refused at the first member that
+    is not the same name as the newcomer."""
     room = _Room(("record player",), _KindClient(RECORD_KINDS))
     for name in ("vinyl record", "record", "records", "record collection"):
         room.propose(name)
     book = room.book
-    assert book.resolve("record player") != "record collection"
+    assert book.aliases == voc.FIXED_ALIASES
+    for name in ("vinyl record", "record", "records", "record collection"):
+        assert book.resolve(name) == name
+    assert ["vinyl record", "record player"] in book.relations()
+    assert ["records", "record collection"] in book.relations()
+
+    room = _Room(("record",), _KindClient(RECORD_MUTUAL))
+    room.propose("records")
+    room.propose("record collection")
+    book = room.book
+    assert book.resolve("records") == "record"
     assert book.resolve("record collection") == "record collection"
-    # One level deep: every name of the group points at its general name.
-    assert {a for a, k in book.aliases.items() if k == "records"} == {
-        "record", "record player", "vinyl record"}
-    assert all(book.aliases.get(k) is None for k in set(book.aliases.values()))
-    (refused,) = [r for r in _refusals(book) if r["alias"] == "records"]
-    assert refused["keep"] == "record collection"
-    assert sorted(refused["blocked_by"]) == ["record collection", "record player"]
+    (refused,) = _refusals(book)
+    assert refused["alias"] == "record collection" and refused["keep"] == "record"
+    assert sorted(refused["blocked_by"]) == ["record collection", "records"]
     assert refused["why"] == "different"
-    assert any(e["event"] == voc.JOIN_REFUSED_EVENT and e["alias"] == "records"
+    assert any(e["event"] == voc.JOIN_REFUSED_EVENT and e["alias"] == "record collection"
                for e in book.refusal_events)
-    # The blocking verdict is a 702f verdict, asked because the group needed it.
-    v = book.judgements[voc.pair_key("record collection", "record player")]
+    v = book.judgements[voc.pair_key("record collection", "records")]
     assert v["verdict"] == "different" and v["question"] == voc.KIND_QUESTION
 
 
 def test_the_names_under_the_alias_are_put_to_the_judge_never_carried_unasked():
-    """records may go under record collection only if each of its kinds is a
-    kind of record collection too, so record player / record collection is
-    asked (both ways) before the join. RED on 6baccfe12: the pair was never
-    asked; record player rode along with records."""
-    room = _Room(("record player",), _KindClient(RECORD_KINDS))
-    for name in ("vinyl record", "record", "records", "record collection"):
-        room.propose(name)
+    """CHANGED BY 702f revision: an alias group admits a name only if it is
+    the same name as EVERY member, so records / record collection is asked
+    (both ways) before record collection may join record's group. RED on
+    6baccfe12: the pair was never asked; names rode along with their group."""
+    room = _Room(("record",), _KindClient(RECORD_MUTUAL))
+    room.propose("records")
+    room.propose("record collection")
     asked = {_NEW.search(c[-1]["content"]).groups() for c in room.client.calls
              if _NEW.search(c[-1]["content"])}
-    assert {("record player", "record collection"),
-            ("record collection", "record player")} <= asked
-    assert room.book.resolve("record player") == "records"
+    assert {("records", "record collection"), ("record collection", "records")} <= asked \
+        or {("record collection", "records"), ("records", "record collection")} <= asked
 
 
 # ------------------------------------------------------ (1) the kind question
@@ -247,27 +257,31 @@ def test_the_question_says_what_is_not_a_kind():
 
 
 def test_mechanical_keyboard_goes_under_keyboard():
-    """Exactly one direction is yes: the kind is joined under the general
-    name. RED on 6baccfe12: one question, one call; the join was right but
-    rested on "same kind of thing", the question that joined parts to wholes."""
+    """Exactly one direction is yes: the kind and its general name. RED on
+    6baccfe12: one question, one call; the join rested on "same kind of
+    thing", the question that joined parts to wholes. CHANGED BY 702f
+    revision: a kind is a RELATION (mechanical keyboard < keyboard), never an
+    alias: both names stay their own, so the look's specific name survives."""
     for kind, general in (("mechanical keyboard", "keyboard"), ("coffee mug", "mug"),
                           ("acoustic guitar", "guitar")):
         room = _Room((general,), _KindClient({(kind, general)}))
         room.propose(kind)
         book = room.book
-        assert book.resolve(kind) == general, kind
-        (join,) = [j for j in book.joins if j["state"] == "applied"]
-        assert join["rule"] == "judged" and join["keep"] == general
-        assert join["judgement"]["verdict"] == "kind"
-        assert join["judgement"]["specific"] == kind
+        assert book.resolve(kind) == kind, kind
+        assert [j for j in book.joins if j["state"] == "applied"] == []
+        assert [kind, general] in book.relations()
+        (v,) = book.judgements.values()
+        assert v["verdict"] == "kind" and v["specific"] == kind and v["general"] == general
         assert len(room.client.calls) == 2
 
 
 def test_both_directions_yes_joins_nothing():
+    """CHANGED BY 702f revision (was: joins nothing): each a kind of the other
+    is one name (MUTUAL), and that is an alias."""
     room = _Room(("keyboard",), _KindClient({("mechanical keyboard", "keyboard"),
                                              ("keyboard", "mechanical keyboard")}))
     room.propose("mechanical keyboard")
-    assert room.book.aliases == voc.FIXED_ALIASES
+    assert room.book.aliases == {**voc.FIXED_ALIASES, "mechanical keyboard": "keyboard"}
     (v,) = room.book.judgements.values()
     assert v["verdict"] == "mutual"
 
@@ -275,16 +289,22 @@ def test_both_directions_yes_joins_nothing():
 # ------------------------------------------------- (3) the fixed aliases
 
 def test_monitor_stays_under_screen_and_screen_is_never_an_alias():
-    """Even with a judge that wrongly says monitor is a kind of monitor arm
-    and screen a kind of television: no rule re-points a fixed alias, and a
-    fixed keep is never made an alias. RED on 6baccfe12: monitor -> monitor
-    arm, water bottle -> thermos, screen -> television within a minute."""
-    wrong = {("monitor", "monitor arm"), ("screen", "television"),
-             ("screen", "computer monitor"), ("water bottle", "thermos")}
+    """Even with a judge that wrongly says monitor and monitor arm, screen and
+    television, are one name: no rule re-points a fixed alias, and a fixed
+    keep is never made an alias. RED on 6baccfe12: monitor -> monitor arm,
+    water bottle -> thermos, screen -> television within a minute. CHANGED BY
+    702f revision: only a mutual verdict can join, so the wrong judge is
+    mutual here, and the fixed refusals are also asked of `join` directly."""
+    wrong = {("monitor", "monitor arm"), ("monitor arm", "monitor"),
+             ("screen", "television"), ("television", "screen"),
+             ("water bottle", "thermos"), ("thermos", "water bottle")}
     room = _Room(("screen", "monitor", "bottle", "water bottle"), _KindClient(wrong))
-    for name in ("monitor arm", "television", "computer monitor", "thermos"):
+    for name in ("monitor arm", "television", "thermos"):
         room.propose(name)
     book = room.book
+    assert book.join("monitor arm", "monitor") is None
+    assert book.join("thermos", "water bottle") is None
+    assert book.join("television", "screen") is None
     assert book.aliases["monitor"] == "screen"
     assert book.aliases["laptop"] == "screen"
     assert book.aliases["water bottle"] == "bottle"
@@ -410,8 +430,10 @@ def test_the_look_s_steady_name_wins_by_its_weight():
 def test_unjoin_works_as_before():
     """A judged join undone: both names their own, the namings credited
     across it handed back, the pair marked different and never joined again
-    by itself. Kept as before: passed on 6baccfe12 too."""
-    room = _Room(("keyboard",), _KindClient({("mechanical keyboard", "keyboard")}))
+    by itself. Kept as before: passed on 6baccfe12 too. CHANGED BY 702f
+    revision: the join is a mutual one (a kind joins nothing to undo)."""
+    both = {("mechanical keyboard", "keyboard"), ("keyboard", "mechanical keyboard")}
+    room = _Room(("keyboard",), _KindClient(both))
     room.propose("mechanical keyboard")
     book = room.book
     assert book.resolve("mechanical keyboard") == "keyboard"
@@ -493,7 +515,7 @@ def test_the_stage_weighs_the_look_on_the_thing_and_writes_a_refusal_row():
     assert [r["why"] for r in renames] == ["look"]
     stage._names_persist(force=True)
     row = store.get("state", pk.OBJECT_NAMES_STATE_KEY)["json"]["things"][thing.key]
-    assert row["look"]["microphone_arm"][0] > 1.0
+    assert row["weights"]["microphone_arm"][0] > 1.0      # CHANGED BY 702f revision: one table
     assert row["also_called"] == ["model_rocket"]
 
     assert book.join("monitor arm", "monitor") is None

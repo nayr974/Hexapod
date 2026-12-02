@@ -25,6 +25,10 @@ ALIASES = {"laptop": "screen", "monitor": "screen", "water_bottle": "bottle"}
 #: ROOM_OBJECT_ALIASES`, held equal by test 702c): every alias -> its
 #: confirmed name, label spelling. `mind` imports neither row_keys.
 ROOM_OBJECT_ALIASES = "object_aliases"
+#: BRIEF 702f revision (B)(i): `room_now.object_relations` (`brain/row_keys.py:
+#: ROOM_OBJECT_RELATIONS`, held equal by test 702f): the detector list's kind
+#: relations, `[specific, general]`, label spelling.
+ROOM_OBJECT_RELATIONS = "object_relations"
 _NON_ALNUM = re.compile(r"[^a-z0-9]+")
 
 #: THE DETECTOR'S VOCABULARY: YOLO-World-v2's 40 classes baked at export,
@@ -94,11 +98,17 @@ def resolve(value: object, aliases: object = None) -> str:
 
 
 def former_names(label: object, *, aliases: object = None,
-                 names: Iterable[object] = ()) -> tuple[str, ...]:
+                 names: Iterable[object] = (),
+                 relations: object = None) -> tuple[str, ...]:
     """BRIEF 702c: every name a thing now called `label` may have been held
     under: the label, the thing's own name history (`room_now.objects[].names`)
     and every alias the table resolves to the same confirmed name. The label
-    leads; `token` spelling; no repeats."""
+    leads; `token` spelling; no repeats.
+
+    BRIEF 702f revision (B)(i): and every name RELATED to one of those by kind
+    (`room_now.object_relations`, `[specific, general]` pairs), either way: a
+    white mug where a mug was held is not new, nor a mug where a white mug
+    was. A relation is one step; it is not followed on."""
     head = token(label)
     if not head:
         return ()
@@ -111,7 +121,16 @@ def former_names(label: object, *, aliases: object = None,
     for alias in sorted(table(aliases)):
         if alias not in out and resolve(alias, aliases) in want:
             out.append(alias)
-    return tuple(out)
+    related: list[str] = []
+    pairs = relations if isinstance(relations, (list, tuple)) else ()
+    for pair in pairs:
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            continue
+        a, b = (resolve(x, aliases) for x in pair)
+        for one, other in ((a, b), (b, a)):
+            if one in want and other and other not in out and other not in related:
+                related.append(other)
+    return tuple(out + related)
 
 
 def normalise(value: object, aliases: object = None) -> str:

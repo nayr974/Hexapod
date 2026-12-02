@@ -61,8 +61,12 @@ WHAT MAKES IT STABLE (each number is the DONE's):
     judgement off the tick (`NameJudge`, on the worker's thread), cached per
     unordered pair on the state row (`judgements`) and never asked twice.
     BRIEF 702f: the judgement is "is every A a kind of B?", asked in BOTH
-    directions; exactly one yes joins the kind under the general name
-    (mechanical keyboard under keyboard), and a part and its whole, a thing
+    directions. Exactly one yes is a KIND, kept as a RELATION (`relations`,
+    specific < general), NEVER an alias: the moving list exists to name things
+    specifically, and making the kind an alias threw the look's specific name
+    away (Tier B replay of the hour: remote control became "electronic
+    device", soda can and trash can both "can"). Both yes is MUTUAL (coffee
+    cup / coffee mug), one name, and is joined. A part and its whole, a thing
     and what holds or plays it, two siblings, two things that go together are
     different. 702e asked "same kind of thing?" and joined microphone under
     microphone arm; those verdicts are kept on the row as
@@ -74,11 +78,12 @@ WHAT MAKES IT STABLE (each number is the DONE's):
     phone/smartphone 0.868). The encoder is not on gx10-2, so cup/bottle and
     chair/bowl were not encoded for this bar; the judgement is the guard on
     whatever sits in the band.
-  * BRIEF 702f: NO CHAINS. A group is a general name with its kinds, ONE
-    LEVEL DEEP. A join puts A under B (B's general name, if B is itself a
-    kind) only if A and every name already under A is a kind of B, by a
-    verdict or by near-text; no two names of the resulting group may hold a
-    DIFFERENT verdict; otherwise it is refused and the refusal is a row
+  * BRIEF 702f: NO CHAINS. Vocabulary-wide aliases are made only by
+    near-text (spellings, plurals), a MUTUAL verdict and the three fixed
+    aliases. An alias group is one name's spellings, ONE LEVEL DEEP: a join is
+    made only if every pair of the resulting group is near-text, mutual or
+    fixed and no pair holds a DIFFERENT or one-way kind verdict; otherwise it
+    is refused and the refusal is a row
     (`joins`, state `refused`, and a `JOIN_REFUSED_EVENT` ledger row) naming
     the pair that blocked it (`TierBook.check_join`). 702e moved an alias's
     aliases with it, so pairwise "same" verdicts chained: vinyl record ->
@@ -88,13 +93,13 @@ WHAT MAKES IT STABLE (each number is the DONE's):
     re-points either side of one, a restore puts them back, and screen and
     bottle are never made aliases.
   * A JOIN IS A RECORD (`joins` on the row): its rule (`near_text`,
-    `judged`, `direct`), the cosine, the judgement, when, and whether it
+    `mutual`, `direct`; 702e's `judged`), the cosine, the judgement, when, and whether it
     stands; `unjoin(alias)` restores both names and marks the pair
     different, so no rule joins it again by itself.
   * THE DETECTOR AND THE LOOK DISAGREEING AT A PLACE is about that one thing,
-    never the vocabulary: the look's names weigh on the thing that carries
-    them, and its label is its heaviest name (`objects.ObjectModel.look`,
-    BRIEF 702f (4)).
+    never the vocabulary: the look's and the detector's names weigh on the
+    thing, its label is its heaviest name, and of two related names on one
+    thing the more specific is kept (`objects.ObjectModel`, BRIEF 702f).
   * The standing set changes only at its daily rebuild, which joins nothing.
 
 IT IS SEEN (5): `state.perception.objects.vocabulary`, each tier's names with
@@ -518,37 +523,67 @@ class TierBook:
         v = self.verdict(a, b)
         return v is not None and v.get("verdict") == DIFFERENT
 
-    def kind_of(self, a: str, b: str) -> str | None:
-        """BRIEF 702f (2): is every `a` a kind of `b`? `"verdict"` (Tier B said
-        exactly that), `"near_text"` (the two texts at `NEAR_TEXT_COS`, with no
-        verdict against it), or None."""
+    def same(self, a: str, b: str) -> str | None:
+        """BRIEF 702f revision (A)(D): are `a` and `b` one name, so that they
+        may share an alias group? `"near_text"` (the two texts at
+        `NEAR_TEXT_COS`, with no verdict against it), `"mutual"` (Tier B said
+        each is a kind of the other), `"fixed"` (both in one fixed alias
+        group), or None. A one-way kind verdict is NOT sameness: it is a
+        relation (`relations`), and both names stay their own."""
         if a == b:
             return "same"
+        fixed = {k: v for k, v in FIXED_ALIASES.items()}
+        if fixed.get(a, a) == fixed.get(b, b) and (a in fixed or b in fixed):
+            return "fixed"
         v = self.verdict(a, b)
         if v is not None:
-            if v.get("verdict") == KIND and v.get("specific") == a and v.get("general") == b:
-                return "verdict"
-            if v.get("verdict") != MUTUAL:
-                return None
+            if v.get("verdict") == MUTUAL:
+                return "mutual"
+            return None
         cos = self.similar(a, b)
         if cos is not None and cos >= NEAR_TEXT_COS:
             return "near_text"
         return None
 
+    def kind_of(self, a: str, b: str) -> bool:
+        """BRIEF 702f: did Tier B say every `a` is a kind of `b` (one way)?"""
+        v = self.verdict(a, b)
+        return (v is not None and v.get("verdict") == KIND
+                and v.get("specific") == a and v.get("general") == b)
+
+    def relations(self) -> list[list[str]]:
+        """BRIEF 702f revision (A): every one-way kind verdict, `[specific,
+        general]`, list spelling. A relation, never an alias."""
+        return sorted([str(v["specific"]), str(v["general"])]
+                      for v in self.judgements.values()
+                      if v.get("verdict") == KIND and v.get("question") == KIND_QUESTION
+                      and v.get("specific") and v.get("general"))
+
+    def label_relations(self) -> list[list[str]]:
+        """The relations in the object model's label spelling, each side
+        through the alias table (`room_now.object_relations`)."""
+        out = set()
+        for s, g in self.relations():
+            a, b = self.label(s), self.label(g)
+            if a != b:
+                out.add((a, b))
+        return [list(x) for x in sorted(out)]
+
     def kinds(self, head: str) -> list[str]:
-        """The names joined under `head` (its group, one level deep)."""
+        """The names joined under `head` (its alias group, one level deep)."""
         return sorted(a for a, k in self.aliases.items() if k == head)
 
-    def check_join(self, keep: str, alias: str, *, need_kind: bool = True) -> dict[str, Any]:
-        """BRIEF 702f (2)(3): may `alias` go under `keep`?
+    def check_join(self, keep: str, alias: str, *, need_same: bool = True) -> dict[str, Any]:
+        """BRIEF 702f revision (D): may `alias` become a spelling of `keep`?
 
-        A GROUP IS A GENERAL NAME WITH ITS KINDS, ONE LEVEL DEEP, so the join
-        is to `keep`'s general name (`head`, `keep` itself unless it is an
-        alias), and `alias`'s own kinds move with it to `head`. It is made only
-        when (with `need_kind`, every rule's join) `alias` and EVERY name under
-        it is a kind of `head` by a verdict or by near-text, AND no two names
-        of the resulting group hold a DIFFERENT verdict, AND neither side of a
-        fixed alias is re-pointed and no fixed keep becomes an alias.
+        AN ALIAS GROUP IS ONE NAME'S SPELLINGS, ONE LEVEL DEEP: the join is to
+        `keep`'s head (`keep` itself unless it is an alias) and `alias`'s own
+        spellings move with it. It is made only when EVERY pair of the
+        resulting group is the same name (`same`: near-text, mutual or fixed;
+        with `need_same`, every rule's join), NO pair holds a DIFFERENT or a
+        one-way kind verdict, neither side of a fixed alias is re-pointed and
+        no fixed keep becomes an alias. A kind is never an alias: it is a
+        relation (`relations`).
 
         Returns `{status, head, blocked_by, why, missing}`: status `ok`,
         `refused` (`blocked_by` names the pair), `wait` (`missing` lists the
@@ -571,19 +606,25 @@ class TierBook:
             return refuse(alias, head, "fixed_keep")
         if alias in self.aliases:
             return refuse(alias, self.aliases[alias], "already_joined")
-        members = [alias, *self.kinds(alias)]
-        group = [head, *self.kinds(head), *members]
-        for i, x in enumerate(group):
-            for y in group[i + 1:]:
-                if self.different(x, y):
-                    return refuse(x, y, "different")
-        if need_kind:
-            for m in members:
-                if self.kind_of(m, head) is not None:
+        old = [head, *self.kinds(head)]
+        new = [alias, *self.kinds(alias)]
+        group = old + new
+        pairs = [(x, y) for i, x in enumerate(group) for y in group[i + 1:]]
+        pairs = [(x, y) for x, y in pairs if self.same(x, y) != "fixed"]
+        for x, y in pairs:
+            if self.different(x, y):
+                return refuse(x, y, "different")
+            if self.kind_of(x, y) or self.kind_of(y, x):
+                return refuse(x, y, "one_way")
+        if need_same:
+            for x, y in pairs:
+                if (x in old) == (y in old):
+                    continue            # two spellings already one group
+                if self.same(x, y) is not None:
                     continue
-                if self.verdict(m, head) is not None:
-                    return refuse(m, head, "not_a_kind")
-                out["missing"].append((m, head))
+                if self.verdict(x, y) is not None:
+                    return refuse(x, y, "not_same")
+                out["missing"].append((x, y))
         if out["missing"]:
             out["status"] = "wait"
         return out
@@ -608,7 +649,7 @@ class TierBook:
 
     def try_join(self, keep: str, alias: str, *, rule: str, **evidence: Any) -> str:
         """`joined`, `refused`, `wait` (pairs are put to the judge) or `none`."""
-        check = self.check_join(keep, alias, need_kind=rule != "direct")
+        check = self.check_join(keep, alias, need_same=rule != "direct")
         if check["status"] == "refused":
             self._refuse(alias, keep, check, rule, evidence)
             return "refused"
@@ -777,8 +818,9 @@ class TierBook:
 
     def _judge_join(self, name: str, wall: float) -> str:
         """`joined`, `wait` (a judgement is out) or `trial` for a candidate.
-        BRIEF 702f: a `kind` verdict puts the specific name under the general
-        one only through `try_join` (no chains, the fixed aliases fixed)."""
+        BRIEF 702f revision (A): only a MUTUAL verdict joins (the candidate
+        becomes a spelling of the listed name, through `try_join`); a one-way
+        `kind` verdict is a relation and joins nothing."""
         waiting = False
         for cos, other in self._band(name):
             key = pair_key(name, other)
@@ -789,12 +831,9 @@ class TierBook:
                     self._asking.setdefault(key, (name, other, round(cos, 4)))
                     waiting = True
                 continue
-            if verdict.get("verdict") != KIND:
+            if verdict.get("verdict") != MUTUAL:
                 continue
-            general, specific = verdict.get("general"), verdict.get("specific")
-            if {general, specific} != {name, other}:
-                continue
-            out = self.try_join(str(general), str(specific), rule="judged",
+            out = self.try_join(other, name, rule="mutual",
                                 cos=round(cos, 4), judgement=dict(verdict))
             if out == "joined":
                 return "joined"
@@ -873,6 +912,9 @@ class TierBook:
             #: word on each pair it was asked (never asked twice).
             "joins": [dict(j) for j in self.joins],
             "judgements": {k: dict(v) for k, v in self.judgements.items()},
+            #: BRIEF 702f revision (A): the one-way kind verdicts, `[specific,
+            #: general]`: a relation, never an alias.
+            "relations": self.relations(),
             #: BRIEF 702f (1): 702e's verdicts, kept and never read.
             "judgements_pre_702f": {k: dict(v) for k, v in self.judgements_pre_702f.items()},
             "changes_last_hour": len(changes),
