@@ -34,6 +34,13 @@ its source and day; the article is read before it is due when a link exists.
 The frame says he has not heard it, and the line names where it read it and
 what happened, first (`brain.social.l4.NEWS_FRAME`, `l4.news_line`).
 
+THE STORY ROWS (FEED rulings (1)). The summary row is overwritten by each
+run, so each run's stories are kept as they are taken: one `feed_story` ledger
+row per story (source `integration`): its paragraph, its order, the run's time
+and `sha`, its relating clause, and the nearest feed row's title, source and
+link (`record_stories`). The producer stands on the last day's rows
+(`STORY_DAY_S`, `day_stories`), and a week's read is a read of these rows.
+
 ONE STORY STANDS (round 1 (b)): the highest-valued unread story of the newest
 summary is the one feed item on the agenda; a better one replaces it.
 """
@@ -69,6 +76,10 @@ KEY_PREFIX = "feed."
 GROUND_PREFIX = "feed:"
 LEDGER_SOURCE = "integration"
 EVENT = "feed_item"
+#: FEED rulings (1): one row per story of a summarise run, kept as it lands.
+STORY_EVENT = "feed_story"
+#: The producer stands on the last day's story rows.
+STORY_DAY_S = 86400.0
 HASH_CHARS = 16
 SEEN_KEEP_S = 14 * 86400.0
 #: Design 3.4: off the list 36 h after first seen ("stale").
@@ -272,6 +283,67 @@ def story_hash(row: Mapping[str, Any], i: int, paragraph: str) -> str:
     return hashlib.sha1(text.encode()).hexdigest()[:HASH_CHARS]
 
 
+def record_stories(store: StoreLike, entries: Sequence[Mapping[str, Any]], *,
+                   run_at: float, sha: str) -> list[int]:
+    """One `feed_story` ledger row per story of a summarise run. Returns the
+    rows' ids. Never raises."""
+    out: list[int] = []
+    for e in entries:
+        try:
+            row = append_ledger(store, LEDGER_SOURCE, {
+                "event": STORY_EVENT, "hash": str(e.get("hash") or ""),
+                "paragraph": str(e.get("text") or ""), "order": int(e.get("order") or 0),
+                "run_at": iso(run_at), "sha": sha, "for_date": str(e.get("for_date") or ""),
+                "relating": str(e.get("relating") or ""),
+                "title": str(e.get("title") or ""), "source": str(e.get("source") or ""),
+                "link": str(e.get("link") or "")}, writer=WRITER)
+            if row is not None:
+                out.append(int(row))
+        except Exception:  # noqa: BLE001 - the story still stands in the state
+            log.warning("feed: a story row was not written", exc_info=True)
+    return out
+
+
+def day_stories(store: StoreLike, *, now: float,
+                span_s: float = STORY_DAY_S) -> list[dict[str, Any]]:
+    """The `feed_story` rows of the last `span_s`, oldest first. Never raises."""
+    import json
+
+    try:
+        rows = store.read_sql(  # type: ignore[attr-defined]
+            "SELECT id, ts, json FROM ledger WHERE source = ? AND "
+            "json_extract(json, '$.event') = ? AND ts >= ? ORDER BY id LIMIT ?",
+            (LEDGER_SOURCE, STORY_EVENT, iso(now - span_s), SCAN))
+    except Exception:  # noqa: BLE001
+        log.warning("feed: the story rows could not be read", exc_info=True)
+        return []
+    out = []
+    for r in rows:
+        d = dict(r)
+        body = d["json"]
+        payload = json.loads(body) if isinstance(body, str) else dict(body)
+        payload["ledger_id"] = int(d["id"])
+        out.append(payload)
+    return out
+
+
+def entry_of_row(row: Mapping[str, Any]) -> dict[str, Any]:
+    """A story row as a current story, when the state has lost its entry: its
+    value is what its relating clause gives. Pure."""
+    rel = str(row.get("relating") or "")
+    interest = HIS_INTEREST if rel else HIS_FEED_FLOOR
+    link = str(row.get("link") or "")
+    return {"hash": str(row.get("hash") or ""), "text": str(row.get("paragraph") or ""),
+            "order": int(row.get("order") or 0), "relates": bool(rel), "relating": rel,
+            "pick": {"whose": "his", "source": "summary", "why": rel} if rel else None,
+            "title": str(row.get("title") or ""), "source": str(row.get("source") or ""),
+            "link": link, "first_seen": epoch(row.get("run_at")),
+            "for_date": str(row.get("for_date") or ""), "interest": interest,
+            "given": False, "value": round(BASE * interest, 4),
+            "read": None if link else {"ok": False, "lede": "", "why": "no link"},
+            "told_at": None}
+
+
 def take_summary(store: StoreLike, *, now: float,
                  vectors: Mapping[str, Sequence[float]] | None = None,
                  headlines: Sequence[tuple[Mapping[str, Any], Sequence[float]]] = (),
@@ -289,12 +361,12 @@ def take_summary(store: StoreLike, *, now: float,
         sha = str(row.get("sha") or row.get("at") or "")
         paragraphs = stories_of(row)
         if not paragraphs or not sha or state.get("summary") == sha:
-            choose(state, now=now)
+            _stand_on_rows(store, state, now=now)
             save(store, state)
             return state
         at = epoch(row.get("at")) or now
         vectors = vectors or {}
-        fetch: list[str] = []
+        fresh: list[dict[str, Any]] = []
         for i, para in enumerate(paragraphs):
             vec = vectors.get(str(i))
             h = story_hash(row, i, para)
@@ -325,16 +397,34 @@ def take_summary(store: StoreLike, *, now: float,
                 "read": None if (head or {}).get("link") else {"ok": False, "lede": "",
                                                                "why": "no link"},
                 "told_at": None})
-            fetch.append(h)
+            fresh.append(state["entries"][-1])
         state["summary"] = sha
-        state["fetch"] = fetch
-        choose(state, now=now)
-        keep = set(fetch) | {state.get("standing")}
-        state["entries"] = [e for e in state["entries"] if e.get("hash") in keep][-KEPT:]
+        record_stories(store, fresh, run_at=at, sha=sha)
+        _stand_on_rows(store, state, now=now)
     except Exception:  # noqa: BLE001
         log.warning("feed: the summary's stories could not be taken", exc_info=True)
     save(store, state)
     return state
+
+
+def _stand_on_rows(store: StoreLike, state: dict[str, Any], *, now: float) -> None:
+    """The current stories are the last day's story rows (`day_stories`),
+    each its entry in the state (made from the row when the state has lost
+    it); then the story that stands chosen, and the rest let go."""
+    by = {e.get("hash"): e for e in state.get("entries") or ()}
+    fetch: list[str] = []
+    for row in day_stories(store, now=now):
+        h = str(row.get("hash") or "")
+        if not h or h in fetch:
+            continue
+        if h not in by:
+            by[h] = entry_of_row(row)
+            state["entries"].append(by[h])
+        fetch.append(h)
+    state["fetch"] = fetch
+    choose(state, now=now)
+    keep = set(fetch) | {state.get("standing")}
+    state["entries"] = [e for e in state["entries"] if e.get("hash") in keep][-KEPT:]
 
 
 def valid(entry: Mapping[str, Any] | None, *, now: float) -> bool:
@@ -346,14 +436,15 @@ def valid(entry: Mapping[str, Any] | None, *, now: float) -> bool:
 
 def choose(state: dict[str, Any], *, now: float) -> str | None:
     """The story that stands: the standing one while it is valid and no story
-    of the newest summary is worth more; else the newest summary's best (its
-    value, then the summariser's own order)."""
+    of the day's is worth more; else the day's best (its value, then the
+    newest run, then the summariser's own order)."""
     by = {e.get("hash"): e for e in state.get("entries") or ()}
     current = by.get(state.get("standing"))
     if not valid(current, now=now):
         current = None
     best = max((by[h] for h in state.get("fetch") or () if h in by and valid(by[h], now=now)),
-               key=lambda e: (float(e.get("value") or 0.0), -int(e.get("order") or 0)),
+               key=lambda e: (float(e.get("value") or 0.0), float(e.get("first_seen") or 0.0),
+                              -int(e.get("order") or 0)),
                default=None)
     pick = current
     if best is not None and (current is None
@@ -555,7 +646,8 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
     return [item_for(entry, now=now, slot_created=created)]
 
 
-__all__ = ["BASE", "EVENT", "GIVEN_W", "HIS_FEED_FLOOR", "HIS_INTEREST", "KEY_PREFIX",
+__all__ = ["BASE", "EVENT", "STORY_DAY_S", "STORY_EVENT", "day_stories", "entry_of_row",
+           "record_stories", "GIVEN_W", "HIS_FEED_FLOOR", "HIS_INTEREST", "KEY_PREFIX",
            "MEANING_BAR", "ORIGIN", "SLOT_SUBJECT", "STATE", "SUMMARY_KEY", "agenda_items",
            "by_key", "carried", "choose", "given_stories", "grounds", "his_subjects",
            "item_for", "lede", "note", "note_of", "note_read", "record_fetch", "relating",

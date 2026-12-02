@@ -1061,6 +1061,40 @@ async def test_one_story_stands_at_a_time_and_a_newer_summarys_better_one_replac
     assert feed.agenda_items(store, now=now + 40 * 3600.0) == []
 
 
+@pytest.mark.asyncio
+async def test_each_summarise_runs_stories_are_kept_as_rows_and_stood_on_for_a_day(store):
+    """FEED rulings (1): each run's stories are kept as they land, one
+    `feed_story` ledger row per story (its paragraph, its order, the run's
+    time, the nearest feed row's source and link), once per run; the producer
+    stands on the last day's rows, so a story of an earlier run is still a
+    candidate after the summary row is overwritten, and none after a day.
+    RED before: the summary row was the only record, overwritten each run."""
+    from mind.common import write_state
+
+    from mind import feed
+
+    now = time.time()
+    await _prep(store, now=now, keys=["council", "canucks"], sha="s1")
+    await _prep(store, now=now + 3600.0, keys=["rover"], sha="s2")
+    await _prep(store, now=now + 3700.0, keys=["rover"], sha="s2")
+    rows = feed.day_stories(store, now=now + 3700.0)
+    assert [(r["paragraph"], r["order"], r["sha"]) for r in rows] == [
+        (STORY["council"], 0, "s1"), (STORY["canucks"], 1, "s1"), (STORY["rover"], 0, "s2")]
+    assert rows[2]["link"] == "https://news.example/rover"
+    assert rows[2]["source"] == "https://news.example" and rows[2]["run_at"]
+    assert "should interest you" in rows[1]["relating"] and rows[0]["relating"] == ""
+    state = feed.load(store)
+    assert len(state["fetch"]) == 3
+    assert feed.by_key(store, f"feed.{state['standing']}")["text"] == STORY["canucks"]
+    #: The state lost: the day's rows are the stories still.
+    write_state(store, feed.STATE, feed.empty_state(), writer="test")
+    await _prep(store, now=now + 3800.0, keys=["rover"], sha="s2")
+    state = feed.load(store)
+    assert len(state["fetch"]) == 3
+    assert feed.by_key(store, f"feed.{state['standing']}")["text"] == STORY["canucks"]
+    assert feed.day_stories(store, now=now + 3800.0 + feed.STORY_DAY_S) == []
+
+
 #: FEED rulings (12-02, (2)): the four bench runs' notes and their slips.
 _CBC = ("News (cbc.ca, Tuesday 1 December): The B.C. government is planning a phased "
         "return-to-office plan for civil servants starting in January, according to a "
