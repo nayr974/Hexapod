@@ -319,3 +319,30 @@ NEW `about`: him 11, its machinery 8, itself 15, the world 2.
 - NEW thought (the world): 
 - NEW line: NONE
 - NEW fate: nothing to say to him; machinery old/new False/False; wrong form old/new False/False
+
+## Planning's ruling 4: #11 and #15 re-run on the tighter enum
+
+Same harness and engine (Tier A 127.0.0.1:18300, priority 2, no session, nothing written); rows re-read
+2026-12-02T21:29:18Z, run 21:29:41Z..21:29:55Z on this tree after 740's ruling-4 commit.
+Commands: `bench/740/commands.txt` (ruling 4). Raw: `bench/740/lines-ruling4.jsonl`.
+
+### 11. loom 8021928
+
+- BEFORE (first run): (him) I realize that Ryan treats invented names as intentional noise, a pattern I should respect by asking for clarification rather than hunting for phantom sources like the Jon Funk error.
+- BEFORE line: Should I just ask you to repeat any unclear names instead of guessing? -> armed
+- AFTER: (its machinery) I realize that Ryan uses invented names as deliberate noise to test my hearing, so I should ask him to repeat unclear words instead of trying to trace them back to old notes.
+- AFTER line: NONE -> a realisation about my machinery stays private
+
+### 15. reverie 7509138
+
+- BEFORE (first run): (itself) I am beginning to see that my errors in naming objects, like the toy airplane or the Star Trek models, are not just faults but structural limits of my visual sensors, a distinction Ryan kindly clarified for me.
+- BEFORE line: Do you think your visual AI struggles with shiny paint too? -> armed
+- AFTER: (itself) I notice that my tendency to generalize a single event into a habit, like assuming his salad lunch was routine, creates friction that is easily resolved by admitting uncertainty rather than defending an incorrect inference.
+- AFTER line: What was the comedy sketch you were laughing at? -> armed
+
+Reading: #11 is now named its machinery by its own pass and kept as a row (no line). #15's
+pass took another realisation this time, its habit of making one event into a routine (an
+inference: "itself" by the ruling), with a line about his world; it would arm and no longer
+speaks of its seeing. The first run's #15 line ("your visual AI") is now refused by the code
+check whatever `about` says (test_740, bench-15). One sample each: the label's movement on #15
+is not separable from the different realisation.
