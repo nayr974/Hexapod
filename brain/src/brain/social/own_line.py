@@ -62,6 +62,8 @@ from __future__ import annotations
 
 import datetime as _dt
 import logging
+import re
+import time
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -80,7 +82,8 @@ SCAN = 60
 #: `turns.source` of room speech not addressed to it (`turn.turn_route`).
 OVERHEARD = "overheard"
 #: The tail section's words, in the robot's own voice like the rest of it.
-HEADER = "## What I just said to him, unprompted"
+#: BRIEF 733b: not "just": the line may be hours old (`WHEN_LINE` says when).
+HEADER = "## What I said to him, unprompted"
 SAID_LINE = "I spoke first, without being asked, and said: “{said}”"
 ANSWERS = ("His turn below answers that line unless he has moved on. A short reply "
            "(\"yeah\", \"go on\", \"why?\", \"what?\") is him taking it up: I go on "
@@ -89,6 +92,41 @@ FINDING_WITH = ", with what I found"
 FINDING_LINE = "What I found, which my line was about ({title}): {text}"
 SOURCES_LINE = "Where I read it: {sources}"
 MEANT_LINE = "What I meant to say with it: {want}"
+
+
+#: BRIEF 733b: HE ASKS WHAT IT SAID. Live 12-02 18:02:17Z "Had your volume
+#: down. I didn't hear you if you asked it what orange is. What did you say?"
+#: carried three content words the matcher did not join to the line, and the
+#: reply was built without the line it was asked to repeat. A turn of his that
+#: asks for the line again continues it, whatever its words.
+ASKS_AGAIN = re.compile(
+    r"\b(?:what\s+did\s+you\s+(?:just\s+)?(?:say|ask|mean)"
+    r"|what\s+was\s+(?:that|it)\b(?!\s+(?:about|for))"
+    r"|did(?:n'?t|n\u2019t|\s+not)\s+(?:hear|catch)"
+    r"|(?:say|ask)\s+(?:that|it)\s+again|come\s+again|repeat\s+(?:that|it|yourself)"
+    r"|missed\s+(?:that|what\s+you\s+said)|what\s+were\s+you\s+saying)", re.I)
+#: The block's words for when the line was said (BRIEF 733b: at 18:02:05Z it
+#: said "I just asked you" of a line said 2 h 20 min before).
+WHEN_LINE = "I said it {ago}."
+
+
+def asks_again(text: Any) -> bool:
+    """BRIEF 733b: does his turn ask the robot to say its line again? Pure."""
+    return bool(ASKS_AGAIN.search(_one(text)))
+
+
+def ago_words(seconds: float) -> str:
+    """`2 hours 19 minutes ago`, `4 minutes ago`, `a moment ago`. Pure."""
+    s = max(0, int(seconds))
+    if s < 60:
+        return "a moment ago"
+    hours, minutes = divmod(s // 60, 60)
+    parts = []
+    if hours:
+        parts.append(f"{hours} hour{'s' if hours != 1 else ''}")
+    if minutes:
+        parts.append(f"{minutes} minute{'s' if minutes != 1 else ''}")
+    return " ".join(parts) + " ago"
 
 
 def _epoch(value: Any) -> float | None:
@@ -212,6 +250,9 @@ def carried(row: Mapping[str, Any] | None, turns: Sequence[Mapping[str, Any]], *
             continue
         if turn.get("role") != rk.TURN_ROLE_HIS:
             continue
+        #: BRIEF 733b: asking for the line again is on the line.
+        if asks_again(turn.get("text")):
+            continue
         mine = subject.words(turn.get("text"))
         #: BRIEF 508: the matcher's turn mode, his turn against the line.
         if len(mine) >= SUBJECT_TURN_WORDS and not subject.turn_on_words(mine, about, lexicon):
@@ -219,13 +260,17 @@ def carried(row: Mapping[str, Any] | None, turns: Sequence[Mapping[str, Any]], *
     return True, ""
 
 
-def render(row: Mapping[str, Any]) -> str:
-    """The tail section for a carried line. Pure."""
+def render(row: Mapping[str, Any], *, now: float | None = None) -> str:
+    """The tail section for a carried line. Pure: `now` (BRIEF 733b) adds
+    when it was said, from the row's own `at`."""
     from mind import goals
 
     finding = row.get("finding") if isinstance(row.get("finding"), Mapping) else None
-    lines = [HEADER, SAID_LINE.format(said=_one(row.get("said"))),
-             ANSWERS.format(finding=FINDING_WITH if finding else "")]
+    lines = [HEADER, SAID_LINE.format(said=_one(row.get("said")))]
+    at = _epoch(row.get("at"))
+    if now is not None and at is not None:
+        lines.append(WHEN_LINE.format(ago=ago_words(float(now) - at)))
+    lines.append(ANSWERS.format(finding=FINDING_WITH if finding else ""))
     if finding:
         texts = "; and before that: ".join(_one(t) for t in finding.get("texts") or () if t)
         lines.append(FINDING_LINE.format(title=_one(finding.get("title")) or "a goal",
@@ -322,7 +367,7 @@ def block(store: Any, *, session_id: str, pending: str = "") -> str:
         live, _why = carried(row, with_pending(_after(store, row), pending),
                              lexicon=subject.lexicon(store),
                              ended=ended_after(store, row))
-        return render(row) if live else ""
+        return render(row, now=time.time()) if live else ""
     except Exception:  # noqa: BLE001 - a turn is never lost to the line
         log.warning("own_line: the line could not be read for the turn", exc_info=True)
         return ""
@@ -377,7 +422,8 @@ def take_up_run(store: Any, run_id: str, *, session_id: str) -> bool:
         return False
 
 
-__all__ = ["ENDED_EVENT", "ENDED_SOURCE", "ENDED_TRIGGER", "EVENT_TAKEN_UP", "HEADER",
-           "SCAN", "STATE_KEY", "SUBJECT_TURN_WORDS", "WRITER", "block", "carried",
+__all__ = ["ASKS_AGAIN", "ENDED_EVENT", "ENDED_SOURCE", "ENDED_TRIGGER", "EVENT_TAKEN_UP",
+           "HEADER", "SCAN", "STATE_KEY", "SUBJECT_TURN_WORDS", "WHEN_LINE", "WRITER",
+           "ago_words", "asks_again", "block", "carried",
            "ended_after", "finding_of", "read", "record", "render", "subject_words",
            "take_up_run", "with_pending"]

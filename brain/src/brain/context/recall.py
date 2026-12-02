@@ -424,7 +424,7 @@ def recall(
     hits = _scope_to_session(store, hits, session_id, stop)
     if stop is not None and stop():
         return RecallResult(reason=CANCELLED_REASON, truncated=True)
-    hits = _facts_in_force(store, hits)
+    hits = _facts_in_force(store, hits, tz=tz)
     ordered = sorted(hits.values(), key=_rank_key)[: k + 2 * k_fts]
     if stop is not None and stop():
         return RecallResult(reason=CANCELLED_REASON, truncated=True)
@@ -767,8 +767,28 @@ FACT_WITHDRAWAL_EVENTS = frozenset({"fact.retracted", "fact.superseded"})
 FACT_EVENTS = frozenset({"remember_fact", "told_fact"})
 
 
+#: BRIEF 733b: a relative time inside a recalled row was true when the row was
+#: written, never now. Live 12-02 18:02:19Z a fact told on 12-01 ("Asked "You
+#: had a bowl there a minute ago, what was in it?" ...") was recalled with no
+#: stamp and the reply said "the bowl you had a minute ago" of yesterday.
+_RELATIVE = re.compile(
+    r"\b(?:(?:just\s+)?(?:a|one)\s+(?:minute|moment|second|sec)\s+ago"
+    r"|a\s+(?:few|couple(?:\s+of)?)\s+(?:minutes|moments|seconds)\s+ago"
+    r"|just\s+now|earlier\s+today|right\s+now)\b", re.I)
+
+
+def dated(text: str, ts: str | float | None, tz: _dt.tzinfo | None = None) -> str:
+    """BRIEF 733b: `text` with each relative time ("a minute ago", "just now")
+    worded as the day of `ts`, the row's own stamp ("on 2026-12-01"). A text
+    with none, or a row with no stamp, is returned as it is. PURE."""
+    stamp = render_stamp(ts, tz)
+    if not stamp or not _RELATIVE.search(text or ""):
+        return text
+    return _RELATIVE.sub(f"on {stamp[:10]}", text)
+
+
 def _facts_in_force(
-    store: Any, hits: dict[tuple[str, int], Hit]
+    store: Any, hits: dict[tuple[str, int], Hit], *, tz: _dt.tzinfo | None = None,
 ) -> dict[tuple[str, int], Hit]:
     """BRIEF 447 (3), (4): a `remember_fact` hit is shown only while its fact is.
 
@@ -788,7 +808,10 @@ def _facts_in_force(
     from ..tools import memory as memory_tool
 
     try:
-        rows = {int(r["id"]): r.get("json") for r in store.query("ledger", where={"id": ids})}
+        read = list(store.query("ledger", where={"id": ids}))
+        rows = {int(r["id"]): r.get("json") for r in read}
+        #: BRIEF 733b: the row's own stamp, so a fact line carries its day.
+        stamps = {int(r["id"]): r.get("ts") for r in read}
         payloads = {i: (json.loads(v) if isinstance(v, str) else v) for i, v in rows.items()}
         keys = sorted({str(p["key"]) for p in payloads.values()
                        if isinstance(p, dict) and p.get("event") in FACT_EVENTS
@@ -814,8 +837,12 @@ def _facts_in_force(
                 if not memory_tool.fact_in_force(fact):
                     continue
                 #: BRIEF 597: its own inference is marked as its thought.
-                hit = dataclasses.replace(hit, text=memory_tool.fact_line(
-                    str(payload["key"]), memory_tool.thought_mark(fact), str(fact["fact"])))
+                #: BRIEF 733b: and it carries the day it was told or kept,
+                #: with any relative time in it worded as that day.
+                ts = hit.ts or stamps.get(hit.source_id)
+                hit = dataclasses.replace(hit, ts=ts, text=dated(memory_tool.fact_line(
+                    str(payload["key"]), memory_tool.thought_mark(fact), str(fact["fact"])),
+                    ts, tz))
         out[k] = hit
     return out
 
@@ -1105,6 +1132,7 @@ __all__ = [
     "Hit",
     "RecallOrderError",
     "RecallResult",
+    "dated",
     "embed_turn",
     "recall",
     "recall_for_turn",
