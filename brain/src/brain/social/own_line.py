@@ -55,7 +55,25 @@ that row, and the take-up was lost with it -- and one
 itself (`mind.subject.lines_of`, where a short assent takes the line's subject
 up, `subject.assents`).
 
-Never raises: a store fault is a turn built without the line.
+**BRIEF 738 (4): TAKEN UP MEANS TAKEN UP.** 737's audit: the take-up fired
+for 13 lines he denied and 9 he never answered (22 of 53 flags). His first
+turn after the line is now read for what it was (`outcome_of`):
+
+* NO REPLY -- it came after the reply window (`mind.cooling.WINDOW_S`, the
+  one horizon a raise's reply is read in): `social.own_line.unanswered`;
+* A DENIAL -- his words refused, challenged or denied the line
+  (`cooling.reading` REFUSED: 654's `declined`, 716's rebuke), or the answer
+  judgement found he denied its premise (725/726's `denied`, by
+  `denied_by_judgement`, before or after this read): `social.own_line.denied`,
+  its own outcome, and it counts against the line's kind as a brush-off does
+  (`worth.learn_denied_line`) when no curiosity names the line (a
+  curiosity's raise is counted by its own reply check, 310/654/726);
+* his hearing of a confession (`cooling.READ_TOLD`): no take-up, no count.
+
+Only what is left is the take-up. What reads it: `reach_out.answered` (the
+line's part of the gate's reach-out pressure falls faster), the console's
+Social view (`taken_up_at`); nothing else in the code, `want_taste`
+(`mind.spent`) included, which reads the agenda family's take-up.
 """
 
 from __future__ import annotations
@@ -70,6 +88,13 @@ log = logging.getLogger("brain.social.own_line")
 WRITER = "brain.social.own_line"
 STATE_KEY = "social.own_line"
 EVENT_TAKEN_UP = "social.own_line.taken_up"
+#: BRIEF 738 (4): the two outcomes that are not a take-up.
+EVENT_DENIED = "social.own_line.denied"
+EVENT_UNANSWERED = "social.own_line.unanswered"
+OUTCOME_TAKEN_UP = "taken_up"
+OUTCOME_DENIED = "denied"
+OUTCOME_UNANSWERED = "unanswered"
+OUTCOME_TOLD = "told"
 #: A turn of his carries a subject when it has this many content words
 #: (`goals.TURN_SUBJECT_WORDS`' figure): "yeah", "go on", "is that right"
 #: carry none, and continue the line.
@@ -139,7 +164,8 @@ def _spoken(store: Any, run_id: str) -> tuple[int | None, float | None]:
 
 def record(store: Any, *, at: float, said: str, session_id: str, run_id: str = "",
            origin: str = "", agenda_id: str = "", agenda_ref: str = "",
-           want: str = "", finding: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
+           want: str = "", finding: Mapping[str, Any] | None = None,
+           curiosity: str = "") -> dict[str, Any] | None:
     """An unprompted line was SPOKEN: keep it for the turns that answer it.
     Returns the row written, or None (nothing said, no session, a store
     fault). Never raises."""
@@ -152,7 +178,11 @@ def record(store: Any, *, at: float, said: str, session_id: str, run_id: str = "
            "turn_id": turn_id, "origin": str(origin or ""),
            "agenda_id": str(agenda_id or ""), "agenda_ref": str(agenda_ref or ""),
            "want": _one(want), "finding": dict(finding) if finding else None,
-           "taken_up_at": None, "taken_up_run": None}
+           "taken_up_at": None, "taken_up_run": None,
+           #: BRIEF 738 (4): the curiosity the line put to him, whose own reply
+           #: check counts his answer for its kind.
+           "curiosity": str(curiosity or "") if str(curiosity or "").startswith(
+               "curiosity.") else ""}
     try:
         store.set("state", STATE_KEY, {"json": row}, writer=WRITER)
     except Exception:  # noqa: BLE001 - the line never costs the act
@@ -328,6 +358,114 @@ def block(store: Any, *, session_id: str, pending: str = "") -> str:
         return ""
 
 
+def outcome_of(row: Mapping[str, Any], turn: Mapping[str, Any]) -> str:
+    """BRIEF 738 (4): what his first turn after the line made of it. Pure.
+
+    `OUTCOME_UNANSWERED` past the reply window; `OUTCOME_DENIED` when the
+    judgement already found the premise denied on this turn (`denied_turn`)
+    or his words refuse it (`cooling.reading`); `OUTCOME_TOLD` for his
+    hearing of a confession; else `OUTCOME_TAKEN_UP`."""
+    from mind import cooling
+
+    line_at = _epoch(row.get("at"))
+    at = _epoch(turn.get("ts"))
+    if line_at is not None and at is not None and at - line_at > cooling.WINDOW_S:
+        return OUTCOME_UNANSWERED
+    if row.get("denied_turn") is not None and row.get("denied_turn") == turn.get("id"):
+        return OUTCOME_DENIED
+    read = cooling.reading(turn.get("text"), row.get("said"), heard=False)
+    if read == cooling.READ_REFUSED:
+        return OUTCOME_DENIED
+    if read == cooling.READ_TOLD:
+        return OUTCOME_TOLD
+    return OUTCOME_TAKEN_UP
+
+
+def names_curiosity(store: Any, row: Mapping[str, Any]) -> bool:
+    """BRIEF 738 (4): does a curiosity's reply check count his answer to this
+    line? Its own `curiosity`, or a pending raise check of the line's run
+    that names one (`cooling.note_raise`). Never raises: unread is no."""
+    if str(row.get("curiosity") or "").startswith("curiosity."):
+        return True
+    run = str(row.get("run_id") or "")
+    if not run:
+        return False
+    try:
+        from mind import agenda, cooling
+
+        pending = agenda.load(store).get(cooling.PENDING_KEY) or ()
+    except Exception:  # noqa: BLE001
+        return False
+    return any(isinstance(c, Mapping) and str(c.get("run_id") or "") == run
+               and str(c.get("curiosity") or "").startswith("curiosity.") for c in pending)
+
+
+def _not_taken_up(store: Any, row: dict[str, Any], first: Mapping[str, Any], *,
+                  outcome: str, run_id: str, by: str) -> None:
+    """BRIEF 738 (4): his first turn was no take-up: the row keeps the
+    outcome, its ledger row is written, a denial counts against the kind."""
+    from mind import subject, worth
+
+    from . import rows
+
+    at = _epoch(first.get("ts"))
+    row.update(outcome=outcome, outcome_turn=first.get("id"))
+    store.set("state", STATE_KEY, {"json": row}, writer=WRITER)
+    if outcome == OUTCOME_TOLD:
+        return
+    counted = False
+    kind = worth.kind_of(row.get("said"), agenda_origin=str(row.get("origin") or ""))
+    if outcome == OUTCOME_DENIED and not names_curiosity(store, row):
+        counted = worth.learn_denied_line(store, kind, now=at or 0.0,
+                                          turn=first.get("id"))
+    store.append("ledger", {"source": rows.SOURCE, "json": {
+        "event": EVENT_DENIED if outcome == OUTCOME_DENIED else EVENT_UNANSWERED,
+        "at": round(at, 3) if at is not None else None, "turn": first.get("id"),
+        "run_id": str(run_id), "line_turn": row.get("turn_id"),
+        "agenda": str(row.get("agenda_ref") or ""), "by": by, "kind": kind,
+        "counted_against_kind": counted,
+        "assent": subject.assents(first.get("text"))}}, writer=WRITER)
+
+
+def denied_by_judgement(store: Any, turn_id: int, *, now: float) -> bool:
+    """BRIEF 738 (4): the answer judgement found his turn `turn_id` denied
+    the premise of a row the line before it asked (725/726's `denied`). If
+    that turn is his first after the kept line, the line was not taken up:
+    a take-up already stamped is withdrawn (its `reach_out` stamp too) and
+    the row is `denied`; one not read yet is marked so the take-up reads it
+    as denied. The kind is counted by the curiosity's own check (726), not
+    here. Returns whether the row changed. Never raises."""
+    try:
+        row = read(store)
+        if not row or row.get("outcome") not in (None, OUTCOME_TAKEN_UP):
+            return False
+        if row.get("taken_up_turn") == int(turn_id) and row.get("taken_up_at") is not None:
+            from mind import reach_out
+
+            from . import rows
+
+            was = float(row["taken_up_at"])
+            row.update(taken_up_at=None, outcome=OUTCOME_DENIED, outcome_turn=int(turn_id),
+                       withdrawn_take_up={"at": was, "run": row.get("taken_up_run")})
+            store.set("state", STATE_KEY, {"json": row}, writer=WRITER)
+            unstamped = (reach_out.unanswered(store, ref=str(row["agenda_ref"]), at=was)
+                         if row.get("agenda_ref") else False)
+            store.append("ledger", {"source": rows.SOURCE, "json": {
+                "event": EVENT_DENIED, "at": round(float(now), 3), "turn": int(turn_id),
+                "line_turn": row.get("turn_id"), "agenda": str(row.get("agenda_ref") or ""),
+                "by": "judgement", "withdrew_take_up": True,
+                "said_unanswered": unstamped}}, writer=WRITER)
+            return True
+        if row.get("taken_up_at") is None and row.get("outcome") is None:
+            row["denied_turn"] = int(turn_id)
+            store.set("state", STATE_KEY, {"json": row}, writer=WRITER)
+            return True
+        return False
+    except Exception:  # noqa: BLE001 - a denial unkept never costs the judgement
+        log.warning("own_line: the judgement's denial was not kept", exc_info=True)
+        return False
+
+
 def take_up_run(store: Any, run_id: str, *, session_id: str) -> bool:
     """A reply is terminal: if its turn is his FIRST after the line and the
     line is still carried at it (a short assent, or a turn on its subject),
@@ -337,6 +475,7 @@ def take_up_run(store: Any, run_id: str, *, session_id: str) -> bool:
     try:
         row = read(store)
         if (not row or row.get("taken_up_at") is not None or not run_id
+                or row.get("outcome") is not None
                 or str(row.get("session_id") or "") != str(session_id or "")):
             return False
         turns = _after(store, row)
@@ -345,6 +484,14 @@ def take_up_run(store: Any, run_id: str, *, session_id: str) -> bool:
         if not his or str(his[0].get("run_id") or "") != str(run_id):
             return False
         first = his[0]
+        #: BRIEF 738 (4): no reply, a denial or his hearing of a confession is
+        #: not a take-up, whatever the subject reads.
+        outcome = outcome_of(row, first)
+        if outcome != OUTCOME_TAKEN_UP:
+            _not_taken_up(store, row, first, outcome=outcome, run_id=str(run_id),
+                          by="judgement" if row.get("denied_turn") is not None
+                          and outcome == OUTCOME_DENIED else "words")
+            return False
         upto = [t for t in turns if int(t.get("id") or 0) <= int(first.get("id") or 0)]
         from mind import subject
 
@@ -355,7 +502,8 @@ def take_up_run(store: Any, run_id: str, *, session_id: str) -> bool:
         at = _epoch(first.get("ts"))
         if at is None:
             return False
-        row.update(taken_up_at=round(at, 3), taken_up_run=str(run_id))
+        row.update(taken_up_at=round(at, 3), taken_up_run=str(run_id),
+                   taken_up_turn=first.get("id"), outcome=OUTCOME_TAKEN_UP)
         store.set("state", STATE_KEY, {"json": row}, writer=WRITER)
         answered = False
         if row.get("agenda_ref"):
@@ -377,7 +525,9 @@ def take_up_run(store: Any, run_id: str, *, session_id: str) -> bool:
         return False
 
 
-__all__ = ["ENDED_EVENT", "ENDED_SOURCE", "ENDED_TRIGGER", "EVENT_TAKEN_UP", "HEADER",
-           "SCAN", "STATE_KEY", "SUBJECT_TURN_WORDS", "WRITER", "block", "carried",
-           "ended_after", "finding_of", "read", "record", "render", "subject_words",
-           "take_up_run", "with_pending"]
+__all__ = ["ENDED_EVENT", "ENDED_SOURCE", "ENDED_TRIGGER", "EVENT_DENIED", "EVENT_TAKEN_UP",
+           "EVENT_UNANSWERED", "HEADER", "OUTCOME_DENIED", "OUTCOME_TAKEN_UP", "OUTCOME_TOLD",
+           "OUTCOME_UNANSWERED", "SCAN", "STATE_KEY", "SUBJECT_TURN_WORDS", "WRITER", "block",
+           "carried", "denied_by_judgement", "ended_after", "finding_of", "names_curiosity",
+           "outcome_of", "read", "record", "render", "subject_words", "take_up_run",
+           "with_pending"]

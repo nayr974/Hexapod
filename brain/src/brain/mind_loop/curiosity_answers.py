@@ -1317,6 +1317,10 @@ class AnswerJudge:
         keys += [k for k in denied if k not in keys]
         if denied:
             row["denied"] = deny(self.store, denied, turn_id=turn_id, now=now)
+            #: BRIEF 738 (4): his denial is no take-up of the line it denied.
+            from ..social import own_line
+
+            own_line.denied_by_judgement(self.store, int(turn_id), now=now)
         closed = close(self.store, keys, answer=heard, turn_id=turn_id, now=now) \
             if keys else []
         #: BRIEF 638c: the realizations his words settled or contradicted.
