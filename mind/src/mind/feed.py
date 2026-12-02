@@ -21,15 +21,12 @@ model call is made here. A summarise run stores, in `state.briefing.summary`
 `sha`, `items`, `sources`, `fetched_at`; its ledger row (`integration`,
 `briefing_summarize`) holds the counts and the `sha`, never the text.
 
-THE RANK (round 3 (2)): a story whose paragraph carries a sentence relating it
-to him ("...should interest you, given ...") first, interest 1.0; then the rest
-in the summariser's own order at the feed floor (0.3: every feed is one of his).
-The relating clause is the one judge (FEED rulings (3)): the fetch's summarise
-is given the nightly's interest frame and says, in one clause, which line of it
-a story plainly touches, and nothing of him otherwise (`mind.briefing.RELATE_LINE`);
-nearness by meaning to a turn of his judges nothing, and nothing of his is in
-a story's grounds.
-`value = BASE x interest`, and x `GIVEN_W` for a story the briefing he was given
+THE RANK (FEED rulings, round 5 (1)): news is offered as what it is, a story
+from his feeds, every story at the feed floor (0.3: every feed is one of his),
+in the summariser's own order, one standing at a time. Nothing judges a story
+for him: no relating clause (a sentence of the paragraph that speaks of him is
+not part of the story, `news_text`) and no nearness to a turn of his.
+`value = BASE x HIS_FEED_FLOOR`, and x `GIVEN_W` for a story the briefing he was given
 already carried (round 3 (5): it weighs little).
 
 THE NOTE (round 3 (3)): the summariser's sentence or two for that story, with
@@ -40,7 +37,7 @@ what happened, first (`brain.social.l4.NEWS_FRAME`, `l4.news_line`).
 THE STORY ROWS (FEED rulings (1)). The summary row is overwritten by each
 run, so each run's stories are kept as they are taken: one `feed_story` ledger
 row per story (source `integration`): its paragraph, its order, the run's time
-and `sha`, its relating clause, and the nearest feed row's title, source and
+and `sha`, and the nearest feed row's title, source and
 link (`record_stories`). The producer stands on the last day's rows
 (`STORY_DAY_S`, `day_stories`), and a week's read is a read of these rows.
 
@@ -91,8 +88,6 @@ SHELF_S = 36 * 3600.0
 BASE = 8.0
 #: Every feed is one of HIS feeds: the interest of a story with no relation.
 HIS_FEED_FLOOR = 0.3
-#: A story the summariser related to him.
-HIS_INTEREST = 1.0
 #: A story the briefing he was given already carried weighs little.
 GIVEN_W = 0.3
 #: The summary the stories come from (`brain.integrations.briefing.SUMMARY_KEY`).
@@ -111,8 +106,10 @@ STORY_CHARS = 360
 LEDE_MIN_WORDS = 8
 SCAN = 400
 KEPT = 40
-#: A sentence that speaks to him or of him: the summariser's relating clause.
-_RELATES_RE = re.compile(r"\b(?:you|your|yours|yourself|ryan)\b", re.I)
+#: The fewest words a story is, before a clause of him is cut from it.
+NEWS_MIN_WORDS = 4
+#: A sentence that speaks to him or of him: not part of the story.
+_OF_HIM_RE = re.compile(r"\b(?:you|your|yours|yourself|ryan)\b", re.I)
 
 def title_hash(title: Any) -> str:
     text = " ".join(str(title or "").lower().split())
@@ -250,12 +247,22 @@ def stories_of(row: Mapping[str, Any]) -> list[str]:
     return [" ".join(b.split()) for b in (tail if sep else "").split("\n\n") if b.strip()]
 
 
-def relating(paragraph: str) -> str:
-    """The paragraph's sentence that relates the story to him, or "". Pure."""
+def news_text(paragraph: str) -> str:
+    """The story as news: the paragraph without any sentence that speaks to
+    him or of him (round 5 (1): no relating clause). Pure."""
+    kept: list[str] = []
     for sentence in _SPLIT.split(" ".join(str(paragraph or "").split())):
-        if _RELATES_RE.search(sentence):
-            return sentence
-    return ""
+        m = _OF_HIM_RE.search(sentence)
+        if not sentence or m is None:
+            if sentence:
+                kept.append(sentence)
+            continue
+        #: "..., a topic relevant to your work": the story before the clause.
+        cut = sentence.rfind(",", 0, m.start())
+        head = sentence[:cut].rstrip(" ,;:—-") if cut > 0 else ""
+        if len(head.split()) >= NEWS_MIN_WORDS:
+            kept.append(head + ".")
+    return " ".join(kept)
 
 
 def story_hash(row: Mapping[str, Any], i: int, paragraph: str) -> str:
@@ -274,7 +281,6 @@ def record_stories(store: StoreLike, entries: Sequence[Mapping[str, Any]], *,
                 "event": STORY_EVENT, "hash": str(e.get("hash") or ""),
                 "paragraph": str(e.get("text") or ""), "order": int(e.get("order") or 0),
                 "run_at": iso(run_at), "sha": sha, "for_date": str(e.get("for_date") or ""),
-                "relating": str(e.get("relating") or ""),
                 "title": str(e.get("title") or ""), "source": str(e.get("source") or ""),
                 "link": str(e.get("link") or "")}, writer=WRITER)
             if row is not None:
@@ -309,13 +315,12 @@ def day_stories(store: StoreLike, *, now: float,
 
 def entry_of_row(row: Mapping[str, Any]) -> dict[str, Any]:
     """A story row as a current story, when the state has lost its entry: its
-    value is what its relating clause gives. Pure."""
-    rel = str(row.get("relating") or "")
-    interest = HIS_INTEREST if rel else HIS_FEED_FLOOR
+    value is the feed floor's. Pure."""
+    interest = HIS_FEED_FLOOR
     link = str(row.get("link") or "")
-    return {"hash": str(row.get("hash") or ""), "text": str(row.get("paragraph") or ""),
-            "order": int(row.get("order") or 0), "relates": bool(rel), "relating": rel,
-            "pick": {"whose": "his", "source": "summary", "why": rel} if rel else None,
+    return {"hash": str(row.get("hash") or ""),
+            "text": news_text(str(row.get("paragraph") or "")),
+            "order": int(row.get("order") or 0),
             "title": str(row.get("title") or ""), "source": str(row.get("source") or ""),
             "link": link, "first_seen": epoch(row.get("run_at")),
             "for_date": str(row.get("for_date") or ""), "interest": interest,
@@ -347,20 +352,20 @@ def take_summary(store: StoreLike, *, now: float,
         vectors = vectors or {}
         fresh: list[dict[str, Any]] = []
         for i, para in enumerate(paragraphs):
+            if not news_text(para):
+                #: A paragraph that is only of him is no story.
+                continue
             vec = vectors.get(str(i))
             h = story_hash(row, i, para)
             near = max(((cosine(vec, v), r) for r, v in headlines), default=(0.0, None),
                        key=lambda x: x[0]) if vec else (0.0, None)
             head = near[1] if near[0] >= HEADLINE_BAR else None
-            rel = relating(para)
-            #: FEED rulings (3): the relating clause is the one judge.
-            pick = {"whose": "his", "source": "summary", "why": rel} if rel else None
             given_hit = carried(vec, given)
-            interest = HIS_INTEREST if pick else HIS_FEED_FLOOR
+            #: Round 5 (1): every story at the feed floor; nothing judges it.
+            interest = HIS_FEED_FLOOR
             value = BASE * interest * (GIVEN_W if given_hit else 1.0)
             state["entries"].append({
-                "hash": h, "text": truncate(para, STORY_CHARS), "order": i,
-                "relates": bool(rel), "relating": rel, "pick": pick,
+                "hash": h, "text": truncate(news_text(para), STORY_CHARS), "order": i,
                 "title": str((head or {}).get("title") or ""),
                 "source": str((head or {}).get("source") or ""),
                 "link": str((head or {}).get("link") or ""),
@@ -574,9 +579,7 @@ def item_for(entry: Mapping[str, Any], *, now: float, slot_created: float | None
     story's own (`topic_key`), so a story he passes on cools that story."""
     left = SHELF_S - (now - float(entry.get("first_seen") or now))
     held = max(0.0, now - float(slot_created)) if slot_created else 0.0
-    pick = entry.get("pick") or {}
-    touched = (f"a {pick.get('source')} match with {pick.get('whose')}" if pick
-               else "simply from his feed")
+    touched = "simply from his feed"
     return agenda.Item(
         subject=SLOT_SUBJECT, origin=ORIGIN, best_moment=agenda.MOMENT_ANY,
         value_asked=max(float(entry.get("value") or 0.0), 0.01),
@@ -615,9 +618,9 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
 
 
 __all__ = ["BASE", "EVENT", "STORY_DAY_S", "STORY_EVENT", "day_stories", "entry_of_row",
-           "record_stories", "GIVEN_W", "HIS_FEED_FLOOR", "HIS_INTEREST", "KEY_PREFIX",
+           "record_stories", "GIVEN_W", "HIS_FEED_FLOOR", "KEY_PREFIX",
            "MEANING_BAR", "ORIGIN", "SLOT_SUBJECT", "STATE", "SUMMARY_KEY", "agenda_items",
            "by_key", "carried", "choose", "given_stories", "grounds",
-           "item_for", "lede", "note", "note_of", "note_read", "record_fetch", "relating",
+           "item_for", "lede", "note", "note_of", "note_read", "news_text", "record_fetch",
            "slot_ident", "standing", "stories_of", "summary", "take_summary", "title_hash",
            "to_read", "told", "valid"]

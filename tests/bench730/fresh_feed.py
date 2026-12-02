@@ -11,7 +11,7 @@ A harness, not a test (no `test_` prefix, so pytest does not collect it).
    printed). It writes `briefing.cache` and one `feed_item` row per new title
    to the COPY.
 2. THE SUMMARISE: `summarize_handler`, the live job's own code, so with THIS
-   tree's interest frame and its relating instruction; its one Tier A call
+   tree's prompt (no interest frame, round 5); its one Tier A call
    goes through `ssh ryan@192.168.88.1 curl` at priority 2, live sampling.
 3. THE PREPARATION: `brain.mind_loop.feed.prep` (bge-small in process; no
    page read on a bench), which keeps the run's stories as `feed_story` rows

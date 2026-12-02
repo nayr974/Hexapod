@@ -529,22 +529,8 @@ def interest_frame(store: StoreLike, *, now: float,
     return lines, provenance
 
 
-#: BRIEF 730 (planning's FEED rulings (3)): THE FETCH'S SUMMARISE RELATES A
-#: STORY TO HIM ONLY BY THE FRAME. With `relate`, the clause on why a story is
-#: for him is asked only where it plainly touches a line of the frame, and
-#: nothing of him otherwise: that clause is what ranks a story first in
-#: `mind.feed`, and there is no other judge.
-RELATE_LINE = (
-    "Where a story plainly touches something on the list of what you have "
-    "learned of him, say which in one clause; where it does not, say nothing "
-    "of him.")
-_WHY_FOR_HIM = (" and when a story is chosen for a reason the headline does "
-                "not show, say in a clause why it is for him.")
-
-
 def prompt(rows: Sequence[Mapping[str, Any]], target_date: _date,
-           *, persona: str = "", frame: Sequence[str] = (),
-           relate: bool = False) -> list[dict[str, str]]:
+           *, persona: str = "", frame: Sequence[str] = ()) -> list[dict[str, str]]:
     """s21's prompt: 5-7 stories, an opener, then `## Highlights`.
 
     The register is the persona's -- the brief names the persona files as "the
@@ -588,8 +574,8 @@ def prompt(rows: Sequence[Mapping[str, Any]], target_date: _date,
         "Open with one or two plain sentences saying what the day looks like, "
         f"then a line reading exactly '{HIGHLIGHTS}', then one short paragraph "
         "per story. Say which heading a story came from when it is not "
-        "obvious," + (" and no more.\n" + RELATE_LINE if relate and frame
-                      else _WHY_FOR_HIM) + "\n"
+        "obvious, and when a story is chosen for a reason the headline does "
+        "not show, say in a clause why it is for him.\n"
         "Use only what is in the list. Do not invent a detail, a number or a "
         "name that is not there, and do not pad the list to reach a count: "
         f"fewer than {STORIES_MIN} stories is right when the list is thin."
@@ -932,7 +918,6 @@ __all__ = [
     "STORIES_MAX",
     "STORIES_MIN",
     "interest_frame",
-    "RELATE_LINE",
     "SUMMARY_CHARS",
     "WRITER",
     "age_s",

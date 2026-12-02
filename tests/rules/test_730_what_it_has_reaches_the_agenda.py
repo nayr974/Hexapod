@@ -972,29 +972,31 @@ async def test_a_feed_item_is_made_only_from_a_story_the_summariser_chose(store)
 
 
 @pytest.mark.asyncio
-async def test_the_story_the_summariser_related_to_him_ranks_first(store):
-    """Planning's round-3 ruling (2): a story whose paragraph carries a sentence
-    relating it to him stands first (interest 1.0); the rest follow in the
-    summariser's own order at the floor. RED before: no such rank."""
+async def test_news_is_at_the_feed_floor_in_the_summarisers_order_with_nothing_of_him(store):
+    """FEED rulings, round 5 (1): news is offered as what it is: every story at
+    the feed floor, in the summariser's own order, one standing at a time; a
+    clause of the paragraph that speaks of him is not part of the story, in
+    its text, its note or its row. RED before: a paragraph that spoke of him
+    ranked first (interest 1.0) and carried its clause into the note."""
     from mind import feed
 
     now = time.time()
     await _prep(store, now=now, keys=["council", "rover", "canucks"])
     state = feed.load(store)
     by = {e["order"]: e for e in state["entries"]}
-    assert by[2]["relates"] and "should interest you" in by[2]["relating"]
-    assert by[2]["interest"] == feed.HIS_INTEREST
-    assert by[0]["interest"] == by[1]["interest"] == feed.HIS_FEED_FLOOR
-    assert state["standing"] == by[2]["hash"], "the relating story stands"
-    assert feed.told(store, f"feed.{by[2]['hash']}", now=now + 60.0)
-    assert feed.load(store)["standing"] == by[0]["hash"], "then the summariser's own order"
+    assert {e["interest"] for e in by.values()} == {feed.HIS_FEED_FLOOR}
+    assert by[2]["text"] == "A B.C. boy passed over twice by the Canucks now dominates the WHL."
+    assert "you" not in feed.note_of(by[2]).lower()
+    assert all("relating" not in r for r in feed.day_stories(store, now=now))
+    assert state["standing"] == by[0]["hash"], "the summariser's first stands"
+    assert feed.told(store, f"feed.{by[0]['hash']}", now=now + 60.0)
+    assert feed.load(store)["standing"] == by[1]["hash"], "then its own order"
 
 
 @pytest.mark.asyncio
-async def test_the_relating_clause_is_the_only_judge_and_meaning_puts_nothing_of_his_in(store):
-    """FEED rulings (3): the summariser's relating clause is what ranks a story
-    first, and there is no other judge. A story as near his Canucks turn in
-    meaning as can be, with no relating clause, stays at the floor, and
+async def test_meaning_to_a_turn_of_his_judges_nothing_and_puts_nothing_of_his_in(store):
+    """FEED rulings (3) and round 5 (1): nothing judges a story for him. A story
+    as near his Canucks turn in meaning as can be stays at the floor, and
     nothing of his is in its grounds or its note. RED before: nearness by
     meaning at 0.78 to a turn of his was a second judge (interest 1.0, his
     turn in the grounds)."""
@@ -1005,7 +1007,7 @@ async def test_the_relating_clause_is_the_only_judge_and_meaning_puts_nothing_of
               at=now - 86400.0)
     await _prep(store, now=now, keys=["hockey"])
     e = feed.load(store)["entries"][0]
-    assert e["pick"] is None and e["interest"] == feed.HIS_FEED_FLOOR
+    assert e.get("pick") is None and e["interest"] == feed.HIS_FEED_FLOOR
     lines = telling.ground_lines(telling.grounds(
         store, {"origin": "feed", "store_key": f"feed.{e['hash']}"}, now=now))
     assert not any(line.startswith("he told me") for line in lines), lines
@@ -1043,10 +1045,11 @@ async def _no_page(url):
 
 
 @pytest.mark.asyncio
-async def test_one_story_stands_at_a_time_and_a_newer_summarys_better_one_replaces_it(
-        store):
-    """Round 1 (b), as built: the one feed item is the story that stands; a
-    newer summary's better story replaces it in its slot; stale, none."""
+async def test_one_story_stands_at_a_time_and_the_next_takes_its_slot_when_told(store):
+    """Round 1 (b) and round 5 (1): the one feed item is the story that
+    stands; a newer summary at the same floor does not unseat it; once it is
+    told, the day's next (the newest run's first) takes the same slot; stale,
+    none."""
     from mind import agenda, feed, residents
 
     now = time.time()
@@ -1057,9 +1060,13 @@ async def test_one_story_stands_at_a_time_and_a_newer_summarys_better_one_replac
     state = agenda.load(store, now=now)
     agenda.add(state, items[0], now=now)
     agenda.save(store, state)
-    await _prep(store, now=now + 3600.0, keys=["canucks", "rover"], sha="s2")
-    after = feed.agenda_items(store, now=now + 3600.0)
-    assert [feed.by_key(store, i.store_key)["text"] for i in after] == [STORY["canucks"]]
+    await _prep(store, now=now + 3600.0, keys=["skating", "rover"], sha="s2")
+    still = feed.agenda_items(store, now=now + 3600.0)
+    assert [i.store_key for i in still] == [items[0].store_key]
+    assert feed.told(store, items[0].store_key, now=now + 3700.0)
+    await _prep(store, now=now + 3800.0, keys=["skating", "rover"], sha="s2")
+    after = feed.agenda_items(store, now=now + 3800.0)
+    assert [feed.by_key(store, i.store_key)["text"] for i in after] == [STORY["skating"]]
     assert after[0].ident() == items[0].ident(), "one slot, replaced in place"
     assert residents.note_for_key(store, items[0].store_key) == ""
     assert feed.agenda_items(store, now=now + 40 * 3600.0) == []
@@ -1083,30 +1090,30 @@ async def test_each_summarise_runs_stories_are_kept_as_rows_and_stood_on_for_a_d
     await _prep(store, now=now + 3700.0, keys=["rover"], sha="s2")
     rows = feed.day_stories(store, now=now + 3700.0)
     assert [(r["paragraph"], r["order"], r["sha"]) for r in rows] == [
-        (STORY["council"], 0, "s1"), (STORY["canucks"], 1, "s1"), (STORY["rover"], 0, "s2")]
+        (STORY["council"], 0, "s1"),
+        ("A B.C. boy passed over twice by the Canucks now dominates the WHL.", 1, "s1"),
+        (STORY["rover"], 0, "s2")]
     assert rows[2]["link"] == "https://news.example/rover"
     assert rows[2]["source"] == "https://news.example" and rows[2]["run_at"]
-    assert "should interest you" in rows[1]["relating"] and rows[0]["relating"] == ""
     state = feed.load(store)
     assert len(state["fetch"]) == 3
-    assert feed.by_key(store, f"feed.{state['standing']}")["text"] == STORY["canucks"]
+    assert feed.by_key(store, f"feed.{state['standing']}")["text"] == STORY["council"]
     #: The state lost: the day's rows are the stories still.
     write_state(store, feed.STATE, feed.empty_state(), writer="test")
     await _prep(store, now=now + 3800.0, keys=["rover"], sha="s2")
     state = feed.load(store)
     assert len(state["fetch"]) == 3
-    assert feed.by_key(store, f"feed.{state['standing']}")["text"] == STORY["canucks"]
+    #: From the rows alone: the newest run's first.
+    assert feed.by_key(store, f"feed.{state['standing']}")["text"] == STORY["rover"]
     assert feed.day_stories(store, now=now + 3800.0 + feed.STORY_DAY_S) == []
 
 
 @pytest.mark.asyncio
-async def test_the_fetchs_summarise_is_given_the_interest_frame_and_relates_only_by_it(
-        store, monkeypatch):
-    """FEED rulings (3): the fetch's summarise is given the interest frame the
-    nightly briefing uses, with one instruction added: a story that plainly
-    touches a line of it says which in one clause, and one that does not says
-    nothing of him. The nightly's own prompt is unchanged, and the frame's
-    lines reach no row. RED before: the fetch's summarise had no frame."""
+async def test_the_fetchs_summarise_is_not_given_the_interest_frame(store, monkeypatch):
+    """FEED rulings, round 5 (1): his briefing text stays as it is today: the
+    fetch's summarise is asked with the plain prompt, no interest frame read
+    and no instruction added. RED before: 9b790595c gave it the frame and
+    `RELATE_LINE`."""
     import datetime as dt
 
     from brain.integrations import briefing as integ
@@ -1114,16 +1121,15 @@ async def test_the_fetchs_summarise_is_given_the_interest_frame_and_relates_only
     from mind import briefing
 
     at = dt.datetime.now(dt.UTC).replace(microsecond=0)
+    items = [{"title": "Canucks trade their captain", "source": "https://feed.example"},
+             {"title": "Transit budget passes", "source": "https://feed.example"}]
     store.set("state", integ.CACHE_KEY, {"json": {
         "fetched_at": at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "sources": [{"source": "https://feed.example", "ok": True, "items": 2}],
-        "items": [{"title": "Canucks trade their captain", "source": "https://feed.example"},
-                  {"title": "Transit budget passes", "source": "https://feed.example"}],
-        "ok": 1}}, writer="test")
+        "items": items, "ok": 1}}, writer="test")
     calls: list[Any] = []
     monkeypatch.setattr(briefing, "interest_frame",
-                        lambda _store, **kw: (calls.append(kw) or
-                                              ["He follows the Canucks closely."], {"n": 1}))
+                        lambda _store, **kw: (calls.append(kw) or ["He follows hockey."], {}))
 
     class _Gateway:
         def __init__(self) -> None:
@@ -1132,22 +1138,13 @@ async def test_the_fetchs_summarise_is_given_the_interest_frame_and_relates_only
         async def complete(self, request):
             self.requests.append(request)
             return type("R", (), {"text": "Quiet.\n\n## Highlights\n\nThe Canucks traded "
-                                          "their captain, which you follow closely."})()
+                                          "their captain."})()
 
     gw = _Gateway()
-    payload = await integ.summarize_handler(store=store, gateway=gw, clock=lambda: at)()
-    system = gw.requests[0].messages[0]["content"]
-    assert "He follows the Canucks closely." in system and briefing.RELATE_LINE in system
-    assert "say in a clause why it is for him" not in system
-    assert calls and calls[0]["target_date"] == at.date()
-    assert payload["stories"] == ["The Canucks traded their captain, which you follow "
-                                  "closely."]
-    nightly = briefing.prompt([{"title": "x", "source": "https://feed.example"}], at.date(),
-                              frame=["He follows the Canucks closely."])[0]["content"]
-    assert briefing.RELATE_LINE not in nightly
-    assert "say in a clause why it is for him" in nightly
-    rows = store.query("ledger", where={"source": "integration"}, order="id")
-    assert not any("follows the Canucks" in str(r["json"]) for r in rows)
+    await integ.summarize_handler(store=store, gateway=gw, clock=lambda: at)()
+    rows = briefing.items(briefing.cache(store))
+    assert gw.requests[0].messages == briefing.prompt(rows, at.date())
+    assert not calls and not hasattr(briefing, "RELATE_LINE")
 
 
 #: FEED rulings (12-02, (2)): the four bench runs' notes and their slips.
