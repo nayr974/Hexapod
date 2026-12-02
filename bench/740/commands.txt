@@ -1,0 +1,15 @@
+Brief 740's bench. S = /tmp/claude-1000/-home-ryan/<session>/scratchpad/740b (scratch, removed after).
+Env: UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1 PYTHONPATH=brain/src:mind/src:body/src:perception/src:.
+The 36: 737's fixed samples (review/737 2895b2ce2, bench/737/samples.md), 12 each of loom, reverie,
+    preoccupation: bench/740/ids.txt.
+rows (read-only, one ssh): ssh ryan@192.168.88.1 "python3 - <36 ids>" < tests/bench740/dump.py > $S/dump.json
+    read_at 2026-12-02T21:18:56.320Z; per id the pass row, the 400 `memory` rows before it (id >= the
+    min id at its ts - 5 d), his 60 turns on `reachy` up to its ts, and the replies on their runs.
+Tier A: qwen3.8-flash-next on 127.0.0.1:18300 (live argv, `docker inspect qwen38-flash`, running since
+    2026-12-02T07:46:40Z), by ssh curl, priority 2, one call at a time, THINKING's sampling (0.7, 0.8,
+    20, presence 1.5), the faculty's schema as response_format, thinking off; no session (direct
+    calls), nothing written to any store. The live passes ran on Tier B; this bench is on Tier A.
+run (this tree's prompts, 740 (2, 5)): 2026-12-02T21:20:14Z..21:23:45Z
+    uv run python tests/bench740/run.py $S/dump.json <wt-737>/bench/737/outputs 18300 qwen3.8-flash-next $S/lines-740.jsonl
+    (kept as bench/740/lines-new.jsonl)
+table: uv run python tests/bench740/score.py $S/lines-740.jsonl - bench/740/lines.md (the Reading section by hand)
