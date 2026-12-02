@@ -148,12 +148,12 @@ def _gateway(transport: httpx.MockTransport | None) -> ModelGateway | None:
     )
 
 
-def _turn(store, role: str, text: str, *, seq: int, session: str = "reachy") -> int:
-    return store.append(
-        "turns",
-        {"session_id": session, "turn_seq": seq, "role": role, "text": text},
-        writer="test",
-    )
+def _turn(store, role: str, text: str, *, seq: int, session: str = "reachy",
+          source: str | None = None) -> int:
+    row = {"session_id": session, "turn_seq": seq, "role": role, "text": text}
+    if source is not None:
+        row["source"] = source
+    return store.append("turns", row, writer="test")
 
 
 def _seeded_now(store, *, after_s: float = 1.0) -> float:
@@ -549,7 +549,9 @@ async def test_a_belief_pass_adds_its_conjecture_with_its_tally_and_graduates_no
     `[now - 900, now)` over `turns.ts`, so the seeded turn has to fall inside
     it, and it does because `now` is read off that turn's own stamp.
     """
-    _turn(store, "user", "did you sleep well", seq=1)
+    #: 739: `exchange` is HIS words on the live session (`belief.truth`), so
+    #: the turn carries his source.
+    _turn(store, "user", "did you sleep well", seq=1, source="voice")
     start = _seeded_now(store)
     bench = _Bench(store, transport=None, start=start)
     assert bench.gateway is None
@@ -563,7 +565,7 @@ async def test_a_belief_pass_adds_its_conjecture_with_its_tally_and_graduates_no
     state = belief.load(store)
     bucket = belief.bucket_of(at - belief.WINDOW_S)
     # `exchange` and `quiet` are the two events observable with no perception
-    # and no scrobbler (`predict.truth`), so the floor is TWO cells and not the
+    # and no scrobbler (`belief.truth`), so the floor is TWO cells and not the
     # brief's "one conjecture": the seeded user turn makes `exchange` a hit and
     # `quiet` a miss in the same window.
     assert set(state["conjectures"]) == {
