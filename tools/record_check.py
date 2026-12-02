@@ -52,7 +52,9 @@ FIRST_ENFORCED = 176
 #: document when this tool was written, and both were moved into their notes
 #: (results 179), which is where a qualifier belongs: the column is for the
 #: one word a reader scans, the note is for everything true about it.
-STATUSES = ("LIVE", "BUILT-OFF", "NOT BUILT", "READ OWED")
+#: BRIEF 739 (planning, 2026-12-02): a fifth word, RETIRED, for a system taken
+#: out on Ryan's word whose rows stay (predict); its reason goes in the note.
+STATUSES = ("LIVE", "BUILT-OFF", "NOT BUILT", "READ OWED", "RETIRED")
 
 NUMBERED = re.compile(r"/(\d+)-")
 ATX = re.compile(r"^#+\s+(\d+)\.\s")
@@ -416,7 +418,7 @@ def check_results_mention_the_document(results: list[str]) -> list[str]:
 
 
 def check_audit_status_column(doc: str) -> list[str]:
-    """Exactly one of the four words, per row. No qualifier."""
+    """Exactly one of the status words, per row. No qualifier."""
     bad = []
     for cells in audit_rows(doc):
         if cells[2] not in STATUSES:
