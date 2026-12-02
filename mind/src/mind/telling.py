@@ -331,6 +331,14 @@ _ASKED_FACT = re.compile(r'^Asked ".*", he said: "(.*)"$', re.S)
 TRACE_DEPTH = 2
 
 
+def his_part(fact: Any) -> str:
+    """BRIEF 741b (2): a fact's words, and of one told in answer to its own
+    question (`Asked "<q>", he said: "<his words>"`) his words alone. PURE."""
+    text = " ".join(str(fact or "").split())
+    m = _ASKED_FACT.match(text)
+    return m.group(1) if m else text
+
+
 def _fact_payload(store: StoreLike, ident: Any) -> Mapping[str, Any] | None:
     try:
         rows = store.query("state", where={"id": int(ident)}, limit=1)
@@ -398,8 +406,7 @@ def _fact_grounds(store: StoreLike, cite: Mapping[str, Any]) -> list[Ground]:
     standing = str(cite.get("standing") or "")
     ref = f"state:{cite.get('id')}"
     if standing == TOLD:
-        m = _ASKED_FACT.match(text)
-        return [Ground(standing=TOLD, text=m.group(1) if m else text, ref=ref)]
+        return [Ground(standing=TOLD, text=his_part(text), ref=ref)]
     if standing in (FOUND, SEEN):
         return [Ground(standing=standing, text=text, ref=ref)]
     if standing in (HEARD, OVERHEARD):
