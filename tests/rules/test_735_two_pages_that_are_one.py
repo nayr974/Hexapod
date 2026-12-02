@@ -19,7 +19,7 @@ import re
 import pytest
 from brain.store import Store
 
-from mind import interests, page_same, pages
+from mind import interests, page_cards, page_same, pages
 from tests.rules import pages_harness as H
 
 TIE_QUESTION = "Who is the Jon/John Funk Ryan asked if I remembered, and how does he know him?"
@@ -49,7 +49,7 @@ class Judge:
         body = "\n".join(str(m.get("content") or "") for m in messages if m["role"] == "user")
         names = tuple(re.findall(r"^Page [AB]: (.*?)(?: \(also goes by.*)?$", body, re.M))
         self.judged.append(names)
-        reply = self.verdicts.get(names)
+        reply = self.verdicts.get(names, self.verdicts.get(("*", "*")))
         if reply is None:
             raise AssertionError(f"an unscripted judgement: {names}")
         rows = dict(re.findall(r"^\[([abt]\d+)\] (.*)$", body, re.M))
@@ -174,36 +174,41 @@ def test_two_different_johns_stay_two_and_are_held_apart(store) -> None:
     assert third.judged == [("John", "John Smith")]
 
 
+def any_tie(said: str):
+    """A verdict citing the first row shown as tying the two."""
+    def build(rows: dict[str, str]) -> dict:
+        ties = sorted((t for t in rows if t.startswith("t")), key=lambda t: int(t[1:]))
+        return {"verdict": said, "reason": "as the rows say", "cites": ties[:1]}
+    return build
+
+
 def test_a_chain_is_never_made(store) -> None:
-    """John and John Funk judged two; John and Jon Funk judged one (merged,
-    Jon Funk keeps its key); John Funk and Jon Funk judged one. John Funk is
-    not merged: the same night because Jon Funk merged tonight, the next
-    because John, merged into Jon Funk, was judged two with it."""
+    """John Funk and Jon Funk are judged two; John is judged one with each.
+    John joins whichever comes first and keeps his key; the other is never
+    joined to him: not that night (a page merged tonight is not judged
+    again), nor the next (a page merged into John was judged two with it)."""
     H.told_fact(store, "John", "built a boat-and-islands game", run_id="run-john")
+    #: John has the most told rows: he keeps his key when he is merged.
+    H.told_fact(store, "John", "tests his game with Ryan", run_id="run-john-b")
+    H.told_fact(store, "John", "lives near the harbour", run_id="run-john-c")
     H.told_fact(store, "Jon Funk", "is someone Ryan asked whether I remembered",
                 run_id="run-jon")
-    H.told_fact(store, "Jon Funk", "may be a kung fu teacher in Victoria", run_id="run-jon2")
     H.told_fact(store, "John Funk", "is a name on a Wushu BC banquet photo",
                 run_id="run-johnf")
     H.question(store, TIE_QUESTION, about="Jon Funk", at=H.wall(store))
     H.question(store, "Is Jon Funk the John Funk from the Wushu BC banquet photo?",
                about="John Funk", at=H.wall(store))
-    scripted = {("John", "John Funk"): verdict("different", "boat-and-islands", "Wushu"),
-                ("John", "Jon Funk"): verdict("same", "Jon/John Funk", side="t"),
-                ("John Funk", "Jon Funk"): verdict("same", "banquet photo?", side="t")}
-    first = Judge(scripted)
-    out = night(store, first)
-    assert [(m["keep"], m["gone"]) for m in out["same"]["merged"]] == [("jon-funk", "john")]
-    assert ("John Funk", "Jon Funk") not in first.judged
-    second = Judge(scripted)
-    out2 = night(store, second)
-    assert second.judged == [("John Funk", "Jon Funk")]
-    assert out2["same"]["merged"] == []
-    assert "judged two" in str(out2["same"]["refused"].get("john-funk|jon-funk"))
-    state = interests.load(store)
-    funk = interests.by_id(state, "john-funk")
-    assert not funk.get(interests.MERGED_INTO_FIELD)
-    assert ident(entry_of(store, pid="john-funk")) == "john-funk"
+    scripted = {("John Funk", "Jon Funk"): verdict("different", "banquet photo?"),
+                ("Jon Funk", "John Funk"): verdict("different", "banquet photo?"),
+                ("*", "*"): any_tie("same")}
+    merged, refused = [], {}
+    for _ in range(3):
+        out = night(store, Judge(scripted))
+        merged += out["same"]["merged"]
+        refused.update(out["same"]["refused"])
+    assert len(merged) == 1, merged
+    assert ident(entry_of(store, pid="john-funk")) != ident(entry_of(store, pid="jon-funk"))
+    assert any("judged two" in str(why) for why in refused.values()), refused
 
 
 def test_cannot_tell_asks_him_nothing_and_is_judged_again_on_a_found_row(store) -> None:
@@ -276,3 +281,110 @@ def test_a_judgement_no_model_answered_is_skipped_and_asked_again(store) -> None
     out2 = night(store, up)
     assert up.judged == [("John", "Jon Funk")]
     assert len(out2["same"]["merged"]) == 1
+
+
+# ------------------------------------------------- round 2: no cap, 560, ids
+
+FIRSTS = ("Abe", "Cal", "Dov", "Eli", "Fay", "Gus", "Hal", "Ike", "Jay", "Kim", "Lou",
+          "Max", "Ned")
+
+
+def many_pairs(store) -> None:
+    """Thirteen pairs of people, each a name and that name with a surname."""
+    for n, first in enumerate(FIRSTS):
+        H.told_fact(store, first, "plays chess on Sundays", run_id=f"run-{n}a")
+        H.told_fact(store, f"{first} Oak", "lives on the other side of town",
+                    run_id=f"run-{n}b")
+
+
+def test_more_than_twelve_due_pairs_are_all_judged_with_room_in_the_leg(store) -> None:
+    """No count bounds the judgements: thirteen due pairs, thirteen calls."""
+    many_pairs(store)
+    judge = Judge({("*", "*"): verdict("cannot_tell")})
+    out = night(store, judge)
+    assert len(judge.judged) == out["same"]["due"] >= len(FIRSTS) > 12
+    assert out["same"]["unreached"] == []
+    assert {f"{f.lower()}|{f.lower()}-oak" for f in FIRSTS} <= set(out["same"]["judged"])
+
+
+def test_a_leg_cut_short_leaves_the_rest_due_in_order(store, monkeypatch) -> None:
+    """The leg's own turn (`page_cards.turn_s`) ends the calls: what is not
+    reached stays due and is judged next, in the order it was left."""
+    many_pairs(store)
+    at = H.wall(store)
+    H.run_pages(store, at)
+    day = H.day_of(at)
+    ticks = iter(range(10_000))
+    monkeypatch.setattr(page_cards, "turn_clock", lambda: float(next(ticks)))
+    monkeypatch.setattr(page_cards, "turn_s", lambda: 2.5)
+    judge = Judge({("*", "*"): verdict("cannot_tell")})
+    first = page_same.judge(store, H.ctx(day, judge), now=H.night_now(at),
+                            day=day.isoformat(), started=lambda: 0.0,
+                            closed=lambda: False, waited=lambda tries, key: None)
+    assert len(first["judged"]) == 2 and first["turned"]
+    assert first["unreached"] == first["order"][2:]
+    monkeypatch.setattr(page_cards, "turn_s", lambda: 1e9)
+    second = page_same.judge(store, H.ctx(day, judge), now=H.night_now(at),
+                             day=day.isoformat(), started=lambda: 0.0,
+                             closed=lambda: False, waited=lambda tries, key: None)
+    assert list(second["judged"]) == first["unreached"]
+
+
+def _hold_apart_by_560(store) -> None:
+    """The card writer's ruling (560, `page_cards.refile_ruled`): a row of
+    John's page is "About identifying Jon Funk." and goes there; the two
+    are held apart."""
+    at = H.wall(store)
+    state = interests.load(store)
+    john = pages.load_page(store, "john")
+    row = next(m for m in pages.members(john) if m["kind"] == pages.K_TURN)
+    ops: list = []
+    _to, moved, _changed = page_cards.refile_ruled(
+        store, state, john, row, {"reason": "About identifying Jon Funk."}, now=at,
+        forgotten=set(), ops=ops)
+    assert moved is not None
+    pages.save_page(store, moved, now=at)
+    interests.save_reapplied(store, state, ops, now=at)
+    state = interests.load(store)
+    assert interests.held_apart(state, interests.by_id(state, "john"),
+                                interests.by_id(state, "jon-funk"))
+
+
+def test_a_pair_560_held_apart_is_a_verdict_and_old_evidence_never_merges_it(store) -> None:
+    """Held apart by the re-file, with the tie row older than the ruling: not
+    judged at all; judged again on a new told row, a same citing only the
+    old tie is refused; a new told row tying them may make them one."""
+    john_and_jon(store, tie=True)
+    H.run_pages(store, H.wall(store))
+    _hold_apart_by_560(store)
+    old_same = verdict("same", "Jon/John Funk", side="t")
+    quiet = Judge({("John", "Jon Funk"): old_same})
+    night(store, quiet)
+    assert quiet.judged == [], "a pair 560 held apart was judged on nothing new"
+    assert ident(entry_of(store, pid="jon-funk")) == "jon-funk"
+    H.told_fact(store, "John", "lives in Victoria near the harbour", run_id="run-john-2")
+    again = Judge({("John", "Jon Funk"): old_same})
+    out = night(store, again)
+    assert again.judged == [("John", "Jon Funk")]
+    assert out["same"]["merged"] == []
+    assert judged_rows(store)[-1]["refused"] == page_same.REFUSED_OLD_EVIDENCE
+    H.told_fact(store, "John", "John is the Jon Funk he asked me about", run_id="run-john-3")
+    tied = Judge({("John", "Jon Funk"): verdict("same", "is the Jon Funk he asked", side="t")})
+    out = night(store, tied)
+    assert tied.judged == [("John", "Jon Funk")]
+    assert len(out["same"]["merged"]) == 1, out["same"]
+
+
+def test_mint_refuses_an_id_already_held(store) -> None:
+    """A person minted under an id a subject already holds: refused, and the
+    subject that holds it is not fed."""
+    at = H.wall(store)
+    state = interests.load(store)
+    interests.touch(state, "Jo-Jo the cat", source=interests.SOURCE_FILED, ref="t1",
+                    now=at, ident="jo", kind=interests.KIND_SUBJECT)
+    held = dict(interests.by_id(state, "jo"))
+    made = pages.mint(store, state, "Jo", kind=interests.KIND_PERSON, ref="fact.jo.x",
+                      now=at, standing=pages.TOLD)
+    assert made is None
+    assert interests.by_id(state, "jo") == held
+    assert [e[interests.ID_FIELD] for e in interests.entries(state, status=None)] == ["jo"]

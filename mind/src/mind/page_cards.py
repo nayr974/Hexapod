@@ -2210,11 +2210,15 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         if same["stop"]:
             stop = same["stop"]
             deferred = deferred or bool(same["deferred"])
+        #: The pass's turn ran out with pairs still due: the leg yields like
+        #: a pass with pages unreached, and the next pass judges the rest.
+        turned = turned or bool(same.get("turned"))
     #: BRIEF 570: the turn ran out with pages due and the window still open:
     #: yield, and the pool offers this leg again after the others. The pass
     #: that ends the leg (nothing due, or the window closed) does the rest.
     out["night"] = night_counts(out)
-    if turned and not stop and out["unreached"] and window_end is not None and not closed():
+    if turned and not stop and (out["unreached"] or (out.get("same") or {}).get("unreached")) \
+            and window_end is not None and not closed():
         out[YIELD_KEY] = True
         log.info("page_cards: pass %d: %d written so far, %d still due; yielding",
                  out["passes"], len(out["written"]), len(out["unreached"]))

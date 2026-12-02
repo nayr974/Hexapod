@@ -722,6 +722,12 @@ def mint(store: StoreLike, state: dict[str, Any], name: object, *, kind: str, re
     if mint_refusal(store, text, kind=kind, standing=standing, forgotten=forgotten):
         return None
     ident = person_id(text) if kind == interests.KIND_PERSON else interests.new_id(state, text)
+    if interests.by_id(state, ident) is not None:
+        #: BRIEF 735: an id already held is never minted again: `touch` by
+        #: id would feed the entry that holds it (another subject, under
+        #: this name), and two entries under one id make `by_id` ambiguous.
+        log.info("pages: no page minted for %r: its id %r is already held", text, ident)
+        return None
     got = interests.touch(state, text, source=interests.SOURCE_FILED, ref=ref, now=now,
                           ident=ident, kind=kind)
     if got in (interests.REFUSED, interests.META_REFUSED):

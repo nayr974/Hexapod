@@ -11,17 +11,23 @@ THREE STEPS, each where the night already does its kind of work:
    pages of one kind whose names are near in text, or one contained in the
    other word by word ("John" in "Jon Funk": john and jon are near), or
    whose cards cite one same row. Not his own page; not a pair the record
-   already settled (`due_why`).
+   already settled (`due_why`). A pair 560 held apart (the card writer
+   ruled a row of one is the other's) is settled as different.
 2. ONE JUDGEMENT A PAIR, in the `page_cards` leg (ORDER 62, Tier A, its
-   `ask` and its deferral: a call no model answered leaves the pair due, and
-   the night is offered again): the call is shown THE EVIDENCE -- both cards,
+   `ask`, its hold and its deferral: a call no model answered leaves the
+   pair due, and the night is offered again). No count bounds them: a pair
+   tied by a row goes first, then by how alike the names are, while the
+   pass's turn and the window last; the rest stay due, in that order. The
+   call is shown THE EVIDENCE -- both cards,
    the rows filed on each, and every row that TIES the two (filed on both, or
    naming both by distinct names, like the question "Who is the Jon/John
    Funk ...") -- and answers same, different or cannot tell, citing the rows
    it rests on. In code (`read_verdict`): a cite is a token it was shown; a
    "same" citing no row that ties the two rests on nothing beyond the names
    and is refused (kept as cannot tell); a "different" citing nothing is
-   refused the same way. Every verdict is a `page.judged` row.
+   refused the same way; a pair once ruled two is made one only on a cited
+   tie row newer than the ruling (`newer`). Every verdict is a
+   `page.judged` row.
 3. WHAT A VERDICT DOES (`apply_verdict`):
    * same: the two pages become one (`merge`). The page with more told and
      found rows keeps its key; the other's entry is retired into it
@@ -33,7 +39,7 @@ THREE STEPS, each where the night already does its kind of work:
      before, so `unmerge` undoes it. Nothing is deleted.
    * different: held apart (the interests row's `apart` list, the very one
      `merge_duplicates` reads) and not judged again until either page gains
-     a told or found row.
+     a told or found row (since its `had`; for a 560 hold, filed after it).
    * cannot tell: stays two, NO QUESTION TO HIM (withdrawn: what he says is a
      told row like any other); judged again when either page gains a told,
      found or seen row.
@@ -84,12 +90,11 @@ TIE_TOKENS = 800
 ROW_CHARS = 400
 #: The reply's ceiling: a verdict, a reason, a handful of tokens.
 MAX_TOKENS = 600
-#: At most this many judgements a night; the rest stay due, in order.
-PAIRS_MAX = 12
 
 REFUSED_NAMES_ONLY = "a same resting on nothing beyond the two names"
 REFUSED_NO_CITE = "a different citing no row it was shown"
 REFUSED_NO_VERDICT = "no verdict"
+REFUSED_OLD_EVIDENCE = "a same resting on nothing newer than the ruling that held them apart"
 
 _WORD = re.compile(r"[a-z0-9]+")
 _STOP = frozenset({"a", "an", "and", "of", "s", "the"})
@@ -198,14 +203,59 @@ def pair_key(a: str, b: str) -> str:
 
 
 def records(store: StoreLike) -> dict[str, dict[str, Any]]:
-    """The last `page.judged` / `page.merged` / `page.unmerged` row of each
-    pair, by `pair_key`, with its ledger `_id`. Raises on a store fault."""
+    """The last `page.judged` / `page.merged` / `page.unmerged` /
+    `page.apart` row of each pair, by `pair_key`, with its ledger `_id`, and
+    `_ruled_at` / `_ruled_id`: when, and at which ledger row, the pair was
+    last RULED TWO (a 560 hold, a different, an undo), which a same must
+    cite a row newer than. Raises on a store fault."""
     out: dict[str, dict[str, Any]] = {}
-    for row in pages.series(store, EVENTS):
+    ruled: dict[str, tuple[float, int]] = {}
+    for row in pages.series(store, (*EVENTS, pages.EV_APART)):
         pair = row.get("pair")
-        if isinstance(pair, (list, tuple)) and len(pair) == 2:
-            out[pair_key(str(pair[0]), str(pair[1]))] = row
+        if row.get("event") == pages.EV_APART:
+            pair = [row.get("page"), row.get("other")]
+        if not (isinstance(pair, (list, tuple)) and len(pair) == 2 and all(pair)):
+            continue
+        key = pair_key(str(pair[0]), str(pair[1]))
+        out[key] = row
+        if settled(row) == DIFFERENT:
+            ruled[key] = (_stamp(row.get("at") or row.get("ts")), int(row.get("_id") or 0))
+    for key, (at, rid) in ruled.items():
+        out[key] = {**out[key], "_ruled_at": at, "_ruled_id": rid}
     return out
+
+
+#: `{page id: {ref: (ledger id, standing)}}` of the `page.filed` rows after
+#: a ledger id: what a ruling that kept no `had` is judged again on.
+Later = Mapping[str, Mapping[str, tuple[int, str]]]
+
+
+def filed_since(store: StoreLike, recs: Mapping[str, Mapping[str, Any]]) -> dict[
+        str, dict[str, tuple[int, str]]]:
+    """The `page.filed` rows after the oldest ruling the record holds, by
+    page (one read a pass, bounded below by that ruling's id). Raises on a
+    store fault."""
+    ids = [int(r.get("_ruled_id") or 0) for r in recs.values() if r.get("_ruled_id")]
+    out: dict[str, dict[str, tuple[int, str]]] = {}
+    if not ids:
+        return out
+    rows = store.query("ledger", where={"source": LEDGER_SOURCE, "event": [pages.EV_FILED],
+                                        "id": {">": min(ids)}}, order="id")
+    for row in rows:
+        payload = row.get("json")
+        if isinstance(payload, Mapping) and payload.get("event") == pages.EV_FILED:
+            out.setdefault(str(payload.get("page") or ""), {})[str(payload.get("ref") or "")] = (
+                int(row.get("id") or 0), str(payload.get("standing") or ""))
+    return out
+
+
+def _stamp(value: object) -> float:
+    """A time as epoch seconds (a float, or an ISO stamp), 0.0 when none."""
+    from .common import epoch
+
+    if isinstance(value, (int, float)):
+        return float(value)
+    return float(epoch(value) or 0.0)
 
 
 def standing_refs(page: Mapping[str, Any]) -> dict[str, list[str]]:
@@ -219,7 +269,16 @@ def standing_refs(page: Mapping[str, Any]) -> dict[str, list[str]]:
 
 
 def _gained(rec: Mapping[str, Any], pid: str, page: Mapping[str, Any],
-            kinds: Sequence[str]) -> bool:
+            kinds: Sequence[str], later: Later | None = None) -> bool:
+    """Has the page a told or found (or seen) row the record did not? A
+    judged row kept what each page held (`had`); a 560 hold (`page.apart`)
+    kept nothing, so a member whose `page.filed` row is after it is new."""
+    if "had" not in rec:
+        since = int(rec.get("_id") or 0)
+        want = {pages.TOLD, pages.FOUND} | ({pages.SEEN} if "seen" in kinds else set())
+        held = {str(m["ref"]) for m in pages.members(page)}
+        return any(ref in held and at > since and standing in want
+                   for ref, (at, standing) in ((later or {}).get(pid) or {}).items())
     had = (rec.get("had") or {}).get(pid) or {}
     now = standing_refs(page)
     return any(set(now[k]) - set(had.get(k) or ()) for k in kinds)
@@ -234,7 +293,9 @@ def settled(rec: Mapping[str, Any] | None) -> str:
     event = rec.get("event")
     if event == EV_MERGED:
         return "merged"
-    if event == EV_UNMERGED:
+    if event in (EV_UNMERGED, pages.EV_APART):
+        #: BRIEF 735 (round 2): a pair 560 held apart (the card writer ruled
+        #: a row of one is the other's) is a different, like an undo.
         return DIFFERENT
     verdict = str(rec.get("verdict") or "")
     if verdict == SAME and not rec.get("merged"):
@@ -245,7 +306,7 @@ def settled(rec: Mapping[str, Any] | None) -> str:
 
 
 def due_why(rec: Mapping[str, Any] | None, a: Mapping[str, Any],
-            b: Mapping[str, Any]) -> str:
+            b: Mapping[str, Any], later: Later | None = None) -> str:
     """Why a pair is due a judgement, or "" when the record settles it.
     Never judged: due. Different: due only once either page gains a told or
     found row. Cannot tell: once either gains a told, found or seen row.
@@ -257,7 +318,7 @@ def due_why(rec: Mapping[str, Any] | None, a: Mapping[str, Any],
         return ""
     kinds = ("tf",) if state == DIFFERENT else ("tf", "seen")
     for page in (a, b):
-        if _gained(rec, str(page["id"]), page, kinds):
+        if _gained(rec, str(page["id"]), page, kinds, later):
             return (f"{page.get('name') or page['id']} gained a told or found row"
                     if state == DIFFERENT else
                     f"{page.get('name') or page['id']} gained a told, found or seen row")
@@ -285,6 +346,7 @@ def candidates(store: StoreLike, state: Mapping[str, Any],
     from . import page_links
 
     recs = records(store) if recs is None else recs
+    later = filed_since(store, recs)
     live = []
     for pid in sorted(held):
         page = held[pid]
@@ -305,7 +367,7 @@ def candidates(store: StoreLike, state: Mapping[str, Any],
                 how.append(f"names {near}")
             if not how:
                 continue
-            why = due_why(recs.get(pair_key(pa["id"], pb["id"])), pa, pb)
+            why = due_why(recs.get(pair_key(pa["id"], pb["id"])), pa, pb, later)
             if why:
                 out.append({"a": str(pa["id"]), "b": str(pb["id"]),
                             "names": [str(pa.get("name") or ""), str(pb.get("name") or "")],
@@ -384,16 +446,23 @@ def _bounded(rows: Sequence[dict[str, Any]], budget: int, first: set[str]
 
 def evidence(store: StoreLike, pa: Mapping[str, Any], pb: Mapping[str, Any], *,
              na: Sequence[str], nb: Sequence[str], day: str,
-             extra: Sequence[Mapping[str, Any]] = ()) -> list[dict[str, Any]]:
+             extra: Sequence[Mapping[str, Any]] = (),
+             cache: dict[str, list[dict[str, Any]]] | None = None,
+             later: Later | None = None) -> list[dict[str, Any]]:
     """What the one call is shown, each row `{token, side, ref, kind,
     standing, when, text}`: page A's rows (`a1`..), page B's (`b1`..), and
     the rows that TIE them (`t1`..) -- filed on both, or naming both
     (`names_both`), from either page or from the store's questions and
-    facts (`extra`). Reads only."""
-    from .page_cards import all_rows
-
-    rows_a = all_rows(store, pa, day=day)
-    rows_b = all_rows(store, pb, day=day)
+    facts (`extra`). A row filed on either page after the oldest ruling
+    (`later`) carries `filed_id`, its `page.filed` row's id. Reads only."""
+    filed: dict[str, int] = {}
+    for pid in (str(pa["id"]), str(pb["id"])):
+        for ref, (at, _standing) in ((later or {}).get(pid) or {}).items():
+            filed[ref] = max(filed.get(ref, 0), at)
+    rows_a = [{**r, "on_page": True, "filed_id": filed.get(r["ref"], 0)}
+              for r in _rows(store, pa, day, cache)]
+    rows_b = [{**r, "on_page": True, "filed_id": filed.get(r["ref"], 0)}
+              for r in _rows(store, pb, day, cache)]
     on_b = {r["ref"] for r in rows_b}
     ties: dict[str, dict[str, Any]] = {}
     for row in [*rows_a, *rows_b, *extra]:
@@ -402,7 +471,9 @@ def evidence(store: StoreLike, pa: Mapping[str, Any], pb: Mapping[str, Any], *,
             continue
         both = (ref in on_b and any(r["ref"] == ref for r in rows_a))
         if both or names_both(row.get("text"), na, nb):
-            ties[ref] = {k: row.get(k) for k in ("ref", "kind", "standing", "when", "text")}
+            ties[ref] = {k: row.get(k)
+                         for k in ("ref", "kind", "standing", "when", "on_page", "filed_id",
+                                   "text")}
             ties[ref]["text"] = truncate(" ".join(str(row.get("text") or "").split()), ROW_CHARS)
     side_a = _bounded([r for r in rows_a if r["ref"] not in ties], SIDE_TOKENS, card_refs(pa))
     side_b = _bounded([r for r in rows_b if r["ref"] not in ties], SIDE_TOKENS, card_refs(pb))
@@ -412,6 +483,28 @@ def evidence(store: StoreLike, pa: Mapping[str, Any], pb: Mapping[str, Any], *,
         for n, row in enumerate(rows, 1):
             out.append({**row, "side": side, "token": f"{side}{n}"})
     return out
+
+
+def _rows(store: StoreLike, page: Mapping[str, Any], day: str,
+          cache: dict[str, list[dict[str, Any]]] | None) -> list[dict[str, Any]]:
+    """A page's rows (`page_cards.all_rows`), read once a pass."""
+    from .page_cards import all_rows
+
+    pid = str(page["id"])
+    if cache is None:
+        return all_rows(store, page, day=day)
+    if pid not in cache:
+        cache[pid] = all_rows(store, page, day=day)
+    return cache[pid]
+
+
+def newer(row: Mapping[str, Any], ruled_at: float, ruled_id: int) -> bool:
+    """Is a shown row newer than the ruling that held the pair apart? A row
+    on either page: its `page.filed` row is after the ruling's ledger row. A
+    row neither page holds: its own date is after the ruling's."""
+    if row.get("on_page"):
+        return int(row.get("filed_id") or 0) > ruled_id
+    return _stamp(row.get("when")) > ruled_at
 
 
 def messages(pa: Mapping[str, Any], pb: Mapping[str, Any], *, na: Sequence[str],
@@ -439,13 +532,15 @@ def messages(pa: Mapping[str, Any], pb: Mapping[str, Any], *, na: Sequence[str],
             {"role": "user", "content": "\n".join(body)}]
 
 
-def read_verdict(reply: Mapping[str, Any], shown: Sequence[Mapping[str, Any]]
-                 ) -> dict[str, Any]:
+def read_verdict(reply: Mapping[str, Any], shown: Sequence[Mapping[str, Any]],
+                 *, ruled_at: float = 0.0, ruled_id: int = 0) -> dict[str, Any]:
     """The reply as a verdict, every rule applied IN CODE: a cite is a token
     the call was shown (`goals.cited`'s rule; any other is dropped and
     counted); a same with no cited row that ties the two is refused, and so
     is a different citing nothing -- each kept as cannot tell, with why.
-    Pure."""
+    A pair once ruled two (`ruled_at`: a 560 hold, a different, an undo)
+    is made one only on a cited tie row NEWER than that ruling: a same on
+    the evidence the ruling already had is refused. Pure."""
     by_token = {str(r["token"]): r for r in shown}
     cited: list[dict[str, Any]] = []
     unknown = 0
@@ -466,6 +561,9 @@ def read_verdict(reply: Mapping[str, Any], shown: Sequence[Mapping[str, Any]]
         verdict, refused = CANNOT_TELL, REFUSED_NO_VERDICT
     elif said == SAME and not any(r["side"] == "t" for r in cited):
         verdict, refused = CANNOT_TELL, REFUSED_NAMES_ONLY
+    elif said == SAME and ruled_id and not any(
+            r["side"] == "t" and newer(r, ruled_at, ruled_id) for r in cited):
+        verdict, refused = CANNOT_TELL, REFUSED_OLD_EVIDENCE
     elif said == DIFFERENT and not cited:
         verdict, refused = CANNOT_TELL, REFUSED_NO_CITE
     return {"verdict": verdict, "said": said, "refused": refused,
@@ -698,50 +796,83 @@ def apply_verdict(store: StoreLike, a: str, b: str, verdict: Mapping[str, Any], 
 # ---------------------------------------------------------------- the night
 
 
+def name_alike(a_names: Sequence[str], b_names: Sequence[str]) -> float:
+    """How alike two pages' names are: the best ratio of any two of their
+    names' words. Pure."""
+    best = 0.0
+    for x in a_names:
+        for y in b_names:
+            wx, wy = " ".join(words(x)), " ".join(words(y))
+            if wx and wy:
+                best = max(best, difflib.SequenceMatcher(None, wx, wy).ratio())
+    return round(best, 4)
+
+
 def judge(store: StoreLike, digest: Any, *, now: float, day: str,
           started: Callable[[], float], closed: Callable[[], bool],
           waited: Callable[[Sequence[Mapping[str, Any]], str], Any]) -> dict[str, Any]:
     """The night's judgements, inside the `page_cards` leg after its cards:
-    ONE CALL A DUE PAIR (`page_cards.ask`, its tier, its wall, its parse
-    retry), at most `PAIRS_MAX`. A pair whose call no model answered stays
-    due, the leg stops starting calls and says so (`stop`, `deferred`), and
-    the night is offered again (`page_cards.nightly`). A pair one of whose
-    pages merged tonight waits for the next night (NO CHAIN)."""
+    ONE CALL A DUE PAIR (`page_cards.ask`, its tier, its hold, its parse
+    retry). NO COUNT BOUNDS THEM (Ryan's rule: pressure, not caps): a pair
+    with a row tying it beyond the names goes first, then the pairs by how
+    alike their names are (`name_alike`), and calls are started while the
+    pass's turn (`page_cards.turn_s`, the leg's own budget) and the window
+    last. A voice turn holds a call as it holds a card's (`call_json`'s
+    wait on the gateway's hold); a hold the window outlasts, or a call no
+    model answered, stops the calls (`stop`, `deferred`: the night is offered
+    again). Whatever is not reached stays due, in this order, and a turn
+    that ran out says so (`turned`: the leg yields and is offered again
+    inside the window). A pair one of whose pages merged tonight waits for
+    the next night (NO CHAIN)."""
     from . import page_cards
     from .nightly import HELD_WHY, deferrable_why
 
     _at, due = load_due(store)
     out: dict[str, Any] = {"due": len(due), "calls": 0, "judged": {}, "merged": [],
                            "refused": {}, "failed": {}, "unreached": [], "stop": "",
-                           "deferred": False}
+                           "deferred": False, "turned": False, "order": []}
     if not due:
         return out
     recs = records(store)
+    later = filed_since(store, recs)
     state = interests.load(store)
-    touched: set[str] = set()
-    extra: list[dict[str, Any]] | None = None
+    extra = _store_rows(store, day=day)
+    cache: dict[str, list[dict[str, Any]]] = {}
+    ready: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
     for pair in due:
         a, b = str(pair.get("a") or ""), str(pair.get("b") or "")
-        key = pair_key(a, b)
-        rec = recs.get(key)
-        if out["stop"] or len(out["judged"]) >= PAIRS_MAX or closed() or \
-                page_cards.turn_clock() - started() > page_cards.turn_s() or \
-                a in touched or b in touched:
-            out["unreached"].append(key)
-            continue
         pa, pb = pages.load_page(store, a), pages.load_page(store, b)
         ea, eb = interests.by_id(state, a), interests.by_id(state, b)
         if not (_live(pa, ea) and _live(pb, eb)):
             continue
         assert pa is not None and pb is not None
-        if not due_why(rec, pa, pb):
+        rec = recs.get(pair_key(a, b))
+        if not due_why(rec, pa, pb, later):
             continue  # judged since it was found due (a pass after a yield)
         na, nb = names_of(pa, ea), names_of(pb, eb)
-        if extra is None:
-            extra = _store_rows(store, day=day)
-        shown = evidence(store, pa, pb, na=na, nb=nb, day=day, extra=extra)
-        asked = messages(pa, pb, na=na, nb=nb, kind=str(pair.get("kind") or "subject"),
-                         shown=shown)
+        shown = evidence(store, pa, pb, na=na, nb=nb, day=day, extra=extra, cache=cache,
+                         later=later)
+        tied = any(r["side"] == "t" for r in shown)
+        alike = name_alike(na, nb)
+        ready.append(((not tied, -alike, a, b),
+                      {"a": a, "b": b, "pa": pa, "pb": pb, "na": na, "nb": nb,
+                       "shown": shown, "kind": str(pair.get("kind") or "subject"),
+                       "ruled_at": float((rec or {}).get("_ruled_at") or 0.0),
+                       "ruled_id": int((rec or {}).get("_ruled_id") or 0)}))
+    ready.sort(key=lambda r: r[0])
+    out["order"] = [pair_key(r[1]["a"], r[1]["b"]) for r in ready]
+    touched: set[str] = set()
+    for _rank, item in ready:
+        a, b = item["a"], item["b"]
+        key = pair_key(a, b)
+        if not out["stop"] and not closed() and \
+                page_cards.turn_clock() - started() > page_cards.turn_s():
+            out["turned"] = True
+        if out["stop"] or out["turned"] or closed() or a in touched or b in touched:
+            out["unreached"].append(key)
+            continue
+        asked = messages(item["pa"], item["pb"], na=item["na"], nb=item["nb"],
+                         kind=item["kind"], shown=item["shown"])
         reply, why, tries = page_cards.ask(
             digest, asked, SCHEMA, schema_name="page_same", max_tokens=MAX_TOKENS,
             consumer=CONSUMER, pid=key, started=started())
@@ -754,7 +885,8 @@ def judge(store: StoreLike, digest: Any, *, now: float, day: str,
                 out["stop"] = why
                 out["deferred"] = why == HELD_WHY or bool(deferrable_why({"why": why}))
             continue
-        verdict = read_verdict(reply, shown)
+        verdict = read_verdict(reply, item["shown"], ruled_at=item["ruled_at"],
+                               ruled_id=item["ruled_id"])
         done = apply_verdict(store, a, b, verdict, now=now)
         out["judged"][key] = verdict["verdict"]
         if verdict["refused"]:
@@ -763,7 +895,6 @@ def judge(store: StoreLike, digest: Any, *, now: float, day: str,
             out["merged"].append({"keep": done["keep"], "gone": done["gone"],
                                   "name": done.get("name"), "ties": verdict["ties"]})
             touched |= {a, b}
-            state = interests.load(store)
         elif done.get("refused"):
             out["refused"][key] = str(done["refused"])
         log.info("page_same: %s judged %s%s", key, verdict["verdict"],
@@ -773,9 +904,10 @@ def judge(store: StoreLike, digest: Any, *, now: float, day: str,
 
 __all__ = [
     "CANNOT_TELL", "CONSUMER", "DIFFERENT", "DUE_MEMBER", "EVENTS", "EV_JUDGED", "EV_MERGED",
-    "EV_UNMERGED", "PAIRS_MAX", "REFUSED_NAMES_ONLY", "REFUSED_NO_CITE", "SAME", "SCHEMA",
-    "VERDICTS", "apply_verdict", "candidates", "chain_refusal", "due_why",
-    "evidence", "how_near", "judge", "keeper", "load_due", "merge", "messages",
+    "EV_UNMERGED", "REFUSED_NAMES_ONLY", "REFUSED_OLD_EVIDENCE", "REFUSED_NO_CITE", "SAME",
+    "SCHEMA", "VERDICTS", "apply_verdict", "candidates", "chain_refusal", "due_why",
+    "evidence", "how_near", "judge", "keeper", "load_due", "merge", "messages", "name_alike",
+    "newer", "filed_since",
     "names_both", "names_of", "note_due", "read_verdict", "records", "settled",
     "standing_refs", "unmerge", "words",
 ]
