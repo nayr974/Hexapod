@@ -206,7 +206,14 @@ def thought_mark(payload: Mapping[str, Any] | None) -> str:
     """BRIEF 597: `THOUGHT_MARK` for a row the robot worked out itself, else
     "". Every line that shows a `fact.*` row carries it, so its own inference
     never reads as his words."""
-    return THOUGHT_MARK if is_thought(payload) else ""
+    if not is_thought(payload):
+        return ""
+    #: BRIEF 738 (1): its words were retracted as his statement.
+    from mind import people as _people
+
+    if isinstance(payload, Mapping) and payload.get(_people.NOT_HIS_STATEMENT_FIELD):
+        return _people.NOT_HIS_STATEMENT_MARK
+    return THOUGHT_MARK
 
 
 def pass_source(store: Any, run_id: str) -> dict[str, Any]:
@@ -2236,6 +2243,8 @@ def build(config: ToolsConfig) -> list[Tool]:
         #: rows a `replaces` he did ask for withdrew (said, by their words).
         asked: list[str] = []
         replaced: list[tuple[str, Mapping[str, Any]]] = []
+        #: BRIEF 738 (1): a thought worded as his statement, refused.
+        worded: list[str] = []
 
         def write() -> dict[str, Any]:
             #: BRIEF 447 (2): what this corrects. `replaces`, and the same
@@ -2272,7 +2281,18 @@ def build(config: ToolsConfig) -> list[Tool]:
                     (mind_only if is_thought(other_row) else held).append(old)
                 targets[:] = mind_only
                 payload[THOUGHT_SOURCE_FIELD] = pass_source(ctx.store, str(ctx.run_id or ""))
+                #: BRIEF 738 (1): WHICH PASS WROTE IT, on the row.
+                kind_of_pass = getattr(ctx, "pass_kind", None)
+                if kind_of_pass:
+                    payload[THOUGHT_SOURCE_FIELD]["kind"] = str(kind_of_pass)
                 entry[THOUGHT_SOURCE_FIELD] = payload[THOUGHT_SOURCE_FIELD]
+                #: BRIEF 738 (1): A THOUGHT NEVER READS "HE SAID" unless it
+                #: cites a turn of his (voice or web), checked in code.
+                from mind import people as _people
+
+                if _people.speaks_for_him(ctx.store, payload):
+                    worded.append(key)
+                    return {}
             elif live and is_thought(was):
                 #: BRIEF 597: HIS WORDS ON THE SAME MATTER, IN THE SAME WORDS:
                 #: the row becomes his, and the thought it was is kept on it
@@ -2323,6 +2343,11 @@ def build(config: ToolsConfig) -> list[Tool]:
         except Exception as exc:  # noqa: BLE001 - a refused write is a fact
             log.warning("remember_fact could not write %s", key, exc_info=True)
             return {"ok": False, "error": f"could not remember that: {type(exc).__name__}: {exc}"}
+        if worded:
+            log.info("remember_fact: a thought worded as his statement was refused (%s)", key)
+            from mind import people as _people
+
+            return {"ok": False, "error": _people.WORDED_REFUSAL}
         if held == [key]:
             return {"ok": True, "key": key, "status": "held",
                     "note": "he already told you this; his words stand as they are."}

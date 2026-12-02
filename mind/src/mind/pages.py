@@ -569,6 +569,23 @@ def _member_of(row: Mapping[str, Any]) -> dict[str, Any]:
 
 # ------------------------------------------------------------ the one filer
 
+#: **BRIEF 738 (1): A THOUGHT IS NEVER FILED AS A FACT ABOUT A PERSON.** 737's
+#: audit: 103 `fact.ryan.*` rows of standing thought were filed on his page,
+#: which is a profile of what he is (669), because the one filer had no
+#: standing check. A fact of standing thought or heard is not filed on a
+#: person's page, his or anyone's, whatever route offers it; it stays the
+#: robot's own thought, held beside his facts (597). Kept on a subject page.
+NOT_ABOUT_A_PERSON: frozenset[str] = frozenset({THOUGHT, HEARD})
+#: The reason a repaired filing leaves a person's page (`tools/repair_738_thoughts.py`).
+WHY_NOT_ABOUT_A_PERSON = "a thought is not a fact about a person (738)"
+
+
+def is_person_page(page: Mapping[str, Any]) -> bool:
+    """His page, or a page of kind person. Pure."""
+    return (str(page.get("id") or "") == PRIMARY
+            or str(page.get("kind") or "") == interests.KIND_PERSON)
+
+
 
 def file(store: StoreLike, page: dict[str, Any], ref: str, *, kind: str, via: str,
          standing: str, now: float, words: Sequence[str] = (), of: object = None,
@@ -581,6 +598,8 @@ def file(store: StoreLike, page: dict[str, Any], ref: str, *, kind: str, via: st
     ruled = page.get("unfiled") or {}
     if str(page.get("id") or "") == PRIMARY and kind not in HIS_PAGE_KINDS:
         return False  # BRIEF 669: his page is a profile (`HIS_PAGE_KINDS`)
+    if kind == K_FACT and standing in NOT_ABOUT_A_PERSON and is_person_page(page):
+        return False  # BRIEF 738 (1): a thought (or heard) is no fact about a person
     if not ref or page.get("forgotten") or member(page, ref) is not None \
             or (ref in ruled and ruled[ref] not in REFILED_AFTER):
         return False
