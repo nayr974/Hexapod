@@ -783,6 +783,35 @@ def camera_only(store: Any, record: Mapping[str, Any] | None, key: str = "") -> 
         return False
 
 
+def own_line_seen(store: Any, record: Mapping[str, Any] | None) -> bool:
+    """BRIEF 741b (3): IS THIS ROW THE ROBOT'S OWN LINE ABOUT WHAT THE CAMERA
+    SAW? Read off the grounds its line was minted on alone (its `cites`, a
+    close look's `seen_line`, its own making's, `_made_grounds`), never its
+    later work: at least one is the camera's and none is his, room speech or
+    a finding. 726's JOINS door takes only a held line that is not the
+    camera's, and such a line is the camera's whatever it later worked out
+    ("You grabbed the boom again ..." was an IDEA a scene pass minted on SEV
+    7967167, "grabs the microphone arm"). Never raises."""
+    from . import telling
+
+    rec = record if isinstance(record, Mapping) else {}
+    if not rec:
+        return False
+    try:
+        minted = {k: rec.get(k) for k in ("question", "origin", "kind", "cites", "seen_line",
+                                          "about")}
+        minted["origin"] = ""  # no fallback reflection: its line, not its work
+        found = [g for g in telling.record_grounds(store, minted)
+                 if g.standing != telling.THOUGHT]
+        found += _made_grounds(store, rec, "")
+    except Exception:  # noqa: BLE001
+        log.warning("ask worth: the minted grounds were not read", exc_info=True)
+        return False
+    standings = {getattr(g, "standing", "") for g in found}
+    return telling.SEEN in standings and not standings & {
+        telling.TOLD, telling.OVERHEARD, telling.FOUND}
+
+
 def point_of(store: Any, row: Mapping[str, Any]) -> str:
     """BRIEF 726c: an item's own point, in words, for an item with no record
     of its own: a goal's finding is the goal's title and what it found; any
@@ -1276,7 +1305,8 @@ __all__ = [
     "subject_words",
     "unusual_of",
     "ARRIVAL_EVENTS", "CAMERA_BY_FIELD", "CAMERA_BY_GROUNDS", "ITEM_JOINS_PREFIX",
-    "camera_grounds", "camera_of", "decision_of", "joins_key", "own_key", "restamp_camera",
+    "camera_grounds", "camera_of", "decision_of", "joins_key", "own_key", "own_line_seen",
+    "restamp_camera",
     "unusual_bound",
     "TURNS_READ", "bears_on", "camera_alone", "clears_camera", "point_of",
     "BODY_DISCOUNT", "BODY_FIELD", "BODY_HALF_LIFE_S", "BODY_LET_GO_S", "DUE_BODY_FADED",

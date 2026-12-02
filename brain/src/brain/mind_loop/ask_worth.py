@@ -72,7 +72,8 @@ def held(store: Any, *, skip: str = "") -> dict[str, list[str]]:
         for k, r in rows:
             if len(out["topics"]) >= HELD_SHOWN:
                 break
-            if not worth.camera_only(store, r, k):
+            #: BRIEF 741b (3): nor its own line about what the camera saw.
+            if not worth.camera_only(store, r, k) and not worth.own_line_seen(store, r):
                 out["topics"].append(str(r.get("question") or "")[:TEXT_CHARS])
     except Exception:  # noqa: BLE001
         log.warning("ask worth: the open topics were not read", exc_info=True)

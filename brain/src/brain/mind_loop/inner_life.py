@@ -1957,10 +1957,27 @@ HELD_HELD = "held"
 HELD_CANCELLED = "cancelled"
 
 
-def _stamp_cites(store: Any, key: str, *, run_id: str, kind: str) -> bool:
+def pass_seen_of(trigger: Any) -> int | None:
+    """BRIEF 741b (2): the ledger id of the row the camera armed a scene pass
+    on (its cursor's `ledger_id`: a scene event or a seen activity), None for
+    any other pass. PURE."""
+    if getattr(trigger, "kind", None) != TRIGGER_SCENE:
+        return None
+    ident = (getattr(trigger, "cursor", None) or {}).get("ledger_id")
+    return int(ident) if isinstance(ident, int) and not isinstance(ident, bool) else None
+
+
+def _stamp_cites(store: Any, key: str, *, run_id: str, kind: str,
+                 event: Mapping[str, Any] | None = None) -> bool:
     """BRIEF 738 (5): `cites` on a curiosity the mull minted (737: "Mull-minted
     keys record no grounds"), from its pass (`memory.pass_cites`). A row that
-    already cites something is left. Never raises."""
+    already cites something is left. Never raises.
+
+    BRIEF 741b (2, 3): read against the row's own note (its question and its
+    thought), so what recall returned is cited row by row in its standing and
+    a web call is found only on the point; and a scene pass's `event` (the row
+    the camera armed it on) is cited as the camera's, so its own line about
+    what the camera saw is the camera's."""
     if not run_id:
         return False
     try:
@@ -1968,7 +1985,12 @@ def _stamp_cites(store: Any, key: str, *, run_id: str, kind: str) -> bool:
 
         from ..tools.memory import pass_cites
 
-        cites = pass_cites(store, run_id, kind)
+        payload = (store.get("state", key) or {}).get("json")
+        payload = payload if isinstance(payload, Mapping) else {}
+        note = " ".join(str(payload.get(f) or "") for f in ("question", "thought"))
+        seen = (event or {}).get("ledger_id") if isinstance(event, Mapping) else None
+        cites = pass_cites(store, run_id, kind, note=note,
+                           seen=seen if isinstance(seen, int) else None)
 
         def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
             if row is None or row.get("cites"):
@@ -3090,7 +3112,7 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             if outcome == route_effects.WONDER_MINTED:
                 #: BRIEF 738 (5): the mull's question cites its grounds.
                 _stamp_cites(store, landed, run_id=str(run_id or ""),
-                             kind=str(trigger or ""))
+                             kind=str(trigger or ""), event=event)
             if outcome == route_effects.WONDER_REARMED:
                 counts[WONDER_REARMED_COUNT] += 1
             elif event:
@@ -3201,7 +3223,8 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             #: with no work on it. The topic reaches the agenda only once it
             #: has been worked on (`mind.topics.agenda_items`).
             if not _idea_topic(store, effect, subject, now=now, counts=counts,
-                               event=event):
+                               event=event, run_id=str(run_id or ""),
+                               trigger=str(trigger or "")):
                 drop("idea_not_written")
                 continue
         elif kind == "RESOLVE":
@@ -3294,7 +3317,8 @@ IDEA_THOUGHT_COUNT = "idea_thought"
 
 
 def _idea_topic(store: Any, effect: dict[str, Any], subject: str, *, now: float,
-                counts: dict[str, Any], event: Mapping[str, Any] | None = None) -> bool:
+                counts: dict[str, Any], event: Mapping[str, Any] | None = None,
+                run_id: str = "", trigger: str = "") -> bool:
     """BRIEF 369: an IDEA joins its topic or arms one. Counts which, by state."""
     from mind import topics
 
@@ -3342,6 +3366,9 @@ def _idea_topic(store: Any, effect: dict[str, Any], subject: str, *, now: float,
     counts["idea_new_topic"] = counts.get("idea_new_topic", 0) + 1
     if outcome == route_effects.WONDER_MINTED:
         topics.stamp_idea(store, key, moment=moment, why=why)
+        #: BRIEF 741b (3): the idea cites its pass, and a scene pass's seen
+        #: row: "You grabbed the boom again ..." (7967261) was the camera's.
+        _stamp_cites(store, key, run_id=run_id, kind=trigger, event=event)
     _stamp_scene_ground(store, key, line, event)
     return True
 
@@ -5319,6 +5346,8 @@ class InnerLife:
             #: the dropped call's one warning names this kind. The tool list
             #: and the head are unchanged (decision 70).
             pass_kind=trigger.kind,
+            #: BRIEF 741b (2): a scene pass's seen row, for what it keeps.
+            pass_seen=pass_seen_of(trigger),
             #: BRIEF 621: a goal step's dead searches, from the step's scope
             #: (`reflective._reading_once`); () on every other pass.
             searched_empty=searched_empty_now(),

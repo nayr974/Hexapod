@@ -6731,6 +6731,8 @@ class RunEngine:
             turn_source=_turn_source(getattr(run, "turn", None)),
             #: BRIEF 738 (1): which inner-life pass asked, for its rows.
             pass_kind=getattr(getattr(run, "turn", None), "pass_kind", None),
+            #: BRIEF 741b (2): the row the camera armed the pass on.
+            pass_seen=getattr(getattr(run, "turn", None), "pass_seen", None),
             #: BRIEF 621: its goal's empty or lost searches, not made again.
             searched_empty=tuple(getattr(run.turn, "searched_empty", ()) or ()),
         )

@@ -281,18 +281,156 @@ def heard_turn(store: StoreLike, turn_id: Any) -> Ground | None:
     return Ground(standing=OVERHEARD, text=text, at=epoch(row.get("ts")), ref=f"turn:{turn_id}")
 
 
+#: BRIEF 741b (2): a seen activity's row (`mind.seen_activity`, source
+#: `rhythm`) is the camera's account too: it arms a scene pass as a scene
+#: event does ("Ryan is doing something never seen here before: holding a
+#: microphone", 8254204, armed the pass that kept the thought-fact 8254670).
+SEEN_ACTIVITY_EVENTS: frozenset[str] = frozenset({"seen_activity.novel"})
+
+
 def _seen_row(store: StoreLike, ledger_id: Any) -> str:
-    """A perception row's words by its ledger id ("" for any other row)."""
+    """A perception row's words by its ledger id, or a seen activity's ("" for
+    any other row)."""
     try:
         rows = store.query("ledger", where={"id": int(ledger_id)}, limit=1)
     except Exception:  # noqa: BLE001
         return ""
     row = rows[0] if rows else None
-    if not isinstance(row, Mapping) or str(row.get("source") or "") != "perception":
+    if not isinstance(row, Mapping):
         return ""
     body = row.get("json")
-    text = body.get("text") if isinstance(body, Mapping) else None
+    if not isinstance(body, Mapping):
+        return ""
+    if str(row.get("source") or "") != "perception" \
+            and str(body.get("event") or "") not in SEEN_ACTIVITY_EVENTS:
+        return ""
+    text = body.get("text")
     return text.strip() if isinstance(text, str) else ""
+
+
+def _ledger_words(store: StoreLike, ledger_id: Any) -> str:
+    """BRIEF 741b (2): a ledger row's own words (a moment, a finding)."""
+    try:
+        rows = store.query("ledger", where={"id": int(ledger_id)}, limit=1)
+    except Exception:  # noqa: BLE001
+        return ""
+    body = (rows[0] if rows else {}).get("json")
+    if not isinstance(body, Mapping):
+        return ""
+    for field in ("moment", "finding", "text", "thought"):
+        text = body.get(field)
+        if isinstance(text, str) and text.strip():
+            return text.strip()
+    return ""
+
+
+#: BRIEF 741b (2): a fact told in answer to a question (`people.py`'s
+#: `Asked "<q>", he said: "<his words>"`): his part alone is his.
+_ASKED_FACT = re.compile(r'^Asked ".*", he said: "(.*)"$', re.S)
+#: How deep a thought-fact's source is followed for what it rests on.
+TRACE_DEPTH = 2
+
+
+def _fact_payload(store: StoreLike, ident: Any) -> Mapping[str, Any] | None:
+    try:
+        rows = store.query("state", where={"id": int(ident)}, limit=1)
+    except Exception:  # noqa: BLE001
+        return None
+    body = (rows[0] if rows else {}).get("json")
+    return body if isinstance(body, Mapping) and body.get("fact") else None
+
+
+def _traced_seen(store: StoreLike, payload: Mapping[str, Any], depth: int) -> list[Ground]:
+    """BRIEF 741b (2): the camera's rows a thought-fact rests on: the ledger
+    rows its pass names (`source.rows`, 597's: the row the camera armed the
+    pass on first, 741b) that are seen, and what its pass's recall returned
+    as seen or as a thought-fact on the camera, on the fact's own words.
+    Bounded by `depth`. Never raises."""
+    out: list[Ground] = []
+    source = payload.get("source")
+    refs = source.get("rows") if isinstance(source, Mapping) else None
+    words = _content(payload.get("fact"))
+    for ref in refs or ():
+        text = str(ref or "")
+        if not text.startswith("ledger:") or not text[7:].isdigit():
+            continue
+        seen = _seen_row(store, text[7:])
+        if seen:
+            out.append(Ground(standing=SEEN, text=seen, ref=text))
+            continue
+        if depth <= 0 or not words:
+            continue
+        try:
+            rows = store.query("ledger", where={"id": int(text[7:])}, limit=1)
+        except Exception:  # noqa: BLE001
+            continue
+        body = (rows[0] if rows else {}).get("json")
+        returned = body.get("returned") if isinstance(body, Mapping) else None
+        for got in returned or ():
+            if not isinstance(got, Mapping) or got.get("standing") not in (SEEN, THOUGHT):
+                continue
+            if got.get("table") == "ledger" and got.get("standing") == SEEN:
+                seen = _seen_row(store, got.get("id"))
+                if seen and words & _content(seen):
+                    out.append(Ground(standing=SEEN, text=seen, ref=f"ledger:{got.get('id')}"))
+            elif got.get("table") == "state":
+                inner = _fact_payload(store, got.get("id"))
+                if inner and words & _content(inner.get("fact")):
+                    out += _traced_seen(store, inner, depth - 1)
+    return out
+
+
+def _content(text: Any) -> set[str]:
+    """Content words, as `topics.words` reads them."""
+    from . import topics
+
+    return set(topics.words(str(text or "").lower()))
+
+
+def _fact_grounds(store: StoreLike, cite: Mapping[str, Any]) -> list[Ground]:
+    """BRIEF 741b (2): a fact recall returned, in its own standing: his, as
+    his words; read, seen or overheard as that; its own thought traced to
+    the camera's rows it rests on (`_traced_seen`), else a thought."""
+    payload = _fact_payload(store, cite.get("id"))
+    if payload is None:
+        return []
+    text = " ".join(str(payload.get("fact") or "").split())
+    standing = str(cite.get("standing") or "")
+    ref = f"state:{cite.get('id')}"
+    if standing == TOLD:
+        m = _ASKED_FACT.match(text)
+        return [Ground(standing=TOLD, text=m.group(1) if m else text, ref=ref)]
+    if standing in (FOUND, SEEN):
+        return [Ground(standing=standing, text=text, ref=ref)]
+    if standing in (HEARD, OVERHEARD):
+        return [Ground(standing=OVERHEARD, text=text, ref=ref)]
+    traced = _traced_seen(store, payload, TRACE_DEPTH)
+    return traced or [Ground(standing=THOUGHT, text=text, ref=ref)]
+
+
+def _found_call(store: StoreLike, cite: Mapping[str, Any]) -> Ground | None:
+    """BRIEF 741b (2): a web call found on the point: what it read (the
+    logged result's first line) and where (the fetched URL, or the search's
+    first result URL)."""
+    try:
+        rows = store.query("tool_calls", where={"id": int(cite.get("call"))}, limit=1)
+    except Exception:  # noqa: BLE001
+        return None
+    row = rows[0] if rows else None
+    if not isinstance(row, Mapping):
+        return None
+    args = row.get("arguments") if isinstance(row.get("arguments"), Mapping) else {}
+    result = row.get("result") if isinstance(row.get("result"), Mapping) else {}
+    text = str(result.get("title") or result.get("text") or "")
+    lines = [x.strip(" -") for x in text.splitlines() if x.strip(" -")]
+    if str(cite.get("tool") or "") == "web_search":
+        lines = lines[1:] or lines
+    head = lines[0] if lines else ""
+    url = str(args.get("url") or "")
+    if not url:
+        found = _URL.search(head) or _URL.search(text)
+        url = found.group(0).rstrip("]") if found else ""
+    return Ground(standing=FOUND, text=head, source=url, ref=f"tool_calls:{cite.get('call')}")
 
 
 def unresolved(text: Any) -> bool:
@@ -422,9 +560,27 @@ def _curiosity_grounds(store: StoreLike, row: Mapping[str, Any], *,
         #: the camera (726b), as one citing only overheard turns is heard.
         elif isinstance(cite, Mapping) and cite.get("table") == "ledger" \
                 and str(cite.get("id") or "").isdigit():
+            #: BRIEF 741b (2): a web call found on the point is read.
+            if cite.get("standing") == FOUND and str(cite.get("call") or "").isdigit():
+                g = _found_call(store, cite)
+                if g is not None:
+                    out.append(g)
+                continue
             seen = _seen_row(store, cite.get("id"))
             if seen:
                 out.append(Ground(standing=SEEN, text=seen, ref=f"ledger:{cite.get('id')}"))
+            elif cite.get("standing") == THOUGHT:
+                #: BRIEF 741b (2): a note of its own recall returned.
+                words = _ledger_words(store, cite.get("id"))
+                if words:
+                    out.append(Ground(standing=THOUGHT, text=words,
+                                      ref=f"ledger:{cite.get('id')}"))
+        #: BRIEF 741b (2): a fact recall returned, in its standing.
+        elif isinstance(cite, Mapping) and cite.get("table") == "state" \
+                and str(cite.get("id") or "").isdigit():
+            for fact_g in _fact_grounds(store, cite):
+                if fact_g not in out:
+                    out.append(fact_g)
     #: BRIEF 733 (A): the turn a quoted phrase came from, when no turn of
     #: his is cited: so a line that asks about it says where it was heard.
     if not out:

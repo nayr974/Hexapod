@@ -222,6 +222,11 @@ class Turn:
     #: the dropped call's warning names the kind. It changes no tool list and
     #: nothing at the head of the prompt (decision 70).
     pass_kind: str | None = None
+    #: BRIEF 741b (2): the ledger id of the row the camera armed this pass on
+    #: (a scene event, a seen activity), set by `InnerLife.turn` on a scene
+    #: pass alone; handed to its tools (`ToolContext.pass_seen`) so what it
+    #: keeps traces to what was seen. None on every other turn.
+    pass_seen: int | None = None
     #: BRIEF 621: a goal step's reading pass is handed the searches already
     #: made for that goal that came back empty or lost their source
     #: (`brain.tools.web.search_key` each). `InnerLife.turn` reads them off

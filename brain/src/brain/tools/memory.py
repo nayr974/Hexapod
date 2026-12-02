@@ -82,6 +82,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import contextvars
 import datetime as _dt
 import logging
 import re
@@ -236,44 +237,154 @@ def standing_mark(payload: Mapping[str, Any] | None) -> str:
     return ""
 
 
-def pass_source(store: Any, run_id: str) -> dict[str, Any]:
+def _pass_calls(store: Any, run_id: str) -> list[Mapping[str, Any]]:
+    """The tool_call rows of a pass, oldest first (by the `(source, event, id)`
+    index: a pass's calls are the newest). Raises on a failed read."""
+    from .. import row_keys as rk
+
+    calls = store.query("ledger", where={"source": rk.TOOL_CALL_SOURCE,
+                                         "event": rk.TOOL_CALL_EVENT},
+                        order="id desc", limit=100)
+    return [r for r in reversed(calls) if isinstance(r.get("json"), Mapping)
+            and str(r["json"].get(rk.TOOL_CALL_RUN_ID) or "") == run_id]
+
+
+def pass_source(store: Any, run_id: str, *, seen: int | None = None) -> dict[str, Any]:
     """BRIEF 597: where a pass's inference came from: the pass (its run) and
     the rows it reasoned from -- its own turn rows (the observation it was
     handed) and the tool calls it made before the write. Never raises: a
-    source that cannot be read is the pass alone."""
-    from .. import row_keys as rk
+    source that cannot be read is the pass alone.
 
+    BRIEF 741b (2): first, the row the camera armed a scene pass on (`seen`,
+    `ToolContext.pass_seen`), so a thought it keeps traces to what was seen."""
     rows: list[str] = []
+    if isinstance(seen, int) and not isinstance(seen, bool):
+        rows.append(f"ledger:{seen}")
     try:
         for row in store.query("turns", where={"run_id": run_id}, order="id", limit=20):
             rows.append(f"turn:{row['id']}")
-        #: By the `(source, event, id)` index: a pass's calls are the newest.
-        calls = store.query("ledger", where={"source": rk.TOOL_CALL_SOURCE,
-                                             "event": rk.TOOL_CALL_EVENT},
-                            order="id desc", limit=100)
-        rows += [f"ledger:{r['id']}" for r in reversed(calls)
-                 if isinstance(r.get("json"), Mapping)
-                 and str(r["json"].get(rk.TOOL_CALL_RUN_ID) or "") == run_id]
+        rows += [f"ledger:{r['id']}" for r in _pass_calls(store, run_id)]
     except Exception:  # noqa: BLE001 - the source is a note, never the write
         log.warning("remember_fact: the pass's rows could not be read", exc_info=True)
     return {"pass": f"run:{run_id}", "rows": rows}
 
 
-def pass_cites(store: Any, run_id: str, kind: str = "") -> list[dict[str, Any]]:
+#: BRIEF 741b (2): the tools whose call is cited as a read of the web, found
+#: only on the point; and the one whose returned rows are cited in its place.
+WEB_TOOLS: frozenset[str] = frozenset({"web_search", "web_fetch"})
+RECALL_TOOL = "recall_memory"
+#: How much of a logged web result is read for the shared word.
+WEB_TEXT_CHARS = 20_000
+
+
+def ref_words(store: Any, ref: Mapping[str, Any]) -> str:
+    """BRIEF 741b (2): a returned row's own words, by its table and id: a
+    turn's text, a ledger row's (a moment, a finding, the camera's line), a
+    fact's. "" for a row that cannot be read. Never raises."""
+    table, ident = str(ref.get("table") or ""), ref.get("id")
+    try:
+        if table not in ("turns", "ledger", "state") or not str(ident).isdigit():
+            return ""
+        rows = store.query(table, where={"id": int(ident)}, limit=1)
+        row = rows[0] if rows else None
+        if not isinstance(row, Mapping):
+            return ""
+        if table == "turns":
+            return str(row.get("text") or "")
+        body = row.get("json") if isinstance(row.get("json"), Mapping) else {}
+        return " ".join(str(body.get(f) or "") for f in
+                        ("fact", "moment", "text", "thought", "finding", "summary"))
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def logged_call(store: Any, call: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """BRIEF 741b (2): the `tool_calls` row a tool_call ledger row logged its
+    result in: the same run and tool, by its place among that run's calls of
+    the tool (both are written once per call, in order). None when it cannot
+    be read. Never raises."""
+    from .. import row_keys as rk
+
+    body = call.get("json") if isinstance(call.get("json"), Mapping) else {}
+    run_id, tool = str(body.get(rk.TOOL_CALL_RUN_ID) or ""), str(body.get(rk.TOOL_CALL_NAME) or "")
+    if not run_id or not tool:
+        return None
+    try:
+        mine = [r for r in _pass_calls(store, run_id)
+                if str(r["json"].get(rk.TOOL_CALL_NAME) or "") == tool]
+        place = next(i for i, r in enumerate(mine) if r.get("id") == call.get("id"))
+        logged = store.query("tool_calls", where={"run_id": run_id, "name": tool},
+                             order="id", limit=place + 1)
+        return logged[place] if len(logged) > place else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def logged_words(logged: Mapping[str, Any] | None) -> str:
+    """A logged web result's words: its title and text, or its listing."""
+    result = (logged or {}).get("result")
+    if isinstance(result, str):
+        return result[:WEB_TEXT_CHARS]
+    if not isinstance(result, Mapping):
+        return ""
+    return " ".join(str(result.get(f) or "") for f in ("title", "text"))[:WEB_TEXT_CHARS]
+
+
+def pass_cites(store: Any, run_id: str, kind: str = "", *, note: str = "",
+               seen: int | None = None) -> list[dict[str, Any]]:
     """BRIEF 738 (5): A MULL'S CURIOSITY CITES ITS GROUNDS. The pass that
     minted it (`{"table": "run", "id": <run>, "kind": <its trigger>}`: its
     observation is that run's own turn row) and each tool call it made
     before the mint (`{"table": "ledger", "id": <id>, "kind": "tool_call"}`),
     as `pass_source` reads them. Never a turn of his: what the pass was shown
     of his is in its observation, and a turn cited here would read as his
-    answer to the camera's readers (`worth.eyes_only`). Never raises."""
+    answer to the camera's readers (`worth.eyes_only`). Never raises.
+
+    BRIEF 741b (2): WHAT RECALL GAVE KEEPS ITS STANDING. A recall call that
+    recorded what it returned (`rk.TOOL_CALL_RETURNED`) is cited by those rows
+    that share a content word with the item's `note` (`_terms`), each in its
+    own standing (`{"table", "id", "standing", "via": <the call>}`), in place
+    of the bare call; a turn of his is then cited because recall handed it to
+    the pass on the point, not because the pass was shown it. A web call is
+    `found` (`"standing": "found", "call": <its tool_calls id>`) only when the
+    note shares a content word with its logged result; one that found nothing
+    on the point stays a bare cite and no ground. A scene pass's `seen` row
+    is cited as the camera's (`"kind": "scene"`)."""
     if not run_id:
         return []
-    got = pass_source(store, str(run_id))
+    from .. import row_keys as rk
+
     out: list[dict[str, Any]] = [{"table": "run", "id": str(run_id), "kind": str(kind or "")}]
-    for ref in got.get("rows") or ():
-        if str(ref).startswith("ledger:") and str(ref)[7:].isdigit():
-            out.append({"table": "ledger", "id": int(str(ref)[7:]), "kind": "tool_call"})
+    if isinstance(seen, int) and not isinstance(seen, bool):
+        out.append({"table": "ledger", "id": int(seen), "kind": "scene"})
+    want = _terms(note)
+    try:
+        calls = _pass_calls(store, str(run_id))
+    except Exception:  # noqa: BLE001 - the cites are a note, never the write
+        log.warning("note_curiosity: the pass's calls could not be read", exc_info=True)
+        return out
+    for row in calls:
+        body = row["json"]
+        tool = str(body.get(rk.TOOL_CALL_NAME) or "")
+        bare = {"table": "ledger", "id": int(row["id"]), "kind": "tool_call"}
+        returned = body.get(rk.TOOL_CALL_RETURNED)
+        if tool == RECALL_TOOL and isinstance(returned, list):
+            for ref in returned:
+                if not isinstance(ref, Mapping) or not want:
+                    continue
+                if want & _terms(ref_words(store, ref)):
+                    cite = {"table": str(ref.get("table")), "id": ref.get("id"),
+                            "standing": str(ref.get("standing") or ""), "via": int(row["id"])}
+                    if cite not in out:
+                        out.append(cite)
+            continue
+        if tool in WEB_TOOLS and want:
+            logged = logged_call(store, row)
+            if logged is not None and want & _terms(logged_words(logged)):
+                out.append({**bare, "tool": tool, "standing": "found",
+                            "call": int(logged.get("id") or 0)})
+                continue
+        out.append(bare)
     return out
 
 
@@ -328,6 +439,40 @@ CURIOSITY_CARRIED = ("details", "work", "rederived", "joined", "merged_into", "m
 #: so an unbounded list is an unbounded prompt, and the research budget is
 #: ten tool calls an hour against a row that lives for days.
 DETAILS_KEPT = 6
+
+
+#: BRIEF 741b (1): the rows behind the lines one `recall_memory` call renders,
+#: `{line: {table, id, standing}}`, set by the tool around its read (and seen
+#: by its legs on the worker thread, which runs in a copy of this context).
+_RETURNED: contextvars.ContextVar[dict[str, dict[str, Any]] | None] = \
+    contextvars.ContextVar("recall_returned", default=None)
+
+
+def _note_ref(line: str, table: str, ident: Any, standing: str) -> None:
+    """BRIEF 741b (1): the row a recall line was rendered from. A no-op off
+    the tool (no collector) and for a row with no integer id."""
+    got = _RETURNED.get()
+    if got is None or not line:
+        return
+    try:
+        ident = int(ident)
+    except (TypeError, ValueError):
+        return
+    got.setdefault(line, {"table": table, "id": ident, "standing": standing})
+
+
+#: BRIEF 741b (1): a fact's standing words (`pages.STANDINGS`), as recorded.
+_FACT_STANDINGS = frozenset({"told", "found", "seen", "heard", "thought"})
+
+
+def fact_standing(payload: Mapping[str, Any] | None) -> str:
+    """BRIEF 741b (1): how a `fact.*` row is known: its own inference is
+    `thought`; a recorded standing (seen, heard, found) is that; any other
+    fact (his statement) is `told`. PURE."""
+    if is_thought(payload):
+        return "thought"
+    standing = str((payload or {}).get("standing") or "")
+    return standing if standing in _FACT_STANDINGS else "told"
 
 
 def _since_ok(stamp: Any, since: str | None) -> bool:
@@ -431,17 +576,20 @@ def _recall_facts(store: Any, query: str, about: str | None,
         told = str(payload.get("told_in") or "")
         #: BRIEF 597: the robot's own inference says so, in the told slot.
         rows.append((str(when or ""), who, text, str(row.get("key") or ""),
-                     standing_mark(payload) or (f"he told me ({told})" if told else "")))
+                     standing_mark(payload) or (f"he told me ({told})" if told else ""),
+                     row.get("id"), fact_standing(payload)))
     subject = want - names
     scored: list[tuple[int, str, str]] = []
-    for when, who, text, key, told in rows:
+    for when, who, text, key, told, ident, standing in rows:
         score = 0
         if want:
             held = _terms(text) if subject else _terms(f"{who} {text}")
             score = len((subject or want) & held)
             if not score:
                 continue
-        scored.append((score, when, fact_line(key, when[:16], who, told, text)))
+        line = fact_line(key, when[:16], who, told, text)
+        _note_ref(line, "state", ident, standing)
+        scored.append((score, when, line))
     scored.sort(key=lambda item: item[1], reverse=True)
     scored.sort(key=lambda item: item[0], reverse=True)
     counts["fact"] += len(scored)
@@ -467,7 +615,9 @@ def _recall_moments(store: Any, source: str, query: str, since: str | None,
             continue
         if want and not any(w in text.lower() for w in want):
             continue
-        out.append(" · ".join(p for p in (str(when or "")[:16], text) if p))
+        line = " · ".join(p for p in (str(when or "")[:16], text) if p)
+        _note_ref(line, "ledger", row.get("id"), "thought")
+        out.append(line)
         counts["moment"] += 1
     return out
 
@@ -500,11 +650,13 @@ def _recall_made(store: Any, query: str, since: str | None,
         hay = f"{payload.get('topic') or ''} {text}".lower()
         if not ((ident and want == ident) or (words and any(w in hay for w in words))):
             continue
-        out.append(" · ".join(p for p in (str(row.get("ts") or "")[:16],
-                                          str(payload.get("topic") or ""),
-                                          f"(id {payload.get('goal_id')})"
-                                          if payload.get("goal_id") else "",
-                                          text) if p))
+        line = " · ".join(p for p in (str(row.get("ts") or "")[:16],
+                                      str(payload.get("topic") or ""),
+                                      f"(id {payload.get('goal_id')})"
+                                      if payload.get("goal_id") else "",
+                                      text) if p)
+        _note_ref(line, "ledger", row.get("id"), "thought")
+        out.append(line)
         counts["made"] += 1
     return out
 
@@ -525,7 +677,10 @@ def _recall_findings(store: Any, query: str, vector: Sequence[float] | None,
                                  carried=carried):
         if not _since_ok(found.day, since):
             continue
-        out.append(findings.line(found))
+        line = findings.line(found)
+        src = str(found.extra.get("source") or found.ref or "")
+        _note_ref(line, "ledger", found.row_id, "found" if "http" in src.lower() else "thought")
+        out.append(line)
     counts["finding"] = counts.get("finding", 0) + len(out)
     return out
 
@@ -623,11 +778,32 @@ def _recall_turns(store: Any, source: str, query: str, session_id: str,
         if str(getattr(hit, "source_table", "") or "") == "ledger" \
                 and str(getattr(hit, "source", "") or "") == source:
             continue
-        out.append(recall_mod._line(hit))
+        line = recall_mod._line(hit)
+        _note_ref(line, str(getattr(hit, "source_table", "") or ""),
+                  getattr(hit, "source_id", None), _hit_standing(hit))
+        out.append(line)
         counts["conversation"] += 1
         if len(out) >= RECALL_MAX_LINES:
             break
     return out
+
+
+def _hit_standing(hit: Any) -> str:
+    """BRIEF 741b (1): a recall hit's standing, as `telling.knows` reads it:
+    his turn `told`, room speech `overheard`, the robot's reply `said`, the
+    camera's row `seen`, anything else its own `thought`. Never raises."""
+    from mind.common import is_his_words
+
+    table = str(getattr(hit, "source_table", "") or "")
+    if table == "turns":
+        role = str(getattr(hit, "role", "") or "")
+        source = getattr(hit, "source", None)
+        if is_his_words({"role": role, "source": source}):
+            return "told"
+        if source == "overheard":
+            return "overheard"
+        return "said" if role == "assistant" else "thought"
+    return "seen" if str(getattr(hit, "source", "") or "") == "perception" else "thought"
 
 
 #: BRIEF 715 (7): the most of his own words the his-words leg returns.
@@ -655,8 +831,10 @@ def _recall_his_words(store: Any, query: str, counts: dict[str, int]) -> list[st
     out = []
     for row in recount.search(store, claim, limit=HIS_WORDS_LINES):
         stamp = str(row.get("ts") or "")[:16].replace("T", " ")
-        out.append(f"[his words, {stamp}Z, turn {row.get('id')}] Ryan said: "
-                   f"\"{str(row.get('text') or '').strip()[:300]}\"")
+        line = (f"[his words, {stamp}Z, turn {row.get('id')}] Ryan said: "
+                f"\"{str(row.get('text') or '').strip()[:300]}\"")
+        _note_ref(line, "turns", row.get("id"), "told")
+        out.append(line)
         counts["conversation"] += 1
     return out
 
@@ -1241,8 +1419,18 @@ def page_member_line(store: Any, member: Mapping[str, Any],
         payload = row.get("json") if isinstance(row, Mapping) else None
         if isinstance(payload, Mapping):
             who = str(payload.get("who") or who)
-        return when, fact_line(ref, standing, when[:16], who, text)
-    return when, " · ".join(p for p in (standing, when[:16], text) if p)
+        line = fact_line(ref, standing, when[:16], who, text)
+        #: BRIEF 741b (1): a page read names its members' rows too.
+        _note_ref(line, "state", (row or {}).get("id"),
+                  fact_standing(payload) if isinstance(payload, Mapping) else "thought")
+        return when, line
+    line = " · ".join(p for p in (standing, when[:16], text) if p)
+    kind = str(member.get("kind") or "")
+    if kind in (mind_pages.K_TURN, mind_pages.K_MOMENT) and ref[1:].isdigit():
+        held = str(member.get("standing") or "")
+        _note_ref(line, "turns" if kind == mind_pages.K_TURN else "ledger", ref[1:],
+                  "overheard" if held == "heard" else (held or "thought"))
+    return when, line
 
 
 def recall_page_rows(store: Any, page: Mapping[str, Any], *, since: str | None,
@@ -2318,7 +2506,9 @@ def build(config: ToolsConfig) -> list[Tool]:
                     other_row = row.get("json") if isinstance(row, Mapping) else None
                     (mind_only if is_thought(other_row) else held).append(old)
                 targets[:] = mind_only
-                payload[THOUGHT_SOURCE_FIELD] = pass_source(ctx.store, str(ctx.run_id or ""))
+                payload[THOUGHT_SOURCE_FIELD] = pass_source(
+                    ctx.store, str(ctx.run_id or ""),
+                    seen=getattr(ctx, "pass_seen", None))
                 #: BRIEF 738 (1): WHICH PASS WROTE IT, on the row.
                 kind_of_pass = getattr(ctx, "pass_kind", None)
                 if kind_of_pass:
@@ -2691,9 +2881,11 @@ def build(config: ToolsConfig) -> list[Tool]:
         }
         if getattr(ctx, "turn_source", None) == INNER_LIFE_SOURCE:
             #: BRIEF 738 (5): a pass's question cites what it reasoned from.
+            #: BRIEF 741b (2): read against the question and its why.
             payload["cites"] = await asyncio.to_thread(
                 pass_cites, ctx.store, str(ctx.run_id or ""),
-                str(getattr(ctx, "pass_kind", None) or ""))
+                str(getattr(ctx, "pass_kind", None) or ""),
+                note=f"{question} {why or ''}", seen=getattr(ctx, "pass_seen", None))
         entry = dict(_base(ctx, "note_curiosity"))
         entry.update({"key": key, **{k: v for k, v in payload.items() if k != "last_seen"}})
 
@@ -2843,7 +3035,7 @@ def build(config: ToolsConfig) -> list[Tool]:
                                      until=None, held=0, first_day=None)
         return out
 
-    async def recall_memory(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
+    async def _recall_memory_read(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
         """TASK 254: ask a question of your own memory. A READ, and the only one.
 
         **THREE LEGS, AND THEY DO NOT HAVE THE SAME REACH. This is the
@@ -3110,6 +3302,25 @@ def build(config: ToolsConfig) -> list[Tool]:
                 #: episodic levels BY NAME and says where they rank, for the
                 #: same reason the reach caveat is here.
                 "scope": SCOPE_LINE if story_recall else SCOPE_LINE_NO_STORY}
+
+    async def recall_memory(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
+        """TASK 254's read (`_recall_memory_read`), and BRIEF 741b (1): the
+        rows its lines came from, by id and standing, handed to the registry
+        for the call's ledger row (`registry.RETURNED_RESULT_KEY`; the model
+        never sees them). Each leg notes the row behind the line it renders
+        (`_note_ref`); a line no leg noted (a day's note, a card) names none."""
+        from .registry import RETURNED_RESULT_KEY
+
+        got: dict[str, dict[str, Any]] = {}
+        token = _RETURNED.set(got)
+        try:
+            out = await _recall_memory_read(arguments, ctx)
+        finally:
+            _RETURNED.reset(token)
+        if isinstance(out, dict) and out.get("ok"):
+            out[RETURNED_RESULT_KEY] = [got[x] for x in out.get("memories") or ()
+                                        if isinstance(x, str) and x in got]
+        return out
 
     async def on_my_mind(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
         """BRIEF 641 (3): the open questions, goals and findings, bounded,
