@@ -865,12 +865,14 @@ while that thing's own name is in the frame. The Objects page shows the room now
 (702d).
 
 A thing the camera saw is asked about only when it matters to something (726). A row
-that rests on the camera alone (his activity, his posture, a thing coming, going or
-moving) is a candidate for speech by two doors only: it joins a held line that is not
-itself the camera's and shares a subject word with it, or it is unusual (a label new
-to the room in full; a seen activity by one over its sightings). Camera-only follows
-what the row was built from, so a notes page made from a seen activity is the camera's
-too. What does not reach speech stays inner life. A reply of his that denies a
+whose every ground is the camera's (726b: read from the item's own grounds, for every
+origin: a notice, a reaction, a connect, a loom row, a topic, a page question) is a
+candidate for words by two doors only: it joins a held line that is not itself the
+camera's and shares a subject word with it, or it is unusual (a label new to the room,
+a notice at full novelty, a strong reaction to what just happened; a seen activity by
+one over its sightings). His words or a sourced finding clear an item only when they
+bear on its own point (726c). What does not reach words keeps its look and its
+antennas and stays inner life. A reply of his that denies a
 question's premise closes it, counts as a brush-off for its kind, retires the page's gap
 line and corrects the sighting.
 
@@ -900,6 +902,9 @@ holds on it. A finding, a topic with a sourced detail, a notice and a reflection
 told and do not end on a question; a row that is a question says what it knows, then
 asks. A topic with a sourced detail leads with the detail. The line's recall is asked
 with the note. Nothing is closed by this: only his answer closes a question.
+A question row has its own frame (728b): it has a question to ask him, the answer is
+his to give, and it never answers for him or speaks as "we" about what he does. A
+connection whose event was only overheard makes no line.
 
 The detector looks for a list that moves (702b, 702c). YOLOE-26 s takes its class list
 as an input of up to 160 names in three tiers: 96 standing names rebuilt each night, 48
