@@ -585,12 +585,14 @@ def asked_rows(store: StoreLike, *, now: float) -> list[tuple[str, dict[str, Any
     #: keyboard?" (12-02 15:11Z) rested on nothing of his and no source, and
     #: its findings were its own verdicts that nothing settles it
     #: (`telling.unplaced`); he had no idea what it was talking about.
-    from .telling import unplaced
+    #: BRIEF 741 (4): NOR ONE RESTING ON OVERHEARD SPEECH ALONE
+    #: (`telling.overheard_only`): it stays inner life and may be looked up.
+    from .telling import overheard_only, unplaced
 
     out = [(k, r) for k, r in curiosity.open_rows(store)
            if route_of(k, r) == ROUTE_ASKED and not residents.is_arm(k, r)
            and about_him_or_the_room(r) and not own_error(r.get("question"))
-           and not unplaced(store, r, now=now)]
+           and not unplaced(store, r, now=now) and not overheard_only(store, r, now=now)]
     out.sort(key=lambda kr: -curiosity.effective_salience(kr[1], now))
     return out
 

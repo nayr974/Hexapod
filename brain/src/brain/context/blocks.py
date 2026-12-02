@@ -1596,15 +1596,18 @@ NOTICED_FROM_BOTH = "his words and camera"
 NOTICED_FROM_OVERHEARD = "overheard"
 NOTICED_FROM_OWN = "own thought"
 NOTICED_SOURCE_PREFIX = {
-    NOTICED_FROM_HIS: "Just noticed, from his words: ",
-    NOTICED_FROM_CAMERA: ("Just noticed, from the camera's account, which can be wrong"
-                          " (if you bring it up, say it as what you think you saw,"
-                          " never as fact): "),
+    #: BRIEF 741 (2): each in its standing's words (`telling.STANDING_WORDS`).
+    NOTICED_FROM_HIS: "Just noticed, from his words (he told me): ",
+    NOTICED_FROM_CAMERA: ("Just noticed, from the camera's account, it looked like this,"
+                          " which can be wrong (if you bring it up, say it as what it"
+                          " looked like, never as fact): "),
     NOTICED_FROM_BOTH: ("Just noticed, from his words and the camera's account (what"
-                        " the camera saw can be wrong: say that part as what you think"
-                        " you saw, never as fact): "),
-    NOTICED_FROM_OVERHEARD: "Just noticed, from words I overheard, not said to me: ",
-    NOTICED_FROM_OWN: "Just noticed, my own thought (not his words, not the camera): ",
+                        " the camera saw can be wrong: say that part as what it looked"
+                        " like, never as fact): "),
+    NOTICED_FROM_OVERHEARD: ("Just noticed, from words I overheard, not said to me (never"
+                             " ask him about them as if he had said them): "),
+    NOTICED_FROM_OWN: ("Just noticed, my own thought, my guess, not confirmed (not his"
+                       " words, not the camera): "),
 }
 
 
@@ -2664,11 +2667,27 @@ def pages_on_turn(pages: Sequence[Mapping[str, Any]] | None,
         out.append({"id": str(page["id"]), "name": name,
                     "names": tuple(dict.fromkeys([name, *also])),
                     "gist": _cards.gist_of(page),
+                    #: BRIEF 741 (2): the known lines re-cut at read
+                    #: (`cut_short`, pure), so a card stored before the
+                    #: standing was worded reads in its words now.
                     "short": {"summary": str(short.get("summary") or ""),
-                              "known": tuple(str(k) for k in (short.get("known") or ())),
+                              "known": _known_now(page, short),
                               "missing": str(short.get("missing") or "")},
                     "related": tuple(page.get("related_lines") or ())})
     return tuple(out)
+
+
+def _known_now(page: Mapping[str, Any], short: Mapping[str, Any]) -> tuple[str, ...]:
+    """BRIEF 741: a page's short known lines as `cut_short` words them now;
+    the stored ones when the page carries no known line to re-cut. Pure."""
+    from mind import page_cards as _cards
+
+    if any(isinstance(k, Mapping) for k in (page.get("known") or ())):
+        try:
+            return tuple(str(k) for k in _cards.cut_short(page).get("known") or ())
+        except Exception:  # noqa: BLE001 - the stored lines still stand
+            pass
+    return tuple(str(k) for k in (short.get("known") or ()))
 
 
 def match_page_on_turn(entries: Sequence[Mapping[str, Any]] | None, turn: str | None, *,

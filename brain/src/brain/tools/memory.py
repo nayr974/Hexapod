@@ -216,6 +216,26 @@ def thought_mark(payload: Mapping[str, Any] | None) -> str:
     return THOUGHT_MARK
 
 
+def standing_mark(payload: Mapping[str, Any] | None) -> str:
+    """BRIEF 741 (2): how a `fact.*` row is known, in words, for every line
+    that shows it to a model (`mind.telling.STANDING_WORDS`): its own
+    inference "my guess, not confirmed" with 597's (or 738's) mark beside it,
+    room speech "I overheard, not said to me", the camera's "the camera's
+    account, it looked like"; a told or found fact carries no mark here (the
+    recall_memory line says "he told me" where it names his turn)."""
+    from mind import telling
+
+    if not isinstance(payload, Mapping):
+        return ""
+    own = thought_mark(payload)
+    if own:
+        return f"{telling.STANDING_WORDS[telling.THOUGHT]} ({own})"
+    standing = str(payload.get("standing") or "")
+    if standing in (telling.HEARD, telling.OVERHEARD, telling.SEEN):
+        return telling.STANDING_WORDS[standing]
+    return ""
+
+
 def pass_source(store: Any, run_id: str) -> dict[str, Any]:
     """BRIEF 597: where a pass's inference came from: the pass (its run) and
     the rows it reasoned from -- its own turn rows (the observation it was
@@ -411,7 +431,7 @@ def _recall_facts(store: Any, query: str, about: str | None,
         told = str(payload.get("told_in") or "")
         #: BRIEF 597: the robot's own inference says so, in the told slot.
         rows.append((str(when or ""), who, text, str(row.get("key") or ""),
-                     thought_mark(payload) or (f"he told me ({told})" if told else "")))
+                     standing_mark(payload) or (f"he told me ({told})" if told else "")))
     subject = want - names
     scored: list[tuple[int, str, str]] = []
     for when, who, text, key, told in rows:
@@ -963,7 +983,7 @@ def _recall_day_stamped(store: Any, source: str, since: str | None,
         if text and inside(when) and fact_in_force(payload, today):
             facts.append((when, fact_line(str(row.get("key") or ""), "fact", when[:16],
                                           str(payload.get("who") or ""),
-                                          thought_mark(payload), text)))
+                                          standing_mark(payload), text)))
     moments: list[tuple[str, str]] = []
     for row in store.query("ledger", {"source": source}, order="id desc", limit=500):
         payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}

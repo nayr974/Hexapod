@@ -138,10 +138,14 @@ def test_the_overheard_turn_a_quoted_phrase_came_from_is_a_ground_with_its_day(s
     heard = [g for g in found if g.standing == telling.OVERHEARD]
     assert heard and heard[0].text == OVERHEARD and heard[0].ref == f"turn:{turn_id}"
     line = telling.ground_line(heard[0])
-    assert line.startswith("I overheard in the room on ") and OVERHEARD in line, line
+    #: BRIEF 741: the overheard standing's words.
+    assert line.startswith("I overheard, not said to me, on ") and OVERHEARD in line, line
     assert telling.day_words(heard[0].at) in line
     assert not telling.unplaced(store, row)
-    assert KEY in [k for k, _r in pursuit.asked_rows(store, now=now)]
+    #: BRIEF 741 (4), planning's ruling: placed, but on overheard speech
+    #: alone, so it is not raised to him (`telling.overheard_only`).
+    assert telling.overheard_only(store, row, now=now)
+    assert KEY not in [k for k, _r in pursuit.asked_rows(store, now=now)]
 
 
 def test_a_turn_that_does_not_hold_the_phrase_is_no_ground(store):

@@ -10,10 +10,16 @@ echoes is still true; and it says where the thing comes from:
 
 * `told`: "he told me on <day>: “...”" (a turn of his, by its id);
 * `found`: "I read (<source>, <day>): ..." (a detail or a finding with a URL);
-* `thought`: "I worked this out myself: ..." (a detail with any other source,
+* `thought`: "my guess, not confirmed: ..." (a detail with any other source,
   a reflection, the night's note);
-* `seen`: "the camera's account, which can be wrong: ..." (a scene event, a
-  notice or a reaction's bound event, a close look).
+* `seen`: "the camera's account, it looked like: ..." (a scene event, a
+  notice or a reaction's bound event, a close look);
+* `overheard`: "I overheard, not said to me, on <day>: “...”" (room speech).
+
+BRIEF 741: the words of each standing are `STANDING_WORDS`, one place, read
+by every block a statement about him enters a prompt through (the frame's
+grounds and what recall knows, recalled facts, page lines, the "just noticed"
+line, the scene on a reply, the thoughts it tells when asked).
 
 THE GROUNDS ARE THE REFS THE ITEM ALREADY CARRIES, read and worded; nothing here
 judges anything (no model call, no nearness, no new row). A ref that does not
@@ -55,6 +61,22 @@ KEPT = "kept"
 #: BRIEF 733 (A): room speech that held the phrase a question turns on: who
 #: said it is not known, so it is worded as heard in the room, with its day.
 OVERHEARD = "overheard"
+#: BRIEF 741: EACH STANDING IN WORDS (his ruling, 2026-12-02: "explicitely
+#: label things as a hypothesis but not confirmed"). `heard` is `pages.HEARD`,
+#: the fact's spelling of `OVERHEARD`.
+HEARD = "heard"
+STANDING_WORDS: dict[str, str] = {
+    TOLD: "he told me",
+    FOUND: "I read",
+    SEEN: "the camera's account, it looked like",
+    OVERHEARD: "I overheard, not said to me",
+    HEARD: "I overheard, not said to me",
+    THOUGHT: "my guess, not confirmed",
+}
+#: The robot's own past line: what it said then, its words, never his.
+SAID_MARK = "(my words, not his)"
+#: The standings a statement of fact about him may rest on (741 (3)).
+FACT_STANDINGS: frozenset[str] = frozenset({TOLD, FOUND})
 #: The standings that place an item for him: a ground of his (told, or heard
 #: in the room) or a source (read, seen, a fact it keeps). An ask with none of
 #: these, whose own findings are only that it could not settle it, is a riddle.
@@ -156,25 +178,46 @@ def source_standing(source: str) -> str:
 
 
 def ground_line(g: Ground, tz: str = DEFAULT_TZ) -> str:
-    """One ground in the words of its standing (the module docstring)."""
+    """One ground in the words of its standing (`STANDING_WORDS`)."""
     text = truncate(" ".join(str(g.text or "").split()), GROUND_CHARS)
     day = day_words(g.at, tz)
     if g.standing == TOLD:
         return f"he told me on {day}: “{text}”" if day else f"he told me: “{text}”"
     if g.standing == SAID:
-        return (f"I said to him on {day}: “{text}”" if day
-                else f"I said to him: “{text}”")
+        #: BRIEF 741: 50618 read "I said to him on Friday: “Two mics tested
+        #: in a row”" as what he did; its own words then are not his.
+        return (f"I said to him on {day} {SAID_MARK}: “{text}”" if day
+                else f"I said to him {SAID_MARK}: “{text}”")
     if g.standing == FOUND:
         where = ", ".join(x for x in (source_label(g.source), day) if x)
         return f"I read ({where}): {text}" if where else f"I read: {text}"
     if g.standing == SEEN:
-        return f"the camera's account, which can be wrong: {text}"
+        return f"{STANDING_WORDS[SEEN]}: {text}"
     if g.standing == KEPT:
         return f"a fact I keep: {text}"
-    if g.standing == OVERHEARD:
-        return (f"I overheard in the room on {day}: “{text}”" if day
-                else f"I overheard in the room: “{text}”")
-    return f"I worked this out myself: {text}" if text else "I worked this out myself."
+    if g.standing in (OVERHEARD, HEARD):
+        words = STANDING_WORDS[OVERHEARD]
+        return f"{words}, on {day}: “{text}”" if day else f"{words}: “{text}”"
+    words = STANDING_WORDS[THOUGHT]
+    return f"{words}: {text}" if text else f"{words}."
+
+
+def standing_of_line(line: str) -> str:
+    """BRIEF 741: a ground line's standing, read back off its own words (the
+    frame hands l4 lines, not grounds). "" for a line of no known shape. Pure."""
+    text = str(line or "")
+    if text.startswith("he told me"):
+        return TOLD
+    if text.startswith("I read"):
+        return FOUND
+    if text.startswith("I said to him"):
+        return SAID
+    if text.startswith("a fact I keep"):
+        return KEPT
+    for standing in (SEEN, OVERHEARD, THOUGHT):
+        if text.startswith(STANDING_WORDS[standing]):
+            return standing
+    return ""
 
 
 def ground_lines(grounds: Iterable[Ground], tz: str = DEFAULT_TZ) -> list[str]:
@@ -219,6 +262,23 @@ def his_turn(store: StoreLike, turn_id: Any) -> Ground | None:
     if not text:
         return None
     return Ground(standing=TOLD, text=text, at=epoch(row.get("ts")), ref=f"turn:{turn_id}")
+
+
+def heard_turn(store: StoreLike, turn_id: Any) -> Ground | None:
+    """BRIEF 741 (4): room speech by its id, as an `overheard` ground; None
+    for any other row."""
+    try:
+        rows = store.query("turns", where={"id": int(turn_id)}, limit=1)
+    except Exception:  # noqa: BLE001 - an unread turn is no ground
+        return None
+    row = rows[0] if rows else None
+    if not isinstance(row, Mapping) or str(row.get("source") or "") != "overheard" \
+            or row.get("superseded_by"):
+        return None
+    text = str(row.get("text") or "").strip()
+    if not text:
+        return None
+    return Ground(standing=OVERHEARD, text=text, at=epoch(row.get("ts")), ref=f"turn:{turn_id}")
 
 
 def _seen_row(store: StoreLike, ledger_id: Any) -> str:
@@ -354,7 +414,7 @@ def _curiosity_grounds(store: StoreLike, row: Mapping[str, Any], *,
     #: His turns the row cites (`cites`: `{table: turns, id}`).
     for cite in row.get("cites") or ():
         if isinstance(cite, Mapping) and cite.get("table") == "turns":
-            g = his_turn(store, cite.get("id"))
+            g = his_turn(store, cite.get("id")) or heard_turn(store, cite.get("id"))
             if g is not None:
                 out.append(g)
     #: BRIEF 733 (A): the turn a quoted phrase came from, when no turn of
@@ -404,6 +464,24 @@ def unplaced(store: StoreLike, row: Mapping[str, Any] | None, *,
                        for g in _curiosity_grounds(store, row, now=now))
     except Exception:  # noqa: BLE001
         return False
+
+
+def overheard_only(store: StoreLike, row: Mapping[str, Any] | None, *,
+                   now: float | None = None) -> bool:
+    """BRIEF 741 (4): DOES THIS QUESTION REST ON OVERHEARD SPEECH ALONE? Its
+    grounds hold room speech (a cited turn, or the turn a quoted phrase came
+    from) and nothing else but its own thought: no turn of his, nothing read,
+    nothing seen. Such a question is not raised to him; it stays inner life
+    and may be looked up (planning's ruling from his "I have noticed it asking
+    me questions about overheard speech"; he can reverse it). Never raises:
+    an unreadable row is not refused."""
+    if not isinstance(row, Mapping):
+        return False
+    try:
+        standings = {g.standing for g in _curiosity_grounds(store, row, now=now)}
+    except Exception:  # noqa: BLE001
+        return False
+    return OVERHEARD in standings and standings <= {OVERHEARD, THOUGHT}
 
 
 def _finding_grounds(store: StoreLike, key: str) -> list[Ground]:
@@ -529,6 +607,19 @@ def _grounds(store: StoreLike, decision: Mapping[str, Any], *,
     return []
 
 
+def _marked_standing(head: str) -> str:
+    """The standing a fact line's mark names (`STANDING_WORDS`), `KEPT` for
+    an unmarked fact. Pure."""
+    mark = " ".join(str(head or "").replace("·", " ").split())
+    if not mark:
+        return KEPT
+    for standing in (THOUGHT, SEEN, OVERHEARD, TOLD, FOUND):
+        if mark.startswith(STANDING_WORDS[standing]):
+            return standing
+    #: 597's and 738's marks ("my own thought, not his words ...").
+    return THOUGHT if "thought" in mark else KEPT
+
+
 def knows(hits: Sequence[Any], *, limit: int = KNOWS_MAX) -> list[Ground]:
     """What recall returned on the note, each with its standing: his turn is
     `told`, the robot's own reply `said`, the camera's row `seen`, anything else
@@ -555,8 +646,13 @@ def knows(hits: Sequence[Any], *, limit: int = KNOWS_MAX) -> list[Ground]:
             source = str(getattr(hit, "source", "") or "")
             if source == "perception":
                 out.append(Ground(standing=SEEN, text=text, at=at))
-            elif source == "memory" and text.startswith("[fact."):
-                out.append(Ground(standing=KEPT, text=text.split("] ", 1)[-1], at=at))
+            elif source == "memory" and "[fact." in text:
+                #: BRIEF 741: a fact line carries its mark before its key
+                #: (`memory.fact_line`, `memory.standing_mark`): the mark's
+                #: standing is the ground's, and a told one is his.
+                head, _, rest = text.partition("[fact.")
+                words = rest.split("] ", 1)[-1].lstrip("· ").strip()
+                out.append(Ground(standing=_marked_standing(head), text=words, at=at))
             elif len(text.split()) < KNOWS_MIN_WORDS:
                 #: A bare label (`note_curiosity`, an event name): the row's
                 #: kind, not anything it knows.
@@ -574,7 +670,9 @@ __all__ = [
     "ASK", "ASK_ORIGINS", "BOUND_ORIGINS", "FORMS", "FOUND", "GROUNDS_MAX", "GROUND_CHARS",
     "Ground", "KEPT", "KNOWS_MAX", "OVERHEARD", "PLACING", "SAID", "SEEN", "TELL",
     "TELL_ASK", "THOUGHT", "TOLD", "TOPIC_ORIGINS", "all_grounds", "day_words",
-    "detail_ground", "form_of", "ground_line", "ground_lines", "grounds", "his_turn",
+    "FACT_STANDINGS", "HEARD", "SAID_MARK", "STANDING_WORDS",
+    "detail_ground", "form_of", "ground_line", "ground_lines", "grounds", "heard_turn",
+    "his_turn", "overheard_only", "standing_of_line",
     "knows", "phrase_turn", "quoted_phrases", "record_grounds", "source_label",
     "source_standing", "sourced_details", "unplaced", "unresolved",
 ]
