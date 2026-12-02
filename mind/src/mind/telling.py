@@ -64,6 +64,9 @@ GROUND_CHARS = 200
 GROUNDS_MAX = 3
 #: How many lines recall may give the frame (design 3.1's `knows`, up to 4).
 KNOWS_MAX = 4
+#: A recalled row of its own (not a turn, not a fact) shorter than this is a
+#: label, not a line it knows.
+KNOWS_MIN_WORDS = 4
 
 _URL = re.compile(r"https?://\S+", re.I)
 #: `worth._SEEN_SOURCE`, the one spelling of a camera's source, read there.
@@ -387,6 +390,10 @@ def knows(hits: Sequence[Any], *, limit: int = KNOWS_MAX) -> list[Ground]:
                 out.append(Ground(standing=SEEN, text=text, at=at))
             elif source == "memory" and text.startswith("[fact."):
                 out.append(Ground(standing=KEPT, text=text.split("] ", 1)[-1], at=at))
+            elif len(text.split()) < KNOWS_MIN_WORDS:
+                #: A bare label (`note_curiosity`, an event name): the row's
+                #: kind, not anything it knows.
+                continue
             else:
                 out.append(Ground(standing=THOUGHT, text=text, at=at))
         except Exception:  # noqa: BLE001 - one unreadable hit is skipped

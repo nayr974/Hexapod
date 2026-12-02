@@ -268,3 +268,18 @@ def test_the_form_is_set_by_code_from_what_the_item_is(store):
                                    "store_key": "curiosity.what-is-the-lamp"}) == "ask"
     assert telling.TELL_ASK not in {telling.form_of(store, {"origin": o})
                                     for o in ("goal", "notice", "connect", "topic")}
+
+
+def test_a_recalled_label_is_not_something_it_knows():
+    """The bench's first item: recall's memory family returned the row's kind
+    (`note_curiosity`) as its text; that is no line it knows."""
+    from brain.context.recall import Hit
+
+    from mind import telling
+
+    hits = (Hit(source_table="ledger", source_id=1, text="note_curiosity", score=1.0,
+                legs=("fts",), source="memory"),
+            Hit(source_table="turns", source_id=2, text="Yep, cards. Star Trek magic cards.",
+                score=1.0, legs=("fts",), role="user", source="voice",
+                ts="2026-11-14T18:25:00.000Z"))
+    assert [g.standing for g in telling.knows(hits)] == [telling.TOLD]

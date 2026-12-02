@@ -1470,7 +1470,7 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS,
         return truncate(with_details(row, chars=int(limit) // 4,
                                      question_chars=int(limit) // 3, own_errors=False,
                                      now=time.time() if now is None else float(now),
-                                     detail_first=True, detail_chars=int(limit) // 2),
+                                     detail_first=True, detail_chars=int(limit)),
                         int(limit))
     return truncate(question.strip(), int(limit))
 
