@@ -7574,13 +7574,18 @@ class Gate:
 
         if not isinstance(self._store, ReadAhead):
             return
-        from mind import residents
+        from mind import reach, residents
 
+        #: BRIEF 730: a producer's note is read off its one row, held here.
+        rows_of = reach.NOTE_ROWS
         want: dict[str, str] = {}
         for candidate in offers:
             key = str((getattr(candidate, "meta", None) or {}).get("store_key") or "")
             if key.startswith(residents.CURIOSITY_PREFIX):
                 want[f"{OFFER_NOTE_SLOT}{key}"] = key
+            for prefix, row in rows_of.items():
+                if key.startswith(prefix):
+                    want[f"{OFFER_NOTE_SLOT}{row}"] = row
         for slot in self._note_slots - set(want):
             self._store.release(slot)
         for slot, key in want.items():

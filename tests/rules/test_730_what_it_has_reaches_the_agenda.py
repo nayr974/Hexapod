@@ -233,3 +233,36 @@ def test_a_lookup_told_as_i_looked_it_up_is_speakable_and_narrating_a_check_is_n
                  "I'm looking it up now: korma means braised.",
                  "I'll look that up, korma is braised I think."):
         assert l4.unspeakable(line, subject="korma", note=note) == l4.UNSPEAKABLE_NARRATION
+
+
+@pytest.mark.asyncio
+async def test_no_store_read_is_added_on_the_loop_by_a_found_item(store) -> None:
+    """A found item priced in the served tick (557's read spy, 650's served
+    tick): its note's row is read ahead, on the worker thread. RED before:
+    `get state mind.found` <- `found.note` <- `note_for_key` <- `_offer_words`
+    read on the loop."""
+    from brain.store import read_ahead as ra
+
+    from mind import agenda, found
+    from tests.rules.test_650_the_moments_subject_matching_does_not_hold_the_loop import (
+        _rig,
+        _served,
+    )
+
+    wall = time.time()
+    _his_turn(store, "the star trek cards came today", at=wall - 3000.0)
+    store.set("state", found.STATE, {"json": {"cursor": 1, "entries": [
+        {"id": "e1", "kind": "resolved", "key": "curiosity.x", "question": "q",
+         "text": "nine of the 35 cards are reversible", "url": "https://x.example/a",
+         "at": wall - 60.0, "told_at": None}]}}, writer="test")
+    agenda.offer(store, agenda.Item(subject="e1 cards", origin="found", value_asked=8.0,
+                                    store_key="found.e1"), now=wall - 30.0)
+    row = next(r for r in store.get("state", agenda.STATE)["json"]["items"]
+               if r.get("store_key") == "found.e1")
+    cand = agenda.to_candidate(row, now=wall)
+    slow, ahead, gate = await _rig(store, [wall])
+    ra.LOOP_READS.clear()
+    slow.arm()
+    await _served(ahead, gate, lambda: gate.price(cand, episode="e1", present=["id:Ryan"]))
+    assert not ra.LOOP_READS, list(ra.LOOP_READS)
+    assert not slow.on_loop, f"a store read ran on the loop thread: {slow.on_loop}"
