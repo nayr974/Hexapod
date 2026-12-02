@@ -4174,8 +4174,15 @@ def finding_note(store: StoreLike, key: object) -> str:
                 earlier = [_unjoined(o.get("text")) for o in _untold_before(goal, n)]
                 if earlier:
                     text = f"{text}; and before that: " + "; ".join(earlier)
-                return truncate(f"What I found out for {goal.get('title')}: "
-                                f"{text}", NOTE_CHARS + FINDING_CHARS)
+                #: BRIEF 728b (item 12): NAMED BY THE GOAL'S OWN SUBJECT, which
+                #: says whose it is ("the 'Regina' reference in Ryan's rebuke");
+                #: the title ("clarify the 'Regina' reference") had lost it and
+                #: the first-person line could not tell who said the name. A
+                #: goal with no subject keeps its title.
+                own = " ".join(str(goal.get(SUBJECT_FIELD) or "").split())
+                head = (f"What I found out about {own}" if own
+                        else f"What I found out for {goal.get('title')}")
+                return truncate(f"{head}: {text}", NOTE_CHARS + FINDING_CHARS)
     return ""
 
 
