@@ -2817,7 +2817,10 @@ function knobTable(host, opts) {
         "A ", badge("live", "ok"), " knob answers 200 and reaches the running object in the same request. ",
         "A knob that tunes one faculty is also drawn on that faculty's page under Home."));
     }
-    body.appendChild(table(["knob", "type", "bounds", "value", "new value", "", "result"], rows,
+    //: Brief 740 (1): each knob with its DEFAULT beside its value (`default`
+    //: on `/api/knobs`, the catalogue's own), and its description says what
+    //: it prices; a price the mind reads each tick is `live`.
+    body.appendChild(table(["knob", "type", "bounds", "value", "default", "new value", "", "result"], rows,
       (k, col) => {
         const st = editors[k.key] || (editors[k.key] = {});
         if (col === "knob") return el("td", null, el("strong", { class: "mono" }, k.key),
@@ -2827,6 +2830,8 @@ function knobTable(host, opts) {
         if (col === "bounds") return el("td", { class: "mono dim" },
           k.choices ? k.choices.join(" | ") : (k.min === null && k.max === null ? "-" : num(k.min) + " .. " + num(k.max)));
         if (col === "value") { shown[k.key] = valueCell(k); return shown[k.key]; }
+        if (col === "default") return el("td", { class: "mono dim" },
+          k.default === null || k.default === undefined ? "-" : String(k.default));
         if (col === "new value") { st.input = editorFor(k); return el("td", null, st.input); }
         st.out = st.out || el("div", { class: "mono dim" }, "");
         if (col === "") return el("td", null, el("button", { class: "p", onclick: write(k, st) }, "write"));
@@ -7255,9 +7260,11 @@ const DOMAINS = [
         fig: "own thought"
       }],
       //: BRIEF 649: what the subconscious noticed, by kind. The same read.
+      //: Brief 740 (1): what a notice and a reaction to him are worth, each
+      //: with its default; read by the mind at the next notice and each tick.
       ["Noticed", {
         route: "/api/mind/inner_life", load: mindLoad, glance: noticedGlance, body: noticedBody,
-        fig: "noticed"
+        fig: "noticed", knobs: ["price.notice", "price.voice.incidental"]
       }],
       //: SLICE 4 (the plan's 7.10): the curiosities it will settle by asking
       //: him, and what it has worked out for itself. How many wait for him is
@@ -7275,8 +7282,15 @@ const DOMAINS = [
       //: `/api/mind/curiosities` counts them by prefix and returns no key --
       //: so there is nothing here for a page to leak, and nothing it could
       //: list even if it tried.
+      //: Brief 740 (1): what prices what it brings up: a cold ask, a worked
+      //: topic, the new producers' BASE, its soul's changes, and the salience
+      //: a curiosity springs to in view. Each with its default; read by the
+      //: mind each tick (`live`).
       ["Curiosities", {
         route: "/api/mind/curiosities",
+        knobs: ["price.cold_ask", "price.topic.base", "price.topic.per_work", "price.topic.cap",
+                "price.base.found", "price.base.feed", "price.base.followup", "price.base.inner",
+                "price.self", "price.in_view_salience"],
         load: () => api("/api/mind/curiosities"),
         glance: r => {
           const t = r.total || {};
