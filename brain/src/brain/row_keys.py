@@ -4129,13 +4129,27 @@ TOOL_CALL_RUN_ID = "run_id"
 #: `BrowseMarks`), and it is declared HERE so the reader and the writer share
 #: ONE constant rather than agreeing by spelling.
 TOOL_CALL_BROWSE_RETRIED = "browse_retried"
+#: **BRIEF 741b (1): WHAT A READ RETURNED, BY ID AND STANDING.** A
+#: `recall_memory` call (and its page read) lists the rows it handed the model:
+#: `{"table": turns|ledger|state, "id": <int>, "standing": <how it is known>}`,
+#: ids only and never a word of them, so a pass's question can cite each row
+#: it rests on in its own standing (`memory.pass_cites`). `[]` on every call
+#: that returned no row of the store. The executor hands them to the registry
+#: under `registry.RETURNED_RESULT_KEY`, which the model never sees.
+TOOL_CALL_RETURNED = "returned"
+#: The tables and standings a returned ref may name; anything else is dropped.
+TOOL_CALL_RETURNED_TABLES: frozenset[str] = frozenset({"turns", "ledger", "state"})
+TOOL_CALL_RETURNED_STANDINGS: frozenset[str] = frozenset(
+    {"told", "found", "seen", "heard", "overheard", "thought", "said"})
+#: At most this many refs on one row (the tool's own lines are fewer).
+TOOL_CALL_RETURNED_MAX = 40
 
 #: Every key the registry's run site writes, so a reader names one of these or
 #: it names nothing.
 TOOL_CALL_WRITES: frozenset[str] = frozenset({
     "event", TOOL_CALL_FAMILY, TOOL_CALL_NAME, TOOL_CALL_OK,
     TOOL_CALL_ERROR_CLASS, TOOL_CALL_REASON, TOOL_CALL_MS, TOOL_CALL_ARG_KEYS,
-    TOOL_CALL_RUN_ID, "session_id", TOOL_CALL_BROWSE_RETRIED,
+    TOOL_CALL_RUN_ID, "session_id", TOOL_CALL_BROWSE_RETRIED, TOOL_CALL_RETURNED,
 })
 
 #: BRAIN-ONLY, for the reason `TOOL_LOOP_REFUSED_READ_ONLY` gives above:
