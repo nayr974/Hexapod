@@ -709,7 +709,7 @@ class ReflectiveJobs:
 
             pass_.lines = await line_repeat.line_vectors(
                 self.store, self.gateway, [reply.get(mind_residents.TO_HIM_FIELD)],
-                cache=self._line_cache, now=now)
+                cache=self._line_cache, now=now, origin=faculty)
         out = (
             await asyncio.to_thread(apply, self.store, now, reply, pass_)
             if recheck is None

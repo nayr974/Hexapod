@@ -74,6 +74,8 @@ SYSTEM = (
     "watch terms taken from those beats. Cite only ids you were given. If "
     "nothing opens, answer with an empty realization. "
     + residents.THOUGHT_LINE + " "
+    #: BRIEF 740 (5): in "I", and what it is about, in the same call.
+    + residents.REALISE_LINE + " "
     #: 697 B, planning's ruling: the line to him, asked separately.
     + residents.TO_HIM_LINE
     #: BRIEF 449 RULING (11): a watch term the camera can see, when it can.

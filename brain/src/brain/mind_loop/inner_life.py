@@ -3037,7 +3037,9 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             from mind import residents as mind_residents
 
             wonder = text
-            text, _not_said = mind_residents.to_him_line(effect.get("to_him"))
+            #: BRIEF 740 (2): an inner-life line in its own first person.
+            text, _not_said = mind_residents.to_him_line(effect.get("to_him"),
+                                                         origin="inner_life")
             #: BRIEF 715 (a): a line that recounts an exchange carries the
             #: live turns it rests on, from what the pass was shown (the
             #: exchange it is shown, `shown_turns`); with none it stays a
@@ -4487,7 +4489,8 @@ class InnerLife:
         lines = await line_repeat.line_vectors(
             self.store, getattr(self.mind, "gateway", None),
             [e.get("to_him") for e in effects if e.get("kind") == "WONDER"],
-            cache=self.__dict__.setdefault("_line_cache", {}), now=now)
+            cache=self.__dict__.setdefault("_line_cache", {}), now=now,
+            origin="inner_life")
         #: BRIEF 730 (1): the talk's end, read off the loop (a state read).
         talk_end = (await asyncio.to_thread(self._ended_at, now)
                     if trigger.kind == TRIGGER_ENDED else None)

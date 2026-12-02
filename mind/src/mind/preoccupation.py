@@ -156,6 +156,8 @@ SYSTEM = (
     f"{spelled(WATCH_TERMS_MAX)} watch terms taken from "
     f"those beats. Cite at least {spelled(MIN_BEATS)} ids, and only ids you were given.\n"
     + residents.THOUGHT_LINE + "\n"
+    #: BRIEF 740 (5): in "I", and what it is about, in the same call.
+    + residents.REALISE_LINE + "\n"
     #: 697 B, planning's ruling: the line to him, asked separately.
     + residents.TO_HIM_LINE
     #: BRIEF 449 RULING (11): a watch term the camera can see, when it can.
@@ -174,9 +176,12 @@ SENTENCE_FIELD = "concern"
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["concern", "beat_ids", "watch_terms", residents.TO_HIM_FIELD],
+    "required": ["concern", residents.ABOUT_FIELD, "beat_ids", "watch_terms",
+                 residents.TO_HIM_FIELD],
     "properties": {
         "concern": {"type": "string"},
+        #: BRIEF 740 (5): what the concern is about, decided in the same call.
+        residents.ABOUT_FIELD: {"type": "string", "enum": list(residents.ABOUTS)},
         #: 697 B, planning's ruling: the line to him, or NONE.
         residents.TO_HIM_FIELD: {"type": "string"},
         "beat_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 8},
@@ -513,7 +518,19 @@ def apply(
         return _record(store, now, {"concern": None, "why": refused})
     #: 697 B, planning's ruling: the concern is the thought and is kept as
     #: always; only the line to him may arm (`_commit`).
-    line, not_said = residents.to_him_line(reply.get(residents.TO_HIM_FIELD))
+    #: **BRIEF 740 (5): A CONCERN ABOUT ITS MACHINERY IS NOT A CONCERN**: kept
+    #: as this pass's row, never in the concerns, never armed, never a line to
+    #: him (decision 331, answer 4). Planning's added case: the orange item,
+    #: a preoccupation over a word it misheard ("Did you say 'Orion' or just
+    #: static?"), is its own hearing and lands here.
+    about = residents.about_of(reply)
+    if residents.about_machinery(reply):
+        return _record(store, now, {"concern": None, "why": residents.WHY_MACHINERY,
+                                    "thought": text, residents.ABOUT_FIELD: about or
+                                    residents.ABOUT_MACHINERY, "beat_ids": [b.id for b in cited]})
+    #: BRIEF 740 (2): its own first person is said, never its own error.
+    line, not_said = residents.to_him_line(reply.get(residents.TO_HIM_FIELD),
+                                           origin="preoccupation")
     #: BRIEF 715 (a): a recount rests on a live turn among the cited beats.
     line, rests, why = recount.gate_line(
         store, line, shown=recount.shown_turn_ids(b.id for b in cited))
