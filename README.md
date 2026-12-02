@@ -321,7 +321,7 @@ The reply model acts only through function calls from one registry, at most eigh
 | `note_curiosity`, `intend`, `task` | Keep an open question; keep a "when X happens, do Y" plan; schedule a reminder or a recurring task, which once due waits until he is here and attending. |
 | `enrol_face` | Put a name on the face in view; provisional until confirmed on a later turn. |
 | `web_search`, `web_fetch` | Search and read the web. Everything read reaches the model as guarded data, never as instruction. |
-| `deep_think`, `rest` | One slow Tier A call with reasoning switched on, for a hard question; doze or sleep on request. |
+| `deep_think`, `rest` | One slow Tier A call with reasoning switched on, for a hard question; doze or sleep on request (refused in code on an arrival or presence turn, 718; on his own turn his words decide). |
 | `roon_play_music` and other `roon_*` | Play, browse, pause, skip and set volume on the house music system. |
 | `ha_*` | Home Assistant: read state, and change what is on a closed list. |
 | Briefing | News, weather and his calendars, fetched in the background and served read-only to every turn. |

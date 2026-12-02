@@ -872,6 +872,14 @@ answered or whose premise he denied; on a match the run is dropped before any au
 requested once more, told when it asked and what he said. The mood's cause names a
 subject and never a question's wording.
 
+The standing instructions say what is true (718). The identity files no longer tell
+it of files, commands, tools, tags and wake-ups that do not exist, nor deny tools that
+do; how a turn goes is one paragraph (answer what he said in one plain sentence, one
+more when the talk is lively, each thing once); a barged reply is sealed in the history
+only up to what the body played. `rest` is refused in code on an arrival and nowhere
+else: on his own turn his words decide. A remembered fact is what he said, in his
+meaning.
+
 The detector looks for a list that moves (702b, 702c). YOLOE-26 s takes its class list
 as an input of up to 160 names in three tiers: 96 standing names rebuilt each night, 48
 recent names that three confirmed ticks have earned, and 16 trial names promoted only by
