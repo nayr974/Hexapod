@@ -1210,7 +1210,7 @@ def answered_by_him(row: Mapping[str, Any]) -> bool:
     route). BRIEF 654: never a row he did not recognise (`declined_by_him`)."""
     return (str(row.get("status") or "") == RESOLVED
             and str(row.get("resolved_source") or "").startswith(TOLD_SOURCE_PREFIX)
-            and not declined_by_him(row))
+            and not declined_by_him(row) and not row.get(SETTLE_UNFOUNDED_FIELD))
 
 
 # ------------------------------------------- BRIEF 654 (3): not his to answer
@@ -1434,6 +1434,15 @@ def siblings(store: StoreLike, key: str, *,
 #: words, or contradicted by them (a told fact outranks an inference,
 #: decision 214).
 SETTLED_WHY = "settled by what he told me"
+#: **BRIEF 738 (2): A SETTLE HIS WORDS DID NOT ADDRESS IS MARKED, NOT REOPENED.**
+#: 737: 254 realisations were closed "settled by what he told me" in a week,
+#: 21 on one turn that named none of them. A close the 738 rule would not make
+#: (`tools/repair_738_settled.py`) keeps its status and gains this mark (when,
+#: by what, why): it is no longer his answer (`answered_by_him`), so it counts
+#: as no value and cites no turn of his as its ground. A realisation is the
+#: robot's own conclusion, not a question owed to him: reopening it would
+#: put back on the agenda a line its shelf life has mostly ended.
+SETTLE_UNFOUNDED_FIELD = "settle_unfounded"
 TOLD_HEAD = "## What he has told me"
 #: The told answers shown on the beats' topic, newest first.
 TOLD_SHOWN = 6

@@ -84,6 +84,14 @@ REALIZATIONS = (
     "names the mouse charger.",
 )
 
+#: BRIEF 738 (2): his words ("It's a mouse charger.") address only the
+#: realizations that share a content word with them: those settle; the rest
+#: (the monitor glow, the lamp) stay open, however the judgement read them.
+#: Until 738 all fourteen closed on his three words.
+ADDRESSED = tuple(r for r in REALIZATIONS if {"mouse", "charger"} & set(
+    r.lower().replace(".", " ").replace(",", " ").split()))
+
+
 #: The five distinct questions his answer does not settle.
 QUESTIONS = (
     "About Green Light: the exact date and time of the original observation.",
@@ -198,8 +206,13 @@ async def test_THE_FOURTEEN_GLOW_REALIZATIONS_CLOSE_AFTER_ITS_A_MOUSE_CHARGER_AN
     await exchange(app, store, HEARD, SAID, "r-charger")
 
     his = store.query("turns", where={"run_id": "r-charger", "role": "user"})[0]
+    addressed = [k for k, text in zip(thoughts, REALIZATIONS, strict=True)
+                 if text in ADDRESSED]
     still_open = [key for key in thoughts if curiosity.is_open(row(store, key))]
-    assert still_open == [], f"{len(still_open)} of the fourteen still open"
+    assert 0 < len(addressed) < len(thoughts)
+    assert sorted(still_open) == sorted(set(thoughts) - set(addressed)), \
+        "738 (2): only what his words address settles"
+    thoughts = addressed
     for key in thoughts:
         got = row(store, key)
         assert got["status"] == curiosity.RESOLVED, key
@@ -278,8 +291,12 @@ async def test_THE_STANDING_REALIZATIONS_ARE_SETTLED_ONCE_AND_NOTHING_IS_DELETED
     assert task is not None
     await task
 
+    addressed = [k for k, text in zip(thoughts, REALIZATIONS, strict=True)
+                 if text in ADDRESSED]
     still_open = [key for key in thoughts if curiosity.is_open(row(store, key))]
-    assert still_open == [], f"{len(still_open)} of the fourteen still open"
+    assert sorted(still_open) == sorted(set(thoughts) - set(addressed)), \
+        "738 (2): only what his words address settles"
+    thoughts = addressed
     (req,) = tier_b.requests
     assert HEARD in str(req.messages[-1]["content"])
     assert questions_listed(req) == [], "the questions had their pass"
@@ -291,7 +308,7 @@ async def test_THE_STANDING_REALIZATIONS_ARE_SETTLED_ONCE_AND_NOTHING_IS_DELETED
         assert curiosity.is_open(row(store, key)), key
     assert curiosity_count(store) == before, "nothing deleted"
     (ledger,) = answered_rows(store)
-    assert ledger["pass"] == "settle" and len(ledger["settled"]) == len(REALIZATIONS)
+    assert ledger["pass"] == "settle" and len(ledger["settled"]) == len(ADDRESSED)
 
     again = judge(store, tier_b, said_at + 7200.0).start_sweep()
     assert again is not None
