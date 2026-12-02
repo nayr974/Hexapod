@@ -342,8 +342,29 @@ BEATS_ARE = (
 THOUGHT_LINE = (
     "Write the sentence as my own thought, in the first person: people by their "
     "names or \"he\", myself as \"I\" or \"me\", never \"the robot\", \"the "
-    "user\", \"the human\" or \"the subject\", and no beat ids or source names "
-    "in it. A thought about my own workings is a thought like any other.")
+    "user\", \"the man\", \"the human\" or \"the subject\", and no beat ids or "
+    "source names in it.")
+#: **BRIEF 740 (5), 737's PROPOSAL 4: A REALISATION IN "I", ABOUT HIM, THE
+#: WORLD OR ITSELF, AND WHAT IT IS ABOUT IN THE SAME CALL.** 737's samples:
+#: 19 of 36 about its own machinery, 23 of 36 in the wrong person or form
+#: ("The robot realizes ...", "The user's abrupt command ..."). Decision
+#: 331, answer 4: its errors and workings stay private; a realisation about
+#: its machinery is kept as the pass's row and is not armed, not a concern,
+#: not a line to him (`about_machinery`).
+ABOUT_FIELD = "about"
+ABOUT_HIM = "him"
+ABOUT_WORLD = "the world"
+ABOUT_SELF = "itself"
+ABOUT_MACHINERY = "its machinery"
+ABOUTS: tuple[str, ...] = (ABOUT_HIM, ABOUT_WORLD, ABOUT_SELF, ABOUT_MACHINERY)
+REALISE_LINE = (
+    "The realisation is mine, in \"I\": what happened here or what it means -- about "
+    "him, the world, or what I am and care for. "
+    f"In `{ABOUT_FIELD}`, say what it is about: \"{ABOUT_HIM}\" (Ryan, his day, his "
+    f"people, his things), \"{ABOUT_WORLD}\" (the room, the news, anything else), "
+    f"\"{ABOUT_SELF}\" (what I am, want or care for) or \"{ABOUT_MACHINERY}\" (my "
+    "trackers, camera frames, logs, sensors, hearing and transcription, memory "
+    "lookups, or an error of mine in any of them).")
 #: The line to him's word limit: the subconscious's own (`THOUGHT_WORDS`,
 #: 14, `brain.mind_loop.subconscious`; `mind` imports nothing of `brain`, so
 #: it is spelled here and held equal by test_697b). Over it, the line is
@@ -353,15 +374,15 @@ TO_HIM_FIELD = "to_him"
 TO_HIM_NONE = "NONE"
 TO_HIM_LINE = (
     f"SEPARATELY, in `{TO_HIM_FIELD}`: ONE short question or remark TO HIM, in my "
-    f"voice, at most {TO_HIM_WORDS} words, about him and his world -- something in "
-    "his day, the room, or a thing he has told me about (his music, a game, a "
-    "person, a plan) -- that he can simply answer or would enjoy being asked; it "
-    "may ask what he may not know. When what these beats hold is my own errors "
-    "or mishearings, his feelings or intentions toward me, or my own workings, "
-    "it stays the thought and the line is NONE. When it rests on words of his I "
-    "heard but cannot place, the line asks him whether he said them, or is NONE. "
-    "Never a reading of his attitude, mood or motive. With nothing of his world "
-    "to ask or tell, write NONE.")
+    f"voice, at most {TO_HIM_WORDS} words, said to him as \"you\" -- something in "
+    "his day, the room, a thing he has told me about (his music, a game, a "
+    "person, a plan), or what I realised or wondered, said as \"I\" -- that he "
+    "can simply answer or would enjoy hearing; it may ask what he may not know. "
+    "Never \"he\", \"Ryan\" or \"the user\" for him, never \"the robot\" for me. "
+    "When the realisation is about my machinery, my own errors or mishearings "
+    "(a word I may have misheard included), or his feelings or intentions toward "
+    "me, it stays the thought and the line is NONE. Never a reading of his "
+    "attitude, mood or motive. With nothing to ask or tell him, write NONE.")
 #: BRIEF 697 B, planning's second ruling: the line is about HIM AND HIS WORLD.
 #: The first amended run's lines included "Did I just call your CRT monitor a
 #: mouse charger again?", "Do you fear I might become more than a tool?" and
@@ -376,12 +397,36 @@ WHY_TO_HIM_NONE = "nothing to say to him"
 WHY_TO_HIM_LONG = "the line to him is over its word limit"
 WHY_TO_HIM_ABOUT_HIM = "the line speaks of him, not to him"
 WHY_TO_HIM_ABOUT_ME = "the line is about me, not his world"
+#: BRIEF 740 (2): an inner-life line in the first person is said; one about
+#: a specific error of its own (`recount.own_error`) is not.
+WHY_TO_HIM_OWN_ERROR = "the line asks about an error of my own"
+#: BRIEF 740 (5): a realisation about its machinery is kept, never armed.
+WHY_MACHINERY = "a realisation about my machinery stays private"
 #: THE CHEAP CHECK BEHIND THE PROMPT: a reading of his attitude is said of
 #: him ("Ryan is dismissing ...", "he seems ..."), so a line that names him in
 #: the third person is not a line to him. A line need not say "you": the
 #: second bench run required it and refused "Are the headphones still under
 #: the desk?" (bench/697b, reflective_new_youcheck.jsonl).
 _OF_HIM_RE = re.compile(r"\b(?:he|he's|his|him|himself|ryan|ryan's)\b", re.I)
+#: BRIEF 740 (5): AND HIM AS "THE USER" (737's 7454555: "The user's abrupt
+#: command to mute themselves ..."), "the man" or "the human", or itself as
+#: "the robot": a line that names either so is not said to him.
+_NAMED_RE = re.compile(
+    r"\b(?:the\s+(?:user|man|human|subject|robot)|user'?s|users|robot'?s)\b", re.I)
+#: BRIEF 740 (5), PLANNING'S ADDED CASE: A QUESTION ABOUT ITS OWN HEARING is
+#: its machinery and its own error (the orange item, curiosity.preoccupation-
+#: po-1a2332b7b8a, "Did you say 'Orion' or just static?"): a line that offers
+#: static, noise or a glitch as the other reading, or names its hearing or
+#: transcription, is about its machinery whatever `about` said.
+_HEARING_RE = re.compile(
+    r"\bor\s+(?:was\s+(?:it|that)\s+)?(?:just\s+)?(?:static|noise|a\s+glitch|"
+    r"background\s+noise|the\s+mic)\b"
+    r"|\bmis-?hear\w*|\bmis-?transcri\w*|\btranscri(?:ber|ption|bed)\b"
+    r"|\b(?:my|the)\s+(?:hearing|microphone\s+heard|speech\s+to\s+text)\b", re.I)
+#: BRIEF 740 (2): the origins whose lines may be in the robot's first person
+#: (design 3.3, "first person (landing C)"): the inner life's faculties.
+INNER_LIFE_ORIGINS: frozenset[str] = frozenset(
+    {"loom", "reverie", "preoccupation", "inner_life", "inner"})
 #: AND THE CHEAP CHECK FOR THE SECOND RULING: a line about the robot -- its
 #: errors, its workings, his feelings toward it -- says so in the first person
 #: or of the two of them ("Did I just call ...", "Do you fear I ...", "how you
@@ -404,20 +449,49 @@ _REQUEST_RE = re.compile(
     r"|\b(?:tell|show|play)\s+me\b", re.I)
 
 
-def to_him_line(value: object) -> tuple[str, str]:
+def to_him_line(value: object, *, origin: str = "") -> tuple[str, str]:
     """697 B (2), planning's ruling: `(line, why)` -- the line to him the
-    agenda may be minted from, or "" and why not. Pure."""
+    agenda may be minted from, or "" and why not. BRIEF 740 (2): for an
+    inner-life origin (`INNER_LIFE_ORIGINS`) a line in its own first person is
+    said, and one about a specific error of its own (`recount.own_error`) or
+    its own hearing (`_HEARING_RE`) is not; for every other caller the
+    first-person refusal stands. BRIEF 740 (5): a line naming him as "the
+    user" or itself as "the robot" is refused for every caller. Pure."""
     text = " ".join(str(value or "").split()).strip()
     if not text or text.strip(" .").upper() == TO_HIM_NONE:
         return "", WHY_TO_HIM_NONE
     if len(text.split()) > TO_HIM_WORDS:
         return "", WHY_TO_HIM_LONG
     #: His name as the address ("Ryan, did you ...?") is said to him.
-    if _OF_HIM_RE.search(re.sub(r"^(?:hey\s+)?ryan\s*[,:\u2014-]\s*", "", text, flags=re.I)):
+    addressed = re.sub(r"^(?:hey\s+)?ryan\s*[,:\u2014-]\s*", "", text, flags=re.I)
+    if _OF_HIM_RE.search(addressed) or _NAMED_RE.search(addressed):
         return "", WHY_TO_HIM_ABOUT_HIM
+    if str(origin or "") in INNER_LIFE_ORIGINS:
+        from .recount import own_error
+
+        if _HEARING_RE.search(text):
+            return "", WHY_MACHINERY
+        if own_error(text):
+            return "", WHY_TO_HIM_OWN_ERROR
+        return text, ""
     if _OF_ME_RE.search(_REQUEST_RE.sub(" ", _QUOTED_RE.sub(" ", text))):
         return "", WHY_TO_HIM_ABOUT_ME
     return text, ""
+
+
+def about_of(reply: Mapping[str, Any] | None) -> str:
+    """BRIEF 740 (5): what a realisation is about, as its pass said
+    (`ABOUTS`), or "" when it said nothing of the kind. Pure."""
+    value = " ".join(str((reply or {}).get(ABOUT_FIELD) or "").split()).strip().lower()
+    return value if value in ABOUTS else ""
+
+
+def about_machinery(reply: Mapping[str, Any] | None) -> bool:
+    """BRIEF 740 (5): is this realisation about its machinery: its pass said
+    so, or its line to him asks about its own hearing (`_HEARING_RE`)? Pure."""
+    if about_of(reply) == ABOUT_MACHINERY:
+        return True
+    return bool(_HEARING_RE.search(str((reply or {}).get(TO_HIM_FIELD) or "")))
 
 
 def render_beats(beats: Sequence[Beat]) -> str:
@@ -2282,6 +2356,9 @@ __all__ = [
     "TO_HIM_LINE",
     "TO_HIM_WORDS",
     "to_him_line",
+    "ABOUTS", "ABOUT_FIELD", "ABOUT_HIM", "ABOUT_MACHINERY", "ABOUT_SELF", "ABOUT_WORLD",
+    "INNER_LIFE_ORIGINS", "REALISE_LINE", "WHY_MACHINERY", "WHY_TO_HIM_OWN_ERROR",
+    "about_machinery", "about_of",
     "beat_who",
     "render_beats",
     "REPLY_WORDS",

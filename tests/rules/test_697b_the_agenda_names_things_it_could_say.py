@@ -190,13 +190,16 @@ def test_a_line_about_the_robot_is_not_a_line_to_him(line, kept):
 
 
 def test_the_line_is_asked_about_his_world_with_no_example():
-    """The prompt half: his world, the three groups as thoughts, a phrase it
-    cannot place as a check, and no example line to copy."""
+    """The prompt half: his world, the three groups as thoughts, and no
+    example line to copy. BRIEF 740 (2, 5) rewrote it: the line is said to him
+    as "you" and may say what it realised as "I"; its machinery and its own
+    mishearings (a word it may have misheard included: the orange item) stay
+    the thought, so a phrase it cannot place is no longer asked as a check."""
     text = residents.TO_HIM_LINE
-    assert "about him and his world" in text
-    assert ("my own errors or mishearings, his feelings or intentions toward me, "
-            "or my own workings") in text
-    assert "asks him whether he said them, or is NONE" in text
+    assert 'said to him as "you"' in text and 'said as "I"' in text
+    assert ("about my machinery, my own errors or mishearings (a word I may have "
+            "misheard included), or his feelings or intentions toward me") in text
+    assert "asks him whether he said them" not in text
     assert "may ask what he may not know" in text
     assert "?" not in text and "Did you" not in text
 
