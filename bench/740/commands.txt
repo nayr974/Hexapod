@@ -13,3 +13,7 @@ run (this tree's prompts, 740 (2, 5)): 2026-12-02T21:20:14Z..21:23:45Z
     uv run python tests/bench740/run.py $S/dump.json <wt-737>/bench/737/outputs 18300 qwen3.8-flash-next $S/lines-740.jsonl
     (kept as bench/740/lines-new.jsonl)
 table: uv run python tests/bench740/score.py $S/lines-740.jsonl - bench/740/lines.md (the Reading section by hand)
+ruling 4 (planning, #11 and #15 on the tighter enum): rows ssh ryan@192.168.88.1 "python3 - 8021928 7509138" < tests/bench740/dump.py
+    read_at 2026-12-02T21:29:18.071Z; engine the same container (started 2026-12-02T07:46:40Z), port 18300;
+    run 2026-12-02T21:29:41Z..21:29:55Z: uv run python tests/bench740/run.py $S/dump.json <wt-737>/bench/737/outputs 18300 qwen3.8-flash-next $S/lines-740c.jsonl
+    (kept as bench/740/lines-ruling4.jsonl; appended to lines.md by hand from it)
