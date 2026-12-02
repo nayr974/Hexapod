@@ -252,10 +252,8 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
         "loom|reverie": ["mind/loom.py"],
         "topic": ["mind/topics.py"],
         "ritual": ["mind/rituals.py"],
-        #: TASK 311, and it is the ONE origin with TWO sites in one file: a
-        #: ripened deviation and a fresh surprise are different readings and
-        #: different moments, so they are built separately and the count
-        #: below says 2 on purpose.
+        #: TASK 311 gave it TWO sites, a ripened deviation and a fresh
+        #: surprise; BRIEF 739 retired predict and its surprise, so ONE.
         "expectation": ["mind/expectation.py"],
         #: TASK 324: the seventh writer. ONE site, because the faculty offers
         #: ONE item -- the focus goal -- and the focus pick is its own answer
@@ -308,7 +306,7 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
         #: BRIEF 513: the second and third `intention` sites are a task's
         #: (`intentions.task_item`): a due one, and what an own-hand one found.
         "becoming": 1, "intention": 3, "topic": 1,
-        "loom|reverie": 1, "ritual": 1, "expectation": 2,
+        "loom|reverie": 1, "ritual": 1, "expectation": 1,  # 739: no surprise site
         #: BRIEF 370: the second `goal` site is the finished enrichment
         #: goal's one offer (`goals._offer_finished`), beside the focus offer.
         #: BRIEF 492: the third is a goal's finding (`goals._offer_finding`).
