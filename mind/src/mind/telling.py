@@ -54,7 +54,8 @@ SAID = "said"
 KEPT = "kept"
 
 #: The origins whose item is a question for him (`agenda.ASKED_ORIGIN`).
-ASK_ORIGINS: frozenset[str] = frozenset({"curiosity"})
+#: BRIEF 730 (3): and a follow-up, an ask that says what it knows first.
+ASK_ORIGINS: frozenset[str] = frozenset({"curiosity", "followup"})
 #: The origins whose row is a topic: asked when it is a question with no
 #: sourced detail, told otherwise.
 TOPIC_ORIGINS: frozenset[str] = frozenset({"topic"})
@@ -381,6 +382,11 @@ def _grounds(store: StoreLike, decision: Mapping[str, Any], *,
 
     if key.startswith(found.KEY_PREFIX):
         return found.grounds(store, key)
+    #: BRIEF 730 (3): a follow-up: the turns of his it cites, or his calendar.
+    from . import followups
+
+    if key.startswith(followups.KEY_PREFIX):
+        return followups.grounds(store, key)
     from . import correspond
 
     if key == correspond.STORE_KEY:

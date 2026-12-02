@@ -164,6 +164,11 @@ def _m(name: str):
 
 
 FIGURES: tuple[Figure, ...] = (
+    #: BRIEF 730 (3): the night's follow-ups, at most so many.
+    Figure("the night's follow-ups", "mind/src/mind/followups.py",
+           r"At most \{(?P<expr>[^}]+)\}, the one that matters most first",
+           lambda: _m("mind.followups").ITEMS_MAX,
+           "followups.accept keeps the first ITEMS_MAX the call returns"),
     #: BRIEF 702b (2): the Tier A look's list of names a detector can be given.
     Figure("the look's object names", "brain/src/brain/mind_loop/look.py",
            r"at most \{(?P<expr>[^}]+)\} things in view",

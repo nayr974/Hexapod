@@ -632,6 +632,13 @@ KNOWS_FRAME = "\nWhat I already know about it:\n{lines}"
 #: (`mind.telling.form_of`). `tell_ask` is not produced yet.
 TELL_FORM = "tell"
 ASK_FORM = "ask"
+#: BRIEF 730 (planning's ruling on the follow-ups): a follow-up's grounds are
+#: every turn of his it rests on, quoted, and it may refer to nothing else of
+#: what passed between them.
+FOLLOWUP_ORIGIN = "followup"
+FOLLOWUP_ONLY_FRAME = (
+    "\nOf what passed between us I refer only to what these quotes of his hold; "
+    "nothing else of that day, and nothing we said or did that they do not show.")
 FORM_FRAMES: dict[str, str] = {
     TELL_FORM: ("\nI say the one thing to him, as “you”, in a sentence, the way a "
                 "person shares something, and stop: no question at the end."),
@@ -832,6 +839,8 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
         if str(cause or "").strip() else ""
     turn = TOPIC_TURN_FRAME if topic_turn else ""
     told = _listed(GROUNDS_FRAME, grounds) + _listed(KNOWS_FRAME, knows)
+    if str(origin or "") == FOLLOWUP_ORIGIN:
+        told += FOLLOWUP_ONLY_FRAME
     shape = FORM_FRAMES.get(str(form or ""), FORM_FRAMES[TELL_FORM])
     #: BRIEF 728b (item 9): a question is opened as a question for him.
     opening = ASK_WANT_FRAME if str(form or "") == ASK_FORM else WANT_FRAME
@@ -1224,20 +1233,27 @@ _FLAGGED: dict[str, str] = {}
 #: (`precheck_run`, on a worker thread) and only read by `check_run`.
 _STORES: dict[str, Any] = {}
 _RECOUNTED: dict[str, str] = {}
+#: BRIEF 730: the grounds a run's line was handed, for its recount's check.
+_GROUNDS: dict[str, list[str]] = {}
 CONTEXT_KEPT = 64
 
 
-def _note_context(run_id: str, ctx: Mapping[str, Any], store: Any = None) -> None:
+def _note_context(run_id: str, ctx: Mapping[str, Any], store: Any = None,
+                  grounds: Sequence[str] | None = None) -> None:
     _CONTEXT[str(run_id)] = dict(ctx)
     while len(_CONTEXT) > CONTEXT_KEPT:
         _CONTEXT.pop(next(iter(_CONTEXT)))
+    if grounds is not None:
+        _GROUNDS[str(run_id)] = [str(g) for g in grounds]
+        while len(_GROUNDS) > CONTEXT_KEPT:
+            _GROUNDS.pop(next(iter(_GROUNDS)))
     if store is not None:
         _STORES[str(run_id)] = store
         while len(_STORES) > CONTEXT_KEPT:
             _STORES.pop(next(iter(_STORES)))
 
 
-def unsupported_recount(store: Any, text: Any) -> str:
+def unsupported_recount(store: Any, text: Any, grounds: Sequence[str] | None = None) -> str:
     """BRIEF 715 (b): `UNSPEAKABLE_UNSUPPORTED` when the line claims an
     exchange the live session's record does not hold, else "". The store's
     search (`mind.recount.rests_on`, the live session whole, the transcript's
@@ -1250,7 +1266,9 @@ def unsupported_recount(store: Any, text: Any) -> str:
         from ..context.emotion_tags import parse_reply
 
         speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
-        if recount.is_recount(speech) and recount.rests_on(store, speech) is None:
+        #: BRIEF 730: a "we" recount is measured against the line's grounds.
+        if recount.is_recount(speech) and recount.rests_on(
+                store, speech, grounds=grounds) is None:
             return UNSPEAKABLE_UNSUPPORTED
     except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
         log.warning("l4: the recount was not searched", exc_info=True)
@@ -1262,6 +1280,7 @@ def _forget_run(run_id: str) -> str:
     _CONTEXT.pop(str(run_id or ""), None)
     _STORES.pop(str(run_id or ""), None)
     _RECOUNTED.pop(str(run_id or ""), None)
+    _GROUNDS.pop(str(run_id or ""), None)
     return _FLAGGED.pop(str(run_id or ""), "")
 
 
@@ -1274,7 +1293,7 @@ def precheck_run(run_id: Any, text: Any) -> str:
     try:
         if key not in _CONTEXT:
             return ""
-        reason = unsupported_recount(_STORES.get(key), text)
+        reason = unsupported_recount(_STORES.get(key), text, _GROUNDS.get(key))
         _RECOUNTED[key] = reason
         while len(_RECOUNTED) > CONTEXT_KEPT:
             _RECOUNTED.pop(next(iter(_RECOUNTED)))
@@ -1665,7 +1684,9 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                     "run_id": sent.get("run_id")}
         run_id = str(sent.get("run_id") or "")
         if checked and run_id:
-            _note_context(run_id, ctx, store)
+            #: BRIEF 730: a follow-up's line is held to its grounds.
+            _note_context(run_id, ctx, store,
+                          grounds=grounds if str(origin or "") == FOLLOWUP_ORIGIN else None)
         started = time.monotonic()
         try:
             from ..mind_loop.deliver import await_terminal

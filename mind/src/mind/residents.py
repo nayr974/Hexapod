@@ -1452,6 +1452,11 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS,
 
     if name.startswith(found.KEY_PREFIX):
         return truncate(found.note(store, name), int(limit))
+    #: BRIEF 730 (3): A FOLLOW-UP ON A PLAN OR AN EVENT OF HIS is the sixth.
+    from . import followups
+
+    if name.startswith(followups.KEY_PREFIX):
+        return truncate(followups.note(store, name), int(limit))
     if not name.startswith(CURIOSITY_PREFIX):
         return ""
     row = _raw(store, name)

@@ -269,6 +269,9 @@ SHELF_LIFE_S: dict[str, float] = {
     #: item's own shelf (a week for a question resolved by search, a day for
     #: a lookup after a talk); this entry declares the origin.
     "found": DAY_S,
+    #: BRIEF 730 (3): THREE DAYS from when it is due, `followups.SHELF_S`;
+    #: each item states what is left of it.
+    "followup": 3 * DAY_S,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
 #: BRIEF 686 (7): the origin of what it may say of its own soul changing.
@@ -411,6 +414,8 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     #: value (`reach.value`: BASE x interest x fresh x new x grounded x
     #: link), so this is the scale and the base, not the price.
     "found": 8.0,
+    #: BRIEF 730 (3): EIGHT, design 3.4's BASE; each item names its value.
+    "followup": 8.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability
@@ -609,6 +614,12 @@ class Item:
     #: it; the newer carries the older's substance). Its writer decays its
     #: want instead. NOT IN `ident()`; ABSENT from every other row.
     until_told: str = ""
+    #: **BRIEF 730 (3): A PRIVATE FOLLOW-UP'S FLAG** (`followups.FLAGS`:
+    #: health, a person, work), "" for every other item. Carried to the
+    #: candidate's meta so the gate prices it with no read of its own
+    #: (`brain.social.moment.Gate._private_term`). NOT IN `ident()`; ABSENT from
+    #: every other row.
+    private: str = ""
     meta: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -738,6 +749,8 @@ class Item:
             #: BRIEF 505 (3): ONLY ON AN ITEM KEPT UNTIL TOLD.
             **({UNTIL_TOLD_FIELD: str(self.until_told)[:STORE_KEY_CHARS]}
                if self.until_told else {}),
+            #: BRIEF 730 (3): ONLY ON A FLAGGED FOLLOW-UP.
+            **({PRIVATE_FIELD: str(self.private)[:32]} if self.private else {}),
         }
 
 
@@ -782,6 +795,7 @@ def from_row(row: Mapping[str, Any]) -> Item | None:
             condition=dict(row.get("condition") or {})
             if isinstance(row.get("condition"), Mapping) else {},
             until_told=str(row.get(UNTIL_TOLD_FIELD) or ""),
+            private=str(row.get(PRIVATE_FIELD) or ""),
         )
     except (TypeError, ValueError):
         return None
@@ -789,6 +803,8 @@ def from_row(row: Mapping[str, Any]) -> Item | None:
 
 #: BRIEF 505 (3): the row field an item kept until told carries.
 UNTIL_TOLD_FIELD = "until_told"
+#: BRIEF 730 (3): the row and meta field a private follow-up carries.
+PRIVATE_FIELD = "private"
 
 
 def kept_until_told(row: Mapping[str, Any] | Item | None) -> str:
@@ -1962,7 +1978,9 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
               #: BRIEF 711: its worth, only on an item that stands on a curiosity.
               **({"worth": dict(worth_of)} if worth_of else {}),
               #: BRIEF 712: its record's recent yield, only on a worked record.
-              **({"yield": dict(yield_of)} if yield_of else {})},
+              **({"yield": dict(yield_of)} if yield_of else {}),
+              #: BRIEF 730 (3): a private follow-up's flag, only when flagged.
+              **({PRIVATE_FIELD: item.private} if item.private else {})},
     )
 
 

@@ -55,6 +55,9 @@ SPOKEN = "spoken"
 
 HIS = "his"
 MINE = "mine"
+#: BRIEF 730: a recount in "we" ("we left it at ...", "we got to ...", "we
+#: talked about ..."): something that passed between them, said of both.
+WE = "we"
 
 #: BRIEF 715 (i), THE STATED SPAN: one claim's search reads at most this many
 #: candidate rows from the store's FTS index (`turns_fts`), best-ranked
@@ -82,6 +85,14 @@ HIS_RE = re.compile(
 MINE_RE = re.compile(
     rf"\bI(?:'d|’d|'ve|’ve)?\s+{_ADVERB}(?:asked|told|showed|put\s+it\s+to)\s+"
     r"(?:you|him|ryan|it|that|this)\b", re.I)
+#: WE (BRIEF 730, planning's ruling on the follow-ups' bench): "then we got
+#: to butterbot and I forgot to ask", "we left it at headphones or a gift
+#: card" -- an exchange recounted as both of theirs.
+_WE_VERB = (r"(?:left\s+it|got\s+to|got\s+onto|got\s+into|talked\s+about|talked|"
+            r"were\s+talking\s+about|were\s+on|said|decided|settled\s+on|agreed|"
+            r"went\s+over|discussed|ended\s+up|landed\s+on|figured|came\s+up\s+with)")
+WE_RE = re.compile(
+    rf"\bwe(?:'d|’d|'ve|’ve)?\s+{_ADVERB}{_WE_VERB}\b", re.I)
 #: A question that CHECKS asks; it claims nothing ("Did you say ...?",
 #: "Have you ever told me ...?", "do you remember saying ...").
 _CHECK_RE = re.compile(r"^\s*(?:did|have|has|had|do|does|were|was|are)\b", re.I)
@@ -163,7 +174,7 @@ def claims(text: Any) -> list[Claim]:
         if is_check(sentence):
             continue
         quoted = tuple(a or b for a, b in _QUOTED_RE.findall(sentence) if (a or b).strip())
-        for kind, rx in ((MINE, MINE_RE), (HIS, HIS_RE)):
+        for kind, rx in ((MINE, MINE_RE), (HIS, HIS_RE), (WE, WE_RE)):
             for m in rx.finditer(sentence):
                 if quoted:
                     words = " ".join(quoted)
@@ -317,6 +328,16 @@ def search(store: Any, claim: Claim, *, session: str = LIVE_SESSION,
     """The live-session rows `claim` rests on, newest first (at most `limit`):
     his words for a `HIS` claim, its own spoken asking for a `MINE` one."""
     out: list[Mapping[str, Any]] = []
+    if claim.kind == WE:
+        #: BRIEF 730: a "we" recount rests on his words or its own spoken
+        #: lines holding it, either one.
+        for row in [*his_rows(store, claim, session=session, ids=ids),
+                    *asking_rows(store, claim, session=session, ids=ids)]:
+            if _holds(claim, str(row.get("text") or "")):
+                out.append(row)
+                if len(out) >= limit:
+                    break
+        return out
     if claim.kind == MINE:
         for row in asking_rows(store, claim, session=session, ids=ids):
             if _asks(claim, str(row.get("text") or "")):
@@ -333,12 +354,23 @@ def search(store: Any, claim: Claim, *, session: str = LIVE_SESSION,
 
 
 def rests_on(store: Any, text: Any, *, shown: Sequence[int] | None = None,
-             session: str = LIVE_SESSION) -> list[int] | None:
+             session: str = LIVE_SESSION,
+             grounds: Sequence[str] | None = None) -> list[int] | None:
     """The turn ids `text`'s claims rest on (`[]` for a line with no claim),
     or None when ANY claim rests on nothing. `shown`: only the turns the pass
-    was shown may ground it; None searches the live session whole."""
+    was shown may ground it; None searches the live session whole.
+
+    BRIEF 730: `grounds`, the texts a line was handed as where it comes from
+    (a follow-up's quoted turns of his): a "we" recount is measured against
+    THEM, not the session, and rests on nothing unless one holds it (its id
+    is 0, a ground, not a turn)."""
     got: list[int] = []
     for claim in claims(text):
+        if claim.kind == WE and grounds is not None:
+            if not any(_holds(claim, str(g or "")) for g in grounds):
+                return None
+            got.append(0)
+            continue
         rows = search(store, claim, session=session, ids=shown, limit=1)
         if not rows:
             return None

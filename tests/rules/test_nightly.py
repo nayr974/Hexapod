@@ -616,6 +616,9 @@ RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
     # note, a deterministic gather of ledger rows and one agenda write, no
     # model call, so it takes the model-free folds' short cap.
     "correspond": (60.0, "no rule (brief 456's note is model-free)"),
+    # BRIEF 730 (3): one Tier A call over his turns of the day; the call's
+    # deadline plus a minute, as reflect's.
+    "followups": (300.0, "no rule (brief 730's 240 s call) + 60 s"),
     # Task 20 Part C, the two weekly jobs. s18 gives reflect "timeout 120"; s17
     # gives eras no number of its own and borrows becoming's 90 s. Each faculty
     # cap is the call's deadline plus a minute, so a model that answers at the

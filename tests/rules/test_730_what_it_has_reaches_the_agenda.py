@@ -235,6 +235,351 @@ def test_a_lookup_told_as_i_looked_it_up_is_speakable_and_narrating_a_check_is_n
         assert l4.unspeakable(line, subject="korma", note=note) == l4.UNSPEAKABLE_NARRATION
 
 
+# -------------------------------------------------------------- 3. FOLLOW-UPS
+
+
+@pytest.fixture()
+def him(monkeypatch):
+    """His roster key, as the live roster gives it (`people.roster_key_for`)."""
+    from mind import people
+
+    monkeypatch.setattr(people, "roster_key_for", lambda store, name, **kw: ("id:Ryan", ""))
+    return "id:Ryan"
+
+
+def _arrives(store, *, at: float, key: str = "id:Ryan") -> None:
+    """Perception's arrival row for him (`person.enter`), stamped at `at`."""
+    import sqlite3
+
+    from mind.common import iso
+
+    rid = store.append("ledger", {"source": "perception", "json": {
+        "event": "person.enter", "at": iso(at), "key": key}}, writer="test")
+    con = sqlite3.connect(store.path)
+    try:
+        con.execute("UPDATE ledger SET ts = ? WHERE id = ?", (iso(at), rid))
+        con.commit()
+    finally:
+        con.close()
+
+
+def test_a_plan_with_a_day_yields_a_follow_up_due_after_it_when_he_is_next_there(store, him):
+    """A durable intent of his ("thursday", said on a Monday) is a follow-up
+    due from the end of that Thursday, offered when he is next there after it
+    (perception's `person.enter`), flagged private by default (a plan), an
+    `ask`."""
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+
+    from mind.common import DEFAULT_TZ, write_state
+
+    from mind import followups, telling
+
+    zone = ZoneInfo(DEFAULT_TZ)
+    today = dt.datetime.fromtimestamp(time.time(), zone).date()
+    monday = today - dt.timedelta(days=today.weekday() + 7)
+    thursday = monday + dt.timedelta(days=3)
+    said = dt.datetime(monday.year, monday.month, monday.day, 10, tzinfo=zone).timestamp()
+    write_state(store, followups.DURABLE_STATE, {"intents": [
+        {"ts": said, "date": monday.isoformat(), "speaker": "speaker_1",
+         "text": "I've got the clinic on Thursday morning", "intent": "go to the clinic",
+         "when_hint": "thursday", "status": "open", "id": "go to the clinic"},
+        {"ts": said, "date": monday.isoformat(), "text": "I should tidy up some day",
+         "intent": "tidy up", "status": "open", "id": "tidy up"}]}, writer="test")
+    end = dt.datetime(thursday.year, thursday.month, thursday.day, tzinfo=zone).timestamp() \
+        + 86400.0
+    _arrives(store, at=end - 7200.0)
+    #: Not due yet; then due, but he has not been there since.
+    assert followups.agenda_items(store, now=end - 3600.0) == []
+    assert followups.agenda_items(store, now=end + 3600.0) == []
+    _arrives(store, at=end + 5 * 3600.0)
+    items = followups.agenda_items(store, now=end + 5 * 3600.0 + 60.0)
+    assert len(items) == 1, items
+    item = items[0]
+    assert item.origin == "followup" and item.value > 0
+    assert item.private == followups.FLAG_PLAN
+    entry = followups.by_key(store, item.store_key)
+    assert entry["due_at"] == end and entry["day"] == thursday.isoformat()
+    decision = {"origin": "followup", "store_key": item.store_key}
+    assert telling.form_of(store, decision, now=end) == telling.ASK
+    from mind import residents
+
+    note = residents.note_for_key(store, item.store_key)
+    assert note.startswith("He told me he would go to the clinic") and note.endswith("?")
+
+
+def test_an_ended_event_of_his_own_calendar_yields_one_and_a_public_one_none(store, him):
+    """Offered while the scene holds him; flagged private (his calendar)."""
+    from mind.common import iso
+
+    from mind import followups
+
+    now = time.time()
+    events = [{"calendar": "personal", "public": False, "title": "Dentist", "day": "x",
+               "all_day": False, "start": iso(now - 7200.0), "end": iso(now - 3600.0),
+               "time": "9:00 AM"},
+              {"calendar": "personal", "public": False, "title": "Later thing", "day": "x",
+               "all_day": False, "start": iso(now + 3600.0), "end": iso(now + 7200.0)},
+              {"calendar": "city", "public": True, "title": "Market", "day": "x",
+               "all_day": True, "start": iso(now - 2 * 86400.0)}]
+    store.set("state", followups.CACHE_KEY, {"json": {"events": events}}, writer="test")
+    assert followups.agenda_items(store, now=now) == [], "not while he is away"
+    store.set("state", "social.scene", {"json": {"people": [{"who": him}]}}, writer="test")
+    items = followups.agenda_items(store, now=now)
+    assert [followups.by_key(store, i.store_key)["about"] for i in items] == ["Dentist"]
+    assert items[0].private == followups.FLAG_CALENDAR
+    assert "How did Dentist go?" in followups.note(store, items[0].store_key)
+
+
+def test_the_calendar_row_carries_its_end():
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+
+    from brain.integrations import ical
+
+    zone = ZoneInfo("America/Vancouver")
+    start = dt.datetime(2026, 12, 3, 9, 0, tzinfo=zone)
+    text = ("BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:1\nSUMMARY:Clinic\n"
+            "DTSTART;TZID=America/Vancouver:20261203T090000\n"
+            "DTEND;TZID=America/Vancouver:20261203T103000\nEND:VEVENT\nEND:VCALENDAR\n")
+    rows = ical.parse_events(text, calendar="personal", public=False,
+                             start=start - dt.timedelta(hours=5),
+                             end=start + dt.timedelta(days=1), tz=zone)
+    want = (start + dt.timedelta(minutes=90)).astimezone(dt.UTC)
+    assert rows[0]["end"] == want.isoformat().replace("+00:00", "Z")
+
+
+SESSION_LIVE = "reachy"
+
+
+def test_a_cite_to_a_turn_that_is_not_his_is_refused(store):
+    """The night's call names follow-ups by the turn ids they rest on; each
+    cite is checked in code. One citing a robot line, an overheard line or a
+    bench session's turn, or no turn, is refused whole; one citing his voice
+    turns on the live session is kept, with its flag and every turn quoted."""
+    from mind import followups
+
+    now = time.time()
+    his = _his_turn(store, "My sister is having surgery on Friday", at=now - 3600.0)
+    his2 = _his_turn(store, "The surgery is at the general hospital", at=now - 3550.0)
+    robot = _his_turn(store, "I hope your sister's surgery goes well", at=now - 3500.0,
+                      role="assistant", source=None)
+    heard = _his_turn(store, "someone talking about surgery", at=now - 3400.0,
+                      source="overheard")
+    bench = _his_turn(store, "My sister is having surgery", at=now - 3300.0,
+                      session="bench-730-x")
+
+    def one(**kw):
+        base = {"about": "his sister's surgery", "ask": "How did your sister's surgery go?",
+                "turns": [his, his2], "flag": "health", "when": "", "matters": "person",
+                "why": "his sister"}
+        return {"followups": [dict(base, **kw)]}
+
+    kept, refused = followups.accept(store, one(), session=SESSION_LIVE, now=now,
+                                     day="2026-12-01")
+    assert len(kept) == 1 and kept[0]["flag"] == "health" and kept[0]["cites"] == [his, his2]
+    assert [q["id"] for q in kept[0]["said"]] == [his, his2], "every turn quoted"
+    for bad in ([his, robot], [heard], [bench], []):
+        kept, refused = followups.accept(store, one(turns=bad), session=SESSION_LIVE,
+                                         now=now, day="2026-12-01")
+        assert kept == [] and len(refused) == 1, bad
+
+
+def test_a_weak_cite_is_refused(store):
+    """Planning's ruling (a): "Long and wet." cited for card protectors: his
+    turn, and no subject word of the item in it."""
+    from mind import followups
+
+    now = time.time()
+    wet = _his_turn(store, "Long and wet.", at=now - 3600.0)
+    sleeves = _his_turn(store, "I bought matte sleeves for the Magic cards", at=now - 3000.0)
+    payload = {"followups": [
+        {"about": "Buying Magic: The Gathering card protectors", "turns": [wet],
+         "ask": "Did you finish sleeving those Magic cards?", "flag": "none",
+         "matters": "plan", "why": "a purchase"},
+        {"about": "Buying Magic: The Gathering card protectors", "turns": [sleeves],
+         "ask": "Did you finish sleeving those Magic cards?", "flag": "none",
+         "matters": "plan", "why": "a purchase"}]}
+    kept, refused = followups.accept(store, payload, session=SESSION_LIVE, now=now,
+                                     day="2026-12-01")
+    assert [k["cites"] for k in kept] == [[sleeves]]
+    assert refused[0]["turns"] == [wet] and "subject word" in refused[0]["why"]
+    #: With a strong cite beside it, the weak one is dropped and not quoted;
+    #: a three-letter word ("dad") is a subject word.
+    dad = _his_turn(store, "Give me a reminder at one thirty to call my dad", at=now - 900.0)
+    payload = {"followups": [
+        {"about": "Call to his dad", "turns": [dad, wet], "ask": "Did you reach your dad?",
+         "flag": "person", "matters": "person", "why": "his dad"}]}
+    kept, refused = followups.accept(store, payload, session=SESSION_LIVE, now=now,
+                                     day="2026-12-01")
+    assert refused == [] and kept[0]["cites"] == [dad] and kept[0]["dropped_cites"] == [wet]
+    assert [q["id"] for q in kept[0]["said"]] == [dad]
+
+
+def test_the_nightly_call_asks_for_few_ranked_and_due_the_next_morning(store, monkeypatch,
+                                                                         him):
+    """One call over his turns of the day (none of the robot's), at most three,
+    each with why it matters; the rank is the consequence weight, so the gate
+    orders them; each is due the next morning and offered when he is next
+    there, never all at local midnight; a held calendar follow-up the call
+    says is plainly not private is cleared."""
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+
+    from mind.common import DEFAULT_TZ
+
+    from mind import becoming, followups
+
+    zone = ZoneInfo(DEFAULT_TZ)
+    day = dt.datetime.fromtimestamp(time.time(), zone).date() - dt.timedelta(days=2)
+    noon = dt.datetime(day.year, day.month, day.day, 12, tzinfo=zone).timestamp()
+    t1 = _his_turn(store, "I have a job interview at Telus on Thursday", at=noon)
+    t2 = _his_turn(store, "My dad is coming to visit next week", at=noon + 60.0)
+    _his_turn(store, "Good luck with that", at=noon + 10.0, role="assistant", source=None)
+    state = followups.load(store)
+    state["entries"] = [{"id": "ev1", "kind": "event", "about": "Haircut", "flag": "calendar",
+                         "due_at": noon - 3600.0, "told_at": None}]
+    followups.save(store, state)
+    seen = {}
+
+    def call_json(digest, messages, schema, **kw):
+        seen["messages"] = messages
+        return {"followups": [
+            {"about": "the Telus job interview", "ask": "How did the interview go?",
+             "turns": [t1], "flag": "work", "when": "", "matters": "plan",
+             "why": "a job he wants"},
+            {"about": "his dad's visit", "ask": "Is your dad still coming to visit?",
+             "turns": [t2], "flag": "person", "when": "", "matters": "person",
+             "why": "his dad"},
+            {"about": "made up", "ask": "?", "turns": [t1 + 99], "flag": "none",
+             "matters": "plan", "why": "x"},
+            {"about": "a fourth", "ask": "?", "turns": [t1], "flag": "none",
+             "matters": "plan", "why": "x"}],
+            "not_private": ["ev1"]}, ""
+
+    monkeypatch.setattr(becoming, "call_json", call_json)
+    out = followups.nightly(store, type("D", (), {"session_id": SESSION_LIVE})(), day)
+    assert out["kept"] == 2 and out["refused"] == 1, out
+    system, user = seen["messages"][0]["content"], seen["messages"][-1]["content"]
+    assert "At most 3" in system and "did you get any sleep" in system
+    assert f"[turn {t1} " in user and "Good luck" not in user and "[ev1] Haircut" in user
+    entries = {e["id"]: e for e in followups.load(store)["entries"]}
+    assert entries["ev1"]["flag"] == "", "cleared by the call"
+    talk = [e for e in entries.values() if e["kind"] == "talk"]
+    morning = followups.morning_after(day)
+    assert all(e["due_at"] == morning for e in talk)
+    assert [e["consequence"] for e in talk] == [1.0, 0.85]
+    #: Due the next morning, not offered until he is there after it.
+    assert followups.agenda_items(store, now=morning + 60.0) == []
+    _arrives(store, at=morning + 1800.0)
+    items = followups.agenda_items(store, now=morning + 1900.0)
+    by = {followups.by_key(store, i.store_key)["about"]: i.value for i in items}
+    assert by["the Telus job interview"] > by["his dad's visit"]
+
+
+def _followup_candidate(store, *, wall: float, flag: str = "health"):
+    from mind import agenda, followups
+
+    entry = {"id": "f730", "kind": "talk", "about": "his sister's surgery",
+             "ask": "How did your sister's surgery go?", "cites": [], "said": "",
+             "day": "x", "due_at": wall - 60.0, "flag": flag, "told_at": None}
+    state = followups.load(store)
+    state["entries"] = [entry]
+    followups.save(store, state)
+    item = agenda.Item(subject="f730 his sister's surgery", origin="followup",
+                       target="id:Ryan", value_asked=8.0, store_key="followup.f730",
+                       private=flag)
+    agenda.offer(store, item, now=wall - 30.0)
+    row = next(r for r in store.get("state", agenda.STATE)["json"]["items"]
+               if r.get("store_key") == "followup.f730")
+    assert row.get("private", "") == flag
+    return agenda.to_candidate(row, now=wall)
+
+
+def test_a_flagged_follow_up_pays_the_weight_with_someone_else_here_and_none_in_the_talk(
+        store):
+    """His ruling (answer 5): "It holds them, unless topics that are already in
+    discussion." The same candidate, priced three ways: alone with him (no
+    weight), with another person present (10.0 on the floor, `held_by`
+    private when it is what holds it), and with another person present while
+    its subject is in the open exchange (no weight). An unflagged one never
+    pays it."""
+    from brain.social import moment as moment_mod
+
+    from mind import followups
+    from tests.rules.test_557_the_social_moment_reads_the_store_off_the_loop import (
+        _plain_gate,
+    )
+
+    wall = time.time()
+    _his_turn(store, "what a day", at=wall - 3000.0)
+    cand = _followup_candidate(store, wall=wall)
+    assert cand.meta.get("private") == "health"
+    alone = _plain_gate(store, wall).price(cand, episode="e1", present=["id:Ryan"])
+    guest = _plain_gate(store, wall).price(cand, episode="e1",
+                                           present=["id:Ryan", "anon:7"])
+    assert alone.get("private") == 0.0 and guest["private"] == followups.PRIVATE_W
+    assert guest["floor"] == pytest.approx(alone["floor"] + followups.PRIVATE_W)
+    assert guest["pressures"][moment_mod.PRIVATE_HELD_BY] == followups.PRIVATE_W
+    #: In the talk: he just said it himself.
+    _his_turn(store, "my sister's surgery went fine actually", at=wall - 20.0)
+    talk = _plain_gate(store, wall).price(cand, episode="e1", present=["id:Ryan", "anon:7"])
+    assert talk["private"] == 0.0 and "in the talk" in talk["private_why"]
+    #: Unflagged: nothing.
+    plain = _followup_candidate(store, wall=wall, flag="")
+    got = _plain_gate(store, wall).price(plain, episode="e1", present=["id:Ryan", "anon:7"])
+    assert "private" not in got and moment_mod.PRIVATE_HELD_BY not in got["pressures"]
+
+
+@pytest.mark.asyncio
+async def test_no_store_read_is_added_on_the_loop(store) -> None:
+    """A found and a flagged follow-up item priced in the served tick
+    (557's read spy, 650's served tick): every read their notes and the
+    private weight need is taken ahead, on the worker thread. RED before 730:
+    `get state mind.followups` (and the others) read on the loop."""
+    from brain.store import read_ahead as ra
+
+    from mind import agenda, found
+    from tests.rules.test_650_the_moments_subject_matching_does_not_hold_the_loop import (
+        _rig,
+        _served,
+    )
+
+    wall = time.time()
+    _his_turn(store, "my sister's surgery is tomorrow", at=wall - 3000.0)
+    flagged = _followup_candidate(store, wall=wall)
+
+    store.set("state", found.STATE, {"json": {"cursor": 1, "entries": [
+        {"id": "e1", "kind": "resolved", "key": "curiosity.x", "question": "q",
+         "text": "the reversible cards are nine of 35", "url": "https://x.example/a",
+         "at": wall - 60.0, "told_at": None}]}}, writer="test")
+    for key, origin in (("found.e1", "found"),):
+        agenda.offer(store, agenda.Item(subject=f"{key} x", origin=origin, value_asked=8.0,
+                                        store_key=key), now=wall - 30.0)
+    rows_now = store.get("state", agenda.STATE)["json"]["items"]
+    cands = [agenda.to_candidate(r, now=wall) for r in rows_now]
+    cands = [c for c in cands if c is not None]
+    assert {c.meta["origin"] for c in cands} >= {"found", "followup"}
+    slow, ahead, gate = await _rig(store, [wall])
+    ra.LOOP_READS.clear()
+    slow.arm()
+    got = await _served(ahead, gate, lambda: [
+        gate.price(c, episode="e1", present=["id:Ryan", "anon:7"]) for c in cands])
+    assert not ra.LOOP_READS, list(ra.LOOP_READS)
+    assert not slow.on_loop, f"a store read ran on the loop thread: {slow.on_loop}"
+    by = {c.meta["origin"]: g for c, g in zip(cands, got, strict=True)}
+    assert by["followup"]["private"] == 10.0
+    del flagged
+
+
+def test_each_producers_note_row_is_the_one_its_note_reads():
+    from mind import followups, found, reach
+
+    assert reach.NOTE_ROWS == {found.KEY_PREFIX: found.STATE,
+                               followups.KEY_PREFIX: followups.STATE}
+    assert set(reach.TOLD_ONCE) == {found.ORIGIN, followups.ORIGIN}
+
+
 @pytest.mark.asyncio
 async def test_no_store_read_is_added_on_the_loop_by_a_found_item(store) -> None:
     """A found item priced in the served tick (557's read spy, 650's served
@@ -266,3 +611,54 @@ async def test_no_store_read_is_added_on_the_loop_by_a_found_item(store) -> None
     await _served(ahead, gate, lambda: gate.price(cand, episode="e1", present=["id:Ryan"]))
     assert not ra.LOOP_READS, list(ra.LOOP_READS)
     assert not slow.on_loop, f"a store read ran on the loop thread: {slow.on_loop}"
+
+
+
+
+# ---------------------------------- 3. FOLLOW-UPS, as revised by planning (12-02)
+
+#: The two spoken lines of the first follow-ups bench that recounted an
+#: exchange their grounds did not hold, with the grounds they were handed.
+RECOUNTED = (
+    ("Hey — you said Saturday you were testing my updated personality, and then we "
+     "got to butterbot and I forgot to ask how it went. Did the new version pass?",
+     ["he told me on Saturday 28 November: “We're testing your updated personality, OG.”"]),
+    ("You were asking about a gift for an eighteen-year-old, and we left it at "
+     "headphones or a gift card. Did you figure out what to get for the kid?",
+     ["he told me on Sunday 29 November: “What do you got for a teenage boy "
+      "adolescent for Christmas?”"]),
+)
+
+
+@pytest.mark.parametrize("line,grounds", RECOUNTED)
+def test_a_recount_in_we_beyond_its_grounds_is_refused(store, line, grounds):
+    """715's check, extended to a recount in "we" and measured against the
+    line's grounds: both bench lines are refused. RED before: neither was a
+    recount (`claims` read only "you said"/"I asked"), so both were spoken."""
+    from brain.social import l4
+
+    from mind import recount
+
+    assert any(c.kind == recount.WE for c in recount.claims(line)), recount.claims(line)
+    assert l4.unsupported_recount(store, line, grounds) == l4.UNSPEAKABLE_UNSUPPORTED
+
+
+def test_a_recount_in_we_its_grounds_hold_passes(store):
+    from brain.social import l4
+
+    line = "We talked about the Chef PR and the case key guard. Did the comment go in?"
+    grounds = ["he told me on Friday 27 November: “I've been reviewing the chef PR, "
+               "the case key guard needs a comment.”"]
+    assert l4.unsupported_recount(store, line, grounds) == ""
+
+
+def test_a_follow_ups_frame_says_it_refers_only_to_its_quotes():
+    from brain.social import l4
+
+    frame = l4.words_frame(subject="x", origin="followup", note="He told me X. How did it go?",
+                           store_key="followup.f1", grounds=["he told me on Monday: “X”"],
+                           form=l4.ASK_FORM)
+    assert l4.FOLLOWUP_ONLY_FRAME in frame
+    other = l4.words_frame(subject="x", origin="topic", note="n", store_key="curiosity.x",
+                           grounds=["he told me on Monday: “X”"])
+    assert l4.FOLLOWUP_ONLY_FRAME not in other

@@ -67,6 +67,8 @@ ENGINE_MODULES = (
     "intentions",
     # BRIEF 456: the nightly note, ORDER 70 -- the slot that had no module.
     "correspond",
+    #: BRIEF 730 (3): the night's one call for things to come back to, ORDER 75.
+    "followups",
     "curiosity",
     "predict",
     "loom",
@@ -130,6 +132,8 @@ ORDER: dict[str, int] = {
     "page_cards": 62,
     # 03:40 -- the nightly note.
     "correspond": 70,
+    #: BRIEF 730 (3): one Tier A call over his turns of the day.
+    "followups": 75,
     # The reflective faculties (Part C), after the memory is written.
     "predict": 80,
     "loom": 82,

@@ -6351,6 +6351,11 @@ ORIGIN_BARS: dict[str, tuple[str, str, str]] = {
 #: BRIEF 500: `held_by` when the subject's pressure held the bid
 #: (`mind.subject.SUBJECT_BAR`, held equal by test).
 SUBJECT_HELD_BY = "subject"
+#: BRIEF 730 (3): `held_by` when a private follow-up's weight held the bid,
+#: and how far back the talk in hand reaches (the lines of the last five
+#: minutes: `mind.reach.OPEN_S`).
+PRIVATE_HELD_BY = "private"
+TALK_IN_HAND_S = 300.0
 
 #: **BRIEF 505 (2): WHAT IT HAS ALREADY DONE AT THIS OPENING IS PRESSURE, NOT A
 #: RULE** (decisions 83 and 187). `acted_this_episode` refused every second act
@@ -6797,6 +6802,8 @@ class Gate:
         #: until a newer turn lands (`(newest turn id, lines)`), the newest id
         #: read once per instant, and each offer's words by its key per instant.
         self._subject_lines: tuple[int | None, list[dict[str, Any]]] | None = None
+        #: BRIEF 730 (3): the turns those lines were made of (`_conversation_lines`).
+        self._subject_turns: list[dict[str, Any]] = []
         #: BRIEF 504: the store's lexicon (`mind.subject.lexicon`), re-read
         #: with the lines (when a newer turn has landed).
         self._subject_lexicon: Any = None
@@ -6814,6 +6821,9 @@ class Gate:
         self._offers_seen: dict[str, Any] = {}
         self._offers_known: dict[str, Any] = {}
         self._note_slots: set[str] = set()
+        #: BRIEF 730 (3): whether a private follow-up's subject is in the talk
+        #: in hand, by offer key, decided ahead of the tick (`_private_term`).
+        self._in_talk: dict[str, bool] = {}
         #: Set by the first `ahead_of_tick`: until then (a plain store, every
         #: test double) nothing is noted for it, so nothing is kept between ticks.
         self._matching_ahead = False
@@ -7002,6 +7012,16 @@ class Gate:
                                                  if rung in (rows.RUNG_WORDS, rows.RUNG_OPEN)
                                                  else (0.0, [], None))
         floor += subject_p
+        #: **BRIEF 730 (3): A PRIVATE FOLLOW-UP IS HELD FOR HIM ALONE.** A
+        #: follow-up flagged health, a person or work (`meta.private`) pays
+        #: `followups.PRIVATE_W` on a spoken rung's floor while anyone else is
+        #: present, and none when its subject is in the talk in hand (his
+        #: ruling, answer 5: "It holds them, unless topics that are already in
+        #: discussion"). Named `held_by` "private" when it held the bid.
+        private_added, private_why = (self._private_term(candidate, present)
+                                      if rung in (rows.RUNG_WORDS, rows.RUNG_OPEN)
+                                      else (0.0, ""))
+        floor += private_added
         #: **BRIEF 693b (2): AN ADDITION COSTS MORE AFTER A LONG REPLY.** The
         #: seconds the reply it follows spoke raise its floor
         #: (`afterthought.reply_cost`: nothing to the median reply, 2.7 a
@@ -7052,6 +7072,11 @@ class Gate:
         if (not held_by and refusal in ("cost", "posterior") and subject_p > 0.0
                 and act_p > bare and benefit > bare * (1.0 - welcome)):
             held_by = SUBJECT_HELD_BY
+        #: BRIEF 730 (3): and a private follow-up's, by the same test.
+        bare = floor - private_added
+        if (not held_by and refusal in ("cost", "posterior") and private_added > 0.0
+                and act_p > bare and benefit > bare * (1.0 - welcome)):
+            held_by = PRIVATE_HELD_BY
         #: BRIEF 693b (2): and the reply's seconds, by the same test.
         bare = floor - reply_added
         if (not held_by and refusal in ("cost", "posterior") and reply_added > 0.0
@@ -7141,6 +7166,12 @@ class Gate:
             "engagement": round(engagement, 4), "bar_factor": round(bar_factor, 4),
             "his_turn_factor": round(his_factor, 4),
         }
+        if private_why:
+            #: BRIEF 730 (3): on a flagged follow-up's decision only: what the
+            #: private weight added (in `floor`) and why it did or did not.
+            decision["private"] = round(private_added, 4)
+            decision["private_why"] = private_why
+            decision["pressures"][PRIVATE_HELD_BY] = round(private_added, 4)
         if continues_exchange(candidate):
             #: BRIEF 693b (2): the reply's seconds and what they added (in
             #: `floor`), on an afterthought's decision only.
@@ -7400,6 +7431,56 @@ class Gate:
             log.warning("gate: the subject pressure could not be read", exc_info=True)
             return 0.0, [], None
 
+    def _private_term(self, candidate: Any, present: Any) -> tuple[float, str]:
+        """BRIEF 730 (3): `(weight, why)` for a flagged follow-up; `(0, "")`
+        for any other candidate. The flag rides the candidate (`meta.private`)
+        and whether its subject is in the talk in hand was matched ahead of the
+        tick (`_in_talk`), so this reads no row. Never raises."""
+        meta = getattr(candidate, "meta", None) or {}
+        flag = str(meta.get("private") or "")
+        if not flag:
+            return 0.0, ""
+        try:
+            from mind.followups import PRIVATE_W
+
+            target = getattr(candidate, "target", None)
+            here = [p for p in (present or ()) if isinstance(p, str) and p]
+            others = ([p for p in here if p != target] if isinstance(target, str) and target
+                      else here[1:] if len(set(here)) > 1 else [])
+            if not others:
+                return 0.0, f"{flag}: no one else here"
+            key = self._offer_key(candidate)
+            in_talk = self._in_talk.get(key)
+            if in_talk is None:
+                in_talk = self._subject_in_talk(candidate)
+            if in_talk:
+                return 0.0, f"{flag}: its subject is in the talk"
+            return float(PRIVATE_W), f"{flag}: someone else is here"
+        except Exception:  # noqa: BLE001 - a reading never costs a decision
+            log.warning("gate: the private weight could not be read", exc_info=True)
+            return 0.0, ""
+
+    def _subject_in_talk(self, candidate: Any) -> bool:
+        """BRIEF 730 (3): is the offer's subject in the talk in hand: a line
+        of the robot's, or a turn of his, of the last `TALK_IN_HAND_S` on it
+        by 716's words matcher? Raises."""
+        from mind import subject
+
+        wall = self._wall()
+        offer = self._offer_words(candidate)
+        if not offer:
+            return False
+        self._conversation_lines(wall)
+        since = wall - TALK_IN_HAND_S
+        lexicon = getattr(self, "_subject_lexicon", None)
+        for turn in getattr(self, "_subject_turns", None) or ():
+            if float(turn.get("at") or 0.0) < since:
+                continue
+            said = subject.words(turn.get("text"))
+            if said and subject.match_words(said, offer, lexicon):
+                return True
+        return False
+
     def _meaning_ids(self, candidate: Any) -> frozenset[int]:
         """BRIEF 716 (a): the spoken lines near this offer's item in meaning,
         from the row read ahead of the tick. Never raises."""
@@ -7442,7 +7523,11 @@ class Gate:
         held = self._subject_lines
         if held is not None and held[0] == newest:
             return held[1]
-        lines = subject.lines_of(subject.read_turns(self._store, now=wall, session=session))
+        turns = subject.read_turns(self._store, now=wall, session=session)
+        lines = subject.lines_of(turns)
+        #: BRIEF 730 (3): the turns themselves, his and its own, for the talk
+        #: in hand (`_subject_in_talk`), kept with the lines they made.
+        self._subject_turns = turns
         #: BRIEF 504: the one matcher's lexicon, read when the lines are.
         lexicon = subject.lexicon(self._store)
         #: BRIEF 650: what was matched against the old lines goes with them.
@@ -7539,6 +7624,12 @@ class Gate:
                 if offer:
                     self._matched(lines, offer)
             self._text_words = made
+            #: BRIEF 730 (3): a private follow-up's subject against the talk
+            #: in hand, matched here and not in the tick.
+            self._in_talk = {}
+            for key, candidate in offers.items():
+                if (getattr(candidate, "meta", None) or {}).get("private"):
+                    self._in_talk[key] = self._subject_in_talk(candidate)
             #: BRIEF 716 (a): the meaning tick's table, read here, off the loop.
             from mind.common import read_state
 

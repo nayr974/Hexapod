@@ -435,7 +435,8 @@ def parse_events(text: str, *, calendar: str, public: bool, start: _dt.datetime,
                  end: _dt.datetime, tz: _dt.tzinfo) -> list[dict[str, Any]]:
     """The occurrences overlapping `[start, end)`, as cache rows, in time order.
 
-    Each row: `{calendar, public, title, day, all_day, start, time, location}`
+    Each row: `{calendar, public, title, day, all_day, start, time, location,
+    end}` (`end`, BRIEF 730 (3): the occurrence's end instant)
     -- `day` the robot day it belongs to, `time` the local wall clock in `tz`
     (None for all-day), `start` an ISO instant.
     """
@@ -499,6 +500,8 @@ def parse_events(text: str, *, calendar: str, public: bool, start: _dt.datetime,
             "day": day.isoformat(), "all_day": all_day,
             "start": occ.astimezone(_dt.UTC).isoformat().replace("+00:00", "Z"),
             "time": when_local, "location": location or None,
+            #: BRIEF 730 (3): when it ends, so a follow-up is due from it.
+            "end": (occ + length).astimezone(_dt.UTC).isoformat().replace("+00:00", "Z"),
         }
         if unsupported:
             row["rule_unsupported"] = True
