@@ -240,7 +240,8 @@ _TURN_CITED = re.compile(r"\bturns?\s*[#:]?\s*(\d{1,9})\b", re.I)
 #: The mark a repaired row carries (`tools/repair_738_thoughts.py`): its words
 #: were retracted as his statement and it is kept as the robot's thought.
 NOT_HIS_STATEMENT_FIELD = "not_his_statement"
-NOT_HIS_STATEMENT_MARK = "my own thought, not his words: he did not say this as I worded it"
+NOT_HIS_STATEMENT_MARK = ("my own thought, not his words: no turn of his is cited for what "
+                          "it says he said")
 WORDED_REFUSAL = (
     "not kept: a thought of yours is worded as something he said, and it cites no "
     "turn of his. Word it as your own thought (\"I think ...\", \"it seems ...\"), "

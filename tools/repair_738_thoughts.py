@@ -21,7 +21,7 @@ WHAT IT OFFERS:
   its words or `turn:<id>` among its rows, `turns.source IN ('voice','web')`),
   not marked yet. Each is marked `people.NOT_HIS_STATEMENT_FIELD` (when, by
   what, why): it stays in force as the robot's own thought, and every reader
-  that shows it says "he did not say this as I worded it"
+  that shows it says "no turn of his is cited for what it says he said"
   (`memory.thought_mark`, the people view). Its words are not rewritten.
 
 DRY RUN IS THE DEFAULT and opens the store read-only: it prints the counts
