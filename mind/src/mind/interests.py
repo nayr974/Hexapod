@@ -836,7 +836,7 @@ def subject_entry(state: Mapping[str, Any], text: object,
 
 @one_writer
 def feed(store: StoreLike, subject: object, *, ref: object, now: float,
-         about: object = "", goal: str = "") -> dict[str, Any]:
+         about: object = "", goal: str = "", ident: str = "", kind: str = "") -> dict[str, Any]:
     """BRIEF 495 (2): a finding raises the charge of the interest its subject
     belongs to, or mints a weak one (`INCREMENTS[SOURCE_FINDING]`) when none
     does. `subject` is the goal's subject (its own, or the interest it
@@ -847,22 +847,30 @@ def feed(store: StoreLike, subject: object, *, ref: object, now: float,
     BRIEF 498 (4): the entries are matched by content words too
     (`subject_entry`), and a topic no entry holds is minted only when it is
     a subject, not a goal's title nor a task (`minted_refusal`): else the row
-    says `refused` and why."""
+    says `refused` and why.
+
+    BRIEF 734 (2): with `ident` (a person's page slug) the entry is that one,
+    by id, and one minted takes the id and `kind`."""
     topic = truncate(" ".join(str(subject or "").split()), TOPIC_CHARS)
     try:
         state = load(store)
         from . import subject
 
         lex = subject.lexicon(store, interests_state=state)
-        entry = subject_entry(state, topic, lex) if topic else None
+        held = by_id(state, ident) if ident else None
+        entry = (_merged_target(state, held) if held is not None
+                 else None if ident else subject_entry(state, topic, lex) if topic else None)
         if entry is None and str(about or "").strip():
             entry = subject_entry(state, about, lex)
         if entry is not None:
             topic = str(entry.get("topic") or topic)
         if not topic:
             return {"result": REFUSED, "topic": ""}
+        #: BRIEF 734 (4): a person's name is no goal title (`pages.mint_refusal`).
+        person = kind == KIND_PERSON
         why = "" if entry is not None else minted_refusal(
-            topic, store, titles=[str(about or "")] if goal else ())
+            topic, None if person else store,
+            titles=[str(about or "")] if goal and not person else ())
         if why:
             #: BRIEF 498 (4): nothing to feed, and this is no subject to mint.
             out = {"result": REFUSED, "topic": topic, "why": why}
@@ -872,9 +880,10 @@ def feed(store: StoreLike, subject: object, *, ref: object, now: float,
                                                  "ref": str(ref or ""), **out},
                           writer=WRITER)
             return out
-        result = touch(state, topic, source=SOURCE_FINDING, ref=ref, now=now)
+        result = touch(state, topic, source=SOURCE_FINDING, ref=ref, now=now,
+                       ident=ident, kind=kind)
         save(store, state, now=now)
-        fed = find(state, topic, lex) or {}
+        fed = (by_id(state, ident) if ident else None) or find(state, topic, lex) or {}
         out = {"result": result, "topic": str(fed.get("topic") or topic),
                "charge": round(as_float(fed.get("charge")), 4)}
         append_ledger(store, LEDGER_SOURCE, {"event": FED_EVENT, "at": round(float(now), 3),

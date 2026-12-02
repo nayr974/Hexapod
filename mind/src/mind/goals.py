@@ -4796,14 +4796,28 @@ def feed_interest(store: StoreLike, goal: Mapping[str, Any], ref: str, *,
     """BRIEF 495 (2): the finding `ref` feeds the interest of the goal's
     subject (its subject, else its title read against the entries, else a
     weak new one named by the title). Never raises."""
-    from . import interests
+    from . import interests, pages
 
     title = " ".join(str(goal.get("title") or "").split())
     subject = goal_subject(goal)
+    #: BRIEF 734 (2): a goal that NAMES what it is about (a person, a thing,
+    #: a place: `pages.goal_named`) feeds that subject's interest too, a
+    #: person by the slug of their page, so the work on Jon Funk does not
+    #: only reinforce Work. Its result is on the row as `named`.
+    named, person = pages.goal_named(goal)
+    fed_named: dict[str, Any] = {}
+    if named and slug(named) != slug(subject):
+        fed_named = interests.feed(
+            store, named, ref=ref, now=now, goal=str(goal.get("id") or ""),
+            ident=pages.person_id(named) if person else "",
+            kind=interests.KIND_PERSON if person else "")
     #: A goal that names its subject feeds THAT (raised, or minted weak); one
     #: that does not is read by its title against the entries.
-    return interests.feed(store, subject or title, ref=ref, now=now,
-                          about="" if subject else title, goal=str(goal.get("id") or ""))
+    out = interests.feed(store, subject or title, ref=ref, now=now,
+                         about="" if subject else title, goal=str(goal.get("id") or ""))
+    if fed_named.get("topic") and fed_named.get("result") != interests.REFUSED:
+        out = {**out, "named": fed_named["topic"]}
+    return out
 
 
 def _today_bounds(now: float, tz: str) -> tuple[float, float]:

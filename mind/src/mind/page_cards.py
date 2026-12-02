@@ -1627,13 +1627,32 @@ def _apart(store: StoreLike, state: dict[str, Any], a: str, b: str, *, now: floa
     return True
 
 
+def ruled_subject(item: Mapping[str, Any]) -> tuple[str, bool]:
+    """BRIEF 734: the subject a `not_about` ruling says its row belongs to,
+    as `(name, is_a_person)`: the writer's `belongs_to` (a `person:` prefix,
+    or its reason naming that same name after a person cue, makes it a
+    person), else the subject its REASON names (`pages.named_subject`: "About
+    identifying Jon Funk." is the person Jon Funk). `("", False)` when it
+    names none. Pure."""
+    belongs = " ".join(str(item.get("belongs_to") or "").split())
+    said, person = pages.named_subject(item.get("reason"))
+    if not belongs:
+        return said, person
+    if belongs.lower().startswith("person:"):
+        return belongs.split(":", 1)[1].strip(), True
+    return belongs, bool(person and said and pages.person_id(said) == pages.person_id(belongs))
+
+
 def _belongs(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any],
              m: Mapping[str, Any], belongs: str, *, now: float, forgotten: set[str],
-             lexicon: Any, ops: Ops | None = None) -> tuple[dict[str, Any] | None, bool]:
+             lexicon: Any, ops: Ops | None = None,
+             kind: str = interests.KIND_SUBJECT) -> tuple[dict[str, Any] | None, bool]:
     """The interest entry a ruled-out row is said to belong to: an existing
     page's, an entry wrongly merged into this page (un-merged: that is the
     one way a wrong merge is undone, 3.5), or a new one minted under the
-    usual refusal. `(entry, whether the interests row changed)`."""
+    usual refusal. `(entry, whether the interests row changed)`. BRIEF 734:
+    a subject named as a person is minted as a person (`kind`), and only
+    from a told, found or seen row (`pages.mint_refusal`)."""
     here = str(page.get("id") or "")
     for entry in interests.entries(state, status=None):
         if not entry.get(interests.MERGED_INTO_FIELD):
@@ -1667,7 +1686,7 @@ def _belongs(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any],
     if entry is not None:
         return (None, False) if str(entry.get(interests.ID_FIELD) or "") == here \
             else (entry, False)
-    made = pages.mint(store, state, belongs, kind=interests.KIND_SUBJECT,
+    made = pages.mint(store, state, belongs, kind=kind,
                       ref=str(m.get("ref")), now=now, standing=str(m.get("standing")),
                       forgotten=forgotten)
     if made is not None and ops is not None:
@@ -1678,9 +1697,45 @@ def _belongs(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any],
             #: The same id the moved row was filed under, not a fresh mint.
             if interests.by_id(st, ident) is None:
                 interests.touch(st, topic, source=interests.SOURCE_FILED, ref=ref, now=now,
-                                ident=ident, kind=interests.KIND_SUBJECT)
+                                ident=ident, kind=kind)
         ops.append(remint)
     return made, made is not None
+
+
+def refile_ruled(store: StoreLike, state: dict[str, Any], page: Mapping[str, Any],
+                 m: Mapping[str, Any], item: Mapping[str, Any], *, now: float,
+                 forgotten: set[str], lexicon: Any = None, ops: Ops | None = None
+                 ) -> tuple[str, dict[str, Any] | None, bool]:
+    """BRIEF 734 (1), 560: a row ruled out of `page` by `item` (a `not_about`
+    ruling: `reason`, and `belongs_to` if the writer said) is RE-FILED under
+    the subject the ruling names (`ruled_subject`), found or minted (a person
+    as `person:<name>`; a page only from a told, found or seen row), as a
+    candidate there, and the two pages are held apart. Returns `(the page id
+    it went to or "", that page's dict when the row was filed on it, whether
+    the interests row changed)`: the caller saves the page and the interests
+    row, and unfiles. `tools/repair_734.py` runs this too."""
+    belongs, person = ruled_subject(item)
+    if not belongs:
+        return "", None, False
+    ref = str(m.get("ref") or "")
+    entry, changed = _belongs(store, state, page, m, belongs, now=now, forgotten=forgotten,
+                              lexicon=lexicon, ops=ops,
+                              kind=interests.KIND_PERSON if person else interests.KIND_SUBJECT)
+    ident = str((entry or {}).get(interests.ID_FIELD) or "")
+    if not ident or ident in forgotten:
+        return "", None, changed
+    moved: dict[str, Any] | None = None
+    other = pages.load_page(store, ident) or pages.empty_page(ident)
+    other["name"] = str(entry.get("topic") or "")
+    other["kind"] = interests.kind_of(entry)
+    other["merged_into"] = ""
+    if pages.file(store, other, ref, kind=str(m.get("kind")), via=pages.VIA_MATCHED,
+                  standing=str(m.get("standing")), now=now, of=m.get("at"),
+                  text=str(m.get("text") or ""), moved_from=str(page["id"])):
+        moved = other
+    if _apart(store, state, str(page["id"]), ident, now=now, ops=ops):
+        changed = True
+    return ident, moved, changed
 
 
 def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
@@ -1711,6 +1766,7 @@ def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
                            "moved": 0, "kept": 0, "interests_changed": False}
     old = card_view(page) if has_card(page) else None
     #: BRIEF 572: at most `NOT_ABOUT_MAX` rulings a write; the rest wait.
+    rulings: list[tuple[Mapping[str, Any], str, dict[str, Any]]] = []
     for item in list(reply.get("not_about") or ())[:NOT_ABOUT_MAX]:
         if not isinstance(item, Mapping):
             continue
@@ -1719,27 +1775,20 @@ def apply_reply(store: StoreLike, state: dict[str, Any], page: dict[str, Any],
         if m is None or keyed_to(page, m):
             run["not_about_refused"] += 1
             continue
-        belongs = " ".join(str(item.get("belongs_to") or "").split())
-        to = ""
-        if belongs:
-            entry, changed = _belongs(store, state, page, m, belongs, now=now,
-                                      forgotten=forgotten, lexicon=lexicon, ops=ops)
-            run["interests_changed"] = run["interests_changed"] or changed
-            ident = str((entry or {}).get(interests.ID_FIELD) or "")
-            if ident and ident not in forgotten:
-                other = pages.load_page(store, ident) or pages.empty_page(ident)
-                other["name"] = str(entry.get("topic") or "")
-                other["kind"] = interests.kind_of(entry)
-                other["merged_into"] = ""
-                if pages.file(store, other, ref, kind=str(m.get("kind")),
-                              via=pages.VIA_MATCHED, standing=str(m.get("standing")),
-                              now=now, of=m.get("at"), text=str(m.get("text") or ""),
-                              moved_from=str(page["id"])):
-                    pages.save_page(store, other, now=now)
-                    run["moved"] += 1
-                to = ident
-                if _apart(store, state, str(page["id"]), ident, now=now, ops=ops):
-                    run["interests_changed"] = True
+        rulings.append((item, ref, m))
+    #: BRIEF 734: a row that may start its subject's page (told, found,
+    #: seen) is moved first, so a goal (thought) ruled out beside its own
+    #: findings finds the page they started. Stable otherwise.
+    rulings.sort(key=lambda r: str(r[2].get("standing")) not in pages.MINTING)
+    for item, ref, m in rulings:
+        #: BRIEF 734 (560): "unfiled and re-filed under the subject it names":
+        #: the writer's `belongs_to`, else the subject its reason names.
+        to, moved, changed = refile_ruled(store, state, page, m, item, now=now,
+                                          forgotten=forgotten, lexicon=lexicon, ops=ops)
+        if moved is not None:
+            pages.save_page(store, moved, now=now)
+            run["moved"] += 1
+        run["interests_changed"] = run["interests_changed"] or changed
         #: `strike=False`: the card is rewritten just below from this reply
         #: (BRIEF 603: unless no card is, `gone`: its struck lines go now).
         if pages.unfile(store, page, ref, why=str(item.get("reason") or "not about this"),

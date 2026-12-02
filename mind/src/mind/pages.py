@@ -177,6 +177,90 @@ def person_id(name: object) -> str:
     return key_slug(text, limit=PERSON_ID_CHARS)
 
 
+#: BRIEF 734: the words that name what follows them as a PERSON ("identify
+#: Jon Funk", "who is Jon Funk"): a subject named after one of these is a
+#: person and is minted as one (`person:<name>`, 669's page).
+_PERSON_CUE = re.compile(
+    r"\b(?:identifying|identified|identify|who\s+is|who's|who\s+was|"
+    r"find\s+out\s+who)\b\s*(?:the\s+|a\s+|an\s+)?|\bperson:\s*", re.I)
+#: "Jon/John Funk" is read as its first spelling, "Jon Funk".
+_ALTERNATE = re.compile(r"\b([A-Z][A-Za-z'\u2019-]*)/[A-Z][A-Za-z'\u2019-]*")
+_NAME_TOKEN = re.compile(r"[A-Za-z][A-Za-z'\u2019.-]*|[^\sA-Za-z]")
+#: A capitalised word that starts a reason or a title and names nothing.
+_NOT_A_NAME = frozenset({
+    "a", "about", "an", "and", "as", "at", "but", "by", "find", "finding", "for", "from",
+    "goal", "he", "her", "his", "how", "i", "identify", "identifying", "in", "is", "it",
+    "its", "learn", "look", "my", "not", "of", "on", "or", "question", "row", "she", "that",
+    "the", "their", "they", "this", "to", "was", "what", "when", "where", "who", "why",
+    "with"})
+
+
+def _name_runs(text: str) -> list[str]:
+    """Runs of capitalised words, a possessive ending its run ("Jon Funk's"
+    is "Jon Funk"), a leading word that names nothing dropped. Pure."""
+    runs: list[list[str]] = [[]]
+    for tok in _NAME_TOKEN.findall(text):
+        word = tok.rstrip(".")
+        possessive = word.lower().endswith(("'s", "\u2019s"))
+        if possessive:
+            word = word[:-2]
+        #: A quoted name ("'Grumpy Allison'") is the name without its quotes.
+        word = word.strip("'\u2019")
+        if not word:
+            continue
+        if word.lower() == PRIMARY:
+            #: Him: never part of another's name ("the Jon Funk Ryan asked").
+            if runs[-1]:
+                runs.append([])
+            continue
+        if word[:1].isupper() and word[:1].isalpha() and not (
+                not runs[-1] and word.lower() in _NOT_A_NAME):
+            runs[-1].append(word)
+            if possessive or tok.endswith("."):
+                runs.append([])
+        elif runs[-1]:
+            runs.append([])
+    return [" ".join(r) for r in runs if r]
+
+
+def is_a_name(text: object) -> bool:
+    """BRIEF 734: does `text` read as a name -- a capitalised word that names
+    something, not him, a pronoun or a perception handle
+    ("activity-holding-...")? Only a name may START a person's page from a
+    question's `about` or a goal's. Pure."""
+    words = " ".join(str(text or "").split())
+    return bool(words) and person_id(words) != PRIMARY and _name_runs(words) == [words]
+
+
+def named_subject(text: object) -> tuple[str, bool]:
+    """BRIEF 734: the subject a reason, a goal or a question NAMES, as
+    `(name, is_a_person)`, or `("", False)`. A name after a person cue
+    (`_PERSON_CUE`: "identify", "who is", `person:`) is a person; else the
+    first run of two or more capitalised words is a named subject. Never
+    him (`PRIMARY`). No model: a reason that names nothing names nothing.
+    Pure."""
+    words = _ALTERNATE.sub(r"\1", " ".join(str(text or "").split()))
+    if not words:
+        return "", False
+    for cue in _PERSON_CUE.finditer(words):
+        rest = words[cue.end():].lstrip()
+        runs = _name_runs(rest)
+        first = runs[0] if runs else ""
+        if not first or not rest.startswith(first.split()[0]) or person_id(first) == PRIMARY:
+            continue
+        #: One capitalised word is a name only where the phrase ends with it
+        #: ("identify Allison", "Allison's"), never the head of a longer one
+        #: ("identify Chinese barbecue pork buns").
+        after = rest[len(first):]
+        if len(first.split()) >= 2 or not after or not after[0].isspace() \
+                or not after.strip()[:1].isalpha():
+            return first, True
+    for run in _name_runs(words):
+        if len(run.split()) >= 2 and person_id(run.split()[0]) != PRIMARY:
+            return run, False
+    return "", False
+
+
 def is_page_id(text: object) -> bool:
     return isinstance(text, str) and 0 < len(text) <= 64 and bool(_PAGE_ID.match(text))
 
@@ -600,6 +684,10 @@ def mint_refusal(store: StoreLike | None, name: object, *, kind: str, standing: 
             return REFUSED_FORGOTTEN
         if people.is_stranger_key(text):
             return "a stranger's handle is not a person"
+        #: BRIEF 734 (4): a person's name is never a goal's title, though a
+        #: goal's title may hold it ("identify Jon Funk"): a task or a
+        #: non-subject is still refused, the goal-title rule is not read.
+        return interests.minted_refusal(text, None)
     return interests.minted_refusal(text, store)
 
 
@@ -643,11 +731,79 @@ def mint(store: StoreLike, state: dict[str, Any], name: object, *, kind: str, re
 def _filing(*, ref: str, kind: str, standing: str, of: object = None, text: str = "",
             pid: str = "", subject: str = "", name: str = "",
             page_kind: str = interests.KIND_SUBJECT, may_mint: bool = False,
-            via: str = VIA_KEY, words: Sequence[str] = ()) -> dict[str, Any]:
+            via: str = VIA_KEY, words: Sequence[str] = (), fallback: str = "",
+            link_to: str = "") -> dict[str, Any]:
     return {"ref": ref, "kind": kind, "standing": standing, "of": of, "text": text,
             "pid": pid, "subject": subject, "name": name or subject,
             "page_kind": page_kind, "may_mint": may_mint, "via": via,
-            "words": [str(w) for w in words]}
+            "words": [str(w) for w in words], "fallback": fallback, "link_to": link_to}
+
+
+#: BRIEF 734 (3): a question's research is `brain.context.findings`'s
+#: `curiosity.finding` row (source `route`), respelled: `mind` does not import
+#: `brain` (a test holds the two equal). One carrying a `source_url` is a
+#: finding from a source: the question it answers stands as `found`.
+CURIOSITY_FINDING_EVENT = "curiosity.finding"
+CURIOSITY_FINDING_SOURCE = "route"
+#: BRIEF 734 (2): the link a goal's own subject page keeps to the broad
+#: interest the goal was under (`page_links.keep_pair`'s source).
+GOAL_LINK_SOURCE = "goal"
+
+
+#: BRIEF 734 (3): a `source_url` that is a URL or a web lookup. The field is
+#: the inner life's own words for where a detail came from, and most name a
+#: camera look, a turn or a recall: those are not a finding from a source.
+_WEB_SOURCE = re.compile(
+    r"https?://|\bweb_(?:fetch|search)\b|\b[a-z0-9-]+\.(?:com|org|net|ca|io|gov|edu|uk|info)"
+    r"(?:/|\b)", re.I)
+
+
+def sourced_curiosities(store: StoreLike) -> set[str]:
+    """BRIEF 734 (3): the question keys with a `curiosity.finding` row whose
+    `source_url` carries a URL or a web lookup (`_WEB_SOURCE`). Raises on a
+    store fault, as the rest of route 1 does."""
+    rows = store.query("ledger", where={"source": CURIOSITY_FINDING_SOURCE,
+                                        "event": [CURIOSITY_FINDING_EVENT]}, order="id")
+    out: set[str] = set()
+    for row in rows:
+        payload = row.get("json")
+        if isinstance(payload, Mapping) and payload.get("event") == CURIOSITY_FINDING_EVENT \
+                and _WEB_SOURCE.search(str(payload.get("source_url") or "")):
+            out.add(str(payload.get("key") or ""))
+    return out
+
+
+def goal_named(goal: Mapping[str, Any]) -> tuple[str, bool]:
+    """BRIEF 734 (2): the person, thing or place a goal NAMES as what it is
+    about, `(name, is_a_person)`, or `("", False)`: its `about` (a person, as
+    a question's is), a name its title or its own subject puts after a person
+    cue ("identify Jon Funk"), else a name its own subject holds ("Jon Funk's
+    identity and role ..."). Pure."""
+    about = " ".join(str(goal.get("about") or "").split())
+    if about and is_a_name(about):
+        return about, True
+    title = named_subject(goal.get("title"))
+    if title[1]:
+        return title
+    own = named_subject(goal.get("subject"))
+    if own[0]:
+        return own
+    #: A title is a task, never a subject (498): only a person cue in it names one.
+    return "", False
+
+
+def goal_broad(goal: Mapping[str, Any]) -> str:
+    """BRIEF 734 (2): the broad interest a goal sits under: its `interest`
+    (the one its findings fed), else the interest it cites. Pure."""
+    from . import goals
+
+    held = " ".join(str(goal.get(goals.INTEREST_FIELD) or "").split())
+    if held:
+        return held
+    for src in (goal.get(goals.FROM_FIELD) or ()):
+        if isinstance(src, Mapping) and src.get("kind") == goals.CITE_INTEREST:
+            return " ".join(str(src.get("ref") or "").split())
+    return ""
 
 
 def _fact_rows(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
@@ -696,6 +852,7 @@ def collect_keyed(store: StoreLike, state: Mapping[str, Any], *, day: str
         out.append(_filing(ref=f"{PEOPLE_REF_PREFIX}{key}", kind=K_PERSON, standing=SEEN,
                            of=record.get("first_met"), pid=person_id(key), name=name,
                            page_kind=interests.KIND_PERSON, may_mint=True))
+    researched = sourced_curiosities(store)
     for key, row in residents.read_curiosities(store):
         question = str(row.get("question") or row.get("text") or "").strip()
         if not question or residents.is_arm(key, row):
@@ -703,19 +860,39 @@ def collect_keyed(store: StoreLike, state: Mapping[str, Any], *, day: str
         topic = str(row.get("topic") or "").strip()
         about = str(row.get("about") or "").strip()
         sourced = bool(str(row.get("resolved_source") or "").strip())
+        #: BRIEF 734 (3): researched from a source (a `curiosity.finding`
+        #: with its `source_url`) it was FOUND; answered from a source, it
+        #: stands as its answer does (`answer_standing`: searched is found,
+        #: looked is seen, his turn is told) when its topic is a NAME. Such a
+        #: question may start its subject's page; one of thought cannot.
+        standing = FOUND if key in researched else (
+            answer_standing(store, row) if sourced and is_a_name(topic) else THOUGHT)
         base = {"ref": key, "kind": K_CURIOSITY, "standing": FOUND if sourced else THOUGHT,
                 "of": row.get("last_seen") or row.get("created") or row.get("first_seen")}
+        if standing in MINTING:
+            base["standing"] = standing
+        said, person = named_subject(question)
         if topic.lower().startswith("person:"):
             who = topic.split(":", 1)[1].strip()
             out.append(_filing(**base, pid=person_id(who), name=who,
-                               page_kind=interests.KIND_PERSON))
+                               page_kind=interests.KIND_PERSON,
+                               may_mint=standing in MINTING and is_a_name(who)))
         elif about and person_id(about) != PRIMARY:
             out.append(_filing(**base, pid=person_id(about), name=about,
-                               page_kind=interests.KIND_PERSON))
+                               page_kind=interests.KIND_PERSON,
+                               may_mint=standing in MINTING and is_a_name(about)))
             out.append(_filing(**base, subject=about))
+        elif topic and person and person_id(said) == person_id(topic):
+            #: BRIEF 734 (4): "Who is the Jon/John Funk ..." under the topic
+            #: "Jon Funk" names a person: `person:<name>`, 669's page.
+            out.append(_filing(**base, pid=person_id(topic), name=topic,
+                               page_kind=interests.KIND_PERSON,
+                               may_mint=standing in MINTING))
         elif topic:
-            out.append(_filing(**base, subject=topic))
+            out.append(_filing(**base, subject=topic,
+                               may_mint=standing in MINTING))
     goals_state = goals.load(store)
+    by_name: set[str] = set()
     for goal in (*goals_state.get("goals", ()), *goals_state.get("archived", ())):
         if not isinstance(goal, Mapping) or goals.is_enrichment(goal):
             continue
@@ -724,18 +901,37 @@ def collect_keyed(store: StoreLike, state: Mapping[str, Any], *, day: str
             str(goal.get(goals.INTEREST_FIELD) or "").split())
         if not ident or not subject:
             continue
+        #: BRIEF 734 (2): A GOAL'S FINDING IS FILED BY WHAT THE GOAL IS ABOUT.
+        #: A goal that names its subject files itself and its findings under
+        #: that subject first (a person as `person:<name>`), its broad interest
+        #: reached by a link (`nightly`, `GOAL_LINK_SOURCE`), and the subject
+        #: it was filed by before only when the named one has no page.
+        named, person = goal_named(goal)
+        where: dict[str, Any] = {"subject": subject}
+        if named:
+            where = {"subject": named, "name": named, "fallback": subject,
+                     "link_to": goal_broad(goal) or subject}
+            if person:
+                where.update(pid=person_id(named), page_kind=interests.KIND_PERSON)
         out.append(_filing(ref=ident, kind=K_GOAL, standing=THOUGHT, of=goal.get("created"),
-                           subject=subject, text=str(goal.get("title") or "")))
+                           text=str(goal.get("title") or ""), **where))
         for finding in goal.get(goals.FINDINGS_FIELD) or ():
             if isinstance(finding, Mapping) and isinstance(finding.get("n"), int):
-                out.append(_filing(ref=goals.finding_key(ident, finding["n"]), kind=K_FINDING,
-                                   standing=FOUND, of=finding.get("at"), subject=subject,
-                                   text=str(finding.get("text") or ""), may_mint=True))
+                ref = goals.finding_key(ident, finding["n"])
+                if named:
+                    by_name.add(ref)
+                out.append(_filing(ref=ref, kind=K_FINDING,
+                                   standing=FOUND, of=finding.get("at"),
+                                   text=str(finding.get("text") or ""), may_mint=True, **where))
     for entry in interests.entries(state, status=None):
         if entry.get(interests.MERGED_INTO_FIELD):
             continue
         for raw in entry.get("evidence") or ():
             got = evidence_ref(raw)
+            if got is not None and got[0] in by_name:
+                #: BRIEF 734 (2): a named goal's finding fed its broad interest
+                #: too; it is filed by its goal's subject, not on that evidence.
+                continue
             if got is not None:
                 out.append(_filing(ref=got[0], kind=got[1], standing=got[2],
                                    pid=str(entry.get(interests.ID_FIELD) or "")))
@@ -903,6 +1099,9 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     counts = {"filed": 0, "candidates": 0, "minted": 0, "unfiled": 0, "refused": 0,
               "no_page": 0}
     pages: dict[str, dict[str, Any]] = {}
+    #: BRIEF 734 (2): `(page id, broad interest, ref)` a named goal's page
+    #: is linked to.
+    owed: list[tuple[str, str, str]] = []
 
     def apply(items: Sequence[Mapping[str, Any]]) -> None:
         from . import subject as _subject
@@ -922,11 +1121,18 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                              forgotten=forgotten)
                 counts["minted"] += 1 if entry is not None else 0
                 lex = None
+            if entry is None and item.get("fallback"):
+                #: BRIEF 734 (2): no page for what the goal names, and none may
+                #: be started: the subject it was filed by before.
+                entry = resolve_entry(state, subject=item["fallback"], lexicon=lex)
+            elif entry is not None and item.get("link_to"):
+                owed.append((str(entry.get(interests.ID_FIELD) or ""), item["link_to"],
+                             item["ref"]))
             if entry is None:
                 counts["no_page"] += 1
                 continue
             if (item["page_kind"] == interests.KIND_PERSON
-                    and item["kind"] in (K_FACT, K_PERSON)
+                    and item["kind"] in (K_FACT, K_PERSON, K_GOAL, K_FINDING, K_CURIOSITY)
                     and str(entry.get(interests.ID_FIELD) or "") == item["pid"]):
                 #: A finding can mint the subject "Allison" (`interests.feed`)
                 #: before any fact names her; the entry under her slug is hers.
@@ -996,6 +1202,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
 
     relinked = page_links.drop_forgotten(pages, forgotten)
     relinked |= page_links.shared(store, pages, now=now)
+    relinked |= _link_goal_pages(store, state, pages, owed, now=now)
     relinked |= page_links.refresh_related(pages, now=now)
     for pid in sorted(relinked):
         if not pages[pid].get("forgotten"):
@@ -1012,6 +1219,35 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     except Exception:  # noqa: BLE001 - the record never costs the pass
         log.warning("pages: the pass row was not written", exc_info=True)
     return outcome
+
+
+def _link_goal_pages(store: StoreLike, state: Mapping[str, Any],
+                     held: Mapping[str, dict[str, Any]], owed: Sequence[tuple[str, str, str]],
+                     *, now: float) -> set[str]:
+    """BRIEF 734 (2): a named goal's page and the broad interest it was
+    under are LINKED (`page_links.keep_pair`, on the goal and its findings),
+    never the rows filed on both. A pair already linked or refused is left
+    as it is. Returns the page ids changed."""
+    from . import page_links
+
+    refs: dict[tuple[str, str], list[str]] = {}
+    for pid, broad, ref in owed:
+        entry = resolve_entry(state, subject=broad)
+        other = str((entry or {}).get(interests.ID_FIELD) or "")
+        if pid and other and other != pid:
+            refs.setdefault((pid, other), []).append(ref)
+    changed: set[str] = set()
+    for (a, b), cited in sorted(refs.items()):
+        if a not in held or b not in held:
+            continue
+        if page_links.pair_state(held[a], b) in ("kept", "refused"):
+            continue
+        name = str(held[b].get("name") or b)
+        if page_links.keep_pair(store, held[a], held[b], refs=sorted(set(cited)),
+                                why=f"a goal about it, under {name}",
+                                source=GOAL_LINK_SOURCE, now=now):
+            changed |= {a, b}
+    return changed
 
 
 def member_text(store: StoreLike, m: Mapping[str, Any], *, day: str | None = None
