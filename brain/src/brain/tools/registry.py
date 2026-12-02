@@ -388,6 +388,10 @@ class ToolContext:
     #: off the run's `Turn.searched_empty`; `web_search` does not make them
     #: again. Empty on every turn but a goal's reading pass.
     searched_empty: tuple[str, ...] = ()
+    #: BRIEF 738 (1): the inner-life pass this run is (`Turn.pass_kind`: the
+    #: trigger's kind, "conversation_ended", "quiet_pressure" ...), so a row
+    #: its pass writes says which pass wrote it. None on every other turn.
+    pass_kind: str | None = None
 
 
 #: `registry.py:20`, with the context added: every executor is async, and it

@@ -6729,6 +6729,8 @@ class RunEngine:
             #: BRIEF 406: whose turn asked, by the same column every rule
             #: counts his turns by. `recall_memory` reads it for its budget.
             turn_source=_turn_source(getattr(run, "turn", None)),
+            #: BRIEF 738 (1): which inner-life pass asked, for its rows.
+            pass_kind=getattr(getattr(run, "turn", None), "pass_kind", None),
             #: BRIEF 621: its goal's empty or lost searches, not made again.
             searched_empty=tuple(getattr(run.turn, "searched_empty", ()) or ()),
         )

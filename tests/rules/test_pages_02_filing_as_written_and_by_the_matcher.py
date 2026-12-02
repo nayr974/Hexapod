@@ -180,15 +180,18 @@ def test_an_overheard_row_is_heard_mints_nothing_and_is_never_known(store) -> No
     assert pages.turn_standing("overheard") == pages.HEARD
 
 
-def test_an_overheard_fact_about_a_known_person_is_listed_as_heard(store) -> None:
-    """The page exists (he told the robot about her), so the row is filed,
-    with the standing its origin gives it and not the model's `stated`."""
+def test_an_overheard_fact_about_a_known_person_is_not_filed_on_her_page(store) -> None:
+    """The page exists (he told the robot about her). Until BRIEF 738 the
+    overheard row was filed there as `heard`; now a heard (or thought) fact is
+    no fact about a person and her page does not take it. Its standing is
+    still the origin's, never the model's `stated`."""
     H.told_fact(store, "Allison", "Allison is his partner")
 
     key = H.told_fact(store, "Allison", "Allison is thinking of changing jobs",
                       run_id="run-overheard", source="overheard")
 
-    assert _member(store, "allison", key)["standing"] == pages.HEARD
+    assert pages.member(pages.load_page(store, "allison"), key) is None
+    assert pages.fact_standing({"provenance": "stated"}, "overheard") == pages.HEARD
 
 
 def test_an_inner_life_note_is_thought(store) -> None:

@@ -295,8 +295,8 @@ def test_a_person_only_heard_about_gets_a_page_and_none_from_an_overheard_line(s
     has no people record (the camera never saw her) and still gets a page
     from what he told the robot. Priya, named only in a line the microphone
     overheard, gets none: not from the line, and not from a fact the model
-    filed on that line's run. A heard row on Allison's existing page stays
-    `heard`, never his words.
+    filed on that line's run. A heard row is not filed on Allison's existing
+    page (BRIEF 738 (1); before 738 it stayed there as `heard`).
 
     MUTATION: `fact_standing` ignoring the turn's source (an overheard run's
     fact read as `stated`, so `told`) mints Priya's page; `MINTING` holding
@@ -316,9 +316,11 @@ def test_a_person_only_heard_about_gets_a_page_and_none_from_an_overheard_line(s
     assert entry is not None and entry[interests.KIND_FIELD] == interests.KIND_PERSON
     assert entry["topic"] == "Allison"
     page = pages.load_page(store, "allison")
-    assert H.refs(page, held=pages.HELD_KEPT) == {key, later}
+    #: BRIEF 738 (1): a heard fact is no fact about a person: it is not filed
+    #: on her page at all (until 738 it sat there marked `heard`).
+    assert H.refs(page, held=pages.HELD_KEPT) == {key}
     assert pages.member(page, key)["standing"] == pages.TOLD
-    assert pages.member(page, later)["standing"] == pages.HEARD
+    assert pages.member(page, later) is None
     state = interests.load(store)
     assert interests.by_id(state, "priya") is None
     assert interests.find(state, "Priya") is None

@@ -216,6 +216,87 @@ def is_thought(payload: Mapping[str, Any] | None) -> bool:
         payload.get(STANDING_FIELD) or "") == THOUGHT_STANDING
 
 
+#: **BRIEF 738 (1): A THOUGHT NEVER READS "HE SAID".** 737's audit: 27 of the
+#: week's 129 thought-facts were worded as his statement, and one of them
+#: (8004854, "he said 'three more plates to print'") rested on an OVERHEARD
+#: turn: heard became told in the fact's words, and a question was put to him
+#: on it (48955: "I literally have no idea what you're talking about"). A
+#: fact an inner pass writes may be worded as his statement only when it
+#: cites a turn of HIS (`turns.source IN ('voice','web')`, checked in code):
+#: "turn 45764" in its words, or a `turn:<id>` among the rows it reasoned from.
+#: The subject that makes words his: him by pronoun or by his name.
+_HIS_SUBJECT = r"(?:he|ryan|he's|ryan's)"
+#: The verbs that put words in his mouth.
+_SPEECH = (r"(?:said|says|saying|told|tells|mentioned|mentions|stated|states|explained|"
+           r"explains|confirmed|confirms|answered|answers|replied|replies|asked|asks|"
+           r"called|calls|described|describes|insisted|admitted|added|noted|remarked|"
+           r"declared|announced|claimed|claims|corrected|put it|own words|words were|"
+           r"line|answer was|reply was)")
+_WORDED_AS_HIS = re.compile(
+    rf"\b{_HIS_SUBJECT}\s+(?:(?:had|has|then|also|just|once|later|himself|plainly|"
+    rf"outright|twice|again|first)\s+){{0,2}}{_SPEECH}\b"
+    r"|\bin his (?:own )?words\b|\bhis own words\b|\bhe:\s*[\"“]", re.I)
+_TURN_CITED = re.compile(r"\bturns?\s*[#:]?\s*(\d{1,9})\b", re.I)
+#: The mark a repaired row carries (`tools/repair_738_thoughts.py`): its words
+#: were retracted as his statement and it is kept as the robot's thought.
+NOT_HIS_STATEMENT_FIELD = "not_his_statement"
+NOT_HIS_STATEMENT_MARK = "my own thought, not his words: he did not say this as I worded it"
+WORDED_REFUSAL = (
+    "not kept: a thought of yours is worded as something he said, and it cites no "
+    "turn of his. Word it as your own thought (\"I think ...\", \"it seems ...\"), "
+    "or name the turn of his it rests on (\"turn 12345\").")
+
+
+def worded_as_his(text: Any) -> bool:
+    """BRIEF 738 (1): are these words worded as HIS statement ("he said",
+    "Ryan told me", "in his words")? Pure."""
+    return bool(_WORDED_AS_HIS.search(str(text or "")))
+
+
+def cited_turn_ids(text: Any, rows: Sequence[Any] = ()) -> list[int]:
+    """BRIEF 738 (1): the turn ids a thought cites: "turn 45764" in its
+    words, and each `turn:<id>` among the rows it reasoned from. Pure."""
+    out: list[int] = []
+    for m in _TURN_CITED.finditer(str(text or "")):
+        out.append(int(m.group(1)))
+    for raw in rows or ():
+        ref = str(raw or "")
+        if ref.startswith(TURN_REF_PREFIX) and ref[len(TURN_REF_PREFIX):].isdigit():
+            out.append(int(ref[len(TURN_REF_PREFIX):]))
+    return list(dict.fromkeys(out))
+
+
+#: His channels (`brain.row_keys.HIS_TURN_SOURCES`, respelled: `mind`
+#: imports no `brain`).
+HIS_TURN_SOURCES: tuple[str, ...] = ("voice", "web")
+
+
+def his_turn_cited(store: Any, text: Any, rows: Sequence[Any] = ()) -> bool:
+    """BRIEF 738 (1): does a thought cite at least one turn of HIS
+    (`turns.source IN ('voice','web')`)? A turn that cannot be read is not his.
+    Never raises."""
+    ids = cited_turn_ids(text, rows)
+    if not ids:
+        return False
+    try:
+        got = store.query("turns", where={"id": ids, "source": list(HIS_TURN_SOURCES)},
+                          limit=1)
+    except Exception:  # noqa: BLE001 - unread is not his
+        log.warning("people: the turns a thought cites could not be read", exc_info=True)
+        return False
+    return bool(got)
+
+
+def speaks_for_him(store: Any, payload: Mapping[str, Any] | None) -> bool:
+    """BRIEF 738 (1): a thought worded as his statement that cites no turn of
+    his. Never raises."""
+    if not isinstance(payload, Mapping) or not worded_as_his(payload.get("fact")):
+        return False
+    source = payload.get(THOUGHT_SOURCE_FIELD)
+    rows = source.get("rows") if isinstance(source, Mapping) else ()
+    return not his_turn_cited(store, payload.get("fact"), rows or ())
+
+
 #: **BRIEF 540: THE `fact.<who>.<kind>.<slug>` GRAMMAR HAS ONE SPELLING, HERE.**
 #: It was `brain/tools/memory.py`'s, and `mind` imports no `brain`; the told
 #: fact below is written from `mind.curiosity.resolve`, so the grammar moved to
@@ -1876,6 +1957,9 @@ def adopt_tool_facts(store: StoreLike, record: dict[str, Any], *, date: str) -> 
                     "kind": str(payload.get("kind") or "state"),
                     STANDING_FIELD: THOUGHT_STANDING,
                     THOUGHT_SOURCE_FIELD: payload.get(THOUGHT_SOURCE_FIELD),
+                    #: BRIEF 738 (1): its words retracted as his statement.
+                    **({NOT_HIS_STATEMENT_FIELD: True}
+                       if payload.get(NOT_HIS_STATEMENT_FIELD) else {}),
                     "learned_at": str(payload.get("first_seen") or "")[:10] or date})
             continue
         if someone and not cited_row(payload):
