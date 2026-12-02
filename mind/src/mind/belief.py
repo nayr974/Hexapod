@@ -69,18 +69,66 @@ EVENTS = (
     "drinks",
 )
 
-#: `predict.py:142-174`: the ground-truth actions that read as desk activity,
-#: and the one that also reads as a drink.
-DESK_ACTIONS = frozenset({"reached_for", "drank", "ate", "touched", "picked_up", "placed_down"})
-DRINK_ACTION = "drank"
+#: BRIEF 739 (2): EACH EVENT IS READ OFF THE ROW PERCEPTION WRITES FOR IT. The
+#: 737 audit found `arrives`, `leaves_room`, `desk_activity` and `drinks` at 0
+#: of 2,235 tallies: the port looked for an `event: presence` row and an
+#: `action` field nothing in Hexapod writes, and read only the newest 200
+#: perception rows, which `object.re_mint` alone fills in under ten minutes.
+#: Now each event has its own row, read by `ledger.source = 'perception'` and
+#: the indexed `$.event`, bounded to the window:
+#:
+#:   arrives        `person.enter`  (writer `perception.room`)
+#:   leaves_room    `person.leave`  (writer `perception.room`)
+#:   desk_activity  `gist_call` whose `activity` is `desk`, the gist's closed
+#:                  enum (`perception/gist.py:ACTIVITY_DESK`; writer
+#:                  `perception.gist`)
+#:   drinks         `sev_event` whose `doing` or `text` says a drink
+#:                  (`DRINK_WORDS`; writer `perception.sev`). Perception has
+#:                  no drink row of its own: SEV's free text is the only
+#:                  place a drink is seen, so this is a word read of it.
+#:
+#: An event is OBSERVABLE only when its source ran in the window, so a dark
+#: room or a stopped stage is left out of the tally instead of counted as
+#: "did not happen": the room row readable (or a person row in the window)
+#: for arrives and leaves, a `gist_call` for desk, a `sev_call` for drinks.
+PERCEPTION_SOURCE = "perception"
+EV_ENTER = "person.enter"
+EV_LEAVE = "person.leave"
+EV_GIST = "gist_call"
+GIST_DESK = "desk"
+EV_SEV_CALL = "sev_call"
+EV_SEV_EVENT = "sev_event"
+DRINK_WORDS = frozenset({"drink", "drinks", "drinking", "drank", "sip", "sips",
+                         "sipping", "sipped"})
+#: Rows read per event per window: the busiest (`sev_call`) writes about 45 in
+#: fifteen minutes on the live store, `gist_call` about 13.
+EVENT_SCAN = 200
 
 
-def _perception(store: StoreLike, limit: int = 200) -> list[dict[str, Any]]:
+def _events(store: StoreLike, event: str, t0: float, t1: float) -> list[dict[str, Any]]:
+    """One perception event's payloads stamped in `[t0, t1)`. Never raises."""
     try:
-        return list(store.query("ledger", where={"source": "perception"}, order="id desc",
-                                limit=limit))
-    except Exception:  # noqa: BLE001
+        rows = store.query("ledger", where={"source": PERCEPTION_SOURCE, "event": event},
+                           order="id desc", limit=EVENT_SCAN)
+    except Exception:  # noqa: BLE001 - a read never costs the pass
         return []
+    out = []
+    for row in rows:
+        payload = row.get("json")
+        if not isinstance(payload, Mapping):
+            continue
+        at = epoch(payload.get("at")) or epoch(payload.get("ts")) or epoch(row.get("ts"))
+        if at is not None and t0 <= at < t1:
+            out.append(dict(payload))
+    return out
+
+
+def says_drink(payload: Mapping[str, Any]) -> bool:
+    """A `sev_event` whose words name a drink. PURE."""
+    import re
+
+    words = f"{payload.get('doing') or ''} {payload.get('text') or ''}".lower()
+    return bool(DRINK_WORDS & set(re.findall(r"[a-z]+", words)))
 
 
 def music_starts(store: StoreLike) -> list[float]:
@@ -103,22 +151,19 @@ def music_starts(store: StoreLike) -> list[float]:
 
 
 def truth(store: StoreLike, t0: float, t1: float) -> tuple[set[str], tuple[str, ...]]:
-    """`predict.py:142-174`: what actually happened in `[t0, t1)`.
+    """What happened in `[t0, t1)`, and what could have been seen.
 
-    Returns the occurred events and the *observable* vocabulary. The second
-    half is a re-derivation, recorded: RRRobot read five local files that this
-    box does not have yet (person events and presence samples are perception,
-    6.3; the music log is Part D's scrobbler), and scoring an event whose
-    source cannot be read as "did not happen" would credit the forecaster with
-    a truth nobody observed. An unobservable event is left out of the Brier's
-    union instead.
+    Returns the occurred events and the *observable* vocabulary; an event
+    whose source did not run is left out rather than read as "did not
+    happen" (the reason `predict.py:142-174` gave, kept). `exchange` is HIS
+    words on the live session (`outcomes_of`' reading, BRIEF 713), never a
+    bench session's or the robot's own; `quiet` is none of the others.
     """
     occurred: set[str] = set()
     observable: list[str] = ["exchange", "quiet"]
 
-    for row in _turns(store, t0, t1):
-        if row.get("role") == "user":
-            occurred.add("exchange")
+    if _his_words_in(store, t0, t1):
+        occurred.add("exchange")
 
     #: BRIEF 653: any start inside the window, not only the newest, so a
     #: later track scrobbled before the row is scored does not hide it.
@@ -128,49 +173,32 @@ def truth(store: StoreLike, t0: float, t1: float) -> tuple[set[str], tuple[str, 
         if any(t0 <= at < t1 for at in starts):
             occurred.add("music_start")
 
-    people = _perception(store, limit=200)
-    if people:
-        observable.extend(["desk_activity", "drinks", "arrives", "leaves_room"])
-    present_at: list[tuple[float, bool]] = []
-    for row in people:
-        payload = row.get("json")
-        if not isinstance(payload, Mapping):
-            continue
-        ts = epoch(payload.get("at")) or epoch(row.get("ts"))
-        if ts is None:
-            continue
-        action = str(payload.get("action") or "")
-        if t0 <= ts < t1 and payload.get("identity") and action in DESK_ACTIONS:
+    entered = _events(store, EV_ENTER, t0, t1)
+    left = _events(store, EV_LEAVE, t0, t1)
+    if entered or left or room_of(store, t0, t1) is not None:
+        observable.extend(["arrives", "leaves_room"])
+    if entered:
+        occurred.add("arrives")
+    if left:
+        occurred.add("leaves_room")
+
+    gists = _events(store, EV_GIST, t0, t1)
+    if gists:
+        observable.append("desk_activity")
+        if any(g.get("ok") is not False and g.get("activity") == GIST_DESK for g in gists):
             occurred.add("desk_activity")
-            if action == DRINK_ACTION:
-                occurred.add("drinks")
-        if payload.get("event") == "presence" and payload.get("camera_ok") is not False:
-            present_at.append((ts, bool(payload.get("present"))))
-    present_at.sort()
-    window = [p for p in present_at if t0 <= p[0] < t1]
-    before = [p for p in present_at if p[0] < t0]
-    if window:
-        last = before[-1][1] if before else window[0][1]
-        for _ts, value in window:
-            if value != last:
-                occurred.add("arrives" if value else "leaves_room")
-            last = value
+
+    drinks = [e for e in _events(store, EV_SEV_EVENT, t0, t1) if says_drink(e)]
+    if drinks or _events(store, EV_SEV_CALL, t0, t1):
+        observable.append("drinks")
+    if drinks:
+        occurred.add("drinks")
+
     if not occurred:
         occurred.add("quiet")
     return occurred, tuple(dict.fromkeys(observable))
 
 
-def _turns(store: StoreLike, t0: float, t1: float, limit: int = 200) -> list[dict[str, Any]]:
-    try:
-        rows = store.query("turns", order="id desc", limit=limit)
-    except Exception:  # noqa: BLE001
-        return []
-    out = []
-    for row in rows:
-        ts = epoch(row.get("ts"))
-        if ts is not None and t0 <= ts < t1:
-            out.append(row)
-    return out
 
 WRITER = "mind.belief"
 STATE = "mind.belief"
@@ -334,8 +362,11 @@ def tally(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ) -> dict[str, An
     state["marginals"] = marginals
     state["last_tally_at"] = now
     #: BRIEF 713: the same window put to the beliefs (events written by `tick`).
+    #: BRIEF 739: the same reading, so an outcome the tally saw is one the
+    #: beliefs saw, and one it could not see tests no belief.
     events = observe(state, {"band": bucket, "room": room_of(store, t0, now),
-                             "outcomes": outcomes_of(store, t0, now)}, now)
+                             "outcomes": outcomes_from(occurred),
+                             "observable": outcomes_from(observable)}, now)
     save_guarded(store, STATE, state, writer=WRITER)  # BRIEF 552
     return {
         "events": events,
@@ -545,9 +576,21 @@ ROOMS = (HERE, EMPTY)
 TALK = "talk"
 MUSIC = "music"
 QUIET = "quiet"
-PHRASE = {TALK: "we talk", MUSIC: "music comes on", QUIET: "it stays quiet"}
-#: The outcomes seen as they happen; QUIET is known only when the episode ends.
-EVENT_OUTCOMES = (TALK, MUSIC)
+#: BRIEF 739 (2): the four the tally always named and the beliefs could not
+#: see, each read off its perception row (`truth`).
+ARRIVES = "arrives"
+LEAVES = "leaves"
+DESK = "desk"
+DRINKS = "drinks"
+PHRASE = {TALK: "we talk", MUSIC: "music comes on", QUIET: "it stays quiet",
+          ARRIVES: "someone arrives", LEAVES: "someone leaves",
+          DESK: "there's work at the desk", DRINKS: "someone has a drink"}
+#: The outcomes seen as they happen; QUIET is known only when the episode
+#: ends, and is the opposite of every one of these (BRIEF 739 (3)).
+EVENT_OUTCOMES = (TALK, MUSIC, ARRIVES, LEAVES, DESK, DRINKS)
+#: The tally's event behind each outcome (`EVENTS`).
+OUTCOME_OF_EVENT = {"exchange": TALK, "music_start": MUSIC, "arrives": ARRIVES,
+                    "leaves_room": LEAVES, "desk_activity": DESK, "drinks": DRINKS}
 BELIEFS = "beliefs"
 EPISODES = "episodes"
 #: Held at first confirmation at (1 + 1) / (1 + 2) = 0.67: loosely.
@@ -564,6 +607,11 @@ ROOM_FRESH_S = 360.0
 #: His turns read per pass (a window is fifteen minutes).
 TURN_SCAN = 40
 HELD_EVENT = "belief.held"
+#: BRIEF 739 (3): on each belief, whether it is held and, when not, the key of
+#: the opposite it yields to; on the row, every held belief's words.
+HELD = "held"
+YIELDS_TO = "yields_to"
+HELD_WORDS = "held"
 BROKEN_EVENT = "belief.broken"
 CONFIRMED = "confirmed"
 MISSED = "missed"
@@ -657,10 +705,12 @@ def _confirm(beliefs: dict[str, Any], situation: Mapping[str, Any], outcome: str
     key = belief_key(shaped["situation"], outcome)
     b = beliefs.get(key)
     if b is None:
-        b = {**shaped, "confirmations": 0.0, "misses": 0.0, "first_at": now, "broken": False}
+        #: BRIEF 739 (3): not yet HELD: `_settle` decides, against its
+        #: opposite, and writes the `belief.held` row when it is.
+        b = {**shaped, "confirmations": 0.0, "misses": 0.0, "first_at": now, "broken": False,
+             HELD: False}
         _test(b, CONFIRMED, now)
         beliefs[key] = b
-        events.append({"event": HELD_EVENT, "belief": key, "words": sentence(b)})
         return
     b = dict(b)
     _test(b, CONFIRMED, now)
@@ -709,9 +759,16 @@ def observe(state: dict[str, Any], facts: Mapping[str, Any], now: float) -> list
     episodes = dict(state.get(EPISODES) or {})
     events: list[dict[str, Any]] = []
     outcomes = {o for o in facts.get("outcomes") or () if o in EVENT_OUTCOMES}
+    #: BRIEF 739 (2): the outcomes this window COULD have seen (their source
+    #: ran). Absent means all of them, which is how a window was read before.
+    seeable = facts.get("observable")
+    seeable = (set(EVENT_OUTCOMES) if seeable is None
+               else {o for o in seeable if o in EVENT_OUTCOMES} | outcomes)
     present = _situations(facts)
     for skey, situation in present.items():
-        ep = dict(episodes.get(skey) or {"situation": situation, "since": now, "saw": []})
+        ep = dict(episodes.get(skey) or {"situation": situation, "since": now, "saw": [],
+                                         "watched": []})
+        ep["watched"] = sorted(set(ep.get("watched") or ()) | seeable)
         for outcome in sorted(outcomes):
             if outcome not in ep["saw"]:
                 ep["saw"] = [*ep["saw"], outcome]
@@ -722,6 +779,9 @@ def observe(state: dict[str, Any], facts: Mapping[str, Any], now: float) -> list
             continue
         situation = ep.get("situation") or {}
         saw = set(ep.get("saw") or ())
+        #: An episode from before 739 carries no `watched`: it saw what it
+        #: could, as every episode was then read.
+        watched = set(ep["watched"]) if "watched" in ep else set(EVENT_OUTCOMES)
         if not saw:
             _confirm(beliefs, situation, QUIET, now, events)
         for key, b in list(beliefs.items()):
@@ -729,12 +789,78 @@ def observe(state: dict[str, Any], facts: Mapping[str, Any], now: float) -> list
                 continue
             if b.get("outcome") == QUIET and saw:
                 _miss(beliefs, key, now, events)
-            elif b.get("outcome") in EVENT_OUTCOMES and b["outcome"] not in saw:
+            elif (b.get("outcome") in EVENT_OUTCOMES and b["outcome"] not in saw
+                  and b["outcome"] in watched):
                 _miss(beliefs, key, now, events)
         del episodes[skey]
+    _settle(beliefs, now, events)
     state[BELIEFS] = beliefs
     state[EPISODES] = episodes
+    state[HELD_WORDS] = held_words(state)
     return events
+
+
+def _strength(b: Mapping[str, Any], now: float) -> tuple[float, float, float]:
+    """What the tally says of a belief, strongest last: the episodes it was
+    confirmed in, then its confidence, then its newest test. PURE.
+
+    CONFIRMATIONS FIRST, because opposites split the episodes between them:
+    an episode where something happened confirms that and misses quiet, one
+    where nothing did confirms quiet. A belief is only tested from its first
+    confirmation, so a quiet belief first held on the third evening carries
+    no miss for the two talking evenings before it, and its confidence alone
+    would put one quiet evening over two talking ones."""
+    return (round(as_float(b.get("confirmations")), 6), round(confidence(b, now), 6),
+            as_float(b.get("last_test")))
+
+
+def opposite(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
+    """BRIEF 739 (3): one situation, and one outcome is QUIET while the other
+    is something happening. Two things happening are not opposites. PURE."""
+    if situation_key(a.get("situation") or {}) != situation_key(b.get("situation") or {}):
+        return False
+    pair = {a.get("outcome"), b.get("outcome")}
+    return QUIET in pair and len(pair & set(EVENT_OUTCOMES)) == 1
+
+
+def _settle(beliefs: dict[str, Any], now: float, events: list[dict[str, Any]]) -> None:
+    """BRIEF 739 (3): TWO BELIEFS WITH ONE SITUATION AND OPPOSITE OUTCOMES ARE
+    NOT BOTH HELD. The tally decides (`_strength`, ties broken by key so the
+    answer is one); the weaker is kept, with its counts, and is not held, and
+    names the one it yields to. A belief that BECOMES held (a new one, or one
+    the tally has turned back to) is one `belief.held` row. A belief written
+    before 739 has no `held` and was held, so it raises no row for being so."""
+    yields: dict[str, str] = {}
+    keys = sorted(beliefs)
+    for i, k in enumerate(keys):
+        for other in keys[i + 1:]:
+            if not opposite(beliefs[k], beliefs[other]):
+                continue
+            weak, strong = sorted(
+                (k, other), key=lambda key: (_strength(beliefs[key], now), key))
+            if weak not in yields or _strength(beliefs[strong], now) > _strength(
+                    beliefs[yields[weak]], now):
+                yields[weak] = strong
+    for key in keys:
+        b = dict(beliefs[key])
+        was = bool(b.get(HELD, True))
+        b[HELD] = key not in yields
+        if b[HELD]:
+            b.pop(YIELDS_TO, None)
+        else:
+            b[YIELDS_TO] = yields[key]
+        if b[HELD] and not was:
+            events.append({"event": HELD_EVENT, "belief": key, "words": sentence(b)})
+        beliefs[key] = b
+
+
+def held_words(state: Mapping[str, Any]) -> list[str]:
+    """Every belief held now, in its own words, sorted. PURE."""
+    beliefs = state.get(BELIEFS) if isinstance(state, Mapping) else None
+    if not isinstance(beliefs, Mapping):
+        return []
+    return sorted(sentence(b) for b in beliefs.values()
+                  if isinstance(b, Mapping) and b.get(HELD, True) and as_belief(b) is not None)
 
 
 def room_of(store: StoreLike, t0: float, t1: float) -> str | None:
@@ -751,26 +877,31 @@ def room_of(store: StoreLike, t0: float, t1: float) -> str | None:
     return HERE if last is not None and last >= t0 else EMPTY
 
 
-def outcomes_of(store: StoreLike, t0: float, t1: float) -> set[str]:
-    """What followed in `[t0, t1)`: his words on the live session, a start of
-    play. Never the robot's own turns, an overheard line or a bench session."""
+def _his_words_in(store: StoreLike, t0: float, t1: float) -> bool:
+    """His words on the live session in `[t0, t1)`. Never the robot's own
+    turns, an overheard line or a bench session."""
     from .interests import live_session
 
-    out: set[str] = set()
     try:
         rows = store.query("turns", where={"role": "user", "session_id": live_session(),
                                            "source": list(HIS_SOURCES)},
                            order="id desc", limit=TURN_SCAN)
     except Exception:  # noqa: BLE001 - a read never costs the pass
-        rows = []
-    for row in rows:
-        at = epoch(row.get("ts"))
-        if at is not None and t0 <= at < t1 and is_his_words(row):
-            out.add(TALK)
-            break
-    if any(t0 <= at < t1 for at in music_starts(store)):
-        out.add(MUSIC)
-    return out
+        return False
+    return any((at := epoch(row.get("ts"))) is not None and t0 <= at < t1
+               and is_his_words(row) for row in rows)
+
+
+def outcomes_from(occurred: set[str] | tuple[str, ...]) -> set[str]:
+    """The tally's events as the beliefs' outcomes (`OUTCOME_OF_EVENT`). PURE."""
+    return {OUTCOME_OF_EVENT[e] for e in occurred if e in OUTCOME_OF_EVENT}
+
+
+def outcomes_of(store: StoreLike, t0: float, t1: float) -> set[str]:
+    """What followed in `[t0, t1)`, as the beliefs' outcomes: `truth`'s events
+    (BRIEF 739: his words, a start of play, an arrival, a leave, desk work, a
+    drink), one reading for the tally and the beliefs."""
+    return outcomes_from(truth(store, t0, t1)[0])
 
 
 def self_line(row: Mapping[str, Any] | None, *, now: float, room: str | None,
@@ -784,7 +915,7 @@ def self_line(row: Mapping[str, Any] | None, *, now: float, room: str | None,
     best: tuple[float, int, float] | None = None
     pick: Mapping[str, Any] | None = None
     for b in beliefs.values():
-        if not isinstance(b, Mapping) or as_belief(b) is None:
+        if not isinstance(b, Mapping) or as_belief(b) is None or not b.get(HELD, True):
             continue
         situation = b["situation"]
         if situation.get("band") != band:
@@ -814,7 +945,8 @@ def console_line(b: Mapping[str, Any], key: str = "") -> str:
     return (f"WHEN {situation_clause(b.get('situation') or {})} THEN "
             f"{PHRASE.get(b.get('outcome'), '?')}: confirmed {confirmed}, "
             f"missed {missed}, last tested {when}"
-            + ("; broken" if b.get("broken") else ""))
+            + ("; broken" if b.get("broken") else "")
+            + ("" if b.get(HELD, True) else f"; not held: {b.get(YIELDS_TO)} is stronger"))
 
 
 def console_detail(key: str | None, b: Mapping[str, Any], now: float) -> dict[str, Any]:
@@ -826,7 +958,8 @@ def console_detail(key: str | None, b: Mapping[str, Any], now: float) -> dict[st
             "misses": round(as_float(b.get("misses")), 3),
             "last_test": iso(as_float(b.get("last_test"))) if b.get("last_test") else None,
             "confidence": round(confidence(b, now), 3),
-            "broken": bool(b.get("broken"))}
+            "broken": bool(b.get("broken")),
+            "held": bool(b.get(HELD, True)), "yields_to": b.get(YIELDS_TO)}
 
 
 def register_faculties() -> None:
@@ -843,11 +976,24 @@ def register_faculties() -> None:
 
 
 __all__ = [
+    "ARRIVES",
     "BROKEN_EVENT",
-    "EVENTS",
-    "music_starts",
-    "truth",
     "CONFIDENT_AT",
+    "DESK",
+    "DRINKS",
+    "DRINK_WORDS",
+    "EVENTS",
+    "HELD",
+    "HELD_WORDS",
+    "LEAVES",
+    "OUTCOME_OF_EVENT",
+    "YIELDS_TO",
+    "held_words",
+    "music_starts",
+    "opposite",
+    "outcomes_from",
+    "says_drink",
+    "truth",
     "EMPTY",
     "HALF_LIFE_S",
     "HELD_EVENT",
