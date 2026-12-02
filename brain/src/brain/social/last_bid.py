@@ -487,6 +487,8 @@ OPENING_WORDS: dict[str, str] = {
 IDLE_REASON = "on an idle impulse, with nothing behind it"
 #: Said after every line: a fact the model may use, never a script.
 TRUE_ANSWER = "If asked what's up or why, that is your true answer."
+#: BRIEF 728: the want line's closing sentence, in the first person.
+TRUE_ANSWER_MINE = "If he asks what's up or why, that is my true answer."
 NOTHING_MORE = "You had nothing more to tell than that."
 
 
@@ -533,7 +535,10 @@ def reason(row: Mapping[str, Any]) -> str:
     cause = row.get("cause") if isinstance(row.get("cause"), Mapping) else {}
     if state == STATE_WANT:
         want = " ".join(str(row.get("want") or "").split())
-        return f"because you have been meaning to say: “{want}”." if want else ""
+        #: BRIEF 728 (planning's ruling 2): first person, him in the third
+        #: (it was "because you have been meaning to say"); `line` words the
+        #: whole want line so.
+        return f"with a note of my own for him: “{want}”." if want else ""
     if state not in (STATE_CAUSE, STATE_NONE):
         return ""
     kind = str(cause.get("kind") or "")
@@ -583,6 +588,9 @@ def line(row: Mapping[str, Any] | None, *, now: float, window: float | None = No
     because = reason(row)
     if not because:
         return ""
+    if (row.get("state") or STATE_WANT) == STATE_WANT:
+        #: BRIEF 728: a want's line is the robot's own, first person.
+        return f"I {_act_words(row)} {_ago(now - at)}, {because} {TRUE_ANSWER_MINE}"
     return f"You {_act_words(row)} {_ago(now - at)} {because} {TRUE_ANSWER}"
 
 

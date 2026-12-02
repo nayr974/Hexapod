@@ -283,3 +283,49 @@ def test_a_recalled_label_is_not_something_it_knows():
                 score=1.0, legs=("fts",), role="user", source="voice",
                 ts="2026-11-14T18:25:00.000Z"))
     assert [g.standing for g in telling.knows(hits)] == [telling.TOLD]
+
+
+# ------------------------------------------------ 6. the line after it, in later prompts
+
+
+WANT = "the lamp on the shelf has a warmer bulb now"
+
+
+def _bid_row(*, rung: int, said: str = "") -> dict:
+    from brain.social import last_bid
+
+    return {"delivered": True, "state": last_bid.STATE_WANT, "want": WANT,
+            "at": time.time() - 30.0, "rung": rung, "who": "id:Ryan",
+            **({"said": said} if said else {})}
+
+
+def test_the_self_blocks_just_now_line_is_first_person_and_not_meaning_to_say():
+    """Planning's 728 ruling (2): `self_block._just_now` put the old frame back
+    into every later prompt ("because you have been meaning to say: ..."),
+    which is how the "Alec" line was made."""
+    from brain.context import self_block
+    from brain.social import last_bid
+
+    for rung, said in ((4, "Hey, the lamp is warmer now."), (2, "")):
+        ctx = self_block.Ctx(state={self_block.LAST_BID_KEY: _bid_row(rung=rung, said=said)},
+                             now=time.time())
+        line = self_block._just_now(ctx)
+        if rung in last_bid.SLOT_RUNGS:
+            continue
+        assert line.startswith("Just now: I said"), line
+        assert "meaning to say" not in line and WANT in line
+        assert _second_person(line, note=WANT) == [], line
+
+
+def test_the_kept_acts_reason_line_is_first_person_and_not_meaning_to_say():
+    """Planning's 728 ruling (2): `last_bid.reason` (the tail slot after a
+    wordless act) said "because you have been meaning to say"."""
+    from brain.social import last_bid
+
+    row = _bid_row(rung=sorted(last_bid.SLOT_RUNGS)[0])
+    because = last_bid.reason(row)
+    line = last_bid.line(row, now=time.time())
+    assert line and WANT in line
+    for text in (because, line):
+        assert "meaning to say" not in text
+        assert _second_person(text, note=WANT) == [], text

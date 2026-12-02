@@ -200,7 +200,7 @@ def _just_now(state, *, now: float) -> list[str]:
 
 
 #: BRIEF 556: the slot's closing sentence.
-TRUE = " " + last_bid.TRUE_ANSWER
+TRUE = " " + last_bid.TRUE_ANSWER_MINE
 
 
 # ---------------------------------------------- (1) the act row's want
@@ -309,8 +309,9 @@ def test_the_line_renders_inside_the_window_and_nothing_at_window_plus_one(store
     want = state[last_bid.STATE_KEY]["want"]
 
     (line,) = _just_now(state, now=at + 40.0)
-    assert line == (f"You looked over at Ryan a moment ago because you have "
-                    f"been meaning to say: “{want}”." + TRUE)
+    #: BRIEF 728: the want line is the robot's own, first person.
+    assert line == (f"I looked over at Ryan a moment ago, with a note of my own "
+                    f"for him: “{want}”." + TRUE)
 
     window = last_bid.window_s()
     assert window == last_bid.DEFAULT_WINDOW_S == 600.0
@@ -357,7 +358,7 @@ def test_a_spoken_rung_4_acts_line_names_the_remark(store):
     assert kept["said"] == remark and kept["rung"] == rows.RUNG_WORDS
     (line,) = _just_now(state, now=float(kept["at"]) + 12.0)
     assert f"said “{remark}” to Ryan 12 s ago" in line
-    assert line.endswith(f"meaning to say: “{decision['subject']}”")
+    assert line.endswith(f"with a note of my own for him: “{decision['subject']}”")
 
 
 def test_a_cooled_topic_renders_nothing(store):
@@ -402,7 +403,7 @@ def test_his_turn_inside_the_window_renders_the_line_once_whoever_the_diarizer_s
     first = asm.build("what do you want?", now=turn_at, speaker=DIARIZED,
                       session_id=SESSION)
     tail = first.messages[-1]["content"]
-    assert "You looked over at Ryan a moment ago" in tail and f"“{want}”" in tail
+    assert "I looked over at Ryan a moment ago" in tail and f"“{want}”" in tail
 
     #: The reply lands: its terminal takes the want up.
     _reply(store, "I was wondering about the kettle.", run_id="r-his-1")
@@ -417,7 +418,7 @@ def test_his_turn_inside_the_window_renders_the_line_once_whoever_the_diarizer_s
                        session_id=SESSION)
     tail = second.messages[-1]["content"]
     assert "Just now" not in tail and want not in tail
-    assert "You looked over" not in tail
+    assert "I looked over" not in tail
     assert "## Now" in tail and "oh right" in tail
 
 
@@ -474,7 +475,7 @@ def test_the_line_is_in_the_tail_and_the_prefix_is_untouched(store):
     without = asm.build("what do you want?", now=at + last_bid.window_s() + 30.0)
 
     slot = next(b.text for b in with_line.slots if b.name == BID_CAUSE_SLOT)
-    assert slot.startswith("You looked over at Ryan")
+    assert slot.startswith("I looked over at Ryan")
     self_slot = next(b.text for b in with_line.slots if b.name == "self")
     assert "Just now" not in self_slot and slot not in self_slot
     assert slot in with_line.messages[-1]["content"]

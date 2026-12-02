@@ -429,8 +429,9 @@ def _bid_who(who: Any) -> str:
 
 
 def _just_now(ctx: Ctx) -> str:
-    """TASK 355: `Just now: you <act> toward <who> <N> s ago because you have
-    been meaning to say: “<want>”`.
+    """TASK 355: `Just now: I <act> toward <who> <N> s ago, with a note of my
+    own for him: “<want>”` (728: first person; it was "you ... because you have
+    been meaning to say").
 
     Ryan's report is the reason: he answered a glance with "what do you want?"
     and the turn had nothing but the glance. One source (`state.social.last_bid`,
@@ -477,8 +478,10 @@ def _just_now(ctx: Ctx) -> str:
         act = f"said “{said}” to {who}"
     else:
         act = f"{BID_ACTS.get(rung, 'made a bid')} toward {who}"
-    return (f"Just now: you {act} {int(age)} s ago because you have been "
-            f"meaning to say: “{want}”")
+    #: BRIEF 728 (planning's ruling 2): FIRST PERSON, HIM IN THE THIRD. It read
+    #: "Just now: you <act> ... because you have been meaning to say", which put
+    #: the old frame back into every later prompt (the "Alec" line, 12-01).
+    return f"Just now: I {act} {int(age)} s ago, with a note of my own for him: “{want}”"
 
 
 #: BRIEF 367 (2): A CAUSE BY ITS PRODUCER, in plain words. `{why}` is the
