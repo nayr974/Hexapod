@@ -546,9 +546,10 @@ def answers_it(question: Any, statement: Any, heard: Any, *, conclusion: bool = 
       (d) a statement all in the question's own words only touches it, a
       polarity word in it notwithstanding ("Grumpy Allison is not worth
       knowing" to "Is 'Grumpy Allison is not worth knowing' about ...");
-    * a CONCLUSION is decided by words of his said of its own subject (the
-      statement holds a content word of his and one of the conclusion's), or
-      his yes or no;
+    * a CONCLUSION is decided by words of his said of its own subject: his
+      turn shares a content word with it, and the statement quotes that word
+      of his (BRIEF 738 (2); before 738 a word of his and ANOTHER word of the
+      conclusion's, or his yes or no, would do);
     * (iii) `spent`: the words a voiced row he answered already took; what is
       left of his own after them must answer this row on its own."""
     said = _stems(statement)
@@ -561,10 +562,19 @@ def answers_it(question: Any, statement: Any, heard: Any, *, conclusion: bool = 
     own = (said & his) - _stems(_ABOUT_RE.sub("", str(question or "")))
     yes_no = _polar(statement) and _polar(heard)
     if conclusion:
+        #: BRIEF 738 (2): ONE TURN OF HIS CANNOT SETTLE A REALISATION IT SHARES
+        #: NO CONTENT WORD WITH, whatever the statement says (47724, "nothing
+        #: in the log", settled 21 realisations about the lamp, an otter story,
+        #: a pistachio bag), and the statement must QUOTE HIS WORDS ON ITS
+        #: SUBJECT: a word of his that is the realisation's too. Until 738 a
+        #: statement with a word of his and another of the realisation's, not
+        #: the same word, passed.
+        if not his & asks:
+            return "his words share no word with it"
         if not (said & his) and not yes_no:
             return "nothing of his words"
-        if not (said & asks) and not yes_no:
-            return "not on its subject"
+        if not (said & his & asks):
+            return "does not quote his words on its subject"
     elif not said & asks:
         return "shares no word with its question"
     elif not own:

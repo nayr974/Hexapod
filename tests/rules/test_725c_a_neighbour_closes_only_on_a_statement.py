@@ -258,10 +258,14 @@ def test_ii_the_shape_check_by_question_word():
     # a "which" names one
     assert answers_it(BUG_Q, "The bug is a stuck mic gate.", "It's a stuck mic gate.") == ""
     assert answers_it(BUG_Q, "Reachy has a bug.", BUG_WORDS) == "only touches its topic"
-    # a conclusion is decided by his words said of its subject
-    assert answers_it("The green light is the same lamp he works under.",
+    # a conclusion is decided by his words said of its subject; BRIEF 738 (2):
+    # his words must share a word with it, and the statement quote that word
+    assert answers_it("The green light is the mouse charger he works beside.",
                       "The green light is a mouse charger.", "It's a mouse charger.",
                       conclusion=True) == ""
+    assert answers_it("The green light is the same lamp he works under.",
+                      "The green light is a mouse charger.", "It's a mouse charger.",
+                      conclusion=True) == "his words share no word with it"
     # the schema asks for the statements
     shape = schema(3, 2)
     assert "statements" in shape["required"]
