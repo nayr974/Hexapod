@@ -331,3 +331,101 @@ def test_a_thought_citing_only_overheard_turns_is_overheard_only(store):
     row = dict(_question(now, [heard]), origin="loom")
     assert telling.overheard_only(store, row)
     assert not telling.overheard_only(store, dict(row, cites=[]))
+
+
+# ------------------------------------------------ planning's rulings on 741
+
+
+def _seen(text: str) -> str:
+    return telling.ground_line(telling.Ground(standing=telling.SEEN, text=text))
+
+
+def test_its_own_seeing_needs_the_act_in_a_seen_ground():
+    """Planning's ruling (2): "I've noticed you re-seating ..." and "I'm
+    watching you shuffle ..." are worded as its own seeing, which is the rule,
+    provided the act is in a seen ground (the bench's #10 and #11). With no
+    seen ground for the act it is refused."""
+    noticed = "I've noticed you re-seating those headphones. Is one cup tighter?"
+    watching = "I'm watching you shuffle those gray cards."
+    for line in (noticed, watching):
+        assert l4.unfounded_premise(line, [], note="", seen=[]) == l4.UNSPEAKABLE_PREMISE, line
+    assert l4.unfounded_premise(noticed, [], note="",
+                                seen=[_seen("re-seating his headphones")]) == ""
+    assert l4.unfounded_premise(watching, [], note="",
+                                seen=[_seen("shuffles a stack of gray cards")]) == ""
+    #: A seen ground of something else does not hold the act.
+    assert l4.unfounded_premise(watching, [], note="",
+                                seen=[_seen("drinks from a mug")]) == l4.UNSPEAKABLE_PREMISE
+    #: Wired: a run's seen lines are noted beside its told and found ones.
+    lines = [_seen("re-seating his headphones")]
+    l4._note_context("r-741-seen", {"subject": "x", "note": "n"}, store=None,
+                     held=l4.held_lines(lines), seen=l4.seen_lines(lines))
+    assert l4.precheck_run("r-741-seen", noticed) == ""
+    l4._forget_run("r-741-seen")
+    l4._note_context("r-741-unseen", {"subject": "x", "note": "n"}, store=None,
+                     held=[], seen=[])
+    assert l4.precheck_run("r-741-unseen", noticed) == l4.UNSPEAKABLE_PREMISE
+    l4._forget_run("r-741-unseen")
+
+
+def test_a_premise_only_its_own_earlier_line_holds_is_unfounded():
+    """Planning's ruling (4), the root of 50618: "Two mics tested in a row"
+    was the robot's own line of Friday 27 November (44598), handed back as
+    "I said to him on Friday 27 November: ..."; its own words are not his,
+    and hold no fact about him."""
+    said = telling.Ground(standing=telling.SAID, at=time.time() - 5 * 86400,
+                          text="[EMOTION:happy] Hi. [EMOTION:curious] Two mics tested in a "
+                               "row — is something actually breaking today, or are you just "
+                               "checking?")
+    lines = telling.ground_lines([said])
+    assert "(my words, not his)" in lines[0]
+    assert l4.held_lines(lines) == []
+    assert l4.unfounded_premise(LIVE_LINE, l4.held_lines(lines), note=NOTE) == \
+        l4.UNSPEAKABLE_PREMISE
+    assert l4.unfounded_premise("You were testing mics Friday.", l4.held_lines(lines)) == \
+        l4.UNSPEAKABLE_PREMISE
+
+
+def _sev(store, text: str) -> int:
+    return store.append("ledger", {"source": "perception", "json": {
+        "event": "sev_event", "kind": "event", "text": text}}, writer="test")
+
+
+def test_a_question_whose_cites_are_all_seen_rows_is_the_cameras(store):
+    """Planning's ruling (3): a thought, or a note_curiosity `why`, whose
+    cites are all scene events counts as the camera's for 726b, as one citing
+    only overheard turns counts as overheard. RED: a ledger cite was not read,
+    so the row rested on its own thought and was not camera-only."""
+    from mind import worth
+
+    now = time.time()
+    wiped = _sev(store, "wipes the microphone with a white cloth")
+    row = dict(_question(now, []), question=NOTE, origin="live",
+               why="he's been testing my audio for weeks",
+               cites=[{"table": "ledger", "id": wiped, "kind": "sev"}])
+    grounds = telling.record_grounds(store, row, now=now)
+    assert [g.standing for g in grounds] == [telling.SEEN], grounds
+    assert grounds[0].text == "wipes the microphone with a white cloth"
+    assert worth.camera_only(store, row, "curiosity.boom")
+    #: A turn of his beside it on the point clears it.
+    his = _turn(store, "I'm cleaning the boom mic today.", "voice")
+    both = dict(row, cites=[*row["cites"], {"table": "turns", "id": his}])
+    assert not worth.camera_only(store, both, "curiosity.boom")
+
+
+def test_a_mulls_pass_cites_alone_are_not_the_cameras(store):
+    """PIN, the boom-mic item as 738's cites would stamp it: its pass and its
+    tool calls (two recall_memory, a web_search, two web_fetch: run
+    r334699a06c0a) are no scene event, so it is not camera-only by its
+    cites."""
+    from mind import worth
+
+    now = time.time()
+    calls = [store.append("ledger", {"source": "gateway", "json": {
+        "event": "tool_call", "tool": t, "run_id": "r-mull"}}, writer="test")
+        for t in ("recall_memory", "web_search", "web_fetch")]
+    row = dict(_question(now, []), question=NOTE,
+               cites=[{"table": "run", "id": "r-mull", "kind": "quiet_pressure"},
+                      *({"table": "ledger", "id": i, "kind": "tool_call"} for i in calls)])
+    assert telling.SEEN not in {g.standing for g in telling.record_grounds(store, row, now=now)}
+    assert not worth.camera_only(store, row, "curiosity.boom")

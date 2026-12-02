@@ -417,6 +417,14 @@ def _curiosity_grounds(store: StoreLike, row: Mapping[str, Any], *,
             g = his_turn(store, cite.get("id")) or heard_turn(store, cite.get("id"))
             if g is not None:
                 out.append(g)
+        #: Planning's ruling on 741 (3): a cited scene event is the camera's,
+        #: so a thought or a `why` whose cites are all scene events rests on
+        #: the camera (726b), as one citing only overheard turns is heard.
+        elif isinstance(cite, Mapping) and cite.get("table") == "ledger" \
+                and str(cite.get("id") or "").isdigit():
+            seen = _seen_row(store, cite.get("id"))
+            if seen:
+                out.append(Ground(standing=SEEN, text=seen, ref=f"ledger:{cite.get('id')}"))
     #: BRIEF 733 (A): the turn a quoted phrase came from, when no turn of
     #: his is cited: so a line that asks about it says where it was heard.
     if not out:
