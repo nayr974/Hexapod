@@ -1,0 +1,46 @@
+{
+ "bar": 0.78,
+ "model_dir": "/home/ryan/.cache/huggingface/hub/models--BAAI--bge-small-en-v1.5/snapshots/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+ "faculties": {
+  "mull": {
+   "outputs": 496,
+   "near_repeats": 104,
+   "distinct_subjects": 392
+  },
+  "subconscious": {
+   "outputs": 1223,
+   "near_repeats": 844,
+   "distinct_subjects": 379
+  },
+  "loom": {
+   "outputs": 216,
+   "near_repeats": 85,
+   "distinct_subjects": 131
+  },
+  "reverie": {
+   "outputs": 93,
+   "near_repeats": 24,
+   "distinct_subjects": 69
+  },
+  "preoccupation": {
+   "outputs": 77,
+   "near_repeats": 24,
+   "distinct_subjects": 53
+  },
+  "curiosity": {
+   "outputs": 925,
+   "near_repeats": 208,
+   "distinct_subjects": 717
+  },
+  "research": {
+   "outputs": 438,
+   "near_repeats": 148,
+   "distinct_subjects": 290
+  },
+  "belief": {
+   "outputs": 16,
+   "near_repeats": 14,
+   "distinct_subjects": 2
+  }
+ }
+}

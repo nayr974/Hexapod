@@ -1,0 +1,16 @@
+{"id": 8024545, "ts": "2026-12-01T02:10:58.078Z", "text": "in the evening, we talk", "grounds": [], "fate": {"event": "belief.held"}}
+{"id": 8024546, "ts": "2026-12-01T02:10:58.083Z", "text": "when someone's here in the evening, we talk", "grounds": [], "fate": {"event": "belief.held"}}
+{"id": 8032257, "ts": "2026-12-01T03:27:24.944Z", "text": "when the room's empty in the evening, it stays quiet", "grounds": [], "fate": {"event": "belief.held"}}
+{"id": 8050188, "ts": "2026-12-01T05:53:03.391Z", "text": "in the night, we talk", "grounds": [], "fate": {"event": "belief.held"}}
+{"id": 8050189, "ts": "2026-12-01T05:53:03.392Z", "text": "when someone's here in the night, we talk", "grounds": [], "fate": {"event": "belief.held"}}
+{"id": 8062647, "ts": "2026-12-01T12:26:07.586Z", "text": "when the room's empty in the night, it stays quiet", "grounds": [], "fate": {"event": "belief.held"}}
+{"id": 8072290, "ts": "2026-12-01T16:18:53.262Z", "text": "in the morning, we talk", "grounds": [], "fate": {"event": "belief.held"}}
+{"id": 8072291, "ts": "2026-12-01T16:18:53.265Z", "text": "when someone's here in the morning, we talk", "grounds": [], "fate": {"event": "belief.held"}}
+{"id": 8072292, "ts": "2026-12-01T16:18:53.265Z", "text": "when the room's empty in the morning, it stays quiet", "grounds": [], "fate": {"event": "belief.held"}}
+{"id": 8106725, "ts": "2026-12-01T19:37:53.553Z", "text": "in the afternoon, we talk", "grounds": [], "fate": {"event": "belief.held"}}
+{"id": 8106726, "ts": "2026-12-01T19:37:53.561Z", "text": "when someone's here in the afternoon, we talk", "grounds": [], "fate": {"event": "belief.held"}}
+{"id": 8155547, "ts": "2026-12-01T23:44:57.135Z", "text": "when the room's empty in the afternoon, it stays quiet", "grounds": [], "fate": {"event": "belief.held"}}
+{"id": 8166206, "ts": "2026-12-02T00:52:30.328Z", "text": "when someone's here in the evening, it stays quiet", "grounds": [], "fate": {"event": "belief.held"}}
+{"id": 8166207, "ts": "2026-12-02T00:52:30.334Z", "text": "when someone's here in the evening, we talk", "grounds": [], "fate": {"event": "belief.broken"}}
+{"id": 8231601, "ts": "2026-12-02T06:39:47.504Z", "text": "when someone's here in the night, it stays quiet", "grounds": [], "fate": {"event": "belief.held"}}
+{"id": 8242947, "ts": "2026-12-02T12:19:09.154Z", "text": "in the night, it stays quiet", "grounds": [], "fate": {"event": "belief.held"}}

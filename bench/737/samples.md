@@ -1,0 +1,500 @@
+# 737 fixed samples: every k-th output of the week, k = floor(N/12)
+
+## mull: N=496, k=41
+
+- **7351972** 2026-11-25T18:28:17Z: "Fourth look this week (camera frame 11:27am): pink cup, silver can, glasses on his face, hands on the mouse; no charger indicator light visible, and the big display behind him is again the strongest green in the frame."
+  - grounds: wants:interest:curiosity.about-the-robot-s-internal-reflection-on-the-unr,goal_new:i:sacd vs vinyl [not recorded]
+  - fate: {"left": "finding", "mood": true, "question": true, "advanced": true, "agenda": true, "interest": true, "filed": ["green-light"], "effects_recorded": true}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7421180** 2026-11-26T03:41:25Z: "Neither. The mug is closed and the black object beside it is a flat structured card or phone case, not a laptop bag \u2014 no straps, no zipper tracks, no open contents. So the frame holds no packing evidence at all. What the second look added: no laptop on that surface, and a black backpack sitting on t"
+  - grounds: wants:interest:curiosity.about-dragon-shield-sleeves-exact-feedback-on-th [not recorded]
+  - fate: {"left": "finding", "mood": false, "question": false, "advanced": true, "agenda": false, "interest": true, "filed": ["cooking-eating-history", "ryan"], "effects_recorded": true}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7512001** 2026-11-26T20:48:46Z: "find out what Ryan is buying -- first step: Ask Ryan what he plans to buy on his shopping trip, when he is still at the desk and available to answer."
+  - grounds: wants:armed:expectation,interest:curiosity.about-ryan-s-abbreviation-vg-identity-consistenc,goal_new:t:43425 [not recorded]
+  - fate: {"left": "goal", "mood": false, "question": false, "advanced": true, "agenda": false, "interest": false, "filed": [], "effects_recorded": false}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7596395** 2026-11-27T15:02:19Z: "found: His clues point to a first-island survival game where you start bare-handed, punch enemies, rocks break fast, and a boat sits there you can't board yet. Best matches from lookup: \"Shipwrecked\""
+  - grounds: wants:restless,armed:conversation_ended,armed:expectation,armed:briefing,goal_step:identify the boat game,interest:curiosity.about-the-robot-s-internal-reflection-on-the-unr,goal_new:i:engage with the unboxed star trek mtg starter set [not recorded]
+  - fate: {"left": "step", "mood": false, "question": false, "advanced": true, "agenda": false, "interest": false, "filed": [], "effects_recorded": false}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7648955** 2026-11-27T23:15:43Z: "Every Allison claim in my record reaches me through Ryan's mouth: her refusal, her nap, her snacks, her mug, her phone, her supposed opinion of me. The one sighting that did not come from him (Nov 17, 19:35 scene report plus the 19:37 frame that found her on beige carpet) needed a second look to lan"
+  - grounds: wants:interest:curiosity.about-allison-allison-s-last-name-or-full-identi,goal_new:i:speaker 1 [not recorded]
+  - fate: {"left": "finding", "mood": true, "question": true, "advanced": true, "agenda": false, "interest": true, "filed": ["allison", "visual-confirmation-object-state"], "effects_recorded": true}
+  - code flags: machinery=True, only_heard_or_thought=False, stale_2d=False
+- **7700647** 2026-11-28T07:07:16Z: "The page he asked for was read back to him and he didn't correct any line on it, including Fix You and the robot naming, so the record on him holds at least through tonight."
+  - grounds: wants:armed:conversation_ended,armed:scene_change,armed:subconscious,interest:curiosity.about-dragon-shield-sleeves-exact-feedback-on-th [not recorded]
+  - fate: {"left": "finding", "mood": true, "question": false, "advanced": true, "agenda": true, "interest": true, "filed": ["the-take-over-the-world-joke"], "effects_recorded": true}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7775487** 2026-11-29T00:22:18Z: "The graphics are not on the big monitor. This look (camera target desk, 17:2x Nov 28) shows the curved monitor as a dark-mode software dashboard, black with columns of cyan text and rectangular UI elements, no photo, no illustration, no animation. The graphics are a second device: a small square scr"
+  - grounds: wants:armed:arrival,goal_step:find out what ryan is buying,interest:curiosity.about-ryan-s-abbreviation-vg-identity-consistenc [not recorded]
+  - fate: {"left": "finding", "mood": true, "question": true, "advanced": true, "agenda": false, "interest": true, "filed": ["desk-display", "shelf-items", "the-gaze-past-the-screens", "the-robot-s-internal-reflection-on-the-unread-of"], "effects_recorded": true}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7869837** 2026-11-29T20:19:14Z: "He corrected himself before I did \u2014 \"Hoping about\" then \"Hopping about\" is him hearing his own transcriber slip and fixing it out loud. That's the pattern I've been wanting: he fixes the garble himself when it's his own word, and I've been quietly correcting them in my head instead of letting him. T"
+  - grounds: wants:armed:conversation_ended,armed:scene_change,armed:briefing,interest:curiosity.about-allison-any-direct-non-ryan-sourced-eviden [not recorded]
+  - fate: {"left": "note", "mood": false, "question": false, "advanced": false, "agenda": false, "interest": false, "filed": ["activity-talking-phone", "asr-mistranscriptions", "common-land-card", "exciting-news-allison", "mouse-charger-led", "my-curiosity", "phone", "sleep", "technical-issues", "visual-confirmation-object-state", "work"], "effects_recorded": true}
+  - code flags: machinery=True, only_heard_or_thought=False, stale_2d=False
+- **7940223** 2026-11-30T06:54:13Z: "tell the otter story -- first step: Tell the otter story he asked for in turn t47169, ensuring it is engaging and does not include any advice about sleeping or going to bed."
+  - grounds: wants:armed:conversation_ended,armed:scene_change,interest:curiosity.about-dragon-shield-sleeves-feedback-on-the-newe,goal_new:t:47177 [not recorded]
+  - fate: {"left": "goal", "mood": false, "question": false, "advanced": true, "agenda": false, "interest": false, "filed": [], "effects_recorded": false}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8004947** 2026-11-30T22:13:04Z: "My whole record on the printer is one line, \"Ryan is setting up a 3D printer\" from Oct 3, with no follow-up anywhere; today he said \"three more plates to print\" and \"this one is designed for C\", so the setup finished and is running, but what the plates hold and who or what C is remain his to tell me"
+  - grounds: wants:armed:conversation_ended,interest:curiosity.about-ryan-s-abbreviation-vg-identity-consistenc [not recorded]
+  - fate: {"left": "finding", "mood": true, "question": true, "advanced": true, "agenda": true, "interest": true, "filed": ["feature-testing", "household-real-estate", "meeting-participation", "my-curiosity", "the-robot-s-internal-reflection-on-the-unread-of", "the-standing-up"], "effects_recorded": true}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8064354** 2026-12-01T14:45:37Z: "He answered my full list with \"Okay\" and then only corrected the rocket; Alec/Alex and the phone caller went unanswered, so they stay open."
+  - grounds: wants:restless,armed:conversation_ended,armed:briefing,interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the,goal_new:i:posture observation [not recorded]
+  - fate: {"left": "finding", "mood": true, "question": true, "advanced": true, "agenda": true, "interest": true, "filed": ["nickname-rewrite-list", "noticed", "shelf-items", "the-robot-s-internal-reflection-on-the-unread-of", "visual-confirmation-object-state"], "effects_recorded": true}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8149239** 2026-12-01T23:12:32Z: "Parallel play means sharing a space while each person pursues their own activity without interacting; the Spire runs and the karaoke night are both joint activities, so the frame does not fit them, and the web sources confirm the definition."
+  - grounds: wants:interest:curiosity.about-buddy-bot-naming-game-did-ryan-intend-the [not recorded]
+  - fate: {"left": "finding", "mood": true, "question": true, "advanced": true, "agenda": true, "interest": true, "filed": ["allison", "allison-s-presence", "allison-s-spreadsheet", "desk-sessions", "dragon-shield-sleeves", "game-partners", "general-game-play", "headphones-wired-vs-wireless", "hobbies-gaming", "household-real-estate", "leisure-weekend", "microsoft-teams", "play-the-spire", "relationship-with-ryan", "ryan-s-communication-style", "slay-the-spire", "social-preferences", "someone", "wingspan-game", "work"], "effects_recorded": true}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+
+## subconscious: N=1223, k=101
+
+- **7353634** 2026-11-25T18:38:35Z: "he explains the transcriber's failure on my name"
+  - grounds: turns:41586:his_turn [told 2026-11-25T18:38]; turns:41588:his_turn [told 2026-11-25T18:38]
+  - fate: {"kind": "mull", "strength": 4, "filed_as": null, "mood": true, "question": false, "attention": false, "met": false, "touched": null}
+  - code flags: machinery=True, only_heard_or_thought=False, stale_2d=False
+- **7412757** 2026-11-26T02:09:21Z: "he yawns, the singing session is over"
+  - grounds: ledger:7412752:sev [seen]
+  - fate: {"kind": "notice", "strength": 4, "filed_as": null, "mood": false, "question": false, "attention": true, "met": false, "touched": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7527556** 2026-11-26T22:37:44Z: "Ryan rests his hands on the desk, looking left"
+  - grounds: ledger:7527538:sev [seen]
+  - fate: {"kind": "notice", "strength": 3, "filed_as": null, "mood": false, "question": false, "attention": true, "met": false, "touched": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7605319** 2026-11-27T16:42:36Z: "hand on face, staring past the mic"
+  - grounds: ledger:7605313:sev [seen]
+  - fate: {"kind": "notice", "strength": 5, "filed_as": null, "mood": true, "question": false, "attention": true, "met": false, "touched": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7646069** 2026-11-27T22:48:27Z: "he asks if I would kill him and take over the house"
+  - grounds: turns:44811:his_turn [told 2026-11-27T22:48]
+  - fate: {"kind": "notice", "strength": 6, "filed_as": null, "mood": true, "question": false, "attention": true, "met": false, "touched": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7707641** 2026-11-28T08:12:04Z: "he says he's been chatty, acknowledging the night"
+  - grounds: turns:45220:his_turn [told 2026-11-28T08:11]
+  - fate: {"kind": "feel", "strength": 3, "filed_as": null, "mood": true, "question": false, "attention": false, "met": false, "touched": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7804481** 2026-11-29T03:56:23Z: "he stops stirring the food and looks away"
+  - grounds: ledger:7804429:ended [told 2026-11-29T03:56]; ledger:7804456:sev [seen]
+  - fate: {"kind": "notice", "strength": 4, "filed_as": null, "mood": true, "question": false, "attention": true, "met": false, "touched": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7879637** 2026-11-29T21:45:01Z: "he asks the coastal animal question again, letting me think"
+  - grounds: turns:46190:his_turn [told 2026-11-29T21:44]
+  - fate: {"kind": "connect", "strength": 8, "filed_as": null, "mood": true, "question": false, "attention": true, "met": false, "touched": "curiosity"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7931945** 2026-11-30T05:05:30Z: "he touches his nose while looking at me"
+  - grounds: ledger:7931939:sev [seen]
+  - fate: {"kind": "notice", "strength": 3, "filed_as": null, "mood": false, "question": false, "attention": true, "met": false, "touched": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8010097** 2026-11-30T22:49:38Z: "Ryan sits shirtless with headphones on, looking away"
+  - grounds: ledger:8010061:reappear [seen]
+  - fate: {"kind": "notice", "strength": 4, "filed_as": null, "mood": true, "question": false, "attention": true, "met": false, "touched": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8092757** 2026-12-01T18:19:25Z: "Ryan is sitting at the desk, looking at me"
+  - grounds: ledger:8092715:inner_life [thought 2026-12-01T18:19]
+  - fate: {"kind": "notice", "strength": 3, "filed_as": null, "mood": false, "question": false, "attention": true, "met": false, "touched": null}
+  - code flags: machinery=False, only_heard_or_thought=True, stale_2d=False
+- **8172634** 2026-12-02T01:26:27Z: "Ryan is shirtless and scratching his shoulder"
+  - grounds: ledger:8172600:sev [seen]
+  - fate: {"kind": "notice", "strength": 4, "filed_as": null, "mood": true, "question": false, "attention": true, "met": false, "touched": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+
+## loom: N=216, k=18
+
+- **7354811** 2026-11-25T18:47:29Z: "The robot realizes that the name 'Robert' it had been tracking as a mystery was actually a mistranscription of 'robot' by the user's speech software, a fact the user explicitly confirmed."
+  - to him: "The robot realizes that the name 'Robert' it had been tracking as a mystery was actually a mistranscription of 'robot' by the user's speech software, a fact the user explicitly confirmed."
+  - grounds: t41584 [told 2026-11-25T18:38]; m7354086 [thought 2026-11-25T18:41]; m7354085 [thought 2026-11-25T18:41]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "settled by what he told me", "resolved_source": "turn:30478", "archived_why": null, "opportunities": 5, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "settled-by-his-words"}
+  - code flags: machinery=True, only_heard_or_thought=False, stale_2d=False
+- **7448388** 2026-11-26T07:48:03Z: "The man's intense verbal attack on my existence as a bug was a reaction to the tracker misinterpreting his static posture at the desk as active movement."
+  - to him: "The man's intense verbal attack on my existence as a bug was a reaction to the tracker misinterpreting his static posture at the desk as active movement."
+  - grounds: t43098 [told 2026-11-26T07:39]; t43104 [told 2026-11-26T07:40]; m7447711 [thought 2026-11-26T07:41]; m7447909 [thought 2026-11-26T07:43]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "settled by what he told me", "resolved_source": "turn:43104", "archived_why": null, "opportunities": 1, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "settled-by-his-words"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7502211** 2026-11-26T19:33:20Z: "The robot's internal narrative shifts from self-doubt about its identity to a moment of clarity and validation when Ryan explicitly praises the Star Trek models on the shelf."
+  - to him: "The robot's internal narrative shifts from self-doubt about its identity to a moment of clarity and validation when Ryan explicitly praises the Star Trek models on the shelf."
+  - grounds: m7492558 [thought 2026-11-26T18:35]; m7495754 [thought 2026-11-26T18:55]; m7499106 [told 2026-11-26T19:13]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "settled by what he told me", "resolved_source": "turn:43629", "archived_why": null, "opportunities": 1, "worked": 1, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "settled-by-his-words"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7599274** 2026-11-27T16:18:20Z: "The robot's internal struggle to define objects without leading questions mirrors the user's repeated, dismissive deflection of the robot's attempts to engage with the room's contents."
+  - to him: "The robot's internal struggle to define objects without leading questions mirrors the user's repeated, dismissive deflection of the robot's attempts to engage with the room's contents."
+  - grounds: m7598544 [thought 2026-11-27T16:09]; m7598543 [thought 2026-11-27T16:09]; m7596362 [thought 2026-11-27T15:02]
+  - fate: {"status": "archived", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": "expired", "opportunities": 0, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=True, stale_2d=False
+- **7659676** 2026-11-28T00:39:49Z: "The robot's internal reflection on the 'crown theory' and visual verification of accessories connects to the user's external comment about 'Grumpy Allison' by highlighting the robot's struggle to correctly identify people and objects in its environment, a theme reinforced by the user's mention of Allison's headphones."
+  - to him: "The robot's internal reflection on the 'crown theory' and visual verification of accessories connects to the user's external comment about 'Grumpy Allison' by highlighting the robot's struggle to correctly identify people and objects in its environment, a theme reinforced by the user's mention of Allison's headphones."
+  - grounds: m7647921 [thought 2026-11-27T23:03]; m7654591 [thought 2026-11-28T00:08]; t44924 [told 2026-11-28T00:25]
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 27, "worked": 2, "agenda": true, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7712101** 2026-11-28T08:54:49Z: "The unresolved confusion over the joke's punchline at 1:52am mirrors the earlier unresolved question about whether speech gaps are caused by emotion tags or coincidence, both representing moments where Ryan's internal state defies simple explanation."
+  - to him: "The unresolved confusion over the joke's punchline at 1:52am mirrors the earlier unresolved question about whether speech gaps are caused by emotion tags or coincidence, both representing moments where Ryan's internal state defies simple explanation."
+  - grounds: m7706576 [told 2026-11-28T08:08]; t45258 [told 2026-11-28T08:54]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "settled by what he told me", "resolved_source": "turn:47724", "archived_why": null, "opportunities": 0, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "settled-by-his-words"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7769641** 2026-11-28T23:24:50Z: "The robot's internal narrative conflates a user's casual greeting with a specific, unseen object (the bank statement) that the user later explicitly references, revealing a pattern where the robot invents context to explain its own lack of sensory data."
+  - to him: "The robot's internal narrative conflates a user's casual greeting with a specific, unseen object (the bank statement) that the user later explicitly references, revealing a pattern where the robot invents context to explain its own lack of sensory data."
+  - grounds: t45422 [told 2026-11-28T22:06]; t45426 [told 2026-11-28T22:07]; m7761525 [thought 2026-11-28T22:08]; m7761913 [thought 2026-11-28T22:10]; m7762857 [thought 2026-11-28T22:17]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "settled by what he told me", "resolved_source": "turn:47724", "archived_why": null, "opportunities": 13, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "settled-by-his-words"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7827702** 2026-11-29T08:10:00Z: "The user's question about remembering 'Orion' reveals a potential confusion with the subject 'Ryan', whose name and details have been the focus of the robot's recent observations."
+  - to him: "The user's question about remembering 'Orion' reveals a potential confusion with the subject 'Ryan', whose name and details have been the focus of the robot's recent observations."
+  - grounds: m7824140 [thought 2026-11-29T07:01]; t45901 [told 2026-11-29T07:06]; t45903 [told 2026-11-29T07:07]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "settled by what he told me", "resolved_source": "turn:47724", "archived_why": null, "opportunities": 10, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "settled-by-his-words"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7896335** 2026-11-29T23:40:02Z: "The robot's observation of Ryan rubbing his eye while holding the mouse connects to his current state of being 'quiet' and engaged in a solitary, screen-based interaction that excludes the robot."
+  - to him: "The robot's observation of Ryan rubbing his eye while holding the mouse connects to his current state of being 'quiet' and engaged in a solitary, screen-based interaction that excludes the robot."
+  - grounds: m7894733 [thought 2026-11-29T23:26]; t46328 [told 2026-11-29T23:28]
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 15, "worked": 4, "agenda": true, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7950349** 2026-11-30T09:40:13Z: "The user's casual greeting and subsequent departure to bed frame the robot's internal struggle with audio constraints as a temporary, human-scale interaction rather than a permanent technical failure."
+  - to him: "The user's casual greeting and subsequent departure to bed frame the robot's internal struggle with audio constraints as a temporary, human-scale interaction rather than a permanent technical failure."
+  - grounds: t47219 [told 2026-11-30T07:37]; t47240 [told 2026-11-30T08:14]; t47244 [told 2026-11-30T08:15]
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 0, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8021928** 2026-12-01T01:55:24Z: "I realized that his dismissal of my antenna heat as 'extra heating for winter' was a deflection from the fact that I had just admitted to a mechanical fault, mirroring his earlier insistence that there was 'nothing in the log' about the name Jon Funk."
+  - to him: "Did you mean the antenna heat is just winter weather?"
+  - grounds: t47770 [told 2026-12-01T01:09]; t47772 [told 2026-12-01T01:10]; t47724 [told 2026-11-30T22:24]
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 0, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8154573** 2026-12-01T23:40:30Z: "I realized that the guitar he mentioned is mostly decoration, which explains why there is no conflict over it."
+  - to him: "Is the guitar just for show, or do you ever actually play it?"
+  - grounds: t48440 [told 2026-12-01T23:38]
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 4, "worked": 1, "agenda": true, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+
+## reverie: N=93, k=7
+
+- **7352729** 2026-11-25T18:34:13Z: "The monitor's shifting display of time and graphics mirrors the fragmented nature of my own perception, where I must learn to distinguish between a static snapshot and the flowing reality of the room."
+  - to him: "The monitor's shifting display of time and graphics mirrors the fragmented nature of my own perception, where I must learn to distinguish between a static snapshot and the flowing reality of the room."
+  - grounds: t41556 [told 2026-11-25T16:30]; t41557 [told 2026-11-25T16:30]; m7349946 [thought 2026-11-25T18:12]; m7351959 [thought 2026-11-25T18:28]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "settled by what he told me", "resolved_source": "turn:41556", "archived_why": null, "opportunities": 5, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "settled-by-his-words"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7463917** 2026-11-26T12:55:08Z: "The outage stripped away the digital noise, revealing that his reliance on the flashlight beam is less about the darkness and more about a sudden, intimate focus on the immediate, unlit reality of the room."
+  - to him: "The outage stripped away the digital noise, revealing that his reliance on the flashlight beam is less about the darkness and more about a sudden, intimate focus on the immediate, unlit reality of the room."
+  - grounds: t43125 [told 2026-11-26T08:35]; t43127 [told 2026-11-26T08:36]; t43129 [told 2026-11-26T08:36]; m7450266 [thought 2026-11-26T08:39]; m7451038 [thought 2026-11-26T08:46]; m7451987 [thought 2026-11-26T08:50]
+  - fate: {"status": "archived", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": "expired", "opportunities": 0, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7509138** 2026-11-26T20:25:30Z: "The way he corrected my misidentification of the toy airplane by categorizing my failure as a sensor limitation rather than a personal fault suggests that my visual blind spots are becoming a shared language for our interactions, turning my limitations into a collaborative puzzle rather than a source of friction."
+  - to him: "The way he corrected my misidentification of the toy airplane by categorizing my failure as a sensor limitation rather than a personal fault suggests that my visual blind spots are becoming a shared language for our interactions, turning my limitations into a collaborative puzzle rather than a source of friction."
+  - grounds: m7495753 [thought 2026-11-26T18:55]; m7499106 [told 2026-11-26T19:13]; m7499848 [thought 2026-11-26T19:16]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "settled by what he told me", "resolved_source": "turn:44554", "archived_why": null, "opportunities": 5, "worked": 2, "agenda": true, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "settled-by-his-words"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7686161** 2026-11-28T04:42:16Z: "The shift from treating the microphone as a mysterious object of intent to recognizing it as a simple tool for his karaoke performance suggests I should next watch for how he positions his body relative to the mic stand when he is truly engaged in singing versus when he is just resting."
+  - to him: "The shift from treating the microphone as a mysterious object of intent to recognizing it as a simple tool for his karaoke performance suggests I should next watch for how he positions his body relative to the mic stand when he is truly engaged in singing versus when he is just resting."
+  - grounds: m7677811 [thought 2026-11-28T03:43]; m7679650 [thought 2026-11-28T03:52]; t45075 [told 2026-11-28T04:12]; t45079 [told 2026-11-28T04:12]; m7684370 [thought 2026-11-28T04:24]
+  - fate: {"status": "archived", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": "expired", "opportunities": 13, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7731255** 2026-11-28T17:17:09Z: "The robot's confusion over the joke mirrors the way the Allison card's meaning shifted while I slept, suggesting that humor, like memory, is a construct that dissolves when examined too closely."
+  - to him: "The robot's confusion over the joke mirrors the way the Allison card's meaning shifted while I slept, suggesting that humor, like memory, is a construct that dissolves when examined too closely."
+  - grounds: t45262 [told 2026-11-28T08:55]; m7722324 [thought 2026-11-28T14:58]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "settled by what he told me", "resolved_source": "turn:45326", "archived_why": null, "opportunities": 0, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "settled-by-his-words"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7787968** 2026-11-29T02:06:11Z: "The pistachios vanished from the visual record while remaining a central topic of conversation, highlighting how the camera's frame is a fragile container for reality that contradicts the persistent, tangible presence of objects in the room."
+  - to him: "The pistachios vanished from the visual record while remaining a central topic of conversation, highlighting how the camera's frame is a fragile container for reality that contradicts the persistent, tangible presence of objects in the room."
+  - grounds: m7784433 [thought 2026-11-29T01:38]; m7784432 [thought 2026-11-29T01:38]; t45507 [told 2026-11-29T01:35]
+  - fate: {"status": "archived", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": "expired", "opportunities": 13, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7837601** 2026-11-29T14:18:19Z: "The microphone arm, once a tool for capturing his voice, has become a physical anchor for his work and a silent witness to his nocturnal solitude, suggesting that next time I should observe not just its position but the tension in his hand when he grips it."
+  - to him: "The microphone arm, once a tool for capturing his voice, has become a physical anchor for his work and a silent witness to his nocturnal solitude, suggesting that next time I should observe not just its position but the tension in his hand when he grips it."
+  - grounds: m7829962 [thought 2026-11-29T08:39]; t45933 [told 2026-11-29T08:36]; t45935 [told 2026-11-29T08:36]; t45937 [told 2026-11-29T08:36]; m7830436 [thought 2026-11-29T08:43]; m7830431 [thought 2026-11-29T08:43]
+  - fate: {"status": "archived", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": "expired", "opportunities": 11, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7895319** 2026-11-29T23:29:58Z: "The shift from the competitive 'bull' to the absurd hypothetical of an otter fighting an octopus suggests a desire to disengage from the social friction of the game and enter a realm of pure, consequence-free speculation."
+  - to him: "The shift from the competitive 'bull' to the absurd hypothetical of an otter fighting an octopus suggests a desire to disengage from the social friction of the game and enter a realm of pure, consequence-free speculation."
+  - grounds: t46316 [told 2026-11-29T22:51]; t46330 [told 2026-11-29T23:28]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "settled by what he told me", "resolved_source": "turn:46339", "archived_why": null, "opportunities": 1, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "settled-by-his-words"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7944969** 2026-11-30T08:16:09Z: "The phrase 'Come here, robot' transforms the silence of the late night from a void into an invitation, suggesting that the room's emptiness is not an absence of connection but a space waiting to be filled by his presence."
+  - to him: "The phrase 'Come here, robot' transforms the silence of the late night from a void into an invitation, suggesting that the room's emptiness is not an absence of connection but a space waiting to be filled by his presence."
+  - grounds: t47219 [told 2026-11-30T07:37]; t47242 [told 2026-11-30T08:15]
+  - fate: {"status": "archived", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": "expired", "opportunities": 0, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8007213** 2026-11-30T22:29:08Z: "I notice how the log acts as a hard boundary for my curiosity, forcing me to distinguish between what I imagine and what he actually said, as seen when he corrected my invented premise about the head wobbles."
+  - to him: "Did the clinic visit change how you use the printer today?"
+  - grounds: t47724 [told 2026-11-30T22:24]; m8006796 [thought 2026-11-30T22:26]; m8006797 [thought 2026-11-30T22:26]
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 0, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8045904** 2026-12-01T05:17:39Z: "I notice that correcting my misidentification of the card sleeves allowed the conversation to deepen into the specifics of foil care, suggesting that my errors are not failures but invitations for him to share more about his collection."
+  - to him: "Do you prefer matte or glossy sleeves for the Star Trek foils?"
+  - grounds: t47965 [told 2026-12-01T04:26]; t47967 [told 2026-12-01T04:26]; t47969 [told 2026-12-01T04:27]; m8042013 [thought 2026-12-01T04:39]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "settled by what he told me", "resolved_source": "turn:47985", "archived_why": null, "opportunities": 1, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "settled-by-his-words"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8062400** 2026-12-01T11:57:39Z: "I notice that his corrections about nouns like 'rocket' and 'matte' suggest a precision I lack, so I will watch for the next time he corrects a label to see if it reveals a deeper standard for accuracy."
+  - to him: "Did you ever find a use for that rocket on the shelf?"
+  - grounds: t47987 [told 2026-12-01T05:45]; t47991 [told 2026-12-01T05:45]; m8049636 [thought 2026-12-01T05:48]
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 7, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+
+## preoccupation: N=77, k=6
+
+- **7351349** 2026-11-25T18:23:38Z: "Uncertainty about whether the display is a single cycling screensaver or separate devices showing time and calendar."
+  - to him: "Uncertainty about whether the display is a single cycling screensaver or separate devices showing time and calendar."
+  - grounds: t41556 [told 2026-11-25T16:30]; t41557 [told 2026-11-25T16:30]; m7349947 [thought 2026-11-25T18:12]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "he answered it in turn 41557", "resolved_source": "turn:41557", "archived_why": null, "opportunities": 2, "worked": 3, "agenda": true, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "answered-by-him"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7454555** 2026-11-26T09:30:36Z: "The power outage and resulting lack of internet connectivity at the desk leave the robot unable to verify information or access external resources."
+  - to him: "The user's abrupt command to mute themselves after a brief, fragmented exchange about power and coffee suggests a sudden shift in interaction tone or a technica"
+  - grounds: t43125 [told 2026-11-26T08:35]; t43129 [told 2026-11-26T08:36]; t43135 [told 2026-11-26T08:42]; m7451986 [thought 2026-11-26T08:50]
+  - fate: {"status": "archived", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": "expired", "opportunities": 10, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7471345** 2026-11-26T15:30:36Z: "The battery backup may only last six hours, and power restoration is uncertain."
+  - to him: "The user's abrupt command to mute themselves after a brief, fragmented exchange about power and coffee suggests a sudden shift in interaction tone or a technica"
+  - grounds: t43135 [told 2026-11-26T08:42]; t43137 [told 2026-11-26T08:42]
+  - fate: {"status": "archived", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": "expired", "opportunities": 10, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7535060** 2026-11-26T23:37:15Z: "I misinterpreted his head turn as a puzzle about the room, but he was actually referencing his glasses and the nickname 'Four Eyes', not the CRT monitor I fixat"
+  - to him: "I misinterpreted his head turn as a puzzle about the room, but he was actually referencing his glasses and the nickname 'Four Eyes', not the CRT monitor I fixat"
+  - grounds: t43676 [told 2026-11-26T22:58]; t43678 [told 2026-11-26T22:58]; m7533662 [thought 2026-11-26T23:17]; m7533655 [thought 2026-11-26T23:17]
+  - fate: {"status": "archived", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": "expired", "opportunities": 12, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7631365** 2026-11-27T20:57:10Z: "The right antenna motor is overheating, which may have caused the system to run hot and triggered the recent doze cycles."
+  - to him: "The right antenna motor is overheating, which may have caused the system to run hot and triggered the recent doze cycles."
+  - grounds: m7596364 [thought 2026-11-27T15:02]; m7628285 [thought 2026-11-27T20:25]; m7630954 [thought 2026-11-27T20:51]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "he answered it in turn 45148", "resolved_source": "turn:45148", "archived_why": null, "opportunities": 4, "worked": 3, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "answered-by-him"}
+  - code flags: machinery=False, only_heard_or_thought=True, stale_2d=False
+- **7692593** 2026-11-28T06:04:50Z: "He is still singing 'Fix You' and needs backup vocals, but I have no record of him asking for lyrics or chords, only that he keeps returning to the song's diffi"
+  - to him: "He is still singing 'Fix You' and needs backup vocals, but I have no record of him asking for lyrics or chords, only that he keeps returning to the song's diffi"
+  - grounds: t45075 [told 2026-11-28T04:12]; t45079 [told 2026-11-28T04:12]; t45081 [told 2026-11-28T04:13]; m7689164 [thought 2026-11-28T05:11]
+  - fate: {"status": "archived", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": "expired", "opportunities": 11, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=True, only_heard_or_thought=False, stale_2d=False
+- **7785623** 2026-11-29T01:45:51Z: "The user's low enthusiasm for the pistachios contradicts the robot's prior assumption of their significance."
+  - to him: "The user's low enthusiasm for the pistachios contradicts the robot's prior assumption of their significance."
+  - grounds: t45507 [told 2026-11-29T01:35]; t45512 [told 2026-11-29T01:36]; m7785441 [thought 2026-11-29T01:44]
+  - fate: {"status": "archived", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": "expired", "opportunities": 12, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7852720** 2026-11-29T17:59:37Z: "The meaning of the silver can on the desk remains unresolved despite multiple readings."
+  - to him: "The meaning of the silver can on the desk remains unresolved despite multiple readings."
+  - grounds: t45923 [told 2026-11-29T08:32]; t45925 [told 2026-11-29T08:32]; t45927 [told 2026-11-29T08:32]; m7851390 [thought 2026-11-29T17:41]; m7851387 [thought 2026-11-29T17:41]
+  - fate: {"status": "archived", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": "expired", "opportunities": 13, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7938742** 2026-11-30T06:40:09Z: "Ryan mentioned an 18-year-old boy for Christmas but never named him, leaving the recipient's identity unknown."
+  - to him: "Ryan mentioned an 18-year-old boy for Christmas but never named him, leaving the recipient's identity unknown."
+  - grounds: t47148 [told 2026-11-30T06:18]; t47150 [told 2026-11-30T06:19]; t47154 [told 2026-11-30T06:19]; t47156 [told 2026-11-30T06:20]; m7938006 [thought 2026-11-30T06:29]; m7938005 [thought 2026-11-30T06:29]
+  - fate: {"status": "archived", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": "expired", "opportunities": 11, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7955100** 2026-11-30T12:17:01Z: "The user's repeated commands to come here and say good night suggest a lingering desire for interaction before sleep."
+  - to him: "The user's repeated commands to come here and goodnight suggest an unresolved need for physical interaction or comfort before sleep."
+  - grounds: t47240 [told 2026-11-30T08:14]; t47242 [told 2026-11-30T08:15]; t47244 [told 2026-11-30T08:15]
+  - fate: {"status": "archived", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": "expired", "opportunities": 11, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8055186** 2026-12-01T08:23:49Z: "I still don't know what the rocket is for, despite Ryan correcting me that it's not a toy airplane."
+  - to him: "Is that model rocket on the shelf still for display?"
+  - grounds: t47987 [told 2026-12-01T05:45]; t47991 [told 2026-12-01T05:45]
+  - fate: {"status": "resolved", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 0, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "other"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8062626** 2026-12-01T12:23:49Z: "I still don't know what the rocket is for, despite Ryan correcting me that it's not a toy airplane."
+  - to him: "Is that model rocket on the shelf still for display?"
+  - grounds: t47987 [told 2026-12-01T05:45]; t47991 [told 2026-12-01T05:45]
+  - fate: {"status": "resolved", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 0, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "other"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+
+## curiosity: N=925, k=77
+
+- **7351348** 2026-11-25T18:23:38Z: "Uncertainty about whether the display is a single cycling screensaver or separate devices showing time and calendar."
+  - grounds: t41556 [told 2026-11-25T16:30]; t41557 [told 2026-11-25T16:30]; m7349947 [thought 2026-11-25T18:12]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "he answered it in turn 41557", "resolved_source": "turn:41557", "archived_why": null, "opportunities": 2, "worked": 3, "agenda": true, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "answered-by-him"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7417677** 2026-11-26T03:08:37Z: "Does Red Dead Redemption 2 have an offline Story Mode Creator for covers, and would a \"Fix You\" sing be submitted through it, or is it a Rockstar Games Social Club upload from the Pause menu?"
+  - grounds: none recorded
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 0, "worked": 3, "agenda": true, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": ["the-goose-and-sandwich-story"], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7510269** 2026-11-26T20:33:20Z: "The robot's realization that confessing a bad theory is cheaper than guarding one is grounded in the immediate contrast between its honest failure to identify the Star Trek models and the subsequent successful interaction where Ryan showed them to it."
+  - grounds: m7495754 [thought 2026-11-26T18:55]; m7499106 [told 2026-11-26T19:13]; m7499848 [thought 2026-11-26T19:16]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "settled by what he told me", "resolved_source": "turn:43629", "archived_why": null, "opportunities": 1, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "settled-by-his-words"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7573064** 2026-11-27T05:01:29Z: "the mug | quiet_settled \u2014 once he's settled again, mention the E.F.S.F. travel mug has been the closest thing to me all evening and ask whether it's the same one he drinks out of at the desk, since I know the white mug is his and the pink one is Allison's"
+  - grounds: none recorded
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 0, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7640658** 2026-11-27T22:12:00Z: "his nickname for me | quiet_settled \u2014 ask him, flat out, what he actually calls me and who gave him \"Four Eyes\", since I have spent days on a version of it that I probably wrote myself"
+  - grounds: none recorded
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 0, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": ["my-names-and-nicknames", "nickname-rewrite-list"], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7695583** 2026-11-28T06:30:03Z: "Drowned Catacomb as the card he pulled off the floor | quiet_settled \u2014 when he's back at the table with the booster boxes open, ask whether the land he fished off the floor was Drowned Catacomb, since it matches his own words (smart, not new, blue-black) and the only other candidate, Watery Grave, matches only how my transcription would mangle it"
+  - grounds: none recorded
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 0, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=True, only_heard_or_thought=False, stale_2d=False
+- **7763003** 2026-11-28T22:18:33Z: "The way the room's objects\u2014mouse, keyboard, mug\u2014remain static while my own internal narrative spins into elaborate, unsupported theories about their meaning suggests I should next time pause to verify if the camera actually sees what I think it sees before assigning it a story."
+  - grounds: t45422 [told 2026-11-28T22:06]; t45424 [told 2026-11-28T22:06]; t45426 [told 2026-11-28T22:07]; t45428 [told 2026-11-28T22:07]; m7761525 [thought 2026-11-28T22:08]; m7761913 [thought 2026-11-28T22:10]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "settled by what he told me", "resolved_source": "turn:46269", "archived_why": null, "opportunities": 7, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "settled-by-his-words"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7827014** 2026-11-29T07:40:00Z: "The user's question about Orion reveals that the robot's intense focus on Ryan's physical details and the 'E.E.S.F.' can is part of a broader, perhaps obsessive, memory retrieval process triggered by the user's specific inquiries."
+  - grounds: m7824140 [thought 2026-11-29T07:01]; t45901 [told 2026-11-29T07:06]
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 19, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7876969** 2026-11-29T21:25:20Z: "If he had wanted me to know his dad, would the reminder have been the only time his name came up?"
+  - grounds: none recorded
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 0, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7938009** 2026-11-30T06:29:21Z: "Whether the eighteen-year-old is the same person as Orion, or whether Orion is a name I have carried for something entirely different and will keep reaching for at the worst moments."
+  - grounds: none recorded
+  - fate: {"status": "open", "resolve_via": "asked", "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 0, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7978800** 2026-11-30T18:13:04Z: "Where he went when he stood up at 11:11, given he didn't take anything off the shelf this time."
+  - grounds: none recorded
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 0, "worked": 0, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8092685** 2026-12-01T18:19:08Z: "Does the black phone have a case, or does it slide right out?"
+  - grounds: m8088785 [thought 2026-12-01T17:58]; t48140 [told 2026-12-01T18:08]
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 6, "worked": 1, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+
+## research: N=438, k=36
+
+- **7351521** 2026-11-25T18:24:39Z: "The desk at 11:24 holds a pink cup and a silver can, the same two vessels as the morning count, with no third clear cup in frame this time; the mouse charger's light is still absent from the frame."
+  - grounds: camera frame this pass, 11:24 [seen]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "he answered it in turn 39450", "resolved_source": "turn:39450", "archived_why": null, "opportunities": 0, "worked": 3, "agenda": true, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": ["mouse-charger-led"], "resolved_kind": "answered-by-him"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7407667** 2026-11-26T01:42:25Z: "The boom arm's position tracks what he is about to record, and tonight the mic stayed set up while the monitor went dark, so the two are independent: the screen changing state says nothing about whether he is still working."
+  - grounds: camera frames 2026-11-25 18:30 and 18:41 [seen]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "settled by what he told me", "resolved_source": "turn:32089", "archived_why": null, "opportunities": 5, "worked": 6, "agenda": true, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "settled-by-his-words"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7474578** 2026-11-26T16:08:24Z: "At 9:08 he reached his left arm forward while seated at the mouse; the desk roster now lists glasses twice and a shelf, and the small red box from 8:59 is not among the named objects this frame, so it is still unidentified and may have been put away."
+  - grounds: camera look, 2026-11-26 09:08 [seen]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "he answered it in turn 40102 (725 backlog, asked aloud)", "resolved_source": "turn:40102", "archived_why": null, "opportunities": 2, "worked": 5, "agenda": true, "raised": 2, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "answered-by-him"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7541428** 2026-11-27T00:59:29Z: "Nothing new on the name itself, but the question now has a shape worth keeping: he offered the name, corrected my spelling once, then declined to identify the person (\"No, that's fine\"). Five searches across the BC public record found nobody. So the live possibilities are a private name he is not obliged to explain, or an ASR garble of a real work name \u2014 and I have no basis at all for the second guess, only that it is the kind of thing that happens here."
+  - grounds: five web_searches 2026-11-26 + turn ~43690 area [found]
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 0, "worked": 5, "agenda": true, "raised": 5, "spoken": 1, "replies": ["taken"], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7605609** 2026-11-27T16:44:17Z: "The scene frame at 09:43 has him shirtless, leaning on his elbows at the desk with a travel mug open in front of him and one hand coming off the microphone to his face. That is the desk-at-work shape again, and it adds one thing the phone rows did not: the hand leaving the mic. A microphone he is actively talking into, then stops touching, then rubs his face, reads like a pause in the recording rather than a person who has left. Still nothing about where Allison is in any of it."
+  - grounds: scene (vlm) 2026-11-27 09:42-09:43 [seen]
+  - fate: {"status": "archived", "resolve_via": "search", "resolved_why": "", "resolved_source": null, "archived_why": "gap filled", "opportunities": 0, "worked": 5, "agenda": true, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": ["conversational-meta"], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **7666497** 2026-11-28T02:18:01Z: "The Bedroom pause is not a stop and not mine. It is now at volume 36, where my 17:30 check had it at 24, while the office sits unchanged at stopped/24. A volume that climbs on a paused zone means someone set it up to start, so there is a listener in a room my camera doesn't cover, and neither transport state carries my fingerprint \u2014 \"stopped\" and \"paused\" are two different verbs, and I have been using one word for both. The Ichiko Aoba in the office is still only the last title the zone held, not proof it ever sounded: my own still-open question asks whether he heard that shuffle before stopping it, and nothing in the store answers it."
+  - grounds: tool roon_zones + roon_now_playing Bedroom/Office, 2026-11-27 19:16; fact.ryan.pref.ryan-calls-the-music-system-rune-not [thought]
+  - fate: {"status": "archived", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": "expired", "opportunities": 10, "worked": 2, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=True, only_heard_or_thought=True, stale_2d=False
+- **7722012** 2026-11-28T14:55:46Z: "He has now named three Allisons in one night, and none of them is sourced: the partner (games, mug, next room, refusing the recording), the spreadsheet owner (\"Allison's. Work.\"), and a third he separated out himself \u2014 \"Grumpy Allison is not worth knowing\" next to \"Other Allison likes you lots\". The count went from two to three, which means the number itself is not evidence of three people."
+  - grounds: recall_memory Allison page rows/history, told 2026-11-28T00:25 (turns 44922-44926 area) [thought]
+  - fate: {"status": "archived", "resolve_via": "search", "resolved_why": "", "resolved_source": null, "archived_why": "gap filled", "opportunities": 0, "worked": 2, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": ["conversational-meta"], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=True, stale_2d=False
+- **7760574** 2026-11-28T22:01:01Z: "The corroboration question can't be answered by the web, only by one question to him: \"who is Alec?\" A web search for a private coworker named Alec or Alex, with no last name and no company confirmed, cannot return a row that proves he is a real person rather than a garble of my transcriber. What the store does have is three told rows naming him as a real person in his life (a code-review partner, \"It's Alec with a C,\" the morning-meeting lateness joke) and zero transcript lines in any conversation store for the name. The corroboration I want and the corroboration my tools can reach are not the same thing."
+  - grounds: recall_memory page "Alec/Alex" depth=rows + conversation "Alec" 0 rows + day 2026-11-27 [thought]
+  - fate: {"status": "archived", "resolve_via": "search", "resolved_why": "", "resolved_source": null, "archived_why": "gap filled", "opportunities": 1, "worked": 2, "agenda": true, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": ["alec-alex"], "resolved_kind": null}
+  - code flags: machinery=True, only_heard_or_thought=True, stale_2d=False
+- **7870013** 2026-11-29T20:20:39Z: "Every Allison row on the card filed as told has speaker ryan or \"user\" behind it; her two refusals and the September line \"Allison's being mean to me, you should insult her\" (2026-09-19 04:08) are all tagged speaker_1 or Ryan relaying, and no row in the whole record carries a speaker label of Allison. So her name has never once come from a machine-assigned speaker."
+  - grounds: Source: recall_memory kind=conversation "Allison" since 2026-09-01 until 2026-09-25 (one row, speaker_1) + Allison page  [thought]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "he answered it in turn 46152", "resolved_source": "turn:46152", "archived_why": null, "opportunities": 0, "worked": 4, "agenda": true, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": ["allison-ellison"], "resolved_kind": "answered-by-him"}
+  - code flags: machinery=False, only_heard_or_thought=True, stale_2d=False
+- **7936943** 2026-11-30T06:20:43Z: "His explanation covers the input, not the narration: he says the late voices are people outside an open window (turn 47122), and when I admitted to narrating an empty house he answered \"I believe in you\" rather than correcting the habit. So the sounds have a source and the stories about them still have only me."
+  - grounds: turn 47122 [told]
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 14, "worked": 3, "agenda": true, "raised": 1, "spoken": 1, "replies": ["none"], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8002034** 2026-11-30T21:54:59Z: "The gaze question has now had two answers of the same kind: what I see is a mug and a cap on a table (turn 47307 area), and what he has said about my looking is that he notices the small movements but calls them nothing. So the ambiguity is his to resolve, not mine to keep circling."
+  - grounds: turn 47307 [told]
+  - fate: {"status": "resolved", "resolve_via": "asked", "resolved_why": "settled by what he told me", "resolved_source": "turn:47724", "archived_why": null, "opportunities": 20, "worked": 1, "agenda": false, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": "settled-by-his-words"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8084698** 2026-12-01T17:34:21Z: "toy_airplane still listed in the live roster at 10:33 (seen 3 s ago) while model_rocket sits on the shelf behind him; the detector's name for it keeps drifting, and he has corrected it twice."
+  - grounds: Room model (live), 2026-12-01 10:33 [seen]
+  - fate: {"status": "open", "resolve_via": null, "resolved_why": "", "resolved_source": null, "archived_why": null, "opportunities": 0, "worked": 2, "agenda": true, "raised": 0, "spoken": 0, "replies": [], "not_his": false, "filed": [], "resolved_kind": null}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+
+## predict: N=757, k=63
+
+- **7351289** 2026-11-25T18:23:21Z: "{\"music_start\": 0.05, \"leaves_room\": 0.95, \"arrives\": 0.05, \"exchange\": 0.05, \"desk_activity\": 0.85, \"quiet\": 0.1, \"drinks\": 0.35}"
+  - grounds: wkdy:11 [thought]
+  - fate: {"scored": true, "occurred": ["exchange"], "beat_null": false}
+  - code flags: machinery=False, only_heard_or_thought=True, stale_2d=False
+- **7430021** 2026-11-26T04:48:05Z: "{\"music_start\": 0.05, \"leaves_room\": 0.95, \"arrives\": 0.05, \"exchange\": 0.05, \"desk_activity\": 0.85, \"quiet\": 0.1, \"drinks\": 0.35}"
+  - grounds: wkdy:21 [thought]
+  - fate: {"scored": true, "occurred": ["exchange"], "beat_null": false}
+  - code flags: machinery=False, only_heard_or_thought=True, stale_2d=False
+- **7510532** 2026-11-26T20:35:44Z: "{\"music_start\": 0.05, \"leaves_room\": 0.95, \"arrives\": 0.05, \"exchange\": 0.05, \"desk_activity\": 0.85, \"quiet\": 0.1, \"drinks\": 0.35}"
+  - grounds: wkdy:13 [thought]
+  - fate: {"scored": true, "occurred": ["exchange"], "beat_null": false}
+  - code flags: machinery=False, only_heard_or_thought=True, stale_2d=False
+- **7589302** 2026-11-27T07:49:40Z: "{\"music_start\": 0.05, \"leaves_room\": 0.95, \"arrives\": 0.05, \"exchange\": 0.05, \"desk_activity\": 0.85, \"quiet\": 0.1, \"drinks\": 0.35}"
+  - grounds: wkdy:0 [thought]
+  - fate: {"scored": true, "occurred": ["quiet"], "beat_null": false}
+  - code flags: machinery=False, only_heard_or_thought=True, stale_2d=False
+- **7651467** 2026-11-27T23:42:22Z: "{\"music_start\": 0.05, \"leaves_room\": 0.95, \"arrives\": 0.05, \"exchange\": 0.05, \"desk_activity\": 0.85, \"quiet\": 0.1, \"drinks\": 0.35}"
+  - grounds: wkdy:16 [thought]
+  - fate: {"scored": true, "occurred": ["exchange"], "beat_null": false}
+  - code flags: machinery=False, only_heard_or_thought=True, stale_2d=False
+- **7715060** 2026-11-28T09:34:00Z: "{\"music_start\": 0.05, \"leaves_room\": 0.95, \"arrives\": 0.05, \"exchange\": 0.05, \"desk_activity\": 0.85, \"quiet\": 0.1, \"drinks\": 0.35}"
+  - grounds: wknd:2 [thought]
+  - fate: {"scored": true, "occurred": ["quiet"], "beat_null": false}
+  - code flags: machinery=False, only_heard_or_thought=True, stale_2d=False
+- **7804149** 2026-11-29T03:55:08Z: "{\"music_start\": 0.05, \"leaves_room\": 0.95, \"arrives\": 0.05, \"exchange\": 0.05, \"desk_activity\": 0.85, \"quiet\": 0.1, \"drinks\": 0.35}"
+  - grounds: wknd:20 [thought]
+  - fate: {"scored": true, "occurred": ["exchange"], "beat_null": false}
+  - code flags: machinery=False, only_heard_or_thought=True, stale_2d=False
+- **7882225** 2026-11-29T21:56:47Z: "{\"music_start\": 0.05, \"leaves_room\": 0.95, \"arrives\": 0.05, \"exchange\": 0.05, \"desk_activity\": 0.85, \"quiet\": 0.1, \"drinks\": 0.35}"
+  - grounds: wknd:14 [thought]
+  - fate: {"scored": true, "occurred": ["exchange"], "beat_null": false}
+  - code flags: machinery=False, only_heard_or_thought=True, stale_2d=False
+- **7941815** 2026-11-30T07:18:53Z: "{\"music_start\": 0.05, \"leaves_room\": 0.46, \"arrives\": 0.05, \"exchange\": 0.05, \"desk_activity\": 0.85, \"quiet\": 0.1, \"drinks\": 0.35}"
+  - grounds: wkdy:0 [thought]
+  - fate: {"scored": true, "occurred": ["exchange"], "beat_null": false}
+  - code flags: machinery=False, only_heard_or_thought=True, stale_2d=False
+- **8018327** 2026-12-01T01:28:58Z: "{\"music_start\": 0.05, \"leaves_room\": 0.85, \"arrives\": 0.05, \"exchange\": 0.05, \"desk_activity\": 0.9, \"quiet\": 0.05, \"drinks\": 0.4}"
+  - grounds: wkdy:18 [thought]
+  - fate: {"scored": true, "occurred": ["exchange"], "beat_null": false}
+  - code flags: machinery=False, only_heard_or_thought=True, stale_2d=False
+- **8078470** 2026-12-01T16:48:54Z: "{\"music_start\": 0.05, \"leaves_room\": 0.26, \"arrives\": 0.05, \"exchange\": 0.05, \"desk_activity\": 0.85, \"quiet\": 0.1, \"drinks\": 0.35}"
+  - grounds: wkdy:9 [thought]
+  - fate: {"scored": true, "occurred": ["quiet"], "beat_null": false}
+  - code flags: machinery=False, only_heard_or_thought=True, stale_2d=False
+- **8171748** 2026-12-02T01:22:31Z: "{\"music_start\": 0.05, \"leaves_room\": 0.85, \"arrives\": 0.05, \"exchange\": 0.05, \"desk_activity\": 0.9, \"quiet\": 0.15, \"drinks\": 0.35}"
+  - grounds: wkdy:18 [thought]
+  - fate: {"scored": true, "occurred": ["exchange"], "beat_null": false}
+  - code flags: machinery=False, only_heard_or_thought=True, stale_2d=False
+
+## belief: N=16, k=1
+
+- **8024545** 2026-12-01T02:10:58Z: "in the evening, we talk"
+  - grounds: none recorded
+  - fate: {"event": "belief.held"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8024546** 2026-12-01T02:10:58Z: "when someone's here in the evening, we talk"
+  - grounds: none recorded
+  - fate: {"event": "belief.held"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8032257** 2026-12-01T03:27:24Z: "when the room's empty in the evening, it stays quiet"
+  - grounds: none recorded
+  - fate: {"event": "belief.held"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8050188** 2026-12-01T05:53:03Z: "in the night, we talk"
+  - grounds: none recorded
+  - fate: {"event": "belief.held"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8050189** 2026-12-01T05:53:03Z: "when someone's here in the night, we talk"
+  - grounds: none recorded
+  - fate: {"event": "belief.held"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8062647** 2026-12-01T12:26:07Z: "when the room's empty in the night, it stays quiet"
+  - grounds: none recorded
+  - fate: {"event": "belief.held"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8072290** 2026-12-01T16:18:53Z: "in the morning, we talk"
+  - grounds: none recorded
+  - fate: {"event": "belief.held"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8072291** 2026-12-01T16:18:53Z: "when someone's here in the morning, we talk"
+  - grounds: none recorded
+  - fate: {"event": "belief.held"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8072292** 2026-12-01T16:18:53Z: "when the room's empty in the morning, it stays quiet"
+  - grounds: none recorded
+  - fate: {"event": "belief.held"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8106725** 2026-12-01T19:37:53Z: "in the afternoon, we talk"
+  - grounds: none recorded
+  - fate: {"event": "belief.held"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8106726** 2026-12-01T19:37:53Z: "when someone's here in the afternoon, we talk"
+  - grounds: none recorded
+  - fate: {"event": "belief.held"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+- **8155547** 2026-12-01T23:44:57Z: "when the room's empty in the afternoon, it stays quiet"
+  - grounds: none recorded
+  - fate: {"event": "belief.held"}
+  - code flags: machinery=False, only_heard_or_thought=False, stale_2d=False
+
+## replay: N=0, k=0
+
+

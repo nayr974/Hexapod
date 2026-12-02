@@ -1,0 +1,53 @@
+a	warm		17172	24652.0	443448608	110380	1499
+a	mind.taste_verdict		10026	17478.0	7452067	192399	301
+a	turn	reachy-iv	6422	64095.0	268684475	725729	258
+embed	recall		4240	129.0	231728	4240	53
+embed	recall.write		3583	203.0	1376912	3583	0
+b	subconscious		3381	3752.0	28277669	150687	78
+a	speculative	reachy	2479	1009.0	9954435	2277	2448
+embed	recall_memory.findings		2411	43.0	46705	2411	1
+embed	notice		1656	28.0	21328	3229	0
+a	turn	reachy	1632	3860.0	44397710	48712	602
+a	subconscious_look		1537	9636.0	498212	115829	95
+b	social.interpret		1442	1163.0	250808	61692	1
+b	curiosity_answer		1166	723.0	670180	20374	13
+a	pages.card		1044	40746.0	4221047	802838	20
+b	late_context		866	405.0	322474	14759	106
+b	mind.intent		833	397.0	230653	15063	12
+b	mind.predict		763	929.0	246555	53108	6
+b	exchange_appraisal		736	712.0	332381	25898	21
+b	mind.loom		672	1594.0	1130966	91932	1
+b	afterthought		465	698.0	257620	21339	7
+b	mind.reverie		403	979.0	678240	56062	2
+embed	findings.write		382	25.0	60172	467	0
+b	mind.preoccupation		336	570.0	280736	33324	2
+embed	agenda.line_repeat		298	2987.0		241596	298
+b			275	780.0	97990	44805	14
+embed	curiosity_answer		242	100.0	143457	5420	0
+embed	subject.said_meaning		240	976.0	246160	14076	71
+b	history_summary	reachy	229	462.0	294168	26534	68
+b	mind.goal_propose		221	1569.0	771833	86884	13
+embed			160	6.0	4902	323	0
+a			135	1462.0	48650	26837	15
+b	mind.preoccupation.resolved_check		133	63.0	32340	2948	0
+embed	notice.backfill		116	60.0	81647	7187	0
+b	ask_worth.joins		113	121.0	136224	5557	0
+b	mind.goal_step		108	473.0	76372	27398	6
+embed	taste.opinions		91	4.0	3893	409	0
+a	pages.digest		64	1336.0	110003	26925	0
+b	history_summary	reachy-iv	60	180.0	208112	9429	12
+a	briefing_summarize		53	832.0	65613	12934	2
+embed	turn.asked_again		10	1.0	748	36	0
+a	becoming.comprehend		8	725.0	443952	8809	0
+a	briefing		7	312.0	11879	1711	0
+a	curiosity.integrate		7	367.0	160142	2636	1
+a	goals.nightly		7	310.0	32880	4323	0
+a	people.named		7	169.0	22048	1974	0
+embed	pages.embed		7	11.0	43390	446	0
+a	becoming.mood		6	16.0	2025	294	0
+a	episodic.curate		6	360.0	30560	4621	0
+a	people.curate		6	137.0	45126	1756	0
+embed	feed.title		3	1.0	1490	70	0
+a	episodic.chapter		1	9.0	1565	180	0
+a	episodic.merge		1	10.0	1138	224	0
+a	reflect.weekly		1	24.0	120	383	0

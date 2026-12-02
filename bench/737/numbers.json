@@ -1,0 +1,452 @@
+{
+ "window": [
+  "2026-11-25T18:19:39",
+  "2026-12-02T18:19:40"
+ ],
+ "faculties": {
+  "mull": {
+   "outputs": 496,
+   "only_heard_or_thought": 0,
+   "machinery_or_own_failure": 57,
+   "stale_2d": 0,
+   "standing_of_grounds": {
+    "not recorded": 496
+   },
+   "fate": {
+    "mood": 348,
+    "question": 241,
+    "advanced": 400,
+    "agenda": 242,
+    "interest": 271,
+    "filed": 282,
+    "no_effect_row": 129
+   },
+   "left": {
+    "finding": 271,
+    "question": 63,
+    "step": 77,
+    "goal": 49,
+    "note": 36
+   },
+   "sample_ids": [
+    7351972,
+    7421180,
+    7512001,
+    7596395,
+    7648955,
+    7700647,
+    7775487,
+    7869837,
+    7940223,
+    8004947,
+    8064354,
+    8149239
+   ]
+  },
+  "subconscious": {
+   "outputs": 1223,
+   "only_heard_or_thought": 89,
+   "machinery_or_own_failure": 7,
+   "stale_2d": 0,
+   "standing_of_grounds": {
+    "told": 443,
+    "seen": 915,
+    "thought": 77,
+    "heard": 110
+   },
+   "fate": {
+    "mood": 852,
+    "question": 38,
+    "attention": 1000,
+    "met_a_want": 9,
+    "filed_duplicate": 0
+   },
+   "kind": {
+    "mull": 23,
+    "notice": 899,
+    "feel": 162,
+    "wonder": 38,
+    "connect": 101
+   },
+   "sample_ids": [
+    7353634,
+    7412757,
+    7527556,
+    7605319,
+    7646069,
+    7707641,
+    7804481,
+    7879637,
+    7931945,
+    8010097,
+    8092757,
+    8172634
+   ]
+  },
+  "loom": {
+   "outputs": 216,
+   "only_heard_or_thought": 3,
+   "machinery_or_own_failure": 11,
+   "stale_2d": 0,
+   "standing_of_grounds": {
+    "told": 425,
+    "thought": 349
+   },
+   "fate": {
+    "resolved:settled-by-his-words": 133,
+    "resolved:denied": 4,
+    "nowhere": 31,
+    "agenda": 19,
+    "resolved:answered-by-him": 4,
+    "worked/opportunity only": 23,
+    "spoken": 2
+   },
+   "opportunities_total": 848,
+   "filed_on_a_page": 0,
+   "filed_on_ryan": 0,
+   "not_his": 4,
+   "sample_ids": [
+    7354811,
+    7448388,
+    7502211,
+    7599274,
+    7659676,
+    7712101,
+    7769641,
+    7827702,
+    7896335,
+    7950349,
+    8021928,
+    8154573
+   ]
+  },
+  "reverie": {
+   "outputs": 93,
+   "only_heard_or_thought": 0,
+   "machinery_or_own_failure": 7,
+   "stale_2d": 0,
+   "standing_of_grounds": {
+    "told": 203,
+    "thought": 146
+   },
+   "fate": {
+    "resolved:settled-by-his-words": 38,
+    "nowhere": 16,
+    "agenda": 5,
+    "worked/opportunity only": 32,
+    "spoken": 1,
+    "resolved:answered-by-him": 1
+   },
+   "opportunities_total": 407,
+   "filed_on_a_page": 0,
+   "filed_on_ryan": 0,
+   "not_his": 0,
+   "sample_ids": [
+    7352729,
+    7463917,
+    7509138,
+    7686161,
+    7731255,
+    7787968,
+    7837601,
+    7895319,
+    7944969,
+    8007213,
+    8045904,
+    8062400
+   ]
+  },
+  "preoccupation": {
+   "outputs": 77,
+   "only_heard_or_thought": 1,
+   "machinery_or_own_failure": 3,
+   "stale_2d": 0,
+   "standing_of_grounds": {
+    "told": 180,
+    "thought": 62
+   },
+   "fate": {
+    "agenda": 2,
+    "worked/opportunity only": 56,
+    "resolved:answered-by-him": 5,
+    "resolved:other": 13,
+    "spoken": 1
+   },
+   "opportunities_total": 618,
+   "filed_on_a_page": 0,
+   "filed_on_ryan": 0,
+   "not_his": 0,
+   "sample_ids": [
+    7351349,
+    7454555,
+    7471345,
+    7535060,
+    7631365,
+    7692593,
+    7785623,
+    7852720,
+    7938742,
+    7955100,
+    8055186,
+    8062626
+   ]
+  },
+  "curiosity": {
+   "outputs": 925,
+   "only_heard_or_thought": 4,
+   "machinery_or_own_failure": 55,
+   "stale_2d": 0,
+   "standing_of_grounds": {
+    "told": 720,
+    "thought": 545
+   },
+   "fate": {
+    "agenda": 96,
+    "nowhere": 285,
+    "filed only": 97,
+    "resolved:settled-by-his-words": 171,
+    "resolved:answered-by-him": 102,
+    "worked/opportunity only": 133,
+    "spoken": 32,
+    "resolved:denied": 7,
+    "resolved:searched": 1,
+    "resolved:other": 1
+   },
+   "opportunities_total": 1652,
+   "filed_on_a_page": 178,
+   "filed_on_ryan": 0,
+   "not_his": 10,
+   "by_origin": {
+    "preoccupation": 42,
+    "live": 439,
+    "reverie": 93,
+    "loom": 216,
+    "mull-tool": 127,
+    "view": 6,
+    "voice-tool": 2
+   },
+   "fate_by_origin": {
+    "preoccupation": {
+     "agenda": 2,
+     "worked/opportunity only": 33,
+     "resolved:answered-by-him": 5,
+     "resolved:other": 1,
+     "spoken": 1
+    },
+    "live": {
+     "nowhere": 200,
+     "filed only": 59,
+     "agenda": 61,
+     "resolved:answered-by-him": 72,
+     "worked/opportunity only": 19,
+     "spoken": 27,
+     "resolved:denied": 1
+    },
+    "reverie": {
+     "resolved:settled-by-his-words": 38,
+     "nowhere": 16,
+     "agenda": 5,
+     "worked/opportunity only": 32,
+     "spoken": 1,
+     "resolved:answered-by-him": 1
+    },
+    "loom": {
+     "resolved:settled-by-his-words": 133,
+     "resolved:denied": 4,
+     "nowhere": 31,
+     "agenda": 19,
+     "resolved:answered-by-him": 4,
+     "worked/opportunity only": 23,
+     "spoken": 2
+    },
+    "mull-tool": {
+     "worked/opportunity only": 25,
+     "nowhere": 33,
+     "agenda": 9,
+     "filed only": 37,
+     "resolved:answered-by-him": 19,
+     "spoken": 1,
+     "resolved:searched": 1,
+     "resolved:denied": 2
+    },
+    "view": {
+     "nowhere": 5,
+     "worked/opportunity only": 1
+    },
+    "voice-tool": {
+     "resolved:answered-by-him": 1,
+     "filed only": 1
+    }
+   },
+   "sample_ids": [
+    7351348,
+    7417677,
+    7510269,
+    7573064,
+    7640658,
+    7695583,
+    7763003,
+    7827014,
+    7876969,
+    7938009,
+    7978800,
+    8092685
+   ]
+  },
+  "research": {
+   "outputs": 438,
+   "only_heard_or_thought": 136,
+   "machinery_or_own_failure": 80,
+   "stale_2d": 0,
+   "standing_of_grounds": {
+    "seen": 99,
+    "told": 117,
+    "thought": 136,
+    "found": 76,
+    "unknown": 10
+   },
+   "fate": {
+    "agenda": 205,
+    "worked/opportunity only": 114,
+    "resolved:settled-by-his-words": 20,
+    "spoken": 64,
+    "resolved:answered-by-him": 30,
+    "resolved:searched": 3,
+    "resolved:other": 1,
+    "resolved:denied": 1
+   },
+   "opportunities_total": 1284,
+   "filed_on_a_page": 139,
+   "filed_on_ryan": 0,
+   "not_his": 5,
+   "sample_ids": [
+    7351521,
+    7407667,
+    7474578,
+    7541428,
+    7605609,
+    7666497,
+    7722012,
+    7760574,
+    7870013,
+    7936943,
+    8002034,
+    8084698
+   ]
+  },
+  "predict": {
+   "outputs": 757,
+   "only_heard_or_thought": 757,
+   "machinery_or_own_failure": 0,
+   "stale_2d": 0,
+   "standing_of_grounds": {
+    "thought": 757
+   },
+   "scored": 754,
+   "occurred": {
+    "exchange": 537,
+    "quiet": 217
+   },
+   "sample_ids": [
+    7351289,
+    7430021,
+    7510532,
+    7589302,
+    7651467,
+    7715060,
+    7804149,
+    7882225,
+    7941815,
+    8018327,
+    8078470,
+    8171748
+   ]
+  },
+  "belief": {
+   "outputs": 16,
+   "only_heard_or_thought": 0,
+   "machinery_or_own_failure": 0,
+   "stale_2d": 0,
+   "standing_of_grounds": {},
+   "sample_ids": [
+    8024545,
+    8024546,
+    8032257,
+    8050188,
+    8050189,
+    8062647,
+    8072290,
+    8072291,
+    8072292,
+    8106725,
+    8106726,
+    8155547
+   ]
+  },
+  "replay": {
+   "outputs": 0,
+   "sample_ids": []
+  }
+ },
+ "spoken_lines": {
+  "by_faculty_outcome": {
+   "research|spoken": 8,
+   "mull|silent": 17,
+   "loom|spoken": 4,
+   "mull|spoken": 44,
+   "night|cancelled": 1,
+   "subconscious|silent": 6,
+   "subconscious|spoken": 7,
+   "night|spoken": 2,
+   "afterthought|spoken": 2,
+   "subconscious|cancelled": 3,
+   "mull|None": 1,
+   "mull|cancelled": 3,
+   "afterthought|silent": 2,
+   "intention|spoken": 2,
+   "reverie|spoken": 1,
+   "research|silent": 1,
+   "other:page|silent": 3,
+   "other:page|spoken": 3,
+   "unknown|spoken": 1,
+   "preoccupation|spoken": 1
+  },
+  "by_faculty_reply": {
+   "research|taken": 5,
+   "loom|brushed": 1,
+   "mull|denied": 11,
+   "research|denied": 1,
+   "loom|taken": 1,
+   "research|none": 2,
+   "subconscious|taken": 3,
+   "night|taken": 1,
+   "mull|brushed": 12,
+   "afterthought|taken": 1,
+   "mull|none": 6,
+   "mull|taken": 15,
+   "subconscious|brushed": 2,
+   "intention|taken": 2,
+   "subconscious|denied": 1,
+   "loom|none": 1,
+   "reverie|taken": 1,
+   "afterthought|brushed": 1,
+   "other:page|denied": 2,
+   "unknown|none": 1,
+   "loom|denied": 1,
+   "subconscious|none": 1,
+   "night|none": 1,
+   "other:page|none": 1,
+   "preoccupation|none": 1
+  },
+  "autoflag_taken_up_vs_read": {
+   "True|taken": 22,
+   "True|brushed": 9,
+   "True|denied": 13,
+   "False|none": 5,
+   "False|brushed": 7,
+   "True|none": 9,
+   "False|denied": 3,
+   "False|taken": 7
+  }
+ }
+}
