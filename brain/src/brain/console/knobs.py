@@ -48,6 +48,8 @@ import logging
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from mind import prices as _mind_prices
+
 from ..turn import gates as gates_mod
 from ..turn.gates import GateConfig
 from ..turn.sampling import CONSOLE_KNOBS, GROUP_KNOBS
@@ -266,9 +268,17 @@ CATALOGUE: tuple[KnobSpec, ...] = (
         value="",
         description="Default per-request `instruct` direction; empty sends none.",
     ),
+    #: --- BRIEF 740 (1): what prices what it brings up (`mind.prices`). Read by
+    #: the mind itself (each gate tick, each spike, each notice), so a write is
+    #: live with no applier: the next tick reads the row.
+    *(_spec(p.name, type="float", value=p.default, min=p.low, max=p.high,
+            description=p.prices) for p in _mind_prices.SETTINGS),
 )
 
 CATALOGUE_BY_NAME: dict[str, KnobSpec] = {spec.name: spec for spec in CATALOGUE}
+#: BRIEF 740 (1): the knobs the mind reads from the store itself, each tick:
+#: live with no applier.
+READ_BY_THE_MIND: frozenset[str] = frozenset(p.name for p in _mind_prices.SETTINGS)
 
 
 # ------------------------------------------------------------------ appliers
@@ -618,8 +628,12 @@ def public(
     #: them to `PUT /api/turn/sampling`, which installs them on the engine.
     #: Brief 721: and the sampling table's group rows, the same way.
     out["live"] = (row.get("key") in APPLIERS or row.get("key") in CONSOLE_KNOBS.values()
+                   or row.get("key") in READ_BY_THE_MIND
                    or any(row.get("key") in g.values() for g in GROUP_KNOBS.values()))
     key = row.get("key")
+    #: BRIEF 740 (1): the default beside the value, for every declared knob.
+    spec = CATALOGUE_BY_NAME.get(str(key or ""))
+    out["default"] = spec.value if spec is not None else None
     out["source"] = "stored"
     if live and key in LIVE_FROM_CONFIG and key in live:
         running = live[key]
@@ -638,6 +652,7 @@ __all__ = [
     "CATALOGUE_BY_NAME",
     "GATE_MODES",
     "LIVE_FROM_CONFIG",
+    "READ_BY_THE_MIND",
     "SFX_LEVEL_KNOBS",
     "live_config",
     "live_values",

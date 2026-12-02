@@ -556,7 +556,10 @@ def spike_curiosity(store: Any, key: str, now: float) -> bool:
     row = _raw_state(store, key)
     if not row:
         return False
-    row["salience"] = CURIOSITY_SPIKE_TO
+    #: BRIEF 740 (1): the in-view salience is the console's setting, read now.
+    from mind import prices as mind_prices
+
+    row["salience"] = mind_prices.one(store, mind_prices.IN_VIEW_SALIENCE)
     row["last_spiked"] = iso(now)
     row["status"] = row.get("status") or "open"
     try:

@@ -223,6 +223,18 @@ def _rows(store) -> list[tuple[str, int, float, float, str]]:
             assert c is None, origin
             continue
         assert c is not None
+        if origin == agenda.ASKED_ORIGIN:
+            #: BRIEF 740 (3): A COLD ASK IS 5.0 x ITS CONSEQUENCE, a range from
+            #: the camera alone (0.3) to a told line of his (1.0), by the
+            #: ground stamped at first touch (`worth.GROUND_FIELD`).
+            from mind import worth
+
+            row = item.as_row(now=BASE_WALL)
+            told = agenda.to_candidate({**row, worth.GROUND_FIELD: "told"}, now=BASE_WALL)
+            seen = agenda.to_candidate({**row, worth.CAMERA_FIELD: True}, now=BASE_WALL)
+            out.append((f"agenda:{origin}", c.lowest_rung, seen.value, told.value,
+                        "a cold ask: 5.0 x consequence (740)"))
+            continue
         out.append((f"agenda:{origin}", c.lowest_rung, c.value, c.value,
                     "by origin (design section 7: 4-12)"))
     #: An obligation is an item with a `must_by`, which is where the 30 comes from
