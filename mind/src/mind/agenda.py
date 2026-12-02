@@ -1864,7 +1864,10 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
     #: BRIEF 726: A ROW ON THE CAMERA ALONE THAT PASSED NEITHER DOOR (it joins
     #: no held line; it is not unusual here) is no candidate for speech. The
     #: item stays on the agenda and its record stays a thought: nothing is
-    #: deleted, only not offered to the gate.
+    #: deleted, only not offered to the gate. BRIEF 726b: for EVERY origin,
+    #: camera-only read from the item's grounds (`worth.camera_of`, stamped
+    #: at first touch and read again at the collect); an agenda candidate is
+    #: words (rung 4), so a look or the antennas are not refused here.
     if worth.shut(worth_of):
         return None
     gain = motive_gain(item, gains)
@@ -2740,6 +2743,8 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     worth.learn(store, settled, now=now)
     #: BRIEF 711: and each curiosity an item stands on carries its kind.
     worth.stamp_records(store, state)
+    #: BRIEF 726b: an item read camera-only is read by its grounds again.
+    worth.restamp_camera(store, state)
     goal_heard(store, settled)
     reopen_families(store, state, now=now)
     dropped = sweep(state, now=now, tz=tz)

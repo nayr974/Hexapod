@@ -13,7 +13,7 @@ echoes is still true; and it says where the thing comes from:
 * `thought`: "I worked this out myself: ..." (a detail with any other source,
   a reflection, the night's note);
 * `seen`: "the camera's account, which can be wrong: ..." (a scene event, a
-  notice, a close look).
+  notice or a reaction's bound event, a close look).
 
 THE GROUNDS ARE THE REFS THE ITEM ALREADY CARRIES, read and worded; nothing here
 judges anything (no model call, no nearness, no new row). A ref that does not
@@ -58,6 +58,9 @@ ASK_ORIGINS: frozenset[str] = frozenset({"curiosity"})
 #: The origins whose row is a topic: asked when it is a question with no
 #: sourced detail, told otherwise.
 TOPIC_ORIGINS: frozenset[str] = frozenset({"topic"})
+
+#: The origins whose one ground is the scene event they are bound to.
+BOUND_ORIGINS: frozenset[str] = frozenset({"notice", "reaction"})
 
 #: How long a ground's text may be in the frame, and how many grounds.
 GROUND_CHARS = 200
@@ -240,6 +243,13 @@ def form_of(store: StoreLike, decision: Mapping[str, Any], *,
     return TELL
 
 
+def record_grounds(store: StoreLike, row: Mapping[str, Any], *,
+                   now: float | None = None) -> list[Ground]:
+    """BRIEF 726b: a curiosity record's grounds, every one (what an item that
+    stands on it carries; `worth.camera_only` reads camera-only from them)."""
+    return _curiosity_grounds(store, row, now=now)
+
+
 def _curiosity_grounds(store: StoreLike, row: Mapping[str, Any], *,
                        now: float | None) -> list[Ground]:
     out: list[Ground] = []
@@ -318,8 +328,16 @@ def grounds(store: StoreLike, decision: Mapping[str, Any], *,
             now: float | None = None, limit: int = GROUNDS_MAX) -> list[Ground]:
     """What the item rests on, from the refs it carries (the decision's
     `store_key`, `candidate_why`, `event_id`, `event_text`). Never raises."""
+    return all_grounds(store, decision, now=now)[: max(0, int(limit))]
+
+
+def all_grounds(store: StoreLike, decision: Mapping[str, Any], *,
+                now: float | None = None) -> list[Ground]:
+    """Every ground the item carries, unbounded: what `grounds` words the
+    first `GROUNDS_MAX` of, and what 726b reads camera-only from
+    (`worth.camera_grounds`). Never raises."""
     try:
-        return _grounds(store, decision, now=now)[: max(0, int(limit))]
+        return _grounds(store, decision, now=now)
     except Exception:  # noqa: BLE001 - a frame with no grounds is still a frame
         return []
 
@@ -330,7 +348,9 @@ def _grounds(store: StoreLike, decision: Mapping[str, Any], *,
     key = str(decision.get("store_key") or "")
     why = str(decision.get("candidate_why") or "")
     event_text = str(decision.get("event_text") or "").strip()
-    if origin == "notice":
+    #: BRIEF 726b: a reaction is bound to the scene event it reacts to, as a
+    #: notice is (`say.reaction_item`): the camera's account.
+    if origin in BOUND_ORIGINS:
         return [Ground(standing=SEEN, text=event_text)] if event_text else []
     if origin == "connect":
         #: `attention.connect_item`'s why: "event <ref> met <ref>: <thought>",
@@ -404,8 +424,9 @@ def knows(hits: Sequence[Any], *, limit: int = KNOWS_MAX) -> list[Ground]:
 
 
 __all__ = [
-    "ASK", "ASK_ORIGINS", "FORMS", "FOUND", "GROUNDS_MAX", "GROUND_CHARS", "Ground",
-    "KEPT", "KNOWS_MAX", "SAID", "SEEN", "TELL", "TELL_ASK", "THOUGHT", "TOLD", "TOPIC_ORIGINS",
-    "day_words", "detail_ground", "form_of", "ground_line", "ground_lines", "grounds",
-    "his_turn", "knows", "source_label", "source_standing", "sourced_details",
+    "ASK", "ASK_ORIGINS", "BOUND_ORIGINS", "FORMS", "FOUND", "GROUNDS_MAX", "GROUND_CHARS",
+    "Ground", "KEPT", "KNOWS_MAX", "SAID", "SEEN", "TELL", "TELL_ASK", "THOUGHT", "TOLD",
+    "TOPIC_ORIGINS", "all_grounds", "day_words", "detail_ground", "form_of", "ground_line",
+    "ground_lines", "grounds", "his_turn", "knows", "record_grounds", "source_label",
+    "source_standing", "sourced_details",
 ]

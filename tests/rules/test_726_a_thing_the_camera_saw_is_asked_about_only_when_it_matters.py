@@ -137,14 +137,18 @@ def _his_turn(store, text: str) -> int:
                                       "source": "voice", "text": text}, writer=WRITER))
 
 
-def _typing(store, now: float) -> None:
+def _typing(store, now: float, *, his_piece: bool = True) -> None:
+    """BRIEF 726b: `his_piece=False` is the row on its two camera pieces
+    alone; with the piece on his turn 41984 it is not camera-only (a thought
+    resting on his words is a ground that is not the camera's)."""
     his = _his_turn(store, HIS_41984)
+    details = TYPING_DETAILS if his_piece else TYPING_DETAILS[1:]
     _set(store, TYPING_KEY, {
         "question": TYPING_Q, "topic": None, "why": "inner_life", "status": "open",
         "kind": "question", "origin": "live", "ephemeral": False, "salience": 0.783,
         "first_seen": iso(now - 6 * 86400.0), "last_touched_ts": now - 60.0,
         "details": [{"text": t, "source": s.format(his=his), "ts": now - HOUR}
-                    for t, s in TYPING_DETAILS],
+                    for t, s in details],
         worth.KIND_FIELD: worth.THING, worth.JOINS_FIELD: dict(TYPING_JOINS)})
 
 
@@ -198,9 +202,14 @@ def _item_row(store, key: str, now: float) -> dict[str, Any]:
 def test_the_white_phone_and_the_typing_rows_are_no_candidates_for_speech(store):
     """His two lines, from their rows: each rests on the camera alone, its
     Tier B "join" named nothing it holds, and neither is unusual here. RED
-    before 726: both were offered to the gate (8.40 and 18.03 there)."""
+    before 726: both were offered to the gate (8.40 and 18.03 there).
+
+    BRIEF 726b: camera-only is read from the grounds. The typing row as it
+    stood carries a piece on his turn 41984 ("not my ticket"): a thought
+    resting on his words, so that row is NOT camera-only and is offered; on
+    its two camera pieces alone it is shut."""
     now = time.time()
-    _typing(store, now)
+    _typing(store, now, his_piece=False)
     _phone(store, now)
     _joins(store, {TYPING_KEY: dict(TYPING_JOINS), PHONE_KEY: dict(PHONE_JOINS)})
     _put(store, TYPING_KEY, TYPING_Q, now)
@@ -216,6 +225,18 @@ def test_the_white_phone_and_the_typing_rows_are_no_candidates_for_speech(store)
         assert curiosity.is_open(store.get("state", key)["json"])
         got = worth.factor(row, worth.read(store), now=now)
         assert got["camera"] is True and got["door"] == "" and got["product"] == 0.0
+
+
+def test_the_typing_row_with_his_turns_piece_is_not_camera_only(store):
+    """BRIEF 726b: the typing row as it stood, with its piece on his turn: a
+    ground that is not the camera's, so not camera-only and offered as any
+    curiosity is (711's worth)."""
+    now = time.time()
+    _typing(store, now)
+    _put(store, TYPING_KEY, TYPING_Q, now)
+    row = _item_row(store, TYPING_KEY, now)
+    assert row[worth.CAMERA_FIELD] is False
+    assert TYPING_KEY in _candidates(store, now)
 
 
 def test_a_page_row_built_from_a_seen_activity_is_camera_only(store):
@@ -249,7 +270,7 @@ def test_a_camera_only_row_that_joins_an_open_topic_is_a_candidate(store):
     The judgement is shown no camera-only open row (the white phone is not
     something it holds). RED before 726."""
     now = time.time()
-    _typing(store, now)
+    _typing(store, now, his_piece=False)
     _phone(store, now)
     work = "curiosity.the-search-form-at-work"
     _set(store, work, {"question": "Is the search form he fills in at work the conservation "
@@ -277,7 +298,7 @@ def test_the_tier_b_score_alone_opens_no_door(store):
     """Its "joins 2" naming no held line, or one sharing no subject word
     (the MTG goal), opens nothing."""
     now = time.time()
-    _typing(store, now)
+    _typing(store, now, his_piece=False)
     _put(store, TYPING_KEY, TYPING_Q, now)
     worth.note_joins(store, TYPING_KEY, 2, TYPING_JOINS["why"], now=now,
                      held="Find out if Ryan is playing MTG and what format", question=TYPING_Q)

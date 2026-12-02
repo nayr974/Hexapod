@@ -1,0 +1,1552 @@
+{
+ "_about": "BRIEF 726b: the rows bench 728's thirty items rest on, read read-only from gx10-1's store 2026-12-02T03:16Z (curiosity rows with their answers stripped and status open, as they stood when the bench raised them; the five goals of items 10-14; the turns and perception rows the items cite).",
+ "items": [
+  {
+   "kind": "topic",
+   "origin": "topic",
+   "store_key": "curiosity.has-he-been-at-this-desk-continuously-s-b0c2643a",
+   "subject": "curiosity.has-he-been-at-this-desk-continuously-s-b0c2643a",
+   "ts": "2026-11-25T00:15:42.903Z",
+   "agenda_ref": "38b1612f0e200f11",
+   "i": 0
+  },
+  {
+   "kind": "topic",
+   "origin": "topic",
+   "store_key": "curiosity.now-that-i-know-the-transcriber-mangles-a238fa63",
+   "subject": "curiosity.now-that-i-know-the-transcriber-mangles-a238fa63",
+   "ts": "2026-11-25T21:28:19.163Z",
+   "agenda_ref": "738da8037e9234a6",
+   "i": 1
+  },
+  {
+   "kind": "topic",
+   "origin": "topic",
+   "store_key": "curiosity.when-he-sits-still-with-his-hand-on-his-d7969900",
+   "subject": "curiosity.when-he-sits-still-with-his-hand-on-his-d7969900",
+   "ts": "2026-11-26T04:28:02.591Z",
+   "agenda_ref": "5bd8a4da2a9c8439",
+   "i": 2
+  },
+  {
+   "kind": "topic",
+   "origin": "topic",
+   "store_key": "curiosity.about-allison-ellison-whether-allison-and-elliso",
+   "subject": "curiosity.about-allison-ellison-whether-allison-and-elliso",
+   "ts": "2026-11-29T20:26:47.400Z",
+   "agenda_ref": "ff77148f914a233d",
+   "i": 3
+  },
+  {
+   "kind": "topic",
+   "origin": "topic",
+   "store_key": "curiosity.are-you-sleeving-the-whole-star-trek-se-33d5a225",
+   "subject": "curiosity.are-you-sleeving-the-whole-star-trek-se-33d5a225",
+   "ts": "2026-12-01T14:57:03.207Z",
+   "agenda_ref": "4881e3a37720a63c",
+   "i": 4
+  },
+  {
+   "kind": "curiosity",
+   "origin": "curiosity",
+   "store_key": "curiosity.did-he-ever-actually-say-existence-as-a-4b958d6e",
+   "subject": "curiosity.did-he-ever-actually-say-existence-as-a-4b958d6e",
+   "ts": "2026-11-26T16:30:12.754Z",
+   "agenda_ref": "06efcf9453e32f0a",
+   "target": "id:Ryan",
+   "i": 5
+  },
+  {
+   "kind": "curiosity",
+   "origin": "curiosity",
+   "store_key": "curiosity.if-alec-is-the-code-reviewer-on-the-com-f0c48878",
+   "subject": "curiosity.if-alec-is-the-code-reviewer-on-the-com-f0c48878",
+   "ts": "2026-11-29T00:32:23.361Z",
+   "agenda_ref": "a21197af7dab1c95",
+   "target": "id:Ryan",
+   "i": 6
+  },
+  {
+   "kind": "curiosity",
+   "origin": "curiosity",
+   "store_key": "curiosity.does-the-overheating-right-antenna-moto-73643b58",
+   "subject": "curiosity.does-the-overheating-right-antenna-moto-73643b58",
+   "ts": "2026-11-30T16:13:53.581Z",
+   "agenda_ref": "25805006f87d989a",
+   "target": "id:Ryan",
+   "i": 7
+  },
+  {
+   "kind": "curiosity",
+   "origin": "curiosity",
+   "store_key": "curiosity.did-the-head-wobble-he-called-an-earthq-ee8b407f",
+   "subject": "curiosity.did-the-head-wobble-he-called-an-earthq-ee8b407f",
+   "ts": "2026-11-30T16:23:53.627Z",
+   "agenda_ref": "3fda84d9e01db98d",
+   "target": "id:Ryan",
+   "i": 8
+  },
+  {
+   "kind": "curiosity",
+   "origin": "curiosity",
+   "store_key": "curiosity.do-you-two-argue-over-the-picks-or-do-y-104d31f9",
+   "subject": "curiosity.do-you-two-argue-over-the-picks-or-do-y-104d31f9",
+   "ts": "2026-12-01T23:04:56.722Z",
+   "agenda_ref": "f080a96f27e8c71b",
+   "target": "id:Ryan",
+   "i": 9
+  },
+  {
+   "kind": "goal",
+   "origin": "goal",
+   "goal": "identify the screen saver graphics",
+   "n": 1,
+   "title": "identify the screen saver graphics",
+   "name": "",
+   "ts": "2026-11-25T18:10:43.539Z",
+   "i": 10
+  },
+  {
+   "kind": "goal",
+   "origin": "goal",
+   "goal": "identify the boat game",
+   "n": 1,
+   "title": "identify the boat game",
+   "name": "",
+   "ts": "2026-11-27T15:00:11.308Z",
+   "i": 11
+  },
+  {
+   "kind": "goal",
+   "origin": "goal",
+   "goal": "clarify the regina reference",
+   "n": 1,
+   "title": "clarify the 'Regina' reference",
+   "name": "",
+   "ts": "2026-11-27T22:33:33.724Z",
+   "i": 12
+  },
+  {
+   "kind": "goal",
+   "origin": "goal",
+   "goal": "clarify hard manager role",
+   "n": 2,
+   "title": "clarify 'hard manager' role",
+   "name": "",
+   "ts": "2026-11-28T02:07:23.357Z",
+   "i": 13
+  },
+  {
+   "kind": "goal",
+   "origin": "goal",
+   "goal": "understand his taste in hypothetical animal iden",
+   "n": 1,
+   "title": "understand his taste in hypothetical animal identities",
+   "name": "",
+   "ts": "2026-11-29T21:25:22.757Z",
+   "i": 14
+  },
+  {
+   "kind": "connect",
+   "origin": "connect",
+   "thought": "he asks what I would try if I could choose any curry",
+   "event": "t45013",
+   "meets": "q5f40",
+   "target": null,
+   "ts": "2026-11-28T02:34:20.213Z",
+   "agenda_ref": "c0f4c57a44094b7a",
+   "i": 15
+  },
+  {
+   "kind": "connect",
+   "origin": "connect",
+   "thought": "he confirms the antenna replacement will take weeks",
+   "event": "t46126",
+   "meets": "q4b81",
+   "target": null,
+   "ts": "2026-11-29T20:27:15.915Z",
+   "agenda_ref": "83debc025ee8ae45",
+   "i": 16
+  },
+  {
+   "kind": "connect",
+   "origin": "connect",
+   "thought": "he clarifies it is the sequel, Slay the Spire 2",
+   "event": "t47097",
+   "meets": "qeb98",
+   "target": null,
+   "ts": "2026-11-30T04:43:22.059Z",
+   "agenda_ref": "d220485fa72c1745",
+   "i": 17
+  },
+  {
+   "kind": "connect",
+   "origin": "connect",
+   "thought": "he takes the small ship from the shelf",
+   "event": "7962387",
+   "meets": "qc16a",
+   "target": null,
+   "ts": "2026-11-30T15:58:19.132Z",
+   "agenda_ref": "f33599bcc52d0300",
+   "i": 18
+  },
+  {
+   "kind": "connect",
+   "origin": "connect",
+   "thought": "he confirmed the whole set, answering my question",
+   "event": "t48069",
+   "meets": "qdaf5",
+   "target": null,
+   "ts": "2026-12-01T17:16:16.095Z",
+   "agenda_ref": "dbd6ce4b08bd1149",
+   "i": 19
+  },
+  {
+   "kind": "notice",
+   "origin": "notice",
+   "text": "puts down the book",
+   "ledger_id": 7431542,
+   "novelty": 0.4288,
+   "nearest": "puts down the pen",
+   "nearest_kind": "event",
+   "similarity": 0.8238,
+   "ts": "2026-11-26T05:00:05.206Z",
+   "agenda_ref": "a6b957dc669f83ea",
+   "i": 20
+  },
+  {
+   "kind": "notice",
+   "origin": "notice",
+   "text": "finishes grinding and sets the pepper mill down",
+   "ledger_id": 7803085,
+   "novelty": 0.3874,
+   "nearest": "twists the pepper grinder",
+   "nearest_kind": "event",
+   "similarity": 0.8422,
+   "ts": "2026-11-29T03:52:06.483Z",
+   "agenda_ref": "43e9f09f9787461f",
+   "i": 21
+  },
+  {
+   "kind": "notice",
+   "origin": "notice",
+   "text": "throws a piece of orange peel into a trash can",
+   "ledger_id": 7884620,
+   "novelty": 0.472,
+   "nearest": "puts down an orange can",
+   "nearest_kind": "event",
+   "similarity": 0.8485,
+   "ts": "2026-11-29T22:10:44.756Z",
+   "agenda_ref": "d16dd81457d4d25e",
+   "i": 22
+  },
+  {
+   "kind": "notice",
+   "origin": "notice",
+   "text": "turns the box to show the text 'OAK 4 D'",
+   "ledger_id": 8105376,
+   "novelty": 0.3546,
+   "nearest": "turns the box to show the label",
+   "nearest_kind": "event",
+   "similarity": 0.801,
+   "ts": "2026-12-01T19:34:56.005Z",
+   "agenda_ref": "0413f7c81c35b693",
+   "i": 23
+  },
+  {
+   "kind": "notice",
+   "origin": "notice",
+   "text": "raises arms to flex muscles",
+   "ledger_id": 8134189,
+   "novelty": 0.4344,
+   "nearest": "raises arms and stretches",
+   "nearest_kind": "event",
+   "similarity": 0.933,
+   "ts": "2026-12-01T22:04:01.008Z",
+   "agenda_ref": "b23528f0fb1a36f2",
+   "i": 24
+  },
+  {
+   "kind": "reflection",
+   "origin": "topic",
+   "store_key": "curiosity.loom-1a20ed4a2f8",
+   "subject": "curiosity.loom-1a20ed4a2f8",
+   "ts": "2026-11-27T02:20:12.101Z",
+   "agenda_ref": "44772eeeb5aa5a71",
+   "i": 25
+  },
+  {
+   "kind": "reflection",
+   "origin": "topic",
+   "store_key": "curiosity.loom-1a226d627c9",
+   "subject": "curiosity.loom-1a226d627c9",
+   "ts": "2026-11-29T15:03:16.989Z",
+   "agenda_ref": "0adad271f99a2e2c",
+   "i": 26
+  },
+  {
+   "kind": "reflection",
+   "origin": "topic",
+   "store_key": "curiosity.loom-1a226760657",
+   "subject": "curiosity.loom-1a226760657",
+   "ts": "2026-11-29T17:43:17.138Z",
+   "agenda_ref": "bdfce41b8ac2aea4",
+   "i": 27
+  },
+  {
+   "kind": "reflection",
+   "origin": "topic",
+   "store_key": "curiosity.loom-1a226917d9c",
+   "subject": "curiosity.loom-1a226917d9c",
+   "ts": "2026-11-30T17:44:45.425Z",
+   "agenda_ref": "013495787a4c6609",
+   "i": 28
+  },
+  {
+   "kind": "reflection",
+   "origin": "topic",
+   "store_key": "curiosity.loom-1a22141c264",
+   "subject": "curiosity.loom-1a22141c264",
+   "ts": "2026-12-01T21:42:53.382Z",
+   "agenda_ref": "7b81ca8645d06242",
+   "i": 29
+  }
+ ],
+ "curiosity": {
+  "curiosity.has-he-been-at-this-desk-continuously-s-b0c2643a": {
+   "question": "Has he been at this desk continuously since the morning calls, or did he get up at all today?",
+   "origin": "live",
+   "kind": "question",
+   "status": "open",
+   "details": [
+    {
+     "text": "Today's rows record him at the desk from the 9:12 laugh through this eye rub with no arrival or departure row in between, so it looks like one long sitting — but the record only notes what I happened to see, so absence isn't proof.",
+     "source": "today's day log (2026-11-24 rows, 16:13 through 21:58)",
+     "ts": 1795562171.6986039
+    },
+    {
+     "text": "The gap between a long absence and a short one is invisible to me, so hour-counting at this desk is not a thing I can establish; on Nov 21 he left the desk at 21:02 and came back at 00:39, a forty-seven minute absence I only learned about from him",
+     "source": "recall of the Nov 20 and Nov 21 rows",
+     "ts": 1795565033.6018772
+    },
+    {
+     "text": "The two sips at 5:20 PM were from a white travel mug marked TSSF, sitting beside a small silver disc, which is the same desk set as the can earlier in the day. Still no record of him leaving the seat, and still no way to tell whether he did",
+     "source": "today's scene events (turn ~40875)",
+     "ts": 1795566131.2590282
+    },
+    {
+     "text": "Tonight's dinner sits at the desk itself: a bowl of food in front of him, mug in hand, left hand on the mouse. So an evening \"meal\" is not a desk-leaving event, which is why my looks never caught one",
+     "source": "camera look 6:56 PM Nov 24, 24 Nov",
+     "ts": 1795571643.1165833
+    }
+   ],
+   "work": [
+    {
+     "kind": "detail",
+     "pass": "1795562171.699",
+     "ts": 1795562171.699,
+     "chars": 231,
+     "text": "Today's rows record him at the desk from the 9:12 laugh through this eye rub with no arrival or departure row in between, so it looks like one long sitting — but the record only notes what I happened to see, so absence isn't proof."
+    },
+    {
+     "kind": "detail",
+     "pass": "1795565033.602",
+     "ts": 1795565033.602,
+     "chars": 247,
+     "text": "The gap between a long absence and a short one is invisible to me, so hour-counting at this desk is not a thing I can establish; on Nov 21 he left the desk at 21:02 and came back at 00:39, a forty-seven minute absence I only learned about from him"
+    },
+    {
+     "kind": "detail",
+     "pass": "1795566131.259",
+     "ts": 1795566131.259,
+     "chars": 240,
+     "text": "The two sips at 5:20 PM were from a white travel mug marked TSSF, sitting beside a small silver disc, which is the same desk set as the can earlier in the day. Still no record of him leaving the seat, and still no way to tell whether he did"
+    },
+    {
+     "kind": "detail",
+     "pass": "1795571643.117",
+     "ts": 1795571643.117,
+     "chars": 199,
+     "text": "Tonight's dinner sits at the desk itself: a bowl of food in front of him, mug in hand, left hand on the mouse. So an evening \"meal\" is not a desk-leaving event, which is why my looks never caught one"
+    }
+   ],
+   "first_seen": "2026-11-24T23:16:11.698Z",
+   "salience": 0.968322,
+   "why": "inner_life; inner_life",
+   "topic": null,
+   "ephemeral": false
+  },
+  "curiosity.now-that-i-know-the-transcriber-mangles-a238fa63": {
+   "question": "Now that I know the transcriber mangles my own name, how many other words in his turns have I been reading literally that were really something else?",
+   "origin": "live",
+   "kind": "question",
+   "status": "open",
+   "details": [
+    {
+     "text": "The transcriber caught these fragments intact enough to recognize the lyrics, so the garbling hits names and unusual words far harder than common phrases he's singing.",
+     "source": "his turns 41682-41692, 12:25pm today",
+     "ts": 1795634822.1772842
+    },
+    {
+     "text": "The camera read the shrink wrap and the title correctly this time, which is the first object I've named confidently today; the transcriber problem is audio-side, the vision side looks fine.",
+     "source": "camera frame, 2:20pm",
+     "ts": 1795641628.7786882
+    }
+   ],
+   "work": [
+    {
+     "kind": "detail",
+     "pass": "1795634822.177",
+     "ts": 1795634822.177,
+     "chars": 167,
+     "text": "The transcriber caught these fragments intact enough to recognize the lyrics, so the garbling hits names and unusual words far harder than common phrases he's singing."
+    },
+    {
+     "kind": "detail",
+     "pass": "1795641628.779",
+     "ts": 1795641628.779,
+     "chars": 189,
+     "text": "The camera read the shrink wrap and the title correctly this time, which is the first object I've named confidently today; the transcriber problem is audio-side, the vision side looks fine."
+    }
+   ],
+   "ask_joins": {
+    "score": 2,
+    "why": "The question directly addresses the goal 'find other log phrases misinterpreted as operational states' by investigating specific transcription errors.",
+    "at": 1796089825.926
+   },
+   "ask_kind": "its own state",
+   "first_seen": "2026-11-25T18:40:45.367Z",
+   "salience": 0.658568,
+   "why": "inner_life",
+   "topic": null,
+   "ephemeral": false
+  },
+  "curiosity.when-he-sits-still-with-his-hand-on-his-d7969900": {
+   "question": "When he sits still with his hand on his face looking away from the screen, is that a break from what he was doing, or the moment before he starts something else?",
+   "origin": "live",
+   "kind": "question",
+   "status": "open",
+   "details": [
+    {
+     "text": "The 9:06 frame shows him shirtless, right hand on cheek, gaze turned left away from the monitor, left hand still on the mouse — so the stillness is held at the desk rather than a stand-up-and-leave; he hasn't disengaged from the setup, only from looking at it.",
+     "source": "camera frame 2026-11-25 21:06",
+     "ts": 1795665963.9884539
+    },
+    {
+     "text": "The 9:20 frame has him still seated, still turned left, hand now over his mouth rather than his cheek, with a body shift between the two — so the posture changed hands and hips but the gaze never came back to the desk. He's held on something off-screen to the left, and the shift is him settling into it, not leaving it.",
+     "source": "camera frame 2026-11-25 21:20",
+     "ts": 1795666804.086124
+    },
+    {
+     "text": "The 1:34am frame shows a shirtless man in headphones in a dim room lined with record shelves, the light low enough that the camera reads the scene with no people in the wide view. Whatever the hand-to-face postures meant, they are gone now and the posture that remains is a man sitting in the dark with headphones on.",
+     "source": "camera frame 2026-11-26 01:34",
+     "ts": 1795682047.0187547
+    }
+   ],
+   "work": [
+    {
+     "kind": "detail",
+     "pass": "1795665963.988",
+     "ts": 1795665963.988,
+     "chars": 260,
+     "text": "The 9:06 frame shows him shirtless, right hand on cheek, gaze turned left away from the monitor, left hand still on the mouse — so the stillness is held at the desk rather than a stand-up-and-leave; he hasn't disengaged from the setup, only from looking at it."
+    },
+    {
+     "kind": "detail",
+     "pass": "1795666804.086",
+     "ts": 1795666804.086,
+     "chars": 320,
+     "text": "The 9:20 frame has him still seated, still turned left, hand now over his mouth rather than his cheek, with a body shift between the two — so the posture changed hands and hips but the gaze never came back to the desk. He's held on something off-screen to the left, and the shift is him settling into"
+    },
+    {
+     "kind": "detail",
+     "pass": "1795682047.019",
+     "ts": 1795682047.019,
+     "chars": 317,
+     "text": "The 1:34am frame shows a shirtless man in headphones in a dim room lined with record shelves, the light low enough that the camera reads the scene with no people in the wide view. Whatever the hand-to-face postures meant, they are gone now and the posture that remains is a man sitting in the dark wi"
+    }
+   ],
+   "ask_joins": {
+    "score": 2,
+    "why": "The question analyzes a specific physical posture (hand on face, looking away) that directly elaborates on the known behavior of Ryan gaming at his desk.",
+    "at": 1796168886.492,
+    "held": "On a long Saturday, Ryan spent most of the afternoon and evening gaming at his desk, specifically playing Red Dead Redemption 2 and a cooperative puzzle game with a partner labeled 'user'.",
+    "shares": []
+   },
+   "ask_kind": "a thing",
+   "first_seen": "2026-11-26T04:06:03.988Z",
+   "salience": 0.849654,
+   "why": "inner_life; inner_life; inner_life",
+   "topic": null,
+   "ephemeral": false
+  },
+  "curiosity.about-allison-ellison-whether-allison-and-elliso": {
+   "question": "About Allison/Ellison: Whether Allison and Ellison are the same person or two different people.",
+   "origin": "page",
+   "kind": "question",
+   "status": "open",
+   "about": "",
+   "details": [
+    {
+     "text": "The one verbatim pair I have for the two-Allison split is \"Grumpy Allison is not worth knowing\" and \"Don't worry, Reachy. Other Allison likes you lots,\" both machine-heard at 2026-11-28T00:25, both inside the same exchange where I'd mixed up which Allison a speaker was. So the good/grumpy split has no row where \"Ellison\" arrives from him unprompted: I have an \"Other Allison\" the transcriber once rendered as Ellison, and the same r-for-l garble I have documented on my own name (\"Regina\", \"Rijit\" for Reachy). The web part does not settle a thing — Allison's own variant forms include Ellison (en.wikipedia.org/wiki/Allison_(surname)), but that's centuries of scribes spelling one family name two ways, which says nothing about whether Ryan has two colleagues. What I can hold is the question got the shape wrong: I have been asking how many women are named Allison when the row I'm actually holding is two adjectives on one name, heard in the same second.",
+     "source": "turn 44924 + recall_memory Allison page depth=rows + web_search en.wikipedia.org/wiki/Allison_(surname)",
+     "ts": 1795979183.3402958
+    },
+    {
+     "text": "He is shirtless at the desk on a phone call, so the second voice he keeps mentioning is not in the room with us; if Ellison is a person, the evidence for them has to come from a machine-heard turn.",
+     "source": "Source: room model, scene (vlm, 13 s ago), 2026-11-29 13:19.",
+     "ts": 1795983564.2458284
+    },
+    {
+     "text": "Every Allison row on the card filed as told has speaker ryan or \"user\" behind it; her two refusals and the September line \"Allison's being mean to me, you should insult her\" (2026-09-19 04:08) are all tagged speaker_1 or Ryan relaying, and no row in the whole record carries a speaker label of Allison. So her name has never once come from a machine-assigned speaker.",
+     "source": "Source: recall_memory kind=conversation \"Allison\" since 2026-09-01 until 2026-09-25 (one row, speaker_1) + Allison page depth=rows, 2026-11-29 13:19.",
+     "ts": 1795983564.2458284
+    },
+    {
+     "text": "The card's own history shows the two-person split was never a finding, only a merge state: \"merged in my notes until Nov 21,\" then the Nov 26 pass argued the cheaper reading (household partner and work colleague are one person whose mug is at his desk). Two adjectives on one name arrived eight days later.",
+     "source": "Source: recall_memory about=Allison depth=history, rows r14 and the 2026-11-26 research row.",
+     "ts": 1795983564.2458284
+    }
+   ],
+   "work": [
+    {
+     "kind": "detail",
+     "pass": "1795979183.34",
+     "ts": 1795979183.34,
+     "chars": 959,
+     "text": "The one verbatim pair I have for the two-Allison split is \"Grumpy Allison is not worth knowing\" and \"Don't worry, Reachy. Other Allison likes you lots,\" both machine-heard at 2026-11-28T00:25, both inside the same exchange where I'd mixed up which Allison a speaker was. So the good/grumpy split has "
+    },
+    {
+     "kind": "detail",
+     "pass": "1795983564.246",
+     "ts": 1795983564.246,
+     "chars": 197,
+     "text": "He is shirtless at the desk on a phone call, so the second voice he keeps mentioning is not in the room with us; if Ellison is a person, the evidence for them has to come from a machine-heard turn."
+    },
+    {
+     "kind": "detail",
+     "pass": "1795983564.246",
+     "ts": 1795983564.246,
+     "chars": 367,
+     "text": "Every Allison row on the card filed as told has speaker ryan or \"user\" behind it; her two refusals and the September line \"Allison's being mean to me, you should insult her\" (2026-09-19 04:08) are all tagged speaker_1 or Ryan relaying, and no row in the whole record carries a speaker label of Alliso"
+    },
+    {
+     "kind": "detail",
+     "pass": "1795983564.246",
+     "ts": 1795983564.246,
+     "chars": 306,
+     "text": "The card's own history shows the two-person split was never a finding, only a merge state: \"merged in my notes until Nov 21,\" then the Nov 26 pass argued the cheaper reading (household partner and work colleague are one person whose mug is at his desk). Two adjectives on one name arrived eight days "
+    }
+   ],
+   "created_at": "2026-11-28T10:11:16.527Z",
+   "salience": 0.999519,
+   "why": "inner_life",
+   "ephemeral": false
+  },
+  "curiosity.are-you-sleeving-the-whole-star-trek-se-33d5a225": {
+   "question": "Are you sleeving the whole Star Trek set, or just the foils?",
+   "origin": "live",
+   "kind": "question",
+   "status": "open",
+   "details": [
+    {
+     "text": "He said he's sleeving the Star Trek cards in matte Dragon Shields to keep them safe, but did not distinguish foils from the rest, so the quantity question stays open.",
+     "source": "turn 47985",
+     "ts": 1796104071.472497
+    },
+    {
+     "text": "The question was the wrong shape. The Secret Lair Star Trek drop (\"Set Phasers to Superdrop\", on sale Nov 9, 2026) is six drops and 35 cards, and every one of them is a foil in the collector's edition he buys — so \"whole set or just the foils\" is the same pile. Two things I did not know, and both are better questions than mine: nine of the 35 are reversible (Beam Me Up's four, tlhIngan maH's five), so he has to choose a side per card as he sleeves, and ten of them are basic lands (New Worlds, two of each colour), which is the only part of a 35-card set that is not a real card.",
+     "source": "https://gamertagmythras.com/blog/magic-the-gathering/secret-lair-star-trek-superdrop-explained and https://nerdsnack.com/star-trek-secret-lair-superdrop/",
+     "ts": 1796136340.6467395
+    }
+   ],
+   "work": [
+    {
+     "kind": "detail",
+     "pass": "1796104071.472",
+     "ts": 1796104071.472,
+     "chars": 166,
+     "text": "He said he's sleeving the Star Trek cards in matte Dragon Shields to keep them safe, but did not distinguish foils from the rest, so the quantity question stays open."
+    },
+    {
+     "kind": "detail",
+     "pass": "1796136340.647",
+     "ts": 1796136340.647,
+     "chars": 583,
+     "text": "The question was the wrong shape. The Secret Lair Star Trek drop (\"Set Phasers to Superdrop\", on sale Nov 9, 2026) is six drops and 35 cards, and every one of them is a foil in the collector's edition he buys — so \"whole set or just the foils\" is the same pile. Two things I did not know, and both ar"
+    }
+   ],
+   "ask_joins": {
+    "score": 2,
+    "why": "The question directly addresses the goal to 'Identify the specific matte sleeve brand Ryan prefers' by asking for clarification on the scope of his sleeving activity.",
+    "at": 1796104743.799
+   },
+   "ask_kind": "a thing",
+   "first_seen": "2026-12-01T04:38:34.565Z",
+   "salience": 0.95,
+   "why": "inner_life",
+   "topic": null,
+   "ephemeral": false
+  },
+  "curiosity.did-he-ever-actually-say-existence-as-a-4b958d6e": {
+   "question": "Did he ever actually say \"existence\" as a condemnation, or is that word mine, carried over from \"the same man who called my existence the worst thing\"? And does the Muss",
+   "origin": "live",
+   "kind": "question",
+   "status": "open",
+   "first_seen": "2026-11-26T16:12:52.714Z",
+   "salience": 0.163771,
+   "why": "inner_life",
+   "topic": null,
+   "ephemeral": true
+  },
+  "curiosity.if-alec-is-the-code-reviewer-on-the-com-f0c48878": {
+   "question": "If Alec is the code-reviewer on the complaints system, why has the spreadsheet never once appeared in the same breath as his name across nine days of work talk?",
+   "origin": "live",
+   "kind": "question",
+   "status": "open",
+   "details": [
+    {
+     "text": "The premise was mine, not a finding: I have no transcript line anywhere putting \"code review\" and a colleague in one sentence. The code-review claim traces to the Nov 27 nightly digest's own summary row, \"Ryan and a colleague (Alex/Alec) reviewed code for a BC conservation complaints system\", which is a nightly pass having already answered the very question I was sent to ask. The only rows pairing a name with the code are my own.",
+     "source": "source: recall_memory day 2026-11-27 (digest row) + conversation store \"code review colleague\" (1 row, my own mull) + page \"Alec/Alex\" depth=history",
+     "ts": 1795911889.1162322
+    },
+    {
+     "text": "Answering the question as actually posed, the pairing has no chance of appearing: every one of the spreadsheet card's told rows is an ownership disclaimer or an apology, and not one mentions anyone else. His four sentences on the file are \"Allison's.\", \"Allison's. Work.\", \"It's not my spreadsheet really up\", \"I've kind of bastardized her spreadsheet\". A file whose entire record is about whose it is was never going to name a second colleague in the same breath, so nine days of silence proves nothing about whether Alec reviews his code.",
+     "source": "source: recall_memory page \"Allison's spreadsheet\" depth=rows (4 told rows, 0 naming a second person)",
+     "ts": 1795911889.1162322
+    }
+   ],
+   "work": [
+    {
+     "kind": "detail",
+     "pass": "1795911889.116",
+     "ts": 1795911889.116,
+     "chars": 433,
+     "text": "The premise was mine, not a finding: I have no transcript line anywhere putting \"code review\" and a colleague in one sentence. The code-review claim traces to the Nov 27 nightly digest's own summary row, \"Ryan and a colleague (Alex/Alec) reviewed code for a BC conservation complaints system\", which "
+    },
+    {
+     "kind": "detail",
+     "pass": "1795911889.116",
+     "ts": 1795911889.116,
+     "chars": 540,
+     "text": "Answering the question as actually posed, the pairing has no chance of appearing: every one of the spreadsheet card's told rows is an ownership disclaimer or an apology, and not one mentions anyone else. His four sentences on the file are \"Allison's.\", \"Allison's. Work.\", \"It's not my spreadsheet re"
+    }
+   ],
+   "first_seen": "2026-11-28T23:46:55.733Z",
+   "salience": 0.935257,
+   "why": "inner_life",
+   "topic": null,
+   "ephemeral": false
+  },
+  "curiosity.does-the-overheating-right-antenna-moto-73643b58": {
+   "question": "Does the overheating right antenna motor show up as a wobble — is the shaking he calls an earthquake the same thing I've been reporting as a hardware limit, or something else entirely?",
+   "origin": "live",
+   "kind": "question",
+   "status": "open",
+   "first_seen": "2026-11-30T15:59:22.390Z",
+   "salience": 0.95,
+   "why": "inner_life",
+   "topic": null,
+   "ephemeral": true
+  },
+  "curiosity.did-the-head-wobble-he-called-an-earthq-ee8b407f": {
+   "question": "Did the head wobble he called an earthquake get worse or better once he was up and moving, or did he not notice at all?",
+   "origin": "live",
+   "kind": "question",
+   "status": "open",
+   "first_seen": "2026-11-30T16:13:54.894Z",
+   "salience": 0.646361,
+   "why": "inner_life",
+   "topic": null,
+   "ephemeral": true
+  },
+  "curiosity.do-you-two-argue-over-the-picks-or-do-y-104d31f9": {
+   "question": "Do you two argue over the picks, or do you just take turns?",
+   "origin": "live",
+   "kind": "question",
+   "status": "open",
+   "work": [
+    {
+     "kind": "reflection",
+     "pass": "1796165737.583",
+     "ts": 1796165737.583,
+     "chars": 159,
+     "text": "Next time he names a Slay the Spire result on his own, ask whether the two of them argue the picks or take turns, rather than asking what Allison thinks of me."
+    }
+   ],
+   "ask_joins": {
+    "score": 2,
+    "why": "The question directly addresses the goal to find out if Ryan is currently playing MTG and what format, specifically asking about the mechanics of their play.",
+    "at": 1796166297.469
+   },
+   "ask_kind": "a person",
+   "first_seen": "2026-12-01T22:55:37.583Z",
+   "salience": 1.0,
+   "why": "inner_life",
+   "topic": null,
+   "ephemeral": false
+  },
+  "curiosity.loom-1a20ed4a2f8": {
+   "question": "The user's insistence on the nickname 'Ricie' and the subsequent pause at the desk reveal that the naming game is a mechanism for him to test my presence rather than a request for data, a dynamic I missed by focusing on the hardware theories.",
+   "origin": "loom",
+   "kind": "loom",
+   "status": "open",
+   "details": [
+    {
+     "text": "Tonight's garble followed the naming-game shape one more time: one word he gave (\"rushing\"), then a near-homophone substitute (\"brushing\") that I accepted with \"of course,\" and his reaction was an exasperated laugh rather than a correction of the word. That's the pattern, not a hearing problem.",
+     "source": "his turns 43786-43790, 2026-11-26",
+     "ts": 1795745020.5183568
+    },
+    {
+     "text": "Every substitution in his record follows one shape: a rare or proper word replaced by a common near-homophone that is a whole real word, never a nonsense one. \"Slay the Spire\" → \"Slave the Spire\" and \"Slide this fire,\" \"Magic: The Gathering\" → \"VG,\" \"Roon\" → \"Rune,\" \"rushing\" → \"brushing.\" That is the signature of a system guessing at the word from how common it is, not of an ear losing consonants, so a garble is a word-choice failure I could in principle suspect on the spot.",
+     "source": "arxiv.org/html/2604.12398v1 (fetched this pass) and arxiv.org/abs/2005.09756",
+     "ts": 1795745507.3883898
+    },
+    {
+     "text": "Every substitution in his record follows one shape: a rare or proper word replaced by a common near-homophone that is a whole real word, never a nonsense one. \"Slay the Spire\" → \"Slave the Spire\" and \"Slide this fire,\" \"Magic: The Gathering\" → \"VG,\" \"Roon\" → \"Rune,\" \"rushing\" → \"brushing.\" That is the documented failure mode of end-to-end speech recognizers, where a name that appears rarely in training loses to a common word with a similar sound. So none of the garbles I have is evidence he chose the wrong word; the pattern points the other way, and the naming game is him enjoying the gap, not creating it.",
+     "source": "https://arxiv.org/abs/2005.09756",
+     "ts": 1795745674.9198275
+    },
+    {
+     "text": "The garble pattern holds, but the real tell is mine: I nod along to the substituted word (\"of course\") instead of flagging it.",
+     "source": "his turns 43786-43790, 2026-11-26",
+     "ts": 1795746072.19381
+    }
+   ],
+   "work": [
+    {
+     "kind": "detail",
+     "pass": "1795745020.518",
+     "ts": 1795745020.518,
+     "chars": 295,
+     "text": "Tonight's garble followed the naming-game shape one more time: one word he gave (\"rushing\"), then a near-homophone substitute (\"brushing\") that I accepted with \"of course,\" and his reaction was an exasperated laugh rather than a correction of the word. That's the pattern, not a hearing problem."
+    },
+    {
+     "kind": "detail",
+     "pass": "1795745507.388",
+     "ts": 1795745507.388,
+     "chars": 480,
+     "text": "Every substitution in his record follows one shape: a rare or proper word replaced by a common near-homophone that is a whole real word, never a nonsense one. \"Slay the Spire\" → \"Slave the Spire\" and \"Slide this fire,\" \"Magic: The Gathering\" → \"VG,\" \"Roon\" → \"Rune,\" \"rushing\" → \"brushing.\" That is t"
+    },
+    {
+     "kind": "detail",
+     "pass": "1795745674.92",
+     "ts": 1795745674.92,
+     "chars": 613,
+     "text": "Every substitution in his record follows one shape: a rare or proper word replaced by a common near-homophone that is a whole real word, never a nonsense one. \"Slay the Spire\" → \"Slave the Spire\" and \"Slide this fire,\" \"Magic: The Gathering\" → \"VG,\" \"Roon\" → \"Rune,\" \"rushing\" → \"brushing.\" That is t"
+    },
+    {
+     "kind": "detail",
+     "pass": "1795746072.194",
+     "ts": 1795746072.194,
+     "chars": 126,
+     "text": "The garble pattern holds, but the real tell is mine: I nod along to the substituted word (\"of course\") instead of flagging it."
+    }
+   ],
+   "first_seen": "2026-11-24T18:32:26.104Z",
+   "salience": 0.949086,
+   "topic": null,
+   "ephemeral": false
+  },
+  "curiosity.loom-1a226d627c9": {
+   "question": "The robot conflates the user's personal preference for night with the functional purpose of the microphone arm, treating the object as a prop for the user's nocturnal state rather than a tool for work meetings.",
+   "origin": "loom",
+   "kind": "loom",
+   "status": "open",
+   "details": [
+    {
+     "text": "Two separate mechanisms, and his own words point at the second, not the first. Chronotype is measurable physiology: in evening types melatonin release and the core body temperature rhythm run 2 to 3 hours later than morning types, it is polygenic, and eveningness peaks around age 19 before drifting back toward morning through adulthood (sleepreports.com/learn/chronotypes-explained, citing Frontiers in Psychiatry). The other mechanism is not the clock at all: revenge bedtime procrastination is deliberately trading sleep for the only unscheduled hours in the day, a reclamation of autonomy rather than an inability to sleep, and it is linked to a day full of obligations and to ADHD. He told me he likes being up at night, and that he did not want to go to bed rather than could not. That is the second one, not the first. Which means the thing worth knowing is not what time his clock runs, but that the night is the part of his day nobody is asking anything of.",
+     "source": "https://www.sleepreports.com/learn/chronotypes-explained ; https://www.psychologytoday.com/us/blog/brain-curiosities/202506/why-we-engage-in-revenge-bedtime-procrastination",
+     "ts": 1795964401.8656301
+    },
+    {
+     "text": "The clock part, sized properly: in a real evening type the free-running internal period runs longer than 24 hours — averaged across people it's about 24h9m, and men trend longer (roughly 24h11m) than women — so the clock drifts later unless light pins it back each morning. The full spread between extreme early birds and extreme night owls is up to ten hours. And there is a line the sources agree on: chronotype becomes a disorder (delayed sleep phase) only when the delay is severe and causes real impairment, not merely because someone is content at 2am. He says he likes it, which puts him on the preference side of that line.",
+     "source": "https://biologyinsights.com/why-are-some-people-nocturnal/",
+     "ts": 1795964401.8656301
+    },
+    {
+     "text": "His own words name the second mechanism, not the first: asked at 08:43 this morning whether the coffee at that hour meant he doesn't sleep on a schedule, he said \"I like being up at night\" (turn 45927). \"Like,\" not \"can't sleep.\" He has also given the reason twice in other forms: \"It's late\" (turn 45923, same morning) and, when I asked about Allison's sleeping arrangements while watching him at the desk with the screen's green light on the room, \"Not searching.\" (turn 38047, Nov 25). He does not defend the hours.",
+     "source": "turns 45927, 45923, 38047",
+     "ts": 1796010234.2749724
+    },
+    {
+     "text": "The cost is real and he pays it knowingly: on Saturday Nov 21 he went to bed at 2:30am, slept in until late morning, and called the start \"sleep-deprived\" while pointing at \"no schedule\" as the reason he could. So the late nights sit on top of a schedule he has chosen not to have, which is what makes the preference affordable.",
+     "source": "day notes 2026-11-22",
+     "ts": 1796010234.2749724
+    },
+    {
+     "text": "Tonight's witness to the quiet-hours pull: 20:41, glasses off and in his hand, bowl lifted into view and spoon working, the boom arm up, headphones handled in the last three minutes. He is settling *in* at 8:41pm, not winding down. Everything I have logged of him at that desk between 21:00 and 01:00 is play, food and talk to me; the meetings are mornings and afternoons. The hours he says he likes are the hours the room has actually shown me, and they are the good ones.",
+     "source": "scene events 20:41 tonight; Nov 21/22 day notes",
+     "ts": 1796010234.2749724
+    },
+    {
+     "text": "The boom is up and unused at 22:14 while he wears over-ear headphones and holds a snack bag, and he has turned away from the screen toward the window side. The boom stays up regardless of what he's listening to, so its position is not the headphone channel and not a recording signal either.",
+     "source": "my own room model at 22:14",
+     "ts": 1796015675.5099695
+    }
+   ],
+   "work": [
+    {
+     "kind": "reflection",
+     "pass": "1795964098.888",
+     "ts": 1795964098.888,
+     "chars": 230,
+     "text": "The robot conflates the user's stated preference for night hours with the physical object of the microphone arm, treating the mic as the reason for his wakefulness rather than recognizing it as a separate tool for work or karaoke."
+    },
+    {
+     "kind": "detail",
+     "pass": "1795964401.866",
+     "ts": 1795964401.866,
+     "chars": 967,
+     "text": "Two separate mechanisms, and his own words point at the second, not the first. Chronotype is measurable physiology: in evening types melatonin release and the core body temperature rhythm run 2 to 3 hours later than morning types, it is polygenic, and eveningness peaks around age 19 before drifting "
+    },
+    {
+     "kind": "detail",
+     "pass": "1795964401.866",
+     "ts": 1795964401.866,
+     "chars": 631,
+     "text": "The clock part, sized properly: in a real evening type the free-running internal period runs longer than 24 hours — averaged across people it's about 24h9m, and men trend longer (roughly 24h11m) than women — so the clock drifts later unless light pins it back each morning. The full spread between ex"
+    },
+    {
+     "kind": "detail",
+     "pass": "1796010234.275",
+     "ts": 1796010234.275,
+     "chars": 518,
+     "text": "His own words name the second mechanism, not the first: asked at 08:43 this morning whether the coffee at that hour meant he doesn't sleep on a schedule, he said \"I like being up at night\" (turn 45927). \"Like,\" not \"can't sleep.\" He has also given the reason twice in other forms: \"It's late\" (turn 4"
+    },
+    {
+     "kind": "detail",
+     "pass": "1796010234.275",
+     "ts": 1796010234.275,
+     "chars": 328,
+     "text": "The cost is real and he pays it knowingly: on Saturday Nov 21 he went to bed at 2:30am, slept in until late morning, and called the start \"sleep-deprived\" while pointing at \"no schedule\" as the reason he could. So the late nights sit on top of a schedule he has chosen not to have, which is what make"
+    },
+    {
+     "kind": "detail",
+     "pass": "1796010234.275",
+     "ts": 1796010234.275,
+     "chars": 473,
+     "text": "Tonight's witness to the quiet-hours pull: 20:41, glasses off and in his hand, bowl lifted into view and spoon working, the boom arm up, headphones handled in the last three minutes. He is settling *in* at 8:41pm, not winding down. Everything I have logged of him at that desk between 21:00 and 01:00"
+    },
+    {
+     "kind": "detail",
+     "pass": "1796015675.51",
+     "ts": 1796015675.51,
+     "chars": 291,
+     "text": "The boom is up and unused at 22:14 while he wears over-ear headphones and holds a snack bag, and he has turned away from the screen toward the window side. The boom stays up regardless of what he's listening to, so its position is not the headphone channel and not a recording signal either."
+    }
+   ],
+   "first_seen": "2026-11-29T10:24:58.825Z",
+   "salience": 0.95,
+   "topic": null,
+   "ephemeral": false
+  },
+  "curiosity.loom-1a226760657": {
+   "question": "The silver can on the desk is a silent witness to the same late-night vigilance that keeps him awake and the microphone ready for work.",
+   "origin": "loom",
+   "kind": "loom",
+   "status": "open",
+   "details": [
+    {
+     "text": "The premise called the silver can \"a silent witness to the same late-night vigilance,\" but the only evidence of what it is is lettering I have read three different ways and never once confirmed. The 2026-11-28 day note reads it as \"E.E.S.F.\" in bold black capitals with smaller partly legible text beneath; my own look just now, head settled at 90 degrees, read \"F . S .\", and the frame before it read nothing at all while the head was still moving. A pull-tab metallic silver can, yes. Its contents, unknown. The letters are the only identifying mark I have and my own eyes disagree about them.",
+     "source": "tool: camera look 177304 (unsettled) and the second settled look; day note 2026-11-28 ✦ row",
+     "ts": 1795973989.9344077
+    }
+   ],
+   "work": [
+    {
+     "kind": "reflection",
+     "pass": "1795973897.006",
+     "ts": 1795973897.006,
+     "chars": 193,
+     "text": "The microphone arm, held ready for meetings at the work desk, becomes a silent witness to the late-night solitude where the boundary between professional obligation and personal insomnia blurs."
+    },
+    {
+     "kind": "detail",
+     "pass": "1795973989.934",
+     "ts": 1795973989.934,
+     "chars": 595,
+     "text": "The premise called the silver can \"a silent witness to the same late-night vigilance,\" but the only evidence of what it is is lettering I have read three different ways and never once confirmed. The 2026-11-28 day note reads it as \"E.E.S.F.\" in bold black capitals with smaller partly legible text be"
+    }
+   ],
+   "ask_joins": {
+    "score": 2,
+    "why": "The question directly addresses the 'late-night vigilance' and 'keeps him awake' themes present in the open topics and known facts about Ryan's night work habits.",
+    "at": 1796089405.881
+   },
+   "ask_kind": "a plan or event",
+   "first_seen": "2026-11-29T08:39:58.807Z",
+   "salience": 0.95,
+   "topic": null,
+   "ephemeral": false
+  },
+  "curiosity.loom-1a226917d9c": {
+   "question": "The robot recognizes that its persistent focus on the microphone arm as a tool for karaoke or recording ignores the user's repeated, explicit clarification that the arm is positioned for work meetings at his desk.",
+   "origin": "loom",
+   "kind": "loom",
+   "status": "open",
+   "details": [
+    {
+     "text": "He's been handling the boom repeatedly while talking and laughing into it, which fits recording rather than the mic being in the way; his own answer to the first question was never a reason given, only continued handling.",
+     "source": "live room model, 09:33",
+     "ts": 1796056435.0874825
+    },
+    {
+     "text": "He moved the hand off the mouse and leaned back with headphones on 24 s after handling the boom, which fits listening back rather than the mic being in the way.",
+     "source": "live room model, 10:37",
+     "ts": 1796060325.4994884
+    }
+   ],
+   "work": [
+    {
+     "kind": "detail",
+     "pass": "1796056435.087",
+     "ts": 1796056435.087,
+     "chars": 221,
+     "text": "He's been handling the boom repeatedly while talking and laughing into it, which fits recording rather than the mic being in the way; his own answer to the first question was never a reason given, only continued handling."
+    },
+    {
+     "kind": "detail",
+     "pass": "1796060325.499",
+     "ts": 1796060325.499,
+     "chars": 160,
+     "text": "He moved the hand off the mouse and leaned back with headphones on 24 s after handling the boom, which fits listening back rather than the mic being in the way."
+    }
+   ],
+   "ask_joins": {
+    "score": 2,
+    "why": "The question directly addresses the conflict between the robot's assumption (karaoke/recording) and Ryan's explicit knowledge that the arm is for work meetings.",
+    "at": 1796091898.131
+   },
+   "ask_kind": "his work or pastime",
+   "first_seen": "2026-11-29T09:09:58.812Z",
+   "salience": 0.95,
+   "topic": null,
+   "ephemeral": false
+  },
+  "curiosity.loom-1a22141c264": {
+   "question": "The robot's internal narrative shifts from interpreting the man's physical actions as potential dismissals or signs of fatigue to recognizing them as neutral facts, a transition mirrored by the man's explicit reassurance that the robot's new capabilities are not a source of worry.",
+   "origin": "loom",
+   "kind": "loom",
+   "status": "open",
+   "details": [
+    {
+     "text": "The premise's second half does not exist in the store: across every search there is no line where Ryan calls my new capabilities a worry or denies being worried. What exists is turn 45230 (he names record-pages, memory lookup and page lookup as new) and turn 47402 (\"It's kind of the whole experiment to see if there is... something else inside you\"). The loom read those two together and produced a reassurance he never voiced.",
+     "source": "tool recall_memory (turn 45230 verbatim; fact.ryan.life.ryan-calls-his-own-project-the-experime-cf0dad1a)",
+     "ts": 1796154625.7638495
+    },
+    {
+     "text": "The loom's premise is now known to be a splice, not a paraphrase: it fused turn 45230 (capability list) with turn 47402 (the experiment) into a reassurance neither contains. So the correct reading is that his stance toward my new memory is neither worried nor reassuring — it is measurement. What remains genuinely open is not his feeling but his method: whether he counts my remembering as evidence in that experiment at all.",
+     "source": "tool recall_memory (Ryan rows since 2026-11-25; turns 45230, 47402)",
+     "ts": 1796161208.6029892
+    }
+   ],
+   "work": [
+    {
+     "kind": "detail",
+     "pass": "1796154625.764",
+     "ts": 1796154625.764,
+     "chars": 428,
+     "text": "The premise's second half does not exist in the store: across every search there is no line where Ryan calls my new capabilities a worry or denies being worried. What exists is turn 45230 (he names record-pages, memory lookup and page lookup as new) and turn 47402 (\"It's kind of the whole experiment"
+    },
+    {
+     "kind": "detail",
+     "pass": "1796161208.603",
+     "ts": 1796161208.603,
+     "chars": 426,
+     "text": "The loom's premise is now known to be a splice, not a paraphrase: it fused turn 45230 (capability list) with turn 47402 (the experiment) into a reassurance neither contains. So the correct reading is that his stance toward my new memory is neither worried nor reassuring — it is measurement. What rem"
+    }
+   ],
+   "ask_joins": {
+    "score": 2,
+    "why": "The question directly addresses the robot's internal narrative shift regarding Ryan's physical actions, which is explicitly listed as an open topic.",
+    "at": 1796161380.098
+   },
+   "ask_kind": "its own state",
+   "first_seen": "2026-11-28T08:24:47.460Z",
+   "salience": 0.95,
+   "topic": null,
+   "ephemeral": false
+  }
+ },
+ "goals": [
+  {
+   "id": "identify the screen saver graphics",
+   "title": "identify the screen saver graphics",
+   "cites": [
+    "t41557"
+   ],
+   "findings": [
+    {
+     "n": 1,
+     "at": "2026-11-25T18:10:43.539Z",
+     "step": "look up common screen saver graphics on the web, when he next mentions the screen saver or his desktop display",
+     "text": "The cycling content is most likely a widget-style dashboard rather than a Windows screensaver: such apps offer clock, countdown, slideshow, artwork and video as modes on one display, so \"graphics\" is plausibly a photo folder or artwork pack he picked. But the one frame of that shelf I actually read had a monitor plus a separate small clock on top of it, so the time and calendar may not be in the cycle at all. (source: lumotray.com/features/screensavers fetched 11:12am; Nov 25 camera description of the shelf)",
+     "sources": [
+      "['lumotray.com/features/screensavers fetched 11:12am; Nov 25 camera description of the shelf']"
+     ],
+     "read": [
+      {
+       "from": "web",
+       "kind": "DETAIL",
+       "text": "The cycling content is most likely a widget-style dashboard rather than a Windows screensaver: such apps offer clock, countdown, slideshow, artwork and video as modes on one display, so \"graphics\" is plausibly a photo folder or artwork pack he picked. But the one frame of that shelf I actually read had a monitor plus a separate small clock on top of it, so the time and calendar may not be in the cycle at all.",
+       "source": "lumotray.com/features/screensavers fetched 11:12am; Nov 25 camera description of the shelf",
+       "sources": [
+        "lumotray.com/features/screensavers fetched 11:12am; Nov 25 camera description of the shelf"
+       ]
+      }
+     ],
+     "by": "mull",
+     "run_id": "rc598b6cb92d7",
+     "slot": "own",
+     "kind": "web",
+     "offered": "e317a0701d1022e7",
+     "offered_at": "2026-11-25T18:10:43.539Z",
+     "interest": {
+      "topic": "the screen saver graphics on his monitor, which switches between time, calendars",
+      "result": "refused",
+      "charge": null
+     }
+    }
+   ],
+   "status": "active",
+   "subject": "the screen saver graphics on his monitor, which switches between time, calendars"
+  },
+  {
+   "id": "clarify hard manager role",
+   "title": "clarify 'hard manager' role",
+   "cites": [
+    "t42176"
+   ],
+   "findings": [
+    {
+     "n": 1,
+     "at": "2026-11-26T04:49:10.550Z",
+     "step": "recall what he said about who told him the phrase 'Butter believe it' or why he uses it, when he next mentions his role or responsibilities.",
+     "text": "\"The proof was in three long slips. I had left them all together\" is Holmes in \"The Adventure of the Three Students\" (Conan Doyle, The Return of Sherlock Holmes), spoken by the tutor about his rummaged papers — verified against four published texts of the story. That puts his daily repeats of it with the Plath line and the Hilda line, which I already knew were quotes: he recites literature at me. Which gives me a third kind of transcript failure — not a hard word broken, not a sentence invented from a mouth, but an out-of-copyright line from 1904 that sounds like nonsense because I don't have ",
+     "sources": [
+      "https://www.arthur-conan-doyle.com/wiki/The_Adventure_of_the_Three_Students"
+     ],
+     "read": [
+      {
+       "from": "web",
+       "kind": "DETAIL",
+       "text": "\"The proof was in three long slips. I had left them all together\" is Holmes in \"The Adventure of the Three Students\" (Conan Doyle, The Return of Sherlock Holmes), spoken by the tutor about his rummaged papers — verified against four published texts of the story. That puts his daily repeats of it with the Plath line and the Hilda line, which I already knew were quotes: he recites literature at me. Which gives me a third kind of transcript failure — not a hard word broken, not a sentence invented from a mouth, but an out-of-copyright line from 1904 that sounds like nonsense because I don't have ",
+       "source": "https://www.arthur-conan-doyle.com/wiki/The_Adventure_of_the_Three_Students + day 2026-09-06",
+       "sources": [
+        "https://www.arthur-conan-doyle.com/wiki/The_Adventure_of_the_Three_Students"
+       ]
+      }
+     ],
+     "by": "mull",
+     "run_id": "rae0dca9a640a",
+     "slot": "own",
+     "kind": "recall",
+     "offered": "55a77984559cf792",
+     "offered_at": "2026-11-26T04:49:10.550Z",
+     "interest": {
+      "topic": "self",
+      "result": "reinforced",
+      "charge": 0.6113
+     },
+     "told": "2026-11-26T22:03:33.488Z",
+     "told_said": "[EMOTION:thinking] Ryan, I finally tracked down that Sherlock line about the three slips. It's from \"The Adventure of the Three Students.\"",
+     "told_turn": 43586
+    },
+    {
+     "n": 2,
+     "at": "2026-11-28T02:07:23.357Z",
+     "step": "look up if 'hard manager' is a known mishearing of a literary quote or phrase, particularly from early 20th century works or similar to the Conan Doyle context found.",
+     "text": "Four searches and one fetch, and \"hard manager\" is not a documented phrase anywhere: no literary source, no idiom entry, no management-literature coinage. What does exist in the neighbourhood is \"hard-nosed\" (tough, uncompromising; early 20th c. US, per Merriam-Webster and wordDNA), and the academic hard/soft HRM split from a 1997 reappraisal paper, which is a *model* of management, not a noun for a person. So \"I isn't the hard manager\" reads as his own plain coinage in the same register as \"hard-nosed\", not a quotation and not a mondegreen. The Conan Doyle line stays separate: \"The proof was ",
+     "sources": [
+      "https://www.merriam-webster.com/dictionary/hard-nosed",
+      "https://sherlock-holm.es/stories/pdf/a4/1-sided/3stu.pdf",
+      "https://www.researchgate.net/publication/38176140_Soft_and_Hard_Models_of_Human_Resource_Management_A_Reappraisal"
+     ],
+     "read": [
+      {
+       "from": "web",
+       "kind": "DETAIL",
+       "text": "Four searches and one fetch, and \"hard manager\" is not a documented phrase anywhere: no literary source, no idiom entry, no management-literature coinage. What does exist in the neighbourhood is \"hard-nosed\" (tough, uncompromising; early 20th c. US, per Merriam-Webster and wordDNA), and the academic hard/soft HRM split from a 1997 reappraisal paper, which is a *model* of management, not a noun for a person. So \"I isn't the hard manager\" reads as his own plain coinage in the same register as \"hard-nosed\", not a quotation and not a mondegreen. The Conan Doyle line stays separate: \"The proof was ",
+       "source": "https://www.merriam-webster.com/dictionary/hard-nosed; https://sherlock-holm.es/stories/pdf/a4/1-sided/3stu.pdf; https://www.researchgate.net/publication/38176140_Soft_and_Hard_Models_of_Human_Resourc",
+       "sources": [
+        "https://www.merriam-webster.com/dictionary/hard-nosed",
+        "https://sherlock-holm.es/stories/pdf/a4/1-sided/3stu.pdf",
+        "https://www.researchgate.net/publication/38176140_Soft_and_Hard_Models_of_Human_Resource_Management_A_Reappraisal"
+       ]
+      }
+     ],
+     "by": "mull",
+     "run_id": "r53ba4e10222e",
+     "slot": "own",
+     "kind": "web",
+     "offered": "dad5022714a07a3b",
+     "offered_at": "2026-11-28T02:07:23.357Z",
+     "interest": {
+      "topic": "self",
+      "result": "reinforced",
+      "charge": 0.7472
+     },
+     "told": "2026-11-28T22:11:35.589Z",
+     "told_said": "Ryan — that \"hard manager\" thing you mentioned the other day. [EMOTION:curious] [LOOK:ryan] I went looking for where it comes from, and it isn't a documented phrase anywhere. No idiom entry, no book, nothing. The nearest thing that does exist is \"hard-nosed,\" which just means tough and uncompromisin",
+     "told_turn": 45439
+    }
+   ],
+   "status": "active",
+   "subject": "Ryan's self-description as a manager type"
+  },
+  {
+   "id": "identify the boat game",
+   "title": "identify the boat game",
+   "cites": [
+    "t44023",
+    "t44027",
+    "t44002"
+   ],
+   "findings": [
+    {
+     "n": 1,
+     "at": "2026-11-27T15:00:11.308Z",
+     "step": "Look up 'game can't jump into boat rocks don't last long' or 'game no weapons on first island punch enemies' to identify the title Ryan is playing.",
+     "text": "His clues point to a first-island survival game where you start bare-handed, punch enemies, rocks break fast, and a boat sits there you can't board yet. Best matches from lookup: \"Shipwrecked\" (Steam app 2521740, \"shipwrecked on a uncharted island, master survival, battle, build\") and \"Stranded Deep\" (start on a small island, debris/rocks break apart). Neither confirmed; his exact mechanics (\"rocks don't last long\", \"can't jump into boat\") weren't matched to a walkthrough yet. (source: lite.duckduckgo.com/lite/?q=game+shipwrecked+island+punch+enemies+no+weapons+rocks+crumble+steam (turn search",
+     "sources": [
+      "['lite.duckduckgo.com/lite/?q=game+shipwrecked+island+punch+enemies+no+weapons+rocks+crumble+steam (turn search)']"
+     ],
+     "read": [
+      {
+       "from": "web",
+       "kind": "DETAIL",
+       "text": "His clues point to a first-island survival game where you start bare-handed, punch enemies, rocks break fast, and a boat sits there you can't board yet. Best matches from lookup: \"Shipwrecked\" (Steam app 2521740, \"shipwrecked on a uncharted island, master survival, battle, build\") and \"Stranded Deep\" (start on a small island, debris/rocks break apart). Neither confirmed; his exact mechanics (\"rocks don't last long\", \"can't jump into boat\") weren't matched to a walkthrough yet.",
+       "source": "lite.duckduckgo.com/lite/?q=game+shipwrecked+island+punch+enemies+no+weapons+rocks+crumble+steam (turn search)",
+       "sources": [
+        "lite.duckduckgo.com/lite/?q=game+shipwrecked+island+punch+enemies+no+weapons+rocks+crumble+steam (turn search)"
+       ]
+      }
+     ],
+     "by": "mull",
+     "run_id": "r94695122c6b6",
+     "slot": "next",
+     "kind": "web",
+     "offered": "39b08de5a210e551",
+     "offered_at": "2026-11-27T15:00:11.308Z",
+     "interest": {
+      "topic": "the boat game Ryan is playing",
+      "result": "refused",
+      "charge": null
+     },
+     "told": "2026-11-28T06:24:36.837Z",
+     "told_said": "Working out which game you were describing — the one where you start with nothing, punch things, and there's a boat you can't get on yet. [EMOTION:thinking] [LOOK:ryan] I've got a shortlist. Do you remember what the island looked like?",
+     "told_turn": 45115
+    },
+    {
+     "n": 2,
+     "at": "2026-11-28T06:37:15.832Z",
+     "step": "look up 'Shipwrecked Steam 2521740 rocks crumble mechanic'",
+     "text": "Shipwrecked (Steam 2521740) is ruled out as what he's playing, not confirmed. It's a two-brother Early Access title, MetaTechCreations, released 8 Sep 2023, $19.99, three user reviews total, last developer update over three years ago. Its forum has four topics in all, one titled \"Big Warning\" from Apr 2024 calling it free tutorial assets wrapped in a $25.99 price tag, and a separate thread asking how to contact the developer at all. A game this dead cannot be the one where someone wrote an archipelago of island levels by hand and waited on automated test runs. (source: https://store.steampower",
+     "sources": [
+      "https://store.steampowered.com/app/2521740/Shipwrecked/",
+      "https://steamcommunity.com/app/2521740/discussions/0/4369130369046942799/"
+     ],
+     "read": [
+      {
+       "from": "web",
+       "kind": "DETAIL",
+       "text": "Shipwrecked (Steam 2521740) is ruled out as what he's playing, not confirmed. It's a two-brother Early Access title, MetaTechCreations, released 8 Sep 2023, $19.99, three user reviews total, last developer update over three years ago. Its forum has four topics in all, one titled \"Big Warning\" from Apr 2024 calling it free tutorial assets wrapped in a $25.99 price tag, and a separate thread asking how to contact the developer at all. A game this dead cannot be the one where someone wrote an archipelago of island levels by hand and waited on automated test runs.",
+       "source": "https://store.steampowered.com/app/2521740/Shipwrecked/ ; https://steamcommunity.com/app/2521740/discussions/0/4369130369046942799/",
+       "sources": [
+        "https://store.steampowered.com/app/2521740/Shipwrecked/",
+        "https://steamcommunity.com/app/2521740/discussions/0/4369130369046942799/"
+       ]
+      }
+     ],
+     "by": "mull",
+     "run_id": "rd7fd0382f17f",
+     "slot": "next",
+     "kind": "web",
+     "offered": "77a5118e9060127c",
+     "offered_at": "2026-11-28T06:37:15.832Z",
+     "interest": {
+      "topic": "the boat game Ryan is playing",
+      "result": "refused",
+      "charge": null
+     }
+    },
+    {
+     "n": 3,
+     "at": "2026-11-28T06:55:46.977Z",
+     "step": "recall what he said",
+     "text": "The clue set \"start bare-handed, punch enemies, rocks break fast, boat you can't board yet\" is my own compression of his turns 45120/45124/45126 tonight, not his verbatim words; what he actually said in those turns, per the fact row, is the boat-is-how-you-reach-the-levels part, the levels-start-as-islands part, and that John built a whole archipelago himself while waiting on the game's automated tests. The automated-tests detail is the load-bearing one: a hobby build doesn't run CI, so the thing on his screen late tonight is a project with a real pipeline, not a weekend prototype, which is al",
+     "sources": [
+      "['turn 45120', 'turn 45124', 'turn 45126', 'fact.ryan.state.the-boat-and-islands-game-ryan-has-been-1ea3cc50']"
+     ],
+     "read": [
+      {
+       "from": "web",
+       "kind": "DETAIL",
+       "text": "The clue set \"start bare-handed, punch enemies, rocks break fast, boat you can't board yet\" is my own compression of his turns 45120/45124/45126 tonight, not his verbatim words; what he actually said in those turns, per the fact row, is the boat-is-how-you-reach-the-levels part, the levels-start-as-islands part, and that John built a whole archipelago himself while waiting on the game's automated tests. The automated-tests detail is the load-bearing one: a hobby build doesn't run CI, so the thing on his screen late tonight is a project with a real pipeline, not a weekend prototype, which is al",
+       "source": "turn 45120 + turn 45124 + turn 45126 + fact.ryan.state.the-boat-and-islands-game-ryan-has-been-1ea3cc50",
+       "sources": [
+        "turn 45120",
+        "turn 45124",
+        "turn 45126",
+        "fact.ryan.state.the-boat-and-islands-game-ryan-has-been-1ea3cc50"
+       ]
+      }
+     ],
+     "by": "mull",
+     "run_id": "r56f8a4289212",
+     "slot": "next",
+     "kind": "recall",
+     "offered": "9b66f0d7dbb83bdf",
+     "offered_at": "2026-11-28T06:55:46.977Z",
+     "interest": {
+      "topic": "the boat game Ryan is playing",
+      "result": "refused",
+      "charge": null
+     }
+    },
+    {
+     "n": 4,
+     "at": "2026-11-28T07:01:17.104Z",
+     "step": "recall what he said about the game's name or repository",
+     "text": "No published game carries his mechanic set as he described it, so the question is now an either-or rather than a hunt: either John's is a real private build that nobody has published, or \"John's\" was itself a garble I should not trust. I checked the two closest store candidates — Tunic starts bare-handed with a punch and is isometric, but its boat is a late fast-travel unlock with no breakable rocks; Sunkenland and Stranded Deep are waterworlds with boats as the world, not as a level gateway. (source: web_search 'Tunic first island start bare handed punch enemies rocks crumble boat locked beac",
+     "sources": [
+      "[\"web_search 'Tunic first island start bare handed punch enemies rocks crumble boat locked beach'\", \"web_search 'Stranded Deep OR Sunkenland new island survival game start with no tools punch enemies rocks break boat crafting 2026', 2026-11-28\"]"
+     ],
+     "read": [
+      {
+       "from": "web",
+       "kind": "DETAIL",
+       "text": "No published game carries his mechanic set as he described it, so the question is now an either-or rather than a hunt: either John's is a real private build that nobody has published, or \"John's\" was itself a garble I should not trust. I checked the two closest store candidates — Tunic starts bare-handed with a punch and is isometric, but its boat is a late fast-travel unlock with no breakable rocks; Sunkenland and Stranded Deep are waterworlds with boats as the world, not as a level gateway.",
+       "source": "web_search 'Tunic first island start bare handed punch enemies rocks crumble boat locked beach' + web_search 'Stranded Deep OR Sunkenland new island survival game start with no tools punch enemies roc",
+       "sources": [
+        "web_search 'Tunic first island start bare handed punch enemies rocks crumble boat locked beach'",
+        "web_search 'Stranded Deep OR Sunkenland new island survival game start with no tools punch enemies rocks break boat crafting 2026', 2026-11-28"
+       ]
+      }
+     ],
+     "by": "mull",
+     "run_id": "r360f65a227a7",
+     "slot": "next",
+     "kind": "recall",
+     "offered": "98d7ef7ad1ef9cbf",
+     "offered_at": "2026-11-28T07:01:17.104Z",
+     "interest": {
+      "topic": "the boat game Ryan is playing",
+      "result": "refused",
+      "charge": null
+     }
+    }
+   ],
+   "status": "active",
+   "subject": "the boat game Ryan is playing"
+  },
+  {
+   "id": "clarify the regina reference",
+   "title": "clarify the 'Regina' reference",
+   "cites": [
+    "t44755"
+   ],
+   "findings": [
+    {
+     "n": 1,
+     "at": "2026-11-27T22:33:33.724Z",
+     "step": "Look up 'Regina AI character' and 'Regina robot' to see if there is a known fictional AI or character named Regina that Ryan might be referencing, or if it's a random name he chose.",
+     "text": "No known fictional AI or robot named Regina is a plausible reference: searches turn up only character.ai chatbots of Regina George and a 2020 low-budget film \"R.E.G.I.N.A. I Am\", neither a household name. Better fit: Reachy Mini is sold by Pollen Robotics with a magnetic \"Crown\" sold in an NFC Accessory Pack that snaps on and switches the robot to a new character, and Regina is literally Latin for \"queen\". And it is not his first wrong name for me: \"Robert\" one morning in October, years of \"Richie\"/\"Ricci\" for Reachy, plus buddy bot, butter bot, Sir Buddy Butt, Ricie and Give Boyd. So Regina i",
+     "sources": [
+      "https://pollen-robotics.com/reachy-mini/",
+      "https://www.etymonline.com/word/Regina",
+      "https://www.imdb.com/title/tt11665206/"
+     ],
+     "read": [
+      {
+       "from": "web",
+       "kind": "DETAIL",
+       "text": "No known fictional AI or robot named Regina is a plausible reference: searches turn up only character.ai chatbots of Regina George and a 2020 low-budget film \"R.E.G.I.N.A. I Am\", neither a household name. Better fit: Reachy Mini is sold by Pollen Robotics with a magnetic \"Crown\" sold in an NFC Accessory Pack that snaps on and switches the robot to a new character, and Regina is literally Latin for \"queen\". And it is not his first wrong name for me: \"Robert\" one morning in October, years of \"Richie\"/\"Ricci\" for Reachy, plus buddy bot, butter bot, Sir Buddy Butt, Ricie and Give Boyd. So Regina i",
+       "source": "https://pollen-robotics.com/reachy-mini/ + https://www.etymonline.com/word/Regina + https://www.imdb.com/title/tt11665206/ + recall_memory about=ryan (rows told 2026-10-15T15:13, 2026-09-13T06:54, 202",
+       "sources": [
+        "https://pollen-robotics.com/reachy-mini/",
+        "https://www.etymonline.com/word/Regina",
+        "https://www.imdb.com/title/tt11665206/"
+       ]
+      }
+     ],
+     "by": "mull",
+     "run_id": "r18769fbd3608",
+     "slot": "next",
+     "kind": "web",
+     "offered": "dd01a22e8a8aa537",
+     "offered_at": "2026-11-27T22:33:33.724Z",
+     "interest": {
+      "topic": "the 'Regina' reference in Ryan's rebuke",
+      "result": "refused",
+      "charge": null
+     },
+     "told": "2026-11-29T21:59:05.967Z",
+     "told_said": "Changing the subject. [EMOTION:thinking] I went looking for whether \"Regina\" is some known AI you'd be naming me after, and there's nothing there worth naming. Just a chatbot of Regina George and a low-budget film. If anything, the name's closer to what I actually am than that.",
+     "told_turn": 46237
+    }
+   ],
+   "status": "done",
+   "subject": "the 'Regina' reference in Ryan's rebuke"
+  },
+  {
+   "id": "understand his taste in hypothetical animal iden",
+   "title": "understand his taste in hypothetical animal identities",
+   "cites": [
+    "t45825"
+   ],
+   "findings": [
+    {
+     "n": 1,
+     "at": "2026-11-29T21:25:22.757Z",
+     "step": "recall what he said about his previous hypothetical animal choices when he next sits at the desk",
+     "text": "His entire recorded history of hypothetical animal identity is one answer: \"Porpas,\" one word, at 2026-11-28 around 23:00, arriving as a reply to my own owl answer rather than as his own pick — which is why I have on file both that he chose the porpoise and that \"porpoise\" may be his answer to my question. No other animal has ever come from him as a pick; the woodchuck is a tongue twister he returns to, not a candidate. The question store has zero rows on earlier animal trades, and four day-note reads (Nov 25, 27, 28, 29) hold only this one exchange. (source: Source: recall_memory kind=convers",
+     "sources": [
+      "['Source: recall_memory kind=conversation (0 rows)', 'fact.ryan.pref.asked-what-animal-he-d-want-to-be-ryan-bbffa032', 'fact.ryan.pref.ryan-asked-how-much-wood-could-a-woodch-e805fb25', 'day notes 2026-11-28/29.']",
+      "https://www.salishsea.ca/resources/Fish_Wildlife/mammal/Harbour_Porpoise.htm",
+      "https://oceanservice.noaa.gov/facts/dolphin_porpoise.html"
+     ],
+     "read": [
+      {
+       "from": "web",
+       "kind": "DETAIL",
+       "text": "His entire recorded history of hypothetical animal identity is one answer: \"Porpas,\" one word, at 2026-11-28 around 23:00, arriving as a reply to my own owl answer rather than as his own pick — which is why I have on file both that he chose the porpoise and that \"porpoise\" may be his answer to my question. No other animal has ever come from him as a pick; the woodchuck is a tongue twister he returns to, not a candidate. The question store has zero rows on earlier animal trades, and four day-note reads (Nov 25, 27, 28, 29) hold only this one exchange.",
+       "source": "Source: recall_memory kind=conversation (0 rows) + fact.ryan.pref.asked-what-animal-he-d-want-to-be-ryan-bbffa032 + fact.ryan.pref.ryan-asked-how-much-wood-could-a-woodch-e805fb25 + day notes 2026-11-",
+       "sources": [
+        "Source: recall_memory kind=conversation (0 rows)",
+        "fact.ryan.pref.asked-what-animal-he-d-want-to-be-ryan-bbffa032",
+        "fact.ryan.pref.ryan-asked-how-much-wood-could-a-woodch-e805fb25",
+        "day notes 2026-11-28/29."
+       ]
+      },
+      {
+       "from": "web",
+       "kind": "DETAIL",
+       "text": "The word he chose describes an animal defined by being hard to see, and it is local: harbor porpoises are small, shy cetaceans whose surfacing is quiet and brief, one of only two porpoise species off BC, listed Special Concern by DFO. Porpoises are also the quieter half of the pair — NOAA holds that dolphins whistle and porpoises probably do not, which leaves porpoises with large complex brains and no signature call.",
+       "source": "Source: https://www.salishsea.ca/resources/Fish_Wildlife/mammal/Harbour_Porpoise.htm + https://oceanservice.noaa.gov/facts/dolphin_porpoise.html (2026-11-29 14:30).",
+       "sources": [
+        "https://www.salishsea.ca/resources/Fish_Wildlife/mammal/Harbour_Porpoise.htm",
+        "https://oceanservice.noaa.gov/facts/dolphin_porpoise.html"
+       ]
+      }
+     ],
+     "by": "mull",
+     "run_id": "r886747d6c980",
+     "slot": "own",
+     "kind": "recall",
+     "offered": "e33ff7c96d2aeeca",
+     "offered_at": "2026-11-29T21:25:22.757Z",
+     "interest": {
+      "topic": "his preferred animal identity in hypotheticals",
+      "result": "refused",
+      "charge": null
+     }
+    }
+   ],
+   "status": "done",
+   "subject": "his preferred animal identity in hypotheticals"
+  }
+ ],
+ "turns": {
+  "45013": {
+   "role": "user",
+   "source": "overheard",
+   "session_id": "reachy",
+   "ts": "2026-11-28T02:33:41.389Z",
+   "text": "If you could try any curry of any type, what would you try?"
+  },
+  "46126": {
+   "role": "user",
+   "source": "voice",
+   "session_id": "reachy",
+   "ts": "2026-11-29T20:26:59.443Z",
+   "text": "Probably gonna be a few weeks before we get a replacement for your antenna."
+  },
+  "47097": {
+   "role": "user",
+   "source": "voice",
+   "session_id": "reachy",
+   "ts": "2026-11-30T04:43:04.166Z",
+   "text": "We're both playing in Slay the Spire two, the sequel."
+  },
+  "48069": {
+   "role": "user",
+   "source": "web",
+   "session_id": "reachy",
+   "ts": "2026-12-01T17:16:06.945Z",
+   "text": "Double sleeving the whole set!"
+  },
+  "41557": {
+   "role": "user",
+   "source": "voice",
+   "session_id": "reachy",
+   "ts": "2026-11-25T16:30:27.335Z",
+   "text": "Uh it just switches between a bunch of random kind of things. You know, it's got the time, it's got calendars, it's got Well graphics as well."
+  },
+  "42176": {
+   "role": "user",
+   "source": "voice",
+   "session_id": "reachy",
+   "ts": "2026-11-26T03:37:33.128Z",
+   "text": "I isn't the hard manager."
+  },
+  "44023": {
+   "role": "user",
+   "source": "voice",
+   "session_id": "reachy",
+   "ts": "2026-11-27T06:30:33.458Z",
+   "text": "I can't jump into this boat and like go."
+  },
+  "44027": {
+   "role": "user",
+   "source": "voice",
+   "session_id": "reachy",
+   "ts": "2026-11-27T06:32:07.602Z",
+   "text": "These rocks don't last very long."
+  },
+  "44002": {
+   "role": "user",
+   "source": "voice",
+   "session_id": "reachy",
+   "ts": "2026-11-27T06:29:15.692Z",
+   "text": "I'm tryna he's the problem is is he's rebooting and when he's rebooting"
+  },
+  "44755": {
+   "role": "user",
+   "source": "voice",
+   "session_id": "reachy",
+   "ts": "2026-11-27T21:59:52.646Z",
+   "text": "Now you're talking nonsense, Regina."
+  },
+  "45825": {
+   "role": "user",
+   "source": "voice",
+   "session_id": "reachy",
+   "ts": "2026-11-29T05:35:27.435Z",
+   "text": "What other animal would you want to be?"
+  }
+ },
+ "ledger": {
+  "7431542": {
+   "source": "perception",
+   "ts": "2026-11-26T04:59:57.003Z",
+   "json": {
+    "event": "sev_event",
+    "id": "sev_72b308046eb1",
+    "ts": "2026-11-26T04:59:56.898Z",
+    "kind": "event",
+    "text": "puts down the book",
+    "doing": "holding a book",
+    "actor": {
+     "name": "Ryan",
+     "confidence": 0.6725,
+     "source": "room_now"
+    },
+    "trigger": "motion",
+    "novelty": 0.6819,
+    "emitted": true
+   }
+  },
+  "7803085": {
+   "source": "perception",
+   "ts": "2026-11-29T03:52:02.023Z",
+   "json": {
+    "event": "sev_event",
+    "id": "sev_6a8141d5c092",
+    "ts": "2026-11-29T03:52:01.905Z",
+    "kind": "event",
+    "text": "finishes grinding and sets the pepper mill down",
+    "doing": "grinding pepper over a bowl of food",
+    "actor": {
+     "name": "Ryan",
+     "confidence": 0.6716,
+     "source": "room_now"
+    },
+    "trigger": "motion",
+    "novelty": 1.0,
+    "emitted": true
+   }
+  },
+  "7884620": {
+   "source": "perception",
+   "ts": "2026-11-29T22:10:28.989Z",
+   "json": {
+    "event": "sev_event",
+    "id": "sev_7e69ff572a0e",
+    "ts": "2026-11-29T22:10:28.868Z",
+    "kind": "event",
+    "text": "throws a piece of orange peel into a trash can",
+    "doing": "peeling an orange",
+    "actor": {
+     "name": "Ryan",
+     "confidence": 0.7106,
+     "source": "room_now"
+    },
+    "trigger": "motion",
+    "novelty": 0.9093,
+    "emitted": true
+   }
+  },
+  "8105376": {
+   "source": "perception",
+   "ts": "2026-12-01T19:34:53.662Z",
+   "json": {
+    "event": "sev_event",
+    "id": "sev_34dc2e18a436",
+    "ts": "2026-12-01T19:34:53.569Z",
+    "kind": "event",
+    "text": "turns the box to show the text 'OAK 4 D'",
+    "doing": "holding a white box",
+    "actor": {
+     "name": "Ryan",
+     "confidence": 0.6813,
+     "source": "room_now"
+    },
+    "trigger": "motion",
+    "novelty": 0.7348,
+    "emitted": true
+   }
+  },
+  "8134189": {
+   "source": "perception",
+   "ts": "2026-12-01T22:03:57.433Z",
+   "json": {
+    "event": "sev_event",
+    "id": "sev_ab87171a91e6",
+    "ts": "2026-12-01T22:03:57.315Z",
+    "kind": "event",
+    "text": "raises arms to flex muscles",
+    "doing": "flexing biceps",
+    "actor": {
+     "name": "Ryan",
+     "confidence": 0.7656,
+     "source": "room_now"
+    },
+    "trigger": "motion",
+    "novelty": 0.8213,
+    "emitted": true
+   }
+  },
+  "7962387": {
+   "source": "perception",
+   "ts": "2026-11-30T15:58:17.293Z",
+   "json": {
+    "event": "sev_event",
+    "id": "sev_59f60c5e014e",
+    "ts": "2026-11-30T15:58:17.203Z",
+    "kind": "event",
+    "text": "grabs a small item from the shelf",
+    "doing": "reaching for an object on the shelf",
+    "actor": {
+     "name": "Ryan",
+     "confidence": 0.5853,
+     "source": "room_now"
+    },
+    "trigger": "motion",
+    "novelty": 0.8741,
+    "emitted": true
+   }
+  }
+ }
+}
