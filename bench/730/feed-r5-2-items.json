@@ -1,0 +1,352 @@
+{
+ "read_at": "2026-12-02T10:21:45.155Z",
+ "since": "2026-11-25T10:21:45.155Z",
+ "fetch": {
+  "fetched_at": "2026-12-02T10:20:06.051Z",
+  "ok": 16,
+  "items": 66
+ },
+ "summarise": {
+  "started": "2026-12-02T10:22:25.389645Z",
+  "ended": "2026-12-02T10:22:40.615500Z",
+  "priority": 2,
+  "calls": 1
+ },
+ "prep": {
+  "stories": 5,
+  "headlines": 71,
+  "standing": "a8406213ee25b1f4",
+  "read": 0
+ },
+ "took_s": 15.9,
+ "summary": {
+  "at": "2026-12-02T10:22:25.389Z",
+  "for_date": "2026-12-02",
+  "sha": "993dae0f9c944e16",
+  "text": "Good morning. It\u2019s a cloudy start in Victoria with a slight chance of showers this evening, settling into a low of plus three. Here are the stories that caught my eye for you today.\n\n## Highlights\n\n**From local news:** The Saanich council meeting on the bike-lane moratorium was so packed that the debate required a second day, with dozens speaking out against the motion. Given your interest in local infrastructure and civic engagement, this ongoing tension between council and residents is worth following.\n\n**From news:** The RCMP raided a B.C. home suspected of hosting a North Korean \"laptop farm.\" This connects to broader security concerns and fits with the other international developments in the briefing.\n\n**From world news:** Warren Buffett, the billionaire investor and philanthropist, has died at age 96. Tributes are pouring in from figures like Obama and Clinton, marking the end of an era in global finance.\n\n**From technology:** A German company is setting its sights on a super-heavy rocket following a historic launch. This is a significant step in the commercial space race, which you\u2019ve noted interest in regarding new aerospace capabilities.\n\n**From news:** The B.C. government is planning a phased return-to-office plan for civil servants starting in January. This memo signals a shift in public sector work culture that may affect local services and commuting patterns.",
+  "stories": [
+   "**From local news:** The Saanich council meeting on the bike-lane moratorium was so packed that the debate required a second day, with dozens speaking out against the motion. Given your interest in local infrastructure and civic engagement, this ongoing tension between council and residents is worth following.",
+   "**From news:** The RCMP raided a B.C. home suspected of hosting a North Korean \"laptop farm.\" This connects to broader security concerns and fits with the other international developments in the briefing.",
+   "**From world news:** Warren Buffett, the billionaire investor and philanthropist, has died at age 96. Tributes are pouring in from figures like Obama and Clinton, marking the end of an era in global finance.",
+   "**From technology:** A German company is setting its sights on a super-heavy rocket following a historic launch. This is a significant step in the commercial space race, which you\u2019ve noted interest in regarding new aerospace capabilities.",
+   "**From news:** The B.C. government is planning a phased return-to-office plan for civil servants starting in January. This memo signals a shift in public sector work culture that may affect local services and commuting patterns."
+  ],
+  "fetched_at": "2026-12-02T10:20:06.051Z"
+ },
+ "live_summary": {
+  "at": "2026-12-02T10:20:06.055Z",
+  "sha": "dd10e3353bdc26c8",
+  "text": "Good morning. It\u2019s a cloudy day in Victoria with a high of 4\u00b0C and a slight chance of showers this evening.\n\n## Highlights\n\nThe local news reports that the Canucks defence has stepped up in the wake of multiple injuries, a storyline that matters given the team's current roster challenges.\n\nIn music, Power Trip has launched their 2027 North American tour, offering a concrete date to look forward to for live shows.\n\nThe technology section covers Anthropic\u2019s encryption paper, cutting through the hyperbole to explain what the findings actually mean for security.\n\nFrom the world news, Warren Buffett has died at 96, with Obama and Clinton leading tributes to the billionaire investor and philanthropist.\n\nFinally, the local news notes that Seaspan has acquired Ontario Shipyards in a landmark Canadian shipbuilding deal, a significant development for the regional industry."
+ },
+ "producers": {
+  "feed": {
+   "items": [
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T10:22:40.615515Z",
+     "at": 1796206960.6155155,
+     "entry": {
+      "hash": "76968864d3e58dde",
+      "text": "**From local news:** The Saanich council meeting on the bike-lane moratorium was so packed that the debate required a second day, with dozens speaking out against the motion.",
+      "order": 0,
+      "title": "Saanich bike lane debate requires second day after packed council meeting",
+      "source": "https://www.victoriabuzz.com",
+      "link": "",
+      "headline_cos": 0.8744,
+      "first_seen": 1796206945.389,
+      "for_date": "2026-12-02",
+      "interest": 0.3,
+      "given": false,
+      "value": 2.4,
+      "read": {
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129584.8,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.76968864d3e58dde",
+      "topic_key": "9af05bfbc2c52745",
+      "created_ts": 1796206960.616
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (victoriabuzz.com, Wednesday 2 December): **From local news:** The Saanich council meeting on the bike-lane moratorium was so packed that the debate required a second day, with dozens speaking out against the motion.",
+     "relating": "",
+     "story_row": {
+      "event": "feed_story",
+      "hash": "76968864d3e58dde",
+      "paragraph": "**From local news:** The Saanich council meeting on the bike-lane moratorium was so packed that the debate required a second day, with dozens speaking out against the motion.",
+      "order": 0,
+      "run_at": "2026-12-02T10:22:25.389Z",
+      "sha": "993dae0f9c944e16",
+      "for_date": "2026-12-02",
+      "title": "Saanich bike lane debate requires second day after packed council meeting",
+      "source": "https://www.victoriabuzz.com",
+      "link": "",
+      "ledger_id": 8233536
+     },
+     "grounds": [
+      "I read (victoriabuzz.com, Wednesday 2 December): **From local news:** The Saanich council meeting on the bike-lane moratorium was so packed that the debate required a second day, with dozens speaking out against the motion."
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T10:22:40.615515Z",
+     "at": 1796206960.6155155,
+     "entry": {
+      "hash": "491079184660343f",
+      "text": "**From news:** The RCMP raided a B.C. home suspected of hosting a North Korean \"laptop farm.\" This connects to broader security concerns and fits with the other international developments in the briefing.",
+      "order": 1,
+      "title": "B.C. home suspected of hosting North Korean 'laptop farm' raided by RCMP",
+      "source": "https://www.cbc.ca",
+      "link": "",
+      "headline_cos": 0.8623,
+      "first_seen": 1796206945.389,
+      "for_date": "2026-12-02",
+      "interest": 0.3,
+      "given": false,
+      "value": 2.4,
+      "read": {
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129584.8,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.491079184660343f",
+      "topic_key": "865ec3a951b87d74",
+      "created_ts": 1796206960.616
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cbc.ca, Wednesday 2 December): **From news:** The RCMP raided a B.C. home suspected of hosting a North Korean \"laptop farm.\" This connects to broader security concerns and fits with the other international developments in the briefing.",
+     "relating": "",
+     "story_row": {
+      "event": "feed_story",
+      "hash": "491079184660343f",
+      "paragraph": "**From news:** The RCMP raided a B.C. home suspected of hosting a North Korean \"laptop farm.\" This connects to broader security concerns and fits with the other international developments in the briefing.",
+      "order": 1,
+      "run_at": "2026-12-02T10:22:25.389Z",
+      "sha": "993dae0f9c944e16",
+      "for_date": "2026-12-02",
+      "title": "B.C. home suspected of hosting North Korean 'laptop farm' raided by RCMP",
+      "source": "https://www.cbc.ca",
+      "link": "",
+      "ledger_id": 8233537
+     },
+     "grounds": [
+      "I read (cbc.ca, Wednesday 2 December): **From news:** The RCMP raided a B.C. home suspected of hosting a North Korean \"laptop farm.\" This connects to broader security concerns and fits with the other international developments in the brief"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T10:22:40.615515Z",
+     "at": 1796206960.6155155,
+     "entry": {
+      "hash": "d7faba4f54b4d8d4",
+      "text": "**From world news:** Warren Buffett, the billionaire investor and philanthropist, has died at age 96. Tributes are pouring in from figures like Obama and Clinton, marking the end of an era in global finance.",
+      "order": 2,
+      "title": "Obama and Clinton lead tributes after billionaire investor Warren Buffett dies aged 96",
+      "source": "https://feeds.bbci.co.uk",
+      "link": "",
+      "headline_cos": 0.8831,
+      "first_seen": 1796206945.389,
+      "for_date": "2026-12-02",
+      "interest": 0.3,
+      "given": false,
+      "value": 2.4,
+      "read": {
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129584.8,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.d7faba4f54b4d8d4",
+      "topic_key": "c6dfaee3ccada418",
+      "created_ts": 1796206960.616
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (feeds.bbci.co.uk, Wednesday 2 December): **From world news:** Warren Buffett, the billionaire investor and philanthropist, has died at age 96. Tributes are pouring in from figures like Obama and Clinton, marking the end of an era in global finance.",
+     "relating": "",
+     "story_row": {
+      "event": "feed_story",
+      "hash": "d7faba4f54b4d8d4",
+      "paragraph": "**From world news:** Warren Buffett, the billionaire investor and philanthropist, has died at age 96. Tributes are pouring in from figures like Obama and Clinton, marking the end of an era in global finance.",
+      "order": 2,
+      "run_at": "2026-12-02T10:22:25.389Z",
+      "sha": "993dae0f9c944e16",
+      "for_date": "2026-12-02",
+      "title": "Obama and Clinton lead tributes after billionaire investor Warren Buffett dies aged 96",
+      "source": "https://feeds.bbci.co.uk",
+      "link": "",
+      "ledger_id": 8233538
+     },
+     "grounds": [
+      "I read (feeds.bbci.co.uk, Wednesday 2 December): **From world news:** Warren Buffett, the billionaire investor and philanthropist, has died at age 96. Tributes are pouring in from figures like Obama and Clinton, marking the end of an era in global f"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T10:22:40.615515Z",
+     "at": 1796206960.6155155,
+     "entry": {
+      "hash": "dbff8c3c2436ccac",
+      "text": "**From technology:** A German company is setting its sights on a super-heavy rocket following a historic launch. This is a significant step in the commercial space race.",
+      "order": 3,
+      "title": "German company sets its sights on super heavy rocket after historic launch",
+      "source": "https://feeds.arstechnica.com",
+      "link": "",
+      "headline_cos": 0.8717,
+      "first_seen": 1796206945.389,
+      "for_date": "2026-12-02",
+      "interest": 0.3,
+      "given": false,
+      "value": 2.4,
+      "read": {
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129584.8,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.dbff8c3c2436ccac",
+      "topic_key": "d7ad4fc90fa00e12",
+      "created_ts": 1796206960.616
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (feeds.arstechnica.com, Wednesday 2 December): **From technology:** A German company is setting its sights on a super-heavy rocket following a historic launch. This is a significant step in the commercial space race.",
+     "relating": "",
+     "story_row": {
+      "event": "feed_story",
+      "hash": "dbff8c3c2436ccac",
+      "paragraph": "**From technology:** A German company is setting its sights on a super-heavy rocket following a historic launch. This is a significant step in the commercial space race.",
+      "order": 3,
+      "run_at": "2026-12-02T10:22:25.389Z",
+      "sha": "993dae0f9c944e16",
+      "for_date": "2026-12-02",
+      "title": "German company sets its sights on super heavy rocket after historic launch",
+      "source": "https://feeds.arstechnica.com",
+      "link": "",
+      "ledger_id": 8233539
+     },
+     "grounds": [
+      "I read (feeds.arstechnica.com, Wednesday 2 December): **From technology:** A German company is setting its sights on a super-heavy rocket following a historic launch. This is a significant step in the commercial space race."
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "feed",
+     "ts": "2026-12-02T10:22:40.615515Z",
+     "at": 1796206960.6155155,
+     "entry": {
+      "hash": "446334033bb03da8",
+      "text": "**From news:** The B.C. government is planning a phased return-to-office plan for civil servants starting in January. This memo signals a shift in public sector work culture that may affect local services and commuting patterns.",
+      "order": 4,
+      "title": "B.C. government planning phased return-to-office plan for civil servants starting January: memo",
+      "source": "https://www.cbc.ca",
+      "link": "",
+      "headline_cos": 0.895,
+      "first_seen": 1796206945.389,
+      "for_date": "2026-12-02",
+      "interest": 0.3,
+      "given": false,
+      "value": 2.4,
+      "read": {
+       "ok": false,
+       "lede": "",
+       "why": "no link"
+      },
+      "told_at": null
+     },
+     "item": {
+      "id": "feed:-:feed story",
+      "subject": "feed story",
+      "origin": "feed",
+      "target": null,
+      "best_moment": "any",
+      "value": 2.4,
+      "shelf_life_s": 129584.8,
+      "must_by": null,
+      "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+      "store_key": "feed.446334033bb03da8",
+      "topic_key": "4879b88e600b28f0",
+      "created_ts": 1796206960.616
+     },
+     "value": 2.4,
+     "why": "the story that stands, simply from his feed; base 8 x interest 0.3",
+     "stands": false,
+     "note": "News (cbc.ca, Wednesday 2 December): **From news:** The B.C. government is planning a phased return-to-office plan for civil servants starting in January. This memo signals a shift in public sector work culture that may affect local services and commuting patterns.",
+     "relating": "",
+     "story_row": {
+      "event": "feed_story",
+      "hash": "446334033bb03da8",
+      "paragraph": "**From news:** The B.C. government is planning a phased return-to-office plan for civil servants starting in January. This memo signals a shift in public sector work culture that may affect local services and commuting patterns.",
+      "order": 4,
+      "run_at": "2026-12-02T10:22:25.389Z",
+      "sha": "993dae0f9c944e16",
+      "for_date": "2026-12-02",
+      "title": "B.C. government planning phased return-to-office plan for civil servants starting January: memo",
+      "source": "https://www.cbc.ca",
+      "link": "",
+      "ledger_id": 8233540
+     },
+     "grounds": [
+      "I read (cbc.ca, Wednesday 2 December): **From news:** The B.C. government is planning a phased return-to-office plan for civil servants starting in January. This memo signals a shift in public sector work culture that may affect local serv"
+     ],
+     "form": "tell"
+    }
+   ]
+  }
+ }
+}

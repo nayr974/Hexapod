@@ -59,3 +59,11 @@ FEED, THE LANDING BENCH (planning's FEED rulings 12-02; branch w730-feed-r)
   lines:  uv run python tests/bench730/lines.py $S/dump730.json $S/fresh730-N.json feed $S/fresh730-N-lines.jsonl
           07:06:40Z to 07:07:41Z and 07:21:22Z to 07:22:15Z; Tier A at priority 2, one at a time
           -> feed-fresh-N-lines.jsonl
+FEED, ROUND 5 (planning's FEED rulings 12-02; branch w730-feed-r)
+  fetch:  the live briefing_fetch's own (07:21:04Z and 10:20:06Z), read by
+          python3 tests/bench730/dump.py $S/dump730-{a,b}.json (07:35:08Z, 10:21:45Z; read-only, one ssh each)
+  run:    uv run python tests/bench730/fresh_feed.py $S/dump730-N.json $S/fresh730r5.db $S/fresh730r5-N.json
+          summarise 07:35:23Z to 07:35:36Z and 10:22:25Z to 10:22:40Z; one Tier A call each at priority 2
+          -> feed-r5-N-items.json
+  lines:  uv run python tests/bench730/lines.py $S/dump730-N.json $S/fresh730r5-N.json feed $S/fresh730r5-N-lines.jsonl
+          07:35:41Z to 07:36:31Z and 10:22:41Z to 10:23:47Z; Tier A at priority 2, one at a time -> feed-r5-N-lines.jsonl

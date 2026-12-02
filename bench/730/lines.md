@@ -533,3 +533,55 @@ to your work on BCCOS and system reliability", Xerox QR codes "given your curren
 setup of a 3D printer", the Shuswap theatre "your interest in community events"
 (no such line); fetch 1's one clause, Kim Gordon "your interest in compelling
 artistic expression", stretches "the beauty of a woman's passion".
+
+## FEED, round 5 (planning's FEED rulings, 12-02): two fresh fetches
+
+Each fetch is the live integration's own (`briefing_fetch` on gx10-1, read by the read-only
+dump; the bench never reads his sources, round 5 (4)); then THIS tree's summarise (the plain
+prompt, no frame; one Tier A call at priority 2), `feed.prep` (bge-small in process; no page
+read), and a line for every story as the one that stands (728's frame; Tier A at priority 2,
+one call at a time). Containment is round 5 (2)'s; a refusal is asked once more, then dropped.
+
+### Fetch 1: the live fetch of 2026-12-02T07:21:04.013Z (16 sources answered, 66 headlines); summarise 2026-12-02T07:35:23.582875Z to 2026-12-02T07:35:36.548857Z
+
+- story 1 (stands): note “News (cheknews.ca, Wednesday 2 December): The "Oracle of Omaha," Warren Buffett, has died at 96. This is a significant moment for global finance and philanthropy, marking the end of an era for the investor who defined value investing for decades.”
+  - attempt 1: “Ryan, Warren Buffett died at 96.
+[EMOTION:thinking]”
+  - outcome: SPOKEN
+- story 2: note “News (dailyhive.com, Wednesday 2 December): In local news, Seaspan has acquired Ontario Shipyards in a landmark deal for Canadian shipbuilding. This consolidation of major shipbuilding assets under one B.C.-based umbrella is a strategic move that could reshape the industry's capacity and future contracts.”
+  - attempt 1: “SAY: Hey, I read something on dailyhive tonight — Seaspan acquired Ontario Shipyards, landmark deal for Canadian shipbuilding. B.C. company grabbing Ontario shipyards, big consolidation.
+[EMOTION:curious]”
+  - attempt 2: “SAY: Hey, I just read this on dailyhive — Seaspan bought Ontario Shipyards, which puts a big chunk of Canadian shipbuilding under one B.C. umbrella.”
+  - outcome: SPOKEN
+- story 3: note “News (cbc.ca, Wednesday 2 December): The B.C. government is planning a phased return-to-office for civil servants starting in January, with all public servants expected to be back within a year. This memo signals a definitive end to the pandemic-era remote work flexibility for the provincial workforce, a shift that will impact daily routines for thousands.”
+  - attempt 1: “Hey, I read this on CBC this morning. The B.C. government is planning a phased return-to-office for civil servants starting in January, with everyone back within a year.”
+  - attempt 2: “SAY: Hey, I read something on cbc.ca tonight — the B.C. government is planning a phased return-to-office for civil servants starting in January, with everyone back within a year.”
+  - outcome: refused (news_beyond_its_note)
+- story 4: note “News (feeds.arstechnica.com, Wednesday 2 December): In technology, a German company is setting its sights on super-heavy rockets following a historic launch. This development highlights the growing international competition in space launch capabilities, moving beyond the traditional US and Chinese dominance.”
+  - attempt 1: “SAY: Hey, I just read that a German company is setting its sights on super-heavy rockets after a historic launch. [EMOTION:curious]”
+  - outcome: SPOKEN
+- story 5: note “News (pitchfork.com, Wednesday 2 December): Finally, in music, Kim Gordon’s Tiny Desk performance ended with a five-minute noise jam. This raw, experimental moment captures the spirit of her influential career and offers a stark contrast to the polished performances often featured in the series.”
+  - attempt 1: “Hey, I just read on Pitchfork that Kim Gordon's Tiny Desk ended with a five-minute noise jam. [EMOTION:excited]”
+  - outcome: SPOKEN
+
+### Fetch 2: the live fetch of 2026-12-02T10:20:06.051Z (16 sources answered, 66 headlines); summarise 2026-12-02T10:22:25.389645Z to 2026-12-02T10:22:40.615500Z
+
+- story 1: note “News (victoriabuzz.com, Wednesday 2 December): **From local news:** The Saanich council meeting on the bike-lane moratorium was so packed that the debate required a second day, with dozens speaking out against the motion.”
+  - attempt 1: “The Saanich council meeting on the bike-lane moratorium was so packed they had to run the debate a second day.”
+  - outcome: SPOKEN
+- story 2: note “News (cbc.ca, Wednesday 2 December): **From news:** The RCMP raided a B.C. home suspected of hosting a North Korean "laptop farm." This connects to broader security concerns and fits with the other international developments in the briefing.”
+  - attempt 1: “I have been reading the CBC and they said that the RCMP raided a B.C. home suspected of hosting a North Korean laptop farm.”
+  - outcome: SPOKEN
+- story 3: note “News (feeds.bbci.co.uk, Wednesday 2 December): **From world news:** Warren Buffett, the billionaire investor and philanthropist, has died at age 96. Tributes are pouring in from figures like Obama and Clinton, marking the end of an era in global finance.”
+  - attempt 1: “SAY: Hey, I just saw this on the BBC feed — Warren Buffett died at 96, and the tributes are already rolling in from Obama and Clinton.”
+  - outcome: SPOKEN
+- story 4: note “News (feeds.arstechnica.com, Wednesday 2 December): **From technology:** A German company is setting its sights on a super-heavy rocket following a historic launch. This is a significant step in the commercial space race.”
+  - attempt 1: “SAY: I read on Ars Technica this morning that a German company is setting its sights on a super-heavy rocket after a historic launch. [EMOTION:excited]”
+  - attempt 2: “I read on Ars Technica this morning — a German company is going for a super-heavy rocket after a historic launch.”
+  - outcome: refused (news_beyond_its_note)
+- story 5: note “News (cbc.ca, Wednesday 2 December): **From news:** The B.C. government is planning a phased return-to-office plan for civil servants starting in January. This memo signals a shift in public sector work culture that may affect local services and commuting patterns.”
+  - attempt 1: “SAY: Hey, read something on CBC this morning — the B.C. government is planning a phased return-to-office for civil servants starting in January. [EMOTION:curious]”
+  - attempt 2: “B.C. government's planning a phased return-to-office for civil servants starting January. Saw it on CBC this morning.”
+  - outcome: refused (news_beyond_its_note)
+
+7 of 10 stories spoken. Every refusal was a time word the note does not give ("this morning", "tonight"), both attempts. Every spoken line passes round 5 (2): its names, numbers, places and days are its note's, it says nothing of him, and of itself only that it read the story.
