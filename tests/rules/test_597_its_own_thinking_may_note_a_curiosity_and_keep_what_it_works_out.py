@@ -96,7 +96,8 @@ async def test_a_PASS_note_curiosity_is_kept_and_can_be_armed(store):
     turn = await _exec(registry, "note_curiosity", _his_ctx(store),
                        question="What does he sing?")
     twin = store.get("state", turn.result["key"])["json"]
-    assert set(row) == set(twin), (sorted(row), sorted(twin))
+    #: BRIEF 738 (5): and, a pass's own, what it reasoned from (`cites`).
+    assert set(row) - {"cites"} == set(twin), (sorted(row), sorted(twin))
     now = epoch(row["last_seen"])
     armed = curiosity.armed(store, now, limit=10)
     assert key in {a["key"] for a in armed}, armed

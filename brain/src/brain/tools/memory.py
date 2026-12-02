@@ -239,6 +239,24 @@ def pass_source(store: Any, run_id: str) -> dict[str, Any]:
     return {"pass": f"run:{run_id}", "rows": rows}
 
 
+def pass_cites(store: Any, run_id: str, kind: str = "") -> list[dict[str, Any]]:
+    """BRIEF 738 (5): A MULL'S CURIOSITY CITES ITS GROUNDS. The pass that
+    minted it (`{"table": "run", "id": <run>, "kind": <its trigger>}`: its
+    observation is that run's own turn row) and each tool call it made
+    before the mint (`{"table": "ledger", "id": <id>, "kind": "tool_call"}`),
+    as `pass_source` reads them. Never a turn of his: what the pass was shown
+    of his is in its observation, and a turn cited here would read as his
+    answer to the camera's readers (`worth.eyes_only`). Never raises."""
+    if not run_id:
+        return []
+    got = pass_source(store, str(run_id))
+    out: list[dict[str, Any]] = [{"table": "run", "id": str(run_id), "kind": str(kind or "")}]
+    for ref in got.get("rows") or ():
+        if str(ref).startswith("ledger:") and str(ref)[7:].isdigit():
+            out.append({"table": "ledger", "id": int(str(ref)[7:]), "kind": "tool_call"})
+    return out
+
+
 def fact_line(key: str, *parts: str) -> str:
     """BRIEF 447 (4): a fact line, its key in the form the robot hands back.
 
@@ -2651,6 +2669,11 @@ def build(config: ToolsConfig) -> list[Tool]:
             "session_id": ctx.session_id,
             "last_seen": now,
         }
+        if getattr(ctx, "turn_source", None) == INNER_LIFE_SOURCE:
+            #: BRIEF 738 (5): a pass's question cites what it reasoned from.
+            payload["cites"] = await asyncio.to_thread(
+                pass_cites, ctx.store, str(ctx.run_id or ""),
+                str(getattr(ctx, "pass_kind", None) or ""))
         entry = dict(_base(ctx, "note_curiosity"))
         entry.update({"key": key, **{k: v for k, v in payload.items() if k != "last_seen"}})
 
