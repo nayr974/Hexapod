@@ -3,28 +3,18 @@
 Brief 743 (planning, 2026-12-02), with planning's addition the same day (section 7). Box: gx10-2. gx10-1 was read only through the read-only URI, `docker inspect`/`logs` and `/metrics`. Nothing was benched, built, loaded or restarted.
 
 **Clocks and window.**
-- Clocks read in one call: gx10-1 2026-12-02T20:39:37.942Z, gx10-2 20:39:37Z.
-- Window: the last three days, ledger ids 7872293..8326666 (2026-11-29T20:39:37Z..12-02T20:39:37Z).
-- Every interval is on gx10-1's clock (gateway rows, `turn_marks`, the brain's `tts_trace`). No gx10-2 stamp is differenced against it.
+Clocks read in one call: gx10-1 2026-12-02T20:39:37.942Z, gx10-2 20:39:37Z. Window: the last three days, ledger ids 7872293..8326666 (2026-11-29T20:39:37Z..12-02T20:39:37Z). Every interval is on gx10-1's clock (gateway rows, `turn_marks`, the brain's `tts_trace`). No gx10-2 stamp is differenced against it.
 
 **Population.**
-- Sessions present: `reachy` and `reachy-iv`. There is no bench session, so none was excluded.
-- His turns: `source IN ('voice','web')` on `reachy`, 285 + 7 = 292.
-- 234 voice turns carry the full chain: a `final` `turn_marks` row joined by `speech_end_key`, an `audio_end` row and a `tts_trace`.
+Sessions present: `reachy` and `reachy-iv`. There is no bench session, so none was excluded. His turns: `source IN ('voice','web')` on `reachy`, 285 + 7 = 292. 234 voice turns carry the full chain: a `final` `turn_marks` row joined by `speech_end_key`, an `audio_end` row and a `tts_trace`.
 
 **Provenance.**
-- Code: origin/main fe72284d5.
-- Queries: `bench/743/QUERIES.sql`.
-- Numbers: `bench/743/analyse.py` → `numbers.json`; per-exchange rows in `exchanges.json`.
-- Engine reads: `bench/743/engines/`.
-- Medians unless a percentile is named.
+Code: origin/main fe72284d5. Queries: `bench/743/QUERIES.sql`. Numbers: `bench/743/analyse.py` → `numbers.json`; per-exchange rows in `exchanges.json`. Engine reads: `bench/743/engines/`. Medians unless a percentile is named.
 
 ## 1. The timeline of an exchange (ms from the end of his speech)
 
 **Columns.**
-- "Typical" is the median over the 234 turns.
-- "Slowest tenth" is the 25 turns whose end-of-speech → first-heard is ≥ 3,700 ms (the p90), with each mark's median taken within that group.
-- GPU: A = Tier A on gx10-1; B = Tier B, T = TTS and S = STT, all on gx10-2.
+"Typical" is the median over the 234 turns. "Slowest tenth" is the 25 turns whose end-of-speech → first-heard is ≥ 3,700 ms (the p90), with each mark's median taken within that group. GPU: A = Tier A on gx10-1; B = Tier B, T = TTS and S = STT, all on gx10-2.
 
 | mark | typical | slowest tenth | GPU, and for how long (median / p90) |
 |---|---|---|---|
@@ -46,21 +36,14 @@ Brief 743 (planning, 2026-12-02), with planning's addition the same day (section
 | exchange appraisal | +8,676 → +9,572 | +13,365 → +14,148 | B |
 
 **What the slow tenth spends** (its medians against all):
-- TTFT: 1,320 ms against 733.
-- Uncached tokens: 994 against 631.
-- Commit → Tier A request: 501 ms.
-- First token → first clause: 570 ms.
-- TTS request → first heard: 738 ms.
-- The commit leg does not move.
+TTFT: 1,320 ms against 733. Uncached tokens: 994 against 631. Commit → Tier A request: 501 ms. First token → first clause: 570 ms. TTS request → first heard: 738 ms. The commit leg does not move.
 
 The 675b chain shows in the rows: the afterthought starts 77 ms after synthesis ends and 2.0 s before the audio ends.
 
 ## 2. The room: idle share of each engine within his conversations
 
 **How the room was measured.**
-- 77 conversations hold all 292 exchanges. A conversation breaks where the gap from audio end to his next speech exceeds 120 s; 5,447 s of wall time in all.
-- Busy time is the union of gateway rows per tier.
-- TTS busy time is each `tts_trace` clause's request → end. That covers 974 clauses against 1,045 `tts.accepted` in the service log (`tts-log-window.txt`): 93% coverage.
+77 conversations hold all 292 exchanges. A conversation breaks where the gap from audio end to his next speech exceeds 120 s; 5,447 s of wall time in all. Busy time is the union of gateway rows per tier. TTS busy time is each `tts_trace` clause's request → end. That covers 974 clauses against 1,045 `tts.accepted` in the service log (`tts-log-window.txt`): 93% coverage.
 
 | phase (wall s, n) | Tier A idle | Tier B idle | TTS idle | gx10-2 GPU (B∪T) idle | STT |
 |---|---|---|---|---|---|
@@ -72,30 +55,15 @@ The 675b chain shows in the rows: the afterthought starts 77 ms after synthesis 
 | two minutes after a talk (9,240 s, 77) | **48.5%** | **91.7%** | 99.8% | 91.7% | |
 
 **Who holds the busy part** (share of the phase's wall time; `occupancy_pct_of_phase`):
-- **While he speaks.**
-  - Tier A: mull drive 18.4%, prefix warm 12.6%, taste verdicts 4.5%, his previous reply 4.3%.
-  - Tier B: about 5% in all.
-- **Audio after synthesis ended.**
-  - Tier A: warm **88.8%**, mull 20.4%.
-  - Tier B: afterthought 66.7%, 725 judgement 44.5%, subconscious 39.1%, appraisal 20.9%.
-- **Between turns.**
-  - Tier A: warm 38.3%, mull 23.4%, taste 6.4%.
-  - Tier B: subconscious 6.8%, appraisal 5.3%.
-- **Two minutes after a talk.**
-  - Tier A: mull 38.9%, warm 8.9%, look 6.0%, taste 5.5%.
+**While he speaks.** Tier A: mull drive 18.4%, prefix warm 12.6%, taste verdicts 4.5%, his previous reply 4.3%. Tier B: about 5% in all. **Audio after synthesis ended.** Tier A: warm **88.8%**, mull 20.4%. Tier B: afterthought 66.7%, 725 judgement 44.5%, subconscious 39.1%, appraisal 20.9%. **Between turns.** Tier A: warm 38.3%, mull 23.4%, taste 6.4%. Tier B: subconscious 6.8%, appraisal 5.3%. **Two minutes after a talk.** Tier A: mull 38.9%, warm 8.9%, look 6.0%, taste 5.5%.
 
 **Reading.**
-- gx10-2's room is during his speech and between turns. The gap after synthesis is already filled by the 675b chain.
-- Tier A has about 40% room between turns; the rest is the mull and the warm.
-- STT is the one engine whose busy time no row records: no per-chunk line, invariant 19 still holds. A per-socket GPU-ms counter on its `/health` would record it.
+gx10-2's room is during his speech and between turns. The gap after synthesis is already filled by the 675b chain. Tier A has about 40% room between turns; the rest is the mull and the warm. STT is the one engine whose busy time no row records: no per-chunk line, invariant 19 still holds. A per-socket GPU-ms counter on its `/health` would record it.
 
 ## 3. What is thrown away (gateway rows with `error` AmbientAborted, CancelledError or GeneratorExit)
 
 **How to read the table.**
-- **"s"** is engine time before the cancel.
-- **Tokens** are counted only where the row carries a usage block. The Tier A streams do; the Tier B `complete_json` cancels do not, so theirs is "not recorded".
-- **"Later ≤15 min"** is a later successful call of the same consumer within 15 minutes. It shows the work went again, not that the input was the same.
-- **"Redo cached"** is that later call's median cached fraction.
+**"s"** is engine time before the cancel. **Tokens** are counted only where the row carries a usage block. The Tier A streams do; the Tier B `complete_json` cancels do not, so theirs is "not recorded". **"Later ≤15 min"** is a later successful call of the same consumer within 15 minutes. It shows the work went again, not that the input was the same. **"Redo cached"** is that later call's median cached fraction.
 
 | tier | faculty (consumer) | n | s | prompt tok before cancel (rows) | output tok lost | later ≤15 min | redo cached |
 |---|---|---|---|---|---|---|---|
@@ -119,29 +87,21 @@ The 675b chain shows in the rows: the afterthought starts 77 ms after synthesis 
 **A cancelled mull pass is re-made from scratch, but it is not re-prefilled.** The redo's prompt is 90% cached. What is lost is the decode: 4,267 output tokens, about 167 s at 25.5 tok/s.
 
 **Mull rows.**
-- `mind.inner_life.mull` has 464 rows: ran 327, `busy` 69, held by the robot speaking 3, other not run 65.
-- **The `busy` refusals are not the voice.** 68 of the 69 have a `reachy-iv` Tier A drive in flight at their stamp (`mull_busy_context`): the mull collides with its own previous pass.
+`mind.inner_life.mull` has 464 rows: ran 327, `busy` 69, held by the robot speaking 3, other not run 65. **The `busy` refusals are not the voice.** 68 of the 69 have a `reachy-iv` Tier A drive in flight at their stamp (`mull_busy_context`): the mull collides with its own previous pass.
 
 **Afterthought and 725 judgement.**
-- 40 offered afterthoughts were withdrawn with reason `his_onset` ("dropped: he spoke first", `afterthought.settled`).
-- 5 afterthoughts were `aborted`.
-- The 725 judgement had 2 `failed` "held:".
+40 offered afterthoughts were withdrawn with reason `his_onset` ("dropped: he spoke first", `afterthought.settled`). 5 afterthoughts were `aborted`. The 725 judgement had 2 `failed` "held:".
 
 **Not recorded, and the row that would record it:**
-- **A mull pass or look deferred before it starts** (INFO only): `mind.inner_life.held` (738).
-- **A subconscious pause:** `subconscious.paused` (738).
-- **A taste scan stopped by `AmbientHeld`:** a `taste.held` counter.
-- **Prefill done at a Tier B cancel:** a `prefilled_tokens` field on the gateway row.
+**A mull pass or look deferred before it starts** (INFO only): `mind.inner_life.held` (738). **A subconscious pause:** `subconscious.paused` (738). **A taste scan stopped by `AmbientHeld`:** a `taste.held` counter. **Prefill done at a Tier B cancel:** a `prefilled_tokens` field on the gateway row.
 
 ## 4. The prefix
 
 **Tier A's live cache** (`/metrics` `cache_config_info`):
-- Prefix caching is on: 683 blocks, **1,034,938 tokens**, `mamba_cache_mode=align`.
-- `num_preemptions_total` is 0 since the 12-02 boot. The hit rate since that boot is 117.2 M / 126.9 M = 92.3%.
+Prefix caching is on: 683 blocks, **1,034,938 tokens**, `mamba_cache_mode=align`. `num_preemptions_total` is 0 since the 12-02 boot. The hit rate since that boot is 117.2 M / 126.9 M = 92.3%.
 
 **The mull's prompt.**
-- A median 41,795 tokens (2,645 calls; 115.5 M in three days, which agrees with 737's 38.4 M a day).
-- That is 4% of the pool, and it is itself 90% cached.
+A median 41,795 tokens (2,645 calls; 115.5 M in three days, which agrees with 737's 38.4 M a day). That is 4% of the pool, and it is itself 90% cached.
 
 **Does a background call displace the reply's cached prefix? No, on these rows.** The table reads the reply's first request (`turn@reachy` burst 1, no error):
 
@@ -152,9 +112,7 @@ The 675b chain shows in the rows: the afterthought starts 77 ms after synthesis 
 | none in the 60 s before | 84 | 612 / 1,322 | 1.00 | 690 / 1,497 ms | 0 |
 
 **Reading.**
-- The medians differ by 28 tokens and 44 ms, and the p90 runs the other way.
-- With a 1.03 M-token pool and about 70 K tokens of live prefixes (reply plus mull), LRU eviction never reaches the reply's blocks.
-- The mull's cost is compute, not cache. Its uncached tokens are Tier A's largest prefill load, 14.3 M in three days: warm 13.1 M, speculation 9.0 M, taste 4.8 M, page cards 2.6 M, his replies 1.14 M. At results 69's 0.4715 ms a token that is about 6,700 s of prefill.
+The medians differ by 28 tokens and 44 ms, and the p90 runs the other way. With a 1.03 M-token pool and about 70 K tokens of live prefixes (reply plus mull), LRU eviction never reaches the reply's blocks. The mull's cost is compute, not cache. Its uncached tokens are Tier A's largest prefill load, 14.3 M in three days: warm 13.1 M, speculation 9.0 M, taste 4.8 M, page cards 2.6 M, his replies 1.14 M. At results 69's 0.4715 ms a token that is about 6,700 s of prefill.
 
 ## 5. What each engine can do today (live flags and docs; nothing tried)
 
@@ -197,9 +155,7 @@ Decision 299 stands as read. The live engines have priority, but none of them ca
 HIS WORDS (2026-12-02): "Let's measure the unknown and then draft the design".
 
 **Population and marks.**
-- 200 exchanges whose next turn of his lands within five minutes of the commit; 172 of them have the next onset recorded.
-- **Started** and **ended** come from the Tier B gateway row: priority 1 for 725's `curiosity_answer` (matched to `curiosity.answered`, pass `exchange`), and `for_run` for the afterthought.
-- **Submitted** (when `exchange_chain` queued it) is **not recorded**. A `submitted_at` on `curiosity.answered` and `afterthought` would record it.
+200 exchanges whose next turn of his lands within five minutes of the commit; 172 of them have the next onset recorded. **Started** and **ended** come from the Tier B gateway row: priority 1 for 725's `curiosity_answer` (matched to `curiosity.answered`, pass `exchange`), and `for_run` for the afterthought. **Submitted** (when `exchange_chain` queued it) is **not recorded**. A `submitted_at` on `curiosity.answered` and `afterthought` would record it.
 
 | | 725 judgement | afterthought |
 |---|---|---|
@@ -224,18 +180,12 @@ HIS WORDS (2026-12-02): "Let's measure the unknown and then draft the design".
 | liveliness high (≥ 0.7) | 84 | 93.8% | 94.3% |
 
 **Sizes.**
-- 725 judgement: prompt 777, output 19 (p90 55), 0.9 s (p90 1.7).
-- Afterthought: prompt 601, output 40 (p90 86), 1.4 s (p90 2.5).
-- Run clear (no other Tier B call or TTS clause overlapping): judgement 0.7 s (n=11), afterthought 0.8 s (n=7).
+725 judgement: prompt 777, output 19 (p90 55), 0.9 s (p90 1.7). Afterthought: prompt 601, output 40 (p90 86), 1.4 s (p90 2.5). Run clear (no other Tier B call or TTS clause overlapping): judgement 0.7 s (n=11), afterthought 0.8 s (n=7).
 
 **(a) Free gx10-2 GPU between synthesis end and his next onset** (167 exchanges; window minus Tier B ∪ TTS busy):
-- Median: a 4.8 s window with **2.0 s free**.
-- Fastest quarter of his returns (43 exchanges, window ≤ 3.4 s): a 2.9 s window with **0.4 s free**.
+Median: a 4.8 s window with **2.0 s free**. Fastest quarter of his returns (43 exchanges, window ≤ 3.4 s): a 2.9 s window with **0.4 s free**.
 
 **(b) A further 60 output tokens.**
-- The `complete_json` rows report TTFT equal to the total, so the rate is a fit over the 3,339 Tier B calls with no Tier B or TTS overlap: 0.146 s + 0.018 s per 1 K prompt + **0.0165 s per output token (60.6 tok/s)**.
-- **60 more tokens add about 0.99 s.**
-- That fits the median's 2.0 s free.
-- It does not fit the fastest quarter's 0.4 s, where the under-3 s cohort (89%) is already the weakest cell.
+The `complete_json` rows report TTFT equal to the total, so the rate is a fit over the 3,339 Tier B calls with no Tier B or TTS overlap: 0.146 s + 0.018 s per 1 K prompt + **0.0165 s per output token (60.6 tok/s)**. **60 more tokens add about 0.99 s.** That fits the median's 2.0 s free. It does not fit the fastest quarter's 0.4 s, where the under-3 s cohort (89%) is already the weakest cell.
 
 Raw: `bench/743/` (`gateway.tsv` every gateway row, `exchanges.json`, `numbers.json`, `hist.tsv`, `tts-log-window.txt`, `engines/`). The 18 MB ledger dump is not committed; `QUERIES.sql` re-takes it.
