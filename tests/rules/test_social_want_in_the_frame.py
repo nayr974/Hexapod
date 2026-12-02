@@ -159,13 +159,14 @@ def test_whitespace_only_subject_is_an_empty_subject():
 
 def test_an_origin_the_decision_did_not_carry_is_named_honestly():
     """`origin` is empty on every non-agenda candidate, and the frame must not
-    print an empty shelf. It says `your own reflection` rather than inventing a
+    print an empty shelf. It says `my own reflection` (728: the first person)
+    rather than inventing a
     faculty, because naming one the item did not come from is the invented-value
     fault in a prompt.
     """
     frame = l4.words_frame(subject=SUBJECT, origin="", why="")
     assert SUBJECT in frame
-    assert "your own reflection" in frame
+    assert "my own reflection" in frame
     assert "from ." not in frame and "from  " not in frame
 
 

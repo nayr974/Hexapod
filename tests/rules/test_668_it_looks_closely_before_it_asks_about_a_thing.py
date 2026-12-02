@@ -133,7 +133,8 @@ def test_the_raise_after_a_look_speaks_from_the_look_and_marks_its_inference(sto
     (turn,) = engine.turns
     context = str(turn.system_context)
     assert SEEN_TEXT in context, context
-    assert "your inference" in context and "not his words" in context
+    #: BRIEF 728: in the first person.
+    assert "my inference" in context and "not his words" in context
 
 
 # ------------------------------------------------------------ (2) something else

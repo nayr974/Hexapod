@@ -264,7 +264,8 @@ def test_a_question_only_its_eyes_reported_is_asked_as_a_check_of_what_it_saw(st
                          "just out of frame now?", at=now - HOUR)
     _put(store, _item(key, key), now)
     context = _words(store, key, now)
-    assert "a check of what you saw" in context, context
+    #: BRIEF 728: in the first person.
+    assert "a check of what I saw" in context, context
 
 
 def test_a_question_grounded_in_his_words_is_not_reworded(store):
@@ -272,7 +273,7 @@ def test_a_question_grounded_in_his_words_is_not_reworded(store):
     key = _record(store, "He mentioned a goose and sandwich story before; what happened?",
                   at=now - HOUR)
     _put(store, _item(key, key), now)
-    assert "a check of what you saw" not in _words(store, key, now)
+    assert "a check of what I saw" not in _words(store, key, now)
 
 
 # ------------------------------------------------------ the composition, the row

@@ -451,10 +451,11 @@ def speak_from_look(note: str, look: Mapping[str, Any] | None) -> str:
         return note
     thing = str(look.get("thing") or "thing")
     seen = str(look.get("seen") or "").strip()
-    head = (f"You looked closely at the {thing} with your camera and saw: {seen}"
-            if seen else f"You looked closely at the {thing} with your camera")
-    return (f"{head}. Speak from that look, not from a label. "
-            f"What you still wonder (your inference, not a fact about his room): {note}")
+    #: BRIEF 728: in the first person, as the frame that quotes it.
+    head = (f"I looked closely at the {thing} with my camera and saw: {seen}"
+            if seen else f"I looked closely at the {thing} with my camera")
+    return (f"{head}. I speak from that look, not from a label. "
+            f"What I still wonder (my inference, not a fact about his room): {note}")
 
 
 __all__ = [

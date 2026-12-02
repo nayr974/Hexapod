@@ -473,8 +473,15 @@ def _strength(row: Mapping[str, Any]) -> float:
 
 def with_details(row: Mapping[str, Any], *, limit: int = 2, chars: int = 160,
                  question_chars: int | None = None, own_errors: bool = True,
-                 now: float | None = None) -> str:
+                 now: float | None = None, detail_first: bool = False,
+                 detail_chars: int | None = None) -> str:
     """A topic as words: its question, then what has been found on it.
+
+    BRIEF 728: `detail_first` (the raise's note, `residents.note_for_key`): a
+    topic with a SOURCED detail (`telling.sourced_details`) is what it found,
+    the newest first, and carries no question -- research that answers a
+    question is told, not asked again (design 3.2). A topic with none reads as
+    below.
 
     `question_chars` bounds the question so a long realization cannot push
     its own findings out of a bounded note (`residents.note_for_key`).
@@ -488,6 +495,14 @@ def with_details(row: Mapping[str, Any], *, limit: int = 2, chars: int = 160,
     from . import worth
     from .recount import own_error
 
+    if detail_first:
+        from .telling import sourced_details
+
+        told = [truncate(" ".join(str(d.get("text") or "").split()),
+                         chars if detail_chars is None else detail_chars)
+                for d in reversed(sourced_details(row, now=now))][:limit]
+        if told:
+            return "; and before that, ".join(told)
     text = _question(row)
     if question_chars is not None:
         text = truncate(text, question_chars)

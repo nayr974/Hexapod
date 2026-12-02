@@ -604,15 +604,17 @@ async def test_the_follow_ups_frame_carries_his_turn_and_the_reply_as_spoken(sto
 # 10. the afterthought's own words frame and directive
 # ======================================================================
 
-#: Every OTHER remark's frame and directive, byte for byte as they stood
-#: before 646 (sha256 of the text at c5bf67e7).
+#: Every OTHER remark's frame and directive, byte for byte: as they stood
+#: before 646 (c5bf67e7), RE-PINNED AT 728, which rewrote them in the first
+#: person as the telling frame (`test_728_it_tells_what_it_has.py`).
 PINNED = {
-    "WORDS_FRAME": "3459e2fad4071909a60928bd7508b7f354516adf51514655b1b85e3cd443613b",
-    "WANT_FRAME": "0925acadf7fb8d4b83c4bc088b433a906f703d9b8dde7ef06cb93a75e57e7960",
-    "NO_WANT_FRAME": "b6482331f4f86243ae8c381aa582ffccf49880e9972bef167573cf8ea7d9680f",
-    "DIRECTIVE": "da503d321cf6d7a61448fa188ebe24a7585187fa1f8e153c925f8331191d058b",
+    "WORDS_FRAME": "6de26fd637c6f564df740dd57817af5391ee8c3ef815b052b6e3aeb87c9bb30c",
+    "WANT_FRAME": "a37016b37695e80ab46a24c96c8acf433a70d78d404c61590dd783637a0d5fa1",
+    "NO_WANT_FRAME": "a761c878034379db9e883ec1a6f972a12901ea0dc6acd32476540dd35ee05203",
+    "DIRECTIVE": "0c1464919c9503e3baedc691357a8a2eb3b79499dba35cfa519433a7e7e0aba1",
 }
-OPENER = ("speak first, unprompted", "nothing was said to you", "choosing to speak first")
+OPENER = ("speak first, unprompted", "nothing was said to you", "choosing to speak first",
+          "nobody said anything to me")
 
 
 def _sha(text: str) -> str:

@@ -34,7 +34,7 @@ import asyncio
 import functools
 import logging
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from . import rows
@@ -541,17 +541,20 @@ async def interpret(engine: Any, store: Any, *, enabled: bool,
 #: emotion and a tick (the tick only with beeps on); 3 an emotion by valence.
 #: It read "1 a glance with your antennas up, 2 a short sound, 3 a look", true
 #: to none of 1-3. Pinned line by line in `test_453_the_gates_two_dead_parts.py`.
+#: BRIEF 728: IN THE FIRST PERSON, WITH HIM IN THE THIRD, so a sentence the
+#: model echoes is still true. It read "You are about to speak first ...
+#: Otherwise say the one thing you have been meaning to say", and the model
+#: turned it onto him ("you were going to say something about Alec", 12-01).
 WORDS_FRAME = (
-    "You are about to speak first, unprompted. Two answers other than words are "
-    "open to you and both are real choices, not failures:\n"
-    "  * reply exactly STAY_SILENT if saying anything now would be worse than "
+    "I am about to speak first, unprompted. Two answers other than words are "
+    "open to me and both are real choices, not failures:\n"
+    "  * I reply exactly STAY_SILENT if saying anything now would be worse than "
     "saying nothing;\n"
-    "  * reply exactly INSTEAD: <n> with n 0, 1, 2 or 3 if something smaller than "
-    "a sentence fits better -- 0 a glance, 1 a small curious lift of your "
+    "  * I reply exactly INSTEAD: <n> with n 0, 1, 2 or 3 if something smaller than "
+    "a sentence fits better -- 0 a glance, 1 a small curious lift of my "
     "antennas, 2 a glance with a stronger feeling and a short tick, 3 a show of "
-    "what you feel.\n"
-    "Otherwise say the one thing you have been meaning to say, in a sentence or "
-    "two, and nothing else."
+    "what I feel.\n"
+    "Otherwise I say one thing to him, in a sentence or two, and nothing else."
 )
 
 #: **TASK 219 STEP 2: THE BOUND ON "A SENTENCE OR TWO", IN CHARACTERS, RULED 400.**
@@ -595,13 +598,34 @@ REMARK_SPOKEN_MAX_CHARS = 400
 #: to put in a prompt on his session; results 158's `agenda_ref` reading is about
 #: ROWS, which is a different surface with a different rule. Nothing here quotes
 #: him.
+#: BRIEF 728: THE TELLING FRAME (design 3.2). It replaced "The thing you have
+#: been meaning to say is this note of your own". The note is still the robot's
+#: own (219's resolver), quoted as the point; where it comes from and what
+#: recall returned on it follow (`GROUNDS_FRAME`, `KNOWS_FRAME`), then the
+#: form's clause (`FORM_FRAMES`).
 WANT_FRAME = (
-    "\n\nThe thing you have been meaning to say is this note of your own:\n"
-    "  “{subject}”\n"
-    "It reached your agenda from {origin}{why}. It is your own note to yourself, "
-    "not a quotation of anyone and not a script -- say what it is about, now, in "
-    "your own words."
+    "\n\nI have something of my own to tell him. Nobody asked for it.\n"
+    "The point: “{subject}”\n"
+    "It reached my agenda from {origin}{why}. It is my own note, not a quotation "
+    "of anyone and not a script."
 )
+#: BRIEF 728: each ground worded by its standing (`mind.telling.ground_line`):
+#: "he told me on <day>: “...”", "I read (<source>, <day>): ...", "I worked this
+#: out myself: ...", "the camera's account, which can be wrong: ...".
+GROUNDS_FRAME = "\nWhere it comes from:\n{lines}"
+#: BRIEF 728: what the raise's recall returned on the note
+#: (`mind.telling.knows`), each with its standing. Absent when nothing was.
+KNOWS_FRAME = "\nWhat I already know about it:\n{lines}"
+#: BRIEF 728: THE FORM, set by code from what the item is
+#: (`mind.telling.form_of`). `tell_ask` is not produced yet.
+TELL_FORM = "tell"
+ASK_FORM = "ask"
+FORM_FRAMES: dict[str, str] = {
+    TELL_FORM: ("\nI say the one thing to him, as “you”, in a sentence, the way a "
+                "person shares something, and stop: no question at the end."),
+    ASK_FORM: ("\nI say to him, as “you”, what I already know in a few words, then "
+               "ask him the one question, and stop."),
+}
 
 #: THE EMPTY-WANT BRANCH, and the duration clause in it is load-bearing rather
 #: than decorative. A curiosity or rhythm candidate carries no subject at all
@@ -609,10 +633,10 @@ WANT_FRAME = (
 #: often; without it the model falls back on the same presence duration and the
 #: fix would move the remark's shape only on the agenda path.
 NO_WANT_FRAME = (
-    "\n\nYou have no particular thing noted to say. Do NOT fall back on how long "
+    "\n\nI have no particular thing noted to say. I do NOT fall back on how long "
     "anyone has been present or how long anything has taken: a duration is not a "
-    "thing worth saying first. Either say the smallest TRUE thing about this "
-    "moment, or reply exactly STAY_SILENT."
+    "thing worth saying first. Either I say the smallest TRUE thing about this "
+    "moment, or I reply exactly STAY_SILENT."
 )
 
 
@@ -647,17 +671,17 @@ WANT_UNRESOLVED = "want_unresolved"
 #: (`cooling.settle` over `source IN ('voice','web')` in the response window)
 #: and must not be asserted from a raise count alone.
 RAISED_TODAY_FRAME = (
-    "\n\nYou have already brought this up {n} today."
+    "\n\nI have already brought this up {n} today."
 )
 UNANSWERED_FRAME = (
-    " He did not take it up. Say it differently or not at all -- and if there "
-    "is nothing new to say about it, reply exactly STAY_SILENT."
+    " He did not take it up. I say it differently or not at all -- and if there "
+    "is nothing new to say about it, I reply exactly STAY_SILENT."
 )
 
 
 #: BRIEF 392: the measured cause, quoted as fact and bounded to it.
 CAUSE_FRAME = (
-    "\n\nWhat is measured, and all that is: {cause} Do not say it has been "
+    "\n\nWhat is measured, and all that is: {cause} I do not say it has been "
     "longer or shorter than that."
 )
 
@@ -690,9 +714,9 @@ AFTERTHOUGHT_FRAME = (
 #: another subject." opened three lines he heard, "Changing the subject" three
 #: more), as 697 B found of every example; it turns as a person does.
 TOPIC_TURN_FRAME = (
-    "\n\nYou and he have just been talking about something else, and this is a "
-    "change of subject. Turn to it the way a person does in conversation, without "
-    "announcing it: no opening words that name the change, just say the new thing."
+    "\n\nHe and I have just been talking about something else, and this is a "
+    "change of subject. I turn to it the way a person does in conversation, without "
+    "announcing it: no opening words that name the change, just the new thing."
 )
 
 
@@ -729,7 +753,9 @@ def _times(n: int) -> str:
 def words_frame(*, subject: str = "", origin: str = "", why: str = "",
                 note: str = "", store_key: str = "",
                 raised_today: int = 0, unanswered: int = 0,
-                cause: str = "", topic_turn: bool = False) -> str:
+                cause: str = "", topic_turn: bool = False,
+                grounds: Sequence[str] = (), knows: Sequence[str] = (),
+                form: str = TELL_FORM) -> str:
     """`WORDS_FRAME` with the want the remark is for, or with the empty-want clause.
 
     One function, because the frame and the want must agree about which branch
@@ -762,6 +788,11 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
     `why` is the GATE'S reason token (`gate`, an opening kind, a damper's name),
     not prose, so it is parenthesised as a tag rather than run into the sentence
     -- "because gate" reads as a sentence the model might try to complete.
+
+    BRIEF 728: THE TELLING FRAME. `grounds` (where it comes from) and `knows`
+    (what the raise's recall returned on the note) are lines already worded by
+    their standing (`mind.telling.ground_lines`); `form` is `tell` or `ask`
+    (`mind.telling.form_of`), and an unknown form is `tell`.
     """
     quoted = want_text(subject=subject, note=note, store_key=store_key)
     if str(origin or "") == AFTERTHOUGHT_ORIGIN and quoted:
@@ -769,7 +800,7 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
         return AFTERTHOUGHT_FRAME.format(subject=quoted)
     if not quoted:
         return WORDS_FRAME + NO_WANT_FRAME
-    where = str(origin or "").strip() or "your own reflection"
+    where = str(origin or "").strip() or "my own reflection"
     tag = str(why or "").strip()
     #: TASK 310 step 5. The count is of raises BEFORE this one, so it is
     #: appended only when there was one: a first raise says nothing, which is
@@ -785,10 +816,18 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
     measured = CAUSE_FRAME.format(cause=" ".join(str(cause).split())) \
         if str(cause or "").strip() else ""
     turn = TOPIC_TURN_FRAME if topic_turn else ""
+    told = _listed(GROUNDS_FRAME, grounds) + _listed(KNOWS_FRAME, knows)
+    shape = FORM_FRAMES.get(str(form or ""), FORM_FRAMES[TELL_FORM])
     return WORDS_FRAME + WANT_FRAME.format(
         subject=quoted, origin=where,
-        why=f", and now is the moment for it ({tag})" if tag else "") + measured + already \
-        + turn
+        why=f", and now is the moment for it ({tag})" if tag else "") + told + shape \
+        + measured + already + turn
+
+
+def _listed(frame: str, lines: Sequence[str]) -> str:
+    """BRIEF 728: a frame's list of lines, "" when there are none."""
+    kept = [" ".join(str(x).split()) for x in lines or () if str(x or "").strip()]
+    return frame.format(lines="\n".join(f"- {x}" for x in kept)) if kept else ""
 
 
 def want_text(*, subject: str = "", note: str = "", store_key: str = "") -> str:
@@ -1036,22 +1075,23 @@ RETRY_REASONS = frozenset({UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                            UNSPEAKABLE_UNSUPPORTED})
 RETRY_WORDS: dict[str, str] = {
     UNSPEAKABLE_TAG_ALONE: "it had no words, only a tag",
-    UNSPEAKABLE_THINKING: "it was your thinking aloud, not a line to him",
-    UNSPEAKABLE_NARRATION: ("it narrated your own deliberating or checking instead "
+    UNSPEAKABLE_THINKING: "it was my thinking aloud, not a line to him",
+    UNSPEAKABLE_NARRATION: ("it narrated my own deliberating or checking instead "
                             "of saying the thing"),
     UNSPEAKABLE_THIRD_PERSON: ("it spoke of him as “he” or by name instead "
                                "of to him"),
-    UNSPEAKABLE_OFF_ITEM: "it was not about the thing you meant to say",
+    UNSPEAKABLE_OFF_ITEM: "it was not about the thing I meant to say",
     #: BRIEF 715 (b): asked once more WITHOUT the claim.
-    UNSPEAKABLE_UNSUPPORTED: ("it said he said or did something, or that you "
+    UNSPEAKABLE_UNSUPPORTED: ("it said he said or did something, or that I "
                               "asked him something, and the record of what he "
-                              "said holds no such thing; say it without claiming "
-                              "anything passed between you"),
+                              "said holds no such thing; I say it without claiming "
+                              "anything passed between us"),
 }
+#: BRIEF 728: first person, as the frame it follows.
 RETRY_FRAME = (
-    "\n\nA moment ago you were asked for this line and it was not said, because "
-    "{reason}. Say it now, to him as “you”, about that thing, in a "
-    "sentence or two -- or reply exactly STAY_SILENT."
+    "\n\nA moment ago I was asked for this line and it was not said, because "
+    "{reason}. I say it now, to him as “you”, about that thing, in a "
+    "sentence or two -- or I reply exactly STAY_SILENT."
 )
 
 #: BRIEF 690 (5): NARRATION OF ITS OWN DELIBERATION OR OF CHECKING (660's
@@ -1498,6 +1538,10 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 #: starts waiting for the robot's own audio to end (`submit`'s
                 #: `wait_s`), so the moment task goes on ticking meanwhile.
                 waiting: Any = None,
+                #: BRIEF 728: where the item comes from, each ground already
+                #: worded by its standing (`mind.telling`, read by `perform`
+                #: off the refs the item carries), and its form.
+                grounds: Sequence[str] = (), form: str = TELL_FORM,
                 now: float | None = None,
                 #: BRIEF 709 (3): the caller's token for the in-flight table
                 #: (`words`), so the call weighs on the next from its admission.
@@ -1533,10 +1577,25 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     #: `WORDS_FRAME` alone was a constant and is still the fixed part of it; the
     #: DIRECTIVE in the user position does not move, so the cached prefix is
     #: untouched and only the system position differs between remarks.
+    #: BRIEF 728 (3): THE RAISE'S RECALL IS QUERIED WITH THE NOTE, here, off
+    #: the voice path as the raise already is, and read ONCE: its hits reach
+    #: the frame as what it already knows (each with its standing) and the run
+    #: is handed the same result (`Turn.recalled`), so it queries nothing
+    #: again. Before 728 the run's recall was queried with the directive's own
+    #: text. An afterthought keeps its own frame and its run's recall.
+    recalled = None
+    knows: list[str] = []
+    if note and str(origin or "") != AFTERTHOUGHT_ORIGIN:
+        recalled = await _recall_note(engine, store, note, session_id=session_id)
+        if recalled is not None:
+            from mind import telling
+
+            knows = telling.ground_lines(telling.knows(getattr(recalled, "hits", ())))
     frame = words_frame(subject=subject, origin=origin, why=why,
                         note=note, store_key=store_key,
                         raised_today=raised_today, unanswered=unanswered,
-                        cause=cause, topic_turn=topic_turn)
+                        cause=cause, topic_turn=topic_turn,
+                        grounds=grounds, knows=knows, form=form)
     #: TASK 219 step 1: computed ONCE, from the same predicate the frame branched
     #: on, and carried onto every row written after the frame exists. It is a
     #: fact about the FRAME, so it is written whatever the reply turns out to be.
@@ -1569,6 +1628,8 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
             tts_ok=tts_ok, session_id=session_id, agenda_id=agenda_id, why=why,
             system_context=system_context, now=at,
             directive=directive_for(origin, agenda_id),
+            #: BRIEF 728 (3): the note's recall, read once above.
+            recall_text=note if recalled is not None else None, recalled=recalled,
             #: BRIEF 660: an afterthought CORRECTION passes the speaking door.
             correction=_is_correction(origin, agenda_id),
             #: BRIEF 693b: any other follow-up WAITS at it for the robot's
@@ -1743,6 +1804,31 @@ async def words(*args: Any, **kwargs: Any) -> dict[str, Any]:
         _WORDS_IN_FLIGHT.pop(id(flight), None)
 
 
+#: BRIEF 728 (3): the note's recall waits no longer than a turn's does
+#: (`recall.DEADLINE_S`); a raise has no listener waiting on it, so a slow read
+#: costs the line nothing but its recall.
+NOTE_RECALL_DEADLINE_S = 0.4
+
+
+async def _recall_note(engine: Any, store: Any, note: str, *,
+                       session_id: str) -> Any:
+    """BRIEF 728 (3): the engine's own recall hook, queried with the NOTE on
+    the raise's session, or None (no hook, or it failed). Never raises."""
+    hook = getattr(engine, "recall", None)
+    if not callable(hook):
+        return None
+    deadline = getattr(engine, "recall_deadline_s", NOTE_RECALL_DEADLINE_S)
+    try:
+        return await asyncio.wait_for(
+            hook(getattr(engine, "store", None) or store, note,
+                 deadline_s=deadline, gateway=getattr(engine, "gateway", None),
+                 session_id=session_id),
+            timeout=max(1.0, 4.0 * float(deadline or NOTE_RECALL_DEADLINE_S)))
+    except Exception:  # noqa: BLE001 - recall is garnish (brain-core section 11)
+        log.warning("l4: the note's recall failed", exc_info=True)
+        return None
+
+
 def _record(store: Any, job: str, gate: Mapping[str, Any], *, admitted: bool,
             reason: str | None, ts: float, kind: str | None = None,
             rung: int | None = None, note_chars: int | None = None,
@@ -1871,6 +1957,11 @@ __all__ = [
     "WANT_UNRESOLVED",
     "WORDS_FRAME",
     "WORDS_TIMEOUT_S",
+    "ASK_FORM",
+    "FORM_FRAMES",
+    "GROUNDS_FRAME",
+    "KNOWS_FRAME",
+    "TELL_FORM",
     "WRITER",
     "interpret",
     "interpret_request",

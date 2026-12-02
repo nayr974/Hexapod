@@ -250,11 +250,14 @@ def test_the_same_topic_after_TWO_DISTINCT_pieces_of_work_is_ONE_topic_item_at_5
     items = items_of(store)
     assert [(i["origin"], i["value"], i["store_key"]) for i in items] == [
         (topics.ORIGIN, 5.0, key)], items
-    #: CARRYING ITS DETAILS: the words the raise speaks are the topic and what
-    #: was found on it, resolved from the row by the one resolver.
+    #: CARRYING ITS DETAILS: the words the raise speaks are what was found on
+    #: the topic, resolved from the row by the one resolver. BRIEF 728: a
+    #: topic with a sourced detail LEADS WITH IT, the newest first, and its
+    #: question is not in the note.
     note = residents.note_for_key(store, key)
-    assert note.startswith("The robot's persistent confusion")
-    assert "record sleeve" in note
+    assert note.startswith("At 21:57 the big cans were on")
+    assert "record sleeve" in note and "Headphones were on at 14:47" in note
+    assert "The robot's persistent confusion" not in note
     #: the lifecycle row names the topic (5).
     created = [r["json"] for r in store.query("ledger", where={"source": "social"})
                if (r.get("json") or {}).get("event") == agenda.EVENT_CREATED]

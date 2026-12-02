@@ -77,10 +77,14 @@ RUNS_WINDOW_S = 900
 #: It is not Ryan's words and it is not the robot's reply: it is the instruction
 #: that stands where a person's turn would be, and it says so in the first clause
 #: so a reader of the history cannot mistake it for something he said.
+#: BRIEF 728: IN THE FIRST PERSON, WITH HIM IN THE THIRD. It read "(nothing was
+#: said to you — you are choosing to speak first. Say the one thing you have
+#: been meaning to say ...)", and on 12-01 the model turned it onto him ("you
+#: were going to say something about Alec, I think. I'm listening.").
 DIRECTIVE = (
-    "(nothing was said to you — you are choosing to speak first. Say the one thing "
-    "you have been meaning to say, in your own words, in a sentence or two. If it "
-    "no longer seems worth saying, stay silent.)"
+    "(nobody said anything to me just now — I am choosing to speak first, with "
+    "one thing of my own for him, in my own words, in a sentence or two. If it no "
+    "longer seems worth saying, I stay silent.)"
 )
 
 #: BRIEF 646 (planning's ruling): AN AFTERTHOUGHT'S OWN DIRECTIVE. It is not
@@ -245,7 +249,8 @@ def _tts_ok(probe: Callable[[], bool] | None) -> bool:
 
 
 def remark_turn(*, session_id: str = "reachy", agenda_id: str = "",
-                system_context: str | None = None, directive: str = DIRECTIVE) -> Any:
+                system_context: str | None = None, directive: str = DIRECTIVE,
+                recall_text: str | None = None, recalled: Any = None) -> Any:
     """The turn a remark is. `trigger` 20, wire priority ambient, no speaker.
 
     `via` stays None, as the inner voice's does: `via` names the channel a PERSON
@@ -272,6 +277,10 @@ def remark_turn(*, session_id: str = "reachy", agenda_id: str = "",
         read_only=directive != UNDONE_ACT_DIRECTIVE,
         #: BRIEF 398: the preamble is an instruction, never a line to say.
         directives=(directive,),
+        #: BRIEF 728 (3): the raise's recall, queried with its note and read
+        #: once by `l4.words`; None on every other remark.
+        recall_text=recall_text,
+        recalled=recalled,
     )
 
 
@@ -295,7 +304,9 @@ async def submit(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                  #: called once as it starts, and refused `withdrawn` when
                  #: `stands()` says its offer is gone after the wait.
                  wait_s: float = 0.0, waiting: Callable[[], Any] | None = None,
-                 stands: Callable[[], bool] | None = None) -> dict[str, Any]:
+                 stands: Callable[[], bool] | None = None,
+                 #: BRIEF 728 (3): the note's recall (`remark_turn`).
+                 recall_text: str | None = None, recalled: Any = None) -> dict[str, Any]:
     """Say something first, or say why not. Never raises.
 
     Returns a row with `delivered`, a `reason` on every refusal, and the
@@ -353,7 +364,8 @@ async def submit(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     #: submitter stays ignorant of them -- it carries the frame and reads nothing in
     #: the reply, so one module decides what the outs ARE.
     turn = remark_turn(session_id=session_id, agenda_id=agenda_id,
-                       system_context=system_context, directive=directive)
+                       system_context=system_context, directive=directive,
+                       recall_text=recall_text, recalled=recalled)
     try:
         run_id, admission = await engine.submit(turn)
     except Exception:  # noqa: BLE001 - a failed submit is a refusal, not a crash

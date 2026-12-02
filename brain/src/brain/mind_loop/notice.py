@@ -101,13 +101,14 @@ BACKFILL_PRIORITY = 2
 #: line and how far this is from it (`tie`) -- and the words are asked for the
 #: new thing, not the motion. The subject (the item's ident) is still the
 #: caption, so two notices are still two items.
-REMARK = ("A remark that needs no answer, on what is NEW in what you just saw "
+#: BRIEF 728: in the first person, as the telling frame that quotes them.
+REMARK = ("A remark that needs no answer, on what is NEW in what I just saw "
           "(the new thing, not the motion): {text}")
-LIKE = ("What made it new: the nearest thing you saw before, {when}, was "
+LIKE = ("What made it new: the nearest thing I saw before, {when}, was "
         "“{nearest}”, and this is {far} new against it.")
-LIKE_SAID = ("What made it new: the nearest thing you said before, {when}, was "
+LIKE_SAID = ("What made it new: the nearest thing I said before, {when}, was "
              "“{nearest}”, and this is {far} new against it.")
-UNLIKE = "What made it new: nothing you have seen or said is like it."
+UNLIKE = "What made it new: nothing I have seen or said is like it."
 NEAREST_CHARS = 160
 
 

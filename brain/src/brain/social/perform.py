@@ -513,6 +513,9 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: idents, which is the fault this step exists to close.
     raised_today, unanswered = await asyncio.to_thread(
         _raised_counts, store, decision, at=float(row_at))
+    #: BRIEF 728: WHERE IT COMES FROM AND ITS FORM, read off the refs the item
+    #: already carries (`mind.telling`), on a worker thread as the reads above.
+    grounds, form = await asyncio.to_thread(_telling_of, store, decision, at=float(row_at))
     #: **TASK 315: AN INTENTION'S REFRACTORY IS STAMPED HERE, BEFORE THE ACT.**
     #:
     #: Design 6.3, verbatim: "the refractory stamped before the act so nothing
@@ -711,6 +714,8 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                               #: against its own pressure.
                               want=words_want(decision),
                               voiced=voiced, waiting=waiting,
+                              #: BRIEF 728: the telling frame's grounds and form.
+                              grounds=grounds, form=form,
                               now=at)
         #: `delivered` IS THE RUN'S OWN OUTCOME, not the submission's: `l4.words` reports
         #: `reason=""` only when the reply was words, and `stay_silent`, `instead`,
@@ -1084,6 +1089,20 @@ def _eyes_only(store: Any, store_key: str) -> bool:
         return mind_worth.eyes_only(mind_sighting._record(store, store_key))
     except Exception:  # noqa: BLE001 - an unread record is asked as it stands
         return False
+
+
+def _telling_of(store: Any, decision: Mapping[str, Any], *,
+                at: float) -> tuple[list[str], str]:
+    """BRIEF 728: `(ground lines, form)` for a decision (`mind.telling`).
+    `([], "tell")` on any failure. Never raises."""
+    try:
+        from mind import telling
+
+        found = telling.grounds(store, decision, now=at)
+        return telling.ground_lines(found), telling.form_of(store, decision, now=at)
+    except Exception:  # noqa: BLE001 - a frame with no grounds is still a frame
+        log.warning("perform: the telling's grounds could not be read", exc_info=True)
+        return [], "tell"
 
 
 def _inferred_mark(store: Any, store_key: str) -> str:

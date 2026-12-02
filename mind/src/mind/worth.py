@@ -452,10 +452,11 @@ def eyes_only(record: Mapping[str, Any] | None, text: str = "") -> bool:
 def check_words(note: str) -> str:
     """The raise's words for an eyes-only question: a check of what it saw,
     its own reading and never a fact about his room."""
-    return ("This rests only on what your camera seemed to show, and nothing has "
-            "confirmed it. Ask it as a check of what you saw: say plainly what you "
-            "think you saw, as your own reading, and ask him whether that is right; "
-            f"never state it as a fact about his room. What you wondered: {note}")
+    #: BRIEF 728: in the first person, as the frame that quotes it.
+    return ("This rests only on what my camera seemed to show, and nothing has "
+            "confirmed it. I ask it as a check of what I saw: I say plainly what I "
+            "think I saw, as my own reading, and ask him whether that is right; "
+            f"never as a fact about his room. What I wondered: {note}")
 
 
 # ------------------------------------------ 726: the camera alone, two doors

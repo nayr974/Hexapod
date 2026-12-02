@@ -133,15 +133,15 @@ def test_a_passing_moment_about_his_body_is_told_from_one_about_the_room(
 
 
 def test_the_instance_a_finding_of_his_body_four_hours_old_is_not_in_the_raise(store):
-    """THE ROW. The topic is still raised on its own question and findings;
+    """THE ROW. The topic is still raised on its findings (728: the sourced one first);
     the standing-up, seen once by the camera 4 h 31 min before, is not quoted.
     MUTATION: drop the hour from `worth.finding_let_go` -> it is quoted."""
     now = time.time()
     _seed_row(store, now)
     note = residents.note_for_key(store, KEY)
-    assert note.startswith("The robot's internal narrative")
+    #: BRIEF 728: a topic with a sourced detail leads with what it found.
+    assert note.startswith("His explanation covers the input")
     assert "standing-up" not in note
-    assert "His explanation covers the input" in note
     #: nothing deleted: the finding is still on the row, and still its work
     row = (store.get("state", KEY) or {})["json"]
     assert [d["source"] for d in row["details"]][-1] == "camera frame 2026-11-30 15:51"

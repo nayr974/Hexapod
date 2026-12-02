@@ -1,0 +1,404 @@
+"""BRIEF 728: IT TELLS WHAT IT HAS. The pieces of an unprompted line's frame that
+are read off the item: its FORM and its GROUNDS, each ground worded by its
+standing. Design `docs/research/what-it-brings-up-design-2026-12-01.md` 3.2.
+
+Every unprompted line was framed "say the one thing you have been meaning to
+say ... this note of your own", in the second person on his session, and the
+model turned it onto him. The frame is now the robot telling him something of
+its own, in the first person with him in the third, so a sentence the model
+echoes is still true; and it says where the thing comes from:
+
+* `told`: "he told me on <day>: “...”" (a turn of his, by its id);
+* `found`: "I read (<source>, <day>): ..." (a detail or a finding with a URL);
+* `thought`: "I worked this out myself: ..." (a detail with any other source,
+  a reflection, the night's note);
+* `seen`: "the camera's account, which can be wrong: ..." (a scene event, a
+  notice, a close look).
+
+THE GROUNDS ARE THE REFS THE ITEM ALREADY CARRIES, read and worded; nothing here
+judges anything (no model call, no nearness, no new row). A ref that does not
+resolve is left out.
+
+THE FORM, set by code from what the item is: `tell` (no closing question) for a
+goal's finding, a topic with a sourced detail, a notice, a reflection and every
+other origin that is not a question; `ask` (what it knows, then the one
+question) for a row that is a question. `tell_ask` is named and not produced
+yet (design 3.7 lands it).
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
+
+from .common import DEFAULT_TZ, StoreLike, epoch, is_his_words, truncate
+
+TELL = "tell"
+TELL_ASK = "tell_ask"
+ASK = "ask"
+#: The forms code produces today; `TELL_ASK` waits for `knows` (design 3.7).
+FORMS: tuple[str, ...] = (TELL, ASK)
+
+#: The standings (`pages.STANDINGS`' words), and the robot's own past line.
+TOLD = "told"
+FOUND = "found"
+SEEN = "seen"
+THOUGHT = "thought"
+SAID = "said"
+#: A fact it keeps (a `remember_fact` row recall returned), its own words.
+KEPT = "kept"
+
+#: The origins whose item is a question for him (`agenda.ASKED_ORIGIN`).
+ASK_ORIGINS: frozenset[str] = frozenset({"curiosity"})
+#: The origins whose row is a topic: asked when it is a question with no
+#: sourced detail, told otherwise.
+TOPIC_ORIGINS: frozenset[str] = frozenset({"topic"})
+
+#: How long a ground's text may be in the frame, and how many grounds.
+GROUND_CHARS = 200
+GROUNDS_MAX = 3
+#: How many lines recall may give the frame (design 3.1's `knows`, up to 4).
+KNOWS_MAX = 4
+
+_URL = re.compile(r"https?://\S+", re.I)
+#: `worth._SEEN_SOURCE`, the one spelling of a camera's source, read there.
+_TURN_REF = re.compile(r"\bt(\d+)\b")
+_QUESTION = ("question",)
+
+
+@dataclass(frozen=True)
+class Ground:
+    """One thing a line rests on: its standing, its words, when, and where."""
+
+    standing: str
+    text: str
+    at: float | None = None
+    source: str = ""
+    ref: str = ""
+
+
+def day_words(at: float | None, tz: str = DEFAULT_TZ) -> str:
+    """`Monday 30 November` in the robot's zone, or "" with no stamp."""
+    if at is None:
+        return ""
+    try:
+        when = _dt.datetime.fromtimestamp(float(at), ZoneInfo(tz))
+    except (OverflowError, OSError, ValueError):
+        return ""
+    return f"{when:%A} {when.day} {when:%B}"
+
+
+def source_label(source: str) -> str:
+    """A source as the frame names it: a URL's host, else its own words."""
+    text = str(source or "").strip()
+    found = _URL.search(text)
+    if found:
+        host = urlparse(found.group(0)).netloc.lower()
+        return host[4:] if host.startswith("www.") else host
+    return truncate(text, 60)
+
+
+def source_standing(source: str) -> str:
+    """A detail's or a finding's standing by its source: a URL is `found`, the
+    camera's words (`worth._SEEN_SOURCE`) are `seen`, anything else `thought`.
+    PURE."""
+    from .worth import _SEEN_SOURCE
+
+    text = str(source or "")
+    if _URL.search(text):
+        return FOUND
+    if re.search(_SEEN_SOURCE, text.lower()):
+        return SEEN
+    return THOUGHT
+
+
+def ground_line(g: Ground, tz: str = DEFAULT_TZ) -> str:
+    """One ground in the words of its standing (the module docstring)."""
+    text = truncate(" ".join(str(g.text or "").split()), GROUND_CHARS)
+    day = day_words(g.at, tz)
+    if g.standing == TOLD:
+        return f"he told me on {day}: “{text}”" if day else f"he told me: “{text}”"
+    if g.standing == SAID:
+        return (f"I said to him on {day}: “{text}”" if day
+                else f"I said to him: “{text}”")
+    if g.standing == FOUND:
+        where = ", ".join(x for x in (source_label(g.source), day) if x)
+        return f"I read ({where}): {text}" if where else f"I read: {text}"
+    if g.standing == SEEN:
+        return f"the camera's account, which can be wrong: {text}"
+    if g.standing == KEPT:
+        return f"a fact I keep: {text}"
+    return f"I worked this out myself: {text}" if text else "I worked this out myself."
+
+
+def ground_lines(grounds: Iterable[Ground], tz: str = DEFAULT_TZ) -> list[str]:
+    """Each ground's line, first-seen order, none twice."""
+    out: list[str] = []
+    for g in grounds:
+        line = ground_line(g, tz)
+        if line not in out:
+            out.append(line)
+    return out
+
+
+def detail_ground(detail: Mapping[str, Any]) -> Ground:
+    """A curiosity row's detail (`{"text", "source", "ts"}`) as a ground."""
+    source = str(detail.get("source") or "")
+    return Ground(standing=source_standing(source), text=str(detail.get("text") or ""),
+                  at=epoch(detail.get("ts")), source=source)
+
+
+# --------------------------------------------------------------- reads
+
+
+def _state(store: StoreLike, key: str) -> dict[str, Any] | None:
+    try:
+        row = store.get("state", key)
+    except Exception:  # noqa: BLE001 - an unread row is no ground
+        return None
+    payload = (row or {}).get("json")
+    return dict(payload) if isinstance(payload, Mapping) else None
+
+
+def his_turn(store: StoreLike, turn_id: Any) -> Ground | None:
+    """A turn of HIS by its id, as a `told` ground; None for any other row."""
+    try:
+        rows = store.query("turns", where={"id": int(turn_id)}, limit=1)
+    except Exception:  # noqa: BLE001 - an unread turn is no ground
+        return None
+    row = rows[0] if rows else None
+    if not isinstance(row, Mapping) or not is_his_words(row):
+        return None
+    text = str(row.get("text") or "").strip()
+    if not text:
+        return None
+    return Ground(standing=TOLD, text=text, at=epoch(row.get("ts")), ref=f"turn:{turn_id}")
+
+
+def _seen_row(store: StoreLike, ledger_id: Any) -> str:
+    """A perception row's words by its ledger id ("" for any other row)."""
+    try:
+        rows = store.query("ledger", where={"id": int(ledger_id)}, limit=1)
+    except Exception:  # noqa: BLE001
+        return ""
+    row = rows[0] if rows else None
+    if not isinstance(row, Mapping) or str(row.get("source") or "") != "perception":
+        return ""
+    body = row.get("json")
+    text = body.get("text") if isinstance(body, Mapping) else None
+    return text.strip() if isinstance(text, str) else ""
+
+
+def sourced_details(row: Mapping[str, Any], *, now: float | None = None) -> list[dict]:
+    """A topic row's details that carry a source, oldest first: the ones a
+    topic's note now leads with (`topics.with_details(detail_first=True)`).
+    A finding about his body the camera saw past the hour (723) and one about
+    its own error (716 (c)) are left out, as the note leaves them out."""
+    from . import worth
+    from .recount import own_error
+
+    out = []
+    for d in row.get("details") or ():
+        if not isinstance(d, Mapping) or not str(d.get("source") or "").strip():
+            continue
+        text = str(d.get("text") or "").strip()
+        if not text or own_error(text) or worth.finding_let_go(d, now=now):
+            continue
+        out.append(dict(d))
+    return out
+
+
+def _is_question(row: Mapping[str, Any]) -> bool:
+    question = str(row.get("question") or "").strip()
+    return str(row.get("kind") or "") in _QUESTION or question.endswith("?")
+
+
+def form_of(store: StoreLike, decision: Mapping[str, Any], *,
+            now: float | None = None) -> str:
+    """The item's form, from what it is. `ask` for a question for him (origin
+    `curiosity`) and for a topic whose row is a question with no sourced
+    detail; `tell` for everything else. Never raises."""
+    origin = str(decision.get("origin") or "")
+    if origin in ASK_ORIGINS:
+        return ASK
+    if origin in TOPIC_ORIGINS:
+        key = str(decision.get("store_key") or "")
+        row = _state(store, key) if key.startswith("curiosity.") else None
+        if row is None:
+            return TELL
+        if sourced_details(row, now=now):
+            return TELL
+        return ASK if _is_question(row) else TELL
+    return TELL
+
+
+def _curiosity_grounds(store: StoreLike, row: Mapping[str, Any], *,
+                       now: float | None) -> list[Ground]:
+    out: list[Ground] = []
+    #: His turns the row cites (`cites`: `{table: turns, id}`).
+    for cite in row.get("cites") or ():
+        if isinstance(cite, Mapping) and cite.get("table") == "turns":
+            g = his_turn(store, cite.get("id"))
+            if g is not None:
+                out.append(g)
+    #: What a close look saw (668), the camera's account.
+    seen = str(row.get("seen_line") or "").strip()
+    if seen:
+        out.append(Ground(standing=SEEN, text=seen))
+    #: Sourced details, newest first.
+    for d in reversed(sourced_details(row, now=now)):
+        out.append(detail_ground(d))
+    #: A reflection the robot worked out (loom, reverie, its own passes).
+    if not out:
+        works = [w for w in row.get("work") or ()
+                 if isinstance(w, Mapping) and w.get("kind") == "reflection"
+                 and str(w.get("text") or "").strip()]
+        if works:
+            out.append(Ground(standing=THOUGHT, text=str(works[-1]["text"]),
+                              at=epoch(works[-1].get("ts"))))
+        elif str(row.get("origin") or "") in ("loom", "reverie", "preoccupation"):
+            out.append(Ground(standing=THOUGHT, text=""))
+    return out
+
+
+def _finding_grounds(store: StoreLike, key: str) -> list[Ground]:
+    from . import goals
+
+    try:
+        found = goals.finding_substance(store, key)
+    except Exception:  # noqa: BLE001
+        found = None
+    if not found:
+        return []
+    texts = list(found.get("texts") or ())
+    text = texts[0] if texts else ""
+    at = None
+    ident = goals.goal_of_key(key).strip()
+    goal = None
+    try:
+        for g in goals._every_goal(goals.load(store)):
+            if str(g.get("id") or "").strip() == ident:
+                goal = g
+                n = int(key.rpartition("#")[2])
+                at = next((epoch(f.get("at")) for f in g.get(goals.FINDINGS_FIELD) or ()
+                           if isinstance(f, Mapping) and f.get("n") == n), None)
+                break
+    except Exception:  # noqa: BLE001
+        goal = None
+    out: list[Ground] = []
+    sources = [str(s) for s in found.get("sources") or () if str(s or "").strip()]
+    urls = [s for s in sources if _URL.search(s)]
+    if urls:
+        out.append(Ground(standing=FOUND, text=text, at=at, source=urls[0]))
+    elif sources:
+        out.append(Ground(standing=source_standing(sources[0]), text=text, at=at,
+                          source=sources[0]))
+    else:
+        out.append(Ground(standing=THOUGHT, text=text, at=at))
+    #: The turn of his the goal grew from (`cites`: `t<id>`).
+    for cite in (goal or {}).get("cites") or ():
+        m = _TURN_REF.fullmatch(str(cite or ""))
+        if m:
+            g = his_turn(store, m.group(1))
+            if g is not None:
+                out.append(g)
+                break
+    return out
+
+
+def grounds(store: StoreLike, decision: Mapping[str, Any], *,
+            now: float | None = None, limit: int = GROUNDS_MAX) -> list[Ground]:
+    """What the item rests on, from the refs it carries (the decision's
+    `store_key`, `candidate_why`, `event_id`, `event_text`). Never raises."""
+    try:
+        return _grounds(store, decision, now=now)[: max(0, int(limit))]
+    except Exception:  # noqa: BLE001 - a frame with no grounds is still a frame
+        return []
+
+
+def _grounds(store: StoreLike, decision: Mapping[str, Any], *,
+             now: float | None) -> list[Ground]:
+    origin = str(decision.get("origin") or "")
+    key = str(decision.get("store_key") or "")
+    why = str(decision.get("candidate_why") or "")
+    event_text = str(decision.get("event_text") or "").strip()
+    if origin == "notice":
+        return [Ground(standing=SEEN, text=event_text)] if event_text else []
+    if origin == "connect":
+        #: `attention.connect_item`'s why: "event <ref> met <ref>: <thought>",
+        #: each ref a turn (`t<id>`), a ledger id or a want's key.
+        out: list[Ground] = []
+        m = re.match(r"event (\S*) met (\S*):", why)
+        for ref in (m.groups() if m else ()):
+            turn = _TURN_REF.fullmatch(ref)
+            if turn:
+                g = his_turn(store, turn.group(1))
+                if g is not None and g not in out:
+                    out.append(g)
+            elif ref.isdigit():
+                seen = _seen_row(store, ref)
+                if seen:
+                    out.append(Ground(standing=SEEN, text=seen, ref=f"ledger:{ref}"))
+        return out
+    if key.startswith("curiosity."):
+        row = _state(store, key)
+        return _curiosity_grounds(store, row, now=now) if row else []
+    from . import goals
+
+    if key.startswith(goals.FINDING_KEY_PREFIX):
+        return _finding_grounds(store, key)
+    from . import correspond
+
+    if key == correspond.STORE_KEY:
+        return [Ground(standing=THOUGHT, text="")]
+    return []
+
+
+def knows(hits: Sequence[Any], *, limit: int = KNOWS_MAX) -> list[Ground]:
+    """What recall returned on the note, each with its standing: his turn is
+    `told`, the robot's own reply `said`, the camera's row `seen`, anything else
+    (its own notes) `thought`, and a fact it keeps `kept` in its own words. The
+    instruction rows that stand where a person's turn would be (a remark's,
+    a wake's) are not something anyone said, and are left out. Duck-typed on
+    `brain.context.recall.Hit`. Never raises."""
+    out: list[Ground] = []
+    for hit in hits or ():
+        try:
+            table = str(getattr(hit, "source_table", "") or "")
+            text = " ".join(str(getattr(hit, "text", "") or "").split())
+            if not text:
+                continue
+            at = epoch(getattr(hit, "ts", None))
+            if table == "turns":
+                role = str(getattr(hit, "role", "") or "")
+                row = {"role": role, "source": getattr(hit, "source", None)}
+                if is_his_words(row):
+                    out.append(Ground(standing=TOLD, text=text, at=at))
+                elif role == "assistant":
+                    out.append(Ground(standing=SAID, text=text, at=at))
+                continue
+            source = str(getattr(hit, "source", "") or "")
+            if source == "perception":
+                out.append(Ground(standing=SEEN, text=text, at=at))
+            elif source == "memory" and text.startswith("[fact."):
+                out.append(Ground(standing=KEPT, text=text.split("] ", 1)[-1], at=at))
+            else:
+                out.append(Ground(standing=THOUGHT, text=text, at=at))
+        except Exception:  # noqa: BLE001 - one unreadable hit is skipped
+            continue
+        if len(out) >= limit:
+            break
+    return out
+
+
+__all__ = [
+    "ASK", "ASK_ORIGINS", "FORMS", "FOUND", "GROUNDS_MAX", "GROUND_CHARS", "Ground",
+    "KEPT", "KNOWS_MAX", "SAID", "SEEN", "TELL", "TELL_ASK", "THOUGHT", "TOLD", "TOPIC_ORIGINS",
+    "day_words", "detail_ground", "form_of", "ground_line", "ground_lines", "grounds",
+    "his_turn", "knows", "source_label", "source_standing", "sourced_details",
+]

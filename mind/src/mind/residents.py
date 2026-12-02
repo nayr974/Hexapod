@@ -1465,9 +1465,12 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS,
         #: BRIEF 716 (c): never a finding about its own error, said to him.
         #: BRIEF 723: on the wall's clock unless told, so a finding about his
         #: body the camera saw past the hour is not in the words.
+        #: BRIEF 728: a topic with a sourced detail leads with what it found
+        #: and asks nothing (`with_details(detail_first=True)`).
         return truncate(with_details(row, chars=int(limit) // 4,
                                      question_chars=int(limit) // 3, own_errors=False,
-                                     now=time.time() if now is None else float(now)),
+                                     now=time.time() if now is None else float(now),
+                                     detail_first=True, detail_chars=int(limit) // 2),
                         int(limit))
     return truncate(question.strip(), int(limit))
 

@@ -7463,6 +7463,17 @@ class RunEngine:
         "Recall is garnish" (`docs/rules/brain-core.md` section 11): a turn
         with no recall is a turn, so nothing in this method can stop one.
         """
+        #: BRIEF 728 (3): a raise's recall was read with its note by the words
+        #: job, for its frame; the run takes that result and reads nothing.
+        if getattr(run.turn, "recalled", None) is not None:
+            now = self.clock.now()
+            run.recall = run.turn.recalled
+            run.recall_block = getattr(run.recall, "block", "") or ""
+            run.recall_marks = {"start_ms": _ms_from(run.started_at, now),
+                                "deadline_ms": None,
+                                "return_ms": _ms_from(run.started_at, now),
+                                "given": True}
+            return
         if self.recall is None or not run.turn.text:
             return
         #: BRIEF 683 (2): recall is read once. The pause read it for these
@@ -7492,7 +7503,8 @@ class RunEngine:
         try:
             call = asyncio.ensure_future(self.recall(
                 self.store,
-                run.turn.text,
+                #: BRIEF 728 (3): a raise's query is its note when it has one.
+                getattr(run.turn, "recall_text", None) or run.turn.text,
                 deadline_s=self.recall_deadline_s,
                 gateway=self.gateway,
                 exclude=exclude,

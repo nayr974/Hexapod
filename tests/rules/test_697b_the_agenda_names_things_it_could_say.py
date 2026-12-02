@@ -267,11 +267,12 @@ async def test_a_notice_item_carries_what_made_it_new(store, monkeypatch):
     #: the subject is still the caption (its ident); the why says what is new
     assert agenda.slug(n592.NEXT_DAY[0]).startswith(agenda.slug(item["subject"]))
     why = item["why"]
-    assert why.startswith("What made it new: the nearest thing you saw before")
+    #: BRIEF 728: in the first person.
+    assert why.startswith("What made it new: the nearest thing I saw before")
     assert f"“{today['nearest']}”" in why
     assert f"{today['novelty']:.0%} new against it" in why
     words = moment_mod._want_subject(agenda.to_candidate(item, now=later))
-    assert words.startswith("A remark that needs no answer, on what is NEW in what you "
+    assert words.startswith("A remark that needs no answer, on what is NEW in what I "
                             "just saw (the new thing, not the motion): ")
     assert why in words
 

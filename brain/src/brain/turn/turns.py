@@ -234,6 +234,14 @@ class Turn:
     #: acted on). A run that then says nothing is not owed the engine's
     #: answer-now step. None on every other turn.
     silence_ruled: str | None = None
+    #: BRIEF 728 (3): A RAISE'S RECALL IS QUERIED WITH WHAT THE LINE IS ABOUT
+    #: (its note), not with the directive that stands where a person's turn
+    #: would be. `recall_text` is that query; `recalled` its result, read once
+    #: by the words job (`l4.words`) for the frame, which the run then uses
+    #: rather than reading again (`RunEngine._prepare_recall`). None on every
+    #: other turn, which queries with its text as before.
+    recall_text: str | None = None
+    recalled: Any = None
 
     @property
     def priority(self) -> int:
