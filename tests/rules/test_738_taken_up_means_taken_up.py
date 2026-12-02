@@ -238,3 +238,12 @@ def test_a_turn_that_only_wakes_the_robot_is_no_take_up_even_inside_the_binding(
     assert own_line.take_up_run(store, "r-wake", session_id=SESSION) is False
     assert _events(store, own_line.EVENT_TAKEN_UP) == []
     assert own_line.read(store)["outcome"] == own_line.OUTCOME_UNANSWERED
+
+
+@pytest.mark.parametrize("words", ["Okay.", "Okay, robot.", "Yeah."])
+def test_an_assent_inside_the_binding_is_still_a_take_up(store, words):
+    """Decision 191: his "yeah" to the line is a take-up; only a bare wake
+    word or greeting is not."""
+    _line(store, at=_turn_at(store) - 20.0)
+    _his(store, words, "r-assent")
+    assert own_line.take_up_run(store, "r-assent", session_id=SESSION) is True

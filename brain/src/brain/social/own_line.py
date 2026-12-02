@@ -397,8 +397,9 @@ def block(store: Any, *, session_id: str, pending: str = "") -> str:
 #: greet it ("Robot.", "Hey robot.", "Good morning, robot.") answer no line.
 #: Live 12-02: "Robot." (turn 50220), 2 h 20 min after the orange line
 #: (48972, 15:42:27Z), was flagged taken up (ledger 8290784).
+#: An assent ("okay", decision 191's "yeah") is not one: it is his take-up.
 WAKE_WORDS = frozenset("""robot reachy richie hey hi hello hiya yo morning good evening
-afternoon night ok okay um uh oh""".split())
+afternoon night""".split())
 
 
 def only_wakes(text: Any) -> bool:
