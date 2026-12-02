@@ -1,0 +1,108 @@
+{
+ "read_at": "2026-12-02T02:20:53.626Z",
+ "since": "2026-11-25T02:20:53.626Z",
+ "producers": {
+  "found": {
+   "items": [
+    {
+     "producer": "found",
+     "ts": "2026-11-28T02:48:07.438000Z",
+     "at": 1795834087.438,
+     "ledger_id": 7670782,
+     "pass": "conversation_ended",
+     "entry": {
+      "id": "e5b543c15f6f",
+      "kind": "after_talk",
+      "key": "curiosity.the-eggplant-curry-he-never-mentioned-q-6f0afcb4",
+      "question": "the eggplant curry he never mentioned | quiet_settled \u2014 next time he's at the desk and food comes up, ask which of the two he'd actually cook, and whether I'm allowed to keep liking it now that I've never tasted it",
+      "text": "His taxonomy has two edges, not one. \"I love biryani, but I wouldn't call it a curry\" excludes rice dishes. I offered korma as the mild-sauce answer, and the word itself means braising (Hindi-Urdu qorm\u0101, via Turkic qawirma \"a fried thing\"): meat or vegetables braised in yogurt, water or stock, and spices to a thick gravy; flavours \"less intense than other Indian meat-containing dishes, and the fragrances more aromatic.\" So it is not that the main ingredient comes through, it is that the heat com",
+      "source": "turn 45019; https://en.m.wikipedia.org/wiki/Korma",
+      "url": "https://en.m.wikipedia.org/wiki/Korma",
+      "at": 1795833487.438,
+      "ledger_id": 7670782,
+      "told_at": null,
+      "talk": {
+       "session": "reachy",
+       "ended_at": 1795833330.494
+      },
+      "turn": 45021
+     },
+     "item": {
+      "id": "found:-:e5b543c15f6f his taxonomy has two edges not one ",
+      "subject": "e5b543c15f6f his taxonomy has two edges not one ",
+      "origin": "found",
+      "target": null,
+      "best_moment": "any",
+      "value": 7.2773,
+      "shelf_life_s": 85800.0,
+      "must_by": null,
+      "why": "looked up after the talk that ended 2026-11-28T02:35:30.494Z; base 8 x interest 1 x fresh 0.9775 x new 0.9306 x grounded 1 x link 1",
+      "store_key": "found.e5b543c15f6f",
+      "topic_key": "",
+      "created_ts": 1795834087.438,
+      "family": "curiosity.the-eggplant-curry-he-never-mentioned-q-6f0afcb4"
+     },
+     "value": 7.2773,
+     "why": "looked up after the talk that ended 2026-11-28T02:35:30.494Z; base 8 x interest 1 x fresh 0.9775 x new 0.9306 x grounded 1 x link 1",
+     "note": "What I looked up after we talked: His taxonomy has two edges, not one. \"I love biryani, but I wouldn't call it a curry\" excludes rice dishes. I offered korma as the mild-sauce answer, and the word itself means braising (Hindi-Urdu qorm\u0101, via Turkic qawirma \"a fried thing\"): meat or vegetables braised in yogurt, water o",
+     "grounds": [
+      "I read (en.m.wikipedia.org, Friday 27 November): His taxonomy has two edges, not one. \"I love biryani, but I wouldn't call it a curry\" excludes rice dishes. I offered korma as the mild-sauce answer, and the word itself means braising (Hindi-Urdu qor",
+      "he told me on Friday 27 November: \u201cWhat about non Indian?\u201d"
+     ],
+     "form": "tell"
+    },
+    {
+     "producer": "found",
+     "ts": "2026-11-28T05:17:13.134000Z",
+     "at": 1795843033.134,
+     "ledger_id": 7689177,
+     "pass": "quiet_pressure",
+     "entry": {
+      "id": "b17e44516b2d",
+      "kind": "resolved",
+      "key": "curiosity.whether-the-hard-manager-line-he-strugg-06427ce7",
+      "question": "Whether the \"hard manager\" line he struggled with is a lyric he keeps getting wrong in Fix You, or something else entirely, since it keeps turning up in the same sessions as the singing and I have never heard the actual line.",
+      "text": "Independent analysis confirms the chorus sits in the same pitch range as the verse (\"overall pitch range similar to the Verse\"), so the hard part isn't the chorus proper \u2014 it's the bridge, the \"tears stream down your face\" section that runs to the end and is where he keeps stopping. The song genuinely picks up only after the second chorus.",
+      "source": "https://abhirath.me/song-analysis-fix-you-coldplay/",
+      "url": "https://www.coldplay.com/song/fix-you/",
+      "at": 1795842433.134,
+      "ledger_id": 7689177,
+      "told_at": null
+     },
+     "item": {
+      "id": "found:-:b17e44516b2d independent analysis confirms the c",
+      "subject": "b17e44516b2d independent analysis confirms the c",
+      "origin": "found",
+      "target": null,
+      "best_moment": "any",
+      "value": 7.3982,
+      "shelf_life_s": 604200.0,
+      "must_by": null,
+      "why": "a question it resolved by search; base 8 x interest 0.9867 x fresh 0.9997 x new 0.9375 x grounded 1 x link 1",
+      "store_key": "found.b17e44516b2d",
+      "topic_key": "",
+      "created_ts": 1795843033.134,
+      "family": "curiosity.whether-the-hard-manager-line-he-strugg-06427ce7"
+     },
+     "value": 7.3982,
+     "why": "a question it resolved by search; base 8 x interest 0.9867 x fresh 0.9997 x new 0.9375 x grounded 1 x link 1",
+     "note": "What I found when I looked it up: Independent analysis confirms the chorus sits in the same pitch range as the verse (\"overall pitch range similar to the Verse\"), so the hard part isn't the chorus proper \u2014 it's the bridge, the \"tears stream down your face\" section that runs to the end and is where he keeps stopping. Th",
+     "grounds": [
+      "I read (coldplay.com, Friday 27 November): Independent analysis confirms the chorus sits in the same pitch range as the verse (\"overall pitch range similar to the Verse\"), so the hard part isn't the chorus proper \u2014 it's the bridge, the \"tears "
+     ],
+     "form": "tell"
+    }
+   ],
+   "rate": {
+    "items": 2,
+    "hours_with_items": 2,
+    "max_per_hour": 1,
+    "hours_over_5": [],
+    "by_hour": {
+     "2026-11-28T02": 1,
+     "2026-11-28T05": 1
+    }
+   }
+  }
+ }
+}

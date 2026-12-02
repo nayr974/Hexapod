@@ -1,0 +1,13 @@
+Brief 730's bench. S = /tmp/claude-1000/-home-ryan/<session>/scratchpad/730 (scratch, removed after).
+Env: UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1 PYTHONPATH=brain/src:mind/src:body/src:perception/src:.
+dump (read-only, one ssh):  python3 tests/bench730/dump.py $S/dump730.json
+    read_at 2026-12-02T02:20:53.626Z; Tier A port 18300, qwen3.8-flash-next (live argv, pid 647468);
+    live sampling from the newest live reply request (2026-12-02T01:24:17Z); route 1,459 rows, integration 462, prompts 2.
+FOUND
+  items:  uv run python tests/bench730/produce.py $S/dump730.json $S/produce730-found.json found  -> found-items.json
+  lines:  uv run python tests/bench730/lines.py $S/dump730.json $S/produce730-found.json found $S/lines730-found.jsonl
+          first run 2026-12-02T02:22:07Z to 02:22:43Z on 257ac4ac0 (found-lines-first.jsonl: one refused as narration);
+          re-run 02:24:52Z to 02:25:12Z with the narration fix (found-lines.jsonl); one Tier A call at a time, priority 2,
+          sessions bench-730-found-<i>.
+  table:  uv run python tests/bench730/score.py $S/produce730-found.json $S/lines730-found.jsonl found $S/found-section.md
+          -> lines.md, section "found".
