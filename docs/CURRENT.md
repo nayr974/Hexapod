@@ -3455,13 +3455,14 @@ nightly bound is seven hours; message brief), built and rebased on FEED. PUSHES 
 window. OWED: three-day reads for 718, 725, 726/726b/726c, 727, 728 and each of 730's producers (every follow-up and every feed line
 verbatim, spoken and refused, and how he took each); 702f's rename read from live rows; 728's first heard raise. Recorded 2026-12-02 14:41Z.
 12-02, THE FULL DERIVE OF 731+732 WENT RED in test-orders (16:48:21Z, seed 604890293, one test: `test_609` caught two stray
-`perception.vocabulary` read warnings from an earlier test; the other two seeds green); the leak is being reproduced and fixed, 731
-the suspect. NEW ORDER, the LIGHT landings first: 733 (BUILT dfd35f7da: an unplaced question is not asked; the reply keeps the
+`perception.vocabulary` read warnings from an earlier test; the other two seeds green; derive ended 18:20:43Z, the other four gates green). THE LEAK IS OLD, not 731's: a persist test left the
+vocabulary reader's thread running on gx10-1; fixed at the source (e76e377c9, stacked). NEW ORDER, the LIGHT landings first: 733 (BUILT dfd35f7da: an unplaced question is not asked; the reply keeps the
 robot's newest line; decision 336) -> 734 (BUILT b468ae406: what it researched about a named subject gets that subject's page; the
 repair re-files 7 rows and starts `person:Jon Funk`) -> 735 (BUILDING: the nightly merges pages that are one subject, on cited rows
 only) -> 731+732 re-armed FULL with the leak fix -> 736 (a measurement, message brief: a fixture recognised by its look across a
-day; Mistral-Multimodal-Embed-1B, DINOv2, DINOv3 when Meta grants it, the detector's own features; each model run in its own
-engine-down window on gx10-1; his Hugging Face login is on gx10-1). HEARD: 728's forms (the Caine ask, the Funk detail-first tell);
+day; Mistral-Multimodal-Embed-1B, DINOv2, DINOv3 ViT-B (granted), the detector's own features; each model run in its own
+engine-down window on gx10-1; his Hugging Face login is on gx10-1). 737 RUNNING (the inner-life audit, read-only,
+`review/737`). THE 18:02Z ORANGE EXCHANGE is read against 733 (733b if needed). HEARD: 728's forms (the Caine ask, the Funk detail-first tell);
 730's three producers not yet. Recorded 2026-12-02 18:21Z.
 Next: 733 -> 734 -> 735 -> 731 + 732 (FULL) -> 736 -> the redesign's C (repricing as console settings, first-person inner lines) -> the proof -> 719 (hand-back only) -> 704b step 2 -> 715's B -> the other harnesses -> 682 (drafted on the Windows box; the page has about 18 K of gzip room) ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
