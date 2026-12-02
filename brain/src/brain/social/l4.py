@@ -1424,11 +1424,18 @@ def news_line(text: Any, note: str = "") -> str:
 _NEWS: dict[str, bool] = {}
 #: BRIEF 741 (3): a run's told and found lines (`held_lines`), every ask and tell.
 _HELD: dict[str, list[str]] = {}
+#: Planning's ruling on 741 (2): a run's seen lines (`seen_lines`).
+_SEEN: dict[str, list[str]] = {}
 
 
 def _note_context(run_id: str, ctx: Mapping[str, Any], store: Any = None,
                   grounds: Sequence[str] | None = None, news: bool = False,
-                  held: Sequence[str] | None = None) -> None:
+                  held: Sequence[str] | None = None,
+                  seen: Sequence[str] | None = None) -> None:
+    if seen is not None:
+        _SEEN[str(run_id)] = [str(g) for g in seen]
+        while len(_SEEN) > CONTEXT_KEPT:
+            _SEEN.pop(next(iter(_SEEN)))
     if held is not None:
         #: BRIEF 741 (3): what a fact about him in this line may rest on.
         _HELD[str(run_id)] = [str(g) for g in held]
@@ -1547,6 +1554,38 @@ morning afternoon evening night week weekend earlier lately again
 """.split())
 
 
+#: Planning's ruling on 741 (2): A LINE WORDED AS ITS OWN SEEING ("I've
+#: noticed you re-seating ...", "I'm watching you shuffle ...") keeps the rule
+#: when the act is in a seen ground; with none it is refused.
+_OWN_SEEING_RE = __import__("re").compile(
+    r"\bI(?:['’](?:ve|m)|\s+(?:have|am|was|just|keep|kept))*\s+(?:just\s+)?"
+    r"(?:noticed|notice|noticing|saw|seen|see|seeing|watching|watched|spotted|caught)"
+    r"\s+(?:you|your)\b", __import__("re").I)
+_SEEING_WORDS = frozenset(
+    "noticed notice noticing saw seen see seeing watching watched watch spotted caught "
+    "those these".split())
+
+
+def seen_lines(lines: Sequence[str] | None) -> list[str]:
+    """Planning's ruling on 741 (2): of a frame's lines, the camera's
+    (`telling.SEEN`), which hold an act a line says it saw. Pure."""
+    from mind import telling
+
+    return [str(x) for x in lines or ()
+            if telling.standing_of_line(str(x)) == telling.SEEN]
+
+
+def own_seeing(text: Any) -> list[str]:
+    """The sentences of a line that say the robot saw him do something
+    (`_OWN_SEEING_RE`). Pure."""
+    from mind import recount
+
+    from ..context.emotion_tags import parse_reply
+
+    speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
+    return [x for x in recount._sentences(speech) if _OWN_SEEING_RE.search(x)]
+
+
 def held_lines(lines: Sequence[str] | None) -> list[str]:
     """BRIEF 741 (3): of a frame's ground and recall lines, the ones a fact
     about him may rest on: what he told it (his turns, a fact he told) and
@@ -1584,7 +1623,8 @@ def claims_about_him(text: Any) -> list[str]:
     return out
 
 
-def unfounded_premise(text: Any, held: Sequence[str] | None, *, note: str = "") -> str:
+def unfounded_premise(text: Any, held: Sequence[str] | None, *, note: str = "",
+                      seen: Sequence[str] | None = None) -> str:
     """BRIEF 741 (3): `UNSPEAKABLE_PREMISE` when the line states as fact
     about him (`claims_about_him`) a content word (`recount.content`) that no
     told or found line it was handed (`held_lines`) holds, past the words
@@ -1601,6 +1641,13 @@ def unfounded_premise(text: Any, held: Sequence[str] | None, *, note: str = "") 
         free = {recount.skeleton(w) for w in ASK_FREE_WORDS | _PREMISE_FREE_TIME}
         for sentence in claims_about_him(text):
             if recount.content(sentence) - have - free:
+                return UNSPEAKABLE_PREMISE
+        #: Planning's ruling (2): its own seeing, held by a seen ground.
+        saw = have | (set().union(*(recount.content(str(g)) for g in seen))
+                      if seen else set())
+        free_seeing = free | {recount.skeleton(w) for w in _SEEING_WORDS}
+        for sentence in own_seeing(text):
+            if recount.content(sentence) - saw - free_seeing:
                 return UNSPEAKABLE_PREMISE
     except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
         log.warning("l4: the line's claim about him was not checked", exc_info=True)
@@ -1760,6 +1807,7 @@ def _forget_run(run_id: str) -> str:
     _GROUNDS.pop(str(run_id or ""), None)
     _NEWS.pop(str(run_id or ""), None)
     _HELD.pop(str(run_id or ""), None)
+    _SEEN.pop(str(run_id or ""), None)
     return _FLAGGED.pop(str(run_id or ""), "")
 
 
@@ -1775,7 +1823,8 @@ def precheck_run(run_id: Any, text: Any) -> str:
         reason = unsupported_recount(_STORES.get(key), text, _GROUNDS.get(key)) or \
             unfounded_question(text, _GROUNDS.get(key)) or \
             unfounded_premise(text, _HELD.get(key),
-                              note=str((_CONTEXT.get(key) or {}).get("note") or "")) or \
+                              note=str((_CONTEXT.get(key) or {}).get("note") or ""),
+                              seen=_SEEN.get(key)) or \
             wrong_day(text, _GROUNDS.get(key), str((_CONTEXT.get(key) or {}).get("note") or "")) \
             or empty_line(text, _GROUNDS.get(key)) or (
                 news_line(text, str((_CONTEXT.get(key) or {}).get("note") or ""))
@@ -2178,7 +2227,8 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                           #: BRIEF 741 (3): every ask and tell but news (its
                           #: own check) and a ritual's greeting.
                           held=(None if str(origin or "") in (NEWS_ORIGIN, *GREETING_ORIGINS)
-                                else held_lines([*grounds, *knows])))
+                                else held_lines([*grounds, *knows])),
+                          seen=seen_lines([*grounds, *knows]))
         started = time.monotonic()
         try:
             from ..mind_loop.deliver import await_terminal
