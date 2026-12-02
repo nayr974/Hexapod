@@ -622,8 +622,9 @@ ASK_WANT_FRAME = (
     "of anyone and not a script."
 )
 #: BRIEF 728: each ground worded by its standing (`mind.telling.ground_line`):
-#: "he told me on <day>: “...”", "I read (<source>, <day>): ...", "I worked this
-#: out myself: ...", "the camera's account, which can be wrong: ...".
+#: "he told me on <day>: “...”", "I read (<source>, <day>): ...", BRIEF 741:
+#: "my guess, not confirmed: ...", "the camera's account, it looked like: ...",
+#: "I overheard, not said to me, on <day>: “...”".
 GROUNDS_FRAME = "\nWhere it comes from:\n{lines}"
 #: BRIEF 728: what the raise's recall returned on the note
 #: (`mind.telling.knows`), each with its standing. Absent when nothing was.
@@ -648,11 +649,21 @@ NEWS_FRAME = (
     "every name, number, place and day as the note gives them and no other. I do "
     "not suppose he knows it, I say nothing of him, and of myself only that I read "
     "it and at most a plain reaction.")
+#: BRIEF 741 (3): WHAT MAY BE SAID AS FACT ABOUT HIM. Live 12-02 20:06:46Z
+#: (50618): "You were testing mics Friday." from its own Friday line and a
+#: guess; he: "I wasn't testing mics Friday". On every ask and tell.
+STANDING_RULE_FRAME = (
+    "\nOf him I state as fact (what he did, meant, felt or said) only what he told "
+    "me. What rests on the camera's account, on something I overheard, on my own "
+    "guess or on something I said myself, I say as my impression (“it looked like "
+    "you were ...”, “I guessed ...”) or ask him openly.")
 FORM_FRAMES: dict[str, str] = {
     TELL_FORM: ("\nI say the one thing to him, as “you”, in a sentence, the way a "
                 "person shares something, and stop: no question at the end."),
     #: BRIEF 728b (item 9): the answer is his; the line never gives it.
-    ASK_FORM: ("\nI say to him, as “you”, what I already know in a few words, then "
+    ASK_FORM: ("\nI say to him, as “you”, what I already know in a few words, as I "
+               "know it (what he told me as his, the rest as how it looked or my "
+               "guess), then "
                "ask him the one question, and stop. The answer is his to give: I "
                "never answer it for him, and never speak as him or as “we” about "
                "what he does."),
@@ -852,6 +863,9 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
         told += FOLLOWUP_ONLY_FRAME
     if str(origin or "") == NEWS_ORIGIN:
         told += NEWS_FRAME
+    elif str(origin or "") not in GREETING_ORIGINS:
+        #: BRIEF 741 (3): every other ask and tell.
+        told += STANDING_RULE_FRAME
     shape = FORM_FRAMES.get(str(form or ""), FORM_FRAMES[TELL_FORM])
     #: BRIEF 728b (item 9): a question is opened as a question for him.
     opening = ASK_WANT_FRAME if str(form or "") == ASK_FORM else WANT_FRAME
@@ -1156,9 +1170,11 @@ RETRY_WORDS: dict[str, str] = {
     #: BRIEF 730 (5): asked once more, then refused.
     UNSPEAKABLE_WRONG_DAY: ("it put a day on it that the dates I was given do not "
                             "make true; I say the day as it was given, or none"),
-    #: BRIEF 730 (6): asked once more, then refused.
-    UNSPEAKABLE_PREMISE: ("its question asked about something his words do not "
-                          "hold; I ask only about what he said"),
+    #: BRIEF 730 (6), widened by 741 (3): asked once more, then refused.
+    UNSPEAKABLE_PREMISE: ("it said or asked, as a fact about him, something he never "
+                          "told me; what rests on the camera, on something I overheard "
+                          "or on my own guess I say as what it looked like or what I "
+                          "guessed, or I ask him openly"),
 }
 #: BRIEF 728: first person, as the frame it follows.
 RETRY_FRAME = (
@@ -1406,10 +1422,18 @@ def news_line(text: Any, note: str = "") -> str:
 
 #: BRIEF 730: the runs that are a line of news.
 _NEWS: dict[str, bool] = {}
+#: BRIEF 741 (3): a run's told and found lines (`held_lines`), every ask and tell.
+_HELD: dict[str, list[str]] = {}
 
 
 def _note_context(run_id: str, ctx: Mapping[str, Any], store: Any = None,
-                  grounds: Sequence[str] | None = None, news: bool = False) -> None:
+                  grounds: Sequence[str] | None = None, news: bool = False,
+                  held: Sequence[str] | None = None) -> None:
+    if held is not None:
+        #: BRIEF 741 (3): what a fact about him in this line may rest on.
+        _HELD[str(run_id)] = [str(g) for g in held]
+        while len(_HELD) > CONTEXT_KEPT:
+            _HELD.pop(next(iter(_HELD)))
     if news:
         _NEWS[str(run_id)] = True
         while len(_NEWS) > CONTEXT_KEPT:
@@ -1488,6 +1512,86 @@ def unfounded_question(text: Any, grounds: Sequence[str] | None) -> str:
                 return UNSPEAKABLE_PREMISE
     except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
         log.warning("l4: the question's premise was not checked", exc_info=True)
+    return ""
+
+
+#: BRIEF 741 (3): A STATEMENT OF FACT ABOUT HIM. A sentence that is not
+#: worded as an impression (`_HEDGE_RE`) and puts "you" to a verb of what he
+#: did, does, meant, felt or said ("You were testing mics Friday", "you're
+#: testing the thing", "you said ..."); and a question that presupposes one
+#: ("Why were you testing ...?"). An open question ("Were you ...?") is not.
+_HEDGE_RE = __import__("re").compile(
+    r"\b(?:look(?:s|ed)?\s+like|look(?:s|ed)?\s+as\s+if|seem(?:s|ed)?|sound(?:s|ed)?\s+like"
+    r"|I\s+(?:guess(?:ed)?|think|thought|wonder(?:ed)?|suppose[d]?|figured?|imagine[d]?"
+    r"|overheard|might\s+be\s+wrong)|my\s+(?:guess|impression|hunch)|guessing"
+    r"|maybe|perhaps|probably|might|may\s+have|could\s+be|not\s+sure|if\s+you"
+    r"|unless|apparently|from\s+what\s+I\s+(?:saw|could\s+see)|the\s+camera)\b",
+    __import__("re").I)
+_ABOUT_HIM_RE = __import__("re").compile(
+    r"\byou(?:['’](?:re|ve|d)|\s+(?:were|are|was|have|had|did|do|got|kept|just|still"
+    r"|already|always|never|really|clearly|obviously))*"
+    r"\s+(?:been\s+)?(?:[a-z]+(?:ed|ing)|said|told|meant|felt|wanted|made|took|went|knew"
+    r"|thought|bought|built|left|ran|sang|set|put|got|forgot|spent|chose|brought|ate)\b",
+    __import__("re").I)
+_PRESUPPOSE_RE = __import__("re").compile(
+    r"^\s*(?:why|how\s+come|what\s+made)\b", __import__("re").I)
+#: Day and time words: a day is `wrong_day`'s to check, not a premise.
+_PREMISE_FREE_TIME = frozenset(_w for _w in """
+monday tuesday wednesday thursday friday saturday sunday today tonight yesterday
+morning afternoon evening night week weekend earlier lately again
+""".split())
+
+
+def held_lines(lines: Sequence[str] | None) -> list[str]:
+    """BRIEF 741 (3): of a frame's ground and recall lines, the ones a fact
+    about him may rest on: what he told it (his turns, a fact he told) and
+    what it read (`telling.FACT_STANDINGS`, read off each line's words).
+    Pure."""
+    from mind import telling
+
+    return [str(x) for x in lines or ()
+            if telling.standing_of_line(str(x)) in telling.FACT_STANDINGS]
+
+
+def claims_about_him(text: Any) -> list[str]:
+    """BRIEF 741 (3): the sentences of a line that state as fact what he did,
+    meant, felt or said (`_ABOUT_HIM_RE`, unhedged), or presuppose it in a
+    why-question. Pure."""
+    from mind import recount
+
+    from ..context.emotion_tags import parse_reply
+
+    speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
+    out = []
+    for sentence in recount._sentences(speech):
+        if _HEDGE_RE.search(sentence) or not _ABOUT_HIM_RE.search(sentence):
+            continue
+        if sentence.rstrip().endswith("?") and not _PRESUPPOSE_RE.match(sentence):
+            continue
+        out.append(sentence)
+    return out
+
+
+def unfounded_premise(text: Any, held: Sequence[str] | None, *, note: str = "") -> str:
+    """BRIEF 741 (3): `UNSPEAKABLE_PREMISE` when the line states as fact
+    about him (`claims_about_him`) a content word (`recount.content`) that no
+    told or found line it was handed (`held_lines`) holds, past the words
+    any line may use (`ASK_FREE_WORDS`, day words); else "". The question's
+    own note is not a holder: it is its own thought. "" with `held` None (a
+    run not noted for it). Pure. Never raises."""
+    del note
+    if held is None:
+        return ""
+    try:
+        from mind import recount
+
+        have = set().union(*(recount.content(str(g)) for g in held)) if held else set()
+        free = {recount.skeleton(w) for w in ASK_FREE_WORDS | _PREMISE_FREE_TIME}
+        for sentence in claims_about_him(text):
+            if recount.content(sentence) - have - free:
+                return UNSPEAKABLE_PREMISE
+    except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
+        log.warning("l4: the line's claim about him was not checked", exc_info=True)
     return ""
 
 
@@ -1643,6 +1747,7 @@ def _forget_run(run_id: str) -> str:
     _RECOUNTED.pop(str(run_id or ""), None)
     _GROUNDS.pop(str(run_id or ""), None)
     _NEWS.pop(str(run_id or ""), None)
+    _HELD.pop(str(run_id or ""), None)
     return _FLAGGED.pop(str(run_id or ""), "")
 
 
@@ -1657,6 +1762,8 @@ def precheck_run(run_id: Any, text: Any) -> str:
             return ""
         reason = unsupported_recount(_STORES.get(key), text, _GROUNDS.get(key)) or \
             unfounded_question(text, _GROUNDS.get(key)) or \
+            unfounded_premise(text, _HELD.get(key),
+                              note=str((_CONTEXT.get(key) or {}).get("note") or "")) or \
             wrong_day(text, _GROUNDS.get(key), str((_CONTEXT.get(key) or {}).get("note") or "")) \
             or empty_line(text, _GROUNDS.get(key)) or (
                 news_line(text, str((_CONTEXT.get(key) or {}).get("note") or ""))
@@ -2055,7 +2162,11 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
             #: of news to its note.
             _note_context(run_id, ctx, store,
                           grounds=grounds if str(origin or "") == FOLLOWUP_ORIGIN else None,
-                          news=str(origin or "") == NEWS_ORIGIN)
+                          news=str(origin or "") == NEWS_ORIGIN,
+                          #: BRIEF 741 (3): every ask and tell but news (its
+                          #: own check) and a ritual's greeting.
+                          held=(None if str(origin or "") in (NEWS_ORIGIN, *GREETING_ORIGINS)
+                                else held_lines([*grounds, *knows])))
         started = time.monotonic()
         try:
             from ..mind_loop.deliver import await_terminal

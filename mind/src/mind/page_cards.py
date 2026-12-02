@@ -447,7 +447,11 @@ def known_line(line: Mapping[str, Any], page: Mapping[str, Any]) -> str:
     """One known line as every level renders it: its words, how it is known,
     and "not confirmed" for a single-source line about a person. The `short`
     form and the card both call this, so they cannot differ. Pure."""
-    marks = [str(line.get("standing") or "")]
+    #: BRIEF 741 (2): how it is known, in words (`telling.STANDING_WORDS`).
+    from .telling import STANDING_WORDS
+
+    standing = str(line.get("standing") or "")
+    marks = [STANDING_WORDS.get(standing, standing)]
     if str(page.get("kind") or "") == interests.KIND_PERSON and not line.get("confirmed"):
         marks.append(NOT_CONFIRMED)
     if line.get("as_of_shown"):

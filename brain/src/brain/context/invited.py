@@ -246,29 +246,46 @@ def _findings(store: Any, *, limit: int = FINDINGS_MAX) -> tuple[tuple[str, str]
     return tuple(out)
 
 
+#: BRIEF 741 (2): a surface thought's source (`blocks.NOTICED_SOURCE`) as a
+#: standing; his words and the camera together read as the camera's, the
+#: weaker of the two.
+_THOUGHT_STANDING = {"his words": "told", "camera": "seen", "his words and camera": "seen",
+                     "overheard": "overheard", "own thought": "thought"}
+
+
 def thoughts_from(inner: Any, surface: Any, *, now: float) -> tuple[str, ...]:
     """The last few thoughts that were not `nothing`, newest first: the inner
     life's closing line (`state.mind.inner_life.last_thought`) and the
     subconscious's recent lines (`state.mind.subconscious.surface.recent`,
     kept only for a kind other than `nothing`), each inside
     `THOUGHT_MAX_AGE_S`. Pure."""
-    from ..row_keys import MIND_LAST_THOUGHT
-    from .blocks import NOTICED_RECENT, as_epoch
+    from mind import telling
 
-    found: list[tuple[float, str]] = []
+    from ..row_keys import MIND_LAST_THOUGHT
+    from .blocks import NOTICED_RECENT, NOTICED_SOURCE, as_epoch
+
+    found: list[tuple[float, str, str]] = []
     last = inner.get(MIND_LAST_THOUGHT) if isinstance(inner, Mapping) else None
     if isinstance(last, Mapping):
-        found.append((as_epoch(last.get("at")) or 0.0, str(last.get("text") or "")))
+        found.append((as_epoch(last.get("at")) or 0.0, str(last.get("text") or ""),
+                      telling.THOUGHT))
     recent = surface.get(NOTICED_RECENT) if isinstance(surface, Mapping) else None
     for line in recent if isinstance(recent, list) else ():
         if isinstance(line, Mapping) and str(line.get("kind") or "") != "nothing":
-            found.append((as_epoch(line.get("at")) or 0.0, str(line.get("text") or "")))
+            found.append((as_epoch(line.get("at")) or 0.0, str(line.get("text") or ""),
+                          _THOUGHT_STANDING.get(str(line.get(NOTICED_SOURCE) or ""),
+                                                telling.THOUGHT)))
     out: list[str] = []
-    for at, text in sorted(found, key=lambda pair: -pair[0]):
+    seen: set[str] = set()
+    for at, text, standing in sorted(found, key=lambda t: -t[0]):
         words = _clip(text, THOUGHT_CHARS)
-        if not words or now - at > THOUGHT_MAX_AGE_S or words in out:
+        if not words or now - at > THOUGHT_MAX_AGE_S or words in seen:
             continue
-        out.append(words)
+        seen.add(words)
+        #: BRIEF 741 (2): each thought says how it is known. 12-01 16:04:10Z
+        #: (48035) "just watching you laugh at your screen" came from a
+        #: camera-cited thought handed here bare.
+        out.append(f"{telling.STANDING_WORDS[standing]}: {words}")
         if len(out) >= THOUGHTS_MAX:
             break
     return tuple(out)

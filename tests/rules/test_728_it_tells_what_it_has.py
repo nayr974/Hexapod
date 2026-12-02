@@ -133,7 +133,8 @@ def test_a_camera_ground_is_the_cameras_account(store):
     decision = {"origin": "notice", "subject": "a notice",
                 "event_text": "he raises both arms and stretches", "candidate_why": ""}
     lines = telling.ground_lines(telling.grounds(store, decision, now=time.time()))
-    assert lines == ["the camera's account, which can be wrong: "
+    #: BRIEF 741: the seen standing's words.
+    assert lines == ["the camera's account, it looked like: "
                      "he raises both arms and stretches"]
 
 
@@ -150,7 +151,8 @@ def test_a_sourced_detail_is_what_it_read_with_its_source_and_day():
                                       "nine of the 35 are reversible")
     mine = telling.detail_ground({"text": "the bulb looks warmer", "source": "my reasoning",
                                   "ts": at})
-    assert telling.ground_line(mine) == "I worked this out myself: the bulb looks warmer"
+    #: BRIEF 741: the thought standing's words.
+    assert telling.ground_line(mine) == "my guess, not confirmed: the bulb looks warmer"
 
 
 # ------------------------------------------------ 3. a sourced detail leads

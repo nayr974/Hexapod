@@ -229,13 +229,13 @@ def test_a_camera_line_is_said_as_seen_and_a_sourceless_one_as_before():
     assert render_noticed(entry, now=now) == NOTICED_PREFIX + "a red box in his hand"
     seen = render_noticed({**entry, "source": "camera"}, now=now)
     assert seen.endswith(": a red box in his hand") and "camera" in seen
-    assert "what you think you saw" in seen and "never as fact" in seen
+    assert "what it looked like" in seen and "never as fact" in seen
     heard = render_noticed({**entry, "source": "his words"}, now=now)
-    assert heard == "Just noticed, from his words: a red box in his hand"
+    assert heard == "Just noticed, from his words (he told me): a red box in his hand"
     own = render_noticed({**entry, "source": "own thought"}, now=now)
     assert "my own thought" in own and "camera" in own and "never as fact" not in own
     both = render_noticed({**entry, "source": "his words and camera"}, now=now)
-    assert "his words" in both and "what you think you saw" in both
+    assert "his words" in both and "what it looked like" in both
 
 
 def a_turn_stamp(store) -> float:  # noqa: F811
@@ -267,10 +267,11 @@ def test_the_source_rides_the_tail_and_the_sealed_prefix_is_byte_identical(store
                                   session_id=SESSION)
     tail = built["camera"].messages[-1]["content"]
     assert "Just noticed, from the camera's account" in tail
-    assert "what you think you saw" in tail
-    assert "Just noticed, from his words: a red box" in built["his words"].messages[-1]["content"]
+    assert "what it looked like" in tail
+    assert "Just noticed, from his words (he told me): a red box" in \
+        built["his words"].messages[-1]["content"]
     heads = {s: ctx.messages[0]["content"].encode() for s, ctx in built.items()}
     assert len(set(heads.values())) == 1, "the sealed prefix moved with the source"
     assert "a red box" not in built["camera"].messages[0]["content"]
-    assert "what you think you saw" not in built["camera"].messages[0]["content"]
+    assert "what it looked like" not in built["camera"].messages[0]["content"]
     assert len({ctx.prefix_tokens for ctx in built.values()}) == 1

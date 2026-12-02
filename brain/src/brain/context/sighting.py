@@ -206,9 +206,10 @@ def rank(payload: Mapping[str, Any]) -> tuple[float, float]:
 
 #: The camera's caution, in the words 703 gave the Just-noticed line, now on
 #: every camera line that rides a reply.
-SIGHT_HEADER = ("Seen by the camera (its own account, which can be wrong: if you bring one up,"
-                " say it as what you think you saw, never as fact, and never as what he is"
-                " doing it for):")
+#: BRIEF 741 (2): "it looked like", the seen standing's words.
+SIGHT_HEADER = ("Seen by the camera (its own account, it looked like this, which can be"
+                " wrong: if you bring one up, say it as what it looked like, never as fact,"
+                " and never as what he is doing it for):")
 SEEN_PREFIX = "- seen "
 
 
