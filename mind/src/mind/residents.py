@@ -362,9 +362,18 @@ REALISE_LINE = (
     "him, the world, or what I am and care for. "
     f"In `{ABOUT_FIELD}`, say what it is about: \"{ABOUT_HIM}\" (Ryan, his day, his "
     f"people, his things), \"{ABOUT_WORLD}\" (the room, the news, anything else), "
-    f"\"{ABOUT_SELF}\" (what I am, want or care for) or \"{ABOUT_MACHINERY}\" (my "
-    "trackers, camera frames, logs, sensors, hearing and transcription, memory "
-    "lookups, or an error of mine in any of them).")
+    f"\"{ABOUT_SELF}\" (what I like, want and feel, and what I think about the world and "
+    f"him) or \"{ABOUT_MACHINERY}\" (my hearing, seeing and remembering and their "
+    "errors: what I misheard or mis-transcribed, what my camera, describer, tracker or "
+    "\"visual AI\" got wrong, what I cannot recall or find in my memory or logs, and "
+    "asking him to repeat names for my sake). A realisation that needs my machinery to "
+    "be stated is about my machinery.")
+#: **PLANNING'S 740 RULING 4: THE ENUM, TIGHTER.** The bench's #11 ("Should I
+#: just ask you to repeat any unclear names instead of guessing?", said `him`)
+#: and #15 ("Do you think your visual AI struggles with shiny paint too?", said
+#: `itself`) were its machinery and would have armed. The cheap check behind
+#: the prompt (`_SEEING_RE`) reads a line about its seeing or remembering, or
+#: asking him to repeat names, as machinery whatever `about` said.
 #: The line to him's word limit: the subconscious's own (`THOUGHT_WORDS`,
 #: 14, `brain.mind_loop.subconscious`; `mind` imports nothing of `brain`, so
 #: it is spelled here and held equal by test_697b). Over it, the line is
@@ -423,6 +432,13 @@ _HEARING_RE = re.compile(
     r"background\s+noise|the\s+mic)\b"
     r"|\bmis-?hear\w*|\bmis-?transcri\w*|\btranscri(?:ber|ption|bed)\b"
     r"|\b(?:my|the)\s+(?:hearing|microphone\s+heard|speech\s+to\s+text)\b", re.I)
+#: PLANNING'S 740 RULING 4: ITS SEEING AND REMEMBERING, and asking him to
+#: repeat names for its sake, are its machinery too.
+_SEEING_RE = re.compile(
+    r"\bvisual\s+(?:ai|system|sensors?|recognition)\b"
+    r"|\b(?:my|the)\s+(?:camera|describer|tracker|object\s+detector|vision)\b"
+    r"|\brepeat\s+(?:\w+\s+){0,3}names?\b"
+    r"|\b(?:can(?:no|')t|couldn'?t)\s+(?:recall|remember)\b|\bmy\s+(?:memory|logs?)\b", re.I)
 #: BRIEF 740 (2): the origins whose lines may be in the robot's first person
 #: (design 3.3, "first person (landing C)"): the inner life's faculties.
 INNER_LIFE_ORIGINS: frozenset[str] = frozenset(
@@ -469,7 +485,7 @@ def to_him_line(value: object, *, origin: str = "") -> tuple[str, str]:
     if str(origin or "") in INNER_LIFE_ORIGINS:
         from .recount import own_error
 
-        if _HEARING_RE.search(text):
+        if _HEARING_RE.search(text) or _SEEING_RE.search(text):
             return "", WHY_MACHINERY
         if own_error(text):
             return "", WHY_TO_HIM_OWN_ERROR
@@ -488,10 +504,13 @@ def about_of(reply: Mapping[str, Any] | None) -> str:
 
 def about_machinery(reply: Mapping[str, Any] | None) -> bool:
     """BRIEF 740 (5): is this realisation about its machinery: its pass said
-    so, or its line to him asks about its own hearing (`_HEARING_RE`)? Pure."""
+    so, or its line to him asks about its own hearing (`_HEARING_RE`), its
+    seeing or remembering, or asks him to repeat names (`_SEEING_RE`, planning's
+    740 ruling 4)? Pure."""
     if about_of(reply) == ABOUT_MACHINERY:
         return True
-    return bool(_HEARING_RE.search(str((reply or {}).get(TO_HIM_FIELD) or "")))
+    line = str((reply or {}).get(TO_HIM_FIELD) or "")
+    return bool(_HEARING_RE.search(line) or _SEEING_RE.search(line))
 
 
 def render_beats(beats: Sequence[Beat]) -> str:
