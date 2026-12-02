@@ -562,7 +562,14 @@ def note_of(entry: Mapping[str, Any], *, now: float | None = None) -> str:
     else:
         for_date = str(entry.get("for_date") or "")
         rel = relative_day(for_date, now=at) if for_date else ""
-        known = f"He told me about {about}" + (
+        said = entry.get("said") if isinstance(entry.get("said"), list) else []
+        said_at = next((q.get("at") for q in said if isinstance(q, Mapping) and q.get("at")),
+                       None)
+        when_said = ""
+        if said_at:
+            said_day = _dt.datetime.fromtimestamp(float(said_at), ZoneInfo(DEFAULT_TZ)).date()
+            when_said = f" {relative_day(said_day, now=at)} ({said_day.isoformat()})"
+        known = f"He told me{when_said} about {undated(about)}" + (
             f"; that was for {rel} ({for_date})." if rel else ".")
         ask = str(entry.get("ask") or "How did it go?")
     return truncate(f"{known} {ask}", NOTE_CHARS)

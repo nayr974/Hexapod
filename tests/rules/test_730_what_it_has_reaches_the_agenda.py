@@ -747,3 +747,33 @@ def test_a_follow_ups_question_that_brings_its_own_premise_is_refused_after_a_re
     assert l4.precheck_run("r-730-premise", PREMISE_LINE) == l4.UNSPEAKABLE_PREMISE
     assert l4.precheck_run("r-730-premise", clean) == ""
     l4._forget_run("r-730-premise")
+
+
+def test_a_follow_up_line_on_the_wrong_day_is_refused():
+    """Planning's ruling (5), the re-bench's #9: "You said yesterday you were
+    avoiding work." -- he said it two days before (Monday), the day he meant
+    was yesterday. A day tied to his saying must be the day he said it; any
+    day word must be one the frame's dates make true now. RED before: the
+    line passed every check (715 reads "yesterday" as no subject word)."""
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+
+    from brain.social import l4
+    from mind.common import DEFAULT_TZ
+
+    zone = ZoneInfo(DEFAULT_TZ)
+    said = dt.date(2026, 11, 30)
+    falls = said + dt.timedelta(days=1)
+    now = dt.datetime(2026, 12, 2, 7, 10, tzinfo=zone).timestamp()
+    grounds = [f"he told me on {said:%A} {said.day} {said:%B}: “Avoiding work tomorrow.”"]
+    note = (f"He told me last {said:%A} ({said.isoformat()}) about Avoiding work; that was "
+            f"for yesterday ({falls.isoformat()}). Did you manage to stay off work?")
+    bad = "You said yesterday you were avoiding work. Did you pull it off?"
+    assert l4.wrong_day(bad, grounds, note, now=now) == l4.UNSPEAKABLE_WRONG_DAY
+    assert l4.wrong_day("You said Monday you were avoiding work today.", grounds, note,
+                        now=now) == l4.UNSPEAKABLE_WRONG_DAY
+    for good in ("You said Monday you were avoiding work. Did you pull it off yesterday?",
+                 "You were avoiding work yesterday. Did it help?",
+                 "Did the day off help?"):
+        assert l4.wrong_day(good, grounds, note, now=now) == "", good
+    assert l4.UNSPEAKABLE_WRONG_DAY in l4.RETRY_REASONS

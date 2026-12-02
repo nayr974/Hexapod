@@ -1088,6 +1088,12 @@ UNSPEAKABLE_WITHHELD = "withheld"
 #: 11-30 22:24Z: "I asked you straight whether the head wobbles bother you"
 #: passed every 690 check (it shared "asked", "straight" with its item).
 UNSPEAKABLE_UNSUPPORTED = "unsupported_recount"
+#: BRIEF 730 (planning's ruling (5)): A FOLLOW-UP LINE ON THE WRONG DAY. "You
+#: said yesterday you were avoiding work" said on the day after the day he
+#: meant, two days after he said it: a day word in the line must be one the
+#: dates its frame holds (when he said each quoted turn, the date the thing
+#: falls on) make true now, and one tied to his saying must be his saying's.
+UNSPEAKABLE_WRONG_DAY = "wrong_day"
 #: BRIEF 730 (planning's ruling (6)): A FOLLOW-UP'S QUESTION THAT BRINGS ITS
 #: OWN PREMISE. "...did we settle on using the separate generic key?": a
 #: question to him may use only content words its quoted grounds or its
@@ -1097,13 +1103,15 @@ UNSPEAKABLE: tuple[str, ...] = (UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                                 UNSPEAKABLE_NARRATION,
                                 UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
                                 UNSPEAKABLE_ECHO, UNSPEAKABLE_WITHHELD, "overlong",
-                                UNSPEAKABLE_UNSUPPORTED, UNSPEAKABLE_PREMISE)
+                                UNSPEAKABLE_UNSUPPORTED, UNSPEAKABLE_PREMISE,
+                                UNSPEAKABLE_WRONG_DAY)
 #: The reasons a line is asked for once more (the echo's retry is the
 #: engine's own, 398's; 219's overlong keeps its glance; 660 never retries).
 RETRY_REASONS = frozenset({UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                            UNSPEAKABLE_NARRATION,
                            UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
-                           UNSPEAKABLE_UNSUPPORTED, UNSPEAKABLE_PREMISE})
+                           UNSPEAKABLE_UNSUPPORTED, UNSPEAKABLE_PREMISE,
+                           UNSPEAKABLE_WRONG_DAY})
 RETRY_WORDS: dict[str, str] = {
     UNSPEAKABLE_TAG_ALONE: "it had no words, only a tag",
     UNSPEAKABLE_THINKING: "it was my thinking aloud, not a line to him",
@@ -1117,6 +1125,9 @@ RETRY_WORDS: dict[str, str] = {
                               "asked him something, and the record of what he "
                               "said holds no such thing; I say it without claiming "
                               "anything passed between us"),
+    #: BRIEF 730 (5): asked once more, then refused.
+    UNSPEAKABLE_WRONG_DAY: ("it put a day on it that the dates I was given do not "
+                            "make true; I say the day as it was given, or none"),
     #: BRIEF 730 (6): asked once more, then refused.
     UNSPEAKABLE_PREMISE: ("its question asked about something his words do not "
                           "hold; I ask only about what he said"),
@@ -1325,6 +1336,100 @@ def unfounded_question(text: Any, grounds: Sequence[str] | None) -> str:
     return ""
 
 
+#: BRIEF 730 (5): the day words a line may put on a thing, and the clock the
+#: check reads them against (a bench sets it to the item's own instant).
+_WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+_MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august",
+           "september", "october", "november", "december")
+_DAY_WORD = (r"(?:today|tonight|yesterday|tomorrow|last\s+night|this\s+(?:morning|"
+             r"afternoon|evening)|(?:last\s+|on\s+)?(?:" + "|".join(_WEEKDAYS) + r"))")
+_DAY_WORD_RE = __import__("re").compile(rf"\b{_DAY_WORD}\b", __import__("re").I)
+_SAID_DAY_RE = __import__("re").compile(
+    rf"\b(?:said|told\s+me|mentioned|asked)\s+(?:me\s+)?({_DAY_WORD})\b"
+    rf"|\b({_DAY_WORD})\s*,?\s+(?:you|he)\s+(?:said|told\s+me|mentioned)\b",
+    __import__("re").I)
+_GROUND_DAY_RE = __import__("re").compile(
+    r"\bhe told me on (" + "|".join(w.capitalize() for w in _WEEKDAYS) + r") (\d{1,2}) ("
+    + "|".join(m.capitalize() for m in _MONTHS) + r")\b")
+_ISO_DAY_RE = __import__("re").compile(r"\((\d{4}-\d{2}-\d{2})\)")
+CLOCK = __import__("time").time
+
+
+def _words_for(day: Any, today: Any) -> set[str]:
+    """The day words that are true of `day` seen from `today`."""
+    name = _WEEKDAYS[day.weekday()]
+    gap = (today - day).days
+    out = {name, f"on {name}"}
+    if gap == 0:
+        out |= {"today", "tonight", "this morning", "this afternoon", "this evening"}
+    elif gap == 1:
+        out |= {"yesterday", "last night"}
+    elif gap == -1:
+        out.add("tomorrow")
+    if 1 <= gap < 7:
+        out.add(f"last {name}")
+    return out
+
+
+def wrong_day(text: Any, grounds: Sequence[str] | None, note: str = "",
+              now: float | None = None) -> str:
+    """BRIEF 730 (planning's ruling (5)): `UNSPEAKABLE_WRONG_DAY` when a day
+    word in a follow-up's line is true of no date its frame holds (each quoted
+    turn's day, the dates in its note), or one tied to his saying ("you said
+    yesterday ...") is not true of a day he said a quoted turn, else "".
+    Read against `now` (`CLOCK` when None). "" with no grounds. Never raises."""
+    if grounds is None:
+        return ""
+    try:
+        import datetime as dt
+        import re
+        from zoneinfo import ZoneInfo
+
+        from mind.common import DEFAULT_TZ
+
+        from ..context.emotion_tags import parse_reply
+
+        speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
+        zone = ZoneInfo(DEFAULT_TZ)
+        today = dt.datetime.fromtimestamp(float(CLOCK() if now is None else now), zone).date()
+        said_days = []
+        for g in grounds:
+            for _wd, d, m in _GROUND_DAY_RE.findall(str(g)):
+                month = _MONTHS.index(m.lower()) + 1
+                for year in (today.year, today.year - 1):
+                    try:
+                        cand = dt.date(year, month, int(d))
+                    except ValueError:
+                        continue
+                    if cand <= today + dt.timedelta(days=1):
+                        said_days.append(cand)
+                        break
+        dates = list(said_days)
+        for iso in _ISO_DAY_RE.findall(str(note or "")):
+            try:
+                dates.append(dt.date.fromisoformat(iso))
+            except ValueError:
+                continue
+        if not dates:
+            return ""
+        said_ok = set().union(*(_words_for(d, today) for d in said_days)) if said_days else set()
+        any_ok = set().union(*(_words_for(d, today) for d in dates))
+
+        def norm(w: str) -> str:
+            return re.sub(r"\s+", " ", w.strip().lower())
+
+        for m in _SAID_DAY_RE.finditer(speech):
+            word = norm(m.group(1) or m.group(2) or "")
+            if said_days and word not in said_ok:
+                return UNSPEAKABLE_WRONG_DAY
+        for m in _DAY_WORD_RE.finditer(speech):
+            if norm(m.group(0)) not in any_ok:
+                return UNSPEAKABLE_WRONG_DAY
+    except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
+        log.warning("l4: the line's day was not checked", exc_info=True)
+    return ""
+
+
 def _forget_run(run_id: str) -> str:
     """Forget a run's context; its flagged reason, taken once ("" for none)."""
     _CONTEXT.pop(str(run_id or ""), None)
@@ -1344,7 +1449,8 @@ def precheck_run(run_id: Any, text: Any) -> str:
         if key not in _CONTEXT:
             return ""
         reason = unsupported_recount(_STORES.get(key), text, _GROUNDS.get(key)) or \
-            unfounded_question(text, _GROUNDS.get(key))
+            unfounded_question(text, _GROUNDS.get(key)) or \
+            wrong_day(text, _GROUNDS.get(key), str((_CONTEXT.get(key) or {}).get("note") or ""))
         _RECOUNTED[key] = reason
         while len(_RECOUNTED) > CONTEXT_KEPT:
             _RECOUNTED.pop(next(iter(_RECOUNTED)))
