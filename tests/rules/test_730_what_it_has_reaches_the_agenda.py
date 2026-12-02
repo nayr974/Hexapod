@@ -215,3 +215,21 @@ def test_a_sourced_detail_after_a_talk_is_an_item_at_once_linked_to_that_talk(st
     #: Fresh for hours, not days: a day later it is worth less, by `fresh`.
     later = _items(store, now=at + 20 * 3600.0)
     assert later and later[0].value < item.value
+
+
+def test_a_lookup_told_as_i_looked_it_up_is_speakable_and_narrating_a_check_is_not():
+    """The bench's first found line ("I looked up korma after we talked. The
+    word just means braised ...") was refused as narration of checking: the
+    announcement a lookup is told with (design 3.3, "I looked that up") was
+    the same pattern as "looking it up". The past tense is a report; the
+    present still narrates."""
+    from brain.social import l4
+
+    note = "What I looked up after we talked: korma means braised in yogurt"
+    for line in ("I looked up korma after we talked. The word just means braised.",
+                 "I looked it up: korma just means braised in yogurt."):
+        assert l4.unspeakable(line, subject="korma", note=note) == "", line
+    for line in ("Let me look it up, korma might mean braised.",
+                 "I'm looking it up now: korma means braised.",
+                 "I'll look that up, korma is braised I think."):
+        assert l4.unspeakable(line, subject="korma", note=note) == l4.UNSPEAKABLE_NARRATION

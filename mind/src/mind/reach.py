@@ -228,9 +228,9 @@ def _his_and_heard(store: StoreLike, *, now: float, session: str
     marks = ",".join("?" for _ in HIS_SOURCES)
     rows = store.read_sql(  # type: ignore[attr-defined]
         "SELECT id, ts, role, source, text, speech_outcome, superseded_by FROM turns "
-        "WHERE session_id = ? AND ts >= ? AND "
+        "WHERE session_id = ? AND ts >= ? AND ts <= ? AND "
         f"(role = 'assistant' OR (role = 'user' AND source IN ({marks}))) "
-        "ORDER BY id DESC LIMIT ?", (session, iso(since), *HIS_SOURCES, TURN_SCAN))
+        "ORDER BY id DESC LIMIT ?", (session, iso(since), iso(now), *HIS_SOURCES, TURN_SCAN))
     rows = [dict(r) for r in rows][::-1]
     his: list[HisTurn] = []
     heard: list[tuple[float, frozenset[str]]] = []

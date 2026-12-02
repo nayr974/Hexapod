@@ -1127,7 +1127,11 @@ NARRATION_RE = __import__("re").compile(
     r"(?:find|curiosity|question|moment|one)"
     r"|better (?:for|saved for) a (?:quieter|later|better) moment"
     r"|mid-conversation|make sure I(?:'m|’m| am) getting"
-    r"|look(?:ing|ed)? (?:it |that )?up\b|my (?:notes|memory))",
+    #: BRIEF 730 (1): "looking it up" narrates a check; "I looked it up" is
+    #: the announcement a lookup is told with (design 3.3's `found` opening,
+    #: "I looked that up"; 3.2's "I looked up your set: ..."), and refusing
+    #: it refused the bench's first found line. The past tense is let through.
+    r"|look(?:ing)? (?:it |that )?up\b|my (?:notes|memory))",
     __import__("re").IGNORECASE)
 
 #: BRIEF 690 (5): WHAT "BEARS ON THE ITEM" IS. 660's `bears_on_exchange` asks
