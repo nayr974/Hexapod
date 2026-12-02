@@ -652,6 +652,48 @@ def _rested_on(store: Any, g: Any) -> list[str] | None:
     return texts or None
 
 
+#: BRIEF 741b, planning's ruling (b): how many content words a tell must
+#: share with what it read for the reading to clear the camera.
+FOUND_TELL_WORDS = 2
+
+
+def _found_words(store: Any, g: Any) -> set[str]:
+    """BRIEF 741b: a found ground's words: the logged result of the web call
+    it is (`tool_calls:<id>`), else its own text."""
+    from . import telling
+
+    ref = str(getattr(g, "ref", "") or "")
+    text = str(getattr(g, "text", "") or "")
+    if ref.startswith("tool_calls:") and ref[11:].isdigit():
+        try:
+            rows = store.query("tool_calls", where={"id": int(ref[11:])}, limit=1)
+            result = (rows[0] if rows else {}).get("result")
+            if isinstance(result, Mapping):
+                text = " ".join(str(result.get(f) or "") for f in ("title", "text")) or text
+        except Exception:  # noqa: BLE001 - its own text stands
+            log.warning("ask worth: the logged read was not read", exc_info=True)
+    return telling._content(text)
+
+
+def found_clears(store: Any, g: Any, point: Any, form: str,
+                 seen_words: set[str]) -> bool:
+    """BRIEF 741b, PLANNING'S RULING: DOES WHAT IT READ CLEAR THE CAMERA? By
+    the item's form. (a) An `ask` about him: never; what its own search read
+    (boom-arm noise) says nothing of what he was doing. (b) A `tell`: only
+    when its note states the finding: `FOUND_TELL_WORDS` content words or
+    more shared with the read's logged title or text, one not in the seen
+    rows. Any other form keeps 726c's `bears_on`."""
+    from . import telling
+
+    if form == telling.ASK:
+        return False
+    if form == telling.TELL:
+        shared = telling._content(point) & _found_words(store, g)
+        return len(shared) >= FOUND_TELL_WORDS and bool(shared - seen_words)
+    text = str(getattr(g, "text", "") or "").strip()
+    return not text or bears_on(point, text)
+
+
 def clears_camera(store: Any, g: Any, point: Any) -> bool:
     """BRIEF 726c: DOES THIS GROUND CLEAR CAMERA-ONLY for an item whose own
     point is `point`? The camera's never does. His words (`told`) and a
@@ -674,16 +716,41 @@ def clears_camera(store: Any, g: Any, point: Any) -> bool:
     return not text or bears_on(point, text)
 
 
-def camera_alone(store: Any, grounds: Sequence[Any], point: Any) -> bool:
+def camera_alone(store: Any, grounds: Sequence[Any], point: Any, form: str = "") -> bool:
     """BRIEF 726c: CAMERA-ONLY BY THE GROUNDS THAT BEAR ON THE POINT: at least
     one ground of the camera's standing, and none that clears it
     (`clears_camera`). A told line attached to a camera question about
-    something else leaves it camera-only."""
+    something else leaves it camera-only. BRIEF 741b: a found ground clears
+    it by the item's `form` (`found_clears`)."""
     from . import telling
 
-    if not any(getattr(g, "standing", "") == telling.SEEN for g in grounds):
+    seen = [g for g in grounds if getattr(g, "standing", "") == telling.SEEN]
+    if not seen:
         return False
-    return not any(clears_camera(store, g, point) for g in grounds)
+    seen_words: set[str] = set()
+    for g in seen:
+        seen_words |= telling._content(getattr(g, "text", ""))
+    for g in grounds:
+        if getattr(g, "standing", "") == telling.FOUND and form:
+            if found_clears(store, g, point, form, seen_words):
+                return False
+        elif clears_camera(store, g, point):
+            return False
+    return True
+
+
+def record_form(record: Mapping[str, Any]) -> str:
+    """BRIEF 741b: a curiosity record's form as `telling.form_of` gives its
+    item's: a topic row is asked when it is a question with no sourced
+    detail and told otherwise; any other row is asked when it is a question
+    and told otherwise. PURE but for the clock `sourced_details` reads."""
+    from . import telling
+
+    question = telling._is_question(record)
+    if record.get("topic"):
+        return telling.ASK if question and not telling.sourced_details(record) \
+            else telling.TELL
+    return telling.ASK if question else telling.TELL
 
 
 def own_key(row: Mapping[str, Any]) -> str:
@@ -777,7 +844,8 @@ def camera_only(store: Any, record: Mapping[str, Any] | None, key: str = "") -> 
         return False
     try:
         found = telling.record_grounds(store, rec) + _made_grounds(store, rec, key)
-        return camera_alone(store, found, strip_tags(rec.get("question")))
+        return camera_alone(store, found, strip_tags(rec.get("question")),
+                            record_form(rec))
     except Exception:  # noqa: BLE001
         log.warning("ask worth: the grounds of %s were not read", key, exc_info=True)
         return False
@@ -845,8 +913,9 @@ def camera_of(store: Any, row: Mapping[str, Any]) -> bool:
         if own:
             record = _record(store, own)
             return camera_only(store, record, own) if record else False
-        return camera_alone(store, telling.all_grounds(store, decision_of(row)),
-                            point_of(store, row))
+        decision = decision_of(row)
+        return camera_alone(store, telling.all_grounds(store, decision),
+                            point_of(store, row), telling.form_of(store, decision))
     except Exception:  # noqa: BLE001
         log.warning("ask worth: the grounds of %s were not read", row.get("id"), exc_info=True)
         return False

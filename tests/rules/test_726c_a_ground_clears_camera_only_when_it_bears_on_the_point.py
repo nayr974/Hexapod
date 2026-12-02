@@ -92,7 +92,10 @@ def test_a_found_detail_clears_only_when_it_bears_on_the_point(store):
     assert worth.camera_only(store, _row(off, SEEN_DETAIL), "curiosity.x") is True
     on = {"text": "A search box autocompletes after a pause, so typing comes in bursts.",
           "source": "https://example.org/search-ux"}
-    assert worth.camera_only(store, _row(on, SEEN_DETAIL), "curiosity.x") is False
+    #: BRIEF 741b, planning's ruling (a): this row asks about him, and what
+    #: its own search read says nothing of what he was doing, so even a
+    #: finding on the point leaves an ask the camera's (it was False here).
+    assert worth.camera_only(store, _row(on, SEEN_DETAIL), "curiosity.x") is True
 
 
 def test_a_thought_resting_on_nothing_told_or_found_clears_nothing(store):

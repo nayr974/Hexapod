@@ -295,3 +295,56 @@ def test_a_told_fact_is_cited_on_his_words_never_on_its_own_question(store):
     _recall_call(store, [{"table": "state", "id": told, "standing": "told"}])
     cites = memory_tool.pass_cites(store, RUN, "quiet_pressure", note=f"{NOTE} {THOUGHT}")
     assert not any(c.get("table") == "state" for c in cites), cites
+
+
+# ------------------------------------------- planning's ruling: by the form
+
+ARTICLE = ("Fix Keystroke Noise in Your Dictation Mic Setup. FreqDeck\n\nKeystroke noise "
+           "enters a mic two ways: mechanical vibration through the desk into the mic body, "
+           "and airborne clatter. A shock mount fixes the vibration path.")
+
+
+def test_the_boom_mic_ask_is_the_cameras_whatever_it_searched(store):
+    """Ruling (a) RED: the boom-mic item, re-read: its guess traces to the
+    camera's row and its own three web reads shared "mic", "boom" and "arm"
+    with it, so 726c let them clear camera-only. An ask about him is not
+    answered by what it read about boom-arm noise: camera-only, 726's doors."""
+    sev = _sev(store, "holding a microphone")
+    state_id = _thought_fact(store, [f"ledger:{sev}"])
+    _recall_call(store, [{"table": "state", "id": state_id, "standing": "thought"}])
+    _web_call(store, "web_fetch", {"url": "https://freqdeck.dev/guides/x/"},
+              {"ok": True, "text": ARTICLE})
+    _web_call(store, "web_fetch", {"url": "https://attackshark.com/x"},
+              {"ok": True, "text": "Keyboard Vibration Dampening Guide for Boom Arm Mics"})
+    cites = memory_tool.pass_cites(store, RUN, "quiet_pressure", note=f"{NOTE} {THOUGHT}")
+    row = {"question": NOTE, "thought": THOUGHT, "origin": "live", "status": "open",
+           "kind": "question", "cites": cites}
+    standings = sorted(g.standing for g in telling.record_grounds(store, row))
+    assert standings == [telling.FOUND, telling.FOUND, telling.SEEN], standings
+    assert worth.camera_only(store, row, "curiosity.boom")
+
+
+def _tell(store, line: str, seen: str, read: str) -> dict:
+    sev = _sev(store, seen)
+    fetch, tid = _web_call(store, "web_fetch", {"url": "https://freqdeck.dev/guides/x/"},
+                           {"ok": True, "text": read})
+    return {"question": line, "origin": "live", "status": "open", "kind": "note",
+            "cites": [{"table": "ledger", "id": sev, "kind": "scene"},
+                      {"table": "ledger", "id": fetch, "kind": "tool_call", "tool": "web_fetch",
+                       "standing": "found", "call": tid}]}
+
+
+def test_a_tell_of_what_it_read_about_mic_vibration_is_not_the_cameras(store):
+    """Ruling (b): a tell that states the finding (two content words or more
+    shared with the logged result, one not in the seen row) is cleared."""
+    row = _tell(store, "A shock mount fixes the vibration that reaches a mic through the desk",
+                "holding a microphone", ARTICLE)
+    assert not worth.camera_only(store, row, "curiosity.mount")
+
+
+def test_a_tell_that_restates_the_sighting_is_the_cameras(store):
+    """Ruling (b) RED: a tell that only restates the sighting, one word
+    shared with what it read, was cleared by that one word."""
+    row = _tell(store, "He wiped the mic with a white cloth",
+                "wipes the microphone with a white cloth", ARTICLE)
+    assert worth.camera_only(store, row, "curiosity.wiped")
