@@ -138,6 +138,9 @@ SOURCE = "subconscious"
 #: the event name and `origin` say whose row it is.
 LEDGER_SOURCE = "appraiser"
 LEDGER_EVENT = "subconscious.thought"
+#: BRIEF 738 (5): a pass his speech (or a reply coming) paused: its own row,
+#: where until 738 it went to `/health` alone (737: "not recorded").
+PAUSED_EVENT = "subconscious.paused"
 STATE = "mind.subconscious"
 #: The row reader's own row (cursor, the empty clock), so a pass in flight
 #: and the reader never write one row from two stale copies.
@@ -1672,6 +1675,18 @@ class Subconscious:
     def in_flight(self) -> bool:
         return self._task is not None and not self._task.done()
 
+    def _paused_row(self, events: Sequence[Any], *, why: str, at: str, now: float) -> None:
+        """BRIEF 738 (5): one `subconscious.paused` row for a pass his speech
+        (or a reply coming) paused: why, where (the look or the call), and the
+        changes it carries into the next pass. Never raises."""
+        try:
+            append_ledger(self.store, LEDGER_SOURCE, {
+                "event": PAUSED_EVENT, "why": str(why), "where": at,
+                "carried": len(events), "kinds": sorted({str(e.kind) for e in events}),
+                "at": round(float(now), 3)}, writer=WRITER)
+        except Exception:  # noqa: BLE001 - accounting never costs a pass
+            log.warning("subconscious: the paused row was not written", exc_info=True)
+
     def can_start(self, now: float, *, chained: bool = False) -> bool:
         """`chained` is the running pass asking for its successor, so its own
         task does not count as one in flight."""
@@ -1966,6 +1981,7 @@ class Subconscious:
                     self.health_state.counters["aborted"] += 1
                     self.health_state.counters[PAUSED] += 1
                     self._carried = [*keys, *(k for k in self._carried if k not in keys)]
+                    self._paused_row(events, why=ABORTED, at="look", now=now)
                     self._save(state)
                     return {"ok": False, "why": ABORTED}
                 if got.ok:
@@ -1988,6 +2004,7 @@ class Subconscious:
                 self.health_state.counters[PAUSED] += 1
                 keys = [(e.table, e.row_id) for e in events]
                 self._carried = [*keys, *(k for k in self._carried if k not in keys)]
+                self._paused_row(events, why=error, at="call", now=now)
             else:
                 self.health_state.counters["failed"] += 1
                 if error.startswith(BAD_JSON):

@@ -1942,6 +1942,51 @@ def spend_held(store: Any, keys: Any, *, now: float) -> None:
 #: question, with its words), a `note` (anything else kept: a NOTE, a
 #: reflection, an idea, a closing thought), or `nothing`.
 MULL_EVENT = "mind.inner_life.mull"
+#: BRIEF 738 (5): A MULL HIS VOICE HELD OR CANCELLED, as its own row. Until
+#: 738 a mull deferred by the hold, or one whose call a reply coming aborted,
+#: was logged at INFO alone (737: "not recorded"). `outcome` is `held` (it
+#: waited out the hold before it started) or `cancelled` (its call was
+#: aborted under way; it runs again after the reply); `lost` names what
+#: aborted it; `what` is the mull or an inner-life pass's Tier A drive.
+HELD_EVENT = "mind.inner_life.held"
+HELD_HELD = "held"
+HELD_CANCELLED = "cancelled"
+
+
+def _stamp_cites(store: Any, key: str, *, run_id: str, kind: str) -> bool:
+    """BRIEF 738 (5): `cites` on a curiosity the mull minted (737: "Mull-minted
+    keys record no grounds"), from its pass (`memory.pass_cites`). A row that
+    already cites something is left. Never raises."""
+    if not run_id:
+        return False
+    try:
+        from mind.common import cas_row
+
+        from ..tools.memory import pass_cites
+
+        cites = pass_cites(store, run_id, kind)
+
+        def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
+            if row is None or row.get("cites"):
+                return None
+            return {**row, "cites": cites}
+
+        return cas_row(store, key, change, writer=WRITER) is not None
+    except Exception:  # noqa: BLE001 - a ground unkept never costs the question
+        log.warning("inner_life: the question's grounds were not kept", exc_info=True)
+        return False
+
+
+def held_row(store: Any, *, outcome: str, what: str, at: float,
+             lost: Sequence[str] = (), trigger: str = "") -> None:
+    """BRIEF 738 (5): one `mind.inner_life.held` row. Never raises."""
+    try:
+        append_ledger(store, LEDGER_SOURCE, {
+            "event": HELD_EVENT, "outcome": str(outcome), "what": str(what),
+            "lost": [str(x) for x in lost], "trigger": str(trigger or ""),
+            "at": round(float(at), 3), "ts": iso(float(at))}, writer=WRITER)
+    except Exception:  # noqa: BLE001 - accounting never costs a pass
+        log.warning("inner_life: the held row was not written", exc_info=True)
 MULL_LEFT_STEP = "step"
 MULL_LEFT_FINDING = "finding"
 MULL_LEFT_QUESTION = "question"
@@ -3062,6 +3107,10 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                 continue
             wondered.add(landed)
             mind_recount.stamp_rests_on(store, landed, rests)
+            if outcome == route_effects.WONDER_MINTED:
+                #: BRIEF 738 (5): the mull's question cites its grounds.
+                _stamp_cites(store, landed, run_id=str(run_id or ""),
+                             kind=str(trigger or ""))
             if outcome == route_effects.WONDER_REARMED:
                 counts[WONDER_REARMED_COUNT] += 1
             elif event:
@@ -4391,6 +4440,8 @@ class InnerLife:
             log.info("inner_life: a %s pass lost its Tier A drive (%s) to a reply coming; "
                      "nothing is applied and it runs again after the reply",
                      trigger.kind, ", ".join(scope.lost))
+            held_row(self.store, outcome=HELD_CANCELLED, what="pass", at=self.now(),
+                     lost=scope.lost, trigger=trigger.kind)
             await self._wait_to_start()
         if run_id is None:
             value = getattr(admission, "value", str(admission))
@@ -4744,9 +4795,13 @@ class InnerLife:
         from ..gateway import deferrable
 
         while True:
+            waited_from = self.now()
             if await self._wait_to_start():
                 #: The mull starts now, after the reply: its instant is this one.
                 now = None
+                #: BRIEF 738 (5): the hold held it: a row, not a log line.
+                held_row(self.store, outcome=HELD_HELD, what="mull", at=waited_from,
+                         trigger=str(why or ""))
             #: BRIEF 598 (decision 215): the mull is deferrable work. A reply
             #: that becomes certain aborts its Tier B call in flight; the mull
             #: is then due again, nothing is spent or written, and it runs
@@ -4758,6 +4813,8 @@ class InnerLife:
                 break
             log.info("inner_life: a mull lost its Tier B call(s) (%s) to a reply coming; "
                      "it is due again and runs after the reply", ", ".join(scope.lost))
+            held_row(self.store, outcome=HELD_CANCELLED, what="mull", at=self.now(),
+                     lost=scope.lost, trigger=str(why or ""))
             now = None
         at = self._mull_at
         wants = [str(w) for w in (wants or ())]
