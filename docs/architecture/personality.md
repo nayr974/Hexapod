@@ -880,6 +880,17 @@ only up to what the body played. `rest` is refused in code on an arrival and now
 else: on his own turn his words decide. A remembered fact is what he said, in his
 meaning.
 
+It tells what it has (728; the first landing of the redesign of what it brings up,
+`docs/research/what-it-brings-up-design-2026-12-01.md`). Every unprompted line but an
+afterthought is written on one frame in the first person, with him in the third, so a
+sentence the model echoes is still true: that it has something of its own to tell him,
+the point, where it comes from with each ground worded by its standing (he told it, it
+read it, it worked it out, the camera's account that can be wrong), and what recall
+holds on it. A finding, a topic with a sourced detail, a notice and a reflection are
+told and do not end on a question; a row that is a question says what it knows, then
+asks. A topic with a sourced detail leads with the detail. The line's recall is asked
+with the note. Nothing is closed by this: only his answer closes a question.
+
 The detector looks for a list that moves (702b, 702c). YOLOE-26 s takes its class list
 as an input of up to 160 names in three tiers: 96 standing names rebuilt each night, 48
 recent names that three confirmed ticks have earned, and 16 trial names promoted only by
