@@ -285,6 +285,31 @@ def answered(store: StoreLike, *, ref: str, at: float, tz: str = DEFAULT_TZ) -> 
         return False
 
 
+def unanswered(store: StoreLike, *, ref: str, at: float, tz: str = DEFAULT_TZ) -> bool:
+    """BRIEF 738 (4): a take-up withdrawn (his premise-denial, judged after
+    the take-up was stamped): the line `ref` stamped answered at `at` is
+    unstamped, so its pressure decays as an ignored line's again. Returns
+    whether a line was unstamped. Never raises."""
+    if not ref:
+        return False
+    try:
+        with _LOCK:
+            held = _read(store)
+            lines = _lines(held)
+            mine = [i for i, line in enumerate(lines) if line.get("ref") == ref
+                    and _is_num(line.get("answered_at"))
+                    and abs(float(line["answered_at"]) - float(at)) < 0.01]
+            if not mine:
+                return False
+            lines[mine[-1]].pop("answered_at", None)
+            counted = budget(held, now=at, tz=tz) or _fresh(at, tz)
+            _write(store, counted, lines, now=float(at))
+            return True
+    except Exception:  # noqa: BLE001 - the stamp never costs the turn
+        log.warning("reach_out: the answer could not be unstamped", exc_info=True)
+        return False
+
+
 def bright(mood: Any) -> bool:
     """Valence above its baseline on ONE `mind.mood` row. Fails CLOSED."""
     if not isinstance(mood, Mapping):

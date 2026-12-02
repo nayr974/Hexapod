@@ -811,7 +811,9 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                 origin=str(decision.get("origin") or ""),
                 agenda_id=str(decision.get("agenda_id") or ""),
                 agenda_ref=_agenda_ref(str(decision.get("agenda_id") or "")),
-                want=want, finding=finding)
+                want=want, finding=finding,
+                #: BRIEF 738 (4): the curiosity the line put to him, if any.
+                curiosity=str(decision.get("store_key") or ""))
         if spoke and str(decision.get("origin") or "") == GOAL_ORIGIN:
             if _goal_of_store_key(decision.get("store_key")):
                 #: BRIEF 499: A FINDING IS TOLD ONCE. Marked told on its goal

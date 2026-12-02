@@ -414,6 +414,43 @@ def learn(store: Any, settled: Sequence[Mapping[str, Any]], *, now: float) -> in
     return len(moved)
 
 
+#: BRIEF 738 (4): what a line's own denial says its kind's standing came from.
+BY_OWN_LINE = "own_line"
+
+
+def learn_denied_line(store: Any, kind: str, *, now: float, turn: int | None = None) -> bool:
+    """BRIEF 738 (4): HIS DENIAL OF A LINE THE ROBOT SPOKE UNPROMPTED COUNTS
+    AGAINST THE LINE'S KIND, as a brush-off does (`receptivity.NEGATIVE`).
+    Called by `brain.social.own_line` for a line no curiosity names: a
+    curiosity's raise is counted by its own reply check (`learn`, 654's
+    `declined` and 726's denial), and counting it twice would double the
+    loss. One `ask_worth.learned` row. Never raises."""
+    from . import receptivity
+
+    if kind not in KINDS:
+        return False
+
+    def change(row: dict[str, Any] | None) -> dict[str, Any]:
+        out = dict(row or {})
+        kinds = {k: dict(v) for k, v in (out.get(KINDS_KEY) or {}).items()}
+        kinds[kind] = receptivity.update(dict(kinds.get(kind) or {}),
+                                         verdict=receptivity.NEGATIVE)
+        out[KINDS_KEY] = kinds
+        return out
+
+    try:
+        row = cas_row(store, STATE, change, writer=WRITER)
+        got = standing(row, kind)
+        append_ledger(store, LEDGER_SOURCE, {
+            "event": EVENT_LEARNED, "kind": kind, "verdict": receptivity.NEGATIVE,
+            "mean": got["mean"], "factor": got["factor"], "by": BY_OWN_LINE, "turn": turn,
+            "at": round(float(now), 3)}, writer=WRITER)
+        return True
+    except Exception:  # noqa: BLE001 - a reading never costs the turn
+        log.warning("ask worth: a denied line was not counted", exc_info=True)
+        return False
+
+
 # --------------------------------------------------------- the misperception
 
 #: Words that say the question rests on what the camera showed.
@@ -1169,7 +1206,8 @@ def unjoined(store: Any, state: Mapping[str, Any] | None = None) -> list[tuple[s
 
 __all__ = [
     "CAMERA_FIELD", "DENIED_FIELD", "DOOR_JOINS", "DOOR_UNUSUAL", "UNUSUAL_FIELD",
-    "camera_only", "door_of", "joins_held", "note_denied", "shut", "subject_words",
+    "camera_only", "door_of", "joins_held", "learn_denied_line", "note_denied", "shut",
+    "subject_words",
     "unusual_of",
     "ARRIVAL_EVENTS", "CAMERA_BY_FIELD", "CAMERA_BY_GROUNDS", "ITEM_JOINS_PREFIX",
     "camera_grounds", "camera_of", "decision_of", "joins_key", "own_key", "restamp_camera",
