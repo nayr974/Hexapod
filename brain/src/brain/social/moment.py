@@ -4340,12 +4340,18 @@ class MomentTask:
         from mind import recent_yield
 
         yield_state = recent_yield.read(self._store)
+        #: BRIEF 740 (1): THE PRICE SETTINGS, ONE READ PER TICK (`mind.prices`),
+        #: so a setting written on the console moves the next tick's price.
+        from mind import prices as mind_prices
+
+        prices = mind_prices.read(self._store)
         out: list[Any] = []
         for row, worth_of in zip(due, worths, strict=True):
             mult = agenda.cooling_factor(state, row, now=wall)
             candidate = agenda.to_candidate(row, now=wall, cooling_mult=mult,
                                             gains=gains, worth_of=worth_of,
-                                            yield_of=recent_yield.of_item(row, yield_state))
+                                            yield_of=recent_yield.of_item(row, yield_state),
+                                            prices=prices)
             if candidate is None:
                 continue
             if mult < 1.0:

@@ -313,7 +313,8 @@ REACTION_ORIGIN = agenda.REACTION_ORIGIN
 
 def reaction_item(want: str, *, event_text: str, event_id: Any,
                   target: str | None = None, immediate: str = "",
-                  immediate_match: str = "", now: float | None = None) -> agenda.Item:
+                  immediate_match: str = "", now: float | None = None,
+                  voice: str = "") -> agenda.Item:
     """THE ONE agenda item a scene pass offers: what the robot would say about
     what he just did, bound to the scene event (its text and ledger id), at
     `any`, on the reaction's own shelf and value. A want, never a line.
@@ -337,7 +338,9 @@ def reaction_item(want: str, *, event_text: str, event_id: Any,
                        why=truncate(f"what just happened: {text}", WHY_CHARS),
                        event_id=str(event_id), event_text=text,
                        immediate=immediate,
-                       immediate_match=str(immediate_match or "") if immediate else "")
+                       immediate_match=str(immediate_match or "") if immediate else "",
+                       #: BRIEF 740 (4): its voice class (`agenda.voice_class`).
+                       voice=voice if voice in agenda.VOICE_CLASSES else "")
 
 
 __all__ = [

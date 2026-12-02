@@ -1959,7 +1959,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                 f"stored; {name} is read from the environment at start, so this "
                 "takes effect on the next brain restart"
                 if restart_required
-                else applied or "stored"
+                else applied or (f"stored; {name} is read at the mind's next tick"
+                                 if name in knobmod.READ_BY_THE_MIND else "stored")
             ),
         }
         # Contract: "`restart_required` knobs return 202 and a note".
