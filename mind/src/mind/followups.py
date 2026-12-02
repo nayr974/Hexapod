@@ -60,6 +60,7 @@ from __future__ import annotations
 import datetime as _dt
 import hashlib
 import logging
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -321,7 +322,8 @@ def messages(turns: Sequence[Mapping[str, Any]], *, day: str,
         "concerns another person, `work` when it concerns his work, else `none`; `date`, "
         "the date the thing falls on, resolved from his words and the day he said them "
         "(\"tomorrow\" said on Monday is Tuesday), as an ISO date, or empty when it has "
-        "none.",
+        "none. The `ask` names no day (no \"today\", \"tomorrow\", \"yesterday\"): "
+        "the day is said for it, as it stands when it is asked.",
         f"At most {ITEMS_MAX}, the one that matters most first. None is a fine answer: "
         "an ordinary day may hold nothing worth coming back to.",
         "`not_private`: of the held follow-ups listed (his calendar and his plans, kept "
@@ -388,7 +390,7 @@ def accept(store: StoreLike, payload: Mapping[str, Any], *, session: str, now: f
         matters = str(raw.get("matters") or "")
         kept.append({"id": _id(KIND_TALK, day, *sorted(int(c) for c in cites), about),
                      "kind": KIND_TALK, "about": truncate(about, 200),
-                     "ask": truncate(ask, 200), "cites": [int(c) for c in cites],
+                     "ask": truncate(undated(ask), 200), "cites": [int(c) for c in cites],
                      #: EVERY turn it rests on, quoted (planning's ruling (a)).
                      "said": [{"id": int(r["id"]), "at": epoch(r.get("ts")),
                                "text": truncate(" ".join(str(r.get("text") or "").split()),
@@ -501,6 +503,20 @@ def by_key(store: StoreLike, key: str) -> dict[str, Any] | None:
     if not ident or not str(key).startswith(KEY_PREFIX):
         return None
     return next((e for e in load(store)["entries"] if e.get("id") == ident), None)
+
+
+#: PLANNING'S RULING (5): the words that place a day relative to when they
+#: were written; the night's `ask` was written that night and is said days
+#: later, so they are taken out of it (`undated`) and the day is said for it.
+_RELATIVE_DAY_RE = re.compile(
+    r"\s*,?\s*\b(?:earlier\s+)?(?:today|tonight|tomorrow|yesterday|"
+    r"this\s+(?:morning|afternoon|evening)|last\s+night|earlier)\b", re.I)
+
+
+def undated(ask: str) -> str:
+    """The night's question with its relative day words taken out. Pure."""
+    text = _RELATIVE_DAY_RE.sub("", str(ask or ""))
+    return re.sub(r"\s+([?.!,])", r"\1", " ".join(text.split()))
 
 
 def relative_day(day: Any, *, now: float, tz: str = DEFAULT_TZ) -> str:

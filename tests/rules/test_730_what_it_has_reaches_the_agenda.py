@@ -701,6 +701,11 @@ def test_a_follow_up_is_for_the_date_it_falls_on_and_says_it_relative_to_now(sto
     assert followups.offerable(entry, now=after, there_since=after)
     note = followups.note_of(entry, now=after)
     assert f"that was for yesterday ({falls.isoformat()})" in note, note
+    #: The night's question, written that night, names no day of its own.
+    assert followups.undated("How did the transcriber tests go today?") == \
+        "How did the transcriber tests go?"
+    assert followups.undated("Did you get to call your dad earlier?") == \
+        "Did you get to call your dad?"
     later = followups.note_of(entry, now=after + 2 * 86400.0)
     assert f"that was for last {falls:%A}" in later, later
 
