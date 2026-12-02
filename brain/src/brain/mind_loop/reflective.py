@@ -13,7 +13,6 @@ is `quiet` (task 12 Part D).
 
 | job | cad. | refract | phase | cap | knob | default | tier/pri |
 |---|---|---|---|---|---|---|---|
-| `mind_predict` | 300 s | -- | -- | -- | `BRAIN_MIND_PREDICT` | on | b/1 |
 | `mind_loom` | armed | 900 s | 0 | 4 arms | `BRAIN_MIND_LOOM` | on | b/1 |
 | `mind_reverie` | armed | 1500 s | 300 s | 3 arms | `BRAIN_MIND_REVERIE` | on | b/1 |
 | `mind_replay` | armed | 600 s | 150 s | -- | `BRAIN_MIND_REPLAY` | on | b/1 |
@@ -42,9 +41,9 @@ run does not re-arm -- it would stop for the life of the process on the first
 reply. So the yield rule is applied one layer in, at the Tier call itself:
 each handler asks `MindLoop.held()` on the line before the gateway call and
 records `note_held` on the same `SpeechHold` the scheduler owns. Same valve,
-same counters, same `/health.mind.hold` numbers; only the place differs, and
-`mind_predict` (an `every_s` job, which the scheduler re-arms at dispatch
-whatever happens) is `mark_ambient` in the ordinary way.
+same counters, same `/health.mind.hold` numbers; only the place differs.
+(`mind_predict`, the one `every_s` Tier B job and so the one `mark_ambient`
+here, was retired by brief 739 on 2026-12-02: no job, no Tier B call.)
 
 **Where the knob defaults come from.** All five faculties are default-OFF in
 RRRobot code (`inner_voice.py:410-437`, 2026-06-30), but the extraction is
@@ -100,7 +99,6 @@ from mind.common import as_int, read_state
 from mind import belief as belief_engine
 from mind import goals as goals_engine
 from mind import loom as loom_engine
-from mind import predict as predict_engine
 from mind import preoccupation as preoccupation_engine
 from mind import relief as relief_engine
 from mind import replay as replay_engine
@@ -116,7 +114,6 @@ log = logging.getLogger("brain.mind_loop.reflective")
 
 WRITER = "brain.mind_loop.reflective"
 
-PREDICT_JOB = "mind_predict"
 LOOM_JOB = "mind_loom"
 REVERIE_JOB = "mind_reverie"
 REPLAY_JOB = "mind_replay"
@@ -140,8 +137,6 @@ RELIEF_PHASE: tuple[float, float] = (relief_engine.REFRACTORY_S, relief_engine.O
 #: after an unreachable tier.
 GOAL_STEP_PHASE: tuple[float, float] = (0.0, 0.0)
 
-#: `jobs.yaml:169-173`: `predict` runs `*/5`, all day, misfire skip.
-PREDICT_S = 300
 #: `IV:2551-2555`: the curiosity decay commit's cadence.
 DECAY_S = int(mind_residents.DECAY_EVERY_S)
 #: `IV:83`: the daemon tick the two "every spin" residents rode.
@@ -151,7 +146,6 @@ SPIN_S = 10
 #: the one modifier that rides beside them. One table, so `from_env` and the
 #: start-up line below it cannot name different knobs (TASK 100 D).
 KNOB_OF: dict[str, str] = {
-    "predict": "BRAIN_MIND_PREDICT",
     "loom": "BRAIN_MIND_LOOM",
     "reverie": "BRAIN_MIND_REVERIE",
     "replay": "BRAIN_MIND_REPLAY",
@@ -175,13 +169,8 @@ class ReflectiveConfig:
     for the LAN-Qwen consumers.
     """
 
-    predict: bool = True
-    predict_tier: str = predict_engine.TIER
-    predict_priority: int = predict_engine.PRIORITY
-    #: `predict.py:56-57,67,69`: three consumption knobs, all off in code.
-    predict_consume: bool = False
-    predict_likely_next: bool = False
-    predict_offers: bool = False
+    #: BRIEF 739: no `predict` knob. The faculty is retired, so no
+    #: `BRAIN_MIND_PREDICT*` name is read and none can bring it back.
 
     loom: bool = loom_engine.ENABLED_DEFAULT
     loom_writeback: bool = loom_engine.WRITEBACK_DEFAULT
@@ -233,18 +222,6 @@ class ReflectiveConfig:
             return raw.strip().lower() in ("1", "true", "yes", "on")
 
         return cls(
-            predict=flag("BRAIN_MIND_PREDICT", cls.predict),
-            predict_tier=get("BRAIN_MIND_PREDICT_TIER", predict_engine.TIER)
-            or predict_engine.TIER,
-            predict_priority=int(
-                get("BRAIN_MIND_PREDICT_PRIORITY", str(predict_engine.PRIORITY))
-                or predict_engine.PRIORITY
-            ),
-            predict_consume=flag("BRAIN_MIND_PREDICT_CONSUME", cls.predict_consume),
-            predict_likely_next=flag(
-                "BRAIN_MIND_PREDICT_LIKELY_NEXT", cls.predict_likely_next
-            ),
-            predict_offers=flag("BRAIN_MIND_PREDICT_OFFERS", cls.predict_offers),
             loom=flag("BRAIN_MIND_LOOM", cls.loom),
             loom_writeback=flag("BRAIN_MIND_LOOM_WRITEBACK", cls.loom_writeback),
             reverie=flag("BRAIN_MIND_REVERIE", cls.reverie),
@@ -268,7 +245,6 @@ class ReflectiveConfig:
     @property
     def enabled(self) -> dict[str, bool]:
         return {
-            "predict": self.predict,
             "loom": self.loom,
             "reverie": self.reverie,
             "replay": self.replay,
@@ -317,7 +293,7 @@ class ReflectiveConfig:
         construction is `ReflectiveJobs.__init__`, and a caller may inject one
         -- so a line built from a second read of the environment would be the
         label and not the arithmetic (CLAUDE.md). `register_jobs` calls this on
-        `jobs.config`, the object the nine handlers then read.
+        `jobs.config`, the object the eight handlers then read.
 
         The provenance is the point of the line and not decoration: an `on`
         that came from a knob and an `on` that came from this dataclass are
@@ -375,7 +351,8 @@ HELD = "held"
 #: (`SpeechHold.holder`: his voice turn, or the robot speaking).
 HELD_BY = "held_by"
 UNREACHABLE = "model unreachable"
-#: `mind_predict`'s own gate, which the five armed faculties do not have.
+#: `mind_predict`'s own gate, which the five armed faculties do not have. Kept
+#: as a word only: brief 739 retired that job, so nothing returns it now.
 GATE_CLOSED = "gate closed"
 #: The handler itself raised: the one outcome the `jobs` row DOES tell apart,
 #: because `_run_capped` turns it into an ERROR row. Counted here anyway so
@@ -451,7 +428,7 @@ JOB_OF = {
 
 
 class ReflectiveJobs:
-    """The nine handlers, over one `MindLoop`'s store, gateway and valve."""
+    """The eight handlers, over one `MindLoop`'s store, gateway and valve."""
 
     def __init__(self, mind: Any, config: ReflectiveConfig | None = None) -> None:
         self.mind = mind
@@ -743,64 +720,6 @@ class ReflectiveJobs:
         return RAN, out
 
     # ----------------------------------------------------------- the jobs
-
-    async def run_predict(self) -> dict[str, Any]:
-        """`jobs.yaml:169-173` + s9: score what is due, forecast, publish.
-
-        **Counted like the armed faculties (TASK 100 E.2.3) and NOT given
-        E.3's attempt stamp, which it does not need.** `mind_predict` is an
-        `every_s=300` job: it holds no refractory stamp of its own, the
-        scheduler re-arms it at dispatch whatever the handler returns, and a
-        failed fire therefore costs it nothing. That is not a deduction, it is
-        the control the outage measured: in the hour from 19:50Z on 2026-09-24
-        predict made fourteen calls to tier B and six answered, while
-        preoccupation -- same tier, same priority -- made three and none did,
-        because each failure had bought the dead tier another 1800 s. Its
-        cadence IS `RETRY_S`, which is where that number comes from.
-        """
-        return await self._counted("predict", self._predict_once)
-
-    async def _predict_once(self) -> tuple[str, dict[str, Any]]:
-        if not self.config.predict:
-            return KNOB_OFF, {"skipped": KNOB_OFF}
-        now = self.now()
-        scored = await asyncio.to_thread(predict_engine.score_due, self.store, now)
-        pass_ = await asyncio.to_thread(predict_engine.prepare, self.store, now)
-        out: dict[str, Any] = {"scored": scored}
-        outcome = RAN
-        if pass_ is None:
-            outcome = GATE_CLOSED
-            out["skipped"] = GATE_CLOSED
-        else:
-            pass_.tier = self.config.predict_tier
-            pass_.priority = self.config.predict_priority
-            try:
-                reply = await self._ask(pass_, "mind.predict")
-            except _Held:
-                outcome = HELD
-                out["skipped"] = HELD
-                reply = None
-            except Exception as exc:  # noqa: BLE001
-                log.info("predict: model call failed (%s: %s)", type(exc).__name__, exc)
-                outcome = UNREACHABLE
-                out["skipped"] = UNREACHABLE
-                reply = None
-            else:
-                out["forecast"] = await asyncio.to_thread(
-                    predict_engine.apply, self.store, now, reply, pass_
-                )
-        knobs = predict_engine.Knobs(
-            consume=self.config.predict_consume,
-            likely_next=self.config.predict_likely_next,
-            offers=self.config.predict_offers,
-        )
-        # Written every run, idle or not (s9), so the consumable is published
-        # even on a fire that reached no model -- which is why this line sits
-        # outside the branch and why the outcome is decided above it.
-        out["consumable"] = await asyncio.to_thread(
-            lambda: predict_engine.consumable(self.store, now, knobs=knobs)
-        )
-        return outcome, out
 
     def _heard(self) -> dict[str, Any]:
         """BRIEF 443: his turns on the robot's session, for the substrate."""
@@ -1367,7 +1286,6 @@ class ReflectiveJobs:
 
     def handlers(self) -> dict[str, Any]:
         return {
-            PREDICT_JOB: self.run_predict,
             LOOM_JOB: self.run_loom,
             REVERIE_JOB: self.run_reverie,
             REPLAY_JOB: self.run_replay,
@@ -1455,7 +1373,8 @@ class _Held(Exception):
     """The valve was shut on the line before the Tier call. Not a failure."""
 
 
-#: The nine specs. Five armed (the phase offsets, module docstring), four on a
+#: The eight specs (nine until brief 739 retired `mind_predict`). Five armed
+#: (the phase offsets, module docstring), three on a
 #: plain interval; every one `quiet` (task 12 Part D) because between them they
 #: fire about 26,000 times a day and `ledger` is never pruned (store contract
 #: rule 2).
@@ -1473,10 +1392,6 @@ class _Held(Exception):
 #: it is the reason the outcome COUNTERS exist, and the reason the 19:50:17Z
 #: tier failure left nothing but a log line.
 JOB_SPECS: tuple[JobSpec, ...] = (
-    JobSpec(
-        name=PREDICT_JOB, every_s=PREDICT_S, handler=PREDICT_JOB, misfire="skip",
-        wall_cap_s=predict_engine.TIMEOUT_S + 30, quiet=True,
-    ),
     JobSpec(name=LOOM_JOB, handler=LOOM_JOB, misfire="skip", wall_cap_s=90, quiet=True),
     JobSpec(name=REVERIE_JOB, handler=REVERIE_JOB, misfire="skip", wall_cap_s=90, quiet=True),
     JobSpec(name=REPLAY_JOB, handler=REPLAY_JOB, misfire="skip", wall_cap_s=90, quiet=True),
@@ -1510,7 +1425,7 @@ ARMED = {
 
 
 def register_jobs(scheduler: Any, brain: Any) -> list[str]:
-    """Register the nine jobs on `scheduler`. `brain` is the `MindLoop`.
+    """Register the eight jobs on `scheduler`. `brain` is the `MindLoop`.
 
     Called from `MindLoop.attach` -- the one additive call site this part has
     in `loop.py` -- for the reason task 14's `attach` gives: which jobs exist
@@ -1532,7 +1447,7 @@ def register_jobs(scheduler: Any, brain: Any) -> list[str]:
     # says why it is here and not at boot.
     try:
         log.info("%s", jobs.config.describe())
-    except Exception as exc:  # noqa: BLE001 - one line is not worth nine jobs
+    except Exception as exc:  # noqa: BLE001 - one line is not worth eight jobs
         # And it is a WARNING, not a suppressed nothing: a line that vanishes
         # quietly is the ambiguity this line exists to remove.
         log.warning(
@@ -1553,11 +1468,9 @@ def register_jobs(scheduler: Any, brain: Any) -> list[str]:
             log.warning("reflective: job %s could not be registered", spec.name, exc_info=True)
             continue
         registered.append(spec.name)
-    # `mind_predict` is an `every_s` job, so the scheduler re-arms it at
-    # dispatch whether or not the fire is held -- it can be ambient in the
-    # ordinary way. The five armed faculties cannot (module docstring).
-    with contextlib.suppress(Exception):
-        scheduler.mark_ambient(PREDICT_JOB)
+    # Nothing here is `mark_ambient` since brief 739 retired `mind_predict`,
+    # the one `every_s` Tier B job: the five armed faculties cannot be
+    # (module docstring), and the residents make no model call.
     log.info("reflective: %d job(s) registered: %s", len(registered), ", ".join(registered))
     return registered
 
@@ -1579,8 +1492,6 @@ __all__ = [
     "OUTCOMES",
     "SOURCE_LOST",
     "PHASES",
-    "PREDICT_JOB",
-    "PREDICT_S",
     "PREOCCUPATION_JOB",
     "RAISED",
     "RAN",

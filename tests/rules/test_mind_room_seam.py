@@ -57,7 +57,7 @@ from brain.store import Store
 from perception.persons import MINT_WINDOW_S
 from perception.room import RoomStage
 
-from mind import common, mood, predict, rhythm, soma
+from mind import belief, common, mood, rhythm, soma
 
 # The fixture comes from PERCEPTION'S OWN WRITER. `Rig` drives the real
 # `RoomStage` over stub faces and no model; `rig.room.last_payload` is whatever
@@ -145,8 +145,9 @@ def _readings(store, now: float) -> dict[str, object]:
         "brief.room_is_none": brief.read_inputs(store, now).room is None,
         "mood.present": mi.present,
         "mood.unknowns": mi.unknowns,
-        "predict.gate_open": predict.gate(store, now).open,
-        "predict.observed_present": predict._observed(store, now).present,
+        #: 739: predict (retired) read the room here; belief's room read
+        #: (the situation its beliefs are tested in) takes its place.
+        "belief.room": belief.room_of(store, now - belief.WINDOW_S, now),
         "rhythm.observed_present": rhythm.tick(store, now)["observed"]["present"],
         "soma.sight_status": si.readings["sight"].status,
         "soma.room_sense_reason": si.readings["room-sense"].reason,
@@ -268,9 +269,8 @@ def test_all_five_faculties_see_perceptions_room(seeded, room):
     # 2. mood -- the roster is what rules 42-48 and 28-29 run on.
     assert r["mood.present"] == (LABEL,)
     assert r["mood.unknowns"] == 1
-    # 3. predict -- the gate is "no predictions of an empty room".
-    assert r["predict.gate_open"] is True
-    assert r["predict.observed_present"] is True
+    # 3. belief -- the room its beliefs are tested in (predict until 739).
+    assert r["belief.room"] == belief.HERE
     # 4. rhythm -- the comparator's `present`, which was None on every tick.
     assert r["rhythm.observed_present"] is True
     # 5. vitals through soma -- sight and room-sense both read the row. The
@@ -290,8 +290,7 @@ def test_every_faculty_reads_absent_on_a_store_with_no_room_row(empty, room):
     assert r["brief.room_is_none"] is True
     assert r["mood.present"] is None
     assert r["mood.unknowns"] == 0
-    assert r["predict.gate_open"] is False
-    assert r["predict.observed_present"] is None
+    assert r["belief.room"] is None
     assert r["rhythm.observed_present"] is None
     assert r["soma.sight_status"] == "unknown"
     assert r["soma.room_sense_reason"] == "no room row"

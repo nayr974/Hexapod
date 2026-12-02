@@ -12,8 +12,14 @@ test_inner_life.py`'s discipline and its reason: a reader that invents the
 row's shape is green against a hand-written dict that agrees with the
 invention. So the ripened deviation here comes out of `rhythm.tick` over a
 `rhythm.fold_day` baseline (the recipe `test_mind_rhythm.py` already drives),
-and the fresh surprise comes out of `predict.consumable`. Neither row is typed
+and the fresh surprise came out of `predict.consumable`. Neither row is typed
 here.
+
+**BRIEF 739: PREDICT IS RETIRED, AND ITS SURPRISE IS READ BY NOBODY.** The
+surprise below is the consumable as the retired faculty LEFT it on its row (the
+writer is gone, so the row is built the way `predict.consumable` last wrote it,
+fresh), and every test here now asserts it reaches neither the inner life nor
+the agenda.
 
 **THE DAY IS DERIVED FROM THE ROW THAT IS SEEDED** (CLAUDE.md: a date literal
 is a fuse). `at()` below is the only calendar in the file and the baseline is
@@ -93,13 +99,15 @@ def seed_ripe_deviation(store) -> float:
 
 
 def seed_surprise(store, now: float, *, age_s: float = 0.0) -> dict:
-    """A scored surprise `age_s` old, published by `predict.consumable`."""
+    """A fresh surprise on the retired row, as `predict.consumable` last left
+    one: `{event, ts, at, p}` under `consumable.surprise` (brief 739)."""
+    surprise = {"event": "music_start", "ts": now - age_s, "at": _iso(now - age_s), "p": 0.04}
+    consumable = {"ts": now, "consume": True, "eligible": True, "surprise": surprise}
     write_state(store, predict.STATE, {
         "skill": {"n_scored": 200, "llm_brier": 0.1, "null_brier": 0.9},
-        "surprises": [{"event": "music_start", "ts": now - age_s,
-                       "at": _iso(now - age_s), "p": 0.04}],
+        "surprises": [surprise], "consumable": consumable,
     }, writer="test")
-    return predict.consumable(store, now, knobs=predict.Knobs(consume=True), tz=TZ_NAME)
+    return consumable
 
 
 def _iso(epoch: float) -> str:
@@ -116,8 +124,10 @@ def armed(store, now, cursor=None):
 # --------------------------------------------------- step 1: the inner life
 
 
-def test_THE_READINGS_CARRY_THE_DEVIATION_AND_THE_SURPRISE(store, blank):
+def test_THE_READINGS_CARRY_THE_DEVIATION_AND_NO_SURPRISE(store, blank):
     """`Readings` gains the two fields, filled by `take_readings` BY KEY NAME.
+    739: the surprise field is never filled now; a fresh surprise left on
+    the retired row is not read.
 
     A field a reading never fills is a guard that can never fire, which is the
     shape of every blind instrument in this repo's record -- `since_his_turn_s`
@@ -130,9 +140,7 @@ def test_THE_READINGS_CARRY_THE_DEVIATION_AND_THE_SURPRISE(store, blank):
     assert r.rhythm_deviation is not None
     assert r.rhythm_deviation.kind == "presence_unexpected"
     assert r.rhythm_deviation.text == "here, and usually not at this hour"
-    assert r.surprise is not None
-    assert r.surprise.event == "music_start"
-    assert r.surprise.p == pytest.approx(0.04)
+    assert r.surprise is None, "739: predict is retired, its surprise is not read"
 
     #: EMPTY IS None AND NOT A ZERO. An empty store reads as "no deviation",
     #: never as a deviation with no text.
@@ -163,40 +171,13 @@ def test_A_RIPENED_DEVIATION_FIRES_THE_TRIGGER_ONCE_AND_NOT_ON_THE_NEXT_TICK(sto
         assert again is None, f"re-fired on tick {tick} with no new deviation"
 
 
-def test_A_FRESH_SURPRISE_FIRES_THE_TRIGGER_ONCE_AND_NOT_ON_THE_NEXT_TICK(store):
-    """The surprise half of the same edge, with no deviation in the store."""
+def test_A_SURPRISE_LEFT_ON_THE_RETIRED_ROW_FIRES_NOTHING(store):
+    """739: the surprise half of the edge is gone with predict. A fresh
+    surprise on the row, and no deviation in the store: nothing arms.
+    (Before 739 this armed the expectation trigger once.)"""
     now = at(9)
     seed_surprise(store, now)
-    cursor, trigger, _ = armed(store, now)
-    assert trigger is not None and trigger.kind == il.TRIGGER_EXPECTATION
-
-    spent = {**cursor, "armed": {}}
-    for tick in range(1, 4):
-        spent, again, _ = armed(store, now + 60.0 * tick, cursor=spent)
-        assert again is None, f"re-fired on tick {tick} with no new surprise"
-
-
-def test_A_STALE_SURPRISE_IS_NOT_A_TRIGGER(store):
-    """Older than `SURPRISE_FRESH_S`, and the FRESHNESS IS RE-CHECKED HERE.
-
-    `predict.consumable` gates on the same bound when it writes, but that row
-    is a STATE row that persists until the next run: a surprise that was fresh
-    when it was published is stale ten minutes later and the row still carries
-    it. A reader that trusted the row's own gate would fire on an event the
-    forecaster had already stopped offering.
-    """
-    now = at(9)
-    published = seed_surprise(store, now, age_s=predict.SURPRISE_FRESH_S + 1.0)
-    assert published["surprise"] is None, "the writer's own gate moved"
-    assert il.take_readings(store, now).surprise is None
     assert armed(store, now)[1] is None
-
-    #: AND THE ROW GOING STALE UNDER A READER. Published fresh, read late.
-    fresh = seed_surprise(store, now)
-    assert fresh["surprise"] is not None
-    late = now + predict.SURPRISE_FRESH_S + 1.0
-    assert il.take_readings(store, late).surprise is None
-    assert armed(store, late)[1] is None
 
 
 def test_THE_TRIGGER_SET_GAINS_EXPECTATION_AND_IT_RANKS_UNDER_THE_ROOM(store):
@@ -326,20 +307,21 @@ def test_THE_ORIGIN_IS_DECLARED_IN_BOTH_TABLES_AT_FIVE_AND_HALF_AN_HOUR():
     assert agenda.SHELF_LIFE_S["expectation"] == 1800.0
     assert "expectation" in agenda.ORIGINS
 
-    #: LONGER THAN THE SURPRISE IT CARRIES AND THAN THE COLLECT'S OWN CADENCE,
-    #: or an item would be swept between the ticks that could raise it.
-    assert agenda.SHELF_LIFE_S["expectation"] > predict.SURPRISE_FRESH_S
+    #: LONGER THAN THE COLLECT'S OWN CADENCE, or an item would be swept
+    #: between the ticks that could raise it. (739: the surprise's 360 s
+    #: freshness it also outlasted is gone with predict.)
     #: AND NOT THE DEFAULT, so this entry keeps discriminating.
     assert agenda.SHELF_LIFE_S["expectation"] != agenda.DEFAULT_SHELF_LIFE_S
 
 
-def test_AGENDA_ITEMS_YIELDS_ONE_PER_DEVIATION_AND_ONE_PER_SURPRISE(store):
+def test_AGENDA_ITEMS_YIELDS_ONE_PER_DEVIATION_AND_NONE_PER_SURPRISE(store):
     """Origin, value, shelf and moment as designed, and the counts are exact."""
     now = seed_ripe_deviation(store)
     seed_surprise(store, now)
 
     items = expectation.agenda_items(store, now=now, tz=TZ_NAME)
-    assert len(items) == 2, [i.subject for i in items]
+    #: 739: the surprise left on the retired row is not an item.
+    assert len(items) == 1, [i.subject for i in items]
     assert {i.origin for i in items} == {"expectation"}
     assert {i.value for i in items} == {5.0}
     assert {i.shelf for i in items} == {1800.0}
@@ -351,10 +333,7 @@ def test_AGENDA_ITEMS_YIELDS_ONE_PER_DEVIATION_AND_ONE_PER_SURPRISE(store):
     assert agenda.MOMENT_ANY in by_moment
     assert "here, and usually not at this hour" in by_moment[
         agenda.MOMENT_ANY].subject
-    #: A surprise is the robot's own forecast being wrong, which needs somebody
-    #: attending -- loom's reason for the same choice.
-    assert agenda.MOMENT_ATTENTIVE in by_moment
-    assert "music_start" in by_moment[agenda.MOMENT_ATTENTIVE].subject
+    assert not any("music_start" in i.subject for i in items)
 
 
 def test_EVERY_DEVIATION_SUITS_ANY_OPENING_UNTIL_A_RAISER_ASKS_AT_ITS_OWN():
@@ -544,7 +523,7 @@ def test_AN_EXPECTATION_ITEM_ENTERS_THROUGH_COLLECT_AND_TOUCHES_NO_TURN(store):
     agenda.collect(store, now=now, writers=(expectation,), tz=TZ_NAME)
 
     items = (read_state(store, agenda.STATE) or {}).get("items") or []
-    assert sorted(r["origin"] for r in items) == ["expectation", "expectation"]
+    assert sorted(r["origin"] for r in items) == ["expectation"]  # 739: no surprise
     assert len(store.query("turns", where={})) == before_turns
     from brain.mind_loop import deliver
 
@@ -648,4 +627,4 @@ async def test_THE_KNOB_OFF_DROPS_THE_WRITER_FROM_THE_COLLECT(store):
     await on.tick_agenda()
     items = (read_state(store, agenda.STATE) or {}).get("items") or []
     assert sorted(r["origin"] for r in items if r["origin"] == expectation.ORIGIN) == [
-        expectation.ORIGIN, expectation.ORIGIN], items
+        expectation.ORIGIN], items  # 739: the deviation alone

@@ -6604,13 +6604,17 @@ function interestsGlance(d) {
 }
 
 // ---- Think: expectation, realizations, which of its reasons he answers
-//: `state.mind.predict` (`mind/predict.py`): a forecast of the next fifteen
-//: minutes every five while someone is here, scored against a forecaster that
-//: only knows what this house usually does. A surprise is something that
-//: happened against a chance it had put at next to nothing.
-const PREDICT_SWITCH = "forecasting the next fifteen minutes (BRAIN_MIND_PREDICT)";
+//: `state.mind.predict` (`mind/predict.py`): RETIRED 2026-12-02 (brief 739).
+//: It forecast the next fifteen minutes every five while someone was here,
+//: scored against a forecaster that only knows what this house usually does.
+//: Its row is shown as it was left, under the retirement line.
+const retiredLine = s => (s && s.retired ? el("p", { class: "note" }, "Retired on " + s.retired.on
+  + ": " + s.retired.why + "." + (isNum((s.retired.last_score || {}).llm_brier)
+  ? " Its last score was " + s.retired.last_score.llm_brier.toFixed(3) + " against the usual day's "
+    + (isNum(s.retired.last_score.null_brier) ? s.retired.last_score.null_brier.toFixed(3) : "—")
+    + (isNum(s.retired.last_score.n_scored) ? " over " + s.retired.last_score.n_scored + " scored" : "")
+    + (s.retired.last_night ? " (last night's pass " + s.retired.last_night + ")" : "") + "." : "")) : null);
 const EXPECTATION_SWITCH = "what surprises it reaching its agenda and its thinking (BRAIN_MIND_EXPECTATION)";
-const predictOff = h => reflectiveOff(h, "predict");
 const expectationOff = h => (((h || {}).mind || {}).expectation || {}).enabled === false;
 const predictLoad = facultyRead("predict");
 const scoreWord = s => (s.better === true ? "closer than the usual day" : s.better === false
@@ -6618,7 +6622,7 @@ const scoreWord = s => (s.better === true ? "closer than the usual day" : s.bett
 function predictGlance(d) {
   const v = viewOf(d), s = sumOf(v), none = whyNo(d, absentOf(v, "predict", "it has made no forecast yet"));
   return el("div", null,
-    predictOff((d || {}).health) ? offLine(PREDICT_SWITCH) : null,
+    retiredLine(s),
     oldLine(d),
     glRows([["forecasts open", s.open_n, none],
             ["last made", agoOrNull(s.last_forecast_age_s), whyNo(d, isNum(s.open_n) ? "none is open" : none)],
@@ -6816,19 +6820,17 @@ const FACULTY = {
         + "touch (a core one over eight weeks, the rest over four days) and fades in place; it is never "
         + "deleted, and a later touch revives it."));
   } },
-  predict: { off: h => (predictOff(h) ? PREDICT_SWITCH : null), body: d => {
+  predict: { body: d => {
     const s = sumOf(d);
     return el("div", null,
+      retiredLine(s),
       expectationOff(healthNow) ? offLine(EXPECTATION_SWITCH) : null,
       el("div", { class: "tiles" },
         tile("forecasts open", num(s.open_n)), tile("scored", num(s.scored_n)),
         tile("its score", isNum(s.llm_brier) ? s.llm_brier.toFixed(3) : "—"),
         tile("the usual day's", isNum(s.null_brier) ? s.null_brier.toFixed(3) : "—"),
         tile("surprises kept", num(s.surprises_n)), tile("last surprise", ageOr(s.last_surprise_age_s))),
-      el("p", { class: "note" }, s.consume === true ? (s.eligible ? "Its forecasts are in use." : "Its forecasts "
-        + "are switched on and not yet in use: they have not beaten the usual day over enough of them.")
-        : "Its forecasts are scored and not used for anything yet (the consume switch is off)."),
-      el("h3", null, "what it expects of the next " + spanS(s.horizon_s)),
+      el("h3", null, "what it expected of the next " + spanS(s.horizon_s) + ", left open when it was retired"),
       colTable([["made", x => ageOr(x.made_age_s), "dim"],
                 ["falls due", x => (isNum(x.due_in_s) ? (x.due_in_s > 0 ? "in " + spanS(x.due_in_s) : "now") : null), "dim"],
                 ["hour", x => x.cell, "mono dim"],

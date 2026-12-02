@@ -33,7 +33,6 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any
 
-from . import predict
 from .common import (
     DEFAULT_TZ,
     HIS_SOURCES,
@@ -52,6 +51,126 @@ from .common import (
 )
 
 log = logging.getLogger("mind.belief")
+
+
+# ------------------------------------------------- the vocabulary it tallies
+#
+# BRIEF 739: moved here from `predict.py` when predict was retired; the tally
+# is the one reader left.
+
+#: `predict.py:86-89,511-527`, the forecast vocabulary the tally keeps.
+EVENTS = (
+    "music_start",
+    "leaves_room",
+    "arrives",
+    "exchange",
+    "desk_activity",
+    "quiet",
+    "drinks",
+)
+
+#: `predict.py:142-174`: the ground-truth actions that read as desk activity,
+#: and the one that also reads as a drink.
+DESK_ACTIONS = frozenset({"reached_for", "drank", "ate", "touched", "picked_up", "placed_down"})
+DRINK_ACTION = "drank"
+
+
+def _perception(store: StoreLike, limit: int = 200) -> list[dict[str, Any]]:
+    try:
+        return list(store.query("ledger", where={"source": "perception"}, order="id desc",
+                                limit=limit))
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def music_starts(store: StoreLike) -> list[float]:
+    """Every start of play the scrobbler kept, oldest first (Part D's `music`).
+
+    BRIEF 653: `state.mind.music` carries no top-level `at` or `ts`; its keys
+    are `day`, `last`, `last_check`, `last_skip` and `recent`. A start of play
+    is a scrobble: `last.at` and each `recent[].at` are written only when a
+    new track begins playing (`music.scrobble`). `last_check.at` is the
+    newest READING of the zone, playing or not, and is never a start.
+    """
+    state = read_state(store, "mind.music") or {}
+    entries = [state.get("last"), *list(state.get("recent") or [])]
+    out = {
+        at
+        for entry in entries
+        if isinstance(entry, Mapping) and (at := epoch(entry.get("at"))) is not None
+    }
+    return sorted(out)
+
+
+def truth(store: StoreLike, t0: float, t1: float) -> tuple[set[str], tuple[str, ...]]:
+    """`predict.py:142-174`: what actually happened in `[t0, t1)`.
+
+    Returns the occurred events and the *observable* vocabulary. The second
+    half is a re-derivation, recorded: RRRobot read five local files that this
+    box does not have yet (person events and presence samples are perception,
+    6.3; the music log is Part D's scrobbler), and scoring an event whose
+    source cannot be read as "did not happen" would credit the forecaster with
+    a truth nobody observed. An unobservable event is left out of the Brier's
+    union instead.
+    """
+    occurred: set[str] = set()
+    observable: list[str] = ["exchange", "quiet"]
+
+    for row in _turns(store, t0, t1):
+        if row.get("role") == "user":
+            occurred.add("exchange")
+
+    #: BRIEF 653: any start inside the window, not only the newest, so a
+    #: later track scrobbled before the row is scored does not hide it.
+    starts = music_starts(store)
+    if starts:
+        observable.append("music_start")
+        if any(t0 <= at < t1 for at in starts):
+            occurred.add("music_start")
+
+    people = _perception(store, limit=200)
+    if people:
+        observable.extend(["desk_activity", "drinks", "arrives", "leaves_room"])
+    present_at: list[tuple[float, bool]] = []
+    for row in people:
+        payload = row.get("json")
+        if not isinstance(payload, Mapping):
+            continue
+        ts = epoch(payload.get("at")) or epoch(row.get("ts"))
+        if ts is None:
+            continue
+        action = str(payload.get("action") or "")
+        if t0 <= ts < t1 and payload.get("identity") and action in DESK_ACTIONS:
+            occurred.add("desk_activity")
+            if action == DRINK_ACTION:
+                occurred.add("drinks")
+        if payload.get("event") == "presence" and payload.get("camera_ok") is not False:
+            present_at.append((ts, bool(payload.get("present"))))
+    present_at.sort()
+    window = [p for p in present_at if t0 <= p[0] < t1]
+    before = [p for p in present_at if p[0] < t0]
+    if window:
+        last = before[-1][1] if before else window[0][1]
+        for _ts, value in window:
+            if value != last:
+                occurred.add("arrives" if value else "leaves_room")
+            last = value
+    if not occurred:
+        occurred.add("quiet")
+    return occurred, tuple(dict.fromkeys(observable))
+
+
+def _turns(store: StoreLike, t0: float, t1: float, limit: int = 200) -> list[dict[str, Any]]:
+    try:
+        rows = store.query("turns", order="id desc", limit=limit)
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for row in rows:
+        ts = epoch(row.get("ts"))
+        if ts is not None and t0 <= ts < t1:
+            out.append(row)
+    return out
 
 WRITER = "mind.belief"
 STATE = "mind.belief"
@@ -193,10 +312,10 @@ def tally(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ) -> dict[str, An
         return {"skipped": f"only {now - last:.0f} s since the last tally"}
     t0 = max(now - WINDOW_S, last) if last else now - WINDOW_S
     bucket = bucket_of(t0, tz=tz)
-    occurred, observable = predict.truth(store, t0, now)
+    occurred, observable = truth(store, t0, now)
     conjectures = dict(state.get("conjectures") or {})
     marginals = dict(state.get("marginals") or {})
-    for event in predict.EVENTS:
+    for event in EVENTS:
         if event not in observable:
             continue
         hit = event in occurred
@@ -649,7 +768,7 @@ def outcomes_of(store: StoreLike, t0: float, t1: float) -> set[str]:
         if at is not None and t0 <= at < t1 and is_his_words(row):
             out.add(TALK)
             break
-    if any(t0 <= at < t1 for at in predict.music_starts(store)):
+    if any(t0 <= at < t1 for at in music_starts(store)):
         out.add(MUSIC)
     return out
 
@@ -725,6 +844,9 @@ def register_faculties() -> None:
 
 __all__ = [
     "BROKEN_EVENT",
+    "EVENTS",
+    "music_starts",
+    "truth",
     "CONFIDENT_AT",
     "EMPTY",
     "HALF_LIFE_S",

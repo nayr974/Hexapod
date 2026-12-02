@@ -4,7 +4,8 @@
 top-level `at`/`ts` on `state.mind.music`, which the scrobbler never writes
 (its keys are `day`, `last`, `last_check`, `last_skip`, `recent`). A start of
 play is a scrobble: `last.at` and each `recent[].at`; `last_check.at` is a
-reading of the zone and never a start.
+reading of the zone and never a start. (739: predict is retired; the read is
+`belief.music_starts`, which the belief tally's `music_start` uses.)
 
 (3) Becoming said there was no interests engine while the engine ran. Its A2
 exemption (a stale opinion sharing a word with a strong interest is kept) did
@@ -26,7 +27,7 @@ from brain.store import Store
 from mind.common import epoch, iso, read_state, write_state
 from mind.vitals import Reading
 
-from mind import becoming, interests, music, predict, soma
+from mind import becoming, belief, interests, music, soma
 
 TZ = ZoneInfo("America/Vancouver")
 NOW = _dt.datetime(2026, 9, 7, 12, 0, tzinfo=TZ).timestamp()
@@ -62,26 +63,7 @@ def test_a_seeded_play_is_seen_and_not_the_last_check(store):
     #: The row carries no top-level `at`/`ts`: that is what the old read used.
     row = read_state(store, music.MUSIC_STATE)
     assert "at" not in row and "ts" not in row
-    assert predict.last_music_at(store) == started
-    #: and the rhythm's `music_recent` follows from it
-    assert predict._observed(store, NOW).music_recent is True
-
-
-def test_a_forecast_of_music_start_is_scored(store):
-    started = play(store, "Upbeat Feelgood", NOW - 600)
-    t0, t1 = started - 300, started + 600
-    state = {"open": [{"id": "f0", "ts": t0, "t0": t0, "t1": t1, "cell": "wkdy:12",
-                       "p": {"music_start": 0.7, "quiet": 0.2},
-                       "null": {"music_start": 0.1, "quiet": 0.8},
-                       "observable": list(predict.EVENTS)}]}
-    write_state(store, predict.STATE, state, writer="test")
-    out = predict.score_due(store, t1)
-    assert out["scored"] == 1
-    entry = read_state(store, predict.STATE)["history"][0]
-    assert entry["occurred"] == ["music_start"]
-    assert entry["llm"] == predict.brier({"music_start": 0.7, "quiet": 0.2}, {"music_start"})
-    assert entry["null"] == predict.brier({"music_start": 0.1, "quiet": 0.8}, {"music_start"})
-    assert entry["llm"] < entry["null"], "the forecaster that said music is credited"
+    assert belief.music_starts(store)[-1] == started
 
 
 def test_a_later_track_does_not_hide_a_start_in_the_window(store):
@@ -89,15 +71,15 @@ def test_a_later_track_does_not_hide_a_start_in_the_window(store):
     window's own start is still in `recent`."""
     first = play(store, "Upbeat Feelgood", NOW - 1800)
     later = play(store, "Closed Hand Full of Friends", NOW - 60)
-    occurred, observable = predict.truth(store, first - 60, first + 60)
+    occurred, observable = belief.truth(store, first - 60, first + 60)
     assert "music_start" in observable and "music_start" in occurred
-    assert predict.last_music_at(store) == later
+    assert belief.music_starts(store)[-1] == later
 
 
 def test_no_scrobble_leaves_music_start_unobservable(store):
     check(store, NOW - 60)  # a check alone is not a start
-    assert predict.last_music_at(store) is None
-    assert "music_start" not in predict.truth(store, NOW - 900, NOW)[1]
+    assert belief.music_starts(store) == []
+    assert "music_start" not in belief.truth(store, NOW - 900, NOW)[1]
 
 
 # ---------------------------------------------------------- (3) interests

@@ -586,10 +586,7 @@ RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
     "episodic": (900.0, "s4.4, becoming.py:307-322"),
     "concepts": (900.0, "s4.4, becoming.py:307-322"),
     "self_intentions": (900.0, "s4.4, becoming.py:307-322"),
-    # No rule: its own */5 job ran under s1's blanket 1800 s, and s9's 8 s
-    # (predict.py:912-914) is the Qwen deadline of the forecast pass, which the
-    # nightly half is not -- scoring and the consumable are model-free.
-    "predict": (120.0, "no rule (s9's 8 s is the forecast call, not this pass)"),
+    # 739: `predict` (120 s, model-free scoring) is retired: no nightly pass.
     # No rule: the five reflective passes ran on an inner-voice daemon thread
     # with no cap at all. s10's numbers (900 / 1500 / 600 / 1800 / 900 s) are
     # refractories -- the gap between passes -- and their nightly halves here

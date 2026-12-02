@@ -38,7 +38,7 @@ import pytest
 from brain.mind_loop import inner_life
 from brain.store import Store
 
-from mind import curiosity, drives, predict, residents, topics
+from mind import curiosity, drives, residents, topics
 
 LIVE = 40
 TOTAL = 3000
@@ -159,7 +159,7 @@ def _live_choices(store: Any, now: float) -> dict[str, Any]:
         "live_arms": [k for k, _r in residents.live_arms(store, "loom-", now)],
         "expired_arms": [k for k, _r in residents.expired_arms(store, "loom-", now)],
         "topics": [k for k, _r in topics.live(store, now)],
-        "digest": predict.digest(store, now)["curiosities"],
+        #: 739: `predict.digest` was a caller here; predict is retired.
     }
 
 

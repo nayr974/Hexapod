@@ -274,16 +274,7 @@ FIGURES: tuple[Figure, ...] = (
     Figure("a deliberation's shelf, most hours", "mind/src/mind/say.py",
            r"between \{[^}]+\} and \{(?P<expr>[^}]+)\}",
            lambda: _m("mind.say").SHELF_MAX_H, "say: shelf_s clamped to SHELF_MAX_H"),
-    Figure("a forecast's horizon, minutes", "mind/src/mind/predict.py",
-           r"in the next \{(?P<expr>[^}]+)\} minutes",
-           lambda: _m("mind.predict").HORIZON_S / 60.0,
-           "predict: a forecast is scored over now + HORIZON_S"),
-    Figure("a forecast's lowest probability", "mind/src/mind/predict.py",
-           r"probability between \{(?P<expr>[^}]+)\} and",
-           lambda: _m("mind.predict").P_FLOOR, "predict: clamp(p, P_FLOOR, P_CEIL)"),
-    Figure("a forecast's highest probability", "mind/src/mind/predict.py",
-           r"probability between \{[^}]+\} and \{(?P<expr>[^}]+)\}",
-           lambda: _m("mind.predict").P_CEIL, "predict: clamp(p, P_FLOOR, P_CEIL)"),
+    #: 739: predict's three prompt figures went with its prompt (retired).
     Figure("a curiosity's adjustment", "mind/src/mind/curiosity.py",
            r"between \{-?(?P<expr>[^}]+)\} and \{[^}]+\}",
            lambda: _m("mind.curiosity").ADJUST_CLAMP, "curiosity: clamp to ADJUST_CLAMP"),
@@ -515,17 +506,13 @@ def test_the_figures_read_from_constants_left_the_sealed_head_alone():
     model is sent: the words the prompt used are spelled back."""
     from brain.tools import camera, enrolment, memory
 
-    from mind import predict
-
     assert "(the freshness window is 360 seconds)" in camera.description_for(None)
     assert (enrolment.PARAMETERS["properties"]["name"]["description"]
             == "The name they gave, as they gave it. One to three words.")
     with pytest.raises(enrolment.SchemaError, match="at most three words, each"):
         enrolment._name({"name": "Ann Bea Cat Dee"})
     assert "keeping at least three lines" in memory.SCOPE_LINE
-    assert predict.SYSTEM.startswith(
-        "You forecast what happens in a home in the next fifteen minutes.")
-    assert "between 0.05 and 0.95" in predict.SYSTEM
+    #: 739: predict's prompt is gone with the faculty.
 
 
 def test_the_walk_covers_the_history_fold():

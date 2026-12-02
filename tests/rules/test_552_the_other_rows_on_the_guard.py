@@ -390,8 +390,8 @@ WRITERS_OF: dict[str, set[tuple[str, str]]] = {
     "mind.opinions": {("taste", "_verdicts_onto_opinions"), ("becoming", "_opinions_pass")},
     "mind.preoccupation": {("preoccupation", n) for n in ("prune", "_commit", "cool",
                                                           "_stamp_nightly")},
-    "mind.predict": {("predict", n) for n in ("score_due", "consumable", "apply",
-                                              "_stamp_nightly")},
+    #: 739: `mind.predict` has no writer since predict was retired; its row
+    #: stays and is only read (the console's retired page).
     "mind.replay": {("replay", n) for n in ("apply", "nightly")},
     "mind.belief": {("belief", n) for n in ("tally", "review", "decay_once",
                                             "_stamp_nightly")},

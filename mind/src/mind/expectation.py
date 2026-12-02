@@ -1,5 +1,11 @@
 """TASK 311: expectation on the agenda -- the sixth writer, and a read-only one.
 
+**BRIEF 739 (2026-12-02): PREDICT IS RETIRED, SO ITS SURPRISE IS NO LONGER A
+SOURCE.** `fresh_surprise` read `state.mind.predict.consumable`, whose surprise
+was never set while the consume knob was off (737: eligible 0 of 1892); it is
+removed with the faculty, and rhythm's deviations are this writer's one input.
+The prose below is its own and names the surprise as it was.
+
 `docs/architecture/personality.md` 2.4, verbatim: rhythm's deviations and
 prediction's surprise "feed the agenda (6) and the inner life (4), **never
 speech directly**". This module is the agenda half; `brain/mind_loop/
@@ -42,7 +48,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from . import agenda, predict, rhythm
+from . import agenda, rhythm
 from .common import DEFAULT_TZ, StoreLike, as_float, read_state
 
 #: The origin, declared in `agenda.VALUE_BY_ORIGIN` (5.0) and
@@ -81,12 +87,6 @@ MOMENT_BY_KIND: dict[str, str] = {
     "music_unusual": agenda.MOMENT_ANY,
 }
 
-#: A SURPRISE SUITS AN ATTENTIVE EPISODE, for loom's reason in loom's words: it
-#: is one connection the robot made between what it expected and what happened,
-#: and saying it to a person who is not attending is talking at the room.
-SURPRISE_MOMENT = agenda.MOMENT_ATTENTIVE
-
-
 def moment_for(kind: Any) -> str:
     """The opening a deviation kind suits. `MOMENT_ANY` for an unknown kind."""
     return MOMENT_BY_KIND.get(str(kind or ""), agenda.MOMENT_ANY)
@@ -110,32 +110,10 @@ def ripened(store: StoreLike) -> list[dict[str, Any]]:
     return sorted(out, key=lambda e: as_float(e.get("first_seen"), 0.0))
 
 
-def fresh_surprise(store: StoreLike, *, now: float) -> dict[str, Any] | None:
-    """The consumable's surprise if it is still fresh, else None.
-
-    **THE FRESHNESS IS RE-CHECKED HERE AND THAT IS NOT BELT AND BRACES.**
-    `predict.consumable` applies the same `SURPRISE_FRESH_S` bound when it
-    WRITES, but what it writes is a state row that stands until the next run:
-    a surprise that was fresh at 09:00 is still on the row at 09:30, and a
-    reader that trusted the writer's gate would offer the forecaster's
-    six-minute event half an hour later. The bound is `predict`'s constant,
-    imported and never typed.
-    """
-    row = (read_state(store, predict.STATE) or {}).get("consumable")
-    if not isinstance(row, Mapping):
-        return None
-    surprise = row.get("surprise")
-    if not isinstance(surprise, Mapping) or not surprise.get("event"):
-        return None
-    ts = as_float(surprise.get("ts"), 0.0)
-    if not ts or now - ts > predict.SURPRISE_FRESH_S:
-        return None
-    return dict(surprise)
-
-
 def agenda_items(store: StoreLike, *, now: float,
                  tz: str = DEFAULT_TZ) -> list[agenda.Item]:
-    """One `Item` per ripened deviation and one per fresh surprise.
+    """One `Item` per ripened deviation (a surprise was the second source
+    until brief 739 retired predict, whose consumable it read).
 
     **THE SUBJECT IS THE ENTRY'S OWN WORDS, PREFIXED BY ITS KIND**, which is
     what makes `ident()` de-duplicate per (kind, text): the id is
@@ -172,25 +150,13 @@ def agenda_items(store: StoreLike, *, now: float,
             best_moment=moment_for(kind),
             why=ORIGIN,
         ))
-    surprise = fresh_surprise(store, now=now)
-    if surprise is not None:
-        event = str(surprise.get("event"))
-        out.append(agenda.Item(
-            subject=f"surprise {event}",
-            origin=ORIGIN,
-            target=None,
-            best_moment=SURPRISE_MOMENT,
-            why=ORIGIN,
-        ))
     return out
 
 
 __all__ = [
     "MOMENT_BY_KIND",
     "ORIGIN",
-    "SURPRISE_MOMENT",
     "agenda_items",
-    "fresh_surprise",
     "moment_for",
     "ripened",
 ]
