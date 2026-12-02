@@ -294,3 +294,40 @@ def test_an_incidental_reaction_cannot_reach_the_remarks_floor_one_after_an_arri
     row, after = _reaction(store, "he sits down and rubs his eyes", later)
     assert _act_p_at_shelf_end(after) >= floor
     assert row["voice"] == agenda.VOICE_CONSEQUENTIAL
+
+
+# ------------------------------------- planning's 740 ruling 4: the enum, tighter
+
+#: The bench's #11 (loom 8021928, `about` him) and #15 (reverie 7509138, `about`
+#: itself): lines that would have armed and are its machinery by planning's
+#: ruling (asking him to repeat names for its sake; its "visual AI").
+BENCH_11 = "Should I just ask you to repeat any unclear names instead of guessing?"
+BENCH_15 = "Do you think your visual AI struggles with shiny paint too?"
+
+
+@pytest.mark.parametrize(("line", "about"), [(BENCH_11, residents.ABOUT_HIM),
+                                             (BENCH_15, residents.ABOUT_SELF)],
+                         ids=["bench-11", "bench-15"])
+def test_a_line_about_its_seeing_or_remembering_is_machinery_whatever_about_said(line, about):
+    """RED on 03aed2cbd: both armed (`about_machinery` False, the line kept)."""
+    assert residents.about_machinery({residents.ABOUT_FIELD: about,
+                                      residents.TO_HIM_FIELD: line})
+    assert residents.to_him_line(line, origin="loom")[0] == ""
+
+
+def test_a_line_about_his_feelings_toward_it_is_left_as_it_is():
+    """PIN (#9, planning: leave it): not machinery by the code check."""
+    line = "Do you prefer the quiet of the blue mug over my noise?"
+    assert not residents.about_machinery({residents.ABOUT_FIELD: residents.ABOUT_HIM,
+                                          residents.TO_HIM_FIELD: line})
+
+
+def test_the_enum_says_machinery_is_its_hearing_seeing_and_remembering():
+    """RED on 03aed2cbd: the enum named trackers, frames, logs and sensors only,
+    and "itself" was "what I am, want or care for"."""
+    text = residents.REALISE_LINE
+    for words in ("hearing, seeing and remembering", '"visual AI"', "cannot recall",
+                  "to repeat names for my sake",
+                  "needs my machinery to be stated is about my machinery",
+                  "what I like, want and feel, and what I think about the world and him"):
+        assert words in text, words
