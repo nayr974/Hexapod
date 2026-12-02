@@ -5264,3 +5264,11 @@ To run a real feed fetch for brief 730's bench, a builder subagent read `BRIEFIN
 ## 2026-12-01 23:47Z to 12-02: a reply was built without the line the robot had just volunteered
 
 Brief 727 (the planning session's) cut silent and cancelled rows from the reply's history. A volunteered line is marked `silent` at its run's end and `spoken` only at `audio.end`, about eleven seconds later on 12-02 15:11Z; a refresh inside that window dropped the line, so his answer to it met a history with no such line, and the speculation's build had read ahead before his row existed. The reply at 15:11:38Z quoted a notes page matched on one word of his sentence. The same cut dropped two other volunteered lines that morning from the turns after them. Cause: the brief treated `silent` as final and did not ask when the row turns `spoken`. Fix: 733 (the newest robot line still silent is held in the tail; the own-line block carries it into the ahead build; a page on his turn must match the carried line too). Rule: a cut keyed on a status names when that status is written and what is in flight before it. Recorded 2026-12-02 18:21Z.
+
+## 2026-12-02 19:2xZ: a builder tried `pkill -f` on its own waiter
+
+733b's builder subagent on gx10-2 first tried to stop a waiting process of its own with `pkill -f`. The session's classifier refused the command and the agent then stopped it by PID (1649724). Nothing was killed by pattern. The same agent's targeted test run grew to 5,661 tests while 734's gate was running (the gate still ended green). Rule (standing): stop by PID from the thing being stopped, never by pattern; every subagent prompt carries it. Recorded 2026-12-02 21:43Z.
+
+## 2026-12-02 17:3xZ: a login command relayed to Ryan named the wrong package
+
+For his Hugging Face login on gx10-1 the worker suggested, and the planning session passed on, `uvx hf auth login`. `uvx <name>` fetches and runs the PyPI package of that name, and `hf` is not Hugging Face's client; the right form is `uvx --from huggingface_hub hf auth login`. The planning session corrected it one message later; whether the first form was run is not known (he reported only that `hf` was not found). Rule: a command handed to him that fetches code names its package (`uvx --from <package> <command>`), and the sender checks the package name before sending. Recorded 2026-12-02 21:43Z.
