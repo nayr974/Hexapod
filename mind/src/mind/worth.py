@@ -538,10 +538,90 @@ def joins_held(question: Any, line: Any) -> set[str]:
 
 def camera_grounds(grounds: Sequence[Any]) -> bool:
     """BRIEF 726b: at least one ground, and every one the camera's standing.
-    PURE."""
+    PURE. (726c reads camera-only with `camera_alone`, which lets a ground
+    that does not bear on the item's point stand aside.)"""
     from . import telling
 
     return bool(grounds) and all(getattr(g, "standing", "") == telling.SEEN for g in grounds)
+
+
+#: BRIEF 726c: a thought's source that says it rests on his words (726's
+#: `_HIS_PIECE`): his turns by id, a recall, his day notes, a fact of his.
+_HIS_PIECE = re.compile(r"(\bturns? \d|his turns?|recall|day notes|he said|you said|"
+                        r"his words|\bfact\b|\btold\b)", re.I)
+#: His turns a thought's source names (`turn 41984`, `turns 41980-41984`).
+_TURN_IDS = re.compile(r"\bturns?\s+(\d+)(?:\s*[-\u2013]\s*(\d+))?", re.I)
+#: How many of his turns a range in a source is read for (726's).
+TURNS_READ = 12
+#: A page line's ref that is a fact of his (`fact.<who>.<...>`).
+_FACT_REF = re.compile(r"^fact[.:]", re.I)
+
+
+def bears_on(point: Any, text: Any) -> bool:
+    """BRIEF 726c: DOES A GROUND BEAR ON THE ITEM'S OWN POINT: does its text
+    share a subject word (`subject_words`, the JOINS door's measure) with
+    it? PURE."""
+    return bool(subject_words(point) & subject_words(text))
+
+
+def _rested_on(store: Any, g: Any) -> list[str] | None:
+    """BRIEF 726c: the words of his, or of a sourced finding, a THOUGHT rests
+    on, as text: the turns its source names; a curiosity row a page line
+    cites, by that row's own told and found grounds. `None` when it rests on
+    words of his that cannot be read (726: then taken as bearing). `[]` when
+    it rests on nothing told or found (a reflection, its own reasoning)."""
+    from . import telling
+
+    source, ref = str(getattr(g, "source", "") or ""), str(getattr(g, "ref", "") or "")
+    if ref.startswith("curiosity."):
+        row = _record(store, ref) or {}
+        return [str(x.text or "") for x in telling.record_grounds(store, row)
+                if x.standing in (telling.TOLD, telling.FOUND)]
+    if _FACT_REF.search(ref):
+        return None
+    if not _HIS_PIECE.search(source):
+        return []
+    ids: list[int] = []
+    for m in _TURN_IDS.finditer(source):
+        lo = int(m.group(1))
+        hi = int(m.group(2)) if m.group(2) else lo
+        ids.extend(range(lo, min(hi, lo + TURNS_READ - 1) + 1))
+    texts = [t.text for t in (telling.his_turn(store, i) for i in ids[:TURNS_READ]) if t]
+    return texts or None
+
+
+def clears_camera(store: Any, g: Any, point: Any) -> bool:
+    """BRIEF 726c: DOES THIS GROUND CLEAR CAMERA-ONLY for an item whose own
+    point is `point`? The camera's never does. His words (`told`) and a
+    sourced finding (`found`) do only when they bear on the point
+    (`bears_on`; with no words to read, they are taken as bearing). A
+    thought does only when it itself rests on words of his or a finding that
+    bear on the point (`_rested_on`); one resting on nothing told or found
+    does not."""
+    from . import telling
+
+    standing = str(getattr(g, "standing", "") or "")
+    if standing == telling.SEEN:
+        return False
+    if standing == telling.THOUGHT:
+        rested = _rested_on(store, g)
+        if rested is None:
+            return True
+        return any(bears_on(point, t) for t in rested)
+    text = str(getattr(g, "text", "") or "").strip()
+    return not text or bears_on(point, text)
+
+
+def camera_alone(store: Any, grounds: Sequence[Any], point: Any) -> bool:
+    """BRIEF 726c: CAMERA-ONLY BY THE GROUNDS THAT BEAR ON THE POINT: at least
+    one ground of the camera's standing, and none that clears it
+    (`clears_camera`). A told line attached to a camera question about
+    something else leaves it camera-only."""
+    from . import telling
+
+    if not any(getattr(g, "standing", "") == telling.SEEN for g in grounds):
+        return False
+    return not any(clears_camera(store, g, point) for g in grounds)
 
 
 def own_key(row: Mapping[str, Any]) -> str:
@@ -598,7 +678,10 @@ def _page_line_grounds(store: Any, record: Mapping[str, Any], key: str) -> list[
         if _SEV_REF.search(ref):
             out.append(telling.Ground(standing=telling.SEEN, text=line, ref=ref))
         elif _TURN_REF.match(ref):
-            out.append(telling.Ground(standing=telling.TOLD, text=line, ref=ref))
+            #: BRIEF 726c: his turn's own words, so 726c reads whether they
+            #: bear on the question; an unread turn keeps the line's words.
+            turn = telling.his_turn(store, _TURN_REF.match(ref).group(1))
+            out.append(turn or telling.Ground(standing=telling.TOLD, text=line, ref=ref))
         else:
             out.append(telling.Ground(standing=telling.THOUGHT, text=line, ref=ref))
     return out
@@ -621,8 +704,10 @@ def _made_grounds(store: Any, record: Mapping[str, Any], key: str) -> list[Any]:
 
 def camera_only(store: Any, record: Mapping[str, Any] | None, key: str = "") -> bool:
     """BRIEF 726b: DOES THIS CURIOSITY RECORD REST ON THE CAMERA ALONE, by
-    its grounds (`telling`'s, and its own making's, `_made_grounds`)? Never
-    raises (an unreadable ground is not the camera's)."""
+    its grounds (`telling`'s, and its own making's, `_made_grounds`)? BRIEF
+    726c: a ground of his or a finding counts only when it bears on the
+    record's own question (`camera_alone`). Never raises (an unreadable
+    ground is not the camera's)."""
     from . import telling
 
     rec = record if isinstance(record, Mapping) else {}
@@ -630,10 +715,30 @@ def camera_only(store: Any, record: Mapping[str, Any] | None, key: str = "") -> 
         return False
     try:
         found = telling.record_grounds(store, rec) + _made_grounds(store, rec, key)
-        return camera_grounds(found)
+        return camera_alone(store, found, strip_tags(rec.get("question")))
     except Exception:  # noqa: BLE001
         log.warning("ask worth: the grounds of %s were not read", key, exc_info=True)
         return False
+
+
+def point_of(store: Any, row: Mapping[str, Any]) -> str:
+    """BRIEF 726c: an item's own point, in words, for an item with no record
+    of its own: a goal's finding is the goal's title and what it found; any
+    other (a notice, a reaction, a connect) its own words, as the JOINS door
+    asks them (`unjoined`). Never raises."""
+    key = str(row.get("store_key") or "")
+    from . import goals
+
+    if key.startswith(goals.FINDING_KEY_PREFIX):
+        try:
+            found = goals.finding_substance(store, key) or {}
+        except Exception:  # noqa: BLE001
+            found = {}
+        texts = list(found.get("texts") or ())
+        words = " ".join(x for x in (str(found.get("title") or ""), *texts[:1]) if x)
+        if words:
+            return words
+    return strip_tags(row.get("event_text") or row.get("subject"))
 
 
 def camera_of(store: Any, row: Mapping[str, Any]) -> bool:
@@ -649,7 +754,8 @@ def camera_of(store: Any, row: Mapping[str, Any]) -> bool:
         if own:
             record = _record(store, own)
             return camera_only(store, record, own) if record else False
-        return camera_grounds(telling.all_grounds(store, decision_of(row)))
+        return camera_alone(store, telling.all_grounds(store, decision_of(row)),
+                            point_of(store, row))
     except Exception:  # noqa: BLE001
         log.warning("ask worth: the grounds of %s were not read", row.get("id"), exc_info=True)
         return False
@@ -1068,6 +1174,7 @@ __all__ = [
     "ARRIVAL_EVENTS", "CAMERA_BY_FIELD", "CAMERA_BY_GROUNDS", "ITEM_JOINS_PREFIX",
     "camera_grounds", "camera_of", "decision_of", "joins_key", "own_key", "restamp_camera",
     "unusual_bound",
+    "TURNS_READ", "bears_on", "camera_alone", "clears_camera", "point_of",
     "BODY_DISCOUNT", "BODY_FIELD", "BODY_HALF_LIFE_S", "BODY_LET_GO_S", "DUE_BODY_FADED",
     "about_body", "body_moment", "body_of", "fade_reason", "finding_let_go", "half_life_s",
     "let_go_s", "words",
