@@ -1181,6 +1181,71 @@ NEWS_SLIPS = (
 )
 
 
+NEWS_SLIPS = NEWS_SLIPS + (
+    #: Round 5 (2): anything of him, at all; a time word the note does not give.
+    ("I read on CBC that the B.C. government is planning a phased return-to-office "
+     "for civil servants, which you might want to know.", _CBC),
+    ("Hey, I caught something on CBC tonight. The B.C. government is planning a phased "
+     "return-to-office for civil servants starting in January.", _CBC),
+    ("I think the B.C. government is planning a phased return-to-office for civil "
+     "servants starting in January.", _CBC),
+)
+#: The last bench's lines (round 5 (2)) refused only for ordinary words: with
+#: their names, numbers, places and times in the note they now pass.
+_FRESH_CBC = ("News (cbc.ca, Wednesday 2 December): The B.C. government is planning a "
+              "phased return-to-office for civil servants starting in January, with all "
+              "public servants expected back within a year.")
+_FRESH_SAANICH = ("News (saanichnews.com, Wednesday 2 December): In local news, the Canucks "
+                  "defence is stepping up following multiple injuries, while ex-star "
+                  "Kuzmenko is officially out of the NHL. The Capitals also beat the "
+                  "Canucks 3-0, with Thompson and Hutson leading the win.")
+_FRESH_XEROX = ("News (arstechnica.com, Wednesday 2 December): From the technology heading, "
+                "Xerox printers’ QR codes are sending UK users to Chinese porn.")
+_FRESH_FAA = ("News (arstechnica.com, Wednesday 2 December): The FAA’s root cause analysis "
+              "of the nationwide ground stop may neglect a bigger problem.")
+_FRESH_TOUR = ("News (pitchfork.com, Wednesday 2 December): From the music section, Power "
+               "Trip has launched their 2027 North American tour.")
+NEWS_FILLER_ONLY = (
+    ("SAY: Hey, just saw this on CBC. B.C. government is planning a phased return-to-office "
+     "for civil servants starting in January, with everyone back within a year.", _FRESH_CBC),
+    ("SAY: Canucks lost 3-0 to the Capitals, and Kuzmenko's officially out of the NHL.",
+     _FRESH_SAANICH),
+    ("Canucks defence stepping up with injuries, Kuzmenko officially out of the NHL, and the "
+     "Capitals beat them three to nothing.", _FRESH_SAANICH),
+    ("SAY: Hey, I read something wild on Ars Technica — Xerox printers' QR codes are sending "
+     "UK users to Chinese porn.", _FRESH_XEROX),
+    ("Hey, I read something funny on Ars Technica. Apparently Xerox printers' QR codes are "
+     "sending UK users to Chinese porn.", _FRESH_XEROX),
+    ("SAY: Hey, the FAA's root cause analysis on that nationwide ground stop might be "
+     "missing a bigger problem.", _FRESH_FAA),
+    ("SAY: Hey, I saw on Pitchfork that Power Trip just launched their 2027 North American "
+     "tour.", _FRESH_TOUR),
+)
+
+
+@pytest.mark.parametrize("line,note", NEWS_FILLER_ONLY)
+def test_a_line_of_news_with_only_ordinary_words_beyond_its_note_passes(line, note):
+    """Round 5 (2): containment is held to what can be wrong (names, numbers
+    and ordinals, places, times and days); ordinary verbs, adjectives and
+    filler ("just", "something", "everyone", "lost", "missing") are not
+    checked. RED before: every content word was checked, and all seven were
+    refused."""
+    from brain.social import l4
+
+    assert l4.news_line(line, note) == "", line
+
+
+def test_the_say_cue_in_emphasis_is_stripped_where_the_plain_cue_is():
+    """Round 5 (2): "**SAY:**" at the head of a line is the cue, stripped where
+    727 strips the plain one (`gates.strip_say`). RED before: it was kept."""
+    from brain.turn import gates
+
+    assert gates.strip_say("**SAY:** Hey, I read on CBC.") == "Hey, I read on CBC."
+    assert gates.strip_say("__SAY__: x") == "__SAY__: x"
+    assert gates.strip_say("[EMOTION:happy] *SAY:* Hey.") == "[EMOTION:happy] Hey."
+    assert gates.strip_say("SAY: Hey.") == "Hey."
+
+
 @pytest.mark.parametrize("line,note", NEWS_SLIPS)
 def test_a_line_of_news_with_a_word_its_note_does_not_hold_is_refused(line, note):
     """FEED rulings (2): every content word of a line of news is in its note
@@ -1217,10 +1282,9 @@ def test_a_line_of_news_its_note_holds_passes(line, note):
     assert l4.news_line(line, note) == "", line
 
 
-def test_a_word_of_him_passes_only_where_the_notes_relating_clause_holds_it():
-    """FEED rulings (2): nothing of him but what the note's relating clause
-    holds; and the one thing containment cannot see, a story treated as one
-    he knows, in words the note holds."""
+def test_a_line_of_news_says_nothing_of_him_whatever_its_note_says():
+    """FEED rulings, round 5 (2): a line of news says nothing of him, even
+    where its note does; and a story treated as one he knows is refused."""
     from brain.social import l4
 
     plain = "News (cbc.ca, Tuesday 1 December): The Canucks traded their captain."
@@ -1228,7 +1292,8 @@ def test_a_word_of_him_passes_only_where_the_notes_relating_clause_holds_it():
                "which you follow closely.")
     line = "I read on CBC that the Canucks traded their captain, which you follow closely."
     assert l4.news_line(line, plain) == l4.UNSPEAKABLE_NEWS
-    assert l4.news_line(line, related) == ""
+    #: Round 5 (1)/(2): no "you" in a line of news at all, whatever the note.
+    assert l4.news_line(line, related) == l4.UNSPEAKABLE_NEWS
     assert l4.news_line("Did you see the Canucks traded their captain?", related) == \
         l4.UNSPEAKABLE_NEWS
     assert l4.news_line("You saw the Canucks traded their captain.", related) == \

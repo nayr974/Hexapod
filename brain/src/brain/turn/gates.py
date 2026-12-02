@@ -1936,7 +1936,11 @@ def strip_lead(text: str) -> str:
 #: recall's "said aloud" line, the Self block's "Just now: you said" -- kept
 #: it: 9 spoken remark rows in seven days (47005 to 48153), retried or not.
 #: Only the head: a "say:" inside the line is his words or the robot's.
-_HEAD_SAY_RE = re.compile(r"^(\s*(?:\[[^\]\n]*\]\s*)*)SAY[ \t]*:[ \t]*", re.IGNORECASE)
+#: BRIEF 730 (FEED rulings, round 5 (2)): and the cue in markdown emphasis,
+#: "**SAY:**" or "*SAY:*", as the model writes it on a speak-first line.
+_HEAD_SAY_RE = re.compile(
+    r"^(\s*(?:\[[^\]\n]*\]\s*)*)(?:\*{1,2}|_{1,2})?SAY[ \t]*:(?:\*{1,2}|_{1,2})?[ \t]*",
+    re.IGNORECASE)
 
 
 def strip_say(text: str) -> str:
