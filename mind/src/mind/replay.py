@@ -97,6 +97,8 @@ TIER = "b"
 PRIORITY = 1
 MAX_TOKENS = 160
 TIMEOUT_S = 20.0
+#: The turns one pass reads past its cursor, newest first (BRIEF 738 (3)).
+BATCH = 200
 
 SYSTEM = (
     "You are a robot reviewing one exchange it has already had. You are given "
@@ -149,11 +151,19 @@ def prepare(store: StoreLike, now: float, *, session_id: str = "reachy") -> Pass
     """
     state = load(store)
     cursor = as_int(state.get("cursor"))
+    #: BRIEF 738 (3): THE NEWEST TURNS PAST THE CURSOR. Until 738 this read
+    #: `order="id", limit=200` -- the session's OLDEST two hundred -- and kept
+    #: those past the cursor; with the live cursor at 206 every batch was
+    #: empty and the faculty judged nothing all week (737's audit). Now the
+    #: read is bounded below by the cursor and takes the newest batch, oldest
+    #: first, so a stale cursor jumps to the newest exchange and the next pass
+    #: reads from the reply this one judged.
     try:
-        rows = store.query("turns", where={"session_id": session_id}, order="id", limit=200)
+        rows = store.query("turns", where={"session_id": session_id, "id": {">": cursor}},
+                           order="id desc", limit=BATCH)
     except Exception:  # noqa: BLE001
         return None
-    batch = [r for r in rows if as_int(r.get("id")) > cursor]
+    batch = sorted(rows, key=lambda r: as_int(r.get("id")))
     if not batch:
         return None
     latest = None
