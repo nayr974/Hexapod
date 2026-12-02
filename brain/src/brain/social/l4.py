@@ -1523,7 +1523,7 @@ def unfounded_question(text: Any, grounds: Sequence[str] | None) -> str:
 _HEDGE_RE = __import__("re").compile(
     r"\b(?:look(?:s|ed)?\s+like|look(?:s|ed)?\s+as\s+if|seem(?:s|ed)?|sound(?:s|ed)?\s+like"
     r"|I\s+(?:guess(?:ed)?|think|thought|wonder(?:ed)?|suppose[d]?|figured?|imagine[d]?"
-    r"|overheard|might\s+be\s+wrong)|my\s+(?:guess|impression|hunch)|guessing"
+    r"|overheard|might\s+be\s+wrong)|my\s+(?:best\s+)?(?:guess|impression|hunch)|guessing"
     r"|maybe|perhaps|probably|might|may\s+have|could\s+be|not\s+sure|if\s+you"
     r"|unless|apparently|from\s+what\s+I\s+(?:saw|could\s+see)|the\s+camera)\b",
     __import__("re").I)
@@ -1531,8 +1531,13 @@ _ABOUT_HIM_RE = __import__("re").compile(
     r"\byou(?:['’](?:re|ve|d)|\s+(?:were|are|was|have|had|did|do|got|kept|just|still"
     r"|already|always|never|really|clearly|obviously))*"
     r"\s+(?:been\s+)?(?:[a-z]+(?:ed|ing)|said|told|meant|felt|wanted|made|took|went|knew"
-    r"|thought|bought|built|left|ran|sang|set|put|got|forgot|spent|chose|brought|ate)\b",
+    r"|thought|bought|built|left|ran|sang|set|put|got|forgot|spent|chose|brought|ate"
+    r"|had|have|done|held|kept|sat|wore|wear)\b",
     __import__("re").I)
+#: "what you meant", "where you were going": the "you" of an indirect
+#: question refers to him and states nothing.
+_INDIRECT_RE = __import__("re").compile(
+    r"\b(?:what|where|when|how|whether|if|why|which|who)\s+$", __import__("re").I)
 _PRESUPPOSE_RE = __import__("re").compile(
     r"^\s*(?:why|how\s+come|what\s+made)\b", __import__("re").I)
 #: Day and time words: a day is `wrong_day`'s to check, not a premise.
@@ -1564,7 +1569,14 @@ def claims_about_him(text: Any) -> list[str]:
     speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
     out = []
     for sentence in recount._sentences(speech):
-        if _HEDGE_RE.search(sentence) or not _ABOUT_HIM_RE.search(sentence):
+        if _HEDGE_RE.search(sentence):
+            continue
+        #: What he said, told or asked is 715's recount search over his own
+        #: turns on the live session (`unsupported_recount`), not this check.
+        if recount.claims(sentence):
+            continue
+        if not any(not _INDIRECT_RE.search(sentence[:m.start()])
+                   for m in _ABOUT_HIM_RE.finditer(sentence)):
             continue
         if sentence.rstrip().endswith("?") and not _PRESUPPOSE_RE.match(sentence):
             continue
