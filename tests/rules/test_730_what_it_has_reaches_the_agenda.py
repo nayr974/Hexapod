@@ -1181,7 +1181,7 @@ NEWS_SLIPS = (
 )
 
 
-NEWS_SLIPS = NEWS_SLIPS + (
+NEWS_SLIPS_R5 = (
     #: Round 5 (2): anything of him, at all; a time word the note does not give.
     ("I read on CBC that the B.C. government is planning a phased return-to-office "
      "for civil servants, which you might want to know.", _CBC),
@@ -1246,7 +1246,7 @@ def test_the_say_cue_in_emphasis_is_stripped_where_the_plain_cue_is():
     assert gates.strip_say("SAY: Hey.") == "Hey."
 
 
-@pytest.mark.parametrize("line,note", NEWS_SLIPS)
+@pytest.mark.parametrize("line,note", NEWS_SLIPS + NEWS_SLIPS_R5)
 def test_a_line_of_news_with_a_word_its_note_does_not_hold_is_refused(line, note):
     """FEED rulings (2): every content word of a line of news is in its note
     (the summariser's paragraph, its source, the frame's own day words) or is

@@ -1,29 +1,28 @@
 """BRIEF 730's FEED bench as planning ruled it (12-02, the landing condition):
-a FRESH fetch, running the real fetch and the real summarise, on a private
-copy of the dump.
+a FRESH fetch, the real fetch and the real summarise, on a private copy of the
+dump.
 
 A harness, not a test (no `test_` prefix, so pytest does not collect it).
 
-1. THE FETCH: `brain.integrations.briefing.fetch_handler`, the live job's own
-   code, over the feeds and the weather of his configured sources (the feed
-   and weather entries only, read on gx10-1 in process and handed over in a
-   scratch file; no calendar entry is read or fetched, and no value is ever
-   printed). It writes `briefing.cache` and one `feed_item` row per new title
-   to the COPY.
-2. THE SUMMARISE: `summarize_handler`, the live job's own code, so with THIS
-   tree's prompt (no interest frame, round 5); its one Tier A call
-   goes through `ssh ryan@192.168.88.1 curl` at priority 2, live sampling.
+1. THE FETCH is the live integration's own (round 5 (4): the bench never
+   reads or handles his sources): `briefing_fetch` on gx10-1, its cache read
+   by the read-only dump (`dump.py`, `mode=ro`) minutes after it ran. Its
+   headlines become `feed_item` rows on the COPY at the fetch's own time, as
+   `fetch_handler` writes them (`mind.feed.record_fetch`).
+2. THE SUMMARISE: THIS tree's `summarize_handler` over that cache (the plain
+   prompt, round 5 (1)); its one Tier A call goes through `ssh
+   ryan@192.168.88.1 curl` at priority 2, live sampling.
 3. THE PREPARATION: `brain.mind_loop.feed.prep` (bge-small in process; no
    page read on a bench), which keeps the run's stories as `feed_story` rows
    and chooses the one that stands.
 
-Out: every story of the run, each as the one that stands (its paragraph, its
-relating clause, note and grounds), in `produce.py`'s shape, so `lines.py`
-writes a line for each; and the run's summary text beside the live store's
-last summary (the text without the frame).
+Out: every story of the run, each as the one that stands (its paragraph, note
+and grounds), in `produce.py`'s shape, so `lines.py` writes a line for each;
+and the summary text.
 
-Usage: fresh_feed.py DUMP.json DB OUT.json SOURCES_FILE
-  DB is kept across runs (the second fetch sees the first's rows).
+Usage: fresh_feed.py DUMP.json DB OUT.json
+  DB is kept across runs (the second fetch sees the first's rows); each run
+  takes the dump's `briefing.cache`.
 """
 import asyncio
 import dataclasses
@@ -55,11 +54,10 @@ class AtPriority:
 
 
 async def main() -> None:
-    dump_path, db_path, out_path, sources_path = sys.argv[1:5]
+    dump_path, db_path, out_path = sys.argv[1:4]
     from arms import SshTierA
     from brain.gateway import GatewayConfig, ModelGateway, TierConfig
     from brain.integrations import briefing
-    from brain.integrations.secrets import IntegrationEnv
     from brain.mind_loop import feed as feed_prep
     from brain.store import Store
 
@@ -69,10 +67,10 @@ async def main() -> None:
     db = pathlib.Path(db_path)
     if not db.exists():
         produce.build(dump, db)
+    cache = next(json.loads(b) for k, _t, _u, _w, b in dump["state"]
+                 if k == briefing.CACHE_KEY)
     live_summary = next(json.loads(b) for k, _t, _u, _w, b in dump["state"]
-                        if k == "briefing.summary")
-    env = IntegrationEnv({briefing.SOURCES_KEY: pathlib.Path(sources_path).read_text().strip()})
-    integration = briefing.build(env)
+                        if k == briefing.SUMMARY_KEY)
     port = str(dump["tier_a"]["--port"])
     model = str(dump["tier_a"]["--served-model-name"])
     gateway = ModelGateway(GatewayConfig(a=TierConfig(base_url=f"http://127.0.0.1:{port}",
@@ -84,11 +82,12 @@ async def main() -> None:
     at_two = AtPriority(gateway)
     with Store.open(db) as store:
         t0 = time.time()
-        #: The runner's consult, as live: the probe GETs the first feed.
-        probed = await integration.probe()
-        integration.status.reachable = bool(probed.ok)
-        print("probe ok", bool(probed.ok), flush=True)
-        fetched = await briefing.fetch_handler(integration, integration.probe, store=store)()
+        #: The live fetch's cache, and its feed rows at the fetch's own time.
+        store.set("state", briefing.CACHE_KEY, {"json": cache}, writer="bench.730")
+        fetched_at = dt.datetime.fromisoformat(
+            str(cache["fetched_at"]).replace("Z", "+00:00")).timestamp()
+        feed.record_fetch(store, cache.get("items") or (), now=fetched_at)
+        fetched = cache
         print("fetch", fetched.get("fetched_at"), "ok", fetched.get("ok"), "items",
               len(fetched.get("items") or ()), flush=True)
         started = dt.datetime.now(dt.UTC).isoformat().replace("+00:00", "Z")
@@ -128,10 +127,9 @@ async def main() -> None:
                   "prep": got, "took_s": round(time.time() - t0, 1),
                   "summary": {k: summary.get(k) for k in ("at", "for_date", "sha", "text",
                                                           "stories", "fetched_at")},
-                  "without_frame": {k: live_summary.get(k) for k in ("at", "sha", "text")},
+                  "live_summary": {k: live_summary.get(k) for k in ("at", "sha", "text")},
                   "producers": {"feed": {"items": items}}}
     await gateway.aclose()
-    await integration.aclose()
     with open(out_path, "w") as fh:
         json.dump(result, fh, indent=1, default=str)
     print("stories", len(items), "standing", state["standing"], flush=True)
