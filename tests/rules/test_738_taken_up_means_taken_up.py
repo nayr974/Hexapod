@@ -206,3 +206,35 @@ def test_the_repair_reads_the_flags_again_and_unstamps_what_still_stands(store):
     (row,) = [r for r in store.query("ledger", where={"source": "social"})
               if (r.get("json") or {}).get("event") == tool.EVENT]
     assert [t for _l, t in row["json"]["flags"]["denied"]] == [his1, his2]
+
+
+# ------------------------------------------- planning's addition: a wake word
+
+
+#: The live case: the orange line, turn 48972 at 15:42:27Z; his "Robot." (turn
+#: 50220) two hours twenty minutes later was flagged taken up (ledger 8290784).
+ORANGE_TO_ROBOT_S = 8377.0
+
+
+def test_his_robot_two_hours_after_the_line_is_no_take_up(store):
+    """The take-up is judged on the turn that answers the line, inside the
+    binding 725 uses (`cooling.WINDOW_S`); a later turn that only wakes the
+    robot is not one. RED on the pre-738 tree: "Robot." carried no subject,
+    so it read as an assent and the line was flagged taken up."""
+    _line(store, at=_turn_at(store) - ORANGE_TO_ROBOT_S,
+          said="That orange on the desk, is it from the bag you brought in this morning?")
+    _his(store, "Robot.", "r-50220")
+    assert own_line.take_up_run(store, "r-50220", session_id=SESSION) is False
+    assert _events(store, own_line.EVENT_TAKEN_UP) == []
+    (row,) = _events(store, own_line.EVENT_UNANSWERED)
+    assert _answered(store) == [] and _losses(store) == 0.0
+    assert own_line.read(store)["outcome"] == own_line.OUTCOME_UNANSWERED, row
+
+
+@pytest.mark.parametrize("words", ["Robot.", "Hey robot.", "Hi, Robot.", "Good morning, robot."])
+def test_a_turn_that_only_wakes_the_robot_is_no_take_up_even_inside_the_binding(store, words):
+    _line(store, at=_turn_at(store) - 20.0)
+    _his(store, words, "r-wake")
+    assert own_line.take_up_run(store, "r-wake", session_id=SESSION) is False
+    assert _events(store, own_line.EVENT_TAKEN_UP) == []
+    assert own_line.read(store)["outcome"] == own_line.OUTCOME_UNANSWERED
