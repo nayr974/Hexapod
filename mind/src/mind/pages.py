@@ -147,7 +147,11 @@ WHY_FORGOTTEN_TOLD = "its only tie to this page is a fact he had forgotten"
 #: superseded, past its `valid_until`) leaves every page; told again under the
 #: same key it is in force again and is filed again. Every other reason (a
 #: tombstone, and landing 3's `not_about`) is final for that page.
-REFILED_AFTER: frozenset[str] = frozenset({WHY_WITHDRAWN})
+#: BRIEF 735: a row a judged merge moved onto the page that kept its key, and
+#: an undo moved off again (`page_same.unmerge`), is no ruling on the row: a
+#: later merge of the same two pages files it there again.
+WHY_UNMERGED = "unmerged: the two pages were made two again"
+REFILED_AFTER: frozenset[str] = frozenset({WHY_WITHDRAWN, WHY_UNMERGED})
 #: A filed row's snapshot of a source row that does not last (a goal keeps
 #: its newest four findings only).
 TEXT_CHARS = 600
@@ -1208,11 +1212,23 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         if not pages[pid].get("forgotten"):
             save_page(store, pages[pid], now=now)
     counts["linked"] = len(relinked)
+    #: BRIEF 735 (1): the pairs of pages that may be one, NO MODEL CALL; the
+    #: card leg judges them (`page_same.judge`).
+    from . import page_same
+
+    due: list[dict[str, Any]] | None = None
+    try:
+        due = page_same.candidates(store, state, pages)
+        counts["same_due"] = len(due)
+    except Exception:  # noqa: BLE001 - a candidate list never costs the filing
+        log.warning("pages: the pairs that may be one page were not found", exc_info=True)
     outcome = {"ok": True, "date": day, **counts, "pages": written,
                "forgotten": len(forgotten & set(pages))}
     try:
         row = dict(read_state(store, PASS_STATE) or {})
         row["last_pass"] = {"at": iso(now), **outcome}
+        if due is not None:
+            page_same.note_due(row, due, now=now)
         write_state(store, PASS_STATE, row, writer=WRITER)
         append_ledger(store, LEDGER_SOURCE, {"event": PASS_EVENT, "at": now, "ts": iso(now),
                                              **outcome}, writer=WRITER)
@@ -1914,7 +1930,8 @@ __all__ = [
     "EV_LINK_KEPT", "EV_LINK_PROPOSED", "EV_LINK_REFUSED", "EV_LINK_RETRACTED", "REVIEW_EVENTS",
     "HELD_CANDIDATE", "HELD_KEPT", "KINDS", "KNOWABLE", "LEDGER_SOURCE", "MINTING",
     "PASS_EVENT", "PASS_STATE", "SEEN", "STANDINGS", "STATE_PREFIX", "THOUGHT", "TOLD",
-    "VIA_KEY", "VIA_MATCHED", "VIA_WRITER", "all_pages", "collect_keyed", "counts_of",
+    "VIA_KEY", "VIA_MATCHED", "VIA_WRITER", "WHY_UNMERGED", "all_pages", "collect_keyed",
+    "counts_of",
     "forget_page",
     "ANSWER_SUFFIX", "answer_standing", "collect_answers",
     "collect_matched", "day_texts", "file_fact", "file_question", "file_written",

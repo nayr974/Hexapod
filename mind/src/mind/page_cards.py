@@ -2194,6 +2194,22 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 due.append(pid)
         elif run is not None and pid not in out["written"]:
             out["written"].append(pid)
+    #: BRIEF 735 (2): one judgement for each pair of pages that may be one,
+    #: after the cards (the evidence it is shown), on this leg's tier, wall
+    #: and deferral: a pair no model answered stays due.
+    if not stop and not turned and not closed():
+        from . import page_same
+
+        same = page_same.judge(store, digest, now=now, day=day, started=lambda: started,
+                               closed=closed, waited=waited)
+        prior_same = prior.get("same") or {}
+        out["calls"] += same["calls"]
+        out["same"] = {**same,
+                       "judged": {**(prior_same.get("judged") or {}), **same["judged"]},
+                       "merged": [*(prior_same.get("merged") or ()), *same["merged"]]}
+        if same["stop"]:
+            stop = same["stop"]
+            deferred = deferred or bool(same["deferred"])
     #: BRIEF 570: the turn ran out with pages due and the window still open:
     #: yield, and the pool offers this leg again after the others. The pass
     #: that ends the leg (nothing due, or the window closed) does the rest.
@@ -2233,7 +2249,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
              night["held"], night["unreached"], night["failed"], out["calls"], out["passes"])
     if stop:
         out["gap"] = stop
-    if deferred and not out["written"]:
+    if deferred and not out["written"] and not (out.get("same") or {}).get("judged"):
         #: The pool's deferred rule reads `ok: False` with the gateway's own
         #: word (`nightly.failed_outcome`): no model answered, offer the
         #: date again. A window run with no gateway at all is not that: it

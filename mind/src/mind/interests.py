@@ -624,8 +624,12 @@ def merge_duplicates(state: dict[str, Any], now: float,
         live = [e for e in entries(state) if not e.get(MERGED_INTO_FIELD)]
         #: TOPIC PAGES: a person and a subject are never one entry (a person
         #: page's id is the person's slug), nor is a pair held `apart`.
+        #: BRIEF 735: nor are two people: "John" and "John Smith" share a word
+        #: and may be two. People are made one only on a judgement shown the
+        #: evidence (`page_same`), never on their names.
         pair, found = next((((a, b), m) for i, a in enumerate(live) for b in live[i + 1:]
-                            if kind_of(a) == kind_of(b) and not held_apart(state, a, b)
+                            if kind_of(a) == kind_of(b) != KIND_PERSON
+                            and not held_apart(state, a, b)
                             and (m := same_subject(a.get("topic"), b.get("topic"), lex))),
                            (None, None))
         if pair is None:
@@ -633,22 +637,35 @@ def merge_duplicates(state: dict[str, Any], now: float,
         strong, weak = sorted(pair, key=lambda e: (-abs(decayed_charge(e, now)),
                                                    str(e.get("created") or e.get("last")
                                                        or "")))
-        _commit_decay(strong, now)
-        _commit_decay(weak, now)
-        strong["charge"] = round(clamp(as_float(strong.get("charge"))
-                                       + as_float(weak.get("charge")),
-                                       -CHARGE_MAX, CHARGE_MAX), 6)
-        merged = [*(strong.get("evidence") or [])]
-        merged.extend(r for r in (weak.get("evidence") or []) if r not in merged)
-        strong["evidence"] = merged[-EVIDENCE_KEEP:]
-        weak["status"] = FADED
-        weak["faded_at"] = iso(now)
-        weak[MERGED_INTO_FIELD] = str(strong.get("topic") or "")
-        weak[MERGED_AT_FIELD] = iso(now)
-        weak[MERGED_ON_FIELD] = list(found.words)
+        retire_into(strong, weak, now, on=list(found.words))
         done.append({"merged": str(weak.get("topic") or ""),
                      "into": str(strong.get("topic") or ""),
                      "on": list(found.words), "via": found.via})
+
+
+def retire_into(strong: dict[str, Any], weak: dict[str, Any], now: float, *,
+                on: Sequence[str] = ()) -> dict[str, Any]:
+    """BRIEF 498 (4), as `merge_duplicates` does it: `weak` retired INTO
+    `strong` -- faded in place with `merged_into`, its evidence and its
+    (decayed) charge carried onto `strong`. Never deletes. BRIEF 735: the
+    judged merge (`page_same`) retires the same way; returns what moved
+    (`carried` charge, `added` evidence), which its ledger row keeps so the
+    merge can be undone."""
+    _commit_decay(strong, now)
+    _commit_decay(weak, now)
+    carried = as_float(weak.get("charge"))
+    strong["charge"] = round(clamp(as_float(strong.get("charge")) + carried,
+                                   -CHARGE_MAX, CHARGE_MAX), 6)
+    had = [*(strong.get("evidence") or [])]
+    merged = [*had]
+    merged.extend(r for r in (weak.get("evidence") or []) if r not in merged)
+    strong["evidence"] = merged[-EVIDENCE_KEEP:]
+    weak["status"] = FADED
+    weak["faded_at"] = iso(now)
+    weak[MERGED_INTO_FIELD] = str(strong.get("topic") or "")
+    weak[MERGED_AT_FIELD] = iso(now)
+    weak[MERGED_ON_FIELD] = list(on)
+    return {"carried": carried, "added": [r for r in strong["evidence"] if r not in had]}
 
 
 def _goal_titles(store: StoreLike) -> list[str]:
@@ -1345,7 +1362,7 @@ __all__ = [
     "decayed_charge", "empty_state", "entries", "find", "half_life_d",
     "health", "his_turns", "is_meta", "live_session", "load", "music_evidence",
     "is_subject", "is_workings", "nightly", "register_faculties", "render_line",
-    "run_clock", "save",
+    "retire_into", "run_clock", "save",
     "subject_evidence", "theme_evidence", "top",
     "top_interest", "topic_evidence", "touch",
 ]
