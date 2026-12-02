@@ -310,3 +310,28 @@ def test_a_camera_only_items_wordless_acts_are_not_the_agendas(store):
     got = moment_mod.wordless_candidates({"kind": "ambient_gate", "who": "id:Ryan"},
                                          emotion="curious")
     assert got and all(c.lowest_rung < agenda.RUNG_RAISE for c in got)
+
+
+def test_a_shut_reaction_holds_no_wordless_bid(store, monkeypatch):
+    """(4) An ordinary reaction (380) rests on the camera alone; through
+    neither door it is no candidate for words, and it does not hold the
+    want-less glance back as a due reaction with something to say does
+    (380 (3)): its wordless acts go on as they would without it."""
+    from brain.mind_loop import say as say_task
+    from brain.store import store as store_mod
+
+    from tests.rules.test_367_a_bid_knows_what_caused_it import WHO, _felt, rig
+
+    now = time.time()
+    monkeypatch.setattr(store_mod, "utcnow", lambda: iso(now))
+    r = rig(store, at=now)
+    say_task.offer_reaction(store, "that was a big lift, is the mug alright",
+                            event={"ledger_id": 11,
+                                   "text": "picks up the blue mug and raises it overhead"},
+                            now=now)
+    (row,) = [x for x in agenda.load(store, now=now)["items"] if agenda.is_reaction(x)]
+    assert row[worth.CAMERA_FIELD] is True
+    assert r.task._agenda_candidates({"people": []}, now) == []
+    free = r.gate.decide(_felt("music_absent", text="quiet, where there's usually music"),
+                         episode="free", present=[WHO])
+    assert free["reaction_due"] is False and free["empty_bid_hold"] == 0.0, free

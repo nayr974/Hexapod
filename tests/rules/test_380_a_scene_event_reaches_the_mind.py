@@ -49,7 +49,7 @@ from brain.store import store as store_mod
 from brain.turn import ManualClock, RunEngine
 from mind.common import DEFAULT_TZ, append_ledger, epoch, iso, read_state, write_state
 
-from mind import agenda, intentions
+from mind import agenda, intentions, worth
 
 from .test_367_a_bid_knows_what_caused_it import WHO, _felt, rig
 from .test_social_l4 import SESSION
@@ -454,6 +454,13 @@ def test_a_wantless_bid_is_held_while_a_reaction_item_is_due(store, monkeypatch)
     r = rig(store, at=now)
     say_task.offer_reaction(store, REACTION, event={"ledger_id": 11, "text": STRONG_TEXT},
                             now=now)
+    #: BRIEF 726b: a reaction rests on the camera alone; it reaches words by a
+    #: door. Here its one Tier B answer names a held line of his it shares a
+    #: subject word with ("overhead").
+    (row,) = [r for r in agenda.load(store, now=now)["items"] if agenda.is_reaction(r)]
+    worth.note_joins(store, worth.joins_key(row), 2, "his overhead stretches", now=now,
+                     held="He said he lifts things overhead to stretch at the desk",
+                     question=STRONG_TEXT)
     wantless = _felt("music_absent", text="quiet, where there's usually music")
     got = r.task._agenda_candidates({"people": []}, now)
     assert [(c.meta or {}).get("origin") for c in got] == [agenda.REACTION_ORIGIN]

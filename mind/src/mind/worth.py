@@ -681,12 +681,23 @@ def unusual_of(store: Any, record: Mapping[str, Any] | None, key: str = "") -> f
     return 0.0
 
 
-def unusual_bound(store: Any, event_id: Any) -> float:
+def unusual_bound(store: Any, row: Mapping[str, Any]) -> float:
     """BRIEF 726b: UNUSUAL for an item bound to a row (a notice, a reaction, a
-    connect's event), by the row: a person arriving (`ARRIVAL_EVENTS`) and a
-    thing new to the room (a `view.object` glance) are 1.0; a scene event is
-    what is usual here, 0.0 (381's rule). Never raises."""
-    ident = str(event_id or "").strip()
+    connect's event), from the thing's own measure: a reaction above the
+    detector's strong band on novelty and salience (382's `strong`), a notice
+    whose novelty is full (592: nothing it has seen or said is nearer than two
+    unrelated scenes; its want is novelty x the origin's top), a person
+    arriving (`ARRIVAL_EVENTS`) and a thing new to the room (a `view.object`
+    glance) are 1.0; any other scene event is what is usual here, 0.0 (381's
+    rule). Never raises."""
+    from . import agenda
+
+    if str(row.get("immediate") or "") == agenda.IMMEDIATE_STRONG:
+        return 1.0
+    top = agenda.VALUE_BY_ORIGIN.get("notice", 0.0)
+    if str(row.get("origin") or "") == "notice" and top and as_float(row.get("value")) >= top:
+        return 1.0
+    ident = str(row.get("event_id") or "").strip()
     if not ident.isdigit():
         return 0.0
     try:
@@ -717,7 +728,7 @@ def _stamp_camera(store: Any, row: dict[str, Any]) -> None:
     if camera:
         own = own_key(row)
         unusual = (unusual_of(store, _record(store, own), own) if own
-                   else unusual_bound(store, row.get("event_id")))
+                   else unusual_bound(store, row))
         #: 726 (2): no origin exempts it from 711's check of what it saw.
         row[EYES_FIELD] = True
     row[UNUSUAL_FIELD] = unusual
@@ -756,6 +767,12 @@ def door_of(row: Mapping[str, Any], joined: Mapping[str, Any] | None) -> tuple[s
     `("unusual", w)` for an unusual thing's weight, else `("", 0.0)`: no
     candidate. PURE."""
     j = joined if isinstance(joined, Mapping) else {}
+    #: BRIEF 726b: a reaction 382 made immediate because its event matched a
+    #: turn of his by the bind's own score joins what he said.
+    from . import agenda
+
+    if str(row.get("immediate") or "") == agenda.IMMEDIATE_CONVERSATION:
+        return DOOR_JOINS, 1.0
     score = j.get("score")
     if (isinstance(score, (int, float)) and not isinstance(score, bool)
             and score >= JOINS_DOOR_SCORE and j.get("shares")):

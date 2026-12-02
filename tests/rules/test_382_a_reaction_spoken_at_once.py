@@ -45,7 +45,7 @@ from brain.store import Store
 from brain.store import store as store_mod
 from mind.common import DEFAULT_TZ, append_ledger, epoch, iso
 
-from mind import agenda
+from mind import agenda, worth
 
 from .test_367_a_bid_knows_what_caused_it import rig
 from .test_social_l4 import SESSION, _SubmitEngine
@@ -311,7 +311,15 @@ def test_the_cause_fields_and_the_health_counts(store, monkeypatch):
 def test_an_ordinary_acts_cause_says_not_immediate(store, monkeypatch):
     now = seeded_now(store)
     monkeypatch.setattr(store_mod, "utcnow", lambda: iso(now))
-    react(store, arming(novelty=0.8, salience=0.4, at=now), now=now)
+    #: BRIEF 726b: an ordinary reaction rests on the camera alone and reaches
+    #: words by a door: here its one Tier B answer names a held line of his
+    #: sharing a subject word ("kettle"; the mug and the desk name none).
+    react(store, arming(text="lifts the kettle off the shelf", novelty=0.8, salience=0.4,
+                        at=now), now=now)
+    (row,) = reactions(store)
+    worth.note_joins(store, worth.joins_key(row), 2, "the kettle", now=now,
+                     held="He said the kettle has been leaking",
+                     question=row.get("event_text", ""))
     r = rig(store, at=now + 1.0)
     cands = [c for c in r.task._agenda_candidates({"people": []}, now + 1.0)
              if (c.meta or {}).get("origin") == agenda.REACTION_ORIGIN]

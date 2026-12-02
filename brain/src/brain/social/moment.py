@@ -4306,10 +4306,19 @@ class MomentTask:
         due = agenda.due(state, now=wall,
                          moment=_opening_kind(scene, self._tick_kinds),
                          present=[w for w in present if isinstance(w, str)])
+        #: BRIEF 711: THE WORTH ROW IS READ ONCE A TICK, as the gains are
+        #: (`mind.ask_worth`: each kind's standing, each record's joins).
+        from mind import worth
+
+        worth_state = worth.read(self._store)
+        worths = [worth.factor(row, worth_state, now=wall) for row in due]
         #: BRIEF 380 (3): a DUE reaction holds every want-less bid until its
         #: shelf runs out, read off the agenda's own `due` and never re-derived.
+        #: BRIEF 726b: one refused words (on the camera alone, through neither
+        #: door, `worth.shut`) holds nothing: it keeps its wordless acts.
         until = [as_float(r.get("created_ts")) + float(r.get("shelf_life_s") or 0.0)
-                 for r in due if agenda.is_reaction(r)]
+                 for r, w in zip(due, worths, strict=True)
+                 if agenda.is_reaction(r) and not worth.shut(w)]
         self._moment.note_reaction_due(max(until) if until else None)
         #: BRIEF 382: what became of each immediate reaction, read off the
         #: same state: spoken (raised today), or dropped unsaid at its shelf.
@@ -4319,22 +4328,16 @@ class MomentTask:
         #: already ORDERED by the same multiplier; reading it again here rather
         #: than having `due` return it keeps `due`'s signature (a list of rows)
         #: and keeps `agenda.cooling_factor` the one speller of the arithmetic.
-        #: BRIEF 711: THE WORTH ROW IS READ ONCE A TICK, as the gains are
-        #: (`mind.ask_worth`: each kind's standing, each record's joins).
-        from mind import worth
-
-        worth_state = worth.read(self._store)
         #: BRIEF 712: AND THE RECENT-YIELD ROW, once a tick (each worked
         #: record's yield and factor, `mind.recent_yield`).
         from mind import recent_yield
 
         yield_state = recent_yield.read(self._store)
         out: list[Any] = []
-        for row in due:
+        for row, worth_of in zip(due, worths, strict=True):
             mult = agenda.cooling_factor(state, row, now=wall)
             candidate = agenda.to_candidate(row, now=wall, cooling_mult=mult,
-                                            gains=gains,
-                                            worth_of=worth.factor(row, worth_state, now=wall),
+                                            gains=gains, worth_of=worth_of,
                                             yield_of=recent_yield.of_item(row, yield_state))
             if candidate is None:
                 continue
