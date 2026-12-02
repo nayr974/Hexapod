@@ -1,0 +1,10 @@
+vllm:cache_config_info{_block_size_resolved="True"
+block_size="4"
+enable_prefix_caching="True"
+mamba_block_size="16"
+num_gpu_blocks="683"
+num_gpu_blocks_override="None"
+prefix_caching_hash_algo="sha256"
+prefix_match_unit="None"
+user_specified_block_size="False"
+user_specified_mamba_block_size="False"} 1.0

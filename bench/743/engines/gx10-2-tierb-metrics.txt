@@ -1,0 +1,11 @@
+vllm:num_requests_running{engine="0",model_name="tier-b"} 0.0
+vllm:num_requests_waiting{engine="0",model_name="tier-b"} 0.0
+vllm:num_requests_waiting_by_reason{engine="0",model_name="tier-b",reason="capacity"} 0.0
+vllm:num_requests_waiting_by_reason{engine="0",model_name="tier-b",reason="deferred"} 0.0
+vllm:prefix_cache_queries_total{engine="0",model_name="tier-b"} 3.5642076e+07
+vllm:prefix_cache_queries_created{engine="0",model_name="tier-b"} 1.7958019841398525e+09
+vllm:prefix_cache_hits_total{engine="0",model_name="tier-b"} 2.3120896e+07
+vllm:prefix_cache_hits_created{engine="0",model_name="tier-b"} 1.795801984139859e+09
+vllm:num_preemptions_total{engine="0",model_name="tier-b"} 0.0
+vllm:num_preemptions_created{engine="0",model_name="tier-b"} 1.7958019841398935e+09
+vllm:cache_config_info{_block_size_resolved="True",block_size="1072",cache_dtype="fp8",enable_prefix_caching="True",engine="0",gpu_memory_utilization="0.35",is_attention_free="False",kv_cache_dtype_skip_layers="[]",kv_cache_max_concurrency="58.54545454545455",kv_cache_memory_bytes="None",kv_cache_size_tokens="959208",kv_offloading_backend="native",kv_offloading_size="None",kv_sharing_fast_prefill=
