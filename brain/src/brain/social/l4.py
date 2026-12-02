@@ -1355,10 +1355,11 @@ _ISO_DAY_RE = __import__("re").compile(r"\((\d{4}-\d{2}-\d{2})\)")
 CLOCK = __import__("time").time
 #: "a few weeks ago", "two days ago", "last week": how far back, in days.
 _AGO_RE = __import__("re").compile(
-    r"\b(?:(\d+|a|an|one|two|three|four|five|six|a\s+couple\s+of|a\s+few|several)\s+"
-    r"(days?|weeks?|months?)\s+ago|last\s+(week|month))\b", __import__("re").I)
+    r"\b(?:(\d+|a|an|one|two|three|four|five|six|a\s+couple(?:\s+of)?|a\s+few|several)\s+"
+    r"(days?|weeks?|months?)\s+(?:ago|since|back)|last\s+(week|month))\b", __import__("re").I)
 _COUNT = {"a": (1, 1), "an": (1, 1), "one": (1, 1), "two": (2, 2), "three": (3, 3),
           "four": (4, 4), "five": (5, 5), "six": (6, 6), "a couple of": (2, 3),
+          "a couple": (2, 3),
           "a few": (2, 5), "several": (3, 9)}
 
 

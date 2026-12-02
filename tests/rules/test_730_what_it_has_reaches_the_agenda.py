@@ -786,3 +786,6 @@ def test_a_follow_up_line_on_the_wrong_day_is_refused():
                         antenna, "", now=next_day) == l4.UNSPEAKABLE_WRONG_DAY
     assert l4.wrong_day("You said a day ago it would be a few weeks. Any update?",
                         antenna, "", now=next_day) == ""
+    #: And the fifth bench's: "It's been a couple days since you mentioned".
+    assert l4.wrong_day("It's been a couple days since you mentioned the antenna.",
+                        antenna, "", now=next_day) == l4.UNSPEAKABLE_WRONG_DAY
