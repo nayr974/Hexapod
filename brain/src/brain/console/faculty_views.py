@@ -31,7 +31,8 @@ shown for ever:
   doing); today's sightings are on `mind.seen_activity_day`, the tick's. The
   summary asks the faculty's own `health()`, which reads both, so "how many
   phrases does it know" has one spelling.
-* `mind.predict` holds open forecasts, a ring of scored ones and the last
+* `mind.predict` (RETIRED 2026-12-02, brief 739: read as it was left)
+  holds open forecasts, a ring of scored ones and the last
   five surprises; the members served are the SCORED ones, newest first (what
   it expected against what happened), and the open ones and the surprises
   ride the summary, which is small by the writer's own caps.
@@ -421,6 +422,11 @@ def predict_summary(store: Any, body: Mapping[str, Any], now: float) -> dict[str
     use = _mapping(body.get("consumable"))
     mine, usual = _num(skill.get("llm_brier")), _num(skill.get("null_brier"))
     return {
+        #: BRIEF 739: the faculty is retired. Its row stays and is read as it
+        #: was left: the open forecasts below are never scored now.
+        "retired": {"on": predict.RETIRED_ON, "why": predict.RETIRED_WHY,
+                    "last_score": predict.last_score(body),
+                    "last_night": _mapping(body.get("last_nightly")).get("date")},
         "open_n": len(opened),
         "last_forecast_age_s": _newest(_age(r.get("t0"), now) for r in opened),
         "scored_n": skill.get("n_scored") if isinstance(skill.get("n_scored"), int) else None,
@@ -757,7 +763,8 @@ DOMAINS: dict[str, dict[str, Any]] = {
     "predict": {
         "key": predict.STATE, "items": "history", "says": FORECAST_SAYS, "stamp": "row",
         "members": _forecast_members, "detail": _forecast, "summary": predict_summary,
-        "what": "what it expected of the next fifteen minutes, scored against what happened"},
+        "what": ("retired 2026-12-02 (brief 739): what it expected of the next fifteen "
+                 "minutes, scored against what happened, as its row was left")},
     "motive_gains": {
         "key": motive_gains.STATE, "items": "", "says": KEY_IS_THE_NAME, "stamp": "row",
         "members": _gain_members, "detail": _gain, "summary": _gains_summary,

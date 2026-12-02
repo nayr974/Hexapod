@@ -974,6 +974,10 @@ class Deviation:
 class Surprise:
     """TASK 311: the consumable's fresh surprise, as a reading.
 
+    BRIEF 739: nothing builds one in production since predict was retired
+    (`_fresh_surprise`, its reader, is gone); the type stays for the frame's
+    words, which a reading built by hand still drives.
+
     `predict.consumable` writes `{event, ts, at, p}` and all four are here:
     `ts` is the edge, `at` and `p` are what the frame says to the model.
     """
@@ -2471,7 +2475,9 @@ def take_readings(store: Any, now: float, *, scene_key: str = "social.scene",
         restless=_float(levels.get("restless")) or 0.0,
         since_his_turn_s=since_his_turn_s(store, now=now),
         rhythm_deviation=_newest_deviation(store) if expectation else None,
-        surprise=_fresh_surprise(store, now) if expectation else None,
+        #: BRIEF 739: no surprise reading. Predict is retired, and its
+        #: consumable's surprise was the only source of one.
+        surprise=None,
         arrival_ts=arrival_ts,
         arrival_kind=arrival_kind,
         arrival_census=census,
@@ -2677,34 +2683,6 @@ def _newest_deviation(store: Any) -> Deviation | None:
             best = Deviation(kind=str(entry["kind"]), text=str(entry["text"]),
                              first_seen=first)
     return best
-
-
-def _fresh_surprise(store: Any, now: float) -> Surprise | None:
-    """The consumable's surprise if it is STILL fresh, or None.
-
-    **THE FRESHNESS IS RE-CHECKED AGAINST `now`.** `predict.consumable`
-    applies `SURPRISE_FRESH_S` when it writes, but what it writes is a state
-    row that stands until the next run -- a surprise that was six minutes old
-    when it was published is half an hour old on the same row later, and a
-    reader that trusted the writer's gate would arm a pass on an event the
-    forecaster had already stopped offering. The bound is predict's constant,
-    imported and never typed; `mind/expectation.py` re-checks it the same way
-    for the agenda half, and the two readers share the one constant.
-    """
-    from mind.predict import STATE as PREDICT_STATE
-    from mind.predict import SURPRISE_FRESH_S
-
-    consumable = (_state(store, PREDICT_STATE, prefixed=True) or {}).get("consumable")
-    if not isinstance(consumable, dict):
-        return None
-    row = consumable.get("surprise")
-    if not isinstance(row, dict) or not row.get("event"):
-        return None
-    ts = _float(row.get("ts"))
-    if ts is None or now - ts > SURPRISE_FRESH_S:
-        return None
-    return Surprise(event=str(row["event"]), ts=ts, at=str(row.get("at") or ""),
-                    p=_float(row.get("p")))
 
 
 def since_his_turn_s(store: Any, *, now: float,

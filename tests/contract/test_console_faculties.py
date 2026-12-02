@@ -7,7 +7,7 @@
   * every state key is its WRITER'S constant, and every field a spec reads is
     one the writer wrote: each store here is seeded by the faculty's own
     writer (`rituals.honor`, `taste.note_store`, `interests.touch` and `save`,
-    `soma.tick`, `predict.apply` and `score_due`, `motive_gains.fold`,
+    `soma.tick`, the retired predict row as it was left, `motive_gains.fold`,
     `Activities.start` and `stop`, `seen_activity.nightly`,
     `correspond.compose`, `people.save` and `note_seen`,
     `receptivity.write_counts`, `residents.arm_curiosity` and
@@ -139,39 +139,34 @@ def seed_soma(store: Any, now: float) -> None:
 
 
 def seed_predict(store: Any, now: float) -> dict[str, Any]:
-    """One forecast that nothing would be said, him speaking inside its
-    fifteen minutes (a turn stamped there by the store's own clock, moved for
-    that one append), the real scoring, a second forecast still open, and the
-    consume gate published as every run publishes it.
+    """The retired row as predict LEFT it (brief 739): one forecast scored
+    against him speaking inside its fifteen minutes, a second still open (it
+    is never scored now), one surprise, its skill and its consume gate.
 
-    The surprise is an `exchange` because that is an event this store can
-    always observe (`predict.truth`). A track starting cannot be one here:
-    `predict.last_music_at` reads a stamp at the top of `state.mind.music`
-    that `music.scrobble` does not write (it writes `last.at`), so
-    `music_start` is never observable, on this store or the live one.
+    Built by hand because its writer is gone with the faculty; the shape is
+    the one `predict.apply`, `score_due` and `consumable` last wrote.
     """
-    from brain.store import store as store_mod
+    from mind.common import iso, write_state
 
     from mind import predict
 
-    from .test_console_rest import _stamp
-
     null = dict.fromkeys(predict.EVENTS, 0.2)
-    ask = predict.Pass(system="", user="", null=null, cell="wkdy:14", why="present")
-    first = predict.apply(store, now - 2000.0, {"exchange": predict.P_FLOOR, "quiet": 0.9}, ask)
-    real = store_mod.utcnow
-    store_mod.utcnow = lambda: _stamp(now - 1700.0)
-    try:
-        store.append("turns", {"session_id": "reachy", "turn_seq": 900, "role": "user",
-                               "text": "is it still raining", "source": "voice"},
-                     writer="test-649")
-    finally:
-        store_mod.utcnow = real
-    scored = predict.score_due(store, now - 1000.0)
-    assert scored["scored"] == 1, scored
-    second = predict.apply(store, now - 100.0, {"quiet": 0.5}, ask)
-    predict.consumable(store, now - 90.0)
-    return {"scored": first["id"], "open": second["id"]}
+    scored = {"id": "f-scored", "ts": now - 1100.0, "cell": "wkdy:14", "llm": 0.3,
+              "null": 0.2, "occurred": ["exchange"], "disagree": True}
+    opened = {"id": "f-open", "ts": now - 100.0, "at": iso(now - 100.0), "t0": now - 100.0,
+              "t1": now - 100.0 + predict.HORIZON_S, "cell": "wkdy:14",
+              "p": {**null, "quiet": 0.5}, "null": null, "observable": list(predict.EVENTS),
+              "why": "present"}
+    write_state(store, predict.STATE, {
+        "open": [opened], "history": [scored],
+        "surprises": [{"event": "exchange", "ts": now - 1100.0, "at": iso(now - 1100.0),
+                       "p": 0.05}],
+        "skill": {"n_scored": 1, "llm_brier": 0.3, "null_brier": 0.2,
+                  "consume_eligible": False},
+        "consumable": {"ts": now - 90.0, "at": iso(now - 90.0), "consume": False,
+                       "eligible": False},
+    }, writer=predict.WRITER)
+    return {"scored": scored["id"], "open": opened["id"]}
 
 
 def seed_gains(store: Any, now: float) -> None:
@@ -572,9 +567,13 @@ def test_expectation_is_what_it_forecast_scored_against_what_happened(store: Any
     assert summary["scored_n"] == 1 and summary["better"] is False
     assert summary["surprises_n"] == 1
     assert summary["surprises"][0]["event"] == "exchange"
-    assert summary["surprises"][0]["p"] == predict.P_FLOOR <= predict.SURPRISE_AT_OR_BELOW
+    assert summary["surprises"][0]["p"] == 0.05
     assert summary["surprises"][0]["sentence"] == (
-        f"{faculty_views.EVENT_WORDS['exchange']}, which it had given {predict.P_FLOOR:.2f}")
+        f"{faculty_views.EVENT_WORDS['exchange']}, which it had given 0.05")
+    #: 739: the page says it is retired, with the date and its last score.
+    assert summary["retired"]["on"] == predict.RETIRED_ON
+    assert summary["retired"]["last_score"] == {"n_scored": 1, "llm_brier": 0.3,
+                                                "null_brier": 0.2}
     assert summary["last_surprise_age_s"] == pytest.approx(1100.0, abs=0.5)
     assert summary["consume"] is False and summary["eligible"] is False
 

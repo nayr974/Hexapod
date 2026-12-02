@@ -731,12 +731,11 @@ def test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job(stor
     sched = StubScheduler(hold)
     loop.attach(sched)
     assert loop._hold is hold
-    # Task 18 Part C adds `mind_predict`: an `every_s` Tier B job, so the
-    # scheduler re-arms it at dispatch whether or not the fire is held and it
-    # can be ambient in the ordinary way. The five armed reflective faculties
-    # cannot be (`brain/mind_loop/reflective.py`, the module docstring) and
+    # Task 18 Part C added `mind_predict` here, an `every_s` Tier B job;
+    # brief 739 retired it. The five armed reflective faculties cannot be
+    # ambient (`brain/mind_loop/reflective.py`, the module docstring) and
     # yield at the Tier call instead, on this same valve.
-    assert sched.ambient == [APPRAISE_JOB, "mind_predict"]
+    assert sched.ambient == [APPRAISE_JOB]
     hold.hold("first token of r1")
     assert loop.health()["hold"]["active"] is True
 

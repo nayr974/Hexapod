@@ -80,13 +80,14 @@ STATE_KEYS = (
     #: test). In the order they are spelled: `mind/soma.py:STATE`,
     #: `mind/taste.py:STATE`, `mind/interests.py:STATE`,
     #: `mind/rituals.py:STATE`, `brain/mind_loop/activities.py:STATE`,
-    #: `mind/predict.py:STATE`, `mind/correspond.py:STATE`, and
+    #: `mind/correspond.py:STATE` (`mind/predict.py:STATE` was here until
+    #: brief 739 retired predict), and
     #: `mind/seen_activity.py`'s two (`LEDGER_STATE`, the nightly's, and
     #: `DAY_STATE`, the tick's: what it knows today is counted over both).
     #: `mind.loom` is not here: its realizations are one `state` row each
     #: under a key prefix, a second query, so its card feeds its figure.
     "mind.soma", "mind.taste", "mind.interests", "mind.rituals", "mind.activity",
-    "mind.predict", "mind.correspond", "mind.seen_activity", "mind.seen_activity_day",
+    "mind.correspond", "mind.seen_activity", "mind.seen_activity_day",
 )
 
 #: BRIEF 649 SLICE 2: the row-served kinds of thought whose population is a map
@@ -534,6 +535,8 @@ def overview(store: Any, *, now: float | None = None,
     that one is named; the route always names both. `body` is `body_status()`'s
     answer, the one reading here that is in no store row.
     """
+    from mind import predict
+
     from . import faculty_views
     from .mind_views import NIGHTLY_PREFIX, reply_counts
 
@@ -1036,14 +1039,13 @@ def overview(store: Any, *, now: float | None = None,
         no_doing)
     put(think, "think", "activity_age_s", doing.get("since_age_s"),
         "state mind.activity carries no `since_ts`" if doing_row else no_doing)
-    predict_row = state.get("mind.predict") or {}
-    forecasts = summed(faculty_views.predict_summary, predict_row)
-    no_predict = ("state mind.predict has no row yet: it has made no forecast "
-                  "in this store (or the faculty is switched off)")
-    put(think, "think", "forecasts_open_n", forecasts.get("open_n"), no_predict)
-    put(think, "think", "surprise_age_s", forecasts.get("last_surprise_age_s"),
-        "none of the forecasts it has scored surprised it (it keeps the last "
-        "five)" if predict_row else no_predict)
+    #: BRIEF 739: predict is RETIRED. Its row stays, but forecasts left open
+    #: on it are never scored now, so a count of them would read as live: the
+    #: figure is null, with the retirement as its reason.
+    retired = (f"predict was retired on {predict.RETIRED_ON} (brief 739): it makes "
+               "no forecast; its row is read as it was left on its own page")
+    put(think, "think", "forecasts_open_n", None, retired)
+    put(think, "think", "surprise_age_s", None, retired)
     #: NO SOURCE THIS ROUTE CAN READ, and so `null` here for good. The
     #: questions it keeps for him are curiosity records whose way of being
     #: settled is to ask him: one `state` row each under `curiosity.<slug>`

@@ -3945,17 +3945,18 @@ def test_a_slice_6_faculty_that_is_switched_off_says_so_from_the_brains_report(
         root / "activities.py").read_text(encoding="utf-8")
     refl = (root / "reflective.py").read_text(encoding="utf-8")
     assert '"enabled": self.config.enabled,' in refl
-    for name, env in (("predict", "BRAIN_MIND_PREDICT"), ("loom", "BRAIN_MIND_LOOM")):
+    for name, env in (("loom", "BRAIN_MIND_LOOM"),):
         assert f'"{name}": self.{name},' in refl and f'"{name}": "{env}",' in refl
-        assert name in reflective.PHASES or name == "predict"
+        assert name in reflective.PHASES
     #: A reflective job is registered whether or not its switch is on, so
     #: the job list cannot say; the page reads the faculties' own map.
-    assert {reflective.PREDICT_JOB, reflective.LOOM_JOB} <= {
-        spec.name for spec in reflective.JOB_SPECS}
+    assert {reflective.LOOM_JOB} <= {spec.name for spec in reflective.JOB_SPECS}
+    #: 739: predict is retired. No switch, no job; its page says retired.
+    assert "flag(\"BRAIN_MIND_PREDICT" not in refl and "PREDICT_SWITCH" not in script
+    assert "retiredLine(s)," in _fn(script, "function predictGlance(")
     off = script.split("const reflectiveOff = (h, name) =>", 1)[1].split(";\n", 1)[0]
     assert ".mind || {}).reflective || {}).enabled || {})[name] === false" in off
-    for line in ('const predictOff = h => reflectiveOff(h, "predict");',
-                 'const loomOff = h => reflectiveOff(h, "loom");',
+    for line in ('const loomOff = h => reflectiveOff(h, "loom");',
                  "const somaOff = h => jobOn(h, SOMA_JOB) === false;",
                  "const tasteOff = h => jobOn(h, TASTE_JOB) === false;",
                  "const seenOff = h => jobOn(h, SEEN_JOB) === false;",
@@ -3965,7 +3966,6 @@ def test_a_slice_6_faculty_that_is_switched_off_says_so_from_the_brains_report(
                  ".enabled === false;"):
         assert line in script, line
     for const, env in (("ACTIVITIES_SWITCH", "BRAIN_MIND_ACTIVITIES"),
-                       ("PREDICT_SWITCH", "BRAIN_MIND_PREDICT"),
                        ("EXPECTATION_SWITCH", "BRAIN_MIND_EXPECTATION"),
                        ("LOOM_SWITCH", "BRAIN_MIND_LOOM"),
                        ("TASTE_SWITCH", "BRAIN_MIND_TASTE_VERDICTS"),
@@ -3978,7 +3978,6 @@ def test_a_slice_6_faculty_that_is_switched_off_says_so_from_the_brains_report(
             ("function seenGlance(", "seenOff((d || {}).health) ? offLine(SEEN_SWITCH)"),
             ("function somaGlance(", "somaOff((d || {}).health) ? offLine(SOMA_SWITCH)"),
             ("function tasteGlance(", "tasteOff((d || {}).health) ? offLine(TASTE_SWITCH)"),
-            ("function predictGlance(", "predictOff((d || {}).health) ? offLine(PREDICT_SWITCH)"),
             ("function loomGlance(", "loomOff((d || {}).health) ? offLine(LOOM_SWITCH)"),
             #: The gains' switch is the route's own answer: the faculty's
             #: reader, asked in the running brain (`summary.enabled`).
@@ -3990,7 +3989,6 @@ def test_a_slice_6_faculty_that_is_switched_off_says_so_from_the_brains_report(
                  "off: h => (seenOff(h) ? SEEN_SWITCH : null)",
                  "off: h => (somaOff(h) ? SOMA_SWITCH : null)",
                  "off: h => (tasteOff(h) ? TASTE_SWITCH : null)",
-                 "off: h => (predictOff(h) ? PREDICT_SWITCH : null)",
                  "off: h => (loomOff(h) ? LOOM_SWITCH : null)",
                  "off: (h, d) => (sumOf(d).enabled === false ? GAINS_SWITCH : null)",
                  "expectationOff(healthNow) ? offLine(EXPECTATION_SWITCH) : null"):

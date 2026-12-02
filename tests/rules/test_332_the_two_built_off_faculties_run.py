@@ -86,7 +86,7 @@ from brain.scheduler import FakeTime, JobLedger, Scheduler, load_jobs
 from brain.store import Store
 from mind.common import epoch, read_state
 
-from mind import belief, predict, replay, residents
+from mind import belief, replay, residents
 from mind import mood as mood_engine
 
 pytestmark = pytest.mark.asyncio
@@ -826,7 +826,8 @@ def test_the_flip_adds_no_cost_the_other_faculties_do_not_already_pay():
     #: 344 added the eighth, `BRAIN_MIND_RELIEF`, and this count is the pin
     #: that makes a new knob a deliberate act rather than a quiet one.
     assert reflective.KNOB_OF["relief"] == "BRAIN_MIND_RELIEF"
-    assert len(reflective.KNOB_OF) == 8
+    #: 739 took `BRAIN_MIND_PREDICT` out with the retired faculty: seven.
+    assert len(reflective.KNOB_OF) == 7
     # Both stay ARMED rather than ambient: `Scheduler.run_job` refuses a held
     # ambient job's fire BEFORE the handler runs, and an armed job that does
     # not run does not re-arm -- so marking either ambient would stop it for
@@ -870,8 +871,8 @@ def test_the_brief_and_the_audit_row_name_the_same_two_faculties():
     row = Path("docs/architecture/personality.md").read_text(encoding="utf-8")
     assert "BRAIN_MIND_REPLAY" in row and "BRAIN_MIND_BELIEF" in row
     assert set(reflective.ReflectiveConfig().enabled) == {
-        "predict", "loom", "reverie", "replay", "preoccupation", "belief",
+        "loom", "reverie", "replay", "preoccupation", "belief",
         "relief",
     }
-    assert sorted(predict.EVENTS) == sorted(belief.PHRASES), \
-        "belief renders a phrase per predict event"
+    assert sorted(belief.EVENTS) == sorted(belief.PHRASES), \
+        "belief renders a phrase per tallied event"

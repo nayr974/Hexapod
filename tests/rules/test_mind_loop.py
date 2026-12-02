@@ -1005,13 +1005,15 @@ async def test_the_jobs_register_on_a_real_scheduler(store):
     #: site in `attach` and has NO knob (decision 83), so it is in every arm.
     #: 535: TWENTY-THREE. `mind_timers`, the timers' firing, with no knob.
     #: 538: TWENTY-FOUR. `mind_room_tasks`, the room raise, with no knob.
-    assert len(registered) == 24
+    #: 739: one fewer: `mind_predict` is retired.
+    assert len(registered) == 23
     assert "mind_timers" in registered
     assert "mind_room_tasks" in registered
     assert "mind_say" in registered
     assert "mind_music_scrobble" in registered
     names = {j["name"] for j in scheduler.health()["jobs"]}
-    assert {"mind_appraise", "mind_deliver", "mind_loom", "mind_predict"} <= names
+    assert {"mind_appraise", "mind_deliver", "mind_loom"} <= names
+    assert "mind_predict" not in names, "739: retired"
     # A job with no schedule is not in the due table until something arms it.
     assert scheduler.next_fire("mind_deliver") is None
     loop._arm("mind_deliver", 0.0)
@@ -1145,7 +1147,7 @@ async def test_the_knob_OFF_registers_exactly_the_jobs_it_always_did(store):
     #: its knob DEFAULTS ON (RYAN-DECISIONS 26 answer 4), so it is in every
     #: arm whose config does not turn it off -- the first knob job that is.
     #: 535: and `mind_timers`. 538: and `mind_room_tasks`.
-    assert len(registered) == 24, "the knob-off arm changed the registration count"
+    assert len(registered) == 23, "the knob-off arm changed the registration count"  # 739
 
 
 async def test_the_knob_ON_withholds_route_and_appraise_and_NOTHING_ELSE(store):
@@ -1365,7 +1367,7 @@ async def test_the_SPEECH_KNOB_OFF_registers_NO_agenda_job(store):
     #: its knob DEFAULTS ON (RYAN-DECISIONS 26 answer 4), so it is in every
     #: arm whose config does not turn it off -- the first knob job that is.
     #: 535: and `mind_timers`. 538: and `mind_room_tasks`.
-    assert len(registered) == 24, "the knob-off arm changed the registration count"
+    assert len(registered) == 23, "the knob-off arm changed the registration count"  # 739
     assert registered[:len(JOB_SPECS)] == [spec.name for spec in JOB_SPECS]
 
 
@@ -1388,7 +1390,7 @@ async def test_the_SPEECH_KNOB_ON_adds_the_agenda_job_and_NOTHING_ELSE(store):
     #: 318: TWENTY-TWO, one more than before, because `mind_activities` is in
     #: BOTH arms -- its knob defaults ON. The assertion that matters here is
     #: the DIFFERENCE two lines up, which is unchanged.
-    assert len(on_names) == 25  # 535: `mind_timers`; 538: `mind_room_tasks`
+    assert len(on_names) == 24  # 535: `mind_timers`; 538: `mind_room_tasks`; 739: no predict
     #: And it reached the SCHEDULER, not merely the returned list: a job that is
     #: registered-but-unscheduled is a different state (`mind_deliver` lives in it),
     #: and the inverse mistake would be a job nothing ever fires.
@@ -1432,7 +1434,8 @@ async def test_the_INTERPRET_KNOB_OFF_registers_NO_interpret_job(store):
     #: site in `attach` and has NO knob (decision 83), so it is in every arm.
     #: 535: TWENTY-THREE. `mind_timers`, the timers' firing, with no knob.
     #: 538: TWENTY-FOUR. `mind_room_tasks`, the room raise, with no knob.
-    assert len(registered) == 24
+    #: 739: one fewer: `mind_predict` is retired.
+    assert len(registered) == 23
     assert "mind_timers" in registered
     assert "mind_room_tasks" in registered
     assert "mind_say" in registered
@@ -1485,7 +1488,7 @@ async def test_the_SPEECH_AND_INTERPRET_KNOBS_are_INDEPENDENT(store):
     #: 318: TWENTY-ONE. `mind_activities` is registered from `knob_jobs` and
     #: its knob DEFAULTS ON (RYAN-DECISIONS 26 answer 4), so it is in every
     #: arm whose config does not turn it off -- the first knob job that is.
-    assert len(set(both.attach(_FakeScheduler()))) == 26  # 535, 538: timers, room tasks
+    assert len(set(both.attach(_FakeScheduler()))) == 25  # 535, 538: timers, room tasks; 739
 
 
 async def test_the_INTERPRET_HANDLER_reads_the_SCENE_ROW_and_refuses_an_empty_store(store):

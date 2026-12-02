@@ -17,9 +17,9 @@ from brain.mind_loop import reflective
 from brain.mind_loop.loop import MindConfig, MindLoop
 from brain.scheduler.hold import SpeechHold
 from brain.store import Store
-from mind.common import iso, read_state
+from mind.common import iso
 
-from mind import belief, loom, predict, preoccupation, replay, residents, reverie
+from mind import belief, loom, preoccupation, replay, residents, reverie
 from tests.rules.live_state import no_live_state_dir  # noqa: F401
 from tests.rules.test_mind_loom import residents_line
 
@@ -85,19 +85,18 @@ def build(store, *, gateway=None, clock=None, **knobs):
 # ------------------------------------------------------------- the table
 
 
-def test_the_nine_jobs_and_their_shapes():
+def test_the_eight_jobs_and_their_shapes():
     """The module's job table. Every one is `quiet` (task 12 Part D): between
     them they fire about 26,000 times a day and `ledger` is never pruned."""
     specs = {s.name: s for s in reflective.JOB_SPECS}
     assert list(specs) == [
-        "mind_predict", "mind_loom", "mind_reverie", "mind_replay", "mind_preoccupation",
+        "mind_loom", "mind_reverie", "mind_replay", "mind_preoccupation",
         "mind_belief", "mind_curiosity_decay", "mind_rest_beats", "mind_writeback",
     ]
     assert all(s.quiet for s in specs.values())
     assert all(s.misfire == "skip" for s in specs.values())
-    # `jobs.yaml:169-173`: predict is `*/5`; `IV:2551-2555`: the decay commit
-    # is 300 s; `IV:83`: the two "every spin" residents ride the 10 s tick.
-    assert specs["mind_predict"].every_s == 300
+    # `IV:2551-2555`: the decay commit is 300 s; `IV:83`: the two "every
+    # spin" residents ride the 10 s tick. (739: `mind_predict` is retired.)
     assert specs["mind_curiosity_decay"].every_s == 300
     assert specs["mind_rest_beats"].every_s == 10
     assert specs["mind_writeback"].every_s == 10
@@ -134,23 +133,20 @@ def test_the_knob_defaults_are_the_recorded_live_values():
     keep their allowlist form so `=0` is the way back for either."""
     config = reflective.ReflectiveConfig()
     assert config.enabled == {
-        "predict": True, "loom": True, "reverie": True, "replay": True,
+        "loom": True, "reverie": True, "replay": True,
         "preoccupation": True, "belief": True,
         #: 344: on by decision 83, as the other faculties.
         "relief": True,
     }
     assert config.writebacks == {"loom": True, "reverie": True, "preoccupation": True}
-    assert (config.predict_consume, config.predict_likely_next, config.predict_offers) == (
-        False, False, False
-    )
-    assert (config.predict_tier, config.predict_priority) == ("b", 1)
+    #: 739: predict is retired, so it has no knob and no field at all.
+    assert not any(f.startswith("predict") for f in vars(config))
 
 
 ENV_CASES = [
     ("BRAIN_MIND_LOOM", "0", "loom", False),
     ("BRAIN_MIND_REPLAY", "1", "replay", True),
     ("BRAIN_MIND_BELIEF", "on", "belief", True),
-    ("BRAIN_MIND_PREDICT_CONSUME", "yes", "predict_consume", True),
     ("BRAIN_MIND_REST_BEATS", "0", "rest_beats", False),
     ("BRAIN_MIND_WRITEBACK", "false", "writeback", False),
     ("BRAIN_MIND_CURIOSITY_DECAY", "0", "curiosity_decay", False),
@@ -171,14 +167,14 @@ async def test_register_jobs_arms_each_faculty_at_its_offset(store):
     jobs = build(store)
     scheduler = FakeScheduler()
     names = reflective.register_jobs(scheduler, jobs.mind)
-    assert len(names) == 9
+    assert len(names) == 8  # 739: `mind_predict` retired
     delays = dict(scheduler.added)
     assert delays["mind_loom"] == 0.0
     assert delays["mind_replay"] == 150.0
     assert delays["mind_reverie"] == 300.0
     assert delays["mind_preoccupation"] == 450.0
     assert delays["mind_belief"] == 600.0
-    assert delays["mind_predict"] is None, "an every_s job needs no arming"
+    assert "mind_predict" not in delays
 
 
 async def test_attach_seeds_the_stamps_so_a_cold_start_is_phased(store):
@@ -189,13 +185,14 @@ async def test_attach_seeds_the_stamps_so_a_cold_start_is_phased(store):
     assert state["last_belief_at"] == NOW - 300.0, "900 - 600"
 
 
-async def test_only_predict_is_marked_ambient(store):
-    """The five armed faculties cannot be ambient: `Scheduler.run_job` refuses
+async def test_nothing_is_marked_ambient_since_predict_retired(store):
+    """739: `mind_predict` was the one ambient job here, and is retired.
+    The five armed faculties cannot be ambient: `Scheduler.run_job` refuses
     a held ambient job's fire before the handler runs, and an armed job that
     does not run does not re-arm. Their yield is at the Tier call instead."""
     scheduler = FakeScheduler()
     reflective.register_jobs(scheduler, build(store).mind)
-    assert scheduler.ambient == ["mind_predict"]
+    assert scheduler.ambient == []
 
 
 # ------------------------------------------------------- the armed passes
@@ -292,36 +289,6 @@ async def test_belief_is_the_one_faculty_with_no_model_call(store):
     assert gateway.requests == []
     assert "tally" in out
     assert residents.load_reflective(store)["last_belief_at"] == NOW
-
-
-# ------------------------------------------------------------- predict
-
-
-async def test_predict_scores_forecasts_and_publishes(store):
-    """`jobs.yaml:169-173` + s9. Tier B at priority 1, and the consumable is
-    written "every run, idle or not"."""
-    store.set(
-        "state", "room_now",
-        {"json": {"ts": iso(NOW), "camera_ok": True, "people": 1, "names": []}},
-        writer="test",
-    )
-    gateway = StubGateway([{"quiet": 0.9}])
-    jobs = build(store, gateway=gateway)
-    out = await jobs.run_predict()
-    assert out["forecast"]["p"]["quiet"] == 0.9
-    assert (gateway.requests[0].tier, gateway.requests[0].priority) == ("b", 1)
-    assert out["consumable"]["at"] == iso(NOW)
-
-
-async def test_predict_publishes_its_consumable_even_with_the_gate_shut(store):
-    jobs = build(store, gateway=StubGateway())
-    out = await jobs.run_predict()
-    assert out["skipped"] == "gate closed"
-    assert read_state(store, predict.STATE)["consumable"]["at"] == iso(NOW)
-
-
-async def test_predict_off_does_nothing(store):
-    assert (await build(store, predict=False).run_predict()) == {"skipped": "knob off"}
 
 
 # ------------------------------------------------------------ residents
@@ -593,7 +560,7 @@ async def test_the_recheck_knob_defaults_on_and_is_reported(store):
 #: **BRIEF 344, 2026-10-31: `relief=on(default)` joins the line** -- the
 #: deliberation the activity picker asks before music, on by decision 83.
 LIVE_LINE = (
-    "reflective: enabled set predict=on(default) loom=on(default) "
+    "reflective: enabled set loom=on(default) "
     "reverie=on(default) replay=on(default) preoccupation=on(default) "
     "belief=on(default) relief=on(default) preoccupation_recheck=on(default) "
     "[knob BRAIN_MIND_<NAME>; (default) = the name is absent from this "
@@ -1000,44 +967,6 @@ async def test_the_counters_name_the_outcome_the_row_names(store):
         #: BRIEF 608: a reading step that lost its source, not an attempt.
         "source lost",
     }
-
-
-async def test_predict_is_counted_too_and_needs_no_attempt_stamp(store):
-    """**The ruling on `mind_predict`, checked rather than assumed.**
-
-    It is an `every_s=300` job with no refractory stamp of its own, and the
-    scheduler re-arms an `every_s` job at dispatch whatever the handler
-    returns -- so a failed fire costs it nothing and E.3's attempt stamp would
-    be a key nobody reads. The outage measured exactly that: in the hour from
-    19:50Z predict made fourteen calls to tier B and six answered, while
-    preoccupation made three and none did.
-
-    What it DID share with the armed five is E.2's fault, so it is counted.
-
-    Seen to fail: with `run_predict` left uncounted, `counters` had no
-    `predict` key at all.
-    """
-    store.set(
-        "state", "room_now",
-        {"json": {"ts": iso(NOW), "camera_ok": True, "people": 1, "names": []}},
-        writer="test",
-    )
-    jobs = build(store, gateway=StubGateway(error=RuntimeError("tier b is gone")))
-    out = await jobs.run_predict()
-    assert out["skipped"] == reflective.UNREACHABLE
-    assert jobs.counters["predict"] == {reflective.UNREACHABLE: 1}
-    # No stamp of either kind: predict does not own one, and nothing here
-    # invented one for it.
-    state = residents.load_reflective(store)
-    assert "last_predict_at" not in state and "last_predict_attempt_at" not in state
-    # The consumable is still published on a fire that reached no model (s9,
-    # "every run, idle or not"), which is the behaviour the refactor had to
-    # carry over unchanged.
-    assert out["consumable"]["at"] == iso(NOW)
-
-    jobs.gateway = StubGateway([{"quiet": 0.9}])
-    assert (await jobs.run_predict())["forecast"]["p"]["quiet"] == 0.9
-    assert jobs.counters["predict"] == {reflective.UNREACHABLE: 1, reflective.RAN: 1}
 
 
 async def test_the_reflective_block_is_on_the_health_the_brain_serves(store):

@@ -607,6 +607,8 @@ SLICE_6_FIELDS = {
               "forecasts_open_n", "surprise_age_s"),
     "remember": ("note_waiting", "note_things"),
 }
+#: 739: the two predict figures, null since predict was retired.
+RETIRED_FIELDS = ("forecasts_open_n", "surprise_age_s")
 NEW_FIELDS = {
     "world": ("named_n", "unnamed_n", "arrived_age_s", "left_age_s", "music_playing",
               "attentive_n", "scene_activity", "interruptible", "scene_age_s",
@@ -734,9 +736,11 @@ def test_every_new_state_key_is_its_writers_own_constant():
                      BODY_POSE_STATE_KEY, REST_STATE_KEY,
                      #: SLICE 6: the nine rows behind its cards' figures.
                      soma.STATE, taste.STATE, interests.STATE, rituals.STATE,
-                     activities.STATE, predict.STATE, correspond.STATE,
+                     activities.STATE, correspond.STATE,
                      seen_activity.LEDGER_STATE, seen_activity.DAY_STATE):
         assert constant in keys, f"{constant} is not in the one state read"
+    #: 739: predict is retired; its row is no longer read for the map.
+    assert predict.STATE not in keys
     for stage, pairs in overview_views.DOMAIN_COUNTS.items():
         for domain, field in pairs:
             spec = domain_views.MIND_DOMAINS[domain]
@@ -805,15 +809,20 @@ def test_slice_6s_figures_are_their_own_pages_counts_and_carry_no_word(store):
     doing = page("activity")["summary"]
     assert got["think"]["activity"] == doing["activity"] == "watch"
     assert got["think"]["activity_age_s"] == doing["since_age_s"]
-    forecasts = page("predict")["summary"]
-    assert got["think"]["forecasts_open_n"] == forecasts["open_n"] == 1
-    assert got["think"]["surprise_age_s"] == forecasts["last_surprise_age_s"] is not None
+    #: 739: predict is retired, so its two figures are null with that reason
+    #: even with its row in the store (its page still reads the row).
+    assert page("predict")["summary"]["open_n"] == 1
+    for field in ("forecasts_open_n", "surprise_age_s"):
+        assert got["think"][field] is None
+        assert "retired" in got["absent"][f"think.{field}"]
     note = page("correspond")["summary"]
     assert got["remember"]["note_waiting"] is note["waiting"] is True
     assert got["remember"]["note_things"] == note["things"] == 4
     assert got["world"]["seen_phrases_n"] == page("seen_activity")["summary"]["phrases"] == 3
     for domain, fields in SLICE_6_FIELDS.items():
         for field in fields:
+            if field in RETIRED_FIELDS:
+                continue
             assert f"{domain}.{field}" not in got["absent"], field
     text = json.dumps(got)
     for word in WORDS:

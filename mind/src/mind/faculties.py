@@ -70,7 +70,8 @@ ENGINE_MODULES = (
     #: BRIEF 730 (3): the night's one call for things to come back to, ORDER 75.
     "followups",
     "curiosity",
-    "predict",
+    #: BRIEF 739: "predict" is retired (no nightly scoring); its module stays
+    #: only for its retired row's words.
     "loom",
     "reverie",
     "replay",
@@ -134,8 +135,8 @@ ORDER: dict[str, int] = {
     "correspond": 70,
     #: BRIEF 730 (3): one Tier A call over his turns of the day.
     "followups": 75,
-    # The reflective faculties (Part C), after the memory is written.
-    "predict": 80,
+    # The reflective faculties (Part C), after the memory is written. 80 was
+    # predict's, retired by brief 739.
     "loom": 82,
     "reverie": 84,
     "replay": 86,
