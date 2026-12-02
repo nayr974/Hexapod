@@ -2672,11 +2672,18 @@ def pages_on_turn(pages: Sequence[Mapping[str, Any]] | None,
 
 
 def match_page_on_turn(entries: Sequence[Mapping[str, Any]] | None, turn: str | None, *,
-                       lexicon: Any = None) -> dict[str, Any] | None:
+                       lexicon: Any = None, line: str = "") -> dict[str, Any] | None:
     """The ONE page a turn of his is on, by THE ONE MATCHER's turn mode
     (`mind.subject.turn_on`) against each name a page goes by; the page
     matched on the most words, the lower id on a tie. None when his turn is
-    on no page. Pure: an in-memory list, no store read, no model call."""
+    on no page. Pure: an in-memory list, no store read, no model call.
+
+    BRIEF 733 (B): `line` is the robot's own line his turn answers (the
+    `own_line` section), when it is carried. His turn is then on the
+    exchange, and a page is his turn's only when the line is on it too: live
+    12-02 15:11:36Z "I literally have no idea what you're talking about"
+    answered a question about "designed for C" and was handed the page
+    "Literally Wonderful pistachios quality" on "literally" alone."""
     if not entries or not turn:
         return None
     best: tuple[int, str, dict[str, Any]] | None = None
@@ -2684,6 +2691,8 @@ def match_page_on_turn(entries: Sequence[Mapping[str, Any]] | None, turn: str | 
         for name in entry.get("names") or ():
             found = _subject.turn_on(turn, name, lexicon=lexicon)
             if not found:
+                continue
+            if line and not _subject.turn_on(line, name, lexicon=lexicon):
                 continue
             key = (-len(found.words), str(entry.get("id")))
             if best is None or key < (best[0], best[1]):

@@ -6207,8 +6207,16 @@ class RunEngine:
         #: BRIEF 715 (c): his words ride along, so a challenge's search of
         #: the log is made here, off the loop (`LiveReads.log_check`).
         words = str(getattr(getattr(run, "turn", None), "text", "") or "")
+        #: BRIEF 733 (B): a turn of HIS is handed in as the turn being built,
+        #: whose row the speculation's read runs ahead of (`own_line.block`).
+        his = getattr(getattr(run, "turn", None), "trigger", None) in speech_onset.VOICE_TRIGGERS
 
         def _take() -> Any:
+            if his and words:
+                try:
+                    return take(run.session_id, user_text=words, pending=words)
+                except TypeError:  # an assembler (or double) before 733
+                    pass
             try:
                 return take(run.session_id, user_text=words)
             except TypeError:  # an assembler (or double) before 715

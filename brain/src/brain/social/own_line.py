@@ -287,16 +287,40 @@ def ended_after(store: Any, row: Mapping[str, Any]) -> list[float]:
     return out
 
 
-def block(store: Any, *, session_id: str) -> str:
+def with_pending(turns: Sequence[Mapping[str, Any]], pending: str) -> list[dict[str, Any]]:
+    """BRIEF 733 (B): `turns` with the turn being built at their end when its
+    row is not written yet. The speculation reads ahead at his pause, before
+    his row exists (live 12-02 15:11:36Z: the reply was the speculation's
+    build and `carried` found no turn of his, `his_turn`), so the words it was
+    handed stand in for the row; a newest turn of his already holding them is
+    that row. Pure."""
+    from .. import row_keys as rk
+
+    out = [dict(t) for t in turns]
+    words = _one(pending)
+    if not words:
+        return out
+    his = [t for t in out if t.get("role") == rk.TURN_ROLE_HIS
+           and t.get("source") in rk.HIS_TURN_SOURCES]
+    if his and _one(his[-1].get("text")) == words:
+        return out
+    out.append({"role": rk.TURN_ROLE_HIS, "source": rk.HIS_TURN_SOURCES[0],
+                "text": words, "ts": None})
+    return out
+
+
+def block(store: Any, *, session_id: str, pending: str = "") -> str:
     """The tail section for the turn being built in `session_id`, or "".
-    Never raises."""
+    `pending` is that turn's words (BRIEF 733: read ahead before its row is
+    written, `with_pending`). Never raises."""
     try:
         row = read(store)
         if not row or str(row.get("session_id") or "") != str(session_id or ""):
             return ""
         from mind import subject
 
-        live, _why = carried(row, _after(store, row), lexicon=subject.lexicon(store),
+        live, _why = carried(row, with_pending(_after(store, row), pending),
+                             lexicon=subject.lexicon(store),
                              ended=ended_after(store, row))
         return render(row) if live else ""
     except Exception:  # noqa: BLE001 - a turn is never lost to the line
@@ -356,4 +380,4 @@ def take_up_run(store: Any, run_id: str, *, session_id: str) -> bool:
 __all__ = ["ENDED_EVENT", "ENDED_SOURCE", "ENDED_TRIGGER", "EVENT_TAKEN_UP", "HEADER",
            "SCAN", "STATE_KEY", "SUBJECT_TURN_WORDS", "WRITER", "block", "carried",
            "ended_after", "finding_of", "read", "record", "render", "subject_words",
-           "take_up_run"]
+           "take_up_run", "with_pending"]

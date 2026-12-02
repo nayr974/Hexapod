@@ -687,10 +687,14 @@ class LiveBlockSource:
         #: carried (ledger ids), for the turn_request row. Set by every render.
         self.shown_events: tuple[int, ...] = ()
 
-    def take_ahead(self, session_id: str | None, *, user_text: str = "") -> LiveReads:
+    def take_ahead(self, session_id: str | None, *, user_text: str = "",
+                   pending: str = "") -> LiveReads:
         """BRIEF 618: every read one build makes here, for a worker thread.
         Reads only: no clock, no render, nothing kept on this object. BRIEF 715
-        (c): `user_text` is his turn, for the challenge's search of the log."""
+        (c): `user_text` is his turn, for the challenge's search of the log.
+        BRIEF 733 (B): `pending` is his turn's words when the build is HIS
+        (a voice turn), whose row may not be written yet (`own_line.block`);
+        "" for any other build."""
         states = {key: self._read_state(key) for key in LIVE_STATE_KEYS}
         try:
             entities = tuple(scan_entities(self.store, persons=self.person_limit,
@@ -714,7 +718,9 @@ class LiveBlockSource:
         return LiveReads(
             session_id=session, states=states, entities=entities, events=events,
             lexicon=subject.lexicon(self.store),
-            own_line=_own_line.block(self.store, session_id=session),
+            #: BRIEF 733 (B): his words, for a build read ahead of his row.
+            own_line=_own_line.block(self.store, session_id=session,
+                                     pending=str(pending or "")),
             bid=_last_bid.block_reads(self.store),
             log_check=_log_check.block(self.store, session_id=session,
                                        user_text=str(user_text or "")),
@@ -1688,7 +1694,8 @@ class ContextAssembler:
         return body
 
     # -- per turn ----------------------------------------------------------
-    def take_ahead(self, session_id: str | None, *, user_text: str = "") -> LiveReads | None:
+    def take_ahead(self, session_id: str | None, *, user_text: str = "",
+                   pending: str = "") -> LiveReads | None:
         """BRIEF 618: the live source's reads for one build of `session_id`,
         for a worker thread (`asyncio.to_thread`); `build(..., ahead=)` then
         renders from them. None with no live source (or one that predates
@@ -1698,6 +1705,8 @@ class ContextAssembler:
         if take is None:
             return None
         try:
+            if pending:
+                return take(session_id, user_text=user_text, pending=pending)
             return take(session_id, user_text=user_text)
         except TypeError:  # a live source (or double) before 715
             return take(session_id)
@@ -2044,8 +2053,10 @@ class ContextAssembler:
             #: recall slot's index, after the live blocks and before recall,
             #: and never in place of a recall line.
             if not inner_life and self.pages_on_turn and user_text:
+                #: BRIEF 733 (B): his answer to its own line is on the
+                #: exchange: the page must be the line's too (`own`).
                 on_page = match_page_on_turn(self.pages_on_turn, user_text,
-                                             lexicon=self.pages_lexicon)
+                                             lexicon=self.pages_lexicon, line=own)
                 if on_page is not None:
                     spent = sum(self.count_tokens(s.text) for s in slots if s.text)
                     section = render_page_on_turn(on_page, room=budget - spent,

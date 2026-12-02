@@ -3097,6 +3097,23 @@ def tail_start(rows: Sequence[Mapping[str, Any]], *, now: float,
     while kept and kept[0].role == "assistant" and kept[0].run_id in his_runs \
             and kept[0].run_id not in asked:
         kept.pop(0)
+    #: BRIEF 733 (B): A LINE NOT HEARD YET IS HELD, NOT CUT. A robot path's
+    #: line is marked `silent` at its run's terminal and `spoken` at its
+    #: `audio.end`, seconds later (live 12-02 15:11: 8252041, 8252064); a
+    #: refresh between the two took the region past it and 727 (a)'s cut left
+    #: it out for good, so his answer was built without the line he answered.
+    #: While it is the NEWEST row it is the tail's, read again next time; once
+    #: any row follows it, its outcome stands and the region takes it as before.
+    pending = provisional_run(rows)
+    if pending is not None:
+        start = min(int(r.get("id") or 0) for r in rows
+                    if str(r.get("run_id") or "") == pending)
+        if not kept:
+            return start
+        first = kept[0]
+        note = min((int(r.get("id") or 0) for r in rows if first.run_id
+                    and str(r.get("run_id") or "") == first.run_id), default=first.row_id)
+        return min(first.row_id, note, start)
     if not kept:
         return held[0].row_id if held else newest + 1
     first = kept[0]
@@ -3104,6 +3121,29 @@ def tail_start(rows: Sequence[Mapping[str, Any]], *, now: float,
     note = min((int(r.get("id") or 0) for r in rows if first.run_id
                 and str(r.get("run_id") or "") == first.run_id), default=first.row_id)
     return min(first.row_id, note)
+
+
+#: BRIEF 733 (B): the outcome a robot path's line carries between its run's
+#: terminal and its `audio.end` (`speech_outcome._write`'s no-audio branch).
+PROVISIONAL_OUTCOME = "silent"
+
+
+def provisional_run(rows: Sequence[Mapping[str, Any]]) -> str | None:
+    """The run of the NEWEST row when it is a spoken path's line still marked
+    `silent` (its audio may not have started yet), else None. `rows` are one
+    session's, oldest first. Pure."""
+    if not rows:
+        return None
+    last = max(rows, key=lambda r: int(r.get("id") or 0))
+    run = str(last.get("run_id") or "")
+    if (last.get("role") != "assistant" or not run
+            or str(last.get("speech_outcome") or "") != PROVISIONAL_OUTCOME):
+        return None
+    sources = {str(r.get("source") or "") for r in rows
+               if r.get("role") == "user" and str(r.get("run_id") or "") == run}
+    if sources & set(UNSPOKEN_RUN_SOURCES):
+        return None
+    return run
 
 
 def line_tokens(line: TailLine) -> int:
