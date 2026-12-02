@@ -115,20 +115,6 @@ def asks_again(text: Any) -> bool:
     return bool(ASKS_AGAIN.search(_one(text)))
 
 
-def ago_words(seconds: float) -> str:
-    """`2 hours 19 minutes ago`, `4 minutes ago`, `a moment ago`. Pure."""
-    s = max(0, int(seconds))
-    if s < 60:
-        return "a moment ago"
-    hours, minutes = divmod(s // 60, 60)
-    parts = []
-    if hours:
-        parts.append(f"{hours} hour{'s' if hours != 1 else ''}")
-    if minutes:
-        parts.append(f"{minutes} minute{'s' if minutes != 1 else ''}")
-    return " ".join(parts) + " ago"
-
-
 def _epoch(value: Any) -> float | None:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return float(value)
@@ -269,7 +255,10 @@ def render(row: Mapping[str, Any], *, now: float | None = None) -> str:
     lines = [HEADER, SAID_LINE.format(said=_one(row.get("said")))]
     at = _epoch(row.get("at"))
     if now is not None and at is not None:
-        lines.append(WHEN_LINE.format(ago=ago_words(float(now) - at)))
+        from ..context.stamps import when_words
+
+        #: In bands (`when_words`), so the pause's and the commit's read agree.
+        lines.append(WHEN_LINE.format(ago=when_words(at, float(now))))
     lines.append(ANSWERS.format(finding=FINDING_WITH if finding else ""))
     if finding:
         texts = "; and before that: ".join(_one(t) for t in finding.get("texts") or () if t)
@@ -424,6 +413,6 @@ def take_up_run(store: Any, run_id: str, *, session_id: str) -> bool:
 
 __all__ = ["ASKS_AGAIN", "ENDED_EVENT", "ENDED_SOURCE", "ENDED_TRIGGER", "EVENT_TAKEN_UP",
            "HEADER", "SCAN", "STATE_KEY", "SUBJECT_TURN_WORDS", "WHEN_LINE", "WRITER",
-           "ago_words", "asks_again", "block", "carried",
+           "asks_again", "block", "carried",
            "ended_after", "finding_of", "read", "record", "render", "subject_words",
            "take_up_run", "with_pending"]

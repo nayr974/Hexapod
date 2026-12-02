@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import datetime as _dt
 
-__all__ = ["MINUTE_FMT", "render_stamp"]
+__all__ = ["MINUTE_FMT", "render_stamp", "when_words"]
 
 #: Minute granularity, the same resolution `## Now` reads at. Seconds would
 #: be noise in a recalled line and would move bytes inside the aligned region
@@ -91,3 +91,44 @@ def _parse(ts: str | float | None) -> _dt.datetime | None:
     except ValueError:
         return None
     return at if at.tzinfo is not None else at.replace(tzinfo=_dt.UTC)
+
+
+#: BRIEF 733b: "WHEN" IN COARSE BANDS (planning's ruling). The own-line block
+#: and a recalled time within the day say how long ago in these words, so a
+#: speculation built at his pause and the commit after it read the same text
+#: except at a band edge: that invariant matters more than the minute.
+JUST_NOW_S = 120.0
+FEW_MINUTES_S = 600.0
+TENS_MINUTES_S = 3000.0
+AN_HOUR_S = 5400.0
+HOURS_S = 19800.0
+
+
+def when_words(at: str | float | None, now: float, tz: _dt.tzinfo | None = None) -> str:
+    """How long ago `at` was, at `now`, in the bands: "just now" under two
+    minutes; "a few minutes ago" to ten; "about N minutes ago" in tens to
+    fifty; "about an hour ago"; "about N hours ago" (under five and a half);
+    "earlier today"; "yesterday"; then "on <date>" in `tz` (UTC when None).
+    "" for an unreadable stamp. PURE."""
+    when = _parse(at)
+    if when is None:
+        return ""
+    ago = max(0.0, float(now) - when.timestamp())
+    if ago < JUST_NOW_S:
+        return "just now"
+    if ago <= FEW_MINUTES_S:
+        return "a few minutes ago"
+    if ago <= TENS_MINUTES_S:
+        return f"about {int(ago / 600.0 + 0.5) * 10} minutes ago"
+    if ago < AN_HOUR_S:
+        return "about an hour ago"
+    if ago < HOURS_S:
+        return f"about {int(ago / 3600.0 + 0.5)} hours ago"
+    zone = tz or _dt.UTC
+    day = when.astimezone(zone).date()
+    today = _dt.datetime.fromtimestamp(float(now), zone).date()
+    if day == today:
+        return "earlier today"
+    if day == today - _dt.timedelta(days=1):
+        return "yesterday"
+    return f"on {day.isoformat()}"

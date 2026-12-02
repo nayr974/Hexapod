@@ -89,7 +89,7 @@ from ..row_keys import (
 )
 from .blocks import approx_tokens
 from .history import DEFAULT_ROBOT_LABEL, OWN_NOTE, HistorySource, row_label, said_aloud
-from .stamps import render_stamp
+from .stamps import render_stamp, when_words
 
 log = logging.getLogger(__name__)
 
@@ -777,14 +777,22 @@ _RELATIVE = re.compile(
     r"|just\s+now|earlier\s+today|right\s+now)\b", re.I)
 
 
-def dated(text: str, ts: str | float | None, tz: _dt.tzinfo | None = None) -> str:
+def dated(text: str, ts: str | float | None, tz: _dt.tzinfo | None = None,
+          *, now: float | None = None) -> str:
     """BRIEF 733b: `text` with each relative time ("a minute ago", "just now")
-    worded as the day of `ts`, the row's own stamp ("on 2026-12-01"). A text
-    with none, or a row with no stamp, is returned as it is. PURE."""
+    worded from the row's own stamp `ts`: given `now`, in the bands
+    (`stamps.when_words`, the own-line block's words) for a time within the
+    day; from another day, or with no `now`, as its date ("on 2026-12-01"). A
+    text with none, or a row with no stamp, is returned as it is. PURE."""
     stamp = render_stamp(ts, tz)
     if not stamp or not _RELATIVE.search(text or ""):
         return text
-    return _RELATIVE.sub(f"on {stamp[:10]}", text)
+    words = f"on {stamp[:10]}"
+    if now is not None:
+        band = when_words(ts, float(now), tz)
+        if band and not band.startswith("on ") and band != "yesterday":
+            words = band
+    return _RELATIVE.sub(words, text)
 
 
 def _facts_in_force(
@@ -842,7 +850,7 @@ def _facts_in_force(
                 ts = hit.ts or stamps.get(hit.source_id)
                 hit = dataclasses.replace(hit, ts=ts, text=dated(memory_tool.fact_line(
                     str(payload["key"]), memory_tool.thought_mark(fact), str(fact["fact"])),
-                    ts, tz))
+                    ts, tz, now=time.time()))
         out[k] = hit
     return out
 

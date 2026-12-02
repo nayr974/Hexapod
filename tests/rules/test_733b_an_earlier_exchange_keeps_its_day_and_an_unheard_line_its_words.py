@@ -135,5 +135,5 @@ def test_the_line_says_when_it_was_said():
     when. RED on 91b3c4e2f: the block named no time."""
     at = dt.datetime(2026, 12, 2, 15, 42, 27, tzinfo=dt.UTC).timestamp()
     text = own_line.render({"said": LINE, "want": WANT, "at": at}, now=at + 8378)
-    assert "2 hours 19 minutes ago" in text, text
+    assert "about 2 hours ago" in text, text
     assert "just" not in text.split(LINE)[0]
