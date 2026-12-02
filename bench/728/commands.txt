@@ -1,0 +1,15 @@
+Brief 728's bench. S = /tmp/claude-1000/-home-ryan/<session>/scratchpad/728 (scratch, removed after).
+Env: UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv UV_NO_SYNC=1.
+dump (read-only, one ssh):  python3 tests/bench728/dump.py $S/dump728.json
+    read_at 2026-12-02T00:09:28.646Z; Tier A port 18300, qwen3.8-flash-next (live argv);
+    live sampling from turn_request 8154074 (2026-12-01T23:38:20Z): temperature 0.7, top_p 0.95, top_k 20, logit_bias 16 ids, word list 4.
+items:  python3 tests/bench728/select_items.py $S/dump728.json $S/items728.json  (seed 728; pools: topic 76, curiosity 19, goal 31, connect 86, notice 12, reflection 42) -> items.json
+old arm: git archive 4dc27f418 brain mind body perception | tar -x -C $S/old;
+    PYTHONPATH=$S/old/{brain,mind,body,perception}/src:. uv run python tests/bench728/run.py old $S/dump728.json $S/items728.json lines-old.jsonl
+new arm (a51d333fa): PYTHONPATH=brain/src:mind/src:body/src:perception/src:. uv run python tests/bench728/run.py new ... lines-new.jsonl
+    both arms 2026-12-02T00:13:01Z to 00:24:14Z, one Tier A call at a time, priority 2, sessions bench-728-<arm>-<i>.
+table:  python3 tests/bench728/score.py lines-old.jsonl lines-new.jsonl TABLE.md lines.md
+voice:  sh tests/bench728/voice_start.sh $S (unit bench728-tts, live image by id, 127.0.0.1:8017, voice store copied; min MemAvailable 41.9 GB);
+        python3 tests/bench728/voice.py lines-old.jsonl lines-new.jsonl voice voice-KEY.md; systemctl --user stop bench728-tts (container confirmed gone).
+        The twenty pairs and voice-KEY.md are on branch review/728-voice (bench/728/voice/), not on main.
+Every figure is rebuilt (724 (c)): no embeddings on the copy (recall by words only in both arms), no tools offered, today's state rows.
