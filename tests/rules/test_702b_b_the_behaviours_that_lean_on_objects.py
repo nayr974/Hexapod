@@ -241,14 +241,16 @@ def test_existing_rows_are_carried_and_a_rename_survives_a_restart():
     assert (renamed["key"], renamed["from"], renamed["to"]) == (
         "obj:shelf:12", "shelf", "bookcase")
     assert store.get("state", pk.OBJECT_NAMES_STATE_KEY)["json"]["things"][
-        "obj:shelf:12"]["names"] == {"shelf": 1, "bookcase": 2}
+        "obj:shelf:12"]["names"] == {"shelf": 1, "bookcase": 3}   # CHANGED BY 731:
+    # the third "bookcase" box (the last run) is now written at close; before
+    # 731 a sighting did not dirty the row and the restart lost it.
 
     again, det2, mono2, wall2 = _stage(("shelf", "bookcase"), store=store)
     mono2.t, wall2.t = mono.t, wall.t
     again(None)
     thing = again.model.entities["obj:shelf:12"]
     assert thing.label == "bookcase"
-    assert thing.names == {"shelf": 1, "bookcase": 2}
+    assert thing.names == {"shelf": 1, "bookcase": 3}       # CHANGED BY 731
     assert [r[1:] for r in thing.renames] == [["shelf", "bookcase"]]
 
 
