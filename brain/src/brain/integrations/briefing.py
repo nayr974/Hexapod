@@ -1767,7 +1767,7 @@ def summarize_handler(
     import asyncio as _asyncio
     import datetime as _dt
 
-    from mind.briefing import FRESH_S, NO_NEWS, age_s, cache, items, prompt
+    from mind.briefing import FRESH_S, NO_NEWS, age_s, cache, interest_frame, items, prompt
 
     from ..scheduler.cron import CronSpec
     from ..scheduler.hold import until_clear
@@ -1912,7 +1912,18 @@ def summarize_handler(
         from ..gateway.types import CompletionRequest
         from ..turn import sampling as _sampling
 
-        messages = prompt(rows, at.date())
+        #: BRIEF 730 (planning's FEED rulings (3)): the interest frame the
+        #: nightly briefing uses, and one instruction (`RELATE_LINE`): a story
+        #: that plainly touches a line of it says which, in one clause, and
+        #: one that does not says nothing of him. One read, off the loop; its
+        #: lines go only into the prompt (task 223), never a row or a log.
+        frame: list[str] = []
+        try:
+            frame, _provenance = await _asyncio.to_thread(
+                interest_frame, store, now=epoch, target_date=at.date())
+        except Exception:  # noqa: BLE001 - a summary without the frame is still one
+            log.warning("briefing summarize: the interest frame was not read", exc_info=True)
+        messages = prompt(rows, at.date(), frame=frame, relate=True)
         bound = _bound(at)
         holds["bound"] = utc_iso(bound)
         loop = _asyncio.get_running_loop()

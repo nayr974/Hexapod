@@ -8,13 +8,11 @@ reply is coming). Once per summarise run (its `sha`):
 1. the summariser's stories (`state.briefing.summary`) embedded, and each
    given its headline: the fetch's feed row nearest it in meaning (its source
    and its link), each feed row's title embedded once and kept in process;
-2. his unprompted turns of 30 days (`mind.feed.his_subjects`), each embedded
-   once and kept in process (`_TABLE`), for a match at the same-subject bar;
-3. the stories of the briefing he was given, embedded, so a story it carried
+2. the stories of the briefing he was given, embedded, so a story it carried
    weighs little;
-4. the stories taken and the one that stands chosen (`mind.feed.take_summary`,
-   a worker thread);
-5. that story's article read when it has a link, by the existing deferrable
+3. the stories taken, each kept as a `feed_story` row, and the one that
+   stands chosen among the day's (`mind.feed.take_summary`, a worker thread);
+4. that story's article read when it has a link, by the existing deferrable
    web read (`tools.web.deferrable_read` over `web.fetch`, a guarded page).
 
 Every store read and write is on a worker thread; nothing here runs on a
@@ -24,7 +22,6 @@ reply's path. Never raises.
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import logging
 from types import SimpleNamespace
 from typing import Any
@@ -34,21 +31,14 @@ log = logging.getLogger("brain.mind_loop.feed")
 #: Of the agenda tick's 60 s wall cap, what the preparation may take.
 PREP_BUDGET_S = 40.0
 CONSUMER_EMBED = "feed.title"
-CONSUMER_TABLE = "feed.his_subjects"
 CONSUMER_READ = "feed.read"
 #: `docs/contracts/model-gateway.md`: "0 interactive, 1 ambient, 2 nightly".
 PRIORITY_EMBED = 1
 EMBED_DEADLINE_S = 30.0
 
-#: His subjects' vectors, by `kind:ref:text-hash`, and each story's, by hash:
-#: kept for the life of this process, so a text is embedded once.
-_TABLE: dict[str, list[float]] = {}
+#: Each feed row's vector, by its title's hash: kept for the life of this
+#: process, so a title is embedded once.
 _STORIES: dict[str, list[float]] = {}
-
-
-def _key(row: dict[str, Any]) -> str:
-    text = str(row.get("text") or "")
-    return f"{row.get('ref')}:{hashlib.sha1(text.encode()).hexdigest()[:12]}"
 
 
 async def embed_texts(gateway: Any, texts: list[str], consumer: str) -> list[list[float]] | None:
@@ -69,24 +59,6 @@ async def embed_texts(gateway: Any, texts: list[str], consumer: str) -> list[lis
         log.warning("feed: %s not embedded (%s: %s)", consumer, type(exc).__name__, exc)
         return None
     return [[float(x) for x in v] for v in got]
-
-
-async def his_table(store: Any, gateway: Any, *, now: float) -> list[dict[str, Any]]:
-    """His subjects with their vectors; the new texts embedded (`_TABLE`)."""
-    from mind import feed
-
-    rows = await asyncio.to_thread(feed.his_subjects, store, now=now)
-    need = [r for r in rows if r.get("vector") is None and _key(r) not in _TABLE]
-    if need:
-        got = await embed_texts(gateway, [str(r["text"]) for r in need], CONSUMER_TABLE)
-        for r, v in zip(need, got or [], strict=False):
-            _TABLE[_key(r)] = v
-    out = []
-    for r in rows:
-        vec = r.get("vector") if r.get("vector") is not None else _TABLE.get(_key(r))
-        if vec:
-            out.append({**r, "vector": vec})
-    return out
 
 
 async def read_article(gateway: Any, url: str, config: Any = None) -> dict[str, Any]:
@@ -114,14 +86,14 @@ async def read_article(gateway: Any, url: str, config: Any = None) -> dict[str, 
 async def prep(store: Any, gateway: Any, *, now: float, config: Any = None,
                read: Any = None) -> dict[str, Any]:
     """Take the newest summary's stories (once per summarise run), each its
-    headline by meaning among the fetch's feed rows, his turns at the bar and
-    the briefing he was given; choose the story that stands; read its
+    headline by meaning among the fetch's feed rows and the briefing he was
+    given; keep them as rows; choose the story that stands; read its
     article. `read` is the article reader (`read_article` in production; a
     test's stand-in). Returns counts. No model call but the embedder. Never
     raises."""
     from mind import feed
 
-    out = {"stories": 0, "headlines": 0, "his": 0, "standing": None, "read": 0}
+    out = {"stories": 0, "headlines": 0, "standing": None, "read": 0}
     try:
         state = await asyncio.to_thread(feed.load, store)
         row = await asyncio.to_thread(feed.summary, store)
@@ -140,13 +112,11 @@ async def prep(store: Any, gateway: Any, *, now: float, config: Any = None,
             headlines = [(r, _STORIES[str(r.get("hash"))]) for r in rows
                          if str(r.get("hash")) in _STORIES]
             out["headlines"] = len(headlines)
-            table = await his_table(store, gateway, now=now) if vectors else []
-            out["his"] = len(table)
             given_text = await asyncio.to_thread(feed.given_stories, store)
             given = await embed_texts(gateway, given_text, CONSUMER_EMBED) or []
             state = await asyncio.to_thread(feed.take_summary, store, now=now,
                                             vectors=vectors, headlines=headlines,
-                                            his=table, given=given)
+                                            given=given)
             out["stories"] = len(paragraphs)
         out["standing"] = state.get("standing")
         reader = read or (lambda url: read_article(gateway, url, config))
@@ -160,4 +130,4 @@ async def prep(store: Any, gateway: Any, *, now: float, config: Any = None,
     return out
 
 
-__all__ = ["PREP_BUDGET_S", "embed_texts", "his_table", "prep", "read_article"]
+__all__ = ["PREP_BUDGET_S", "embed_texts", "prep", "read_article"]

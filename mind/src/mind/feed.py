@@ -24,8 +24,11 @@ model call is made here. A summarise run stores, in `state.briefing.summary`
 THE RANK (round 3 (2)): a story whose paragraph carries a sentence relating it
 to him ("...should interest you, given ...") first, interest 1.0; then the rest
 in the summariser's own order at the feed floor (0.3: every feed is one of his).
-Nearness by meaning at 716's same-subject bar (0.78) to an unprompted turn of
-his stays as an extra (interest 1.0); below it nothing of his goes anywhere.
+The relating clause is the one judge (FEED rulings (3)): the fetch's summarise
+is given the nightly's interest frame and says, in one clause, which line of it
+a story plainly touches, and nothing of him otherwise (`mind.briefing.RELATE_LINE`);
+nearness by meaning to a turn of his judges nothing, and nothing of his is in
+a story's grounds.
 `value = BASE x interest`, and x `GIVEN_W` for a story the briefing he was given
 already carried (round 3 (5): it weighs little).
 
@@ -88,7 +91,7 @@ SHELF_S = 36 * 3600.0
 BASE = 8.0
 #: Every feed is one of HIS feeds: the interest of a story with no relation.
 HIS_FEED_FLOOR = 0.3
-#: A story the summariser related to him, or one near his turn at the bar.
+#: A story the summariser related to him.
 HIS_INTEREST = 1.0
 #: A story the briefing he was given already carried weighs little.
 GIVEN_W = 0.3
@@ -99,9 +102,6 @@ HIGHLIGHTS = "## Highlights"
 MEANING_BAR = subj.MEANING_BAR
 #: A story's headline is the feed row nearest its paragraph at least this near.
 HEADLINE_BAR = 0.6
-#: His subjects: an unprompted turn of his counts with this many content words.
-TURN_MIN_WORDS = 3
-HIS_WINDOW_S = 30 * 86400.0
 #: The one agenda slot's subject: one feed item at a time.
 SLOT_SUBJECT = "feed story"
 TITLE_CHARS = 300
@@ -219,26 +219,6 @@ def embed_text(row: Mapping[str, Any]) -> str:
     return f"{title} ({topic})" if topic else title
 
 
-def his_subjects(store: StoreLike, *, now: float,
-                 session: str | None = None) -> list[dict[str, Any]]:
-    """His subjects, rows to embed: ONLY his unprompted turns of 30 days (round
-    2 (2)). Never raises."""
-    out: list[dict[str, Any]] = []
-    try:
-        from . import reach
-
-        ctx = reach.context(store, now=now, session=session)
-        for t in ctx.his:
-            if t.before or now - t.at > HIS_WINDOW_S or len(t.words) < TURN_MIN_WORDS:
-                continue
-            out.append({"kind": "turn", "ref": f"turn:{t.id}",
-                        "text": truncate(" ".join(t.text.split()), 300), "vector": None,
-                        "at": t.at})
-    except Exception:  # noqa: BLE001 - fewer subjects, never a crash
-        log.warning("feed: his subjects could not all be read", exc_info=True)
-    return out
-
-
 def carried(vector: Sequence[float] | None,
             given: Sequence[Sequence[float]] = ()) -> bool:
     """Did the briefing he was given carry this story (by meaning)? Pure."""
@@ -347,7 +327,6 @@ def entry_of_row(row: Mapping[str, Any]) -> dict[str, Any]:
 def take_summary(store: StoreLike, *, now: float,
                  vectors: Mapping[str, Sequence[float]] | None = None,
                  headlines: Sequence[tuple[Mapping[str, Any], Sequence[float]]] = (),
-                 his: Sequence[Mapping[str, Any]] = (),
                  given: Sequence[Sequence[float]] = ()) -> dict[str, Any]:
     """The newest summary's stories as the current stories (once per run, by
     its `sha`): each its paragraph, its order, whether it relates to him, its
@@ -373,15 +352,9 @@ def take_summary(store: StoreLike, *, now: float,
             near = max(((cosine(vec, v), r) for r, v in headlines), default=(0.0, None),
                        key=lambda x: x[0]) if vec else (0.0, None)
             head = near[1] if near[0] >= HEADLINE_BAR else None
-            best_his = max(((cosine(vec, s["vector"]), s) for s in his if s.get("vector")),
-                           default=(0.0, None), key=lambda x: x[0]) if vec else (0.0, None)
             rel = relating(para)
-            pick: dict[str, Any] | None = None
-            if rel:
-                pick = {"whose": "his", "source": "summary", "why": rel}
-            elif best_his[0] >= MEANING_BAR and best_his[1] is not None:
-                pick = {"whose": "his", "source": "meaning", "ref": best_his[1].get("ref"),
-                        "why": "", "cos": round(best_his[0], 4)}
+            #: FEED rulings (3): the relating clause is the one judge.
+            pick = {"whose": "his", "source": "summary", "why": rel} if rel else None
             given_hit = carried(vec, given)
             interest = HIS_INTEREST if pick else HIS_FEED_FLOOR
             value = BASE * interest * (GIVEN_W if given_hit else 1.0)
@@ -391,7 +364,7 @@ def take_summary(store: StoreLike, *, now: float,
                 "title": str((head or {}).get("title") or ""),
                 "source": str((head or {}).get("source") or ""),
                 "link": str((head or {}).get("link") or ""),
-                "headline_cos": round(near[0], 4), "his_cos": round(best_his[0], 4),
+                "headline_cos": round(near[0], 4),
                 "first_seen": at, "for_date": str(row.get("for_date") or ""),
                 "interest": interest, "given": given_hit, "value": round(value, 4),
                 "read": None if (head or {}).get("link") else {"ok": False, "lede": "",
@@ -563,8 +536,8 @@ def note(store: StoreLike, key: str, *, now: float | None = None) -> str:
 
 def grounds(store: StoreLike, key: str) -> list[Any]:
     """The summariser's paragraph as read (its source and day), the article's
-    lede when it was read, and, for a match by meaning at the bar, his turn."""
-    from .telling import FOUND, Ground, his_turn
+    lede when it was read."""
+    from .telling import FOUND, Ground
 
     entry = by_key(store, key)
     if not entry:
@@ -577,11 +550,6 @@ def grounds(store: StoreLike, key: str) -> list[Any]:
     if lede_text:
         out.append(Ground(standing=FOUND, text=lede_text, at=entry.get("first_seen"),
                           source=source))
-    pick = entry.get("pick") or {}
-    if pick.get("source") == "meaning":
-        g = his_turn(store, str(pick.get("ref") or "").removeprefix("turn:"))
-        if g is not None:
-            out.append(g)
     return out
 
 
@@ -649,7 +617,7 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
 __all__ = ["BASE", "EVENT", "STORY_DAY_S", "STORY_EVENT", "day_stories", "entry_of_row",
            "record_stories", "GIVEN_W", "HIS_FEED_FLOOR", "HIS_INTEREST", "KEY_PREFIX",
            "MEANING_BAR", "ORIGIN", "SLOT_SUBJECT", "STATE", "SUMMARY_KEY", "agenda_items",
-           "by_key", "carried", "choose", "given_stories", "grounds", "his_subjects",
+           "by_key", "carried", "choose", "given_stories", "grounds",
            "item_for", "lede", "note", "note_of", "note_read", "record_fetch", "relating",
            "slot_ident", "standing", "stories_of", "summary", "take_summary", "title_hash",
            "to_read", "told", "valid"]

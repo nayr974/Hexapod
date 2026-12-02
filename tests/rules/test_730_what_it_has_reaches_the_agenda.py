@@ -20,6 +20,7 @@ the store is a tmp one.
 from __future__ import annotations
 
 import time
+from typing import Any
 
 import pytest
 from brain.store import Store
@@ -912,7 +913,8 @@ STORY = {"rover": "In science, a Mars rover has found a strange rock formation."
          "canucks": "A B.C. boy passed over twice by the Canucks now dominates the WHL, a "
                     "development that should interest you given your frustration with "
                     "the team's drafts.",
-         "skating": "An outdoor skating rink opens downtown this week."}
+         "skating": "An outdoor skating rink opens downtown this week.",
+         "hockey": "In sports, the NHL trade deadline was moved a week."}
 
 
 def _summary(store, keys, *, at: float, sha: str) -> None:
@@ -989,19 +991,21 @@ async def test_the_story_the_summariser_related_to_him_ranks_first(store):
 
 
 @pytest.mark.asyncio
-async def test_a_noise_match_puts_nothing_of_his_in_the_grounds(store):
-    """Nearness by meaning to his turn counts only at 0.78 (round 2 (1)): a
-    story at 0.7 to his Canucks turn (skating) has no match, the floor, and
-    nothing of his in its grounds or its note."""
+async def test_the_relating_clause_is_the_only_judge_and_meaning_puts_nothing_of_his_in(store):
+    """FEED rulings (3): the summariser's relating clause is what ranks a story
+    first, and there is no other judge. A story as near his Canucks turn in
+    meaning as can be, with no relating clause, stays at the floor, and
+    nothing of his is in its grounds or its note. RED before: nearness by
+    meaning at 0.78 to a turn of his was a second judge (interest 1.0, his
+    turn in the grounds)."""
     from mind import feed, telling
 
     now = time.time()
     _his_turn(store, "The Canucks really need a better draft strategy this year",
               at=now - 86400.0)
-    await _prep(store, now=now, keys=["skating"])
+    await _prep(store, now=now, keys=["hockey"])
     e = feed.load(store)["entries"][0]
-    assert 0.6 < e["his_cos"] < feed.MEANING_BAR and e["pick"] is None
-    assert e["interest"] == feed.HIS_FEED_FLOOR
+    assert e["pick"] is None and e["interest"] == feed.HIS_FEED_FLOOR
     lines = telling.ground_lines(telling.grounds(
         store, {"origin": "feed", "store_key": f"feed.{e['hash']}"}, now=now))
     assert not any(line.startswith("he told me") for line in lines), lines
@@ -1093,6 +1097,57 @@ async def test_each_summarise_runs_stories_are_kept_as_rows_and_stood_on_for_a_d
     assert len(state["fetch"]) == 3
     assert feed.by_key(store, f"feed.{state['standing']}")["text"] == STORY["canucks"]
     assert feed.day_stories(store, now=now + 3800.0 + feed.STORY_DAY_S) == []
+
+
+@pytest.mark.asyncio
+async def test_the_fetchs_summarise_is_given_the_interest_frame_and_relates_only_by_it(
+        store, monkeypatch):
+    """FEED rulings (3): the fetch's summarise is given the interest frame the
+    nightly briefing uses, with one instruction added: a story that plainly
+    touches a line of it says which in one clause, and one that does not says
+    nothing of him. The nightly's own prompt is unchanged, and the frame's
+    lines reach no row. RED before: the fetch's summarise had no frame."""
+    import datetime as dt
+
+    from brain.integrations import briefing as integ
+
+    from mind import briefing
+
+    at = dt.datetime.now(dt.UTC).replace(microsecond=0)
+    store.set("state", integ.CACHE_KEY, {"json": {
+        "fetched_at": at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "sources": [{"source": "https://feed.example", "ok": True, "items": 2}],
+        "items": [{"title": "Canucks trade their captain", "source": "https://feed.example"},
+                  {"title": "Transit budget passes", "source": "https://feed.example"}],
+        "ok": 1}}, writer="test")
+    calls: list[Any] = []
+    monkeypatch.setattr(briefing, "interest_frame",
+                        lambda _store, **kw: (calls.append(kw) or
+                                              ["He follows the Canucks closely."], {"n": 1}))
+
+    class _Gateway:
+        def __init__(self) -> None:
+            self.requests: list[Any] = []
+
+        async def complete(self, request):
+            self.requests.append(request)
+            return type("R", (), {"text": "Quiet.\n\n## Highlights\n\nThe Canucks traded "
+                                          "their captain, which you follow closely."})()
+
+    gw = _Gateway()
+    payload = await integ.summarize_handler(store=store, gateway=gw, clock=lambda: at)()
+    system = gw.requests[0].messages[0]["content"]
+    assert "He follows the Canucks closely." in system and briefing.RELATE_LINE in system
+    assert "say in a clause why it is for him" not in system
+    assert calls and calls[0]["target_date"] == at.date()
+    assert payload["stories"] == ["The Canucks traded their captain, which you follow "
+                                  "closely."]
+    nightly = briefing.prompt([{"title": "x", "source": "https://feed.example"}], at.date(),
+                              frame=["He follows the Canucks closely."])[0]["content"]
+    assert briefing.RELATE_LINE not in nightly
+    assert "say in a clause why it is for him" in nightly
+    rows = store.query("ledger", where={"source": "integration"}, order="id")
+    assert not any("follows the Canucks" in str(r["json"]) for r in rows)
 
 
 #: FEED rulings (12-02, (2)): the four bench runs' notes and their slips.
@@ -1218,13 +1273,13 @@ async def test_no_store_read_is_added_on_the_loop_by_a_feed_item(store) -> None:
     )
 
     wall = time.time()
-    his = _his_turn(store, "the Canucks prospect is unreal", at=wall - 3000.0)
+    _his_turn(store, "the Canucks prospect is unreal", at=wall - 3000.0)
     store.set("state", feed.STATE, {"json": {"seen": {}, "cursor": 1, "standing": "h1",
                                              "fetch": ["h1"], "entries": [
         {"hash": "h1", "text": "A Canucks prospect dominates the WHL.", "order": 0,
          "title": "Canucks prospect dominates", "link": "https://n.example/c",
          "first_seen": wall - 60.0, "read": {"ok": False}, "value": 8.0, "interest": 1.0,
-         "pick": {"whose": "his", "source": "meaning", "ref": f"turn:{his}"},
+         "pick": {"whose": "his", "source": "summary", "why": "you follow it"},
          "told_at": None}]}}, writer="test")
     agenda.offer(store, agenda.Item(subject="h1 canucks", origin="feed", value_asked=8.0,
                                     store_key="feed.h1"), now=wall - 30.0)
