@@ -513,7 +513,11 @@ def with_details(row: Mapping[str, Any], *, limit: int = 2, chars: int = 160,
         found = [truncate(str(p.get("text") or "").strip(), chars)
                  for p in (row.get(WORK_FIELD) or ())
                  if isinstance(p, Mapping) and p.get("kind") == KIND_DETAIL]
-    found = [f for f in found if f and (own_errors or not own_error(f))][-limit:]
+    from .telling import unresolved
+
+    #: BRIEF 733 (A): "nothing settles it" is not what it found.
+    found = [f for f in found if f and (own_errors or not own_error(f))
+             and not unresolved(f)][-limit:]
     if found:
         text += " -- what I've found: " + "; ".join(found)
     return text
@@ -555,6 +559,11 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
         #: BRIEF 716 (c): a topic about its own error is kept as a thought,
         #: never raised (the asked route's rule, `pursuit.asked_rows`).
         if not raisable(row) or own_error(_question(row)):
+            continue
+        #: BRIEF 733 (A): a question it could not place for him is not raised.
+        from .telling import unplaced
+
+        if unplaced(store, row, now=now):
             continue
         moment, why = idea_routing(row)
         items.append(agenda.Item(

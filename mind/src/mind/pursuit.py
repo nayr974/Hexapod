@@ -581,9 +581,16 @@ def asked_rows(store: StoreLike, *, now: float) -> list[tuple[str, dict[str, Any
     #: it?" at 12-01 01:09Z, with its finding "What I invented was the day":
     #: 697 B keeps its own errors as thoughts, and this writer was outside its
     #: rule. A question about its own error (`recount.own_error`) is not asked.
+    #: BRIEF 733 (A): NOR A RIDDLE. "Was that C a person, or the key on your
+    #: keyboard?" (12-02 15:11Z) rested on nothing of his and no source, and
+    #: its findings were its own verdicts that nothing settles it
+    #: (`telling.unplaced`); he had no idea what it was talking about.
+    from .telling import unplaced
+
     out = [(k, r) for k, r in curiosity.open_rows(store)
            if route_of(k, r) == ROUTE_ASKED and not residents.is_arm(k, r)
-           and about_him_or_the_room(r) and not own_error(r.get("question"))]
+           and about_him_or_the_room(r) and not own_error(r.get("question"))
+           and not unplaced(store, r, now=now)]
     out.sort(key=lambda kr: -curiosity.effective_salience(kr[1], now))
     return out
 

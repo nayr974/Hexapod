@@ -52,6 +52,34 @@ THOUGHT = "thought"
 SAID = "said"
 #: A fact it keeps (a `remember_fact` row recall returned), its own words.
 KEPT = "kept"
+#: BRIEF 733 (A): room speech that held the phrase a question turns on: who
+#: said it is not known, so it is worded as heard in the room, with its day.
+OVERHEARD = "overheard"
+#: The standings that place an item for him: a ground of his (told, or heard
+#: in the room) or a source (read, seen, a fact it keeps). An ask with none of
+#: these, whose own findings are only that it could not settle it, is a riddle.
+PLACING: frozenset[str] = frozenset({TOLD, OVERHEARD, FOUND, SEEN, KEPT})
+
+#: BRIEF 733 (A): THE RESOLVER'S OWN VERDICT THAT NOTHING SETTLES IT. Live
+#: 12-01: "Both readings are still unsupported and I now know why I cannot
+#: settle it" (8031888) and "Neither candidate I was handed holds up" (8065145)
+#: were kept as DETAILS of the question and led its note at the raise
+#: (12-02 15:11:09Z, `social.act` 8252070). A detail that says this is not a
+#: finding: it is never told, and it never places the item.
+_UNRESOLVED = re.compile(
+    r"\b(?:neither\s+(?:candidate|reading|option)s?\b[^.]*\bholds?\s+up"
+    r"|(?:still|remain|remains)\s+unsupported"
+    r"|can(?:not|'t|\u2019t)\s+(?:settle|place|land|pin\s+down)\s+(?:it|this|that)"
+    r"|(?:turned\s+up|found)\s+nothing\b[^.]*\b(?:and|so)\s+i\s+(?:still|cannot|can't)"
+    r"|still\s+has\s+no\s+reading|no\s+reading\s+holds)", re.I)
+#: A phrase a question quotes ("designed for C"), at least two words.
+_QUOTED = re.compile(r"[\"\u201c]([^\"\u201c\u201d]{3,80})[\"\u201d]")
+#: The live session and the channels a quoted phrase is looked for on: his
+#: own, and room speech (`recount.LIVE_SESSION`; `turns.source`).
+PHRASE_SESSION = "reachy"
+PHRASE_SOURCES: tuple[str, ...] = ("voice", "web", "overheard")
+#: One phrase's search reads at most this many rows of `turns_fts`.
+PHRASE_ROWS = 50
 
 #: The origins whose item is a question for him (`agenda.ASKED_ORIGIN`).
 #: BRIEF 730 (3): and a follow-up, an ask that says what it knows first.
@@ -143,6 +171,9 @@ def ground_line(g: Ground, tz: str = DEFAULT_TZ) -> str:
         return f"the camera's account, which can be wrong: {text}"
     if g.standing == KEPT:
         return f"a fact I keep: {text}"
+    if g.standing == OVERHEARD:
+        return (f"I overheard in the room on {day}: “{text}”" if day
+                else f"I overheard in the room: “{text}”")
     return f"I worked this out myself: {text}" if text else "I worked this out myself."
 
 
@@ -204,6 +235,66 @@ def _seen_row(store: StoreLike, ledger_id: Any) -> str:
     return text.strip() if isinstance(text, str) else ""
 
 
+def unresolved(text: Any) -> bool:
+    """BRIEF 733 (A): is this the resolver's own verdict that nothing settles
+    the question (`_UNRESOLVED`)? Pure."""
+    return bool(_UNRESOLVED.search(" ".join(str(text or "").split())))
+
+
+def _norm(text: Any) -> str:
+    return " ".join(re.sub(r"[^\w\s]", " ", str(text or "")).casefold().split())
+
+
+def quoted_phrases(row: Mapping[str, Any]) -> list[str]:
+    """The phrases a question row quotes, in its question and its thought,
+    first-seen order: two words or more. Pure."""
+    out: list[str] = []
+    for field in ("question", "thought"):
+        for m in _QUOTED.finditer(str(row.get(field) or "")):
+            phrase = " ".join(m.group(1).split())
+            if len(phrase.split()) >= 2 and phrase not in out:
+                out.append(phrase)
+    return out
+
+
+def phrase_turn(store: StoreLike, phrase: str) -> Ground | None:
+    """BRIEF 733 (A): THE TURN A QUOTED PHRASE CAME FROM, the oldest on the
+    live session that holds it whole (words, case and punctuation aside): his
+    turn is `told`, room speech `overheard`. Through `turns_fts`, at most
+    `PHRASE_ROWS` rows; a store without `read_sql`, or a read that fails, finds
+    nothing. Live: "designed for C" was turn 47706, overheard 11-30 22:09:46Z."""
+    want = _norm(phrase)
+    terms = [w for w in want.split() if len(w) >= 3 and w.isalnum()]
+    if not want or not terms:
+        return None
+    read = getattr(store, "read_sql", None)
+    if read is None:
+        return None
+    marks = ",".join("?" * len(PHRASE_SOURCES))
+    try:
+        rows = read(
+            "SELECT t.id, t.ts, t.role, t.source, t.superseded_by, t.text "
+            "FROM turns_fts JOIN turns t ON t.id = turns_fts.rowid "
+            f"WHERE turns_fts MATCH ? AND t.session_id = ? AND t.role = 'user' "
+            f"AND t.source IN ({marks}) ORDER BY rank LIMIT ?",
+            (" AND ".join(f'"{w}"' for w in terms), PHRASE_SESSION, *PHRASE_SOURCES,
+             PHRASE_ROWS))
+    except Exception:  # noqa: BLE001 - a search that fails finds nothing
+        return None
+    held = sorted((dict(r) for r in rows or ()
+                   if f" {want} " in f" {_norm(dict(r).get('text'))} "),
+                  key=lambda r: int(r.get("id") or 0))
+    for row in held:
+        text = " ".join(str(row.get("text") or "").split())
+        if is_his_words(row):
+            return Ground(standing=TOLD, text=text, at=epoch(row.get("ts")),
+                          ref=f"turn:{row['id']}")
+        if str(row.get("source") or "") == "overheard" and not row.get("superseded_by"):
+            return Ground(standing=OVERHEARD, text=text, at=epoch(row.get("ts")),
+                          ref=f"turn:{row['id']}")
+    return None
+
+
 def sourced_details(row: Mapping[str, Any], *, now: float | None = None) -> list[dict]:
     """A topic row's details that carry a source, oldest first: the ones a
     topic's note now leads with (`topics.with_details(detail_first=True)`).
@@ -218,6 +309,9 @@ def sourced_details(row: Mapping[str, Any], *, now: float | None = None) -> list
             continue
         text = str(d.get("text") or "").strip()
         if not text or own_error(text) or worth.finding_let_go(d, now=now):
+            continue
+        #: BRIEF 733 (A): "nothing settles it" is not a finding.
+        if unresolved(text):
             continue
         out.append(dict(d))
     return out
@@ -263,6 +357,14 @@ def _curiosity_grounds(store: StoreLike, row: Mapping[str, Any], *,
             g = his_turn(store, cite.get("id"))
             if g is not None:
                 out.append(g)
+    #: BRIEF 733 (A): the turn a quoted phrase came from, when no turn of
+    #: his is cited: so a line that asks about it says where it was heard.
+    if not out:
+        for phrase in quoted_phrases(row):
+            g = phrase_turn(store, phrase)
+            if g is not None:
+                out.append(g)
+                break
     #: What a close look saw (668), the camera's account.
     seen = str(row.get("seen_line") or "").strip()
     if seen:
@@ -281,6 +383,27 @@ def _curiosity_grounds(store: StoreLike, row: Mapping[str, Any], *,
         elif str(row.get("origin") or "") in ("loom", "reverie", "preoccupation"):
             out.append(Ground(standing=THOUGHT, text=""))
     return out
+
+
+def unplaced(store: StoreLike, row: Mapping[str, Any] | None, *,
+             now: float | None = None) -> bool:
+    """BRIEF 733 (A): IS THIS QUESTION A RIDDLE FOR HIM? It has worked on it
+    (a detail or a piece of work), every finding is its own verdict that
+    nothing settles it (`unresolved`), and its grounds hold nothing of his
+    and no source (`PLACING`). Such a question is not asked. Never raises:
+    an unreadable row is not refused."""
+    if not isinstance(row, Mapping):
+        return False
+    try:
+        texts = [str(d.get("text") or "").strip()
+                 for field in ("details", "work") for d in row.get(field) or ()
+                 if isinstance(d, Mapping) and str(d.get("text") or "").strip()]
+        if not texts or not all(unresolved(t) for t in texts):
+            return False
+        return not any(g.standing in PLACING
+                       for g in _curiosity_grounds(store, row, now=now))
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _finding_grounds(store: StoreLike, key: str) -> list[Ground]:
@@ -449,8 +572,9 @@ def knows(hits: Sequence[Any], *, limit: int = KNOWS_MAX) -> list[Ground]:
 
 __all__ = [
     "ASK", "ASK_ORIGINS", "BOUND_ORIGINS", "FORMS", "FOUND", "GROUNDS_MAX", "GROUND_CHARS",
-    "Ground", "KEPT", "KNOWS_MAX", "SAID", "SEEN", "TELL", "TELL_ASK", "THOUGHT", "TOLD",
-    "TOPIC_ORIGINS", "all_grounds", "day_words", "detail_ground", "form_of", "ground_line",
-    "ground_lines", "grounds", "his_turn", "knows", "record_grounds", "source_label",
-    "source_standing", "sourced_details",
+    "Ground", "KEPT", "KNOWS_MAX", "OVERHEARD", "PLACING", "SAID", "SEEN", "TELL",
+    "TELL_ASK", "THOUGHT", "TOLD", "TOPIC_ORIGINS", "all_grounds", "day_words",
+    "detail_ground", "form_of", "ground_line", "ground_lines", "grounds", "his_turn",
+    "knows", "phrase_turn", "quoted_phrases", "record_grounds", "source_label",
+    "source_standing", "sourced_details", "unplaced", "unresolved",
 ]
