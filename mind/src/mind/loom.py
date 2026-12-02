@@ -128,6 +128,8 @@ SYSTEM = (
     "would tell you the thread is live again. Cite only ids you were given. "
     "If nothing connects, answer with an empty realization. "
     + residents.THOUGHT_LINE + " "
+    #: BRIEF 740 (5): in "I", and what it is about, in the same call.
+    + residents.REALISE_LINE + " "
     #: 697 B, planning's ruling: the line to him, asked separately.
     + residents.TO_HIM_LINE
     #: BRIEF 449 RULING (11): a watch term the camera can see, when it can.
@@ -137,9 +139,12 @@ SYSTEM = (
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["realization", "beat_ids", "watch_terms", residents.TO_HIM_FIELD],
+    "required": ["realization", residents.ABOUT_FIELD, "beat_ids", "watch_terms",
+                 residents.TO_HIM_FIELD],
     "properties": {
         "realization": {"type": "string"},
+        #: BRIEF 740 (5): what the realisation is about, decided in the same call.
+        residents.ABOUT_FIELD: {"type": "string", "enum": list(residents.ABOUTS)},
         #: 697 B, planning's ruling: the line to him, or NONE.
         residents.TO_HIM_FIELD: {"type": "string"},
         "beat_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 6},
@@ -315,7 +320,20 @@ def apply(
                 thought["self_offer"] = offered.get("outcome")
             except Exception:  # noqa: BLE001 - an offer lost is not a pass lost
                 log.warning("loom: the self offer failed", exc_info=True)
-    line, not_said = residents.to_him_line(reply.get(residents.TO_HIM_FIELD))
+    #: **BRIEF 740 (5): A REALISATION ABOUT ITS MACHINERY IS KEPT AS THIS
+    #: ROW AND IS NOT ARMED** (decision 331, answer 4: its errors and
+    #: workings stay private): no arm, no topic work, no line to him.
+    about = residents.about_of(reply)
+    if about:
+        thought[residents.ABOUT_FIELD] = about
+    if residents.about_machinery(reply):
+        return _record(store, now, spec, {
+            "armed": None, "why": residents.WHY_MACHINERY, **thought,
+            "beat_ids": [b.id for b in beats], **expired})
+    #: BRIEF 740 (2): the line in its own first person is said (an inner-life
+    #: origin), never one about an error of its own.
+    line, not_said = residents.to_him_line(reply.get(residents.TO_HIM_FIELD),
+                                           origin=spec.name)
     #: BRIEF 715 (a): a line that recounts an exchange rests on a live turn
     #: of his among the beats it was shown, or it stays the thought.
     line, rests, why = recount.gate_line(

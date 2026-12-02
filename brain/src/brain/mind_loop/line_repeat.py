@@ -32,7 +32,8 @@ CONSUMER = "agenda.line_repeat"
 
 async def line_vectors(store: Any, gateway: Any, lines: Iterable[Any], *,
                        cache: dict[str, list[float]] | None = None,
-                       now: float | None = None) -> dict[str, list[float]] | None:
+                       now: float | None = None,
+                       origin: str = "") -> dict[str, list[float]] | None:
     """`{words: vector}` for each line to him `to_him_line` keeps among
     `lines`, and for every open item's line; None with no line to judge, no
     gateway or on any failure."""
@@ -41,7 +42,8 @@ async def line_vectors(store: Any, gateway: Any, lines: Iterable[Any], *,
 
     kept = []
     for value in lines:
-        line, _why = residents.to_him_line(value)
+        #: BRIEF 740 (2): by the minting faculty's own rule (`origin`).
+        line, _why = residents.to_him_line(value, origin=origin)
         if line and line not in kept:
             kept.append(line)
     embed = getattr(gateway, "embed", None)
