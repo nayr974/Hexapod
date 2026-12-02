@@ -242,8 +242,10 @@ def test_a_tell_forbids_a_closing_question_and_an_ask_keeps_it():
     assert l4.FORM_FRAMES["tell"] in tell and "no question" in l4.FORM_FRAMES["tell"]
     assert l4.FORM_FRAMES["ask"] in ask and "the one question" in l4.FORM_FRAMES["ask"]
     assert l4.FORM_FRAMES["ask"] not in tell and l4.FORM_FRAMES["tell"] not in ask
-    for frame in (tell, ask):
-        assert frame.count("I have something of my own to tell him. Nobody asked for it.") == 1
+    assert tell.count("I have something of my own to tell him. Nobody asked for it.") == 1
+    #: BRIEF 728b (item 9): an ask is a question for him, never a telling.
+    assert ask.count("I have a question of my own to ask him. Nobody asked for it.") == 1
+    assert "I have something of my own to tell him" not in ask
 
 
 def test_the_form_is_set_by_code_from_what_the_item_is(store):

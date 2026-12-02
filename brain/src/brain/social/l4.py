@@ -609,6 +609,18 @@ WANT_FRAME = (
     "It reached my agenda from {origin}{why}. It is my own note, not a quotation "
     "of anyone and not a script."
 )
+#: BRIEF 728b (item 9): AN `ask` ITEM'S OWN OPENING. Under `WANT_FRAME` a
+#: question row was "something of my own to tell him" with the question as
+#: "The point", and the model told the answer in his voice ("Do you two argue
+#: over the picks, or do you just take turns?" -> "We take turns, mostly.",
+#: bench/728 item 9: its form was `ask` and its recall held nothing of turns).
+#: The quoted note is named as the question it asks HIM.
+ASK_WANT_FRAME = (
+    "\n\nI have a question of my own to ask him. Nobody asked for it.\n"
+    "My question for him: “{subject}”\n"
+    "It reached my agenda from {origin}{why}. It is my own note, not a quotation "
+    "of anyone and not a script."
+)
 #: BRIEF 728: each ground worded by its standing (`mind.telling.ground_line`):
 #: "he told me on <day>: “...”", "I read (<source>, <day>): ...", "I worked this
 #: out myself: ...", "the camera's account, which can be wrong: ...".
@@ -623,8 +635,11 @@ ASK_FORM = "ask"
 FORM_FRAMES: dict[str, str] = {
     TELL_FORM: ("\nI say the one thing to him, as “you”, in a sentence, the way a "
                 "person shares something, and stop: no question at the end."),
+    #: BRIEF 728b (item 9): the answer is his; the line never gives it.
     ASK_FORM: ("\nI say to him, as “you”, what I already know in a few words, then "
-               "ask him the one question, and stop."),
+               "ask him the one question, and stop. The answer is his to give: I "
+               "never answer it for him, and never speak as him or as “we” about "
+               "what he does."),
 }
 
 #: THE EMPTY-WANT BRANCH, and the duration clause in it is load-bearing rather
@@ -818,7 +833,9 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
     turn = TOPIC_TURN_FRAME if topic_turn else ""
     told = _listed(GROUNDS_FRAME, grounds) + _listed(KNOWS_FRAME, knows)
     shape = FORM_FRAMES.get(str(form or ""), FORM_FRAMES[TELL_FORM])
-    return WORDS_FRAME + WANT_FRAME.format(
+    #: BRIEF 728b (item 9): a question is opened as a question for him.
+    opening = ASK_WANT_FRAME if str(form or "") == ASK_FORM else WANT_FRAME
+    return WORDS_FRAME + opening.format(
         subject=quoted, origin=where,
         why=f", and now is the moment for it ({tag})" if tag else "") + told + shape \
         + measured + already + turn
@@ -1958,6 +1975,7 @@ __all__ = [
     "WORDS_FRAME",
     "WORDS_TIMEOUT_S",
     "ASK_FORM",
+    "ASK_WANT_FRAME",
     "FORM_FRAMES",
     "GROUNDS_FRAME",
     "KNOWS_FRAME",

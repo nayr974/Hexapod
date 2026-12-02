@@ -158,6 +158,10 @@ REFUSED_NO_STRENGTH = "no strength"
 REFUSED_NO_THOUGHT = "no thought"
 REFUSED_NOT_FOUND = "touches nothing open"
 REFUSED_NO_ROWS = "two row ids are needed"
+#: BRIEF 728b (item 15): a connect whose event is a turn that is not his words
+#: (an overheard line) names nothing the line could be about: no ground can
+#: quote it (`telling.his_turn`), so it stays a thought and offers no item.
+REFUSED_NOT_HIS = "its event is no words of his"
 
 
 def _ref(value: Any) -> Any:
@@ -486,6 +490,24 @@ def _touched(store: StoreLike, touches: str) -> str:
     return ""
 
 
+def _not_his_turn(store: StoreLike, ref: Any) -> bool:
+    """BRIEF 728b (item 15): `ref` is a turn (`t<id>`) that is not his words,
+    read as the frame's grounds read it (`telling.his_turn`). A ledger event
+    is not judged here. Never raises (an unread turn is not refused)."""
+    if not is_turn_ref(ref):
+        return False
+    try:
+        from . import telling
+
+        rows = store.query("turns", where={"id": int(str(ref)[1:])}, limit=1)
+        if not rows:
+            return False
+        return telling.his_turn(store, str(ref)[1:]) is None
+    except Exception:  # noqa: BLE001
+        log.warning("attention: the connect's event turn was not read", exc_info=True)
+        return False
+
+
 def is_turn_ref(ref: Any) -> bool:
     """`t<id>`: a turn under HE SAID (457's `meets` vocabulary)."""
     text = str(ref or "")
@@ -553,7 +575,8 @@ def connect(store: StoreLike, *, thought: str, strength: float, event_row: Any,
 
     REFUSED, AND NOTHING IS WRITTEN: an overheard-only pass, an unidentified
     target, no thought, a missing row id, or a `touches` that names nothing
-    open (and a connect with no `touches` that did not meet his words). A touch
+    open (and a connect with no `touches` that did not meet his words), or an
+    event that is a turn not of his words (728b: an overheard line). A touch
     its own faculty refuses (a curiosity cooled by its refractory, an intention
     inside its refractory) offers no item either: the connection did not
     land, so there is nothing to bring up.
@@ -567,6 +590,7 @@ def connect(store: StoreLike, *, thought: str, strength: float, event_row: Any,
                   else REFUSED_NO_THOUGHT if not words
                   else REFUSED_NO_ROWS if not event or not met
                   else REFUSED_NOT_FOUND if not key and not is_turn_ref(met) and not unmet
+                  else REFUSED_NOT_HIS if _not_his_turn(store, event)
                   else "")
     if out["why"]:
         return out
