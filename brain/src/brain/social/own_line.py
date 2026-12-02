@@ -60,7 +60,8 @@ for 13 lines he denied and 9 he never answered (22 of 53 flags). His first
 turn after the line is now read for what it was (`outcome_of`):
 
 * NO REPLY -- it came after the reply window (`mind.cooling.WINDOW_S`, the
-  one horizon a raise's reply is read in): `social.own_line.unanswered`;
+  binding 725's reply check reads a raise's reply in), or it only wakes the
+  robot ("Robot.", `only_wakes`): `social.own_line.unanswered`;
 * A DENIAL -- his words refused, challenged or denied the line
   (`cooling.reading` REFUSED: 654's `declined`, 716's rebuke), or the answer
   judgement found he denied its premise (725/726's `denied`, by
@@ -392,6 +393,22 @@ def block(store: Any, *, session_id: str, pending: str = "") -> str:
         return ""
 
 
+#: BRIEF 738 (4), planning's addition: words that only wake the robot or
+#: greet it ("Robot.", "Hey robot.", "Good morning, robot.") answer no line.
+#: Live 12-02: "Robot." (turn 50220), 2 h 20 min after the orange line
+#: (48972, 15:42:27Z), was flagged taken up (ledger 8290784).
+WAKE_WORDS = frozenset("""robot reachy richie hey hi hello hiya yo morning good evening
+afternoon night ok okay um uh oh""".split())
+
+
+def only_wakes(text: Any) -> bool:
+    """Are his words only a wake word or a greeting? Pure."""
+    import re
+
+    words = re.findall(r"[a-z']+", str(text or "").lower())
+    return bool(words) and all(w in WAKE_WORDS for w in words)
+
+
 def outcome_of(row: Mapping[str, Any], turn: Mapping[str, Any]) -> str:
     """BRIEF 738 (4): what his first turn after the line made of it. Pure.
 
@@ -404,6 +421,9 @@ def outcome_of(row: Mapping[str, Any], turn: Mapping[str, Any]) -> str:
     line_at = _epoch(row.get("at"))
     at = _epoch(turn.get("ts"))
     if line_at is not None and at is not None and at - line_at > cooling.WINDOW_S:
+        return OUTCOME_UNANSWERED
+    #: The turn that answers the line, not one that only wakes the robot.
+    if only_wakes(turn.get("text")):
         return OUTCOME_UNANSWERED
     if row.get("denied_turn") is not None and row.get("denied_turn") == turn.get("id"):
         return OUTCOME_DENIED
@@ -563,5 +583,5 @@ __all__ = ["ASKS_AGAIN", "ENDED_EVENT", "ENDED_SOURCE", "ENDED_TRIGGER", "EVENT_
            "EVENT_TAKEN_UP", "EVENT_UNANSWERED", "HEADER", "OUTCOME_DENIED", "OUTCOME_TAKEN_UP",
            "OUTCOME_TOLD", "OUTCOME_UNANSWERED", "SCAN", "STATE_KEY", "SUBJECT_TURN_WORDS",
            "WHEN_LINE", "WRITER", "asks_again", "block", "carried", "denied_by_judgement",
-           "ended_after", "finding_of", "names_curiosity", "outcome_of", "read", "record",
-           "render", "subject_words", "take_up_run", "with_pending"]
+           "ended_after", "finding_of", "names_curiosity", "only_wakes", "outcome_of", "read",
+           "record", "render", "subject_words", "take_up_run", "with_pending"]

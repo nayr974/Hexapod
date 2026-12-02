@@ -10,7 +10,8 @@ tool applies that rule, as code can, to every flag that stands.
 WHAT IT READS: every `social.own_line.taken_up` row (source `social`) from
 the min ledger id whose ts is at `--since` (default: the first such row).
 For each, the line (`line_turn`) and his turn (`turn`) from `turns`:
-* UNANSWERED: his turn came after the reply window (`cooling.WINDOW_S`);
+* UNANSWERED: his turn came after the reply window (`cooling.WINDOW_S`), or
+  it only wakes the robot ("Robot.": `own_line.only_wakes`);
 * DENIED: his words refuse the line (`cooling.reading` REFUSED), or a
   curiosity row holds his premise denial on that turn
   (`worth.DENIED_FIELD`'s `turn`);
@@ -83,6 +84,7 @@ def premise_denials(store: Any) -> set[int]:
 
 
 def plan(store: Any, since: str = SINCE) -> dict[str, Any]:
+    from brain.social import own_line
     from mind.common import epoch
 
     from mind import cooling, reach_out
@@ -104,7 +106,7 @@ def plan(store: Any, since: str = SINCE) -> dict[str, Any]:
             unread += 1
             continue
         gap = (epoch(his.get("ts")) or 0.0) - (epoch(line.get("ts")) or 0.0)
-        if gap > cooling.WINDOW_S:
+        if gap > cooling.WINDOW_S or own_line.only_wakes(his.get("text")):
             outcome = "unanswered"
         elif int(his["id"]) in denials:
             outcome = "denied"
