@@ -113,7 +113,7 @@ import dataclasses
 import logging
 import math
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -153,16 +153,18 @@ from .row_keys import (
     OBJECTS_REHYDRATED,
     STAGE_BLIND,
 )
-from .vocabulary import POLL_S as VOCAB_POLL_S
 from .vocabulary import (
+    MAX_LOOK_OBJECTS,
     SLOT_SHARES,
     TRIAL,
     NameJudge,
     TierBook,
     VocabularyWorker,
+    clean_name,
     cosine,
     exchange,
 )
+from .vocabulary import POLL_S as VOCAB_POLL_S
 
 log = logging.getLogger(__name__)
 
@@ -247,12 +249,16 @@ ENTITY_HEARTBEAT_S = HEARTBEAT_S
 #   history (`ObjectEntity.names`, sightings under each; `renames`), the
 #   leader is the label, and a name overtakes only by out-counting it -- or at
 #   once when the old name is an alias of the new one (`resolve_label`, the
-#   book's table). BRIEF 702e (3): or at once when the LOOK gave the new name
-#   more lately than the label (`look_named`, the book's `label_named`): the
-#   detector and the look disagreeing at a place is about that one thing, so
-#   the look's name becomes its label and the detector's its former name, and
-#   the vocabulary gains no alias. A name never out-counts a label the look
-#   gave more lately than it. A rename writes one `object.rename` row and mints NOTHING;
+#   book's table). BRIEF 702e (3): the detector and the look disagreeing at a
+#   place is about that one thing, never the vocabulary. BRIEF 702f (4): BY THE
+#   LOOK'S WEIGHT, NOT ITS LAST WORD (702e's "the look's latest name wins"
+#   renamed things 365 times in its first live hour, model_airplane ->
+#   spaceship_model 71 times): each naming by the look weighs on the one thing
+#   that carries the name (`ObjectModel.look`, `LOOK_WEIGHT_HALF_LIFE_S`), the
+#   label is the heaviest name and moves only when another passes it by
+#   `LOOK_RENAME_MARGIN`; the other names stay on the thing as `also_called`.
+#   The detector's out-counting renames only a thing the look has weighed no
+#   name of. A rename writes one `object.rename` row and mints NOTHING;
 #   the key keeps the name it was minted under, as identity and never as label
 #   (`obj:<first name>:<n>`, the format every existing row already carries).
 #   Two boxes of two names on one frame at `SAME_FRAME_IOU` (BRIEF 702e:
@@ -295,6 +301,20 @@ NAMES_PERSIST_S = 60.0
 NAMES_KEEP = 1000
 #: Renames kept per thing.
 RENAMES_KEEP = 20
+#: BRIEF 702f (4): THE LOOK'S RENAME OF ONE THING NEEDS THE LOOK'S WEIGHT, NOT
+#: ITS LAST WORD. Each naming of a thing by the look adds 1 to that name's
+#: weight on that thing (`ObjectModel.look`), halving every
+#: `LOOK_WEIGHT_HALF_LIFE_S`; the label is the heaviest name, and changes only
+#: when another name's weight passes the label's by `LOOK_RENAME_MARGIN`. No
+#: count, cap or timer beyond the decay. The margin is ONE naming: a look that
+#: alternates two names for one thing leaves them within 1/(1+d) < 1 of each
+#: other (d the decay between two looks), so it never renames; a name the look
+#: gives steadily passes a label it no longer gives. The half-life is ten
+#: minutes: the first live hour after 702e had 23 looks (one every ~2.6 min),
+#: so about four namings make a half-life, and a name the look stopped giving
+#: is outweighed by a steady new one in about five looks.
+LOOK_WEIGHT_HALF_LIFE_S = 600.0
+LOOK_RENAME_MARGIN = 1.0
 
 #: The bearing bucket the signature uses. `room_renderer`'s off-camera recall
 #: speaks in 15/50/105/165-degree buckets (rules 9), so a bearing change below a
@@ -461,6 +481,9 @@ class ObjectEntity:
     names: dict[str, int] = field(default_factory=dict)
     #: `[iso, from, to]`, the newest `RENAMES_KEEP`.
     renames: list[list[Any]] = field(default_factory=list)
+    #: BRIEF 702f (4): the look's weight per name on this thing, `[weight,
+    #: wall]` as of that wall (`ObjectModel.look`); decays, never counted.
+    look_weight: dict[str, list[float]] = field(default_factory=dict)
     #: BRIEF 702b (c): minted where an admitted thing had been let go.
     known_place: bool = False
     #: BRIEF 702b (c): came back from `entities`, so known before this run.
@@ -473,6 +496,21 @@ class ObjectEntity:
         never renamed (a new word for it is not a new thing). The stage adds
         the last clause, that its name is not a trial name."""
         return not (self.carried or self.known_place or self.renames)
+
+    def weight(self, name: str, wall: float) -> float:
+        """BRIEF 702f (4): the look's weight on `name` now."""
+        got = self.look_weight.get(name)
+        if not got:
+            return 0.0
+        w, at = float(got[0]), float(got[1])
+        return w * 0.5 ** (max(0.0, wall - at) / LOOK_WEIGHT_HALF_LIFE_S)
+
+    @property
+    def also_called(self) -> list[str]:
+        """BRIEF 702f (4): the thing's other names, kept: every name it was
+        detected or looked at under except its label, most sighted first."""
+        return sorted((n for n in self.names if n != self.label),
+                      key=lambda n: (-self.names.get(n, 0), n))
 
     def __post_init__(self) -> None:
         if not self.names:
@@ -538,6 +576,7 @@ class ObjectEntity:
                           else round(self.width * 180.0 / 3.141592653589793, 2)),
             "rehydrated": self.rehydrated,
             "names": dict(self.names),
+            "also_called": self.also_called,
         }
 
 
@@ -645,8 +684,6 @@ class ObjectModel:
         self.looked_for: Callable[[ObjectEntity], bool] | None = None
         #: BRIEF 702b (a): a label through the book's alias table.
         self.resolve_label: Callable[[str], str] = lambda label: label
-        #: BRIEF 702e (3): when the look last gave a label (wall), or None.
-        self.look_named: Callable[[str], float | None] = lambda label: None
         self.wall: Callable[[], float] = time.time
         self.renames = 0
         self.rename_events: list[dict[str, Any]] = []
@@ -965,33 +1002,78 @@ class ObjectModel:
         return False
 
     def _vote(self, entity: ObjectEntity, name: str) -> None:
-        """BRIEF 702b (a): one sighting of `entity` under `name`. The name
-        leads -- and the label changes, minting nothing -- when it out-counts
-        the label, or at once when the label is an alias of it."""
+        """BRIEF 702b (a): one sighting of `entity` under `name`. The label
+        changes, minting nothing, at once when the label is an alias of the
+        name; BRIEF 702f (4) when the name's look weight passes the label's by
+        `LOOK_RENAME_MARGIN` (normally settled at the look, `look`); and, on a
+        thing the look has weighed NO name of, when the detector's sightings
+        of the name out-count the label's (702b's rule). A detector count never
+        moves a label the look has weighed."""
         entity.names[name] = entity.names.get(name, 0) + 1
         old = entity.label
         if name == old:
             return
-        given_new, given_old = self.look_named(name), self.look_named(old)
+        wall = self.wall()
         if self.resolve_label(old) == name:
-            why = "alias"
-        elif given_new is not None and (given_old is None or given_new > given_old):
-            why = "look"
-        elif (entity.names[name] > entity.names.get(old, 0)
-              and (given_old is None or (given_new is not None and given_new >= given_old))):
-            why = "outcounted"
-        else:
-            why = ""
-        if why:
-            entity.label = name
-            at = _iso(self.wall())
-            entity.renames = (entity.renames + [[at, old, name]])[-RENAMES_KEEP:]
-            self.renames += 1
-            self._keys_per_label[name] = self._keys_per_label.get(name, 0) + 1
-            self.rename_events.append({
-                "event": OBJECT_RENAME, "key": entity.key, "from": old, "to": name,
-                "names": dict(entity.names), "why": why,
-            })
+            self._rename(entity, name, "alias", wall)
+        elif self._heavier(entity, name, old, wall):
+            self._rename(entity, name, "look", wall)
+        elif (not entity.look_weight
+              and entity.names[name] > entity.names.get(old, 0)):
+            self._rename(entity, name, "outcounted", wall)
+
+    def _heavier(self, entity: ObjectEntity, name: str, old: str, wall: float) -> bool:
+        return (self.resolve_label(name) == name
+                and entity.weight(name, wall) > entity.weight(old, wall) + LOOK_RENAME_MARGIN)
+
+    def _rename(self, entity: ObjectEntity, name: str, why: str, wall: float) -> None:
+        old = entity.label
+        if why == "alias" and old in entity.look_weight:
+            # The old name is now a spelling of this one: its weight is this
+            # name's, or the old spelling would outweigh its own general name.
+            w = entity.weight(old, wall) + entity.weight(name, wall)
+            del entity.look_weight[old]
+            entity.look_weight[name] = [w, wall]
+        entity.label = name
+        at = _iso(wall)
+        entity.renames = (entity.renames + [[at, old, name]])[-RENAMES_KEEP:]
+        self.renames += 1
+        self._keys_per_label[name] = self._keys_per_label.get(name, 0) + 1
+        self.rename_events.append({
+            "event": OBJECT_RENAME, "key": entity.key, "from": old, "to": name,
+            "names": dict(entity.names), "why": why,
+            "weights": {n: round(entity.weight(n, wall), 3) for n in entity.look_weight},
+        })
+
+    def look(self, labels: Iterable[str], *,
+             in_view: Callable[[ObjectEntity], bool] | None = None) -> int:
+        """BRIEF 702f (4): one look's names (in the label spelling, through
+        the book's alias table). Each name is a naming of ONE thing: of the
+        things in view that carry it (detected under it, or labelled it), the
+        one the detector has seen under it most (all of them at a tie). That
+        thing's weight on the name grows by 1, and its label becomes the name
+        when the weight passes the label's by `LOOK_RENAME_MARGIN`. A name no
+        thing carries weighs nothing: the look's word reaches a thing only
+        through the detector's box of that name on it. Returns how many things
+        were weighed."""
+        wall = self.wall()
+        weighed = 0
+        for lab in dict.fromkeys(str(x) for x in labels):
+            carriers = [e for e in self.entities.values()
+                        if (lab in e.names or e.label == lab)
+                        and (in_view is None or in_view(e))]
+            if not carriers:
+                continue
+            top = max(e.names.get(lab, 0) for e in carriers)
+            for e in carriers:
+                if e.names.get(lab, 0) != top:
+                    continue
+                e.look_weight[lab] = [e.weight(lab, wall) + 1.0, wall]
+                e.names.setdefault(lab, 0)
+                weighed += 1
+                if e.label != lab and self._heavier(e, lab, e.label, wall):
+                    self._rename(e, lab, "look", wall)
+        return weighed
 
     @staticmethod
     def _same_size(entity: ObjectEntity, width: float) -> bool:
@@ -1268,14 +1350,11 @@ class ObjectsStage:
         #: and what a label resolves to; see the block above `RENAME_IOU`.
         self.model.looked_for = self._looked_for
         self.model.resolve_label = self._resolve_label
-        self.model.look_named = self._look_named
         self.model.wall = wall
         self._listed_labels: frozenset[str] | None = None
         self._listed_from: tuple[str, ...] | None = None
         self._label_aliases: dict[str, str] = {}
         self._label_tiers: dict[str, str] = {}
-        #: BRIEF 702e (3): when the look last gave each label (the book's).
-        self._label_named: dict[str, float] = {}
         #: `(head yaw deg, wall)` read on the detect path, or None.
         self._view_head: tuple[float, float] | None = None
         self._names_saved_at: float | None = None
@@ -1557,9 +1636,6 @@ class ObjectsStage:
     def _resolve_label(self, label: str) -> str:
         return self._label_aliases.get(label, label)
 
-    def _look_named(self, label: str) -> float | None:
-        return self._label_named.get(label)
-
     def label_aliases(self) -> dict[str, str]:
         """BRIEF 702b (d): the one alias table, label spelling: the fixed
         entries and the book's joins. `room_now.object_aliases`."""
@@ -1622,6 +1698,13 @@ class ObjectsStage:
             renames = rec.get("renames")
             if isinstance(renames, list):
                 entity.renames = [list(r) for r in renames if isinstance(r, list)][-RENAMES_KEEP:]
+            look = rec.get("look")
+            if isinstance(look, dict):
+                # BRIEF 702f (4): the look's weights, `[weight, wall]` each.
+                entity.look_weight = {
+                    str(k): [float(v[0]), float(v[1])] for k, v in look.items()
+                    if isinstance(v, list) and len(v) == 2
+                    and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v)}
 
     def _names_persist(self, *, force: bool = False) -> None:
         """The things with more than one name, the newest `NAMES_KEEP`, in
@@ -1633,10 +1716,12 @@ class ObjectsStage:
                 and wall - self._names_saved_at < NAMES_PERSIST_S):
             return
         things = sorted((e for e in self.model.entities.values()
-                         if len(e.names) > 1 or e.renames),
+                         if len(e.names) > 1 or e.renames or e.look_weight),
                         key=lambda e: -e.last_seen)[:NAMES_KEEP]
         payload = {"at": _iso(wall), "things": {
-            e.key: {"label": e.label, "names": dict(e.names), "renames": e.renames}
+            e.key: {"label": e.label, "names": dict(e.names), "renames": e.renames,
+                    "also_called": e.also_called,
+                    "look": {n: [round(w, 4), at] for n, (w, at) in e.look_weight.items()}}
             for e in things}}
         try:
             self.store.set("state", OBJECT_NAMES_STATE_KEY, {"json": payload},
@@ -1666,8 +1751,12 @@ class ObjectsStage:
             looks, standing = worker.take()
             for names in looks:
                 book.propose(names)
-            if looks or not self._label_named:
-                self._label_named = book.label_named()
+                # BRIEF 702f (4): each name the look gave weighs on the one
+                # thing in view that carries it (its label spelling).
+                self.model.look([book.label(n) for n in
+                                 (clean_name(x) for x in names[:MAX_LOOK_OBJECTS]) if n],
+                                in_view=self._in_view)
+                self._names_dirty = True
             if standing:
                 # BRIEF 702e: the nightly's set; it joins nothing.
                 book.apply_standing(standing.get("names") or (), built=standing.get("at"))
@@ -2008,9 +2097,16 @@ class ObjectsStage:
             self.model.leaves.clear()
             self.model.re_mint_events.clear()
             self.model.rename_events.clear()
+            if self.book is not None:
+                self.book.refusal_events.clear()
             return
+        #: BRIEF 702f (2): a refused join is a ledger row naming the pair
+        #: that blocked it (the book records it once).
+        refused = list(self.book.refusal_events) if self.book is not None else []
+        if self.book is not None:
+            self.book.refusal_events.clear()
         for event in (*self.model.enters, *self.model.leaves,
-                      *self.model.re_mint_events, *self.model.rename_events):
+                      *self.model.re_mint_events, *self.model.rename_events, *refused):
             if event["event"] == OBJECT_ENTER:
                 self.counters.admitted += 1
             try:

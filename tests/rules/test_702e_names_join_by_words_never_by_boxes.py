@@ -106,15 +106,18 @@ def test_a_thing_moved_across_the_desk_joins_nothing():
 
 
 class _Client:
-    """Tier B's `complete(messages)`, as `gist.TierBClient` answers it."""
+    """Tier B's `complete(messages)`, as `gist.TierBClient` answers it: one
+    reply for every call, or the replies in turn (BRIEF 702f: each pair is two
+    calls, one per direction of "is every A a kind of B?")."""
 
-    def __init__(self, reply: str):
-        self.reply = reply
+    def __init__(self, reply):
+        self.replies = [reply] if isinstance(reply, str) else list(reply)
         self.calls: list[list[dict]] = []
 
     def complete(self, messages):
         self.calls.append(messages)
-        return self.reply, {}, "stop"
+        reply = self.replies[min(len(self.calls), len(self.replies)) - 1]
+        return reply, {}, "stop"
 
 
 class _Store:
@@ -147,7 +150,7 @@ def _judged_book(seed, proposed, cos, reply):
     worker = voc.VocabularyWorker(_Store(), _Cache(), judge=voc.NameJudge(client))
     book.can_judge = True
     book.propose([proposed])
-    for _ in range(4):
+    for _ in range(6):      # BRIEF 702f: a group's own verdict takes two more
         voc.exchange(book, worker)
         book.step()
         worker.pump()
@@ -162,18 +165,20 @@ def test_a_near_name_below_the_text_bar_is_joined_after_one_judgement():
     judgement, the more specific name joined under the general, and the
     judgement never asked again -- not on the next steps, not after a restart
     from the row. RED on 589eeb518: no judgement exists; the name went to
-    trial."""
-    book, worker, client = _judged_book(("monitor",), "computer monitor", 0.90, "SECOND")
-    assert len(client.calls) == 1
-    # SECOND: the listed "monitor" is the general name (the proposed name is
-    # put first). It is itself a fixed alias of "screen", so the specific one
-    # resolves there too.
-    assert book.aliases.get("computer monitor") == "monitor"
+    trial. CHANGED BY BRIEF 702f: the judgement is "is every A a kind of B?"
+    asked both ways (two calls), and since "monitor" is a fixed alias of
+    "screen", the join is to the group's general name, "screen", which needs
+    its own verdict (two more calls): a group is one level deep."""
+    book, worker, client = _judged_book(("monitor",), "computer monitor", 0.90,
+                                        ["YES", "NO", "YES", "NO"])
+    assert len(client.calls) == 4
+    assert book.aliases.get("computer monitor") == "screen"
     assert book.resolve("computer monitor") == book.resolve("monitor") == "screen"
     assert "computer monitor" not in book.listed()
     (join,) = [j for j in book.joins if j["alias"] == "computer monitor"]
-    assert join["rule"] == "judged" and join["keep"] == "monitor"
-    assert join["cos"] == 0.9 and join["judgement"]["verdict"] == "same"
+    assert join["rule"] == "judged" and join["keep"] == "screen"
+    assert join["asked_keep"] == "monitor"
+    assert join["cos"] == 0.9 and join["judgement"]["verdict"] == "kind"
     # The call saw the two names' text and nothing else.
     text = json.dumps(client.calls[0])
     assert "computer monitor" in text and "monitor" in text and "image" not in text
@@ -190,9 +195,10 @@ def test_a_near_name_below_the_text_bar_is_joined_after_one_judgement():
 
 def test_two_names_judged_different_are_never_joined():
     """`chair` and `bowl`, in the band: judged different, never joined, and the
-    proposed name goes to its trial. RED on 589eeb518: no judgement exists."""
-    book, worker, client = _judged_book(("chair",), "bowl", 0.82, "DIFFERENT")
-    assert len(client.calls) == 1
+    proposed name goes to its trial. RED on 589eeb518: no judgement exists.
+    (BRIEF 702f: NO both ways, two calls.)"""
+    book, worker, client = _judged_book(("chair",), "bowl", 0.82, "NO")
+    assert len(client.calls) == 2
     assert book.aliases == voc.FIXED_ALIASES
     assert "bowl" in book.tier("trial")
     (v,) = book.judgements.values()
@@ -231,25 +237,30 @@ def _det(name: str, bearing_deg: float, width_deg: float = 4.0) -> do.ObjectDete
 
 def test_the_look_s_name_renames_that_one_thing_and_makes_no_alias():
     """The detector has called a thing 'model rocket' for a long while; the
-    look says 'microphone arm', and the detector, now looking for it, finds it
-    at that place. That thing is renamed 'microphone arm', 'model rocket' is
-    its former name, and the vocabulary gains no alias ('model rocket' stays a
-    listable name). RED on 589eeb518: 'model rocket' out-counted it, so the
-    thing kept the wrong name."""
+    detector also finds 'microphone arm' at that place, and the look keeps
+    saying 'microphone arm'. That thing is renamed 'microphone arm', 'model
+    rocket' is its former name (also called), and the vocabulary gains no
+    alias ('model rocket' stays a listable name). RED on 589eeb518: 'model
+    rocket' out-counted it, so the thing kept the wrong name. CHANGED BY
+    BRIEF 702f (4): the look's WEIGHT renames it (two namings pass the
+    detector's label, which the look never gave, by the margin), not the
+    look's last word."""
     clock = _Clock()
     book = _book(("model rocket", "lamp"), clock=clock)
     model = obj.ObjectModel()
     model.wall = clock
     model.resolve_label = lambda label: voc.label_of(book.resolve(label.replace("_", " ")))
-    model.look_named = lambda label: book.label_named().get(label)
     for t in range(30):
         model.sight([_det("model rocket", 10.0)], float(t), (W, H))
-    clock.t += 60.0
-    book.propose(["microphone arm", "lamp"])
-    model.sight([_det("microphone arm", 10.0)], 31.0, (W, H))
+    model.sight([_det("microphone arm", 10.0)], 30.0, (W, H))
+    for _ in range(2):
+        clock.t += 60.0
+        book.propose(["microphone arm", "lamp"])
+        model.look([book.label(n) for n in ("microphone arm", "lamp")])
     (thing,) = model.entities.values()
     assert thing.label == "microphone_arm"
     assert thing.names["model_rocket"] == 30
+    assert thing.also_called == ["model_rocket"]
     assert model.rename_events[-1]["why"] == "look"
     assert book.aliases == voc.FIXED_ALIASES
     assert "model rocket" in book.listed()
@@ -259,14 +270,14 @@ def test_a_detector_name_never_out_counts_the_look_s():
     """Once the look's name holds the thing, the detector's old habit does not
     take it back by count."""
     clock = _Clock()
-    book = _book(("model rocket",), clock=clock)
     model = obj.ObjectModel()
     model.wall = clock
-    model.look_named = lambda label: book.label_named().get(label)
     for t in range(5):
         model.sight([_det("model rocket", 10.0)], float(t), (W, H))
-    book.propose(["microphone arm"])
     model.sight([_det("microphone arm", 10.0)], 6.0, (W, H))
+    model.look(["microphone_arm"])
+    clock.t += 60.0
+    model.look(["microphone_arm"])
     for t in range(7, 20):
         model.sight([_det("model rocket", 10.0)], float(t), (W, H))
     (thing,) = model.entities.values()
@@ -339,13 +350,18 @@ def test_a_cup_in_front_of_a_bottle_is_two_things_and_neither_is_renamed():
     book.propose(["cup"])
     model = obj.ObjectModel()
     model.wall = clock
-    model.look_named = lambda label: book.label_named().get(label)
     for t in range(30):
         model.sight([_det("cup", 10.5, width_deg=3.5), _det("bottle", 10.0)],
                     float(t), (W, H))
+        if t % 5 == 4:      # BRIEF 702f: the look keeps naming the cup
+            clock.t += 60.0
+            model.look(["cup"])
     for t in range(30, 60):
         model.sight([_det("bottle", 10.0), _det("cup", 10.5, width_deg=3.5)],
                     float(t), (W, H))
+        if t % 5 == 4:
+            clock.t += 60.0
+            model.look(["cup"])
     assert sorted(e.label for e in model.entities.values()) == ["bottle", "cup"]
     assert model.renames == 0 and model.same_frame_votes == 0
     assert book.aliases == voc.FIXED_ALIASES
@@ -357,9 +373,10 @@ def test_a_cup_beside_a_bottle_both_named_by_the_look_renames_neither():
     book.propose(["cup", "bottle"])
     model = obj.ObjectModel()
     model.wall = clock
-    model.look_named = lambda label: book.label_named().get(label)
     for t in range(30):
         model.sight([_det("bottle", 10.0), _det("cup", 14.0)], float(t), (W, H))
+        if t % 5 == 4:
+            model.look([book.label(n) for n in ("bottle", "cup")])
     assert sorted(e.label for e in model.entities.values()) == ["bottle", "cup"]
     assert model.renames == 0
 
@@ -367,13 +384,13 @@ def test_a_cup_beside_a_bottle_both_named_by_the_look_renames_neither():
 def test_cup_and_bottle_judged_different_and_seen_together_are_never_joined():
     """The judged path: in the band, judged different, then seen together
     tick after tick, overlapping: never joined, never asked again."""
-    book, worker, client = _judged_book(("bottle",), "cup", 0.83, "DIFFERENT")
+    book, worker, client = _judged_book(("bottle",), "cup", 0.83, "NO")
     for _ in range(30):
         book.observe([_box("bottle", 300.0), _box("cup", 320.0)], book.listed())
         voc.exchange(book, worker)
         book.step()
         worker.pump()
-    assert len(client.calls) == 1
+    assert len(client.calls) == 2
     assert book.aliases == voc.FIXED_ALIASES and book.joins == []
     assert {"cup", "bottle"} <= set(book.listed())
 
