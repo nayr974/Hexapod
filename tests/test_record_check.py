@@ -165,6 +165,14 @@ def test_A_PLANTED_FIFTH_STATUS_WORD_IS_RED():
     assert rc.check_audit_status_column(DOC) == []
 
 
+def test_739_RETIRED_IS_A_STATUS_WORD():
+    """Brief 739: a system retired on Ryan's word keeps its row, under RETIRED,
+    with the reason in its note (predict, 2.4)."""
+    doc = DOC.replace("| 3.6 | deliberation | LIVE | |",
+                      "| 3.6 | deliberation | RETIRED | retired on his word |")
+    assert rc.check_audit_status_column(doc) == []
+
+
 def test_AN_AUDIT_ROW_FILED_UNDER_A_SECTION_THAT_DOES_NOT_EXIST_IS_RED():
     doc = DOC.replace("| 3.6 | deliberation", "| 9.9 | deliberation")
     bad = rc.check_cited_sections_exist(doc)
