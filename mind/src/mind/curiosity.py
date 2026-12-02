@@ -929,6 +929,10 @@ def spike(store: StoreLike, key: str, *, now: float | None = None) -> dict[str, 
     """
     now = time.time() if now is None else now
     window = _refractory_s(store)
+    #: BRIEF 740 (1): the in-view salience is the console's setting, read now.
+    from . import prices
+
+    salience = prices.one(store, prices.IN_VIEW_SALIENCE)
     why: dict[str, Any] = {"why": "no open curiosity", "promoted": False}
 
     def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -946,7 +950,7 @@ def spike(store: StoreLike, key: str, *, now: float | None = None) -> dict[str, 
                 return None
         spikes = as_int(row.get("spikes")) + 1
         row["spikes"] = spikes
-        row["salience"] = SPIKE_SALIENCE
+        row["salience"] = salience
         row["last_touched_ts"] = now
         row["last_decay_ts"] = now
         if row.get("ephemeral") and spikes >= PROMOTE_SPIKES:

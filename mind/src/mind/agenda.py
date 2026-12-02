@@ -625,6 +625,17 @@ class Item:
     #: (`brain.social.moment.Gate._private_term`). NOT IN `ident()`; ABSENT from
     #: every other row.
     private: str = ""
+    #: **BRIEF 740 (4): A REACTION'S VOICE CLASS** (`VOICE_CLASSES`: directed
+    #: at it, consequential, or incidental -- his own movement or routine),
+    #: set by its writer (`brain.mind_loop.say.offer_reaction`), "" for every
+    #: other item and for a reaction of no class (weight 1.0, as before). Its
+    #: weight multiplies the value at the candidate (`voice_weight`). NOT IN
+    #: `ident()`; ABSENT from every other row.
+    voice: str = ""
+    #: **BRIEF 740 (1): A TOPIC'S PIECES OF WORK** (`topics.work_count`), so the
+    #: candidate prices it at the tick's settings (`priced`); 0 for every
+    #: other item. NOT IN `ident()`; ABSENT from every other row.
+    work: int = 0
     meta: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -756,6 +767,10 @@ class Item:
                if self.until_told else {}),
             #: BRIEF 730 (3): ONLY ON A FLAGGED FOLLOW-UP.
             **({PRIVATE_FIELD: str(self.private)[:32]} if self.private else {}),
+            #: BRIEF 740 (4): ONLY ON A REACTION WITH A VOICE CLASS.
+            **({VOICE_FIELD: str(self.voice)[:32]} if self.voice else {}),
+            #: BRIEF 740 (1): ONLY ON A WORKED TOPIC.
+            **({WORK_FIELD: int(self.work)} if self.work else {}),
         }
 
 
@@ -801,6 +816,8 @@ def from_row(row: Mapping[str, Any]) -> Item | None:
             if isinstance(row.get("condition"), Mapping) else {},
             until_told=str(row.get(UNTIL_TOLD_FIELD) or ""),
             private=str(row.get(PRIVATE_FIELD) or ""),
+            voice=str(row.get(VOICE_FIELD) or ""),
+            work=max(0, int(as_float(row.get(WORK_FIELD), 0.0))),
         )
     except (TypeError, ValueError):
         return None
@@ -810,6 +827,121 @@ def from_row(row: Mapping[str, Any]) -> Item | None:
 UNTIL_TOLD_FIELD = "until_told"
 #: BRIEF 730 (3): the row and meta field a private follow-up carries.
 PRIVATE_FIELD = "private"
+#: BRIEF 740 (4): the row and meta field a reaction's voice class rides in.
+VOICE_FIELD = "voice"
+#: BRIEF 740 (1): the row field a worked topic's count of work rides in.
+WORK_FIELD = "work"
+#: Design 3.5's classes. Directed at the robot (its words matching a turn of
+#: his in the last hour, 382's `conversation`) and consequential (a person
+#: arriving before it, 382's `strong`) weigh 1.0; incidental (his own
+#: movement or routine, `worth.body_of`) weighs `prices.VOICE_INCIDENTAL`.
+VOICE_DIRECTED = "directed"
+VOICE_CONSEQUENTIAL = "consequential"
+VOICE_INCIDENTAL = "incidental"
+VOICE_CLASSES: tuple[str, ...] = (VOICE_DIRECTED, VOICE_CONSEQUENTIAL, VOICE_INCIDENTAL)
+
+
+def voice_class(event_text: Any, *, immediate: str = "", entered: bool = False) -> str:
+    """BRIEF 740 (4): a reaction's voice class, design 3.5's table read from
+    what the writer holds: 382's `conversation` (its words match a turn of his)
+    is directed; 382's `strong` or a person's arrival just before it
+    (`entered`) is consequential; his own movement or routine
+    (`worth.body_of`) is incidental; anything else is "" (weight 1.0). PURE."""
+    from . import worth
+
+    if immediate == IMMEDIATE_CONVERSATION:
+        return VOICE_DIRECTED
+    if immediate == IMMEDIATE_STRONG or entered:
+        return VOICE_CONSEQUENTIAL
+    if worth.body_of(event_text, "", REACTION_ORIGIN):
+        return VOICE_INCIDENTAL
+    return ""
+
+
+def voice_weight(row: Mapping[str, Any] | Item | None,
+                 prices: Mapping[str, float] | None = None) -> float:
+    """BRIEF 740 (4): the voice weight on a reaction's value: the incidental
+    setting for an incidental one, 1.0 for every other item. PURE."""
+    from . import prices as prices_mod
+
+    voice = (row.voice if isinstance(row, Item)
+             else str((row or {}).get(VOICE_FIELD) or ""))
+    if voice == VOICE_INCIDENTAL:
+        return prices_mod.get(prices, prices_mod.VOICE_INCIDENTAL)
+    return 1.0
+
+
+#: BRIEF 740 (3): design 3.4's `consequence` on a cold ask, by its ground
+#: (`worth.GROUND_FIELD`, stamped at first touch) and its kind.
+CONSEQUENCE_HIS = 1.0
+CONSEQUENCE_FOUND_OR_THOUGHT = 0.6
+CONSEQUENCE_CAMERA = 0.3
+
+
+def cold_ask(row: Mapping[str, Any] | Item | None) -> bool:
+    """BRIEF 740 (3): IS THIS ITEM A COLD ASK: a question for him (origin
+    `ASKED_ORIGIN`) with nothing it knows said first (every ask today; design
+    3.7's `knows` lands `tell_ask`), not an obligation. PURE."""
+    item = row if isinstance(row, Item) else from_row(row or {})
+    return item is not None and item.origin == ASKED_ORIGIN and not item.obligation
+
+
+def consequence(row: Mapping[str, Any]) -> float:
+    """BRIEF 740 (3): 0.3 on the camera alone (726b's stamp); 1.0 on a told
+    line of his, or when it is about a person, a plan or event, or his work
+    or pastime (711's kind: his person, plan or project); 0.6 on a found or
+    thought ground. PURE over the stamped row."""
+    from . import worth
+
+    if row.get(worth.CAMERA_FIELD) is True:
+        return CONSEQUENCE_CAMERA
+    if str(row.get(worth.GROUND_FIELD) or "") == "told" \
+            or str(row.get(worth.KIND_FIELD) or "") in worth.HIS_KINDS:
+        return CONSEQUENCE_HIS
+    return CONSEQUENCE_FOUND_OR_THOUGHT
+
+
+def priced(item: Item, row: Mapping[str, Any],
+           prices: Mapping[str, float] | None) -> tuple[float, dict[str, Any]]:
+    """BRIEF 740 (1, 3, 4): the item's value at this tick's settings, and what
+    priced it. An obligation is untouched. A reflection origin that took its
+    table price takes its setting; a new producer's self-named value is
+    rescaled by its BASE setting over the default; a cold ask is the cold-ask
+    base times its consequence; a reaction is times its voice weight. With
+    every setting at its default the value is the item's own except on a
+    cold ask (design 3.4: 5.0, not the table's 9). A worked topic is
+    `min(cap, base + per_work x work)` at the tick's settings. PURE."""
+    from . import prices as prices_mod
+
+    value = float(item.value)
+    terms: dict[str, Any] = {}
+    if item.obligation:
+        return value, terms
+    if item.origin == "topic" and item.work > 0:
+        value = min(prices_mod.get(prices, prices_mod.TOPIC_CAP),
+                    prices_mod.get(prices, prices_mod.TOPIC_BASE)
+                    + prices_mod.get(prices, prices_mod.TOPIC_PER_WORK) * item.work)
+        terms["topic_work"] = item.work
+    elif item.origin in prices_mod.REFLECTION and not self_priced(item):
+        value = prices_mod.get(prices, prices_mod.REFLECTION[item.origin])
+        terms["setting"] = prices_mod.REFLECTION[item.origin]
+    elif item.origin in prices_mod.BASE:
+        name = prices_mod.BASE[item.origin]
+        scale = prices_mod.get(prices, name) / prices_mod.DEFAULTS[name]
+        value *= scale
+        if scale != 1.0:
+            terms["base_scale"] = round(scale, 4)
+    elif cold_ask(item) and not self_priced(item):
+        c = consequence(row)
+        value = prices_mod.get(prices, prices_mod.COLD_ASK) * c
+        terms["cold_ask"] = round(prices_mod.get(prices, prices_mod.COLD_ASK), 4)
+        terms["consequence"] = c
+    if item.origin == REACTION_ORIGIN:
+        weight = voice_weight(item, prices)
+        value *= weight
+        terms["voice"] = item.voice or ""
+        terms["voice_weight"] = weight
+    return value, terms
 
 
 def kept_until_told(row: Mapping[str, Any] | Item | None) -> str:
@@ -1865,7 +1997,8 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
                  cooling_mult: float = 1.0,
                  gains: Mapping[str, float] | None = None,
                  worth_of: Mapping[str, Any] | None = None,
-                 yield_of: Mapping[str, Any] | None = None) -> Candidate | None:
+                 yield_of: Mapping[str, Any] | None = None,
+                 prices: Mapping[str, float] | None = None) -> Candidate | None:
     """An agenda row as a candidate for the moment's gate. The one crossing.
 
     The shelf life is CLAMPED to what remains of the item's own, and then to the
@@ -1900,6 +2033,9 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
     if worth.shut(worth_of):
         return None
     gain = motive_gain(item, gains)
+    #: BRIEF 740: THE TICK'S PRICE SETTINGS (`mind.prices`, read once a tick
+    #: by the caller as the gains are; None is every default).
+    base, price_terms = priced(item, row, prices)
     return Candidate(
         source="agenda",
         target=item.target,
@@ -1930,7 +2066,7 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
         #: finding restores it), read once a tick as the worth is. Same value,
         #: same product: cooling x gain x worth (711) x yield (712); 698b's
         #: affect multiplies after, at the gate's price.
-        value=float(item.value) * max(0.0, float(cooling_mult)) * gain
+        value=base * max(0.0, float(cooling_mult)) * gain
         * (float(worth_of["product"]) if worth_of else 1.0)
         * (float(yield_of["product"]) if yield_of else 1.0),
         lowest_rung=RUNG_OBLIGATION if item.obligation else RUNG_RAISE,
@@ -1985,7 +2121,10 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
               #: BRIEF 712: its record's recent yield, only on a worked record.
               **({"yield": dict(yield_of)} if yield_of else {}),
               #: BRIEF 730 (3): a private follow-up's flag, only when flagged.
-              **({PRIVATE_FIELD: item.private} if item.private else {})},
+              **({PRIVATE_FIELD: item.private} if item.private else {}),
+              #: BRIEF 740: what the tick's settings did to its price, only
+              #: when they did something.
+              **({"price": price_terms} if price_terms else {})},
     )
 
 

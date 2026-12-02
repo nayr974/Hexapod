@@ -573,6 +573,31 @@ def joins_held(question: Any, line: Any) -> set[str]:
     return subject_words(question) & subject_words(line)
 
 
+#: BRIEF 740 (4): a reaction that FOLLOWS a person's arrival (design 3.5's
+#: consequential class): a `person.enter` or `person.reappear` row this long
+#: before the reaction is judged. The reaction's own shelf.
+FOLLOWS_ARRIVAL_S = 120.0
+ARRIVAL_SOURCE = "perception"
+
+
+def followed_arrival(store: Any, at: float, *, within_s: float = FOLLOWS_ARRIVAL_S) -> bool:
+    """BRIEF 740 (4): did a person arrive (`ARRIVAL_EVENTS`, the perception
+    ledger) within `within_s` before `at`? One bounded read by time. Never
+    raises (a failed read is no arrival)."""
+    from .common import iso
+
+    lo, hi = iso(float(at) - float(within_s)), iso(float(at))
+    try:
+        rows = store.read_sql(
+            "SELECT id FROM ledger WHERE source = ? AND ts >= ? AND ts <= ? AND "
+            "json_extract(json, '$.event') IN (?, ?) ORDER BY id DESC LIMIT 1",
+            (ARRIVAL_SOURCE, lo, hi, *sorted(ARRIVAL_EVENTS)))
+    except Exception:  # noqa: BLE001 - a read that fails is no arrival
+        log.warning("ask worth: the arrivals could not be read", exc_info=True)
+        return False
+    return bool(list(rows or ()))
+
+
 def camera_grounds(grounds: Sequence[Any]) -> bool:
     """BRIEF 726b: at least one ground, and every one the camera's standing.
     PURE. (726c reads camera-only with `camera_alone`, which lets a ground
@@ -959,9 +984,39 @@ CAMERA_BY_FIELD = "ask_camera_by"
 CAMERA_BY_GROUNDS = "grounds"
 #: BRIEF 726: his reply denied the question's premise (`note_denied`).
 DENIED_FIELD = "ask_premise_denied"
+#: BRIEF 740 (3): the best standing among the record's grounds (`told`,
+#: `found`, `thought`, `seen`, or "" with none), stamped at first touch; a
+#: cold ask's `consequence` reads it (`agenda.consequence`).
+GROUND_FIELD = "ask_ground"
+#: The best first: his told line, then a source, a thought, the camera.
+GROUND_ORDER: tuple[str, ...] = ("told", "found", "thought", "seen")
+#: BRIEF 740 (3): the kinds that are his person, plan or project (a cold ask
+#: about one weighs as a told line does).
+HIS_KINDS: frozenset[str] = frozenset({PERSON, EVENT, WORK})
 #: What `agenda.add`'s upsert carries over from the row it replaces.
 ITEM_FIELDS = (KIND_FIELD, MOMENT_FIELD, EYES_FIELD, BODY_FIELD, CAMERA_FIELD, UNUSUAL_FIELD,
-               CAMERA_BY_FIELD)
+               CAMERA_BY_FIELD, GROUND_FIELD)
+
+
+def ground_of(store: Any, record: Mapping[str, Any] | None, key: str = "") -> str:
+    """BRIEF 740 (3): the best standing among a curiosity record's grounds
+    (`telling.record_grounds` and its own making's, `_made_grounds`), by
+    `GROUND_ORDER`; "" with none. A turn of his heard in the room counts as
+    `thought`, a fact it keeps as `found`. Never raises."""
+    from . import telling
+
+    rec = record if isinstance(record, Mapping) else {}
+    if not rec:
+        return ""
+    try:
+        found = telling.record_grounds(store, rec) + _made_grounds(store, rec, key)
+    except Exception:  # noqa: BLE001
+        log.warning("ask worth: the grounds of %s were not read", key, exc_info=True)
+        return ""
+    alias = {telling.KEPT: "found", telling.OVERHEARD: "thought", telling.HEARD: "thought",
+             telling.SAID: "thought"}
+    have = {alias.get(g.standing, g.standing) for g in found}
+    return next((s for s in GROUND_ORDER if s in have), "")
 
 
 def _record(store: Any, key: str) -> dict[str, Any] | None:
@@ -995,6 +1050,12 @@ def stamp(store: Any, state: dict[str, Any]) -> int:
                 stamped += 1
             #: BRIEF 723: a passing moment or a thing stamped before 723 is
             #: read for its body once.
+            #: BRIEF 740 (3): a row stamped before 740 is read for its ground
+            #: once.
+            if GROUND_FIELD not in row:
+                key = sighting.source_key(row)
+                row[GROUND_FIELD] = ground_of(store, _record(store, key) if key else None, key)
+                stamped += 1
             if row.get(KIND_FIELD) in (PASSING, THING) and BODY_FIELD not in row:
                 key = sighting.source_key(row)
                 record = (_record(store, key) if key else None) or {}
@@ -1011,6 +1072,7 @@ def stamp(store: Any, state: dict[str, Any]) -> int:
         record = _record(store, key) if key else None
         if record is None:
             row[KIND_FIELD] = ""
+            row[GROUND_FIELD] = ""
             #: BRIEF 726b: an item with no curiosity record (a notice, a
             #: reaction, a connect, a goal's finding) is read by its grounds.
             _stamp_camera(store, row)
@@ -1027,6 +1089,8 @@ def stamp(store: Any, state: dict[str, Any]) -> int:
         row[BODY_FIELD] = body
         row[MOMENT_FIELD] = moment_of(record) or as_float(row.get("created_ts")) or None
         row[EYES_FIELD] = eyes_only(record)
+        #: BRIEF 740 (3): its best ground, for a cold ask's consequence.
+        row[GROUND_FIELD] = ground_of(store, record, key)
         #: BRIEF 726: does it rest on the camera alone (726b: by its
         #: grounds), and how unusual is it.
         _stamp_camera(store, row)
@@ -1205,6 +1269,8 @@ def unjoined(store: Any, state: Mapping[str, Any] | None = None) -> list[tuple[s
 
 
 __all__ = [
+    "FOLLOWS_ARRIVAL_S", "followed_arrival",
+    "GROUND_FIELD", "GROUND_ORDER", "HIS_KINDS", "ground_of",
     "CAMERA_FIELD", "DENIED_FIELD", "DOOR_JOINS", "DOOR_UNUSUAL", "UNUSUAL_FIELD",
     "camera_only", "door_of", "joins_held", "learn_denied_line", "note_denied", "shut",
     "subject_words",

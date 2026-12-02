@@ -701,8 +701,18 @@ def offer_reaction(store: Any, want: str, *, event: Mapping[str, Any], now: floa
                            "ts": iso(now), "trigger": TRIGGER_REACTION,
                            "target": None, "event_id": ledger_id,
                            "sev_id": str(event.get("id") or "")}
+    #: BRIEF 740 (4): WHICH REACTIONS ARE VOICED (design 3.5): its class from
+    #: 382's judgment and a person's arrival just before it; an incidental one
+    #: (his own movement or routine) is priced under the remark's floor.
+    from mind import worth as worth_engine
+
+    entered = worth_engine.followed_arrival(store, now)
+    voice = agenda_engine.voice_class(text, immediate=str((immediate or {}).get("by") or ""),
+                                      entered=entered)
+    row.update(voice=voice or None)
     try:
-        item = say_engine.reaction_item(want, event_text=text, event_id=ledger_id)
+        item = say_engine.reaction_item(want, event_text=text, event_id=ledger_id,
+                                        voice=voice)
     except (TypeError, ValueError) as exc:
         row.update(outcome=REFUSED, refused=say_engine.REFUSED_NO_WANT,
                    detail=f"{type(exc).__name__}: {exc}")
@@ -717,7 +727,8 @@ def offer_reaction(store: Any, want: str, *, event: Mapping[str, Any], now: floa
         else:
             match = str((immediate or {}).get("match") or "")
             item = say_engine.reaction_item(want, event_text=text, event_id=ledger_id,
-                                            immediate=by, immediate_match=match, now=now)
+                                            immediate=by, immediate_match=match, now=now,
+                                            voice=voice)
             row.update(immediate=by, immediate_match=match or None)
     row.update(want=item.subject, moment=item.best_moment, shelf_life_s=item.shelf)
     dup = duplicate_of(store, item, now, tz=tz)

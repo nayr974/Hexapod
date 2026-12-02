@@ -574,6 +574,9 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
             target=row.get("person") if isinstance(row.get("person"), str) else None,
             best_moment=moment,
             value_asked=value_for(row),
+            #: BRIEF 740 (1): its work, so the candidate prices it at the
+            #: tick's settings (`agenda.priced`).
+            work=work_count(row),
             why=why, store_key=key,
             topic_key=cooling.topic_key(_question(row)),
             #: BRIEF 368: the topic IS the family its cooling is keyed on.

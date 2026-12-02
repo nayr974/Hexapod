@@ -142,9 +142,12 @@ def blend(event: float, doing: float | None) -> float:
     return round((SEEN_WEIGHT * float(doing) + float(event)) / (SEEN_WEIGHT + 1.0), 4)
 
 
-def want_of(novelty: float) -> float:
-    """The notice's want: its novelty at the agenda's top price. PURE."""
-    return round(float(novelty) * agenda.VALUE_BY_ORIGIN[ORIGIN], 4)
+def want_of(novelty: float, scale: float | None = None) -> float:
+    """The notice's want: its novelty at the agenda's top price, or at the
+    console's `price.notice` setting when the caller read one (BRIEF 740 (1)).
+    PURE."""
+    top = agenda.VALUE_BY_ORIGIN[ORIGIN] if scale is None else float(scale)
+    return round(float(novelty) * top, 4)
 
 
 def _serialize(vector: Sequence[float]) -> bytes:
@@ -317,7 +320,10 @@ def offer_notice(store: Any, event: Mapping[str, Any], *,
         log.warning("notice: the notice could not be measured", exc_info=True)
         row.update(outcome=OUTCOME_REFUSED, error=f"{type(exc).__name__}: {exc}")
         return _append(store, row)
-    want = want_of(found.novelty)
+    #: BRIEF 740 (1): the console's setting, read at this notice.
+    from mind import prices as mind_prices
+
+    want = want_of(found.novelty, mind_prices.one(store, mind_prices.NOTICE))
     row.update(novelty=found.novelty, event_novelty=found.event,
                doing_novelty=found.doing, want=want, nearest=found.nearest,
                nearest_kind=found.nearest_kind, similarity=found.similarity)
