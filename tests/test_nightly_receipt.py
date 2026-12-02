@@ -758,11 +758,54 @@ def test_661_THE_START_TIMEOUT_IS_DERIVED_FROM_THE_LAST_THREE_COMPLETED_NIGHTLIE
     assert got.returncode == 0, got.stdout + got.stderr
     assert got.stdout.startswith("DERIVED 10887 longest 8711 over 3 nightlies: "), got.stdout
     assert not (arch / "2026-01-02").exists(), "--derive-timeout wrote an archive dir"
-    #: AND THE UNIT CARRIES AT LEAST THAT FIGURE: the live archive read 10887 on
-    #: 2026-11-27, the same three nights.
+    #: AND THE UNIT CLEARS THAT FLOOR: the live archive read 10887 on 2026-11-27,
+    #: the same three nights. Since 732 the unit is a bound above the derivation,
+    #: not its output, so no trailing 7 is asserted.
     unit_s = int(next(ln.split("=", 1)[1] for ln in UNIT.read_text().splitlines()
                       if ln.startswith("TimeoutStartSec=")))
-    assert unit_s >= 10887 and unit_s % 10 == 7, unit_s
+    assert unit_s >= 10887, unit_s
+
+
+def test_732_THE_START_TIMEOUT_IS_AT_LEAST_TWICE_THE_LONGEST_NIGHTLY_ON_RECORD(tmp_path):
+    """732: the unit's start timeout is a BOUND that keeps a hung run from blocking
+    the next arming, not a fit to the suite's time. At 10887 s (3 h 1 min 27 s,
+    661's derivation typed in) the run outgrew it within a week. From
+    /home/ryan/bench-archive/nightly/<date>/verdict.txt, every run starting 09:30Z:
+
+      11-28  09:30:01Z -> NIGHTLY end 12:06:36Z   9395 s, completed (RED, test-clock)
+      11-29  09:30:14Z -> NIGHTLY end 12:14:17Z   9843 s, completed GREEN
+      11-30  09:30:21Z -> NIGHTLY end 12:30:11Z  10790 s, completed GREEN, one minute
+                                                  inside the timeout
+      12-01  09:30:21Z -> killed about 12:31Z on the timeout, in test-clock-edge
+      12-02  09:30:02Z -> killed 12:31:29Z on the timeout, in test-clock's +400
+                          shift at 99%, nothing failed
+
+    THE LONGEST IS TAKEN FROM THE SCRIPT'S OWN DERIVATION, not typed here: those
+    records are planted, `--derive-timeout` reads them, and its `longest` figure
+    (a killed run has no end line and is not read -- its true length is unknown,
+    only that it exceeded the old bound) is what the unit must clear twice over.
+    The derivation's own DERIVED figure is a floor the unit must also clear, which
+    is what keeps a nightly from printing TIMEOUT BELOW DERIVED."""
+    arch = tmp_path / "arch"
+    for day, s, e, v in (
+            ("2026-11-28", "2026-11-28T09:30:01Z", "2026-11-28T12:06:36Z", "RED"),
+            ("2026-11-29", "2026-11-29T09:30:14Z", "2026-11-29T12:14:17Z", "GREEN"),
+            ("2026-11-30", "2026-11-30T09:30:21Z", "2026-11-30T12:30:11Z", "GREEN"),
+            ("2026-12-01", "2026-12-01T09:30:21Z", None, ""),
+            ("2026-12-02", "2026-12-02T09:30:02Z", None, "")):
+        _plant_nightly(arch, day, s, e, v)
+    env, _calls, _wire = _routing_env(tmp_path)
+    env["NIGHTLY_ARCHIVE"] = str(arch)
+    got = _nightly(env, args=("--derive-timeout",))
+    assert got.returncode == 0 and got.stdout.startswith("DERIVED "), got.stdout + got.stderr
+    words = got.stdout.split()
+    floor_s, longest_s = int(words[1]), int(words[3])
+    unit_s = int(next(ln.split("=", 1)[1] for ln in UNIT.read_text().splitlines()
+                      if ln.startswith("TimeoutStartSec=")))
+    assert unit_s >= 2 * longest_s, (
+        f"TimeoutStartSec={unit_s} is under twice the longest nightly on record "
+        f"({longest_s} s): {got.stdout}")
+    assert unit_s >= floor_s, f"TimeoutStartSec={unit_s} is BELOW the derived floor: {got.stdout}"
 
 
 def test_661_FEWER_THAN_THREE_COMPLETED_NIGHTLIES_DERIVE_NOTHING(tmp_path):

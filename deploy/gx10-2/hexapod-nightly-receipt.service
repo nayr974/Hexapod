@@ -45,15 +45,24 @@ ExecStart=/home/ryan/repos/Hexapod/tools/nightly_receipt.sh
 # A CEILING THE MANAGER OWNS, not a loop that dies with its shell, so a wedged run
 # is killed and reported rather than polling for nine days (the 2026-09-27 waiter).
 #
-# DERIVED, NOT TYPED (661). It was 9000 (150 min, when five gates ran about 60) and
-# the suite grew into it: 11-23 ran 8395 s, 11-24 8548 s, 11-25 8711 s, and 11-27
-# was terminated at 9000. The figure is `tools/nightly_receipt.sh --derive-timeout`
-# (the `arm_watcher.sh --ceiling derive` rule: the last three COMPLETED nightlies,
-# 25% over the longest, off a round ten with a trailing 7), read 2026-11-27:
-#   DERIVED 10887 longest 8711 over 3 nightlies: 8711=2026-11-25 8548=2026-11-24 8395=2026-11-23
-# Every nightly prints this line beside the derivation and says TIMEOUT BELOW
-# DERIVED when this is the smaller; re-derive then, never round it.
-TimeoutStartSec=10887
+# SEVEN HOURS, A BOUND AND NOT A FIT (732). Its job is to keep a hung run from
+# blocking the next arming (the timer fires 09:30Z daily), not to track how long the
+# suite takes. 661 derived 10887 s (3 h 1 min 27 s) from the run's own time and the
+# run grew through it in a week: 11-30 finished one minute inside it, 12-01 was
+# killed in test-clock-edge, 12-02 in test-clock's +400 shift at 99% with nothing
+# failed. Nothing is trimmed to fit; the bound moved instead.
+#
+# `tools/nightly_receipt.sh --derive-timeout` is now a FLOOR this figure must clear
+# (the last three COMPLETED nightlies, 25% over the longest, a trailing 7 -- the
+# `arm_watcher.sh --ceiling derive` rule), read 2026-12-02:
+#   DERIVED 13487 longest 10790 over 3 nightlies: 10790=2026-11-30 9843=2026-11-29 9395=2026-11-28
+# Every nightly prints the floor beside this figure and says TIMEOUT BELOW DERIVED
+# only when this is the smaller -- then raise the bound, never trim the run.
+# tests/test_nightly_receipt.py holds it at twice the longest completed run or more.
+# Seven, not six: six (21600) cleared twice 11-30's 10790 s by 20 s, so the next longer
+# run would have broken it (planning, 2026-12-02).
+# Whole seconds on purpose: the nightly compares it as an integer.
+TimeoutStartSec=25200
 
 # NO HARDENING DIRECTIVES THAT A USER MANAGER CANNOT PERFORM. On 2026-10-10 the
 # logrotate unit carried ProtectKernelTunables/ProtectKernelModules, which imply a

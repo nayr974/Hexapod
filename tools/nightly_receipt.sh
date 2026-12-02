@@ -9,10 +9,10 @@
 # Usage:
 #   tools/nightly_receipt.sh [--date YYYY-MM-DD] [--keep]
 #   tools/nightly_receipt.sh --derive-timeout
-#       READ-ONLY: the unit's start timeout derived from this box's last three
-#       COMPLETED nightlies (661), the way `arm_watcher.sh --ceiling derive` derives
-#       a gates ceiling: 25% over the longest of the three, then off a round ten
-#       with a trailing 7. Prints `DERIVED <s> longest <s> over 3 nightlies: ...`,
+#       READ-ONLY: the FLOOR the unit's start timeout must clear (661, a floor
+#       since 732), derived from this box's last three COMPLETED nightlies the way
+#       `arm_watcher.sh --ceiling derive` derives a gates ceiling: 25% over the
+#       longest of the three, then off a round ten with a trailing 7. Prints `DERIVED <s> longest <s> over 3 nightlies: ...`,
 #       exit 0; `DERIVE-UNAVAILABLE <n>` and exit 1 with fewer than three.
 #
 # **WHY IT RUNS IN A WORKTREE WITH NO `.venv`, AND WHY THAT IS ASSERTED.**
@@ -68,10 +68,14 @@ done
 #: three COMPLETED nightlies in this archive (a `NIGHTLY start` and a `NIGHTLY end`
 #: line with a GREEN or RED verdict between them; an ABORT, a SKIP or a run killed
 #: before its end line has no duration to read), 25% over the longest, a trailing 7.
-#: A unit file cannot compute, so the number in it is this function's output and
-#: every nightly prints the two side by side, and says TIMEOUT BELOW DERIVED when
-#: the installed one is the smaller -- the morning reader re-derives, the unit
-#: never silently ages into a kill again.
+#: A unit file cannot compute, so every nightly prints the two side by side, and
+#: says TIMEOUT BELOW DERIVED when the installed one is the smaller.
+#: 732: A FLOOR, NOT THE VALUE. 661 typed this function's output (10887 s) into the
+#: unit, and the run grew through it within a week (11-30 one minute inside, 12-01
+#: and 12-02 killed). The unit now carries a seven-hour BOUND that keeps a hung run
+#: from blocking the next arming; this derivation is the floor that bound must
+#: clear, and tests/test_nightly_receipt.py holds it at twice the longest completed
+#: run. TIMEOUT BELOW DERIVED means the run is nearing the bound: raise it.
 _derive_timeout() {
   local v s e st en secs
   local -a durs=()
@@ -124,7 +128,7 @@ case "$_dt" in
     _dv=$(printf '%s' "$_dt" | awk '{print $2}')
     case "$_ut" in
       ''|*[!0-9]*) say "  TIMEOUT UNCOMPARED: the unit's figure is not whole seconds (${_ut:-unread})" ;;
-      *) [ "$_ut" -lt "$_dv" ] && say "  TIMEOUT BELOW DERIVED: the unit's ${_ut}s is under the derived ${_dv}s -- this run may be killed short; set TimeoutStartSec=$_dv (tools/nightly_receipt.sh --derive-timeout)" ;;
+      *) [ "$_ut" -lt "$_dv" ] && say "  TIMEOUT BELOW DERIVED: the unit's ${_ut}s is under the derived ${_dv}s -- this run may be killed short; raise the bound in deploy/gx10-2/hexapod-nightly-receipt.service well above $_dv (tools/nightly_receipt.sh --derive-timeout is its floor)" ;;
     esac ;;
 esac
 
