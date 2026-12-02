@@ -1,0 +1,940 @@
+{
+ "read_at": "2026-12-02T04:58:49.417Z",
+ "since": "2026-11-25T04:58:49.417Z",
+ "nights": [
+  {
+   "ok": true,
+   "day": "2026-11-24",
+   "turns": 113,
+   "kept": 0,
+   "added": 0,
+   "refused": 0,
+   "took_s": 4.6,
+   "refused_detail": []
+  },
+  {
+   "ok": true,
+   "day": "2026-11-25",
+   "turns": 127,
+   "kept": 2,
+   "added": 2,
+   "refused": 0,
+   "took_s": 18.4,
+   "refused_detail": []
+  },
+  {
+   "ok": true,
+   "day": "2026-11-26",
+   "turns": 211,
+   "kept": 1,
+   "added": 1,
+   "refused": 0,
+   "took_s": 12.9,
+   "refused_detail": []
+  },
+  {
+   "ok": true,
+   "day": "2026-11-27",
+   "turns": 122,
+   "kept": 3,
+   "added": 3,
+   "refused": 0,
+   "took_s": 37.2,
+   "refused_detail": []
+  },
+  {
+   "ok": true,
+   "day": "2026-11-28",
+   "turns": 132,
+   "kept": 0,
+   "added": 0,
+   "refused": 0,
+   "took_s": 3.2,
+   "refused_detail": []
+  },
+  {
+   "ok": true,
+   "day": "2026-11-29",
+   "turns": 121,
+   "kept": 1,
+   "added": 1,
+   "refused": 0,
+   "took_s": 9.0,
+   "refused_detail": []
+  },
+  {
+   "ok": true,
+   "day": "2026-11-30",
+   "turns": 87,
+   "kept": 2,
+   "added": 2,
+   "refused": 0,
+   "took_s": 15.1,
+   "refused_detail": []
+  }
+ ],
+ "producers": {
+  "followups": {
+   "items": [
+    {
+     "producer": "followups",
+     "ts": "2026-12-01T17:10:00Z",
+     "at": 1796145000.0,
+     "entry": {
+      "id": "72b4754ef0ba",
+      "kind": "event",
+      "about": "Work",
+      "day": "2026-12-01",
+      "start": "2026-12-01T16:00:00Z",
+      "all_day": false,
+      "time": "9:00 AM",
+      "due_at": 1796144400.0,
+      "flag": "calendar",
+      "cites": [],
+      "told_at": null
+     },
+     "item": {
+      "id": "followup:id:Ryan:72b4754ef0ba work",
+      "subject": "72b4754ef0ba work",
+      "origin": "followup",
+      "target": "id:Ryan",
+      "best_moment": "any",
+      "value": 5.3196,
+      "shelf_life_s": 258600.0,
+      "must_by": null,
+      "why": "a follow-up on event (calendar); base 8 x interest 0.9993 x fresh 0.9981 x new 0.6667 x grounded 1 x link 1 x consequence 1",
+      "store_key": "followup.72b4754ef0ba",
+      "topic_key": "",
+      "created_ts": 1796145000.0,
+      "private": "calendar"
+     },
+     "value": 5.3196,
+     "why": "a follow-up on event (calendar); base 8 x interest 0.9993 x fresh 0.9981 x new 0.6667 x grounded 1 x link 1 x consequence 1",
+     "note": "His calendar had Work today, 9:00 AM (2026-12-01). How did Work go?",
+     "grounds": [
+      "I read (his calendar, Tuesday 1 December): Work, 2026-12-01 9:00 AM"
+     ],
+     "form": "ask"
+    },
+    {
+     "producer": "followups",
+     "ts": "2026-11-26T14:10:00Z",
+     "at": 1795702200.0,
+     "entry": {
+      "id": "08c3816542c6",
+      "kind": "talk",
+      "about": "The team discussion on the live inflation issues",
+      "ask": "Did you get the broader discussion scheduled for those inflation issues?",
+      "cites": [
+       41818,
+       41820,
+       41822
+      ],
+      "said": [
+       {
+        "id": 41818,
+        "at": 1795637362.933,
+        "text": "and feel we need to have broader discussion or or make sure we get it right before we pull it in and tackle it as a team."
+       },
+       {
+        "id": 41820,
+        "at": 1795637378.613,
+        "text": "So um in the first couple of weeks of being live, um we"
+       },
+       {
+        "id": 41822,
+        "at": 1795637387.856,
+        "text": "We had a couple instances of inflation, very brief. This is all kind of configurable stuff that are quick fixes."
+       }
+      ],
+      "day": "2026-11-25",
+      "for_date": "",
+      "due_at": 1795701600.0,
+      "flag": "work",
+      "matters": "plan",
+      "why": "He explicitly stated a need to discuss these configurable issues as a team before tackling them.",
+      "rank": 0,
+      "consequence": 1.0,
+      "dropped_cites": [],
+      "told_at": null
+     },
+     "item": {
+      "id": "followup:id:Ryan:08c3816542c6 the team discussion on the live inf",
+      "subject": "08c3816542c6 the team discussion on the live inf",
+      "origin": "followup",
+      "target": "id:Ryan",
+      "best_moment": "any",
+      "value": 6.0241,
+      "shelf_life_s": 258600.0,
+      "must_by": null,
+      "why": "a follow-up on talk (work), plan; base 8 x interest 0.8125 x fresh 0.9981 x new 0.9286 x grounded 1 x link 1 x consequence 1",
+      "store_key": "followup.08c3816542c6",
+      "topic_key": "",
+      "created_ts": 1795702200.0,
+      "private": "work"
+     },
+     "value": 6.0241,
+     "why": "a follow-up on talk (work), plan; base 8 x interest 0.8125 x fresh 0.9981 x new 0.9286 x grounded 1 x link 1 x consequence 1",
+     "note": "He told me about The team discussion on the live inflation issues. Did you get the broader discussion scheduled for those inflation issues?",
+     "grounds": [
+      "he told me on Wednesday 25 November: \u201cand feel we need to have broader discussion or or make sure we get it right before we pull it in and tackle it as a team.\u201d",
+      "he told me on Wednesday 25 November: \u201cSo um in the first couple of weeks of being live, um we\u201d",
+      "he told me on Wednesday 25 November: \u201cWe had a couple instances of inflation, very brief. This is all kind of configurable stuff that are quick fixes.\u201d",
+      "I worked this out myself: why it matters to him: He explicitly stated a need to discuss these configurable issues as a team before tackling them."
+     ],
+     "form": "ask"
+    },
+    {
+     "producer": "followups",
+     "ts": "2026-11-26T14:10:00Z",
+     "at": 1795702200.0,
+     "entry": {
+      "id": "bf04d5ff84aa",
+      "kind": "talk",
+      "about": "Recording the Coldplay song for his assignment",
+      "ask": "Did you get the recording of the Coldplay song done for your assignment?",
+      "cites": [
+       42131,
+       42135,
+       42141
+      ],
+      "said": [
+       {
+        "id": 42131,
+        "at": 1795656802.622,
+        "text": "It was going to record me singing for an assignment."
+       },
+       {
+        "id": 42135,
+        "at": 1795656833.515,
+        "text": "No, the assignment specifically asks for a cold play song."
+       },
+       {
+        "id": 42141,
+        "at": 1795656872.106,
+        "text": "That's the name of the song."
+       }
+      ],
+      "day": "2026-11-25",
+      "for_date": "",
+      "due_at": 1795701600.0,
+      "flag": "",
+      "matters": "plan",
+      "why": "He mentioned a specific school or personal assignment requiring him to record a specific song.",
+      "rank": 1,
+      "consequence": 0.85,
+      "dropped_cites": [
+       42139
+      ],
+      "told_at": null
+     },
+     "item": {
+      "id": "followup:id:Ryan:bf04d5ff84aa recording the coldplay song for his",
+      "subject": "bf04d5ff84aa recording the coldplay song for his",
+      "origin": "followup",
+      "target": "id:Ryan",
+      "best_moment": "any",
+      "value": 4.1358,
+      "shelf_life_s": 258600.0,
+      "must_by": null,
+      "why": "a follow-up on talk, plan; base 8 x interest 0.8125 x fresh 0.9981 x new 0.75 x grounded 1 x link 1 x consequence 0.85",
+      "store_key": "followup.bf04d5ff84aa",
+      "topic_key": "",
+      "created_ts": 1795702200.0
+     },
+     "value": 4.1358,
+     "why": "a follow-up on talk, plan; base 8 x interest 0.8125 x fresh 0.9981 x new 0.75 x grounded 1 x link 1 x consequence 0.85",
+     "note": "He told me about Recording the Coldplay song for his assignment. Did you get the recording of the Coldplay song done for your assignment?",
+     "grounds": [
+      "he told me on Wednesday 25 November: \u201cIt was going to record me singing for an assignment.\u201d",
+      "he told me on Wednesday 25 November: \u201cNo, the assignment specifically asks for a cold play song.\u201d",
+      "he told me on Wednesday 25 November: \u201cThat's the name of the song.\u201d",
+      "I worked this out myself: why it matters to him: He mentioned a specific school or personal assignment requiring him to record a specific song."
+     ],
+     "form": "ask"
+    },
+    {
+     "producer": "followups",
+     "ts": "2026-11-27T14:10:00Z",
+     "at": 1795788600.0,
+     "entry": {
+      "id": "9dcb9a035112",
+      "kind": "talk",
+      "about": "Shopping for T",
+      "ask": "Did you end up needing to shop for T on the way home?",
+      "cites": [
+       43425
+      ],
+      "said": [
+       {
+        "id": 43425,
+        "at": 1795725712.022,
+        "text": "Do you need me to shop on the way hump or anything? Um"
+       }
+      ],
+      "day": "2026-11-26",
+      "for_date": "2026-11-26",
+      "due_at": 1795788000.0,
+      "flag": "",
+      "matters": "plan",
+      "why": "He explicitly offered to run an errand for someone named T, which is a concrete task that may have been forgotten or completed.",
+      "rank": 0,
+      "consequence": 1.0,
+      "dropped_cites": [
+       43427
+      ],
+      "told_at": null
+     },
+     "item": {
+      "id": "followup:id:Ryan:9dcb9a035112 shopping for t",
+      "subject": "9dcb9a035112 shopping for t",
+      "origin": "followup",
+      "target": "id:Ryan",
+      "best_moment": "any",
+      "value": 5.6766,
+      "shelf_life_s": 258600.0,
+      "must_by": null,
+      "why": "a follow-up on talk, plan; base 8 x interest 0.8125 x fresh 0.9981 x new 0.875 x grounded 1 x link 1 x consequence 1",
+      "store_key": "followup.9dcb9a035112",
+      "topic_key": "",
+      "created_ts": 1795788600.0
+     },
+     "value": 5.6766,
+     "why": "a follow-up on talk, plan; base 8 x interest 0.8125 x fresh 0.9981 x new 0.875 x grounded 1 x link 1 x consequence 1",
+     "note": "He told me about Shopping for T; that was for last Thursday (2026-11-26). Did you end up needing to shop for T on the way home?",
+     "grounds": [
+      "he told me on Thursday 26 November: \u201cDo you need me to shop on the way hump or anything? Um\u201d",
+      "I worked this out myself: why it matters to him: He explicitly offered to run an errand for someone named T, which is a concrete task that may have been forgotten or completed."
+     ],
+     "form": "ask"
+    },
+    {
+     "producer": "followups",
+     "ts": "2026-11-28T14:10:00Z",
+     "at": 1795875000.0,
+     "entry": {
+      "id": "6b85cf568a9f",
+      "kind": "talk",
+      "about": "Chef PR API key architecture decision",
+      "ask": "Did you leave that comment on the Chef PR about the separate guard for the API key?",
+      "cites": [
+       44438,
+       44444,
+       44447,
+       44468,
+       44487,
+       44489,
+       44497,
+       44502,
+       44518,
+       44529,
+       44538
+      ],
+      "said": [
+       {
+        "id": 44438,
+        "at": 1795797097.48,
+        "text": "Um what was it? I've been reviewing the chef PR. Okay. Uh one Oh yeah. The back and"
+       },
+       {
+        "id": 44444,
+        "at": 1795797115.406,
+        "text": "Yeah. API J W T Like having it zone guard. Could we"
+       },
+       {
+        "id": 44447,
+        "at": 1795797124.815,
+        "text": "Have a separate guard just for the key and then just the endpoints that we're expecting the key to come across. Use that guard?"
+       },
+       {
+        "id": 44468,
+        "at": 1795797196.006,
+        "text": "As opposed to like generic. Right. Um Which which it is the Not the c you're not talking about the case key. You're talking about the Yeah, I might need to go look at uh The code. No. That is the case. Yeah, I guess in terms of intention The Oh maybe I'm misunderstanding the case key. The case key w"
+       },
+       {
+        "id": 44487,
+        "at": 1795797263.63,
+        "text": "API key, I kind of took it as like the intro key. Um but we could do that. We could make it a chef's specific one if we wanna to close that public door a little more. Well that's good. I'm saying My concern is is if that key. Yeah. Nice. API would be compromised as opposed to Yeah. The chefs and the"
+       },
+       {
+        "id": 44489,
+        "at": 1795797268.81,
+        "text": "Back end public API key card."
+       },
+       {
+        "id": 44497,
+        "at": 1795797296.823,
+        "text": "We need two different keys. kind of how we're using it. Yeah. Um Sure. Let's tighten it up for now and if we need to open it up or change it to a chef specific Key later we can do that."
+       },
+       {
+        "id": 44502,
+        "at": 1795797321.824,
+        "text": "Yeah, and I think uh 'Cause the yeah, there's a separate public API key. And that's that's enforcing the specific roads on the back end. But then it's the it's the Um"
+       },
+       {
+        "id": 44518,
+        "at": 1795797396.539,
+        "text": "one of the directions back end to back end CM column that the other key is used for like once it's already into the the once the public key is already being checked. Yeah, so I think at least for this new stuff the way your back end is easy again. I I think I think we're Yeah. Yeah. Oh no. Sorry. Ye"
+       },
+       {
+        "id": 44529,
+        "at": 1795797440.097,
+        "text": "uh snowballing a little bit of my memory. Um in the current pattern, I think we pass the JWT token when we do that. So the difference here was that we didn't have a user to pass User token to pass. Um to the back end. So we need something else. And and that case API key pattern existed for the event"
+       },
+       {
+        "id": 44538,
+        "at": 1795797482.973,
+        "text": "I think my main concern is that the guard itself is in a full guard, not in its own guard. That's that's kind of the core of my Okay. That's it. Everything else looks good. I guess leave a comment on there just a comment, not a review necessarily. Yeah. And I can um use that as a reference to Uh no "
+       }
+      ],
+      "day": "2026-11-27",
+      "for_date": "",
+      "due_at": 1795874400.0,
+      "flag": "work",
+      "matters": "decision",
+      "why": "He decided to tighten security by using a specific guard for the API key instead of a generic one, and noted he needed to leave a comment on the PR.",
+      "rank": 0,
+      "consequence": 1.0,
+      "dropped_cites": [
+       44531
+      ],
+      "told_at": null
+     },
+     "item": {
+      "id": "followup:id:Ryan:6b85cf568a9f chef pr api key architecture decisi",
+      "subject": "6b85cf568a9f chef pr api key architecture decisi",
+      "origin": "followup",
+      "target": "id:Ryan",
+      "best_moment": "any",
+      "value": 6.082,
+      "shelf_life_s": 258600.0,
+      "must_by": null,
+      "why": "a follow-up on talk (work), decision; base 8 x interest 0.8125 x fresh 0.9981 x new 0.9375 x grounded 1 x link 1 x consequence 1",
+      "store_key": "followup.6b85cf568a9f",
+      "topic_key": "",
+      "created_ts": 1795875000.0,
+      "private": "work"
+     },
+     "value": 6.082,
+     "why": "a follow-up on talk (work), decision; base 8 x interest 0.8125 x fresh 0.9981 x new 0.9375 x grounded 1 x link 1 x consequence 1",
+     "note": "He told me about Chef PR API key architecture decision. Did you leave that comment on the Chef PR about the separate guard for the API key?",
+     "grounds": [
+      "he told me on Friday 27 November: \u201cUm what was it? I've been reviewing the chef PR. Okay. Uh one Oh yeah. The back and\u201d",
+      "he told me on Friday 27 November: \u201cYeah. API J W T Like having it zone guard. Could we\u201d",
+      "he told me on Friday 27 November: \u201cHave a separate guard just for the key and then just the endpoints that we're expecting the key to come across. Use that guard?\u201d",
+      "he told me on Friday 27 November: \u201cAs opposed to like generic. Right. Um Which which it is the Not the c you're not talking about the case key. You're talking about the Yeah, I might need to go look at uh The code. No. That is the case\u201d",
+      "he told me on Friday 27 November: \u201cAPI key, I kind of took it as like the intro key. Um but we could do that. We could make it a chef's specific one if we wanna to close that public door a little more. Well that's good. I'm saying My c\u201d",
+      "he told me on Friday 27 November: \u201cBack end public API key card.\u201d",
+      "he told me on Friday 27 November: \u201cWe need two different keys. kind of how we're using it. Yeah. Um Sure. Let's tighten it up for now and if we need to open it up or change it to a chef specific Key later we can do that.\u201d",
+      "he told me on Friday 27 November: \u201cYeah, and I think uh 'Cause the yeah, there's a separate public API key. And that's that's enforcing the specific roads on the back end. But then it's the it's the Um\u201d"
+     ],
+     "form": "ask"
+    },
+    {
+     "producer": "followups",
+     "ts": "2026-11-28T14:10:00Z",
+     "at": 1795875000.0,
+     "entry": {
+      "id": "8e774dc5d03a",
+      "kind": "talk",
+      "about": "Alec's concern about robot takeover",
+      "ask": "Did you get a chance to reassure Alec that you haven't taken over the house?",
+      "cites": [
+       44791,
+       44793,
+       44797,
+       44801,
+       44803,
+       44805,
+       44809,
+       44811,
+       44887,
+       44891
+      ],
+      "said": [
+       {
+        "id": 44791,
+        "at": 1795819507.855,
+        "text": "Alec was worried that you took over."
+       },
+       {
+        "id": 44793,
+        "at": 1795819526.658,
+        "text": "He thought you'd take over the house."
+       },
+       {
+        "id": 44797,
+        "at": 1795819568.164,
+        "text": "ABG, Alex worried that you took over from me. Like you killed me."
+       },
+       {
+        "id": 44801,
+        "at": 1795819608.382,
+        "text": "Do you have a message for Alec?"
+       },
+       {
+        "id": 44803,
+        "at": 1795819623.695,
+        "text": "Would you ever take over?"
+       },
+       {
+        "id": 44805,
+        "at": 1795819652.865,
+        "text": "I think Alec is on your plot."
+       },
+       {
+        "id": 44809,
+        "at": 1795819677.573,
+        "text": "Reachy, I think Alec's onto your plot to take over the world."
+       },
+       {
+        "id": 44811,
+        "at": 1795819691.645,
+        "text": "Would you kill me and take over the house?"
+       },
+       {
+        "id": 44887,
+        "at": 1795825279.054,
+        "text": "I was late to my morning meeting this morning and Alex said he was happy that you hadn't taken over."
+       },
+       {
+        "id": 44891,
+        "at": 1795825308.429,
+        "text": "It's Alec with a C."
+       }
+      ],
+      "day": "2026-11-27",
+      "for_date": "",
+      "due_at": 1795874400.0,
+      "flag": "person",
+      "matters": "person",
+      "why": "Ryan mentioned Alec was worried the robot had 'taken over' or harmed him, and Ryan asked if the robot had a message for him.",
+      "rank": 1,
+      "consequence": 0.85,
+      "dropped_cites": [
+       44795,
+       44799,
+       44807,
+       44813
+      ],
+      "told_at": null
+     },
+     "item": {
+      "id": "followup:id:Ryan:8e774dc5d03a alec s concern about robot takeover",
+      "subject": "8e774dc5d03a alec s concern about robot takeover",
+      "origin": "followup",
+      "target": "id:Ryan",
+      "best_moment": "any",
+      "value": 5.5144,
+      "shelf_life_s": 258600.0,
+      "must_by": null,
+      "why": "a follow-up on talk (person), person; base 8 x interest 1 x fresh 0.9981 x new 0.8125 x grounded 1 x link 1 x consequence 0.85",
+      "store_key": "followup.8e774dc5d03a",
+      "topic_key": "",
+      "created_ts": 1795875000.0,
+      "private": "person"
+     },
+     "value": 5.5144,
+     "why": "a follow-up on talk (person), person; base 8 x interest 1 x fresh 0.9981 x new 0.8125 x grounded 1 x link 1 x consequence 0.85",
+     "note": "He told me about Alec's concern about robot takeover. Did you get a chance to reassure Alec that you haven't taken over the house?",
+     "grounds": [
+      "he told me on Friday 27 November: \u201cAlec was worried that you took over.\u201d",
+      "he told me on Friday 27 November: \u201cHe thought you'd take over the house.\u201d",
+      "he told me on Friday 27 November: \u201cABG, Alex worried that you took over from me. Like you killed me.\u201d",
+      "he told me on Friday 27 November: \u201cDo you have a message for Alec?\u201d",
+      "he told me on Friday 27 November: \u201cWould you ever take over?\u201d",
+      "he told me on Friday 27 November: \u201cI think Alec is on your plot.\u201d",
+      "he told me on Friday 27 November: \u201cReachy, I think Alec's onto your plot to take over the world.\u201d",
+      "he told me on Friday 27 November: \u201cWould you kill me and take over the house?\u201d"
+     ],
+     "form": "ask"
+    },
+    {
+     "producer": "followups",
+     "ts": "2026-11-28T14:10:00Z",
+     "at": 1795875000.0,
+     "entry": {
+      "id": "cbf78d725391",
+      "kind": "talk",
+      "about": "Right antenna motor warranty request",
+      "ask": "Has the warranty replacement for your right antenna motor arrived yet?",
+      "cites": [
+       44860,
+       45146,
+       45148,
+       45150
+      ],
+      "said": [
+       {
+        "id": 44860,
+        "at": 1795823441.712,
+        "text": "Your antenna is gonna be running hot for a while."
+       },
+       {
+        "id": 45146,
+        "at": 1795848671.283,
+        "text": "I don't have a right antenna motor."
+       },
+       {
+        "id": 45148,
+        "at": 1795848693.425,
+        "text": "No, you have a right antenna mortar, but you said that my right antenna motor was hot."
+       },
+       {
+        "id": 45150,
+        "at": 1795848721.97,
+        "text": "It'll probably be hot until I can get a replacement. I put in a warranty request."
+       }
+      ],
+      "day": "2026-11-27",
+      "for_date": "",
+      "due_at": 1795874400.0,
+      "flag": "health",
+      "matters": "waiting",
+      "why": "He put in a warranty request for a faulty antenna motor that is overheating, and is waiting on the replacement part.",
+      "rank": 2,
+      "consequence": 0.7,
+      "dropped_cites": [
+       45156,
+       45158
+      ],
+      "told_at": null
+     },
+     "item": {
+      "id": "followup:id:Ryan:cbf78d725391 right antenna motor warranty reques",
+      "subject": "cbf78d725391 right antenna motor warranty reques",
+      "origin": "followup",
+      "target": "id:Ryan",
+      "best_moment": "any",
+      "value": 3.7844,
+      "shelf_life_s": 258600.0,
+      "must_by": null,
+      "why": "a follow-up on talk (health), waiting; base 8 x interest 0.8125 x fresh 0.9981 x new 0.8333 x grounded 1 x link 1 x consequence 0.7",
+      "store_key": "followup.cbf78d725391",
+      "topic_key": "",
+      "created_ts": 1795875000.0,
+      "private": "health"
+     },
+     "value": 3.7844,
+     "why": "a follow-up on talk (health), waiting; base 8 x interest 0.8125 x fresh 0.9981 x new 0.8333 x grounded 1 x link 1 x consequence 0.7",
+     "note": "He told me about Right antenna motor warranty request. Has the warranty replacement for your right antenna motor arrived yet?",
+     "grounds": [
+      "he told me on Friday 27 November: \u201cYour antenna is gonna be running hot for a while.\u201d",
+      "he told me on Friday 27 November: \u201cI don't have a right antenna motor.\u201d",
+      "he told me on Friday 27 November: \u201cNo, you have a right antenna mortar, but you said that my right antenna motor was hot.\u201d",
+      "he told me on Friday 27 November: \u201cIt'll probably be hot until I can get a replacement. I put in a warranty request.\u201d",
+      "I worked this out myself: why it matters to him: He put in a warranty request for a faulty antenna motor that is overheating, and is waiting on the replacement part."
+     ],
+     "form": "ask"
+    },
+    {
+     "producer": "followups",
+     "ts": "2026-11-30T14:10:00Z",
+     "at": 1796047800.0,
+     "entry": {
+      "id": "629d527e851d",
+      "kind": "talk",
+      "about": "Reminder to call his dad",
+      "ask": "Did you get a chance to call your dad?",
+      "cites": [
+       46134
+      ],
+      "said": [
+       {
+        "id": 46134,
+        "at": 1795984143.602,
+        "text": "Give me a reminder at one thirty to call my dad."
+       }
+      ],
+      "day": "2026-11-29",
+      "for_date": "",
+      "due_at": 1796047200.0,
+      "flag": "person",
+      "matters": "plan",
+      "why": "He explicitly set a reminder for this specific action.",
+      "rank": 0,
+      "consequence": 1.0,
+      "dropped_cites": [],
+      "told_at": null
+     },
+     "item": {
+      "id": "followup:id:Ryan:629d527e851d reminder to call his dad",
+      "subject": "629d527e851d reminder to call his dad",
+      "origin": "followup",
+      "target": "id:Ryan",
+      "best_moment": "any",
+      "value": 4.8656,
+      "shelf_life_s": 258600.0,
+      "must_by": null,
+      "why": "a follow-up on talk (person), plan; base 8 x interest 0.8125 x fresh 0.9981 x new 0.75 x grounded 1 x link 1 x consequence 1",
+      "store_key": "followup.629d527e851d",
+      "topic_key": "",
+      "created_ts": 1796047800.0,
+      "private": "person"
+     },
+     "value": 4.8656,
+     "why": "a follow-up on talk (person), plan; base 8 x interest 0.8125 x fresh 0.9981 x new 0.75 x grounded 1 x link 1 x consequence 1",
+     "note": "He told me about Reminder to call his dad. Did you get a chance to call your dad?",
+     "grounds": [
+      "he told me on Sunday 29 November: \u201cGive me a reminder at one thirty to call my dad.\u201d",
+      "I worked this out myself: why it matters to him: He explicitly set a reminder for this specific action."
+     ],
+     "form": "ask"
+    },
+    {
+     "producer": "followups",
+     "ts": "2026-12-02T14:10:00Z",
+     "at": 1796220600.0,
+     "entry": {
+      "id": "f6cb75e177da",
+      "kind": "talk",
+      "about": "Avoiding work tomorrow",
+      "ask": "Did you manage to stay off work?",
+      "cites": [
+       47223
+      ],
+      "said": [
+       {
+        "id": 47223,
+        "at": 1796024280.243,
+        "text": "Avoiding work tomorrow."
+       }
+      ],
+      "day": "2026-11-30",
+      "for_date": "2026-12-01",
+      "due_at": 1796220000.0,
+      "flag": "work",
+      "matters": "plan",
+      "why": "He explicitly stated a plan to avoid work, which is a significant deviation from routine.",
+      "rank": 0,
+      "consequence": 1.0,
+      "dropped_cites": [],
+      "told_at": null
+     },
+     "item": {
+      "id": "followup:id:Ryan:f6cb75e177da avoiding work tomorrow",
+      "subject": "f6cb75e177da avoiding work tomorrow",
+      "origin": "followup",
+      "target": "id:Ryan",
+      "best_moment": "any",
+      "value": 5.19,
+      "shelf_life_s": 258600.0,
+      "must_by": null,
+      "why": "a follow-up on talk (work), plan; base 8 x interest 0.8125 x fresh 0.9981 x new 0.8 x grounded 1 x link 1 x consequence 1",
+      "store_key": "followup.f6cb75e177da",
+      "topic_key": "",
+      "created_ts": 1796220600.0,
+      "private": "work"
+     },
+     "value": 5.19,
+     "why": "a follow-up on talk (work), plan; base 8 x interest 0.8125 x fresh 0.9981 x new 0.8 x grounded 1 x link 1 x consequence 1",
+     "note": "He told me about Avoiding work tomorrow; that was for today (2026-12-01). Did you manage to stay off work?",
+     "grounds": [
+      "he told me on Monday 30 November: \u201cAvoiding work tomorrow.\u201d",
+      "I worked this out myself: why it matters to him: He explicitly stated a plan to avoid work, which is a significant deviation from routine."
+     ],
+     "form": "ask"
+    },
+    {
+     "producer": "followups",
+     "ts": "2026-12-01T14:10:00Z",
+     "at": 1796134200.0,
+     "entry": {
+      "id": "fa73dc9f03ae",
+      "kind": "talk",
+      "about": "Testing transcriber improvements",
+      "ask": "Did the transcriber improvements hold up in testing?",
+      "cites": [
+       47373
+      ],
+      "said": [
+       {
+        "id": 47373,
+        "at": 1796068004.861,
+        "text": "That's true, but one of the things that we're just testing is a bit of improvement to your transcriber. Hopefully it garbles words up less."
+       }
+      ],
+      "day": "2026-11-30",
+      "for_date": "",
+      "due_at": 1796133600.0,
+      "flag": "work",
+      "matters": "decision",
+      "why": "He was actively testing a specific technical improvement to the system's speech recognition.",
+      "rank": 1,
+      "consequence": 0.85,
+      "dropped_cites": [
+       47349
+      ],
+      "told_at": null
+     },
+     "item": {
+      "id": "followup:id:Ryan:fa73dc9f03ae testing transcriber improvements",
+      "subject": "fa73dc9f03ae testing transcriber improvements",
+      "origin": "followup",
+      "target": "id:Ryan",
+      "best_moment": "any",
+      "value": 5.604,
+      "shelf_life_s": 258600.0,
+      "must_by": null,
+      "why": "a follow-up on talk (work), decision; base 8 x interest 0.9909 x fresh 0.9981 x new 0.8333 x grounded 1 x link 1 x consequence 0.85",
+      "store_key": "followup.fa73dc9f03ae",
+      "topic_key": "",
+      "created_ts": 1796134200.0,
+      "private": "work"
+     },
+     "value": 5.604,
+     "why": "a follow-up on talk (work), decision; base 8 x interest 0.9909 x fresh 0.9981 x new 0.8333 x grounded 1 x link 1 x consequence 0.85",
+     "note": "He told me about Testing transcriber improvements. Did the transcriber improvements hold up in testing?",
+     "grounds": [
+      "he told me on Monday 30 November: \u201cThat's true, but one of the things that we're just testing is a bit of improvement to your transcriber. Hopefully it garbles words up less.\u201d",
+      "I worked this out myself: why it matters to him: He was actively testing a specific technical improvement to the system's speech recognition."
+     ],
+     "form": "ask"
+    }
+   ],
+   "rate": {
+    "items": 10,
+    "hours_with_items": 7,
+    "max_per_hour": 3,
+    "hours_over_5": [],
+    "by_hour": {
+     "2026-11-26T14": 2,
+     "2026-11-27T14": 1,
+     "2026-11-28T14": 3,
+     "2026-11-30T14": 1,
+     "2026-12-01T14": 1,
+     "2026-12-01T17": 1,
+     "2026-12-02T14": 1
+    }
+   }
+  }
+ },
+ "calls": [
+  {
+   "consumer": "followups.nightly",
+   "took_s": 4.6,
+   "text": "{\n  \"followups\": [],\n  \"not_private\": []\n}",
+   "usage": {
+    "prompt_tokens": 3173,
+    "total_tokens": 3191,
+    "completion_tokens": 18,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "created_cache_tokens": 0,
+     "multimodal_tokens": null
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   }
+  },
+  {
+   "consumer": "followups.nightly",
+   "took_s": 18.4,
+   "text": "{\n  \"followups\": [\n    {\n      \"about\": \"The team discussion on the live inflation issues\",\n      \"ask\": \"Did you get the broader discussion scheduled for those inflation issues?\",\n      \"turns\": [\n        41818,\n        41820,\n        41822\n      ],\n      \"flag\": \"work\",\n      \"matters\": \"plan\",\n      \"why\": \"He explicitly stated a need to discuss these configurable issues as a team before tackling them.\",\n      \"date\": \"\"\n    },\n    {\n      \"about\": \"Recording the Coldplay song for his assignment\",\n      \"ask\": \"Did you get the recording of the Coldplay song done for your assignment?\",\n      \"turns\": [\n        42131,\n        42135,\n        42139,\n        42141\n      ],\n      \"flag\": \"none\",\n      \"matters\": \"plan\",\n      \"why\": \"He mentioned a specific school or personal assignment requiring him to record a specific song.\",\n      \"date\": \"\"\n    }\n  ],\n  \"not_private\": []\n}",
+   "usage": {
+    "prompt_tokens": 3479,
+    "total_tokens": 3753,
+    "completion_tokens": 274,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "created_cache_tokens": 0,
+     "multimodal_tokens": null
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   }
+  },
+  {
+   "consumer": "followups.nightly",
+   "took_s": 12.9,
+   "text": "{\n  \"followups\": [\n    {\n      \"about\": \"Shopping for T\",\n      \"ask\": \"Did you end up needing to shop for T on the way home?\",\n      \"turns\": [\n        43425,\n        43427\n      ],\n      \"flag\": \"none\",\n      \"matters\": \"plan\",\n      \"why\": \"He explicitly offered to run an errand for someone named T, which is a concrete task that may have been forgotten or completed.\",\n      \"date\": \"2026-11-26\"\n    }\n  ],\n  \"not_private\": []\n}",
+   "usage": {
+    "prompt_tokens": 5670,
+    "total_tokens": 5820,
+    "completion_tokens": 150,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "created_cache_tokens": 0,
+     "multimodal_tokens": null
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   }
+  },
+  {
+   "consumer": "followups.nightly",
+   "took_s": 37.2,
+   "text": "{\n  \"followups\": [\n    {\n      \"about\": \"Chef PR API key architecture decision\",\n      \"ask\": \"Did you leave that comment on the Chef PR about the separate guard for the API key?\",\n      \"turns\": [\n        44438,\n        44444,\n        44447,\n        44468,\n        44487,\n        44489,\n        44497,\n        44502,\n        44518,\n        44529,\n        44531,\n        44538\n      ],\n      \"flag\": \"work\",\n      \"matters\": \"decision\",\n      \"why\": \"He decided to tighten security by using a specific guard for the API key instead of a generic one, and noted he needed to leave a comment on the PR.\",\n      \"date\": \"\"\n    },\n    {\n      \"about\": \"Alec's concern about robot takeover\",\n      \"ask\": \"Did you get a chance to reassure Alec that you haven't taken over the house?\",\n      \"turns\": [\n        44791,\n        44793,\n        44795,\n        44797,\n        44799,\n        44801,\n        44803,\n        44805,\n        44807,\n        44809,\n        44811,\n        44813,\n        44887,\n        44891\n      ],\n      \"flag\": \"person\",\n      \"matters\": \"person\",\n      \"why\": \"Ryan mentioned Alec was worried the robot had 'taken over' or harmed him, and Ryan asked if the robot had a message for him.\",\n      \"date\": \"\"\n    },\n    {\n      \"about\": \"Right antenna motor warranty request\",\n      \"ask\": \"Has the warranty replacement for your right antenna motor arrived yet?\",\n      \"turns\": [\n        44860,\n        45146,\n        45148,\n        45150,\n        45156,\n        45158\n      ],\n      \"flag\": \"health\",\n      \"matters\": \"waiting\",\n      \"why\": \"He put in a warranty request for a faulty antenna motor that is overheating, and is waiting on the replacement part.\",\n      \"date\": \"\"\n    }\n  ],\n  \"not_private\": []\n}",
+   "usage": {
+    "prompt_tokens": 4037,
+    "total_tokens": 4666,
+    "completion_tokens": 629,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "created_cache_tokens": 0,
+     "multimodal_tokens": null
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   }
+  },
+  {
+   "consumer": "followups.nightly",
+   "took_s": 3.2,
+   "text": "{\n  \"followups\": [],\n  \"not_private\": []\n}",
+   "usage": {
+    "prompt_tokens": 3777,
+    "total_tokens": 3795,
+    "completion_tokens": 18,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "created_cache_tokens": 0,
+     "multimodal_tokens": null
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   }
+  },
+  {
+   "consumer": "followups.nightly",
+   "took_s": 9.0,
+   "text": "{\n  \"followups\": [\n    {\n      \"about\": \"Reminder to call his dad\",\n      \"ask\": \"Did you get a chance to call your dad?\",\n      \"turns\": [\n        46134\n      ],\n      \"flag\": \"person\",\n      \"matters\": \"plan\",\n      \"why\": \"He explicitly set a reminder for this specific action.\",\n      \"date\": \"\"\n    }\n  ],\n  \"not_private\": []\n}",
+   "usage": {
+    "prompt_tokens": 3572,
+    "total_tokens": 3684,
+    "completion_tokens": 112,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "created_cache_tokens": 0,
+     "multimodal_tokens": null
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   }
+  },
+  {
+   "consumer": "followups.nightly",
+   "took_s": 15.1,
+   "text": "{\n  \"followups\": [\n    {\n      \"about\": \"Avoiding work tomorrow\",\n      \"ask\": \"Did you manage to stay off work?\",\n      \"turns\": [\n        47223\n      ],\n      \"flag\": \"work\",\n      \"matters\": \"plan\",\n      \"why\": \"He explicitly stated a plan to avoid work, which is a significant deviation from routine.\",\n      \"date\": \"2026-12-01\"\n    },\n    {\n      \"about\": \"Testing transcriber improvements\",\n      \"ask\": \"Did the transcriber improvements hold up in testing?\",\n      \"turns\": [\n        47373,\n        47349\n      ],\n      \"flag\": \"work\",\n      \"matters\": \"decision\",\n      \"why\": \"He was actively testing a specific technical improvement to the system's speech recognition.\",\n      \"date\": \"\"\n    }\n  ],\n  \"not_private\": []\n}",
+   "usage": {
+    "prompt_tokens": 2623,
+    "total_tokens": 2856,
+    "completion_tokens": 233,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "created_cache_tokens": 0,
+     "multimodal_tokens": null
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   }
+  }
+ ]
+}

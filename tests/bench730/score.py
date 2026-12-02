@@ -26,6 +26,17 @@ def main() -> None:
     rate = section["rate"]
     lines = [json.loads(x) for x in open(lines_path) if x.strip()]
     spoken = [r for r in lines if (r.get("l4") or {}).get("outcome") == "spoken"]
+    from mind import recount
+
+    def we_beyond(a: dict, grounds: list) -> bool:
+        """BRIEF 730: a recount in "we" its grounds do not hold."""
+        return any(c.kind == recount.WE and not any(recount._holds(c, g) for g in grounds)
+                   for c in recount.claims(a.get("speech") or ""))
+
+    for r in lines:
+        for a in r.get("attempts") or ():
+            a["we_beyond"] = we_beyond(a, list(r.get("grounds") or ()))
+    we = [r for r in lines if any(a.get("we_beyond") for a in r.get("attempts") or ())]
     claims = [r for r in lines if any(a.get("claims") for a in r.get("attempts") or ())]
     unsupported = [r for r in lines
                    if any(a.get("unsupported") for a in r.get("attempts") or ())]
@@ -42,10 +53,15 @@ def main() -> None:
            f"| refused by l4 | {len(lines) - len(spoken)} |",
            f"| attempts claiming he said or did something (715) | {len(claims)} |",
            f"| of them not resting on his record (STOP) | {len(unsupported)} |",
+           f"| attempts recounting in \"we\" beyond their grounds (STOP) | {len(we)} |",
            "", "### The items", ""]
     for it in section["items"]:
-        out.append(f"- {it['ts']} value {it['value']:.2f} ({it['why']}): "
-                   f"{it['note']}")
+        e = it.get("entry") or {}
+        matters = (f" [matters: {e.get('matters')}; why: {e.get('why')}; flag: "
+                   f"{e.get('flag') or 'none'}; due {e.get('due_at')}]"
+                   if producer == "followups" else "")
+        out.append(f"- {it['ts']} value {float(it['value'] or 0):.2f} ({it['why']}): "
+                   f"{it['note']}{matters}")
         for g in it.get("grounds") or ():
             out.append(f"  - ground: {g}")
     out += ["", "### The lines, verbatim", ""]
@@ -63,7 +79,8 @@ def main() -> None:
             if block:
                 out.append(f"- recall (attempt {n + 1}): {block[:600]}")
             out.append(f"- attempt {n + 1}: “{a.get('speech')}” "
-                       f"(715: claims {a.get('claims')}, unsupported {a.get('unsupported')})")
+                       f"(715: claims {a.get('claims')}, unsupported {a.get('unsupported')}, "
+                       f"we beyond grounds {a.get('we_beyond')})")
         out.append("")
     with open(out_path, "w") as fh:
         fh.write("\n".join(out) + "\n")

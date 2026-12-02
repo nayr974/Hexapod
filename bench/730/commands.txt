@@ -11,3 +11,12 @@ FOUND
           sessions bench-730-found-<i>.
   table:  uv run python tests/bench730/score.py $S/produce730-found.json $S/lines730-found.jsonl found $S/found-section.md
           -> lines.md, section "found".
+FOLLOW-UPS (planning's rulings 12-02, on FOUND alone; branch w730-fu)
+  dump:   python3 tests/bench730/dump.py $S/dump730.json  (re-read 2026-12-02T04:58:49.417Z, read-only, one ssh)
+  items:  uv run python tests/bench730/followups_bench.py $S/dump730.json $S/produce-fu.json  -> followups-items.json
+          runs 04:59:06Z, 05:01:54Z, 05:08:16Z (the last kept); seven calls each, ssh ryan@192.168.88.1 curl,
+          priority 2, one at a time, live sampling, thinking off.
+  lines:  uv run python tests/bench730/lines.py $S/dump730.json $S/produce-fu.json followups $S/lines-fu.jsonl
+          runs 05:03:46Z, 05:06:17Z, 05:11Z, 05:13:24Z, 05:15:17Z, 05:17:06Z (the last kept: followups-lines.jsonl);
+          sessions bench-730-followups-<i>, priority 2; each note and the wrong-day check at the item's instant.
+  table:  uv run python tests/bench730/score.py $S/produce-fu.json $S/lines-fu.jsonl followups $S/fu-section.md

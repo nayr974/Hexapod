@@ -27,6 +27,7 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 SEED = 730
 PER_PRODUCER = 10
+FEED_LINES = 5
 
 
 def _run728():
@@ -41,10 +42,26 @@ def state_rows(producer: str, item: dict, ts: str) -> list[tuple]:
     if producer == "found":
         body = {"cursor": item["ledger_id"], "entries": [item["entry"]]}
         return [("mind.found", ts, ts, "bench.730", json.dumps(body))]
+    if producer == "feed":
+        #: The story as the one that stands (planning's ruling (b)).
+        h = item["entry"]["hash"]
+        body = {"seen": {}, "cursor": None, "entries": [item["entry"]], "fetch": [h],
+                "standing": h}
+        return [("mind.feed", ts, ts, "bench.730", json.dumps(body))]
+    if producer == "followups":
+        body = {"entries": [item["entry"]], "nights": {}}
+        return [("mind.followups", ts, ts, "bench.730", json.dumps(body))]
     raise ValueError(producer)
 
 
+_NOTE = None
+
+
 async def main() -> None:
+    global _NOTE
+    from mind import followups as fu
+
+    _NOTE = fu.note
     dump_path, produce_path, producer, out_path = sys.argv[1:5]
     run = _run728()
     run.PREFIX = "bench-730"
@@ -59,6 +76,10 @@ async def main() -> None:
     made = json.load(open(produce_path))["producers"][producer]["items"]
     rng = random.Random(SEED)
     chosen = sorted(rng.sample(range(len(made)), min(PER_PRODUCER, len(made))))
+    if producer == "feed":
+        #: Planning's re-bench (12-02): the five highest-valued stories, each
+        #: written as the one that stands.
+        chosen = list(range(min(FEED_LINES, len(made))))
     live = dump["live_request"]
     s = live.get("sampling") or {}
     sampling = TurnSampling(temperature=live.get("temperature"), top_p=s.get("top_p"),
@@ -91,7 +112,18 @@ async def main() -> None:
             run.decision_of = lambda _item, _store, _at, d=decision: dict(d)
             dump["state"] = base_state + state_rows(producer, made_item, made_item["ts"])
             dump["state"] = [r for r in dump["state"] if not (
-                r[0] == "mind.found" and r[3] != "bench.730")]
+                r[0] in ("mind.found", "mind.feed", "mind.followups") and r[3] != "bench.730")]
+            if producer == "followups":
+                #: The note says the date as it stands to the item's own
+                #: instant (planning's ruling (5)), not to the bench's clock.
+                from mind import followups as fu
+
+                fu.note = (lambda store, key, now=None, _at=made_item["at"],
+                           _orig=_NOTE: _orig(store, key, now=_at))
+                #: And the wrong-day check reads the same instant.
+                from brain.social import l4 as l4_mod
+
+                l4_mod.CLOCK = lambda _at=made_item["at"]: _at
             session = f"bench-730-{producer}-{n}"
             assert session != "reachy"
             for attempt in range(3):
