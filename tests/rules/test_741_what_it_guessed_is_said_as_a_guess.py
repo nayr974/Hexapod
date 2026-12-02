@@ -270,6 +270,21 @@ def test_every_ask_and_tell_is_held_to_it_and_refused_once_with_the_reason():
     assert "looked like" in words and "guess" in words, words
 
 
+def test_what_it_saw_him_do_is_said_as_it_looked_and_what_he_said_is_715s():
+    """The bench's #9 and #12 (12-01 21:33Z "You had a bowl there a minute
+    ago."; 22:17Z "That thing you said about not grounding the photo"): a
+    camera-based statement is refused with no told line under it; what he
+    said is a recount, searched over his own turns by 715's check, not here;
+    "what you meant" states nothing."""
+    assert l4.unfounded_premise("You had a bowl there a minute ago. What was in it?",
+                                [], note="") == l4.UNSPEAKABLE_PREMISE
+    assert l4.unfounded_premise("It looked like you had a bowl there. What was in it?",
+                                [], note="") == ""
+    assert l4.unfounded_premise("You said you'd fix the arm on Tuesday.", [], note="") == ""
+    assert l4.unfounded_premise("I never worked out what you meant by that photo line.",
+                                [], note="") == ""
+
+
 def test_a_line_with_no_claim_about_him_is_not_touched():
     """PIN: a greeting, a line about itself, a question asked openly."""
     for line in ("Morning.", "I read something odd about octopuses today.",
