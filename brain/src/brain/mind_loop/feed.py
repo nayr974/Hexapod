@@ -114,9 +114,11 @@ async def prep(store: Any, gateway: Any, *, now: float, config: Any = None,
             out["headlines"] = len(headlines)
             given_text = await asyncio.to_thread(feed.given_stories, store)
             given = await embed_texts(gateway, given_text, CONSUMER_EMBED) or []
+            #: Round 6 (2): the titles of the stories told or standing.
+            told = [_STORIES[h] for h in feed.told_titles(state) if h in _STORIES]
             state = await asyncio.to_thread(feed.take_summary, store, now=now,
                                             vectors=vectors, headlines=headlines,
-                                            given=given)
+                                            given=given, told=told)
             out["stories"] = len(paragraphs)
         out["standing"] = state.get("standing")
         reader = read or (lambda url: read_article(gateway, url, config))

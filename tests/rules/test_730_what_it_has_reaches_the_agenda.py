@@ -1147,6 +1147,118 @@ async def test_the_fetchs_summarise_is_not_given_the_interest_frame(store, monke
     assert not calls and not hasattr(briefing, "RELATE_LINE")
 
 
+#: FEED rulings, round 6 (2): titles and the summariser's paragraphs of one
+#: event under two titles, a second death, and two stories from one source.
+_EVENT_TITLES = {
+    "buffett_a": ("Warren Buffett, Oracle of Omaha, dies at 96", "https://a.example"),
+    "buffett_b": ("Obama and Clinton lead tributes after Warren Buffett dies aged 96",
+                  "https://b.example"),
+    "sutherland": ("Canadian actor Donald Sutherland dies at 88", "https://b.example"),
+    "council": ("City council approves the transit budget", "https://a.example"),
+    "rover": ("Mars rover finds a strange rock formation", "https://a.example"),
+}
+_EVENT_STORY = {
+    "buffett_a": "Warren Buffett, the Oracle of Omaha, has died at 96.",
+    "buffett_b": "Tributes from Obama and Clinton follow Warren Buffett's death at 96.",
+    "sutherland": "The Canadian actor Donald Sutherland has died at 88.",
+    "council": "Locally, the city council approved the transit budget.",
+    "rover": "In science, a Mars rover has found a strange rock formation.",
+}
+#: Each event its own axis; a second title of one event is near its first
+#: (0.85, over the bar); a second death is near the first only as a death
+#: (0.6, under it).
+_EVENT_VECTORS = {
+    "buffett_a": [1.0, 0.0, 0.0, 0.0], "buffett_b": [0.85, 0.5268, 0.0, 0.0],
+    "sutherland": [0.6, 0.0, 0.8, 0.0], "council": [0.0, 0.0, 0.0, 1.0],
+    "rover": [0.0, 1.0, 0.0, 0.0],
+}
+
+
+class _EventEmbedder:
+    async def embed(self, texts, **_kw):
+        out = []
+        for t in texts:
+            key = next((k for k in ("buffett_b", "buffett_a", "sutherland", "council", "rover")
+                        if _EVENT_TITLES[k][0] in t or _EVENT_STORY[k] in t), None)
+            out.append(list(_EVENT_VECTORS[key]) if key else [0.0, 0.0, 0.0, 0.0])
+        return out
+
+
+async def _event_run(store, keys, *, now: float, sha: str):
+    from brain.mind_loop import feed as feed_prep
+
+    from mind import feed
+
+    feed.record_fetch(store, [{"title": _EVENT_TITLES[k][0], "source": _EVENT_TITLES[k][1],
+                               "topic": "news", "link": f"{_EVENT_TITLES[k][1]}/{k}"}
+                              for k in keys], now=now - 900.0)
+    stories = [_EVENT_STORY[k] for k in keys]
+    from mind.common import iso
+
+    store.set("state", "briefing.summary", {"json": {
+        "at": iso(now - 600.0), "for_date": "x", "sha": sha, "stories": stories,
+        "text": "x\n\n## Highlights\n\n" + "\n\n".join(stories)}}, writer="test")
+    await feed_prep.prep(store, _EventEmbedder(), now=now, read=_no_page)
+    return {e["text"]: e for e in feed.load(store)["entries"]}
+
+
+@pytest.mark.asyncio
+async def test_one_event_under_two_titles_from_two_sources_is_told_once(store):
+    """Round 6 (2): Warren Buffett's death from one source, then from another
+    under a second title, beside a different story: the second title weighs
+    as little as a briefing-carried story, so when the first is told the
+    different story stands, not the same death again. RED before: a row per
+    title hash let the one event be told twice."""
+    from mind import feed
+
+    now = time.time()
+    first = await _event_run(store, ["buffett_a"], now=now, sha="s1")
+    a = first[_EVENT_STORY["buffett_a"]]
+    assert feed.told(store, f"feed.{a['hash']}", now=now + 60.0)
+    got = await _event_run(store, ["buffett_b", "council"], now=now + 3600.0, sha="s2")
+    b, council = got[_EVENT_STORY["buffett_b"]], got[_EVENT_STORY["council"]]
+    assert b["value"] == pytest.approx(feed.BASE * feed.HIS_FEED_FLOOR * feed.GIVEN_W)
+    assert b["retold_cos"] >= feed.SAME_STORY_BAR
+    assert council["value"] == pytest.approx(feed.BASE * feed.HIS_FEED_FLOOR)
+    assert feed.load(store)["standing"] == council["hash"]
+    #: A weight, never a veto: with the different story told, it may stand.
+    assert feed.told(store, f"feed.{council['hash']}", now=now + 3700.0)
+    assert feed.load(store)["standing"] == b["hash"]
+
+
+@pytest.mark.asyncio
+async def test_two_different_deaths_stay_two(store):
+    """Round 6 (2): a second death, seen beside the first's retelling, is its
+    own story at full weight."""
+    from mind import feed
+
+    now = time.time()
+    first = await _event_run(store, ["buffett_a"], now=now, sha="s1")
+    assert feed.told(store, f"feed.{first[_EVENT_STORY['buffett_a']]['hash']}",
+                     now=now + 60.0)
+    got = await _event_run(store, ["sutherland", "buffett_b"], now=now + 3600.0, sha="s2")
+    death = got[_EVENT_STORY["sutherland"]]
+    assert death["retold_cos"] == 0.0
+    assert death["value"] == pytest.approx(feed.BASE * feed.HIS_FEED_FLOOR)
+    assert got[_EVENT_STORY["buffett_b"]]["value"] < death["value"]
+    assert feed.load(store)["standing"] == death["hash"]
+
+
+@pytest.mark.asyncio
+async def test_two_different_stories_from_one_source_stay_two(store):
+    """Round 6 (2): one source, two stories: the second is not the first."""
+    from mind import feed
+
+    now = time.time()
+    first = await _event_run(store, ["council"], now=now, sha="s1")
+    assert feed.told(store, f"feed.{first[_EVENT_STORY['council']]['hash']}",
+                     now=now + 60.0)
+    got = await _event_run(store, ["rover", "buffett_a"], now=now + 3600.0, sha="s2")
+    rover = got[_EVENT_STORY["rover"]]
+    assert rover["retold_cos"] == 0.0
+    assert rover["value"] == pytest.approx(feed.BASE * feed.HIS_FEED_FLOOR)
+
+
 #: FEED rulings (12-02, (2)): the four bench runs' notes and their slips.
 _CBC = ("News (cbc.ca, Tuesday 1 December): The B.C. government is planning a phased "
         "return-to-office plan for civil servants starting in January, according to a "

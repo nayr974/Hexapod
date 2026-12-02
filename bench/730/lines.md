@@ -585,3 +585,35 @@ one call at a time). Containment is round 5 (2)'s; a refusal is asked once more,
   - outcome: refused (news_beyond_its_note)
 
 7 of 10 stories spoken. Every refusal was a time word the note does not give ("this morning", "tonight"), both attempts. Every spoken line passes round 5 (2): its names, numbers, places and days are its note's, it says nothing of him, and of itself only that it read the story.
+
+## FEED, round 6: the bar for one story under a second title
+
+Measured on real titles: the 65 distinct titles of the live fetch of 2026-12-02T10:20:06Z (its
+`briefing.cache`, read by the read-only dump at 10:41:35Z) and the titles of fetch 1's (07:21Z)
+stories in `feed-r5-1-items.json`. bge-small in process, each title embedded as the producer embeds
+it (`feed.embed_text`: title and topic); cosine. Every pair of 2080, nearest first, five exact
+duplicate titles (1.0000) aside:
+
+| cosine | pair | one event? |
+|---|---|---|
+| 0.9321 | Latest scam sees fake court notice e-mails, says Nanaimo RCMP / Nanaimo resident receives scam court summons email: RCMP | yes |
+| 0.9020 | Vancouver officer describes department as 'paramilitary organization' ... (two titles, one opening) | yes |
+| 0.8401 | Saanich bike lane motions draw packed chamber and sharp criticism / Dozens speak out against Saanich bike-lane moratorium | yes |
+| 0.8205 | Saanich bike lane motions draw packed chamber ... / Saanich bike lane debate requires second day after packed council meeting | yes |
+| 0.7985 | B.C. government planning phased return-to-office plan ... / All B.C. public servants to be back in office within a year | yes |
+| 0.7965 | Dozens speak out against Saanich bike-lane moratorium / Saanich bike lane debate requires second day ... | yes |
+| 0.7855 | 5 things to do in and around Victoria this Wednesday, December 2nd / 7 places to get the perfect Christmas tree in and around Victoria | NO |
+| 0.7843 | Obama and Clinton lead tributes after billionaire investor Warren Buffett dies aged 96 / Warren Buffett, Berkshire Hathaway's 'Oracle of Omaha' and billionaire philanthropist, dies at 96 | yes (Buffett) |
+| 0.7579 | B.C. boy Canucks passed over twice in the draft is dominating WHL / Thompson, Hutson lead Washington Capitals to 3-0 win over Vancouver Canucks | no |
+| 0.7437 | 6 Victoria-based charities to consider supporting this Giving Tuesday / 7 places to get the perfect Christmas tree ... | no |
+| 0.7401 | I Watched This Game: Canucks defence steps up ... / B.C. boy Canucks passed over twice ... | no |
+| 0.7388 | I Watched This Game: Canucks defence steps up ... / Thompson, Hutson lead Washington Capitals ... | no |
+| 0.6990 | 5 things to do ... / 6 Victoria-based charities ... | no |
+
+THE BAR: 0.78, 716's same-subject bar (`feed.SAME_STORY_BAR = MEANING_BAR`). It holds every
+same-event pair (lowest, the Buffett titles, 0.7843) and leaves out every different pair but one
+(0.7855, two Victoria listicles), which costs that story a weight (`GIVEN_W`), never its telling.
+The margin at Buffett is 0.004; the next different pair below the bar is 0.7579. Not from the
+fetches, for scale only: Buffett against "Billionaire investor Charlie Munger dies at 99" 0.7004
+(and 0.6627 for the second Buffett title); against "Canadian actor Donald Sutherland dies at 88"
+0.5469.

@@ -95,6 +95,17 @@ SUMMARY_KEY = "briefing.summary"
 HIGHLIGHTS = "## Highlights"
 #: The same subject in meaning: 716's bar.
 MEANING_BAR = subj.MEANING_BAR
+#: FEED rulings, round 6 (2): a story whose TITLE is this near the title of one
+#: already told or standing is the same story under a second title, and weighs
+#: as little as one the briefing he was given carried (`GIVEN_W`; a weight,
+#: never a veto). 716's same-subject bar, measured on the two live fetches'
+#: real titles (bge-small, `embed_text`; bench/730/lines.md, round 6): the two
+#: Warren Buffett titles 0.7843; other same-event pairs 0.7965 to 0.9321; the
+#: nearest pairs of different events 0.7855 ("5 things to do in and around
+#: Victoria" / "7 places to get the perfect Christmas tree"), 0.7579, 0.7437,
+#: 0.7401. The bar sits between the Buffett pair and the next different pair
+#: below it; the one different pair above it costs a weight, not a telling.
+SAME_STORY_BAR = MEANING_BAR
 #: A story's headline is the feed row nearest its paragraph at least this near.
 HEADLINE_BAR = 0.6
 #: The one agenda slot's subject: one feed item at a time.
@@ -222,6 +233,17 @@ def carried(vector: Sequence[float] | None,
     return bool(vector) and any(cosine(vector, g) >= MEANING_BAR for g in given)
 
 
+def retold(title_vector: Sequence[float] | None,
+           told: Sequence[Sequence[float]] = ()) -> float:
+    """FEED rulings, round 6 (2): THE SAME STORY UNDER A SECOND TITLE. The
+    nearest cosine of this story's title to the title of a story already told
+    or standing, when it is at `SAME_STORY_BAR`, else 0.0. Pure."""
+    if not title_vector:
+        return 0.0
+    best = max((cosine(title_vector, t) for t in told if t), default=0.0)
+    return best if best >= SAME_STORY_BAR else 0.0
+
+
 # ------------------------------------------------------------- the stories
 
 
@@ -329,15 +351,24 @@ def entry_of_row(row: Mapping[str, Any]) -> dict[str, Any]:
             "told_at": None}
 
 
+def told_titles(state: Mapping[str, Any]) -> list[str]:
+    """The title hashes (feed rows) of the stories told or standing. Pure."""
+    return [str(e.get("title_hash")) for e in state.get("entries") or ()
+            if e.get("title_hash") and (e.get("told_at")
+                                        or e.get("hash") == state.get("standing"))]
+
+
 def take_summary(store: StoreLike, *, now: float,
                  vectors: Mapping[str, Sequence[float]] | None = None,
                  headlines: Sequence[tuple[Mapping[str, Any], Sequence[float]]] = (),
-                 given: Sequence[Sequence[float]] = ()) -> dict[str, Any]:
+                 given: Sequence[Sequence[float]] = (),
+                 told: Sequence[Sequence[float]] = ()) -> dict[str, Any]:
     """The newest summary's stories as the current stories (once per run, by
     its `sha`): each its paragraph, its order, whether it relates to him, its
     headline's source and link (the feed row nearest it in meaning), its
     value; then the story that stands chosen. `vectors` are the paragraphs'
-    (by index as text), `headlines` the fetch's feed rows with theirs. Saves.
+    (by index as text), `headlines` the fetch's feed rows with theirs, `told`
+    the titles' vectors of the stories told or standing. Saves.
     Never raises."""
     state = load(store)
     try:
@@ -357,10 +388,14 @@ def take_summary(store: StoreLike, *, now: float,
                 continue
             vec = vectors.get(str(i))
             h = story_hash(row, i, para)
-            near = max(((cosine(vec, v), r) for r, v in headlines), default=(0.0, None),
-                       key=lambda x: x[0]) if vec else (0.0, None)
+            near = max(((cosine(vec, v), r, v) for r, v in headlines),
+                       default=(0.0, None, None),
+                       key=lambda x: x[0]) if vec else (0.0, None, None)
             head = near[1] if near[0] >= HEADLINE_BAR else None
-            given_hit = carried(vec, given)
+            #: Round 6 (2): the same story under a second title weighs as
+            #: little as one the briefing he was given carried.
+            same = retold(near[2] if head is not None else None, told)
+            given_hit = carried(vec, given) or bool(same)
             #: Round 5 (1): every story at the feed floor; nothing judges it.
             interest = HIS_FEED_FLOOR
             value = BASE * interest * (GIVEN_W if given_hit else 1.0)
@@ -370,6 +405,7 @@ def take_summary(store: StoreLike, *, now: float,
                 "source": str((head or {}).get("source") or ""),
                 "link": str((head or {}).get("link") or ""),
                 "headline_cos": round(near[0], 4),
+                "title_hash": str((head or {}).get("hash") or ""), "retold_cos": round(same, 4),
                 "first_seen": at, "for_date": str(row.get("for_date") or ""),
                 "interest": interest, "given": given_hit, "value": round(value, 4),
                 "read": None if (head or {}).get("link") else {"ok": False, "lede": "",
@@ -619,7 +655,8 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
 
 __all__ = ["BASE", "EVENT", "STORY_DAY_S", "STORY_EVENT", "day_stories", "entry_of_row",
            "record_stories", "GIVEN_W", "HIS_FEED_FLOOR", "KEY_PREFIX",
-           "MEANING_BAR", "ORIGIN", "SLOT_SUBJECT", "STATE", "SUMMARY_KEY", "agenda_items",
+           "MEANING_BAR", "ORIGIN", "SAME_STORY_BAR", "SLOT_SUBJECT", "STATE", "SUMMARY_KEY",
+           "agenda_items", "retold", "told_titles",
            "by_key", "carried", "choose", "given_stories", "grounds",
            "item_for", "lede", "note", "note_of", "note_read", "news_text", "record_fetch",
            "slot_ident", "standing", "stories_of", "summary", "take_summary", "title_hash",
