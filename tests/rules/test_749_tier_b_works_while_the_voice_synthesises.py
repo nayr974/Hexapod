@@ -11,7 +11,9 @@ the abort all held Tier B for the voice).
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
+import time
 
 import httpx
 import pytest
@@ -207,3 +209,44 @@ def test_under_share_his_onset_still_cancels_the_judgement_and_the_lookups():
         assert late.on_onset() == 1, "his onset cancels the judgement, share or not"
 
     asyncio.run(run())
+
+
+# ---- end to end: a due judgement during synthesis (planning's fix 2) --------
+
+def test_under_share_a_due_judgement_is_submitted_during_synthesis_and_under_hold_waits(
+        tmp_path):
+    """The after-exchange judgement (725) is due while the robot is speaking
+    (the hold up). Under share its Tier B request reaches the gateway; under
+    hold none is sent while the voice holds."""
+    from brain.mind_loop.curiosity_answers import PASS_EXCHANGE, AnswerJudge, Exchange
+    from brain.store import Store
+
+    from tests.rules.test_725_a_question_he_has_answered_is_closed import (
+        Gateway,
+        _question,
+        _turn,
+        nothing,
+    )
+
+    def due(mode: str, path) -> int:
+        tby.set_mode(mode)
+        with Store.open(path) as store:
+            _question(store, "What are you doing with that mic?")
+            _turn(store, "assistant", "What are you doing with that mic?", run_id="r0")
+            his = _turn(store, "user", "Karaoke.", run_id="r1", source="voice")
+            _turn(store, "assistant", "Nice.", run_id="r1")
+            gw = Gateway(nothing)
+            judge = AnswerJudge(store, gw, hold=Hold, now=time.time, session_id="reachy")
+
+            async def run() -> None:
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(judge.judge(
+                        Exchange(heard="Karaoke.", said="Nice.", who="Ryan", run_id="r1",
+                                 session_id="reachy", turn_id=his),
+                        pass_name=PASS_EXCHANGE), 0.5)
+
+            asyncio.run(run())
+            return len(gw.requests)
+
+    assert due("share", tmp_path / "share.db") == 1, "share: submitted while it speaks"
+    assert due("hold", tmp_path / "hold.db") == 0, "hold: it waits for the voice"
