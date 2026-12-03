@@ -8739,6 +8739,18 @@ PAGE_PARTS.push(r => {
   box.appendChild(el("pre", { class: "scroll" }, r.run ? j(r.run) : "not written yet"));
   return box;
 });
+//: 762: a page's position (its claim, reasons, what is against it, what would
+//: change it), after the links; "none" while the page view carries no
+//: `position` (762's pages_views adds it).
+PAGE_PARTS.push(r => { const P = (r.position || {}).position, T = (r.position || {}).tried;
+  const box = el("div", null, el("h3", null, "position"));
+  if (!P) { box.appendChild(el("p", { class: "note dim2" }, T ? "none formed: " + T.why + " (" + (T.hosts || []).join(", ") + ")" : "none")); return box; }
+  box.appendChild(el("p", null, P.claim, " ", badge(P.state, P.state === "untested" ? "warn" : "")));
+  (P.reasons || []).forEach(x => { box.appendChild(el("p", null, "Because: " + x.text + " [" + (x.hosts || []).join(", ") + "]")); box.appendChild(pagePath(x.rows)); });
+  box.appendChild(el("p", { class: "dim" }, "Against: " + ((P.against || {}).text || "")));
+  box.appendChild(el("p", { class: "dim" }, "Would change it: " + (P.would_change || "")));
+  box.appendChild(el("pre", { class: "scroll" }, j({ offered: P.offered, history: P.history, formed_at: P.formed_at, tested_at: P.tested_at })));
+  return box; });
 
 VIEWS.push({ id: "room", mode: "home", nav: false, label: "Room", render(root) {
   const cam = card("The camera"), who = card("The room now"), what = card("Objects");
