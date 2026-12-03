@@ -496,6 +496,20 @@ cost, so they pass or fail on the gate's ordinary terms and are never held (467)
 room-talk opening is fed as well by speech the conversation state dropped as
 overheard (461).
 
+The robot follows the talk (750, 751, 755, 756). At each utterance a note is written of
+where the talk is (`state.social.thread`): what it is on, at most two open items each
+citing a turn, who is speaking and to whom, and a next move (rest, follow, tell, ask)
+priced by how many of its replies in a row ended in a question and by quiet, never
+barred by quiet alone. The reply reads the note as one short slot, frozen at his onset.
+While he is still speaking, a slim second-model pass on a stable partial starts his
+turn's lookups, adopted at his commit when their words survived and dropped otherwise,
+and may name one small wordless movement, performed at once through the one decider and
+the one funnel. A lookup the robot said it owed starts at once and is offered as a
+finding; at the talk's end his owed item is a candidate follow-up and the robot's own a
+goal. A turn of his that asks for the line again, or says he did not hear, is never an
+answer (764); a bare "What?" is no reading of the line, "I don't know" is no denial, and
+asking again is anchored to what the robot said (767).
+
 <a id="s3-4"></a>
 **3.4 Motives and the agenda (L2).** A spoken act of the robot's own waits ten
 seconds after its speech ends for his reply, a glance four (Ryan, 2026-10-30,
@@ -953,9 +967,8 @@ question (`tell_ask`: it says what he said, then asks a short question); with on
 found line it is told; and its novelty falls by how much of the question those lines
 already hold. A question he has answered is not raised again through a worked topic: a
 row whose question shares three quarters of its content words with an answered one is
-held back (764, `topics.answered_twin`). OPEN: the overlap counts the subject's own name,
-so an unanswered question about a person he has spoken of loses half its price (found by
-585's test at the landing; brief 773).
+held back (764, `topics.answered_twin`). The overlap does not count the subject's own
+name, so an unanswered question about a person he has spoken of keeps its price (773).
 
 What it asks stands on something, and its answer to him stands on its own last line
 (733, 733b). A resolver's "nothing settles it" is never a finding or a note; a quoted
@@ -1051,6 +1064,15 @@ The robot's own unprompted line also holds a protected slot there, with the find
 behind it and its pages, until he changes the subject or the conversation ends, and a
 bare assent from him ("yeah", "go on", "why?") takes the subject up (506, 509; decision 191).
 
+The second model works while the voice synthesises (749; the console's `voice.tier_b`,
+`share` the default and `hold` the way back). The after-exchange judgement, the appraisal
+and the afterthought's check start when the reply's text is final, and the subconscious,
+the follower's note and the early lookups wait only for his turn. The afterthought's
+offer still waits for the reply's audio, and his onset cancels what it cancelled before
+(decision 216). The voice runs on int8 weights (748, his choice of 12-02; `TTS_PRECISION`,
+bf16 the way back), and its suppress mask is made in two writes, which on the bench took
+its first byte beside a second-model call from about 2.6 s to under 1 s (747).
+
 <a id="s3-7"></a>
 **3.7 The decision engine: the snap judgement.** A second, small model on the
 speech box answers the closed questions with a calibrated probability per
@@ -1112,6 +1134,10 @@ and scene description. The one thing a reply may wait for is the summary of olde
 turns when the prompt has reached the model's limit (Ryan, 2026-11-23, decision 216:
 "a voice turn absolutely should cancel anything that will cause a delay"; 596, 598,
 599, 600).
+
+The subconscious does not repeat itself (753): a thought as near in meaning as 0.78 to
+one it still holds reinforces that one, with a count and a last-seen, and is no new
+thought: it rides no reply and arms nothing. The hold halves every thirty minutes.
 
 <a id="s4-1"></a>
 **4.1 Mulling.** Mulling is a want, and the one gate spends it (Ryan,
@@ -1469,6 +1495,16 @@ is dropped (300, 306, 314, 339). Opinions are discrete verdicts
 pinned to the moment that earned them, one from each voiced verdict, deduplicated and
 aged by the nightly pass; how Ryan likes things done rides the
 always-loaded context so a request is executed his way without asking.
+
+A position is a view it reasons out and can be argued out of (762, the first landing of
+`docs/research/reasoned-opinions-design-2026-12-02.md`). It is a field of a subject's
+page with its own row, never in the card. Two calls, with no conversation, no Self block
+and no memory tool: the first is shown only found rows with a source, none naming him and
+no taste, searches once for the other side, and writes a claim, reasons resting on two
+hosts, the case against and what would change it, stored untested; the second weighs
+what he has argued, unattributed, and "moved" needs a defeated reason and a newer row.
+Nothing is formed on a page of facts about him. An untested position is never spoken;
+the tagging of his arguments and the speaking (O2, O3) are not built.
 
 <a id="s5-4"></a>
 **5.4 The body: soma and rest.** Soma is interoception: nine vitals (sight, room
