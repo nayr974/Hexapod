@@ -7289,12 +7289,12 @@ const DOMAINS = [
       //: Brief 740 (1): what prices what it brings up: a cold ask, a worked
       //: topic, the new producers' BASE, its soul's changes, and the salience
       //: a curiosity springs to in view. Each with its default; read by the
-      //: mind each tick (`live`).
+      //: mind each tick (`live`). Brief 752 adds the interest producer's BASE.
       ["Curiosities", {
         route: "/api/mind/curiosities",
         knobs: ["price.cold_ask", "price.topic.base", "price.topic.per_work", "price.topic.cap",
                 "price.base.found", "price.base.feed", "price.base.followup", "price.base.inner",
-                "price.self", "price.in_view_salience"],
+                "price.base.interest", "price.self", "price.in_view_salience"],
         load: () => api("/api/mind/curiosities"),
         glance: r => {
           const t = r.total || {};
