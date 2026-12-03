@@ -1840,8 +1840,10 @@ def _known_people_key(item: tuple[str, Mapping[str, Any]]) -> tuple[str, int, st
 def _known_people_text(names: Sequence[str]) -> str:
     return ("## People I know\n"
             + ", ".join(names) + ".\n"
-            + "The transcript of what is said to me is machine-heard and its "
-            + "mistakes are usually near-homophones. A word that sounds like "
+            #: BRIEF 775: the general sentence (machine-heard, a word that
+            #: sounds alike) is the prefix's own, `mind.common.MISHEARD_WORD_LINE`,
+            #: said once whether or not anyone is known; this keeps the names.
+            + "A word that sounds like "
             + "one of these names is probably that name, especially in a short "
             + "turn: \"who's on\" for \"who's Don\". Not everyone here is in "
             + "the room; the room model below says who is.")

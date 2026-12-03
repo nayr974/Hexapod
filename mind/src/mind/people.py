@@ -2541,7 +2541,9 @@ def named_messages(sources: Mapping[str, Any]) -> list[dict[str, str]]:
         " stated, provenance stated, with his exact words as quote and the"
         " line's [ref] as turn. A line marked (answering my question ...) is his"
         " reply to my question; the person my question names is the one his"
-        " reply is about."
+        " reply is about. "
+        #: BRIEF 775: his words are machine-heard; a slip is read by what fits.
+        + common.MISHEARD_WORD_LINE
     )
     return [{"role": "system", "content": system},
             {"role": "user", "content": "\n".join(body)}]

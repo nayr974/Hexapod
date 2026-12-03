@@ -69,6 +69,7 @@ from . import agenda, reach
 from .common import (
     DEFAULT_TZ,
     HIS_SOURCES,
+    MISHEARD_WORD_LINE,
     StoreLike,
     epoch,
     iso,
@@ -405,6 +406,8 @@ def messages(turns: Sequence[Mapping[str, Any]], *, day: str,
         "`not_private`: of the held follow-ups listed (his calendar and his plans, kept "
         "for when he is alone), the ids of any that are plainly not private; usually "
         "none. Return bare JSON.",
+        #: BRIEF 775: his words are machine-heard; a slip is read by what fits.
+        MISHEARD_WORD_LINE,
     ])
     held_lines = [f"[{h.get('id')}] {h.get('about')}" for h in held]
     user = (f"His turns on {day}, oldest first:\n" + ("\n".join(lines) or "(none)")
