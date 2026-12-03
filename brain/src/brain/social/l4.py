@@ -1770,8 +1770,11 @@ def held_lines(lines: Sequence[str] | None) -> list[str]:
     Pure."""
     from mind import telling
 
+    #: BRIEF 767 (3): a fact he told, recalled as a fact ("a fact I keep",
+    #: `telling.KEPT`: a fact row with no thought or overheard mark), holds
+    #: too, as this docstring always said.
     return [str(x) for x in lines or ()
-            if telling.standing_of_line(str(x)) in telling.FACT_STANDINGS]
+            if telling.standing_of_line(str(x)) in (*telling.FACT_STANDINGS, telling.KEPT)]
 
 
 def claims_about_him(text: Any) -> list[str]:
