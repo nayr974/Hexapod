@@ -707,6 +707,11 @@ def clears_camera(store: Any, g: Any, point: Any) -> bool:
     standing = str(getattr(g, "standing", "") or "")
     if standing == telling.SEEN:
         return False
+    #: 766 (9): room speech is not his telling. An overheard ground beside
+    #: the camera's leaves the item camera and overheard, never cleared (758
+    #: asks an overheard-only item as overheard).
+    if standing in (telling.OVERHEARD, telling.HEARD):
+        return False
     if standing == telling.THOUGHT:
         rested = _rested_on(store, g)
         if rested is None:
