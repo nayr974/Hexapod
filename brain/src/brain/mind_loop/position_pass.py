@@ -45,9 +45,11 @@ _HIT = re.compile(r"^-\s*(?P<text>.*?)\s*\[(?P<url>https?://[^\]\s]+)\]\s*$")
 
 
 def want_keys(store: Any, now: float) -> list[str]:
-    """`held_wants`'s position key: `[position:<pid>]` or `[]`. Never raises."""
+    """`held_wants`'s position key: `[position:<pid>]` or `[]`. Never raises.
+    It runs inside the social moment's tick, on the loop: it reads nothing,
+    and the page rows are read on a worker thread (`position.want_cached`)."""
     try:
-        pid = position_engine.want(store, float(now))
+        pid = position_engine.want_cached(store, float(now))
     except Exception:  # noqa: BLE001 - an unreadable want holds nothing
         log.warning("position_pass: the want could not be read", exc_info=True)
         return []
