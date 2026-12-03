@@ -1642,6 +1642,26 @@ _YOU_DO_RE = __import__("re").compile(
     r"\byou(?:['’](?:re|ve|d))?\s+(?!might\b|may\b|could\b|would\b)[a-z]+\b",
     __import__("re").I)
 _OVERHEARD_HEDGE_RE = __import__("re").compile(r"\bI\s+overheard\b", __import__("re").I)
+_PREMISE_NOT_FREE = frozenset("work worked worker plan plans".split())
+#: BRIEF 767 (4): "you" AS THE SUBJECT, the sentence's or a clause's, and the
+#: verb it takes (past or present: "You hate the new mic.", "You work nights
+#: now."). "you" as an object ("I'll keep you posted.", "Let me tell you
+#: something.") states nothing of him, nor does "you" with a modal or a need
+#: ("You need to hear this.").
+_YOU_SUBJECT_RE = __import__("re").compile(
+    r"(?:^|[,;:—–]\s*|\b(?:and|but|so|because|since|that|while|now|then)\s+)"
+    r"(?:(?:hey|well|oh|ok|okay|ryan|so)[,!]?\s+)*"
+    r"you(?:['’](?:re|ve|d))?\s+(?:(?:were|are|was|have|had|did|do|does|just|still"
+    r"|already|always|never|really|clearly|obviously|been|seem|seemed)\s+)*([a-z]+)\b",
+    __import__("re").I)
+_NOT_A_CLAIM = frozenset("""
+need needs should can could might may must will would wanna gotta ought want know
+mean see guys all two too and or okay alright there here bet
+""".split())
+#: A statement with a tag on it is a statement ("You were testing mics Friday, right?").
+_TAG_RE_767 = __import__("re").compile(
+    r",\s*(?:right|yeah|yes|no|correct|huh|eh|or\s+not|(?:did|were|are|do|was|have|had)"
+    r"n['’]t\s+(?:you|it))\s*\?\s*$", __import__("re").I)
 _PRESUPPOSE_RE = __import__("re").compile(
     r"^\s*(?:why|how\s+come|what\s+made)\b", __import__("re").I)
 #: Day and time words: a day is `wrong_day`'s to check, not a premise.
@@ -1801,10 +1821,18 @@ def claims_about_him(text: Any) -> list[str]:
         #: turns on the live session (`unsupported_recount`), not this check.
         if recount.claims(sentence):
             continue
-        if not any(not _INDIRECT_RE.search(sentence[:m.start()])
-                   for m in _ABOUT_HIM_RE.finditer(sentence)):
+        #: BRIEF 767 (4): a why-question presupposes by the old pattern; any
+        #: other sentence states something of him only with "you" as its
+        #: subject (`_YOU_SUBJECT_RE`), and a tag ("..., right?") is a statement.
+        question = sentence.rstrip().endswith("?") and not _TAG_RE_767.search(sentence)
+        if question:
+            if _PRESUPPOSE_RE.match(sentence) and any(
+                    not _INDIRECT_RE.search(sentence[:m.start()])
+                    for m in _ABOUT_HIM_RE.finditer(sentence)):
+                out.append(sentence)
             continue
-        if sentence.rstrip().endswith("?") and not _PRESUPPOSE_RE.match(sentence):
+        if not any(m.group(1).lower() not in _NOT_A_CLAIM
+                   for m in _YOU_SUBJECT_RE.finditer(sentence)):
             continue
         out.append(sentence)
     return out
@@ -1825,7 +1853,10 @@ def unfounded_premise(text: Any, held: Sequence[str] | None, *, note: str = "",
         from mind import recount
 
         have = set().union(*(_content(str(g)) for g in held)) if held else set()
-        free = {recount.skeleton(_stem(w)) for w in ASK_FREE_WORDS | _PREMISE_FREE_TIME}
+        #: BRIEF 767 (4): how a question is put is free; what he does is not
+        #: ("You work nights now." states his work).
+        free = {recount.skeleton(_stem(w))
+                for w in (ASK_FREE_WORDS - _PREMISE_NOT_FREE) | _PREMISE_FREE_TIME}
         for sentence in claims_about_him(text):
             #: BRIEF 767 (2): a sentence worded as its own seeing is the seen
             #: rule's, below ("I noticed you typing away." on a seen ground
