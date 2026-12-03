@@ -73,6 +73,7 @@ import signal
 import socket
 import statistics
 import sys
+import threading
 import time
 from collections import deque
 from collections.abc import Callable, Iterable
@@ -383,6 +384,11 @@ def _wire_decode(value: Any) -> Any:
     return value
 
 
+#: BRIEF 745 (1): how many foreign-id replies one call discards before it
+#: gives the connection up as out of step (the caller closes and reconnects).
+FOREIGN_REPLIES_MAX = 8
+
+
 class StoreSocketLedger:
     """`append("ledger", ...)` over the store's unix socket, synchronously.
 
@@ -409,6 +415,16 @@ class StoreSocketLedger:
         self._sock: socket.socket | None = None
         self._file: Any = None
         self._next_id = 0
+        #: BRIEF 745 (1): ONE CALL AT A TIME ON THIS SOCKET. The vocabulary
+        #: pump (its own thread) and `build_stages` (the main thread) share
+        #: this client; with no lock each read "the next line" and took the
+        #: other's reply (gx10-1, three restarts on 2026-12-02/03 came up
+        #: ingest-only on it). Re-entrant because `query`/`get` close on a
+        #: failure from inside a call.
+        self._lock = threading.RLock()
+        #: BRIEF 745 (1): replies refused because their id was not the
+        #: request's. Each is discarded unparsed and the read is retried.
+        self.foreign_replies = 0
         #: Write calls that failed after their retry, since the process
         #: started. Task 39 Part F.3 adds the three fields beside it, because
         #: a lifetime total alone cannot tell "it dropped one write at the
@@ -440,13 +456,14 @@ class StoreSocketLedger:
         self._file = s.makefile("rwb")
 
     def _close(self) -> None:
-        for obj in (self._file, self._sock):
-            try:
-                if obj is not None:
-                    obj.close()
-            except OSError:
-                pass
-        self._file = self._sock = None
+        with self._lock:
+            for obj in (self._file, self._sock):
+                try:
+                    if obj is not None:
+                        obj.close()
+                except OSError:
+                    pass
+            self._file = self._sock = None
 
     def _write_call(self, method: str, args: dict[str, Any], *, what: str) -> None:
         """One write call, retried once on a socket that went away.
@@ -481,21 +498,42 @@ class StoreSocketLedger:
                                 method, exc, what)
 
     def _call(self, method: str, args: dict[str, Any]) -> Any:
-        """One request, one reply. Raises on anything that is not `ok`."""
-        if self._sock is None:
-            self._connect()
-        self._next_id += 1
-        request = {"id": self._next_id, "method": method, "args": _wire_encode(args)}
-        self._file.write(json.dumps(request).encode("utf-8") + b"\n")
-        self._file.flush()
-        line = self._file.readline()
-        if not line:
-            raise OSError("store socket closed mid-call")
-        reply = json.loads(line)
-        if not reply.get("ok"):
-            err = reply.get("error") or {}
-            raise OSError(f"{err.get('type')}: {err.get('message')}")
-        return _wire_decode(reply.get("result"))
+        """One request, one reply. Raises on anything that is not `ok`.
+
+        BRIEF 745 (1): held under `_lock` from the write to the reply, so two
+        threads on this client take turns; and the reply must carry THIS
+        request's id. A line with another id is refused -- counted, its result
+        never decoded -- and the read retried, at most `FOREIGN_REPLIES_MAX`
+        times; the request is not sent again, so a write is never doubled.
+        """
+        with self._lock:
+            if self._sock is None:
+                self._connect()
+            self._next_id += 1
+            request_id = self._next_id
+            request = {"id": request_id, "method": method, "args": _wire_encode(args)}
+            self._file.write(json.dumps(request).encode("utf-8") + b"\n")
+            self._file.flush()
+            refused = 0
+            while True:
+                line = self._file.readline()
+                if not line:
+                    raise OSError("store socket closed mid-call")
+                reply = json.loads(line)
+                if isinstance(reply, dict) and reply.get("id") == request_id:
+                    break
+                refused += 1
+                self.foreign_replies += 1
+                got = reply.get("id") if isinstance(reply, dict) else None
+                log.warning("store[perception] %s: refused a reply with id %r "
+                            "(request %d); reading again", method, got, request_id)
+                if refused >= FOREIGN_REPLIES_MAX:
+                    raise OSError(f"store socket: {refused} replies with a foreign "
+                                  f"id for request {request_id}")
+            if not reply.get("ok"):
+                err = reply.get("error") or {}
+                raise OSError(f"{err.get('type')}: {err.get('message')}")
+            return _wire_decode(reply.get("result"))
 
     def append(self, value: dict[str, Any], *, writer: str = WRITER) -> None:
         """One `ledger` row, `source = "perception"`.
@@ -667,9 +705,10 @@ class RetryingLogLedger(LogLedger):
         The WRITES -- every event row, every wake, the whole room model -- are
         unchanged.
 
-    WHY NOT A THREAD OR A TIMER. `StoreSocketLedger` is one socket with no lock
-    and a strict request/reply discipline (`gist.py:561`, `sev.py:3211`), so a
-    second thread writing through it is a protocol error and not a speed-up.
+    WHY NOT A THREAD OR A TIMER. `StoreSocketLedger` is one socket with a strict
+    request/reply discipline (`gist.py:561`, `sev.py:3211`); since BRIEF 745 (1)
+    its calls take turns under a lock, so a second thread through it is safe
+    but serialised -- a wait, not a speed-up.
     The cadence rides on the writes the loop was making anyway and costs the
     loop nothing it was not already paying.
     """
@@ -967,8 +1006,8 @@ def pose_reader_for(sink: Any, *, faces_path: Any, wall: Callable[[], float]) ->
     own, so the tick takes the newest completed read and never waits on the
     brain's loop -- p95 about 180 ms and max 647 ms in 391's read, which was
     the tick's wait every fifth pass. Its own client because
-    `StoreSocketLedger` is one socket with no lock (`RetryingLogLedger`'s "WHY
-    NOT A THREAD"): a second thread on the sink's socket is a protocol error.
+    `StoreSocketLedger` is one socket whose calls take turns (BRIEF 745 (1)'s
+    lock): a second thread on the sink's socket would wait behind the tick's.
     A sink with no socket path (the store deliberately off) and a replay keep
     the synchronous read, exactly as before.
     """
