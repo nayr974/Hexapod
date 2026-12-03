@@ -2001,16 +2001,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     window_end = getattr(digest, "window_end", None)
     prior = _prior_pass(digest)
     tried = {str(k).split("#", 1)[0] for k in (prior.get("failed") or {})}
-    due = [str(p["id"]) for p in due_pages(store, now=now) if str(p["id"]) not in tried]
-    #: BRIEF 573: the night's DISTINCT pages. On 11-21 two passes reported
-    #: written 33 against due 26: a page written in the first pass and due
-    #: again in the second (written over by a fact filed mid-night) was
-    #: appended again, and `due` was the first pass's count alone. Now `due`
-    #: is every page any pass of the window found due, `written` lists a page
-    #: once, and `night` counts distinct pages due, written, held, unreached
-    #: and failed; `calls` (and `held`, the holds met) stay counts of calls.
-    due_ids = list(dict.fromkeys([*(str(p) for p in prior.get("due_ids") or ()), *due]))
-    out: dict[str, Any] = {"ok": True, "date": day, "due": len(due_ids),
+    out: dict[str, Any] = {"ok": True, "date": day, "due": 0,
                            "calls": int(prior.get("calls") or 0),
                            "written": list(dict.fromkeys(prior.get("written") or ())),
                            "failed": dict(prior.get("failed") or {}), "unreached": [],
@@ -2021,7 +2012,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                            "replies": {k: list(v) for k, v in
                                        (prior.get("replies") or {}).items()},
                            "passes": int(prior.get("passes") or 0) + 1,
-                           "due_ids": due_ids,
+                           "due_ids": [],
                            "held_ids": list(dict.fromkeys(prior.get("held_ids") or ()))}
     stop = ""
     deferred = False
@@ -2041,6 +2032,42 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         slept = sum(float(t.get("waited_s") or 0.0) for t in tries)
         started += slept
         return slept
+
+    #: BRIEF 771: THE JUDGING RUNS FIRST, at the head of this leg, before
+    #: any card (735 (2) put it after them, and on its first night the cards
+    #: took the whole window: 0 judged). A merge changes which cards are due
+    #: (two pages become one card), so the due list is read after it. One
+    #: judgement a due pair, on this leg's tier, turn, hold and window, with
+    #: 766's rules whole (`page_same.judge`); no cap on either: what the
+    #: window does not reach stays due, oldest due first, and the cards take
+    #: what is left.
+    from . import page_same
+
+    same = page_same.judge(store, digest, now=now, day=day, started=lambda: started,
+                           closed=closed, waited=waited)
+    prior_same = prior.get("same") or {}
+    out["calls"] += same["calls"]
+    out["same"] = {**same,
+                   "judged": {**(prior_same.get("judged") or {}), **same["judged"]},
+                   "merged": [*(prior_same.get("merged") or ()), *same["merged"]]}
+    if same["stop"]:
+        stop = same["stop"]
+        deferred = deferred or bool(same["deferred"])
+    #: The pass's turn ran out with pairs still due: no card is started, and
+    #: the leg yields like a pass with pages unreached; the next pass judges
+    #: the rest first.
+    turned = turned or bool(same.get("turned"))
+    due = [str(p["id"]) for p in due_pages(store, now=now) if str(p["id"]) not in tried]
+    #: BRIEF 573: the night's DISTINCT pages. On 11-21 two passes reported
+    #: written 33 against due 26: a page written in the first pass and due
+    #: again in the second (written over by a fact filed mid-night) was
+    #: appended again, and `due` was the first pass's count alone. Now `due`
+    #: is every page any pass of the window found due, `written` lists a page
+    #: once, and `night` counts distinct pages due, written, held, unreached
+    #: and failed; `calls` (and `held`, the holds met) stay counts of calls.
+    out["due_ids"] = list(dict.fromkeys([*(str(p) for p in prior.get("due_ids") or ()),
+                                         *due]))
+    out["due"] = len(out["due_ids"])
 
     for pid in due:
         elapsed = turn_clock() - started
@@ -2198,25 +2225,6 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                 due.append(pid)
         elif run is not None and pid not in out["written"]:
             out["written"].append(pid)
-    #: BRIEF 735 (2): one judgement for each pair of pages that may be one,
-    #: after the cards (the evidence it is shown), on this leg's tier, wall
-    #: and deferral: a pair no model answered stays due.
-    if not stop and not turned and not closed():
-        from . import page_same
-
-        same = page_same.judge(store, digest, now=now, day=day, started=lambda: started,
-                               closed=closed, waited=waited)
-        prior_same = prior.get("same") or {}
-        out["calls"] += same["calls"]
-        out["same"] = {**same,
-                       "judged": {**(prior_same.get("judged") or {}), **same["judged"]},
-                       "merged": [*(prior_same.get("merged") or ()), *same["merged"]]}
-        if same["stop"]:
-            stop = same["stop"]
-            deferred = deferred or bool(same["deferred"])
-        #: The pass's turn ran out with pairs still due: the leg yields like
-        #: a pass with pages unreached, and the next pass judges the rest.
-        turned = turned or bool(same.get("turned"))
     #: BRIEF 570: the turn ran out with pages due and the window still open:
     #: yield, and the pool offers this leg again after the others. The pass
     #: that ends the leg (nothing due, or the window closed) does the rest.

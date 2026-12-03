@@ -1286,7 +1286,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             save_page(store, pages[pid], now=now)
     counts["linked"] = len(relinked)
     #: BRIEF 735 (1): the pairs of pages that may be one, NO MODEL CALL; the
-    #: card leg judges them (`page_same.judge`).
+    #: card leg judges them first, before its cards (`page_same.judge`, 771).
     from . import page_same
 
     due: list[dict[str, Any]] | None = None

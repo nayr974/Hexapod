@@ -371,11 +371,16 @@ def candidates(store: StoreLike, state: Mapping[str, Any],
                 how.append(f"names {near}")
             if not how:
                 continue
-            why = due_why(recs.get(pair_key(pa["id"], pb["id"])), pa, pb, later)
+            rec = recs.get(pair_key(pa["id"], pb["id"]))
+            why = due_why(rec, pa, pb, later)
             if why:
+                #: BRIEF 771: `last`, the ledger row of the pair's last
+                #: ruling (0: never judged), so `note_due` carries a pair's
+                #: `since` on only while no judgement came between.
                 out.append({"a": str(pa["id"]), "b": str(pb["id"]),
                             "names": [str(pa.get("name") or ""), str(pb.get("name") or "")],
-                            "kind": interests.kind_of(ea), "how": how, "why": why})
+                            "kind": interests.kind_of(ea), "how": how, "why": why,
+                            "last": int((rec or {}).get("_id") or 0)})
     #: People first (Ryan's "John" is the case that asked for this), then a
     #: pair whose names AND cards meet, then names alone, then cards alone.
     out.sort(key=lambda c: (c["kind"] != interests.KIND_PERSON,
@@ -386,9 +391,23 @@ def candidates(store: StoreLike, state: Mapping[str, Any],
 
 
 def note_due(row: dict[str, Any], due: Sequence[Mapping[str, Any]], *, now: float) -> None:
-    """Put the night's due pairs on the pass row (the caller writes it)."""
-    row[DUE_MEMBER] = {"at": iso(now), "ts": round(float(now), 3),
-                       "pairs": [dict(c) for c in due]}
+    """Put the night's due pairs on the pass row (the caller writes it).
+    BRIEF 771: each pair carries `since`, when it was first found due: a
+    pair the row already held due, with no ruling since (`last` unchanged),
+    keeps its `since`, so a pair a window did not reach is judged first the
+    next night (oldest due first, `judge`)."""
+    ts = round(float(now), 3)
+    held = row.get(DUE_MEMBER) if isinstance(row, Mapping) else None
+    before: dict[str, Mapping[str, Any]] = {}
+    for p in ((held or {}).get("pairs") or ()) if isinstance(held, Mapping) else ():
+        if isinstance(p, Mapping) and p.get("since"):
+            before[pair_key(str(p.get("a") or ""), str(p.get("b") or ""))] = p
+    pairs = []
+    for c in due:
+        old = before.get(pair_key(str(c.get("a") or ""), str(c.get("b") or "")))
+        keep = old is not None and int(old.get("last") or 0) == int(c.get("last") or 0)
+        pairs.append({**c, "since": float(old["since"]) if keep and old else ts})
+    row[DUE_MEMBER] = {"at": iso(now), "ts": ts, "pairs": pairs}
 
 
 def load_due(store: StoreLike) -> tuple[float, list[dict[str, Any]]]:
@@ -858,11 +877,12 @@ def tonight_merged(store: StoreLike, since: float) -> set[str]:
 def judge(store: StoreLike, digest: Any, *, now: float, day: str,
           started: Callable[[], float], closed: Callable[[], bool],
           waited: Callable[[Sequence[Mapping[str, Any]], str], Any]) -> dict[str, Any]:
-    """The night's judgements, inside the `page_cards` leg after its cards:
-    ONE CALL A DUE PAIR (`page_cards.ask`, its tier, its hold, its parse
-    retry). NO COUNT BOUNDS THEM (Ryan's rule: pressure, not caps): a pair
-    with a row tying it beyond the names goes first, then the pairs by how
-    alike their names are (`name_alike`), and calls are started while the
+    """The night's judgements, at the HEAD of the `page_cards` leg, before
+    its cards (BRIEF 771): ONE CALL A DUE PAIR (`page_cards.ask`, its tier,
+    its hold, its parse retry). NO COUNT BOUNDS THEM (Ryan's rule: pressure,
+    not caps): the pair due longest goes first (`since`), then a pair with a
+    row tying it beyond the names, then the pairs by how alike their names
+    are (`name_alike`), and calls are started while the
     pass's turn (`page_cards.turn_s`, the leg's own budget) and the window
     last. A voice turn holds a call as it holds a card's (`call_json`'s
     wait on the gateway's hold); a hold the window outlasts, or a call no
@@ -901,7 +921,10 @@ def judge(store: StoreLike, digest: Any, *, now: float, day: str,
                          later=later)
         tied = any(r["side"] == "t" for r in shown)
         alike = name_alike(na, nb)
-        ready.append(((not tied, -alike, a, b),
+        #: BRIEF 771: oldest due first (a pair a window left unjudged opens
+        #: the next night), then a tie beyond the names, then names alike.
+        since = float(pair.get("since") or due_at)
+        ready.append(((since, not tied, -alike, a, b),
                       {"a": a, "b": b, "pa": pa, "pb": pb, "na": na, "nb": nb,
                        "shown": shown, "kind": str(pair.get("kind") or "subject"),
                        "ruled_at": float((rec or {}).get("_ruled_at") or 0.0),
