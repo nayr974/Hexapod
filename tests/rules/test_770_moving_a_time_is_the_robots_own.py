@@ -297,8 +297,63 @@ def test_the_LIVE_rows_677_admits_not_yet_and_refuses_the_rest_and_later_now_run
         got = task(store, {"action": "change", "id": TID, "later": True,
                            "what": "the briefing"}, now=now, run_id=run_id)
         assert got["ok"] is True and got["said"].startswith("later, then:"), (run_id, got)
-    #: A guessed id is no 677 refusal: it is "no open task has the id", which
-    #: the gateway's tool_call row also files as `Refused`.
-    wrong = task(store, {"action": "change", "id": "morning briefing", "later": True,
-                         "what": "the briefing"}, now=now, run_id=LIVE_RUNS[0])
-    assert wrong == {"ok": False, "error": "no open task has the id 'morning briefing'"}
+    #: A guessed id alone is no 677 refusal: it is "no open task has the id",
+    #: which the gateway's tool_call row also files as `Refused`.
+    wrong = task(store, {"action": "change", "id": "morning briefing", "later": True},
+                 now=now, run_id=LIVE_RUNS[0])
+    assert wrong["ok"] is False and "status" not in wrong
+    assert wrong["error"].startswith("no open task has the id 'morning briefing'"), wrong
+
+
+# ================================================================ ADDITION (4)
+
+
+def test_a_WRONG_id_with_WHAT_the_briefing_and_LATER_eases_todays_briefing(store):
+    day = _day()
+    run_job(store, at(day, "06:17"))
+    got = task(store, {"action": "change", "id": "morning briefing", "later": True,
+                       "what": "the briefing"}, now=at(day, "08:00"), run_id="r-none")
+    assert got["ok"] is True and got["id"] == TID and got["said"].startswith("later, then:"), got
+    assert row(store, TID).get("eased"), "today's briefing task is eased"
+
+
+def test_a_WRONG_id_on_the_live_row_with_what_still_finds_it(store):
+    now = seed_live(store)
+    got = task(store, {"action": "change", "id": "briefing", "later": True,
+                       "what": "the morning briefing"}, now=now, run_id=LIVE_RUNS[0])
+    assert got["ok"] is True and got["id"] == TID, got
+
+
+def test_a_WRONG_id_and_no_WHAT_lists_the_open_ids_and_acts(store):
+    day = _day()
+    ident = his_reminder(store, at(day, "08:00"), time="17:00", repeat="daily")
+    got = task(store, {"action": "change", "id": "task call mum", "time": "18:00"},
+               now=at(day, "08:30"), run_id="r-none")
+    assert got["ok"] is False, got
+    assert "no open task has the id 'task call mum'" in got["error"], got
+    assert repr(ident) in got["error"] and "tell him to call mum" in got["error"], got
+
+
+def test_the_DUE_task_line_in_the_prompt_carries_its_id(store):
+    day = _day()
+    run_job(store, at(day, "06:17"))
+    line = intentions.task_line(row(store, TID), now=at(day, "08:00"))
+    assert f"(task id: {TID})" in line, line
+
+
+# ================================================================ ADDITION (5)
+
+
+def test_the_REFUSED_event_carries_its_text_and_the_call(store):
+    day = _day()
+    ident = his_reminder(store, at(day, "08:00"), time="17:00", repeat="daily")
+    turn(store, "user", "What's on tonight?", run_id="r-unasked")
+    args = {"action": "remove", "id": ident}
+    got = task(store, args, now=at(day, "08:30"), run_id="r-unasked")
+    assert got["status"] == "refused", got
+    events = [r["json"] if isinstance(r["json"], dict) else json.loads(r["json"])
+              for r in store.query("ledger", where={"source": intentions.LEDGER_SOURCE},
+                                   order="id")]
+    [refused] = [e for e in events if e.get("event") == "refused"]
+    assert refused["error"] == got["error"][:200] and refused["error"]
+    assert refused["arguments"] == args

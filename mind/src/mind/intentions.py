@@ -1240,7 +1240,22 @@ def find_task(state: Mapping[str, Any], *, ident: Any = None, what: Any = None,
                  or (done_too and r.get("status") == "fired" and r.get("undone_due")))]
     if ident:
         row = next((r for r in tasks if str(r.get("id")) == str(ident)), None)
-        return (row, None) if row else (None, f"no open task has the id {ident!r}")
+        if row is not None:
+            return row, None
+        #: BRIEF 770 (4): A WRONG ID DOES NOT LOSE THE TASK. `what` is
+        #: tried next; only when it is absent or names nothing is the id
+        #: refused, with the open tasks' ids and acts for the next call.
+        listing = "; ".join(f"{r.get('id')!r}: {r.get('do')}" for r in tasks) or "none"
+        refused = f"no open task has the id {ident!r}; the open tasks are {listing}"
+        if not str(what or "").strip():
+            return None, refused
+        got, _ = find_task(state, what=what, done_too=done_too)
+        return (got, None) if got is not None else (None, refused)
+    if is_briefing_words(what):
+        #: BRIEF 770 (4): the briefing's words name today's briefing task.
+        row = next((r for r in tasks if is_briefing_task(r)), None)
+        if row is not None:
+            return row, None
     words = {w for w in slug(what).split() if len(w) > 2} - {"the", "and", "task", "remind",
                                                               "timer"}
     if not words:
@@ -1880,7 +1895,7 @@ def task_line(row: Mapping[str, Any], *, now: float) -> str:
     tz = str((row.get(SCHEDULE_FIELD) or {}).get("tz") or DEFAULT_TZ)
     local = _dt.datetime.fromtimestamp(since, _zone(tz))
     return (f"a task due since {clock_words(f'{local:%H:%M}')} ({late_words(now - since)}), "
-            f"still to do: {row.get('do')}")
+            f"still to do: {row.get('do')} (task id: {row.get('id')})")
 
 
 # ------------------------------------- BRIEF 538: due while he is in the room
@@ -2266,11 +2281,19 @@ REFUSED_WINDOW_S = 600.0
 REFUSED_SCAN = 50
 
 
+#: BRIEF 770 (5): the refusal is readable afterwards -- its text's first
+#: `REFUSED_TEXT_CHARS` and the call's argument values (decision 107).
+REFUSED_TEXT_CHARS = 200
+
+
 def note_refused(store: StoreLike, *, session_id: str, action: str, target: str,
-                 now: float) -> None:
+                 now: float, error: str = "",
+                 arguments: Mapping[str, Any] | None = None) -> None:
     append_ledger(store, LEDGER_SOURCE,
                   {"event": REFUSED_EVENT, "id": target, "action": action,
-                   "session_id": session_id, "at": round(float(now), 3)}, writer=WRITER)
+                   "session_id": session_id, "at": round(float(now), 3),
+                   "error": str(error or "")[:REFUSED_TEXT_CHARS],
+                   "arguments": dict(arguments or {})}, writer=WRITER)
 
 
 def refused_before(store: StoreLike, *, session_id: str, action: str, target: str,

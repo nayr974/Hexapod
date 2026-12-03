@@ -1747,7 +1747,7 @@ def _clock_names(hhmm: str) -> tuple[str, ...]:
 
 
 def _not_retried(store: Any, ctx: Any, action: str, target: str, refused: str,
-                 now: float) -> str:
+                 now: float, arguments: Mapping[str, Any]) -> str:
     """BRIEF 770 (3): `refused` (677's words, or "" when admitted), with when
     the same call was refused before in this session's last ten minutes; the
     refusal is written for the next. Words only."""
@@ -1756,12 +1756,12 @@ def _not_retried(store: Any, ctx: Any, action: str, target: str, refused: str,
     session = str(getattr(ctx, "session_id", "") or "")
     before = mind_intentions.refused_before(store, session_id=session, action=action,
                                             target=target, now=now)
+    if before is not None:
+        local = _dt.datetime.fromtimestamp(before, ZoneInfo(DEFAULT_TZ))
+        refused = f"already refused at {local:%H:%M}; ask him, do not call again. {refused}"
     mind_intentions.note_refused(store, session_id=session, action=action, target=target,
-                                 now=now)
-    if before is None:
-        return refused
-    local = _dt.datetime.fromtimestamp(before, ZoneInfo(DEFAULT_TZ))
-    return f"already refused at {local:%H:%M}; ask him, do not call again. {refused}"
+                                 now=now, error=refused, arguments=arguments)
+    return refused
 
 
 def task_named(row: Mapping[str, Any]) -> dict[str, Any]:
@@ -2626,7 +2626,8 @@ def build(config: ToolsConfig) -> list[Tool]:
                 refused = withdrawal_refused(
                     store, ctx, [(str(got.get("id")), task_named(got))],
                     ask="cancel" if action == "remove" else "change")
-                return _not_retried(store, ctx, str(action), str(got.get("id")), refused, now)
+                return _not_retried(store, ctx, str(action), str(got.get("id")), refused, now,
+                                    arguments)
 
             refused = await asyncio.to_thread(gate)
             if refused:
@@ -2674,7 +2675,7 @@ def build(config: ToolsConfig) -> list[Tool]:
             refused = withdrawal_refused(store, ctx, [(mind_intentions.BRIEFING_TASK_ID, named)],
                                          ask="stop" if action == "remove" else "skip")
             refused = _not_retried(store, ctx, action, mind_intentions.BRIEFING_TASK_ID,
-                                   refused, now)
+                                   refused, now, arguments)
             if refused:
                 log.info("task: the briefing's %s refused, not asked on run %r", action,
                          ctx.run_id)
