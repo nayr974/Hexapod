@@ -2236,9 +2236,17 @@ def mull_cites(store: Any, run_id: object, trigger: str, *, now: float,
     if not run_id:
         return []
     try:
-        from ..tools.memory import pass_cites
+        from ..tools.memory import _pass_calls, pass_cites
 
         cites = pass_cites(store, str(run_id), str(trigger or ""))
+        #: 741b's rule cites a recall call only by its returned rows on the
+        #: item's note, and a mull has no note: each call the pass made that
+        #: is cited by nothing else keeps its bare cite (764 (4c)).
+        held = {int(c["id"]) for c in cites if c.get("table") == "ledger"
+                and isinstance(c.get("id"), int)} | {int(c["via"]) for c in cites
+                                                      if isinstance(c.get("via"), int)}
+        cites += [{"table": "ledger", "id": int(r["id"]), "kind": "tool_call"}
+                  for r in _pass_calls(store, str(run_id)) if int(r["id"]) not in held]
         if trigger == TRIGGER_ENDED:
             cites += [{"table": "turns", "id": int(t), "kind": "shown"}
                       for t in shown_turns(store, now=now, session_id=session_id) if t]
