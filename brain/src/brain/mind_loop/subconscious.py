@@ -1981,7 +1981,8 @@ class Subconscious:
                     self.health_state.counters["aborted"] += 1
                     self.health_state.counters[PAUSED] += 1
                     self._carried = [*keys, *(k for k in self._carried if k not in keys)]
-                    self._paused_row(events, why=ABORTED, at="look", now=now)
+                    await asyncio.to_thread(self._paused_row, events, why=ABORTED, at="look",
+                                            now=now)
                     self._save(state)
                     return {"ok": False, "why": ABORTED}
                 if got.ok:
@@ -2004,7 +2005,8 @@ class Subconscious:
                 self.health_state.counters[PAUSED] += 1
                 keys = [(e.table, e.row_id) for e in events]
                 self._carried = [*keys, *(k for k in self._carried if k not in keys)]
-                self._paused_row(events, why=error, at="call", now=now)
+                await asyncio.to_thread(self._paused_row, events, why=error, at="call",
+                                            now=now)
             else:
                 self.health_state.counters["failed"] += 1
                 if error.startswith(BAD_JSON):

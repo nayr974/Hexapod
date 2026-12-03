@@ -4420,8 +4420,10 @@ class InnerLife:
             log.info("inner_life: a %s pass lost its Tier A drive (%s) to a reply coming; "
                      "nothing is applied and it runs again after the reply",
                      trigger.kind, ", ".join(scope.lost))
-            held_row(self.store, outcome=HELD_CANCELLED, what="pass", at=self.now(),
-                     lost=scope.lost, trigger=trigger.kind)
+            #: BRIEF 763 (1): off the loop -- his turn is starting.
+            await asyncio.to_thread(held_row, self.store, outcome=HELD_CANCELLED,
+                                    what="pass", at=self.now(), lost=scope.lost,
+                                    trigger=trigger.kind)
             await self._wait_to_start()
         if run_id is None:
             value = getattr(admission, "value", str(admission))
@@ -4781,8 +4783,10 @@ class InnerLife:
                 #: The mull starts now, after the reply: its instant is this one.
                 now = None
                 #: BRIEF 738 (5): the hold held it: a row, not a log line.
-                held_row(self.store, outcome=HELD_HELD, what="mull", at=waited_from,
-                         trigger=str(why or ""))
+                #: BRIEF 763 (1): off the loop -- his turn may be starting.
+                await asyncio.to_thread(held_row, self.store, outcome=HELD_HELD,
+                                        what="mull", at=waited_from,
+                                        trigger=str(why or ""))
             #: BRIEF 598 (decision 215): the mull is deferrable work. A reply
             #: that becomes certain aborts its Tier B call in flight; the mull
             #: is then due again, nothing is spent or written, and it runs
@@ -4794,8 +4798,10 @@ class InnerLife:
                 break
             log.info("inner_life: a mull lost its Tier B call(s) (%s) to a reply coming; "
                      "it is due again and runs after the reply", ", ".join(scope.lost))
-            held_row(self.store, outcome=HELD_CANCELLED, what="mull", at=self.now(),
-                     lost=scope.lost, trigger=str(why or ""))
+            #: BRIEF 763 (1): off the loop -- his turn is starting.
+            await asyncio.to_thread(held_row, self.store, outcome=HELD_CANCELLED,
+                                    what="mull", at=self.now(), lost=scope.lost,
+                                    trigger=str(why or ""))
             now = None
         at = self._mull_at
         wants = [str(w) for w in (wants or ())]
