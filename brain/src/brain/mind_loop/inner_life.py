@@ -2028,7 +2028,9 @@ MULL_LEFTS = (MULL_LEFT_STEP, MULL_LEFT_FINDING, MULL_LEFT_QUESTION, MULL_LEFT_N
 #: module imports this one's neighbours, so the word is not imported back.
 HELD_BY = "held_by"
 MULL_ROW_KEYS = frozenset({"event", "at", "ts", "about", "wants", "ran", "left",
-                           "detail", "run_id", "goal", "held_by"})
+                           "detail", "run_id", "goal", "held_by",
+                           #: BRIEF 764 (4c): what the pass stood on (`mull_cites`).
+                           "cites"})
 #: The effects whose landing is a finding, and those that are a kept note.
 _FINDING_EFFECTS = ("RESOLVE", "DETAIL")
 _NOTE_EFFECTS = ("NOTE", "REFLECT", "REMEMBER", "IDEA", "FEEL", "WONDER")
@@ -2218,6 +2220,28 @@ def mull_row(*, at: float, about: str, wants: Any, got: Mapping[str, Any],
             "about": str(about or ""), "wants": [str(w) for w in (wants or ())],
             "ran": bool(ran), "left": left, "detail": str(detail or "")[:300],
             "run_id": got.get("run_id"), "goal": str(goal or ""), "held_by": held_by}
+
+
+def mull_cites(store: Any, run_id: object, trigger: str, *, now: float,
+               session_id: str = "reachy") -> list[dict[str, Any]]:
+    """BRIEF 764 (4c): what a mull's row cites -- 738's `pass_cites` for its
+    pass (the run, then each tool call it made) and, on a pass about a
+    conversation that ended, the turns that pass was shown (`kind: "shown"`,
+    `shown_turns`, the conversation block's own span). [] for a mull that ran
+    no pass. Never raises."""
+    if not run_id:
+        return []
+    try:
+        from ..tools.memory import pass_cites
+
+        cites = pass_cites(store, str(run_id), str(trigger or ""))
+        if trigger == TRIGGER_ENDED:
+            cites += [{"table": "turns", "id": int(t), "kind": "shown"}
+                      for t in shown_turns(store, now=now, session_id=session_id) if t]
+        return cites
+    except Exception:  # noqa: BLE001 - a ground unkept never costs the row
+        log.warning("inner_life: the mull's grounds were not read", exc_info=True)
+        return []
 
 
 def _deviation_stamp(deviation: Deviation | None) -> str:
@@ -4841,6 +4865,11 @@ class InnerLife:
                      or str(topic or "") or "the stimulation need")
             row = mull_row(at=at, about=about, wants=wants, got=got, goal=goal,
                            recent=recent)
+            #: BRIEF 764 (4c): the row cites what the pass stood on.
+            row["cites"] = await asyncio.to_thread(
+                mull_cites, self.store, got.get("run_id"), str(got.get("trigger") or ""),
+                now=at, session_id=str(getattr(getattr(self.mind, "config", None),
+                                               "session_id", "reachy") or "reachy"))
             try:
                 append_ledger(self.store, LEDGER_SOURCE, row, writer=WRITER)
             except Exception:  # noqa: BLE001 - accounting never costs a pass
