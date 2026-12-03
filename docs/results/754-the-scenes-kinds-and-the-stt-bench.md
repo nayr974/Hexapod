@@ -77,7 +77,35 @@ p is a one-sided Fisher exact test ("better than the base").
 - One request at a time. The run starts only after his last voice turn on gx10-1 is 10 minutes old, and that read is re-checked before each arm.
 - Falsifier, written before the run: the median speech-end-to-final under overlap exceeds none by more than 50 ms, or WER (against the second pass, Parakeet on :18804, as the reference) rises by more than 2 points. In either case the follower runs only between utterances.
 
+## 2b. Planning's ruling (2026-12-03): run it on the repo's TTS WAVs. Not run; both arms are blocked by the STT's key
+
+**The limit, stated as ruled.** The source is synthetic speech already in the repo, `bench/05/listen/cosyvoice/*.wav` (24 kHz mono, resampled to 16 kHz). No clip of his moved. The run could answer contention only: partial timing, final latency and step time, with a Tier B call in flight against none. It could not answer accuracy on his voice.
+
+**The gate was met.**
+- gx10-1's clock read 2026-12-03T03:10:45Z, and his last voice turn on `reachy` was 51044 at 02:55:26.829Z, more than 10 minutes earlier. Read-only, with the same query as the 756 bench.
+
+**What happened.**
+- **The "in flight" arm.** Tier B (`192.168.88.3:8004`) answers `401 Unauthorized` without its key. Reading that key was denied earlier tonight, and it was not tried again.
+- **The "against none" arm.**
+  - The live STT, `ws://192.168.88.3:18801/v1/realtime`, refuses the upgrade with `HTTP 401` when no key is sent. Command: one keyless `websockets.connect` from the live venv, closed at once, no audio sent.
+  - So this arm needs the STT's key too. The unit keeps it in `~/.config/hexapod/stt-api-key.yaml`.
+  - The bench (`bench/754/stt_bench.py`) reads that key with a non-executing parser and never prints it. Running it was **denied** by this session's permission check.
+  - Per the ruling, that denial was not routed around. **No request carrying audio reached the STT, and there are no numbers.**
+
+**What would unblock it.**
+- Permission for this bench to read `stt-api-key.yaml` gives the "none" arm. Run it with `python -I bench/754/stt_bench.py bench/754/stt_none.jsonl bench/05/listen/cosyvoice/*.wav` after the 10-quiet-minute check.
+- The "in flight" arm needs permission to read Tier B's key as well.
+- The harness is written and has not been run. Per clip it records:
+  - audio seconds;
+  - the first non-empty delta and every delta's time from the first frame;
+  - send overrun;
+  - `commit` to `completed` ms;
+  - the final text;
+  - GPU utilisation before the clip.
+- "Step time" is not exposed on the socket. It would have to come from the STT's own log, which is not read here.
+
 ## Raw
 
 - `bench/754/scene_kinds.py`: the query and the scoring. Stdlib only, run on gx10-1 from stdin.
 - `bench/754/scene_kinds.json`: every count above, per kind and per outcome, with the about_to_leave and looking_for_something row ids and their hits.
+- `bench/754/stt_bench.py`: the STT harness for 2b. Not run, because the key read was denied.
