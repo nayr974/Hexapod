@@ -1533,6 +1533,49 @@ pull pulled off out
 """.split())
 
 
+#: BRIEF 767 (1): CONTRACTIONS AND INFLECTIONS ARE NOT CONTENT. `recount.content`
+#: keeps the straight-apostrophe forms only in its stop list and compares on a
+#: five-letter prefix, so "You’re testing the mics again." was refused on
+#: "youre" against "I'm testing the mics", "Still can't bend it?" on "cant",
+#: and "tested" against "testing". The apostrophe is normalised, a contraction
+#: or an auxiliary dropped, and a word compared on its stem.
+_CONTRACTION_RE = __import__("re").compile(
+    r"\b[a-z]+(?:n't|'(?:s|re|ve|d|ll|m))\b|\b(?:can't|won't|shan't|ain't)\b",
+    __import__("re").I)
+_AUXILIARIES = frozenset("""
+am is are was were be being been do does did doing done have has had having can
+cannot could will would shall should may might must ought cant wont dont didnt
+doesnt isnt arent wasnt werent hasnt havent hadnt couldnt wouldnt shouldnt
+""".split())
+_STEM_TAILS = ("ing", "ed", "es", "s")
+
+
+def _stem(word: str) -> str:
+    w = word.lower()
+    for tail in _STEM_TAILS:
+        if w.endswith(tail) and len(w) - len(tail) >= 3:
+            w = w[: -len(tail)]
+            break
+    if len(w) > 3 and w.endswith("e"):
+        w = w[:-1]
+    if len(w) > 3 and w[-1] == w[-2]:
+        w = w[:-1]
+    return w
+
+
+def _content(text: Any) -> set[str]:
+    """BRIEF 767 (1): `recount.content` with the apostrophe normalised,
+    contractions and auxiliaries out, each word on its stem. Pure."""
+    from mind import recount
+
+    plain = str(text or "").replace("’", "'").replace("‘", "'")
+    plain = _CONTRACTION_RE.sub(" ", plain)
+    words = [w for w in __import__("re").findall(r"[A-Za-z0-9']+", plain)
+             if w.lower().strip("'") not in _AUXILIARIES]
+    return {recount.skeleton(_stem(w.strip("'"))) for w in words
+            if recount.content(w.strip("'"))}
+
+
 def unfounded_question(text: Any, grounds: Sequence[str] | None) -> str:
     """BRIEF 730 (planning's ruling (6)): `UNSPEAKABLE_PREMISE` when a question
     in the line uses a content word (`recount.content`) that neither its
@@ -1546,12 +1589,12 @@ def unfounded_question(text: Any, grounds: Sequence[str] | None) -> str:
         from ..context.emotion_tags import parse_reply
 
         speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
-        have = set().union(*(recount.content(str(g)) for g in grounds)) if grounds else set()
-        free = {recount.skeleton(w) for w in ASK_FREE_WORDS}
+        have = set().union(*(_content(str(g)) for g in grounds)) if grounds else set()
+        free = {recount.skeleton(_stem(w)) for w in ASK_FREE_WORDS}
         for sentence in recount._sentences(speech):
             if not sentence.rstrip().endswith("?"):
                 continue
-            if recount.content(sentence) - have - free:
+            if _content(sentence) - have - free:
                 return UNSPEAKABLE_PREMISE
     except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
         log.warning("l4: the question's premise was not checked", exc_info=True)
@@ -1778,17 +1821,17 @@ def unfounded_premise(text: Any, held: Sequence[str] | None, *, note: str = "",
     try:
         from mind import recount
 
-        have = set().union(*(recount.content(str(g)) for g in held)) if held else set()
-        free = {recount.skeleton(w) for w in ASK_FREE_WORDS | _PREMISE_FREE_TIME}
+        have = set().union(*(_content(str(g)) for g in held)) if held else set()
+        free = {recount.skeleton(_stem(w)) for w in ASK_FREE_WORDS | _PREMISE_FREE_TIME}
         for sentence in claims_about_him(text):
-            if recount.content(sentence) - have - free:
+            if _content(sentence) - have - free:
                 return UNSPEAKABLE_PREMISE
         #: Planning's ruling (2): its own seeing, held by a seen ground.
-        saw = have | (set().union(*(recount.content(str(g)) for g in seen))
+        saw = have | (set().union(*(_content(str(g)) for g in seen))
                       if seen else set())
-        free_seeing = free | {recount.skeleton(w) for w in _SEEING_WORDS}
+        free_seeing = free | {recount.skeleton(_stem(w)) for w in _SEEING_WORDS}
         for sentence in own_seeing(text):
-            if recount.content(sentence) - saw - free_seeing:
+            if _content(sentence) - saw - free_seeing:
                 return UNSPEAKABLE_PREMISE
     except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
         log.warning("l4: the line's claim about him was not checked", exc_info=True)
