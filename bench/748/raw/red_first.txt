@@ -1,0 +1,317 @@
+FFFFFFFFFFFFFFFFFF                                                       [100%]
+=================================== FAILURES ===================================
+______________________ test_the_setting_parses[None-bf16] ______________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_the_setting_parses_None_b0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4fc69e5490>
+raw = None, want = 'bf16'
+
+    @pytest.mark.parametrize("raw,want", [
+        (None, "bf16"), ("", "bf16"), ("  ", "bf16"), ("bf16", "bf16"), ("int8", "int8"),
+        (" int8 ", "int8"),
+    ])
+    def test_the_setting_parses(tmp_path, monkeypatch, raw, want):
+        mod = server_with(tmp_path, monkeypatch, None)
+        env = {} if raw is None else {"TTS_PRECISION": raw}
+>       assert mod.precision(env) == want
+               ^^^^^^^^^^^^^
+E       AttributeError: module 'run_server_under_test' has no attribute 'precision'
+
+tests/deploy/test_748_precision.py:58: AttributeError
+________________________ test_the_setting_parses[-bf16] ________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_the_setting_parses__bf16_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4f92026ba0>
+raw = '', want = 'bf16'
+
+    @pytest.mark.parametrize("raw,want", [
+        (None, "bf16"), ("", "bf16"), ("  ", "bf16"), ("bf16", "bf16"), ("int8", "int8"),
+        (" int8 ", "int8"),
+    ])
+    def test_the_setting_parses(tmp_path, monkeypatch, raw, want):
+        mod = server_with(tmp_path, monkeypatch, None)
+        env = {} if raw is None else {"TTS_PRECISION": raw}
+>       assert mod.precision(env) == want
+               ^^^^^^^^^^^^^
+E       AttributeError: module 'run_server_under_test' has no attribute 'precision'
+
+tests/deploy/test_748_precision.py:58: AttributeError
+_______________________ test_the_setting_parses[  -bf16] _______________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_the_setting_parses____bf10')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4fc3f9d340>
+raw = '  ', want = 'bf16'
+
+    @pytest.mark.parametrize("raw,want", [
+        (None, "bf16"), ("", "bf16"), ("  ", "bf16"), ("bf16", "bf16"), ("int8", "int8"),
+        (" int8 ", "int8"),
+    ])
+    def test_the_setting_parses(tmp_path, monkeypatch, raw, want):
+        mod = server_with(tmp_path, monkeypatch, None)
+        env = {} if raw is None else {"TTS_PRECISION": raw}
+>       assert mod.precision(env) == want
+               ^^^^^^^^^^^^^
+E       AttributeError: module 'run_server_under_test' has no attribute 'precision'
+
+tests/deploy/test_748_precision.py:58: AttributeError
+______________________ test_the_setting_parses[bf16-bf16] ______________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_the_setting_parses_bf16_b0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4f91c65eb0>
+raw = 'bf16', want = 'bf16'
+
+    @pytest.mark.parametrize("raw,want", [
+        (None, "bf16"), ("", "bf16"), ("  ", "bf16"), ("bf16", "bf16"), ("int8", "int8"),
+        (" int8 ", "int8"),
+    ])
+    def test_the_setting_parses(tmp_path, monkeypatch, raw, want):
+        mod = server_with(tmp_path, monkeypatch, None)
+        env = {} if raw is None else {"TTS_PRECISION": raw}
+>       assert mod.precision(env) == want
+               ^^^^^^^^^^^^^
+E       AttributeError: module 'run_server_under_test' has no attribute 'precision'
+
+tests/deploy/test_748_precision.py:58: AttributeError
+______________________ test_the_setting_parses[int8-int8] ______________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_the_setting_parses_int8_i0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4f91c733e0>
+raw = 'int8', want = 'int8'
+
+    @pytest.mark.parametrize("raw,want", [
+        (None, "bf16"), ("", "bf16"), ("  ", "bf16"), ("bf16", "bf16"), ("int8", "int8"),
+        (" int8 ", "int8"),
+    ])
+    def test_the_setting_parses(tmp_path, monkeypatch, raw, want):
+        mod = server_with(tmp_path, monkeypatch, None)
+        env = {} if raw is None else {"TTS_PRECISION": raw}
+>       assert mod.precision(env) == want
+               ^^^^^^^^^^^^^
+E       AttributeError: module 'run_server_under_test' has no attribute 'precision'
+
+tests/deploy/test_748_precision.py:58: AttributeError
+_____________________ test_the_setting_parses[ int8 -int8] _____________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_the_setting_parses__int8_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4f91bc9af0>
+raw = ' int8 ', want = 'int8'
+
+    @pytest.mark.parametrize("raw,want", [
+        (None, "bf16"), ("", "bf16"), ("  ", "bf16"), ("bf16", "bf16"), ("int8", "int8"),
+        (" int8 ", "int8"),
+    ])
+    def test_the_setting_parses(tmp_path, monkeypatch, raw, want):
+        mod = server_with(tmp_path, monkeypatch, None)
+        env = {} if raw is None else {"TTS_PRECISION": raw}
+>       assert mod.precision(env) == want
+               ^^^^^^^^^^^^^
+E       AttributeError: module 'run_server_under_test' has no attribute 'precision'
+
+tests/deploy/test_748_precision.py:58: AttributeError
+____________________ test_an_unknown_value_is_refused[fp8] _____________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_an_unknown_value_is_refus0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4f91905c10>
+raw = 'fp8'
+
+    @pytest.mark.parametrize("raw", ["fp8", "int4", "INT8 please", "8", "bfloat16", "0"])
+    def test_an_unknown_value_is_refused(tmp_path, monkeypatch, raw):
+        mod = server_with(tmp_path, monkeypatch, None)
+        with pytest.raises(RuntimeError, match="748"):
+>           mod.precision({"TTS_PRECISION": raw})
+            ^^^^^^^^^^^^^
+E           AttributeError: module 'run_server_under_test' has no attribute 'precision'
+
+tests/deploy/test_748_precision.py:65: AttributeError
+____________________ test_an_unknown_value_is_refused[int4] ____________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_an_unknown_value_is_refus1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4f9190e330>
+raw = 'int4'
+
+    @pytest.mark.parametrize("raw", ["fp8", "int4", "INT8 please", "8", "bfloat16", "0"])
+    def test_an_unknown_value_is_refused(tmp_path, monkeypatch, raw):
+        mod = server_with(tmp_path, monkeypatch, None)
+        with pytest.raises(RuntimeError, match="748"):
+>           mod.precision({"TTS_PRECISION": raw})
+            ^^^^^^^^^^^^^
+E           AttributeError: module 'run_server_under_test' has no attribute 'precision'
+
+tests/deploy/test_748_precision.py:65: AttributeError
+________________ test_an_unknown_value_is_refused[INT8 please] _________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_an_unknown_value_is_refus2')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4f9182ac90>
+raw = 'INT8 please'
+
+    @pytest.mark.parametrize("raw", ["fp8", "int4", "INT8 please", "8", "bfloat16", "0"])
+    def test_an_unknown_value_is_refused(tmp_path, monkeypatch, raw):
+        mod = server_with(tmp_path, monkeypatch, None)
+        with pytest.raises(RuntimeError, match="748"):
+>           mod.precision({"TTS_PRECISION": raw})
+            ^^^^^^^^^^^^^
+E           AttributeError: module 'run_server_under_test' has no attribute 'precision'
+
+tests/deploy/test_748_precision.py:65: AttributeError
+_____________________ test_an_unknown_value_is_refused[8] ______________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_an_unknown_value_is_refus3')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4f9182fa70>
+raw = '8'
+
+    @pytest.mark.parametrize("raw", ["fp8", "int4", "INT8 please", "8", "bfloat16", "0"])
+    def test_an_unknown_value_is_refused(tmp_path, monkeypatch, raw):
+        mod = server_with(tmp_path, monkeypatch, None)
+        with pytest.raises(RuntimeError, match="748"):
+>           mod.precision({"TTS_PRECISION": raw})
+            ^^^^^^^^^^^^^
+E           AttributeError: module 'run_server_under_test' has no attribute 'precision'
+
+tests/deploy/test_748_precision.py:65: AttributeError
+__________________ test_an_unknown_value_is_refused[bfloat16] __________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_an_unknown_value_is_refus4')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4f9195b920>
+raw = 'bfloat16'
+
+    @pytest.mark.parametrize("raw", ["fp8", "int4", "INT8 please", "8", "bfloat16", "0"])
+    def test_an_unknown_value_is_refused(tmp_path, monkeypatch, raw):
+        mod = server_with(tmp_path, monkeypatch, None)
+        with pytest.raises(RuntimeError, match="748"):
+>           mod.precision({"TTS_PRECISION": raw})
+            ^^^^^^^^^^^^^
+E           AttributeError: module 'run_server_under_test' has no attribute 'precision'
+
+tests/deploy/test_748_precision.py:65: AttributeError
+_____________________ test_an_unknown_value_is_refused[0] ______________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_an_unknown_value_is_refus5')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4f91925d30>
+raw = '0'
+
+    @pytest.mark.parametrize("raw", ["fp8", "int4", "INT8 please", "8", "bfloat16", "0"])
+    def test_an_unknown_value_is_refused(tmp_path, monkeypatch, raw):
+        mod = server_with(tmp_path, monkeypatch, None)
+        with pytest.raises(RuntimeError, match="748"):
+>           mod.precision({"TTS_PRECISION": raw})
+            ^^^^^^^^^^^^^
+E           AttributeError: module 'run_server_under_test' has no attribute 'precision'
+
+tests/deploy/test_748_precision.py:65: AttributeError
+____________________ test_an_unknown_value_refuses_to_start ____________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_an_unknown_value_refuses_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4fc74c01d0>
+
+    def test_an_unknown_value_refuses_to_start(tmp_path, monkeypatch):
+>       with pytest.raises(RuntimeError, match="748"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE RuntimeError
+
+tests/deploy/test_748_precision.py:69: Failed
+_________________ test_int8_swaps_before_the_first_generation __________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_int8_swaps_before_the_fir0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4f9171e240>
+
+    def test_int8_swaps_before_the_first_generation(tmp_path, monkeypatch):
+        mod = server_with(tmp_path, monkeypatch, "int8")
+>       assert mod.PRECISION == "int8"
+               ^^^^^^^^^^^^^
+E       AttributeError: module 'run_server_under_test' has no attribute 'PRECISION'
+
+tests/deploy/test_748_precision.py:75: AttributeError
+_____________ test_bf16_and_unset_leave_the_model_untouched[None] ______________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_bf16_and_unset_leave_the_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4f91713800>
+value = None
+
+    @pytest.mark.parametrize("value", [None, "bf16"])
+    def test_bf16_and_unset_leave_the_model_untouched(tmp_path, monkeypatch, value):
+        mod = server_with(tmp_path, monkeypatch, value)
+>       assert mod.PRECISION == "bf16"
+               ^^^^^^^^^^^^^
+E       AttributeError: module 'run_server_under_test' has no attribute 'PRECISION'
+
+tests/deploy/test_748_precision.py:82: AttributeError
+_____________ test_bf16_and_unset_leave_the_model_untouched[bf16] ______________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_bf16_and_unset_leave_the_1')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4f91747500>
+value = 'bf16'
+
+    @pytest.mark.parametrize("value", [None, "bf16"])
+    def test_bf16_and_unset_leave_the_model_untouched(tmp_path, monkeypatch, value):
+        mod = server_with(tmp_path, monkeypatch, value)
+>       assert mod.PRECISION == "bf16"
+               ^^^^^^^^^^^^^
+E       AttributeError: module 'run_server_under_test' has no attribute 'PRECISION'
+
+tests/deploy/test_748_precision.py:82: AttributeError
+_________ test_int8_refuses_a_model_whose_graphs_are_already_captured __________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_int8_refuses_a_model_whos0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4f9176df70>
+
+    def test_int8_refuses_a_model_whose_graphs_are_already_captured(tmp_path, monkeypatch):
+        mod = server_with(tmp_path, monkeypatch, "int8")
+        with pytest.raises(RuntimeError, match="748"):
+>           warm(mod, monkeypatch, ModelDouble(warmed=True))
+
+tests/deploy/test_748_precision.py:89: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+mod = <module 'run_server_under_test' from '/home/ryan/build/wt-748/deploy/tts-qwen3-vc/run_server.py'>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4f9176df70>
+model = <tests.deploy.test_748_precision.ModelDouble object at 0xfc4f9176eb10>
+
+    def warm(mod, monkeypatch, model):
+        up = mod.openai_server
+        up.tts_model = model
+        up.voices = {"ref_voice": {"ref_audio": "/voices/voice.wav", "ref_text": "t", "language": "English"}}
+        up.default_voice = "ref_voice"
+>       monkeypatch.setattr(mod, "quantize_int8", lambda m: m.events.append("int8") or {"swapped": 247})
+E       AttributeError: <module 'run_server_under_test' from '/home/ryan/build/wt-748/deploy/tts-qwen3-vc/run_server.py'> has no attribute 'quantize_int8'
+
+tests/deploy/test_748_precision.py:46: AttributeError
+____ test_a_failed_swap_refuses_to_start_and_is_not_swallowed_by_the_warmup ____
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-2449/test_a_failed_swap_refuses_to_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfc4f917872c0>
+
+    def test_a_failed_swap_refuses_to_start_and_is_not_swallowed_by_the_warmup(tmp_path, monkeypatch):
+        mod = server_with(tmp_path, monkeypatch, "int8")
+        up = mod.openai_server
+        up.tts_model = ModelDouble()
+        up.voices = {"ref_voice": {"ref_audio": "/voices/voice.wav", "ref_text": "t"}}
+        up.default_voice = "ref_voice"
+    
+        def boom(_m):
+            raise ValueError("no kernel")
+    
+>       monkeypatch.setattr(mod, "quantize_int8", boom)
+E       AttributeError: <module 'run_server_under_test' from '/home/ryan/build/wt-748/deploy/tts-qwen3-vc/run_server.py'> has no attribute 'quantize_int8'
+
+tests/deploy/test_748_precision.py:102: AttributeError
+tokenizers: 6 declared, 5 resolved, 1 skipped by name on this box (nvidia/Qwen3.8-Flash-Next-FP4-Local)
+=========================== short test summary info ============================
+FAILED tests/deploy/test_748_precision.py::test_the_setting_parses[None-bf16]
+FAILED tests/deploy/test_748_precision.py::test_the_setting_parses[-bf16] - A...
+FAILED tests/deploy/test_748_precision.py::test_the_setting_parses[  -bf16]
+FAILED tests/deploy/test_748_precision.py::test_the_setting_parses[bf16-bf16]
+FAILED tests/deploy/test_748_precision.py::test_the_setting_parses[int8-int8]
+FAILED tests/deploy/test_748_precision.py::test_the_setting_parses[ int8 -int8]
+FAILED tests/deploy/test_748_precision.py::test_an_unknown_value_is_refused[fp8]
+FAILED tests/deploy/test_748_precision.py::test_an_unknown_value_is_refused[int4]
+FAILED tests/deploy/test_748_precision.py::test_an_unknown_value_is_refused[INT8 please]
+FAILED tests/deploy/test_748_precision.py::test_an_unknown_value_is_refused[8]
+FAILED tests/deploy/test_748_precision.py::test_an_unknown_value_is_refused[bfloat16]
+FAILED tests/deploy/test_748_precision.py::test_an_unknown_value_is_refused[0]
+FAILED tests/deploy/test_748_precision.py::test_an_unknown_value_refuses_to_start
+FAILED tests/deploy/test_748_precision.py::test_int8_swaps_before_the_first_generation
+FAILED tests/deploy/test_748_precision.py::test_bf16_and_unset_leave_the_model_untouched[None]
+FAILED tests/deploy/test_748_precision.py::test_bf16_and_unset_leave_the_model_untouched[bf16]
+FAILED tests/deploy/test_748_precision.py::test_int8_refuses_a_model_whose_graphs_are_already_captured
+FAILED tests/deploy/test_748_precision.py::test_a_failed_swap_refuses_to_start_and_is_not_swallowed_by_the_warmup
+18 failed in 0.75s
