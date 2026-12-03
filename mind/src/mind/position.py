@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
@@ -602,6 +603,50 @@ def forget_want() -> None:
     _WANT_CACHE.update(at=None, pid="", store=None)
 
 
+#: The one refresh of the want in flight, on a worker thread (`want_cached`).
+_REFRESH: dict[str, threading.Thread | None] = {"thread": None}
+
+
+def want_cached(store: StoreLike, now: float) -> str:
+    """BRIEF 762: THE WANT AS THE SOCIAL MOMENT'S TICK MAY READ IT: ON THE
+    LOOP, SO IT READS NOTHING. `want` reads every page row, and
+    `inner_life.held_wants` is called inside the tick's read-ahead
+    (`moment._mull_candidates`), where a read nobody took ahead is a read on
+    the loop. So the tick gets the last answer for this store, and a stale
+    one starts ONE refresh on a worker thread (`want(fresh=True)`); the
+    first tick after boot holds no position want until it lands. Never
+    raises."""
+    if _RUNNING:
+        return ""
+    at = _WANT_CACHE.get("at")
+    mine = _WANT_CACHE.get("store") == id(store)
+    if not mine or not isinstance(at, float) or now - at >= WANT_EVERY_S:
+        running_ = _REFRESH.get("thread")
+        if running_ is None or not running_.is_alive():
+            thread = threading.Thread(target=_refresh, args=(store, float(now)),
+                                      name="position-want", daemon=True)
+            _REFRESH["thread"] = thread
+            thread.start()
+        if not mine:
+            return ""
+    pid = str(_WANT_CACHE.get("pid") or "")
+    return "" if pid and now - _BACKOFF.get(pid, -BACKOFF_S) < BACKOFF_S else pid
+
+
+def _refresh(store: StoreLike, now: float) -> None:
+    try:
+        want(store, now, fresh=True)
+    except Exception:  # noqa: BLE001 - `want` never raises; a closed store here
+        log.warning("position: the want's refresh failed", exc_info=True)
+
+
+def wait_refresh(timeout: float = 10.0) -> None:
+    """The refresh in flight, finished (a test's seam)."""
+    thread = _REFRESH.get("thread")
+    if thread is not None:
+        thread.join(timeout)
+
+
 # ---------------------------------------------------------------- the pass
 
 
@@ -789,5 +834,5 @@ __all__ = [
     "WANT_KIND", "arguments", "distinct_hosts", "forget_want", "form_messages", "his_names",
     "is_taste", "legacy_hosts", "names_him", "opposing_query", "read_form", "read_test",
     "recall_lines", "record", "refusal", "run", "running", "source_rows", "test_messages",
-    "view", "want",
+    "view", "wait_refresh", "want", "want_cached",
 ]

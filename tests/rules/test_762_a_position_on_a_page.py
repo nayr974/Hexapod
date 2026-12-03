@@ -321,6 +321,7 @@ def test_one_position_want_at_a_time_and_its_own_rows_arm_nothing(store) -> None
     assert P.want(store, at, fresh=True) == ""
     assert position_pass.want_keys(store, at) == []
     P._RUNNING.clear()
+    P.forget_want()
     dirty = pages.load_page(store, wanted).get("dirty")
     _run(store, wanted, Script(form=_form()))
     after = pages.load_page(store, wanted)
@@ -419,5 +420,30 @@ def test_held_wants_carries_the_position_want(store) -> None:
     from brain.mind_loop.inner_life import held_wants
 
     page, at = _two_hosts(store)
+    held_wants(store, at, session=H.SESSION)
+    P.wait_refresh()
     keys = [k for k, _v in held_wants(store, at, session=H.SESSION)]
     assert f"{P.WANT_KIND}:{page['id']}" in keys
+
+
+def test_the_want_reads_no_page_on_the_loop_inside_the_ticks_read_ahead(store) -> None:
+    """`held_wants` runs inside the social moment's tick (`moment.
+    _mull_candidates`), on the loop inside the read-ahead's `serving()`. RED
+    on 51386dba4: `want` read every page row there (`pages.all_pages`), a
+    `ReadOnTheLoop` that test_557's whole tick also met. Now the tick reads
+    nothing and the pages are read on a worker thread."""
+    from brain.store import read_ahead as ra
+
+    page, at = _two_hosts(store)
+    ahead = ra.ReadAhead(store)
+
+    async def tick() -> list[str]:
+        with ahead.serving():
+            return position_pass.want_keys(ahead, at)
+
+    ra.LOOP_READS.clear()
+    assert asyncio.run(tick()) == []
+    assert ra.LOOP_READS == [], ra.LOOP_READS
+    P.wait_refresh()
+    assert asyncio.run(tick()) == [f"{P.WANT_KIND}:{page['id']}"]
+    assert ra.LOOP_READS == [], ra.LOOP_READS
