@@ -131,6 +131,8 @@ from .integrations import (
 from .row_keys import (
     ROOM_ANON_SUPPRESSED,
     ROOM_TS,
+    STAGES_MODE,
+    STAGES_STATE_KEY,
     SWALLOWED_EXC_SHA8,
     SWALLOWED_EXC_TYPE,
     SWALLOWED_EXCEPTION_EVENT,
@@ -288,6 +290,19 @@ def objects_list_health(store: Any) -> dict[str, Any] | None:
             "changes_last_hour": body.get(VOCAB_CHANGES_LAST_HOUR),
             "tiers": {k: len(v) for k, v in tiers.items() if isinstance(v, dict)},
             "at": body.get("at")}
+
+
+def perception_stages_health(store: Any) -> dict[str, Any] | None:
+    """BRIEF 745 (2): `/health.perception.stages`, perception's own
+    `state.perception.stages` row (mode, the failed build's last traceback
+    line, attempts, the process's start and pid). None with no row: a
+    perception before 745 writes none. Never raises."""
+    try:
+        got = store.get("state", STAGES_STATE_KEY) if store is not None else None
+    except Exception:  # noqa: BLE001 - the surface must not fail
+        return None
+    body = got.get("json") if isinstance(got, dict) else None
+    return dict(body) if isinstance(body, dict) else None
 
 
 class BrainUnconfigured(ValueError):
@@ -8635,10 +8650,16 @@ class Brain:
         #: `tests/rules/test_gates_room_age.py`), never a third spelling.
         row = read_room(self.store)
         objects_list = objects_list_health(self.store)
+        stages = perception_stages_health(self.store)
+        #: BRIEF 745 (2): the mode the running perception's stage set is in,
+        #: `full` or `ingest`, off its own `state.perception.stages` row.
+        mode = stages.get(STAGES_MODE) if isinstance(stages, dict) else None
         if not isinstance(row, dict):
-            return {"anon_suppressed": None, "room_ts": None, "objects_list": objects_list}
+            return {"anon_suppressed": None, "room_ts": None,
+                    "objects_list": objects_list, "mode": mode, "stages": stages}
         return {"anon_suppressed": row.get(ROOM_ANON_SUPPRESSED),
-                "room_ts": row.get(ROOM_TS), "objects_list": objects_list}
+                "room_ts": row.get(ROOM_TS), "objects_list": objects_list,
+                "mode": mode, "stages": stages}
 
     def _subconscious_health(self) -> dict[str, Any]:
         """BRIEF 457 (7): `/health.subconscious`. Never raises."""

@@ -210,7 +210,8 @@ def test_the_restart_stops_perception_first_and_starts_it_after_the_socket(capsy
         ran.append(["<the socket answered>"])
         return True, 1.3, 3, "answered"
 
-    rc = restart_ordered.main(["--socket", "/nonexistent.sock"], run=run, wait=wait)
+    rc = restart_ordered.main(["--socket", "/nonexistent.sock"], run=run, wait=wait,
+                              stages=lambda *_a, **_k: (True, "perception mode: full"))
     assert rc == restart_ordered.EXIT_OK
     assert ran == [
         ["systemctl", "--user", "stop", "perception.service"],

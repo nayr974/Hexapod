@@ -26,7 +26,6 @@ import tempfile
 import threading
 
 import pytest
-
 from perception.tick import StoreSocketLedger
 
 ROUNDS = 1000

@@ -110,6 +110,10 @@ EXIT CODES
     7   perception's stop command exited non-zero -- the brain NOT restarted
     8   (BRIEF 662c) every unit step succeeded, but a `--switch` read OFF in
         the running brain, or could not be read: the landing is not live
+    9   (BRIEF 745) every unit step succeeded, but the started perception's
+        `state.perception.stages` row did not read `full` by
+        `--stages-ceiling-s` (90 s): it came up without its stages, and the
+        line carries the failed build's last traceback line
 
 A perception left stopped by exit 4 or 5 is said so on the last line, with the
 command that starts it once the brain answers.
@@ -184,6 +188,16 @@ EXIT_SOCKET_NEVER_ANSWERED = 5
 EXIT_PERCEPTION_RESTART_FAILED = 6
 EXIT_PERCEPTION_STOP_FAILED = 7
 EXIT_SWITCH_NOT_ON = 8
+#: BRIEF 745 (2): every unit step succeeded, but the perception that came up
+#: holds no stage set (ingest only) by the stages ceiling, or wrote no row.
+EXIT_STAGES_MISSING = 9
+
+#: BRIEF 745 (2): perception's own row of its stage set, and how long a fresh
+#: perception has to write it in `full` mode. A build takes seconds; a failed
+#: one is tried again every 30 s (`perception.tick.STAGES_RETRY_S`), so this
+#: covers three attempts. A bound for a certain restore, not for uptime.
+STAGES_STATE_KEY = "perception.stages"
+DEFAULT_STAGES_CEILING_S = 90.0
 
 #: A switch name: an env name and nothing else (it is matched, never parsed).
 SWITCH_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
@@ -303,6 +317,75 @@ def wait_for_socket(
             return False, now - started, probes, last
         # Never overshoot the ceiling with the sleep itself.
         sleep(max(0.0, min(poll_s, deadline - now)))
+
+
+def read_stages_row(path: str, *, timeout: float = PROBE_TIMEOUT_S) -> dict[str, Any] | None:
+    """`state.perception.stages`'s body over the store socket, or None.
+
+    The row `/health.perception.mode` reads, taken from the same store; one
+    `get`, the reply's id checked. Only the row's own fields are printed."""
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(timeout)
+    try:
+        s.connect(path)
+        request = {"id": 1, "method": "get",
+                   "args": {"table": "state", "key": STAGES_STATE_KEY}}
+        with s.makefile("rwb") as f:
+            f.write(json.dumps(request).encode("utf-8") + b"\n")
+            f.flush()
+            line = f.readline()
+        reply = json.loads(line) if line else {}
+    except (OSError, ValueError):
+        return None
+    finally:
+        try:
+            s.close()
+        except OSError:
+            pass
+    if not isinstance(reply, dict) or reply.get("id") != 1 or not reply.get("ok"):
+        return None
+    result = reply.get("result")
+    body = result.get("json") if isinstance(result, dict) else None
+    return body if isinstance(body, dict) else None
+
+
+def wait_for_stages(
+    path: str,
+    since: str,
+    *,
+    ceiling_s: float = DEFAULT_STAGES_CEILING_S,
+    poll_s: float = DEFAULT_POLL_S,
+    read: Callable[[str], dict[str, Any] | None] = read_stages_row,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> tuple[bool, str]:
+    """BRIEF 745 (2): wait for the NEW perception's stage row to read `full`.
+
+    `since` is the UTC instant the start command was issued: a row whose
+    `started_at` is earlier is the previous process's and is never read as
+    this one's. Returns `(full, the step line)`; not full by the ceiling is the
+    row's mode with the failed build's last traceback line."""
+    deadline = clock() + float(ceiling_s)
+    last: dict[str, Any] | None = None
+    while True:
+        row = read(path)
+        if isinstance(row, dict) and str(row.get("started_at") or "") >= since:
+            last = row
+            if row.get("mode") == "full":
+                names = ", ".join(str(n) for n in row.get("stages") or [])
+                return True, (f"perception mode: full (attempt "
+                              f"{row.get('attempts')}, pid {row.get('pid')}): {names}")
+        if clock() >= deadline:
+            break
+        sleep(max(0.0, min(poll_s, deadline - clock())))
+    if last is None:
+        return False, (f"STOP: no stages row from the new perception within "
+                       f"{ceiling_s:g}s (state.{STAGES_STATE_KEY} not written since "
+                       f"{since}); perception came up WITHOUT its stages as far as "
+                       f"can be read")
+    return False, (f"STOP: perception came up WITHOUT its stages (mode "
+                   f"{last.get('mode')}, {last.get('attempts')} attempt(s), pid "
+                   f"{last.get('pid')}): {last.get('error')}")
 
 
 def unit_argv(verb: str, unit: str) -> list[str]:
@@ -429,7 +512,8 @@ def report_switches(unit: str, names: list[str], *,
 def main(argv: list[str] | None = None, *,
          run: Callable[..., Any] = subprocess.run,
          wait: Callable[..., tuple[bool, float, int, str]] | None = None,
-         proc_root: str = "/proc") -> int:
+         proc_root: str = "/proc",
+         stages: Callable[..., tuple[bool, str]] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="tools/restart_ordered.py",
         description=__doc__.splitlines()[0],
@@ -437,7 +521,8 @@ def main(argv: list[str] | None = None, *,
         epilog="exit: 0 ok, 3 refused unit name, 4 brain restart failed, "
                "5 the socket never answered (perception NOT started), "
                "6 perception start failed, 7 perception stop failed, "
-               "8 a --switch is not on in the running brain",
+               "8 a --switch is not on in the running brain, "
+               "9 perception came up without its stages",
     )
     ap.add_argument("--socket", default=None,
                     help="the store socket path (default: PERCEPTION_STORE_SOCKET, "
@@ -460,6 +545,10 @@ def main(argv: list[str] | None = None, *,
                          "ships; read from the RUNNING brain child's environ "
                          "(that one name only) once the socket answers, and "
                          "printed on/off. Repeatable. Exit 8 if not on")
+    ap.add_argument("--stages-ceiling-s", type=float, default=DEFAULT_STAGES_CEILING_S,
+                    help="how long the started perception has to write its "
+                         "stage row in full mode (default "
+                         f"{DEFAULT_STAGES_CEILING_S:g}); exit 9 if it does not")
     args = ap.parse_args(argv)
     for name in args.switch:
         if not SWITCH_RE.match(name):
@@ -513,12 +602,23 @@ def main(argv: list[str] | None = None, *,
     live = report_switches(args.brain_unit, args.switch, run=run,
                            proc_root=proc_root)
 
+    started_at = utcnow()
     rc = _unit("start", args.perception_unit, dry_run=args.dry_run, run=run)
     if rc != 0:
         say(f"{args.perception_unit} did not start cleanly")
         return EXIT_PERCEPTION_RESTART_FAILED
     say(f"done: perception stopped, the brain restarted, the socket answered "
         f"after {waited:.3f}s, perception started")
+    #: BRIEF 745 (2): THE STEP LINE READS PERCEPTION'S MODE. A perception up
+    #: with no stage set is not a restart that worked.
+    if args.dry_run:
+        say("DRY RUN: perception's stage row not read")
+    else:
+        full, line = (stages or wait_for_stages)(
+            path, started_at, ceiling_s=args.stages_ceiling_s, poll_s=args.poll_s)
+        say(line)
+        if not full:
+            return EXIT_STAGES_MISSING
     if not live:
         say("STOP: the landing is NOT live -- a --switch above is off or unread")
         return EXIT_SWITCH_NOT_ON

@@ -55,6 +55,11 @@ def answered(path, **_kw):
     return True, 1.0, 1, "answered"
 
 
+def full(*_a, **_k):
+    """BRIEF 745 (2): the started perception's stage row reads full."""
+    return True, "perception mode: full (test)"
+
+
 ENV = {
     "BRAIN_TOKEN": SECRET,
     "BRAIN_VOICE_TOKEN": SECRET,
@@ -68,7 +73,7 @@ def test_an_off_switch_in_the_running_child_fails_the_landing(tmp_path, capsys):
     ran: list[list[str]] = []
     rc = restart_ordered.main(
         ["--socket", "/nonexistent.sock", "--switch", "BRAIN_CLAUSE_TRIM_HEAD"],
-        run=runner(ran), wait=answered, proc_root=root)
+        run=runner(ran), wait=answered, stages=full, proc_root=root)
     out = capsys.readouterr().out
     assert rc == restart_ordered.EXIT_SWITCH_NOT_ON == 8
     line = next(x for x in out.splitlines() if "switch BRAIN_CLAUSE_TRIM_HEAD" in x)
@@ -85,7 +90,7 @@ def test_an_unset_switch_is_on_and_the_restart_passes(tmp_path, capsys):
     root = fake_proc(tmp_path, ENV)
     rc = restart_ordered.main(
         ["--socket", "/nonexistent.sock", "--switch", "BRAIN_CLAUSE_TRIM_HEAD"],
-        run=runner([]), wait=answered, proc_root=root)
+        run=runner([]), wait=answered, stages=full, proc_root=root)
     out = capsys.readouterr().out
     assert rc == restart_ordered.EXIT_OK
     assert "switch BRAIN_CLAUSE_TRIM_HEAD" in out and ": on (unset" in out
@@ -96,7 +101,7 @@ def test_only_the_named_switch_is_ever_printed(tmp_path, capsys):
     root = fake_proc(tmp_path, {**ENV, "BRAIN_CLAUSE_TRIM_HEAD": SECRET})
     rc = restart_ordered.main(
         ["--socket", "/nonexistent.sock", "--switch", "BRAIN_CLAUSE_TRIM_HEAD"],
-        run=runner([]), wait=answered, proc_root=root)
+        run=runner([]), wait=answered, stages=full, proc_root=root)
     out = capsys.readouterr().out
     assert SECRET not in out
     assert "BRAIN_TOKEN" not in out and "BRAIN_VOICE_TOKEN" not in out
@@ -112,7 +117,7 @@ def test_the_wrapper_is_never_read_in_place_of_the_child(tmp_path, capsys):
     rc = restart_ordered.main(
         ["--socket", "/nonexistent.sock", "--wait-only",
          "--switch", "BRAIN_CLAUSE_TRIM_HEAD"],
-        run=runner([]), wait=answered, proc_root=root)
+        run=runner([]), wait=answered, stages=full, proc_root=root)
     out = capsys.readouterr().out
     assert rc == restart_ordered.EXIT_SWITCH_NOT_ON
     assert "UNREAD" in out and "never read in its place" in out
@@ -124,7 +129,7 @@ def test_wait_only_reads_the_switch_of_the_running_brain(tmp_path, capsys):
     rc = restart_ordered.main(
         ["--socket", "/nonexistent.sock", "--wait-only",
          "--switch", "BRAIN_CLAUSE_TRIM_HEAD"],
-        run=runner(ran), wait=answered, proc_root=root)
+        run=runner(ran), wait=answered, stages=full, proc_root=root)
     assert rc == restart_ordered.EXIT_OK
     assert "on (1)" in capsys.readouterr().out
     assert all(a[2] == "show" for a in ran)  # nothing restarted
@@ -134,7 +139,7 @@ def test_wait_only_reads_the_switch_of_the_running_brain(tmp_path, capsys):
 def test_a_switch_that_is_not_an_env_name_is_refused(bad, capsys):
     ran: list[list[str]] = []
     rc = restart_ordered.main(["--socket", "/x.sock", "--switch", bad],
-                              run=runner(ran), wait=answered)
+                              run=runner(ran), wait=answered, stages=full)
     assert rc == restart_ordered.EXIT_REFUSED_UNIT
     assert ran == []
 
@@ -142,7 +147,7 @@ def test_a_switch_that_is_not_an_env_name_is_refused(bad, capsys):
 def test_no_switch_named_reads_nothing(tmp_path):
     ran: list[list[str]] = []
     rc = restart_ordered.main(["--socket", "/nonexistent.sock"],
-                              run=runner(ran), wait=answered,
+                              run=runner(ran), wait=answered, stages=full,
                               proc_root=str(tmp_path / "absent"))
     assert rc == restart_ordered.EXIT_OK
     assert not any(a[2] == "show" for a in ran)

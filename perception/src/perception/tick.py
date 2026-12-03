@@ -113,6 +113,15 @@ from .row_keys import (
     READ_LEGS_STORE_BOUND,
     READ_LEGS_UNBOUND,
     READ_LEGS_WHY,
+    STAGES_ATTEMPTS,
+    STAGES_BUILT_EVENT,
+    STAGES_ERROR,
+    STAGES_FAILED_EVENT,
+    STAGES_MODE,
+    STAGES_MODE_INGEST,
+    STAGES_NAMES,
+    STAGES_STARTED_AT,
+    STAGES_STATE_KEY,
     STORE_UPGRADED,
     SWALLOWED_WRITER,
     TICK_HEAD_ATTEMPTS,
@@ -1296,7 +1305,11 @@ class PerceptionTick:
         stages_info: dict[str, Any] | None = None,
         on_stop: Callable[[float], None] | None = None,
         swallow_recorder: Any = None,
+        stage_builder: StageBuilder | None = None,
     ) -> None:
+        #: BRIEF 745 (2): the stage set's builder, asked again between ticks
+        #: until it builds (`_retry_stages`). None: the stages are fixed.
+        self._stage_builder = stage_builder
         #: TASK 113. Held only so `run()` can mark its zero at `tick_started`;
         #: the stages already hold it directly, injected at construction.
         self._swallow_recorder = swallow_recorder
@@ -1364,6 +1377,21 @@ class PerceptionTick:
         #: has no window to report and no hook to hang this on.
         if hasattr(self.ledger, "on_upgraded"):
             self.ledger.on_upgraded = self.camera_state_after_store_upgrade
+
+    def _retry_stages(self) -> bool:
+        """BRIEF 745 (2): NO SILENT INGEST-ONLY. While the stage set has not
+        built, ask the builder again on its cadence; when it builds, the tick
+        runs the new stages from this tick on. True when stages were taken."""
+        builder = self._stage_builder
+        if builder is None or builder.built or not builder.due():
+            return False
+        if not builder.attempt():
+            return False
+        self.stages = list(builder.stages)
+        self.stages_info = dict(builder.info)
+        log.info("perception tick: stages built on attempt %d: %s",
+                 builder.attempts, json.dumps(self.stages_info.get("stages")))
+        return True
 
     def _recovery_query(self, table: str, where: dict | None = None,
                         order: str | None = None, limit: int | None = None) -> list[dict]:
@@ -2037,6 +2065,7 @@ class PerceptionTick:
                     break
                 if max_ticks is not None and self.ticks >= max_ticks:
                     break
+                self._retry_stages()
                 self.tick()
                 next_at += period
                 now = self._clock()
@@ -2587,6 +2616,34 @@ def build_stages(
                                        *part_d, room, gaze, feed, snapshot)
                            if s is not None]
 
+    def close_all() -> None:
+        # BRIEF 391: the beat first, so the document stops with the tick.
+        try:
+            gaze.close()
+        except Exception:              # noqa: BLE001 -- a close never fails a stop
+            log.exception("perception: closing the gaze beat failed")
+        # BRIEF 393 (2): the pose reader's thread and its own socket.
+        try:
+            pose.close()
+        except Exception:              # noqa: BLE001 -- a close never fails a stop
+            log.exception("perception: closing the pose reader failed")
+        for stage in part_d:
+            try:
+                stage.close()          # type: ignore[attr-defined]
+            except Exception:          # noqa: BLE001 -- a close never fails a stop
+                log.exception("perception: closing %s failed",
+                              getattr(stage, "name", stage))
+        faces.close()
+        if mint_crops is not None:
+            # The worker owns a queue of pending writes; a stop that did not
+            # drain it would lose the crop of the mint that happened in the
+            # last second of the run, which on a restart is the most
+            # interesting second there is.
+            try:
+                mint_crops.close()
+            except Exception:          # noqa: BLE001 -- a close never fails a stop
+                log.exception("perception: closing the mint crops failed")
+
     # THE ANONYMOUS LEDGER, LOADED BEFORE THE FIRST TICK AND SAVED ON THE 60 s
     # PASS (task 32 Part A.2, and task 31 Part E's first gate). The load is
     # here and not inside the loop because "loaded at tick start" must mean
@@ -2595,14 +2652,22 @@ def build_stages(
     # they mint a second pid and get greeted again.
     ledger_store = LedgerStore(sink, wall=wall)
     load_record: dict[str, Any] = {"loaded": False, "why": "persist=False"}
-    if persist:
-        load_record = ledger_store.load(persons.ledger, clock())
-    # BRIEF 652d: the last process's `last_present_ts`, read ONCE here beside
-    # the ledger's load -- before tick 1, off the frame loop -- so a restart
-    # does not publish "nobody since I started" a moment after he was here.
     room_seed: dict[str, Any] = {"seeded": None, "why": "persist=False"}
-    if persist:
-        room_seed = room.seed_last_present()
+    try:
+        if persist:
+            load_record = ledger_store.load(persons.ledger, clock())
+        # BRIEF 652d: the last process's `last_present_ts`, read ONCE here
+        # beside the ledger's load -- before tick 1, off the frame loop -- so a
+        # restart does not publish "nobody since I started" a moment after he
+        # was here.
+        if persist:
+            room_seed = room.seed_last_present()
+    except Exception:
+        # BRIEF 745 (2): a build that fails here is tried again, so what it
+        # already started (the pose reader, the vocabulary reader, the gaze
+        # beat, the gist and SEV threads) is stopped before the next attempt.
+        close_all()
+        raise
 
     persons.ledger.on_consolidate = consolidate_hook(
         ledger_store, persons.ledger, faces, persist=persist)
@@ -2641,35 +2706,131 @@ def build_stages(
         TICK_READ_LEGS: read_leg_binding(sink),
     }
 
-    def close_all() -> None:
-        # BRIEF 391: the beat first, so the document stops with the tick.
-        try:
-            gaze.close()
-        except Exception:              # noqa: BLE001 -- a close never fails a stop
-            log.exception("perception: closing the gaze beat failed")
-        # BRIEF 393 (2): the pose reader's thread and its own socket.
-        try:
-            pose.close()
-        except Exception:              # noqa: BLE001 -- a close never fails a stop
-            log.exception("perception: closing the pose reader failed")
-        for stage in part_d:
-            try:
-                stage.close()          # type: ignore[attr-defined]
-            except Exception:          # noqa: BLE001 -- a close never fails a stop
-                log.exception("perception: closing %s failed",
-                              getattr(stage, "name", stage))
-        faces.close()
-        if mint_crops is not None:
-            # The worker owns a queue of pending writes; a stop that did not
-            # drain it would lose the crop of the mint that happened in the
-            # last second of the run, which on a restart is the most
-            # interesting second there is.
-            try:
-                mint_crops.close()
-            except Exception:          # noqa: BLE001 -- a close never fails a stop
-                log.exception("perception: closing the mint crops failed")
-
     return stages, info, close_all, save
+
+
+#: BRIEF 745 (2): seconds between stage-build attempts after a failure. Short
+#: enough that a race that broke one build costs the robot half a minute of
+#: sight, not the 49, 54 and 20 minutes of 12-02/03 (until a restart).
+STAGES_RETRY_S = 30.0
+
+
+def build_cause(exc: BaseException) -> tuple[str, str | None]:
+    """`(the traceback's last line, where it was raised)` of a failed build.
+
+    The last line is `Type: message`, the line a reader of the log would
+    quote; `where` is the innermost frame as `file.py:line in function`."""
+    import traceback
+
+    last = "".join(traceback.format_exception_only(type(exc), exc)).strip()
+    last = last.splitlines()[-1] if last else type(exc).__name__
+    frames = traceback.extract_tb(exc.__traceback__)
+    where = None
+    if frames:
+        f = frames[-1]
+        where = f"{os.path.basename(f.filename)}:{f.lineno} in {f.name}"
+    return last, where
+
+
+class StageBuilder:
+    """BRIEF 745 (2): THE STAGE SET, BUILT UNTIL IT BUILDS.
+
+    Before 745 `main` tried `build_stages` once and, on any exception, ran the
+    ingest loop for the life of the process: on 2026-12-02 20:52:27Z, 23:52:03Z
+    and 2026-12-03 00:46:10Z no pose, detect, identify, room or snapshot stage
+    ran for 49, 54 and 20 minutes, each until the next restart, and nothing but
+    one log line and the `tick_started` row said so. Now each failure is an
+    ERROR in the log and an ERROR row (`stages.failed`, with the traceback's
+    last line and where), the build is tried again every `retry_s` from the
+    tick loop (`PerceptionTick._retry_stages`), and every attempt rewrites
+    `state.perception.stages` -- the mode `/health.perception.mode` and
+    `tools/restart_ordered.py`'s step line read.
+    """
+
+    def __init__(self, build: Callable[[], tuple[Any, Any, Any, Any]], *,
+                 sink: Any, clock: Callable[[], float] = time.monotonic,
+                 retry_s: float = STAGES_RETRY_S) -> None:
+        self._build = build
+        self.sink = sink
+        self._clock = clock
+        self.retry_s = float(retry_s)
+        self.attempts = 0
+        self.built = False
+        self.stages: list[Stage] = []
+        self.info: dict[str, Any] = {"mode": STAGES_MODE_INGEST, "stages": []}
+        self.error: str | None = None
+        self.next_at: float | None = None
+        self._close: Callable[[], None] = lambda: None
+        self._save: Callable[[float], None] = lambda _now: None
+        self.started_at = utcnow()
+        self.pid = os.getpid()
+
+    def due(self) -> bool:
+        return not self.built and (self.next_at is None or self._clock() >= self.next_at)
+
+    def attempt(self) -> bool:
+        """One build. True when the stage set is in hand (or deliberately none)."""
+        self.attempts += 1
+        try:
+            stages, info, close, save = self._build()
+        except Exception as exc:  # noqa: BLE001 -- a failed build IS the record
+            last, where = build_cause(exc)
+            self.error = last
+            self.next_at = self._clock() + self.retry_s
+            log.error("perception tick: stages did not build (attempt %d): %s at %s; "
+                      "running the ingest loop, trying again in %gs",
+                      self.attempts, last, where, self.retry_s, exc_info=True)
+            self.info = {"mode": STAGES_MODE_INGEST, "stages": [], "error": last,
+                         "where": where, STAGES_ATTEMPTS: self.attempts,
+                         "retry_in_s": self.retry_s}
+            self._row({"event": STAGES_FAILED_EVENT, "level": "ERROR",
+                       "attempt": self.attempts, "cause": last, "where": where,
+                       "retry_in_s": self.retry_s})
+            self._publish()
+            return False
+        self.built = True
+        self.stages = list(stages)
+        self.info = {**dict(info or {}), STAGES_ATTEMPTS: self.attempts}
+        self._close, self._save = close, save
+        if self.attempts > 1:
+            self._row({"event": STAGES_BUILT_EVENT, "attempt": self.attempts,
+                       "after": self.error, "mode": self.info.get("mode")})
+        self.error = None
+        self._publish()
+        return True
+
+    def close(self) -> None:
+        self._close()
+
+    def save(self, now: float) -> None:
+        self._save(now)
+
+    @property
+    def mode(self) -> str:
+        return str(self.info.get("mode") or STAGES_MODE_INGEST)
+
+    def state_row(self) -> dict[str, Any]:
+        return {STAGES_MODE: self.mode, STAGES_ERROR: self.error,
+                STAGES_ATTEMPTS: self.attempts, STAGES_STARTED_AT: self.started_at,
+                STAGES_NAMES: list(self.info.get("stages") or []),
+                "pid": self.pid, "ts": utcnow()}
+
+    def _row(self, row: dict[str, Any]) -> None:
+        try:
+            self.sink.append(row)
+        except Exception:  # noqa: BLE001 -- the log line above already says it
+            log.warning("perception tick: the %s row was not written", row.get("event"),
+                        exc_info=True)
+
+    def _publish(self) -> None:
+        setter = getattr(self.sink, "set", None)
+        if not callable(setter):
+            return
+        try:
+            setter("state", STAGES_STATE_KEY, {"json": self.state_row()}, writer=WRITER)
+        except Exception:  # noqa: BLE001 -- a lost mode row is not a lost tick
+            log.warning("perception tick: state.%s was not written", STAGES_STATE_KEY,
+                        exc_info=True)
 
 
 # --------------------------------------------------------------- entry point
@@ -2794,25 +2955,25 @@ def main(argv: list[str] | None = None) -> int:
     # that perception keeps pulling and keeps recording when other things are
     # unhealthy, and "the GPU runtime is missing" is exactly such a condition.
     # The failure is loud, it is on the `tick_started` row, and the loop runs.
-    try:
-        stages, stages_info, close_stages, save_ledger = build_stages(
-            sink, swallowed=swallow)
-    except Exception as exc:  # noqa: BLE001 -- a stage set that will not build IS the record
-        log.exception("perception tick: stages did not build; running the ingest loop only")
-        stages, close_stages, save_ledger = [], (lambda: None), (lambda _now: None)
-        stages_info = {"mode": "ingest", "stages": [],
-                       "error": f"{type(exc).__name__}: {exc}"}
+    # BRIEF 745 (2): AND IT IS TRIED AGAIN UNTIL IT BUILDS. One attempt here,
+    # before `tick_started`, so the row names what the first build did; the
+    # tick loop asks again every `STAGES_RETRY_S` while it has not built.
+    builder = StageBuilder(lambda: build_stages(sink, swallowed=swallow), sink=sink)
+    builder.attempt()
 
     tick = PerceptionTick(
         config,
         ingest=ingest,
-        stages=stages,
+        stages=builder.stages,
         ledger=sink,
         restarter=AppRestarter(config, idle),
-        stages_info=stages_info,
-        on_stop=save_ledger,
+        stages_info=builder.info,
+        on_stop=builder.save,
         swallow_recorder=swallow,
+        stage_builder=builder,
     )
+    close_stages = builder.close
+    stages_info = builder.info
     log.info("perception tick: %s Hz, ledger -> %s", config.pull_hz, where)
     log.info("perception tick: %s", json.dumps(describe(tick.ingest), default=str))
     log.info("perception tick: stages %s", json.dumps(stages_info, default=str))
@@ -3085,7 +3246,8 @@ __all__ = [
     "SUMMARY_EVERY_S", "WRITER",
     "LedgerSink", "LogLedger", "PerceptionTick", "RetryingLogLedger", "Stage",
     "StageRing",
-    "StoreSocketLedger", "WindowCounters", "build_stages", "main", "open_ledger",
+    "StageBuilder", "StoreSocketLedger", "WindowCounters", "build_stages", "main",
+    "open_ledger",
 ]
 
 if __name__ == "__main__":

@@ -5179,3 +5179,24 @@ STANDING_STATE_KEY = "mind.objects.standing"
 #: one, carried across a restart: `{at, things: {key: {label, names,
 #: renames}}}`.
 OBJECT_NAMES_STATE_KEY = "perception.objects.names"
+
+# ----------------------------------------------------------------- brief 745
+# DECLARED IN BOTH MODULES IN ONE COMMIT (`test_the_two_keys_modules_agree`).
+#: Perception's stage set as THIS process holds it, written at every build
+#: attempt: `mode` is `full` or `ingest`; `error` is the failed build's last
+#: traceback line (None once built); `attempts` counts builds tried;
+#: `started_at` is the process's start and `pid` its own, so a reader can
+#: tell this child's row from the last one's. `/health.perception.mode` and
+#: `tools/restart_ordered.py`'s step line read it; room-sense names it.
+STAGES_STATE_KEY = "perception.stages"
+STAGES_MODE = "mode"
+STAGES_MODE_FULL = "full"
+STAGES_MODE_INGEST = "ingest"
+STAGES_ERROR = "error"
+STAGES_ATTEMPTS = "attempts"
+STAGES_STARTED_AT = "started_at"
+STAGES_NAMES = "stages"
+#: The ERROR row a failed build writes (`ledger`, writer `perception.tick`),
+#: and the row the build that finally succeeds writes after a failure.
+STAGES_FAILED_EVENT = "stages.failed"
+STAGES_BUILT_EVENT = "stages.built"
