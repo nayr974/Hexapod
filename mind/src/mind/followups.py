@@ -761,3 +761,33 @@ __all__ = ["FLAGS", "KEY_PREFIX", "ORIGIN", "PRIVATE_W", "SCHEMA", "STATE", "acc
            "agenda_items", "by_key", "event_end", "events", "grounds", "harvest",
            "is_his_turn", "item_for", "messages", "nightly", "note", "note_of", "plan_day",
            "plans", "register_faculties", "told"]
+
+
+def add_talk_candidate(store: StoreLike, *, about: str, cite: Mapping[str, Any],
+                       now: float, tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
+    """BRIEF 755 (c): an `owed_by_him` item of the follower's note at the
+    talk's end, a follow-up candidate (`KIND_TALK`) citing his turn: due the
+    morning after the day he said it, offered when he is next there. None when
+    it is there already or the cite is not his words. Never raises."""
+    from .common import is_his_words
+
+    try:
+        if not is_his_words(cite) or not str(about or "").strip():
+            return None
+        at = epoch(cite.get("ts")) or float(now)
+        day = _dt.datetime.fromtimestamp(at, ZoneInfo(tz)).date().isoformat()
+        text = " ".join(str(cite.get("text") or "").split())
+        entry = {"id": _id(KIND_TALK, day, int(cite["id"]), about), "kind": KIND_TALK,
+                 "about": truncate(str(about), 200), "ask": "", "cites": [int(cite["id"])],
+                 "said": [{"id": int(cite["id"]), "at": at, "text": truncate(text, TURN_CHARS)}],
+                 "day": day, "for_date": "", "due_at": morning_after(day, tz=tz), "flag": "",
+                 "matters": "", "why": "he said he would come back to it (the talk's note)",
+                 "rank": 0, "consequence": CONSEQUENCE[0], "dropped_cites": [],
+                 "origin": "thread_note", "told_at": None}
+        state = load(store)
+        if not _add(state, entry):
+            return None
+        return entry if save(store, state) else None
+    except Exception:  # noqa: BLE001 - a hand-off never costs the talk's end
+        log.warning("followups: the talk's candidate was not added", exc_info=True)
+        return None

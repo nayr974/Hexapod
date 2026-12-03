@@ -42,8 +42,30 @@ DROPPED AT THE TALK'S END: the brain's own conversation-ended edge (509's
 arming row, `own_line.ended_after`) after the note was written drops it --
 the block is "" and the next pass starts with no previous note.
 
-NOT BUILT HERE: `move` (755), `to_me` offered to the addressing gate, and the
-console's conversation view of the note.
+BRIEF 755: THE NEXT MOVE AND WHAT A TALK LEAVES BEHIND (the design's T2 and
+T3; his answers of 2026-12-02: "I would expect it's a task or immediate
+action, depending on the context", "Not never").
+
+* `move`: `rest` (the default, no reason needed), `follow` (on what he just
+  said: 719's hand-back is this move, no second mechanism), `tell` (an agenda
+  item on `on` that is due on its own price: `due_tell(on)`, else rest), `ask`
+  (the open `asked` item again; none open, rest). `follow` and `ask` pay
+  `move_cost`: `QUESTION_WEIGHT` for each of the robot's replies in a row
+  that ended in a question, and `QUIET_WEIGHT` times how far the talk is from
+  lively (`mind.engagement`); a move whose cost reaches `MOVE_BUDGET` rests.
+  A quiet talk alone never reaches it (his "Not never"); three questions in
+  a row do. The block says how many of its last replies ended in a question
+  and offers the move as "If it fits"; the reply decides.
+* `owed_by_me` carries a `route`: `web` or `memory` starts that lookup AT
+  ONCE, off the voice path (`Follower.execute`, the registry's own tools),
+  and what it finds is offered through 730's found (`found.add_owed`), linked
+  to the talk and citing the robot's own turn; `none` becomes a goal at the
+  talk's end (`goals.mint`, the cite in its motivation).
+* `owed_by_him` at the talk's end is a follow-up candidate for 730's producer
+  with his turn as its cite (`followups.add_talk_candidate`).
+
+NOT BUILT HERE: `to_me` offered to the addressing gate, and the console's
+conversation view of the note.
 """
 
 from __future__ import annotations
@@ -56,6 +78,8 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
+
+from mind.common import row_writer
 
 log = logging.getLogger("brain.social.thread_note")
 
@@ -91,6 +115,14 @@ KIND_ROLE = {ASKED: "assistant", OWED_BY_ME: "assistant", OWED_BY_HIM: "user"}
 TO_ME = ("yes", "no", "unclear")
 ROLES = ("in", "beside")
 OVERHEARD = "overheard"
+#: BRIEF 755: the moves, and their price.
+REST, FOLLOW, TELL, ASK = "rest", "follow", "tell", "ask"
+MOVES = (REST, FOLLOW, TELL, ASK)
+ROUTES = ("none", "web", "memory")
+QUESTION_WEIGHT = 0.34
+QUIET_WEIGHT = 0.6
+MOVE_BUDGET = 1.0
+ENGAGEMENT_STATE = "mind.engagement"
 BY_JUDGEMENT = "judgement"
 BY_FOLLOWER = "follower"
 
@@ -101,6 +133,11 @@ ASKED_LINE = "Open: I asked him “{what}” {when}; he has not answered."
 OWED_HIM_LINE = "Open: he said he would come back to {what} ({when})."
 OVERHEARD_OWED = "Overheard, not said to me: he would come back to {what} ({when})."
 OWED_ME_LINE = "Open: I said I would {what} ({when})."
+QUESTIONS_LINE = "My last {n} replies ended in a question."
+QUESTION_LINE = "My last reply ended in a question."
+MOVE_LINES = {FOLLOW: "If it fits: go on from what he just said.",
+              TELL: "If it fits: tell him {tell}.",
+              ASK: "If it fits: ask again what I asked."}
 
 SYSTEM = (
     "You follow a conversation a small robot on a desk is in or beside, and keep "
@@ -109,9 +146,9 @@ SYSTEM = (
     "label speech recognition gave them; a line marked (not to the robot) was "
     "overheard), and the robot's previous note.\n"
     "Write the note:\n"
-    "- on: the subject in hand, at most six words, in the person's words where he "
+    "- on: the subject in hand, in a few words, the person's own where he "
     "named it;\n"
-    "- open: at most two things still open between them, each with its kind and "
+    "- open: the one or two things still open between them, each with its kind and "
     "the NUMBER of the turn it comes from: \"asked\" (a question the robot asked "
     "that he has not answered; cite the robot's turn), \"owed_by_him\" (he said "
     "he would come back to something; cite his turn), \"owed_by_me\" (the robot "
@@ -121,7 +158,12 @@ SYSTEM = (
     "- speakers: the speaker labels heard in this talk;\n"
     "- to_me: was the LAST line addressed to the robot: yes, no or unclear;\n"
     "- role: \"in\" when the robot is in the talk, \"beside\" when people are "
-    "talking near it and not with it.\n"
+    "talking near it and not with it;\n"
+    "- move: what the robot might do next if it fits: \"rest\" (the default), "
+    "\"follow\" (go on from what he just said), \"tell\" (bring up something it "
+    "has to tell on this subject), \"ask\" (ask its open question again).\n"
+    "For an owed_by_me item, \"route\": \"web\" or \"memory\" when keeping it is "
+    "a lookup (and \"query\": a few search words), else \"none\".\n"
     "An overheard line can place the talk; it is never something told to the robot.")
 
 
@@ -132,7 +174,7 @@ def schema(cites: Sequence[int] = ()) -> dict[str, Any]:
         cite = {"type": "integer", "minimum": min(cites), "maximum": max(cites)}
     return {
         "type": "object", "additionalProperties": False,
-        "required": ["on", "open", "speakers", "to_me", "role"],
+        "required": ["on", "open", "speakers", "to_me", "role", "move"],
         "properties": {
             "on": {"type": "string", "maxLength": 80},
             "open": {"type": "array", "maxItems": OPEN_MAX, "items": {
@@ -140,11 +182,14 @@ def schema(cites: Sequence[int] = ()) -> dict[str, Any]:
                 "required": ["kind", "cite", "what"],
                 "properties": {"kind": {"type": "string", "enum": list(KINDS)},
                                "cite": cite,
-                               "what": {"type": "string", "maxLength": 120}}}},
+                               "what": {"type": "string", "maxLength": 120},
+                               "route": {"type": "string", "enum": list(ROUTES)},
+                               "query": {"type": "string", "maxLength": 120}}}},
             "speakers": {"type": "array", "maxItems": SPEAKERS_MAX,
                          "items": {"type": "string", "maxLength": 40}},
             "to_me": {"type": "string", "enum": list(TO_ME)},
             "role": {"type": "string", "enum": list(ROLES)},
+            "move": {"type": "string", "enum": list(MOVES)},
         },
     }
 
@@ -251,8 +296,60 @@ def user_message(rows: Sequence[Mapping[str, Any]], previous: Mapping[str, Any] 
 
 # -- the note -------------------------------------------------------------
 
+def questions_in_a_row(rows: Sequence[Mapping[str, Any]]) -> int:
+    """BRIEF 755: how many of the robot's replies, newest first, ended in a
+    question before one that did not. Pure."""
+    n = 0
+    for row in reversed(rows):
+        if row.get("role") != "assistant":
+            continue
+        if not _one(row.get("text")).rstrip("\"'”’ ").endswith("?"):
+            break
+        n += 1
+    return n
+
+
+def move_cost(questions: int, lively: float) -> float:
+    """BRIEF 755: what a `follow` or an `ask` costs. Pure."""
+    quiet = 1.0 - max(0.0, min(1.0, float(lively)))
+    return round(QUESTION_WEIGHT * max(0, int(questions)) + QUIET_WEIGHT * quiet, 4)
+
+
+def liveliness(store: Any) -> float:
+    """`mind.engagement`'s level against its lively mark, 0 to 1. Never raises."""
+    from mind.common import read_state
+
+    from mind import engagement
+
+    row = read_state(store, ENGAGEMENT_STATE) or {}
+    try:
+        return max(0.0, min(1.0, float(row.get("level") or 0.0) / engagement.LIVELY_AT))
+    except (TypeError, ValueError, ZeroDivisionError):
+        return 0.0
+
+
+def choose_move(reply: Mapping[str, Any], items: Sequence[Mapping[str, Any]], on: str, *,
+                questions: int, lively: float,
+                due_tell: Callable[[str], Any] | None) -> tuple[str, float, str]:
+    """`(move, its cost, what to tell)`: the pass's move, held to what stands
+    and priced. Pure but for `due_tell`."""
+    move = reply.get("move") if reply.get("move") in MOVES else REST
+    cost = move_cost(questions, lively) if move in (FOLLOW, ASK) else 0.0
+    tell = ""
+    if move == ASK and not any(i.get("kind") == ASKED for i in items):
+        move = REST
+    if move == TELL:
+        tell = _one(due_tell(on) if (due_tell is not None and on) else "")
+        if not tell:
+            move = REST
+    if move in (FOLLOW, ASK) and cost >= MOVE_BUDGET:
+        move = REST
+    return move, cost, tell
+
+
 def validate(reply: Any, rows: Sequence[Mapping[str, Any]], *, session_id: str,
-             now: float, by: str) -> dict[str, Any] | None:
+             now: float, by: str, lively: float = 1.0,
+             due_tell: Callable[[str], Any] | None = None) -> dict[str, Any] | None:
     """The note to write, or None for a reply that is not a note. An open item
     whose cite is not a turn shown, or not of the role its kind needs, is
     dropped: no cite, no item. Pure."""
@@ -275,9 +372,13 @@ def validate(reply: Any, rows: Sequence[Mapping[str, Any]], *, session_id: str,
         what = _words(item.get("what"), WHAT_WORDS)
         if not what:
             continue
-        items.append({"kind": kind, "cite": cite, "what": what,
-                      "at": _epoch(turn.get("ts")),
-                      "overheard": turn.get("source") == OVERHEARD})
+        entry = {"kind": kind, "cite": cite, "what": what, "at": _epoch(turn.get("ts")),
+                 "overheard": turn.get("source") == OVERHEARD}
+        if kind == OWED_BY_ME:
+            #: BRIEF 755 (b): how keeping it goes.
+            route = item.get("route") if item.get("route") in ROUTES else "none"
+            entry.update(route=route, query=_words(item.get("query") or what, WHAT_WORDS))
+        items.append(entry)
     labels = {label(r) for r in rows}
     speakers = [s for s in (_one(x) for x in reply.get("speakers") or ()
                             if isinstance(x, str)) if s in labels][:SPEAKERS_MAX]
@@ -292,7 +393,18 @@ def validate(reply: Any, rows: Sequence[Mapping[str, Any]], *, session_id: str,
             "to_me": to_me, "role": reply.get("role") if reply.get("role") in ROLES else "in",
             "since": int(rows[0]["id"]) if rows else None,
             "upto": int(last["id"]) if last else None,
-            "overheard": last.get("source") == OVERHEARD, "by": by}
+            "overheard": last.get("source") == OVERHEARD, "by": by,
+            **_moved(reply, items, _words(on, ON_WORDS), rows, lively, due_tell)}
+
+
+def _moved(reply: Mapping[str, Any], items: Sequence[Mapping[str, Any]], on: str,
+           rows: Sequence[Mapping[str, Any]], lively: float,
+           due_tell: Callable[[str], Any] | None) -> dict[str, Any]:
+    questions = questions_in_a_row(rows)
+    move, cost, tell = choose_move(reply, items, on, questions=questions, lively=lively,
+                                   due_tell=due_tell)
+    return {"move": move, "move_cost": cost, "tell": tell, "questions_in_a_row": questions,
+            "lively": round(float(lively), 3)}
 
 
 def read(store: Any) -> dict[str, Any] | None:
@@ -339,9 +451,62 @@ def current(store: Any, session_id: str) -> dict[str, Any] | None:
     if not note or str(note.get("session_id") or "") != str(session_id or ""):
         return None
     if ended(store, note):
-        drop(store)
+        end_talk(store, note)
         return None
     return note
+
+
+def _turn_row(store: Any, ident: int) -> dict[str, Any] | None:
+    try:
+        got = store.query("turns", where={"id": int(ident)}, limit=1)
+    except Exception:  # noqa: BLE001
+        return None
+    return dict(got[0]) if got else None
+
+
+def end_talk(store: Any, note: Mapping[str, Any], *, now: float | None = None) -> dict[str, int]:
+    """BRIEF 755 (b, c): the talk is over. What he owes is a follow-up
+    candidate citing his turn; what the robot owes that was no lookup becomes
+    a goal citing its own turn. Then the note goes. Never raises."""
+    from mind import followups
+
+    at = time.time() if now is None else float(now)
+    out = {"followups": 0, "goals": 0}
+    try:
+        owed: list[tuple[str, str]] = []
+        for item in note.get("open") or ():
+            row = _turn_row(store, int(item.get("cite") or 0))
+            if row is None:
+                continue
+            if item.get("kind") == OWED_BY_HIM and not item.get("overheard"):
+                if followups.add_talk_candidate(store, about=str(item.get("what") or ""),
+                                                cite=row, now=at):
+                    out["followups"] += 1
+            elif item.get("kind") == OWED_BY_ME and item.get("route", "none") == "none":
+                owed.append((str(item.get("what") or ""),
+                             f"I said I would, in our talk (turn {int(item['cite'])}): "
+                             f"{_one(row.get('text'))[:160]}"))
+        if owed:
+            out["goals"] = owed_goals(store, owed, now=at)
+    except Exception:  # noqa: BLE001 - the hand-off never costs the talk's end
+        log.warning("thread: the talk's end was not handed on", exc_info=True)
+    drop(store)
+    return out
+
+
+@row_writer
+def owed_goals(store: Any, owed: Sequence[tuple[str, str]], *, now: float) -> int:
+    """BRIEF 755 (b): each `(title, motivation)` a goal; one guarded run
+    (552): a read, the mints, the save, no side effect between."""
+    from mind import goals
+
+    state = goals.load(store)
+    made = sum(1 for title, why in owed
+               if goals.mint(state, title=title, now=now, motivation=why) is not None)
+    if made:
+        goals.save(store, state, now=now)
+    return made
+
 
 
 def render(note: Mapping[str, Any], *, now: float, count: Callable[[str], int] | None = None
@@ -366,14 +531,22 @@ def render(note: Mapping[str, Any], *, now: float, count: Callable[[str], int] |
             items.append(line.format(what=what, when=when).replace(" ()", ""))
         elif kind == OWED_BY_ME:
             items.append(OWED_ME_LINE.format(what=what, when=when).replace(" ()", ""))
+    #: BRIEF 755: how many of its replies ended in a question, and the move.
+    n = int(note.get("questions_in_a_row") or 0)
+    asked_line = (QUESTIONS_LINE.format(n=n) if n > 1 else QUESTION_LINE) if n else ""
+    move = note.get("move")
+    move_line = (MOVE_LINES[move].format(tell=_one(note.get("tell")))
+                 if move in MOVE_LINES else "")
     while True:
-        body = [x for x in (head, *items) if x]
+        body = [x for x in (head, *items, asked_line, move_line) if x]
         if not body:
             return ""
         text = "\n".join([HEADER, *body])
         if count(text) <= BLOCK_TOKENS:
             return text
-        if items:
+        if move_line:
+            move_line = ""
+        elif items:
             items.pop()
         elif head:
             words = head.split()
@@ -450,8 +623,16 @@ class Follower:
     """The note's writer: the follower's own call, and the fold for 725's."""
 
     def __init__(self, store: Any, gateway: Any, *, hold: Callable[[], Any] | None = None,
-                 now: Callable[[], float] = time.time, session_id: str = "reachy") -> None:
+                 now: Callable[[], float] = time.time, session_id: str = "reachy",
+                 due_tell: Callable[[str], Any] | None = None,
+                 execute: Callable[[str, str], Any] | None = None) -> None:
         self.store = store
+        #: BRIEF 755: the agenda item on a subject that is due (`tell`), and
+        #: the registry's tools for an `owed_by_me` lookup.
+        self.due_tell = due_tell
+        self.execute = execute
+        self.owed_tasks: list[asyncio.Task[Any]] = []
+        self._owed_started: set[int] = set()
         self.gateway = gateway
         self._hold = hold or (lambda: getattr(gateway, "ambient_hold", None))
         self.now = now
@@ -459,6 +640,7 @@ class Follower:
         self.task: asyncio.Task[Any] | None = None
         self.pending: list[tuple[str, int | None]] = []
         self.scopes: list[Any] = []
+        self._loop: asyncio.AbstractEventLoop | None = None
         self.counters: dict[str, int] = {
             "written": 0, "folded": 0, "own_calls": 0, "failed": 0, "dropped_items": 0,
             "aborted_onset": 0, "overheard": 0, "ended": 0}
@@ -472,7 +654,10 @@ class Follower:
         previous = read(self.store)
         if previous and (str(previous.get("session_id") or "") != str(session_id)
                          or ended(self.store, previous)):
-            drop(self.store)
+            if str(previous.get("session_id") or "") == str(session_id):
+                end_talk(self.store, previous, now=now)
+            else:
+                drop(self.store)
             self.counters["ended"] += 1
             previous = None
         rows = talk(self.store, session_id, now=now, upto=upto)
@@ -483,7 +668,8 @@ class Follower:
     def apply(self, fold: Fold, reply: Any, *, by: str) -> dict[str, Any] | None:
         """The pass's reply, checked and written; None when it was not a note
         (the previous note stands)."""
-        note = validate(reply, fold.rows, session_id=fold.session_id, now=self.now(), by=by)
+        note = validate(reply, fold.rows, session_id=fold.session_id, now=self.now(), by=by,
+                        lively=liveliness(self.store), due_tell=self.due_tell)
         if note is None:
             self.counters["failed"] += 1
             return None
@@ -494,8 +680,66 @@ class Follower:
             if by == BY_JUDGEMENT:
                 self.counters["folded"] += 1
             fold.applied = note
+            self._owed(note)
             return note
         return None
+
+    # -- BRIEF 755 (b): what the robot said it would look up, at once --------
+
+    def _owed(self, note: Mapping[str, Any]) -> None:
+        if self.execute is None:
+            return
+        for item in note.get("open") or ():
+            cite = int(item.get("cite") or 0)
+            if (item.get("kind") != OWED_BY_ME or item.get("route") not in ("web", "memory")
+                    or cite in self._owed_started):
+                continue
+            self._owed_started.add(cite)
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                #: Called from a worker thread: the loop is the follower's.
+                loop = self._loop
+            if loop is None:
+                continue
+            loop.call_soon_threadsafe(self._start_owed, dict(item),
+                                      str(note.get("session_id") or ""))
+
+    def _start_owed(self, item: dict[str, Any], session_id: str) -> None:
+        self.owed_tasks.append(asyncio.get_running_loop().create_task(
+            self.look_up(item, session_id), context=contextvars.Context()))
+
+    async def look_up(self, item: Mapping[str, Any], session_id: str) -> dict[str, Any] | None:
+        """One owed lookup, off the voice path; what it found is a found item
+        linked to the talk, citing the robot's turn. Never raises."""
+        import json as _json
+
+        from mind import found
+
+        tool = "web_search" if item.get("route") == "web" else "recall_memory"
+        query = str(item.get("query") or item.get("what") or "")
+        try:
+            result = await self.execute(tool, _json.dumps({"query": query}))
+            body = getattr(result, "result", result)
+            if not isinstance(body, Mapping) or not body.get("ok"):
+                return None
+            if tool == "web_search":
+                from ..tools.web import guard_search_text
+
+                text = guard_search_text(query, str(body.get("text") or "")) \
+                    if body.get("count") else ""
+                raw = str(body.get("text") or "")
+            else:
+                raw = text = str(body.get("block") or body.get("text") or "")
+            if not text.strip():
+                return None
+            return await asyncio.to_thread(
+                found.add_owed, self.store, what=str(item.get("what") or ""), text=raw,
+                source=raw, cite=int(item.get("cite") or 0), session=session_id,
+                now=self.now())
+        except Exception:  # noqa: BLE001 - a lookup never costs the talk
+            log.warning("thread: an owed lookup failed", exc_info=True)
+            return None
 
     # -- the entries ----------------------------------------------------------
 
@@ -554,6 +798,7 @@ class Follower:
         from ..gateway import AmbientAborted, deferrable
         from ..scheduler.hold import wait_to_start
 
+        self._loop = asyncio.get_running_loop()
         while True:
             await wait_to_start(self._hold(), tier_b=True)
             fold = await asyncio.to_thread(self.prepare, session_id, upto=upto)
@@ -597,3 +842,34 @@ class Follower:
     def health(self) -> dict[str, Any]:
         return dict(self.counters)
 
+
+
+#: BRIEF 755 (a): an agenda item is due for `tell` when its want against its
+#: raise pressure (`agenda.item_want`) is at least its origin's own value.
+DUE_WANT = 1.0
+
+
+def agenda_due_on(store: Any, on: str, *, now: float | None = None) -> str:
+    """The subject of an agenda item on `on` (a shared content word) that is
+    due on its own price, not raised today, or "". Never raises."""
+    from mind.recount import content
+
+    from mind import agenda
+
+    try:
+        at = time.time() if now is None else float(now)
+        words = content(on)
+        if not words:
+            return ""
+        state = agenda.load(store, now=at)
+        for row in state.get("items") or ():
+            item = agenda.from_row(row)
+            if item is None or agenda.was_raised(state, str(row.get("id") or "")):
+                continue
+            if not (content(item.subject) & words):
+                continue
+            if agenda.item_want(state, row, now=at) >= DUE_WANT:
+                return _words(item.subject, WHAT_WORDS)
+    except Exception:  # noqa: BLE001 - no read is no tell
+        log.debug("thread: the agenda was not read for tell", exc_info=True)
+    return ""
