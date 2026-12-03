@@ -125,20 +125,31 @@ MEANT_LINE = "What I meant to say with it: {want}"
 #: carried three content words the matcher did not join to the line, and the
 #: reply was built without the line it was asked to repeat. A turn of his that
 #: asks for the line again continues it, whatever its words.
+#: 767 (9): ANCHORED to what the robot said ("you", "that"/"it" closing the
+#: phrase) or to a short turn. Unanchored it read "I didn't catch the game
+#: last night", "What was that noise?" and "I missed that meeting" as asking
+#: again, and a stale line rode the turn.
+_END = r"(?=\s*(?:[.,!?;:]|$))"
 ASKS_AGAIN = re.compile(
     r"\b(?:what\s+did\s+you\s+(?:just\s+)?(?:say|ask|mean)"
-    r"|what\s+was\s+(?:that|it)\b(?!\s+(?:about|for))"
-    r"|did(?:n'?t|n\u2019t|\s+not)\s+(?:hear|catch)"
-    r"|(?:say|ask)\s+(?:that|it)\s+again|come\s+again|repeat\s+(?:that|it|yourself)"
-    r"|missed\s+(?:that|what\s+you\s+said)|what\s+were\s+you\s+saying)", re.I)
+    r"|what\s+were\s+you\s+saying"
+    r"|did(?:n'?t|n\u2019t|\s+not)\s+(?:hear|catch)\s+(?:you|what\s+you)\b"
+    r"|did(?:n'?t|n\u2019t|\s+not)\s+(?:hear|catch)\s+(?:that|it)" + _END +
+    r"|(?:say|ask)\s+(?:that|it)\s+again|come\s+again" + _END +
+    r"|repeat\s+(?:that|it|yourself)" + _END +
+    r"|missed\s+what\s+you\s+said"
+    r"|missed\s+(?:that|it)" + _END +
+    r"|what\s+was\s+(?:that|it)" + _END + r")", re.I)
 #: The block's words for when the line was said (BRIEF 733b: at 18:02:05Z it
 #: said "I just asked you" of a line said 2 h 20 min before).
 WHEN_LINE = "I said it {ago}."
 
 
 def asks_again(text: Any) -> bool:
-    """BRIEF 733b: does his turn ask the robot to say its line again? Pure."""
-    return bool(ASKS_AGAIN.search(_one(text)))
+    """BRIEF 733b: does his turn ask the robot to repeat or recall what it
+    said? 767 (9): anchored, see `ASKS_AGAIN`; or a bare "What?" (the short
+    turn, `clarifies`). Pure."""
+    return bool(ASKS_AGAIN.search(_one(text))) or clarifies(text)
 
 
 def _epoch(value: Any) -> float | None:
