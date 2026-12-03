@@ -153,6 +153,7 @@ from .row_keys import (
     OBJECTS_REHYDRATED,
     STAGE_BLIND,
 )
+from .thing_crops import Thing
 from .vocabulary import (
     MAX_LOOK_OBJECTS,
     SLOT_SHARES,
@@ -1387,8 +1388,13 @@ class ObjectsStage:
                  entities: bool = True, build: bool = True,
                  rehydrate: bool = True,
                  rehydrate_limit: int = OBJECT_REHYDRATE_LIMIT,
-                 vocabulary: Any = None, start_worker: bool = True) -> None:
+                 vocabulary: Any = None, start_worker: bool = True,
+                 crops: Any = None) -> None:
         self.faces = faces
+        #: BRIEF 765: `thing_crops.ThingCrops`, or None. Fed each detect's
+        #: admitted sightings with the frame and the pose; it queues, its own
+        #: thread writes (736's instrument, ended by one setting).
+        self.crops = crops
         self.persons = persons
         #: TASK 111 D.1. `body_pose.PoseReader`, or None. With one, every object
         #: row carries the bearing THROUGH the head pose beside the camera-frame
@@ -1592,6 +1598,7 @@ class ObjectsStage:
                         exc_info=True)
 
     def __call__(self, slot: FrameSlot) -> None:
+        called = time.perf_counter()
         if not self._rehydrated:
             self._rehydrate_once()
         now = self._clock()
@@ -1675,6 +1682,8 @@ class ObjectsStage:
             #: Only a thing the row carries (`_names_persist`'s filter) dirties
             #: it; `NAMES_PERSIST_S` still throttles the write.
             self._names_dirty = True
+        if self.crops is not None:
+            self._offer_crops(frame, now, head, called)
         # BRIEF 414 (4): THE STAGE SAW SOMETHING when an ADMITTED object was
         # sighted on this run -- not on a raw detection: in the 11-08 dark
         # (15:02 to 16:28Z) the detector returned a sparse low-confidence box
@@ -1686,6 +1695,25 @@ class ObjectsStage:
         self._drain_events()
         if self.write_entities:
             self._write_entities()
+
+    def _offer_crops(self, frame: Any, now: float, head: Any, called: float) -> None:
+        """BRIEF 765: this run's admitted sightings to the crop collector.
+        Never raises into the tick; the collector skips when the tick is
+        already behind (`spent_ms`) and writes on its own thread."""
+        try:
+            things = []
+            for e in self.model.entities.values():
+                if not (e.admitted and e.last_seen == now and e.bbox is not None):
+                    continue
+                cam = math.degrees(e.bearing_rad)
+                things.append(Thing(
+                    key=e.key, label=e.label, bbox=tuple(e.bbox), camera_bearing_deg=cam,
+                    body_yaw_deg=body_frame_yaw_deg(
+                        None if head is None else head.yaw_deg, e.bearing_rad)))
+            self.crops.offer(frame, things, wall=self._wall(), head=head,
+                             spent_ms=(time.perf_counter() - called) * 1000.0)
+        except Exception:  # noqa: BLE001 -- an instrument never costs the tick
+            log.warning("perception.objects: the thing crops failed", exc_info=True)
 
     # ---- BRIEF 702b PART B: what was looked for, and the names ---------
 
@@ -2266,6 +2294,7 @@ class ObjectsStage:
             {"error": self.vocabulary_error} if self.book is None else
             {"size": len(self.book.listed()), "shares": dict(SLOT_SHARES),
              "worker": self.worker.describe() if self.worker is not None else None})
+        out["thing_crops"] = (None if self.crops is None else self.crops.describe())
         if self.detector is not None:
             out["detector"] = self.detector.describe()
         else:
@@ -2283,6 +2312,9 @@ class ObjectsStage:
         if self.worker is not None:
             with contextlib.suppress(Exception):
                 self.worker.close()
+        if self.crops is not None:
+            with contextlib.suppress(Exception):
+                self.crops.close()
         if self.detector is not None:
             self.detector.close()
 
