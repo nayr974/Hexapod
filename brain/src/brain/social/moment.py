@@ -5912,6 +5912,38 @@ def continues_exchange(candidate: Any) -> bool:
 #: `held_by`).
 REPLY_HELD_BY = "reply"
 
+#: **BRIEF 756: A MOVEMENT WHILE HE TALKS** (the follower design's F3; his
+#: answer 3: "A movement from it is welcome in the middle of my sentences").
+#: A wordless act the slim pass named on a partial of his speech
+#: (`social.react`, source `REACT_SOURCE`) pays, on its floor, `REACT_ACT_W`
+#: for each act already performed in the same utterance and `REACT_AWAY_W`
+#: while he is looking away: a price that grows, never a cap, so a strong
+#: want still clears it. It pays no `W_HIS_TURN` (the act is his turn still
+#: going). Working values: the first act at a neutral welcome clears its rung
+#: (`WORDLESS_MARGIN` 1.0 over the cost), a second needs twice that margin.
+REACT_SOURCE = "react"
+REACT_ACT_W = 2.0
+REACT_AWAY_W = 2.0
+REACT_HELD_BY = "react"
+
+
+def is_react(candidate: Any) -> bool:
+    """BRIEF 756: an act on his words as he speaks (`social.react`)."""
+    return getattr(candidate, "source", "") == REACT_SOURCE
+
+
+def react_term(candidate: Any) -> float:
+    """BRIEF 756: the act's own floor term: `REACT_ACT_W` per act already made
+    in this utterance plus `REACT_AWAY_W` when he looks away; 0.0 for any other
+    candidate. PURE."""
+    if not is_react(candidate):
+        return 0.0
+    meta = getattr(candidate, "meta", None) or {}
+    prior = meta.get("react_prior_acts")
+    prior = int(prior) if isinstance(prior, int) and not isinstance(prior, bool) \
+        and prior > 0 else 0
+    return REACT_ACT_W * prior + (REACT_AWAY_W if meta.get("react_looking_away") else 0.0)
+
 
 def _reply_term(candidate: Any) -> tuple[float | None, float]:
     """BRIEF 693b (2): `(the reply's seconds, its floor term)` for an
@@ -6929,7 +6961,8 @@ class Gate:
         damper_total, damper_why = self._dampers(
             now=now, muted=muted and not own, unmuted_at=None if own else unmuted_at,
             speaking=speaking,
-            his_turn=not continues_exchange(candidate), his_scale=his_factor)
+            his_turn=not continues_exchange(candidate) and not is_react(candidate),
+            his_scale=his_factor)
         #: **TASK 139.2: THIS WAS THE LITERAL `0.0`.** D1 built the pressure, design
         #: 3.4 says "wants below threshold accumulate rather than vanish", and the one
         #: production call passed zero, so the whole mechanism reached no decision on
@@ -7057,6 +7090,11 @@ class Gate:
         #: none. Named `held_by` "reply" when it is what held the bid.
         reply_s, reply_added = _reply_term(candidate)
         floor += reply_added
+        #: BRIEF 756: an act on his words as he speaks pays for the ones before
+        #: it in the utterance and for his looking away. Named `held_by`
+        #: "react" when it is what held the act.
+        react_added = react_term(candidate)
+        floor += react_added
         #: BRIEF 632: the level's cut, as a (negative) term of the floor.
         engagement_cut = floor * (1.0 - bar_factor)
         floor -= engagement_cut
@@ -7110,6 +7148,11 @@ class Gate:
         if (not held_by and refusal in ("cost", "posterior") and reply_added > 0.0
                 and act_p > bare and benefit > bare * (1.0 - welcome)):
             held_by = REPLY_HELD_BY
+        #: BRIEF 756: and an act on his words, by the same test.
+        bare = floor - react_added
+        if (not held_by and refusal in ("cost", "posterior") and react_added > 0.0
+                and act_p > bare and benefit > bare * (1.0 - welcome)):
+            held_by = REACT_HELD_BY
         #: BRIEF 505 (2): and a wordless rung's own acts this episode.
         bare = floor - episode_added
         if (not held_by and refusal in ("cost", "posterior") and episode_added > 0.0
@@ -7152,6 +7195,8 @@ class Gate:
             #: delivered before it and not taken up) and the hold's part of
             #: `empty_bid`.
             "empty_bid_step": run_step, "empty_bid_hold": round(run_hold, 4),
+            #: BRIEF 756: an act on his words' own term of `floor`.
+            "react_term": round(react_added, 4),
             #: BRIEF 380 (3): whether the hold was a due reaction's.
             "reaction_due": reaction_due,
             #: BRIEF 387: whether it fell inside the minute after boot.
