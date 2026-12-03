@@ -2977,6 +2977,9 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     log_suppressed(store, state, now=now, tz=tz)
     #: BRIEF 742: LOOK BEFORE ASKING, here on the collect's worker thread.
     look_before_asking(store, state, now=now)
+    #: BRIEF 764 (4a, 4b): the door a camera-only item passed, and a cold
+    #: ask's price terms, written on its row.
+    stamp_door_and_price(store, state, now=now)
     save(store, state)
     row = {"event": "agenda_collect", "added": added, "dropped": len(dropped),
            "items": len(state.get("items") or ()), "writers_failed": failed,
@@ -3038,6 +3041,39 @@ def look_before_asking(store: Any, state: dict[str, Any], *, now: float) -> int:
         row[FORM_FIELD] = telling.form_after(found, telling.ASK)
         row[NEW_FIELD] = round(reach.new_of(reach.Context(now=now), note,
                                             [g.text for g in found]), 4)
+    return n
+
+
+#: BRIEF 764 (4a): the door a camera-only item passed (`worth.door_of`):
+#: `joins`, `unusual`, or `none` (no candidate). Absent on any other item.
+DOOR_FIELD = "ask_door"
+DOOR_NONE = "none"
+
+
+def stamp_door_and_price(store: Any, state: dict[str, Any], *, now: float) -> int:
+    """BRIEF 764 (4a, 4b): on each camera-only row the door it passed, and
+    on each cold ask its price terms at this collect's settings, so a census
+    reads why an item was or was not a candidate and what priced it. Run by
+    `collect`, off the voice path. Returns how many rows it stamped. Never
+    raises."""
+    try:
+        joins = (worth.read(store).get(worth.JOINS_KEY) or {})
+    except Exception:  # noqa: BLE001
+        log.warning("agenda: the door and price stamps could not be read", exc_info=True)
+        return 0
+    n = 0
+    for row in state.get("items") or ():
+        if not isinstance(row, dict):
+            continue
+        try:
+            if row.get(worth.CAMERA_FIELD) is True:
+                door, _w = worth.door_of(row, joins.get(worth.joins_key(row)) or {})
+                row[DOOR_FIELD] = door or DOOR_NONE
+                n += 1
+            else:
+                row.pop(DOOR_FIELD, None)
+        except Exception:  # noqa: BLE001 - one row's stamp never costs the collect
+            log.warning("agenda: %s was not stamped", row.get("id"), exc_info=True)
     return n
 
 
