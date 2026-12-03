@@ -1,0 +1,46 @@
+read at 2026-12-03T03:20:22.684Z (box clock); window 2026-12-02T00:00:00Z .. 2026-12-03T03:20:22.684Z
+query: SELECT ts, json FROM ledger WHERE ts >= ? AND ts < ? AND json_extract(json, '$.event') = ?  params ('2026-12-02T00:00:00Z', '2026-12-03T03:20:22.684Z', event)
+object.re_mint 74905; object.enter 12650
+by cause: refused 66443 (88.7%), forgot 8063 (10.8%), rehydrated 399 (0.5%)
+  refused: since_last_seen_s n=66443 p50 0 p90 4
+  forgot: since_last_seen_s n=8058 p50 67 p90 462
+  rehydrated: since_last_seen_s n=399 p50 2902 p90 9370
+per UTC hour (re-mints):
+  2026-12-02T00Z 5380
+  2026-12-02T01Z 4824
+  2026-12-02T02Z 5342
+  2026-12-02T03Z 3792
+  2026-12-02T04Z 5226
+  2026-12-02T05Z 5885
+  2026-12-02T06Z 2928
+  2026-12-02T07Z 562
+  2026-12-02T08Z 90
+  2026-12-02T09Z 94
+  2026-12-02T10Z 87
+  2026-12-02T11Z 86
+  2026-12-02T12Z 66
+  2026-12-02T13Z 84
+  2026-12-02T14Z 761
+  2026-12-02T15Z 2625
+  2026-12-02T16Z 3866
+  2026-12-02T17Z 2960
+  2026-12-02T18Z 5131
+  2026-12-02T19Z 3829
+  2026-12-02T20Z 3115
+  2026-12-02T21Z 1117
+  2026-12-02T22Z 3665
+  2026-12-02T23Z 3419
+  2026-12-03T01Z 3625
+  2026-12-03T02Z 4740
+  2026-12-03T03Z 1606
+ten most re-minted names: re-mints / enters / re-mints per enter / causes / since_last_seen_s p50 p90
+  model_airplane: 22987 / 699 / 32.9 / refused:22625,forgot:357,rehydrated:5 / 0 0
+  cup: 6544 / 669 / 9.8 / refused:6387,forgot:152,rehydrated:5 / 0 1
+  model_rocket: 6209 / 382 / 16.3 / refused:6182,forgot:27 / 0 1
+  chair: 4502 / 578 / 7.8 / refused:4392,forgot:105,rehydrated:5 / 0 2
+  speaker: 4138 / 997 / 4.2 / refused:3456,forgot:673,rehydrated:9 / 1 37
+  toy_airplane: 4059 / 346 / 11.7 / refused:3977,forgot:80,rehydrated:2 / 0 4
+  bottle: 2711 / 658 / 4.1 / refused:2419,forgot:285,rehydrated:7 / 1 40
+  shelving_unit: 2293 / 196 / 11.7 / refused:2162,forgot:126,rehydrated:5 / 0 1
+  fan: 2198 / 440 / 5.0 / refused:1924,forgot:268,rehydrated:6 / 0 51
+  clock: 1832 / 599 / 3.1 / refused:1463,forgot:363,rehydrated:6 / 2 63
