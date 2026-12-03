@@ -1568,6 +1568,250 @@ def test_the_map_is_on_every_page_of_the_organism(script: str) -> None:
     assert 'el("a", { class: "oblk", href: leafHref(' in block, "a summary does not open its page"
 
 
+# ------------------------------------------- S8: Home's widgets, one a group
+#
+# Ryan, 2026-12-02: "Does every child page get summurized on a parent widget
+# (does not need 1 widget per page) and there are clickable links to it." Home
+# was one card a page (62 of them, Think 21 tall) and the card WAS the link.
+# Now a stage's pages stand in groups, a widget a group, a row a page; the row
+# holds the page's own link, its figure on the map and its summary in a line.
+
+#: Every stage's groups and the pages in each, in the order Home draws them
+#: (a group stands where its first page does; a page keeps its place in the
+#: stage's list). Transcribed, so a page moved to another group, a group
+#: renamed or a page with no group fails here and is a decision.
+GROUPS = {
+    "world": {
+        "The room": ["Room", "Objects"],
+        "Who is here": ["Comings and goings", "People"],
+        "What is going on": ["Music", "Seen activities"],
+    },
+    "perceive": {
+        "Seeing": ["Camera", "Faces", "Scene"],
+        "Hearing": ["Hearing", "Was that for me?"],
+        "Body and faults": ["Body senses", "Faults"],
+    },
+    "feel": {
+        "Mood": ["Mood", "What moved it"],
+        "Needs": ["Drives", "Rest and sleep", "Body feel"],
+        "Likes and views": ["Opinions", "Tastes", "Interests"],
+    },
+    "think": {
+        "What it wants to say": ["Agenda", "Speaking up", "What he answers"],
+        "Thinking now": ["Decisions", "Its own thinking", "Noticed", "Preoccupation"],
+        "Questions and research": ["Questions for him", "Curiosities", "Reverie", "Realizations"],
+        "Goals and beliefs": ["Goals", "Beliefs", "Intentions", "Tasks"],
+        "Habits and expectation": ["Rituals", "Its own activities", "Rhythm", "Expectation"],
+        "What it works from": ["What it was told", "Kinds of thought"],
+    },
+    "act": {
+        "Conversation": ["Conversation", "Speech today"],
+        "Runs and tools": ["Runs", "Speed", "Tools"],
+        "Voice": ["Voice and sounds", "Mute"],
+        "Body": ["Head and gaze", "Movement limits", "Expression"],
+    },
+    "remember": {
+        "The night": ["Last night", "Notes"],
+        "Who it is": ["Soul", "Becoming"],
+        "What it keeps": ["Episodes", "People it knows", "Topic pages", "Links"],
+        "Recall and store": ["Recall", "Store"],
+    },
+}
+
+#: The pages no stage holds, each a row on Home too: `(view, mode, widget)`.
+WALL = (("overview", "live", "Live"), ("ledgers", "live", "Live"),
+        ("robot", "settings", "Settings"), ("knobs", "settings", "Settings"),
+        ("health", "settings", "Settings"), ("danger", "settings", "Settings"))
+
+
+def _groups(script: str) -> dict[str, dict[str, list[str]]]:
+    """`{stage: {group: [page titles]}}` as Home builds them: each section's
+    one `group:`, the groups in the order they first appear."""
+    out: dict[str, dict[str, list[str]]] = {}
+    for domain, rows in _domain_sections(script).items():
+        for title, src in rows:
+            named = re.findall(r'\bgroup: "([^"]+)"', src)
+            assert len(named) == 1, f"{domain} / {title} names {len(named)} groups: {named}"
+            out.setdefault(domain, {}).setdefault(named[0], []).append(title)
+    return out
+
+
+def test_every_section_names_its_group_and_every_group_its_sections(script: str) -> None:
+    """Every page under Home is in exactly one group of its stage, and the
+    groups are the ones written above, page for page and in order. A stage is
+    three to six widgets, where Think was twenty-one cards."""
+    groups = _groups(script)
+    assert tuple(groups) == DOMAIN_IDS
+    for domain in DOMAIN_IDS:
+        assert list(groups[domain]) == list(GROUPS[domain]), (domain, list(groups[domain]))
+        for name, titles in GROUPS[domain].items():
+            assert groups[domain][name] == titles, (domain, name, groups[domain][name])
+        assert 3 <= len(groups[domain]) <= 6, (domain, len(groups[domain]))
+    # No page is left out and none was invented: the groups hold the table.
+    sections = _domain_sections(script)
+    for domain, rows in sections.items():
+        grouped = [t for titles in groups[domain].values() for t in titles]
+        assert sorted(grouped) == sorted(t for t, _ in rows), domain
+    assert sum(len(rows) for rows in sections.values()) == 62
+
+
+def test_a_group_widget_holds_a_link_for_each_of_its_pages(script: str, source: str) -> None:
+    """ONE WIDGET A GROUP, A ROW A PAGE, A LINK A ROW. Home makes a row for
+    every section of every stage and puts it in the widget its `group` names,
+    so a widget holds as many links as its group has pages. The widget is a
+    section and not an anchor (an anchor could hold one link, which is why
+    Home was a card a page); the row's link is the page's own address, and
+    the button beside it (not inside it) shows the whole summary in place,
+    with which rows are open kept in memory and nowhere else."""
+    home = script.split('id: "home", mode: "home"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert "widgets(n.id, sectionsOf(n.id))" in home, "a stage's sections are not all drawn"
+    make = home.split("const widgets = (id, secs) => {", 1)[1].split("\n  };", 1)[0]
+    assert "for (const s of secs) {" in make
+    assert "const b = glanceBlock(id, s, true), g = s.sec.group;" in make
+    assert 'made.set(g, el("section", { class: "ogrp" }, el("h4", null, g)));' in make
+    assert "made.get(g).appendChild(b.row);" in make and "blocks.push(b);" in make
+    assert 'el("a", { class: "ogrp"' not in script, "the widget is an anchor again"
+    # The widgets are the stage container's own children, under its title.
+    assert ('el("h3", { class: "ot" }, el("a", { href: "#/" + n.id }, n.label)), '
+            "widgets(n.id, sectionsOf(n.id)));") in home
+
+    block = _fn(script, "function glanceBlock(")
+    assert 'el("a", { class: "oblk", href: leafHref(domain, s.slug)' in block
+    assert 'b.row = el("div", { class: "orow" }, b.a, more);' in block
+    assert 'const more = el("button", { class: "ox",' in block
+    assert '"aria-expanded"' in block and '"aria-label": "more of " + s.title' in block
+    # The row's three parts: the name (the link's own text), the figure the
+    # section names on the map, and the summary in one line.
+    assert 'el("div", { class: "k" }, s.title), b.f, b.g, b.w, v, b.x);' in block
+    assert "const OPEN = new Set();" in script
+    assert "Storage" not in block, "which rows are open is kept past the page"
+    fig = _fn(script, "function setFig(")
+    assert "field(NODES.find(n => n.id === b.domain), fig, o)[1]" in fig, (
+        "the row's figure is not the one the map reads")
+    assert "(b.from || b).fv" in fig
+    line = _fn(script, "function setLine(")
+    assert "[b.w, b.v, b.x].forEach(walk);" in line, "the line is not made from the summary"
+    assert 'b.a.querySelector(".v .spark svg,.v .bars,.v .heat,.v .ribbon")' in line
+    assert "pic.cloneNode(true)" in line
+    for setter in ("function setGlance(", "function setUnder(", "function setExtra("):
+        assert "setLine(b);" in _fn(script, setter), f"{setter} leaves the row's line stale"
+    glances = _fn(script, "function glances(")
+    assert "setFig(b, o);" in glances and "setFig(b);" in glances
+
+    # A STAGE'S PAGE IS STILL A COLUMN A PAGE, each with the whole summary.
+    domain = script.split("function domainPage(", 1)[1].split("\nfunction ", 1)[0]
+    assert "glanceBlock(spec.id, s);" in domain
+
+    # The widget's styles are one block, from its comment to the rule for the
+    # two widgets under the map; it sets no width of its own (the stage's
+    # container lays it out) and does not break across that container's columns.
+    css = source.split("<style>", 1)[1].split("</style>", 1)[0]
+    mine = css.split("/* S8: Home's widgets", 1)[1].split(".oside{", 1)[0]
+    assert ".oside{display:grid;" in css
+    assert ".ogrp{break-inside:avoid;min-width:0;" in mine
+    assert not re.search(r"[{;]\s*(?:min-|max-)?width:\s*\d+px", mine), "a fixed width"
+    assert "text-overflow:ellipsis" in mine.split(".orow > a.oblk > .k{", 1)[1].split("}", 1)[0]
+    assert ".orow > a.oblk{flex:1 1 0;display:flex;flex-wrap:wrap;" in mine
+    assert (".orow > a.oblk:not(.open) > .v,.orow > a.oblk:not(.open) .livebit > div + div,"
+            ".orow > a.oblk.open > .g{display:none}") in mine
+    for theirs in ("main{", ".org{", ".ocol{", "@media", "@container"):
+        assert theirs not in mine, f"the widget's block sets {theirs}"
+
+
+def test_what_waits_on_a_page_is_said_on_its_row(script: str) -> None:
+    """THE SOUL'S CHANGES WAITING FOR HIS APPROVAL ARE A COUNT ON HOME, on the
+    row that links to the Soul page; and the faces and the voices waiting for
+    a name are counts on People's and Hearing's. Each is the page's second
+    read, which its card never made: a section's `extra: [read, say]`, read
+    in the same turn as the summaries (one request at a time, on the one
+    refresh timer) and put FIRST in the row's line. At most one such read a
+    widget."""
+    sections = _domain_sections(script)
+    soul = dict(sections["remember"])["Soul"]
+    assert 'extra: [() => api("/api/soul/self"), r => waiting(((r && r.proposals) || [])' in soul
+    assert '.filter(p => p.status === "pending").length, "waiting for your approval"' in soul
+    assert 'view: "soul"' in soul
+    # The page's own test for "waiting": the same word.
+    page = script.split("function soulSelf(", 1)[1].split("\n}\n", 1)[0]
+    assert 'p.status === "pending"' in page
+    people = dict(sections["world"])["People"]
+    assert ('extra: [() => api("/api/perception/gallery"), '
+            'g => waiting(g.unnamed_total, "seen and not named")]') in people
+    hearing = dict(sections["perceive"])["Hearing"]
+    assert 't.role === "user" && t.speaker && t.speaker_epoch && !t.speaker_label' in hearing
+    assert '"heard and not named")]' in hearing
+    assert ('const waiting = (n, what) => el("div", { class: n ? "warn" : "dim" }, '
+            '(isNum(n) ? n : "—") + " " + what);') in script
+
+    # From the card's own read, where it already carried it: no request.
+    for domain, title, reads in (
+            ("think", "Decisions", '["things it made", ((r && r.made) || []).length]'),
+            ("act", "Speed", "adopted_share_recent"),
+            ("act", "Voice and sounds", '"words turned down"'),
+            ("act", "Voice and sounds", '"sampling set here"'),
+            ("remember", "Last night", '"jobs registered"')):
+        src = dict(sections[domain])[title]
+        assert reads in src, f"{domain} / {title} does not say {reads}"
+        if title != "Decisions":
+            assert "extra: [null, " in src, f"{title} reads again for it"
+
+    glances = _fn(script, "function glances(")
+    assert "const more = blocks.filter(b => (b.s.sec.extra || [])[0]);" in glances
+    assert ".concat(more.map(b => ({ load: b.s.sec.extra[0] })))" in glances
+    assert "const refresh = () => loadInTurn(turn(), () => live, (i, data, err) => {" in glances
+    assert ("if (i >= slow.length) { setExtra(more[i - slow.length], data, err); return; }"
+            in glances)
+    assert "if (sec.extra && !sec.extra[0]) setExtra(b, data, err);" in glances
+    block = _fn(script, "function glanceBlock(")
+    assert block.index("b.w, v, b.x") > 0, "what waits is not above the summary"
+    # AT MOST ONE EXTRA READ A WIDGET, and each a route of the contract.
+    reads: dict[tuple[str, str], list[str]] = {}
+    for domain, groups in _groups(script).items():
+        by_title = dict(sections[domain])
+        for group, titles in groups.items():
+            for title in titles:
+                for path in re.findall(r'extra: \[\(\) => api\("(/api/[^"]+)"', by_title[title]):
+                    reads.setdefault((domain, group), []).append(path)
+    assert reads == {("world", "Who is here"): ["/api/perception/gallery"],
+                     ("perceive", "Hearing"): ["/api/turns"],
+                     ("remember", "Who it is"): ["/api/soul/self"]}, reads
+    block = script.split("const DOMAINS = [", 1)[1].split("\n];", 1)[0]
+    assert block.count("extra: [") == 6, "an extra line the list above does not name"
+    #: Still one interval on the page.
+    assert script.count("setInterval(") == 1
+
+
+def test_the_live_and_settings_pages_are_linked_from_home(script: str) -> None:
+    """Live's Overview and Ledgers and Settings' Robot, Knobs, Health and
+    Danger had no link from Home. Each is a row under the map now, in a Live
+    widget and a Settings widget: a link to the view at its own address with
+    a reading beside it, drawn from the health reading the top bar keeps, the
+    poll and the knobs. LINKS AND READINGS ONLY: the units' buttons, the
+    danger routes and the token stay where they were
+    (`test_the_settings_pages_a_faculty_draws_are_the_settings_pages_
+    themselves` holds the whole of Home to that, this table included)."""
+    wall = script.split("const WALL = [", 1)[1].split("\n];", 1)[0]
+    rows = re.findall(r'\n  \["([A-Za-z]+)", \{ slug: "([a-z]+)", group: "([A-Za-z]+)"', wall)
+    assert tuple((slug, group) for _, slug, group in rows) == tuple(
+        (slug, group) for slug, _, group in WALL), rows
+    for (title, slug, _group), (_, mode, _) in zip(rows, WALL, strict=True):
+        pushed = f'VIEWS.push({{ id: "{slug}", mode: "{mode}", label: "{title}"'
+        assert pushed in script, f"{slug} is not the {mode} page {title}"
+    home = script.split('id: "home", mode: "home"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert 'widgets("", WALL.map(([title, sec]) => ({ title, sec, slug: sec.slug })))' in home
+    block = _fn(script, "function glanceBlock(")
+    assert 'if (!domain) b.a.setAttribute("href", "#/" + s.slug);' in block
+    # Inside Home's part of the file, so the forbidden strings are held of it.
+    home_part = script.split("// HOME MODE: THE ORGANISM", 1)[1].split(
+        "// LIVE MODE: THE DEBUGGING WALL", 1)[0]
+    assert "const WALL = [" in home_part
+    for reads in ("fetch(", "api(", "postJson(", "onclick", "button"):
+        assert reads not in wall, f"a row of the wall has its own {reads}"
+    assert "load: knobsNow" in wall, "the knobs row reads around the shared read"
+    # A row with no stage sends no dot up a wire that is not there.
+    assert "if (b.wire) org.climb(b.domain, b.wire);" in home
+
+
 def test_pulses_travel_only_on_messages_the_stream_carries(script: str) -> None:
     """A dot on a wire is a claim that a message passed between two layers, so
     each one is drawn from an event name the brain's bus publishes and a frame
@@ -1942,7 +2186,9 @@ SESSION_SCOPED_ROUTES = ("/api/turns", "/api/runs", "/api/prompt",
 #: fetch is `innerLife` now (one site for the chat, Live and the two Think
 #: cards), and the runs read of "Where the time went" went to `SPEED` with its
 #: card.
-SESSION_SCOPED_CALL_SITES = 14
+#: 15 AT S8: Home's Hearing row counts the voices nobody has named, from the
+#: conversation's newest turns (`extra`, session `conversation`).
+SESSION_SCOPED_CALL_SITES = 15
 
 
 def _session_scoped_calls() -> list[tuple[int, str]]:

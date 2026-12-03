@@ -462,6 +462,37 @@ button#c-mute{cursor:pointer;background:none}
 button#c-mute:hover{border-color:var(--accent)}
 #c-vol{display:inline-flex;align-items:center;gap:.35rem}
 #c-vol input{width:5.5rem;padding:0;accent-color:var(--accent)}
+/* S8: Home's widgets: one a group of child pages, a row a page. A widget
+   takes the width of whatever column it is put in. */
+.ogrp{break-inside:avoid;min-width:0;background:var(--panel);border:1px solid var(--line);
+  border-radius:7px;padding:.3rem .45rem .1rem}
+.ogrp > h4{margin:0 0 .2rem;font-size:10.5px;font-weight:700;color:var(--dim);
+  text-transform:uppercase;letter-spacing:.07em;overflow-wrap:anywhere}
+.orow{display:flex;align-items:flex-start;min-width:0;border-top:1px solid var(--line)}
+.orow > a.oblk{flex:1 1 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .5rem;
+  background:none;border:0;border-radius:4px;padding:.2rem 0}
+.orow > a.oblk > .k{flex:1 1 4rem;display:block;min-width:0;font-size:12.5px;color:var(--fg);
+  text-transform:none;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.orow > a.oblk:hover > .k{color:var(--accent);text-decoration:underline}
+.orow .f{max-width:100%;font:11.5px/1.6 var(--mono);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+.orow .g,.orow a.oblk > .v,.orow .livebit{flex:1 1 100%;min-width:0}
+.orow .g{font-size:11.5px;color:var(--dim)}
+.orow .g > div:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.orow .g > div:first-child > span + span::before{content:" \00b7  ";color:var(--dim2)}
+.orow .g > svg{display:block;width:100%;height:1.1rem;background:var(--panel2);border-radius:3px}
+.orow .g > :nth-child(2){margin:.15rem 0 .1rem}
+.orow .g .bars{display:flex;gap:.4rem}
+.orow .g .bar{display:block;flex:1 1 0;min-width:0}
+.orow .g .bk{font-size:10px} .orow .g .bv{display:none}
+.orow .g .bt,.orow .g .heat i,.orow .g .ribbon{height:.4rem}
+.orow > a.oblk:not(.open) > .v,.orow > a.oblk:not(.open) .livebit > div + div,.orow > a.oblk.open > .g{display:none}
+.ox{flex:none;margin:.15rem 0 0 .2rem;padding:0 .3rem;border:0;background:none;color:var(--dim2);
+  font:12px/1.6 var(--mono)}
+.ox::before{content:"\25b8"} .ox[aria-expanded=true]::before{content:"\25be"}
+.ox:hover{color:var(--accent)}
+.oside{display:grid;gap:.6rem;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));
+  align-items:start;margin-top:.9rem}
 </style>
 </head>
 <body>
@@ -3158,12 +3189,67 @@ function drawNode(n, c, o) {
 
 //: A summary block: the child page's glance, linked to the child page. It is
 //: an anchor, so it opens in a new tab and reads as a link to a screen reader.
-function glanceBlock(domain, s) {
+//: S8: `w` is what its page holds and the summary did not say (`extra`). ON
+//: HOME (`row`) the block is ONE ROW of its group's widget: the page's name,
+//: its figure on the map (`f`), the summary in one line (`g`), and a button
+//: that shows the whole summary in place. Which rows are open is kept in
+//: `OPEN`, in memory only. No `domain`: a view at its own address (`WALL`).
+const OPEN = new Set();
+function glanceBlock(domain, s, row) {
   const v = el("div", { class: "v" }, el("span", { class: "dim2" }, "…"));
-  const x = el("div", { class: "v" });
-  const a = el("a", { class: "oblk", href: leafHref(domain, s.slug), title: "open " + s.title },
-    el("div", { class: "k" }, s.title), v, x);
-  return { s, a, v, x, domain, sig: undefined, xsig: undefined };
+  const b = { s, v, w: el("div", { class: "v" }), x: el("div", { class: "v" }), domain, sig: undefined, xsig: undefined };
+  if (row) { b.f = el("span", { class: "f" }); b.g = el("div", { class: "g" }); }
+  b.a = el("a", { class: "oblk", href: leafHref(domain, s.slug), title: "open " + s.title },
+    el("div", { class: "k" }, s.title), b.f, b.g, b.w, v, b.x);
+  if (!row) return b;
+  if (!domain) b.a.setAttribute("href", "#/" + s.slug);
+  const key = b.a.getAttribute("href");
+  const show = () => more.setAttribute("aria-expanded", b.a.classList.toggle("open", OPEN.has(key)));
+  const more = el("button", { class: "ox", title: "the whole summary, here", "aria-label": "more of " + s.title,
+    onclick: () => { OPEN[OPEN.has(key) ? "delete" : "add"](key); show(); } });
+  b.row = el("div", { class: "orow" }, b.a, more);
+  show(); setLine(b);
+  return b;
+}
+
+//: S8: a row's one line: the first lines of what the block holds, run
+//: together, and under them its first drawing, small.
+function setLine(b) {
+  if (!b.g) return;
+  const parts = [];
+  const walk = n => {
+    for (const c of n.children) {
+      if (parts.length > 3 || c.matches(".spark,.bars,.heat,.ribbon,.row,svg")) continue;
+      if (c.matches(".gl")) parts.push(el("span", { title: c.lastChild.title || null },
+        el("span", { class: "dim" }, c.firstChild.textContent + " "), c.lastChild.textContent));
+      else if (c.children.length && [...c.children].every(k => k.tagName === "DIV")) walk(c);
+      else if (c.textContent) parts.push(el("span", { class: c.className, title: c.title || null }, c.textContent));
+    }
+  };
+  [b.w, b.v, b.x].forEach(walk);
+  const pic = b.a.querySelector(".v .spark svg,.v .bars,.v .heat,.v .ribbon");
+  b.g.textContent = "";
+  b.g.appendChild(el("div", null, parts));
+  if (pic) b.g.appendChild(pic.cloneNode(true));
+}
+//: S8: a row's figure is the one its section names on the map: the poll's, as
+//: the node reads it, or the one a card's read feeds (its own, or `from`'s).
+function setFig(b, o) {
+  const fig = b.s.sec.fig, own = typeof fig === "function", v = (b.from || b).fv;
+  const poll = typeof fig === "string" && !b.from;
+  if (!b.f || !fig || ((poll || own) && !o)) return;
+  const dd = poll ? field(NODES.find(n => n.id === b.domain), fig, o)[1] : null;
+  b.f.textContent = dd ? dd.textContent : own ? fig(o)
+    : v === undefined ? "…" : v === null ? "—" : typeof v === "object" ? ago(v.at) : String(v);
+  b.f.title = own ? "" : (Array.isArray(fig) ? fig[0] : fig) + (dd && dd.title ? ": " + dd.title : "");
+}
+function setExtra(b, data, err) {
+  let node;
+  const [read, say] = b.s.sec.extra;
+  try { node = !err ? say(data) : read ? glanceErr(err) : null; } catch (e) { node = glanceErr(e); }
+  b.w.textContent = "";
+  if (node) b.w.appendChild(node);
+  setLine(b);
 }
 
 //: Put a fresh glance into a block and say whether it CHANGED. The first
@@ -3172,6 +3258,7 @@ function glanceBlock(domain, s) {
 function setGlance(b, node) {
   b.v.textContent = "";
   b.v.appendChild(node);
+  setLine(b);
   const sig = glanceSig(b.v);
   const changed = b.sig !== undefined && b.sig !== sig;
   b.sig = sig;
@@ -3183,6 +3270,7 @@ function setGlance(b, node) {
 function setUnder(b, node) {
   b.x.textContent = "";
   b.x.appendChild(node);
+  setLine(b);
   const sig = glanceSig(b.x);
   const changed = b.xsig !== undefined && b.xsig !== sig;
   b.xsig = sig;
@@ -3233,15 +3321,25 @@ function glances(blocks, changed, fed, flowed) {
     try { mounted.push(b.s.sec.live(holder)); } catch (e) { holder.appendChild(glanceErr(e)); }
   }
   const slow = blocks.filter(b => !b.s.sec.over || b.s.sec.under);
+  //: S8: `extra: [read, say]`, a line above the summary: from a read of its
+  //: own, in turn after the summaries, or (no `read`) from the card's own.
+  const more = blocks.filter(b => (b.s.sec.extra || [])[0]);
+  for (const b of blocks) {
+    b.from = blocks.find(x => x.domain === b.domain && Array.isArray(x.s.sec.fig) && x.s.sec.fig[0] === b.s.sec.fig);
+  }
   const readOf = sec => (sec.gload ? { load: sec.gload } : sec);
-  const refresh = () => loadInTurn(slow.map(b => readOf(b.s.sec)), () => live, (i, data, err) => {
+  const turn = () => slow.map(b => readOf(b.s.sec)).concat(more.map(b => ({ load: b.s.sec.extra[0] })));
+  const refresh = () => loadInTurn(turn(), () => live, (i, data, err) => {
+    if (i >= slow.length) { setExtra(more[i - slow.length], data, err); return; }
     const b = slow[i], sec = b.s.sec;
+    if (sec.extra && !sec.extra[0]) setExtra(b, data, err);
     const hit = sec.under ? setUnder(b, err ? glanceErr(err) : underOf(sec, data))
                           : setGlance(b, err ? glanceErr(err) : glanceOf(sec, data));
     if (hit) changed(b);
     //: A 404 is an absence ("nothing written yet"), which is a reading.
     b.readAt = Date.now(); b.readErr = !!err && err.status !== 404;
-    if (fed && Array.isArray(sec.fig)) fed(b.domain, sec.fig[0], err ? null : figOf(sec, data));
+    if (fed && Array.isArray(sec.fig)) fed(b.domain, sec.fig[0], b.fv = err ? null : figOf(sec, data));
+    setFig(b);
     if (flowed && sec.flow && !err) {
       let key = null;
       try { key = sec.flow[1](data) || null; } catch (e) { key = null; }
@@ -3267,6 +3365,7 @@ function glances(blocks, changed, fed, flowed) {
   return {
     draw(o) {
       for (const b of blocks) {
+        setFig(b, o);
         if (!b.s.sec.over) continue;
         let node;
         try { node = b.s.sec.over(o); } catch (e) { node = glanceErr(e); }
@@ -3462,22 +3561,31 @@ function underMap(domain, root, draw) {
 
 VIEWS.push({ id: "home", mode: "home", label: "Organism", render(root) {
   const lanes = {}, blocks = [];
-  for (const n of NODES) {
-    const col = el("div", { class: "ocol" },
-      el("h3", { class: "ot" }, el("a", { href: "#/" + n.id }, n.label)));
-    for (const s of sectionsOf(n.id)) {
-      const b = glanceBlock(n.id, s);
-      b.wire = n.id + "|";
-      col.appendChild(b.a);
+  //: S8: ONE WIDGET A GROUP, not one card a page: the groups in the order
+  //: they first appear, each page a row of its group's widget.
+  const widgets = (id, secs) => {
+    const made = new Map();
+    for (const s of secs) {
+      const b = glanceBlock(id, s, true), g = s.sec.group;
+      b.wire = id && id + "|";
+      if (!made.has(g)) made.set(g, el("section", { class: "ogrp" }, el("h4", null, g)));
+      made.get(g).appendChild(b.row);
       blocks.push(b);
     }
-    lanes[n.id] = col;
+    return [...made.values()];
+  };
+  for (const n of NODES) {
+    lanes[n.id] = el("div", { class: "ocol" },
+      el("h3", { class: "ot" }, el("a", { href: "#/" + n.id }, n.label)), widgets(n.id, sectionsOf(n.id)));
   }
   const jn = justStrip();
   root.appendChild(jn.box);
   const box = el("section", { class: "card" }, el("h2", null, "The organism"));
   root.appendChild(box);
   const org = organism(box, { lanes });
+  //: S8: and under the map, the pages no stage holds (`WALL`).
+  box.appendChild(el("div", { class: "oside" },
+    widgets("", WALL.map(([title, sec]) => ({ title, sec, slug: sec.slug })))));
   const dotsSay = el("span");
   const sayDots = () => {
     dotsSay.textContent = "";
@@ -3505,19 +3613,21 @@ VIEWS.push({ id: "home", mode: "home", label: "Organism", render(root) {
   const offHello = stream.on("hello", sayDots);
   const legend = el("p", { class: "note" },
     "Left to right is the progression of inputs to outputs. Under each domain are its ",
-    "child pages in summary; a block opens its page and the domain's name opens the domain. ",
+    "child pages, grouped, a row each: the name opens the page, beside it is its figure on the map, ",
+    "under it its summary, and the mark at the row's end shows the whole summary here. ",
+    "The domain's name opens the domain. ",
     "A dot travelling a wire is a message between two layers. ", dotsSay,
-    " A block whose summary changes flashes ",
+    " A row whose summary changes flashes ",
     "and sends a dot up to its node. A node's figures come from the one poll; its last few ",
-    "come from their cards' own reads, every two minutes, where the poll's reads cannot reach them. ",
-    "A card that is not being refreshed is dimmed. The node's dot is ",
+    "come from their rows' own reads, every two minutes, where the poll's reads cannot reach them. ",
+    "A row that is not being refreshed is dimmed. The node's dot is ",
     el("strong", null, "red on a fault, green when the domain has a reading, grey when nothing in it is written yet"),
     " — not a judgement that the robot is well. A dash is a field with no reading; hover it for the API's reason.");
   const foot = el("p", { class: "fresh" }, "waiting for the first poll");
   box.appendChild(flowKey());
   box.appendChild(legend);
   box.appendChild(foot);
-  const g = glances(blocks, b => { flashOn(b.a, "flash"); org.climb(b.domain, b.wire); },
+  const g = glances(blocks, b => { flashOn(b.a, "flash"); if (b.wire) org.climb(b.domain, b.wire); },
                     (domain, label, text) => org.feed(domain, label, text), name => org.run(name));
   const unsub = hub.sub((o, h) => {
     if (h.err) { foot.textContent = "poll failed: " + (h.err.status || "") + " " + (h.err.message || h.err); }
@@ -6454,7 +6564,7 @@ const DOMAINS = [
   { id: "world", label: "World",
     what: "what is out there: the room, the people in it, the objects placed in it",
     sections: [
-      ["Room", {
+      ["Room", { group: "The room",
         route: "/api/perception/room",
         load: () => api("/api/perception/room"),
         body: r => {
@@ -6479,12 +6589,12 @@ const DOMAINS = [
       //: the Room page. The newest of each is the poll's; the day's counts
       //: are under them, and the page is each in a sentence with one strip
       //: of the day a person.
-      ["Comings and goings", {
+      ["Comings and goings", { group: "Who is here",
         route: "/api/perception/comings", load: comingsLoad, fig: "arrived",
         over: comingsOver, gload: comingsLoad, under: comingsUnder, body: comingsBody
       }],
       ["Objects", Object.assign(listRows("/api/perception/objects", { limit: 50 }, r => r.objects,
-        OBJ_COLS, objCell), { fig: "objects", body: objectsBody,
+        OBJ_COLS, objCell), { group: "The room", fig: "objects", body: objectsBody,
         //: BRIEF 702b (5): the three tiers of names the detector looks for.
         more: (root, isLive) => {
           root.appendChild(bodyCard("World › What it looks for", VOCAB, isLive));
@@ -6500,11 +6610,13 @@ const DOMAINS = [
           if (c === "source") return el("td", { class: "dim" }, p.source || "—");
           if (c === "seen") return el("td", { class: "dim" }, p.last_seen ? ago(p.last_seen) : "—");
           return el("td", { class: "mono" }, p.confidence === null ? "—" : p.confidence);
-        }), { view: "people", fig: "people" })],
+        }), { group: "Who is here", view: "people", fig: "people",
+        //: S8: the faces waiting for a name, which only the gallery counts.
+        extra: [() => api("/api/perception/gallery"), g => waiting(g.unnamed_total, "seen and not named")] })],
       //: SLICE 5 (the plan's 7.8): what it heard playing. Playing or not is
       //: the poll's; the last track's age and the day's counts are under it,
       //: and the titles are on the page.
-      ["Music", {
+      ["Music", { group: "What is going on",
         route: "/api/mind/music", load: musicLoad, fig: "music",
         over: musicOver, gload: musicLoad, under: musicUnder, body: musicBody
       }],
@@ -6513,7 +6625,7 @@ const DOMAINS = [
       //: counts today's sightings; the page lists what the night has folded
       //: in, and under it what surfaced as new or as returning.
       ["Seen activities", Object.assign(mindSection("seen_activity", "world"), {
-        load: seenLoad, glance: seenGlance, fig: "seen doing",
+        group: "What is going on", load: seenLoad, glance: seenGlance, fig: "seen doing",
         more: (root, isLive) => {
           root.appendChild(bodyCard("World › New and returning", SIGHTINGS, isLive));
         }
@@ -6522,7 +6634,7 @@ const DOMAINS = [
   { id: "perceive", label: "Perceive",
     what: "what it makes of the world: the camera, what it describes, what it hears, its faults",
     sections: [
-      ["Camera", {
+      ["Camera", { group: "Seeing",
         route: "/api/perception/room",
         load: () => api("/api/perception/room"),
         body: r => {
@@ -6564,7 +6676,7 @@ const DOMAINS = [
       //: SLICE 5 (the plan's 7.6): the face ids it creates, recognises and
       //: re-keys, which only one person's page showed. How many were created
       //: today is a figure this card feeds.
-      ["Faces", {
+      ["Faces", { group: "Seeing",
         route: "/api/perception/identities", load: facesLoad, glance: facesGlance, body: facesBody,
         fig: ["new ids", d => {
           const n = ((viewOf(d) || {}).summary || {}).created_today;
@@ -6576,7 +6688,7 @@ const DOMAINS = [
       //: activity word and the day's counts are under them, and the page is
       //: the description, the scene events, and the describes' timing table
       //: (the card this one took in).
-      ["Scene", {
+      ["Scene", { group: "Seeing",
         route: "/api/perception/scene", load: sceneLoad, was: ["describes"], fig: "last describe",
         over: sceneOver, gload: sceneLoad, under: sceneUnder, body: sceneBody,
         more: (root, isLive) => {
@@ -6589,8 +6701,11 @@ const DOMAINS = [
       //: and merged are counted from the gateway's own rows, under them with
       //: the chart; the page lists the lines it did not take and why.
       ["Hearing", Object.assign(withOver(seriesPanel("second_pass.ms"), hearingOver), {
-        view: "hearing", also: ["speakers"], fig: "last heard",
+        group: "Hearing", view: "hearing", also: ["speakers"], fig: "last heard",
         gload: hearingLoad, under: hearingUnder,
+        //: S8: the voices waiting for a name: turns with a tag and no name bound.
+        extra: [() => api("/api/turns" + qs({ limit: 60, session: "conversation" })), r => waiting(((r && r.turns) || [])
+          .filter(t => t.role === "user" && t.speaker && t.speaker_epoch && !t.speaker_label).length, "heard and not named")],
         more: (root, isLive) => {
           root.appendChild(bodyCard("Perceive › Lines it did not take", LINES, isLive));
         }
@@ -6601,14 +6716,14 @@ const DOMAINS = [
       //: and left sit under them, and the page is the addressing route's:
       //: since when, each decision in a sentence, the dismissals, with the
       //: gates' modes from the health reading and the four gate settings.
-      ["Was that for me?", {
+      ["Was that for me?", { group: "Hearing",
         route: "/api/social/addressing", load: addressingLoad, fig: "conversation",
         knobs: ["gate.addressing", "gate.rest", "gate.floor", "gate.floor_theta0"],
         over: addressingGlance, gload: addressingLoad, under: addressingUnder, body: addressingBody
       }],
       //: SLICE 3: where a sound came from and when its head was touched. Not
       //: shown anywhere before this.
-      ["Body senses", {
+      ["Body senses", { group: "Body and faults",
         route: "/api/ledger", load: sensesLoad, glance: sensesGlance, body: sensesBody,
         //: BRIEF 661b: the figure carries both disks beside the newest sense.
         fig: ["senses", d => {
@@ -6619,7 +6734,7 @@ const DOMAINS = [
       //: The fault line over a day, by EPISODE: a fault is re-reported every
       //: ten seconds while it stands, so a count of reports is not the number a
       //: person means. The child page is the Faults page itself.
-      ["Faults", {
+      ["Faults", { group: "Body and faults",
         route: "/api/perception/faults",
         load: () => api("/api/perception/faults" + qs({ hours: 24 })),
         glance: r => {
@@ -6646,7 +6761,7 @@ const DOMAINS = [
       //: SLICE 6 (the plan's 7.7): and the slow and fast layers, four series
       //: that had no card, as charts on the page.
       ["Mood", withOver(Object.assign(stateRow("mind.mood"), {
-        view: "affect", was: ["mood-now", "valence", "arousal"], fig: "emotion",
+        group: "Mood", view: "affect", was: ["mood-now", "valence", "arousal"], fig: "emotion",
         gload: affectNow, under: moodUnder,
         more: root => chartCards(root, "Feel", MOOD_LAYERS) }), o => glRows([
         ovRow(o, "feel", "emotion", "emotion"),
@@ -6655,7 +6770,7 @@ const DOMAINS = [
       //: BRIEF 649: the causes holding the mood where it is, which were at
       //: the foot of the Affect page and nowhere above it.
       //: SLICE 3: and how each exchange landed, from the appraisal's own rows.
-      ["What moved it", {
+      ["What moved it", { group: "Mood",
         route: "/api/mind/affect", load: movedLoad, fig: "trend",
         glance: movedGlance, body: movedBody
       }],
@@ -6668,7 +6783,7 @@ const DOMAINS = [
           return el("div", null, v === null || v === undefined
             ? glRows([["drives", null, (o.absent || {})["feel.drives"] || "no reason given"]])
             : microbars(v), wantsRows(o));
-        }), { fig: "drives", more: root => chartCards(root, "Feel", NEED_CHARTS) })],
+        }), { group: "Needs", fig: "drives", more: root => chartCards(root, "Feel", NEED_CHARTS) })],
       //: SLICE 5 (the plan's 7.5): was Rest, whose page was the rest-beat
       //: job's own row field by field. The state and the sleep need are the
       //: poll's; since when and the day's ribbon are under them; the page is
@@ -6676,7 +6791,7 @@ const DOMAINS = [
       //: day. Its one setting, the rest gate's mode, stays beside the gates.
       //: SLICE 6 (the plan's 7.7): and its depth and sleep need as far back
       //: as the rest watcher's rows reach, under the day.
-      ["Rest and sleep", {
+      ["Rest and sleep", { group: "Needs",
         route: "/api/body/rest", load: restLoad, was: ["rest"], fig: "rest",
         over: restOver, gload: restLoad, under: restUnder, body: restBody,
         more: root => chartCards(root, "Feel", REST_CHARTS)
@@ -6685,12 +6800,12 @@ const DOMAINS = [
       //: and what it keeps coming back to. Three kinds of thought the domain
       //: route did not serve; each count is a figure the poll serves now.
       ["Body feel", Object.assign(mindSection("soma", "feel"), {
-        load: somaLoad, glance: somaGlance, fig: "body feel" })],
-      ["Opinions", Object.assign(mindSection("opinions", "feel"), { fig: "opinions" })],
+        group: "Needs", load: somaLoad, glance: somaGlance, fig: "body feel" })],
+      ["Opinions", Object.assign(mindSection("opinions", "feel"), { group: "Likes and views", fig: "opinions" })],
       ["Tastes", Object.assign(mindSection("taste", "feel"), {
-        load: tasteLoad, glance: tasteGlance, fig: "tastes" })],
+        group: "Likes and views", load: tasteLoad, glance: tasteGlance, fig: "tastes" })],
       ["Interests", Object.assign(mindSection("interests", "feel"), {
-        load: interestsLoad, glance: interestsGlance, fig: "interests" })]
+        group: "Likes and views", load: interestsLoad, glance: interestsGlance, fig: "interests" })]
     ] },
   { id: "think", label: "Think",
     what: "what it is working on. Counts, ages and labels only: what a curiosity "
@@ -6699,13 +6814,13 @@ const DOMAINS = [
       //: SLICE 4 (the plan's 7.3): what it means to bring up. The summary is
       //: counts, the strongest want and an age; an item's own words are on
       //: the page, in the order the decider would raise them.
-      ["Agenda", {
+      ["Agenda", { group: "What it wants to say",
         route: "/api/mind/agenda", load: agendaLoad, glance: agendaGlance, body: agendaBody,
         fig: "agenda"
       }],
       //: SLICE 4: the one decider of its own acts, what it did and what it
       //: held or declined. Its newest act is a figure this card feeds.
-      ["Speaking up", {
+      ["Speaking up", { group: "What it wants to say",
         route: "/api/social/speaking_up", load: speakingLoad, glance: speakingGlance,
         body: speakingBody, fig: ["spoke up", d => atOf(lastActOf(d))]
       }],
@@ -6713,11 +6828,11 @@ const DOMAINS = [
       //: up he answers. The gain is spent where the agenda prices a want, so
       //: the agenda's figure is the one that carries it.
       ["What he answers", Object.assign(mindSection("motive_gains", "think"), {
-        load: gainsLoad, glance: gainsGlance, fig: "agenda" })],
+        group: "What it wants to say", load: gainsLoad, glance: gainsGlance, fig: "agenda" })],
       //: What the mind decided, tick by tick: the lane, the tier, what the
       //: appraiser suggested. RRRobot's "unconscious thoughts". The summary
       //: counts labels; `why` is prose and stays on the child page.
-      ["Decisions", {
+      ["Decisions", { group: "Thinking now",
         route: "/api/mind/route",
         load: () => api("/api/mind/route" + qs({ limit: 200 })),
         glance: r => {
@@ -6727,7 +6842,7 @@ const DOMAINS = [
           const open = (((r && r.intents) || {}).open || []).length;
           return el("div", null,
             glRows([["newest", ds.length ? agoOf(ds[0].at) : null, "no decision rows"],
-                    ["open intents", open]]),
+                    ["open intents", open], ["things it made", ((r && r.made) || []).length]]),
             el("div", { class: "row" }, Object.keys(by).sort().map(k => badge(k + " \u00d7" + by[k]))),
             ds.length ? el("div", { class: "dim2" }, "suggestions across the newest " + ds.length) : null);
         },
@@ -6741,21 +6856,21 @@ const DOMAINS = [
       //: was one dim line in the chat panel and nowhere else. The summary is
       //: counts, an age and the trigger's label; what a pass thought is on
       //: the page, behind the same collapsed line the chat draws.
-      ["Its own thinking", {
+      ["Its own thinking", { group: "Thinking now",
         route: "/api/mind/inner_life", load: mindLoad, glance: thinkingGlance, page: thinkingPage,
         fig: "own thought"
       }],
       //: BRIEF 649: what the subconscious noticed, by kind. The same read.
       //: Brief 740 (1): what a notice and a reaction to him are worth, each
       //: with its default; read by the mind at the next notice and each tick.
-      ["Noticed", {
+      ["Noticed", { group: "Thinking now",
         route: "/api/mind/inner_life", load: mindLoad, glance: noticedGlance, body: noticedBody,
         fig: "noticed", knobs: ["price.notice", "price.voice.incidental"]
       }],
       //: SLICE 4 (the plan's 7.10): the curiosities it will settle by asking
       //: him, and what it has worked out for itself. How many wait for him is
       //: a figure this card feeds; what each asks is on the page.
-      ["Questions for him", {
+      ["Questions for him", { group: "Questions and research",
         route: "/api/mind/questions", load: questionsLoad, glance: questionsGlance,
         body: questionsBody,
         fig: ["questions", d => {
@@ -6772,7 +6887,7 @@ const DOMAINS = [
       //: topic, the new producers' BASE, its soul's changes, and the salience
       //: a curiosity springs to in view. Each with its default; read by the
       //: mind each tick (`live`).
-      ["Curiosities", {
+      ["Curiosities", { group: "Questions and research",
         route: "/api/mind/curiosities",
         knobs: ["price.cold_ask", "price.topic.base", "price.topic.per_work", "price.topic.cap",
                 "price.base.found", "price.base.feed", "price.base.followup", "price.base.inner",
@@ -6852,7 +6967,7 @@ const DOMAINS = [
         }]
       }],
       ["Reverie", {
-        slug: "reverie-arms",
+        slug: "reverie-arms", group: "Questions and research",
         route: "/api/mind/curiosities",
         load: () => api("/api/mind/curiosities"),
         glance: r => {
@@ -6921,36 +7036,36 @@ const DOMAINS = [
       //: full with the raw record, which the row page and the list page each
       //: had half of. The row page's address still lands here.
       ["Preoccupation", withOver(Object.assign(mindSection("preoccupation", "think"), {
-        was: ["preoccupation-row"], fig: "preoccupied" }), o => glRows([
+        group: "Thinking now", was: ["preoccupation-row"], fig: "preoccupied" }), o => glRows([
         ovRow(o, "think", "preoccupation", "on its mind", v => v.present ? v.n + (v.n === 1 ? " concern" : " concerns") : "nothing"),
         ovRow(o, "think", "preoccupation", "newest", v => v.present && v.age_s !== null ? agoS(v.age_s) : "—")]))],
       //: SLICE 6 (the plan's 7.9): the loom's realizations, reverie's twin.
       //: Each is a `state` row of its own under a key prefix, so how many are
       //: open is a figure this card feeds.
       ["Realizations", Object.assign(mindSection("loom", "think"), {
-        load: loomLoad, glance: loomGlance, fig: ["realizations", loomFig] })],
+        group: "Questions and research", load: loomLoad, glance: loomGlance, fig: ["realizations", loomFig] })],
       //: BRIEF 649: goals and beliefs had pages reached only from a row in
       //: the index table below.
-      ["Goals", Object.assign(mindSection("goals", "think"), { fig: "goals" })],
-      ["Beliefs", named("belief", Object.assign(mindSection("belief", "think"), { fig: "beliefs" }))],
-      ["Intentions", Object.assign(mindSection("intentions", "think"), { fig: "intentions" })],
+      ["Goals", Object.assign(mindSection("goals", "think"), { group: "Goals and beliefs", fig: "goals" })],
+      ["Beliefs", named("belief", Object.assign(mindSection("belief", "think"), { group: "Goals and beliefs", fig: "beliefs" }))],
+      ["Intentions", Object.assign(mindSection("intentions", "think"), { group: "Goals and beliefs", fig: "intentions" })],
       //: BRIEF 513 (6): the tasks with a time, from the same row.
-      ["Tasks", Object.assign(mindSection("tasks", "think"), { fig: "intentions" })],
+      ["Tasks", Object.assign(mindSection("tasks", "think"), { group: "Goals and beliefs", fig: "intentions" })],
       //: SLICE 6 (the plan's 7.9): its rituals and when each was last given,
       //: and what it does for itself when alone. What it is doing now is the
       //: poll's, every five seconds; why is under it, and each start and stop
       //: is the page's second card.
       ["Rituals", Object.assign(mindSection("rituals", "think"), {
-        load: ritualsLoad, glance: ritualsGlance, fig: "rituals" })],
+        group: "Habits and expectation", load: ritualsLoad, glance: ritualsGlance, fig: "rituals" })],
       ["Its own activities", Object.assign(mindSection("activity", "think"), {
-        load: activityLoad, fig: "doing", over: activityOver, gload: activityLoad, under: activityUnder,
+        group: "Habits and expectation", load: activityLoad, fig: "doing", over: activityOver, gload: activityLoad, under: activityUnder,
         more: (root, isLive) => {
           root.appendChild(bodyCard("Think › What it began and ended", DOINGS, isLive));
         }
       })],
       //: BRIEF 649: Rhythm takes in the Rhythm row card, whose page was the
       //: stored record of the one cell this card already shows.
-      ["Rhythm", {
+      ["Rhythm", { group: "Habits and expectation",
         route: "/api/mind/rhythm",
         load: () => api("/api/mind/rhythm"),
         //: Where the robot is in its week and the day it is in, as one heat
@@ -7011,11 +7126,11 @@ const DOMAINS = [
       //: SLICE 6 (the plan's 7.9): what it expected against what happened,
       //: beside the rhythm it is scored against.
       ["Expectation", Object.assign(mindSection("predict", "think"), {
-        load: predictLoad, glance: predictGlance, fig: "expectation" })],
+        group: "Habits and expectation", load: predictLoad, glance: predictGlance, fig: "expectation" })],
       //: What the robot was TOLD on its last turn. RRRobot's "live brief". The
       //: summary is sizes and an age; the turn's own words stay on the child
       //: page, where the Prompt view has always shown them.
-      ["What it was told", {
+      ["What it was told", { group: "What it works from",
         route: "/api/prompt",
         load: () => api("/api/prompt" + qs({ limit: 1, session: "conversation" })),
         glance: r => {
@@ -7034,7 +7149,7 @@ const DOMAINS = [
             ? { at: new Date(Date.now() - p.age_s * 1000).toISOString() } : null;
         }]
       }],
-      ["Kinds of thought", {
+      ["Kinds of thought", { group: "What it works from",
         route: "/api/mind/domains",
         load: () => api("/api/mind/domains"),
         glance: r => {
@@ -7064,7 +7179,7 @@ const DOMAINS = [
       //: The conversation as it happens: the Live page, whose transcript is
       //: his words behind the token as it has always been. The summary is who
       //: spoke last and when, never what.
-      ["Conversation", {
+      ["Conversation", { group: "Conversation",
         route: "/api/turns",
         load: () => api("/api/turns" + qs({ limit: 20, session: "conversation" })),
         glance: r => {
@@ -7079,7 +7194,7 @@ const DOMAINS = [
         fig: "last spoke"
       }],
       //: A day's replies against what was heard of them: the Speech page.
-      ["Speech today", {
+      ["Speech today", { group: "Conversation",
         route: "/api/mind/speech",
         load: () => api("/api/mind/speech" + qs({ session: "conversation" })),
         glance: r => {
@@ -7122,18 +7237,31 @@ const DOMAINS = [
               el("span", null, (x.trigger || "\u2014") + " \u00b7 " + x.state))),
             el("div", { class: "dim2" }, "over the newest " + rows.length + " transitions"));
         }
-      }), { fig: "runs today" })],
+      }), { group: "Runs and tools", fig: "runs today" })],
       //: BRIEF 649: one card for First sound, Time to first token, Total run
       //: time and Where the time went, whose pages were each the card's own
       //: chart a little larger. The card is the time to first sound; the page
       //: is the four charts and the last run's token counts.
       ["Speed", Object.assign(seriesPanel("first_sound.speech_end"), {
         was: ["first-sound", "time-to-first-token", "total-run-time", "where-the-time-went"],
-        fig: ["first sound", latestMs], page: speedPage })],
+        fig: ["first sound", latestMs], page: speedPage, group: "Runs and tools",
+        //: S8: the early start's share and fault, from the top bar's health reading.
+        extra: [null, () => {
+          const e = ((((healthNow || {}).brain || {}).turn) || {}).speculation, n = e && e.adopted_share_recent;
+          return e ? el("div", { class: e.fault ? "bad" : "dim" }, "early start "
+            + (e.fault ? "FAULT" : isNum(n) ? Math.round(n * 100) + "% adopted" : "not adopted yet")) : null;
+        }] })],
       //: BRIEF 649: also Settings › Voice (the form under this card), four
       //: of the Knobs, and the speaker's figures from Settings › Health.
-      ["Voice and sounds", {
+      ["Voice and sounds", { group: "Voice",
         route: "/api/knobs", load: voiceLoad, glance: voiceGlance, body: voiceBody, view: "voice",
+        //: S8: the sampling and the words turned down, from the same knob rows.
+        extra: [null, d => {
+          const w = knobVal(d, "turn.word_bias"), set = /^sampling\.|^turn\.(temp|top_|presence)/;
+          return glRows([
+            ["sampling set here", (d.knobs || []).filter(k => set.test(k.key) && k.value !== null).length],
+            ["words turned down", (((typeof w === "string" ? JSON.parse(w) : w) || {}).entries || []).length]]);
+        }],
         knobs: ["robot.beep_volume", "robot.chirp_volume", "robot.thinking_volume", "robot.beeps"],
         fig: ["voice", d => {
           const v = knobVal(d, "tts.voice");
@@ -7144,7 +7272,7 @@ const DOMAINS = [
       //: no. Muted or live is the poll's; who set it, since when and the
       //: countdown to its release are under it, and the countdown is a
       //: figure this card feeds. The switch stays the top bar's.
-      ["Mute", {
+      ["Mute", { group: "Voice",
         route: "/api/body/mute", load: muteNow, fig: ["release", releaseWord],
         over: muteOver, gload: muteNow, under: muteUnder, body: muteBody
       }],
@@ -7156,7 +7284,7 @@ const DOMAINS = [
         load: () => Promise.all([stateRow("body_pose").load(), bodyStatusNow().catch(() => null)])
           .then(([r, status]) => Object.assign({}, r, { status })),
         body: r => el("div", null, stateRow("body_pose", headBody).body(r), headFollowPanel(r && r.status)),
-        was: ["body-pose"], glance: headGlance, fig: "looking at",
+        group: "Body", was: ["body-pose"], glance: headGlance, fig: "looking at",
         more: root => {
           const c = card("Around the robot");
           root.appendChild(c);
@@ -7165,7 +7293,7 @@ const DOMAINS = [
       })],
       //: BRIEF 649: also Settings › Health's Body card: how much of each
       //: channel's movement the head-speed limit held back.
-      ["Movement limits", {
+      ["Movement limits", { group: "Body",
         route: "/api/health", load: limitsLoad, glance: limitsGlance, body: limitsBody,
         fig: "held back"
       }],
@@ -7173,7 +7301,7 @@ const DOMAINS = [
       //: SLICE 7: the dot from Act out to the World is the `expression`
       //: event's, as each is sent; from this card's read (a new one since it
       //: last read) only on a brain that sends no such event.
-      ["Expression", {
+      ["Expression", { group: "Body",
         route: "/api/ledger", load: expressionLoad, glance: expressionGlance, body: expressionBody,
         fig: ["expressed", d => atOf(newestOf(d.emotion, d.tones))],
         flow: ["expressed", d => newestOf(d.emotion, d.tones), "expression"]
@@ -7182,7 +7310,7 @@ const DOMAINS = [
       //: services. SLICE 5 (the plan's 7.8): the counts are per tool and day,
       //: taken on the brain, where slice 1 counted the newest hundred calls;
       //: those calls are the page's second card.
-      ["Tools", {
+      ["Tools", { group: "Runs and tools",
         route: "/api/tools/usage", load: usageLoad, glance: usageGlance, body: usageBody,
         fig: "tools",
         more: (root, isLive) => {
@@ -7196,9 +7324,14 @@ const DOMAINS = [
       //: BRIEF 649: the night's steps and whether each succeeded, which the
       //: Becoming card (one date) stood in for. The Nights page is this
       //: card's page now, with the schedule (Settings › Jobs) under it.
-      ["Last night", {
+      ["Last night", { group: "The night",
         route: "/api/health", load: healthOnce, glance: nightGlance, body: nightBody,
-        view: "nights", also: ["jobs"], fig: "last night"
+        view: "nights", also: ["jobs"], fig: "last night",
+        //: S8: the schedule, as far as the health reading carries it.
+        extra: [null, h => {
+          const reg = (((h || {}).mind || {}).jobs || {}).registered;
+          return glRows([["jobs registered", Array.isArray(reg) ? reg.length : null, "this brain does not list its jobs"]]);
+        }]
       }],
       //: TASK 257. Ryan: "I'd like to see and be able to edit the soul.md
       //: file through the console". The glance is the SOURCE and whether an
@@ -7207,7 +7340,7 @@ const DOMAINS = [
       //: BRIEF 686: MOVED UNDER REMEMBER, the brief's place for it: the soul
       //: is now a view over what the robot has noticed about itself, and its
       //: page carries the three depths below his editor.
-      ["Soul", {
+      ["Soul", { group: "Who it is",
         route: "/api/soul",
         load: () => api("/api/soul"),
         glance: r => {
@@ -7219,10 +7352,13 @@ const DOMAINS = [
             el("div", { class: "dim2" }, "who I am: read at boot and re-sealed at night"));
         },
         view: "soul",
+        //: S8: THE CHANGES HELD FOR HIS APPROVAL, counted on Home.
+        extra: [() => api("/api/soul/self"), r => waiting(((r && r.proposals) || [])
+          .filter(p => p.status === "pending").length, "waiting for your approval" + (r && r.frozen ? " (frozen)" : ""))],
         nofig: "a file read at boot and at the 04:00 re-seal: its page has the three depths"
       }],
       //: The becoming row: the date it is becoming, and the record.
-      ["Becoming", withOver(Object.assign(stateRow("mind.becoming"), { fig: "becoming" }), o => glRows([
+      ["Becoming", withOver(Object.assign(stateRow("mind.becoming"), { group: "Who it is", fig: "becoming" }), o => glRows([
         ovRow(o, "remember", "becoming_date", "becoming")]))],
       //: BRIEF 649: Episodes takes in the Chapters card. The week chapters and the
       //: vivid days kept past the prune are the second card on this page, from
@@ -7243,7 +7379,7 @@ const DOMAINS = [
                                     : el("td", { class: "wrap" }, r.summary || "")),
         kv)), o => glRows([
         ovRow(o, "remember", "episodes_n", "episodes")])), {
-        was: ["chapters"], fig: "episodes", gload: CHAPTERS.load, under: chaptersUnder,
+        group: "What it keeps", was: ["chapters"], fig: "episodes", gload: CHAPTERS.load, under: chaptersUnder,
         more: (root, isLive) => {
           root.appendChild(bodyCard("Remember \u203a Chapters", CHAPTERS, isLive));
         }
@@ -7253,13 +7389,13 @@ const DOMAINS = [
       //: records it keeps and the facts in them are under it; the page is a
       //: person a row, with what it knows and how its acts land with them.
       ["People it knows", Object.assign(withOver(mindSection("people", "remember"), peopleOver), {
-        was: ["people"], fig: "people", gload: peopleLoad, under: peopleUnder })],
+        group: "What it keeps", was: ["people"], fig: "people", gload: peopleLoad, under: peopleUnder })],
       //: SLICE 6 (the plan's 7.9): the note the night left for him, and
       //: whether it still waits.
       ["Notes", Object.assign(mindSection("correspond", "remember"), {
-        load: noteLoad, glance: noteGlance, fig: "note" })],
+        group: "The night", load: noteLoad, glance: noteGlance, fig: "note" })],
       //: Topic pages (541, design 3.8): the read-only review page.
-      ["Topic pages", {
+      ["Topic pages", { group: "What it keeps",
         route: "/api/mind/pages", view: "pages", load: pagesNow,
         glance: r => { const ps = (r && r.pages) || [];
           return glRows([["pages", ps.length], ["active", ps.filter(p => p.state === "active").length]]); },
@@ -7268,7 +7404,7 @@ const DOMAINS = [
       //: BRIEF 649: the links between topic pages, counted as pairs. The
       //: route has carried the totals since 561; only the page's list drew
       //: them.
-      ["Links", {
+      ["Links", { group: "What it keeps",
         route: "/api/mind/pages", load: pagesNow, body: linksBody,
         glance: r => {
           const t = (r && r.links) || {};
@@ -7283,7 +7419,7 @@ const DOMAINS = [
       //: with its time limit beside it (the setting was on Store). SLICE 7:
       //: the dot from Remember back to Think is the `recall` event's; from
       //: this card's read only on a brain that sends no such event.
-      ["Recall", {
+      ["Recall", { group: "Recall and store",
         route: "/api/ledger", load: recallLoad, glance: recallGlance, body: recallBody,
         knobs: ["turn.recall_deadline_s"],
         fig: ["recalled", d => atOf(newestOf(d.recall))],
@@ -7291,11 +7427,42 @@ const DOMAINS = [
       }],
       //: BRIEF 649: also Live › Overview's database figure, with the recall
       //: model beside it.
-      ["Store", {
+      ["Store", { group: "Recall and store",
         route: "/api/health", load: healthOnce, glance: storeGlance, body: storeBody,
         fig: ["store", h => mib(((h || {}).store || {}).bytes)]
       }]
     ] }
+];
+//: S8: a count of what waits on him, loud when there is any.
+const waiting = (n, what) => el("div", { class: n ? "warn" : "dim" }, (isNum(n) ? n : "—") + " " + what);
+
+//: S8: THE PAGES NO STAGE HOLDS, a row each on Home under the map. Readings
+//: and links only (the top bar's health reading, the poll, the knobs); what
+//: those pages DO stays on them.
+const ofHealth = say => () => (healthNow ? say(healthNow) : el("span", { class: "dim2" }, "no health reading yet"));
+const activeOf = h => (h.units || []).filter(u => u.state === "active").length + " of " + (h.units || []).length;
+const WALL = [
+  ["Overview", { slug: "overview", group: "Live", fig: () => (healthNow || {}).status || "—",
+    over: ofHealth(h => glRows([["units active", activeOf(h)],
+      ["engines answering", (h.engines || []).filter(e => e.health && e.health.ok).length + " of " + (h.engines || []).length],
+      ["store", (h.store || {}).open ? "open" : "not open"]])) }],
+  ["Ledgers", { slug: "ledgers", group: "Live", fig: o => (isNum((o.act || {}).runs_today) ? o.act.runs_today + " runs" : "—"),
+    over: o => el("div", null, glRows([ovRow(o, "act", "last_run_state", "last run")]),
+      el("div", { class: "dim2" }, "every run and every ledger row, by filter")) }],
+  ["Robot", { slug: "robot", group: "Settings", fig: () => (healthNow ? activeOf(healthNow) + " up" : "—"),
+    over: ofHealth(h => glRows((h.units || []).slice().sort((a, b) => (a.state === "active") - (b.state === "active"))
+      .map(u => [u.name, u.state]))) }],
+  ["Knobs", { slug: "knobs", group: "Settings", load: knobsNow, fig: ["settings", r => ((r && r.knobs) || []).length + " settings"],
+    glance: r => glRows([["off their default", ((r && r.knobs) || []).filter(k => k.default !== null && k.default !== undefined
+      && String(k.value) !== String(k.default)).length]]) }],
+  ["Health", { slug: "health", group: "Settings", fig: () => (healthRead ? worstOf(healthRead.parts) : "—"),
+    over: () => {
+      const p = (healthRead || {}).parts || [], off = p.filter(x => x.level !== "ok");
+      return off.length ? glRows(off.map(x => [x.what, x.says]))
+        : el("span", { class: "dim" }, p.length ? p.length + " readings, all ok" : "not read yet");
+    } }],
+  ["Danger", { slug: "danger", group: "Settings",
+    over: () => el("span", { class: "dim" }, "a new conversation, a restart of the robot app, a wipe of its memory: each asks first") }]
 ];
 
 // ------------------------------------------------------- L3: entity pages
