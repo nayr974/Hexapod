@@ -7000,11 +7000,27 @@ class Brain:
             session_id=str(getattr(cfg, "session_id", "") or "reachy"))
         #: BRIEF 750: the follower's note rides this judgement where it runs;
         #: an overheard utterance gets the follower's own call.
-        from .social.thread_note import Follower
+        from .social.thread_note import Follower, agenda_due_on
+        from .tools import ToolContext
+
+        engine = self.engine
+        store = self.store
+
+        async def owed_lookup(name: str, arguments_json: str) -> Any:
+            """BRIEF 755 (b): an owed lookup, through the registry's own tool,
+            read-only, under no run."""
+            tools = getattr(engine, "tools", None)
+            if tools is None:
+                return None
+            return await tools.execute(name, arguments_json, ToolContext(
+                store=store, gateway=self.gateway, session_id=judge.session_id, run_id="",
+                read_only=True, turn_source="voice"))
 
         follower = Follower(self.store, self.gateway, hold=self._speech_hold,
                             now=getattr(self.mind, "now", time.time),
-                            session_id=judge.session_id)
+                            session_id=judge.session_id,
+                            due_tell=lambda on: agenda_due_on(store, on),
+                            execute=owed_lookup)
         judge.follower = follower
         self.thread_follower = follower
         self.engine.utterance_heard = follower.overheard
