@@ -1,0 +1,5 @@
+alone_base   replies=20 dries=0 replies_with=0 total_dry_s=0.00 median_dry_ms=0 clause0 first_byte p50=422 ms, first_audible p50=525 ms p90=864 (n=20)
+tb_base      replies=20 dries=32 replies_with=16 total_dry_s=22.39 median_dry_ms=838 clause0 first_byte p50=2484 ms, first_audible p50=2594 ms p90=3367 (n=20)
+tb_fm        replies=20 dries=29 replies_with=16 total_dry_s=20.26 median_dry_ms=791 clause0 first_byte p50=828 ms, first_audible p50=935 ms p90=1907 (n=20)
+alone_i8fm   replies=20 dries=0 replies_with=0 total_dry_s=0.00 median_dry_ms=0 clause0 first_byte p50=276 ms, first_audible p50=379 ms p90=681 (n=20)
+tb_i8fm      replies=20 dries=0 replies_with=0 total_dry_s=0.00 median_dry_ms=0 clause0 first_byte p50=589 ms, first_audible p50=705 ms p90=1196 (n=20)

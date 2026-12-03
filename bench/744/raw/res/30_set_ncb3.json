@@ -1,0 +1,1 @@
+{"state": {"pred_eager": false, "talker_eager": false, "codec_compiled": false, "msl": 1024, "ncb": 3}, "ok": true, "spec": {"job": "set", "ncb": 3}, "started": 1796260714.0156815, "ended": 1796260714.116187, "cuda_peak_alloc_gib": 4.178867816925049, "cuda_peak_reserved_gib": 4.7421875, "cuda_reserved_gib": 4.18359375}
