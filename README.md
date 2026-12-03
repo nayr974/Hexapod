@@ -318,7 +318,7 @@ The reply model acts only through function calls from one registry, at most eigh
 | `camera` | Describes one frame taken now; given a target it turns there first and waits for the head to arrive. |
 | `recall_memory`, `on_my_mind` | Search its memory on purpose; read its own questions, goals and findings in full. |
 | `remember_fact`, `forget_fact`, `mark_moment` | Write, withdraw or mark a memory. |
-| `note_curiosity`, `intend`, `task` | Keep an open question; keep a "when X happens, do Y" plan; schedule a reminder or a recurring task, which once due waits until he is here and attending. |
+| `note_curiosity`, `intend`, `task` | Keep an open question; keep a "when X happens, do Y" plan; schedule a reminder or a recurring task, which once due waits until he is here and attending; putting one off or moving its time is the robot's own, while its act, its recurrence and its cancelling need his asking (677, 770). |
 | `enrol_face` | Put a name on the face in view; provisional until confirmed on a later turn. |
 | `web_search`, `web_fetch` | Search and read the web. Everything read reaches the model as guarded data, never as instruction. |
 | `deep_think`, `rest` | One slow Tier A call with reasoning switched on, for a hard question; doze or sleep on request (refused in code on an arrival or presence turn, 718; on his own turn his words decide). |
