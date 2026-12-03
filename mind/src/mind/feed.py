@@ -51,6 +51,7 @@ import hashlib
 import logging
 import math
 import re
+import threading
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
@@ -145,6 +146,13 @@ def save(store: StoreLike, state: Mapping[str, Any]) -> bool:
     return write_state(store, STATE, state, writer=WRITER)
 
 
+#: BRIEF 763 (6): ONE LOCK over each load-change-save of `mind.feed` in this
+#: process (the fetch's seen titles, a story told, the summary taken, an
+#: article read), so one never saves a stale copy over another's change. The
+#: fetch's ledger appends are made OUTSIDE it; only its merge of `seen` is in.
+LOCK = threading.Lock()
+
+
 # ------------------------------------------------------------------ the rows
 
 
@@ -153,10 +161,10 @@ def record_fetch(store: StoreLike, items: Iterable[Mapping[str, Any]], *,
     """One `feed_item` ledger row per NEW title of a fetch; none for a title
     seen in `SEEN_KEEP_S`. Returns the rows' ids. Never raises."""
     try:
-        state = load(store)
-        seen = {h: float(at) for h, at in state["seen"].items()
+        seen = {h: float(at) for h, at in load(store)["seen"].items()
                 if isinstance(at, (int, float)) and now - float(at) < SEEN_KEEP_S}
         out: list[int] = []
+        added: dict[str, float] = {}
         for it in items or ():
             if not isinstance(it, Mapping) or str(it.get("kind") or "") == "weather":
                 continue
@@ -166,15 +174,22 @@ def record_fetch(store: StoreLike, items: Iterable[Mapping[str, Any]], *,
             h = title_hash(title)
             if h in seen:
                 continue
-            seen[h] = float(now)
+            seen[h] = added[h] = float(now)
             row = append_ledger(store, LEDGER_SOURCE, {
                 "event": EVENT, "hash": h, "title": title[:TITLE_CHARS],
                 "source": str(it.get("source") or ""), "topic": str(it.get("topic") or ""),
                 "link": str(it.get("link") or ""), "first_seen": iso(now)}, writer=WRITER)
             if row is not None:
                 out.append(int(row))
-        state["seen"] = seen
-        save(store, state)
+        #: BRIEF 763 (6): the row as it is NOW, its `seen` merged with this
+        #: fetch's; every other field (a story told meanwhile) is kept.
+        with LOCK:
+            state = load(store)
+            merged = {h: float(at) for h, at in state["seen"].items()
+                      if isinstance(at, (int, float)) and now - float(at) < SEEN_KEEP_S}
+            merged.update(added)
+            state["seen"] = merged
+            save(store, state)
         return out
     except Exception:  # noqa: BLE001 - the fetch is worth more than the rows
         log.warning("feed: the fetch's rows were not written", exc_info=True)
@@ -186,10 +201,12 @@ def new_rows(store: StoreLike, cursor: Any, *, now: float) -> list[dict[str, Any
     import json
 
     if cursor is None:
-        rows = store.read_sql(  # type: ignore[attr-defined]
+        #: BRIEF 763 (4): the NEWEST `SCAN` of the shelf (the summary is about
+        #: the latest fetch), handed back oldest first.
+        rows = list(reversed(store.read_sql(  # type: ignore[attr-defined]
             "SELECT id, ts, json FROM ledger WHERE source = ? AND "
-            "json_extract(json, '$.event') = ? AND ts >= ? ORDER BY id LIMIT ?",
-            (LEDGER_SOURCE, EVENT, iso(now - SHELF_S), SCAN))
+            "json_extract(json, '$.event') = ? AND ts >= ? ORDER BY id DESC LIMIT ?",
+            (LEDGER_SOURCE, EVENT, iso(now - SHELF_S), SCAN))))
     else:
         rows = store.read_sql(  # type: ignore[attr-defined]
             "SELECT id, ts, json FROM ledger WHERE source = ? AND "
@@ -370,6 +387,16 @@ def take_summary(store: StoreLike, *, now: float,
     (by index as text), `headlines` the fetch's feed rows with theirs, `told`
     the titles' vectors of the stories told or standing. Saves.
     Never raises."""
+    with LOCK:
+        return _take_summary(store, now=now, vectors=vectors, headlines=headlines,
+                             given=given, told=told)
+
+
+def _take_summary(store: StoreLike, *, now: float,
+                  vectors: Mapping[str, Sequence[float]] | None,
+                  headlines: Sequence[tuple[Mapping[str, Any], Sequence[float]]],
+                  given: Sequence[Sequence[float]],
+                  told: Sequence[Sequence[float]]) -> dict[str, Any]:
     state = load(store)
     try:
         row = summary(store)
@@ -501,6 +528,11 @@ def to_read(state: Mapping[str, Any], *, now: float) -> list[dict[str, Any]]:
 
 def note_read(store: StoreLike, h: str, page: Mapping[str, Any], *, now: float) -> bool:
     """Keep what the article read gave: its lede, or why it was not read."""
+    with LOCK:
+        return _note_read(store, h, page, now=now)
+
+
+def _note_read(store: StoreLike, h: str, page: Mapping[str, Any], *, now: float) -> bool:
     state = load(store)
     for e in state["entries"]:
         if e.get("hash") != h:
@@ -595,6 +627,11 @@ def grounds(store: StoreLike, key: str) -> list[Any]:
 
 
 def told(store: StoreLike, key: str, *, now: float) -> bool:
+    with LOCK:
+        return _told(store, key, now=now)
+
+
+def _told(store: StoreLike, key: str, *, now: float) -> bool:
     state = load(store)
     h = str(key or "").removeprefix(KEY_PREFIX)
     hit = False
