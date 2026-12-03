@@ -289,6 +289,11 @@ RENAME_IOU = 0.5
 #: rocket called "toy airplane"); 0.5 to 0.9 held two pairs. At 0.5 a cup in
 #: front of a bottle was a vote for the bottle, and enough of them renamed it.
 SAME_FRAME_IOU = 0.9
+#: BRIEF 768: how long a never-admitted key is kept for its place after the
+#: decay drops it, and how many are kept. One TTL: past it a box there is a
+#: first sighting again.
+TENTATIVE_KEEP_S = 60.0
+TENTATIVE_KEEP = 256
 #: The camera's half field: an object's place is in view within it.
 VIEW_HALF_FOV_DEG = HFOV_DEG / 2.0
 #: How old the head pose read on the detect path may be and still say where
@@ -721,6 +726,20 @@ class ObjectModel:
         self.misses_withheld = 0
         #: BRIEF 702b (c): the admitted things let go, newest last.
         self._dropped: list[ObjectEntity] = []
+        #: BRIEF 768: the `now` of the previous and of this detection run, so
+        #: "matched last frame" is a fact the matcher can test.
+        self._prev_sight_now: float | None = None
+        self._sight_now: float | None = None
+        #: BRIEF 768 (3): why `_match` last returned None, and the nearest
+        #: same-name thing's bearing delta; `_mint` writes both on the row.
+        self._refusal: tuple[str, float | None] = ("none", None)
+        #: BRIEF 768: detections kept as the same thing by continuity alone.
+        self.continued = 0
+        #: BRIEF 768: never-admitted keys dropped silently by the decay,
+        #: newest last, `(entity, monotonic drop time)`, so a box that flickers
+        #: back to the same place takes its key back (`_revive`).
+        self._tentative: list[tuple[ObjectEntity, float]] = []
+        self.revived = 0
 
     def _mint(self, label: str, now: float | None = None) -> str:
         """A new key for `label` -- and the RE-MINT record when that is what it
@@ -794,6 +813,13 @@ class ObjectModel:
                 "since_last_seen_s": (
                     None if (now is None or last_seen is None)
                     else round(max(0.0, now - last_seen), 3)),
+                #: BRIEF 768 (3): why the matcher refused (`_match`):
+                #: `claimed` (every thing of the name was taken this frame),
+                #: `far` / `size` (the nearest's clause that failed, with its
+                #: bearing delta), `renamed_refused` (the name is another
+                #: thing's, not in its place), `none`.
+                "refusal": self._refusal[0],
+                "nearest_deg": self._refusal[1],
             })
         return key
 
@@ -859,7 +885,8 @@ class ObjectModel:
     def _match(self, det: ObjectDetection, frame_wh: tuple[int, int],
                claimed: set[str],
                head_yaw_deg: float | None = None,
-               frame_labels: frozenset[str] = frozenset()) -> ObjectEntity | None:
+               frame_labels: frozenset[str] = frozenset(),
+               frame_counts: dict[str, int] | None = None) -> ObjectEntity | None:
         """Task 36 C.1. Same class AND (the same bearing and size, OR the same
         box). The 4x4 grid cell is gone; `persistence.OBJECT_MATCH_BEARING_DEG`
         carries the whole derivation and the cost.
@@ -940,8 +967,13 @@ class ObjectModel:
         candidates: list[tuple[float, ObjectEntity]] = []
         #: BRIEF 702b (a): the same thing under another name.
         renamed: list[tuple[float, ObjectEntity]] = []
+        #: BRIEF 768 (3): what the refusal was, if it comes to one.
+        same_name_claimed = False
+        nearest: tuple[float, bool] | None = None   # (delta deg, size ok)
         for entity in self.entities.values():
             if entity.key in claimed:
+                if entity.label == det.label:
+                    same_name_claimed = True
                 continue
             if entity.label != det.label:
                 if entity.label in frame_labels and not (
@@ -974,8 +1006,24 @@ class ObjectModel:
                         and iou(entity.bbox, det.bbox) >= OBJECT_MATCH_IOU)
             if same_place or same_box:
                 candidates.append((delta, entity))
+            elif nearest is None or delta < nearest[0]:
+                nearest = (delta, self._same_size(entity, width))
         candidates = candidates or renamed
         if not candidates:
+            kept = self._continuing(det, bearing, det_body_deg, claimed, frame_counts)
+            if kept is not None:
+                self.continued += 1
+                return kept
+            if nearest is not None:
+                why = ("size" if nearest[0] <= OBJECT_MATCH_BEARING_DEG and not nearest[1]
+                       else "far")
+                self._refusal = (why, round(nearest[0], 3))
+            elif same_name_claimed:
+                self._refusal = ("claimed", None)
+            else:
+                self._refusal = ("renamed_refused" if any(
+                    det.label in e.names or det.label in e.weights
+                    for e in self.entities.values()) else "none", None)
             return None
         # Nearest in bearing wins, which is rules 4's "the greedy sort takes
         # the highest-scoring matches first so close-but-similar pairs never
@@ -985,6 +1033,90 @@ class ObjectModel:
         # the same number, so the ordering does not change with the pose.
         candidates.sort(key=lambda pair: pair[0])
         return candidates[0][1]
+
+    def _revive(self, det: ObjectDetection, frame_wh: tuple[int, int],
+                head_yaw_deg: float | None, now: float) -> str | None:
+        """BRIEF 768: a box back at the place of a never-admitted key dropped
+        within `TENTATIVE_KEEP_S` takes that key back instead of a new one.
+
+        The recorded shape (bench/768/replay768.txt, the live detector's own
+        boxes on two recorded sequences): a name put on a spot once, unseen for
+        longer than its 0.25 lasts (9 s at the 60 s TTL), then back in the same
+        box -- 53 of 80 and 19 of 71 re-mints. Same NAME and the measured
+        same-place clauses only (`_match`'s, bearing and size or the 0.25 box),
+        so decision 330 is untouched. Persistence starts again at 0.25: what is
+        revived is the key, not a belief that the thing was there."""
+        bearing, width = bearing_and_width(det.bbox, float(frame_wh[0]))
+        det_body = body_frame_yaw_deg(head_yaw_deg, bearing)
+        for n in range(len(self._tentative) - 1, -1, -1):
+            old, at = self._tentative[n]
+            if now - at > TENTATIVE_KEEP_S:
+                continue
+            if old.label != det.label or old.key in self.entities:
+                continue
+            old_body = body_frame_yaw_deg(old.head_yaw_deg, old.bearing_rad)
+            delta = (abs(math.degrees(old.bearing_rad - bearing))
+                     if det_body is None or old_body is None else abs(old_body - det_body))
+            if ((delta <= OBJECT_MATCH_BEARING_DEG and self._same_size(old, width))
+                    or (old.bbox is not None and iou(old.bbox, det.bbox) >= OBJECT_MATCH_IOU)):
+                del self._tentative[n]
+                self.revived += 1
+                return old.key
+        return None
+
+    def _continuing(self, det: ObjectDetection, bearing: float,
+                    det_body_deg: float | None, claimed: set[str],
+                    frame_counts: dict[str, int] | None) -> ObjectEntity | None:
+        """BRIEF 768: a thing in view and matched on the LAST detection run is
+        the same thing on this one, unless something says otherwise.
+
+        The thing qualifies when it was sighted on the previous run, is not
+        yet claimed on this one, and carries `det`'s name -- as its label or as
+        a name it has already been called (its own weight table; 702f) -- so a
+        name flapping within one thing is a vote and never a new key. Decision
+        330 is untouched: no two names are joined by place, the name must
+        already be this thing's.
+
+        What says otherwise:
+          * A SECOND THING OF THAT NAME: the frame holds more boxes of the name
+            than there are things of it seen last run, so this box may be the
+            other one and the measured clauses alone decide it;
+          * A JUMP NO HEAD MOTION EXPLAINS: the box's centre, in the body frame
+            when both sides have a pose (the head's turn removed), else the
+            camera frame, is outside the thing's last box's angular span (half
+            its width, never under the measured 1.236 deg), or its centre's
+            height is outside that box's (a bottle on the shelf and one on the
+            floor at one bearing stay two; the pose carries no pitch here).
+        Size is not asked: a box that shrinks to part of the thing (a toy
+        airplane's box inside the rocket's) is what this is for. Nearest
+        centre wins among several."""
+        if self._prev_sight_now is None:
+            return None
+        last = [e for e in self.entities.values()
+                if e.last_seen == self._prev_sight_now and e.key not in claimed
+                and (e.label == det.label or det.label in e.names or det.label in e.weights)]
+        if not last:
+            return None
+        if frame_counts is not None:
+            had = sum(1 for e in self.entities.values()
+                      if e.last_seen == self._prev_sight_now
+                      and (e.label == det.label or det.label in e.names))
+            if frame_counts.get(det.label, 0) > max(1, had):
+                return None
+        best: tuple[float, ObjectEntity] | None = None
+        for e in last:
+            e_body = body_frame_yaw_deg(e.head_yaw_deg, e.bearing_rad)
+            if det_body_deg is None or e_body is None:
+                delta = abs(math.degrees(e.bearing_rad) - math.degrees(bearing))
+            else:
+                delta = abs(e_body - det_body_deg)
+            span = max(OBJECT_MATCH_BEARING_DEG,
+                       math.degrees(e.width) / 2.0 if e.width else 0.0)
+            cy = (det.bbox[1] + det.bbox[3]) / 2.0
+            inside_v = e.bbox is not None and e.bbox[1] <= cy <= e.bbox[3]
+            if delta <= span and inside_v and (best is None or delta < best[0]):
+                best = (delta, e)
+        return None if best is None else best[1]
 
     def _same_thing(self, entity: ObjectEntity, det: ObjectDetection,
                     bearing_deg: float, width: float, det_body_deg: float | None,
@@ -1166,10 +1298,18 @@ class ObjectModel:
         boosted: set[str] = set()
         claimed: set[str] = set()
         frame_labels = frozenset(d.label for d in detections)
+        frame_counts: dict[str, int] = {}
+        for d in detections:
+            frame_counts[d.label] = frame_counts.get(d.label, 0) + 1
+        #: BRIEF 768: the previous run is the one before THIS call.
+        if self._sight_now != now:
+            self._prev_sight_now, self._sight_now = self._sight_now, now
         #: BRIEF 702b (a): the boxes this frame has landed, and on what.
         landed: list[tuple[tuple[float, float, float, float], ObjectEntity, str]] = []
         for det in detections:
-            entity = self._match(det, frame_wh, claimed, head_yaw_deg, frame_labels)
+            self._refusal = ("none", None)
+            entity = self._match(det, frame_wh, claimed, head_yaw_deg, frame_labels,
+                                 frame_counts)
             if entity is None:
                 # BRIEF 702f revision: a twin is a box of ANOTHER NAME than the
                 # box that landed (the thing's label may by now be this name).
@@ -1185,8 +1325,9 @@ class ObjectModel:
             if entity is None:
                 # rules 1: "a new entity starts at 0.25" -- `sight_object(0.0)`.
                 bearing, width = bearing_and_width(det.bbox, float(frame_wh[0]))
+                revived = self._revive(det, frame_wh, head_yaw_deg, now)
                 entity = ObjectEntity(
-                    key=self._mint(det.label, now), label=det.label,
+                    key=revived or self._mint(det.label, now), label=det.label,
                     first_seen=now, last_seen=now,
                     persistence=sight_object(0.0) if boost else 0.0,
                     bearing=bearing, width=width,
@@ -1287,6 +1428,8 @@ class ObjectModel:
                 # silently" -- no viewpoint clause on this half.
                 del self.entities[key]
                 dropped.append(key)
+                # BRIEF 768: its key is kept for its place, a while.
+                self._tentative = (self._tentative + [(entity, now)])[-TENTATIVE_KEEP:]
             elif object_should_leave(entity.persistence,
                                      entity.head_positions_since_seen):
                 #: **THE SOLE WRITER OF THE `object.leave` ROWS, AND REACHABLE.**

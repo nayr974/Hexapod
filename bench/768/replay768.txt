@@ -1,0 +1,14 @@
+== before: w765 8fbcb245b (PYTHONPATH=<git archive w765>/perception/src python3 bench/768/replay768.py)
+34-c3-one-person: frames 47 re-mints 80 enters 19 per-enter 4.21 | airplane family 65/6 = 10.83 | continued - | refusals {'-': 80}
+   by name: {'model_rocket': 51, 'toy_airplane': 14, 'bottle': 8, 'glasses': 3, 'headphones': 2, 'keyboard': 1}
+   re-mints: {'a new place': 27, "returns to a forgotten key's box": 53, '  that key was never admitted': 53, '  gap frames p50<=5': 48}
+34-c3-enter-dwell-leave: frames 86 re-mints 71 enters 23 per-enter 3.09 | airplane family 29/5 = 5.80 | continued - | refusals {'-': 71}
+   by name: {'model_rocket': 19, 'toy_airplane': 10, 'bottle': 10, 'lamp': 10, 'vinyl_record': 5, 'headphones': 3}
+   re-mints: {'a new place': 52, "returns to a forgotten key's box": 19, '  that key was never admitted': 19, '  gap frames p50<=5': 13}
+== after: w768 working tree (PYTHONPATH=perception/src python3 bench/768/replay768.py)
+34-c3-one-person: frames 47 re-mints 28 enters 19 per-enter 1.47 | airplane family 14/6 = 2.33 | continued 1 | refusals {'claimed': 6, 'far': 21, 'renamed_refused': 1}
+   by name: {'model_rocket': 11, 'bottle': 7, 'toy_airplane': 3, 'glasses': 3, 'headphones': 2, 'keyboard': 1}
+   re-mints: {'a new place': 27, "returns to a forgotten key's box": 1, '  that key was never admitted': 1, '  gap frames p50<=5': 0}
+34-c3-enter-dwell-leave: frames 86 re-mints 51 enters 24 per-enter 2.12 | airplane family 17/5 = 3.40 | continued 2 | refusals {'claimed': 6, 'far': 41, 'none': 3, 'size': 1}
+   by name: {'lamp': 10, 'model_rocket': 9, 'toy_airplane': 8, 'bottle': 6, 'vinyl_record': 5, 'shelf': 3}
+   re-mints: {'a new place': 51}

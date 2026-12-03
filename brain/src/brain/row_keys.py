@@ -1059,8 +1059,10 @@ STAGE_BLIND = "stage.blind"
 #: the label is STILL in the model -- the matcher refused a row it has, section
 #: M's arm -- false when the label had been forgotten first, section 1.3's
 #: arm), `since_last_seen_s` (seconds since the most recent prior key for this
-#: label was last seen, None when nothing in this process recorded it) and
-#: `at`.
+#: label was last seen, None when nothing in this process recorded it),
+#: `refusal` and `nearest_deg` (BRIEF 768: why the matcher refused --
+#: `claimed`, `far`, `size`, `renamed_refused` or `none` -- and the nearest
+#: thing of the name's bearing delta) and `at`.
 #:
 #: NOT in `ROOM_EVENT_TYPES`: this is an instrument, and ROOM.md does not need
 #: a line saying the robot forgot a lamp and minted it again.
