@@ -236,6 +236,48 @@ def is_a_name(text: object) -> bool:
     return bool(words) and person_id(words) != PRIMARY and _name_runs(words) == [words]
 
 
+#: BRIEF 766 (6): words that make a run an OFFICE or a title, not a person.
+_OFFICE = frozenset({
+    "ambassador", "bishop", "captain", "ceo", "chair", "chairman", "chancellor", "chief",
+    "commissioner", "councillor", "director", "duke", "emperor", "general", "governor",
+    "judge", "justice", "king", "manager", "mayor", "minister", "pope", "premier",
+    "president", "prime", "prince", "princess", "queen", "secretary", "senator",
+    "sheriff"})
+#: BRIEF 766 (6): a lower-case word that may follow a name where the name
+#: ends its phrase ("Jon Funk and how", "Jon Funk from the photo"); any other
+#: continues the phrase the run is the head of ("Star Trek starter set").
+_PHRASE_ENDS = frozenset({
+    "about", "after", "and", "as", "asked", "at", "before", "but", "by", "did", "does",
+    "for", "from", "had", "has", "he", "her", "him", "his", "if", "in", "is", "it",
+    "mentioned", "my", "not", "on", "or", "our", "said", "she", "that", "their", "them",
+    "they", "to", "told", "was", "we", "when", "where", "which", "who", "whom", "whose",
+    "with", "you", "your"})
+
+
+def _looks_like_a_name(run: str) -> bool:
+    """BRIEF 766 (6): every word Capitalised (an initial may be one letter),
+    none an acronym ("MTG") or an office ("Prime Minister"). Pure."""
+    for word in run.split():
+        bare = word.strip(".'\u2019-")
+        if not bare[:1].isupper() or bare.lower() in _OFFICE:
+            return False
+        if len(bare) > 1 and bare.isupper():
+            return False
+    return True
+
+
+def _ends_phrase(after: str) -> bool:
+    """BRIEF 766 (6): does the text after a run end the phrase: nothing, a
+    mark, a capitalised word (another name breaks the run: "Jon Funk Ryan
+    asked"), or a word that starts the next clause? Pure."""
+    if not after or not after[0].isspace():
+        return True
+    nxt = after.split()[0]
+    if not nxt[:1].isalpha():
+        return True
+    return nxt[:1].isupper() or nxt.lower().strip(".,;:!?") in _PHRASE_ENDS
+
+
 def named_subject(text: object) -> tuple[str, bool]:
     """BRIEF 734: the subject a reason, a goal or a question NAMES, as
     `(name, is_a_person)`, or `("", False)`. A name after a person cue
@@ -256,8 +298,14 @@ def named_subject(text: object) -> tuple[str, bool]:
         #: ("identify Allison", "Allison's"), never the head of a longer one
         #: ("identify Chinese barbecue pork buns").
         after = rest[len(first):]
-        if len(first.split()) >= 2 or not after or not after[0].isspace() \
-                or not after.strip()[:1].isalpha():
+        if len(first.split()) >= 2:
+            #: BRIEF 766 (6): two capitalised words are a person only where
+            #: they LOOK LIKE A NAME and END THE PHRASE: never a title, a
+            #: product or an office ("Identify the Star Trek MTG starter set
+            #: contents", "Who is the Prime Minister of Canada").
+            if _looks_like_a_name(first) and _ends_phrase(after):
+                return first, True
+        elif not after or not after[0].isspace() or not after.strip()[:1].isalpha():
             return first, True
     for run in _name_runs(words):
         if len(run.split()) >= 2 and person_id(run.split()[0]) != PRIMARY:

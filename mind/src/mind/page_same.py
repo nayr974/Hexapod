@@ -233,7 +233,10 @@ Later = Mapping[str, Mapping[str, tuple[int, str]]]
 def filed_since(store: StoreLike, recs: Mapping[str, Mapping[str, Any]]) -> dict[
         str, dict[str, tuple[int, str]]]:
     """The `page.filed` rows after the oldest ruling the record holds, by
-    page (one read a pass, bounded below by that ruling's id). Raises on a
+    page (one read a pass, bounded below by that ruling's id). BRIEF 766
+    (3): a row MOVED from another page (its `from`: 560's re-file, a merge's
+    move) is no new evidence: it was known before it moved, so it neither
+    makes a held pair due nor is a tie newer than the ruling. Raises on a
     store fault."""
     ids = [int(r.get("_ruled_id") or 0) for r in recs.values() if r.get("_ruled_id")]
     out: dict[str, dict[str, tuple[int, str]]] = {}
@@ -243,7 +246,8 @@ def filed_since(store: StoreLike, recs: Mapping[str, Mapping[str, Any]]) -> dict
                                         "id": {">": min(ids)}}, order="id")
     for row in rows:
         payload = row.get("json")
-        if isinstance(payload, Mapping) and payload.get("event") == pages.EV_FILED:
+        if isinstance(payload, Mapping) and payload.get("event") == pages.EV_FILED \
+                and not payload.get("from"):
             out.setdefault(str(payload.get("page") or ""), {})[str(payload.get("ref") or "")] = (
                 int(row.get("id") or 0), str(payload.get("standing") or ""))
     return out
@@ -591,10 +595,15 @@ def chain_refusal(state: Mapping[str, Any], recs: Mapping[str, Mapping[str, Any]
                   a: str, b: str) -> str:
     """NO CHAIN: why `a` and `b` may not be made one though judged same, or
     "": a page already merged into one side was judged two with a page of
-    the other (or the two were undone). Pure."""
+    the other (or the two were undone). BRIEF 766 (1): EVER judged two, not
+    only last: a later cannot-tell does not lift the different before it
+    (`_ruled_id`); only a merge of that pair does. Pure."""
     for x in sorted(_group(state, a)):
         for y in sorted(_group(state, b)):
-            if (x, y) != (a, b) and settled(recs.get(pair_key(x, y))) == DIFFERENT:
+            rec = recs.get(pair_key(x, y))
+            if (x, y) != (a, b) and rec and (
+                    settled(rec) == DIFFERENT
+                    or (rec.get("_ruled_id") and settled(rec) != "merged")):
                 return f"{x} and {y}, merged into these two, were judged two"
     return ""
 
@@ -643,14 +652,17 @@ def merge(store: StoreLike, a: str, b: str, *, cites: Sequence[str], judged: int
     added_names = [n for n in names_of(pg, eg)
                    if n.lower() not in [x.lower() for x in names_of(pk, ek)]]
     lifted = interests.held_apart(state, ek, eg)
+    #: BRIEF 766 (2): the keeper's charge and its stamp, so an undo gives
+    #: back what it had (decaying from there), never what is left after
+    #: subtracting a carried charge from one that has since decayed.
     before = {"keep": {"names": list(ek.get(interests.NAMES_FIELD) or []),
-                       "evidence": list(ek.get("evidence") or [])},
+                       "evidence": list(ek.get("evidence") or []),
+                       "charge": float(ek.get("charge") or 0.0),
+                       "last": ek.get("last")},
               "gone": {"status": eg.get("status"), "faded_at": eg.get("faded_at")},
               "keep_page": {"names": list(pk.get("names") or []),
                             "names_from": dict(pk.get("names_from") or {})}
               if "names_from" in pk else {}}
-    #: The interests row first: a save that finds the row moved re-runs this
-    #: writer from its read with nothing else yet written.
     moved = interests.retire_into(ek, eg, now, on=[])
     eg["merged_by"] = "judged"
     ek[interests.NAMES_FIELD] = [*(ek.get(interests.NAMES_FIELD) or []), *added_names]
@@ -658,7 +670,6 @@ def merge(store: StoreLike, a: str, b: str, *, cites: Sequence[str], judged: int
         state[interests.APART_MEMBER] = [
             p for p in (state.get(interests.APART_MEMBER) or ())
             if not (isinstance(p, (list, tuple)) and sorted(map(str, p)) == sorted((a, b)))]
-    interests.save(store, state, now=now)
     row = {"event": EV_MERGED, "pair": sorted((a, b)), "page": kept, "keep": kept,
            "gone": gone, "name": name, "names": added_names,
            "refs": [str(m["ref"]) for m in moving], "judged": judged,
@@ -666,9 +677,15 @@ def merge(store: StoreLike, a: str, b: str, *, cites: Sequence[str], judged: int
            "carried": moved["carried"], "added": moved["added"],
            "at": round(float(now), 3), "ts": iso(now)}
     #: ONE row naming every ref moved, before any of them is, so a merge cut
-    #: short is still undone from it.
+    #: short is still undone from it. BRIEF 766 (5): BEFORE the entry is
+    #: retired, and checked: NO MERGE WITHOUT ITS UNDO ROW. `once` hands a
+    #: re-run (the interests row moved under the save) the row already
+    #: written, never a second one.
     row_id = once(("page_same.merged", a, b), lambda: append_ledger(
         store, LEDGER_SOURCE, row, writer=WRITER))
+    if row_id is None:
+        return {"refused": "the merge row was not written"}
+    interests.save(store, state, now=now)
     for m in moving:
         pages.file(store, pk, str(m["ref"]), kind=str(m.get("kind") or ""),
                    via=str(m.get("via") or pages.VIA_KEY),
@@ -727,12 +744,27 @@ def unmerge(store: StoreLike, row_id: int, *, now: float) -> dict[str, Any]:
             pk["names_from"] = {k: v for k, v in pk["names_from"].items() if k not in added}
     ek[interests.NAMES_FIELD] = [n for n in (ek.get(interests.NAMES_FIELD) or ())
                                  if n not in added]
-    interests._commit_decay(ek, now)
-    ek["charge"] = round(max(-interests.CHARGE_MAX, min(
-        interests.CHARGE_MAX, float(ek.get("charge") or 0.0)
-        - float(row.get("carried") or 0.0))), 6)
     took = set(map(str, row.get("added") or ()))
-    ek["evidence"] = [e for e in (ek.get("evidence") or ()) if str(e) not in took]
+    had = before.get("keep") or {}
+    if "charge" in had:
+        #: BRIEF 766 (2): the charge it had, decaying from the stamp it had.
+        ek["charge"] = round(max(-interests.CHARGE_MAX, min(
+            interests.CHARGE_MAX, float(had.get("charge") or 0.0))), 6)
+        ek["last"] = had.get("last") or ek.get("last")
+    else:
+        #: A merge row from before 766 kept no charge: subtract what it
+        #: carried, never past zero (a liking undone is no dislike).
+        interests._commit_decay(ek, now)
+        now_charge = float(ek.get("charge") or 0.0)
+        less = now_charge - float(row.get("carried") or 0.0)
+        ek["charge"] = round(max(0.0, less) if now_charge >= 0 else min(0.0, less), 6)
+    #: The evidence it had (what the cap pushed off comes back), then what it
+    #: gained since that the merge did not bring.
+    had_ev = [str(e) for e in (had.get("evidence") or ())]
+    since = [e for e in (ek.get("evidence") or ())
+             if str(e) not in took and str(e) not in had_ev]
+    ek["evidence"] = [*had_ev, *since][-interests.EVIDENCE_KEEP:] if had_ev else [
+        e for e in (ek.get("evidence") or ()) if str(e) not in took]
     for field in (interests.MERGED_INTO_FIELD, interests.MERGED_AT_FIELD,
                   interests.MERGED_ON_FIELD, "merged_by"):
         eg.pop(field, None)
@@ -808,6 +840,21 @@ def name_alike(a_names: Sequence[str], b_names: Sequence[str]) -> float:
     return round(best, 4)
 
 
+def tonight_merged(store: StoreLike, since: float) -> set[str]:
+    """BRIEF 766 (4): both pages of every `page.merged` row at or after
+    `since` (the night's due list), less any undone. Raises on a store
+    fault, as the rest of the pass does."""
+    out: set[str] = set()
+    if not since:
+        return out
+    undone = {int(r.get("of") or 0) for r in pages.series(store, (EV_UNMERGED,))}
+    for row in pages.series(store, (EV_MERGED,)):
+        if int(row.get("_id") or 0) in undone or _stamp(row.get("at") or row.get("ts")) < since:
+            continue
+        out |= {str(p) for p in (row.get("pair") or ()) if p}
+    return out
+
+
 def judge(store: StoreLike, digest: Any, *, now: float, day: str,
           started: Callable[[], float], closed: Callable[[], bool],
           waited: Callable[[Sequence[Mapping[str, Any]], str], Any]) -> dict[str, Any]:
@@ -827,7 +874,7 @@ def judge(store: StoreLike, digest: Any, *, now: float, day: str,
     from . import page_cards
     from .nightly import HELD_WHY, deferrable_why
 
-    _at, due = load_due(store)
+    due_at, due = load_due(store)
     out: dict[str, Any] = {"due": len(due), "calls": 0, "judged": {}, "merged": [],
                            "refused": {}, "failed": {}, "unreached": [], "stop": "",
                            "deferred": False, "turned": False, "order": []}
@@ -861,7 +908,9 @@ def judge(store: StoreLike, digest: Any, *, now: float, day: str,
                        "ruled_id": int((rec or {}).get("_ruled_id") or 0)}))
     ready.sort(key=lambda r: r[0])
     out["order"] = [pair_key(r[1]["a"], r[1]["b"]) for r in ready]
-    touched: set[str] = set()
+    #: BRIEF 766 (4): a page merged TONIGHT (since the `pages` leg found the
+    #: due pairs), in an earlier pass before a yield too, is not judged again.
+    touched: set[str] = tonight_merged(store, due_at)
     for _rank, item in ready:
         a, b = item["a"], item["b"]
         key = pair_key(a, b)
@@ -909,5 +958,5 @@ __all__ = [
     "evidence", "how_near", "judge", "keeper", "load_due", "merge", "messages", "name_alike",
     "newer", "filed_since",
     "names_both", "names_of", "note_due", "read_verdict", "records", "settled",
-    "standing_refs", "unmerge", "words",
+    "standing_refs", "tonight_merged", "unmerge", "words",
 ]
