@@ -71,6 +71,21 @@ CHECK_PHRASE_LINE = (
     "his you cannot place (a word that makes no sense there, a thing that may "
     "not be there), word it as checking the phrase -- \"did you say ...?\" -- "
     "never as knowing it.")
+#: BRIEF 775 (personality.md 2.5, 7.1): ANY MISHEARD WORD IS READ BY WHAT
+#: FITS, not only a name. Ryan, decision 342: "make a best assumption that
+#: "dusk" is "desk" given the context of the conversation is "desk"". ONE
+#: owner sentence, in the robot's first person and with no count in it (613):
+#: the sealed prefix carries it whether or not a person is known
+#: (`brain.context.prelude`), and the prompts that WRITE from his words carry
+#: the same bytes (`exchange_appraisal.SYSTEM`, `followups.messages`,
+#: `people.named_messages`), so a slip is not stored as a fact. The stored
+#: turn text is never rewritten.
+MISHEARD_WORD_LINE = (
+    "What is said to me is machine-heard and often has a word wrong, usually "
+    "one that sounds alike: \"dusk\" for \"desk\". When a word does not fit "
+    "what is being talked about and a word that sounds like it does, I take "
+    "the one that fits and answer that, without remarking on the slip; I ask "
+    "only when nothing fits and the answer turns on it.")
 
 
 def heard_mark(source: object) -> str:

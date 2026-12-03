@@ -64,7 +64,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from mind.common import DEFAULT_TZ, append_ledger, as_float, read_state
+from mind.common import DEFAULT_TZ, MISHEARD_WORD_LINE, append_ledger, as_float, read_state
 
 from mind import mood as mood_engine
 from mind import people as people_engine
@@ -124,7 +124,9 @@ SYSTEM = (
     "question, shared something it cares about, repeated a thing it had asked "
     "him not to); empty with nothing. If it is the same kind of thing as one "
     "of the standing causes listed, use that cause's words exactly.\n"
-    "- feeling: at most one emotion the exchange left the robot with, or empty."
+    "- feeling: at most one emotion the exchange left the robot with, or empty.\n"
+    #: BRIEF 775: his words are machine-heard; a slip is read by what fits.
+    + MISHEARD_WORD_LINE
 )
 
 
