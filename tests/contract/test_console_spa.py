@@ -57,7 +57,12 @@ TOKEN = "console-token-for-the-tests"
 #: What the bundle weighs after a landing is that landing's DONE's to say.
 #: Brief 649's draft measured 375,400 B raw and 116,091 B gzipped (LF, as the
 #: repository holds it), against 327,511 B and 101,221 B before it.
-MAX_BYTES = 2 * 384 * 1024
+#:
+#: RAISED AGAIN ON RYAN'S RULING (decision 339, 2026-12-02: "sure do both",
+#: to clearing the page's dead comments and raising the limit by half again).
+#: BOTH caps are ONE AND A HALF TIMES what decision 250 set: 786,432 B raw
+#: becomes 1,179,648 B, and 202,450 B gzipped becomes 303,675 B.
+MAX_BYTES = 1_179_648
 #: RAISED FOR 543 on planning's ruling ("raised in 543 by what the review
 #: page needs"): the topic pages' card view (every level with each line's
 #: path to its rows, the versions, the nightly run) measured 99,036 B
@@ -97,8 +102,9 @@ MAX_BYTES = 2 * 384 * 1024
 #: RAISED FOR 629 by the same ruling: the Affect view's mood now (slow, fast
 #: and felt, the trend, the live causes) and the slow and fast valence series
 #: measured 101,225 B gzipped (327,544 B raw). No slack.
-#: RAISED FOR 649 by decision 250, to twice that: see `MAX_BYTES`.
-MAX_GZIP_BYTES = 2 * 101_225
+#: RAISED FOR 649 by decision 250, to twice that, and by decision 339
+#: (2026-12-02) to one and a half times decision 250's figure: see `MAX_BYTES`.
+MAX_GZIP_BYTES = 303_675
 
 #: The toolchain tripwire the size cap was standing in for. Minified and
 #: vendored JavaScript is long-lined: a library pasted inline arrives as one
@@ -346,11 +352,14 @@ def test_the_bundle_stays_small(source: str) -> None:
     assert len(packed) <= MAX_GZIP_BYTES, f"{len(packed)} B gzipped is over the cap"
 
 
-def test_the_caps_are_twice_what_they_were_before_649() -> None:
-    """Decision 250, as numbers: a later edit that tightens either cap again,
-    or raises one past the ruling, is a change to a ruling and not a tidy-up."""
-    assert MAX_BYTES == 786_432
-    assert MAX_GZIP_BYTES == 202_450
+def test_the_caps_are_one_and_a_half_times_what_decision_250_set() -> None:
+    """Decision 250 and decision 339 (2026-12-02), as numbers. 250 set both
+    caps to twice what they were before brief 649 (786,432 B and 202,450 B
+    gzipped); 339 ("sure do both") raised each by half again. A later edit
+    that tightens either cap again, or raises one past the ruling, is a change
+    to a ruling and not a tidy-up."""
+    assert MAX_BYTES == 1_179_648 == 786_432 * 3 // 2
+    assert MAX_GZIP_BYTES == 303_675 == 202_450 * 3 // 2
 
 
 def test_no_line_is_minified_or_vendored(source: str) -> None:
