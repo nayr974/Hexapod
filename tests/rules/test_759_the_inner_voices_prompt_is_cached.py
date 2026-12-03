@@ -120,7 +120,7 @@ def rendered(request) -> str:
 
 def shared(a: str, b: str) -> int:
     n = 0
-    for x, y in zip(a, b):
+    for x, y in zip(a, b, strict=False):
         if x != y:
             break
         n += 1
@@ -146,7 +146,7 @@ async def test_two_consecutive_requests_of_a_pass_share_a_prefix_of_at_least_the
         [recall()],
         [TextDelta(text="THOUGHT it is the mouse charger, and I can let it go.")],
     ], pass_turn(store))
-    for before, after in zip(gateway.requests, gateway.requests[1:]):
+    for before, after in zip(gateway.requests, gateway.requests[1:], strict=False):
         a, b = rendered(before), rendered(after)
         assert shared(a, b) >= PREFIX_SHARE * len(b), (shared(a, b), len(b))
         assert shared(a, b) == len(a), "the earlier request is not whole at the head"
