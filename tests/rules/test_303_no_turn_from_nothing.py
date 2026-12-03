@@ -380,7 +380,9 @@ def test_a_refused_capture_does_not_swallow_the_next_turn_s_marks():
     assert second[MARKS_SECOND_PASS_CLIP_S] == pytest.approx(2.176, abs=0.01)
     assert second[MARKS_SECOND_PASS_REASON] is None
     #: And the real turn still went out.
-    assert submitted == ["Thank you."]
+    #: BRIEF 746 (3): "Thank you." holds fewer than half of its five words,
+    #: so the first pass's text is the one that went out.
+    assert submitted == [real_text]
 
 
 def test_the_three_new_fields_are_on_every_row_the_writer_writes():

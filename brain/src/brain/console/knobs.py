@@ -50,6 +50,7 @@ from typing import Any
 
 from mind import prices as _mind_prices
 
+from ..gateway_voice import second_pass as _second_pass
 from ..turn import gates as gates_mod
 from ..turn.gates import GateConfig
 from ..turn.sampling import CONSOLE_KNOBS, GROUP_KNOBS
@@ -273,12 +274,26 @@ CATALOGUE: tuple[KnobSpec, ...] = (
     #: live with no applier: the next tick reads the row.
     *(_spec(p.name, type="float", value=p.default, min=p.low, max=p.high,
             description=p.prices) for p in _mind_prices.SETTINGS),
+    #: --- BRIEF 746 (1): the second listen's pre-roll. Read by the voice
+    #: gateway from the store at each turn's onset, so a write is live with no
+    #: applier: his next turn reads the row. Default 1.0, 0.5 the way back.
+    _spec(
+        _second_pass.PRE_ROLL_KNOB,
+        type="float",
+        value=_second_pass.ONSET_PRE_ROLL_S,
+        min=_second_pass.PRE_ROLL_MIN_S,
+        max=_second_pass.PRE_ROLL_MAX_S,
+        description=_second_pass.PRE_ROLL_DESCRIPTION,
+    ),
 )
 
 CATALOGUE_BY_NAME: dict[str, KnobSpec] = {spec.name: spec for spec in CATALOGUE}
 #: BRIEF 740 (1): the knobs the mind reads from the store itself, each tick:
 #: live with no applier.
 READ_BY_THE_MIND: frozenset[str] = frozenset(p.name for p in _mind_prices.SETTINGS)
+#: BRIEF 746 (1): the knobs the voice gateway reads from the store itself, at
+#: each turn's onset: live with no applier.
+READ_BY_THE_GATEWAY: frozenset[str] = frozenset({_second_pass.PRE_ROLL_KNOB})
 
 
 # ------------------------------------------------------------------ appliers
@@ -629,6 +644,7 @@ def public(
     #: Brief 721: and the sampling table's group rows, the same way.
     out["live"] = (row.get("key") in APPLIERS or row.get("key") in CONSOLE_KNOBS.values()
                    or row.get("key") in READ_BY_THE_MIND
+                   or row.get("key") in READ_BY_THE_GATEWAY
                    or any(row.get("key") in g.values() for g in GROUP_KNOBS.values()))
     key = row.get("key")
     #: BRIEF 740 (1): the default beside the value, for every declared knob.
@@ -652,6 +668,7 @@ __all__ = [
     "CATALOGUE_BY_NAME",
     "GATE_MODES",
     "LIVE_FROM_CONFIG",
+    "READ_BY_THE_GATEWAY",
     "READ_BY_THE_MIND",
     "SFX_LEVEL_KNOBS",
     "live_config",

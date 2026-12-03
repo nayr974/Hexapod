@@ -283,6 +283,8 @@ def test_any_non_empty_answer_replaces_the_streaming_text_however_long():
     Both directions are pinned in one test because the rule has no direction:
     a second pass that returns four times the streaming text replaces it, and
     so does one that returns a third of it. Nothing compares the two lengths.
+    BRIEF 746 (3) flips the second half: fewer than half the words keeps
+    the first pass.
     """
     longer = "Thank you. So what I was going to say about the album is this."
 
@@ -304,7 +306,10 @@ def test_any_non_empty_answer_replaces_the_streaming_text_however_long():
     short = _run(sp.transcribe(b"\x00\x00" * 8000, longer, url="http://x",
                                post=post_shorter))
     assert short.source == sp.SOURCE_SECOND_PASS
-    assert short.text == "Hm."
+    #: FLIPPED BY BRIEF 746 (3): an answer with fewer than half the first
+    #: pass's words no longer replaces it (12-02T16:12:57Z: 98 characters of
+    #: his words replaced by 5). The first pass stands and the rule says so.
+    assert short.text == longer and short.rule == sp.RULE_SHORT
 
 
 def test_the_only_rejection_is_an_empty_transcript():
@@ -629,6 +634,9 @@ def test_nothing_on_the_second_pass_path_asks_whether_there_was_speech():
         "result.refused_script",
         "result.used_second_pass and result.differs",
         "peak_prob is None",
+        #: BRIEF 746: the first partial's offset onto the row -- a time, not
+        #: a measure of speech.
+        "first_partial_s is None",
         "not pcm",
         "n_stream == 0 and peak_prob is not None "
         "and (float(peak_prob) < float(vad_threshold))",
@@ -790,7 +798,10 @@ def test_the_clip_buffer_holds_no_measure_of_speech_at_all():
     #: the turn's start -- a time, still no measure of speech.
     assert sp.UtteranceBuffer.__slots__ == (
         "_chunks", "_walls", "_bytes", "_onset_marked", "lead_s",
-        "truncated", "_vad_frames", "peak_prob", "bound")
+        "truncated", "_vad_frames", "peak_prob", "bound",
+        #: BRIEF 746: positions and the pre-roll used -- times, still no
+        #: measure of speech.
+        "_pos0", "_partial_at", "_pre_roll", "pre_roll_used", "reached_partial")
     buf = sp.UtteranceBuffer()
     buf.add(b"\x00\x00" * sp.SAMPLE_RATE)
     #: A second of digital silence reads exactly as a second of his voice.

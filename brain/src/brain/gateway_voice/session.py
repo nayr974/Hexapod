@@ -73,10 +73,13 @@ from ..row_keys import (
     MARKS_SECOND_PASS_BOUND,
     MARKS_SECOND_PASS_CHARS,
     MARKS_SECOND_PASS_CLIP_S,
+    MARKS_SECOND_PASS_FIRST_PARTIAL_S,
     MARKS_SECOND_PASS_LEAD_S,
     MARKS_SECOND_PASS_MODEL,
     MARKS_SECOND_PASS_MS,
+    MARKS_SECOND_PASS_PRE_ROLL_S,
     MARKS_SECOND_PASS_REASON,
+    MARKS_SECOND_PASS_RULE,
     MARKS_SECOND_PASS_STATUS,
     MARKS_SECOND_PASS_TRUNCATED,
     MARKS_SECOND_PASS_VAD_PEAK,
@@ -693,7 +696,11 @@ class VoiceSession:
         #: the block its result puts on the marks row. Both stay empty and
         #: None with the flag off, so a restart that does not name the flag
         #: costs no memory and changes nothing.
-        self._second_pass_audio = second_pass.UtteranceBuffer()
+        #: BRIEF 746 (1): the pre-roll is the console's setting, read from the
+        #: store at each turn's onset (`second_pass.pre_roll_s`).
+        self._second_pass_audio = second_pass.UtteranceBuffer(
+            pre_roll=lambda: second_pass.pre_roll_s(
+                getattr(self.engine, "store", None)))
         self._stt_source: dict[str, Any] | None = None
         #: BRIEF 672: the speculative start. The watch reads every scored VAD
         #: window; `_spec_gen` makes a pause's late second listen give way to a
@@ -1816,6 +1823,9 @@ class VoiceSession:
         if event.kind == "partial":
             if not self.endpointer.committing:
                 self.marks.setdefault("first_partial", time.monotonic())
+                #: BRIEF 746 (2): where the clip may reach back to when the
+                #: VAD opens late on words this partial already carries.
+                self._second_pass_audio.note_partial()
             self.endpointer.note_partial(event.text)
             await self.send(protocol.partial(event.text))
             # Rules 4's partial leg: "a partial with content is Scribe saying
@@ -3881,14 +3891,16 @@ class VoiceSession:
             text = partial
             if self.config.second_pass:
                 buf = self._second_pass_audio
+                clip = buf.peek()
                 result = await second_pass.transcribe(
-                    buf.peek(), partial,
+                    clip, partial,
                     url=self.config.second_pass_url,
                     api_key=self.config.second_pass_key or None,
                     deadline_ms=self.config.second_pass_deadline_ms,
                     model=self.config.second_pass_model,
                     peak_prob=buf.peak_prob,
                     vad_threshold=self.config.vad_threshold,
+                    first_partial_s=buf.first_partial_s(len(clip)),
                 )
                 if result.committed_nothing:
                     return
@@ -3966,6 +3978,10 @@ class VoiceSession:
         #: take like `seconds` -- the clip ring's `<turn_started_utc>` and the
         #: row's. 428's take-time-minus-length stamp is gone.
         clip_started_wall = self._second_pass_audio.started_wall
+        #: BRIEF 746: the first partial's arrival from the clip's start, and
+        #: the pre-roll the onset used -- read above the take, like the rest.
+        first_partial_s = self._second_pass_audio.first_partial_s()
+        pre_roll_used = self._second_pass_audio.pre_roll_used
         pcm = self._second_pass_audio.take()
         truncated = self._second_pass_audio.truncated
         self._second_pass_audio.truncated = False
@@ -3982,6 +3998,7 @@ class VoiceSession:
             #: live value is, and not from the module default.
             peak_prob=peak_prob,
             vad_threshold=self.config.vad_threshold,
+            first_partial_s=first_partial_s,
         )
         self._stt_source = {
             MARKS_STT_SOURCE: result.source,
@@ -4023,6 +4040,14 @@ class VoiceSession:
             MARKS_CLIP_PATH: None,
             #: BRIEF 437: when his turn began, the instant the clip is named.
             MARKS_TURN_STARTED_UTC: clip_ring.iso_utc(clip_started_wall),
+            #: BRIEF 746: which rule made the text (`None` off the second
+            #: listen's own source), the first partial's arrival from the
+            #: clip's start (negative: the clip began after it), and the
+            #: pre-roll the onset used (`None` with no onset).
+            MARKS_SECOND_PASS_RULE: result.rule,
+            MARKS_SECOND_PASS_FIRST_PARTIAL_S: (
+                None if first_partial_s is None else round(first_partial_s, 3)),
+            MARKS_SECOND_PASS_PRE_ROLL_S: pre_roll_used,
         }
         #: BRIEF 428: AFTER the request, and off the turn's path.
         self._keep_clip(pcm, clip_started_wall, self._stt_source,
