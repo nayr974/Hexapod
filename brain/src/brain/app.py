@@ -7070,8 +7070,8 @@ class Brain:
     def _wire_late_react(self, social_store: Any) -> Any:
         """BRIEF 756: 751's slim pass hands its act to `LateContext.reacted`;
         here that is `social.react.late_sink` over one `Reactor` on the social
-        moment task (the one decider's path) and answerer, read against the scene row. None when any part is
-        absent (nobody performs it)."""
+        moment task (the one decider's path) and answerer, read against the
+        scene row. None when any part is absent (nobody performs it)."""
         late = getattr(self, "late_context", None)
         task = getattr(self, "social_moment_task", None)
         answerer = getattr(self, "social_answerer", None)
