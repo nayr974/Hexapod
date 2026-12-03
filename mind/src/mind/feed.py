@@ -129,7 +129,8 @@ def title_hash(title: Any) -> str:
 
 
 def empty_state() -> dict[str, Any]:
-    return {"seen": {}, "cursor": None, "entries": [], "fetch": [], "standing": None}
+    return {"seen": {}, "cursor": None, "entries": [], "fetch": [], "standing": None,
+            "told": {}}
 
 
 def load(store: StoreLike) -> dict[str, Any]:
@@ -139,7 +140,12 @@ def load(store: StoreLike) -> dict[str, Any]:
             "fetch": [str(h) for h in row.get("fetch") or ()],
             "standing": row.get("standing"),
             #: The summarise run (its `sha`) the current stories came from.
-            "summary": row.get("summary")}
+            "summary": row.get("summary"),
+            #: BRIEF 766 (10): each story told, by its hash: kept apart from
+            #: the entries' cap (`KEPT`), so a story rebuilt from its row is
+            #: rebuilt told.
+            "told": {str(h): float(at) for h, at in (row.get("told") or {}).items()
+                     if isinstance(at, (int, float)) and not isinstance(at, bool)}}
 
 
 def save(store: StoreLike, state: Mapping[str, Any]) -> bool:
@@ -332,6 +338,13 @@ def record_stories(store: StoreLike, entries: Sequence[Mapping[str, Any]], *,
 def day_stories(store: StoreLike, *, now: float,
                 span_s: float = STORY_DAY_S) -> list[dict[str, Any]]:
     """The `feed_story` rows of the last `span_s`, oldest first. Never raises."""
+    return _day_rows(store, now=now, span_s=span_s) or []
+
+
+def _day_rows(store: StoreLike, *, now: float,
+              span_s: float = STORY_DAY_S) -> list[dict[str, Any]] | None:
+    """`day_stories`, or None when the rows could not be read (BRIEF 766
+    (10): a failed read is not an empty day). Never raises."""
     import json
 
     try:
@@ -341,7 +354,7 @@ def day_stories(store: StoreLike, *, now: float,
             (LEDGER_SOURCE, STORY_EVENT, iso(now - span_s), SCAN))
     except Exception:  # noqa: BLE001
         log.warning("feed: the story rows could not be read", exc_info=True)
-        return []
+        return None
     out = []
     for r in rows:
         d = dict(r)
@@ -451,15 +464,29 @@ def _take_summary(store: StoreLike, *, now: float,
 def _stand_on_rows(store: StoreLike, state: dict[str, Any], *, now: float) -> None:
     """The current stories are the last day's story rows (`day_stories`),
     each its entry in the state (made from the row when the state has lost
-    it); then the story that stands chosen, and the rest let go."""
+    it); then the story that stands chosen, and the rest let go. BRIEF 766
+    (10): a story told is told whatever its entry (`state["told"]`), and a
+    failed read of the rows lets nothing go."""
+    told_map = state.setdefault("told", {})
+    for h in [h for h, at in told_map.items() if now - float(at) > STORY_DAY_S + SHELF_S]:
+        del told_map[h]
+    for e in state.get("entries") or ():
+        if not e.get("told_at") and e.get("hash") in told_map:
+            e["told_at"] = told_map[e["hash"]]
+    rows = _day_rows(store, now=now)
+    if rows is None:
+        choose(state, now=now)
+        return
     by = {e.get("hash"): e for e in state.get("entries") or ()}
     fetch: list[str] = []
-    for row in day_stories(store, now=now):
+    for row in rows:
         h = str(row.get("hash") or "")
         if not h or h in fetch:
             continue
         if h not in by:
             by[h] = entry_of_row(row)
+            if h in told_map:
+                by[h]["told_at"] = told_map[h]
             state["entries"].append(by[h])
         fetch.append(h)
     state["fetch"] = fetch
@@ -638,6 +665,7 @@ def _told(store: StoreLike, key: str, *, now: float) -> bool:
     for e in state["entries"]:
         if e.get("hash") == h and not e.get("told_at"):
             e["told_at"] = round(float(now), 3)
+            state["told"][h] = e["told_at"]
             hit = True
     if hit:
         choose(state, now=now)
