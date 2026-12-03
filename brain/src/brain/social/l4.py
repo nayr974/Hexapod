@@ -1824,12 +1824,19 @@ def unfounded_premise(text: Any, held: Sequence[str] | None, *, note: str = "",
         have = set().union(*(_content(str(g)) for g in held)) if held else set()
         free = {recount.skeleton(_stem(w)) for w in ASK_FREE_WORDS | _PREMISE_FREE_TIME}
         for sentence in claims_about_him(text):
+            #: BRIEF 767 (2): a sentence worded as its own seeing is the seen
+            #: rule's, below ("I noticed you typing away." on a seen ground
+            #: "Ryan is typing" was refused here before that rule was reached).
+            if _OWN_SEEING_RE.search(sentence):
+                continue
             if _content(sentence) - have - free:
                 return UNSPEAKABLE_PREMISE
         #: Planning's ruling (2): its own seeing, held by a seen ground.
         saw = have | (set().union(*(_content(str(g)) for g in seen))
                       if seen else set())
-        free_seeing = free | {recount.skeleton(_stem(w)) for w in _SEEING_WORDS}
+        #: BRIEF 767 (2): and how an act goes on ("typing away") is no act.
+        free_seeing = free | {recount.skeleton(_stem(w))
+                              for w in _SEEING_WORDS | {"away", "along", "there"}}
         for sentence in own_seeing(text):
             if _content(sentence) - saw - free_seeing:
                 return UNSPEAKABLE_PREMISE
