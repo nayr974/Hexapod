@@ -305,7 +305,7 @@ def test_interruptible_DOES_NOT_MOVE_THE_OPENNESS_at_any_value():
             interruptible=value, present=True) == rows.OPENNESS_AVAILABLE, value
     #: AND THE READING IS STILL COMPUTED, because the row carries it: a field
     #: nothing acts on is not a field nobody records.
-    assert moment_mod.interruptible_reading(0.1) == rows.INTERRUPTIBLE_OCCUPIED
+    assert moment_mod.interruptible_word(0.1) == rows.INTERRUPTIBLE_OCCUPIED
 
 
 @pytest.mark.parametrize(("value", "expected"), [
@@ -323,7 +323,7 @@ def test_interruptible_is_a_PASS_THROUGH_mapped_to_a_closed_vocabulary(value, ex
     would compare a string with a float -- raising, or silently banding every word
     together. A value-to-word mapping with an explicit anything-else arm survives
     either, and `True` is not a reading even though a bool is an int."""
-    assert moment_mod.interruptible_reading(value) == expected
+    assert moment_mod.interruptible_word(value) == expected
 
 
 # --------------------------------------------------- rest scales, then silences

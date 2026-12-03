@@ -190,6 +190,16 @@ WHY_BARGE_IN = "barge_in_stop"
 WHY_MUTED = "muted"
 WHY_RESTING = "resting"
 WHY_ABSENT = "absent"
+#: BRIEF 774 (step 3): his "not now" or no to a check line ("have you got a
+#: moment?"): ONE miss, not the zero "not now" is elsewhere; and his yes to
+#: it, which neither rises nor misses (the talk it opens is what rises).
+WHY_FIRST_HELD = "first_held"
+WHY_FIRST_YES = "first_yes"
+#: The row that names a check line's run (`brain.social.last_bid.STATE_KEY`,
+#: its `first` state and `run_id`), respelled because `mind` does not import
+#: `brain`; held equal by test.
+FIRST_ROW_KEY = "social.last_bid"
+FIRST_STATE = "first"
 
 #: What his turn answered (`context_of`).
 CTX_UNPROMPTED = "unprompted"
@@ -599,6 +609,15 @@ def context_of(robot: Mapping[str, Any] | None, start: float) -> str:
 def move_for(*, text: str, families: Sequence[str], robot: Mapping[str, Any] | None,
              start: float) -> tuple[str, str, float, float]:
     """`(move, why, tempo, prompt)` for one turn of his. Pure."""
+    if robot and robot.get("first") and \
+            start - float(robot.get("end") or 0.0) <= ANSWER_WINDOW_S:
+        #: BRIEF 774: his answer to a check line: a hold is one miss, not two.
+        from .cooling import holds_off
+
+        if holds_off(text) or told_silent(text):
+            return MISS, WHY_FIRST_HELD, 1.0, 1.0
+        if not contentful(text):
+            return NEUTRAL, WHY_FIRST_YES, 1.0, 1.0
     if told_silent(text):
         return ZERO, WHY_TOLD_SILENT, 1.0, 1.0
     full = contentful(text)
@@ -652,8 +671,8 @@ def take_turn(state: dict[str, Any], *, who: str, text: str, families: Sequence[
 
 
 def take_robot_line(state: dict[str, Any], *, text: str, at: float, spoken_ms: Any,
-                    outcome: Any, volunteered: bool, run_id: Any = None
-                    ) -> dict[str, Any] | None:
+                    outcome: Any, volunteered: bool, run_id: Any = None,
+                    first: bool = False) -> dict[str, Any] | None:
     """One line of the robot's: remembered for his next turn; a volunteered
     line spends the level and stands pending, as does a follow-up it asked."""
     speech = _TAG.sub(" ", str(text or "")).strip()
@@ -667,7 +686,9 @@ def take_robot_line(state: dict[str, Any], *, text: str, at: float, spoken_ms: A
     question = asks(speech)
     state["robot"] = {"end": end, "volunteered": bool(volunteered), "question": question,
                       "his_command": bool(made.get("command")),
-                      "outcome": str(outcome or ""), "run_id": run_id}
+                      "outcome": str(outcome or ""), "run_id": run_id,
+                      #: BRIEF 774: a check line, whose answer `move_for` reads.
+                      "first": bool(first)}
     who = state.get("current")
     row = None
     if volunteered:
@@ -737,7 +758,8 @@ def _families_by_run(store: Any) -> dict[str, list[str]]:
 
 
 def fold_rows(state: dict[str, Any], turns: Sequence[Mapping[str, Any]], *,
-              families: Mapping[str, Sequence[str]], now: float) -> list[dict[str, Any]]:
+              families: Mapping[str, Sequence[str]], now: float,
+              first_runs: Sequence[str] = ()) -> list[dict[str, Any]]:
     """The turns past the cursor, in id order, into the state; the moves made.
 
     A turn of his is read once its reply row is in (its tool calls are then
@@ -769,7 +791,9 @@ def fold_rows(state: dict[str, Any], turns: Sequence[Mapping[str, Any]], *,
                                   spoken_ms=t.get("spoken_ms"),
                                   outcome=t.get("speech_outcome"),
                                   volunteered=str(t.get("run_id") or "") in held,
-                                  run_id=t.get("run_id"))
+                                  run_id=t.get("run_id"),
+                                  first=bool(t.get("run_id"))
+                                  and str(t.get("run_id")) in set(first_runs))
             if row:
                 moves.append(row)
         elif is_his_words(t):
@@ -815,7 +839,8 @@ def fold(store: Any, state: dict[str, Any], *, now: float, session: str,
         if wanted:
             fams = _families_by_run(store) if any(
                 t.get("role") == TURN_ROLE_HIS for t in wanted) else {}
-            moves.extend(fold_rows(state, wanted, families=fams, now=now))
+            moves.extend(fold_rows(state, wanted, families=fams, now=now,
+                                   first_runs=_first_runs(store)))
         elif turns:
             state["cursor"] = max(int(t.get("id") or 0) for t in turns)
         absent = take_absent(state, now)
@@ -834,6 +859,18 @@ def fold(store: Any, state: dict[str, Any], *, now: float, session: str,
         #: BRIEF 633 (3): the mood hears a lively run and a run of misses.
         feel(store, moves, now=now)
     return moves
+
+
+def _first_runs(store: Any) -> list[str]:
+    """BRIEF 774: the run of the newest check line (`FIRST_ROW_KEY`), or []."""
+    try:
+        got = store.get("state", FIRST_ROW_KEY)
+    except Exception:  # noqa: BLE001 - an unread row names no check line
+        return []
+    row = got.get("json") if isinstance(got, Mapping) else None
+    if isinstance(row, Mapping) and row.get("state") == FIRST_STATE and row.get("run_id"):
+        return [str(row["run_id"])]
+    return []
 
 
 def _fold_exchanges(store: Any, state: dict[str, Any], *, now: float

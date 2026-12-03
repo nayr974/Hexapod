@@ -107,6 +107,8 @@ _LIVE_FOR_REASON: Mapping[str, str] = {
     "": LIVE_SPOKE,
     "stay_silent": LIVE_STAY_SILENT,
     "instead": LIVE_LOWER_RUNG,
+    #: BRIEF 774: a check line it said first is a line spoken.
+    "first": LIVE_SPOKE,
 }
 LIVE_ANSWERS: tuple[str, ...] = (
     LIVE_SPOKE, LIVE_STAY_SILENT, LIVE_LOWER_RUNG, LIVE_ABORTED, LIVE_NOT_RUN,

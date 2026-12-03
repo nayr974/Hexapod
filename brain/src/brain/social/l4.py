@@ -671,6 +671,17 @@ OVERHEARD_FRAME = (
     "\nWhat this rests on I overheard{when}: it was not said to me and was not part "
     "of a talk with me. My line says so in my own words (“I overheard ... the other "
     "day”), and never puts it to him as something he said, told me or mentioned to me.")
+#: BRIEF 774 (step 3, decision 341: "guiding it to check if I'm free before
+#: asking a question out of the blue ... this shouldn't be a hard rule or a
+#: explicit script it reads"). The ground is the camera's (`STANDING_WORDS`'
+#: seen form) with its age; the frame states it and the one more answer open,
+#: and gives no words for the check.
+BUSY_FRAME = (
+    "\nRight now:\n- {ground}\n"
+    "So I may first ask him whether he has a moment, and leave the thing itself "
+    "for when he says yes: then I reply exactly FIRST: followed by that short line "
+    "of my own, which holds nothing of the thing itself. Or I go ahead, or I reply "
+    "STAY_SILENT.")
 FORM_FRAMES: dict[str, str] = {
     TELL_FORM: ("\nI say the one thing to him, as “you”, in a sentence, the way a "
                 "person shares something, and stop: no question at the end."),
@@ -817,7 +828,7 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
                 raised_today: int = 0, unanswered: int = 0,
                 cause: str = "", topic_turn: bool = False,
                 grounds: Sequence[str] = (), knows: Sequence[str] = (),
-                form: str = TELL_FORM) -> str:
+                form: str = TELL_FORM, busy: str = "") -> str:
     """`WORDS_FRAME` with the want the remark is for, or with the empty-want clause.
 
     One function, because the frame and the want must agree about which branch
@@ -895,10 +906,14 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
         shape = NEWS_FORM_FRAME
     #: BRIEF 728b (item 9): a question is opened as a question for him.
     opening = ASK_WANT_FRAME if str(form or "") == ASK_FORM else WANT_FRAME
+    #: BRIEF 774 (step 3): he looks busy, by the camera's account: the fact,
+    #: and that it may check first. No wording is given.
+    hedge = BUSY_FRAME.format(ground=" ".join(str(busy).split())) \
+        if str(busy or "").strip() else ""
     return WORDS_FRAME + opening.format(
         subject=quoted, origin=where,
-        why=f", and now is the moment for it ({tag})" if tag else "") + told + shape \
-        + measured + already + turn
+        why=f", and now is the moment for it ({tag})" if tag else "") + told + hedge \
+        + shape + measured + already + turn
 
 
 def _listed(frame: str, lines: Sequence[str]) -> str:
@@ -1070,9 +1085,16 @@ OUTCOME_REFUSED = "refused"
 #: what WAS heard (`heard_ms`, `heard_clauses`, `heard_chars`); it is not
 #: charged as said and the item is not marked raised.
 OUTCOME_BARGED = "barged"
+#: BRIEF 774 (step 3): THE MODEL'S OWN CHOICE TO CHECK FIRST (`FIRST:`): a
+#: short line of its own asking whether he has a moment was SPOKEN, and the
+#: thing itself was not. The want is NOT spent (as an unheard line keeps its
+#: want, 693): his reply opens the conversation with the want offered first
+#: (`last_bid`'s `first` state), and "not now", a no or no reply holds it.
+OUTCOME_FIRST = "first"
 OUTCOMES: tuple[str, ...] = (OUTCOME_SPOKEN, OUTCOME_SILENT, OUTCOME_INSTEAD,
                              OUTCOME_ABORTED, OUTCOME_ERROR, OUTCOME_ECHO,
-                             OUTCOME_DROPPED, OUTCOME_REFUSED, OUTCOME_BARGED)
+                             OUTCOME_DROPPED, OUTCOME_REFUSED, OUTCOME_BARGED,
+                             OUTCOME_FIRST)
 #: BRIEF 690 (2): NOTHING WAS HEARD, AND NOT BY THE MODEL'S CHOICE. Such an
 #: outcome charges neither this job's pressure nor the gate's episode
 #: pressure, keeps no intention fired and spends no ritual; `silent` and
@@ -1164,7 +1186,12 @@ UNSPEAKABLE_NEWS = "news_beyond_its_note"
 #: holds), or, on an item resting on overheard speech alone, does not say it
 #: overheard (`overheard_said`). Refused once and asked again.
 UNSPEAKABLE_OVERHEARD = "overheard_as_said"
-UNSPEAKABLE: tuple[str, ...] = (UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
+#: BRIEF 774 (step 3): A `FIRST:` LINE THAT ITSELF ASKS THE QUESTION OR STATES
+#: THE ITEM (`first_holds_item`): the check is a check, not the thing. Refused
+#: once and asked again.
+UNSPEAKABLE_FIRST_HOLDS_ITEM = "first_holds_item"
+UNSPEAKABLE: tuple[str, ...] = (UNSPEAKABLE_FIRST_HOLDS_ITEM, UNSPEAKABLE_TAG_ALONE,
+                                UNSPEAKABLE_THINKING,
                                 UNSPEAKABLE_NARRATION,
                                 UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
                                 UNSPEAKABLE_ECHO, UNSPEAKABLE_WITHHELD, "overlong",
@@ -1173,13 +1200,18 @@ UNSPEAKABLE: tuple[str, ...] = (UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                                 UNSPEAKABLE_OVERHEARD)
 #: The reasons a line is asked for once more (the echo's retry is the
 #: engine's own, 398's; 219's overlong keeps its glance; 660 never retries).
-RETRY_REASONS = frozenset({UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
+RETRY_REASONS = frozenset({UNSPEAKABLE_FIRST_HOLDS_ITEM,
+                           UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                            UNSPEAKABLE_NARRATION,
                            UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
                            UNSPEAKABLE_UNSUPPORTED, UNSPEAKABLE_PREMISE,
                            UNSPEAKABLE_WRONG_DAY, UNSPEAKABLE_EMPTY, UNSPEAKABLE_NEWS,
                            UNSPEAKABLE_OVERHEARD})
 RETRY_WORDS: dict[str, str] = {
+    #: BRIEF 774: asked once more, then refused.
+    UNSPEAKABLE_FIRST_HOLDS_ITEM: ("I answered FIRST but my line already asked the "
+                                   "question or said the thing itself; a FIRST line "
+                                   "only asks whether he has a moment"),
     UNSPEAKABLE_TAG_ALONE: "it had no words, only a tag",
     UNSPEAKABLE_THINKING: "it was my thinking aloud, not a line to him",
     UNSPEAKABLE_NARRATION: ("it narrated my own deliberating or checking instead "
@@ -1279,6 +1311,31 @@ def bears_on_item(speech: str, texts: Any) -> bool:
     if not pool:
         return True
     return bool({w[:BEARS_STEM] for w in tokens(str(speech or ""))} & pool)
+
+
+#: BRIEF 774: the words a check line is made of, which state no item ("got a
+#: moment for a quick question?"): not counted as the item's words.
+FIRST_NOISE = frozenset({"moment", "minute", "minutes", "second", "time", "quick",
+                         "question", "busy", "free", "thing", "something", "chance",
+                         "while", "bother", "interrupt", "talk", "chat", "ask"})
+
+
+def first_holds_item(text: Any, *, subject: str = "", note: str = "") -> str:
+    """BRIEF 774 (step 3): `UNSPEAKABLE_FIRST_HOLDS_ITEM` when a `FIRST:` line
+    shares a content word (`bears_on_item`'s stems, less `FIRST_NOISE`) with
+    the item's subject or note -- it asks the question or states the item
+    itself -- else "". PURE."""
+    from mind.cooling import tokens
+
+    from ..context.emotion_tags import parse_reply
+
+    speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
+    pool: set[str] = set()
+    for part in (subject, note):
+        pool |= tokens(str(part or ""))
+    pool = {w[:BEARS_STEM] for w in pool - ITEM_NOISE - FIRST_NOISE}
+    said = {w[:BEARS_STEM] for w in tokens(speech) - FIRST_NOISE}
+    return UNSPEAKABLE_FIRST_HOLDS_ITEM if pool & said else ""
 
 
 #: PLANNING'S RULING ON 690: a ritual's line (the morning greeting, welcome
@@ -2107,6 +2164,13 @@ def precheck_run(run_id: Any, text: Any) -> str:
     try:
         if key not in _CONTEXT:
             return ""
+        from ..turn.gates import strip_first
+
+        if strip_first(str(text or "").lstrip())[1]:
+            #: BRIEF 774: a `FIRST:` check is held to its own rule alone
+            #: (`check_run`, `first_holds_item`).
+            _RECOUNTED[key] = ""
+            return ""
         heard, alone = _HEARD.get(key, ([], False))
         reason = overheard_said(text, heard, _HELD.get(key), alone=alone) or \
             unsupported_recount(_STORES.get(key), text, _GROUNDS.get(key)) or \
@@ -2138,7 +2202,15 @@ def check_run(run_id: Any, text: Any) -> str:
             return ""
         #: BRIEF 715 (i): the recount's verdict was searched off the loop
         #: (`precheck_run`); the hold's terminal on the loop only reads it.
-        reason = unspeakable(text, **ctx) or _RECOUNTED.get(str(run_id or ""), "")
+        from ..turn.gates import first_cued
+
+        if first_cued(run_id):
+            #: BRIEF 774: a check line asks whether he has a moment and holds
+            #: nothing of the item; no other check applies to it.
+            reason = first_holds_item(text, subject=str(ctx.get("subject") or ""),
+                                      note=str(ctx.get("note") or ""))
+        else:
+            reason = unspeakable(text, **ctx) or _RECOUNTED.get(str(run_id or ""), "")
         if reason:
             _FLAGGED[str(run_id)] = reason
             while len(_FLAGGED) > CONTEXT_KEPT:
@@ -2406,6 +2478,9 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 #: worded by its standing (`mind.telling`, read by `perform`
                 #: off the refs the item carries), and its form.
                 grounds: Sequence[str] = (), form: str = TELL_FORM,
+                #: BRIEF 774 (step 3): the camera's account that he looks busy
+                #: (`perform.busy_ground`), on a line it starts; "" otherwise.
+                busy: str = "",
                 now: float | None = None,
                 #: BRIEF 709 (3): the caller's token for the in-flight table
                 #: (`words`), so the call weighs on the next from its admission.
@@ -2459,7 +2534,7 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                         note=note, store_key=store_key,
                         raised_today=raised_today, unanswered=unanswered,
                         cause=cause, topic_turn=topic_turn,
-                        grounds=grounds, knows=knows, form=form)
+                        grounds=grounds, knows=knows, form=form, busy=busy)
     #: TASK 219 step 1: computed ONCE, from the same predicate the frame branched
     #: on, and carried onto every row written after the frame exists. It is a
     #: fact about the FRAME, so it is written whatever the reply turns out to be.
@@ -2517,7 +2592,7 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                           #: own check) and a ritual's greeting.
                           held=(None if str(origin or "") in (NEWS_ORIGIN, *GREETING_ORIGINS)
                                 else held_lines([*grounds, *knows])),
-                          seen=seen_lines([*grounds, *knows]),
+                          seen=seen_lines([*grounds, *knows, busy]),
                           #: BRIEF 758: what it overheard, and if that is all.
                           heard=(heard_lines([*grounds, *knows]),
                                  overheard_alone(grounds)))
@@ -2545,7 +2620,11 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
             drop = dropped(run_id)
         verdict = outcome_of(state, text, flagged=flagged, echoed=echoed,
                              afterthought_drop=drop, ctx=ctx if checked else None)
+        from ..turn.gates import first_cued
+
         return {"run_id": run_id, "state": state, "text": text, "verdict": verdict,
+                #: BRIEF 774: the line was a `FIRST:` check (the hold noted it).
+                "first": checked and first_cued(run_id),
                 "call_ms": int((time.monotonic() - started) * 1000)}
 
     got = await ask(frame)
@@ -2589,6 +2668,9 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
             audio = await follow_audio(store, run_id, recorder)
             outcome, reason = audio.pop("outcome"), audio.pop("reason")
             heard = audio
+    if outcome == OUTCOME_SPOKEN and got.get("first"):
+        #: BRIEF 774: the check was heard; the thing itself is still owed.
+        outcome, reason = OUTCOME_FIRST, OUTCOME_FIRST
     base = dict(run_id=run_id, who=who, call_ms=call_ms,
                 subject_chars=len(subject or ""), origin=origin, want=want,
                 outcome=outcome, unspeakable=unspeak or None, retried=retried,
@@ -2653,6 +2735,14 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
                        reason="instead" if acted else "instead_declined",
                        rung=rung, **base)
+    if outcome == OUTCOME_FIRST:
+        #: BRIEF 774: a line was said and is charged as one; `perform` keeps
+        #: the want (`reason` is not ""), and reads the line off `text`.
+        first = _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
+                        reason=OUTCOME_FIRST, kind=OUTCOME_FIRST,
+                        note_chars=len(text.strip()), **base)
+        first["text"] = text.strip()
+        return first
     #: WORDS. The row carries the LENGTH and never the sentence: the words are the
     #: robot's own and may be recorded as lengths and kinds, and the history they
     #: render beside is HIS.
@@ -2821,6 +2911,10 @@ __all__ = [
     "outcome_of",
     "unspeakable",
     "INSTEAD_RE",
+    "BUSY_FRAME",
+    "OUTCOME_FIRST",
+    "UNSPEAKABLE_FIRST_HOLDS_ITEM",
+    "first_holds_item",
     "INTERPRET_ENV",
     "INTERPRET_MAX_TOKENS",
     "INTERPRET_PRIORITY",

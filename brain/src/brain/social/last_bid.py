@@ -91,7 +91,13 @@ STATE_WANT = "want"
 STATE_CAUSE = "cause"
 STATE_NONE = "none"
 STATE_ANSWER = "answer"
-STATES: tuple[str, ...] = (STATE_WANT, STATE_CAUSE, STATE_NONE, STATE_ANSWER)
+#: BRIEF 774 (step 3): `first` -- a spoken check line ("have you got a
+#: moment?") asked for a want it did not yet say. The want is kept for his
+#: reply: a yes opens the conversation with the want offered first; "not now",
+#: a no or no reply holds it (`cooling.holds_off`, `cooling.settle`).
+STATE_FIRST = "first"
+STATES: tuple[str, ...] = (STATE_WANT, STATE_CAUSE, STATE_NONE, STATE_ANSWER,
+                           STATE_FIRST)
 #: The INITIATED acts with nothing to say: what `wantless` counts.
 WANTLESS_STATES: tuple[str, ...] = (STATE_CAUSE, STATE_NONE)
 
@@ -191,7 +197,7 @@ def _topic_key(store: Any, agenda_id: str) -> str:
 
 
 def record(store: Any, act: Mapping[str, Any], *, at: float, agenda_id: str = "",
-           said: str = "") -> dict[str, Any] | None:
+           said: str = "", first: bool = False, run_id: str = "") -> dict[str, Any] | None:
     """Keep a DELIVERED act's want for the conversation. Never raises.
 
     Called by the two sites that know an act went out: `Answerer.initiate`
@@ -207,6 +213,11 @@ def record(store: Any, act: Mapping[str, Any], *, at: float, agenda_id: str = ""
     state = state_of(act)
     if state is None:
         return None
+    if first:
+        #: BRIEF 774: a check line keeps its want, and only a want.
+        if state != STATE_WANT:
+            return None
+        state = STATE_FIRST
     cause = act.get("cause") if isinstance(act.get("cause"), Mapping) else None
     #: BRIEF 396: NO ACT FROM NOTHING. A cause that is a null observation's
     #: curiosity is never kept; the earlier row stands.
@@ -228,6 +239,9 @@ def record(store: Any, act: Mapping[str, Any], *, at: float, agenda_id: str = ""
         "want": want,
         "said": (textwrap.shorten(str(said or ""), SAID_CHARS, placeholder=" …")
                  if rung in SPOKEN_RUNGS and str(said or "").strip() else ""),
+        #: BRIEF 774: the run of a check line, for the talk's level
+        #: (`mind.engagement`), which reads his answer to it as one miss.
+        "run_id": str(run_id or "") if first else "",
         "origin": str(act.get("origin") or ""),
         "agenda_id": str(agenda_id or ""),
         "topic_key": _topic_key(store, str(agenda_id or "")),
@@ -353,6 +367,8 @@ def _take_up(store: Any, turn: Mapping[str, Any] | None, *, run_id: str,
     bid_at = _epoch(row.get("at"))
     turn_at = _epoch(turn.get("ts"))
     span = window_s() if window is None else float(window)
+    if row.get("state") == STATE_FIRST:
+        span = first_window_s() if window is None else float(window)
     if bid_at is None or turn_at is None:
         return False
     if not cooling.is_reply(turn, start=bid_at, end=bid_at + span, spoken=False,
@@ -364,6 +380,19 @@ def _take_up(store: Any, turn: Mapping[str, Any] | None, *, run_id: str,
     except Exception:  # noqa: BLE001 - a lost stamp shows the line once more
         log.warning("last_bid: the take-up was not written", exc_info=True)
         return False
+    if row.get("state") == STATE_FIRST:
+        #: BRIEF 774: HIS ANSWER TO THE CHECK. A yes opened the talk and this
+        #: reply offered the want first, so its day is spent as a take-up of a
+        #: kept want is (no response check: his turn is the answer). "Not
+        #: now" or a no spends nothing: the want is held, and the check line's
+        #: response check cools it once (`cooling.settle`, `holds_off`).
+        if row.get("agenda_id") and not cooling.holds_off(turn.get("text")):
+            from .perform import _mark_raised
+
+            _mark_raised(store, {"agenda_id": row["agenda_id"],
+                                 "origin": row.get("origin") or ""},
+                         at=turn_at, session_id=str(session_id), arm_check=False)
+        return True
     #: BRIEF 368: A SPOKEN raise he answered is TAKEN UP on its family -- done
     #: for 14 days unless new work on the topic is named. A raise that was
     #: never spoken (a want-less glance whose window his turn fell inside) is
@@ -582,6 +611,8 @@ def line(row: Mapping[str, Any] | None, *, now: float, window: float | None = No
 
         if cooling.factor(agenda, topic, now=now) < 1.0:
             return ""
+    if row.get("state") == STATE_FIRST:
+        return first_line(row, now=now)
     if row.get("rung") not in SLOT_RUNGS:
         return ""
     at = _epoch(row.get("at"))
@@ -597,6 +628,35 @@ def line(row: Mapping[str, Any] | None, *, now: float, window: float | None = No
     #: BRIEF 730: the cause line and the line for an act with nothing behind
     #: it are first person too, him in the third (they read "You ...").
     return f"I {_act_words(row)} {_ago(now - at)} {because} {TRUE_ANSWER}"
+
+
+def first_window_s() -> float:
+    """BRIEF 774: how long a check line waits on his answer: the response
+    check's own window (`mind.cooling.WINDOW_S`), so the line offered and
+    the want held are judged on one span."""
+    from mind import cooling
+
+    return float(cooling.WINDOW_S)
+
+
+#: BRIEF 774 (step 3): the turn's line after a check. It states what was
+#: asked and for what; it gives no wording and no rule beyond his answer.
+FIRST_LINE = (
+    "I asked him {ago} whether he had a moment (“{said}”), because I have a note "
+    "of my own for him: “{want}”. If his answer is yes, that is the first thing I "
+    "bring up now; if it is no or not now, I leave it for later and say nothing "
+    "of it.")
+
+
+def first_line(row: Mapping[str, Any], *, now: float) -> str:
+    """BRIEF 774: a `first` row's line for his reply inside the check's
+    window, or "". Pure."""
+    at = _epoch(row.get("at"))
+    want = " ".join(str(row.get("want") or "").split())
+    if at is None or not want or not 0.0 <= now - at <= first_window_s():
+        return ""
+    said = " ".join(str(row.get("said") or "").split())
+    return FIRST_LINE.format(ago=_ago(now - at), said=said, want=want)
 
 
 def block(store: Any, *, now: float) -> tuple[str, dict[str, Any] | None]:
@@ -704,6 +764,7 @@ class TakeUpWatch:
 
 __all__ = ["CAUSE_HEALTH_FIELDS", "CAUSE_REASONS", "DEFAULT_WINDOW_S", "HEALTH_FIELDS",
            "IDLE_REASON", "OPENING_WORDS", "PART_WORDS", "SLOT_RUNGS", "SLOT_STATES",
+           "FIRST_LINE", "STATE_FIRST", "first_line", "first_window_s",
            "SPOKEN_RUNGS", "TRUE_ANSWER", "block", "cause_words", "line", "reason",
            "STATES", "STATE_ANSWER", "STATE_CAUSE", "STATE_KEY", "STATE_NONE",
            "STATE_WANT", "TakeUpWatch", "WANTLESS_STATES", "WINDOW_ENV", "WORDS_CHARS", "WRITER",

@@ -1965,6 +1965,40 @@ def strip_say(text: str) -> str:
     return _HEAD_SAY_RE.sub(r"\1", text or "", count=1)
 
 
+#: BRIEF 774 (step 3): THE `FIRST:` ANSWER of a speak-first line -- a short line
+#: of its own that checks whether he has a moment before the thing itself.
+#: Like the `SAY:` cue it is control, not words: stripped at the head (after
+#: leading tags, which stay) before anything is spoken or recorded, and the run
+#: is noted (`first_cued`) so the words job can tell the line was a check.
+_HEAD_FIRST_RE = re.compile(
+    r"^(\s*(?:\[[^\]\n]*\]\s*)*)(?:\*{1,2}|_{1,2})?FIRST[ \t]*:(?:\*{1,2}|_{1,2})?[ \t]*")
+#: The runs whose line was a `FIRST:` check, newest last, bounded.
+_FIRST_CUED: dict[str, bool] = {}
+FIRST_CUED_KEPT = 64
+
+
+def strip_first(text: str) -> tuple[str, bool]:
+    """BRIEF 774: `(text without a head `FIRST:` answer, whether it had one)`.
+    Upper case only, as the frame spells it, so "First:" in prose is words.
+    Pure."""
+    out, n = _HEAD_FIRST_RE.subn(r"\1", text or "", count=1)
+    return out, bool(n)
+
+
+def note_first(run_id: str) -> None:
+    """BRIEF 774: this run's line was a `FIRST:` check."""
+    if not run_id:
+        return
+    _FIRST_CUED[str(run_id)] = True
+    while len(_FIRST_CUED) > FIRST_CUED_KEPT:
+        _FIRST_CUED.pop(next(iter(_FIRST_CUED)))
+
+
+def first_cued(run_id: Any) -> bool:
+    """BRIEF 774: was this run's line a `FIRST:` check? Read, never taken."""
+    return bool(_FIRST_CUED.get(str(run_id or "")))
+
+
 def contains_sentinel(text: str) -> bool:
     return bool(CONTAINS_SENTINEL_RE.search(text))
 
@@ -2181,6 +2215,11 @@ class RemarkHold(SilenceHold):
         held = self._edited(held)
         #: BRIEF 727 (d): the speak-first line's control cue is not its words.
         held = strip_say(held)
+        #: BRIEF 774: the `FIRST:` answer is control too; the run is noted
+        #: before the line's checks, which hold a check line to its own rule.
+        held, first = strip_first(held)
+        if first:
+            note_first(self.run_id)
         if held and self._speakable(held) and not self._dropped(held) \
                 and not self._unspeakable(held):
             return held, False
@@ -5174,6 +5213,9 @@ __all__ = [
     "classify_head",
     "contains_sentinel",
     "strip_say",
+    "strip_first",
+    "first_cued",
+    "note_first",
     "floor_score",
     "gaze_on_robot",
     "is_quiet",

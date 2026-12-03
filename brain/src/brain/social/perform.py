@@ -516,6 +516,15 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: BRIEF 728: WHERE IT COMES FROM AND ITS FORM, read off the refs the item
     #: already carries (`mind.telling`), on a worker thread as the reads above.
     grounds, form = await asyncio.to_thread(_telling_of, store, decision, at=float(row_at))
+    #: BRIEF 774 (step 3): ON A LINE IT STARTS (not an afterthought, not inside
+    #: an open conversation with it), the camera's account that he looks busy,
+    #: from the two newest gists (`moment.interruptible_reading`).
+    busy = ""
+    if str(decision.get("origin") or "") != l4.AFTERTHOUGHT_ORIGIN and not in_conversation:
+        from . import moment as moment_mod
+
+        gists = await asyncio.to_thread(moment_mod.recent_gists, store)
+        busy = busy_ground(gists, now=float(at))
     #: **TASK 315: AN INTENTION'S REFRACTORY IS STAMPED HERE, BEFORE THE ACT.**
     #:
     #: Design 6.3, verbatim: "the refractory stamped before the act so nothing
@@ -657,6 +666,8 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: never reached speech, so it is not 6.3's "chose silence" cost: what was
     #: stamped before the words is put back and the item stays offered.
     refused = False
+    #: BRIEF 774: the line was a check (`l4.OUTCOME_FIRST`); set below.
+    first = False
     #: **BRIEF 473: SPEAKING UP, THE HEAD TURNS TO THE LISTENER FIRST.** Every
     #: line this function asks for is one no turn of his opened -- the agenda's
     #: items, a pursuit line, the night note, the subconscious's connect, a
@@ -715,7 +726,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                               want=words_want(decision),
                               voiced=voiced, waiting=waiting,
                               #: BRIEF 728: the telling frame's grounds and form.
-                              grounds=grounds, form=form,
+                              grounds=grounds, form=form, busy=busy,
                               now=at)
         #: `delivered` IS THE RUN'S OWN OUTCOME, not the submission's: `l4.words` reports
         #: `reason=""` only when the reply was words, and `stay_silent`, `instead`,
@@ -733,6 +744,12 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: test did.
         refused = (said.get("outcome") in l4.UNHEARD if said.get("outcome")
                    else said.get("admitted") is False)
+        #: BRIEF 774 (step 3): IT ASKED FIRST WHETHER HE HAS A MOMENT. The line
+        #: was heard, the want was not spent: nothing below marks it raised,
+        #: the reach is released as for an unheard line, its want is kept for
+        #: his reply (`last_bid`'s `first` state) and one response check is
+        #: armed, so no reply cools it as an unanswered line does.
+        first = said.get("outcome") == l4.OUTCOME_FIRST
         #: TASK 316: THE SENTENCE, from the one branch of `l4.words` that
         #: reports one. It is read under `spoke` rather than unconditionally
         #: because that is the same predicate the words branch is, and a text
@@ -741,6 +758,11 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
             spoken = str(said.get("text") or "")
             #: BRIEF 473: the claim is this run's; its speech end releases it.
             address_settled(answerer, look, said.get("run_id"))
+        elif first:
+            address_settled(answerer, look, said.get("run_id"))
+            await asyncio.to_thread(_arm_first, store, decision, at=row_at,
+                                    session_id=session_id,
+                                    run_id=str(said.get("run_id") or ""))
         #: D3's row is written HERE and not before the call, because `live_answer` is
         #: the one column H4 scores the engine against and it does not exist until the
         #: words job has reported. A row written at `ask` time would have carried the
@@ -847,7 +869,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: intention, which is rare by construction (`once`, and then the row is
         #: gone).
         #: BRIEF 513: and a task done or told, whose recurring row stays open.
-        if refused and intention_prior is not None:
+        if (refused or first) and intention_prior is not None:
             await asyncio.to_thread(_unfire_intention, store, intention_prior,
                                     at=row_at, why=str(said.get("reason") or "refused"))
             intention = None
@@ -871,10 +893,10 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: beat for the rest of its cooldown either way, and the faculty offers
         #: it again at the next `collect` once it is selectable -- the drop is
         #: about this raise, not about the beat.
-        if ritual is not None and not refused:
+        if ritual is not None and not refused and not first:
             await asyncio.to_thread(_drop_item, store, decision)
         row = rows_act(rung=rung, who=who, why=_act_why(decision),
-                       opening=opening, delivered=spoke, decision=decision,
+                       opening=opening, delivered=spoke or first, decision=decision,
                        openness=openness, run_id=said.get("run_id"), at=row_at,
                        want=want, look=look["look"],
                        look_bearing_deg=look["bearing_deg"],
@@ -891,7 +913,10 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
 
         await asyncio.to_thread(last_bid.record, store, row, at=row_at,
                                 agenda_id=str(decision.get("agenda_id") or ""),
-                                said=spoken)
+                                said=str(said.get("text") or "") if first else spoken,
+                                #: BRIEF 774: a check line keeps its want for
+                                #: his reply, with the run that said it.
+                                first=first, run_id=str(said.get("run_id") or ""))
         #: **BRIEF 326: THE RAISE IS REGISTERED FOR AN OUTCOME, HERE, FROM THE
         #: ONE PLACE THIS MODULE WRITES ITS ACT ROW.**
         _register_outcome(answerer, row, run_id=said.get("run_id"))
@@ -902,8 +927,9 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: BRIEF 472: a raise that was not spoken spent nothing.
         if not delivered:
             await asyncio.to_thread(_release, store, reach, at=row_at)
-            #: BRIEF 473: and a line not spoken holds no look.
-            if look["claimed"]:
+            #: BRIEF 473: and a line not spoken holds no look (BRIEF 774: a
+            #: check line was spoken, and its speech end releases it).
+            if look["claimed"] and not first:
                 answerer.unaddress()
         if ritual is not None:
             #: `was_silent` IS "no line to quote", which is the same reading
@@ -1629,6 +1655,83 @@ def _drop_item(store: Any, decision: Mapping[str, Any]) -> bool:
         return bool(agenda.save(store, state))
     except Exception:  # noqa: BLE001 - a stale item never costs the act
         log.warning("perform: the spent item could not be retracted", exc_info=True)
+        return False
+
+
+#: BRIEF 774 (step 3): with the reading `unknown`, the activities that still
+#: read as busy, and how the busy ground words each.
+BUSY_ACTIVITIES: dict[str, str] = {
+    "desk": "he was busy at his desk",
+    "eating": "he was busy eating",
+    "talking": "he was busy talking",
+}
+#: With the reading `occupied` and no such activity.
+BUSY_OCCUPIED = "he was occupied"
+
+
+def _seen_ago(age: float) -> str:
+    minutes = int(max(0.0, age) // 60)
+    if minutes < 1:
+        return "just now"
+    return "a minute ago" if minutes == 1 else f"{minutes} minutes ago"
+
+
+def busy_ground(gists: Sequence[Mapping[str, Any]], *, now: float) -> str:
+    """BRIEF 774 (step 3): ONE GROUND, in `telling.STANDING_WORDS`' seen form:
+    the camera's account that he looks busy with his activity, and how old.
+    "" unless the reading (`moment.interruptible_reading`, the two newest
+    gists) is `occupied`, or is `unknown` with the newest gist's confirmed
+    activity one of `BUSY_ACTIVITIES` and that gist inside the reading's age
+    bound. Pure."""
+    from mind import telling
+
+    from ..context.blocks import GIST_MAX_AGE_S, as_epoch
+    from . import moment as moment_mod
+
+    newer = gists[0] if len(gists) > 0 else None
+    older = gists[1] if len(gists) > 1 else None
+    reading = moment_mod.interruptible_reading(newer, older, now=float(now))
+    if reading == rows.INTERRUPTIBLE_FREE or not isinstance(newer, Mapping):
+        return ""
+    seen = as_epoch(newer.get("ts"))
+    if seen is None or not 0.0 <= float(now) - seen <= GIST_MAX_AGE_S:
+        return ""
+    activity = str(newer.get("activity_confirmed") or "")
+    what = BUSY_ACTIVITIES.get(activity, "")
+    if reading == rows.INTERRUPTIBLE_OCCUPIED:
+        what = what or BUSY_OCCUPIED
+    if not what:
+        return ""
+    return f"{telling.STANDING_WORDS[telling.SEEN]}: {what} ({_seen_ago(float(now) - seen)})"
+
+
+def _arm_first(store: Any, decision: Mapping[str, Any], *, at: float,
+               session_id: str = "", run_id: str = "") -> bool:
+    """BRIEF 774 (step 3): a check line was heard and the want kept: ONE
+    response check on the item's topic (`cooling.note_raise(first=True)`),
+    so no reply, a no or "not now" inside its window cools the topic as an
+    unanswered line does (`cooling.settle`). Nothing is marked raised and no
+    day is spent. Never raises."""
+    ident = str(decision.get("agenda_id") or "")
+    if not ident:
+        return False
+    from mind import agenda, cooling
+
+    try:
+        state = agenda.load(store)
+        row = next((r for r in (state.get("items") or ())
+                    if str(r.get("id")) == ident), None)
+        item = agenda.from_row(row) if isinstance(row, Mapping) else None
+        if item is None or item.obligation:
+            return False
+        cooling.note_raise(store, state, key=agenda.key_for(item), ident=ident,
+                           origin=str(item.origin or ""),
+                           session_id=str(session_id or ""), now=float(at),
+                           run_id=str(run_id or ""), first=True)
+        return bool(agenda.save(store, state))
+    except Exception:  # noqa: BLE001 - an unarmed check leaves the want warm
+        log.warning("perform: the check line's response check was not armed",
+                    exc_info=True)
         return False
 
 
