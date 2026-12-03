@@ -103,3 +103,15 @@ def test_every_site_on_the_voice_path_hands_the_row_to_a_thread(fn, name, sites)
     bare, threaded = _calls_of(fn, name)
     assert (bare, threaded) == (0, sites), \
         f"{fn.__qualname__}: {bare} bare {name}() on the loop, {threaded} via to_thread"
+
+
+def test_the_save_after_each_pause_is_off_the_loop_too():
+    """Planning's follow-up to 763 (1): the `self._save(state)` that follows
+    each paused row is a synchronous state write on the same path; it goes to
+    a thread the same way."""
+    lines = inspect.getsource(subconscious.Subconscious.pass_once).splitlines()
+    at = [i for i, line in enumerate(lines) if "_paused_row" in line]
+    assert len(at) == 2
+    for i in at:
+        save = next(line for line in lines[i + 1:] if "self._save" in line)
+        assert "to_thread(self._save" in save, f"bare save after the pause: {save.strip()}"

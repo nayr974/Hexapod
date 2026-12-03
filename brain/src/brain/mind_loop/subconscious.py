@@ -1983,7 +1983,7 @@ class Subconscious:
                     self._carried = [*keys, *(k for k in self._carried if k not in keys)]
                     await asyncio.to_thread(self._paused_row, events, why=ABORTED, at="look",
                                             now=now)
-                    self._save(state)
+                    await asyncio.to_thread(self._save, state)
                     return {"ok": False, "why": ABORTED}
                 if got.ok:
                     seen, frame, eye = got.text, None, EYE_A
@@ -2014,7 +2014,7 @@ class Subconscious:
                 elif error.startswith(TRUNCATED):
                     self.health_state.counters[TRUNCATED] += 1
                 self._need_row = True
-            self._save(state)
+            await asyncio.to_thread(self._save, state)
             return {"ok": False, "why": error}
         latency_ms = int((time.monotonic() - started) * 1000)
         thought = validate(reply, touchable=self._touchable(
