@@ -416,9 +416,23 @@ def read(store: Any) -> dict[str, Any] | None:
     return dict(value) if isinstance(value, Mapping) and value.get("at") else None
 
 
+#: 750 (planning's fix 1): the standing note, carried in memory from its
+#: write, so his onset reads nothing on the loop. `known` is False until this
+#: process has written or dropped one (a restart: the row is read off the
+#: loop, at the reply's read-ahead).
+_STANDING: dict[str, Any] = {"known": False, "note": None}
+
+
+def reset() -> None:
+    """Forget the in-memory note and every freeze (a test, a new store)."""
+    _STANDING.update(known=False, note=None)
+    _FROZEN.clear()
+
+
 def write(store: Any, note: Mapping[str, Any]) -> bool:
     try:
         store.set("state", STATE_KEY, {"json": dict(note)}, writer=WRITER)
+        _STANDING.update(known=True, note=dict(note))
         return True
     except Exception:  # noqa: BLE001 - a note never costs the talk
         log.warning("thread: the note was not written", exc_info=True)
@@ -429,6 +443,7 @@ def drop(store: Any) -> bool:
     """The talk ended: the note goes (an empty row)."""
     try:
         store.set("state", STATE_KEY, {"json": {}}, writer=WRITER)
+        _STANDING.update(known=True, note=None)
         return True
     except Exception:  # noqa: BLE001
         return False
@@ -560,20 +575,21 @@ def render(note: Mapping[str, Any], *, now: float, count: Callable[[str], int] |
 # -- frozen at his onset ----------------------------------------------------
 
 #: session -> the block as it stood at his onset. Process memory: one brain.
-_FROZEN: dict[str, str] = {}
+_FROZEN: dict[str, dict[str, Any]] = {}
 
 
-def freeze(store: Any, session_id: str, *, now: float | None = None) -> str:
-    """His speech onset: the block his reply will read, taken now, so the
-    speculation at his pause and the commit read the same text. Never raises."""
-    try:
-        note = current(store, session_id)
-        text = render(note, now=time.time() if now is None else now) if note else ""
-    except Exception:  # noqa: BLE001 - an unread note is no block
-        log.warning("thread: the note was not frozen", exc_info=True)
-        text = ""
-    _FROZEN[str(session_id)] = text
-    return text
+def freeze(store: Any, session_id: str, *, now: float | None = None) -> None:
+    """His speech onset: the note his reply will read, taken NOW and READ
+    NOTHING (the onset is the voice path; planning's fix 1): the in-memory
+    note and the instant. The first build that reads it (`block`, from the
+    read-ahead off the loop) checks the talk's end and renders it once, and
+    the speculation at his pause and the commit read that same text."""
+    note = _STANDING["note"] if _STANDING["known"] else None
+    if note is not None and str(note.get("session_id") or "") != str(session_id):
+        note = None
+    _FROZEN[str(session_id)] = {"known": bool(_STANDING["known"]), "note": note,
+                                "now": time.time() if now is None else float(now),
+                                "text": None}
 
 
 def release(session_id: str) -> None:
@@ -586,8 +602,20 @@ def block(store: Any, session_id: str, *, now: float | None = None) -> str:
     """The reply's block for `session_id`: the frozen text while a turn of his
     is in hand, else the standing note rendered now. Never raises."""
     session = str(session_id or "")
-    if session in _FROZEN:
-        return _FROZEN[session]
+    frozen = _FROZEN.get(session)
+    if frozen is not None:
+        if frozen["text"] is None:
+            try:
+                note = frozen["note"]
+                if not frozen["known"]:
+                    note = current(store, session)
+                elif note is not None and ended(store, note):
+                    note = None
+                frozen["text"] = render(note, now=frozen["now"]) if note else ""
+            except Exception:  # noqa: BLE001 - a turn is never lost to the note
+                log.warning("thread: the frozen note was not rendered", exc_info=True)
+                frozen["text"] = ""
+        return str(frozen["text"])
     try:
         note = current(store, session)
         return render(note, now=time.time() if now is None else now) if note else ""
