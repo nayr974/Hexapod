@@ -402,12 +402,29 @@ WAKE_WORDS = frozenset("""robot reachy richie hey hi hello hiya yo morning good 
 afternoon night""".split())
 
 
+#: 767 (7): a turn only wakes when it calls the robot or greets it; "Good."
+#: and "Morning." alone are words of his, not a call.
+CALL_WORDS = frozenset("robot reachy richie hey hi hello hiya yo".split())
+GREETING = re.compile(r"\bgood\s+(?:morning|evening|afternoon|night)\b")
+#: 767 (7): a bare "What?", "Pardon?", "Sorry?" asks him to hear the line
+#: again: no reading of it yet; his next turn is the one read.
+CLARIFY = re.compile(r"^\W*(?:what|pardon|sorry|huh|eh|come\s+again)\W*$", re.I)
+#: 767 (7): "I don't know" answers the line; it does not refuse it.
+DONT_KNOW = re.compile(r"^\W*(?:i\s+(?:don'?t|don\u2019t|do\s+not)\s+know|dunno)\W*$",
+                       re.I)
+
+
 def only_wakes(text: Any) -> bool:
     """Are his words only a wake word or a greeting? Pure."""
-    import re
+    low = str(text or "").lower()
+    words = re.findall(r"[a-z']+", low)
+    return (bool(words) and all(w in WAKE_WORDS for w in words)
+            and (any(w in CALL_WORDS for w in words) or bool(GREETING.search(low))))
 
-    words = re.findall(r"[a-z']+", str(text or "").lower())
-    return bool(words) and all(w in WAKE_WORDS for w in words)
+
+def clarifies(text: Any) -> bool:
+    """767 (7): is his turn a bare request to hear the line again? Pure."""
+    return bool(CLARIFY.match(" ".join(str(text or "").split())))
 
 
 def outcome_of(row: Mapping[str, Any], turn: Mapping[str, Any]) -> str:
@@ -428,6 +445,9 @@ def outcome_of(row: Mapping[str, Any], turn: Mapping[str, Any]) -> str:
         return OUTCOME_UNANSWERED
     if row.get("denied_turn") is not None and row.get("denied_turn") == turn.get("id"):
         return OUTCOME_DENIED
+    if DONT_KNOW.match(" ".join(str(turn.get("text") or "").split())):
+        #: 767 (7): an answer, not a refusal.
+        return OUTCOME_TAKEN_UP
     read = cooling.reading(turn.get("text"), row.get("said"), heard=False)
     if read == cooling.READ_REFUSED:
         return OUTCOME_DENIED
@@ -536,9 +556,15 @@ def take_up_run(store: Any, run_id: str, *, session_id: str) -> bool:
         turns = _after(store, row)
         his = [t for t in turns if t.get("role") == rk.TURN_ROLE_HIS
                and t.get("source") in rk.HIS_TURN_SOURCES]
+        #: 767 (7): a bare "What?" before it is no reading of the line: his
+        #: next turn is the first that answers it.
+        while len(his) > 1 and clarifies(his[0].get("text")):
+            his.pop(0)
         if not his or str(his[0].get("run_id") or "") != str(run_id):
             return False
         first = his[0]
+        if clarifies(first.get("text")):
+            return False
         #: BRIEF 738 (4): no reply, a denial or his hearing of a confession is
         #: not a take-up, whatever the subject reads.
         outcome = outcome_of(row, first)
