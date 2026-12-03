@@ -1,0 +1,136 @@
+FFFFFFF                                                                  [100%]
+=================================== FAILURES ===================================
+__________ test_two_write_mask_equals_the_1023_write_mask[3072-2150] ___________
+
+server = <module 'run_server_under_test' from '/home/ryan/build/wt-747/deploy/tts-qwen3-vc/run_server.py'>
+vocab = 3072, eos = 2150
+
+    @pytest.mark.parametrize("vocab,eos", [
+        (LIVE_VOCAB, LIVE_EOS),      # the live model
+        (3072, 100),                 # eos below the suppressed span
+        (3072, 3071),                # eos the last id
+        (3072, 2048),                # eos the span's first id
+        (800, 5),                    # a vocabulary under 1,024
+    ])
+    def test_two_write_mask_equals_the_1023_write_mask(server, vocab, eos):
+        mask = np.zeros(vocab, dtype=bool)
+>       got = server.two_write_mask(mask, max(0, vocab - 1024), vocab, eos)
+              ^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'run_server_under_test' has no attribute 'two_write_mask'
+
+tests/deploy/test_747_suppress_mask.py:55: AttributeError
+___________ test_two_write_mask_equals_the_1023_write_mask[3072-100] ___________
+
+server = <module 'run_server_under_test' from '/home/ryan/build/wt-747/deploy/tts-qwen3-vc/run_server.py'>
+vocab = 3072, eos = 100
+
+    @pytest.mark.parametrize("vocab,eos", [
+        (LIVE_VOCAB, LIVE_EOS),      # the live model
+        (3072, 100),                 # eos below the suppressed span
+        (3072, 3071),                # eos the last id
+        (3072, 2048),                # eos the span's first id
+        (800, 5),                    # a vocabulary under 1,024
+    ])
+    def test_two_write_mask_equals_the_1023_write_mask(server, vocab, eos):
+        mask = np.zeros(vocab, dtype=bool)
+>       got = server.two_write_mask(mask, max(0, vocab - 1024), vocab, eos)
+              ^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'run_server_under_test' has no attribute 'two_write_mask'
+
+tests/deploy/test_747_suppress_mask.py:55: AttributeError
+__________ test_two_write_mask_equals_the_1023_write_mask[3072-3071] ___________
+
+server = <module 'run_server_under_test' from '/home/ryan/build/wt-747/deploy/tts-qwen3-vc/run_server.py'>
+vocab = 3072, eos = 3071
+
+    @pytest.mark.parametrize("vocab,eos", [
+        (LIVE_VOCAB, LIVE_EOS),      # the live model
+        (3072, 100),                 # eos below the suppressed span
+        (3072, 3071),                # eos the last id
+        (3072, 2048),                # eos the span's first id
+        (800, 5),                    # a vocabulary under 1,024
+    ])
+    def test_two_write_mask_equals_the_1023_write_mask(server, vocab, eos):
+        mask = np.zeros(vocab, dtype=bool)
+>       got = server.two_write_mask(mask, max(0, vocab - 1024), vocab, eos)
+              ^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'run_server_under_test' has no attribute 'two_write_mask'
+
+tests/deploy/test_747_suppress_mask.py:55: AttributeError
+__________ test_two_write_mask_equals_the_1023_write_mask[3072-2048] ___________
+
+server = <module 'run_server_under_test' from '/home/ryan/build/wt-747/deploy/tts-qwen3-vc/run_server.py'>
+vocab = 3072, eos = 2048
+
+    @pytest.mark.parametrize("vocab,eos", [
+        (LIVE_VOCAB, LIVE_EOS),      # the live model
+        (3072, 100),                 # eos below the suppressed span
+        (3072, 3071),                # eos the last id
+        (3072, 2048),                # eos the span's first id
+        (800, 5),                    # a vocabulary under 1,024
+    ])
+    def test_two_write_mask_equals_the_1023_write_mask(server, vocab, eos):
+        mask = np.zeros(vocab, dtype=bool)
+>       got = server.two_write_mask(mask, max(0, vocab - 1024), vocab, eos)
+              ^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'run_server_under_test' has no attribute 'two_write_mask'
+
+tests/deploy/test_747_suppress_mask.py:55: AttributeError
+____________ test_two_write_mask_equals_the_1023_write_mask[800-5] _____________
+
+server = <module 'run_server_under_test' from '/home/ryan/build/wt-747/deploy/tts-qwen3-vc/run_server.py'>
+vocab = 800, eos = 5
+
+    @pytest.mark.parametrize("vocab,eos", [
+        (LIVE_VOCAB, LIVE_EOS),      # the live model
+        (3072, 100),                 # eos below the suppressed span
+        (3072, 3071),                # eos the last id
+        (3072, 2048),                # eos the span's first id
+        (800, 5),                    # a vocabulary under 1,024
+    ])
+    def test_two_write_mask_equals_the_1023_write_mask(server, vocab, eos):
+        mask = np.zeros(vocab, dtype=bool)
+>       got = server.two_write_mask(mask, max(0, vocab - 1024), vocab, eos)
+              ^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'run_server_under_test' has no attribute 'two_write_mask'
+
+tests/deploy/test_747_suppress_mask.py:55: AttributeError
+____________________ test_the_rebind_is_in_effect_at_import ____________________
+
+server = <module 'run_server_under_test' from '/home/ryan/build/wt-747/deploy/tts-qwen3-vc/run_server.py'>
+
+    def test_the_rebind_is_in_effect_at_import(server):
+        streaming = sys.modules["faster_qwen3_tts.streaming"]
+        fn = streaming.fast_generate_streaming
+>       assert getattr(fn, "__hexapod_747__", False) is True
+E       AssertionError: assert False is True
+E        +  where False = getattr(<function fast_generate_streaming at 0xfc7ccf3a2200>, '__hexapod_747__', False)
+
+tests/deploy/test_747_suppress_mask.py:67: AssertionError
+__________________ test_a_changed_upstream_refuses_at_import ___________________
+
+server = <module 'run_server_under_test' from '/home/ryan/build/wt-747/deploy/tts-qwen3-vc/run_server.py'>
+
+    def test_a_changed_upstream_refuses_at_import(server):
+        """The copy is made from upstream's source by replacing the mask loop. If an
+        image ever carried a different loop the rebind would be wrong, so it refuses."""
+    
+        def other(config):
+            return [i for i in range(config.vocab_size)]
+    
+        with pytest.raises(RuntimeError, match="747"):
+>           server.fast_mask_source(other)
+            ^^^^^^^^^^^^^^^^^^^^^^^
+E           AttributeError: module 'run_server_under_test' has no attribute 'fast_mask_source'
+
+tests/deploy/test_747_suppress_mask.py:84: AttributeError
+tokenizers: 6 declared, 5 resolved, 1 skipped by name on this box (nvidia/Qwen3.8-Flash-Next-FP4-Local)
+=========================== short test summary info ============================
+FAILED tests/deploy/test_747_suppress_mask.py::test_two_write_mask_equals_the_1023_write_mask[3072-2150]
+FAILED tests/deploy/test_747_suppress_mask.py::test_two_write_mask_equals_the_1023_write_mask[3072-100]
+FAILED tests/deploy/test_747_suppress_mask.py::test_two_write_mask_equals_the_1023_write_mask[3072-3071]
+FAILED tests/deploy/test_747_suppress_mask.py::test_two_write_mask_equals_the_1023_write_mask[3072-2048]
+FAILED tests/deploy/test_747_suppress_mask.py::test_two_write_mask_equals_the_1023_write_mask[800-5]
+FAILED tests/deploy/test_747_suppress_mask.py::test_the_rebind_is_in_effect_at_import
+FAILED tests/deploy/test_747_suppress_mask.py::test_a_changed_upstream_refuses_at_import
+7 failed in 0.52s
