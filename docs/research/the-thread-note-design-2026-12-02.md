@@ -1,6 +1,6 @@
-# The thread note: what a conversation holds between its turns (draft 1)
+# The follower: the small model reads the talk as it happens (draft 2)
 
-Status: DRAFT for Ryan's reaction, 2026-12-02. Nothing is built. Numbers are from `docs/results/743-what-yielding-to-the-voice-costs.md` (review/743, 74e379c67) and `docs/results/737-the-inner-life-audit.md` (review/737). Code names not read by the author are marked (verify).
+Status: DRAFT 2 for Ryan's reaction, 2026-12-02 (draft 1 was the thread note alone; his replies added the follower and three behaviours on it). Nothing is built. Numbers are from `docs/results/743-what-yielding-to-the-voice-costs.md` (review/743, 74e379c67) and `docs/results/737-the-inner-life-audit.md` (review/737). Code names not read by the author are marked (verify).
 
 His words (2026-12-02): "Do we have any background reasoning that acts in the short term, during an active conversation. I know we have the subconcious, but something that might reason about and hold the next step in a conversation?"; "Let's hold on the conversation reasoning, although I do want it the voice dropouts don't allow for much background thinking."; "do you think we can make this work without too much contention?"; "Let's measure the unknown and then draft the design".
 
@@ -93,6 +93,32 @@ Two limits stated now:
 
 Not briefed: the several-people decider. Multi-person handling stays out of scope until he sets it.
 
+### 3.6 Three behaviours on the same reader (his word, 2026-12-02: "1-4 sound good, 5 and 6 sound tricky and not for today")
+
+Offered six uses of the small model once it no longer collides with the voice (744: the fast mask, the 8-bit voice, Tier B sharing the GPU during synthesis), he took four: the follower itself (3.1 to 3.5) and the three below. Reading his tone before the reply, and watching him while it speaks, are not designed.
+
+One reader, two triggers, so the three do not become three callers:
+
+| Trigger | Schema | Output | Clear time at 60.6 tok/s |
+|---|---|---|---|
+| A stable partial of his speech (the streaming pass's text unchanged for a stated time, or a clause end) | slim: `react`, `lookups` | about 15 tokens | about 0.25 s |
+| An utterance finalised | full: the note (3.1, 3.5), `react`, `lookups` | about 60 tokens | about 1.0 s |
+
+**Starting lookups before he finishes.** Today Tier B's late context starts at his commit (+670 ms after speech ends, done at +1,177 ms; 743) and the reply's request is already out at +701 ms, so what it finds is folded in late or re-issued (42 calls, 38 yielded, 27 re-issued in three days). The slim pass names memory and web lookups from the stable partial; they run while he is still speaking; at commit the final text is compared with the partial by content words, and a lookup whose words did not survive is dropped and re-issued as today. Web text stays fenced data. His onset no longer cancels a lookup that is his own turn's.
+
+**Reacting while he talks.** The slim pass may name one wordless act for what he just said: a look, a tilt, an antenna movement, with one of the existing emotions; `none` is the default and needs no reason. It is performed at the wordless rungs through the one decider, which prices it (a cost that grows with each act in the same utterance, and with his looking away). No sound: there is no echo gate (the STT onset read of 12-02), so a sound of the robot's would be transcribed into his turn. The act lags his words by about a second; that suits a nod and not a laugh on the beat.
+
+**Acting on what it sees him doing.** `l4.interpret` already returns a closed kind for the scene (settled_in, about_to_leave, focused_on_something, looking_for_something, resting, with_someone_else, unclear) and no decision reads it (audit row 3.6, scene interpretation). Wired, each as a weight and never a rule:
+
+| Kind | Effect |
+|---|---|
+| `about_to_leave` | A due follow-up or telling prices higher for a short shelf (last chance), a long item prices lower; a goodbye is offered through the agenda |
+| `focused_on_something` | Every unprompted line pays an added floor weight while it holds |
+| `looking_for_something` | If he has named a thing (the follower's `on`), where and when the robot last saw it is offered from the object rows; with nothing named, an attentive look and nothing said |
+| `with_someone_else` | The follower's `role` reads "beside" unless he addresses it |
+
+Every line that comes of these is worded as the camera's account ("it looked like you were heading out"), 741's rule. Before anything is wired the kinds are scored from rows that exist: after `about_to_leave`, did `person.leave` follow inside ten minutes; after `looking_for_something`, did he ask where something was. A kind that does no better than chance is not wired.
+
 ## 4. Failure modes
 
 | Risk | Answer |
@@ -108,11 +134,16 @@ Not briefed: the several-people decider. Multi-person handling stays out of scop
 
 | # | Landing | Tests (each fails on today's code) |
 |---|---|---|
-| T1 | The note written by the judgement call; `on` and `open` read by the reply; the console's conversation view shows the note per exchange | "What did you say?" after an unanswered question of its own yields a reply that holds the question; an open item with no cite is dropped; the note is the same text for a speculation and its commit; a talk's end drops the note |
+| F0 | The proofs in section 6, items 1 and 5; no behaviour | |
+| T1 | The note written by the follower at each finalised utterance; `on` and `open` read by the reply; the console's conversation view shows the note per exchange | "What did you say?" after an unanswered question of its own yields a reply that holds the question; an open item with no cite is dropped; the note is the same text for a speculation and its commit; a talk's end drops the note |
 | T2 | `move`, with 3.4's cost; 719 folded in; the `link` term reads `on` | With three replies ending in a question the move is `rest`; a due agenda item on the subject yields `tell`; a lively talk and a statement of his yields `follow` |
 | T3 | The hand-off at a talk's end to follow-ups and goals | "I'll tell you after the meeting" yields a follow-up candidate citing his turn |
 
-T1 fixes plain faults and carries no question of taste. T2 is for his ear.
+| F2 | Lookups from a stable partial | A lookup named from a partial is running before his commit; one whose words did not survive the final text is dropped and re-issued; his onset does not cancel his own turn's lookup |
+| F3 | A wordless act while he talks | `none` yields no act; a second act in one utterance prices above the first; no audio is played while he speaks |
+| F4 | The scene's kind read by the agenda, for the kinds that pass section 6 item 5 | `focused_on_something` raises the floor; `about_to_leave` raises a due follow-up and lowers a long item; a line from a kind is worded as how it looked |
+
+T1 fixes plain faults and carries no question of taste. F2 is a latency change, measured. T2, F3 and F4 are for his ear. Order: F0, T1, F2, F3, F4, T2, T3. All of it waits on 747, 748 and 749 (the voice no longer needs Tier B stopped).
 
 ## 6. Proof
 
@@ -120,8 +151,11 @@ T1 fixes plain faults and carries no question of taste. T2 is for his ear.
 2. Notes written offline for 50 of the week's exchanges, including the three faults in section 1: his reading of whether each is right.
 3. Twenty exchanges on a bench session, old replies against new, verbatim: replies ending in a question, replies that hold the open item, TTFT.
 4. Falsifier: if fewer than four notes in five are right by his reading, the fields are wrong and T2 does not land.
+5. The scene's kinds scored from a week of rows, as 3.6 states; and, for F3, the slim pass run offline over fifty of his utterances with the act it would have named beside his words, for his reading.
 
 ## 7. Open for him
 
 1. Should a thing the robot said it would do in a talk ("I'll look that up") become a goal at the talk's end, or only when he asks again?
 2. `follow` in a quiet talk: never, or rarely?
+3. A reaction while he talks: movement only is designed. Is a movement in the middle of his sentence welcome at all, or only at his pauses?
+4. `about_to_leave`: should it bring a held item forward (last chance), or hold everything so he is not kept?

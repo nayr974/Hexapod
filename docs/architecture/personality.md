@@ -762,9 +762,14 @@ a want from a record reads that record's history (passes, steps, reinforcements,
 whether he took it up; a new record is neutral, spend only raises it, and only an
 unanswered raise lowers it), and a want with no record reads the nearest of its
 opinions by meaning at cos 0.78 or more, embedded when the want is made. The reflective
-faculties keep their realisation as a thought and write, separately, one line to him of
-at most fourteen words about him and his world, or none; only that line names an agenda
-item (697 B; on replay answerable names rose from 23 to 59 percent and the system's
+faculties keep their realisation as a thought, written in the first person, and say
+what it is about: him, the world, itself, or its machinery (its trackers, frames, logs
+and sensors, and its own hearing, seeing and remembering and their errors). One about
+its machinery is kept as the pass's row and goes no further (740; decision 331: its
+workings stay private). Separately they write one line to him of at most fourteen
+words, or none; the line may be in the first person, never speaks of him as "the
+user" or in the third person, never recounts an exchange and never asks about an error
+of its own; only that line names an agenda item (697 B; on replay answerable names rose from 23 to 59 percent and the system's
 words fell from 37 to 2).
 
 A line that was heard is not called unheard: the gateway marks a clause as being
@@ -956,6 +961,17 @@ subconscious pause are rows, and a mull's question cites what it rests on. Belie
 tally from rows that exist (arrivals, leavings, the desk activity, drinking in the
 camera's account, his words, music), and two opposite beliefs on one condition are
 never both held (739).
+
+What a thing is worth saying is a set of settings (740; the redesign's third landing).
+The notice's scale (12 times novelty), the in-view salience (0.95), a worked topic's
+base, per-work and cap (3, 1, 7), its own reflections (4), each of 730's producers'
+base (8) and a cold question's base (5) are read each tick from the console's settings,
+beside the faculty each prices. A cold question is multiplied by what hangs on it: 1.0
+on a ground he told it (a plan, a person or a project of his), 0.6 on a finding or a
+thought, 0.3 on the camera alone; being about him is not a told ground. A reaction to
+his ordinary movement is priced at 0.15 and cannot reach the remark's floor inside its
+shelf; one that follows his arrival or reappearance inside 120 s is priced whole. Not
+built: a waiting goal step in the consequence, a held look in the voice class.
 
 The detector looks for a list that moves (702b, 702c). YOLOE-26 s takes its class list
 as an input of up to 160 names in three tiers: 96 standing names rebuilt each night, 48
