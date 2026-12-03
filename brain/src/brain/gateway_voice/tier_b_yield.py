@@ -79,7 +79,8 @@ appraisal -- start at text-final (`after_voice`); a deferrable Tier B call is
 neither held by the audio hold nor aborted by a reply becoming certain
 (`gateway._check_ambient_hold`, `_register_ambient`, `abort_deferrable`), and
 the Tier B callers' `wait_to_start(tier_b=True)` (the judgement, the
-appraisal, the afterthought, the follower's note, the subconscious) and the
+appraisal, the follower's note, the subconscious; not the afterthought's
+offer, which waits for the audio's end in either mode) and the
 history fold on Tier B (`app._speech_deferring`) wait only while his own turn
 is in flight. HIS SPEECH ONSET cancels what it cancels today under either
 mode (decision 216: what delays HIS turn): every `on_onset` is untouched.
