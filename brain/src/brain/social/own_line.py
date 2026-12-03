@@ -544,7 +544,8 @@ def denied_by_judgement(store: Any, turn_id: int, *, now: float) -> bool:
             row.update(taken_up_at=None, outcome=OUTCOME_DENIED, outcome_turn=int(turn_id),
                        withdrawn_take_up={"at": was, "run": row.get("taken_up_run")})
             store.set("state", STATE_KEY, {"json": row}, writer=WRITER)
-            unstamped = (reach_out.unanswered(store, ref=str(row["agenda_ref"]), at=was)
+            unstamped = (reach_out.unanswered(store, ref=str(row["agenda_ref"]), at=was,
+                                              now=float(now))
                          if row.get("agenda_ref") else False)
             store.append("ledger", {"source": rows.SOURCE, "json": {
                 "event": EVENT_DENIED, "at": round(float(now), 3), "turn": int(turn_id),
