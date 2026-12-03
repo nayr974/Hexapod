@@ -7102,8 +7102,12 @@ const DOMAINS = [
       //: SLICE 3: the day's lines. Taken and overheard are the poll's; dropped
       //: and merged are counted from the gateway's own rows, under them with
       //: the chart; the page lists the lines it did not take and why.
+      //: Brief 746 (1): how much audio the second listen keeps in front of
+      //: the moment the detector heard him start, with its default (1.0;
+      //: 0.5 the way back); read at his next turn's start (`live`).
       ["Hearing", Object.assign(withOver(seriesPanel("second_pass.ms"), hearingOver), {
         view: "hearing", also: ["speakers"], fig: "last heard",
+        knobs: ["hearing.pre_roll_s"],
         gload: hearingLoad, under: hearingUnder,
         more: (root, isLive) => {
           root.appendChild(bodyCard("Perceive › Lines it did not take", LINES, isLive));
