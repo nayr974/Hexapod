@@ -665,10 +665,10 @@ def overheard_only(store: StoreLike, row: Mapping[str, Any] | None, *,
     """BRIEF 741 (4): DOES THIS QUESTION REST ON OVERHEARD SPEECH ALONE? Its
     grounds hold room speech (a cited turn, or the turn a quoted phrase came
     from) and nothing else but its own thought: no turn of his, nothing read,
-    nothing seen. Such a question is not raised to him; it stays inner life
-    and may be looked up (planning's ruling from his "I have noticed it asking
-    me questions about overheard speech"; he can reverse it). Never raises:
-    an unreadable row is not refused."""
+    nothing seen. BRIEF 758 (his word, 12-02, reversing 741 (4)): such a
+    question IS raised, priced as a thought (`worth.HEARD_GROUND`) and worded
+    as overheard (`brain.social.l4.OVERHEARD_FRAME`, `overheard_said`); this
+    reads it. Never raises: an unreadable row is not refused."""
     if not isinstance(row, Mapping):
         return False
     try:

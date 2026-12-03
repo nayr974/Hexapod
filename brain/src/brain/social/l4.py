@@ -659,6 +659,14 @@ STANDING_RULE_FRAME = (
     "me. What rests on the camera's account, on something I overheard, on my own "
     "guess or on something I said myself, I say as my impression (“it looked like "
     "you were ...”, “I guessed ...”) or ask him openly.")
+#: BRIEF 758 (his words, 12-02: "A question resting on something overheard can
+#: be asked, but it should know that it wasn't part of a conversation and that
+#: it overheard it"). On an item whose grounds are overheard speech alone (with
+#: at most its own thought): when, and that it was not said to it.
+OVERHEARD_FRAME = (
+    "\nWhat this rests on I overheard{when}: it was not said to me and was not part "
+    "of a talk with me. My line says so in my own words (“I overheard ... the other "
+    "day”), and never puts it to him as something he said, told me or mentioned to me.")
 FORM_FRAMES: dict[str, str] = {
     TELL_FORM: ("\nI say the one thing to him, as “you”, in a sentence, the way a "
                 "person shares something, and stop: no question at the end."),
@@ -874,6 +882,8 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
     elif str(origin or "") not in GREETING_ORIGINS:
         #: BRIEF 741 (3): every other ask and tell.
         told += STANDING_RULE_FRAME
+    if overheard_alone(grounds):
+        told += OVERHEARD_FRAME.format(when=overheard_when(grounds))
     shape = FORM_FRAMES.get(str(form or ""), FORM_FRAMES[TELL_FORM])
     #: BRIEF 728b (item 9): a question is opened as a question for him.
     opening = ASK_WANT_FRAME if str(form or "") == ASK_FORM else WANT_FRAME
@@ -1141,19 +1151,26 @@ UNSPEAKABLE_PREMISE = "unfounded_premise"
 #: NUMBER, PLACE OR DAY ITS NOTE DOES NOT HOLD, or anything of him or of itself
 #: beyond reading it, or that treats the story as one he knows (`news_line`).
 UNSPEAKABLE_NEWS = "news_beyond_its_note"
+#: BRIEF 758: A LINE THAT PUTS WHAT IT OVERHEARD TO HIM AS SAID TO IT ("you
+#: said", "you told me", "you mentioned" on words only an overheard ground
+#: holds), or, on an item resting on overheard speech alone, does not say it
+#: overheard (`overheard_said`). Refused once and asked again.
+UNSPEAKABLE_OVERHEARD = "overheard_as_said"
 UNSPEAKABLE: tuple[str, ...] = (UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                                 UNSPEAKABLE_NARRATION,
                                 UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
                                 UNSPEAKABLE_ECHO, UNSPEAKABLE_WITHHELD, "overlong",
                                 UNSPEAKABLE_UNSUPPORTED, UNSPEAKABLE_PREMISE,
-                                UNSPEAKABLE_WRONG_DAY, UNSPEAKABLE_EMPTY, UNSPEAKABLE_NEWS)
+                                UNSPEAKABLE_WRONG_DAY, UNSPEAKABLE_EMPTY, UNSPEAKABLE_NEWS,
+                                UNSPEAKABLE_OVERHEARD)
 #: The reasons a line is asked for once more (the echo's retry is the
 #: engine's own, 398's; 219's overlong keeps its glance; 660 never retries).
 RETRY_REASONS = frozenset({UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                            UNSPEAKABLE_NARRATION,
                            UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
                            UNSPEAKABLE_UNSUPPORTED, UNSPEAKABLE_PREMISE,
-                           UNSPEAKABLE_WRONG_DAY, UNSPEAKABLE_EMPTY, UNSPEAKABLE_NEWS})
+                           UNSPEAKABLE_WRONG_DAY, UNSPEAKABLE_EMPTY, UNSPEAKABLE_NEWS,
+                           UNSPEAKABLE_OVERHEARD})
 RETRY_WORDS: dict[str, str] = {
     UNSPEAKABLE_TAG_ALONE: "it had no words, only a tag",
     UNSPEAKABLE_THINKING: "it was my thinking aloud, not a line to him",
@@ -1183,6 +1200,10 @@ RETRY_WORDS: dict[str, str] = {
                           "told me; what rests on the camera, on something I overheard "
                           "or on my own guess I say as what it looked like or what I "
                           "guessed, or I ask him openly"),
+    #: BRIEF 758: asked once more, then refused.
+    UNSPEAKABLE_OVERHEARD: ("it put what I overheard to him as something he said or "
+                            "told me, or did not say I overheard it; I say that I "
+                            "overheard it, not said to me, and ask him openly"),
 }
 #: BRIEF 728: first person, as the frame it follows.
 RETRY_FRAME = (
@@ -1434,12 +1455,19 @@ _NEWS: dict[str, bool] = {}
 _HELD: dict[str, list[str]] = {}
 #: Planning's ruling on 741 (2): a run's seen lines (`seen_lines`).
 _SEEN: dict[str, list[str]] = {}
+#: BRIEF 758: a run's overheard lines, and whether they are all it rests on.
+_HEARD: dict[str, tuple[list[str], bool]] = {}
 
 
 def _note_context(run_id: str, ctx: Mapping[str, Any], store: Any = None,
                   grounds: Sequence[str] | None = None, news: bool = False,
                   held: Sequence[str] | None = None,
-                  seen: Sequence[str] | None = None) -> None:
+                  seen: Sequence[str] | None = None,
+                  heard: tuple[Sequence[str], bool] | None = None) -> None:
+    if heard is not None and (heard[0] or heard[1]):
+        _HEARD[str(run_id)] = ([str(g) for g in heard[0]], bool(heard[1]))
+        while len(_HEARD) > CONTEXT_KEPT:
+            _HEARD.pop(next(iter(_HEARD)))
     if seen is not None:
         _SEEN[str(run_id)] = [str(g) for g in seen]
         while len(_SEEN) > CONTEXT_KEPT:
@@ -1592,6 +1620,86 @@ def own_seeing(text: Any) -> list[str]:
 
     speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
     return [x for x in recount._sentences(speech) if _OWN_SEEING_RE.search(x)]
+
+
+def heard_lines(lines: Sequence[str] | None) -> list[str]:
+    """BRIEF 758: of a frame's lines, the ones it overheard. Pure."""
+    from mind import telling
+
+    return [str(x) for x in lines or ()
+            if telling.standing_of_line(str(x)) == telling.OVERHEARD]
+
+
+def overheard_alone(lines: Sequence[str] | None) -> bool:
+    """BRIEF 758: does the item rest on overheard speech alone (an overheard
+    line, and beside it at most its own guess)? Pure."""
+    from mind import telling
+
+    standings = {telling.standing_of_line(str(x)) for x in lines or ()
+                 if str(x or "").strip()}
+    return telling.OVERHEARD in standings and standings <= {telling.OVERHEARD,
+                                                             telling.THOUGHT}
+
+
+_OVERHEARD_DAY_RE = __import__("re").compile(
+    r"^I overheard, not said to me, on ([^:“]+?)\s*:")
+
+
+def overheard_when(lines: Sequence[str] | None) -> str:
+    """BRIEF 758: " on <day>" of the first overheard line, "" with none. Pure."""
+    for x in heard_lines(lines):
+        m = _OVERHEARD_DAY_RE.match(str(x))
+        if m:
+            return f" on {m.group(1).strip()}"
+    return ""
+
+
+#: BRIEF 758: the line puts something to him as said to the robot.
+_SAID_TO_ME_RE = __import__("re").compile(
+    r"\byou(?:['’](?:d|ve))?\s+(?:(?:had|have|just|once|already)\s+)?"
+    r"(?:said|told\s+me|mentioned|were\s+saying|were\s+telling\s+me)\b",
+    __import__("re").I)
+#: BRIEF 758: the line says it overheard.
+_SAYS_OVERHEARD_RE = __import__("re").compile(
+    r"\b(?:overheard|overhear(?:ing)?|heard\s+you|caught\s+you\s+saying)\b",
+    __import__("re").I)
+
+
+def _quoted(line: Any) -> str:
+    """The words a ground line quotes (“...”), else the line after its head."""
+    text = str(line or "")
+    if "“" in text:
+        return text.split("“", 1)[1].rsplit("”", 1)[0]
+    return text.split(":", 1)[-1]
+
+
+def overheard_said(text: Any, heard: Sequence[str] | None,
+                   held: Sequence[str] | None = None, *, alone: bool = False) -> str:
+    """BRIEF 758: `UNSPEAKABLE_OVERHEARD` when a sentence of the line says "you
+    said", "you told me" or "you mentioned" about a content word an overheard
+    line holds and no told line does (`held`), or when an item resting on
+    overheard speech alone (`alone`) is said without saying it overheard;
+    else "". Pure. Never raises."""
+    if not heard and not alone:
+        return ""
+    try:
+        from mind import recount
+
+        from ..context.emotion_tags import parse_reply
+
+        speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
+        if alone and speech and not _SAYS_OVERHEARD_RE.search(speech):
+            return UNSPEAKABLE_OVERHEARD
+        #: The words each line quotes, not its standing's own words.
+        was = set().union(*(recount.content(_quoted(g)) for g in heard)) if heard else set()
+        told = set().union(*(recount.content(_quoted(g)) for g in held)) if held else set()
+        for sentence in recount._sentences(speech):
+            if _SAID_TO_ME_RE.search(sentence) and \
+                    (recount.content(sentence) & was) - told:
+                return UNSPEAKABLE_OVERHEARD
+    except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
+        log.warning("l4: the overheard line was not checked", exc_info=True)
+    return ""
 
 
 def held_lines(lines: Sequence[str] | None) -> list[str]:
@@ -1816,6 +1924,7 @@ def _forget_run(run_id: str) -> str:
     _NEWS.pop(str(run_id or ""), None)
     _HELD.pop(str(run_id or ""), None)
     _SEEN.pop(str(run_id or ""), None)
+    _HEARD.pop(str(run_id or ""), None)
     return _FLAGGED.pop(str(run_id or ""), "")
 
 
@@ -1828,7 +1937,9 @@ def precheck_run(run_id: Any, text: Any) -> str:
     try:
         if key not in _CONTEXT:
             return ""
-        reason = unsupported_recount(_STORES.get(key), text, _GROUNDS.get(key)) or \
+        heard, alone = _HEARD.get(key, ([], False))
+        reason = overheard_said(text, heard, _HELD.get(key), alone=alone) or \
+            unsupported_recount(_STORES.get(key), text, _GROUNDS.get(key)) or \
             unfounded_question(text, _GROUNDS.get(key)) or \
             unfounded_premise(text, _HELD.get(key),
                               note=str((_CONTEXT.get(key) or {}).get("note") or ""),
@@ -2236,7 +2347,10 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                           #: own check) and a ritual's greeting.
                           held=(None if str(origin or "") in (NEWS_ORIGIN, *GREETING_ORIGINS)
                                 else held_lines([*grounds, *knows])),
-                          seen=seen_lines([*grounds, *knows]))
+                          seen=seen_lines([*grounds, *knows]),
+                          #: BRIEF 758: what it overheard, and if that is all.
+                          heard=(heard_lines([*grounds, *knows]),
+                                 overheard_alone(grounds)))
         started = time.monotonic()
         try:
             from ..mind_loop.deliver import await_terminal

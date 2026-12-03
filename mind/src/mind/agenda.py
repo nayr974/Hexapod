@@ -903,6 +903,9 @@ def consequence(row: Mapping[str, Any]) -> float:
 
     if row.get(worth.CAMERA_FIELD) is True:
         return CONSEQUENCE_CAMERA
+    #: BRIEF 758: overheard speech alone weighs as a thought, whatever its kind.
+    if str(row.get(worth.GROUND_FIELD) or "") == worth.HEARD_GROUND:
+        return CONSEQUENCE_FOUND_OR_THOUGHT
     if str(row.get(worth.GROUND_FIELD) or "") == "told" \
             or str(row.get(worth.KIND_FIELD) or "") in worth.HIS_KINDS:
         return CONSEQUENCE_HIS

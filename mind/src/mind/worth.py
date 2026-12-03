@@ -1088,6 +1088,8 @@ DENIED_FIELD = "ask_premise_denied"
 GROUND_FIELD = "ask_ground"
 #: The best first: his told line, then a source, a thought, the camera.
 GROUND_ORDER: tuple[str, ...] = ("told", "found", "thought", "seen")
+#: BRIEF 758: the ground of a question on overheard speech alone.
+HEARD_GROUND = "heard"
 #: BRIEF 740 (3): the kinds that are his person, plan or project (a cold ask
 #: about one weighs as a told line does).
 HIS_KINDS: frozenset[str] = frozenset({PERSON, EVENT, WORK})
@@ -1111,6 +1113,12 @@ def ground_of(store: Any, record: Mapping[str, Any] | None, key: str = "") -> st
     except Exception:  # noqa: BLE001
         log.warning("ask worth: the grounds of %s were not read", key, exc_info=True)
         return ""
+    #: BRIEF 758: overheard speech alone (with at most its own thought) is
+    #: `heard`, which a cold ask prices as a thought whatever its kind.
+    standings = {g.standing for g in found}
+    if standings & {telling.OVERHEARD, telling.HEARD} and standings <= {
+            telling.OVERHEARD, telling.HEARD, telling.THOUGHT}:
+        return HEARD_GROUND
     alias = {telling.KEPT: "found", telling.OVERHEARD: "thought", telling.HEARD: "thought",
              telling.SAID: "thought"}
     have = {alias.get(g.standing, g.standing) for g in found}
