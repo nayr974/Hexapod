@@ -1,0 +1,593 @@
+{
+ "clock": "2026-12-03T03:03:01Z",
+ "ledger_ids": [
+  7417117,
+  8381886
+ ],
+ "turns_from_ts": "2026-11-26T03:03:01.140Z",
+ "interpretations": 1444,
+ "person_leave_rows": 314,
+ "his_turns": 999,
+ "where_asks": 13,
+ "where_ask_examples": [
+  [
+   44053,
+   "Where do I get a weapon?"
+  ],
+  [
+   44422,
+   "Hello. We were about to cancel it or finish it up, but uh I was trying to Uh-huh. Uh, I think my phone has fallen into a"
+  ],
+  [
+   44423,
+   "Hello. We were about to cancel it or finish it up, but uh I was trying to Uh-huh. Uh, I think my phone has fallen into a"
+  ],
+  [
+   44424,
+   "Hello. We were about to cancel it or finish it up, but uh I was trying to Uh-huh. Uh, I think my phone has fallen into a"
+  ],
+  [
+   44425,
+   "Hello. We were about to cancel it or finish it up, but uh I was trying to Uh-huh. Uh, I think my phone has fallen into a"
+  ],
+  [
+   44426,
+   "Hello. We were about to cancel it or finish it up, but uh I was trying to Uh-huh. Uh, I think my phone has fallen into a"
+  ],
+  [
+   44427,
+   "Hello. We were about to cancel it or finish it up, but uh I was trying to Uh-huh. Uh, I think my phone has fallen into a"
+  ],
+  [
+   44428,
+   "Hello. We were about to cancel it or finish it up, but uh I was trying to Uh-huh. Uh, I think my phone has fallen into a"
+  ],
+  [
+   44429,
+   "Hello. We were about to cancel it or finish it up, but uh I was trying to Uh-huh. Uh, I think my phone has fallen into a"
+  ],
+  [
+   44430,
+   "Hello. We were about to cancel it or finish it up, but uh I was trying to Uh-huh. Uh, I think my phone has fallen into a"
+  ],
+  [
+   44431,
+   "Hello. We were about to cancel it or finish it up, but uh I was trying to Uh-huh. Uh, I think my phone has fallen into a"
+  ],
+  [
+   44432,
+   "Hello. We were about to cancel it or finish it up, but uh I was trying to Uh-huh. Uh, I think my phone has fallen into a"
+  ],
+  [
+   46224,
+   "Depends on where the fight takes place."
+  ]
+ ],
+ "by_kind": {
+  "leave_10min": {
+   "about_to_leave": {
+    "n": 10,
+    "hit": 1,
+    "rate": 0.1,
+    "base_n": 1434,
+    "base_hit": 313,
+    "base_rate": 0.218,
+    "p_greater": 0.9146,
+    "seen_base_n": 229,
+    "seen_base_hit": 98,
+    "seen_base_rate": 0.428,
+    "p_greater_seen": 0.9959
+   },
+   "focused_on_something": {
+    "n": 21,
+    "hit": 10,
+    "rate": 0.476,
+    "base_n": 1423,
+    "base_hit": 304,
+    "base_rate": 0.214,
+    "p_greater": 0.0072,
+    "seen_base_n": 218,
+    "seen_base_hit": 89,
+    "seen_base_rate": 0.408,
+    "p_greater_seen": 0.3519
+   },
+   "looking_for_something": {
+    "n": 36,
+    "hit": 12,
+    "rate": 0.333,
+    "base_n": 1408,
+    "base_hit": 302,
+    "base_rate": 0.214,
+    "p_greater": 0.0711,
+    "seen_base_n": 203,
+    "seen_base_hit": 87,
+    "seen_base_rate": 0.429,
+    "p_greater_seen": 0.8958
+   },
+   "resting": {
+    "n": 102,
+    "hit": 50,
+    "rate": 0.49,
+    "base_n": 1342,
+    "base_hit": 264,
+    "base_rate": 0.197,
+    "p_greater": 0.0,
+    "seen_base_n": 137,
+    "seen_base_hit": 49,
+    "seen_base_rate": 0.358,
+    "p_greater_seen": 0.0272
+   },
+   "settled_in": {
+    "n": 69,
+    "hit": 25,
+    "rate": 0.362,
+    "base_n": 1375,
+    "base_hit": 289,
+    "base_rate": 0.21,
+    "p_greater": 0.0034,
+    "seen_base_n": 170,
+    "seen_base_hit": 74,
+    "seen_base_rate": 0.435,
+    "p_greater_seen": 0.8819
+   },
+   "unclear": {
+    "n": 1205,
+    "hit": 215,
+    "rate": 0.178,
+    "base_n": 239,
+    "base_hit": 99,
+    "base_rate": 0.414,
+    "p_greater": 1.0,
+    "seen_base_n": 239,
+    "seen_base_hit": 99,
+    "seen_base_rate": 0.414,
+    "p_greater_seen": 1.0
+   },
+   "with_someone_else": {
+    "n": 1,
+    "hit": 1,
+    "rate": 1.0,
+    "base_n": 1443,
+    "base_hit": 313,
+    "base_rate": 0.217,
+    "p_greater": 0.2175,
+    "seen_base_n": 238,
+    "seen_base_hit": 98,
+    "seen_base_rate": 0.412,
+    "p_greater_seen": 0.4142
+   }
+  },
+  "departure_10min": {
+   "about_to_leave": {
+    "n": 10,
+    "hit": 1,
+    "rate": 0.1,
+    "base_n": 1434,
+    "base_hit": 163,
+    "base_rate": 0.114,
+    "p_greater": 0.7017,
+    "seen_base_n": 229,
+    "seen_base_hit": 38,
+    "seen_base_rate": 0.166,
+    "p_greater_seen": 0.8379
+   },
+   "focused_on_something": {
+    "n": 21,
+    "hit": 3,
+    "rate": 0.143,
+    "base_n": 1423,
+    "base_hit": 161,
+    "base_rate": 0.113,
+    "p_greater": 0.4329,
+    "seen_base_n": 218,
+    "seen_base_hit": 36,
+    "seen_base_rate": 0.165,
+    "p_greater_seen": 0.7015
+   },
+   "looking_for_something": {
+    "n": 36,
+    "hit": 4,
+    "rate": 0.111,
+    "base_n": 1408,
+    "base_hit": 160,
+    "base_rate": 0.114,
+    "p_greater": 0.5987,
+    "seen_base_n": 203,
+    "seen_base_hit": 35,
+    "seen_base_rate": 0.172,
+    "p_greater_seen": 0.8811
+   },
+   "resting": {
+    "n": 102,
+    "hit": 18,
+    "rate": 0.176,
+    "base_n": 1342,
+    "base_hit": 146,
+    "base_rate": 0.109,
+    "p_greater": 0.0329,
+    "seen_base_n": 137,
+    "seen_base_hit": 21,
+    "seen_base_rate": 0.153,
+    "p_greater_seen": 0.3791
+   },
+   "settled_in": {
+    "n": 69,
+    "hit": 12,
+    "rate": 0.174,
+    "base_n": 1375,
+    "base_hit": 152,
+    "base_rate": 0.111,
+    "p_greater": 0.0824,
+    "seen_base_n": 170,
+    "seen_base_hit": 27,
+    "seen_base_rate": 0.159,
+    "p_greater_seen": 0.4557
+   },
+   "unclear": {
+    "n": 1205,
+    "hit": 125,
+    "rate": 0.104,
+    "base_n": 239,
+    "base_hit": 39,
+    "base_rate": 0.163,
+    "p_greater": 0.996,
+    "seen_base_n": 239,
+    "seen_base_hit": 39,
+    "seen_base_rate": 0.163,
+    "p_greater_seen": 0.996
+   },
+   "with_someone_else": {
+    "n": 1,
+    "hit": 1,
+    "rate": 1.0,
+    "base_n": 1443,
+    "base_hit": 163,
+    "base_rate": 0.113,
+    "p_greater": 0.1136,
+    "seen_base_n": 238,
+    "seen_base_hit": 38,
+    "seen_base_rate": 0.16,
+    "p_greater_seen": 0.1632
+   }
+  },
+  "where_ask_10min": {
+   "about_to_leave": {
+    "n": 10,
+    "hit": 0,
+    "rate": 0.0,
+    "base_n": 1434,
+    "base_hit": 4,
+    "base_rate": 0.003,
+    "p_greater": 1.0,
+    "seen_base_n": 229,
+    "seen_base_hit": 0,
+    "seen_base_rate": 0.0,
+    "p_greater_seen": 1.0
+   },
+   "focused_on_something": {
+    "n": 21,
+    "hit": 0,
+    "rate": 0.0,
+    "base_n": 1423,
+    "base_hit": 4,
+    "base_rate": 0.003,
+    "p_greater": 1.0,
+    "seen_base_n": 218,
+    "seen_base_hit": 0,
+    "seen_base_rate": 0.0,
+    "p_greater_seen": 1.0
+   },
+   "looking_for_something": {
+    "n": 36,
+    "hit": 0,
+    "rate": 0.0,
+    "base_n": 1408,
+    "base_hit": 4,
+    "base_rate": 0.003,
+    "p_greater": 1.0,
+    "seen_base_n": 203,
+    "seen_base_hit": 0,
+    "seen_base_rate": 0.0,
+    "p_greater_seen": 1.0
+   },
+   "resting": {
+    "n": 102,
+    "hit": 0,
+    "rate": 0.0,
+    "base_n": 1342,
+    "base_hit": 4,
+    "base_rate": 0.003,
+    "p_greater": 1.0,
+    "seen_base_n": 137,
+    "seen_base_hit": 0,
+    "seen_base_rate": 0.0,
+    "p_greater_seen": 1.0
+   },
+   "settled_in": {
+    "n": 69,
+    "hit": 0,
+    "rate": 0.0,
+    "base_n": 1375,
+    "base_hit": 4,
+    "base_rate": 0.003,
+    "p_greater": 1.0,
+    "seen_base_n": 170,
+    "seen_base_hit": 0,
+    "seen_base_rate": 0.0,
+    "p_greater_seen": 1.0
+   },
+   "unclear": {
+    "n": 1205,
+    "hit": 4,
+    "rate": 0.003,
+    "base_n": 239,
+    "base_hit": 0,
+    "base_rate": 0.0,
+    "p_greater": 0.4845,
+    "seen_base_n": 239,
+    "seen_base_hit": 0,
+    "seen_base_rate": 0.0,
+    "p_greater_seen": 0.4845
+   },
+   "with_someone_else": {
+    "n": 1,
+    "hit": 0,
+    "rate": 0.0,
+    "base_n": 1443,
+    "base_hit": 4,
+    "base_rate": 0.003,
+    "p_greater": 1.0,
+    "seen_base_n": 238,
+    "seen_base_hit": 0,
+    "seen_base_rate": 0.0,
+    "p_greater_seen": 1.0
+   }
+  }
+ },
+ "departures": 147,
+ "distinct_where_ask_texts": 13,
+ "looking_rows": [
+  [
+   7428547,
+   1795667882.9,
+   false
+  ],
+  [
+   7502432,
+   1795721683.0,
+   false
+  ],
+  [
+   7506392,
+   1795723243.2,
+   false
+  ],
+  [
+   7557685,
+   1795748598.9,
+   false
+  ],
+  [
+   7576396,
+   1795756999.2,
+   false
+  ],
+  [
+   7592599,
+   1795771623.6,
+   false
+  ],
+  [
+   7631775,
+   1795813324.5,
+   false
+  ],
+  [
+   7640064,
+   1795817224.5,
+   false
+  ],
+  [
+   7642183,
+   1795818124.5,
+   false
+  ],
+  [
+   7650504,
+   1795822341.0,
+   false
+  ],
+  [
+   7667688,
+   1795832630.1,
+   false
+  ],
+  [
+   7680663,
+   1795838337.5,
+   false
+  ],
+  [
+   7690382,
+   1795843633.6,
+   false
+  ],
+  [
+   7691522,
+   1795844833.6,
+   false
+  ],
+  [
+   7714096,
+   1795856938.0,
+   false
+  ],
+  [
+   7715053,
+   1795858438.1,
+   false
+  ],
+  [
+   7743326,
+   1795892838.1,
+   false
+  ],
+  [
+   7745484,
+   1795894038.2,
+   false
+  ],
+  [
+   7762980,
+   1795904299.7,
+   false
+  ],
+  [
+   7812216,
+   1795928519.4,
+   false
+  ],
+  [
+   7824050,
+   1795935640.9,
+   false
+  ],
+  [
+   7884240,
+   1795990004.7,
+   false
+  ],
+  [
+   7901853,
+   1795998636.7,
+   false
+  ],
+  [
+   7938868,
+   1796021106.3,
+   false
+  ],
+  [
+   7944361,
+   1796025923.8,
+   false
+  ],
+  [
+   7970987,
+   1796058533.9,
+   false
+  ],
+  [
+   7972823,
+   1796059434.0,
+   false
+  ],
+  [
+   7975677,
+   1796060985.4,
+   false
+  ],
+  [
+   7980607,
+   1796063385.5,
+   false
+  ],
+  [
+   7982264,
+   1796064648.1,
+   false
+  ],
+  [
+   7983880,
+   1796065848.2,
+   false
+  ],
+  [
+   8003263,
+   1796076125.8,
+   false
+  ],
+  [
+   8008542,
+   1796078225.9,
+   false
+  ],
+  [
+   8017637,
+   1796088236.7,
+   false
+  ],
+  [
+   8021276,
+   1796089585.8,
+   false
+  ],
+  [
+   8327018,
+   1796244087.2,
+   false
+  ]
+ ],
+ "leaving_rows": [
+  [
+   7440525,
+   1795673583.3,
+   false,
+   false
+  ],
+  [
+   7451809,
+   1795682883.7,
+   true,
+   true
+  ],
+  [
+   7719076,
+   1795866507.2,
+   false,
+   false
+  ],
+  [
+   7724146,
+   1795881127.8,
+   false,
+   false
+  ],
+  [
+   7741444,
+   1795891938.1,
+   false,
+   false
+  ],
+  [
+   7760609,
+   1795903295.2,
+   false,
+   false
+  ],
+  [
+   7849085,
+   1795972397.4,
+   false,
+   false
+  ],
+  [
+   7934247,
+   1796017055.4,
+   false,
+   false
+  ],
+  [
+   7954569,
+   1796037569.2,
+   false,
+   false
+  ],
+  [
+   8029002,
+   1796093758.2,
+   false,
+   false
+  ]
+ ]
+}
