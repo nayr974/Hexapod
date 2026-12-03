@@ -1,0 +1,55 @@
+box now 2026-12-03T03:07:49.061Z
+== "door"
+    1 social social.topic_turn first (8246432, '2026-12-02T14:47:01.433Z')
+== camera_only
+== unfounded_premise
+== unplaced
+== "cites"
+    747 appraiser subconscious.thought first (8067032, '2026-12-01T15:59:05.180Z')
+    33 becoming goals.proposed first (8068292, '2026-12-01T16:03:50.961Z')
+    2 memory note_curiosity first (8356842, '2026-12-03T01:10:17.159Z')
+    1 becoming goals.refused first (8235583, '2026-12-02T08:48:48.136Z')
+== cold_ask
+== "about": "itself"
+    1 reverie reflective_pass first (8380685, '2026-12-03T02:57:07.917Z')
+== first_person
+== own_line
+    26 social social.own_line.taken_up first (8069099, '2026-12-01T16:05:51.950Z')
+    18 scheduler loop.reply_hold first (8067397, '2026-12-01T16:00:12.430Z')
+    1 social social.own_line.repair_738 first (8341983, '2026-12-02T22:49:09.344Z')
+== phrase
+    160 gateway prompt_text first (8066901, '2026-12-01T15:58:50.478Z')
+    22 becoming page.unfiled first (8235719, '2026-12-02T08:52:51.124Z')
+    13 becoming page.revised first (8235682, '2026-12-02T08:49:49.305Z')
+    11 gateway turn_request first (8137865, '2026-12-01T22:17:51.153Z')
+    10 becoming page_cards.pass first (8237003, '2026-12-02T09:27:47.001Z')
+    8 memory mark_moment first (8092887, '2026-12-01T18:20:17.167Z')
+    6 becoming page.filed first (8109307, '2026-12-01T19:43:42.666Z')
+    5 loom reflective_pass first (8085616, '2026-12-01T17:40:28.699Z')
+    5 rhythm seen_activity.novel first (8105779, '2026-12-01T19:35:56.243Z')
+    4 route curiosity.finding first (8129983, '2026-12-01T21:41:29.895Z')
+    3 memory curiosity.answered first (8067361, '2026-12-01T16:00:09.866Z')
+    3 route mind.inner_life.mull first (8130015, '2026-12-01T21:41:35.937Z')
+== "reason": "
+    2686 gateway turn_marks first (8067105, '2026-12-01T15:59:45.917Z')
+    2455 gateway None first (8067158, '2026-12-01T15:59:52.910Z')
+    2455 gateway turn_cut first (8067169, '2026-12-01T15:59:53.301Z')
+    2272 gateway turn_null_run first (8068384, '2026-12-01T16:04:02.541Z')
+    2272 gateway turn_dropped first (8068385, '2026-12-01T16:04:02.543Z')
+    1284 gateway tool_call first (8064376, '2026-12-01T14:45:47.698Z')
+    843 gateway history_reseed first (8064315, '2026-12-01T14:45:19.765Z')
+    675 gateway body.rest first (8062068, '2026-12-01T11:27:03.172Z')
+    558 social social.l4 first (8062123, '2026-12-01T11:32:04.808Z')
+    530 gateway recall first (8064312, '2026-12-01T14:45:19.459Z')
+    221 gateway tts_trace first (8067106, '2026-12-01T15:59:45.917Z')
+    133 social social.addressing first (8066879, '2026-12-01T15:58:50.169Z')
+== retold
+== asked_again
+    1 gateway asked_again first (8353218, '2026-12-03T00:06:20.125Z')
+== rest_refused
+== refused_rest
+== "stand"
+    5 becoming page.filed first (8234568, '2026-12-02T08:46:46.146Z')
+== machinery
+    160 gateway prompt_text first (8066901, '2026-12-01T15:58:50.478Z')
+    1 preoccupation reflective_pass first (8382275, '2026-12-03T03:04:45.406Z')

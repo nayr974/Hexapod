@@ -1,0 +1,28 @@
+box now 2026-12-03T03:11:15.105Z
+8293785 2026-12-02T18:13:11.739Z {"event": "inner_life.detailed", "key": "curiosity.does-anyone-still-call-you-four-eyes-rondeau", "source": "turn 43682 + https://www.houseofnames.com/rondeau-family-crest", "chars": 419, "kept": 1, "pass": "quiet_pressure", "run_id": "rd69eaba02191"}
+8296311 2026-12-02T18:21:48.559Z {"event": "inner_life.detailed", "key": "curiosity.reverie-1a237371865", "source": "turns 38521, 38525, 45138; https://slaythespire.wiki.gg/wiki/Slay_the_Spire_2:Test_Subject", "chars": 380, "kept": 1, "pass": "quiet_pressure", "run_id": "r5204d8d184c6"}
+8297907 2026-12-02T18:27:14.811Z {"event": "inner_life.detailed", "key": "curiosity.loom-1a22b8ed58d", "source": "https://www.ac3filter.net/mic-picks-up-keyboard-noise/ ; turn 48131 ; day notes 2026-11-27, 11-30, 12-01", "chars": 417, "kept": 3, "pass": "quiet_pressure", "run_id": "rfae41cf22db3"}
+8309719 2026-12-02T19:18:52.339Z {"event": "inner_life.detailed", "key": "curiosity.loom-1a2382ada3c", "source": "https://freqdeck.dev/guides/fixing-keystroke-noise-dictation-mic-setup/", "chars": 401, "kept": 1, "pass": "quiet_pressure", "run_id": "r334699a06c0a"}
+8320646 2026-12-02T20:16:12.751Z {"event": "inner_life.detailed", "key": "curiosity.loom-1a2382ada3c", "source": "https://freqdeck.dev/guides/fixing-keystroke-noise-dictation-mic-setup/ plus mandrillis.com guide, 2 Dec", "chars": 363, "kept": 2, "pass": "briefing", "run_id": "rdcfcab1b7790"}
+8383091 2026-12-03T03:08:19.124Z {"event": "inner_life.detailed", "key": "curiosity.did-you-ever-figure-out-the-present-for-that-kid", "source": "https://www.goodhousekeeping.com/holidays/gift-ideas/g73533464/gifts-for-gamers/", "chars": 444, "kept": 1, "pass": "scene_change", "run_id": "r70b9fd567366"}
+feed entries 24 told 0 given 0 with link 19
+feed keys ['cursor', 'entries', 'fetch', 'standing', 'summary'] seen 162
+   2.4 0.3 None | From local news, a rainfall warning is in effect for the west coast of Vancouver Island, with Sooke to Ucluelet expecting 80 to 100 mm of ra
+   2.4 0.3 None | Also in local news, Saanich council spent a second day debating bike lanes after a packed meeting, a topic that has been contentious in the 
+   2.4 0.3 None | From world news, US Secretary of State Rubio has warned that the war in Ukraine risks spreading into other countries, a significant escalati
+   2.4 0.3 None | In technology, a German company is setting its sights on a super heavy rocket following a historic launch, marking a notable step in commerc
+   2.4 0.3 None | From music, funk-soul saxophonist Maceo Parker has died at 83, a loss for fans of classic soul and funk music.
+   2.4 0.3 None | The local news reports that Rogers is looking at selling two Vancouver radio stations.
+   2.4 0.3 None | In music, Maceo Parker, the funk-soul saxophonist, has died at 83, marking the loss of a significant figure in the genre.
+   2.4 0.3 None | From world news, the German embassy in Kyiv was damaged as eight people were killed in Russian drone attacks, a stark escalation in the ongo
+   2.4 0.3 None | Finally, in local news, VIU researcher is mapping tumours to better understand cancer treatment, a scientific effort with direct relevance t
+   2.4 0.3 None | **Local News:** The BC NDP has revealed its new critic portfolio and leadership team, a significant shift in the provincial political landsc
+   2.4 0.3 None | **World News:** Tensions in Eastern Europe remain high as the German embassy in Kyiv was damaged during Russian attacks that killed 25 peopl
+   2.4 0.3 None | **Technology:** Google has revealed Gemini 4 Live and Gemini 4 Live Translate, promising a major speed boost for real-time AI interactions.
+   2.4 0.3 None | **Music:** Maceo Parker, the legendary funk-soul saxophonist known for his work with James Brown and Parliament-Funkadelic, has died at 83. 
+   2.4 0.3 None | **Local News:** The BC Conservatives have paused CleanBC building rebates, a move that could impact homeowners and contractors looking into 
+   2.4 0.3 None | The new B.C. premier is urging investors to stay and promising to supercharge the economy, while the province seeks a new chief forester to 
+   2.4 0.3 None | In local news, the Saanich council has approved a 150-day pause on new bike lanes despite opposition. This decision directly impacts local i
+   2.4 0.3 None | The B.C. government has asked the court to delay the hearing for its appeal to repeal DRIPA until after the spring session. This legal maneu
+   2.4 0.3 None | From the technology section, Google has revealed Gemini 4 Live and Gemini 4 Live Translate with a major speed boost. This update represents 
+   2.4 0.3 None | In music, funk-soul saxophonist Maceo Parker has died at 83. His passing marks the end of an era for funk music history.

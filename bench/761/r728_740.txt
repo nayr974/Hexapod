@@ -1,0 +1,3 @@
+box now 2026-12-03T03:10:50.940Z
+first spoken l4 row since id 8172000: 8172171 2026-12-02T01:24:26.818Z ['admitted', 'call_ms', 'charged', 'event', 'heard_chars', 'heard_clauses', 'heard_ms', 'job', 'kind', 'note_chars', 'opening', 'origin', 'outcome', 'pressure', 'reason', 'retried', 'run_id', 'rung', 'strength', 'subject_chars', 'tier', 'ts', 'unspeakable', 'used', 'want', 'who']
+social.initiate keys since 740: {'event': 27, 'ts': 27, 'occasion': 27, 'opening': 27, 'who': 27, 'skipped_answered': 27, 'drained': 27, 'drained_total': 27, 'decided': 27, 'refused': 27, 'held': 27, 'rest_factor': 27, 'kind': 27, 'why': 27, 'declined_since_last': 27, 'welcome': 27, 'mull': 27, 'held_by': 27, 'chosen': 27, 'passed_over': 27}

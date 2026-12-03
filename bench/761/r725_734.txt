@@ -1,0 +1,159 @@
+box now 2026-12-03T03:10:23.059Z
+select id, ts, json from ledger where id>=8062067 and source='memory' and json like '{"event": "curiosity.answered"%' order by id
+8068617 2026-12-01T16:04:32.567Z pass exchange turn 48036 ('reachy', 'voice') 'Yeah, I thought you were stuck there forever.'
+      voiced ["curiosity.when-he-asks-me-three-times-whether-i-l-ee6a99c8"]
+      answered ["curiosity.when-he-asks-me-three-times-whether-i-l-ee6a99c8"]
+      closed [{"key": "curiosity.when-he-asks-me-three-times-whether-i-l-ee6a99c8", "why": "he answered it in turn 48036"}]
+8081648 2026-12-01T17:16:32.914Z pass exchange turn 48069 ('reachy', 'web') 'Double sleeving the whole set!'
+      voiced ["curiosity.are-you-sleeving-the-whole-star-trek-se-33d5a225"]
+      answered ["curiosity.are-you-sleeving-the-whole-star-trek-se-33d5a225"]
+      closed [{"key": "curiosity.are-you-sleeving-the-whole-star-trek-se-33d5a225", "why": "he answered it in turn 48069"}]
+8084430 2026-12-01T17:32:31.211Z pass exchange turn 48085 ('reachy', 'voice') 'Scratch that off the list.'
+      voiced ["curiosity.do-you-always-touch-your-face-when-you-e0e1a81f"]
+      answered ["curiosity.do-you-always-touch-your-face-when-you-e0e1a81f"]
+      closed [{"key": "curiosity.do-you-always-touch-your-face-when-you-e0e1a81f", "why": "he answered it in turn 48085"}]
+8088674 2026-12-01T17:57:51.045Z pass exchange turn 48131 ('reachy', 'voice') "It's my work. I work at the computer."
+      voiced ["curiosity.is-the-typing-burst-a-form-or-a-search-6d49e02b"]
+      answered ["curiosity.is-the-typing-burst-a-form-or-a-search-6d49e02b"]
+      closed [{"key": "curiosity.is-the-typing-burst-a-form-or-a-search-6d49e02b", "why": "he answered it in turn 48131"}]
+8090360 2026-12-01T18:08:39.311Z pass exchange turn 48140 ('reachy', 'voice') "I don't have a white phone, I only have a black phone."
+      voiced ["curiosity.about-talking-phone-where-the-white-phone-he-pic"]
+      answered ["curiosity.about-talking-phone-where-the-white-phone-he-pic"]
+      closed [{"key": "curiosity.about-talking-phone-where-the-white-phone-he-pic", "why": "he answered it in turn 48140"}, {"key": "curiosity.where-does-the-white-phone-he-just-pick-39f46b0f", "why": "the same question as curiosity.about-talking-phone-where-the-white-phone-he-pic"}]
+8094814 2026-12-01T18:30:10.385Z pass exchange turn 48166 ('reachy', 'voice') 'You know the answer to this, Robot.'
+      voiced ["curiosity.the-sleeves-at-the-desk-on-nov-20-quiet-d23a48e8"]
+      answered ["curiosity.the-sleeves-at-the-desk-on-nov-20-quiet-d23a48e8"]
+      closed [{"key": "curiosity.the-sleeves-at-the-desk-on-nov-20-quiet-d23a48e8", "why": "he answered it in turn 48166"}]
+8105657 2026-12-01T19:35:45.730Z pass exchange turn 48198 ('reachy', 'voice') 'Look, look.'
+      voiced ["curiosity.loom-1a232bf1dfd"]
+8105942 2026-12-01T19:36:13.358Z pass exchange turn 48204 ('reachy', 'voice') 'At some point.'
+      voiced ["curiosity.about-the-gaze-past-the-screens-what-is-the-sour"]
+      answered ["curiosity.about-the-gaze-past-the-screens-what-is-the-sour"]
+      closed [{"key": "curiosity.about-the-gaze-past-the-screens-what-is-the-sour", "why": "he answered it in turn 48204"}]
+8106191 2026-12-01T19:36:45.047Z pass exchange turn 48208 ('reachy', 'voice') 'What a useful and articulate and specific comment'
+      voiced ["curiosity.did-you-finish-that-or-are-you-thinking-it-over"]
+8106774 2026-12-01T19:38:01.105Z pass exchange turn 48216 ('reachy', 'voice') 'And do you remember when that happened?'
+      voiced ["curiosity.the-blue-bowl-noticed-when-he-next-come-bb82ff46", "curiosity.about-greetings-does-ryan-consider-these-short-p"]
+8107625 2026-12-01T19:39:23.758Z pass exchange turn 48228 ('reachy', 'voice') 'Oh'
+      voiced ["curiosity.the-oak-4-d-is-still-sitting-there-when-do-i-get"]
+8107639 2026-12-01T19:39:25.682Z pass exchange turn 48233 ('reachy', 'voice') "That's gonna be a while. We'll see. I don't know. Weeks."
+      settled ["curiosity.loom-1a232bf1dfd"]
+8108064 2026-12-01T19:40:05.606Z pass exchange turn 48241 ('reachy', 'voice') 'I said I already gave you the answer.'
+      voiced ["curiosity.did-you-finish-that-or-are-you-thinking-it-over"]
+      answered ["curiosity.did-you-finish-that-or-are-you-thinking-it-over"]
+      closed [{"key": "curiosity.did-you-finish-that-or-are-you-thinking-it-over", "why": "he answered it in turn 48241"}]
+8110692 2026-12-01T19:50:39.659Z pass exchange turn 48255 ('reachy', 'voice') "Who's Orion?"
+      voiced ["curiosity.is-orion-the-kid-you-wanted-gift-ideas-for"]
+8110816 2026-12-01T19:50:56.097Z pass exchange turn 48257 ('reachy', 'voice') "It's not, and I'm not sure anybody said Orion."
+      answered ["curiosity.who-is-orion-the-name-i-answered-a-ques-35bc9019", "curiosity.is-orion-the-kid-you-wanted-gift-ideas-for"]
+      closed [{"key": "curiosity.who-is-orion-the-name-i-answered-a-ques-35bc9019", "why": "he answered it in turn 48257"}, {"key": "curiosity.is-orion-the-kid-you-wanted-gift-ideas-for", "why": "he answered it in turn 48257"}]
+8128287 2026-12-01T21:33:49.069Z pass exchange turn 48271 ('reachy', 'voice') 'Chopped up cucumber and blue cheese dressing'
+      voiced ["curiosity.you-had-a-bowl-there-a-minute-ago-what-was-in-it"]
+      answered ["curiosity.you-had-a-bowl-there-a-minute-ago-what-was-in-it"]
+      closed [{"key": "curiosity.you-had-a-bowl-there-a-minute-ago-what-was-in-it", "why": "he answered it in turn 48271"}]
+8130201 2026-12-01T21:42:03.037Z pass exchange turn 48285 ('reachy', 'voice') 'Stop asking about the most retarded, mundane things.'
+      voiced ["curiosity.reverie-1a22fdb8bee"]
+8135028 2026-12-01T22:06:43.958Z pass exchange turn 48297 ('reachy', 'voice') 'And we both probably get tired at night.'
+      voiced ["curiosity.about-his-naming-of-my-state-does-he-us-8678a26d"]
+8139511 2026-12-01T22:22:53.374Z pass exchange turn 48314 ('reachy', 'voice') 'How would I know?'
+      voiced ["curiosity.reverie-1a22b2afc1d"]
+      answered ["curiosity.reverie-1a22b2afc1d"]
+      closed [{"key": "curiosity.reverie-1a22b2afc1d", "why": "he answered it in turn 48314"}]
+8143468 2026-12-01T22:40:01.741Z pass exchange turn 48329 ('reachy', 'voice') 'Kill himself.'
+      voiced ["curiosity.does-he-keep-a-weight-at-the-desk-and-l-e3a9a04e"]
+8154151 2026-12-01T23:38:25.240Z pass exchange turn 48440 ('reachy', 'web') "The guitar is mostly decoration, so no we don't fight over it"
+      voiced ["curiosity.do-you-two-argue-over-the-picks-or-do-y-104d31f9"]
+      answered ["curiosity.do-you-two-argue-over-the-picks-or-do-y-104d31f9"]
+      closed [{"key": "curiosity.do-you-two-argue-over-the-picks-or-do-y-104d31f9", "why": "he answered it in turn 48440"}]
+8193126 2026-12-02T02:53:43.048Z pass exchange turn 48806 ('reachy', 'voice') "It's going great, Reachy."
+      voiced ["curiosity.preoccupation-po-1a233b4d0ff"]
+      answered ["curiosity.preoccupation-po-1a233b4d0ff"]
+      closed [{"key": "curiosity.preoccupation-po-1a233b4d0ff", "why": "he answered it in turn 48806"}, {"key": "curiosity.loom-1a233d1cd80", "why": "the same question as curiosity.preoccupation-po-1a233b4d0ff"}]
+8194200 2026-12-02T02:57:40.666Z pass exchange turn 48812 ('reachy', 'voice') 'None of that was for you, Robot.'
+      voiced ["curiosity.the-code-review-next-time-he-s-free-at-4e9436db"]
+      answered ["curiosity.the-code-review-next-time-he-s-free-at-4e9436db"]
+      closed [{"key": "curiosity.the-code-review-next-time-he-s-free-at-4e9436db", "why": "he answered it in turn 48812"}]
+8199549 2026-12-02T03:22:38.687Z pass exchange turn 48826 ('reachy', 'voice') "No, it's usually cooler in the other rooms 'cause I have my window partly open."
+      voiced ["curiosity.do-you-run-the-office-warmer-than-the-r-a2dfe3d9"]
+      answered ["curiosity.do-you-run-the-office-warmer-than-the-r-a2dfe3d9"]
+      closed [{"key": "curiosity.do-you-run-the-office-warmer-than-the-r-a2dfe3d9", "why": "he answered it in turn 48826"}]
+8209401 2026-12-02T03:58:34.646Z pass exchange turn 48845 ('reachy', 'voice') "We weren't strong enough."
+      voiced ["curiosity.new-run-or-something-else"]
+8209531 2026-12-02T03:58:47.594Z pass exchange turn 48849 ('reachy', 'voice') 'Another slight spire boss.'
+      answered ["curiosity.about-general-game-play-was-slight-ispire-a-typo"]
+      closed [{"key": "curiosity.about-general-game-play-was-slight-ispire-a-typo", "why": "he answered it in turn 48849"}]
+8245879 2026-12-02T14:43:57.052Z pass exchange turn 48888 ('reachy', 'voice') 'Okay, robot.'
+      voiced ["curiosity.you-told-me-to-go-for-it-and-i-talked-y-8cab09b5"]
+      answered ["curiosity.you-told-me-to-go-for-it-and-i-talked-y-8cab09b5"]
+      closed [{"key": "curiosity.you-told-me-to-go-for-it-and-i-talked-y-8cab09b5", "why": "he answered it in turn 48888"}]
+8247056 2026-12-02T14:49:46.158Z pass exchange turn 48909 ('reachy', 'voice') 'I was talking about the cucumber.'
+      answered ["curiosity.preoccupation-po-1a234c85f96"]
+      closed [{"key": "curiosity.preoccupation-po-1a234c85f96", "why": "he answered it in turn 48909"}]
+8248577 2026-12-02T14:56:55.894Z pass exchange turn 48924 ('reachy', 'voice') "Only on film. I don't even remember what films he was in."
+      voiced ["curiosity.did-you-ever-see-michael-caine-on-stage-1e409870"]
+      answered ["curiosity.did-you-ever-see-michael-caine-on-stage-1e409870"]
+      closed [{"key": "curiosity.did-you-ever-see-michael-caine-on-stage-1e409870", "why": "he answered it in turn 48924"}]
+8252159 2026-12-02T15:11:43.641Z pass exchange turn 48956 ('reachy', 'voice') "I literally have no idea what you're talking about."
+      voiced ["curiosity.was-that-c-a-person-or-the-key-on-your-keyboard"]
+      answered ["curiosity.was-that-c-a-person-or-the-key-on-your-keyboard"]
+      closed [{"key": "curiosity.was-that-c-a-person-or-the-key-on-your-keyboard", "why": "he answered it in turn 48956"}]
+8290985 2026-12-02T18:02:26.655Z pass exchange turn 50222 ('reachy', 'voice') "Had your volume down. I didn't hear you if you asked it what orange is. What did you say?"
+      voiced ["curiosity.about-orion-did-you-mean-oranges-when-you-asked"]
+      answered ["curiosity.about-orion-did-you-mean-oranges-when-you-asked"]
+      closed [{"key": "curiosity.about-orion-did-you-mean-oranges-when-you-asked", "why": "he answered it in turn 50222"}]
+8291175 2026-12-02T18:02:52.686Z pass exchange turn 50228 ('reachy', 'voice') "I don't have a bowl, I just have a coffee mug."
+      voiced ["curiosity.the-blue-bowl-noticed-when-he-next-come-bb82ff46"]
+      answered ["curiosity.the-blue-bowl-noticed-when-he-next-come-bb82ff46"]
+      closed [{"key": "curiosity.the-blue-bowl-noticed-when-he-next-come-bb82ff46", "why": "he answered it in turn 50228"}]
+8292077 2026-12-02T18:06:09.595Z pass exchange turn 50236 ('reachy', 'voice') "Well the window's not cracked, but the window is open behind the blinds."
+      voiced ["curiosity.loom-1a234c90005"]
+      answered ["curiosity.loom-1a234c90005"]
+      closed [{"key": "curiosity.loom-1a234c90005", "why": "he answered it in turn 50236"}]
+8298803 2026-12-02T18:30:32.317Z pass exchange turn 50257 ('reachy', 'voice') 'Those were not real people, no.'
+      voiced ["curiosity.was-the-tongue-twister-a-transcription-80e5fe63"]
+      answered ["curiosity.was-the-tongue-twister-a-transcription-80e5fe63"]
+      closed [{"key": "curiosity.was-the-tongue-twister-a-transcription-80e5fe63", "why": "he answered it in turn 50257"}]
+8302240 2026-12-02T18:42:57.161Z pass exchange turn 50274 ('reachy', 'voice') 'Let me ask you a question. Is it interesting if I touch my nose?'
+      voiced ["curiosity.next-time-he-calls-one-of-my-observatio-24b77572"]
+8302467 2026-12-02T18:43:22.383Z pass exchange turn 50276 ('reachy', 'voice') 'Why is it interesting?'
+      voiced ["curiosity.he-asks-if-touching-his-nose-is-interesting"]
+8302558 2026-12-02T18:43:34.528Z pass exchange turn 50278 ('reachy', 'voice') "I'm not asking you to do that. I'm asking you if inherently it's an interesting thing."
+      answered ["curiosity.he-asks-if-touching-his-nose-is-interesting"]
+      closed [{"key": "curiosity.he-asks-if-touching-his-nose-is-interesting", "why": "he answered it in turn 50278"}]
+8317828 2026-12-02T20:04:23.407Z pass exchange turn 50613 ('reachy', 'voice') 'No, good good to know, good to know.'
+      voiced ["curiosity.about-shelf-items-what-is-the-definitive-count-a"]
+8318735 2026-12-02T20:07:27.122Z pass exchange turn 50619 ('reachy', 'web') "I wasn't testing mics Friday"
+      voiced ["curiosity.is-the-boom-mic-giving-you-trouble-agai-8f76aabd"]
+      answered ["curiosity.is-the-boom-mic-giving-you-trouble-agai-8f76aabd"]
+      closed [{"key": "curiosity.is-the-boom-mic-giving-you-trouble-agai-8f76aabd", "why": "he answered it in turn 50619"}]
+8352644 2026-12-03T00:03:12.203Z pass exchange turn 50734 ('reachy', 'voice') "If he's coming with the noise he's coming. Okay."
+      voiced ["curiosity.when-he-says-nobody-is-in-front-of-me-a-4a1bc95a"]
+8352685 2026-12-03T00:03:20.638Z pass exchange turn 50752 ('reachy', 'voice') 'Okay, okay.'
+      voiced ["curiosity.does-that-ring-a-bell"]
+8352699 2026-12-03T00:03:23.304Z pass exchange turn 50756 ('reachy', 'voice') "It's the same hand for Jackson County, just so you know, it's the same integration."
+      voiced ["curiosity.new-run-or-something-else"]
+      answered ["curiosity.new-run-or-something-else"]
+      closed [{"key": "curiosity.new-run-or-something-else", "why": "he answered it in turn 50756"}]
+8352773 2026-12-03T00:04:05.638Z pass exchange turn 50770 ('reachy', 'voice') "I'm like, is it over a thousand arguments yet?"
+      voiced ["curiosity.you-sounded-like-you-were-having-fun-ov-536aeb70"]
+      answered ["curiosity.you-sounded-like-you-were-having-fun-ov-536aeb70"]
+      closed [{"key": "curiosity.you-sounded-like-you-were-having-fun-ov-536aeb70", "why": "he answered it in turn 50770"}]
+8353011 2026-12-03T00:05:43.075Z pass exchange turn 50773 ('reachy', 'voice') 'Intro quite stories for MPI. Yeah.'
+      voiced ["curiosity.over-a-thousand-arguments-and-you-re-still-findi"]
+8353421 2026-12-03T00:07:39.403Z pass exchange turn 50801 ('reachy', 'voice') 'No.'
+      voiced ["curiosity.does-that-ring-a-bell", "curiosity.now-that-he-s-turned-back-around-after-c3a7522e"]
+      answered ["curiosity.does-that-ring-a-bell"]
+      closed [{"key": "curiosity.does-that-ring-a-bell", "why": "he answered it in turn 50801"}]
+8354900 2026-12-03T00:57:33.973Z pass exchange turn 50821 ('reachy', 'voice') "Well, Alec is one of my coworkers, but when I said he was coming over, that's because we were testing your voice to recognition and just it was a sentence to us"
+      voiced ["curiosity.and-i-m-still-stuck-on-that-guitar-thing-you-dro"]
+      answered ["curiosity.and-i-m-still-stuck-on-that-guitar-thing-you-dro"]
+      closed [{"key": "curiosity.and-i-m-still-stuck-on-that-guitar-thing-you-dro", "why": "he answered it in turn 50821"}]
+8356156 2026-12-03T01:07:47.218Z pass exchange turn 50841 ('reachy', 'voice') "I'm narrating the shelf to yourself."
+      voiced ["curiosity.what-has-allison-ever-asked-me-for-dire-3f1e7046"]
+outcomes: {None: 2, 'judged': 175, 'failed': 3}
+== 734
+events since 734 live (id>=8312528, becoming/route/people): {'goals.lookup': 1, 'goals.proposed': 4, 'goals.step': 4, 'goals.step_written': 1, 'interests.fed': 9, 'page.unfiled': 111, 'self.offered': 18, 'self.refused': 5, 'curiosity.finding': 11, 'inner_life.detailed': 11, 'mind.inner_life': 43, 'mind.inner_life.armed': 28, 'mind.inner_life.bound': 131, 'mind.inner_life.held': 4, 'mind.inner_life.mull': 38, 'mind.notice': 90}
+last page.filed: (8312514, '2026-12-02T19:35:53.780Z')
+   8319189 2026-12-02T20:09:57.998Z {"event": "curiosity.finding", "key": "curiosity.when-you-said-get-to-know-little-buddie-aea1f0b5", "question": "When you said \"get to know little buddies\", what were the little buddies?", "finding": "No antecedent in any record of his speech, but two candidates exist in the room: the commercial pre-built model rockets on the shelf above the records and the four-inch Enterprise D in the cubby (\"It's pretty good for four inches\", turn 43637). Separately, \"little buddy\" is a nickname he used
+   8320645 2026-12-02T20:16:12.751Z {"event": "curiosity.finding", "key": "curiosity.loom-1a2382ada3c", "question": "Which question did you actually want answered today?", "finding": "The constraint is not settings but path: a cardioid capsule reduces but does not eliminate side clatter, and a shock mount fixes only the vibration path, so which fix matters depends on whether knocking the desk near the base reproduces the same thud as typing. His mic has been wiped, taken off the arm and held today, so the arm itself is already bei
+   8322350 2026-12-02T20:23:41.202Z {"event": "curiosity.finding", "key": "curiosity.did-you-mean-the-rockets-and-the-little-5c1665dc", "question": "Did you mean the rockets and the little figures up on the shelf?", "finding": "The shelf top holds a white model rocket with black markings, a yellow duck, a blue box and other small figures, under the green skateboard deck. That is where any \"little buddies\" physically are, but which of them he meant is still his to say.", "source_url": "tool camera (Dec 2, 1:22 PM)", "at": 1796242

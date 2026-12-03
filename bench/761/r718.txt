@@ -1,0 +1,19 @@
+box now 2026-12-03T03:08:27.834Z
+select name, count(*) from tool_calls where ts >= '2026-11-29T00:42:25Z' group by name order by 2 desc
+[('recall_memory', 2375), ('web_search', 234), ('web_fetch', 151), ('remember_fact', 127), ('on_my_mind', 100), ('note_curiosity', 98), ('camera', 62), ('mark_moment', 34), ('forget_fact', 31), ('RESOLVE', 26), ('briefing_read', 18), ('FEEL', 18), ('DETAIL', 13), ('ha_list_entities', 10), ('roon_browse', 9), ('roon_now_playing', 5), ('REFLECT', 4), ('roon_zones', 3), ('IDEA', 3), ('task', 2), ('WONDER', 2), ('NOTE', 2), ('rest', 1), ('enrol_face', 1), ('detail', 1), ('INTEND', 1)]
+select id, ts, run_id, arguments, substr(result,1,300) from tool_calls where name like '%rest%' and ts >= '2026-11-29T00:00:00Z'
+(9239, '2026-11-30T08:15:03.663Z', 'r060af9d4d28d', '{"action": "drowsy"}', '{"ok": true, "action": "drowsy", "armed": true, "rest_enabled": true, "note": "easing into a drowse -- half-asleep, your name or activity brings you back"}')
+ledger id >= 7990000, event remember_fact, by UTC day and session_id
+('2026-11-30T19:54:13.524Z',)
+('2026-11-30', 'reachy-iv') 7
+('2026-12-01', 'reachy') 4
+('2026-12-01', 'reachy-iv') 30
+('2026-12-02', 'reachy') 1
+('2026-12-02', 'reachy-iv') 21
+('2026-12-03', 'reachy-iv') 4
+first remember_fact on reachy after 718: [(8248658, '2026-12-02T14:57:07.550Z', 'Ryan has never seen Michael Caine on stage, and only knows him from films.', 'stated', 'told', 'ra0a09a9b6cb0')]
+select a.id, a.ts, a.text, u.source from turns a join turns u on u.id = (select max(id) from turns where session_id='reachy' and id < a.id)
+where a.session_id='reachy' and a.role='assistant' and a.speech_outcome='spoken' and u.role='user' and u.source in ('voice','web')
+and a.ts >= ? and a.ts < ?
+2026-11-29T00:42:25Z 2026-12-02T00:42:25Z n 316 median words 21.0 mean 27.1
+2026-12-02T00:42:25Z 2026-12-09T00:00:00Z n 94 median words 11.0 mean 15.9
