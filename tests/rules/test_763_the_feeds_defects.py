@@ -193,3 +193,51 @@ async def test_an_article_link_to_a_private_host_is_never_fetched(url, monkeypat
     page = await feed_prep.read_article(object(), url)
     assert fetched == [] and page["ok"] is False, (url, page)
 
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("to", ["http://127.0.0.1:8080/health", "http://192.168.88.3/x"])
+async def test_a_redirect_to_a_private_host_is_not_followed(to, monkeypatch):
+    """Planning's follow-up to 763 (7): a public link that redirects to a
+    loopback or private host is refused at the redirect, not read."""
+    import httpx
+    from brain.tools import web
+
+    asked: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        if request.url.host == "93.184.216.34":
+            return httpx.Response(302, headers={"location": to})
+        return httpx.Response(200, text="the brain's own page", headers={
+            "content-type": "text/plain"})
+
+    mock = httpx.MockTransport(handle)
+    real = web.fetch
+
+    async def fetch(url, cfg, *, transport=None):
+        #: The guard (when read_article hands one) in front of the network.
+        if transport is not None and hasattr(transport, "inner"):
+            transport.inner = mock
+            return await real(url, cfg, transport=transport)
+        return await real(url, cfg, transport=mock)
+
+    monkeypatch.setattr(web, "fetch", fetch)
+    page = await feed_prep.read_article(object(), "http://93.184.216.34/story")
+    assert page["ok"] is False, page
+    assert asked == ["http://93.184.216.34/story"], asked
+
+
+@pytest.mark.asyncio
+async def test_a_public_page_still_reads_through_the_guard():
+    import httpx
+    from brain.tools import web
+    from brain.tools.config import ToolsConfig
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="the council approved it",
+                              headers={"content-type": "text/plain"})
+
+    page = await web.fetch("http://93.184.216.34/story", ToolsConfig(),
+                           transport=feed_prep.guarded_transport(httpx.MockTransport(handle)))
+    assert page["ok"] is True and "council" in page["text"], page

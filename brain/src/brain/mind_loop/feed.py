@@ -70,7 +70,7 @@ async def refused_host(url: str) -> str:
     """Why `url`'s host is not fetched ("" when it may be): no host, or a
     name or address that is or resolves to anything not globally routable
     (loopback, private, link-local, reserved). Resolved off the loop. Never
-    raises. A redirect the fetch follows is not re-checked here."""
+    raises. Every redirect hop is checked again by `GuardedTransport`."""
     import ipaddress
     import socket
     from urllib.parse import urlsplit
@@ -106,6 +106,39 @@ async def refused_host(url: str) -> str:
     return ""
 
 
+def _guarded_transport_class() -> type:
+    import httpx
+
+    class GuardedTransport(httpx.AsyncBaseTransport):
+        """BRIEF 763 (7), planning's follow-up: EVERY request the fetch makes,
+        the first and each redirect it follows, has its host checked by
+        `refused_host` before it is sent; a refused hop is a connect error,
+        which `web.fetch` returns as an unread page. `inner` is the network
+        (an `httpx.AsyncHTTPTransport`, made at the first request)."""
+
+        def __init__(self, inner: Any = None) -> None:
+            self.inner = inner
+
+        async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+            why = await refused_host(str(request.url))
+            if why:
+                raise httpx.ConnectError(f"refused: {why}", request=request)
+            if self.inner is None:
+                self.inner = httpx.AsyncHTTPTransport()
+            return await self.inner.handle_async_request(request)
+
+        async def aclose(self) -> None:
+            if self.inner is not None:
+                await self.inner.aclose()
+
+    return GuardedTransport
+
+
+def guarded_transport(inner: Any = None) -> Any:
+    """A transport that refuses a non-public host on every hop."""
+    return _guarded_transport_class()(inner)
+
+
 async def read_article(gateway: Any, url: str, config: Any = None) -> dict[str, Any]:
     """One article, as deferrable work: not started while a reply is coming,
     cancelled under way when one becomes certain, and asked again after it."""
@@ -127,7 +160,9 @@ async def read_article(gateway: Any, url: str, config: Any = None) -> dict[str, 
     while True:
         with deferrable.deferrable(CONSUMER_READ, nested=True) as scope:
             page = await web.deferrable_read(CONSUMER_READ, ctx,
-                                             lambda: web.fetch(url, cfg), {"url": url})
+                                             lambda: web.fetch(url, cfg,
+                                                               transport=guarded_transport()),
+                                             {"url": url})
         if not scope.lost:
             return page
         if not await wait_to_start(getattr(gateway, "ambient_hold", None)):
@@ -204,4 +239,5 @@ async def prep(store: Any, gateway: Any, *, now: float, config: Any = None,
     return out
 
 
-__all__ = ["PREP_BUDGET_S", "embed_texts", "prep", "read_article", "refused_host"]
+__all__ = ["PREP_BUDGET_S", "embed_texts", "guarded_transport", "prep", "read_article",
+           "refused_host"]
