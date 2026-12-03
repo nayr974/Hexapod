@@ -5200,3 +5200,14 @@ STAGES_NAMES = "stages"
 #: and the row the build that finally succeeds writes after a failure.
 STAGES_FAILED_EVENT = "stages.failed"
 STAGES_BUILT_EVENT = "stages.built"
+
+# ------------------------------------------- brief 745 (planning's addition 2)
+#: Soma's one row per tick (`mind/src/mind/soma.py:TICK_EVENT`, source `soma`;
+#: `mind` imports no `brain`, so the names are held equal by test): every
+#: vital's reading, status, bad and good counts and parked beat, so a beat that
+#: should have been felt and was not can be read back from the rows.
+SOMA_TICK_EVENT = "soma.tick"
+SOMA_TICK_VITALS = "vitals"
+SOMA_TICK_READING = "reading"
+SOMA_TICK_BAD = "bad"
+SOMA_TICK_GOOD = "good"

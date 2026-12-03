@@ -518,9 +518,12 @@ def test_tick_writes_the_state_row_and_the_ledger(store):
     assert row["writer"] == "mind.soma"
     assert row["json"]["version"] == 3
     assert set(row["json"]["vitals"]) == set(vitals.VITALS)
-    ledger = store.query("ledger", where={"source": "soma"})
+    rows = store.query("ledger", where={"source": "soma"})
+    ledger = [entry for entry in rows if entry["json"].get("event") == "beat"]
     assert [entry["json"]["kind"] for entry in ledger] == ["degraded"]
     assert ledger[0]["json"]["admitted"] is False   # `soma_enabled` default False
+    #: BRIEF 745: and one `soma.tick` row per tick beside the beats.
+    assert sum(entry["json"].get("event") == soma.TICK_EVENT for entry in rows) == 3
 
 
 def test_body_lines_are_gated_on_freshness(store):

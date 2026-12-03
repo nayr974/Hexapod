@@ -90,6 +90,16 @@ WRITER = "mind.soma"
 STATE = "mind.soma"
 INTENT_STATE = "mind.robot_intent"
 LEDGER_SOURCE = "soma"
+#: BRIEF 745 (planning's addition 2): ONE ROW PER TICK, beside the beats, so a
+#: beat that should have been felt and was not (12-02 21:32:31Z) can be read
+#: back: `{event, ts, quiet, vitals: {name: {reading, reason, value, status,
+#: bad, good, pending}}, beats}`. Declared also in `brain/row_keys.py`
+#: (`SOMA_TICK_*`, held equal by test); `mind` imports no `brain`.
+TICK_EVENT = "soma.tick"
+TICK_VITALS = "vitals"
+TICK_READING = "reading"
+TICK_BAD = "bad"
+TICK_GOOD = "good"
 #: BRIEF 653: the `source` an admitted beat's moment carries (`soma.py:481`).
 MOMENT_SOURCE = "soma"
 #: Rule 96, `soma.py:87`.
@@ -756,6 +766,30 @@ def tick(
             },
             writer=WRITER,
         )
+    #: BRIEF 745: the tick's own row, whatever it beat (`TICK_EVENT`).
+    append_ledger(
+        store,
+        LEDGER_SOURCE,
+        {
+            "event": TICK_EVENT,
+            "ts": now,
+            "quiet": bool(inputs.quiet),
+            TICK_VITALS: {
+                name: {
+                    TICK_READING: inputs.readings.get(name, Reading("unknown")).status,
+                    "reason": vitals[name].get("reason"),
+                    "value": vitals[name].get("value"),
+                    "status": vitals[name].get("status"),
+                    TICK_BAD: as_int(vitals[name].get("streak_bad")),
+                    TICK_GOOD: as_int(vitals[name].get("streak_good")),
+                    "pending": (vitals[name].get("pending") or {}).get("kind"),
+                }
+                for name in VITALS
+            },
+            "beats": [b["vital"] for b in beats],
+        },
+        writer=WRITER,
+    )
     state["beats"] = beats  # returned, not persisted
     return state
 

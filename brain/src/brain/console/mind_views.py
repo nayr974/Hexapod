@@ -41,6 +41,7 @@ from ..row_keys import (
     BODY_SPEAKER_EVENT,
     BODY_SPEAKER_PLAYED_S,
     PLAYED_MS_PI,
+    SOMA_TICK_EVENT,
     SPEECH_CHUNKS,
     SPEECH_OUTCOME,
     SPEECH_SPOKEN_MS,
@@ -191,6 +192,10 @@ def affect(store: Any, *, days: int = 30) -> dict[str, Any]:
     for row in rows:
         payload = row.get("json")
         if not isinstance(payload, Mapping):
+            continue
+        #: BRIEF 745: soma's per-tick row is a record of the vitals, not a
+        #: point on the felt line; it would blank a day's last point.
+        if row.get("source") == "soma" and payload.get("event") == SOMA_TICK_EVENT:
             continue
         ts = _epoch(payload.get("ts") or row.get("ts"))
         if ts is None:
