@@ -2476,8 +2476,16 @@ def build_stages(
         # because that is the only moment both numbers exist -- `state.body_pose`
         # is one replaced row with no history. Same reader as `room` and `gaze`
         # take, so one staleness rule serves them all.
+        # BRIEF 765: 736's thing crops, ON (`thing_crops.ENABLE_ENV` ends
+        # it), and never for a replay, for `mint_crops`' reason above.
+        thing_crops = None
+        if crops:
+            from .thing_crops import ThingCrops
+            from .thing_crops import enabled_from_env as things_on
+
+            thing_crops = ThingCrops(enabled=things_on())
         objects = ObjectsStage(faces, store=sink, clock=clock, wall=wall,
-                               persons=persons, pose=pose)
+                               persons=persons, pose=pose, crops=thing_crops)
         object_record = {"attached": True, **objects.describe()}
     if _env_on(GIST_ENV):
         client = TierBClient()
