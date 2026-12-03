@@ -638,6 +638,9 @@ class LiveReads:
     #: BRIEF 720 (c): the camera lines his corrections closed for this
     #: exchange (`social.sight_close.reads`): `{"ids", "stems", "by"}`.
     sight_closed: Mapping[str, Any] = dataclasses.field(default_factory=dict)
+    #: BRIEF 750: the follower's note as the reply reads it
+    #: (`social.thread_note.block`: frozen at his onset); "" for none.
+    thread: str = ""
 
 
 class LiveBlockSource:
@@ -713,6 +716,7 @@ class LiveBlockSource:
         from ..social import log_check as _log_check
         from ..social import own_line as _own_line
         from ..social import sight_close as _sight_close
+        from ..social import thread_note as _thread_note
 
         session = str(session_id or "")
         return LiveReads(
@@ -725,7 +729,8 @@ class LiveBlockSource:
             log_check=_log_check.block(self.store, session_id=session,
                                        user_text=str(user_text or "")),
             sight_closed=_sight_close.reads(self.store, session_id=session,
-                                            user_text=str(user_text or "")))
+                                            user_text=str(user_text or "")),
+            thread=_thread_note.block(self.store, session))
 
     @contextlib.contextmanager
     def serving(self, ahead: LiveReads | None) -> Iterator[None]:
@@ -898,6 +903,16 @@ class LiveBlockSource:
         from ..social import own_line as _own_line
 
         return _own_line.block(self.store, session_id=session_id)
+
+    def thread(self, session_id: str) -> str:
+        """BRIEF 750: the follower's note for the turn being built
+        (`brain.social.thread_note.block`), else "". Never raises."""
+        ahead = self._ahead
+        if ahead is not None and ahead.session_id == str(session_id or ""):
+            return ahead.thread
+        from ..social import thread_note as _thread_note
+
+        return _thread_note.block(self.store, session_id)
 
     def sight_closed(self, session_id: str | None = None) -> Mapping[str, Any]:
         """BRIEF 720 (c): what his corrections closed, from `ahead` (read by
@@ -1075,6 +1090,12 @@ PAGE_ON_TURN_SLOT = "page_on_turn"
 #: words, protected, and the budget widens by its size, so nothing else in
 #: the tail gives ground for it. No slot at all otherwise (110 B.2's rule).
 OWN_LINE_SLOT = "own_line"
+#: BRIEF 750: the follower's note (`brain.social.thread_note`): where the talk
+#: is, as the robot reads it, at most 60 tokens, just above the own-line
+#: block, protected, the budget widened by its size (506's rule). Frozen at
+#: his onset, so a speculation and its commit carry the same bytes. No slot
+#: otherwise.
+THREAD_SLOT = "thread"
 #: BRIEF 715 (c): his turn challenges what the robot said passed between them
 #: ("When did you ask that?", "Show me the line.", "There's nothing in the log
 #: about that."): what its recent lines claimed and what the live log's search
@@ -2021,6 +2042,14 @@ class ContextAssembler:
             #: the budget by its size (465's rule for a block that must arrive
             #: whole). Step 0: the 355 line that carried the finding was cut by
             #: the Self block's cap, and the reply answered overheard lyrics.
+            note = ""
+            if (not inner_life and session_id and self.live is not None
+                    and hasattr(self.live, "thread")):
+                note = self.live.thread(session_id)
+            if note:
+                slots.insert([s.name for s in slots].index("user"),
+                             TailBlock(THREAD_SLOT, note, protected=True))
+                budget += self.count_tokens(note)
             own = ""
             if (not inner_life and session_id and self.live is not None
                     and hasattr(self.live, "own_line")):
