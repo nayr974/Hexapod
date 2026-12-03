@@ -64,6 +64,30 @@ shares the GPU with clause 0's synthesis. Its lookups follow the rules above
 unchanged: an answer while the reply is still being written can still tail
 or fold (`in_time`); one after its last token is too late (`too_late`, and
 its results are kept). His onset cancels it in the wait as at any time.
+
+BRIEF 751: LOOKUPS FROM A STABLE PARTIAL (the follower design's F2, section
+3.6 of `docs/research/the-thread-note-design-2026-12-02.md`). His streaming
+partial reaches `partial` from the voice socket. When it has stood unchanged
+for `PARTIAL_STABLE_S`, or ends on a clause mark (`CLAUSE_END`), a SLIM Tier B
+pass (`SLIM_SYSTEM`, `slim_schema`: the two queries and `react`) names memory
+and web lookups, and they START while he is still speaking (origin
+`PARTIAL`, no run yet). At his commit (`start`) each is compared with the
+final text by content words (`survived`): one whose words survived is the
+run's own (its tail, fold and holding place are the run's as if the commit
+had named it, and the commit's judgement does not name it twice); one whose
+words did not survive is dropped and the commit's judgement issues lookups
+as it always has. HIS ONSET DOES NOT CANCEL HIS OWN TURN'S LOOKUP: a pause
+and a new onset inside the same utterance leave the partial's pass and
+lookups running (`on_onset`); once adopted a lookup is the run's and his
+next turn's onset cancels it as before. Web text is the guard's, as every
+early web result (`_web_text`). One partial's lookups not taken by a commit
+are dropped at `PARTIAL_MAX_S`.
+
+BRIEF 756's INTERFACE (`react`): the slim pass may name ONE wordless act for
+what he just said -- `look`, `tilt` or `antenna`, with one of the existing
+emotions (`emotion_tags.EPISODE_TAGS`); `none` is the default. A valid act
+is handed to `LateContext.reacted` (None: nobody performs it) as a
+`Reaction`; pricing and performing it are 756's (builder D's performer).
 """
 
 from __future__ import annotations
@@ -144,6 +168,26 @@ PREPARE_DEADLINE_S = 0.4
 #: BRIEF 667: the origin of a lookup that is the quick recall come in late.
 LATE_RECALL = "late_recall"
 
+#: BRIEF 751: a partial unchanged this long is stable (STT's partials grow a
+#: word at a time; a pause of this length inside his speech is a stated time,
+#: not a measured one -- to be read against his turns at the bench).
+PARTIAL_STABLE_S = 0.6
+#: A clause end: the partial's last mark.
+CLAUSE_END = re.compile(r"[,.;:?!]\s*$")
+#: A partial shorter than this names nothing.
+PARTIAL_MIN_WORDS = 3
+#: An unadopted partial lookup older than this is dropped (no commit came:
+#: overheard, or dropped by a gate).
+PARTIAL_MAX_S = 30.0
+#: The lookup's origin, beside `judged` and `late_recall`.
+PARTIAL = "partial"
+#: The slim pass's output: about 15 tokens (the design's 3.6); margin.
+SLIM_MAX_TOKENS = 80
+SLIM_CONSUMER = "late_context_partial"
+#: BRIEF 756's field: one wordless act, `none` the default.
+REACT_NONE = "none"
+REACT_ACTS = (REACT_NONE, "look", "tilt", "antenna")
+
 #: The ledger row, one per run that judged (`RunEngine._finalize`).
 LEDGER_SOURCE = "gateway"
 LEDGER_EVENT = "late_context"
@@ -189,6 +233,79 @@ SYSTEM = (
     "follow-up of a few words), a short query naming that thing; else empty.\n"
     "Most turns want neither: small talk, feelings, requests to act and questions "
     "the robot can answer itself are empty for both. On any doubt, empty.")
+
+
+SLIM_SYSTEM = (
+    SYSTEM + "\n"
+    "The person is STILL SPEAKING: you are shown what he has said so far. Name "
+    "a lookup only when what he has said already makes it clear.\n"
+    "Also `react`: at most one wordless movement the robot could make now at what "
+    "he just said -- \"look\" (a look at him), \"tilt\" (a head tilt) or "
+    "\"antenna\" (an antenna movement) -- with one emotion; \"none\" is the "
+    "default and needs no reason.")
+
+
+def slim_schema() -> dict[str, Any]:
+    """BRIEF 751: the slim pass on a stable partial; `react` is 756's."""
+    from ..context.emotion_tags import EPISODE_TAGS
+
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["web_query", "memory_query", "react"],
+        "properties": {
+            "web_query": {"type": "string"},
+            "memory_query": {"type": "string"},
+            "react": {"type": "object", "additionalProperties": False,
+                      "required": ["act", "emotion"],
+                      "properties": {
+                          "act": {"type": "string", "enum": list(REACT_ACTS)},
+                          "emotion": {"type": "string",
+                                      "enum": ["", *EPISODE_TAGS]}}}},
+    }
+
+
+@dataclass(frozen=True)
+class Reaction:
+    """BRIEF 756's interface: one wordless act the slim pass named on his
+    partial. `utterance` counts his utterances on the session (a second act
+    in one utterance carries the same number), `partial` is his words at that
+    point, `at` the monotonic instant it was named."""
+
+    session_id: str
+    utterance: int
+    act: str
+    emotion: str
+    partial: str
+    at: float
+
+
+def validate_react(value: Any) -> tuple[str, str] | None:
+    """`(act, emotion)` for a wordless act, or None (`none`, or not a valid
+    act with one of the existing emotions). Pure."""
+    from ..context.emotion_tags import EPISODE_TAGS
+
+    if not isinstance(value, Mapping):
+        return None
+    act, emotion = value.get("act"), value.get("emotion")
+    if act not in REACT_ACTS or act == REACT_NONE or emotion not in EPISODE_TAGS:
+        return None
+    return str(act), str(emotion)
+
+
+def content_words(text: str) -> set[str]:
+    return _words(text)
+
+
+def survived(query: str, partial: str, final: str) -> bool:
+    """BRIEF 751: did the lookup's content words survive into his final text?
+    Its words that his partial carried (all of the query's when the partial
+    carried none) must each be in the final. Pure."""
+    asked = content_words(query)
+    said = asked & content_words(partial) or asked
+    if not said:
+        return False
+    return said <= content_words(final)
 
 
 def schema() -> dict[str, Any]:
@@ -297,6 +414,8 @@ class Lookup:
     #: BRIEF 667: `judged` (this module's own lookups) or `late_recall` (the
     #: quick recall that missed its deadline, `hold_recall`).
     origin: str = "judged"
+    #: BRIEF 751: a partial's lookup: his words when it was named.
+    partial: str = ""
 
     @property
     def in_flight(self) -> bool:
@@ -385,6 +504,21 @@ class _RunLate:
     window: Any = None
     reissued: bool = False
     yield_ms: int | None = None
+    #: BRIEF 751: the partial's lookups this run took at its commit.
+    adopted: list[Lookup] = field(default_factory=list)
+
+
+@dataclass(eq=False)
+class _Early:
+    """BRIEF 751: one session's utterance as his partials grow."""
+
+    session_id: str
+    utterance: int = 0
+    text: str = ""
+    changed_at: float = 0.0
+    judged: set[str] = field(default_factory=set)
+    timer: asyncio.TimerHandle | None = None
+    task: asyncio.Task[Any] | None = None
 
 
 Execute = Callable[[str, str], Awaitable[Any]]
@@ -415,7 +549,13 @@ class LateContext:
             "judged": 0, "wanted_web": 0, "wanted_memory": 0, "judge_failed": 0,
             "landed": 0, "nothing_new": 0, "in_tail": 0, "folded": 0, "kept": 0,
             "dropped": 0, "calls_answered": 0, "cancelled_onset": 0, "late_recall": 0,
-            "yielded": 0, "reissued": 0, "in_time": 0, "too_late": 0}
+            "yielded": 0, "reissued": 0, "in_time": 0, "too_late": 0,
+            "partial_judged": 0, "partial_failed": 0, "partial_adopted": 0,
+            "partial_dropped": 0, "partial_skipped": 0, "reactions": 0}
+        #: BRIEF 751: per session, his utterance as the partials grow.
+        self._early: dict[str, _Early] = {}
+        #: BRIEF 756: `reacted(Reaction)`, the performer's entry; None: nobody.
+        self.reacted: Callable[[Reaction], Any] | None = None
 
     # -- the commit ---------------------------------------------------------
 
@@ -428,6 +568,9 @@ class LateContext:
                 return False
             late = _RunLate(run_id=run.run_id, session_id=run.session_id, heard=heard)
             self._runs[run.run_id] = late
+            #: BRIEF 751: the partial's lookups whose words survived are this
+            #: run's; the rest are dropped.
+            late.adopted = self.adopt(run.session_id, run.run_id, heard)
             loop = asyncio.get_running_loop()
             late.judgement = loop.create_task(self._judge(late, execute, list(lines)))
             self._judging.add(late.judgement)
@@ -439,6 +582,154 @@ class LateContext:
             log.exception("late context: the judgement of %s did not start",
                           getattr(run, "run_id", "?"))
             return False
+
+    # -- BRIEF 751: the stable partial --------------------------------------
+
+    def partial(self, session_id: str, text: str, *, execute: Execute,
+                lines: Sequence[str] | Callable[[], Sequence[str]] = ()) -> bool:
+        """His streaming partial. At a clause end the slim pass goes now; else
+        once it has stood `PARTIAL_STABLE_S` unchanged. Never raises; True
+        when a pass started now."""
+        try:
+            words = " ".join(str(text or "").split())
+            sid = str(session_id or "")
+            early = self._early.get(sid)
+            if early is None:
+                early = self._early[sid] = _Early(session_id=sid, utterance=1)
+            self._drop_stale(sid)
+            if len(words.split()) < PARTIAL_MIN_WORDS or words == early.text:
+                return False
+            if early.text and not words.startswith(early.text.split()[0]):
+                #: Not the same utterance growing: a new one.
+                early.utterance += 1
+                early.judged.clear()
+            early.text, early.changed_at = words, self.now()
+            if early.timer is not None:
+                early.timer.cancel()
+                early.timer = None
+            if CLAUSE_END.search(words):
+                return self._slim_start(early, words, execute, lines)
+            early.timer = asyncio.get_running_loop().call_later(
+                PARTIAL_STABLE_S, self._stable, early, words, execute, lines)
+            return False
+        except Exception:  # noqa: BLE001 - a lookup never costs his turn
+            log.exception("late context: the partial of %s was not taken", session_id)
+            return False
+
+    def _stable(self, early: _Early, words: str, execute: Execute, lines: Any) -> None:
+        early.timer = None
+        if early.text == words:
+            self._slim_start(early, words, execute, lines)
+
+    def _slim_start(self, early: _Early, words: str, execute: Execute, lines: Any) -> bool:
+        if words in early.judged:
+            return False
+        if early.task is not None and not early.task.done():
+            self.counters["partial_skipped"] += 1
+            return False
+        early.judged.add(words)
+        early.task = asyncio.get_running_loop().create_task(
+            self._slim(early, words, execute, lines))
+        return True
+
+    async def _slim(self, early: _Early, words: str, execute: Execute, lines: Any) -> None:
+        try:
+            got = await asyncio.to_thread(lines) if callable(lines) else list(lines)
+            reply = await self._call_slim(words, got)
+            verdict = validate(reply)
+            if verdict is None:
+                raise ValueError("not an answer")
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - a pass that fails looks nothing up
+            self.counters["partial_failed"] += 1
+            log.info("late context: the partial's pass failed (%s)", exc)
+            return
+        self.counters["partial_judged"] += 1
+        web, memory = verdict
+        holder = _RunLate(run_id="", session_id=early.session_id, heard=words)
+        holder.recall_known.set()
+        for source, query in ((WEB, web), (MEMORY, memory)):
+            if not query or any(
+                    x.origin == PARTIAL and not x.run_id and x.source == source
+                    and x.state != DROPPED and overlap(x.query, query) >= SAME_QUERY
+                    for x in self.holding.of_session(early.session_id)):
+                continue
+            lookup = Lookup(ident=f"lk{next(self._seq)}", session_id=early.session_id,
+                            run_id="", source=source, query=query, started_at=self.now(),
+                            origin=PARTIAL)
+            lookup.partial = words
+            self.holding.add(lookup)
+            lookup.task = asyncio.get_running_loop().create_task(
+                self._fetch(holder, lookup, execute))
+        reaction = validate_react((reply or {}).get("react"))
+        if reaction is not None and self.reacted is not None:
+            self.counters["reactions"] += 1
+            try:
+                self.reacted(Reaction(session_id=early.session_id,
+                                      utterance=early.utterance, act=reaction[0],
+                                      emotion=reaction[1], partial=words,
+                                      at=time.monotonic()))
+            except Exception:  # noqa: BLE001 - an act never costs a lookup
+                log.exception("late context: the reaction was not handed on")
+
+    async def _call_slim(self, words: str, lines: Sequence[str]) -> Any:
+        from ..gateway import HOLD_EXEMPT_TAG, HOLD_EXEMPT_TURN_PATH, JsonRequest
+        from . import sampling as _sampling
+
+        if self.gateway is None:
+            raise RuntimeError("no gateway")
+        req = JsonRequest(
+            tier=TIER, priority=PRIORITY, deadline_s=DEADLINE_S,
+            messages=[{"role": "system", "content": SLIM_SYSTEM},
+                      {"role": "user", "content": user_message(words, lines)}],
+            schema=slim_schema(), schema_name="late_context_partial",
+            max_tokens=SLIM_MAX_TOKENS, **_sampling.request_kwargs(_sampling.JUDGING),
+            tags={"consumer": SLIM_CONSUMER, HOLD_EXEMPT_TAG: HOLD_EXEMPT_TURN_PATH})
+        return await asyncio.wait_for(self.gateway.complete_json(req), DEADLINE_S + 1.0)
+
+    def adopt(self, session_id: str, run_id: str, final: str) -> list[Lookup]:
+        """BRIEF 751: at his commit, the partial's lookups whose words survived
+        into `final` become `run_id`'s; the rest are dropped (cancelled when
+        still out). Never raises."""
+        taken: list[Lookup] = []
+        try:
+            early = self._early.get(str(session_id or ""))
+            if early is not None:
+                if early.timer is not None:
+                    early.timer.cancel()
+                    early.timer = None
+                early.text = ""
+                early.judged.clear()
+                early.utterance += 1
+            for lookup in self.holding.of_session(session_id):
+                if lookup.origin != PARTIAL or lookup.run_id:
+                    continue
+                if lookup.state != DROPPED and survived(lookup.query,
+                                                        getattr(lookup, "partial", ""), final):
+                    lookup.run_id = run_id
+                    taken.append(lookup)
+                    self.counters["partial_adopted"] += 1
+                    continue
+                self._drop_partial(lookup, "words did not survive")
+        except Exception:  # noqa: BLE001 - a lookup never costs his turn
+            log.exception("late context: the partial's lookups were not adopted")
+        return taken
+
+    def _drop_partial(self, lookup: Lookup, reason: str) -> None:
+        if lookup.task is not None and not lookup.task.done():
+            lookup.task.cancel()
+        if lookup.state in (PENDING, KEPT):
+            self.holding.drop(lookup, reason)
+            self.counters["partial_dropped"] += 1
+        lookup.run_id = lookup.run_id or "-"
+
+    def _drop_stale(self, session_id: str) -> None:
+        now = self.now()
+        for lookup in self.holding.of_session(session_id):
+            if (lookup.origin == PARTIAL and not lookup.run_id
+                    and now - lookup.started_at > PARTIAL_MAX_S):
+                self._drop_partial(lookup, "no commit")
 
     def _forget_judgement(self, task: asyncio.Task[Any]) -> None:
         self._out.pop(task, None)
@@ -594,12 +885,19 @@ class LateContext:
         if late.reissued:
             self._outcome(late, in_time=not late.replied)
         web, memory = verdict
+        #: BRIEF 751: a lookup the partial already started is not named twice.
+        taken = {(x.source, x.query) for x in late.adopted}
+        def started(source: str, query: str) -> bool:
+            return any(s == source and overlap(q, query) >= SAME_QUERY
+                       for s, q in taken)
         if web:
             self.counters["wanted_web"] += 1
-            self._look(late, WEB, web, execute)
+            if not started(WEB, web):
+                self._look(late, WEB, web, execute)
         if memory:
             self.counters["wanted_memory"] += 1
-            self._look(late, MEMORY, memory, execute)
+            if not started(MEMORY, memory):
+                self._look(late, MEMORY, memory, execute)
 
     async def _ask(self, late: _RunLate, lines: Sequence[str]) -> Any:
         """BRIEF 673: the call, re-issued ONCE when the voice took its place.
@@ -711,6 +1009,12 @@ class LateContext:
             return
         lookup.landed_at = self.now()
         self.counters["landed"] += 1
+        if lookup.origin == PARTIAL:
+            #: BRIEF 751: its run is the one that adopted it, if any yet.
+            owner = self._runs.get(lookup.run_id) if lookup.run_id else None
+            late = owner if owner is not None else _RunLate(
+                run_id=lookup.run_id, session_id=lookup.session_id, heard="",
+                replied=bool(lookup.run_id))
         if not lookup.text:
             if not lookup.reason:
                 lookup.reason = "nothing new" if lookup.source == MEMORY else "nothing found"
@@ -878,8 +1182,9 @@ class LateContext:
                 self.counters["kept"] += 1
 
     def on_onset(self) -> int:
-        """His onset cancels every judgement and lookup still out. Never
-        raises; the number cancelled."""
+        """His onset cancels every judgement and lookup still out -- but his
+        own utterance's (BRIEF 751: a partial's pass and its lookups, not yet
+        committed). Never raises; the number cancelled."""
         stopped = 0
         try:
             for task in list(self._judging):
@@ -887,6 +1192,8 @@ class LateContext:
                     task.cancel()
                     stopped += 1
             for lookup in self.holding.every():
+                if lookup.origin == PARTIAL and not lookup.run_id:
+                    continue
                 if lookup.in_flight and lookup.task is not None and not lookup.task.done():
                     lookup.task.cancel()
                     self.holding.drop(lookup, "his onset")
@@ -936,7 +1243,8 @@ def _cosine(a: Iterable[float], b: Iterable[float]) -> float:
 __all__ = [
     "CONSUMER", "DROPPED", "EARLY_LOOKUP", "FOLDED", "FOLD_TOKENS", "IN_FLIGHT_LINE",
     "IN_TAIL", "KEPT", "LATE_RECALL", "LEDGER_EVENT", "MEMORY", "OFFERED", "PENDING",
-    "PREPARE_DEADLINE_S", "STATES",
+    "PARTIAL", "PARTIAL_STABLE_S", "PREPARE_DEADLINE_S", "REACT_ACTS", "STATES",
+    "Reaction", "slim_schema", "survived", "validate_react",
     "SYSTEM", "TAIL_HEADER", "TOLD", "WEB", "Holding", "LateContext", "Lookup",
     "bounded", "overlap", "schema", "user_message", "validate",
 ]
