@@ -630,9 +630,11 @@ GROUNDS_FRAME = "\nWhere it comes from:\n{lines}"
 #: (`mind.telling.knows`), each with its standing. Absent when nothing was.
 KNOWS_FRAME = "\nWhat I already know about it:\n{lines}"
 #: BRIEF 728: THE FORM, set by code from what the item is
-#: (`mind.telling.form_of`). `tell_ask` is not produced yet.
+#: (`mind.telling.form_of`). BRIEF 742: `tell_ask` when the look found his line.
 TELL_FORM = "tell"
 ASK_FORM = "ask"
+#: BRIEF 742: an ask whose look found his own line on it (`mind.telling.look`).
+TELL_ASK_FORM = "tell_ask"
 #: BRIEF 730 (planning's ruling on the follow-ups): a follow-up's grounds are
 #: every turn of his it rests on, quoted, and it may refer to nothing else of
 #: what passed between them.
@@ -667,6 +669,12 @@ FORM_FRAMES: dict[str, str] = {
                "ask him the one question, and stop. The answer is his to give: I "
                "never answer it for him, and never speak as him or as “we” about "
                "what he does."),
+    #: BRIEF 742 (design 3.7): it looked before asking and he had told it.
+    TELL_ASK_FORM: ("\nHe already told me about this (above, as his words). I say "
+                    "to him, as “you”, what he told me, as his (“you said ...”), and "
+                    "at most one short question about what he thinks of it or did "
+                    "since, then stop. I never ask what his words above already "
+                    "answer."),
 }
 
 #: THE EMPTY-WANT BRANCH, and the duration clause in it is load-bearing rather
