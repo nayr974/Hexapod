@@ -684,7 +684,7 @@ FORM_FRAMES: dict[str, str] = {
     #: BRIEF 742 (design 3.7): it looked before asking and he had told it.
     TELL_ASK_FORM: ("\nHe already told me about this (above, as his words). I say "
                     "to him, as “you”, what he told me, as his (“you said ...”), and "
-                    "at most one short question about what he thinks of it or did "
+                    "a short question, not a list of them, about what he thinks of it or did "
                     "since, then stop. I never ask what his words above already "
                     "answer."),
 }
