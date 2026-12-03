@@ -932,6 +932,125 @@ def test_an_empty_series_is_not_drawn_as_a_flat_line(script: str) -> None:
     assert "r.truncated" in note and "not the beginning" in note
 
 
+# ---- the child pages' pictures (Ryan, 2026-12-02: "Could any of the
+# information be better presented with visualizations or a visual format")
+
+
+def _view_block(script: str, vid: str) -> str:
+    return script.split(f'VIEWS.push({{ id: "{vid}"', 1)[1].split("VIEWS.push(", 1)[0]
+
+
+def test_the_stacked_bar_is_one_helper_with_its_numbers_in_words(
+        script: str, source: str) -> None:
+    """ONE bar for every split quantity a child page draws. Its numbers are its
+    title, its aria-label and the legend under it, so no reading rests on a
+    colour; nothing to draw is nothing, never an empty track; and it is the
+    ribbon's own element, so it wears the page's tokens in light and dark."""
+    assert script.count("function segBar(") == 1
+    bar = _fn(script, "function segBar(")
+    assert "if (!named.length) return null;" in bar
+    # the guard comes before any geometry is computed
+    assert bar.index("!named.length") < bar.index("Math.max")
+    assert 's && isNum(s.value) && s.value > 0' in bar
+    assert 'class: "ribbon sbar", role: "img", "aria-label": text, title: text' in bar
+    assert 'badge(k + " " + fmtNum(by[k].v) + u, by[k].cls)' in bar
+    assert ('isNum(opts.mark) && opts.mark >= 0 ? el("b", { style: "left:" + pct(opts.mark) })'
+            in bar)
+    assert ".sbar b{position:absolute;" in source and "background:var(--fg)}" in source
+    #: A row of bars carries each bar's name and its number as text.
+    rows = script.split("const barRows = rows =>", 1)[1].split(";\n", 1)[0]
+    assert 'el("div", { class: "hk", title: r[0] }, r[0])' in rows
+    assert 'el("div", { class: "hnow" }, r[2])' in rows
+
+
+def test_the_child_pages_draw_through_the_one_bar(script: str) -> None:
+    """Each picture sits over the table it summarises and is built from the
+    reading the page already holds: the agenda's price and its cooling, the
+    night's steps, a day's speech, the runs, the prompt's blocks, the day's
+    lines, what moved the mood, recall against its limit, a page's links."""
+    for fn in ("function priceBar(", "function runBars(", "function recallBars(",
+               "function heardFunnel(", "function signedBars(", "function gantt("):
+        assert "segBar(" in _fn(script, fn), fn
+    agenda = _fn(script, "function agendaBody(")
+    assert "priceBar(it, hi)" in agenda and "segBar([{ label: \"rest\"," in agenda
+    assert "total: r.until_in_s + (r.raised_age_s || 0)" in agenda
+    #: The price: the want times the worth and the yield the row carries, and
+    #: the floor a raise's pressure sets, in the want's own units.
+    price = _fn(script, "function priceBar(")
+    assert "price = it.want * f" in price and "it.value - it.want" in price
+    assert "it.raise_pressure * it.want / it.want_ratio" in price
+    assert "gantt((n.faculties || []).map(" in _fn(script, "function nightBody(")
+    assert "gantt((r.faculties || []).map(" in _view_block(script, "nights")
+    speech = _view_block(script, "speech")
+    assert speech.count("outcomes(") == 2 and "const outcomes = s => segBar(" in speech
+    for outcome in ("spoken", "cut", "cancelled", "silent", "no_run"):
+        assert f'["{outcome}", ' in speech, outcome
+    #: The runs, on the Speed page and over the Runs page's own table.
+    assert "runBars(rows)," in _fn(script, "function whereBody(r) {")
+    assert 'const LIST_PICTURE = { "/api/runs": runBars };' in script
+    lists = script.split("const listRows = (", 1)[1].split("\n});", 1)[0]
+    assert "LIST_PICTURE[route] ? LIST_PICTURE[route](rows) : null," in lists
+    assert lists.index("LIST_PICTURE[route]") < lists.index("table(cols, rows, cell)")
+    assert "Math.min(x.ttft_ms, x.total_ms)" in _fn(script, "function runBars(")
+    #: The prompt: the sealed blocks first, the seal ticked where they end.
+    prompt = _view_block(script, "prompt")
+    assert "segBar(kept.map(" in prompt and "mark: sealAt" in prompt
+    assert "const kept = sys.blocks.filter(b => b.sealed)" in prompt
+    #: The funnel is the poll's own counts, on both pages that tell of a line.
+    funnel = _fn(script, "function heardFunnel(")
+    for field in ("p.heard_today", "p.taken_today", "a.replies_attempted", "a.replies_heard"):
+        assert field in funnel, field
+    assert "heardFunnel()," in _fn(script, "function linesBody(")
+    assert "heardFunnel()," in _fn(script, "function addressingBody(")
+    assert "t.left_by_verdict[k]" in _fn(script, "function addressingBody(")
+    #: The mood: the plane and the signed causes, over the tables they picture.
+    affect = _view_block(script, "affect")
+    assert "moodPlane(m, r.recent)" in affect and "signedBars((m.causes || [])" in affect
+    assert affect.index("moodPlane(") < affect.index('table(["layer", "valence", "arousal"]')
+    moved = _fn(script, "function movedBody(")
+    assert moved.index("signedBars(") < moved.index('table(["cause", "trace", "words"]')
+    recall = _fn(script, "function recallBody(")
+    assert recall.index("recallBars(all),") < recall.index("table(")
+    assert "mark: lim(j)" in _fn(script, "function recallBars(")
+    assert "linkBar(p.links, hi)" in _fn(script, "function linksBody(")
+    assert "linkGraph((r.summary || {}).name || (r.summary || {}).id, K)" in script
+
+
+def test_a_day_table_draws_a_strip_over_its_digits(script: str) -> None:
+    """Every table of counts by day has a heat row an event over it, the days
+    left to right and oldest first; a day nothing counted is the heat row's
+    hatched cell and never a pale zero. The table stays: the strip is its
+    shape and the digits are still the reading."""
+    table = _fn(script, "function dayTable(")
+    assert "dayHeat(days, cols.map(c => [c[1], evs[c[0]]]))," in table
+    assert table.index("dayHeat(") < table.index("table([head]")
+    assert script.count("dayTable(") >= 11, "the day tables are no longer one helper"
+    strip = _fn(script, "function dayHeat(")
+    assert "heatRow(cells)" in strip and "const span = days.slice().sort();" in strip
+    assert "if (span.length < 2) return null;" in strip
+    assert "v: isNum(by[day]) ? by[day] : null" in strip
+    assert 'role: "img", "aria-label": name + " by day: "' in strip
+    assert "dayHeat(days, NOT_TAKEN.map(e => [words[e], countOf(r, e)]))," in _fn(
+        script, "function linesBody(")
+
+
+def test_the_new_drawings_are_svg_or_divs_and_say_themselves(
+        script: str, source: str) -> None:
+    """No canvas, no second timer, and each drawing that is a picture names
+    what it shows: an `img` role with its numbers as the label, and the same
+    sentence printed under it."""
+    assert "<canvas" not in source and "getContext(" not in script
+    assert script.count("setInterval(") == 1
+    for fn in ("function moodPlane(", "function linkGraph("):
+        body = _fn(script, fn)
+        assert 'role: "img", "aria-label": ' in body, fn
+        assert 'el("p", { class: "note dim2" }, says' in body, fn
+        assert "return null;" in body, f"{fn} draws something for nothing"
+    for fn in ("function gantt(", "function signedBars(", "function runBars(",
+               "function recallBars("):
+        assert "barRows(" in _fn(script, fn), fn
+
+
 def test_both_entity_pages_wear_the_one_uniform_shape(script: str) -> None:
     """The spec's L3 shape is a promise about WHERE a reader finds a thing, so
     the object page and the person page are drawn through the same helpers.

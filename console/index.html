@@ -237,6 +237,17 @@ section.card > p.note.mono{font-size:11px;color:var(--dim2);margin:-.3rem 0 .5re
 .heatrow .hk{font-size:11px;color:var(--dim)}
 .heatrow .hnow{text-align:right;color:var(--accent);font-family:var(--mono);font-size:10.5px}
 .heatrow .heat{flex-wrap:nowrap}
+/* The stacked bar (`segBar`): a ribbon with a tick on it, and its rows, whose
+   name column is wider than a heat row's. The plane and the link graph. */
+.sbar{position:relative;min-width:4rem}
+.sbar i{min-width:2px}
+.sbar i.gap{min-width:0}
+.sbar b{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--fg)}
+.srows .heatrow{grid-template-columns:minmax(4rem,11rem) 1fr 5.5rem}
+.srows .hk{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plane{max-width:15rem}
+.lgraph{max-width:34rem}
+.plane text,.lgraph text{fill:var(--dim);font:9px var(--mono)}
 .heatrow .heat i{flex:1 1 0;min-width:0}
 /* Task 114: the organism as RRRobot drew it (web2 M6), rebuilt. Each domain
    is a LANE: its node on the map, a connector, and under it a column of
@@ -1737,6 +1748,94 @@ function ribbon(spans, opts) {
     opts && opts.legend === false ? null
       : el("div", { class: "row rlegend" }, Object.keys(counts).sort().map(k =>
           badge(k + " ×" + counts[k], cls(k)))));
+}
+
+//: A stacked bar: `[{ label, value, cls, k, title }]` end to end against
+//: `opts.total` (their sum when that is larger), with a tick at `opts.mark`.
+//: Its numbers are its title, its aria-label and (`opts.legend`) the badges
+//: under it, summed by `k`, so nothing is read from colour alone. A `gap`
+//: segment is room left empty. Nothing to draw is `null`, never an empty track.
+function segBar(segs, opts) {
+  opts = opts || {};
+  const u = opts.unit ? " " + opts.unit : "", by = {};
+  const live = (segs || []).filter(s => s && isNum(s.value) && s.value > 0);
+  const named = live.filter(s => s.cls !== "gap");
+  if (!named.length) return null;
+  const total = Math.max(live.reduce((a, s) => a + s.value, 0), opts.total || 0);
+  const pct = v => Math.min(100, 100 * v / total).toFixed(2) + "%";
+  const said = s => s.title || s.label + " " + fmtNum(s.value) + u;
+  for (const s of named) {
+    const k = s.k || s.label;
+    by[k] = { v: ((by[k] || {}).v || 0) + s.value, cls: s.cls };
+  }
+  const text = named.map(said).concat(opts.markSays || []).join(", ");
+  return el("div", null,
+    el("div", { class: "ribbon sbar", role: "img", "aria-label": text, title: text },
+      isNum(opts.mark) && opts.mark >= 0 ? el("b", { style: "left:" + pct(opts.mark) }) : null,
+      live.map(s => el("i", { class: s.cls || "", style: "width:" + pct(s.value),
+        title: s.cls === "gap" ? null : said(s) }))),
+    opts.legend ? el("div", { class: "row rlegend" }, Object.keys(by).map(k =>
+      badge(k + " " + fmtNum(by[k].v) + u, by[k].cls))) : null);
+}
+//: Rows on one scale, `[name, bar, number]` a row: the name and the number
+//: are text beside every bar.
+const barRows = rows => (rows.length ? el("div", { class: "heatwrap srows" }, rows.map(r =>
+  el("div", { class: "heatrow" }, el("div", { class: "hk", title: r[0] }, r[0]), r[1] || el("div"),
+    el("div", { class: "hnow" }, r[2])))) : null);
+//: Signed numbers either side of a zero tick, `[name, v]` a row.
+function signedBars(rows) {
+  const ok = (rows || []).filter(r => isNum(r[1]) && r[1]);
+  const hi = ok.reduce((m, r) => Math.max(m, Math.abs(r[1])), 0);
+  return barRows(ok.map(([k, v]) => [k, segBar([{ value: v < 0 ? hi + v : hi, cls: "gap" },
+    { label: k, title: k + " " + sign(v), value: Math.abs(v), cls: v < 0 ? "bad" : "ok" }],
+    { total: 2 * hi, mark: hi }), sign(v)]));
+}
+//: Legs of work on one clock, a row a leg: `[{ name, from, to, ms, state, cls }]`,
+//: a stamp an ISO string or epoch seconds. A leg with no start is left out.
+const stampOf = v => {
+  const t = isNum(v) ? v * (v < 1e11 ? 1000 : 1) : v ? new Date(v).getTime() : NaN;
+  return isNaN(t) ? null : t;
+};
+function gantt(legs) {
+  const ok = (legs || []).map(g => {
+    const a = stampOf(g.from), b = stampOf(g.to);
+    return Object.assign({}, g, { a, b: b === null && a !== null && isNum(g.ms) ? a + g.ms : b });
+  }).filter(g => g.a !== null && g.b !== null && g.b >= g.a);
+  if (!ok.length) return null;
+  const lo = Math.min.apply(null, ok.map(g => g.a)), hi = Math.max.apply(null, ok.map(g => g.b));
+  const span = (hi - lo) || 1, hm = t => clock(t).slice(11, 16) + " UTC";
+  return el("div", null,
+    barRows(ok.map(g => [g.name, segBar([{ value: g.a - lo, cls: "gap" },
+      { label: g.name, title: g.name + ": " + g.state + ", " + hm(g.a) + " to " + hm(g.b),
+        value: (g.b - g.a) || span / 200, cls: g.cls }], { total: span }),
+      g.state + " · " + Math.round((g.b - g.a) / 1000) + " s"])),
+    el("div", { class: "spark" }, el("div", { class: "axis" }, el("span", null, hm(lo)),
+      el("span", { class: "mid" }, "each step where it ran, as long as it ran"), el("span", null, hm(hi)))));
+}
+//: The mood as a place: valence across, arousal up, each -1 to 1. `m` holds
+//: the layers now (`slow`, `fast`, `felt`), `trail` the felt points, oldest
+//: first. The sentence under it is the same reading in words.
+function moodPlane(m, trail) {
+  const S = 160, at = v => Number((S / 2 + Math.max(-1, Math.min(1, v)) * (S / 2 - 10)).toFixed(1));
+  const pts = ["slow", "fast", "felt"].map(k => Object.assign({ k }, (m || {})[k]))
+    .filter(p => isNum(p.valence) && isNum(p.arousal));
+  const path = (trail || []).filter(p => p && isNum(p.v) && isNum(p.a)).slice(-48);
+  if (!pts.length && path.length < 2) return null;
+  const says = pts.map(p => p.k + " " + sign(p.valence) + " valence, " + sign(p.arousal) + " arousal")
+    .concat(path.length > 1 ? "the line is its last " + path.length + " felt points" : []).join("; ");
+  return el("div", { class: "plane" },
+    svg("svg", { viewBox: `0 0 ${S} ${S}`, width: "100%", role: "img", "aria-label": "mood: " + says },
+      svg("rect", { x: 1, y: 1, width: S - 2, height: S - 2, fill: "var(--panel2)", stroke: "var(--line)" }),
+      svg("path", { d: `M${S / 2} 1V${S - 1}M1 ${S / 2}H${S - 1}`, fill: "none", stroke: "var(--line)" }),
+      svg("text", { x: S - 4, y: S / 2 - 3, "text-anchor": "end" }, txt("valence +")),
+      svg("text", { x: S / 2 + 3, y: 10 }, txt("arousal +")),
+      path.length > 1 ? svg("polyline", { points: path.map(p => at(p.v) + "," + at(-p.a)).join(" "),
+        fill: "none", stroke: "var(--accent)", opacity: .5 }) : null,
+      pts.map(p => [svg("circle", { cx: at(p.valence), cy: at(-p.arousal), r: p.k === "felt" ? 4 : 2.5,
+          fill: p.k === "felt" ? "var(--accent)" : "var(--panel)", stroke: "var(--accent)" }),
+        svg("text", { x: at(p.valence) + (p.valence > .4 ? -6 : 6), y: at(-p.arousal) + 3,
+          "text-anchor": p.valence > .4 ? "end" : null }, txt(p.k))])),
+    el("p", { class: "note dim2" }, says));
 }
 
 // -------------------------------------------------------- a shared poller
@@ -4157,6 +4256,7 @@ const listRows = (route, params, pick, cols, cell, gcols) => ({
       notes.push(el("li", null, el("code", null, k), " ", r.absent[k]));
     }
     return el("div", null,
+      LIST_PICTURE[route] ? LIST_PICTURE[route](rows) : null,
       table(cols, rows, cell),
       notes.length ? el("ul", { class: "note absent" }, notes) : null);
   },
@@ -4408,6 +4508,7 @@ function movedBody(r) {
     m ? el("div", null,
         el("p", { class: "note" }, "trend: " + (m.trend || "steady")),
         el("h3", null, "what is moving it now (" + (m.causes || []).length + ")"),
+        signedBars((m.causes || []).map(x => [x.cause, x.trace])),
         table(["cause", "trace", "words"], m.causes || [],
           (row, col) => el("td", { class: col === "words" ? "wrap" : "mono" }, num(row[col]))))
       : el("p", { class: "note" }, "no mood row yet"),
@@ -4677,6 +4778,20 @@ function earlyStartBody(h) {
           + differs.map(([k, n]) => (word(k) || "?") + " " + n).join(", "))
       : null);
 }
+//: Each finished run as a bar split at its first token, the newest first and
+//: all on the slowest one's scale, so a slow turn is the long bar. The Runs
+//: page draws it above its table (`LIST_PICTURE`: a list route's picture).
+function runBars(rows) {
+  const done = (rows || []).filter(x => isNum(x.total_ms) && x.total_ms > 0).slice(0, 24);
+  const hi = done.reduce((m, x) => Math.max(m, x.total_ms), 0);
+  return barRows(done.map(x => {
+    const t = x.ttft_ms > 0 ? Math.min(x.ttft_ms, x.total_ms) : 0;
+    return [ago(x.ts) + " · " + (x.state || "?"), segBar([{ label: "to its first token", value: t, cls: "acc" },
+      { label: "after it", value: x.total_ms - t, cls: x.state === "FINAL" ? "ok" : x.state === RUN_ERROR ? "bad" : "" }],
+      { total: hi, unit: "ms" }), ms(x.total_ms)];
+  }));
+}
+const LIST_PICTURE = { "/api/runs": runBars };
 function whereBody(r) {
   //: `runs` holds one row per state TRANSITION, so a run's duration is on its
   //: terminal row and the intermediate ones carry none. The ribbon is over the
@@ -4686,6 +4801,7 @@ function whereBody(r) {
   const done = rows.filter(x => typeof x.total_ms === "number" && x.total_ms > 0);
   const open = rows.length - done.length, last = rows[0];
   return el("div", null,
+    runBars(rows),
     ribbon(done.map(x => ({ state: x.state || "?", ms: x.total_ms })),
            { cls: st => st === "FINAL" ? "ok" : st === RUN_ERROR ? "bad" : "" }),
     el("p", { class: "note dim2" },
@@ -4751,6 +4867,8 @@ function nightBody(h) {
       tile("next window", n.next_window ? clock(n.next_window) : "—"),
       tile("armed", n.armed === undefined ? "—" : String(n.armed)),
       tile("steps", (n.faculties || []).length)),
+    gantt((n.faculties || []).map(x => ({ name: num(x.name), from: x.started, to: x.ended, ms: x.ms,
+      state: String(x.state || "?"), cls: nightCls(String(x.state || "")) }))),
     table(["step", "state", "started", "ended", "ms"], n.faculties || [], (x, c) =>
       c === "step" ? el("td", null, el("strong", null, num(x.name)))
       : c === "state" ? el("td", null, badge(String(x.state || "?"), nightCls(String(x.state || ""))))
@@ -4785,15 +4903,21 @@ function chaptersUnder(r) {
             ["vivid days", n(a.vivid_days), "the archive carries no vivid days"]]),
     noSource("eras", NO_ERAS));
 }
+//: A page's links as one bar, in the order `linkCounts` prints them.
+const linkBar = (l, hi) => segBar([["proposed", "warn"], ["kept", "ok"], ["refused", "bad"]].map(([k, cls]) =>
+  ({ label: k, value: (l || {})[k], cls })), { total: hi });
 function linksBody(r) {
   const t = (r && r.links) || {};
   const rows = ((r && r.pages) || []).filter(p => {
     const l = p.links || {};
     return (l.proposed || 0) + (l.kept || 0) + (l.refused || 0) > 0;
   });
+  const hi = rows.reduce((m, p) => Math.max(m, (p.links.proposed || 0) + (p.links.kept || 0) + (p.links.refused || 0)), 0);
   return el("div", null, missingNote(r || {}),
     el("div", { class: "tiles" }, tile("kept", num(t.kept)), tile("proposed", num(t.proposed)),
       tile("refused", num(t.refused)), tile("pages with a link", rows.length)),
+    barRows(rows.map(p => [p.name || p.id, linkBar(p.links, hi), linkCounts(p.links)])),
+    rows.length ? el("p", { class: "note dim2" }, "A bar and its number: proposed, kept, refused, in that order.") : null,
     table(["page", "kind", "kept", "proposed", "refused"], rows, (p, c) =>
       c === "page" ? el("td", null, p.name || p.id)
       : c === "kind" ? el("td", { class: "dim" }, num(p.kind))
@@ -5157,6 +5281,20 @@ function recallGlance(d) {
     el("div", { class: "row" }, Object.keys(by).sort().map(k => badge(k + " ×" + by[k], k === "found" ? "ok" : ""))),
     noSource("what kind each was", NO_HIT_KINDS));
 }
+//: The newest recalls' time against the limit (the tick): embedding, the
+//: search, the rest, on one scale that reaches the limit.
+function recallBars(all) {
+  const rows = all.filter(x => isNum((x.json || {}).total_ms)).slice(0, 24);
+  const lim = j => (isNum(j.deadline_s) ? j.deadline_s * 1000 : null);
+  const hi = rows.reduce((m, x) => Math.max(m, x.json.total_ms, lim(x.json) || 0), 0);
+  return barRows(rows.map(x => {
+    const j = x.json, e = j.embed_ms > 0 ? j.embed_ms : 0, q = j.query_ms > 0 ? j.query_ms : 0;
+    return [ago(x.ts) + " · " + outcomeOf(j), segBar([{ label: "embed", value: e, cls: "acc" },
+      { label: "search", value: q, cls: j.hits > 0 ? "ok" : "warn" }, { label: "the rest", value: j.total_ms - e - q }],
+      { total: hi, unit: "ms", mark: lim(j), markSays: lim(j) === null ? null : "time limit " + lim(j) + " ms" }),
+      ms(j.total_ms)];
+  }));
+}
 function recallBody(d) {
   const rc = (d.health || {}).recall, all = rowsOf(d.recall), day = todays(d.recall);
   const found = day.filter(x => (x.json || {}).hits > 0).length;
@@ -5170,6 +5308,7 @@ function recallBody(d) {
       tile("model", rc ? num(rc.model) : "—")),
     el("h3", null, "each recall (" + all.length + ")"),
     notServed(d.recall),
+    recallBars(all),
     table(["at", "found", "searches", "why nothing", "chars", "embed", "search", "total", "limit", "run"], all, (x, c) => {
       const j = x.json || {};
       return c === "at" ? el("td", { class: "dim" }, ago(x.ts))
@@ -5230,7 +5369,9 @@ function linesBody(r) {
     return n === undefined ? "—" : n + (c.capped && day === c.floor_day ? "+" : "");
   };
   return el("div", null, notServed(r),
+    heardFunnel(),
     el("h3", null, "a day, by what became of the line"),
+    dayHeat(days, NOT_TAKEN.map(e => [words[e], countOf(r, e)])),
     table(["day (UTC)"].concat(NOT_TAKEN.map(e => words[e])), days, (day, c) =>
       c === "day (UTC)" ? el("td", { class: "mono" }, day)
         : el("td", { class: "mono" }, dayCell(NOT_TAKEN.find(e => words[e] === c), day))),
@@ -5293,11 +5434,38 @@ function dayTable(counts, cols) {
   //: The day the brain counted on (`counts.day`): UTC's, or the robot's own
   //: (04:00 to 04:00 local) where a card's other figure is a robot-day count.
   const head = counts && counts.day === "robot" ? "robot day" : "day (UTC)";
-  return table([head].concat(cols.map(c => c[1])), days, (day, c) => {
-    if (c === head) return el("td", { class: "mono" }, day);
-    const e = evs[cols.find(x => x[1] === c)[0]], n = e ? e.by_day[day] : undefined;
-    return el("td", { class: "mono" }, n === undefined ? "—" : n + (e.capped && day === e.floor_day ? "+" : ""));
-  });
+  return el("div", null, dayHeat(days, cols.map(c => [c[1], evs[c[0]]])),
+    table([head].concat(cols.map(c => c[1])), days, (day, c) => {
+      if (c === head) return el("td", { class: "mono" }, day);
+      const e = evs[cols.find(x => x[1] === c)[0]], n = e ? e.by_day[day] : undefined;
+      return el("td", { class: "mono" }, n === undefined ? "—" : n + (e.capped && day === e.floor_day ? "+" : ""));
+    }));
+}
+//: The same counts as a picture over the table: a heat row an event
+//: (`[name, the event's count]`), its days left to right, oldest first, each
+//: row against its own busiest day. A day nothing counted is hatched.
+function dayHeat(days, rows) {
+  const span = days.slice().sort();
+  if (span.length < 2) return null;
+  return el("div", null, barRows(rows.map(([name, e]) => {
+    const by = (e && e.by_day) || {};
+    const cells = span.map(day => ({ label: day, v: isNum(by[day]) ? by[day] : null }));
+    return [name, el("div", { role: "img", "aria-label": name + " by day: "
+        + cells.map(c => c.label + " " + (c.v === null ? "not counted" : c.v)).join(", ") }, heatRow(cells)),
+      cells.reduce((a, c) => a + (c.v || 0), 0) + (e && e.capped ? "+" : "") + " in all"];
+  })), el("p", { class: "note dim2" }, span[0] + " to " + span[span.length - 1]
+    + ", left to right: darker is more of that row, hatched is a day not counted."));
+}
+//: The day's lines as a funnel, from the poll's own counts (UTC): heard, taken
+//: as meant for it, replies it tried, replies heard. All on the largest's scale.
+function heardFunnel() {
+  const o = hub.data || {}, p = o.perceive || {}, a = o.act || {};
+  const steps = [["lines heard", p.heard_today, ""], ["taken as for it", p.taken_today, "ok"],
+    ["replies it tried", a.replies_attempted, "acc"], ["replies heard", a.replies_heard, "ok"]]
+    .filter(s => isNum(s[1]));
+  const hi = steps.reduce((m, s) => Math.max(m, s[1]), 0);
+  return hi > 0 ? el("div", null, el("h3", null, "today, from a line heard to a reply heard"),
+    barRows(steps.map(([k, n, cls]) => [k, segBar([{ label: k, value: n, cls }], { total: hi }), n]))) : null;
 }
 //: A want as a shape: a bar against the strongest on the page, and its number.
 const wantBar = (v, hi) => el("div", { class: "bar", style: "grid-template-columns:1fr 2.6rem" },
@@ -5370,12 +5538,29 @@ function yieldLine(y) {
     + (isNum(y.last_new) ? " (newness " + num(y.last_new) + ")" : "")
     + " · " + num(y.passes) + " passes kept");
 }
+//: An item's price as one bar on the page's largest value. The whole bar is
+//: its value: first what it is priced at now (the want times its worth and its
+//: yield, where the row carries them), then what those two hold back when
+//: they lower it, then what cooling holds back (hatched).
+//: The tick is the floor: where the pressure of a raise stands, in the want's
+//: own units; a want short of it is held down.
+function priceBar(it, hi) {
+  const wp = (it.worth || {}).product, yf = (it.yield || {}).factor;
+  const f = (isNum(wp) ? wp : 1) * (isNum(yf) ? yf : 1), price = it.want * f;
+  const floor = it.want_ratio > 0 && it.raise_pressure > 0 ? it.raise_pressure * it.want / it.want_ratio : null;
+  return el("div", { class: "bar", style: "grid-template-columns:1fr 2.6rem" },
+    segBar([{ label: "priced at", value: price, cls: "acc" },
+      { label: "worth and yield (×" + fmtNum(f) + ") hold back", value: it.want - price, cls: "warn" },
+      { label: "cooling (×" + num(it.cooling) + ") holds back", value: it.value - it.want, cls: "none" }],
+      { total: hi, mark: floor, markSays: floor === null ? null : "a raise presses to " + fmtNum(floor) }) || el("div"),
+    el("div", { class: "bv mono" }, Number(it.want).toFixed(1)));
+}
 function agendaBody(d) {
   const v = viewOf(d);
   if (!v) return el("div", null, agendaOff(d) ? offLine(AGENDA_SWITCH) : null, unserved(d));
   const s = v.summary || {}, items = v.items || [], refs = {};
   for (const it of items) refs[it.ref] = it;
-  const hi = items.reduce((m, it) => Math.max(m, it.want || 0), 0);
+  const hi = items.reduce((m, it) => Math.max(m, it.value || 0), 0);
   const keeps = it => it.until_told ? "until he is told"
     : isNum(it.must_by_in_s) ? "must by " + lastsOf(Math.max(0, it.must_by_in_s))
     : isNum(it.shelf_left_s) ? lastsOf(it.shelf_left_s) + " more" : "—";
@@ -5395,7 +5580,7 @@ function agendaBody(d) {
     table(["want", "what", "from", "for", "when", "keeps", "now"], items, (it, c) =>
       c === "want" ? el("td", { style: "min-width:8rem", title: "value " + it.value + " × cooling " + it.cooling
             + "; a raise still presses " + it.raise_pressure + " against " + it.want_ratio },
-            wantBar(it.want, hi))
+            priceBar(it, hi))
         : c === "what" ? el("td", { class: "wrap" }, it.subject,
             it.obligation ? [" ", badge("promised", "warn")] : null,
             it.immediate ? [" ", badge("at once")] : null,
@@ -5474,12 +5659,17 @@ function agendaBody(d) {
       + "near the line in words or in meaning.")),
     el("h3", null, "what is cooling (" + num((v.families || {}).holding) + " subjects held down, "
       + num(cool.cooled) + " topics cooled, " + num(cool.pending) + " replies awaited)"),
-    table(["subject", "state", "step", "raised", "rests", "pressure", "holds now"], fam, (r, c) =>
+    table(["subject", "state", "step", "raised", "rests", "left of it", "pressure", "holds now"], fam, (r, c) =>
       c === "subject" ? el("td", { class: "mono wrap" }, r.family)
         : c === "state" ? el("td", null, badge(num(r.state), r.state === "taken_up" ? "ok" : ""))
         : c === "step" ? el("td", { class: "mono" }, num(r.step))
         : c === "raised" ? el("td", { class: "dim" }, ageOr(r.raised_age_s) + (r.raises ? " (×" + r.raises + ")" : ""))
         : c === "rests" ? el("td", { class: "dim" }, isNum(r.until_in_s) ? lastsOf(r.until_in_s) + " more" : "—")
+        //: What is left of the rest, against the time since it was last raised.
+        : c === "left of it" ? el("td", { style: "min-width:7rem" },
+            segBar([{ label: "rest", title: Math.round(r.until_in_s / 60) + " min of rest left, "
+              + Math.round((r.raised_age_s || 0) / 60) + " min since it was last raised",
+              value: r.until_in_s, cls: "warn" }], { total: r.until_in_s + (r.raised_age_s || 0) }))
         : c === "pressure" ? el("td", { class: "mono" }, num(r.pressure))
         : el("td", null, r.holds ? badge("yes", "warn") : el("span", { class: "dim2" }, "no"))),
     el("h3", null, "asked what it wants to say"),
@@ -5747,6 +5937,11 @@ function addressingBody(d) {
     v ? el("div", { class: "tiles" },
       tile("taken today", dayN(t, t.taken) || "—"), tile("left today", dayN(t, t.left) || "—"),
       tile("nobody in view, no name", dayN(t, t.nobody_in_view) || "—")) : null,
+    //: Today's lines as one bar: taken, and those left by why each was left.
+    v ? segBar([{ label: "taken", value: t.taken, cls: "ok" }].concat(Object.keys(t.left_by_verdict || {}).sort()
+      .map(k => ({ label: "left: " + k.replace(/^addressing:/, ""), value: t.left_by_verdict[k], cls: "warn" }))),
+      { legend: true }) : null,
+    heardFunnel(),
     v ? el("h3", null, "each line, taken or left (" + (v.decisions || []).length + ")") : null,
     v && v.decisions ? table(["at", "", "why", "marks", "took"], v.decisions, (x, c) =>
       c === "at" ? el("td", { class: "dim" }, ago(x.ts))
@@ -8421,12 +8616,14 @@ VIEWS.push({ id: "affect", mode: "home", nav: false, label: "Affect", render(roo
     const m = r.mood;
     if (m) {
       c.appendChild(el("h3", null, "the mood now: slow, fast, felt"));
+      c.appendChild(moodPlane(m, r.recent) || txt(""));
       c.appendChild(table(["layer", "valence", "arousal"],
         ["slow", "fast", "felt"].map(k => Object.assign({ layer: k }, m[k] || {})),
         (row, col) => el("td", { class: "mono" }, col === "layer" ? row.layer : num(row[col]))));
       c.appendChild(el("p", { class: "note" }, "trend: " + (m.trend || "steady")));
       if (m.line) c.appendChild(el("p", { class: "note dim2" }, m.line));
       c.appendChild(el("h3", null, "live causes (" + (m.causes || []).length + ")"));
+      c.appendChild(signedBars((m.causes || []).map(x => [x.cause, x.trace])) || txt(""));
       c.appendChild(table(["cause", "trace", "words"], m.causes || [],
         (row, col) => el("td", { class: col === "words" ? "wrap" : "mono" }, num(row[col]))));
     }
@@ -8493,6 +8690,8 @@ VIEWS.push({ id: "nights", mode: "home", nav: false, label: "Nights", render(roo
     catch (e) { return fail(body, e); }
     const note = missingNote(r); if (note) body.appendChild(note);
     body.appendChild(el("h3", null, "the window, " + r.date));
+    body.appendChild(gantt((r.faculties || []).map(f => ({ name: num(f.faculty), from: f.start, to: f.end,
+      ms: f.ms, state: String(f.status || "?"), cls: nightCls(String(f.status || "")) }))) || txt(""));
     body.appendChild(table(["faculty", "status", "start", "end", "ms", "calls", "tokens", "gaps"],
       r.faculties || [], (f, col) => col === "gaps"
         ? el("td", { class: "wrap dim2" }, f.gaps ? j(f.gaps) : "-")
@@ -8535,6 +8734,11 @@ VIEWS.push({ id: "speech", mode: "home", nav: false, label: "Speech", render(roo
       tile("cut", num(t.cut)), tile("cancelled", num(t.cancelled)),
       tile("silent", num(t.silent)), tile("sessions", (r.sessions || []).length),
       tile("session", r.session || "?")));
+    //: What became of each reply, as one bar: a day's, then each session's.
+    const outcomes = s => segBar([["spoken", "ok"], ["cut", "warn"], ["cancelled", "bad"], ["silent", ""],
+      ["no_run", "none"]].map(([k, cls]) => ({ label: k.replace("_", " "), value: s[k], cls })), { legend: true })
+      || txt("");
+    body.appendChild(outcomes(t));
     body.appendChild(el("p", { class: "note" },
       "A reply marked [not spoken: …] was never heard and [cut off: …] was heard only in part. " +
       "Repetition here may be the robot's own replies being cut off and retried, not the person " +
@@ -8554,6 +8758,7 @@ VIEWS.push({ id: "speech", mode: "home", nav: false, label: "Speech", render(roo
     (r.sessions || []).forEach(sess => {
       body.appendChild(el("h3", null, sess.session_id + " — " + sess.heard + " of " +
         sess.attempted + " replies heard"));
+      body.appendChild(outcomes(sess));
       body.appendChild(table(["at", "who", "said", "outcome", "played (pi)", "ms", "chunks"],
         sess.turns || [],
         (turn, col) => {
@@ -8619,8 +8824,13 @@ VIEWS.push({ id: "pages", mode: "home", nav: false, label: "Topic pages", render
     let r;
     try { r = await api("/api/mind/pages"); } catch (e) { return fail(list, e); }
     const note = missingNote(r); if (note) list.appendChild(note);
+    const wantHi = (r.pages || []).reduce((m, p) => Math.max(m, p.want || 0, p.bar || 0), 0);
     list.appendChild(table(PAGE_LIST_COLS, r.pages || [], (p, col) =>
       col === "page" ? el("td", null, el("button", { onclick: () => open(p.id) }, p.name || p.id))
+        //: The want to be revised as a bar, the bar it must clear ticked on it.
+        : col === "want" ? el("td", { class: "mono", style: "min-width:6rem" }, num(p.want),
+            segBar([{ label: "want", value: p.want, cls: p.want >= p.bar ? "ok" : "" }],
+              { total: wantHi, mark: p.bar, markSays: isNum(p.bar) ? "the bar it must clear " + p.bar : null }))
         : td(col === "rows" ? j(p.rows || {}) : col === "card_try" ? cardTry(p.card_try)
           : col === "links" ? linkCounts(p.links) : p[col])));
     list.appendChild(el("pre", { class: "scroll" }, "last filing pass: " + (r.last_pass ? j(r.last_pass) : "never")));
@@ -8658,6 +8868,31 @@ PAGE_LIST_PARTS.push(r => {
     el("pre", { class: "scroll" }, ix.text || "(no active page: no section)"),
     el("p", { class: "note dim2" }, "handed to a turn on them: " + ((ix.on_turn || []).join(", ") || "none")));
 });
+//: One page and the pages it is linked to, as a small graph. A line is a
+//: link: solid when kept and thicker the stronger it is now, dashed while
+//: only proposed, dotted when refused. Each end is named, and the sentence
+//: under the picture says the same.
+function linkGraph(name, K) {
+  const far = (K.kept || []).map(x => [x.to, "kept", x.strength_now])
+    .concat((K.proposed || []).map(p => [p.to, "proposed", p.score]), (K.refused || []).map(to => [to, "refused"]));
+  if (!far.length) return null;
+  const W = 420, H = 190, says = num(name) + " is linked to "
+    + far.map(f => f[0] + " (" + f[1] + (isNum(f[2]) ? " " + fmtNum(f[2]) : "") + ")").join(", ");
+  const node = (x, y, label, on) => [
+    svg("circle", { cx: x, cy: y, r: 5, fill: on ? "var(--accent)" : "var(--panel)", stroke: "var(--accent)" }),
+    svg("text", { x, y: y + (y > H / 2 ? 15 : -9), "text-anchor": "middle" }, txt(num(label)))];
+  return el("div", { class: "lgraph" },
+    svg("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": says },
+      far.map((f, i) => {
+        const a = 2 * Math.PI * i / far.length - Math.PI / 2;
+        const x = W / 2 + 150 * Math.cos(a), y = H / 2 + 68 * Math.sin(a);
+        return [svg("line", { x1: W / 2, y1: H / 2, x2: x.toFixed(1), y2: y.toFixed(1), stroke: "var(--dim)",
+          "stroke-width": f[1] === "kept" ? (1 + 3 * Math.max(0, Math.min(1, f[2] || 0))).toFixed(1) : 1,
+          "stroke-dasharray": f[1] === "kept" ? null : f[1] === "proposed" ? "5 3" : "1 4" }),
+          node(Number(x.toFixed(1)), Number(y.toFixed(1)), f[0], f[1] === "kept")];
+      }), node(W / 2, H / 2, name, true)),
+    el("p", { class: "note dim2" }, says + ". Solid is kept (thicker is stronger now), dashed proposed, dotted refused."));
+}
 const pagePath = rows => el("ul", { class: "note" }, (rows || []).map(x =>
   el("li", { class: x.gone ? "dim2" : "" },
     el("code", null, x.ref), " ", x.gone ? "(gone, or no longer in force)" : x.line)));
@@ -8718,6 +8953,7 @@ PAGE_PARTS.push(r => {
   // Landing 8: links kept and refused, with reasons; proposals; apart.
   const K = r.links || {};
   box.appendChild(el("h3", null, "links"));
+  box.appendChild(linkGraph((r.summary || {}).name || (r.summary || {}).id, K) || txt(""));
   box.appendChild(table(["to", "why", "source", "strength_now", "refs"], K.kept || [],
     (x, col) => el("td", { class: col === "why" ? "wrap" : "mono" },
       col === "refs" ? j(x.refs || []) : num(x[col]))));
@@ -9380,6 +9616,14 @@ VIEWS.push({ id: "prompt", mode: "live", label: "Prompt", render(root) {
 
     const sys = p.messages.find(m => m.role === "system") || { blocks: [], chars: 0 };
     const usr = p.messages.find(m => m.role === "user") || { blocks: [], chars: 0 };
+    //: The blocks by their tokens in one bar, the seal ticked: left of it is
+    //: kept between turns, right of it every turn pays for again.
+    const kept = sys.blocks.filter(b => b.sealed), seg = (k, cls) => b => ({ label: b.name, value: b.tokens, cls, k });
+    const sealAt = kept.reduce((a, b) => a + (b.tokens || 0), 0);
+    aboutCard.appendChild(segBar(kept.map(seg("below the seal, kept", "ok"))
+      .concat(sys.blocks.filter(b => !b.sealed).map(seg("system, above the seal", "warn")),
+        usr.blocks.map(seg("the turn", "acc"))),
+      { unit: "tok", legend: true, mark: sealAt, markSays: "the seal after " + sealAt + " tok" }) || txt(""));
     const sysBody = el("div");
     let drawn = false;
     for (const b of sys.blocks) {
