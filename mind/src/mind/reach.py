@@ -177,8 +177,14 @@ def mine_of(ctx: Context, *texts: str) -> float:
     return max(0.0, min(1.0, best))
 
 
-def new_of(ctx: Context, text: str, knows: Iterable[str] = ()) -> float:
-    """Design 3.4's `new`: `1 - 0.5 x s`. Pure."""
+def new_of(ctx: Context, text: str, knows: Iterable[str] = (),
+           subject: Iterable[str] = ()) -> float:
+    """Design 3.4's `new`: `1 - 0.5 x s`. Pure.
+
+    BRIEF 773: the share against `knows` is of the text's words LESS the
+    words that name its subject (`subject`: `telling.subject_words`), since
+    every line the look found on the subject holds its name; with nothing
+    left that share is 0. The share against `ctx.heard` is of all of them."""
     mine = subj.words(text)
     if not mine:
         return 1.0
@@ -187,8 +193,10 @@ def new_of(ctx: Context, text: str, knows: Iterable[str] = ()) -> float:
         if ctx.now - at > HEARD_WINDOW_S:
             continue
         share = max(share, len(mine & said) / len(mine))
-    for line in knows:
-        share = max(share, len(mine & subj.words(line)) / len(mine))
+    rest = frozenset(mine) - frozenset(subject)
+    if rest:
+        for line in knows:
+            share = max(share, len(rest & subj.words(line)) / len(rest))
     return 1.0 - NEW_WEIGHT * share
 
 
