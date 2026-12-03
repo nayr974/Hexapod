@@ -433,8 +433,11 @@ def focus_keys(*, resolved: Sequence[str], present: Sequence[str]) -> list[str]:
     return unique
 
 
-def interruptible_reading(value: Any) -> str:
-    """The scene's `interruptible`, as one of three WORDS. Never arithmetic.
+def interruptible_word(value: Any) -> str:
+    """ONE gist's `interruptible`, as one of three WORDS. Never arithmetic.
+
+    BRIEF 774: renamed from `interruptible_reading`, which is now the
+    two-gist reading below; this is the word each gist is read as.
 
     DEVIATION 4, and the whole point is the last arm. Task 132 writes a number
     today and may be re-asked as `low`/`medium`/`high`; a float threshold would
@@ -455,6 +458,67 @@ def interruptible_reading(value: Any) -> str:
         return rows.INTERRUPTIBLE_WORDS.get(value.strip().lower(),
                                             rows.INTERRUPTIBLE_UNKNOWN)
     return rows.INTERRUPTIBLE_UNKNOWN
+
+
+#: BRIEF 774 (step 1): the gist rows the reading is taken from: perception's
+#: `gist.ROW_CALL` on its own source, newest first.
+GIST_CALL_EVENT = "gist_call"
+GIST_SOURCE = "perception"
+
+
+def _gist_epoch(row: Mapping[str, Any] | None) -> float | None:
+    from ..context.blocks import as_epoch
+
+    return as_epoch((row or {}).get("ts")) if isinstance(row, Mapping) else None
+
+
+def interruptible_reading(newer: Mapping[str, Any] | None,
+                          older: Mapping[str, Any] | None, *, now: float) -> str:
+    """BRIEF 774 (step 1): HOW FREE HE LOOKS, from two consecutive gists. PURE.
+
+    `occupied` or `free` ONLY when both gists answered (`ok`), both read as
+    that word (`interruptible_word`) and the newer is inside
+    `blocks.GIST_MAX_AGE_S` of `now`; anything else is `unknown`, which has
+    no effect anywhere. One gist moves nothing: results 132 A2 measured one
+    reading agreeing with itself 3 of 19 on the old model; results 774 found
+    the confirmed reading 18 of 19 with no wrong value on the current one.
+    """
+    from ..context.blocks import GIST_MAX_AGE_S
+
+    words = []
+    for row in (newer, older):
+        if not isinstance(row, Mapping) or row.get("ok") is False:
+            return rows.INTERRUPTIBLE_UNKNOWN
+        words.append(interruptible_word(row.get(rows.SCENE_INTERRUPTIBLE)))
+    if words[0] != words[1] or words[0] == rows.INTERRUPTIBLE_UNKNOWN:
+        return rows.INTERRUPTIBLE_UNKNOWN
+    seen = _gist_epoch(newer)
+    if seen is None or not 0.0 <= float(now) - seen <= GIST_MAX_AGE_S:
+        return rows.INTERRUPTIBLE_UNKNOWN
+    return words[0]
+
+
+def recent_gists(store: Any, n: int = 2) -> list[dict[str, Any]]:
+    """BRIEF 774: the newest `n` gist rows, newest first. [] when unread.
+    Indexed read, newest first, as `l4._echoed`'s. Never raises."""
+    import json as _json
+
+    try:
+        found = store.read_sql(
+            "SELECT json FROM ledger WHERE source = ? "
+            "AND json_extract(json, '$.event') = ? ORDER BY id DESC LIMIT ?",
+            (GIST_SOURCE, GIST_CALL_EVENT, int(n)))
+    except Exception:  # noqa: BLE001 - an unread gist is no reading
+        log.debug("moment: the gist rows could not be read", exc_info=True)
+        return []
+    out: list[dict[str, Any]] = []
+    for (payload,) in found or ():
+        try:
+            body = _json.loads(payload) if isinstance(payload, str) else payload
+        except (TypeError, ValueError):
+            body = None
+        out.append(dict(body) if isinstance(body, Mapping) else {"ok": False})
+    return out
 
 
 def openness_for(
@@ -1244,7 +1308,7 @@ def openness_row(*, ts: str, openness: str, previous: str | None, why: str,
     """`social.openness`, on CHANGE. `interruptible` as the reading, not raw."""
     return {"event": rows.OPENNESS_ROW, "ts": ts, "openness": openness,
             "from": previous, "why": why, "policy": policy,
-            "interruptible": interruptible_reading(interruptible)}
+            "interruptible": interruptible_word(interruptible)}
 
 
 def focus_row(*, ts: str, who: str, f: float, from_band: str | None,
@@ -1318,6 +1382,8 @@ __all__ = [
     "his_turn_live",
     "hold_window_s",
     "interruptible_reading",
+    "interruptible_word",
+    "recent_gists",
     "look_credit",
     "moment_row",
     "openness_for",

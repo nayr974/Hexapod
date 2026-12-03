@@ -308,6 +308,42 @@ def _plain(text: Any) -> str:
     return " ".join(re.findall(r"[a-z0-9']+", said))
 
 
+#: BRIEF 774 (step 3): HIS ANSWER TO A CHECK LINE ("have you got a moment?")
+#: THAT HOLDS THE THING: all he said (less a filler word at either end) ...
+HOLD_OFF_WHOLE: tuple[str, ...] = (
+    "no", "nope", "nah", "no thanks", "no thank you", "not really", "not now",
+    "not right now", "not at the moment", "not yet", "later", "maybe later",
+    "busy", "i'm busy", "im busy", "a bit busy", "kind of busy", "sorry no",
+    "hang on", "one sec", "one second", "just a sec", "give me a minute",
+    "give me a sec", "in a minute", "in a bit", "can't right now", "cant right now",
+    "a sec", "a second", "a minute",
+)
+#: ... or anywhere in it.
+HOLD_OFF_PHRASES: tuple[str, ...] = (
+    "not now", "not right now", "not at the moment", "maybe later", "i'm busy",
+    "i am busy", "im busy", "in the middle of", "can't right now", "cant right now",
+    "can't talk", "cant talk", "another time",
+)
+
+
+def holds_off(text: Any) -> bool:
+    """BRIEF 774: is this his "not now" or no to a line that asked whether he
+    has a moment? Pure: `HOLD_OFF_PHRASES` anywhere, `HOLD_OFF_WHOLE` as all
+    he said, or `declined`."""
+    plain = _plain(text)
+    if not plain:
+        return False
+    padded = f" {plain} "
+    if any(f" {p} " in padded for p in HOLD_OFF_PHRASES):
+        return True
+    words = plain.split()
+    while words and words[0] in _FILLER:
+        words.pop(0)
+    while words and words[-1] in _FILLER:
+        words.pop()
+    return " ".join(words) in HOLD_OFF_WHOLE or declined(text)
+
+
 def declined(text: Any) -> bool:
     """BRIEF 654 (3): did this reply not recognise the subject or refuse it?
     Pure: `NOT_HIS_PHRASES` anywhere, or `NOT_HIS_WHOLE` as all he said
@@ -508,7 +544,7 @@ def note_raise(store: Any, state: dict[str, Any], *, key: str, ident: str,
                window_s: float = WINDOW_S, tz: str = DEFAULT_TZ,
                family: str = "", curiosity: str = "",
                goal: str = "", spoken: bool = True,
-               run_id: str = "") -> dict[str, Any] | None:
+               run_id: str = "", first: bool = False) -> dict[str, Any] | None:
     """A want was raised IN WORDS: count the day's raise and arm one check.
 
     Returns the pending check, or `None` when there is nothing to watch (no
@@ -522,8 +558,13 @@ def note_raise(store: Any, state: dict[str, Any], *, key: str, ident: str,
     row = _rows(state).get(key)
     row = dict(row) if isinstance(row, Mapping) else {}
     today = local_date(now, tz)
-    row["raises"] = (as_int(row.get("raises")) + 1) if row.get("day") == today else 1
-    row["day"] = today
+    if not first:
+        row["raises"] = (as_int(row.get("raises")) + 1) if row.get("day") == today else 1
+        row["day"] = today
+    else:
+        #: BRIEF 774: a check line raised nothing; the day's count stands.
+        row.setdefault("raises", 0)
+        row.setdefault("day", today)
     row.setdefault("factor", 1.0)
     row.setdefault("unanswered", 0)
     _put(state, key, row)
@@ -560,6 +601,10 @@ def note_raise(store: Any, state: dict[str, Any], *, key: str, ident: str,
     #: what that line ASKED (`mind.voiced`) before anything is closed.
     if run_id:
         check["run_id"] = str(run_id)
+    #: BRIEF 774: the line asked whether he has a moment; "not now" or a no
+    #: to it is read as no reply (`holds_off`).
+    if first:
+        check["first"] = True
     pending = [p for p in _pending(state) if p.get("key") != key]
     pending.append(check)
     state[PENDING_KEY] = pending[-PENDING_CAP:]
@@ -874,6 +919,10 @@ def settle(store: Any, state: dict[str, Any], *, now: float,
             continue
         read = reading((got or {}).get("text"), line_text, heard=heard,
                        replied=got is not None)
+        if check.get("first") and got is not None and holds_off(got.get("text")):
+            #: BRIEF 774: "not now" or a no to a check line holds the want
+            #: as no reply does: it cools, once.
+            got, read = None, READ_SILENT
         asked = _asked(check, got)
         if read == READ_TOLD and not asked and str(check.get("curiosity") or ""):
             #: A confession he heard is closed by his hearing it, reply or none.
@@ -942,6 +991,9 @@ def prune(state: dict[str, Any], keys: Sequence[str]) -> dict[str, Any]:
 
 
 __all__ = [
+    "HOLD_OFF_PHRASES",
+    "HOLD_OFF_WHOLE",
+    "holds_off",
     "EVENT_ANSWERED",
     "EVENT_COOLED",
     "EVENT_NOT_HIS",
