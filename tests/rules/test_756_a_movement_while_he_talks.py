@@ -204,6 +204,9 @@ def test_a_slim_pass_act_reaches_social_react_through_the_one_decider(store):
         late.partial("bench-756", "and then the dog ran off with it,", execute=_tools)
         for _ in range(8):
             await asyncio.sleep(0)
+        #: The act is performed through `perform` on its own task (the one
+        #: funnel), so the bench waits for it to be done.
+        await asyncio.gather(*reactor.pending)
 
     asyncio.run(run())
     (cand,) = decided

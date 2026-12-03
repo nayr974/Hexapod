@@ -4004,6 +4004,12 @@ class MomentTask:
             return got
         return dict(seen[-1]) if seen else {"act": False, "why": "failed"}
 
+    async def perform_reaction(self, decision: dict[str, Any]) -> dict[str, Any]:
+        """BRIEF 756: `social.react`'s decided act through THE ONE PERFORMER's
+        path (`_perform` -> `perform.perform`, the one funnel to
+        `bid.initiate`), as a reaction. Its result is perform's."""
+        return await self._perform(decision, reaction=True)
+
     def _penalty_for(self, candidate: Any) -> float:
         """Design 3.6's `availability_penalty(p)`: 1 idle, 3 in focus (section 7).
 
@@ -4647,7 +4653,8 @@ class MomentTask:
             log.warning("moment: the engagement fold failed", exc_info=True)
             return []
 
-    async def _perform(self, decision: dict[str, Any]) -> dict[str, Any]:
+    async def _perform(self, decision: dict[str, Any], *,
+                       reaction: bool = False) -> dict[str, Any]:
         """One decision through E3.1's `perform`, which is the ONE performer.
 
         The knobs it needs are read HERE from the live config rather than captured at
@@ -4702,7 +4709,7 @@ class MomentTask:
                 self._note_spoke(decision, {"performed": True, "words": {"text": text}})
 
         task = asyncio.ensure_future(self._perform_to_end(decision, voiced, voiced_at,
-                                                          floor_at.set))
+                                                          floor_at.set, reaction=reaction))
         waiting = asyncio.ensure_future(voiced_at.wait())
         holding = asyncio.ensure_future(floor_at.wait())
         try:
@@ -4725,9 +4732,14 @@ class MomentTask:
                 "settling": True}
 
     async def _perform_to_end(self, decision: dict[str, Any], voiced: Any,
-                              voiced_at: Any, waiting: Any = None) -> dict[str, Any]:
+                              voiced_at: Any, waiting: Any = None, *,
+                              reaction: bool = False) -> dict[str, Any]:
         """BRIEF 693 (b): perform, then what follows it, on its own task once
-        the line is voiced (`_perform`). Its result is perform's."""
+        the line is voiced (`_perform`). Its result is perform's.
+
+        BRIEF 756: `reaction` is `social.react`'s act on his own words while he
+        speaks: in conversation by definition, no beeps, not speaking, and no
+        warm of his prefix awaited first (it answers him now)."""
         import asyncio
 
         from . import perform as perform_mod
@@ -4758,12 +4770,13 @@ class MomentTask:
                 #: BRIEF 665: the bid goes out when this warm has finished.
                 #: Through `getattr`: a task assembled without `__init__` (the
                 #: social tests' doubles) has no binding and waits for nothing.
-                restore=getattr(self, "_restore", None),
+                restore=None if reaction else getattr(self, "_restore", None),
                 #: TASK 164. The read is the LAST TICK'S, taken microseconds ago by
                 #: `_run`'s own await, and it is the freshest reading that exists:
                 #: the scene row is only re-read on the next tick, so there is no
                 #: newer answer to prefer.
-                in_conversation=self._in_conversation,
+                in_conversation=True if reaction else self._in_conversation,
+                beeps=not reaction, speaking=False,
                 #: TASK 316: THE LAST TICK'S ROSTER, for the ritual claim. The read
                 #: is the same one `in_conversation` above travels on and is the
                 #: freshest that exists: the scene row is only re-read on the next

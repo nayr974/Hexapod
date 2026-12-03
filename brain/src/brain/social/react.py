@@ -13,7 +13,8 @@ what performs it. The interface it consumes is one dict, the ACT:
 nothing. Anything else is put to THE ONE DECIDER (`moment.Gate.decide`, through
 its one call site `MomentTask._decide`, via `MomentTask.decide_reaction`) as a
 candidate of source `REACT_SOURCE` at a WORDLESS rung, and performed by the
-answerer's own act path (`bid.Answerer.initiate`) the moment it is decided:
+one performer's path (`MomentTask.perform_reaction`, i.e. `perform.perform`,
+the one funnel to `bid.initiate`) the moment it is decided:
 
 - `look` is rung 0, a glance at him (`who`); with nobody to look at it is
   refused `nobody`.
@@ -39,6 +40,7 @@ waits for no speech end. The act lags his words by the slim pass's own time.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 from collections.abc import Mapping
@@ -132,7 +134,11 @@ class Reactor:
     def __init__(self, task: Any, answerer: Any, *, present: Any = None) -> None:
         #: the `MomentTask` whose `decide_reaction` is the one decider's path.
         self._task = task
+        #: kept for the bench's reads; the act goes through `perform`, never
+        #: `answerer.initiate` from here (the one funnel).
         self._answerer = answerer
+        #: performs scheduled on the running loop, until each is done.
+        self.pending: set[Any] = set()
         #: `() -> list[str]`, who is present (the gate's `present`); None is
         #: nobody known.
         self._present = present
@@ -149,7 +155,8 @@ class Reactor:
         `who` is the person speaking (the glance's target); `looking_away` is
         whether he is looking away from the robot (the scene's `attentive`
         false). Returns the gate's decision with `react` (the parsed act) and
-        `row` (the act row, or None), or `{"act": False, "why": ...}` for
+        `row` (the act row, or None; on the running loop it is filled when the
+        scheduled perform, `pending`, is done), or `{"act": False, "why": ...}` for
         `none`, an invalid act, or a look at nobody."""
         parsed = parse(act)
         if parsed is None:
@@ -174,18 +181,42 @@ class Reactor:
         decision["row"] = None
         if not decision.get("act"):
             return decision
+        #: THE ONE PERFORMER (`MomentTask.perform_reaction` -> `perform.perform`,
+        #: the one funnel to `bid.initiate`), as a reaction: in conversation, no
+        #: beeps, not speaking, the act's emotion off the decision. On the running
+        #: loop (the slim pass's callback) it is scheduled and this returns at
+        #: once with `pending`; off a loop it is performed to its end on the call.
+        coro = self._task.perform_reaction(decision)
         try:
-            row = self._answerer.initiate(
-                rung=rung, who=who, why=f"react:{parsed['act']}",
-                in_conversation=True, beeps=False, speaking=False,
-                emotion=parsed["emotion"] or None)
-        except Exception:  # noqa: BLE001 - a reaction never costs his turn
-            log.warning("react: the act failed", exc_info=True)
-            row = None
-        decision["row"] = row
-        if row is not None:
-            self._acts += 1
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = None
+        if loop is None:
+            try:
+                result = asyncio.run(coro)
+            except Exception:  # noqa: BLE001 - a reaction never costs his turn
+                log.warning("react: the act failed", exc_info=True)
+                result = None
+            self._delivered(decision, result, uid)
+            return decision
+        task = loop.create_task(coro)
+        self.pending.add(task)
+        task.add_done_callback(self.pending.discard)
+        task.add_done_callback(lambda t: self._delivered(
+            decision, None if t.cancelled() or t.exception() is not None else t.result(),
+            uid))
+        decision["pending"] = task
         return decision
+
+    def _delivered(self, decision: dict[str, Any], result: Any, uid: str) -> None:
+        """The performer's result onto the decision; a delivered row counts
+        toward the utterance's price."""
+        row = (result or {}).get("act") if isinstance(result, Mapping) else None
+        row = row if isinstance(row, Mapping) else None
+        decision["row"] = row
+        decision["performed"] = result
+        if row is not None and row.get("delivered") is True and uid == self._utterance:
+            self._acts += 1
 
 
 def late_sink(reactor: Reactor, scene: Any) -> Any:
