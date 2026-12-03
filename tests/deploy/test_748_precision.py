@@ -13,6 +13,8 @@ double, and the swap itself (torch, in the image only) is replaced by a recorder
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from tests.deploy.tts_server import KEY, load_server, seed_store
@@ -122,3 +124,46 @@ def test_the_live_unit_states_int8_names_bf16_as_the_way_back_and_its_start_hold
     assert probes >= 3.5 * int8_start_s  # the bound's own margin, 3.5x, kept
     assert timeout >= 600 + 5 * int8_start_s  # the Tier B barrier + 5x the engine
     assert timeout > 600 + probes
+
+
+def test_an_int8_start_logs_its_tuned_kernels_identity_and_timing(tmp_path, monkeypatch, caplog):
+    """Coordinate descent picks the kernel configs at each start, so two starts can
+    sound different. The start log names what this start picked (a count and a hash
+    of the chosen configs) and how long the warmup's compile and tuning took, so a
+    bad-sounding start can be told from a good one afterwards."""
+    import logging
+    mod = server_with(tmp_path, monkeypatch, "int8")
+    ident = {"kernels": 11, "identity": "0123456789abcdef", "configs": ["k1:XBLOCK=1"]}
+    monkeypatch.setattr(mod, "int8_kernel_identity", lambda: ident)
+    with caplog.at_level(logging.INFO):
+        warm(mod, monkeypatch, ModelDouble())
+    lines = [r.getMessage() for r in caplog.records if "748: int8 kernels" in r.getMessage()]
+    assert len(lines) == 1, [r.getMessage() for r in caplog.records]
+    assert "identity 0123456789abcdef" in lines[0]
+    assert "11 tuned" in lines[0]
+    assert re.search(r"warmup \d+\.\d s", lines[0])
+
+
+@pytest.mark.parametrize("value", [None, "bf16"])
+def test_a_bf16_start_logs_no_kernel_identity(tmp_path, monkeypatch, caplog, value):
+    import logging
+    mod = server_with(tmp_path, monkeypatch, value)
+    with caplog.at_level(logging.INFO):
+        warm(mod, monkeypatch, ModelDouble())
+    assert not [r for r in caplog.records if "748: int8 kernels" in r.getMessage()]
+
+
+def test_the_identity_hashes_the_chosen_configs_and_not_their_timings(tmp_path, monkeypatch):
+    """Two starts that chose the same configs give the same identity whatever their
+    tuning took; a different choice gives a different one."""
+    import json
+    mod = server_with(tmp_path, monkeypatch, None)
+    a, b, c = tmp_path / "a", tmp_path / "b", tmp_path / "c"
+    for d, warps, took in ((a, 4, 1.5), (b, 4, 9.0), (c, 8, 1.5)):
+        (d / "x1").mkdir(parents=True)
+        (d / "x1" / "k_abc.best_config").write_text(json.dumps(
+            {"XBLOCK": 1, "R0_BLOCK": 2048, "num_warps": warps, "num_stages": 1,
+             "found_by_coordesc": True, "time_taken_ms": took}))
+    ia, ib, ic = (mod.int8_kernel_identity(str(d)) for d in (a, b, c))
+    assert ia["kernels"] == 1
+    assert ia["identity"] == ib["identity"] != ic["identity"]
