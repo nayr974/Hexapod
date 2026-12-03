@@ -1699,6 +1699,10 @@ def held_wants(store: Any, now: float, *, session: str | None = None,
                                 session=live)
     if day:
         found.append(f"{HELD_GOAL_NEW}:{day}")
+    #: BRIEF 762 (O1): one position want at a time (`position_pass`).
+    from .position_pass import want_keys as position_wants
+
+    found += position_wants(store, now)
     proposed = cursor.get(GOAL_NEW_AT_KEY)
     spent = cursor.get(HELD_SPENT_KEY) or {}
     nothing = cursor.get(HELD_NOTHING_KEY) or {}
@@ -4905,6 +4909,11 @@ class InnerLife:
                 if got is None:
                     #: BRIEF 495: a day want proposes a goal.
                     got, goal = await self._held_goal_propose(at, wants)
+                if got is None:
+                    #: BRIEF 762 (O1): a position want forms or tests a view.
+                    from .position_pass import held_position
+
+                    got, goal = await held_position(self, at, wants)
             if got is None:
                 got = await self._mull(why, now=at, topic=topic)
         finally:

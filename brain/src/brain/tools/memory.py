@@ -3055,6 +3055,13 @@ def build(config: ToolsConfig) -> list[Tool]:
                                "memories": lines,
                                "page": str(page.get("name") or page.get("id") or ""),
                                "depth": depth}
+        #: BRIEF 762 (O1): the page's position, APART FROM THE CARD, and only
+        #: once tested: an untested position is never spoken.
+        from mind import position as mind_position
+
+        held = mind_position.recall_lines(page)
+        if held:
+            out["position"] = held
         notes = [note] if note else []
         if cut:
             notes.append(f"{cut} more not shown (over the {budget}-token budget); "

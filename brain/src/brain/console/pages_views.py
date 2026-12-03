@@ -20,6 +20,7 @@ from mind import interests as mind_interests
 from mind import page_cards as mind_cards
 from mind import page_links as mind_links
 from mind import pages as mind_pages
+from mind import position as mind_position
 
 log = logging.getLogger("brain.console.pages")
 
@@ -362,6 +363,9 @@ def page(store: Any, pid: str) -> dict[str, Any] | None:
              "changes": v.get("changes"), "card": v.get("card")}
             for v in mind_cards.versions(store, pid)],
         "run": row.get("run"),
+        #: BRIEF 762 (O1): the position, its reasons with their rows' lines,
+        #: and the last formation that wrote nothing.
+        "position": mind_position.view(row, by_ref) if not row.get("forgotten") else None,
         "members": members,
         "unfiled": [{"ref": ref, "why": why}
                     for ref, why in sorted((row.get("unfiled") or {}).items())],
