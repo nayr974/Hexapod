@@ -1581,6 +1581,24 @@ _ABOUT_HIM_RE = __import__("re").compile(
 #: question refers to him and states nothing.
 _INDIRECT_RE = __import__("re").compile(
     r"\b(?:what|where|when|how|whether|if|why|which|who)\s+$", __import__("re").I)
+#: BRIEF 764 (1): WHAT HE HAS BEEN DOING, HOW OFTEN AND WITH WHOM IS A
+#: PREMISE. Live 12-03 01:14:07Z: "I've been thinking about how you've been
+#: playing Slay the Spire with Allison almost every night", 54 s after room
+#: speech held it; "how" made it an indirect question and nothing was checked.
+#: A habit ("you've been ...ing") or a frequency is a claim even inside "how",
+#: and "I overheard" does not soften one (758: it may say it overheard the
+#: game talked of, never that he plays it nightly).
+_HABIT_RE = __import__("re").compile(
+    r"\byou(?:['’]ve|\s+have)\s+(?:\w+\s+)?been\s+[a-z]+ing\b", __import__("re").I)
+_FREQUENCY_RE = __import__("re").compile(
+    r"\b(?:(?:almost|nearly|pretty\s+much)\s+)?(?:every|each)\s+(?:single\s+)?"
+    r"(?:night|day|morning|evening|week|weekend|time)\b|\b(?:nightly|always|usually"
+    r"|often|regularly|constantly|all\s+the\s+time|most\s+(?:nights|days|evenings))\b",
+    __import__("re").I)
+_YOU_DO_RE = __import__("re").compile(
+    r"\byou(?:['’](?:re|ve|d))?\s+(?!might\b|may\b|could\b|would\b)[a-z]+\b",
+    __import__("re").I)
+_OVERHEARD_HEDGE_RE = __import__("re").compile(r"\bI\s+overheard\b", __import__("re").I)
 _PRESUPPOSE_RE = __import__("re").compile(
     r"^\s*(?:why|how\s+come|what\s+made)\b", __import__("re").I)
 #: Day and time words: a day is `wrong_day`'s to check, not a premise.
@@ -1724,6 +1742,13 @@ def claims_about_him(text: Any) -> list[str]:
     speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
     out = []
     for sentence in recount._sentences(speech):
+        #: BRIEF 764 (1): a habit or a frequency of his, "how" or not.
+        habit = bool(_HABIT_RE.search(sentence)) or (
+            bool(_FREQUENCY_RE.search(sentence)) and bool(_YOU_DO_RE.search(sentence)))
+        if habit and not sentence.rstrip().endswith("?") and not _HEDGE_RE.search(
+                _OVERHEARD_HEDGE_RE.sub(" ", sentence)):
+            out.append(sentence)
+            continue
         if _HEDGE_RE.search(sentence):
             continue
         #: What he said, told or asked is 715's recount search over his own
