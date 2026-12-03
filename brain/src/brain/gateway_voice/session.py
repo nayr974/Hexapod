@@ -1828,6 +1828,10 @@ class VoiceSession:
                 self._second_pass_audio.note_partial()
             self.endpointer.note_partial(event.text)
             await self.send(protocol.partial(event.text))
+            # BRIEF 751: the stable partial may start his turn's lookups.
+            heard = getattr(self.engine, "partial_heard", None)
+            if callable(heard) and not self.endpointer.committing:
+                heard(self.session_id, event.text or "")
             # Rules 4's partial leg: "a partial with content is Scribe saying
             # 'I recognised a word' ... ~300-400 ms sooner" than the final, and
             # the trust-word gate is the one that needs the words. Asking here

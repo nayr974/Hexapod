@@ -7251,6 +7251,28 @@ class RunEngine:
             log.exception("late context: run %s started no judgement", run.run_id)
             return None
 
+    def partial_heard(self, session_id: str, text: str) -> bool:
+        """BRIEF 751: his streaming partial, from the voice socket: 645's
+        faculty may name lookups from it while he speaks
+        (`LateContext.partial`). The lookups run under a context of no run
+        yet, read-only like a lookup; a commit adopts them. Never raises."""
+        late = self.late_context
+        if late is None or self.tools is None or not callable(getattr(late, "partial", None)):
+            return False
+        try:
+            context = ToolContext(store=self.store, gateway=self.gateway,
+                                  session_id=str(session_id), run_id="", progress=None,
+                                  read_only=True, turn_source="voice")
+
+            async def execute(name: str, arguments_json: str) -> Any:
+                return await self.tools.execute(name, arguments_json, context)
+
+            return bool(late.partial(session_id, text, execute=execute,
+                                     lines=lambda: self._late_lines(session_id, None)))
+        except Exception:  # noqa: BLE001 - a lookup never costs his turn
+            log.exception("late context: the partial was not handed on")
+            return False
+
     def _late_lines(self, session_id: str, user_turn_id: int | None) -> list[str]:
         """The last few lines of this session's conversation before his turn,
         oldest first, as the judgement reads them."""
