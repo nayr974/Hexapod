@@ -99,6 +99,14 @@ SOMA_JOB = "mind_soma"
 VOICE_DISK_TIMEOUT_S = 1.5
 DRIVES_JOB = "mind_drives"
 TASTE_JOB = "mind_taste"
+#: BRIEF 759 (b): the share of `mind_taste`'s cap the scan may spend asking.
+#: gx10-1, three days to 12-03: 185 runs timed out at the 60 s cap inside a
+#: verdict call, and a cancelled scan writes nothing (580), so 6,534 answered
+#: calls kept 102 verdicts and the next fire asked the same lines again. The
+#: scan stops asking here and writes what it judged; the rest is next fire's.
+TASTE_SCAN_SHARE = 0.6
+#: The scan's time when no scheduler names the cap (a test, a hand call).
+TASTE_SCAN_S = 36.0
 RHYTHM_JOB = "mind_rhythm"
 ROUTE_JOB = "mind_route"
 APPRAISE_JOB = "mind_appraise"
@@ -1146,7 +1154,10 @@ class MindLoop:
         async with self._lock:
             plan, objects = await asyncio.to_thread(self._taste_begin, classifier)
         if classifier is not None and plan["rows"] is not None:
+            until = time.monotonic() + self._taste_scan_s()
             for row, text in taste_engine.lines(plan):
+                if time.monotonic() >= until:
+                    break
                 try:
                     verdict = await classifier.ajudge(text, plan["candidates"])
                 except Exception:  # noqa: BLE001 - rule 125: stop, do not advance
@@ -1156,6 +1167,15 @@ class MindLoop:
         async with self._lock:
             return await asyncio.to_thread(self._taste_finish, now, plan, objects,
                                            classifier)
+
+    def _taste_scan_s(self) -> float:
+        """BRIEF 759 (b): how long the scan asks: `TASTE_SCAN_SHARE` of the
+        job's own cap, read from the scheduler; `TASTE_SCAN_S` without one."""
+        try:
+            cap = float(self._scheduler.spec(TASTE_JOB).wall_cap_s)
+        except Exception:  # noqa: BLE001 - no scheduler, no such job
+            return TASTE_SCAN_S
+        return TASTE_SCAN_SHARE * cap if cap > 0 else TASTE_SCAN_S
 
     def _taste_hold_bound(self) -> float:
         """BRIEF 580: how long a held verdict ask may sleep on the hold: until
