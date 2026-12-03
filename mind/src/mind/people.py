@@ -275,17 +275,23 @@ HIS_TURN_SOURCES: tuple[str, ...] = ("voice", "web")
 def his_turn_cited(store: Any, text: Any, rows: Sequence[Any] = ()) -> bool:
     """BRIEF 738 (1): does a thought cite at least one turn of HIS
     (`turns.source IN ('voice','web')`)? A turn that cannot be read is not his.
-    Never raises."""
+    BRIEF 766 (12): and his WORDS (`common.is_his_words`: his role, not a
+    line he talked past) on the LIVE session (`interests.live_session`): a
+    bench session's turn or the robot's own line is not his. Never raises."""
+    from .common import is_his_words
+    from .interests import live_session
+
     ids = cited_turn_ids(text, rows)
     if not ids:
         return False
     try:
-        got = store.query("turns", where={"id": ids, "source": list(HIS_TURN_SOURCES)},
-                          limit=1)
+        got = store.query("turns", where={"id": ids, "source": list(HIS_TURN_SOURCES)})
     except Exception:  # noqa: BLE001 - unread is not his
         log.warning("people: the turns a thought cites could not be read", exc_info=True)
         return False
-    return bool(got)
+    live = live_session()
+    return any(is_his_words(dict(r)) and str(dict(r).get("session_id") or "") == live
+               for r in got or ())
 
 
 def speaks_for_him(store: Any, payload: Mapping[str, Any] | None) -> bool:
