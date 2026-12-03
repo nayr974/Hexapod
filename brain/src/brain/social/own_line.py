@@ -277,6 +277,16 @@ def carried(row: Mapping[str, Any] | None, turns: Sequence[Mapping[str, Any]], *
     return True, ""
 
 
+def his_zone() -> Any:
+    """767 (8): his zone, so "earlier today" and "yesterday" are his days, not
+    UTC's (`mind.common.DEFAULT_TZ`, the zone the mind keeps his days in)."""
+    from zoneinfo import ZoneInfo
+
+    from mind.common import DEFAULT_TZ
+
+    return ZoneInfo(DEFAULT_TZ)
+
+
 def render(row: Mapping[str, Any], *, now: float | None = None) -> str:
     """The tail section for a carried line. Pure: `now` (BRIEF 733b) adds
     when it was said, from the row's own `at`."""
@@ -289,7 +299,7 @@ def render(row: Mapping[str, Any], *, now: float | None = None) -> str:
         from ..context.stamps import when_words
 
         #: In bands (`when_words`), so the pause's and the commit's read agree.
-        lines.append(WHEN_LINE.format(ago=when_words(at, float(now))))
+        lines.append(WHEN_LINE.format(ago=when_words(at, float(now), his_zone())))
     lines.append(ANSWERS.format(finding=FINDING_WITH if finding else ""))
     if finding:
         texts = "; and before that: ".join(_one(t) for t in finding.get("texts") or () if t)

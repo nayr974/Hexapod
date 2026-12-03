@@ -515,13 +515,15 @@ def render(note: Mapping[str, Any], *, now: float, count: Callable[[str], int] |
     the subject is cut. "" for a note with nothing to say. Pure."""
     from ..context.blocks import approx_tokens
     from ..context.stamps import when_words
+    from .own_line import his_zone
 
     count = count or approx_tokens
     on = _one(note.get("on"))
     head = (OVERHEARD_ON if note.get("overheard") else ON_LINE).format(on=on) if on else ""
     items = []
     for item in note.get("open") or ():
-        when = when_words(item.get("at"), now) if item.get("at") is not None else ""
+        when = (when_words(item.get("at"), now, his_zone())
+                if item.get("at") is not None else "")
         what = _one(item.get("what"))
         kind = item.get("kind")
         if kind == ASKED:
