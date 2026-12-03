@@ -28,10 +28,11 @@ the repair starts them all). It also lists what the next `pages` night would
 start by key from 734 (2) and (3), which this tool does not write.
 
 `--apply --expect R,P` (rows re-filed, pages started, from the dry run)
-re-reads, refuses unless both equal the dry run's, writes ONE ledger row
-(`page.repair_734`, source `becoming`) and then the filings by their own
-writers (each a `page.filed` and, per pair, a `page.apart` row: the series is
-the truth). NOTHING IS DELETED.
+re-reads, refuses unless both equal the dry run's, makes the filings by their
+own writers (each a `page.filed` and, per pair, a `page.apart` row: the series
+is the truth), then writes ONE ledger row (`page.repair_734`, source
+`becoming`) naming the rows that moved (BRIEF 763 (9)); an unfiling an earlier
+row named is not offered again. NOTHING IS DELETED.
 
 USAGE
     tools/repair_734.py [--db PATH] [--since ISO] [--apply --expect R,P]
@@ -156,6 +157,22 @@ def near_names(state: Mapping[str, Any], name: str) -> list[dict[str, str]]:
     return out
 
 
+def repaired(store: Any) -> set[int]:
+    """The `page.unfiled` rows (their ledger ids) an earlier repair row named."""
+    from mind import pages
+
+    out: set[int] = set()
+    for r in store.query("ledger", where={"source": pages.LEDGER_SOURCE, "event": EVENT},
+                         order="id"):
+        body = r.get("json")
+        if not isinstance(body, dict) or body.get("event") != EVENT:
+            continue
+        for row in body.get("rows") or ():
+            if isinstance(row, list) and row and isinstance(row[0], int):
+                out.add(int(row[0]))
+    return out
+
+
 def plan(store: Any, since: str = SINCE) -> dict[str, Any]:
     """What `--apply` would do, written nowhere."""
     from mind import interests, pages
@@ -166,6 +183,10 @@ def plan(store: Any, since: str = SINCE) -> dict[str, Any]:
     forgotten = pages.forgotten_ids(store)
     lex = _subject.lexicon(store, interests_state=state)
     rows, passed = offered(store, since)
+    #: BRIEF 763 (9): an unfiling an earlier repair row named is not offered.
+    done = repaired(store)
+    passed["repaired_before"] = sum(1 for r in rows if r["ledger"] in done)
+    rows = [r for r in rows if r["ledger"] not in done]
     #: A row naming a person goes first, so a later row naming the same name
     #: without the cue files under the person it started (as `apply_reply`
     #: moves its minting rows first).
@@ -235,7 +256,8 @@ def nightly_starts(store: Any, state: Mapping[str, Any], lex: Any,
 
 def apply(store: Any, *, since: str = SINCE, expect: tuple[int, int] | None = None,
           dry: Mapping[str, Any] | None = None, now: float | None = None) -> dict[str, Any]:
-    """The ledger row, then each re-filing through `page_cards.refile_ruled`."""
+    """Each re-filing through `page_cards.refile_ruled`, then the ledger row
+    naming the ones that moved (BRIEF 763 (9))."""
     from mind import interests, page_cards, pages
     from mind import subject as _subject
 
@@ -249,18 +271,11 @@ def apply(store: Any, *, since: str = SINCE, expect: tuple[int, int] | None = No
                          f"--expect said {list(expect)}")
     if not p["moves"]:
         return {"written": False, **p}
-    by = store.append("ledger", {"source": pages.LEDGER_SOURCE, "json": {
-        "event": EVENT, "brief": "734", "at": round(now, 3), "ts": _iso(now),
-        "since": since, "counts": p["counts"],
-        "rows": [[m["ledger"], m["page"], m["ref"], m["to"]] for m in p["moves"]],
-        "pages_started": [s["kind"] for s in p["pages_to_start"]],
-        "why": "560: a row the review rules is about another named subject is "
-               "re-filed under it; before 734 a ruling with no belongs_to re-filed "
-               "nothing"}}, writer=WRITER)
     state = interests.load(store)
     forgotten = pages.forgotten_ids(store)
     ops: list[Any] = []
     done = []
+    rows: list[list[Any]] = []
     for m in p["moves"]:
         page = pages.load_page(store, m["page"]) or pages.empty_page(m["page"])
         member = {"ref": m["ref"], "kind": m["kind"], "standing": m["standing"],
@@ -272,7 +287,21 @@ def apply(store: Any, *, since: str = SINCE, expect: tuple[int, int] | None = No
         if moved is not None:
             pages.save_page(store, moved, now=now)
         done.append([m["ref"], to, moved is not None])
+        if moved is not None:
+            rows.append([m["ledger"], m["page"], m["ref"], to or m["to"]])
     interests.save_reapplied(store, state, ops, now=now)
+    if not rows:
+        return {"written": False, "done": done, **p}
+    started = {s["id"]: s for s in p["pages_to_start"]}
+    by = store.append("ledger", {"source": pages.LEDGER_SOURCE, "json": {
+        "event": EVENT, "brief": "734", "at": round(now, 3), "ts": _iso(now),
+        "since": since, "counts": [len(rows), len({r[3] for r in rows} & set(started))],
+        "offered": p["counts"], "rows": rows,
+        "pages_started": [started[t]["kind"] for t in dict.fromkeys(r[3] for r in rows)
+                          if t in started],
+        "why": "560: a row the review rules is about another named subject is "
+               "re-filed under it; before 734 a ruling with no belongs_to re-filed "
+               "nothing"}}, writer=WRITER)
     return {"written": True, "ledger": by, "done": done, **p}
 
 

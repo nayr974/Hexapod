@@ -285,11 +285,14 @@ def answered(store: StoreLike, *, ref: str, at: float, tz: str = DEFAULT_TZ) -> 
         return False
 
 
-def unanswered(store: StoreLike, *, ref: str, at: float, tz: str = DEFAULT_TZ) -> bool:
+def unanswered(store: StoreLike, *, ref: str, at: float, tz: str = DEFAULT_TZ,
+               now: float | None = None) -> bool:
     """BRIEF 738 (4): a take-up withdrawn (his premise-denial, judged after
     the take-up was stamped): the line `ref` stamped answered at `at` is
     unstamped, so its pressure decays as an ignored line's again. Returns
-    whether a line was unstamped. Never raises."""
+    whether a line was unstamped. Never raises. BRIEF 763 (9): `now` is the
+    clock the row is counted and written at (default `at`); a repair passes
+    it, so a stamp from an earlier day never resets today's count."""
     if not ref:
         return False
     try:
@@ -302,8 +305,9 @@ def unanswered(store: StoreLike, *, ref: str, at: float, tz: str = DEFAULT_TZ) -
             if not mine:
                 return False
             lines[mine[-1]].pop("answered_at", None)
-            counted = budget(held, now=at, tz=tz) or _fresh(at, tz)
-            _write(store, counted, lines, now=float(at))
+            clock = float(at if now is None else now)
+            counted = budget(held, now=clock, tz=tz) or _fresh(clock, tz)
+            _write(store, counted, lines, now=clock)
             return True
     except Exception:  # noqa: BLE001 - the stamp never costs the turn
         log.warning("reach_out: the answer could not be unstamped", exc_info=True)

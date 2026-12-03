@@ -83,6 +83,20 @@ def premise_denials(store: Any) -> set[int]:
     return out
 
 
+def repaired(store: Any) -> set[int]:
+    """The flags (their ledger ids) an earlier repair row named."""
+    out: set[int] = set()
+    for r in store.query("ledger", where={"source": SOURCE, "event": EVENT}, order="id"):
+        body = r.get("json")
+        if not isinstance(body, dict) or body.get("event") != EVENT:
+            continue
+        for pairs in (body.get("flags") or {}).values():
+            for pair in pairs or ():
+                if isinstance(pair, list) and pair and isinstance(pair[0], int):
+                    out.add(int(pair[0]))
+    return out
+
+
 def plan(store: Any, since: str = SINCE) -> dict[str, Any]:
     from brain.social import own_line
     from mind.common import epoch
@@ -94,6 +108,9 @@ def plan(store: Any, since: str = SINCE) -> dict[str, Any]:
     flags = [r for r in store.query("ledger", where={"source": SOURCE, "id": {">=": low},
                                                      "event": TAKEN_UP}, order="id")
              if isinstance(r.get("json"), dict) and r["json"].get("event") == TAKEN_UP]
+    #: BRIEF 763 (9): a flag an earlier repair row named is not offered again.
+    done = repaired(store)
+    flags = [r for r in flags if int(r["id"]) not in done]
     denials = premise_denials(store)
     held = (store.get("state", reach_out.STATE) or {}).get("json") or {}
     lines = held.get("lines") or []
@@ -159,7 +176,8 @@ def apply(store: Any, *, since: str = SINCE, expect: tuple[int, int, int, int] |
         "why": "taken up means taken up (738 (4)): no reply, a denial or his hearing "
                "of a confession is no take-up"}}, writer=WRITER)
     unstamped = sum(1 for s in p["stamps"]
-                    if reach_out.unanswered(store, ref=str(s["agenda"]), at=float(s["at"])))
+                    if reach_out.unanswered(store, ref=str(s["agenda"]), at=float(s["at"]),
+                                            now=now))
     row = own_line.read(store)
     kept = False
     for outcome in ("denied", "unanswered", "told"):
