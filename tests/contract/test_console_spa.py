@@ -373,6 +373,99 @@ def test_no_line_is_minified_or_vendored(source: str) -> None:
     )
 
 
+# ------------------------------------------- the width it has (brief 682)
+
+
+def _css(source: str) -> str:
+    """The one inline style block."""
+    blocks = re.findall(r"<style>(.*?)</style>", source, re.S)
+    assert len(blocks) == 1, f"expected one inline style block, found {len(blocks)}"
+    return blocks[0]
+
+
+def _rule(css: str, selector: str) -> str:
+    """The declarations of the one rule that starts a line with `selector`."""
+    head = "\n" + selector + "{"
+    assert css.count(head) == 1, f"{css.count(head)} rules for {selector}"
+    return css.split(head, 1)[1].split("}", 1)[0]
+
+
+def test_the_page_container_has_no_fixed_pixel_width(source: str) -> None:
+    """BRIEF 682 (1). Ryan: "The page looks like it has a fixed width, let's
+    have it be more responsive." `main` was `max-width:1600px` with no margin,
+    so a wider window got a 1,600 px page against its left edge. The page
+    fills the window up to a stated maximum, in rem, and is centred past it."""
+    main = _rule(_css(source), "main")
+    assert "px" not in main, f"a pixel width on the page container: {main}"
+    widest = re.search(r"max-width:([\d.]+)rem", main)
+    assert widest and float(widest.group(1)) >= 120, "no generous stated maximum"
+    assert "width:" not in main.replace("max-width:", ""), "a fixed width on the page"
+    assert "margin-inline:auto" in main, "past its maximum the page is not centred"
+
+
+def test_each_stage_lays_what_it_holds_in_the_columns_it_is_given(
+    source: str, script: str,
+) -> None:
+    """BRIEF 682 (2). Ryan: "domains with more widgets could get multiple
+    columns while the shorter ones stay at 1." Each stage's container declares
+    the rule (it spans `--sub` tracks and lays its children in `--sub`
+    columns, none split), and ONE function hands the numbers out from what
+    each stage holds at that moment. No stage is named and no number is typed
+    for one: the only digits in the rule are 0 and 1."""
+    css = _css(source)
+    assert "grid-template-columns:repeat(var(--tracks,6),minmax(0,1fr))" in _rule(css, ".org")
+    assert "grid-column:span var(--sub,1)" in _rule(css, ".lane")
+    assert "columns:var(--sub,1)" in _rule(css, ".lane > .ocol")
+    assert "break-inside:avoid" in _rule(css, ".lane > .ocol > *"), "a card can be split"
+    assert ".lane:nth" not in css and ".lane:has" not in css, "a stage is styled by its place"
+    lay = _fn(script, "function layStages(host) {")
+    #: What a stage holds is its column's children as they are, whatever they are.
+    assert 'lane.querySelectorAll(":scope > .ocol > :not(.ot)").length' in lay
+    assert 'put(host, "--tracks", tracks);' in lay
+    assert 'put(s.lane, "--sub", s.sub);' in lay
+    assert script.count('"--sub"') == 1 and script.count('"--tracks"') == 1, (
+        "the rule is written more than once")
+    assert set(re.findall(r"\b\d+(?:\.\d+)?\b", lay)) <= {"0", "1"}, "a number typed into the rule"
+    for stage in ("world", "perceive", "feel", "think", "act", "remember"):
+        assert not re.search(r"""["'`]%s["'`]""" % stage, lay), f"the rule names {stage}"
+    #: The wires are redrawn from the new layout: it is settled inside their
+    #: own redraw, ahead of the first measurement.
+    org = _fn(script, "function organism(root, opts) {")
+    assert "const lay = opts.lanes ? () => layStages(host) : null;" in org
+    assert "const wires = wireLayer(host, lay);" in org
+    wires = _fn(script, "function wireLayer(host, lay) {")
+    assert wires.index("if (lay) lay();") < wires.index("host.getBoundingClientRect()")
+
+
+def test_the_breakpoints_look_at_the_page_container_not_the_window(
+    source: str, script: str,
+) -> None:
+    """BRIEF 682 (3). A pinned chat takes 24rem of the window, and the rules
+    that asked the window's width went on drawing six lanes in what was left.
+    The page is a size container and every width rule asks IT. One rule still
+    asks the window, and it is about the window: where the chat dock, which is
+    fixed to it, sits on a phone."""
+    css = _css(source)
+    main = _rule(css, "main")
+    assert "container-type:inline-size" in main and "container-name:page" in main
+    asked = re.findall(r"@media\s*\(\s*(?:max|min)-width[^{]*\{", css)
+    assert len(asked) == 1, f"width rules that ask the window: {asked}"
+    dock = css.split(asked[0], 1)[1].split("\n}\n", 1)[0]
+    for selector in re.findall(r"^\s*([^{}\n]+)\{", dock, re.M):
+        assert selector.startswith(("#chatdock", "body.chatpinned")), selector
+    assert len(re.findall(r"@container page \(max-width:", css)) >= 3
+    #: The pinned chat narrows the container itself, so the rules above see it.
+    assert _rule(css, "body.chatpinned") == "padding-right:24rem"
+    assert "chatpinned main" not in css
+    #: And the script's half measures the grid it lays, never the window.
+    lay = _fn(script, "function layStages(host) {")
+    assert "host.clientWidth" in lay
+    for window in ("innerWidth", "matchMedia", "screen.", "documentElement.clientWidth"):
+        assert window not in lay, f"the layout asks the window: {window}"
+    #: Nothing is wider than a phone: the Prompt page's picker was 28rem at least.
+    assert '"min-width:28rem"' not in script
+
+
 # ------------------------------------------------- nothing outside this box
 
 
