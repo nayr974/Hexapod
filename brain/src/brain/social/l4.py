@@ -1931,7 +1931,8 @@ def _words_for(day: Any, today: Any) -> set[str]:
         out |= {"yesterday", "last night"}
     elif gap == -1:
         out.add("tomorrow")
-    if 1 <= gap < 7:
+    #: BRIEF 767 (5): "last Friday" is true a week back to the day too.
+    if 1 <= gap <= 7:
         out.add(f"last {name}")
     return out
 
@@ -1958,6 +1959,23 @@ def empty_line(text: Any, grounds: Sequence[str] | None) -> str:
     except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
         log.warning("l4: the line's point was not checked", exc_info=True)
     return ""
+
+
+_REPORTED_RE = __import__("re").compile(
+    r"\b(?:said|told\s+me|mentioned|saying|telling\s+me)\b", __import__("re").I)
+
+
+def _sentence_at(text: str, at: int) -> str:
+    """The sentence of `text` around offset `at`. Pure."""
+    import re
+
+    start = max((m.end() for m in re.finditer(r"[.!?]\s+", text[:at])), default=0)
+    end = re.search(r"[.!?](?:\s|$)", text[at:])
+    return text[start: at + (end.end() if end else len(text) - at)]
+
+
+_PRESENT_DAY_WORDS = frozenset({"today", "tonight", "this morning", "this afternoon",
+                                "this evening"})
 
 
 def wrong_day(text: Any, grounds: Sequence[str] | None, note: str = "",
@@ -2012,6 +2030,12 @@ def wrong_day(text: Any, grounds: Sequence[str] | None, note: str = "",
             if said_days and word not in said_ok:
                 return UNSPEAKABLE_WRONG_DAY
         for m in _DAY_WORD_RE.finditer(speech):
+            #: BRIEF 767 (5): a day word about the present ("Any better
+            #: today?") is about now, not a day of the frame; one tied to his
+            #: saying is checked above.
+            if norm(m.group(0)) in _PRESENT_DAY_WORDS and not _REPORTED_RE.search(
+                    _sentence_at(speech, m.start())):
+                continue
             if norm(m.group(0)) not in any_ok:
                 return UNSPEAKABLE_WRONG_DAY
         #: "a few weeks ago", "last week": some date of the frame that far back.
