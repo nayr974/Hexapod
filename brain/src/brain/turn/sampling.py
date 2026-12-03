@@ -470,6 +470,9 @@ CALLERS: tuple[Caller, ...] = (
     Caller("the follower's note (thread_note)", "b", JUDGING,
            "brain.social.thread_note", "_call"),
     #: PERCEPTION's two raw clients, through the mirror (`perception/sampling.py`).
+    #: BRIEF 762: a position on a page, its two Tier A calls (form, test).
+    Caller("a position on a page (position_pass)", "a", THINKING,
+           "brain.mind_loop.position_pass", "ask"),
     Caller("scene-event description (sev)", "a", DESCRIBING, "perception.sev", "complete"),
     Caller("the gist", "b", JUDGING, "perception.gist", "complete"),
 )
