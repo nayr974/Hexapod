@@ -71,6 +71,7 @@ from brain.context import (
     scan_entities,
     tier_a_counter,
 )
+from mind.vitals import ROOM_UNKNOWN_AFTER_S
 
 from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
@@ -960,10 +961,17 @@ def test_room_block_withholds_the_whole_body_when_blind_or_stale():
         assert "Ryan" not in block                      # the ghost never appears
         assert len(block.splitlines()) == 2             # header + the blind line
     assert "camera is not ok" in dark
-    assert "stale" in stale and "360 s" in stale
-    # 359 s is inside the window and renders the roster; 361 s is not
-    assert "Ryan" in render_room(room_row(age_s=ROOM_FRESH_S - 1), roster, now=ROOM_NOW)
-    assert "Ryan" not in render_room(room_row(age_s=ROOM_FRESH_S + 1), roster, now=ROOM_NOW)
+    #: BRIEF 745: a REPLY's window is room-sense's bound (60 s); the inner
+    #: life's own pass (`for_reply=False`) keeps the 360 s rule.
+    assert "stale" in stale and "60 s" in stale and "cannot see" in stale
+    bound = ROOM_UNKNOWN_AFTER_S
+    assert "Ryan" in render_room(room_row(age_s=bound - 1), roster, now=ROOM_NOW)
+    assert "Ryan" not in render_room(room_row(age_s=bound + 1), roster, now=ROOM_NOW)
+    # 359 s is inside the inner life's window and renders the roster; 361 s is not
+    assert "Ryan" in render_room(room_row(age_s=ROOM_FRESH_S - 1), roster, now=ROOM_NOW,
+                                 for_reply=False)
+    assert "Ryan" not in render_room(room_row(age_s=ROOM_FRESH_S + 1), roster,
+                                     now=ROOM_NOW, for_reply=False)
 
 
 def test_room_block_says_empty_and_stays_inside_its_budget():

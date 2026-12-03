@@ -857,6 +857,16 @@ class LiveBlockSource:
         thought = row.get(MIND_LAST_THOUGHT)
         return thought if isinstance(thought, Mapping) else None
 
+    def room_unknown(self, now: float) -> bool:
+        """BRIEF 745: `state.room_now` is past room-sense's bound
+        (`mind.vitals.room_unknown`). One keyed `get`; never raises."""
+        from mind.vitals import room_unknown
+
+        try:
+            return room_unknown(self._state("room_now"), now)
+        except Exception:  # noqa: BLE001 - a read never costs a turn
+            return False
+
     def subconscious_surface(self) -> Mapping[str, Any] | None:
         """BRIEF 457: `state.mind.subconscious.surface`, or None. One `get`."""
         row = self._state(SUBCONSCIOUS_SURFACE_KEY)
@@ -1993,10 +2003,15 @@ class ContextAssembler:
                            if hasattr(self.live, "subconscious_carried") else ())
                 closed_now = (self.live.sight_closed(session_id)
                               if hasattr(self.live, "sight_closed") else {})
+                #: BRIEF 745: withheld while the room is unknown (a row past
+                #: room-sense's bound): a notice is the camera's.
+                unknown = (self.live.room_unknown(stamp)
+                           if hasattr(self.live, "room_unknown") else False)
                 picked = pick_noticed(
                     self.live.subconscious_surface(), now=stamp, carried=carried,
                     last_turn_at=region.last_turn_at if region is not None else None,
-                    closed_stems=tuple(closed_now.get("stems") or ()))
+                    closed_stems=tuple(closed_now.get("stems") or ()),
+                    room_unknown=unknown)
                 if picked is not None:
                     slots.insert([s.name for s in slots].index("recall"),
                                  TailBlock(NOTICED_SLOT, noticed_line(picked)))
