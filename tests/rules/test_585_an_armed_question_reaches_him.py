@@ -139,7 +139,13 @@ def _night_asked(store) -> tuple[str, float]:
     H.night(store, at, H.Gateway(H.card_reply(
         known=[("She is his partner", ["Allison is his partner"]),
                ("She works at a clinic", ["Allison works at the clinic"])],
-        missing=["what she does there"], gist="Allison: his partner",
+        #: BRIEF 742: the look reads her told lines into `knows` (the form is
+        #: `tell_ask`) and `new` falls by the overlap of the gap's content
+        #: words with them. "what she does there" has one content word,
+        #: "allison", that every told line holds: new 0.5, its price halved
+        #: below the remark's rung on an unanswered question. This gap's
+        #: answer is in no row; its words are mostly new (new 0.875).
+        missing=["the trail she hikes on weekends"], gist="Allison: his partner",
         summary="She is his partner.")))
     (key,) = [k for k, r in curiosity.open_rows(store) if r.get("origin") == "page"]
     curiosity.progress(store, key, "searched; nothing sourced came back", now=at + 5.0)
