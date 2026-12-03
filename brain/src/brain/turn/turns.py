@@ -450,6 +450,11 @@ class Run:
     #: `engine.TOOLS_FREE_FINAL`, `TOOLS_FREE_EMPTY`, `TOOLS_FREE_LAST_STEP` --
     #: or `None` while tools are offered. The `_consume` warning's `cause=`.
     tools_free_cause: str | None = None
+    #: BRIEF 759 (a): a private pass's tool list as its first request carried
+    #: it. Its tools-free steps send it again on the wire (the template renders
+    #: it at the HEAD of the prompt, so a step without it is prefilled whole);
+    #: what may be CALLED is still `tool_specs`, which those steps leave empty.
+    shown_tools: list[dict[str, Any]] | None = None
     #: BRIEF 554: how much the run had written when its last tools-free call
     #: was dropped. Words after that offset are an answer, and earn no step.
     tools_free_call_at: int = 0

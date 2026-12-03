@@ -136,7 +136,9 @@ async def test_the_final_turn_says_no_lookup_is_possible_and_to_conclude(store):
         [recall()],
         [text("THOUGHT: it is the mouse charger, and I can let it go.")],
     ], pass_turn(store))
-    assert [bool(r.tools) for r in gateway.requests] == [True, False]
+    #: BRIEF 759 (a): the tools-free step still SHOWS the list (the head of
+    #: the prompt is unchanged, so it stays cached); nothing on it is run.
+    assert [bool(r.tools) for r in gateway.requests] == [True, True]
     last = gateway.requests[-1].messages[-1]
     assert last["role"] == "user"
     said = content(last).lower()
@@ -158,7 +160,7 @@ async def test_a_call_on_the_final_turn_leaves_no_call_text_in_the_observation(
     looking that up.", the live `r325aacd6f816`)."""
     script = [[recall()], [text(before), recall()] if before else [recall()], [recall()]]
     gateway, outcome = await drive(store, script, pass_turn(store))
-    assert [bool(r.tools) for r in gateway.requests] == [True, False, False]
+    assert [bool(r.tools) for r in gateway.requests] == [True, True, True]  # 759 (a)
     assert UNFINISHED not in outcome.text
     assert "recall_memory" not in outcome.text and "green light" not in outcome.text
     assert "{" not in outcome.text
@@ -199,12 +201,13 @@ async def test_the_tool_list_and_the_prefix_are_untouched(store):
                                     [text("THOUGHT: the light is the charger.")]],
                             plain, cap=2)
     offered = [r for r in gateway.requests if r.tools]
-    assert len(offered) == 2
+    #: BRIEF 759 (a): the final tools-free turn shows the same list too.
+    assert len(offered) == 3
     assert all(r.tools == voice.requests[0].tools for r in offered)
-    assert [bool(r.tools) for r in gateway.requests] == [True, True, False]
+    assert [bool(r.tools) for r in gateway.requests] == [True, True, True]
     heads = {repr(r.messages[0]) for r in gateway.requests}
     assert len(heads) == 1, "one system head across the pass"
-    assert [r.tools for r in gateway.requests] == [r.tools for r in before.requests]
+    assert [r.tools for r in gateway.requests][:2] == [r.tools for r in before.requests][:2]
     assert [repr(r.messages[0]) for r in gateway.requests] == \
         [repr(r.messages[0]) for r in before.requests], "the head is what it was"
     assert [len(r.messages) for r in gateway.requests] == \
