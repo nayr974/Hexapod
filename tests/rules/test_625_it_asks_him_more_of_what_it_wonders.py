@@ -47,6 +47,11 @@ AWAY_S = residents.EPHEMERAL_ABANDON_S + 3600.0
 def store(tmp_path):
     """A real `Store` on tmp_path. Never the live one."""
     with Store.open(tmp_path / "bench-625.db") as handle:
+        #: BRIEF 740 (3): a cold ask is now 5.0 x consequence, asked rarely
+        #: and by pressure (planning's ruling 3). What this file tests is the
+        #: question's route and its hold, not that price, so the console's
+        #: setting puts the ask back at the table's 9.0 it was written against.
+        handle.set("knobs", "price.cold_ask", {"value": 9.0}, writer="test")
         yield handle
 
 

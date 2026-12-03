@@ -39,6 +39,11 @@ NOTE_ON_HIM = "He's been losing to a commander he's heard about, and said it wit
 def store(tmp_path):
     """A real `Store` on tmp_path. Never the live one."""
     with Store.open(tmp_path / "bench-625b.db") as handle:
+        #: BRIEF 740 (3): a cold ask is now 5.0 x consequence, asked rarely
+        #: and by pressure (planning's ruling 3). What this file tests is the
+        #: question's route and its hold, not that price, so the console's
+        #: setting puts the ask back at the table's 9.0 it was written against.
+        handle.set("knobs", "price.cold_ask", {"value": 9.0}, writer="test")
         yield handle
 
 
@@ -61,10 +66,12 @@ def test_a_question_about_him_with_no_route_is_asked_of_him(store):
     from `question_for_him` (the note goes to him)."""
     from tests.rules.pages_harness import his_turn
 
-    his_turn(store, "right, that's the deck sorted")
+    turn = his_turn(store, "right, that's the deck sorted")
     at = seeded_now(store)
     _room(store, at, "present")
-    him = _note(store, ABOUT_HIM, at)
+    #: BRIEF 740 (3): on a turn of his, so its consequence is a told line's
+    #: (1.0); with nothing of his it is a thought's 0.6 and asked by pressure.
+    him = _note(store, ABOUT_HIM, at, cites=[{"table": "turns", "id": turn}])
     her = _note(store, ABOUT_HER, at, about="person:allison")
     note = _note(store, NOTE_ON_HIM, at)
     assert pursuit.route_of(him, _row(store, him)) == pursuit.ROUTE_ASKED

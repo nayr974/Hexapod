@@ -6155,6 +6155,10 @@ def hold_tick_reads(store: Any) -> None:
     store.hold("moment.newest_turn", "read", subject.max_turn_id, tables=("turns",))
     store.hold("moment.lines", "read", subject.session_turns, interests.live_session(),
                tables=("turns",))
+    #: BRIEF 740 (1): the price settings, read once a tick (`mind.prices.READ`).
+    from mind import prices as mind_prices
+
+    store.hold("moment.prices", "query", *mind_prices.READ[0], **mind_prices.READ[1])
     #: The tick's `state` rows, by the key each reader asks for.
     for key in tick_state_keys():
         store.hold(f"moment.state.{key}", "get", "state", key)

@@ -116,12 +116,19 @@ BY_NAME: dict[str, Setting] = {s.name: s for s in SETTINGS}
 DEFAULTS: dict[str, float] = {s.name: s.default for s in SETTINGS}
 
 
+#: THE ONE READ, spelled once: the gate's read-ahead holds this exact call
+#: (`brain.social.moment.hold_tick_reads`), so the tick's read is taken off
+#: the loop at every prefetch (BRIEF 557).
+READ: tuple[tuple[Any, ...], dict[str, Any]] = (
+    ("knobs",), {"where": {}, "order": "key asc", "limit": 1000})
+
+
 def read(store: Any) -> dict[str, float]:
     """Every price setting now: the `knobs` row's value inside its bounds, its
     default with no row or an unreadable one. ONE read. Never raises."""
     out = dict(DEFAULTS)
     try:
-        rows = store.query("knobs", where={}, order="key asc", limit=1000) or ()
+        rows = store.query(*READ[0], **READ[1]) or ()
     except Exception:  # noqa: BLE001 - a read that fails prices at the defaults
         log.warning("prices: the knobs could not be read", exc_info=True)
         return out
@@ -155,6 +162,6 @@ def one(store: Any, name: str) -> float:
     return min(spec.high, max(spec.low, as_float(row.get("value"), spec.default)))
 
 
-__all__ = ["BASE", "BY_NAME", "COLD_ASK", "DEFAULTS", "IN_VIEW_SALIENCE", "NOTICE",
+__all__ = ["BASE", "BY_NAME", "COLD_ASK", "DEFAULTS", "IN_VIEW_SALIENCE", "NOTICE", "READ",
            "REFLECTION", "SETTINGS", "TOPIC_BASE", "TOPIC_CAP", "TOPIC_PER_WORK",
            "VOICE_INCIDENTAL", "Setting", "get", "one", "read"]
