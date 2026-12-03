@@ -505,9 +505,10 @@ def read_test(reply: Mapping[str, Any] | None, position: Mapping[str, Any],
 # ---------------------------------------------------------------- storing
 
 
-def _record(store: StoreLike, pid: str, *, now: float, what: str,
-            position: Mapping[str, Any] | None = None, tried: Mapping[str, Any] | None = None,
-            expect_call: str = "") -> bool:
+@interests.one_writer
+def record(store: StoreLike, pid: str, *, now: float, what: str,
+           position: Mapping[str, Any] | None = None, tried: Mapping[str, Any] | None = None,
+           expect_call: str = "") -> bool:
     """Put the position (or a formation that wrote nothing) on the page AS
     IT IS NOW, then ONE `page.position` row. The page is not made dirty: a
     position pass's own write arms nothing (no card is due for it)."""
@@ -534,8 +535,6 @@ def _record(store: StoreLike, pid: str, *, now: float, what: str,
     append_ledger(store, pages.LEDGER_SOURCE, row, writer=WRITER)
     return True
 
-
-record = interests.one_writer(_record)
 
 
 # ---------------------------------------------------------------- the want
