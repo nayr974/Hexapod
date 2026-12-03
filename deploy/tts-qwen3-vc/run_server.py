@@ -64,6 +64,11 @@ def _do_warmup():
     voices = openai_server.voices
     default_voice = openai_server.default_voice
 
+    # 748: the precision is applied here, before this first generation captures
+    # the CUDA graphs, and a failure refuses to start (it is not the warmup's).
+    if PRECISION == "int8":
+        _apply_int8(model)
+
     if model is None or not voices or default_voice is None:
         logger.warning("Warmup skipped: model or voices not ready")
         return
@@ -748,6 +753,147 @@ UPSTREAM_FAST_GENERATE = _fq_streaming.fast_generate_streaming
 FAST_GENERATE_STREAMING = _fast_mask_generate_streaming(_fq_streaming)
 _fq_streaming.fast_generate_streaming = FAST_GENERATE_STREAMING
 logger.info("747: fast_generate_streaming rebound (suppress mask in two writes)")
+
+
+# ---------------------------------------------------------------- 748
+#
+# THE 8-BIT VOICE. 744's arm A2, which Ryan chose ("A2_int8_both", 2026-12-02):
+# every Linear of the talker's 28 layers (196) and of the code predictor's 5
+# layers, its 15 heads and its input projection (51) keeps its weights as int8,
+# one bf16 scale per output channel (absmax / 127), and is dequantised inside a
+# Triton GEMV that torch.compile fuses (`dynamic=False`, coordinate-descent
+# tuning), captured in the library's own CUDA graphs. A prefill (more than 2
+# rows) dequantises eagerly instead of compiling per prompt length. Nothing is
+# installed: torch 2.14 in the pinned image. Bench 744 on gx10-2: a step 43.3 ->
+# 25.2 ms, 1.43 -> 2.28x real time, first byte 490 -> 328 ms; beside a busy Tier
+# B with 747's mask, 0 dries over his last 20 replies (results 744 A, E).
+#
+# ONE SETTING: `TTS_PRECISION`, read once at import. `int8` swaps the layers in
+# the warmup, before its first generation captures the graphs. `bf16`, blank or
+# unset is upstream's model untouched, THE WAY BACK (one restart). Any other value
+# refuses to start, as does a model whose graphs are already captured: a swap
+# after capture would leave the graphs replaying the old weights.
+
+PRECISION_ENV = 'TTS_PRECISION'
+PRECISIONS = ('bf16', 'int8')
+PRECISION_DEFAULT = 'bf16'
+
+
+def precision(env=None) -> str:
+    """`TTS_PRECISION`: 'int8' or 'bf16' (blank or unset); anything else refuses."""
+    raw = str((os.environ if env is None else env).get(PRECISION_ENV, '') or '').strip()
+    if not raw:
+        return PRECISION_DEFAULT
+    if raw not in PRECISIONS:
+        raise RuntimeError(
+            f"748: {PRECISION_ENV}={raw!r} is not one of {', '.join(PRECISIONS)}; refusing to start")
+    return raw
+
+
+PRECISION = precision()
+
+#: Inductor's coordinate-descent tuning times candidate kernel configs at each
+#: start and keeps the fastest. It is what makes the kernel fast: bench 748 in
+#: the image, a step 23.7 ms with it against 44.5 ms without (slower than bf16's
+#: 42.9). The price: the chosen config, and with it the sampled codes, can differ
+#: from one start to the next (two starts gave different renders of the same
+#: sentences; within a start every render repeats byte for byte). Off, two starts
+#: were byte-identical. bench/748/raw/bench_int8_*.json.
+INT8_COORDINATE_DESCENT = True
+
+_INT8_COMPILED = {}
+
+
+def _int8_kernel():
+    """The weight-only GEMV, compiled once; one specialisation per weight shape."""
+    if 'fn' not in _INT8_COMPILED:
+        import torch
+        import torch._dynamo.config as dynamo_config
+        import torch._inductor.config as inductor_config
+        import torch.nn.functional as F
+
+        inductor_config.coordinate_descent_tuning = INT8_COORDINATE_DESCENT
+        dynamo_config.recompile_limit = 128  # about 12 shapes: talker 4, predictor 7
+        dynamo_config.cache_size_limit = 128
+
+        def wo(x, w, s):
+            return F.linear(x, w.to(x.dtype)) * s
+
+        _INT8_COMPILED['fn'] = torch.compile(wo, dynamic=False, fullgraph=True)
+    return _INT8_COMPILED['fn']
+
+
+def _int8_linear_class():
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+
+    class Int8Linear(nn.Module):
+        """A Linear's weights as int8 per output channel; 744's `QLinear` int8_cc."""
+
+        def __init__(self, lin):
+            super().__init__()
+            w = lin.weight.data.float()
+            self.bias = None if lin.bias is None else lin.bias.data.clone()
+            self.out_features, self.in_features = w.shape
+            amax = w.abs().amax(dim=1, keepdim=True).clamp(min=1e-8)
+            s = amax / 127.0
+            self.w = torch.round(w / s).clamp(-127, 127).to(torch.int8).contiguous()
+            self.s = s.squeeze(1).to(torch.bfloat16).contiguous()
+            del w
+
+        def forward(self, x):
+            shp = x.shape
+            x2 = x.reshape(-1, shp[-1])
+            if x2.shape[0] > 2:
+                y = F.linear(x2, self.w.to(x2.dtype)) * self.s
+            else:
+                y = _int8_kernel()(x2, self.w, self.s)
+            if self.bias is not None:
+                y = y + self.bias
+            return y.reshape(*shp[:-1], self.out_features)
+
+    return Int8Linear
+
+
+def _swap_linears(root, cls) -> int:
+    import torch.nn as nn
+    n = 0
+    for _name, mod in list(root.named_modules()):
+        for child_name, child in list(mod.named_children()):
+            if isinstance(child, nn.Linear):
+                setattr(mod, child_name, cls(child))
+                n += 1
+    return n
+
+
+def quantize_int8(model) -> dict:
+    """Swap the talker's and the predictor's Linear layers for int8 ones."""
+    import torch
+    cls = _int8_linear_class()
+    talker = model.model.model.talker
+    predictor = talker.code_predictor
+    before = torch.cuda.memory_allocated()
+    out = {"talker": _swap_linears(talker.model.layers, cls),
+           "predictor": _swap_linears(predictor.model.layers, cls) + _swap_linears(predictor.lm_head, cls)}
+    if isinstance(predictor.small_to_mtp_projection, torch.nn.Linear):
+        predictor.small_to_mtp_projection = cls(predictor.small_to_mtp_projection)
+        out["predictor"] += 1
+    torch.cuda.empty_cache()
+    out["cuda_allocated_gib_before"] = round(before / 2**30, 3)
+    out["cuda_allocated_gib_after"] = round(torch.cuda.memory_allocated() / 2**30, 3)
+    return out
+
+
+def _apply_int8(model) -> None:
+    if model is None:
+        raise RuntimeError("748: TTS_PRECISION=int8 but no model is loaded; refusing to start")
+    if getattr(model, "_warmed_up", False):
+        raise RuntimeError("748: the CUDA graphs are already captured; int8 must swap before them")
+    t0 = time.monotonic()
+    swapped = quantize_int8(model)
+    logger.info("748: precision int8: %s in %.1f s (compiled at the warmup's capture)",
+                swapped, time.monotonic() - t0)
 
 
 #: 490 (2): how often a queued request looks up from the lock to see whether

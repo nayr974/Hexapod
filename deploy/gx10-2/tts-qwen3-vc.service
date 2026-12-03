@@ -479,6 +479,18 @@ ExecStartPre=-/usr/bin/python3 /home/ryan/repos/Hexapod/deploy/drop-pagecache.py
 #                                 sounds acceptable for use". Way back: 125
 #                                 (the default: upstream's call untouched).
 Environment=TTS_REF_CONTEXT_FRAMES=50
+#   -e TTS_PRECISION              748: the talker's and the predictor's
+#                                 Linear weights as int8 (run_server.py,
+#                                 `precision`, `quantize_int8`), dequantised
+#                                 in a torch.compile'd kernel inside the CUDA
+#                                 graphs: a step 42.9 -> 23.7 ms, first byte
+#                                 419 -> 283 ms (bench/748). 744's arm A2;
+#                                 Ryan 2026-12-02: "A2_int8_both". The compile
+#                                 adds about 9 s to the start (docker run to
+#                                 /health 31.6 s bf16, 39.9-40.9 s int8). Any
+#                                 other value refuses to start.
+#                                 Way back: bf16 (upstream's model untouched).
+Environment=TTS_PRECISION=int8
 # Sampling defaults are UNSET on purpose, exactly as measured: no temperature,
 # top_k or top_p key anywhere, so the patched server's own defaults apply --
 # temperature 0.8, top_k 50, top_p 0.9. `repetition_penalty` is NOT a key this
@@ -500,6 +512,7 @@ ExecStart=/usr/bin/sg docker -c "/usr/bin/docker run --rm --name qwen3-tts-vc \
     --user 1000:1000 \
     -e TTS_VOICE_ROOT=/config \
     -e TTS_REF_CONTEXT_FRAMES=${TTS_REF_CONTEXT_FRAMES} \
+    -e TTS_PRECISION=${TTS_PRECISION} \
     -v /home/ryan/.cache/huggingface:/hf:ro \
     -v /home/ryan/.local/state/hexapod/tts-voices:/voices:ro \
     -v /home/ryan/.local/state/hexapod/tts-voices:/config:rw \
@@ -537,10 +550,11 @@ RestartSec=5s
 # ExecStartPre, not the container. The two zeroes are starts where Tier B
 # was already up, and NONE of the five is the container's time to /health.
 #
-# The bound is 120 s: about 3.5x the 34 s this repo documents for this
-# container (stt-nemo-speech.service's header), and it has to fit the start
+# The bound is 150 probes: about 3.5x the 40.9 s bench 748 measured for this
+# container at TTS_PRECISION=int8 (docker run to /health 200, the compile
+# included; 120 was 3.5x the 34 s of bf16), and it has to fit the start
 # budget --  the Tier B barrier above may take 600 s and TimeoutStartSec is
-# 780, so 600 + 120 = 720 < 780 with room. Bounded, not an unbounded
+# 810, so 600 + 150 = 750 < 810 with room. Bounded, not an unbounded
 # `until`: a readiness poll that never gives up cannot fail a start.
 #
 # /health is UNAUTHENTICATED (verified 2026-09-25: 200 on both the fabric
@@ -552,18 +566,21 @@ RestartSec=5s
 # BRAIN_VOICE_TTS_URL, so the PATH is read from source and the ADDRESS is
 # this box's bound one (results 105 B.9: a loopback probe of a
 # fabric-bound engine returns 000 and reads as an outage).
-ExecStartPost=/bin/sh -c 'for i in $(seq 1 120); do curl -sf -m 2 http://${HEXAPOD_BIND_ADDR}:8013/health >/dev/null && exit 0; sleep 1; done; echo "tts on ${HEXAPOD_BIND_ADDR}:8013 did not answer /health in 120 s" >&2; exit 1'
+ExecStartPost=/bin/sh -c 'for i in $(seq 1 150); do curl -sf -m 2 http://${HEXAPOD_BIND_ADDR}:8013/health >/dev/null && exit 0; sleep 1; done; echo "tts on ${HEXAPOD_BIND_ADDR}:8013 did not answer /health in 150 probes" >&2; exit 1'
 
 # ================== TIMEOUTS, AND THE ARITHMETIC =================
 # The engine itself reached /health 200 in 34 s COLD on 2026-09-05 -- docker
 # run to 200, including the model load, the CUDA graph capture on sm_121 and
 # the warmup (bench/06/engines/qwen3_tts_fq2/logs/start.log, BUILD.md §5).
 # 180 s is a 5x margin on that and covers a cold page cache.
+# 748: int8 compiles its kernels at the warmup: 39.9-40.9 s docker run to /health
+# (bench/748), so the engine's part is 5x that, 210 s.
 # But systemd charges the ExecStartPre chain to the SAME clock, and the Tier B
 # barrier above can legitimately burn its full 600 s. So:
-#     600 s (barrier)  +  180 s (engine, 34 s measured)  =  780 s
-# Lower this only together with the 600 in the barrier.
-TimeoutStartSec=780
+#     600 s (barrier)  +  210 s (engine, 40.9 s measured at int8)  =  810 s
+# Lower this only together with the 600 in the barrier. The brain's own wait for
+# this engine (deploy/wait-engine.sh tts, 872 probes, about 877 s) holds it.
+TimeoutStartSec=810
 TimeoutStopSec=120
 
 # The docker CLI is a client; the container's processes are the daemon's
