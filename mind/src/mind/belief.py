@@ -832,15 +832,19 @@ def _settle(beliefs: dict[str, Any], now: float, events: list[dict[str, Any]]) -
     before 739 has no `held` and was held, so it raises no row for being so."""
     yields: dict[str, str] = {}
     keys = sorted(beliefs)
-    for i, k in enumerate(keys):
-        for other in keys[i + 1:]:
-            if not opposite(beliefs[k], beliefs[other]):
-                continue
-            weak, strong = sorted(
-                (k, other), key=lambda key: (_strength(beliefs[key], now), key))
-            if weak not in yields or _strength(beliefs[strong], now) > _strength(
-                    beliefs[yields[weak]], now):
-                yields[weak] = strong
+    #: BRIEF 766 (11): A BELIEF YIELDS ONLY TO ONE THAT ENDS UP HELD. Read
+    #: strongest first (the same order as before: the tally, then the key), a
+    #: belief yields to the strongest opposite already held; one whose every
+    #: stronger opposite itself yielded is held (talk 5, quiet 3, music 2:
+    #: quiet yields to talk, music is held).
+    order = sorted(keys, key=lambda key: (_strength(beliefs[key], now), key), reverse=True)
+    held_now: list[str] = []
+    for k in order:
+        over = next((h for h in held_now if opposite(beliefs[k], beliefs[h])), "")
+        if over:
+            yields[k] = over
+        else:
+            held_now.append(k)
     for key in keys:
         b = dict(beliefs[key])
         was = bool(b.get(HELD, True))
