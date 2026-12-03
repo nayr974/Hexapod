@@ -1,0 +1,12 @@
+# 767 READ, all read-only on gx10-1 (store opened ?mode=ro), 2026-12-03 ~03:20Z
+# D="file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro"
+# min id from ts: select min(id) from ledger where ts>="2026-12-02T00:00"  -> 8158594 (max at read 8385730)
+# l4 rows:   select id,ts,json from ledger where id>=8158594 and source="social" and json_extract(json,"$.job")="words"   -> l4-words-rows.json
+# lines:     turns u (source=social, role=user, ts>=12-02) joined to the assistant turn on run_id                           -> social-runs-turns.json
+# grounds:   gateway turn_request rows (request_index 1) of the 8 runs, $.tail (the frame as sent; truncated with an ellipsis)  -> refused-runs-frames.json
+# reasons:   a dropped row's $.unspeakable; a first attempt's reason from its retry frame's RETRY_WORDS clause; where truncated,
+#            l4.unspeakable re-run at the live commit (recheck-cases.json; git archive 7735ea0d73, repo .venv python -I) + elimination
+# news:      integration feed_story rows id>=8246856 (24, 14:49:03Z..01:26:51Z); social agenda.created origin=feed (1, ed10f85f385c9a91);
+#            l4 words rows origin=feed since 12-02: 0
+# live commits: brain.log "brain.app: start: commit" lines; ancestry of 14bab33e8/20b5fafa8/4ffc593b1/7c1e105d7/463c027f4/e5c64c6ed
+# truth checks: turns 47986-47987 (Alec list, "Okay."), turn 38528 (Nov 22 Spire report)
