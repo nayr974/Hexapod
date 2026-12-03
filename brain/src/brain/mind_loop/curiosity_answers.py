@@ -1312,7 +1312,16 @@ class AnswerJudge:
         #: answer and settle nothing, whatever the judgement read in them.
         from mind import cooling
 
-        if asks_the_robot(heard):
+        from ..social import own_line as _own_line
+
+        if _own_line.asks_again(heard):
+            #: 764 (3): he asks for the line again, or says he did not hear
+            #: it: never an answer (12-02 ~18:02Z, "I didn't hear you ...
+            #: What did you say?" closed the oranges question).
+            picked = ([], [])
+            row["declined"] = True
+            row["reading"] = "asks_again"
+        elif asks_the_robot(heard):
             #: BRIEF 725 (C5): a request of his to the robot answers nothing,
             #: whatever the robot's reply then listed.
             picked = ([], [])
@@ -1347,7 +1356,8 @@ class AnswerJudge:
         #: BRIEF 726 ruling (1): A ROW ASKED ALOUD WHOSE PREMISE HE DENIED is
         #: closed with his words (never asked again), whatever reading above
         #: emptied the picks, and kept as denied.
-        denied = [pool[i][0] for i in denied_of(reply, nvoiced)]
+        denied = ([] if row.get("reading") == "asks_again"
+                  else [pool[i][0] for i in denied_of(reply, nvoiced)])
         keys += [k for k in denied if k not in keys]
         if denied:
             row["denied"] = deny(self.store, denied, turn_id=turn_id, now=now)
