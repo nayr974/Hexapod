@@ -156,6 +156,14 @@ def plan_day(entry: Mapping[str, Any], *, tz: str = DEFAULT_TZ) -> _dt.date | No
     hint = str(entry.get("when_hint") or "").strip().lower()
     if not hint:
         return None
+    #: BRIEF 766 (8): the day is the one in the CLAUSE that holds the plan,
+    #: not the first cue word anywhere ("I talked to my boss on Monday and
+    #: I'll email him" is no plan for Monday). No day there: no day.
+    clause = plan_clause(str(entry.get("text") or ""), str(entry.get("intent") or ""))
+    if clause:
+        hint = _day_cue(clause)
+        if not hint:
+            return None
     if hint in ("today", "tonight", "this evening", "this afternoon", "this morning"):
         return base
     if hint == "tomorrow":
@@ -164,6 +172,33 @@ def plan_day(entry: Mapping[str, Any], *, tz: str = DEFAULT_TZ) -> _dt.date | No
         if name in hint:
             return base + _dt.timedelta(days=(i - base.weekday()) % 7)
     return None
+
+
+#: BRIEF 766 (8): where one clause of his ends and the next begins.
+_CLAUSE_CUT = re.compile(r"[.;!?,]|\b(?:and|but|so|then|because|although|though)\b", re.I)
+_DAY_CUES: tuple[str, ...] = (*WEEKDAYS, "tomorrow", "tonight", "today", "this evening",
+                              "this afternoon", "this morning")
+
+
+def _day_cue(text: str) -> str:
+    """The first day cue in `text`, lowered, or "". Pure."""
+    low = text.lower()
+    found = [(m.start(), cue) for cue in _DAY_CUES
+             for m in re.finditer(rf"\b{re.escape(cue)}\b", low)]
+    return min(found)[1] if found else ""
+
+
+def plan_clause(text: str, intent: str) -> str:
+    """BRIEF 766 (8): the clause of what he said that holds the plan: the one
+    sharing the most whole words with the intent, the later on a tie (a plan
+    is said after what led to it). "" when no clause shares one. Pure."""
+    want = _whole(intent)
+    best, score = "", 0
+    for clause in _CLAUSE_CUT.split(text):
+        n = len(_whole(clause) & want)
+        if n and n >= score:
+            best, score = clause, n
+    return best
 
 
 def morning_after(day: Any, *, tz: str = DEFAULT_TZ) -> float:
@@ -176,6 +211,19 @@ def day_end(day: _dt.date, *, tz: str = DEFAULT_TZ) -> float:
     """Local midnight after `day`."""
     nxt = day + _dt.timedelta(days=1)
     return _dt.datetime(nxt.year, nxt.month, nxt.day, tzinfo=ZoneInfo(tz)).timestamp()
+
+
+def open_intents(store: StoreLike) -> list[Mapping[str, Any]] | None:
+    """His durable intents still open, or None when the row cannot be read
+    (BRIEF 766 (8): an unread row closes nothing). Never raises."""
+    try:
+        row = read_state(store, DURABLE_STATE)
+    except Exception:  # noqa: BLE001
+        return None
+    if not isinstance(row, Mapping):
+        return None
+    return [e for e in (row.get("intents") or ())
+            if isinstance(e, Mapping) and str(e.get("status") or "open") == "open"]
 
 
 def plans(store: StoreLike, *, tz: str = DEFAULT_TZ) -> list[dict[str, Any]]:
@@ -251,6 +299,32 @@ def his_turns(store: StoreLike, *, since: float, until: float,
     from .common import is_his_words
 
     return [dict(r) for r in rows if is_his_words(dict(r))]
+
+
+def _as_id(value: Any) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _whole(text: str) -> set[str]:
+    """BRIEF 766 (7): a text's subject words WHOLE (`recount.content`'s
+    words, three letters or more, the frame's out), each in its transcript
+    variant (`recount.skeleton`'s folds: "Jon" is "John", "cards" is "card")
+    but never cut to five letters. Pure."""
+    from .recount import _TAG_RE, _WORD_RE, STOP
+
+    out = set()
+    for w in _WORD_RE.findall(_TAG_RE.sub(" ", str(text or "")).lower()):
+        bare = w.strip("'\u2019").replace("'", "").replace("\u2019", "")
+        if len(bare) < 3 or bare in STOP or bare.isdigit():
+            continue
+        if len(bare) > 3 and bare.endswith("s") and not bare.endswith("ss"):
+            bare = bare[:-1]
+        bare = bare[0] + bare[1:].replace("h", "")
+        out.add(re.sub(r"(.)\1+", r"\1", bare))
+    return out
 
 
 def is_his_turn(store: StoreLike, turn_id: Any, *, session: str) -> dict[str, Any] | None:
@@ -339,16 +413,21 @@ def messages(turns: Sequence[Mapping[str, Any]], *, day: str,
 
 
 def accept(store: StoreLike, payload: Mapping[str, Any], *, session: str, now: float,
-           day: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+           day: str, shown: Sequence[Any] | None = None
+           ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """The call's follow-ups as entries, `(kept, refused)`: one citing any
     turn that is not his on the live session is REFUSED whole, as is one with
-    no cite. Never raises."""
+    no cite. BRIEF 766 (7): and one citing a turn outside `shown`, the ids
+    the call was shown (a near id of his from another day is not one of
+    them). Never raises."""
+    ids = None if shown is None else {int(i) for i in shown}
     kept, refused = [], []
     for raw in list(payload.get("followups") or ())[:ITEMS_MAX]:
         if not isinstance(raw, Mapping):
             continue
         cites = [c for c in (raw.get("turns") or ()) if isinstance(c, (int, str))]
-        rows = [is_his_turn(store, c, session=session) for c in cites]
+        rows = [is_his_turn(store, c, session=session)
+                if ids is None or _as_id(c) in ids else None for c in cites]
         about = " ".join(str(raw.get("about") or "").split())
         ask = " ".join(str(raw.get("ask") or "").split())
         if not cites or any(r is None for r in rows) or not about:
@@ -359,12 +438,12 @@ def accept(store: StoreLike, payload: Mapping[str, Any], *, session: str, now: f
         #: share a subject word with what the item is about (715's `content`:
         #: three letters or more, the frame's own words out, the transcript's
         #: variants read, so "dad" counts); a cite that shares none is dropped,
-        #: and an item left with no cite is refused.
-        from .recount import content
-
-        topic = content(f"{about} {ask}")
+        #: and an item left with no cite is refused. BRIEF 766 (7): WHOLE
+        #: words (`_whole`), never a five-letter skeleton ("interview" is not
+        #: "interesting").
+        topic = _whole(f"{about} {ask}")
         weak = [int(c) for c, r in zip(cites, rows, strict=True)
-                if not (content(str(r.get("text") or "")) & topic)]
+                if not (_whole(str(r.get("text") or "")) & topic)]
         if weak:
             keep = [(c, r) for c, r in zip(cites, rows, strict=True) if int(c) not in weak]
             if not keep:
@@ -430,7 +509,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _dt.date, *,
     if payload is None:
         record_gap(store, "followups", why)
         return {"ok": True, "day": day, "turns": len(turns), "skipped": why}
-    kept, refused = accept(store, payload, session=session, now=until, day=day)
+    kept, refused = accept(store, payload, session=session, now=until, day=day,
+                           shown=[t["id"] for t in turns])
     state = load(store)
     added = sum(1 for e in kept if _add(state, e))
     #: PLANNING'S RULING (d): the call may clear a held one's flag.
@@ -462,8 +542,19 @@ def register_faculties() -> None:
 def harvest(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> dict[str, Any]:
     state = load(store)
     changed = False
-    for e in [*plans(store, tz=tz), *events(store, now=now)]:
+    still = plans(store, tz=tz)
+    for e in [*still, *events(store, now=now)]:
         changed = _add(state, e) or changed
+    #: BRIEF 766 (8): A PLAN IS RE-CHECKED EACH HARVEST. One no longer open
+    #: (he reported it done, it was dropped) or no longer on that day is
+    #: closed, never asked about; an unread intents row closes nothing.
+    if open_intents(store) is not None:
+        live = {e["id"] for e in still}
+        for e in state["entries"]:
+            if e.get("kind") == KIND_PLAN and not e.get("told_at") \
+                    and not e.get("closed_at") and e.get("id") not in live:
+                e["closed_at"] = iso(now)
+                changed = True
     if changed:
         save(store, state)
     return state
@@ -475,7 +566,7 @@ def offerable(entry: Mapping[str, Any], *, now: float,
     there since it fell due: `there_since` is the newest instant he was seen
     arriving or present (`present_since`); None reads as never."""
     due = float(entry.get("due_at") or 0.0)
-    if entry.get("told_at") or not due <= now < due + SHELF_S:
+    if entry.get("told_at") or entry.get("closed_at") or not due <= now < due + SHELF_S:
         return False
     return there_since is not None and there_since >= due
 
