@@ -1,0 +1,17 @@
+model qwen3.8-flash-next live_head 049514849eabcb026e94234cc729ee5406766ff5 frame 80823c15a24d sampling {'temperature': 0.2, 'top_p': 0.8, 'top_k': 20}
+
+[number] calls=38 pairs=19 stopped=None
+  number values: {0.6: 37, 0.7: 1}
+  activity values: {'desk': 31, 'talking': 7}
+  number: pairs agreeing 18 of 19; confirmed modal 0.6 18 of 19, wrong-confirmed 0
+  activity: pairs agreeing 12 of 19; confirmed modal 'desk' 12 of 19, wrong-confirmed 0
+  finish {'stop': 38} completion_tokens min/p50/max 38/44/52 call_ms p50 2646.0
+
+[word] calls=38 pairs=19 stopped=None
+  word values: {'partly': 35, 'free': 1, 'occupied': 2}
+  activity values: {'desk': 33, 'talking': 5}
+  word: pairs agreeing 16 of 19; confirmed modal 'partly' 16 of 19, wrong-confirmed 0
+  activity: pairs agreeing 14 of 19; confirmed modal 'desk' 14 of 19, wrong-confirmed 0
+  finish {'stop': 38} completion_tokens min/p50/max 16/42/52 call_ms p50 3255.8
+
+quiet_after {'last_turn': '2026-12-03T21:14:09.031Z', 'now': '2026-12-03T21:54:08.029691+00:00', 'age_s': 2399.0, 'quiet': True}
