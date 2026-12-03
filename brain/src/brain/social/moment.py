@@ -3978,13 +3978,31 @@ class MomentTask:
         #: BRIEF 467 (1): a wordless occasion's own candidate is never held --
         #: it belongs to the occasion that offered it, and a held glance would
         #: be flushed at a later, full one.
+        #: BRIEF 756: nor is a reaction's -- it is about his words now, and a
+        #: held one would be performed at a later opening, out of time.
         if why == "cost" and float(decision.get("penalty") or 1.0) > 1.0 \
-                and getattr(candidate, "source", "") != WORDLESS_SOURCE:
+                and getattr(candidate, "source", "") not in (WORDLESS_SOURCE,
+                                                             REACT_SOURCE):
             if self._moment.hold_candidate(candidate):
                 self.held += 1
                 return None
         self.dropped[why] = self.dropped.get(why, 0) + 1
         return None
+
+    def decide_reaction(self, candidate: Any, *, episode: str, present: list[str],
+                        who: str | None) -> dict[str, Any]:
+        """BRIEF 756: `social.react`'s act goes through THE ONE DECIDER's own path,
+        `_decide` (the mute, the availability penalty, the counts), never a second
+        call of the gate. Returns the decision whether it acted or refused (the
+        enriched one when it acted); `{"act": False, "why": "failed"}` when the gate
+        raised. Never raises."""
+        seen: list[dict[str, Any]] = []
+        got = self._decide(candidate, episode=episode, present=present,
+                           opening={"kind": "react", "who": who} if who else None,
+                           speaking=False, seen=seen)
+        if got is not None:
+            return got
+        return dict(seen[-1]) if seen else {"act": False, "why": "failed"}
 
     def _penalty_for(self, candidate: Any) -> float:
         """Design 3.6's `availability_penalty(p)`: 1 idle, 3 in focus (section 7).

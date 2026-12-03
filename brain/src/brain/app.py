@@ -7070,12 +7070,12 @@ class Brain:
     def _wire_late_react(self, social_store: Any) -> Any:
         """BRIEF 756: 751's slim pass hands its act to `LateContext.reacted`;
         here that is `social.react.late_sink` over one `Reactor` on the social
-        gate and answerer, read against the scene row. None when any part is
+        moment task (the one decider's path) and answerer, read against the scene row. None when any part is
         absent (nobody performs it)."""
         late = getattr(self, "late_context", None)
-        gate = getattr(self, "social_gate", None)
+        task = getattr(self, "social_moment_task", None)
         answerer = getattr(self, "social_answerer", None)
-        if late is None or gate is None or answerer is None:
+        if late is None or task is None or answerer is None:
             return None
         from .social import react, rows
 
@@ -7088,7 +7088,7 @@ class Brain:
             return [str(p["who"]) for p in (scene().get("people") or ())
                     if isinstance(p, dict) and p.get("who")]
 
-        reactor = react.Reactor(gate, answerer, present=present)
+        reactor = react.Reactor(task, answerer, present=present)
         late.reacted = react.late_sink(reactor, scene)
         return reactor
 

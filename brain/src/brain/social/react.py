@@ -10,7 +10,8 @@ what performs it. The interface it consumes is one dict, the ACT:
      "utterance_id": "<his utterance's id, stable across its partials>"}
 
 `none` is the default and needs no reason: it decides nothing and moves
-nothing. Anything else is put to THE ONE DECIDER (`moment.Gate.decide`) as a
+nothing. Anything else is put to THE ONE DECIDER (`moment.Gate.decide`, through
+its one call site `MomentTask._decide`, via `MomentTask.decide_reaction`) as a
 candidate of source `REACT_SOURCE` at a WORDLESS rung, and performed by the
 answerer's own act path (`bid.Answerer.initiate`) the moment it is decided:
 
@@ -32,7 +33,7 @@ NO AUDIO WHILE HE SPEAKS: there is no echo gate (the STT onset read of
 rungs 0 and 1 are reachable here (`REACT_RUNGS`); rung 2's tick is never
 composed, and an emotion frame makes no sound on the body.
 
-NOT DELAYED TO HIS PAUSE: `perform` decides and acts at once, on the call; it
+NOT DELAYED TO HIS PAUSE: `Reactor.act` decides and acts at once, on the call; it
 waits for no speech end. The act lags his words by the slim pass's own time.
 """
 
@@ -124,12 +125,13 @@ def candidate(act: Mapping[str, Any], *, who: str | None, prior_acts: int,
 
 class Reactor:
     """Performs the slim pass's acts through the one decider. One per
-    `MomentTask` (its gate and answerer); it keeps, per utterance, how many
+    `MomentTask` (its decider) and answerer; it keeps, per utterance, how many
     acts it has performed (`acts_in`), for the price. A new utterance id
     forgets the older ones: the count is the utterance's, never a clock's."""
 
-    def __init__(self, gate: Any, answerer: Any, *, present: Any = None) -> None:
-        self._gate = gate
+    def __init__(self, task: Any, answerer: Any, *, present: Any = None) -> None:
+        #: the `MomentTask` whose `decide_reaction` is the one decider's path.
+        self._task = task
         self._answerer = answerer
         #: `() -> list[str]`, who is present (the gate's `present`); None is
         #: nobody known.
@@ -140,7 +142,7 @@ class Reactor:
     def acts_in(self, utterance_id: str) -> int:
         return self._acts if utterance_id == self._utterance else 0
 
-    def perform(self, act: Any, *, who: str | None = None,
+    def act(self, act: Any, *, who: str | None = None,
                 looking_away: bool = False) -> dict[str, Any]:
         """Decide and, when decided, perform the act NOW. Never raises.
 
@@ -163,8 +165,8 @@ class Reactor:
         cand = candidate(parsed, who=who, prior_acts=self._acts, looking_away=looking_away)
         try:
             present = list(self._present() if callable(self._present) else [])
-            decision = dict(self._gate.decide(cand, episode=f"react:{uid}", present=present,
-                                              opening_who=who))
+            decision = dict(self._task.decide_reaction(cand, episode=f"react:{uid}",
+                                                       present=present, who=who))
         except Exception:  # noqa: BLE001 - a reaction never costs his turn
             log.warning("react: the decision failed", exc_info=True)
             return {"act": False, "why": "failed", "react": parsed}
@@ -190,7 +192,7 @@ def late_sink(reactor: Reactor, scene: Any) -> Any:
     """BRIEF 756 on 751's interface: `LateContext.reacted`'s callable. The
     slim pass's `Reaction` is put in this module's act shape ({act, emotion,
     at_partial_s, utterance_id}, the id `<session>:<utterance>`) and handed to
-    `reactor.perform`, the one decider. `scene()` reads the social scene row:
+    `reactor.act`, the one decider. `scene()` reads the social scene row:
     the person looked at is the attentive one present (else the first), and
     he is looking away when that person is not attentive. Never raises."""
 
@@ -210,7 +212,7 @@ def late_sink(reactor: Reactor, scene: Any) -> Any:
                "at_partial_s": float(getattr(reaction, "at_partial_s", 0.0) or 0.0),
                "utterance_id": f"{getattr(reaction, 'session_id', '')}:"
                                f"{getattr(reaction, 'utterance', 0)}"}
-        return reactor.perform(act, who=who, looking_away=away)
+        return reactor.act(act, who=who, looking_away=away)
 
     return reacted
 

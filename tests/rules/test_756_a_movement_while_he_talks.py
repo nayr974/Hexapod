@@ -53,7 +53,9 @@ def _bench(store):
     relay = _Relay()
     ans = bid_mod.Answerer(store, moment, hub=hub, relay=relay, session_id="reachy",
                            clock=lambda: box[0], wall=lambda: box[0])
-    reactor = react.Reactor(gate, ans, present=lambda: [WHO])
+    task = moment_mod.MomentTask(store, moment, answerer=ans, gate=gate,
+                                 clock=lambda: box[0])
+    reactor = react.Reactor(task, ans, present=lambda: [WHO])
     return reactor, gate, hub, relay, box, onset
 
 
@@ -72,7 +74,7 @@ def test_none_yields_no_act(store):
     seen: list[Any] = []
     real = gate.decide
     gate.decide = lambda c, **kw: seen.append(c) or real(c, **kw)
-    got = reactor.perform(_act("none", 2.0, emotion=""), who=WHO)
+    got = reactor.act(_act("none", 2.0, emotion=""), who=WHO)
     assert (got["act"], got["why"]) == (False, "none")
     assert seen == [] and hub.frames == [] and relay.policies == [] and _acts(store) == []
 
@@ -82,7 +84,7 @@ def test_an_invalid_act_is_refused_and_moves_nothing(store):
     for bad in ({"act": "laugh", "emotion": "", "at_partial_s": 1.0, "utterance_id": "u"},
                 _act("tilt", -1.0), _act("tilt", 1.0, emotion="surprised"),
                 _act("tilt", 1.0, uid=""), "tilt", None):
-        assert reactor.perform(bad, who=WHO)["why"] == "invalid", bad
+        assert reactor.act(bad, who=WHO)["why"] == "invalid", bad
     assert hub.frames == [] and relay.policies == []
 
 
@@ -92,7 +94,7 @@ def test_an_act_on_a_partial_at_2s_of_a_6s_utterance_is_performed_before_he_fini
     reactor, _gate, hub, relay, box, onset = _bench(store)
     utterance_end = onset + 6.0
     box[0] = onset + 2.0
-    got = reactor.perform(_act("look", 2.0), who=WHO)
+    got = reactor.act(_act("look", 2.0), who=WHO)
     assert got["act"] is True, got
     assert got["rung"] == rows.RUNG_GLANCE and relay.policies, got
     #: Performed on the call, at the partial's instant, not at his pause.
@@ -100,7 +102,7 @@ def test_an_act_on_a_partial_at_2s_of_a_6s_utterance_is_performed_before_he_fini
     assert epoch(act["ts"]) == pytest.approx(onset + 2.0, abs=0.01)
     assert epoch(act["ts"]) < utterance_end
     box[0] = onset + 3.0
-    tilt = reactor.perform(_act("tilt", 3.0), who=WHO)
+    tilt = reactor.act(_act("tilt", 3.0), who=WHO)
     assert tilt["rung"] == rows.RUNG_EMOTION
     if tilt["act"]:
         frame = [f for f in hub.frames if f.get("type") == "emotion"][-1]
@@ -110,15 +112,15 @@ def test_an_act_on_a_partial_at_2s_of_a_6s_utterance_is_performed_before_he_fini
 def test_a_second_act_in_the_utterance_prices_above_the_first(store):
     reactor, _gate, _hub, _relay, box, onset = _bench(store)
     box[0] = onset + 1.0
-    first = reactor.perform(_act("tilt", 1.0), who=WHO)
+    first = reactor.act(_act("tilt", 1.0), who=WHO)
     assert first["act"] is True, first
     box[0] = onset + 2.5
-    second = reactor.perform(_act("antenna", 2.5, emotion="happy"), who=WHO)
+    second = reactor.act(_act("antenna", 2.5, emotion="happy"), who=WHO)
     assert second["floor"] > first["floor"], (first, second)
     assert second["react_term"] > first["react_term"] == 0.0
     #: A new utterance starts its count again.
     box[0] = onset + 30.0
-    third = reactor.perform(_act("tilt", 0.5, uid="u2"), who=WHO)
+    third = reactor.act(_act("tilt", 0.5, uid="u2"), who=WHO)
     assert third["react_term"] == 0.0
 
 
@@ -146,7 +148,7 @@ def test_no_audio_is_played_while_he_speaks(store):
     reactor, _gate, hub, _relay, box, onset = _bench(store)
     for i, name in enumerate(("look", "tilt", "antenna", "tilt")):
         box[0] = onset + 1.0 + i * 0.7
-        reactor.perform(_act(name, 1.0 + i * 0.7), who=WHO)
+        reactor.act(_act(name, 1.0 + i * 0.7), who=WHO)
     kinds = {f.get("type") for f in hub.frames}
     assert "sfx" not in kinds and not any("audio" in str(k) for k in kinds), kinds
     assert all(a.get("render") is None for a in _acts(store))
