@@ -68,6 +68,24 @@ that. `LateContext` re-issues on it; every other consumer still goes at the
 first byte (`ModelGateway.yield_to_voice`, unchanged).
 `BRAIN_VOICE_YIELD_TO_LAST_CHUNK=0` is 673's first byte exactly (220: on).
 
+BRIEF 749: TIER B WORKS WHILE THE VOICE SYNTHESISES. 744's fast mask and
+748's collision change free gx10-2's GPU for the second model beside the
+voice, so 675b's hold and 673's yield are a console setting read live,
+`voice.tier_b` (`MODE_KNOB`): `share` (the default) or `hold` (today's, the
+way back). Under SHARE (`sharing`): clause 0 aborts nothing (`leaving` opens
+no window: the late context and the gateway's yielding calls run on); the
+exchange's consumers -- the afterthought, the after-exchange judgement, the
+appraisal -- start at text-final (`after_voice`); a deferrable Tier B call is
+neither held by the audio hold nor aborted by a reply becoming certain
+(`gateway._check_ambient_hold`, `_register_ambient`, `abort_deferrable`), and
+the Tier B callers' `wait_to_start(tier_b=True)` (the judgement, the
+appraisal, the afterthought, the follower's note, the subconscious) and the
+history fold on Tier B (`app._speech_deferring`) wait only while his own turn
+is in flight. HIS SPEECH ONSET cancels what it cancels today under either
+mode (decision 216: what delays HIS turn): every `on_onset` is untouched.
+The knob's applier sets `TIER_B_YIELD.mode`; the brain reads the row at
+start. Under HOLD everything above is as before.
+
 THE SWITCH (decision 220: lands on). `BRAIN_VOICE_TIER_B_YIELD=0` in the
 brain's environment and a restart restores 645's judgement running beside the
 voice, and the exchange's consumers to text-final; read per use, so a test
@@ -106,6 +124,11 @@ __all__ = [
 
 #: The back-out. On by default (decision 220).
 YIELD_ENV = "BRAIN_VOICE_TIER_B_YIELD"
+#: BRIEF 749: the console setting and its two values.
+MODE_KNOB = "voice.tier_b"
+SHARE = "share"
+HOLD = "hold"
+MODES = (SHARE, HOLD)
 _OFF = ("0", "false", "no", "off")
 
 #: The longest a yielded call waits for the voice's first byte. The overlap
@@ -140,6 +163,20 @@ LAST_CHUNK = "last chunk"
 def enabled(env: Any = None) -> bool:
     value = (env if env is not None else os.environ).get(YIELD_ENV, "")
     return str(value).strip().lower() not in _OFF
+
+
+def sharing() -> bool:
+    """BRIEF 749: does Tier B share gx10-2's GPU with the voice (`share`)?
+    The process hub's mode, set live by the knob's applier."""
+    return TIER_B_YIELD.mode != HOLD
+
+
+def set_mode(value: Any) -> str:
+    """BRIEF 749: the knob's applier. An unknown value is `share`, the
+    default. Returns the mode set."""
+    mode = str(value or "").strip().strip('"').lower()
+    TIER_B_YIELD.mode = mode if mode in MODES else SHARE
+    return TIER_B_YIELD.mode
 
 
 def last_enabled(env: Any = None) -> bool:
@@ -235,6 +272,9 @@ class TierBYield:
 
     def __init__(self, *, bound_s: float = YIELD_MAX_S) -> None:
         self.bound_s = float(bound_s)
+        #: BRIEF 749: `share` or `hold` (`voice.tier_b`); the process hub's
+        #: is the setting (`sharing`), whichever hub asks.
+        self.mode = SHARE
         self._listeners: dict[Any, Listener] = {}
         self.counts: dict[str, Any] = {
             "windows": 0, "yielded": 0, "reissued": 0, "held": 0, "in_time": 0,
@@ -259,7 +299,8 @@ class TierBYield:
     def leaving(self, run_id: str | None = None) -> Window | None:
         """Clause 0's request is about to leave. None when the switch is off.
         Synchronous: every abort is a cancel, made before the request."""
-        if not enabled():
+        if not enabled() or sharing():
+            #: BRIEF 749: under share nothing yields to clause 0.
             return None
         window = Window(self, run_id, self.bound_s)
         self.counts["windows"] += 1
@@ -305,7 +346,8 @@ class TierBYield:
         has already ended. Never raises."""
         try:
             av = self.counts["after_voice"]
-            if not speaking or not enabled() or not run_id:
+            #: BRIEF 749: under share the exchange starts when it is due.
+            if not speaking or not enabled() or sharing() or not run_id:
                 av["text_final"] += 1
                 start(False)
                 return
@@ -371,8 +413,8 @@ class TierBYield:
 
     def health(self) -> dict[str, Any]:
         """A copy, for `/health.voice.tier_b_yield`."""
-        return {"enabled": enabled(), **{k: (dict(v) if isinstance(v, dict) else v)
-                                         for k, v in self.counts.items()}}
+        counts = {k: (dict(v) if isinstance(v, dict) else v) for k, v in self.counts.items()}
+        return {"enabled": enabled(), "mode": TIER_B_YIELD.mode, **counts}
 
 
 def exchange_chain(hooks: list[Callable[..., Any]], *, afterthought: Any,

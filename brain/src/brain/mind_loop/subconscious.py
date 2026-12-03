@@ -1798,7 +1798,7 @@ class Subconscious:
             #: coming or being spoken (598's hold, `wait_to_start`); one a reply
             #: aborted in flight (its call is deferrable, `_call`) put its
             #: events back, and its successor waits here and runs after.
-            await wait_to_start(getattr(self.mind, "_hold", None))
+            await wait_to_start(getattr(self.mind, "_hold", None), tier_b=True)
             await self.pass_once(self.now(), events)
             if not self.can_start(self.now(), chained=True):
                 return

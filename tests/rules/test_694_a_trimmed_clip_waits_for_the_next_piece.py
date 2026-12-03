@@ -246,3 +246,15 @@ async def test_the_last_chunk_switch_off_is_673s_first_byte(store, monkeypatch):
 async def _drain(stream) -> None:
     async for _ in stream:
         pass
+
+
+@pytest.fixture(autouse=True)
+def _hold_749():
+    """BRIEF 749: these rules are the `hold` setting's (voice.tier_b, the way
+    back); `share` is the default and has its own rules (test_749)."""
+    from brain.gateway_voice import tier_b_yield
+
+    before = tier_b_yield.TIER_B_YIELD.mode
+    tier_b_yield.TIER_B_YIELD.mode = tier_b_yield.HOLD
+    yield
+    tier_b_yield.TIER_B_YIELD.mode = before

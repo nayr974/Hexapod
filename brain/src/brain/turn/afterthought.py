@@ -1038,7 +1038,7 @@ class Afterthought:
             if verdict.kind != CORRECTION:
                 from ..scheduler.hold import wait_to_start
 
-                await wait_to_start(self._hold())
+                await wait_to_start(self._hold(), tier_b=True)
                 ex.ended_at = self.now()
             #: BRIEF 693b (2): an addition's floor rises with the seconds the
             #: reply spoke (`reply_cost`), on its row and the decider's.

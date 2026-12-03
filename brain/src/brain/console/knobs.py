@@ -263,6 +263,20 @@ CATALOGUE: tuple[KnobSpec, ...] = (
         description="Stored only: this TTS server takes no volume on a request. See results.",
         restart_required=True,
     ),
+    #: BRIEF 749: whether the second model works while the voice synthesises.
+    _spec(
+        "voice.tier_b",
+        type="enum",
+        value="share",
+        choices=["share", "hold"],
+        description=(
+            "Tier B beside the voice. share: the second model's calls (the "
+            "afterthought, the after-exchange judgement, the appraisal, the "
+            "subconscious, the history fold, the early lookups) run when due "
+            "while a reply is synthesised; hold: they wait for the voice and "
+            "yield to its first clause, as before 749. His speech still stops "
+            "them either way. Live on the next call."),
+    ),
     _spec(
         "tts.instruct",
         type="str",
@@ -367,7 +381,15 @@ APPLIERS: dict[str, Applier] = {
     "turn.tool_max_iterations": _engine_attr("max_tool_iterations"),
     "turn.recall_deadline_s": _engine_attr("recall_deadline_s"),
     "tts.voice": _tts_attr("voice"),
+    "voice.tier_b": lambda _brain, value: _tier_b_mode(value),
 }
+
+
+def _tier_b_mode(value: Any) -> str:
+    """BRIEF 749: the hub's mode, read by every Tier B call after this."""
+    from ..gateway_voice.tier_b_yield import set_mode
+
+    return f"voice.tier_b = {set_mode(value)!r}; the next Tier B call reads it"
 
 
 #: BRIEF 536: the three filler-sound knobs and the `sfx_levels` field each
