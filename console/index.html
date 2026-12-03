@@ -260,11 +260,12 @@ section.card > p.note.mono{font-size:11px;color:var(--dim2);margin:-.3rem 0 .5re
 .lane > .ocol > *{break-inside:avoid;margin:0 0 .4rem}
 .lane > .ocol > .ot{column-span:all;margin-bottom:.4rem}
 .lane > .ocol > :last-child{margin-bottom:0}
-/* Stages on more than one row: room over the next row for its arcs. In one
-   column a wire between two stages could only cross the cards, so none is
-   drawn (organism() drops a wire whose ends are on two rows); each stage
+/* Stages on more than one row: room over the next row for its arcs and for
+   the wires that come down from the row above (organism()'s `between`: down
+   the gap beside the upper stage, along this space, into the lower stage).
+   In one column there is no gap to run in, so none is drawn; each stage
    keeps the connector down to its own cards. */
-.org.wrapped .lane > .ocol{margin-bottom:3.4rem}
+.org.wrapped .lane > .ocol{margin-bottom:4.8rem}
 .org.stacked{padding-top:.4rem}
 .org.stacked .lane > .ocol{margin-bottom:.9rem}
 .org .node{min-width:0;z-index:2}
@@ -2669,10 +2670,24 @@ const WIRES = [
   { from: "world", to: "perceive" }, { from: "perceive", to: "feel" },
   { from: "feel", to: "think" }, { from: "think", to: "act" },
   { from: "act", to: "remember" },
-  { from: "perceive", to: "think", arc: 26 },
-  { from: "act", to: "world", arc: 46 },
-  { from: "remember", to: "think", arc: 36 }
+  { from: "perceive", to: "think", arc: 26, lvl: 1 },
+  { from: "act", to: "world", arc: 46, lvl: 2 },
+  { from: "remember", to: "think", arc: 36, lvl: 1 }
 ];
+
+//: A path through `pts` with its corners rounded by `r`.
+const elbow = (pts, r) => {
+  let d = `M ${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i += 1) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+    const a = Math.min(r, Math.hypot(x1 - x0, y1 - y0) / 2);
+    const b = Math.min(r, Math.hypot(x2 - x1, y2 - y1) / 2);
+    d += ` L ${x1 - Math.sign(x1 - x0) * a} ${y1 - Math.sign(y1 - y0) * a}` +
+         ` Q ${x1} ${y1} ${x1 + Math.sign(x2 - x1) * b} ${y1 + Math.sign(y2 - y1) * b}`;
+  }
+  const z = pts[pts.length - 1];
+  return d + ` L ${z[0]} ${z[1]}`;
+};
 
 //: WHAT MOVES A PULSE, drawn only from messages the stream really carries.
 //: `brain/console/events.py` is the census: the engine's frame tap publishes
@@ -3528,10 +3543,37 @@ function organism(root, opts) {
   const lay = opts.lanes ? () => layStages(host) : null;
   if (lay) lay();
   const wires = wireLayer(host, lay);
+  //: Ryan, 2026-12-02: "I'd still like to see the dashed lines between domains
+  //: on the 1024x view". A wire whose stages sit on two NEIGHBOURING rows runs
+  //: in clear space: out of the upper stage's side, down the gap beside it,
+  //: along the room over the lower row and into the lower stage's top. Each
+  //: wire keeps to its own stage's half of the gap and to its own height
+  //: (`lvl`), so two that share a gap or a row never overdraw. Rows that are
+  //: not neighbours, and one column (no gap), draw none.
+  const between = (w, a, b, hb) => {
+    if (host.classList.contains("stacked")) return null;
+    const up = a.t < b.t ? a : b, low = a.t < b.t ? b : a;
+    for (const n of NODES) {
+      const t = boxIn(cells[n.id].box, hb).t;
+      if (t > up.t + 6 && t < low.t - 6) return null;
+    }
+    const gap = parseFloat(getComputedStyle(host).columnGap) || 0;
+    if (gap < 12) return null;
+    const lvl = w.lvl || 0;
+    let dir = low.cx < up.cx - 1 ? -1 : low.cx > up.cx + 1 ? 1 : -1;
+    if (dir < 0 && up.l < gap / 2) dir = 1;
+    if (dir > 0 && up.r > hb.width - gap / 2) dir = -1;
+    const edge = dir < 0 ? up.l : up.r;
+    const gx = edge + dir * (Math.abs(low.cx - up.cx) <= 1 ? 11 : 6);
+    const uy = up.b - 14 - 8 * lvl, gy = low.t - 44 - 11 * lvl;
+    const lx = w.arc ? low.cx + (up.cx > low.cx ? -14 : 14) : low.cx;
+    const pts = [[edge, uy], [gx, uy], [gx, gy], [lx, gy], [lx, low.t]];
+    return elbow(up === a ? pts : pts.reverse(), 6);
+  };
   for (const w of WIRES) {
     wires.add(w.from + ">" + w.to, hb => {
       const a = boxIn(cells[w.from].box, hb), b = boxIn(cells[w.to].box, hb);
-      if (Math.abs(a.t - b.t) > 6) return null;          // wrapped onto two rows
+      if (Math.abs(a.t - b.t) > 6) return between(w, a, b, hb);
       if (!w.arc) {
         if (b.l < a.r) return null;
         const y = a.t + 15;
