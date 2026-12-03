@@ -275,6 +275,9 @@ SHELF_LIFE_S: dict[str, float] = {
     #: BRIEF 730 (2): 36 HOURS, design 3.4's shelf for a story ("off the
     #: list 36 h after first seen"); each item states what is left of it.
     "feed": 36 * 3600.0,
+    #: BRIEF 752: A WEEK, the evidence window (`interests.EVIDENCE_WINDOW_S`);
+    #: each item states what is left of it.
+    "interest": 7 * DAY_S,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
 #: BRIEF 686 (7): the origin of what it may say of its own soul changing.
@@ -421,6 +424,8 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     "followup": 8.0,
     #: BRIEF 730 (2): EIGHT, design 3.4's BASE; each item names its value.
     "feed": 8.0,
+    #: BRIEF 752: EIGHT, design 3.4's BASE; each item names its value.
+    "interest": 8.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability

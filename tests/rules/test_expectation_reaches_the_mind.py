@@ -420,10 +420,10 @@ def test_THE_WRITER_IS_IN_THE_LOOPS_TUPLE_AT_ITS_OWN_POSITION():
     #: `feed`, a story near his subject or its interest, the tenth.
     assert names == ["rituals", "intentions", "becoming", "topics",
                      "expectation", "goals", "pursuit", "correspond", "found",
-                     "followups", "feed"], names
+                     "followups", "feed", "interests"], names
     #: THE COUNT, SEPARATELY: the list above would read a writer replaced as a
     #: writer renamed, and this says how many there are.
-    assert len(names) == 11, names
+    assert len(names) == 12, names
     #: AND THIS FACULTY IS IN IT, by name, which is the claim the arm is about.
     assert "expectation" in names
     #: BRIEF 373: AND NO RAW ORIGIN IS A WRITER. Loom, reverie and the inner

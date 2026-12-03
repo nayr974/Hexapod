@@ -885,7 +885,8 @@ def test_the_SEVENTH_agenda_writer_is_wired_and_its_knob_SUBTRACTS():
     #: 449 put `pursuit` after goals, and 456 `correspond` after it.
     #: BRIEF 730 (1): and `found` after it; (3) `followups`, (2) `feed`.
     assert ("topics,\n                                    expectation, goals, pursuit, "
-            "correspond, found,\n                                    followups, feed)") in text
+            "correspond, found,\n                                    followups, feed, "
+            "interests)") in text
     assert "if not self.config.goals:" in text
     assert "w is not goals" in text
     #: And the signature the collector calls it with.

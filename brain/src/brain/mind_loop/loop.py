@@ -2689,6 +2689,7 @@ class MindLoop:
             found,
             goals,
             intentions,
+            interests,
             pursuit,
             rituals,
             topics,
@@ -2741,10 +2742,11 @@ class MindLoop:
         #: question resolved by search; a lookup right after a talk).
         #: BRIEF 730 (3): `followups`, his plans, ended events and the night's
         #: things to come back to, the tenth; (2) `feed`, the summariser's
-        #: stories, the eleventh.
+        #: stories, the eleventh. BRIEF 752: `interests`, the twelfth: a top
+        #: interest or strong taste with evidence this week.
         writers: tuple[Any, ...] = (rituals, intentions, becoming, topics,
                                     expectation, goals, pursuit, correspond, found,
-                                    followups, feed)
+                                    followups, feed, interests)
         if not self.config.expectation:
             writers = tuple(w for w in writers if w is not expectation)
         if not self.config.goals:

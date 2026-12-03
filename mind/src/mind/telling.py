@@ -797,6 +797,11 @@ def _grounds(store: StoreLike, decision: Mapping[str, Any], *,
 
     if key.startswith(feed.KEY_PREFIX):
         return feed.grounds(store, key)
+    #: BRIEF 752: something it has been into: the entry's own evidence refs.
+    from . import interests
+
+    if key.startswith(interests.KEY_PREFIX):
+        return interests.grounds(store, key)
     from . import correspond
 
     if key == correspond.STORE_KEY:
