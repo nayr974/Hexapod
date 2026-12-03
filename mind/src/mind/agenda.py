@@ -3048,6 +3048,9 @@ def look_before_asking(store: Any, state: dict[str, Any], *, now: float) -> int:
 #: `joins`, `unusual`, or `none` (no candidate). Absent on any other item.
 DOOR_FIELD = "ask_door"
 DOOR_NONE = "none"
+#: BRIEF 764 (4b): a cold ask's price terms: its base, its consequence and the
+#: ground and kind that set it. Absent on any other item.
+ASK_PRICE_FIELD = "ask_price"
 
 
 def stamp_door_and_price(store: Any, state: dict[str, Any], *, now: float) -> int:
@@ -3056,7 +3059,10 @@ def stamp_door_and_price(store: Any, state: dict[str, Any], *, now: float) -> in
     reads why an item was or was not a candidate and what priced it. Run by
     `collect`, off the voice path. Returns how many rows it stamped. Never
     raises."""
+    from . import prices as prices_mod
+
     try:
+        settings = prices_mod.read(store)
         joins = (worth.read(store).get(worth.JOINS_KEY) or {})
     except Exception:  # noqa: BLE001
         log.warning("agenda: the door and price stamps could not be read", exc_info=True)
@@ -3072,6 +3078,17 @@ def stamp_door_and_price(store: Any, state: dict[str, Any], *, now: float) -> in
                 n += 1
             else:
                 row.pop(DOOR_FIELD, None)
+            item = from_row(row)
+            if item is not None and cold_ask(row) and not self_priced(item):
+                value, terms = priced(item, row, settings)
+                row[ASK_PRICE_FIELD] = {
+                    "base": terms.get("cold_ask"), "consequence": terms.get("consequence"),
+                    "ground": str(row.get(worth.GROUND_FIELD) or ""),
+                    "kind": str(row.get(worth.KIND_FIELD) or ""),
+                    "camera": bool(row.get(worth.CAMERA_FIELD)), "value": round(value, 4)}
+                n += 1
+            else:
+                row.pop(ASK_PRICE_FIELD, None)
         except Exception:  # noqa: BLE001 - one row's stamp never costs the collect
             log.warning("agenda: %s was not stamped", row.get("id"), exc_info=True)
     return n
