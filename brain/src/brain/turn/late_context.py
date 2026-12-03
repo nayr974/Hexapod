@@ -278,6 +278,8 @@ class Reaction:
     emotion: str
     partial: str
     at: float
+    #: BRIEF 756: seconds into his utterance the partial stood at.
+    at_partial_s: float = 0.0
 
 
 def validate_react(value: Any) -> tuple[str, str] | None:
@@ -517,6 +519,9 @@ class _Early:
     text: str = ""
     changed_at: float = 0.0
     judged: set[str] = field(default_factory=set)
+    #: BRIEF 756: when this utterance's first partial came (`now`), so an
+    #: act carries how far into his utterance it was named.
+    started_at: float = 0.0
     timer: asyncio.TimerHandle | None = None
     task: asyncio.Task[Any] | None = None
 
@@ -603,6 +608,9 @@ class LateContext:
                 #: Not the same utterance growing: a new one.
                 early.utterance += 1
                 early.judged.clear()
+                early.text = ""
+            if not early.text:
+                early.started_at = self.now()
             early.text, early.changed_at = words, self.now()
             if early.timer is not None:
                 early.timer.cancel()
@@ -669,7 +677,8 @@ class LateContext:
                 self.reacted(Reaction(session_id=early.session_id,
                                       utterance=early.utterance, act=reaction[0],
                                       emotion=reaction[1], partial=words,
-                                      at=time.monotonic()))
+                                      at=time.monotonic(),
+                                      at_partial_s=max(0.0, self.now() - early.started_at)))
             except Exception:  # noqa: BLE001 - an act never costs a lookup
                 log.exception("late context: the reaction was not handed on")
 
