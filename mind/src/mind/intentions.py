@@ -1366,6 +1366,8 @@ def task_view(row: Mapping[str, Any], *, now: float) -> dict[str, Any]:
     tz = str(schedule.get("tz") or DEFAULT_TZ)
     due = row.get(DUE_FIELD) if isinstance(row.get(DUE_FIELD), Mapping) else None
     upcoming = as_float(row.get("next_due_ts")) or None
+    if isinstance(row.get(HELD_FIELD), Mapping):
+        upcoming = as_float(row[HELD_FIELD].get("at")) or upcoming  # BRIEF 770 (2)
     return {
         "id": row.get("id"), "what": row.get("do"), "status": row.get("status"),
         "schedule": schedule_words(schedule),
@@ -1711,6 +1713,15 @@ def refresh_tasks(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
         #: BRIEF 535: a timer is never DUE; it fires (`timers_due`).
         if not is_task(row) or row.get("status") != "open" or is_timer(row):
             continue
+        held = row.get(HELD_FIELD)
+        if isinstance(held, Mapping) and as_float(held.get("at")) <= float(now):
+            #: BRIEF 770 (2): today's briefing, moved to a time, is due from it.
+            row.pop(HELD_FIELD, None)
+            if not isinstance(row.get(DUE_FIELD), Mapping):
+                row[DUE_FIELD] = {"since": as_float(held.get("at")),
+                                  "day": str(held.get("day"))}
+                made.append(str(row.get("id")))
+                since_of[str(row.get("id"))] = as_float(held.get("at"))
         schedule = row[SCHEDULE_FIELD]
         zone = str(schedule.get("tz") or tz)
         hits = occurrences(schedule, after=as_float(row.get("last_occurrence_ts"),
@@ -2005,6 +2016,8 @@ BRIEFING_SAID = {
     "off": "The morning briefing is off: I won't line one up until you ask again. Ask "
            "for the news any time.",
     BY_SKIPPED: "No briefing today; it's back tomorrow.",
+    "at": "Today's briefing is moved to {at}: it's on my list for you from then. "
+          "Tomorrow's comes as usual.",
 }
 
 
@@ -2097,6 +2110,13 @@ def make_briefing_task(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
         out["missed"] = [str(held.get("day"))]
     row["made_day"] = day
     row["summary_at"] = summary_at or None
+    #: BRIEF 770 (2): a time set for TODAY before the job ran holds today's
+    #: until then; any other day's hold is gone (tomorrow's is made as ever).
+    hold = row.pop(HELD_FIELD, None)
+    if isinstance(hold, Mapping) and str(hold.get("day")) == day \
+            and as_float(hold.get("at")) > float(now):
+        row.pop(DUE_FIELD, None)
+        row[HELD_FIELD] = dict(hold)
     state["intentions"] = cap(rows)
     save(store, state)
     if created:
@@ -2105,8 +2125,12 @@ def make_briefing_task(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
                                              "source": BRIEFING_JOB}, writer=WRITER)
     for gone in out["missed"]:
         _task_row(store, "missed", row, now=now, day=gone)
-    _task_row(store, "due", row, now=now, since=float(now), day=day,
-              summary_at=summary_at or None, source=BRIEFING_JOB)
+    if isinstance(row.get(HELD_FIELD), Mapping):
+        _task_row(store, "held", row, now=now, day=day, until=row[HELD_FIELD]["at"],
+                  summary_at=summary_at or None, source=BRIEFING_JOB)
+    else:
+        _task_row(store, "due", row, now=now, since=float(now), day=day,
+                  summary_at=summary_at or None, source=BRIEFING_JOB)
     out["made"] = True
     return out
 
@@ -2115,6 +2139,13 @@ def make_briefing_task(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
 def _close_briefing(store: StoreLike, by: str, *, now: float) -> dict[str, Any] | None:
     state = load(store)
     row = briefing_row(state)
+    hold = (row or {}).get(HELD_FIELD)
+    if row is not None and isinstance(hold, Mapping) \
+            and not isinstance(row.get(DUE_FIELD), Mapping):
+        #: BRIEF 770 (2): today's, moved to a time, is skipped or stopped too.
+        row.pop(HELD_FIELD)
+        row[DUE_FIELD] = {"since": min(float(now), as_float(hold.get("at"))),
+                          "day": str(hold.get("day"))}
     if row is None or not isinstance(row.get(DUE_FIELD), Mapping):
         return None
     _mark_done(row, now=now, by=by)
@@ -2168,6 +2199,105 @@ def briefing_setting_view(store: StoreLike, *, now: float) -> dict[str, Any]:
     due = briefing_due(state, now=now)
     return {"on": setting["on"], "at": setting.get("at"), "said": setting.get("said"),
             "task": BRIEFING_TASK_ID if row else None, "due_today": due["due"]}
+
+
+#: **BRIEF 770 (2): TODAY'S BRIEFING TAKES A TIME.** Ryan: "it should be able
+#: to" move the briefing ("I did give the robot my word, but I think it should
+#: be free to move it"). `change` naming the briefing with a `time` holds
+#: TODAY's occurrence (`HELD_FIELD`) not due before that local time today:
+#: made already, its due is lifted and its agenda item leaves; not made yet,
+#: the job makes it held (`make_briefing_task`). `refresh_tasks` makes it due
+#: at the time, since then. The standing setting and tomorrow's are untouched.
+HELD_FIELD = "held"
+
+
+@row_writer
+def _hold_briefing(store: StoreLike, at: float, *, now: float,
+                   tz: str) -> tuple[dict[str, Any] | None, str | None]:
+    state = load(store)
+    row = briefing_row(state)
+    day = robot_day(now, tz).isoformat()
+    if not briefing_setting(state)["on"]:
+        return None, "the morning briefing is stopped: put it back (`schedule`) first"
+    if row is not None and str(row.get("made_day") or "") == day \
+            and not isinstance(row.get(DUE_FIELD), Mapping) \
+            and not isinstance(row.get(HELD_FIELD), Mapping):
+        return None, "today's briefing is already done: there is nothing to move"
+    if row is None:
+        row = _briefing_new(now=now, tz=tz)
+        row["status"] = "open"
+        state["intentions"] = cap([*(state.get("intentions") or ()), row])
+    due = row.get(DUE_FIELD)
+    if isinstance(due, Mapping) and str(due.get("day")) == day:
+        row.pop(DUE_FIELD)
+        row.pop("eased", None)
+    row[HELD_FIELD] = {"day": day, "at": round(float(at), 3)}
+    save(store, state)
+    return row, None
+
+
+def briefing_at(store: StoreLike, when: Any, *, now: float,
+                tz: str = DEFAULT_TZ) -> tuple[dict[str, Any] | None, str, str | None]:
+    """BRIEF 770 (2): today's briefing not due before `when` (his words for a
+    local time) today. `(row, said, None)` or `(None, "", why)`."""
+    try:
+        hhmm, _note = parse_time(when)
+    except ValueError as exc:
+        return None, "", str(exc)
+    today = robot_day(now, tz)
+    at = occurrence_on({"repeat": "daily", "time": hhmm, "tz": tz}, today)
+    if at is None or at <= float(now):
+        return None, "", (f"{clock_words(hhmm)} has already passed today: today's briefing "
+                          "stays as it is")
+    row, why = _hold_briefing(store, at, now=now, tz=tz)
+    if row is None:
+        return None, "", why
+    _drop_agenda(store, BRIEFING_TASK_ID, now=now)
+    _task_row(store, "change", row, now=now, changed=["time today"], until=round(at, 3))
+    return row, BRIEFING_SAID["at"].format(at=clock_words(hhmm)), None
+
+
+#: **BRIEF 770 (3): A REFUSAL IS NOT RETRIED.** A task call 677's rule refused
+#: is written here (`refused`, its action and target), so the same call again
+#: within `REFUSED_WINDOW_S` of the session is answered with when it was
+#: refused and to ask him. Words only: no counter, no block.
+REFUSED_EVENT = "refused"
+REFUSED_WINDOW_S = 600.0
+REFUSED_SCAN = 50
+
+
+def note_refused(store: StoreLike, *, session_id: str, action: str, target: str,
+                 now: float) -> None:
+    append_ledger(store, LEDGER_SOURCE,
+                  {"event": REFUSED_EVENT, "id": target, "action": action,
+                   "session_id": session_id, "at": round(float(now), 3)}, writer=WRITER)
+
+
+def refused_before(store: StoreLike, *, session_id: str, action: str, target: str,
+                   now: float) -> float | None:
+    """When the same call (action, target) was refused in this session in the
+    last `REFUSED_WINDOW_S`, the latest such instant; else None."""
+    try:
+        rows = store.query("ledger", where={"source": LEDGER_SOURCE}, order="id desc",
+                           limit=REFUSED_SCAN)
+    except Exception:  # noqa: BLE001 - unread is not refused
+        return None
+    for entry in rows:
+        payload = entry.get("json")
+        if isinstance(payload, str):
+            try:
+                payload = _json.loads(payload)
+            except ValueError:
+                continue
+        if not isinstance(payload, Mapping) or payload.get("event") != REFUSED_EVENT:
+            continue
+        at = as_float(payload.get("at"))
+        if float(now) - at > REFUSED_WINDOW_S or at > float(now):
+            continue
+        if (payload.get("session_id"), payload.get("action"), payload.get("id")) \
+                == (session_id, action, target):
+            return at
+    return None
 
 
 # ------------------------------------------------------------ speaker gate

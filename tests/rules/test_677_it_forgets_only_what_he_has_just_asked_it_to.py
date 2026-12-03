@@ -205,7 +205,8 @@ async def test_a_STALE_do_it_alters_none_of_his_tasks(store):
     _exchange(store, "Do it.", "Starting the audit thread now.", run_id="r-old")
     _turn(store, "user", "What's on tonight?", run_id="r-now")
     gone = await _task(store, "r-now", action="remove", id=ident)
-    moved = await _task(store, "r-now", action="change", id=ident, time="18:00")
+    #: BRIEF 770: moving its time alone is the robot's own; its act is not.
+    moved = await _task(store, "r-now", action="change", id=ident, do="tell him to call dad")
     assert gone["status"] == "refused" and moved["status"] == "refused", (gone, moved)
     assert "call mum" in gone["error"] and "cancel" in gone["error"], gone
     assert _task_status(store, ident) == "open"
@@ -247,7 +248,7 @@ async def test_the_ROBOTS_OWN_task_is_changed_without_his_ask(store):
     _turn(store, "user", "Nice.", run_id="r-own-2")
     moved = await _task(store, "r-own-2", action="change", id=made["id"], time="22:00")
     assert moved["ok"] is True, moved
-    held = await _task(store, "r-own-2", action="change", id=his, time="22:00")
+    held = await _task(store, "r-own-2", action="change", id=his, repeat="daily")
     assert held["status"] == "refused", held
     gone = await _task(store, "r-own-2", action="remove", id=made["id"])
     assert gone["ok"] is True and _task_status(store, made["id"]) == "cancelled", gone

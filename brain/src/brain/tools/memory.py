@@ -1746,6 +1746,24 @@ def _clock_names(hhmm: str) -> tuple[str, ...]:
     return tuple(names)
 
 
+def _not_retried(store: Any, ctx: Any, action: str, target: str, refused: str,
+                 now: float) -> str:
+    """BRIEF 770 (3): `refused` (677's words, or "" when admitted), with when
+    the same call was refused before in this session's last ten minutes; the
+    refusal is written for the next. Words only."""
+    if not refused:
+        return ""
+    session = str(getattr(ctx, "session_id", "") or "")
+    before = mind_intentions.refused_before(store, session_id=session, action=action,
+                                            target=target, now=now)
+    mind_intentions.note_refused(store, session_id=session, action=action, target=target,
+                                 now=now)
+    if before is None:
+        return refused
+    local = _dt.datetime.fromtimestamp(before, ZoneInfo(DEFAULT_TZ))
+    return f"already refused at {local:%H:%M}; ask him, do not call again. {refused}"
+
+
 def task_named(row: Mapping[str, Any]) -> dict[str, Any]:
     """BRIEF 677: a task as `withdrawal_refused` reads a row: its act and its
     timer's label are its words, its time names it as well."""
@@ -1821,7 +1839,12 @@ TASK_DESCRIPTION = (
     "a task the briefing job makes each morning, for him: 'give me the briefing "
     "every morning' is `schedule`, 'stop the morning briefing' is `remove`, "
     "'skip the briefing today' is `change`, each with "
-    "`what` in his words naming the briefing. At its time a task becomes "
+    "`what` in his words naming the briefing; `change` naming the briefing with a "
+    "`time` moves TODAY's briefing to that time (tomorrow's comes as usual). "
+    "Moving a task's time (`later`, `time` or `date` alone) is yours to do, his "
+    "task or yours: say the new time back to him. Changing what it does, its "
+    "repeat, or removing his task needs his asking; a call refused for that is "
+    "not called again -- ask him. At its time a task becomes "
     "due -- you do NOT speak then: a task owed to him (say, tell, ask, play) "
     "waits until he is here and attending; one of your own hand (search, look) "
     "is done when due. Pass his words for times and days ('morning', 'eight', "
@@ -1879,6 +1902,18 @@ TASK_CLOCK: list[Any] = [time.time]
 #: the briefing today" (skipped, 513's done by another name). A bare `later` is
 #: 513's "not now": the want eases and it comes back.
 _BRIEFING_SKIP = re.compile(r"\b(?:skip\w*|not today|no briefing today)\b")
+
+
+#: BRIEF 770 (1)+(B): MOVING A TIME IS THE ROBOT'S OWN. A `change` whose only
+#: fields besides `action`, `id` and `what` are these skips 677's rule on any
+#: task, his or its own; `do`, the recurrence and `remove` keep it.
+_MOVE_FIELDS = frozenset({"later", "time", "date"})
+
+
+def _moves_time_only(arguments: Mapping[str, Any]) -> bool:
+    given = {k for k, v in arguments.items()
+             if k not in ("action", "id", "what") and v not in (None, "", [], False)}
+    return arguments.get("action") == "change" and bool(given) and given <= _MOVE_FIELDS
 
 
 def _briefing_close_words(arguments: Mapping[str, Any]) -> str:
@@ -2536,10 +2571,17 @@ def build(config: ToolsConfig) -> list[Tool]:
         #: and "skip the briefing today" are its ONE setting or today's close
         #: (`mind.intentions.set_briefing`, `briefing_done`), never a second
         #: task row (it would be given twice); his stop or skip on 677's rule.
+        #: BRIEF 770 (2): a `time` on the briefing (by its words or its id)
+        #: is today's time, never the general task path.
+        briefing_time = action == "change" and arguments.get("time") not in (None, "") \
+            and not _briefing_close_words(arguments) \
+            and str(arguments.get("id") or "") in ("", mind_intentions.BRIEFING_TASK_ID)
         if kind == mind_intentions.KIND_TASK and action in ("schedule", "change", "remove") \
-                and mind_intentions.is_briefing_words(arguments.get("do"),
-                                                      arguments.get("what")) \
-                and not (action == "change" and arguments.get("later")
+                and (mind_intentions.is_briefing_words(arguments.get("do"),
+                                                       arguments.get("what"))
+                     or (briefing_time and str(arguments.get("id") or "")
+                         == mind_intentions.BRIEFING_TASK_ID)) \
+                and not (action == "change" and arguments.get("later") and not briefing_time
                          and not _briefing_close_words(arguments)):
             return await asyncio.to_thread(_briefing_switch, store, ctx, action, arguments, now)
         #: BRIEF 535: the timer's own fields, refused here when malformed.
@@ -2574,14 +2616,17 @@ def build(config: ToolsConfig) -> list[Tool]:
             #: same rule as a fact (`withdrawal_refused`); the robot's own
             #: (`asked_by` self) is its to change.
             def gate() -> str:
+                if _moves_time_only(arguments):
+                    return ""  # BRIEF 770 (1): moving its time is the robot's own
                 got, _ = mind_intentions.find_task(
                     mind_intentions.load(store), ident=arguments.get("id"),
                     what=arguments.get("what"), done_too=bool(arguments.get("later")))
                 if got is None or not mind_intentions.his_task(got):
                     return ""
-                return withdrawal_refused(
+                refused = withdrawal_refused(
                     store, ctx, [(str(got.get("id")), task_named(got))],
                     ask="cancel" if action == "remove" else "change")
+                return _not_retried(store, ctx, str(action), str(got.get("id")), refused, now)
 
             refused = await asyncio.to_thread(gate)
             if refused:
@@ -2609,10 +2654,17 @@ def build(config: ToolsConfig) -> list[Tool]:
         state = mind_intentions.load(store)
         row = mind_intentions.briefing_row(state)
         close = _briefing_close_words(arguments)
+        if action == "change" and not close and arguments.get("time") not in (None, ""):
+            #: BRIEF 770 (2): today's briefing to a time -- the robot's own move.
+            moved, said, why = mind_intentions.briefing_at(store, arguments.get("time"),
+                                                           now=now)
+            if moved is None:
+                return {"ok": False, "error": why or "not moved"}
+            return {"ok": True, "id": mind_intentions.BRIEFING_TASK_ID, "kind": "task",
+                    "status": "today at a time", "said": said}
         if action == "change" and not close:
-            return {"ok": False, "error": "the morning briefing has no time to change: the "
-                    "briefing job makes it each morning when his briefing comes in. It can "
-                    "be skipped today, put off with `later`, stopped "
+            return {"ok": False, "error": "say what to do with the morning briefing: today's "
+                    "can be moved to a `time`, skipped today, put off with `later`, stopped "
                     "(`remove`) or put back (`schedule`)."}
         if action in ("change", "remove"):
             #: BRIEF 677: his task is skipped or stopped only on his asking.
@@ -2621,6 +2673,8 @@ def build(config: ToolsConfig) -> list[Tool]:
                 "who": "ryan", "also": mind_intentions.BRIEFING_WORDS}
             refused = withdrawal_refused(store, ctx, [(mind_intentions.BRIEFING_TASK_ID, named)],
                                          ask="stop" if action == "remove" else "skip")
+            refused = _not_retried(store, ctx, action, mind_intentions.BRIEFING_TASK_ID,
+                                   refused, now)
             if refused:
                 log.info("task: the briefing's %s refused, not asked on run %r", action,
                          ctx.run_id)
