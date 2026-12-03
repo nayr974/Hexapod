@@ -1024,6 +1024,29 @@ def _look_page(store: StoreLike, key: str, *, now: float) -> list[Ground]:
     return []
 
 
+def subject_words(store: StoreLike, *, key: str = "") -> frozenset[str]:
+    """BRIEF 773: the words that name an ask's subject, which every line the
+    look read off its page holds: the key and name of the page that files the
+    key (what `_look_page` reads the told and found lines by). `reach.new_of`
+    takes them out of the question's words before its share against `knows`.
+    A record's topic is not taken out: a turn matched by it (742's sleeves)
+    still overlaps by what he said. Never raises."""
+    from . import pages
+    from . import subject as subj
+
+    if not key:
+        return frozenset()
+    try:
+        for page in pages.all_pages(store):
+            if pages.member(page, key) is not None:
+                names = (str(page.get("id") or "").replace("-", " "),
+                         str(page.get("name") or ""))
+                return frozenset().union(*(subj.words(n) for n in names if n))
+    except Exception:  # noqa: BLE001 - an unread page names nothing
+        return frozenset()
+    return frozenset()
+
+
 def _look_findings(store: StoreLike, about: Sequence[str], lexicon: Any) -> list[Ground]:
     import json
 
@@ -1127,5 +1150,5 @@ __all__ = [
     "knows", "phrase_turn", "quoted_phrases", "record_grounds", "source_label",
     "source_standing", "sourced_details", "unplaced", "unresolved",
     "FORM_FIELD", "KNOWS_FIELD", "LOOK_FIELDS", "NEW_FIELD", "about_texts", "base_form",
-    "form_after", "item_row", "knows_row", "look", "stored_knows",
+    "form_after", "item_row", "knows_row", "look", "stored_knows", "subject_words",
 ]

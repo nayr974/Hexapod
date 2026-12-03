@@ -3006,7 +3006,8 @@ def look_before_asking(store: Any, state: dict[str, Any], *, now: float) -> int:
     already holds on the subject (`telling.look`) rides on its row as `knows`
     with ref and standing; with a told line its `form` is `tell_ask`, with a
     found one `tell`; and `knows_new` is design 3.4's `new` by the overlap of
-    the note with a known line (`reach.new_of`), which `priced` multiplies in.
+    the note with a known line (`reach.new_of`), less the words that name its
+    subject (BRIEF 773, `telling.subject_words`), which `priced` multiplies in.
     Run by `collect`, off the voice path; the gate's tick reads only the row.
     PREPARATION NEVER CLOSES A QUESTION: no curiosity row is written. Returns
     how many items were looked at. Never raises."""
@@ -3033,6 +3034,8 @@ def look_before_asking(store: Any, state: dict[str, Any], *, now: float) -> int:
                 lexicon = subj.lexicon(store)
             found = telling.look(store, record, key=key, note=note, now=now,
                                  lexicon=lexicon, cache=cache)
+            #: BRIEF 773: the subject's own name is not what it knows.
+            named = telling.subject_words(store, key=key)
             n += 1
         except Exception:  # noqa: BLE001 - one item's look never costs the collect
             log.warning("agenda: the look for %s failed", row.get("id"), exc_info=True)
@@ -3040,7 +3043,7 @@ def look_before_asking(store: Any, state: dict[str, Any], *, now: float) -> int:
         row[KNOWS_FIELD] = [telling.knows_row(g) for g in found]
         row[FORM_FIELD] = telling.form_after(found, telling.ASK)
         row[NEW_FIELD] = round(reach.new_of(reach.Context(now=now), note,
-                                            [g.text for g in found]), 4)
+                                            [g.text for g in found], subject=named), 4)
     return n
 
 
