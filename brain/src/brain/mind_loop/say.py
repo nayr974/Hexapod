@@ -76,6 +76,7 @@ from mind.common import (
     read_state,
     truncate,
 )
+from mind.vitals import ROOM_UNKNOWN_AFTER_S
 
 from mind import agenda as agenda_engine
 from mind import residents as mind_residents
@@ -241,7 +242,10 @@ class SayTask:
         rule (`blocks._roster_admits`, the prompt's): merged rows out, a
         `last_seen` older than `ROOM_PRESENT_S` out.
         """
-        presence = residents.present_now(self.store, now)
+        #: BRIEF 745 (4): a row older than room-sense's bound is unknown, not
+        #: presence -- nobody is known present to raise the agenda to.
+        presence = residents.present_now(self.store, now,
+                                         fresh_s=ROOM_UNKNOWN_AFTER_S)
         if not presence.present or presence.people <= 0:
             return []
         room = read_room(self.store) or {}

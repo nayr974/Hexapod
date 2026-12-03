@@ -583,9 +583,7 @@ def room_sense_overdue(store: StoreLike, now: float) -> bool:
     600 s for the cadence. Never raises."""
     try:
         if not room_unknown(read_room(store), now):
-            return False
-        if read_room(store) is None:
-            return False  # no row at all is `unknown`, not a stage gone quiet
+            return False  # fresh, or no row at all (`unknown`, not a stage gone quiet)
         state = read_state(store, STATE) or {}
         row = (state.get("vitals") or {}).get("room-sense") or {}
         return str(row.get("status") or "") != "degraded"

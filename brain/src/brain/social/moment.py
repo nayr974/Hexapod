@@ -4308,11 +4308,13 @@ class MomentTask:
         #: gain reads 1.0 while the nightly fold still writes the row above it.
         gains = motive_gains.read(self._store)
         wall = self._moment._wall()
-        present = [p.get("who") for p in (scene.get("people") or [])
-                   if isinstance(p, dict) and isinstance(p.get("who"), str)]
+        from ..turn.gates import read_room
+        #: BRIEF 745 (4): the scene's people, unless the room row under them is
+        #: past room-sense's bound -- then nobody is known present.
+        present = agenda_present(scene, read_room(self._store), wall)
         due = agenda.due(state, now=wall,
                          moment=_opening_kind(scene, self._tick_kinds),
-                         present=[w for w in present if isinstance(w, str)])
+                         present=present)
         #: BRIEF 711: THE WORTH ROW IS READ ONCE A TICK, as the gains are
         #: (`mind.ask_worth`: each kind's standing, each record's joins).
         from mind import worth
@@ -6606,6 +6608,22 @@ AFFECT_NO_KNOWN = "no known person present"
 AFFECT_OBLIGATION = "obligation"
 AFFECT_CORRECTION = "correction of its own reply"
 AFFECT_RESTING = "resting"
+
+
+def agenda_present(scene: Mapping[str, Any], room: Any, now: float) -> list[str]:
+    """BRIEF 745 (4): who the agenda may raise an item to, off the scene.
+
+    `SceneTask.compute` renders `state.room_now`'s roster with no bound and
+    writes on change only, so a frozen row's people stay in the scene for as
+    long as the row is frozen. A room row older than room-sense's bound
+    (`mind.vitals.ROOM_UNKNOWN_AFTER_S`) is unknown: nobody is known present.
+    No row at all keeps the scene's people, as before."""
+    from mind.vitals import room_unknown
+
+    if room_unknown(room, now):
+        return []
+    return [p.get("who") for p in (scene.get("people") or [])
+            if isinstance(p, dict) and isinstance(p.get("who"), str)]
 
 
 def known_present(present: Sequence[Any] | None) -> bool:

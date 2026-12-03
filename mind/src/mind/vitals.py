@@ -236,11 +236,15 @@ def read_sight(
 # --------------------------------------------------------------- room sense
 
 
-def room_unknown(room: dict[str, Any] | None, now: float) -> bool:
-    """BRIEF 745 (4): True when the room row cannot be read as the room now --
-    absent, without a `ts`, or older than `ROOM_UNKNOWN_AFTER_S`."""
-    observed = epoch((room or {}).get("ts")) if isinstance(room, dict) else None
-    return observed is None or now - observed > ROOM_UNKNOWN_AFTER_S
+def room_unknown(room: Any, now: float) -> bool:
+    """BRIEF 745 (4): True when a room row exists, carries a `ts`, and is older
+    than `ROOM_UNKNOWN_AFTER_S` -- its people are a statement about an earlier
+    instant, not presence. No row (or no `ts`) is each reader's own case, as
+    before (`no-perception`, `unknown`)."""
+    if not hasattr(room, "get"):
+        return False
+    observed = epoch(room.get("ts"))
+    return observed is not None and now - observed > ROOM_UNKNOWN_AFTER_S
 
 
 def read_stages(store: StoreLike) -> dict[str, Any] | None:

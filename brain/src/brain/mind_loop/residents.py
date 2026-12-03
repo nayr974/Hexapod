@@ -132,8 +132,12 @@ class Presence:
     unknowns: int = 0
 
 
-def present_now(store: Any, now: float) -> Presence:
-    """`IV:103-122`, with the missing-row branch inverted (module docstring)."""
+def present_now(store: Any, now: float, *, fresh_s: float = ROOM_FRESH_S) -> Presence:
+    """`IV:103-122`, with the missing-row branch inverted (module docstring).
+
+    BRIEF 745 (4): `fresh_s` is the caller's bound; the agenda's reader
+    (`SayTask.known_present`) passes room-sense's `ROOM_UNKNOWN_AFTER_S`, so a
+    row past it is no presence. The sampler and the activities keep 360 s."""
     row = None
     try:
         got = store.get("state", "room_now")
@@ -156,7 +160,7 @@ def present_now(store: Any, now: float) -> Presence:
     #: live verdict.
     sight = room_sight(has_row=True, age_s=age,
                        camera_ok=row.get(ROOM_CAMERA_OK) is not False,
-                       fresh_s=ROOM_FRESH_S)
+                       fresh_s=fresh_s)
     if sight.unwatched:
         return Presence(False, "no perception publishing (room row has no ts)"
                         if age is None else
