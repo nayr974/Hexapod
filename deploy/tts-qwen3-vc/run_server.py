@@ -80,6 +80,7 @@ def _do_warmup():
         return
 
     logger.info("Warming up CUDA graphs (first request will be fast)...")
+    warm_t0 = time.monotonic()
     try:
         for _ in model.generate_voice_clone_streaming(
             text="Warmup.",
@@ -90,6 +91,8 @@ def _do_warmup():
             non_streaming_mode=True,
         ):
             pass
+        if PRECISION == "int8":
+            _log_int8_kernels(time.monotonic() - warm_t0)
         logger.info("CUDA warmup complete — server ready.")
     except Exception as exc:
         logger.warning("Warmup failed (non-fatal): %s", exc)
@@ -883,6 +886,50 @@ def quantize_int8(model) -> dict:
     out["cuda_allocated_gib_before"] = round(before / 2**30, 3)
     out["cuda_allocated_gib_after"] = round(torch.cuda.memory_allocated() / 2**30, 3)
     return out
+
+
+def _inductor_cache_dir() -> str:
+    try:
+        from torch._inductor.runtime.cache_dir_utils import cache_dir
+        return cache_dir()
+    except Exception:  # noqa: BLE001 -- an older layout; the env is what sets it
+        import tempfile
+        return os.environ.get("TORCHINDUCTOR_CACHE_DIR") or os.path.join(
+            tempfile.gettempdir(), "torchinductor_" + os.environ.get("USER", ""))
+
+
+def int8_kernel_identity(root: str | None = None) -> dict:
+    """What this start's tuning chose: inductor writes each tuned kernel's chosen
+    config beside it as `<kernel>.best_config` (JSON). The identity hashes every
+    kernel's name with its config's keys and values, its timings left out, so two
+    starts that chose alike hash alike."""
+    import glob
+    import hashlib
+    root = root or _inductor_cache_dir()
+    digest = hashlib.sha256()
+    configs = []
+    for path in sorted(glob.glob(os.path.join(root, "**", "*.best_config"), recursive=True)):
+        try:
+            cfg = json.loads(open(path, encoding="utf-8").read())
+        except (OSError, ValueError):
+            continue
+        kept = {k: v for k, v in sorted(cfg.items()) if "time" not in k.lower()}
+        name = os.path.basename(path)[: -len(".best_config")]
+        digest.update(name.encode() + b"\0" + json.dumps(kept, sort_keys=True).encode() + b"\n")
+        short = ",".join(f"{k}={v}" for k, v in kept.items()
+                         if k.isupper() or k in ("num_warps", "num_stages"))
+        configs.append(f"{name[:8]}:{short}")
+    return {"kernels": len(configs), "identity": digest.hexdigest()[:16], "configs": configs}
+
+
+def _log_int8_kernels(warm_s: float) -> None:
+    """748: the start log names the kernel configs this start's tuning chose."""
+    try:
+        ident = int8_kernel_identity()
+    except Exception as exc:  # noqa: BLE001 -- a log line never fails a start
+        ident = {"kernels": "?", "identity": f"unreadable ({type(exc).__name__})", "configs": []}
+    logger.info("748: int8 kernels %s tuned, identity %s, warmup %.1f s (compile and tuning); %s",
+                ident["kernels"], ident["identity"], warm_s, " ".join(ident["configs"]))
 
 
 def _apply_int8(model) -> None:
