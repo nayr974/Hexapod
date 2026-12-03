@@ -25,6 +25,7 @@ from fastapi.responses import StreamingResponse
 REPO = Path(__file__).resolve().parents[2]
 TTS = REPO / "deploy" / "tts-qwen3-vc"
 KEY = "test-key-not-a-secret"
+STUB = Path(__file__).resolve().parent / "fixtures" / "faster_qwen3_tts_stub"
 
 
 def load_voice_store():
@@ -70,6 +71,18 @@ def load_server(monkeypatch, root: Path, key: str) -> Any:
         return {"status": "ok", "model_loaded": True}
 
     monkeypatch.setitem(sys.modules, "openai_server", upstream)
+    #: BRIEF 747: run_server.py rebinds `faster_qwen3_tts.streaming.fast_generate_streaming`
+    #: at import; the image's package is not in the test venv, so a stand-in holding
+    #: upstream's suppress-mask lines verbatim is (fixtures/faster_qwen3_tts_stub).
+    pkg = types.ModuleType("faster_qwen3_tts")
+    pkg.__path__ = []
+    sspec = importlib.util.spec_from_file_location(
+        "faster_qwen3_tts.streaming", STUB / "streaming.py")
+    streaming = importlib.util.module_from_spec(sspec)
+    sspec.loader.exec_module(streaming)
+    pkg.streaming = streaming
+    monkeypatch.setitem(sys.modules, "faster_qwen3_tts", pkg)
+    monkeypatch.setitem(sys.modules, "faster_qwen3_tts.streaming", streaming)
     monkeypatch.setitem(sys.modules, "voice_store", load_voice_store())
     monkeypatch.setenv("TTS_API_KEY", key)
     monkeypatch.setenv("TTS_VOICE_ROOT", str(root))

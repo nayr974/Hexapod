@@ -679,6 +679,77 @@ def _with_ref_context(model, frames: int | None = None):
     return _RefContext(model, frames)
 
 
+# ---------------------------------------------------------------- 747
+#
+# THE SUPPRESS MASK IN TWO WRITES. Upstream's `fast_generate_streaming`
+# (faster-qwen3-tts 0.2.6, `streaming.py:49-52` in the live image) builds the
+# codec's suppress mask one element at a time on every request: 1,023
+# `suppress_mask[i] = True` writes to a CUDA tensor, each a pageable host-to-device
+# copy that blocks the host. Alone that is 6 ms. Beside Tier B on gx10-2's
+# time-sliced GPU each write waits for the voice's next slice: 1,623-1,783 ms a
+# request, which was most of the voice's 2.4-2.6 s first byte beside a Tier B call
+# (bench/744, docs/results/744-the-voice-generates-faster.md E). The same mask in
+# two fills: first byte 845-931 ms beside Tier B, and the audio byte-identical.
+#
+# THE COPY is upstream's own function, its source with only the mask loop replaced
+# and compiled into its own module's namespace, so every other line is the image's.
+# If the image's loop is not the one below, import REFUSES (the image is pinned by
+# id in the unit; a new image must be read again before this is trusted).
+# `model.py:928` imports `fast_generate_streaming` from `.streaming` inside
+# `generate_voice_clone_streaming`, at call time, so rebinding the module
+# attribute is the whole installation.
+# THE WAY BACK: delete this section (to the rebind line) and restart the voice.
+
+import inspect  # noqa: E402
+
+from faster_qwen3_tts import streaming as _fq_streaming  # noqa: E402
+
+UPSTREAM_MASK_LOOP = (
+    "    for i in range(suppress_start, vocab_size):\n"
+    "        if i != eos_id:\n"
+    "            suppress_mask[i] = True\n"
+)
+TWO_WRITE_MASK = "    _hexapod_two_write_mask(suppress_mask, suppress_start, vocab_size, eos_id)\n"
+
+
+def two_write_mask(mask, start: int, vocab_size: int, eos_id: int):
+    """Upstream's mask (True on [start, vocab_size) except eos_id) in two slice
+    fills, neither a host-to-device copy. `mask` arrives all False."""
+    if start <= eos_id < vocab_size:
+        mask[start:eos_id] = True
+        mask[eos_id + 1:vocab_size] = True
+    else:
+        mask[start:vocab_size] = True
+    return mask
+
+
+def fast_mask_source(fn) -> str:
+    """`fn`'s source with upstream's mask loop replaced; refuses any other loop."""
+    src = inspect.getsource(fn)
+    if src.count(UPSTREAM_MASK_LOOP) != 1:
+        raise RuntimeError(
+            "747: faster_qwen3_tts.streaming.fast_generate_streaming does not carry the "
+            "suppress-mask loop this server replaces; read the image's streaming.py again")
+    return src.replace(UPSTREAM_MASK_LOOP, TWO_WRITE_MASK)
+
+
+def _fast_mask_generate_streaming(module):
+    namespace = dict(vars(module))
+    namespace["_hexapod_two_write_mask"] = two_write_mask
+    code = compile(fast_mask_source(module.fast_generate_streaming),
+                   getattr(module, "__file__", "<faster_qwen3_tts.streaming>"), "exec")
+    exec(code, namespace)  # noqa: S102 -- upstream's own source, one loop replaced
+    fn = namespace["fast_generate_streaming"]
+    fn.__hexapod_747__ = True
+    return fn
+
+
+UPSTREAM_FAST_GENERATE = _fq_streaming.fast_generate_streaming
+FAST_GENERATE_STREAMING = _fast_mask_generate_streaming(_fq_streaming)
+_fq_streaming.fast_generate_streaming = FAST_GENERATE_STREAMING
+logger.info("747: fast_generate_streaming rebound (suppress mask in two writes)")
+
+
 #: 490 (2): how often a queued request looks up from the lock to see whether
 #: its client has gone. Short against a first byte (~560 ms cold).
 _LOCK_SLICE_S = 0.02
