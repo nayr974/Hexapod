@@ -888,7 +888,10 @@ def test_the_session_puts_the_clip_and_the_head_on_the_block():
         sp.transcribe = real
 
     block = s._stt_source
-    assert block[MARKS_SECOND_PASS_CLIP_S] == pytest.approx(2.5, abs=0.01)
-    assert block[MARKS_SECOND_PASS_LEAD_S] == pytest.approx(59.5, abs=0.05)
+    #: BRIEF 746 (1): the pre-roll is 1.0 s (it was 0.5: 2.5 and 59.5 here).
+    assert block[MARKS_SECOND_PASS_CLIP_S] == pytest.approx(
+        2.0 + sp.ONSET_PRE_ROLL_S, abs=0.01)
+    assert block[MARKS_SECOND_PASS_LEAD_S] == pytest.approx(
+        60.0 - sp.ONSET_PRE_ROLL_S, abs=0.05)
     #: The row's clip length is the clip that was SENT, not a derivation.
     assert sent["bytes"] == int(block[MARKS_SECOND_PASS_CLIP_S] * 2 * SAMPLE_RATE)

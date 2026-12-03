@@ -517,6 +517,9 @@ __all__ = [
     "MARKS_CLIP_PATH",
     "MARKS_TURN_STARTED_UTC",
     "MARKS_SECOND_PASS_BOUND",
+    "MARKS_SECOND_PASS_FIRST_PARTIAL_S",
+    "MARKS_SECOND_PASS_PRE_ROLL_S",
+    "MARKS_SECOND_PASS_RULE",
     "MARKS_SECOND_PASS_CHARS",
     "MARKS_SECOND_PASS_CLIP_S",
     "MARKS_SECOND_PASS_LEAD_S",
@@ -3134,6 +3137,20 @@ MARKS_CLIP_PATH = "clip_path"
 #: UTC with milliseconds, the same instant the clip's file is named for.
 #: `None` when the second pass is off or the clip was empty.
 MARKS_TURN_STARTED_UTC = "turn_started_utc"
+#: BRIEF 746 (3): WHICH RULE MADE THE TEXT the turn carries from the two
+#: listens -- `second_listen`, `head_kept`, `first_pass_short` or
+#: `first_pass_clip_late` (`gateway_voice/second_pass.py`'s `RULE_*`); `None`
+#: on every `stt_source` but `second_pass`. His next 200 turns are counted by
+#: it.
+MARKS_SECOND_PASS_RULE = "second_pass_rule"
+#: BRIEF 746 (2): SECONDS FROM THE CLIP'S START TO THE STREAMING PASS'S FIRST
+#: PARTIAL'S ARRIVAL; negative when the clip began after it, `None` when no
+#: partial arrived. Until this landing it was derived from `anchor_ts`,
+#: `marks_ms.first_partial` and `turn_started_utc`.
+MARKS_SECOND_PASS_FIRST_PARTIAL_S = "second_pass_first_partial_s"
+#: BRIEF 746 (1): THE PRE-ROLL THE ONSET TRIM USED, read from the console's
+#: `hearing.pre_roll_s` at the onset; `None` when no onset was marked.
+MARKS_SECOND_PASS_PRE_ROLL_S = "second_pass_pre_roll_s"
 
 # =====================================================================
 # `played_ms_pi` -- TASK 135 PART B: WHAT REACHED THE ROOM
@@ -3220,6 +3237,9 @@ TURN_MARKS_WRITES: frozenset[str] = frozenset({
     MARKS_CLIP_PATH,
     #: Brief 437: the clip's first frame, the turn's start.
     MARKS_TURN_STARTED_UTC,
+    #: Brief 746: the rule, the first partial's offset, the pre-roll used.
+    MARKS_SECOND_PASS_RULE, MARKS_SECOND_PASS_FIRST_PARTIAL_S,
+    MARKS_SECOND_PASS_PRE_ROLL_S,
     #: TASK 135 PART B's `played_ms_pi` WAS DECLARED HERE AND IS GONE
     #: (2026-10-03). The row is written 1.5-2.0 s before the Pi's
     #: `speaker_report` lands, so the key was non-null on 0 of 12 rows and
@@ -3249,6 +3269,9 @@ TURN_MARKS_READS: frozenset[str] = frozenset({
     #: was taken on, and the clips at the cap among turns with no onset.
     MARKS_SECOND_PASS_REASON, MARKS_SECOND_PASS_VAD_PEAK,
     MARKS_SECOND_PASS_BOUND,
+    #: Brief 746's DONE: over his next 200 turns, how often each rule fired.
+    MARKS_SECOND_PASS_RULE, MARKS_SECOND_PASS_FIRST_PARTIAL_S,
+    MARKS_SECOND_PASS_PRE_ROLL_S,
     #: and `played_ms_pi` is not read off this row either (2026-10-03). The
     #: console's turn panel still shows the figure beside `speech_outcome`;
     #: it takes it from the `body.speaker` row, joined on `run_id`

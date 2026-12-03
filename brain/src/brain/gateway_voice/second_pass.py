@@ -59,6 +59,7 @@ import time
 import unicodedata
 import urllib.error
 import urllib.request
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from .turn_end import VAD_THRESHOLD
@@ -264,7 +265,62 @@ MAX_BUFFER_BYTES = int(MAX_BUFFER_S * _BYTES_PER_S)
 #: ordinary utterance already has and which is three orders of magnitude
 #: below the 60 s heads results 297 section 3 measured. The value is pinned
 #: by `test_the_pre_roll_keeps_the_syllable_the_vad_opened_on`.
-ONSET_PRE_ROLL_S = 0.5
+#:
+#: BRIEF 746 (1): 1.0 s, AND A SETTING. Ryan, 2026-12-02: "the onset of
+#: sentances is being clipped slighltly, the first word is too often not
+#: correct". The VAD opens late on a soft first word, and at 0.5 s the clip
+#: began mid-word or after it: the passes disagreed on his first word in 20.1%
+#: of turns against 11.7% for any other word. This is the DEFAULT of the
+#: console setting `PRE_ROLL_KNOB`, read at each turn's onset
+#: (`pre_roll_s`); 0.5 is the way back, written on the console.
+ONSET_PRE_ROLL_S = 1.0
+PRE_ROLL_WAY_BACK_S = 0.5
+PRE_ROLL_KNOB = "hearing.pre_roll_s"
+PRE_ROLL_MIN_S = 0.0
+PRE_ROLL_MAX_S = 3.0
+PRE_ROLL_DESCRIPTION = (
+    "Seconds of audio the second listen keeps in front of the moment the voice "
+    "detector heard him start. The detector opens late on a soft first word, so "
+    "too little cuts his first word off; 0.5 was the value before 2026-12-03. "
+    "Read at his next turn's start.")
+
+
+def _even(n: float) -> int:
+    """A byte count on a sample boundary (PCM16: two bytes a sample)."""
+    return int(n) // 2 * 2
+
+
+def pre_roll_s(store: object) -> float:
+    """BRIEF 746 (1): the pre-roll now, from its `knobs` row inside its bounds;
+    the default with no store, no row or an unreadable one. ONE read, made
+    once per turn at the onset. Never raises."""
+    if store is None:
+        return ONSET_PRE_ROLL_S
+    try:
+        row = store.get("knobs", PRE_ROLL_KNOB)  # type: ignore[attr-defined]
+        value = row.get("value") if isinstance(row, Mapping) else None
+        if value is None:
+            return ONSET_PRE_ROLL_S
+        return min(PRE_ROLL_MAX_S, max(PRE_ROLL_MIN_S, float(value)))
+    except Exception:  # noqa: BLE001 - a failed read hears with the default
+        log.warning("voice: the pre-roll setting could not be read", exc_info=True)
+        return ONSET_PRE_ROLL_S
+
+
+#: BRIEF 746 (2): HOW FAR IN FRONT OF THE FIRST PARTIAL'S ARRIVAL A CLIP
+#: REACHES when that partial came before the VAD's open less the pre-roll (the
+#: VAD opened late on words the streaming pass already had: 12-02T23:58:11Z,
+#: "It should be able to uh reproduce this the brackets." heard by the second
+#: listen as "The correct.", its clip beginning 1.94 s after the partial).
+#:
+#: A partial is stamped when it ARRIVES, after the audio of its first word. On
+#: gx10-1's onset turns since 2026-12-02T03:30Z (n=1,308 with the partial after
+#: the clip's start, `turn_marks`: anchor_ts + marks_ms.first_partial -
+#: turn_started_utc, clip start = the VAD's open - 0.5) the first partial
+#: arrived 0.41 s after the VAD's open at p50 and 0.85 s at p90, and the VAD
+#: opens 0.10 s (`VAD_MIN_SPEECH_S`) after the first voiced sample. 1.0 s is
+#: that p90 plus the open latency, rounded up.
+FIRST_PARTIAL_MARGIN_S = 1.0
 
 #: TASK 303: THE LEFT BOUND FOR A CLIP WITH NO VAD EDGE.
 #:
@@ -433,9 +489,26 @@ class UtteranceBuffer:
     """
 
     __slots__ = ("_chunks", "_walls", "_bytes", "_onset_marked", "lead_s",
-                 "truncated", "_vad_frames", "peak_prob", "bound")
+                 "truncated", "_vad_frames", "peak_prob", "bound", "_pos0",
+                 "_partial_at", "_pre_roll", "pre_roll_used", "reached_partial")
 
-    def __init__(self) -> None:
+    def __init__(self, pre_roll=None) -> None:
+        #: BRIEF 746 (1): where `mark_onset` reads the pre-roll when it is
+        #: given none -- the session hands `second_pass.pre_roll_s` over its
+        #: store, so the console's setting is read at each turn's onset. `None`
+        #: is the module default.
+        self._pre_roll = pre_roll
+        #: BRIEF 746 (2): the clip's positions are counted in bytes from its
+        #: own first frame: `_pos0` is the position of the buffer's head now
+        #: (what the trims and the cap have dropped), `_partial_at` the end of
+        #: the buffer when the streaming pass's first partial ARRIVED.
+        self._pos0 = 0
+        self._partial_at: int | None = None
+        #: The pre-roll the onset trim used (`None` before one), for the row.
+        self.pre_roll_used: float | None = None
+        #: True when the clip's left edge is the first partial less the
+        #: margin rather than the onset less the pre-roll.
+        self.reached_partial = False
         self._chunks: list[bytes] = []
         #: BRIEF 437: each chunk's arrival on the box's clock (`time.time()`),
         #: index for index with `_chunks`, so the clip's first frame carries
@@ -476,10 +549,31 @@ class UtteranceBuffer:
         self._bytes += len(pcm)
         while self._bytes > MAX_BUFFER_BYTES and self._chunks:
             self.truncated = True
-            self._bytes -= len(self._chunks.pop(0))
+            n = len(self._chunks.pop(0))
+            self._bytes -= n
+            self._pos0 += n
             self._walls.pop(0)
 
-    def mark_onset(self, pre_roll_s: float = ONSET_PRE_ROLL_S) -> None:
+    def note_partial(self) -> None:
+        """BRIEF 746 (2): the streaming pass's first partial of this clip
+        arrived now. Its audio is in the buffer already (the frame is added
+        before it is pushed to the engine), so the buffer's end is where the
+        partial's words end at the latest. Only the first counts."""
+        if self._partial_at is None:
+            self._partial_at = self._pos0 + self._bytes
+
+    def first_partial_s(self, clip_bytes: int | None = None) -> float | None:
+        """BRIEF 746: seconds from the clip's start to the first partial's
+        arrival; negative when the clip began after it; `None` with no
+        partial. `clip_bytes` is the clip's length when it is the buffer's
+        tail (`peek`'s no-onset bound), else the whole buffer."""
+        if self._partial_at is None:
+            return None
+        n = self._bytes if clip_bytes is None else int(clip_bytes)
+        start = self._pos0 + self._bytes - n
+        return (self._partial_at - start) / _BYTES_PER_S
+
+    def mark_onset(self, pre_roll_s: float | None = None) -> None:
         """TASK 297: this turn's speech begins about here; drop what is before.
 
         Idempotent within a clip by design -- see the class docstring on why
@@ -496,8 +590,20 @@ class UtteranceBuffer:
         if self._onset_marked:
             return
         self._onset_marked = True
-        keep = int(max(0.0, float(pre_roll_s)) * _BYTES_PER_S)
-        self._drop_head(self._bytes - keep)
+        if pre_roll_s is None:
+            pre_roll_s = (self._pre_roll() if callable(self._pre_roll)
+                          else ONSET_PRE_ROLL_S)
+        self.pre_roll_used = max(0.0, float(pre_roll_s))
+        onset_at = self._pos0 + self._bytes
+        left = onset_at - _even(self.pre_roll_used * _BYTES_PER_S)
+        #: BRIEF 746 (2): the streaming pass already had words from before
+        #: the VAD's open less the pre-roll, so the clip reaches back to the
+        #: first partial's arrival less the margin -- bounded by the ring
+        #: (`_pos0`: nothing older is held).
+        if self._partial_at is not None and self._partial_at < left:
+            left = self._partial_at - _even(FIRST_PARTIAL_MARGIN_S * _BYTES_PER_S)
+            self.reached_partial = True
+        self._drop_head(max(0, left - self._pos0))
         self.truncated = False
 
     def _drop_head(self, n: int) -> None:
@@ -507,6 +613,7 @@ class UtteranceBuffer:
         n = min(n, self._bytes)
         self.lead_s += n / _BYTES_PER_S
         self._bytes -= n
+        self._pos0 += n
         while n and self._chunks:
             head = self._chunks[0]
             if len(head) <= n:
@@ -590,6 +697,7 @@ class UtteranceBuffer:
         self._chunks, self._walls, self._bytes = [], [], 0
         self._onset_marked = False
         self.lead_s = 0.0
+        self._clear_746()
         #: TASK 303: the speech measure and the bound are per CLIP, taken with
         #: it. A peak surviving into the next clip is the `_take_stt_source`
         #: fault (task 108 B.7) in a new field.
@@ -598,9 +706,16 @@ class UtteranceBuffer:
         self.bound = None
         return pcm
 
+    def _clear_746(self) -> None:
+        self._pos0 = 0
+        self._partial_at = None
+        self.pre_roll_used = None
+        self.reached_partial = False
+
     def reset(self) -> None:
         self._chunks, self._walls, self._bytes = [], [], 0
         self._onset_marked = False
+        self._clear_746()
         self.lead_s = 0.0
         self.truncated = False
         self._vad_frames = 0
@@ -620,6 +735,69 @@ class UtteranceBuffer:
         `seconds` above `take`. A chunk the trim split keeps its own arrival.
         """
         return self._walls[0] if self._walls else None
+
+
+#: BRIEF 746 (3): WHICH RULE MADE THE TEXT, on the row as `second_pass_rule`
+#: whenever the second listen answered in time with Latin words (`None` on
+#: every other source). In the order they are asked:
+#:
+#:   `first_pass_clip_late` -- the clip began after the first partial arrived
+#:       (12-02T23:58:11Z: "It should be able to uh reproduce this the
+#:       brackets." against "The correct."): the second listen heard a later
+#:       piece, so the first pass stands whole.
+#:   `first_pass_short`     -- the second listen holds fewer than half the
+#:       first pass's words: the first pass stands whole.
+#:   `head_kept`            -- the second listen is the first pass from its
+#:       k-th word on ("I could put it in your servos." against "put it in
+#:       your servos."): the first pass's leading k words go in front of it.
+#:   `second_listen`        -- everything else: the second listen stands, as
+#:       before (it fixes heads too: "Stop tap cucumber" -> "Chopped up
+#:       cucumber"). Two different first words are never guessed between
+#:       ("Hey robot." / "See Robot."): that is the pre-roll's to fix.
+RULE_CLIP_LATE = "first_pass_clip_late"
+RULE_SHORT = "first_pass_short"
+RULE_HEAD_KEPT = "head_kept"
+RULE_SECOND_LISTEN = "second_listen"
+
+
+def _norm(token: str) -> str:
+    """A word as the rules compare it: lower case, the punctuation around
+    it gone, an apostrophe inside it kept ("I'm", "it's")."""
+    return token.strip(".,!?;:\"()[]{}-–—…'").lower()
+
+
+def _words(text: str) -> list[tuple[str, str]]:
+    """(as written, as compared) for each word of `text`; a token that is
+    only punctuation is no word."""
+    out = []
+    for tok in (text or "").split():
+        n = _norm(tok)
+        if n:
+            out.append((tok, n))
+    return out
+
+
+def settle(first: str, second: str, *,
+           first_partial_s: float | None = None) -> tuple[str, str]:
+    """BRIEF 746 (3): the text the turn carries from the two listens, and
+    the rule that made it. PURE; on the two texts and the clip's timing."""
+    s_words, t_words = _words(first), _words(second)
+    if first_partial_s is not None and first_partial_s < 0.0 and s_words:
+        return first, RULE_CLIP_LATE
+    if len(t_words) * 2 < len(s_words):
+        return first, RULE_SHORT
+    s_norm, t_norm = [n for _, n in s_words], [n for _, n in t_words]
+    for k in range(1, len(s_norm)):
+        if s_norm[k:] == t_norm:
+            head = " ".join(tok for tok, _ in s_words[:k])
+            body = (second or "").strip()
+            lead = s_words[k][0]
+            #: The second listen capitalises its own first word as a
+            #: sentence's; in his sentence it is the k-th word, as written.
+            if body and lead[:1].isalpha() and body[:1].isalpha():
+                body = (lead[0] + body[1:]) if lead[0].lower() == body[0].lower() else body
+            return f"{head} {body}", RULE_HEAD_KEPT
+    return second, RULE_SECOND_LISTEN
 
 
 @dataclass(frozen=True)
@@ -652,6 +830,9 @@ class SecondPassResult:
     #: field the brief asks the capture to end with and it is a STRING, so
     #: the next refusal is countable apart from this one.
     reason: str | None = None
+    #: BRIEF 746 (3): which rule made `text` (`RULE_*`), `None` on every
+    #: source but `SOURCE_SECOND_PASS`.
+    rule: str | None = None
 
     @property
     def used_second_pass(self) -> bool:
@@ -715,6 +896,7 @@ async def transcribe(
     vad_threshold: float = VAD_THRESHOLD,
     post=_post,
     served: ServedModel | None = None,
+    first_partial_s: float | None = None,
 ) -> SecondPassResult:
     """Re-read `pcm`; return the text the gateway should act on, and why.
 
@@ -818,10 +1000,14 @@ async def transcribe(
         return SecondPassResult(SOURCE_NOT_LATIN, streaming_text, round(ms, 1),
                                 n_stream, len(text), None, model=model,
                                 reason=REASON_NOT_LATIN)
+    #: BRIEF 746 (3): the head the first pass heard is not dropped.
+    #: `first_partial_s` is the first partial's arrival from the clip's start
+    #: (`UtteranceBuffer.first_partial_s`), `None` when none arrived.
+    final, rule = settle(streaming_text, text, first_partial_s=first_partial_s)
     return SecondPassResult(
-        SOURCE_SECOND_PASS, text, round(ms, 1), n_stream, len(text),
+        SOURCE_SECOND_PASS, final, round(ms, 1), n_stream, len(text),
         #: Compared on the normalised strings, so casing and trailing
         #: punctuation do not read as a disagreement about the words.
-        (text or "").strip().lower() != (streaming_text or "").strip().lower(),
-        model=model,
+        (final or "").strip().lower() != (streaming_text or "").strip().lower(),
+        model=model, rule=rule,
     )
