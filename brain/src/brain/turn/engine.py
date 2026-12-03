@@ -3617,6 +3617,9 @@ class RunEngine:
         """
         run.tool_specs = self._tool_specs(run)
         run.tools_offered = len(run.tool_specs or ())
+        #: BRIEF 759 (a): what a private pass's tools-free steps still show.
+        if getattr(run.turn, "pass_kind", None):
+            run.shown_tools = run.tool_specs
         if not run.tool_specs:
             # No tools offered: the request carries no `tools` field (the
             # gateway omits a falsy one) and there is no loop to run. This is
@@ -5741,7 +5744,7 @@ class RunEngine:
             thinking=self.thinking,
             thinking_budget=self.thinking_budget,
             messages=messages,
-            tools=run.tool_specs,
+            tools=run.tool_specs or run.shown_tools,
             max_tokens=max_tokens,
             continue_final_message=bool(text_so_far),
             # TASK 94 A.1; the console's setting for a reply, THINKING for an
@@ -5782,7 +5785,7 @@ class RunEngine:
             thinking=self.thinking,
             thinking_budget=self.thinking_budget,
             messages=messages,
-            tools=run.tool_specs,
+            tools=run.tool_specs or run.shown_tools,
             max_tokens=self.token_bound(run),
             # TASK 94 A.1; the console's setting for a reply, THINKING for an
             # inner-voice pass (brief 721).
