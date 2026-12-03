@@ -33,9 +33,9 @@ def store(tmp_path):
 def _thaw():
     from brain.social import thread_note
 
-    thread_note._FROZEN.clear()
+    thread_note.reset()
     yield
-    thread_note._FROZEN.clear()
+    thread_note.reset()
 
 
 def _follower(store, note, **kw):
