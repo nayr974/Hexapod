@@ -218,3 +218,35 @@ def test_a_slim_pass_act_reaches_social_react_through_the_one_decider(store):
     wire = getattr(Brain, "_wire_late_react", None)
     assert wire is not None and "late_sink(" in inspect.getsource(wire)
     assert "_wire_late_react(" in inspect.getsource(Brain)
+
+
+def test_a_reaction_to_his_own_words_is_listening_not_interrupting(store):
+    """Planning's ruling: AVAILABILITY_FOCUSED prices interrupting him; a
+    wordless act on his own turn while he speaks is listening and takes 1.0.
+    WHAT REDS THIS (pre-ruling): in the high focus band the glance paid 3.0
+    and was refused `cost`. The same act with another origin, or a 756
+    candidate at rung 4, still pays 3.0."""
+    import dataclasses
+
+    from brain.social import react
+
+    reactor, gate, _hub, _relay, box, onset = _bench(store)
+    task = reactor._task
+    moment = task._moment
+    moment.focus_of = lambda who, now=None: 1.0
+    assert moment_mod.band(moment.focus_of(WHO)) == rows.FOCUS_BAND_HIGH
+    look = react.candidate(react.parse(_act("look", 2.0)), who=WHO, prior_acts=0,
+                           looking_away=False)
+    assert task._penalty_for(look) == rows.AVAILABILITY_IDLE
+    other = dataclasses.replace(look, source=moment_mod.WORDLESS_SOURCE)
+    assert task._penalty_for(other) == rows.AVAILABILITY_FOCUSED
+    spoken = dataclasses.replace(look, lowest_rung=rows.RUNG_WORDS)
+    assert task._penalty_for(spoken) == rows.AVAILABILITY_FOCUSED
+    #: It clears at 1.0, through the one decider, in the high band.
+    box[0] = onset + 2.0
+    got = reactor.act(_act("look", 2.0), who=WHO)
+    assert got["act"] is True and got.get("penalty", 1.0) == rows.AVAILABILITY_IDLE, got
+    #: The other origin at the same value pays 3.0 and is refused on it.
+    refused = task.decide_reaction(other, episode="react:other", present=[WHO], who=WHO)
+    assert refused.get("penalty") == rows.AVAILABILITY_FOCUSED, refused
+    assert refused["act"] is False and refused.get("why") == "cost", refused

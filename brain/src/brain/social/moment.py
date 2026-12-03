@@ -4032,6 +4032,8 @@ class MomentTask:
         who = getattr(candidate, "target", None)
         if not isinstance(who, str) or not who:
             return rows.AVAILABILITY_IDLE
+        if _answers_his_turn(candidate):
+            return rows.AVAILABILITY_IDLE
         try:
             in_focus = band(self._moment.focus_of(who)) == rows.FOCUS_BAND_HIGH
         except Exception:  # noqa: BLE001 - a reading never costs a decision
@@ -5961,6 +5963,25 @@ REACT_HELD_BY = "react"
 def is_react(candidate: Any) -> bool:
     """BRIEF 756: an act on his words as he speaks (`social.react`)."""
     return getattr(candidate, "source", "") == REACT_SOURCE
+
+
+def _answers_his_turn(candidate: Any) -> bool:
+    """BRIEF 756, planning's ruling: AVAILABILITY_FOCUSED prices INTERRUPTING a
+    conversation; a wordless act (rungs 0-3) answering his own words while he
+    speaks -- a `REACT_SOURCE` candidate whose cause is his current utterance
+    (its `utterance_id`) -- is listening, so it takes AVAILABILITY_IDLE. Every
+    spoken rung and every other origin keeps the focused price; the floor's
+    other terms (`react_term`, the said-and-done floor) still apply. PURE."""
+    if getattr(candidate, "source", "") != REACT_SOURCE:
+        return False
+    try:
+        rung = int(getattr(candidate, "lowest_rung", rows.RUNG_WORDS))
+    except (TypeError, ValueError):
+        return False
+    if rung > rows.RUNG_VALENCE:
+        return False
+    uid = (getattr(candidate, "meta", None) or {}).get("utterance_id")
+    return isinstance(uid, str) and bool(uid.strip())
 
 
 def react_term(candidate: Any) -> float:
