@@ -164,3 +164,52 @@ def test_his_turn_damper_does_not_hold_an_act_on_his_own_turn(store):
                                      prior_acts=0, looking_away=False),
                      episode="react:u1", present=[WHO])
     assert got["damper_why"] != "his_turn", got
+
+
+def test_a_slim_pass_act_reaches_social_react_through_the_one_decider(store):
+    """WHAT REDS THIS (the combined tree before the wiring): 751's slim pass
+    handed its act to `LateContext.reacted`, which nothing set, so no act
+    named on a partial ever reached `social.react` or the one decider."""
+    import asyncio
+    import inspect
+
+    from brain.app import Brain
+    from brain.social import react
+    from brain.turn import late_context as lc
+
+    sink_of = getattr(react, "late_sink", None)
+    assert sink_of is not None, "no late_sink: the slim pass's act reaches no performer"
+    reactor, gate, _hub, _relay, box, onset = _bench(store)
+    box[0] = onset + 2.0
+    decided: list[Any] = []
+    real = gate.decide
+    gate.decide = lambda c, **kw: decided.append(c) or real(c, **kw)
+    store.set("state", rows.SCENE_STATE,
+              {"json": {"people": [{"who": WHO, "attentive": True}]}},
+              writer="brain.social.scene")
+
+    class _Gateway:
+        async def complete_json(self, req: Any) -> dict[str, Any]:
+            return {"web_query": "", "memory_query": "",
+                    "react": {"act": "tilt", "emotion": "curious"}}
+
+    async def _tools(name: str, arguments_json: str) -> Any:
+        return {"ok": True, "hits": []}
+
+    async def run() -> None:
+        late = lc.LateContext(_Gateway())
+        late.reacted = sink_of(reactor, lambda: store.get("state", rows.SCENE_STATE)["json"])
+        late.partial("bench-756", "and then the dog ran off with it,", execute=_tools)
+        for _ in range(8):
+            await asyncio.sleep(0)
+
+    asyncio.run(run())
+    (cand,) = decided
+    assert cand.source == react.REACT_SOURCE and cand.lowest_rung == rows.RUNG_EMOTION
+    assert cand.meta["emotion"] == "curious" and cand.meta["utterance_id"] == "bench-756:1"
+    assert cand.meta["at_partial_s"] >= 0.0 and cand.meta[react.META_AWAY] is False
+    assert len(_acts(store)) == 1
+    #: And the brain wires it, onto the one gate and answerer it built.
+    wire = getattr(Brain, "_wire_late_react", None)
+    assert wire is not None and "late_sink(" in inspect.getsource(wire)
+    assert "_wire_late_react(" in inspect.getsource(Brain)

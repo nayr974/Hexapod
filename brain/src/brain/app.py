@@ -3599,6 +3599,9 @@ class Brain:
                     circadian=lambda: self.gates.config.rest_circadian))
             log.info("social moment: built (answerer=%s, gate=yes)",
                      self.social_answerer is not None)
+            #: BRIEF 756: the slim pass's act (751's `LateContext.reacted`)
+            #: is performed by `social.react` through this one gate.
+            self._wire_late_react(social_store)
             if self.social_answerer is not None:
                 #: BRIEF 493 (3): his answer releases the addressing claim.
                 self._answered_loop = asyncio.get_running_loop()
@@ -7063,6 +7066,31 @@ class Brain:
         if callable(gateway_yield):
             TIER_B_YIELD.listen(gateway_yield, key="gateway")
         return late
+
+    def _wire_late_react(self, social_store: Any) -> Any:
+        """BRIEF 756: 751's slim pass hands its act to `LateContext.reacted`;
+        here that is `social.react.late_sink` over one `Reactor` on the social
+        gate and answerer, read against the scene row. None when any part is
+        absent (nobody performs it)."""
+        late = getattr(self, "late_context", None)
+        gate = getattr(self, "social_gate", None)
+        answerer = getattr(self, "social_answerer", None)
+        if late is None or gate is None or answerer is None:
+            return None
+        from .social import react, rows
+
+        def scene() -> dict[str, Any]:
+            got = social_store.get("state", rows.SCENE_STATE)
+            payload = (got or {}).get("json")
+            return payload if isinstance(payload, dict) else {}
+
+        def present() -> list[str]:
+            return [str(p["who"]) for p in (scene().get("people") or ())
+                    if isinstance(p, dict) and p.get("who")]
+
+        reactor = react.Reactor(gate, answerer, present=present)
+        late.reacted = react.late_sink(reactor, scene)
+        return reactor
 
     def _build_asked_again(self) -> Any:
         """BRIEF 727 (b): the opening-question check

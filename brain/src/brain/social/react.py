@@ -186,7 +186,36 @@ class Reactor:
         return decision
 
 
+def late_sink(reactor: Reactor, scene: Any) -> Any:
+    """BRIEF 756 on 751's interface: `LateContext.reacted`'s callable. The
+    slim pass's `Reaction` is put in this module's act shape ({act, emotion,
+    at_partial_s, utterance_id}, the id `<session>:<utterance>`) and handed to
+    `reactor.perform`, the one decider. `scene()` reads the social scene row:
+    the person looked at is the attentive one present (else the first), and
+    he is looking away when that person is not attentive. Never raises."""
+
+    def reacted(reaction: Any) -> Any:
+        try:
+            got = scene() or {}
+        except Exception:  # noqa: BLE001 - an unread scene is nobody known
+            got = {}
+        people = [p for p in (got.get("people") or ()) if isinstance(p, Mapping)
+                  and isinstance(p.get("who"), str) and p.get("who")]
+        person = next((p for p in people if p.get("attentive")),
+                      people[0] if people else None)
+        who = str(person["who"]) if person is not None else None
+        away = bool(person is not None and not person.get("attentive"))
+        act = {"act": getattr(reaction, "act", None),
+               "emotion": getattr(reaction, "emotion", "") or "",
+               "at_partial_s": float(getattr(reaction, "at_partial_s", 0.0) or 0.0),
+               "utterance_id": f"{getattr(reaction, 'session_id', '')}:"
+                               f"{getattr(reaction, 'utterance', 0)}"}
+        return reactor.perform(act, who=who, looking_away=away)
+
+    return reacted
+
+
 __all__ = [
     "ACTS", "ACT_ANTENNA", "ACT_LOOK", "ACT_NONE", "ACT_TILT", "META_AWAY", "META_PRIOR",
-    "REACT_RUNGS", "REACT_SOURCE", "RUNG_OF", "Reactor", "candidate", "parse",
+    "REACT_RUNGS", "REACT_SOURCE", "RUNG_OF", "Reactor", "candidate", "late_sink", "parse",
 ]
