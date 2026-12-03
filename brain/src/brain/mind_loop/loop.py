@@ -225,6 +225,9 @@ PRESENCE_S = 1
 #: 10 min, `taste_verdicts.py run` every 15 min 06:00-23:00.
 MOOD_S = 900
 SOMA_S = 600
+#: BRIEF 745 (3): the least time between two early soma ticks the residents
+#: spin arms for one stale room row (one soma tick degrades it at once).
+ROOM_SENSE_REARM_S = SOMA_S
 DRIVES_S = 600
 TASTE_CRON = "*/15 6-22 * * *"
 #: `IV:2501-2507`: the rhythm comparator, at most once a minute.
@@ -853,6 +856,8 @@ class MindLoop:
         self._lock = job_meter.MeteredLock("the mind lock")
         self._prompt: str | None = None
         self._scheduler: Any = None
+        #: BRIEF 745 (3): when the residents spin last armed an early soma tick.
+        self._room_sense_armed_at: float | None = None
         #: Part D's hold, now real. `REWRITE-PLAN.md` 6.1 says *the scheduler*
         #: holds the ambient consumers from the first streamed token of a
         #: spoken reply to the last audio chunk, so the valve lives on
@@ -1255,6 +1260,17 @@ class MindLoop:
             #: or once a minute; `mind_drives` walks them (rule 100).
             await asyncio.to_thread(residents.sample_presence, self.store, now)
             lane = await asyncio.to_thread(residents.need_lane, self.store, now)
+            #: BRIEF 745 (3): THE VITAL IS PROMPT. When the room row crosses
+            #: its bound (`vitals.ROOM_UNKNOWN_AFTER_S`) and room-sense has not
+            #: degraded, soma ticks now instead of up to 600 s later; once per
+            #: crossing (`ROOM_SENSE_REARM_S`), so a held beat is not re-asked
+            #: every spin.
+            overdue = await asyncio.to_thread(soma_engine.room_sense_overdue,
+                                              self.store, now)
+        if overdue and (self._room_sense_armed_at is None
+                        or now - self._room_sense_armed_at >= ROOM_SENSE_REARM_S):
+            self._room_sense_armed_at = now
+            self._arm(SOMA_JOB, 0.0)
         intents: dict[str, Any] = {"called": 0}
         if self.config.intent_enabled and self.gateway is not None:
             if self.held():
@@ -2559,6 +2575,10 @@ class MindLoop:
     ARMED_BY: dict[str, frozenset[str]] = {
         PROPOSE_JOB: frozenset({APPRAISE_JOB}),
         DELIVER_JOB: frozenset({RESIDENTS_JOB}),
+        #: BRIEF 745 (3): an EARLY tick when the room row crosses its bound;
+        #: soma keeps its own 600 s cadence, and `mind_residents` is never
+        #: superseded, so this hand orphans nothing.
+        SOMA_JOB: frozenset({RESIDENTS_JOB}),
     }
 
     def superseded_jobs(self) -> frozenset[str]:

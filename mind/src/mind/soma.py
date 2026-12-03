@@ -80,6 +80,8 @@ from .vitals import (
     read_motor_fault,
     read_room_sense,
     read_sight,
+    read_stages,
+    room_unknown,
 )
 
 log = logging.getLogger("mind.soma")
@@ -131,7 +133,12 @@ SOMA_STALE_S = 1500.0
 #: the servo's own verdict and the frozen-head watch already holds its
 #: second, so each is felt at the first tick (the right antenna's standing
 #: fault included), once, and once when it clears.
-IMMEDIATE_DEGRADE = frozenset({"sight", "motion", "heat", "motor-fault", "head-follow"})
+#: BRIEF 745 (3): and `room-sense` -- its bound is already twelve of the
+#: room writer's periods, so a bad reading is a room stage that has written
+#: nothing for a minute, not a flicker; three 600 s ticks on top of it made
+#: 12-03's degrade thirty minutes late.
+IMMEDIATE_DEGRADE = frozenset({"sight", "room-sense", "motion", "heat", "motor-fault",
+                               "head-follow"})
 
 
 # ----------------------------------------------------------------- durations
@@ -181,7 +188,10 @@ BEAT_TEMPLATES: dict[str, dict[str, str]] = {
         "spanning": "I can see again.",
     },
     "room-sense": {
-        "degraded": "I've lost track of the room; nothing has come in for {dur}.",
+        #: BRIEF 745 (3): `{reason}` names the missing stage and how long
+        #: (`vitals.room_unwritten_reason`); before it the line said "nothing
+        #: has come in for under a minute" at 12-03 00:22, thirty minutes in.
+        "degraded": "I've lost track of the room ({reason}), {dur} now.",
         "recovered": "I have the room back, after {dur} without it.",
         "spanning": "I have the room back.",
     },
@@ -229,7 +239,8 @@ BEAT_TEMPLATES: dict[str, dict[str, str]] = {
 
 
 #: BRIEF 661b: what a reading with no reason of its own says, per vital.
-DEFAULT_REASON: dict[str, str] = {"disk": "I'm nearly out of room to keep things"}
+DEFAULT_REASON: dict[str, str] = {"disk": "I'm nearly out of room to keep things",
+                                  "room-sense": "nothing has come in"}
 
 
 def beat_text(vital: str, kind: str, *, duration: float | None, reason: str = "") -> str:
@@ -541,7 +552,8 @@ def read_inputs(
             anchor_ts=intent.anchor_ts,
             dark_since=dark_since,
         ),
-        "room-sense": read_room_sense(room, perception_heartbeat(store, now), now),
+        "room-sense": read_room_sense(room, perception_heartbeat(store, now), now,
+                                      stages=read_stages(store)),
         "mind": (probe or _default_probe)(),
         "memory-pressure": read_memory(),
         "disk": (read_disk() if voice_disk is None
@@ -563,6 +575,23 @@ def read_inputs(
 
 
 _default_probe = MindProbe()
+
+
+def room_sense_overdue(store: StoreLike, now: float) -> bool:
+    """BRIEF 745 (3): the room row is past its bound and room-sense has not
+    yet degraded -- the brain arms a soma tick now rather than waiting up to
+    600 s for the cadence. Never raises."""
+    try:
+        if not room_unknown(read_room(store), now):
+            return False
+        if read_room(store) is None:
+            return False  # no row at all is `unknown`, not a stage gone quiet
+        state = read_state(store, STATE) or {}
+        row = (state.get("vitals") or {}).get("room-sense") or {}
+        return str(row.get("status") or "") != "degraded"
+    except Exception:  # noqa: BLE001 - a reading never costs the caller
+        log.warning("soma: room-sense overdue check failed", exc_info=True)
+        return False
 
 
 # --------------------------------------------------------------------- tick

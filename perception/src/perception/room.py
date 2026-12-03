@@ -30,8 +30,9 @@ Three reasons, in the order that decided it:
 
   1. **The brain reads `ts` as perception's heartbeat, not the camera's.**
      `mind/src/mind/vitals.py:165-179` (`read_room_sense`) takes
-     `room_now["ts"]`, and past `ROOM_HEARTBEAT_S` it reports **"the room
-     daemon is dead"** -- the daemon, not the camera. The camera has its own
+     `room_now["ts"]`, and past `ROOM_UNKNOWN_AFTER_S` (BRIEF 745: twelve of
+     this stage's `HEARTBEAT_S`) it reports **"my room stage has written
+     nothing"** -- the stage, not the camera. The camera has its own
      two fields on the same row, `camera_ok` and `camera_dark_s`. Stamping
      `ts` with the frame clock would make a dark camera indistinguishable from
      a dead perception process, which is precisely the fourteen-hour hole of

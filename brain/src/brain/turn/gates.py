@@ -928,7 +928,7 @@ def read_room(store: Any) -> dict[str, Any] | None:
     where they bound at all: `mind/predict.py` at its own `ROOM_FRESH_S` 60 s,
     `mind/mood.py` at `ROOM_NOW_FRESH_S` 360 s, `mind_loop/brief.present_roster`
     at its own `ROOM_FRESH_S` 360 s, `mind/soma.py`'s room-sense band through
-    `vitals.read_room_sense` at `ROOM_HEARTBEAT_S` 360 s. `mind/rhythm.py`'s
+    `vitals.read_room_sense` at `ROOM_UNKNOWN_AFTER_S` 60 s (BRIEF 745). `mind/rhythm.py`'s
     `identities_in` takes no clock and so cannot bound at all; whether
     `rhythm.observe` bounds it downstream was not read by step 4(b) and is
     owed.
