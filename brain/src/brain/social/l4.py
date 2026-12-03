@@ -651,6 +651,10 @@ NEWS_FRAME = (
     "every name, number, place and day as the note gives them and no other. I do "
     "not suppose he knows it, I say nothing of him, and of myself only that I read "
     "it and at most a plain reaction.")
+#: BRIEF 767 (6): NEWS'S OWN FORM, in place of the tell form.
+NEWS_FORM_FRAME = (
+    "\nI say it in a sentence or two, the way a person passes on a story they read, "
+    "and stop: no question, and I do not speak of him or to him as “you”.")
 #: BRIEF 741 (3): WHAT MAY BE SAID AS FACT ABOUT HIM. Live 12-02 20:06:46Z
 #: (50618): "You were testing mics Friday." from its own Friday line and a
 #: guess; he: "I wasn't testing mics Friday". On every ask and tell.
@@ -885,6 +889,10 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
     if overheard_alone(grounds):
         told += OVERHEARD_FRAME.format(when=overheard_when(grounds))
     shape = FORM_FRAMES.get(str(form or ""), FORM_FRAMES[TELL_FORM])
+    if str(origin or "") == NEWS_ORIGIN:
+        #: BRIEF 767 (6): news has its own form: the tell form said to speak
+        #: to him as "you", and the news check refuses any "you".
+        shape = NEWS_FORM_FRAME
     #: BRIEF 728b (item 9): a question is opened as a question for him.
     opening = ASK_WANT_FRAME if str(form or "") == ASK_FORM else WANT_FRAME
     return WORDS_FRAME + opening.format(
@@ -1343,14 +1351,19 @@ CONTEXT_KEPT = 64
 #: then refused.
 NEWS_TIME_WORDS = frozenset("""
 today tonight tomorrow yesterday morning afternoon evening night overnight weekend
-weekends week weeks month months year years day days ago earlier lately recently
+weekends week weeks month months year years day days ago earlier
 hour hours minute minutes
 monday tuesday wednesday thursday friday saturday sunday january february march april
 may june july august september october november december
 """.split()) - {"may", "march"}
+#: BRIEF 767 (6): "lately" and "recently" say how it came to read the story
+#: ("I recently read ..."), not a day of the story; they left the list above.
 #: How it got the story: it read it.
 NEWS_READ_VERBS = frozenset(
     "read reading saw seen see came spotted noticed found caught ran".split())
+#: BRIEF 767 (6): the plain reaction a line of news may carry ("I'm glad").
+NEWS_REACTIONS = frozenset(
+    "glad sad sorry surprised relieved curious impressed worried happy amazed".split())
 _NEWS_HEARD_RE = __import__("re").compile(r"\b(?:heard|hear|hearing|listened)\b",
                                           __import__("re").I)
 _NEWS_HIM_RE = __import__("re").compile(
@@ -1358,8 +1371,10 @@ _NEWS_HIM_RE = __import__("re").compile(
 _NEWS_SELF_RE = __import__("re").compile(
     r"\bI(?:['’](?:ve|d|m)|\s+(?:have|had|was|am|would))?"
     r"(?:\s+(?:just|also|really|only|recently|actually|been))*\s+([a-z]+)\b"
-    r"|\b(?:me|my|myself|mine)\b", __import__("re").I)
-_NEWS_NAME_FREE = frozenset({"i", "ryan", "ok", "okay"})
+    r"|\b(?:me|my|myself)\b|\b(?:of|is|was)\s+mine\b", __import__("re").I)
+#: BRIEF 767 (6): "mine" is the robot's only as "of mine" or "is mine" ("a coal
+#: mine collapsed" is a pit), and "I'm", "I've" mid-sentence are not names.
+_NEWS_NAME_FREE = frozenset({"i", "i'm", "i've", "i'd", "i'll", "ryan", "ok", "okay"})
 _NUMBER_WORDS = {w: str(n) for n, w in enumerate(
     "zero _ two three four five six seven eight nine ten eleven twelve thirteen fourteen "
     "fifteen sixteen seventeen eighteen nineteen twenty".split()) if w != "_"}
@@ -1373,8 +1388,24 @@ _NEWS_TOKEN_RE = __import__("re").compile(r"[A-Za-z0-9][\w’'.-]*")
 _NEWS_QUOTE_RE = __import__("re").compile(r"[\"“]([^\"”]{2,120})[\"”]")
 _NEWS_KNOWN_RE = __import__("re").compile(
     r"\b(?:that|the)\s+(?:[\w.’'-]+\s+){0,3}(?:story|piece|thing|news)\s+(?:I|you)\b"
-    r"|\b(?:remember|recall)\s+(?:that|the|when)\b", __import__("re").I)
+    #: BRIEF 767 (6): remembering is his or its own ("you remember", "I
+    #: recall", "remember when"); "Toyota will recall the Tacoma" is news.
+    r"|\b(?:you|I)\s+(?:remember|recall)\b|\bremember\s+(?:that|when)\b",
+    __import__("re").I)
 _SENTENCE_START_RE = __import__("re").compile(r"(?:^|[.!?:;—–]\s+|[\"“(]\s*)$")
+
+
+def _compound_number(word: str) -> str | None:
+    """BRIEF 767 (6): a hyphenated tens-and-units number word as digits
+    ("twenty-five" -> "25"), else None. Pure."""
+    parts = word.split("-")
+    if len(parts) != 2:
+        return None
+    tens, units = (_NUMBER_WORDS.get(p) for p in parts)
+    if not tens or not units or not tens.endswith("0") or len(tens) != 2 \
+            or len(units) != 1:
+        return None
+    return str(int(tens) + int(units))
 
 
 def _news_norm(word: str) -> str:
@@ -1406,7 +1437,7 @@ def news_line(text: Any, note: str = "") -> str:
                 or _NEWS_HEARD_RE.search(speech) and not _NEWS_HEARD_RE.search(note)):
             return UNSPEAKABLE_NEWS
         for m in _NEWS_SELF_RE.finditer(speech):
-            if m.group(1) is None or m.group(1).lower() not in NEWS_READ_VERBS:
+            if m.group(1) is None or m.group(1).lower() not in NEWS_READ_VERBS | NEWS_REACTIONS:
                 return UNSPEAKABLE_NEWS
         low = str(note).lower().replace("’", "'")
         words = {_news_norm(w) for w in re.findall(r"[\w'.-]+", low)}
@@ -1431,6 +1462,12 @@ def news_line(text: Any, note: str = "") -> str:
             for run in re.findall(r"\d+", word):
                 if run not in digits:
                     return UNSPEAKABLE_NEWS
+            #: BRIEF 767 (6): "twenty-five" is the note's 25.
+            compound = _compound_number(word)
+            if compound is not None:
+                if compound not in digits and not has(word):
+                    return UNSPEAKABLE_NEWS
+                continue
             for part in [p for p in re.split(r"[-]", word) if p]:
                 if part in _NUMBER_WORDS and not (has(part) or _NUMBER_WORDS[part]
                                                   and _NUMBER_WORDS[part] in digits):
