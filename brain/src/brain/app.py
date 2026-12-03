@@ -6998,6 +6998,16 @@ class Brain:
             self.store, self.gateway, hold=self._speech_hold,
             now=getattr(self.mind, "now", time.time),
             session_id=str(getattr(cfg, "session_id", "") or "reachy"))
+        #: BRIEF 750: the follower's note rides this judgement where it runs;
+        #: an overheard utterance gets the follower's own call.
+        from .social.thread_note import Follower
+
+        follower = Follower(self.store, self.gateway, hold=self._speech_hold,
+                            now=getattr(self.mind, "now", time.time),
+                            session_id=judge.session_id)
+        judge.follower = follower
+        self.thread_follower = follower
+        self.engine.utterance_heard = follower.overheard
         hooks = [h for h in (self.engine.exchange_done, judge.exchange) if h is not None]
 
         def exchange_done(**exchange: Any) -> None:
@@ -7122,6 +7132,12 @@ class Brain:
         judge = getattr(self, "curiosity_answers", None)
         if judge is not None:
             judge.on_onset()
+        #: BRIEF 750: the follower's own call stops, and the note is frozen
+        #: for his turn -- after the chain release above, whose exchange
+        #: spends the previous freeze.
+        follower = getattr(self, "thread_follower", None)
+        if follower is not None:
+            follower.on_onset()
         scope = self._fold_scope
         if scope is None:
             return

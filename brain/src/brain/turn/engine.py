@@ -841,6 +841,9 @@ class RunEngine:
         #: (`turn.late_context.LateContext`), wired by `brain.app`; None runs
         #: every turn as before.
         self.late_context: Any = None
+        #: BRIEF 750: `utterance_heard(session_id=, turn_id=)` after an
+        #: overheard row is stored (the follower's note); None: nobody.
+        self.utterance_heard: Any = None
         #: BRIEF 646: the afterthought check (`turn.afterthought.Afterthought`),
         #: wired by `brain.app`: started from `exchange_done`, stopped here when
         #: another reply becomes certain (`_reply_coming`). None: no check.
@@ -2019,6 +2022,13 @@ class RunEngine:
         # Task 45: an overheard line has no run, so the ledger row carries the
         # `turns` row id alone. Same event, same source, `run_id` null.
         self._record_name_fixup(turn, row_id, run_id=None)
+        #: BRIEF 750: the follower reads an overheard utterance too.
+        heard = self.utterance_heard
+        if heard is not None:
+            try:
+                heard(session_id=turn.session_id, turn_id=row_id)
+            except Exception:  # noqa: BLE001 - cross-talk never costs a turn
+                log.exception("overheard: the follower was not told")
         return row_id
 
     def _record_heard_during_track(self, turn: Turn, *, turn_seq: int | None) -> None:
