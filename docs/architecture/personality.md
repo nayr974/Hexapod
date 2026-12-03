@@ -214,11 +214,12 @@ decision.
 <a id="s2-4"></a>
 **2.4 Expectation.** Rhythm folds presence, speech and music into weekday and
 half-hour cells nightly so the robot has a sense of normal; a live comparator
-raises "expected but not" when the day departs from it. Prediction forecasts
-the next quarter hour over a closed vocabulary and is scored honestly;
-only **surprise** is surfaced, never a stream of guesses. Both feed the agenda
-(6) and the inner life (4), never speech directly; a pass the inner life makes on one
-is told in words what it expected and did not get, or what surprised it (311). A
+raises "expected but not" when the day departs from it. Prediction, which
+forecast the next quarter hour over a closed vocabulary, was retired on 2026-12-02
+(739): over a week it scored no better than the usual day and nothing read it; its
+rows are kept. The comparator feeds the agenda (6) and the inner life (4), never
+speech directly; a pass the inner life makes on a deviation is told in words what it
+expected and did not get (311). A
 ripened deviation is also a candidate at the moment itself, for a wordless display of
 emotion and nothing spoken (139).
 
@@ -503,8 +504,8 @@ must-by. Wants below threshold accumulate as pressure rather than vanish; a
 candidate that lost only to availability is held and retried at the next
 opening. **The agenda is the one list** of things the robot means to bring up,
 and the only path from wanting to speech: the nightly faculties, intentions,
-rituals, the inner life, **expectation** (2.4's ripened deviations and fresh
-surprise, the sixth writer), own activities and deliberation all write to it,
+rituals, the inner life, **expectation** (2.4's ripened deviations, the
+sixth writer), own activities and deliberation all write to it,
 and the moment is the one thing that spends it. As it stands today the list is
 gathered every ten minutes from rituals, intentions, the nightly becoming, worked
 topics (which carry the realisations, reveries and ideas, 369), expectation, goals
@@ -897,7 +898,8 @@ It tells what it has (728; the first landing of the redesign of what it brings u
 afterthought is written on one frame in the first person, with him in the third, so a
 sentence the model echoes is still true: that it has something of its own to tell him,
 the point, where it comes from with each ground worded by its standing (he told it, it
-read it, it worked it out, the camera's account that can be wrong), and what recall
+read it, it worked it out as a guess not confirmed, it overheard it, the camera's
+account of how it looked, its own earlier words which are not his), and what recall
 holds on it. A finding, a topic with a sourced detail, a notice and a reflection are
 told and do not end on a question; a row that is a question says what it knows, then
 asks. A topic with a sourced detail leads with the detail. The line's recall is asked
@@ -938,6 +940,22 @@ block that holds its last line says when it was said, in bands (just now, a few
 minutes ago, about two hours ago), and his asking to hear it again keeps it. A
 recalled fact carries its day, and a relative time inside an older fact is read as
 that day.
+
+A guess is said as a guess (741; Ryan: "I wonder if we can have the logic hedge at
+assumptions or explicitely label things as a hypothesis but not confirmed"). What the
+robot only saw, overheard or supposed about him is worded as its own impression ("it
+looked like you were working on the mics") or asked openly, never stated as what he
+did; a line worded as its own seeing needs a seen ground that holds the act. An item
+whose only grounds are overheard is not raised to him: it stays inner life and may be
+looked up. A thought whose cites are all the camera's rows is the camera's for 726's
+doors. The inner life's faults found by the week's audit (737) are closed in 738:
+replay reads the newest turns from where it stopped; a line counts as taken up only on
+his first reply inside its window, never on a denial, silence or a bare wake word, and
+a denial counts against the line's kind; a mull held or cancelled by his voice and a
+subconscious pause are rows, and a mull's question cites what it rests on. Beliefs
+tally from rows that exist (arrivals, leavings, the desk activity, drinking in the
+camera's account, his words, music), and two opposite beliefs on one condition are
+never both held (739).
 
 The detector looks for a list that moves (702b, 702c). YOLOE-26 s takes its class list
 as an input of up to 160 names in three tiers: 96 standing names rebuilt each night, 48
@@ -1502,7 +1520,8 @@ opportunity, good for fifteen minutes, that runs the question's route: a look tu
 the head to the thing and is followed by one inner-life pass that must cite what it
 saw; a search is the inner life's research (4.2); a question for him becomes one item
 on the agenda, the loudest only. A question whose subject is him, with no route named,
-is asked of him, because a lookup cannot answer what he thinks or wants (625b). While
+is asked of him, because a lookup cannot answer what he thinks or wants (625b), unless
+it rests only on what was overheard, which is never asked of him (741). While
 the robot is quiet or asleep nothing is matched.
 
 The questions it keeps for him are asked when he could be asked, and only then. A
@@ -1546,8 +1565,10 @@ The judgement is deferrable work, dropped when he speaks and made again after, a
 overheard line resolves nothing. What the robot has worked out for itself closes the
 same way: the judgement is shown the realisations and reveries (4.3) near the exchange
 as the robot's own conclusions, and one that his words settle or contradict closes as
-"settled by what he told me", his turn the source; the reflective faculties are shown
-what he has told the robot on their topic before they conclude (638c).
+"settled by what he told me", his turn the source, and only when his turn shares a
+content word with the realisation and the judgement quotes his words for it (738: one
+remark of his had closed twenty-one); the reflective faculties are shown what he has
+told the robot on their topic before they conclude (638c).
 
 **Interests** are what the questions and the goals leave behind (450, 471, 478, 495).
 An interest is a charge per topic, moved by fixed amounts from what the robot actually
@@ -1747,7 +1768,8 @@ line as known.
 
 Ryan has a page of his own, and it is a profile, not a pile: it takes only facts about
 him as a person (those keyed to him, and what the card writer keeps of the night's
-candidates), never his turns, moments, days, goals or questions, which stay under the
+candidates), never a fact the robot only thought or overheard (738: a person's page,
+his or anyone's, refuses those), never his turns, moments, days, goals or questions, which stay under the
 subjects that are his life and are reached from his page by its links. Asked what it
 remembers of him the robot reads that page, and until its first card is written it
 answers from his standing facts and his subjects' cards. A memory tool that cannot do
@@ -1892,9 +1914,15 @@ Emergent systems fail by feeding on themselves. The one-way valves:
   preoccupation whose cited rows are all the inner life's own is not written, and
   the pass leaves a row saying so; his own recent turns are among what a reflection
   may cite (443).
-- **Provenance.** Every fact carries how it was learned. A person page's card
-  marks a line resting on a single source "not confirmed"; nothing else withholds or
-  promotes a fact (558).
+- **Provenance.** Every fact carries how it was learned, and the standing reaches the
+  model in words wherever a statement about him enters a prompt: he told me, I read,
+  the camera's account of how it looked, I overheard and it was not said to me, my
+  guess and not confirmed, my own earlier words and not his (741). A line or a reply
+  may state as fact about him only what a told ground or his own turn holds; a premise
+  about him that no told or found ground holds is refused once and asked again. A fact
+  an inner pass writes may not be worded as his statement unless it cites a turn of
+  his, and a thought is never filed on a person's page (738). A person page's card
+  marks a line resting on a single source "not confirmed" (558).
 - **No identity, no fire.** An unknown actor triggers nothing aimed at a
   person; a stranger's receptivity is the shared prior and dies with the visit.
 - **Private sessions.** The inner life's session is excluded from recall, so
@@ -2335,7 +2363,7 @@ Dated 2026-11-26 (the rows condensed to their current state from the tree at `44
 tree, behind a switch that is off or without a caller), **NOT BUILT**, **READ
 OWED** (its status was not read in the hour this was written). A landing moves
 its row in the same push; a measurement that contradicts a row corrects it
-with the date. The status column holds exactly one of the four words so a
+with the date. The status column holds exactly one of the five words (RETIRED the fifth, 739) so a
 census can count it; every qualifier (starved, shadow, building, inert) goes
 in the note.
 

@@ -3476,7 +3476,15 @@ its window). MEASURED: 737 (the inner-life audit, review/737) and 743 (what yiel
 HIM: the thread note (`docs/research/the-thread-note-design-2026-12-02.md`), two questions open with him. OWED: tonight's nightly
 end time (09:30Z start); 735's first-night pairs; the first answered volunteered line read against 733; three-day reads as before.
 Recorded 2026-12-02 21:43Z.
-Next: 738 -> 739 -> 741 -> 740 -> 741b -> 731 + the leak fix (FULL) -> 736 -> 742 (`knows`, the read before an ask) -> the proof -> the thread note when he rules -> 704b step 2 -> 715's B -> the other harnesses -> 682 (drafted on the Windows box; the page has about 18 K of gzip room) ->
+LANDED 12-02 and 12-03, all LIGHT GREEN, each unproven: 738 027e61f7f LIVE 22:49:11Z (repairs: ledger 8341842 [96,15,43], 8341979
+[253] marked not reopened, 8341983 [8,23,1,0]). 739 ecdabd034 LIVE 23:52:03Z (predict retired; belief reads rows that exist). 741
+696225f43 LIVE 12-03 00:46:09Z (a guess is said as a guess; overheard alone is not asked). FACT: at 23:53Z and 23:54Z
+the robot answered two fragments of his work call once he was in view ("Um"; a cut sentence); the rest of the call was stored as
+overheard. OWED: replay's first real pass verbatim; the first `mind.inner_life.held`, `subconscious.paused` and mull cites; beliefs
+held after a day; the first line after 741 that rests on seen, heard or thought, read for its wording; tonight's nightly end
+(09:30Z start); 735's first-night pairs. Recorded 2026-12-03 00:47Z.
+Next: 740 -> 741b -> 731 + the leak fix (FULL) -> 736 -> 742 (`knows`, the read before an ask) -> the proof -> the thread note when he rules -> 704b step 2 -> 715's B -> the other harnesses -> 682 (drafted on the Windows box; the page has about 18 K of gzip room) ->
+earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
 earlier order kept: 728 (the redesign's landing A) ->
