@@ -275,6 +275,22 @@ def his_turn(store: StoreLike, turn_id: Any) -> Ground | None:
     return Ground(standing=TOLD, text=text, at=epoch(row.get("ts")), ref=f"turn:{turn_id}")
 
 
+def own_turn(store: StoreLike, turn_id: Any) -> Ground | None:
+    """BRIEF 755 (b): a turn of the ROBOT's by its id, as a `said` ground (a
+    lookup it promised in a talk); None for any other row."""
+    try:
+        rows = store.query("turns", where={"id": int(turn_id)}, limit=1)
+    except Exception:  # noqa: BLE001 - an unread turn is no ground
+        return None
+    row = rows[0] if rows else None
+    if not isinstance(row, Mapping) or str(row.get("role") or "") != "assistant":
+        return None
+    text = str(row.get("text") or "").strip()
+    if not text:
+        return None
+    return Ground(standing=SAID, text=text, at=epoch(row.get("ts")), ref=f"turn:{turn_id}")
+
+
 def heard_turn(store: StoreLike, turn_id: Any) -> Ground | None:
     """BRIEF 741 (4): room speech by its id, as an `overheard` ground; None
     for any other row."""
@@ -1107,7 +1123,7 @@ __all__ = [
     "TELL_ASK", "THOUGHT", "TOLD", "TOPIC_ORIGINS", "all_grounds", "day_words",
     "FACT_STANDINGS", "HEARD", "SAID_MARK", "STANDING_WORDS",
     "detail_ground", "form_of", "ground_line", "ground_lines", "grounds", "heard_turn",
-    "his_turn", "overheard_only", "standing_of_line",
+    "his_turn", "own_turn", "overheard_only", "standing_of_line",
     "knows", "phrase_turn", "quoted_phrases", "record_grounds", "source_label",
     "source_standing", "sourced_details", "unplaced", "unresolved",
     "FORM_FIELD", "KNOWS_FIELD", "LOOK_FIELDS", "NEW_FIELD", "about_texts", "base_form",

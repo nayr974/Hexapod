@@ -269,7 +269,7 @@ def by_key(store: StoreLike, key: str) -> dict[str, Any] | None:
 def grounds(store: StoreLike, key: str) -> list[Any]:
     """The URL and what it read there; and, for a lookup after a talk, the
     turn of his that raised it (`telling.grounds`)."""
-    from .telling import FOUND, Ground, his_turn
+    from .telling import FOUND, Ground, his_turn, own_turn
 
     entry = by_key(store, key)
     if not entry:
@@ -278,7 +278,8 @@ def grounds(store: StoreLike, key: str) -> list[Any]:
     out = [Ground(standing=FOUND, text=str(entry.get("text") or entry.get("question") or ""),
                   at=entry.get("at"), source=url, ref=f"url:{url}")]
     if entry.get("turn") is not None:
-        g = his_turn(store, entry["turn"])
+        #: BRIEF 755 (b): an owed lookup cites the robot's own promise.
+        g = (own_turn if entry.get("owed") else his_turn)(store, entry["turn"])
         if g is not None:
             out.append(g)
     return out
