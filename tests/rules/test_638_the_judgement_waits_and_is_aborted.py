@@ -229,3 +229,15 @@ async def test_HIS_ONSET_ABORTS_IT_AND_IT_IS_ASKED_AGAIN_WHEN_HE_IS_DONE(store):
     tier_b.gates[1].set()
     await asyncio.wait_for(app.task, 5.0)
     assert row(store, KEY)["status"] == curiosity.RESOLVED
+
+
+@pytest.fixture(autouse=True)
+def _hold_749():
+    """BRIEF 749: these rules are the `hold` setting's (voice.tier_b, the way
+    back); `share` is the default and has its own rules (test_749)."""
+    from brain.gateway_voice import tier_b_yield
+
+    before = tier_b_yield.TIER_B_YIELD.mode
+    tier_b_yield.TIER_B_YIELD.mode = tier_b_yield.HOLD
+    yield
+    tier_b_yield.TIER_B_YIELD.mode = before

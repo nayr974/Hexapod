@@ -555,7 +555,7 @@ class Follower:
         from ..scheduler.hold import wait_to_start
 
         while True:
-            await wait_to_start(self._hold())
+            await wait_to_start(self._hold(), tier_b=True)
             fold = await asyncio.to_thread(self.prepare, session_id, upto=upto)
             if fold is None:
                 return None

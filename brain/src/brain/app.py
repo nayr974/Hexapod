@@ -7034,6 +7034,15 @@ class Brain:
         #: other yielding Tier B call wait for its first byte, then go again.
         #: Keyed, so the brain built last is the one listening.
         TIER_B_YIELD.listen(late.yield_to_voice, key="late_context")
+        #: BRIEF 749: the console's `voice.tier_b`, as it stands at start.
+        try:
+            from .gateway_voice.tier_b_yield import MODE_KNOB, set_mode
+
+            row = self.store.get("knobs", MODE_KNOB) if self.store is not None else None
+            if isinstance(row, dict) and row.get("value") is not None:
+                set_mode(row.get("value"))
+        except Exception:  # noqa: BLE001 - unread is the default, share
+            log.warning("voice: the voice.tier_b knob was not read", exc_info=True)
         gateway_yield = getattr(self.gateway, "yield_to_voice", None)
         if callable(gateway_yield):
             TIER_B_YIELD.listen(gateway_yield, key="gateway")
@@ -7416,6 +7425,14 @@ class Brain:
         if hold is None:
             return False
         try:
+            from .gateway_voice.tier_b_yield import sharing
+
+            if sharing() and self._fold_tier(False) == "b":
+                #: BRIEF 749: under share the Tier B fold waits for his turn
+                #: only, never for the voice.
+                from .scheduler.hold import his_turn
+
+                return his_turn(hold)
             deferring = getattr(hold, "deferring", None)
             return bool(deferring() if callable(deferring) else hold.held())
         except Exception:  # noqa: BLE001 - a valve that cannot be read holds nothing

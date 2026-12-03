@@ -362,7 +362,7 @@ class ExchangeAppraiser:
 
     async def _appraise(self) -> dict[str, Any] | None:
         while True:
-            await wait_to_start(self._hold())
+            await wait_to_start(self._hold(), tier_b=True)
             if self.ahead is not None:
                 with contextlib.suppress(Exception):
                     await self.ahead()

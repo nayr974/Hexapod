@@ -604,7 +604,17 @@ async def until_clear(hold: Any, timeout_s: float) -> bool:
         return await _until_released(hold, on_clear, timeout_s)
 
 
-async def wait_to_start(hold: Any) -> bool:
+def his_turn(hold: Any) -> bool:
+    """BRIEF 749: is a voice turn of his in flight (the hold's admission
+    predicate, task 57)? Never raises."""
+    try:
+        admission = getattr(hold, "admission", None)
+        return bool(admission and admission())
+    except Exception:  # noqa: BLE001 - unread is not in flight
+        return False
+
+
+async def wait_to_start(hold: Any, *, tier_b: bool = False) -> bool:
     """BRIEF 596, widened by 598: a daytime inner-life call on gx10-2's Tier B
     does not START while a reply is coming or being spoken or a voice turn of
     his is in flight.
@@ -628,6 +638,13 @@ async def wait_to_start(hold: Any) -> bool:
 
     if deferrable.in_reply():
         return False
+    if tier_b:
+        from ..gateway_voice.tier_b_yield import sharing
+
+        if sharing() and not his_turn(hold):
+            #: BRIEF 749: under share a Tier B call waits for his turn only,
+            #: never for the voice.
+            return False
     deferring = getattr(hold, "deferring", None)
     on_clear = getattr(hold, "on_clear", None)
     if deferring is None or on_clear is None:

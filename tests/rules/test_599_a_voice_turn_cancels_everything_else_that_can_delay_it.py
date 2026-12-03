@@ -640,3 +640,15 @@ async def test_a_reply_runs_own_call_never_waits_on_its_own_reply_hold():
     assert wire.abort_deferrable() == [], "a reply's own call was deferrable"
     wire.answer()
     assert await asyncio.wait_for(task, 5.0) == {"ok": True}
+
+
+@pytest.fixture(autouse=True)
+def _hold_749():
+    """BRIEF 749: these rules are the `hold` setting's (voice.tier_b, the way
+    back); `share` is the default and has its own rules (test_749)."""
+    from brain.gateway_voice import tier_b_yield
+
+    before = tier_b_yield.TIER_B_YIELD.mode
+    tier_b_yield.TIER_B_YIELD.mode = tier_b_yield.HOLD
+    yield
+    tier_b_yield.TIER_B_YIELD.mode = before

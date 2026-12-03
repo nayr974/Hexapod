@@ -1014,7 +1014,7 @@ class AnswerJudge:
         """One exchange, judged: asked again until no reply or onset took its
         call. None when nothing was close enough to ask about."""
         while True:
-            await wait_to_start(self._hold())
+            await wait_to_start(self._hold(), tier_b=True)
             #: The reads (every curiosity row, scored) and below the writes (a
             #: resolve re-renders, a sibling scan reads them all again) are on
             #: a worker thread: 618's reason, the loop is the reply's.
