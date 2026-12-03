@@ -45,6 +45,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import logging
+import math
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -596,7 +597,12 @@ def coerce(name: str, knob_type: str | None, value: Any) -> Any:
         if knob_type == "float":
             if isinstance(value, bool):
                 raise ValueError("a boolean is not a float here")
-            return float(value)
+            number = float(value)
+            #: 763 (8): NaN compares false with both bounds, and inf passes a
+            #: knob with no max: neither is a setting.
+            if not math.isfinite(number):
+                raise ValueError(f"{value!r} is not a finite number")
+            return number
         if knob_type == "bool":
             if isinstance(value, bool):
                 return 1 if value else 0
