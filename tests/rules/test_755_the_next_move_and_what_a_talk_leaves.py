@@ -150,10 +150,15 @@ def test_ill_look_that_up_starts_a_lookup_before_the_talk_ends_and_is_found(stor
 
     asyncio.run(run())
     assert calls and calls[0][0] == "web_search"
-    from mind import found
+    from mind import found, telling
 
     [entry] = [e for e in found.load(store)["entries"] if e.get("owed")]
     assert "3500 BC" in entry["text"] and entry["turn"] == said
+    # Offered at the next opening, its grounds the robot's own promise, "said".
+    [item] = [i for i in found.agenda_items(store, now=time.time())
+              if i.store_key == found.KEY_PREFIX + entry["id"]]
+    own = [g for g in found.grounds(store, item.store_key) if g.ref == f"turn:{said}"]
+    assert own and own[0].standing == telling.SAID, found.grounds(store, item.store_key)
 
 
 def test_ill_think_about_a_name_for_it_becomes_a_goal_at_the_talks_end(store):
