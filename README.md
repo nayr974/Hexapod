@@ -808,7 +808,7 @@ Detail: [5. The felt state](docs/architecture/personality.md#5-the-felt-state-af
 
 ### The body's own vitals
 
-Soma is the robot's sense of its own body: nine vitals read every 600 s (`mind/src/mind/soma.py`, readers in `mind/src/mind/vitals.py`; `loop.py: SOMA_S`), kept in `state.mind.soma` with one ledger row per transition under source `soma`. A fault writes one beat when it appears and one when it clears, never one per tick.
+Soma is the robot's sense of its own body: nine vitals read every 600 s (and at once when room-sense's bound is crossed, 745) (`mind/src/mind/soma.py`, readers in `mind/src/mind/vitals.py`; `loop.py: SOMA_S`), kept in `state.mind.soma` with one ledger row per transition and one `soma.tick` row per tick under source `soma` (745). A fault writes one beat when it appears and one when it clears, never one per tick.
 
 | Vital | What is read |
 |---|---|
@@ -819,7 +819,7 @@ Soma is the robot's sense of its own body: nine vitals read every 600 s (`mind/s
 | `heat`, `motor-fault` | Each motor's hardware error flags as the motor service logs them: the overheating flag, and every other flag. A temperature reading is not available |
 | `head-follow` | The body's watch for a head that does not go where it is sent |
 
-- A vital degrades after 3 bad ticks and recovers after 2 good ones (`soma.py: BAD_TICKS`, `GOOD_TICKS`). Sight and the four body vitals degrade on the first bad reading (`IMMEDIATE_DEGRADE`).
+- A vital degrades after 3 bad ticks and recovers after 2 good ones (`soma.py: BAD_TICKS`, `GOOD_TICKS`). Sight, room-sense and the four body vitals degrade on the first bad reading (`IMMEDIATE_DEGRADE`); room-sense is bad when the room record is older than 60 s and its reason names the missing stage (745).
 - A flapping vital stays silent: a recovery leaves 2.0 halving every 4 h against the next fault of that vital, whose want grows by one for each 4 h it has stood (`REBOUND_W`, `REBOUND_HL_S`). A gap of more than 1,500 s between ticks resets the streaks, so an outage is never reported as continuity (`TICK_GAP_MAX_S`).
 - A beat is one sentence that is true of the robot itself (`BEAT_TEMPLATES`), for example "My head is not going where I send it" with the joint and a duration rounded to what was measured (`soma.coarse`).
 - In the prompt, while a vital is off and the row is under 1,500 s old (`SOMA_STALE_S`), the Self block carries one `Body:` line with the vital's sentence, marked as worth mentioning if it feels honest to (`self_block.py: _body`). With every vital healthy the line is absent.

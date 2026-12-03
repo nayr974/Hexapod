@@ -94,7 +94,8 @@ row). `docs/rules/turn-latency-invariants.md` before latency or engine work.
 - THE PI: physical steps are Ryan's. gx10-1's way back is the app stop/start
   route, then ONE root command (`sudo -n systemctl restart
   reachy-mini-daemon`) from its own Pi login; no other `sudo` by any route.
-  Camera frames and landmarks move only by Ryan's hand.
+  Camera frames, crops and audio may move between gx10-1 and gx10-2 for the
+  robot's own work; nothing leaves the two boxes (decision 339).
 - THE ROBOT'S SESSION is Ryan's conversation: no bench turn, replay or probe
   goes to it; bench turns use their own `session_id`. Nobody plays music or
   unmutes the mic as a test (Ryan does).

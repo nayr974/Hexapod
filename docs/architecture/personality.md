@@ -380,7 +380,7 @@ utterance after greeting or attention words only, or the name closing it, set of
 pause or with four or fewer words ahead of it. A name inside a sentence about the robot
 is a mention and is refused like any other speech with nobody in view, and a near-name
 the recogniser heard is corrected only where it would be a call (671; Ryan, decision
-269: "1, only a direct call wakes it."). A camera that is dark or stale is "cannot see" and changes nothing (643;
+269: "1, only a direct call wakes it."). A camera that is dark is "cannot see" and changes nothing; a room record gone stale past 60 s is unknown, and then only its name admits a line (745; 643;
 Ryan, 2026-11-26, decision 243: "there should have been logic that keeps is silent if
 nobody is being tracked"). He counts as in view for a minute after the camera
 last saw him, by the camera's own record and not by when he last spoke, so a glance
@@ -972,6 +972,21 @@ thought, 0.3 on the camera alone; being about him is not a told ground. A reacti
 his ordinary movement is priced at 0.15 and cannot reach the remark's floor inside its
 shelf; one that follows his arrival or reappearance inside 120 s is priced whole. Not
 built: a waiting goal step in the consequence, a held look in the voice class.
+
+The robot knows when it cannot see (745). Perception's stages are built again until
+they build, each failure an error row, and a restart that comes up without them is
+reported as failed; the store socket takes one call at a time and a reply is matched
+to its request. A room record older than 60 s (twelve of its writer's periods) is
+unknown, not presence: addressing then admits only a line that carries its name, the
+agenda drops the scene's people, and a reply's sight block says in words that it
+cannot see the room right now and since about when, with the roster, the objects and
+what was happening withheld. Room-sense goes degraded on the first bad reading and
+names the missing stage, and every vital tick is a row. A sighting marks the names row
+dirty (731). Pages that may be one subject are merged only through rulings that hold
+(766): a pair once ruled two is not merged through a third page, a row moved between
+two pages is not new evidence that they are one, no merge is made without its undo
+row, the undo restores the keeper's charge and evidence, and several capitalised words
+are a person only when they look like a name.
 
 The detector looks for a list that moves (702b, 702c). YOLOE-26 s takes its class list
 as an input of up to 160 names in three tiers: 96 standing names rebuilt each night, 48
