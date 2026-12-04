@@ -152,6 +152,11 @@ def memory_cap(default: int = DEFAULT_SHARDS) -> MemoryCap:
 #: overrides it, printed with the reason and the pids; no gate script needs it
 #: (four_gates, the nightly and push_gate --land run their gates one after another).
 ALLOW_ENV = "TEST_SHARDS_ALLOW_CONCURRENT"
+#: A TEST'S SEAM, as `TEST_SHARDS_MEMINFO` is for memory: a JSON file
+#: `{"self": <pid>, "procs": [[pid, ppid, [argv...]], ...]}` read INSTEAD of /proc.
+#: Every arm of this guard hands it one; none reads the box's real table (776's
+#: own FULL receipt on gx10-1 went red when an arm did, beside the gate's arms).
+PS_ENV = "TEST_SHARDS_PS"
 WAIT_ENV = "TEST_SHARDS_WAIT_S"
 DEFAULT_WAIT_S = 600.0
 REFUSED_EXIT = 4
@@ -185,10 +190,18 @@ def _is_test_process(argv: list[str]) -> bool:
                                    for a in argv[:3])
 
 
+def _table() -> tuple[dict[int, tuple[int, list[str]]], int]:
+    fake = os.environ.get(PS_ENV)
+    if not fake:
+        return _procs(), os.getpid()
+    with open(fake, encoding="utf-8") as fh:
+        doc = json.load(fh)
+    return {int(p): (int(pp), list(argv)) for p, pp, argv in doc["procs"]}, int(doc["self"])
+
+
 def foreign_pytests() -> list[tuple[int, str]]:
     """(pid, command) of every pytest on the box outside this run's own tree."""
-    procs = _procs()
-    me = os.getpid()
+    procs, me = _table()
     root, pid, seen = me, me, set()
     while pid in procs and pid not in seen and pid > 1:
         seen.add(pid)

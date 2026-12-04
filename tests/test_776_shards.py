@@ -62,9 +62,27 @@ def _plenty_of_memory(tmp_path, monkeypatch):
     #: the 8 GiB margin these arms' figures are computed with is gx10-1's, named
     #: through the host seam so they read the same on every box.
     monkeypatch.setenv("TEST_SHARDS_HOST", "gx10-1")
-    #: a planted run of a few tests in tmp_path is not "a second test run": the
-    #: concurrency guard's own arms below remove this to drive the refusal.
-    monkeypatch.setenv("TEST_SHARDS_ALLOW_CONCURRENT", "planted-tree arm of test_776_shards")
+    #: and a FAKED process table, a quiet box: no arm here reads the real one
+    #: (776's FULL on gx10-1 went red when one did, beside the gate's own arms).
+    monkeypatch.delenv("TEST_SHARDS_ALLOW_CONCURRENT", raising=False)
+    monkeypatch.setenv("TEST_SHARDS_PS", str(_ps_table(tmp_path / "ps-quiet", [])))
+
+
+#: The faked table's fixed part: a session shell, the pytest running the arm (80),
+#: and "this" process (100) under it. `extra` rows are what the arm adds.
+PY = "/home/ryan/repos/Hexapod/.venv/bin/python"
+_BASE_ROWS = [[1, 0, ["/sbin/init"]], [50, 1, ["/bin/bash"]],
+              [80, 50, [PY, "-m", "pytest", "tests/"]],
+              [100, 80, ["python3", "tools/test_shards.py"]]]
+FOREIGN_PID = 500
+FOREIGN_ROW = [FOREIGN_PID, 1, [PY, "/home/ryan/repos/Hexapod/.venv/bin/pytest", "tests/x.py"]]
+
+
+def _ps_table(path: pathlib.Path, extra, self_pid: int = 100, base=None) -> pathlib.Path:
+    import json
+    rows = (_BASE_ROWS if base is None else base) + list(extra)
+    path.write_text(json.dumps({"self": self_pid, "procs": rows}))
+    return path
 
 
 def _plant(root: pathlib.Path, files: dict[str, str]) -> pathlib.Path:
@@ -372,30 +390,30 @@ def foreign_pytest(tmp_path):
         pass
 
 
-def test_776_A_SECOND_TEST_RUN_IS_REFUSED_WITH_THE_OTHER_NAMED(
-        tmp_path, monkeypatch, foreign_pytest):
-    monkeypatch.delenv("TEST_SHARDS_ALLOW_CONCURRENT")
+def test_776_A_SECOND_TEST_RUN_IS_REFUSED_WITH_THE_OTHER_NAMED(tmp_path, monkeypatch):
+    monkeypatch.setenv("TEST_SHARDS_PS", str(_ps_table(tmp_path / "ps", [FOREIGN_ROW])))
     rec = tmp_path / "rec"
     rec.mkdir()
     got = _shards(_plain_tree(tmp_path / "tree"),
                   extra_env={"SHARD_RECORD_DIR": str(rec), "TEST_SHARDS_WAIT_S": "1"})
     out = got.stdout + got.stderr
     assert got.returncode == 4, out
-    assert f"pid {foreign_pytest}" in out, out
+    assert f"pid {FOREIGN_PID}" in out, out
     assert "REFUSED: another test run is on this box" in out, out
     assert not list(rec.iterdir()), "a test ran beside the other run"
 
 
-def test_776_THE_CLOCK_ARMS_REFUSE_BESIDE_ANOTHER_RUN_TOO(tmp_path, monkeypatch, foreign_pytest):
-    monkeypatch.delenv("TEST_SHARDS_ALLOW_CONCURRENT")
+def test_776_THE_CLOCK_ARMS_REFUSE_BESIDE_ANOTHER_RUN_TOO(tmp_path, monkeypatch):
+    monkeypatch.setenv("TEST_SHARDS_PS", str(_ps_table(tmp_path / "ps", [FOREIGN_ROW])))
     monkeypatch.setenv("TEST_SHARDS_WAIT_S", "0")
     tree = _calendar_tree(tmp_path / "tree", red_days=None)
     got = _arms(tree, tmp_path / "clock", "1")
     assert got.returncode == 4, got.stdout + got.stderr
-    assert f"pid {foreign_pytest}" in got.stdout, got.stdout
+    assert f"pid {FOREIGN_PID}" in got.stdout, got.stdout
 
 
-def test_776_THE_OVERRIDE_NAMES_ITS_REASON_AND_RUNS(tmp_path, monkeypatch, foreign_pytest):
+def test_776_THE_OVERRIDE_NAMES_ITS_REASON_AND_RUNS(tmp_path, monkeypatch):
+    monkeypatch.setenv("TEST_SHARDS_PS", str(_ps_table(tmp_path / "ps", [FOREIGN_ROW])))
     monkeypatch.setenv("TEST_SHARDS_ALLOW_CONCURRENT", "the arm's own reason")
     rec = tmp_path / "rec"
     rec.mkdir()
@@ -403,17 +421,55 @@ def test_776_THE_OVERRIDE_NAMES_ITS_REASON_AND_RUNS(tmp_path, monkeypatch, forei
     out = got.stdout
     assert got.returncode == 0, out + got.stderr
     assert "CONCURRENT RUN ALLOWED (TEST_SHARDS_ALLOW_CONCURRENT=the arm's own reason)" in out, out
-    assert f"pid {foreign_pytest}" in out, out
+    assert f"pid {FOREIGN_PID}" in out, out
 
 
 def test_776_ITS_OWN_RUNS_PROCESSES_ARE_NOT_ANOTHER_RUN(tmp_path, monkeypatch):
-    """This arm runs INSIDE pytest (and inside a sharded suite's siblings): those
-    are this run's own tree and never refuse it. Arms of one clock sweep are
-    siblings too -- three arms x two shards here, no override."""
-    monkeypatch.delenv("TEST_SHARDS_ALLOW_CONCURRENT")
-    monkeypatch.setenv("TEST_SHARDS_WAIT_S", "0")
+    """A gate's clock sweep: `make` -> clock_arms (90) -> its arms' pytests (91,
+    92, 93) and, inside one of them, the process under test (100). All one run's
+    tree -- the root is the HIGHEST test process above "self" -- so nothing is
+    foreign and nothing waits. The same table with the sweep's pytests reparented
+    away (a different run) IS refused, so the arm is not green by reading nothing."""
     mod = _load_shards()
-    mine = [pid for pid, _ in mod.foreign_pytests()]
-    assert os.getpid() not in mine, mine
+    sweep = [[1, 0, ["/sbin/init"]], [50, 1, ["/bin/bash"]], [60, 50, ["make", "test-clock"]],
+             [90, 60, ["python3", "tools/clock_arms.py", "--log", "x"]],
+             [91, 90, [PY, "-m", "pytest", "-p", "pytest_clock_shift"]],
+             [92, 90, [PY, "-m", "pytest", "-p", "pytest_clock_shift"]],
+             [93, 90, [PY, "-m", "pytest", "-p", "pytest_clock_shift"]],
+             [100, 91, ["python3", "tools/clock_arms.py", "--log", "y"]],
+             [101, 100, [PY, "-m", "pytest", "test_cal.py"]]]
+    monkeypatch.setenv("TEST_SHARDS_PS", str(_ps_table(tmp_path / "own", [], base=sweep)))
+    assert mod.foreign_pytests() == []
+    monkeypatch.setenv("TEST_SHARDS_WAIT_S", "0")
     got = _arms(_calendar_tree(tmp_path / "tree", red_days=None), tmp_path / "clock", "2")
     assert got.returncode == 0, got.stdout + got.stderr
+    #: the control: another run's sweep, not an ancestor of "self"
+    other = [r if r[0] != 90 else [90, 1, r[2]] for r in sweep]
+    other = [r if r[0] != 100 else [100, 50, r[2]] for r in other]
+    monkeypatch.setenv("TEST_SHARDS_PS", str(_ps_table(tmp_path / "other", [], base=other)))
+    assert sorted(p for p, _ in mod.foreign_pytests()) == [91, 92, 93]
+
+
+GUARD_ARMS = ("test_776_A_SECOND_TEST_RUN_IS_REFUSED_WITH_THE_OTHER_NAMED",
+              "test_776_THE_CLOCK_ARMS_REFUSE_BESIDE_ANOTHER_RUN_TOO",
+              "test_776_THE_OVERRIDE_NAMES_ITS_REASON_AND_RUNS",
+              "test_776_ITS_OWN_RUNS_PROCESSES_ARE_NOT_ANOTHER_RUN")
+
+
+def test_776_THE_GUARD_ARMS_ARE_GREEN_BESIDE_AN_UNRELATED_PYTEST(tmp_path, foreign_pytest):
+    """**FOUND IN 776's OWN FULL RECEIPT ON gx10-1**: the +30 clock arm went red on
+    ITS_OWN_RUNS_PROCESSES... because that arm read the box's REAL process table
+    and the gate's other clock arms were running beside it. No arm of the guard
+    reads the real table; each hands it a faked one. So with an unrelated pytest
+    alive on the box (`foreign_pytest`, outside this tree), the guard's arms, run
+    in a pytest of their own, are green."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("TEST_SHARDS_")}
+    env.pop("PYTEST_ADDOPTS", None)
+    got = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:randomly", "-p", "no:cacheprovider",
+         str(pathlib.Path(__file__)), "-k", " or ".join(GUARD_ARMS)],
+        capture_output=True, text=True, env=env, cwd=str(REPO), timeout=CEILING_S)
+    out = got.stdout + got.stderr
+    assert os.path.exists(f"/proc/{foreign_pytest}"), "the unrelated pytest was not alive"
+    assert got.returncode == 0, out[-4000:]
+    assert "4 passed" in out, out[-2000:]
