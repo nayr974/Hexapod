@@ -62,12 +62,70 @@ import subprocess
 import sys
 import tempfile
 import time
+from typing import NamedTuple
 
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 REPO_ROOT = TOOLS_DIR.parent
 PLUGIN = "pytest_shard"
 REPORT_ENV = "PYTEST_SHARD_REPORT"
 DEFAULT_TIMINGS = TOOLS_DIR / "test_shard_timings.json"
+
+#: ---- THE SHARD COUNT IS THE BOX'S MEMORY'S, read at start (776, gx10-1).
+#: gx10-1 serves Tier A and had ~18.5 GiB of 121.6 GiB available; three pytest
+#: SIGSEGVs there came with several pytests at once and ~16 GiB free. A fixed 12
+#: is a gx10-2 number, so: n = min(DEFAULT_SHARDS, floor((MemAvailable - MARGIN) /
+#: PER_SHARD)), never below 1, and an explicit --shards is lowered to it too.
+#:
+#: DEFAULT_SHARDS: the fastest of 4, 8 and 12 measured on gx10-2 (12: 165 s against
+#: 1643 s for one process; the largest single file, ~150 s, is the floor past it).
+DEFAULT_SHARDS = 12
+#: PER_SHARD_GIB: the PEAK RSS of ONE pytest running the WHOLE suite (1.40 GiB,
+#: `make test SHARDS=1` sampled every 5 s on gx10-2). A shard holds fewer modules
+#: (0.68-0.94 GiB measured at 4-12 shards), so the whole-suite figure is the
+#: upper bound: it is what a shard COULD cost, and a cap is about the worst case.
+PER_SHARD_GIB = 1.4
+#: MARGIN_GIB: held back from the shards for everything that is NOT this run --
+#: the engine's and live units' growth while the suite runs (a turn's buffers,
+#: an STT/TTS reload, a decision call), and the kernel's own reserve. 8 GiB is half
+#: the ~16 GiB free at which gx10-1's three segfaults came, so even a cap filled to
+#: the last shard leaves more free than the box had then.
+MARGIN_GIB = 8.0
+MEMINFO_ENV = "TEST_SHARDS_MEMINFO"  # a test's seam; the box's is /proc/meminfo
+
+
+class MemoryCap(NamedTuple):
+    n: int
+    avail_gib: float | None
+
+    def why(self) -> str:
+        avail = "UNREAD" if self.avail_gib is None else f"{self.avail_gib:.1f} GiB"
+        return f"MemAvailable {avail}, margin {MARGIN_GIB:.1f}, per shard {PER_SHARD_GIB:.1f}"
+
+
+def memory_cap(default: int = DEFAULT_SHARDS) -> MemoryCap:
+    """How many pytest processes this box's MemAvailable allows, now.
+
+    An UNREADABLE meminfo gives 1, never the default: a cap nobody could read
+    is not a cap that allows twelve."""
+    path = os.environ.get(MEMINFO_ENV) or "/proc/meminfo"
+    try:
+        with open(path, encoding="utf-8") as fh:
+            kb = next(int(ln.split()[1]) for ln in fh if ln.startswith("MemAvailable:"))
+    except (OSError, ValueError, StopIteration, IndexError):
+        return MemoryCap(1, None)
+    avail = kb / (1024 * 1024)
+    return MemoryCap(max(1, min(default, int((avail - MARGIN_GIB) // PER_SHARD_GIB))), avail)
+
+
+def choose(asked: int | None) -> tuple[int, str]:
+    """The shard count and the line that says how it was chosen."""
+    cap = memory_cap()
+    if asked is None:
+        return cap.n, f"shards: {cap.n} ({cap.why()})"
+    if asked > cap.n:
+        return cap.n, (f"shards: {cap.n} ({cap.why()}) -- SHARDS={asked} LOWERED to {cap.n}: "
+                       "the memory cap is the smaller")
+    return asked, f"shards: {asked} ({cap.why()}) -- SHARDS={asked} as given"
 #: a file the timings do not know, when no file is known at all
 FALLBACK_PER_TEST_S = 0.05
 #: pytest's own summary order, so the line reads like the one-process run's
@@ -156,7 +214,9 @@ def _summary(outcomes: dict[str, int], secs: float) -> str:
 def main(argv: list[str]) -> int:
     own, pytest_opts = split_argv(argv)
     ap = argparse.ArgumentParser(prog="test-shards", description=__doc__.split("\n")[0])
-    ap.add_argument("--shards", type=int, required=True)
+    ap.add_argument("--shards", type=int, default=None,
+                    help="at most this many (default: the memory cap, at most "
+                         f"{DEFAULT_SHARDS}); lowered to the memory cap, saying so")
     ap.add_argument("--timings", default=str(DEFAULT_TIMINGS),
                     help="the kept timings file the split balances on ('' for none)")
     ap.add_argument("--write-timings", default="",
@@ -170,9 +230,12 @@ def main(argv: list[str]) -> int:
     ap.add_argument("paths", nargs="*")
     args = ap.parse_args(own)
     sys.stdout.reconfigure(line_buffering=True)
-    if args.shards < 1:
+    if args.shards is not None and args.shards < 1:
         print("test-shards: --shards must be at least 1", file=sys.stderr)
         return 2
+    #: THE FIRST LINE: the count, and the memory reading it came from.
+    n_shards, line = choose(args.shards)
+    print(line)
 
     runner = shlex.split(args.pytest) if args.pytest else [_uv(), "run", "pytest"]
     cwd = pathlib.Path(args.cwd)
@@ -208,10 +271,10 @@ def main(argv: list[str]) -> int:
             return 1
         counts: dict[str, int] = base["collected"]
         want = sum(counts.values())
-        shards = plan(counts, load_timings(timings_path), args.shards)
+        shards = plan(counts, load_timings(timings_path), n_shards)
         print(f"test-shards: {want} tests in {len(counts)} files, "
               f"{base.get('deselected', 0)} deselected; {len(shards)} shard(s) "
-              f"(asked {args.shards}), timings {timings_path or 'none'}")
+              f"(of {n_shards}), timings {timings_path or 'none'}")
 
         # ---- 2+3. one process per shard, at once ----------------------------
         rows = []

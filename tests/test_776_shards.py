@@ -42,6 +42,25 @@ def _record(tmp_path_factory, name):
 '''
 
 
+MEMINFO_ENV = "TEST_SHARDS_MEMINFO"
+GIB_KB = 1024 * 1024
+
+
+def _meminfo(path: pathlib.Path, avail_gib: float) -> pathlib.Path:
+    """A /proc/meminfo with the one line the drivers read, plus its neighbours."""
+    path.write_text(f"MemTotal:       {int(121.6 * GIB_KB)} kB\n"
+                    f"MemFree:        {int(avail_gib * GIB_KB / 2)} kB\n"
+                    f"MemAvailable:   {int(avail_gib * GIB_KB)} kB\n")
+    return path
+
+
+@pytest.fixture(autouse=True)
+def _plenty_of_memory(tmp_path, monkeypatch):
+    """Every arm runs against a FAKED meminfo (64 GiB unless the arm says
+    otherwise), so no arm's shard count depends on what the box is doing."""
+    monkeypatch.setenv(MEMINFO_ENV, str(_meminfo(tmp_path / "meminfo-plenty", 64.0)))
+
+
 def _plant(root: pathlib.Path, files: dict[str, str]) -> pathlib.Path:
     root.mkdir(parents=True, exist_ok=True)
     (root / "pytest.ini").write_text("[pytest]\naddopts = -p no:cacheprovider\n")
@@ -205,3 +224,91 @@ def test_776_A_DRIVER_PROBLEM_IS_EXIT_3_NOT_A_TEST_RED(tmp_path):
     got = _shards(tree, "--shards", "3", "--drop-shard", "1",
                   extra_env={"SHARD_RECORD_DIR": str(rec)})
     assert got.returncode == 3, got.stdout + got.stderr
+
+
+# ====================================================== THE MEMORY CAP (776, gx10-1)
+#: gx10-1 had ~18.5 GiB of 121.6 GiB available with Tier A up, and three pytest
+#: SIGSEGVs came with several pytests at once at ~16 GiB free. So the shard count
+#: is taken from MemAvailable at start, never a box-blind 12.
+
+def _load_shards():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("test_shards_under_test", SHARDS)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_776_THE_SHARD_COUNT_IS_COMPUTED_FROM_A_FAKED_MEMINFO(tmp_path, monkeypatch):
+    mod = _load_shards()
+    for gib, want in ((18.5, 7), (49.6, 12), (12.3, 3), (9.39, 1), (4.0, 1)):
+        monkeypatch.setenv(MEMINFO_ENV, str(_meminfo(tmp_path / f"m{gib}", gib)))
+        assert mod.memory_cap().n == want, (gib, mod.memory_cap())
+    #: and the driver, with no --shards, runs that many, saying why on its FIRST line
+    monkeypatch.setenv(MEMINFO_ENV, str(_meminfo(tmp_path / "m12", 12.3)))
+    rec = tmp_path / "rec"
+    rec.mkdir()
+    got = _shards(_plain_tree(tmp_path / "tree"), extra_env={"SHARD_RECORD_DIR": str(rec)})
+    out = got.stdout
+    assert got.returncode == 0, out + got.stderr
+    want = "shards: 3 (MemAvailable 12.3 GiB, margin 8.0, per shard 1.4)"
+    assert out.splitlines()[0] == want, out
+    assert "3 shard(s)" in out, out
+
+
+def test_776_LOW_MEMAVAILABLE_GIVES_ONE_SHARD(tmp_path, monkeypatch):
+    monkeypatch.setenv(MEMINFO_ENV, str(_meminfo(tmp_path / "low", 8.5)))
+    rec = tmp_path / "rec"
+    rec.mkdir()
+    got = _shards(_plain_tree(tmp_path / "tree"), extra_env={"SHARD_RECORD_DIR": str(rec)})
+    out = got.stdout
+    assert got.returncode == 0, out + got.stderr
+    assert out.splitlines()[0].startswith("shards: 1 (MemAvailable 8.5 GiB"), out
+    assert "1 shard(s)" in out and "test-shards: OK" in out, out
+
+
+def test_776_AN_EXPLICIT_SHARDS_ABOVE_THE_MEMORY_CAP_IS_LOWERED_AND_SAYS_SO(tmp_path, monkeypatch):
+    monkeypatch.setenv(MEMINFO_ENV, str(_meminfo(tmp_path / "mid", 11.0)))
+    rec = tmp_path / "rec"
+    rec.mkdir()
+    got = _shards(_plain_tree(tmp_path / "tree"), "--shards", "8",
+                  extra_env={"SHARD_RECORD_DIR": str(rec)})
+    out = got.stdout
+    assert got.returncode == 0, out + got.stderr
+    first = out.splitlines()[0]
+    assert first.startswith("shards: 2 (MemAvailable 11.0 GiB, margin 8.0, per shard 1.4)"), first
+    assert "SHARDS=8 LOWERED to 2" in first, first
+    assert "2 shard(s)" in out, out
+    #: and one BELOW the cap is honoured as given
+    got = _shards(_plain_tree(tmp_path / "tree2"), "--shards", "1",
+                  extra_env={"SHARD_RECORD_DIR": str(rec)})
+    assert got.stdout.splitlines()[0].startswith("shards: 1 "), got.stdout
+
+
+def test_776_THE_CLOCK_ARMS_ARE_CAPPED_THE_SAME_WAY(tmp_path, monkeypatch):
+    """Arms x CLOCK_SHARDS processes, capped by the same MemAvailable rule; with
+    room for one process the arms run ONE AFTER ANOTHER, which each arm's own
+    recorded start and end prove."""
+    spans = tmp_path / "spans"
+    spans.mkdir()
+    body = ("import os, pathlib, time\n\ndef test_span():\n"
+            "    t0 = time.monotonic_ns()\n    time.sleep(0.4)\n"
+            f"    pathlib.Path({str(spans)!r}, os.environ['PYTEST_CLOCK_SHIFT_DAYS'])"
+            ".write_text(f'{t0} {time.monotonic_ns()}')\n")
+    tree = _plant(tmp_path / "tree",
+                  {"test_cal.py": body, "test_other.py": "def test_x():\n    pass\n"})
+    monkeypatch.setenv(MEMINFO_ENV, str(_meminfo(tmp_path / "low", 9.5)))
+    got = _arms(tree, tmp_path / "clock", shards="3")
+    out = got.stdout + got.stderr
+    assert got.returncode == 0, out
+    want = "clock arms: 1 at once x 1 shard(s) (MemAvailable 9.5 GiB, margin 8.0, per shard 1.4)"
+    assert want in out, out
+    assert "CLOCK_SHARDS=3 LOWERED to 1" in out, out
+    got_spans = sorted(tuple(map(int, p.read_text().split())) for p in spans.iterdir())
+    assert len(got_spans) == 3, got_spans
+    for (_, end), (start, _) in zip(got_spans, got_spans[1:], strict=False):
+        assert end <= start, f"two arms ran at once with room for one: {got_spans}"
+    #: and with room, all arms at once with their shards
+    monkeypatch.setenv(MEMINFO_ENV, str(_meminfo(tmp_path / "high", 64.0)))
+    got = _arms(tree, tmp_path / "clock2", shards="2")
+    assert "clock arms: 3 at once x 2 shard(s)" in got.stdout, got.stdout

@@ -130,19 +130,22 @@ REPLAY_GATE ?= 1
 # FILES split N ways by the kept timings (`tools/test_shard_timings.json`), each
 # shard its own pytest with its own basetemp and TMPDIR, the outcomes summed and the
 # sum held to ONE collection's count (a truncated run also exits 0). SHARDS=1 is the
-# one-process run this replaced, unchanged. The default is the fastest of 4, 8 and
-# 12 measured on gx10-2 (bench/776). A red only a sharded run shows is a cross-file
+# one-process run this replaced, unchanged. UNSET, THE COUNT IS THE BOX'S MEMORY'S:
+# min(12, (MemAvailable - 8 GiB) / 1.4 GiB), at least 1, read when the run starts and
+# printed as its first line (12 was the fastest of 4/8/12 on gx10-2; gx10-1 with Tier
+# A up has ~18.5 GiB free and gets 7). An explicit SHARDS=N above that cap is lowered
+# to it and says so. A red only a sharded run shows is a cross-file
 # leak: the test is fixed, never pinned to a shard. SHARD_TIMINGS_OUT=<path> writes
 # this run's per-file seconds there (merged over the kept file): how the kept file is
 # refreshed, deliberately, never as a side effect of a gate.
-SHARDS ?= 12
-SHARD_ARGS = $(if $(SHARD_TIMINGS_OUT),--write-timings $(SHARD_TIMINGS_OUT))
+SHARDS ?=
+SHARD_ARGS = $(if $(SHARDS),--shards $(SHARDS)) $(if $(SHARD_TIMINGS_OUT),--write-timings $(SHARD_TIMINGS_OUT))
 test:  ## the row-keys lint, the suite (SHARDS=N processes at once; SHARDS=1 is one), then the replay gate ALONE (REPLAY_GATE=0 omits it)
 	$(UV) run python tools/row_keys_lint.py
 	if [ "$(SHARDS)" = 1 ]; then \
 	    $(UV) run pytest -q -rs -m "not replay and not live"; \
 	else \
-	    UV="$(UV)" $(PY) tools/test_shards.py --shards $(SHARDS) $(SHARD_ARGS) -- -q -rs -m "not replay and not live"; \
+	    UV="$(UV)" $(PY) tools/test_shards.py $(SHARD_ARGS) -- -q -rs -m "not replay and not live"; \
 	fi
 	@if [ "$(REPLAY_GATE)" = 1 ]; then \
 	    echo "--- the replay gate, alone: nothing else in the suite is live ---"; \
@@ -473,7 +476,9 @@ test-clock-edge:  ## 661b: the day-helper tests stepping across 04:00 local at +
 # so they are four processes started together, each with its own log
 # ($(CLOCK_LOG).<arm>.log) and its own `--check` verdict, printed after all four end
 # in the order the serial loop printed them. CLOCK_SHARDS=N shards EACH arm
-# (`tools/test_shards.py`); 1 is one pytest per arm. A red in any arm is the gate's red,
+# (`tools/test_shards.py`); 1 is one pytest per arm. Arms x shards is capped by the
+# same MemAvailable rule: short of memory the arms run fewer at once, down to one
+# after another, and the first line says how many and why. A red in any arm is the gate's red,
 # its unexpected test ids under `clock arm <arm> RED`. `test-clock-edge` still runs the
 # edge arm alone.
 CLOCK_SHARDS ?= 1

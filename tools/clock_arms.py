@@ -59,6 +59,22 @@ def _shift_module():
     return mod
 
 
+def _shards_module():
+    spec = importlib.util.spec_from_file_location("test_shards_for_arms",
+                                                  TOOLS_DIR / "test_shards.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def arm_plan(n_arms: int, shards: int, cap: int) -> tuple[int, int]:
+    """(arms at once, shards per arm) inside `cap` processes: the shards first
+    come down to the cap, then the arms run as many at once as the rest
+    allows -- down to one after another."""
+    per_arm = max(1, min(shards, cap))
+    return max(1, min(n_arms, cap // per_arm)), per_arm
+
+
 def _uv() -> str:
     return (os.environ.get("UV") or shutil.which("uv")
             or str(pathlib.Path.home() / ".local" / "bin" / "uv"))
@@ -125,32 +141,45 @@ def main(argv: list[str]) -> int:
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
 
-    for arm in arms:
+    #: 776 (gx10-1): ARMS x SHARDS PROCESSES, CAPPED BY MemAvailable the way
+    #: `tools/test_shards.py` caps a suite (its constants, its reading).
+    sh = _shards_module()
+    cap = sh.memory_cap()
+    at_once, per_arm = arm_plan(max(1, len(arms)), args.shards, cap.n)
+    lowered = (f" -- CLOCK_SHARDS={args.shards} LOWERED to {per_arm}: the memory cap is "
+               f"{cap.n} process(es)" if per_arm < args.shards else "")
+    print(f"clock arms: {at_once} at once x {per_arm} shard(s) ({cap.why()}){lowered}")
+
+    def _launch(arm):
         env = dict(base)
         env["PYTEST_CLOCK_SHIFT_DAYS"] = arm["days"]
         if arm["edge"]:
             env["PYTEST_CLOCK_EDGE"] = "1"
         else:
             env.pop("PYTEST_CLOCK_EDGE", None)
-        cmd = arm_command(runner, args.shards, arm["tests"], args.cwd, opts)
+        cmd = arm_command(runner, per_arm, arm["tests"], args.cwd, opts)
         fh = open(arm["log"], "w", encoding="utf-8")
         arm["t0"] = time.monotonic()
         arm["proc"] = subprocess.Popen(cmd, cwd=args.cwd, env=env, stdout=fh,
                                        stderr=subprocess.STDOUT)
         fh.close()
         procs.append(arm["proc"])
-    print(f"test-clock: {len(arms)} arm(s) at once, {args.shards} shard(s) each: "
-          + ", ".join(f"{a['name']} pid {a['proc'].pid}" for a in arms))
-    #: each arm's wall time is ITS OWN, taken when it ends, not when the loop
-    #: reaches it.
-    pending = list(arms)
-    while pending:
-        for arm in list(pending):
+        print(f"test-clock: arm {arm['name']} started, pid {arm['proc'].pid}")
+
+    #: at most `at_once` arms run; the next starts when one ends. Each arm's wall
+    #: time is ITS OWN, taken when it ends.
+    queue, running = list(arms), []
+    while queue or running:
+        while queue and len(running) < at_once:
+            arm = queue.pop(0)
+            _launch(arm)
+            running.append(arm)
+        for arm in list(running):
             rc = arm["proc"].poll()
             if rc is not None:
                 arm["rc"], arm["secs"] = rc, time.monotonic() - arm["t0"]
-                pending.remove(arm)
-        if pending:
+                running.remove(arm)
+        if running:
             time.sleep(0.2)
 
     rc = 0
