@@ -501,12 +501,21 @@ Environment=TTS_PRECISION=int8
 # CORRECTED 2026-09-30 (task 126): voices.json reads `chunk_size: 8` (640 ms),
 # and the file is what the server reads; the 4 above is the task-06 value.
 # ================================================================
+# THE KEY IS FORWARDED BARE (brief 784). `-e TTS_API_KEY` with no `=value`
+# makes docker copy the value from its own environment, which is this unit's:
+# EnvironmentFile=-/home/ryan/.config/hexapod/speech-box.env (mode 600, outside
+# the repo) sets it, and `sg docker -c` keeps the caller's environment (shadow
+# newgrp.c runs `sh -c` with environ untouched; a dummy FOO=bar survives it,
+# shadow 4.13 on this box). The old `=${TTS_API_KEY}` form had systemd expand
+# the value into sg's, sh's and docker's argv, readable in any process listing.
+# Same pattern as the Tier B unit's `-e VLLM_API_KEY`. Held by
+# tests/deploy/test_784_unit_secrets_off_argv.py.
 ExecStart=/usr/bin/sg docker -c "/usr/bin/docker run --rm --name qwen3-tts-vc \
     --device nvidia.com/gpu=all \
     -p 127.0.0.1:8013:8000 \
     -p ${HEXAPOD_BIND_ADDR}:8013:8000 \
     -e HOME=/tmp \
-    -e TTS_API_KEY=${TTS_API_KEY} \
+    -e TTS_API_KEY \
     -e HF_HUB_OFFLINE=1 \
     -e TRANSFORMERS_OFFLINE=1 \
     --user 1000:1000 \
