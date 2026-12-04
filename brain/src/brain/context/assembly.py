@@ -95,6 +95,7 @@ from .blocks import (
     pick_noticed,
     render_now,
     render_on_my_mind_on_turn,
+    render_other_reading,
     render_page_on_turn,
     render_room,
     render_self,
@@ -1072,6 +1073,9 @@ def tail_fingerprint(system: str, tail: list[dict[str, Any]]) -> str:
 THOUGHT_SLOT = "thought"
 #: BRIEF 645: what was looked up early for this turn (`turn.late_context`).
 LATE_SLOT = "late_context"
+#: BRIEF 779: the other listen's reading, one line just after his words, on
+#: his spoken turn when the two listens differed in words. No slot otherwise.
+HEARD_SLOT = "other_reading"
 #: BRIEF 457 (5): the subconscious's one line, beside the thought.
 NOTICED_SLOT = "noticed"
 #: BRIEF 641: `## He asked what is on my mind`, on a turn of his that asks.
@@ -1750,7 +1754,8 @@ class ContextAssembler:
               inner_life: bool = False,
               ahead: LiveReads | None = None,
               invited: InvitedMind | None = None,
-              late: str = "") -> AssembledContext:
+              late: str = "",
+              other_reading: str = "") -> AssembledContext:
         """One turn's `messages`, with the tail cut to the budget.
 
         **BRIEF 618: `ahead`** is `take_ahead`'s answer, awaited on a worker
@@ -1845,7 +1850,8 @@ class ContextAssembler:
                                   self_block=self_block, speaker=speaker, now=now,
                                   session_id=session_id, system_context=system_context,
                                   sealed_only=sealed_only, inner_life=inner_life,
-                                  invited=invited, late=late)
+                                  invited=invited, late=late,
+                                  other_reading=other_reading)
         stamp = self.clock() if now is None else now
         #: Task 98: `state.room_now.gist` as the live source read it this turn,
         #: for the console's Scene line. None on every path that did not read
@@ -1909,6 +1915,14 @@ class ContextAssembler:
                 TailBlock("user", user, protected=True),
                 TailBlock(SYSTEM_CONTEXT_SLOT, (system_context or "").strip(), protected=True),
             ]
+            #: BRIEF 779: when the two listens differed in words, the reading
+            #: that did not stand, as one line just after his words. In the
+            #: TAIL, so no cache moves; the stored turn and the history keep
+            #: the text that stood. No slot at all otherwise (110 B.2's rule).
+            heard = "" if inner_life else render_other_reading(other_reading)
+            if heard:
+                slots.insert([s.name for s in slots].index("user") + 1,
+                             TailBlock(HEARD_SLOT, heard, protected=True))
             #: TASK 110 B.2. THE SLOT IS NOT CREATED AT ALL WHEN THERE IS
             #: NOTHING TO RECAP, and that is stronger than creating an empty
             #: one: with the knob off (the default) the slot LIST is
@@ -2194,7 +2208,8 @@ class ContextAssembler:
                 if messages[-1]["role"] != "user":
                     messages.append(seal_user_turn())
             else:
-                words = render_tail([b for b in fitted if b.name == "user"])
+                #: BRIEF 779: the other reading rides beside his words.
+                words = render_tail([b for b in fitted if b.name in ("user", HEARD_SLOT)])
                 said = "\n".join(t for t in (owed, words) if t)
                 if messages[-1]["role"] == "user":
                     #: His earlier words had no reply delivered: they join his
@@ -2202,7 +2217,8 @@ class ContextAssembler:
                     earlier = messages.pop()["content"]
                     said = f"{earlier}\n{said}" if said else earlier
                 parts = [render_tail([b for b in fitted
-                                      if b.name not in (SYSTEM_CONTEXT_SLOT, "user")])]
+                                      if b.name not in (SYSTEM_CONTEXT_SLOT, "user",
+                                                        HEARD_SLOT)])]
                 if directive:
                     parts.append(SYSTEM_CONTEXT_HEADER + "\n" + directive)
                 parts.append(said)

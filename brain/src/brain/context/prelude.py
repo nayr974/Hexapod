@@ -74,6 +74,8 @@ import time
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
+from mind.common import MISHEARD_WORD_LINE
+
 from .blocks import (
     CURIOSITY_KEY_PREFIX,
     GOALS_STATE_KEY,
@@ -294,6 +296,10 @@ def render_prelude(
     #: recollection to pay for a list of names. The block carries its own
     #: ceiling (`blocks.KNOWN_PEOPLE_BUDGET_TOKENS`) and its cost is read off
     #: the aligner, where a prefix's cost belongs.
+    #: **BRIEF 775: A MISHEARD WORD IS READ BY WHAT FITS**, in the head and so
+    #: inside the seal, whether or not any person is known; the people block
+    #: below keeps only its names line.
+    head += ["", MISHEARD_WORD_LINE]
     people_block = render_known_people(known_people, count_tokens=count_tokens)
     if people_block:
         head += ["", people_block]

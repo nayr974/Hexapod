@@ -1419,6 +1419,20 @@ def fit_tail(blocks: Sequence[TailBlock], *, budget: int = TAIL_BUDGET_TOKENS,
     return kept, sum(count_tokens(b.text) for b in kept if b.text), truncated
 
 
+#: BRIEF 779 (personality.md 2.5, 7.1): THE OTHER LISTEN'S READING, beside his
+#: words when the two listens differed in them (778: each is right where the
+#: other is wrong, "Hey Robot." against "A robot?"). In the frame's own voice,
+#: the robot's first person, as 775's sentence is; that sentence is the only
+#: instruction, and it says such a reading may be shown.
+OTHER_READING_LINE = 'My other listen heard: "{other}"'
+
+
+def render_other_reading(other: str | None) -> str:
+    """The one line, or "" when there is no other reading."""
+    other = " ".join(str(other or "").split())
+    return OTHER_READING_LINE.format(other=other) if other else ""
+
+
 def render_tail(blocks: Sequence[TailBlock]) -> str:
     """The fitted tail as one user-message body; empty slots contribute
     nothing to the text but stay in the list."""
@@ -1840,8 +1854,10 @@ def _known_people_key(item: tuple[str, Mapping[str, Any]]) -> tuple[str, int, st
 def _known_people_text(names: Sequence[str]) -> str:
     return ("## People I know\n"
             + ", ".join(names) + ".\n"
-            + "The transcript of what is said to me is machine-heard and its "
-            + "mistakes are usually near-homophones. A word that sounds like "
+            #: BRIEF 775: the general sentence (machine-heard, a word that
+            #: sounds alike) is the prefix's own, `mind.common.MISHEARD_WORD_LINE`,
+            #: said once whether or not anyone is known; this keeps the names.
+            + "A word that sounds like "
             + "one of these names is probably that name, especially in a short "
             + "turn: \"who's on\" for \"who's Don\". Not everyone here is in "
             + "the room; the room model below says who is.")

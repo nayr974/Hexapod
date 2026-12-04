@@ -63,8 +63,11 @@ def test_it_says_the_transcript_is_machine_heard_and_what_to_do_about_it(
     the half that does the work, so it is pinned by its claim and not by its
     wording alone."""
     text = render_known_people(make(["Don"]))
-    assert "machine-heard" in text
-    assert "near-homophone" in text
+    #: BRIEF 775: "machine-heard" and the general rule moved to the prefix's
+    #: own sentence (`mind.common.MISHEARD_WORD_LINE`), said once whether or
+    #: not anyone is known; this block keeps its names line.
+    assert "machine-heard" not in text
+    assert "sounds like one of these names" in text
     assert "short turn" in text
     #: HIS OWN EXAMPLE, because the brief is his ask and the example is the
     #: thing that makes the instruction concrete rather than abstract.
@@ -199,7 +202,7 @@ def test_an_impossible_budget_keeps_the_sentence_and_one_name_not_nothing(
     """The floor is the sentence and one name, never the empty string."""
     text = render_known_people(make(["Ryan", "Don"]), budget=1)
     assert text, "an impossible budget must not erase the block"
-    assert "machine-heard" in text, "the instruction is never what gets cut"
+    assert "sounds like one of these names" in text, "the instruction is never what gets cut"
     assert "Don" in text and "Ryan" not in text, "the newest-seen name stays"
 
 
@@ -315,7 +318,8 @@ def test_the_blocks_cost_is_the_figure_the_brief_asks_to_be_stated(
     worst = prelude_for_store(_people_store(
         tmp_path / "max", [f"Person{i:02d}" for i in range(KNOWN_PEOPLE_MAX)]))
 
-    assert live.tokens - bare == pytest.approx(92, abs=12), (
+    #: BRIEF 775: 92 before; the general sentence moved to the bare head.
+    assert live.tokens - bare == pytest.approx(70, abs=12), (
         "the live-population cost moved; restate it in results 281")
     assert worst.tokens - bare <= KNOWN_PEOPLE_BUDGET_TOKENS, (
         worst.tokens - bare, KNOWN_PEOPLE_BUDGET_TOKENS,
