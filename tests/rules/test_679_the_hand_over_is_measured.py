@@ -16,6 +16,7 @@ record 680's after-read reads:
 from __future__ import annotations
 
 import asyncio
+import gc
 import time
 
 import pytest
@@ -53,6 +54,26 @@ def _quiet(monkeypatch):
     cushion.set_last_interval(None)
     yield
     cushion.set_last_interval(None)
+
+
+@pytest.fixture(autouse=True)
+def _no_collection_pause_inside_a_burst():
+    """rcpt8: these arms read the Pi model's WALL-CLOCK gaps to 20 ms, and a
+    clause's frames are handed over in one synchronous burst. A collection
+    pause inside that burst splits it, and on a Pi that has just restarted
+    from dry the split is a gap the gateway never made: 2026-12-04's
+    test-orders seed 1904648001 put this file 811th, and its red was a second
+    gap 80 ms into clause 1's one 1.0 s chunk (`assert 2 == 1`), where gen2
+    collections over that heap measured up to 260 ms. Collected first, then
+    off for the arm, so no order can put a pause in the burst."""
+    was = gc.isenabled()
+    gc.collect()
+    gc.disable()
+    try:
+        yield
+    finally:
+        if was:
+            gc.enable()
 
 
 def _pieces() -> list[str]:
