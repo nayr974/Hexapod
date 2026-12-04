@@ -133,7 +133,37 @@ def build(args) -> list[dict]:
     return clips
 
 
-def run(model: str, pcm: bytes, cpu: list[int], threshold: float | None = None) -> dict:
+FUSE = {
+    # 685b: both models score every window; one probability goes to the
+    # gateway's own `decide`. `v6min`: v6 alone while closed (the open), the
+    # MIN of the two while open (staying open).
+    "mean": lambda p5, p6, open_: (p5 + p6) / 2.0,
+    "min": lambda p5, p6, open_: min(p5, p6),
+    "max": lambda p5, p6, open_: max(p5, p6),
+    "v6min": lambda p5, p6, open_: min(p5, p6) if open_ else p6,
+}
+
+
+class FusedVad(VAD.SileroVad):
+    """685b: the gateway's SileroVad on v5, plus a v6 session; per window the
+    two probabilities are fused by `rule` and handed to the unchanged
+    `decide`, one window at a time so `v6min` reads the state that window
+    meets."""
+
+    def __init__(self, v5: str, v6: str, rule: str, **knobs) -> None:
+        super().__init__(v5, **knobs)
+        self.rule = FUSE[rule]
+        self._six = VAD.SileroVad(v6, **knobs)
+
+    def feed(self, pcm16: bytes) -> list:
+        a, b = self.score(pcm16), self._six.score(pcm16)
+        out = []
+        for (w, p5), (_, p6) in zip(a, b, strict=True):
+            out += self.decide([(w, self.rule(p5, p6, self._triggered))])
+        return out
+
+
+def run(model, pcm: bytes, cpu: list[int], threshold: float | None = None) -> dict:
     series: list[tuple[float, bool]] = []
     v: VAD.SileroVad
     knobs = dict(LIVE)
@@ -147,7 +177,10 @@ def run(model: str, pcm: bytes, cpu: list[int], threshold: float | None = None) 
     def tap(at_s: float, prob: float, rms: float) -> None:
         series.append((prob, v._triggered))
 
-    v = VAD.SileroVad(model, on_frame=tap, **knobs)
+    if isinstance(model, tuple):  # (rule, v5 path, v6 path)
+        v = FusedVad(model[1], model[2], model[0], on_frame=tap, **knobs)
+    else:
+        v = VAD.SileroVad(model, on_frame=tap, **knobs)
     events = []
     data = pcm + b"\x00" * int(PAD_S * RATE * 2)
     for i in range(0, len(data) - len(data) % 2, FRAME):
@@ -176,6 +209,7 @@ def main() -> int:
         ap.add_argument(a, required=True)
     #: The threshold arm: `--arm v6@0.60` adds an arm named so, on the v6
     #: (or v5) file, at that threshold. Without `--arm`: v5 and v6 at 0.5.
+    #: 685b: `mean@`, `min@`, `max@`, `v6min@` run BOTH files fused (FUSE).
     ap.add_argument("--arm", action="append", default=[])
     args = ap.parse_args()
     out = pathlib.Path(args.out)
@@ -187,7 +221,8 @@ def main() -> int:
         arms = {}
         for spec in args.arm:
             name, thr = spec.split("@")
-            arms[spec] = (files[name], float(thr))
+            src = files[name] if name in files else (name, args.v5, args.v6)
+            arms[spec] = (src, float(thr))
     models = {k: v[0] for k, v in arms.items()}
     cpu = {k: [] for k in arms}
     # warm every session's first-run costs out of the timing
@@ -213,7 +248,7 @@ def main() -> int:
                          "p95_us": round(float(np.percentile(a, 95)) / 1e3, 2),
                          "p99_us": round(float(np.percentile(a, 99)) / 1e3, 2)}
     summary["live_knobs"] = LIVE
-    summary["models"] = models
+    summary["models"] = {k: list(m) if isinstance(m, tuple) else m for k, m in models.items()}
     summary["thresholds"] = {k: v[1] for k, v in arms.items()}
     (out / "cpu.json").write_text(json.dumps(summary, indent=1) + "\n")
     print(json.dumps(summary, indent=1))

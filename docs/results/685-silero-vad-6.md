@@ -115,21 +115,8 @@ one window and the rules half, 236,550 feeds each): v5 mean 82.34 us, p50
 81.40. **v6/v5 = 0.859.**
 
 **Disagreements > 3 windows** (0.096 s) on first open or last close: 215 of
-981 speech clips (30 where one model never opens, 85 on the open, 127 on the
-close). Ten named:
-
-| clip | v5 (open, last close) | v6 | |
-|---|---|---|---|
-| 20261127T004121.594Z | 0.512, 1.184 | never opens | v6 miss |
-| 20261127T021016.536Z | 1.152, 1.664 | never opens | v6 miss |
-| 20261127T021053.783Z | 0.544, 3.136 | never opens | v6 miss |
-| 20261127T021402.388Z | 2.688, 3.392 | never opens | v6 miss |
-| 20261127T012542.411Z | never opens | 0.128, 1.152 | v5 miss |
-| 20261127T012906.890Z | never opens | 6.176, 6.816 | v5 miss |
-| 20261127T021521.620Z | 6.272, 8.000 | 0.128, 8.032 | v6 opens 6.144 s earlier |
-| 20261127T021352.341Z | 5.120, 9.504 | 0.928, 8.640 | v6 opens 4.192 s earlier |
-| 20261127T163547.636Z | 1.856, 2.816 | 1.856, 6.304 | v6 closes 3.488 s later |
-| 20261128T191623.599Z | 4.896, 9.728 | 4.576, 6.240 | v6 closes 3.488 s earlier |
+981 speech clips (30 one model never opens, 85 open, 127 close); ten were named
+in this section's first version (git history), trimmed for 685b's room.
 
 ## 5. The bar, line by line
 
@@ -148,23 +135,15 @@ and more of the robot (+16 opens at -40 dB, +5 at -50 dB, where 297 put v5's
 floor between -40 and -45). Nothing in `deploy/`, `vad.py`, `models.lock` or
 the live brain changed; v5 stays.
 
-Limits: the real no-speech set is two clips, so the false-open signal is
-carried by the robot's own audio at fixed levels, not by the room; 894 ring
-clips were cut at v5's onset, biasing misses toward v5. Whether a higher
-threshold rescues v6 is section 6a. No `docs/architecture/personality.md`
-audit row moved: no section-14 row covers the up-path detector, and nothing
-landed.
+Limits: two real no-speech clips, so false opens rest on the robot's own audio
+at fixed levels; 894 ring clips were cut at v5's onset (misses biased to v5).
+No personality.md audit row covers the up-path detector; none moved.
 
 ## 6a. The threshold arm (coordinator, after the first report)
 
-**How the gateway scales the close threshold today: it does not -- it is the
-same number.** `SileroVad.decide` (`vad.py`, `if prob >= self.threshold`)
-counts a window as voiced at or above `threshold` and every window below it
-toward `min_silence` (the close); there is no separate negative threshold
-(silero-vad's own `threshold - 0.15` is not carried). So the close threshold
-moves 1:1 with the open one. `strong_threshold` (0.70, the weak-run backstop,
-`turn_end.VAD_STRONG_THRESHOLD`) is its own constant, not derived, and is held
-at 0.70 in every arm. "Pauses" use the arm's own threshold.
+**The gateway has one threshold**: `SileroVad.decide` counts `prob >=
+threshold` as voiced and anything below toward the close (no `threshold -
+0.15`), so open and close move 1:1; `strong_threshold` stays 0.70 in every arm.
 
 Same clips re-pulled (`pull.sh`; 1,000 of 1,000 ring ids as before; the
 head ring's newest slot 22:20:38Z predates both pulls), v6 re-downloaded
@@ -184,16 +163,36 @@ run exactly (142 / 47 / 377). Deltas paired against v5@0.5, seconds:
 | v6 @ 0.70 | **155** | 36 / 0 | **61** | **+0.128** | -0.032 / **+0.032** | 467 | 0.848 | fails FO, misses, close, open |
 
 **No setting meets the whole bar; nothing is swapped.** Raising v6's threshold
-trades misses for false opens before it reaches v5's false-open count: at
-0.60 it already misses more than v5 (48 against 47) while still opening 162
-times on own-voice and no-speech audio, and at 0.70 it is 155 against 142
-with 61 misses. Every v6 arm keeps more internal pauses than v5 (430-467
-against 377), so 672's condition was never the binding line; false opens
-are, at every threshold.
+trades misses for false opens before it reaches v5's count (0.60: 48 misses,
+162 opens; 0.70: 61 misses, 155). False opens bind at every threshold.
 
-## 7. Deviations
+## 7. Deviations: one `scp` to gx10-1's `/dev/stdin` named a device, created no file.
 
-- One `scp` to gx10-1's `/dev/stdin` while building a run-id list named a
-  device and created no file there; the join is by time (`join.py`).
-- Own-voice ring clips do not exist by text (section 2): the own-voice set is
-  297's spans and the clause heads, at levels chosen here.
+## 8. 685b: v5 and v6 fused (2026-12-04) -- no arm meets the bar, nothing built
+
+v6 = **silero_vad-6.3**, still PyPI's newest 6.x (same sha256s). 685's clips are
+gone, so one `pull.sh` took today's by its rule: speech 980 (685: 981), no-speech
+2 (2), unknown 18 (17), 297 sets 40 (40), heads 200 x 4 levels (50 x 4). Each arm
+against THIS run's v5; CPU-fifth waived (planning). `compare.py`'s `FusedVad`
+feeds the fused probability to the unchanged `decide` window by window (`v6min`:
+v6 while closed, MIN while open); `max@0.6` is 0.6 open and close. `OMP_NUM_THREADS=1
+nice -n 10 python -I bench/685/compare.py ... --arm v5@0.5 --arm v6@0.5 --arm
+mean@0.5 --arm min@0.5 --arm v6min@0.5 --arm max@0.5 --arm max@0.6`,
+21:43:59Z..21:53:56Z, 0 pytest before/after, 601 s user, RSS 2.76 GB; `python3
+-I bench/685/analyse_b.py raw/b/per-clip.jsonl raw/b/cpu.json` (`raw/b/analyse.txt`).
+
+| arm | false opens / 842 | -40 / -50 dB | misses / 980 | open d p50/p95 | close d p50/p95 | pauses | CPU us mean (ratio) | bar |
+|---|---|---|---|---|---|---|---|---|
+| v5 | 547 | 137 / 1 | 34 | -- | -- | 535 | 86.97 (1.00) | base |
+| v6 | **609** | 173 / 12 | 29 | 0 / +0.064 | -0.032 / **+0.096** | 702 | 71.08 (0.82) | fails FO, close |
+| MEAN | **574** | 156 / 0 | 30 | 0 / 0 | 0 / **+0.032** | 571 | 147.93 (1.70) | fails FO, close |
+| MIN | 542 | 128 / 0 | **47** | 0 / +0.096 | -0.032 / 0 | 667 | 147.45 (1.70) | fails misses |
+| v6-opens-MIN-stays | **629** | 183 / 13 | 29 | 0 / +0.064 | -0.032 / 0 | 704 | 148.47 (1.71) | fails FO |
+| MAX @0.5 | **606** | 176 / 12 | 17 | 0 / 0 | 0 / **+0.128** | 548 | 147.73 (1.70) | fails FO, close |
+| MAX @0.6 | **591** | 159 / 11 | 28 | 0 / +0.032 | 0 / **+0.032** | 579 | 147.93 (1.70) | fails FO, close |
+
+MIN alone holds false opens and the close, and misses 47 against 34. **Planning's
+MAX expectation is disproved on the count, upheld on the line**: MAX@0.5 opens
+606 times to v6's 609 (one MAX open spans two v6 opens on 8 clips), never shut
+where v6 opens (588 clips to 583), and both MAX arms fail false opens. Both
+models cost ~148 us/window, 1.70x v5. v5's 547 is not 142: 4x the heads, new ones.
