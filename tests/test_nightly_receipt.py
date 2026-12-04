@@ -236,7 +236,7 @@ def test_RCPT8_A_RUNNER_MATCHING_ORIGIN_MAIN_IS_NOT_HANDED_OFF(planted, tmp_path
     """The hand-off happens once and only on a difference: origin/main carrying
     THIS script runs this script's own body, and the verdict names the runner."""
     #: the bytes of this checkout's runner, read by path (the 410 guard reads `SCRIPT`)
-    runner = (REPO / "tools/nightly_receipt.sh").read_bytes()
+    runner = SCRIPT.read_bytes()
     (planted / "tools" / "nightly_receipt.sh").write_bytes(runner)
     _git(planted, "add", "tools/nightly_receipt.sh")
     _git(planted, "commit", "-q", "-m", "the same runner")
