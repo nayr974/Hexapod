@@ -26,13 +26,12 @@ THE PACING IS THE INSTRUMENT'S, NOT THE READERS'. A clip is kept unless a clip
 was kept in the last `CLIP_EVERY_S`; a gist frame is kept only when NO item of
 either kind was kept in the last `QUIET_S` (five minutes) -- the quiet stratum:
 him still at the desk fires no motion trigger, so the gist is the only reader
-that looked. `CLIP_EVERY_S` is 120 s and not the brief's 60 s, by the brief's
-own rule (a day projecting over 2 GB lengthens it): a clip is ~9 frames of
-the Pi's ~235 KB JPEG (results 38 window 4, `Content-Length` p50 234,689 B,
-max 246,942 B) = ~2.1 MB, and SEV describes ~250 an hour (results 106 A.1.1),
-so the pacing is what bounds the day: 1,440 clips at 60 s is ~3.0 GB, 720 at
-120 s is ~1.5 GB (~1.8 GB at ten max-size frames), plus at most 288 gist
-frames (~68 MB) on a day with no clip at all.
+that looked. `CLIP_EVERY_S` is the brief's 60 s (rcpt8, planning: 781 had
+lengthened it to 120 s on a projected ~235 KB a frame, the Pi's 1920x1080 q65
+`Content-Length` of results 38; a kept frame on gx10-1 measured 104 KB, so a
+clip is ~9 x 104 KB = ~0.94 MB and 1,440 clips at 60 s is ~1.35 GB a day, under
+the 2 GB the brief bounds it by), plus at most 288 gist frames on a day with
+no clip at all.
 
 THE SIDECAR. One JSON line per item in `<day>/scenes.jsonl`: id, kind, time,
 head pose (per frame for a clip, through `PoseReader.frame_pose`, measured
@@ -81,9 +80,9 @@ DIR_ENV = "PERCEPTION_SCENES_KEPT_DIR"
 ENABLE_ENV = "PERCEPTION_SCENES_KEPT"
 KIND_CLIP = "clip"
 KIND_GIST = "gist"
-#: A clip is kept unless one was kept this recently. The brief's 60 s,
-#: lengthened to keep a day under 2 GB (the module docstring's arithmetic).
-CLIP_EVERY_S = 120.0
+#: A clip is kept unless one was kept this recently: the brief's 60 s (rcpt8;
+#: the day's arithmetic at the measured 104 KB a frame is in the docstring).
+CLIP_EVERY_S = 60.0
 #: A gist frame is kept only when no item of either kind was kept this recently.
 QUIET_S = 300.0
 #: The ring: day directories kept, newest first.
