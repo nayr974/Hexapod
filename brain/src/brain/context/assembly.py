@@ -111,6 +111,7 @@ from .history import (
     DEFAULT_ROBOT_LABEL,
     HISTORY_TURN_CHARS,
     NO_TAIL_SESSIONS,
+    READ_TAIL_HERE,
     HistoryReseed,
     HistorySource,
     SessionHistory,
@@ -642,6 +643,11 @@ class LiveReads:
     #: BRIEF 750: the follower's note as the reply reads it
     #: (`social.thread_note.block`: frozen at his onset); "" for none.
     thread: str = ""
+    #: BRIEF 793 (1): `HistorySource.hold_tail`'s reads (`history.HeldTail`),
+    #: taken here with the rest by `ContextAssembler.take_ahead`; None when
+    #: they are not there, and then the build keeps the hold it has and
+    #: reads nothing for it (`hold_tail`'s docstring says why that is right).
+    tail: Any = None
 
 
 class LiveBlockSource:
@@ -1199,6 +1205,9 @@ class ContextAssembler:
         #: synchronous POSTs and this runs on the event loop.
         self.on_history_reseed = on_history_reseed
         self.histories: dict[str, SessionHistory] = {}
+        #: BRIEF 793 (1): the held tail of the build now running (`build`,
+        #: from its `ahead`), or `READ_TAIL_HERE` outside one: read in place.
+        self._held_tail: Any = READ_TAIL_HERE
         #: BRIEF 583: per session, `(fingerprint, filler)` -- the padding that
         #: lands the system message AND the tail through the last reply on a
         #: block boundary (`pad_tail`), valid only while both are the bytes it
@@ -1540,7 +1549,9 @@ class ContextAssembler:
         """Read the session's new `turns` rows into its region.
 
         `None` when no `HistorySource` was given, which is the no-history
-        prompt every caller sent before task 13.
+        prompt every caller sent before task 13. BRIEF 793 (1): inside a build
+        served ahead the tail's hold comes from the reads taken ahead
+        (`_held_tail`), never from a read here.
         """
         if self.history is None or not session_id:
             return None
@@ -1548,10 +1559,13 @@ class ContextAssembler:
         #: BRIEF 582: `now` for the tail's idle gap, asked only of a source
         #: that takes it (a double that predates it refreshes as it did).
         try:
-            takes_now = "now" in inspect.signature(self.history.refresh).parameters
+            params = inspect.signature(self.history.refresh).parameters
         except (TypeError, ValueError):
-            takes_now = False
-        if takes_now:
+            params = {}  # type: ignore[assignment]
+        held = self._held_tail
+        if "held" in params and held is not READ_TAIL_HERE:
+            self.history.refresh(region, now=now, held=held)
+        elif "now" in params:
             self.history.refresh(region, now=now)
         else:
             self.history.refresh(region)
@@ -1741,10 +1755,33 @@ class ContextAssembler:
             return None
         try:
             if pending:
-                return take(session_id, user_text=user_text, pending=pending)
-            return take(session_id, user_text=user_text)
+                reads = take(session_id, user_text=user_text, pending=pending)
+            else:
+                reads = take(session_id, user_text=user_text)
         except TypeError:  # a live source (or double) before 715
-            return take(session_id)
+            reads = take(session_id)
+        #: BRIEF 793 (1): and the tail's hold, read here with the rest.
+        if isinstance(reads, LiveReads):
+            reads = dataclasses.replace(reads, tail=self.read_tail(session_id))
+        return reads
+
+    def read_tail(self, session_id: str | None) -> Any:
+        """BRIEF 793 (1): `HistorySource.read_tail` for the session's region,
+        on the caller's (worker) thread; None with no source that holds a
+        tail, or a read that raised. Reads `self.histories` and the region's
+        two integers only: nothing is changed here."""
+        read = getattr(self.history, "read_tail", None)
+        if read is None or not session_id:
+            return None
+        region = self.histories.get(str(session_id))
+        try:
+            if region is None:
+                return read(str(session_id))
+            return read(str(session_id), boundary_seq=int(region.boundary_seq),
+                        since=int(region.hold_from))
+        except Exception:  # noqa: BLE001 - an unread tail is a hold kept
+            _LOG.debug("assembly: the tail was not read ahead", exc_info=True)
+            return None
 
     def build(self, user_text: str, *, recall: str = "", room: str | None = None,
               self_block: str | None = None, speaker: str | None = None,
@@ -1845,13 +1882,19 @@ class ContextAssembler:
         """
         serving = getattr(self.live, "serving", None)
         if ahead is not None and serving is not None:
-            with serving(ahead):
-                return self.build(user_text, recall=recall, room=room,
-                                  self_block=self_block, speaker=speaker, now=now,
-                                  session_id=session_id, system_context=system_context,
-                                  sealed_only=sealed_only, inner_life=inner_life,
-                                  invited=invited, late=late,
-                                  other_reading=other_reading)
+            #: BRIEF 793 (1): the tail's hold from the same reads.
+            before, self._held_tail = self._held_tail, getattr(ahead, "tail", READ_TAIL_HERE)
+            try:
+                with serving(ahead):
+                    return self.build(user_text, recall=recall, room=room,
+                                      self_block=self_block, speaker=speaker, now=now,
+                                      session_id=session_id,
+                                      system_context=system_context,
+                                      sealed_only=sealed_only, inner_life=inner_life,
+                                      invited=invited, late=late,
+                                      other_reading=other_reading)
+            finally:
+                self._held_tail = before
         stamp = self.clock() if now is None else now
         #: Task 98: `state.room_now.gist` as the live source read it this turn,
         #: for the console's Scene line. None on every path that did not read

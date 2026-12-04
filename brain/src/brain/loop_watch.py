@@ -43,6 +43,16 @@ with the frame it names, handed to `on_reply_hold` on the sampler's thread,
 never on the loop; it is not a log line, however long (a reply's holds would
 otherwise flood the first-minute WARNING count). Outside a reply the tick, the
 floor and the WARNING are exactly as they were.
+
+BRIEF 793 (3): THE ROW NAMES THE READ THAT HELD IT. A hold inside a store read
+named `store.py:767 query` -- the line every read passes through -- so which
+read, and how long it took, was read back by hand (turn 52284's 526 ms was
+`hold_tail`'s). The store records every read made on the loop thread with its
+own wall and the first frame outside the store that made it
+(`store.read_clock`, armed here at `start`); each beat takes the reads made
+since the last one, and a hold's row carries the longest of them: `read`
+(`get state`, `query turns`, `read_sql`, a read-ahead door's wait),
+`read_site` and `read_ms`, all None when no store read was made inside it.
 """
 
 from __future__ import annotations
@@ -60,6 +70,7 @@ from typing import Any
 
 from .gateway_voice.cut import FRAME_S
 from .row_keys import EVENT, LOOP_REPLY_HOLD_EVENT
+from .store.read_clock import READS, longest
 
 log = logging.getLogger(__name__)
 
@@ -176,6 +187,8 @@ class LoopLagWatch:
             return True
         self._loop = loop or asyncio.get_running_loop()
         self._loop_ident = threading.get_ident()
+        #: BRIEF 793 (3): the store's reads on this thread, timed from now.
+        READS.watch(self._loop_ident)
         self._stop.clear()
         self._beat_at = self.clock()
         self._tick_due = self._tick()
@@ -190,6 +203,8 @@ class LoopLagWatch:
         return True
 
     def stop(self) -> None:
+        if self._loop_ident is not None and READS.watching_ident() == self._loop_ident:
+            READS.watch(None)
         self._stop.set()
         self._nudge.set()
         if self._gc_seen in gc.callbacks:
@@ -247,6 +262,8 @@ class LoopLagWatch:
         late = now - self._beat_at - self._tick_due
         gc_worst, self._gc_worst = self._gc_worst, (0.0, -1)
         replies, self._replies_seen = self._replies_seen, set(self._replies)
+        #: BRIEF 793 (3): the store reads made on the loop since the last beat.
+        reads = READS.take()
         if replies and self._reply_armed():
             if late >= self.reply_floor_s:
                 with self._lock:
@@ -254,7 +271,7 @@ class LoopLagWatch:
                 if gc_worst[0] >= 1.0:
                     sample = {**(sample or {}), "gc_ms": round(gc_worst[0]),
                               "gc_gen": gc_worst[1]}
-                self._reply_hold(late, sample, replies)
+                self._reply_hold(late, sample, replies, reads)
             else:
                 with self._lock:
                     self._sample = None
@@ -274,7 +291,7 @@ class LoopLagWatch:
             self._handle = self._loop.call_later(self._tick_due, self._beat)
 
     def _reply_hold(self, late_s: float, sample: dict[str, Any] | None,
-                    replies: set[str]) -> None:
+                    replies: set[str], reads: list[dict[str, Any]] | None = None) -> None:
         """BRIEF 616: one row for one hold inside a reply; no line. A hold over
         the 200 ms line still counts on `/health` as it always did."""
         ms = round(late_s * 1000.0)
@@ -290,6 +307,10 @@ class LoopLagWatch:
                "frame": sample.get("callee"), "task": sample.get("task"),
                "stack": list(sample.get("stack") or []), "gc_ms": sample.get("gc_ms"),
                "run_ids": sorted(replies)}
+        #: BRIEF 793 (3): the read that held it, where it was made, its wall.
+        held = longest(list(reads or ())) or {}
+        row.update({"read": held.get("read"), "read_site": held.get("read_site"),
+                    "read_ms": held.get("read_ms")})
         with self._lock:
             self._rows.append(row)
         self._nudge.set()

@@ -193,6 +193,8 @@ import traceback
 from collections.abc import Iterator
 from typing import Any
 
+from .read_clock import READS as _READS
+
 log = logging.getLogger(__name__)
 
 HOOK_NAME = "read-ahead"
@@ -278,8 +280,11 @@ def _door_pool() -> concurrent.futures.ThreadPoolExecutor:
     return _DOOR
 
 
-def _on_a_thread(fn: Any, *args: Any) -> Any:
-    return _door_pool().submit(fn, *args).result()
+def _on_a_thread(fn: Any, *args: Any, what: str = "door", table: Any = None) -> Any:
+    """`fn(*args)` on the door's pool, the caller waiting. BRIEF 793 (3): the
+    wait is the loop's hold, so it is timed as a read there (`read_clock`)."""
+    with _READS.timing(what, table if isinstance(table, str) else None):
+        return _door_pool().submit(fn, *args).result()
 
 
 def off_the_loop(fn: Any, *args: Any) -> Any:
@@ -299,7 +304,7 @@ def off_the_loop(fn: Any, *args: Any) -> Any:
         if site not in _SAID_SITES:
             _SAID_SITES.add(site)
             log.warning("read-ahead: %s waited on from the loop; stack: %s", what, stack)
-        return _on_a_thread(fn, *args)
+        return _on_a_thread(fn, *args, what=what)
     return fn(*args)
 
 
@@ -1119,13 +1124,15 @@ class ReadAhead:
         test: recorded and raised. Live: said once per call site, then read
         on a worker thread; never raised for the door's sake."""
         self._door(method, args, _stack())
-        return _on_a_thread(self._call, method, args, kwargs)
+        return _on_a_thread(self._call, method, args, kwargs, what=method,
+                            table=args[0] if args else None)
 
     def _outside_call(self, method: str, args: tuple[Any, ...], fn: Any,
                       *call: Any, **kwargs: Any) -> Any:
         """BRIEF 522: `_outside` for a read `__getattr__` hands out."""
         self._door(method, args, _stack())
-        return _on_a_thread(lambda: fn(*call, **kwargs))
+        return _on_a_thread(lambda: fn(*call, **kwargs), what=method,
+                            table=args[0] if args else None)
 
     @staticmethod
     def _door(method: str, args: tuple[Any, ...], stack: str) -> None:

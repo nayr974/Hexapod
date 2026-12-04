@@ -639,6 +639,15 @@ def replaced_by_text(store: Any, row: Mapping[str, Any]) -> str | None:
     return str(found[0].get("text") or "") if found else None
 
 
+def _written(store: Any, table: str, key: str) -> Any:
+    """BRIEF 793 (2): the row this thread's `set` of `(table, key)` just left
+    (`Store.last_set`, the upsert's own `RETURNING`: no read), or a `get`
+    where the store keeps none."""
+    last = getattr(store, "last_set", None)
+    row = last(table, key) if callable(last) else None
+    return row if row is not None else store.get(table, key)
+
+
 def store_tap(bus: EventBus, store: Any) -> Callable[[str, str | None], None]:
     """A `Store` view hook publishing `turn`, `job` and `knob`.
 
@@ -679,11 +688,14 @@ def store_tap(bus: EventBus, store: Any) -> Callable[[str, str | None], None]:
                     # after a reload cannot carry different names.
                     bus.publish("turn", with_speaker_label(store, rows[0]))
             elif table == "jobs" and key:
-                row = store.get("jobs", key)
+                #: BRIEF 793 (2): the row this write left (`last_set`), not a
+                #: read: live 12-04 17:41:53Z this `get` held the loop 401 ms
+                #: under `ledger.start`. A store without it reads, as before.
+                row = _written(store, "jobs", key)
                 if row is not None:
                     bus.publish("job", row)
             elif table == "knobs" and key:
-                row = store.get("knobs", key) or {}
+                row = _written(store, "knobs", key) or {}
                 bus.publish(
                     "knob",
                     {"name": key, "value": row.get("value"), "writer": row.get("writer")},
