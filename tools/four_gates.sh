@@ -2235,7 +2235,7 @@ for m in (brain, perception, mind, body):
               echo "    per-file $_tf: NOT IN THIS TREE (the span deletes or renames it)"
               continue
             fi
-            _pf=$("$_uv" run pytest -q "$_tf" 2>&1 \
+            _pf=$(PYTHONFAULTHANDLER=1 "$_uv" run pytest -q "$_tf" 2>&1 \
                   | grep -E '[0-9]+ (passed|failed|error)' | tail -1)
             echo "    per-file $_tf: ${_pf:-UNREAD (no summary line)}"
           done <<EOF_SPAN

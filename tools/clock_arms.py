@@ -114,7 +114,8 @@ def main(argv: list[str]) -> int:
     files = None if tests == ["tests/"] else tests
     want = set(args.only.split(",")) if args.only else set(OFFSETS) | {"edge"}
 
-    base = dict(os.environ)
+    #: the fault handler on in every arm (`test_shards.GATE_ENV`, its one owner).
+    base = _shards_module().gate_env(dict(os.environ))
     pp = base.get("PYTHONPATH")
     base["PYTHONPATH"] = f"{TOOLS_DIR}:{pp}" if pp else str(TOOLS_DIR)
 

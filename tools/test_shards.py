@@ -69,6 +69,18 @@ TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 REPO_ROOT = TOOLS_DIR.parent
 PLUGIN = "pytest_shard"
 REPORT_ENV = "PYTEST_SHARD_REPORT"
+#: Planning, after the three exit-139s of 12-03: every pytest a gate starts runs
+#: with the fault handler on, so a SIGSEGV prints every thread's Python stack
+#: instead of a bare 139. THE ONE OWNER for the Python drivers: each shard (and
+#: its collection) here and each clock arm (`tools/clock_arms.py`) take it from
+#: `gate_env`; the Makefile's `export PYTHONFAULTHANDLER` covers the recipes
+#: that call pytest themselves (tests/test_gate_faulthandler.py).
+GATE_ENV = {"PYTHONFAULTHANDLER": "1"}
+
+
+def gate_env(base_env: dict) -> dict:
+    """`base_env` with `GATE_ENV` over it: the environment of a gate's pytest."""
+    return {**base_env, **GATE_ENV}
 DEFAULT_TIMINGS = TOOLS_DIR / "test_shard_timings.json"
 
 #: ---- THE SHARD COUNT IS THE BOX'S MEMORY'S, read at start (776, gx10-1).
@@ -324,7 +336,7 @@ def plan(counts: dict[str, int], timings: dict[str, float], n: int) -> list[list
 
 def room_env(base_env: dict, room: pathlib.Path, report: pathlib.Path) -> dict:
     """One shard's environment: its own temp dir and report."""
-    env = dict(base_env)
+    env = gate_env(base_env)
     existing = env.get("PYTHONPATH")
     env["PYTHONPATH"] = f"{TOOLS_DIR}:{existing}" if existing else str(TOOLS_DIR)
     (room / "tmp").mkdir(parents=True, exist_ok=True)

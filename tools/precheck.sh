@@ -327,7 +327,7 @@ PYISP
   #: The RUN two gates down always had this shape (`TEST_RC=$?` on its own
   #: line). The collection did not, because its output was being parsed rather
   #: than judged -- and a parse is not a substitute for an exit.
-  COLLECT_OUT=$("$UV" run pytest -o addopts= --import-mode=importlib \
+  COLLECT_OUT=$(PYTHONFAULTHANDLER=1 "$UV" run pytest -o addopts= --import-mode=importlib \
       -p no:cacheprovider -q --collect-only \
       -m "not live and not replay" "${FILES[@]}" 2>&1)
   COLLECT_RC=$?
@@ -353,7 +353,7 @@ PYISP
   echo "precheck: $COLLECTED from the $NSEL selected file(s), BEFORE the run:"
   printf '    %s\n' "${FILES[@]}"
   TEST_START=$(date -u +%FT%TZ)
-  "$UV" run pytest -q -rs -m "not live and not replay" "${FILES[@]}"
+  PYTHONFAULTHANDLER=1 "$UV" run pytest -q -rs -m "not live and not replay" "${FILES[@]}"
   TEST_RC=$?
   echo "precheck: pytest exit $TEST_RC  $TEST_START -> $(date -u +%FT%TZ)"
   if [ "$TEST_RC" != 0 ]; then

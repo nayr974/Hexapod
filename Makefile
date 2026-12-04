@@ -20,6 +20,11 @@ UNIT_DIR ?= $(HOME)/.config/systemd/user
 PY ?= python3
 DEPLOY_DIR := body/deploy
 export RRROBOT_SSH_KEY ?= $(HOME)/.ssh/id_ed25519
+# Every pytest a recipe starts (test, test-replay, test-clock, precheck, ...)
+# runs with the fault handler on, so a SIGSEGV prints the Python stacks and not
+# a bare 139 (planning, after the three 139s of 12-03). `tools/test_shards.py`'s
+# GATE_ENV sets the same for a shard or clock arm started outside make.
+export PYTHONFAULTHANDLER := 1
 ROBOT_FLAGS := $(if $(DRY),--dry-run,) $(if $(YES),--yes,) $(ARGS)
 
 .DEFAULT_GOAL := help
