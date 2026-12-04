@@ -81,7 +81,11 @@ and a new onset inside the same utterance leave the partial's pass and
 lookups running (`on_onset`); once adopted a lookup is the run's and his
 next turn's onset cancels it as before. Web text is the guard's, as every
 early web result (`_web_text`). One partial's lookups not taken by a commit
-are dropped at `PARTIAL_MAX_S`.
+are dropped at `PARTIAL_MAX_S`. BRIEF 751b: a pass still out at his commit
+(live, the pass on his last partial nearly always is: it answers about 1 s
+after the partial stood, his commit comes 0.5 s after he stops) is claimed by
+that commit's run, and what it names is the run's under the same rule when
+it answers, unless the commit's judgement named it first.
 
 BRIEF 756's INTERFACE (`react`): the slim pass may name ONE wordless act for
 what he just said -- `look`, `tilt` or `antenna`, with one of the existing
@@ -524,6 +528,9 @@ class _Early:
     started_at: float = 0.0
     timer: asyncio.TimerHandle | None = None
     task: asyncio.Task[Any] | None = None
+    #: BRIEF 751b: a pass still out when his commit came, and that commit's
+    #: run and final text: its lookups are that run's when they answer.
+    claims: dict[asyncio.Task[Any], tuple[str, str]] = field(default_factory=dict)
 
 
 Execute = Callable[[str, str], Awaitable[Any]]
@@ -641,6 +648,7 @@ class LateContext:
         return True
 
     async def _slim(self, early: _Early, words: str, execute: Execute, lines: Any) -> None:
+        me = asyncio.current_task()
         try:
             got = await asyncio.to_thread(lines) if callable(lines) else list(lines)
             reply = await self._call_slim(words, got)
@@ -648,26 +656,44 @@ class LateContext:
             if verdict is None:
                 raise ValueError("not an answer")
         except asyncio.CancelledError:
+            early.claims.pop(me, None)  # type: ignore[arg-type]
             raise
         except Exception as exc:  # noqa: BLE001 - a pass that fails looks nothing up
+            early.claims.pop(me, None)  # type: ignore[arg-type]
             self.counters["partial_failed"] += 1
             log.info("late context: the partial's pass failed (%s)", exc)
             return
         self.counters["partial_judged"] += 1
         web, memory = verdict
-        holder = _RunLate(run_id="", session_id=early.session_id, heard=words)
-        holder.recall_known.set()
+        #: BRIEF 751b: his commit came while this pass was out: what it names
+        #: is that run's when its words survived, as `adopt` would have done.
+        run_id, final = early.claims.pop(me, ("", ""))  # type: ignore[arg-type]
+        owner = self._runs.get(run_id) if run_id else None
+        holder = owner or _RunLate(run_id=run_id, session_id=early.session_id, heard=words)
+        if owner is None:
+            holder.recall_known.set()
         for source, query in ((WEB, web), (MEMORY, memory)):
             if not query or any(
                     x.origin == PARTIAL and not x.run_id and x.source == source
                     and x.state != DROPPED and overlap(x.query, query) >= SAME_QUERY
                     for x in self.holding.of_session(early.session_id)):
                 continue
+            if run_id:
+                if not survived(query, words, final):
+                    self.counters["partial_dropped"] += 1
+                    continue
+                if any(x.source == source and overlap(x.query, query) >= SAME_QUERY
+                       for x in self.holding.of_run(run_id)):
+                    continue  # the commit's judgement named it first
             lookup = Lookup(ident=f"lk{next(self._seq)}", session_id=early.session_id,
-                            run_id="", source=source, query=query, started_at=self.now(),
-                            origin=PARTIAL)
+                            run_id=run_id, source=source, query=query,
+                            started_at=self.now(), origin=PARTIAL)
             lookup.partial = words
             self.holding.add(lookup)
+            if run_id:
+                self.counters["partial_adopted"] += 1
+                if owner is not None:
+                    owner.adopted.append(lookup)
             lookup.task = asyncio.get_running_loop().create_task(
                 self._fetch(holder, lookup, execute))
         reaction = validate_react((reply or {}).get("react"))
@@ -708,6 +734,11 @@ class LateContext:
                 if early.timer is not None:
                     early.timer.cancel()
                     early.timer = None
+                #: BRIEF 751b: the pass on his last partial is usually still
+                #: out (live 12-04: it answers ~1 s after a stable partial,
+                #: his commit ~0.5 s after he stops); it is this run's.
+                if early.task is not None and not early.task.done():
+                    early.claims[early.task] = (str(run_id), str(final or ""))
                 early.text = ""
                 early.judged.clear()
                 early.utterance += 1
