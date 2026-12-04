@@ -17,8 +17,9 @@ at gx10-1's own distribution of Ryan's turn lengths, n=3,104):
     p50 (32 chars)   17 ms warm     p99 (575 chars)  97 ms warm
     p95 (187 chars)  37 ms warm     max (789 chars) 116 ms warm / 180 ms cold
 
-`DEADLINE_MS = 250` is above the cold maximum, so a turn that misses it has
-gone wrong rather than merely been long.
+`DEADLINE_MS` was 250, above the cold maximum, so a turn that missed it had
+gone wrong rather than merely been long. It is 400 since planning's word of
+2026-12-03 (Ryan's): a second listen answering at 300 ms stands.
 
 **Everything here fails open.** A timeout, a connection error, a bad status, a
 malformed body and an empty transcript all return the streaming text. The
@@ -26,8 +27,10 @@ second pass is an improvement on a path that must keep working without it,
 which is also why its unit carries no `Requires=` and why the flag defaults
 off.
 
-**No text is ever logged or put on a row.** The marks row carries the source,
-the latency, both char counts and whether they differ -- never either string.
+**Both texts go on the row (decision 107: rows may carry his words).** The
+marks row carries the source, the latency, both char counts, whether they
+differ, and since 2026-12-03 `first_text` and `second_text` -- the second
+listen's own words even when a rule kept the first listen's. Neither is logged.
 
 **WHICH ENGINE IS A KNOB SINCE TASK 285.** Ryan ruled on 2026-10-25 (decision
 112) that Granite Speech 4.1 2b should take this path live, over results
@@ -40,7 +43,7 @@ unchanged, so a brain that sets neither behaves exactly as it did: the swap
 is three lines in gx10-1's `brain.env` and a restart, and reverting those
 three lines is the way back.
 
-**THE 250 ms BELOW IS THE DEFAULT, NOT THE LIVE VALUE AFTER THAT SWAP.** With
+**THE 400 ms BELOW IS THE DEFAULT, NOT THE LIVE VALUE AFTER THAT SWAP.** With
 Granite at 1000 ms the deadline stops being "above the cold maximum" and
 becomes a real budget: measured on this box (results 285), fp8 Granite is
 466 ms at Ryan's p95 turn length of 187 characters and 908 ms at 627, so a
@@ -66,8 +69,9 @@ from .turn_end import VAD_THRESHOLD
 
 log = logging.getLogger(__name__)
 
-#: Above the measured cold max of 180 ms (results 103 stage 1(a)).
-DEADLINE_MS = 250.0
+#: Above the measured cold max of 180 ms (results 103 stage 1(a)); 250 until
+#: planning's word of 2026-12-03 moved it to 400.
+DEADLINE_MS = 400.0
 
 #: THE ENGINE'S MODEL FIELD, AND IT IS NOW A KNOB (task 285). It was the
 #: literal `"parakeet-tdt"` inside `_post`, which is the live
@@ -833,6 +837,11 @@ class SecondPassResult:
     #: BRIEF 746 (3): which rule made `text` (`RULE_*`), `None` on every
     #: source but `SOURCE_SECOND_PASS`.
     rule: str | None = None
+    #: The second listen's own returned text, kept even when a rule
+    #: (`head_kept`, `first_pass_short`, `first_pass_clip_late`), a refusal
+    #: or an empty return left `text` as the first listen's. `None` when the
+    #: second listen returned nothing (no request, a timeout, an error).
+    second_text: str | None = None
 
     @property
     def used_second_pass(self) -> bool:
@@ -990,7 +999,8 @@ async def transcribe(
     if not (text or "").strip():
         #: An empty transcript is not an improvement on a final that has words.
         return SecondPassResult(SOURCE_ERROR, streaming_text, round(ms, 1),
-                                n_stream, 0, None, model=model)
+                                n_stream, 0, None, model=model,
+                                second_text=text or "")
     if non_latin_letters(text):
         #: BRIEF 710: Cyrillic over his English. The first listen's text
         #: stands, as on a missed deadline, and the turn goes on with it.
@@ -999,7 +1009,7 @@ async def transcribe(
                  len(non_latin_letters(text)))
         return SecondPassResult(SOURCE_NOT_LATIN, streaming_text, round(ms, 1),
                                 n_stream, len(text), None, model=model,
-                                reason=REASON_NOT_LATIN)
+                                reason=REASON_NOT_LATIN, second_text=text)
     #: BRIEF 746 (3): the head the first pass heard is not dropped.
     #: `first_partial_s` is the first partial's arrival from the clip's start
     #: (`UtteranceBuffer.first_partial_s`), `None` when none arrived.
@@ -1009,5 +1019,5 @@ async def transcribe(
         #: Compared on the normalised strings, so casing and trailing
         #: punctuation do not read as a disagreement about the words.
         (final or "").strip().lower() != (streaming_text or "").strip().lower(),
-        model=model, rule=rule,
+        model=model, rule=rule, second_text=text,
     )

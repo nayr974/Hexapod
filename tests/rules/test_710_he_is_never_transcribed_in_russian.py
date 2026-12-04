@@ -213,8 +213,10 @@ def test_a_refused_second_listen_is_counted_and_the_turn_proceeds():
     assert row[MARKS_STREAMING_CHARS] == 22
     assert row[MARKS_SECOND_PASS_CHARS] == 14
     assert row[MARKS_SECOND_PASS_MODEL] == sp.MODEL
-    #: Never either text on the row.
-    assert "Вичи, катесию." not in repr(row)
+    #: Both texts on the row since 2026-12-03 (decision 107): the refused
+    #: answer is the second listen's own words, the first listen's stood.
+    assert row["first_text"] == "Vichy good to see you."
+    assert row["second_text"] == "Вичи, катесию."
     assert sp.REFUSALS.snapshot() == {sp.HEALTH_KEY: 1}
 
 

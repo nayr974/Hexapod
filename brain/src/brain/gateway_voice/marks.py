@@ -62,6 +62,7 @@ from ..row_keys import (
     DIARIZATION_EVENT,
     MARKS_CLIP_PATH,
     MARKS_FIRST_HEARD_ANCHOR,
+    MARKS_FIRST_TEXT,
     MARKS_MIC,
     MARKS_SECOND_PASS_BOUND,
     MARKS_SECOND_PASS_CHARS,
@@ -76,6 +77,7 @@ from ..row_keys import (
     MARKS_SECOND_PASS_STATUS,
     MARKS_SECOND_PASS_TRUNCATED,
     MARKS_SECOND_PASS_VAD_PEAK,
+    MARKS_SECOND_TEXT,
     MARKS_SPEECH_END_KEY,
     MARKS_SPEECH_END_TO_FIRST_HEARD,
     MARKS_STREAMING_CHARS,
@@ -459,8 +461,8 @@ def build_turn_marks_row(
         # int.
         MARKS_MIC: None if mic is None else dict(mic),
         # TASK 108: which transcriber the brain acted on, and what the other
-        # one said about it -- COUNTS ONLY, never either text (the task's
-        # hazard is explicit). ALWAYS PRESENT, `None` when the flag is off,
+        # one said about it -- counts, and since 2026-12-03 both texts
+        # (decision 107: rows may carry his words). ALWAYS PRESENT, `None` when the flag is off,
         # for `mic`'s reason above and because the row's shape is a contract
         # that `test_the_turn_marks_row_is_unchanged_by_the_instrument`
         # holds: a key that appears and disappears makes every reader write
@@ -490,7 +492,11 @@ def build_turn_marks_row(
                      #: BRIEF 746: the rule that made the text, the first
                      #: partial from the clip's start, the pre-roll used.
                      MARKS_SECOND_PASS_RULE, MARKS_SECOND_PASS_FIRST_PARTIAL_S,
-                     MARKS_SECOND_PASS_PRE_ROLL_S)},
+                     MARKS_SECOND_PASS_PRE_ROLL_S,
+                     #: Planning 2026-12-03 (decision 107): both listens'
+                     #: texts, the second's own even when a rule kept the
+                     #: first's.
+                     MARKS_FIRST_TEXT, MARKS_SECOND_TEXT)},
         "marks_ms": {
             name: _ms(anchor, value) for name, value in present.items() if anchor is not None
         },
