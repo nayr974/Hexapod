@@ -13,6 +13,9 @@ each section.
 
 ## Answered
 
+### 350. A dev key seen in a session is not rotated (his own session; recorded 2026-12-04 16:27Z)
+**His words.** Told the TTS service's key was printed once into the worker's session output by a process search, and asked whether to rotate it: "No, I'm not concerned about dev keys". **Effect.** No rotation, as with the Tier B key before it. The cause is fixed (784: the key leaves the command line). A dev key of the boxes' own services seen only inside a session is told to him, not asked about.
+
 ### 349. Qwen4-35B-A3B for Tier B: look into it (decision 345's hold lifted; his own session; recorded 2026-12-04 15:38Z)
 **His words.** "Next let's look into the Qwen4 model for Tier B, hopefully more or less a drop-in replacement. I've seen people running them on our devices already and there are at least unofficial NVFP4 quants". **Effect.** Brief 783, a measurement on gx10-2 from the migration checklist: the repo's remote code read before any weights (primitive-ai/Qwen4-35B-A3B-NVFP4 chosen, its seven code and template files sha256-equal to Qwen's own; RadixArk's differ and are not used), a new unit file beside the live one with the n-gram table on disk, the drop-in checks each a yes or no, the cost on Tier B's real call mix, and a frozen set of its real requests answered by both models with every disagreement listed. The live unit is swapped only on his word after the results. Tier A is not part of it.
 
