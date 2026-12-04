@@ -203,6 +203,51 @@ def test_A_RED_NIGHTLY_NAMES_THE_FAILING_TESTS(planted, tmp_path):
         "nobody can act on before morning")
 
 
+def test_RCPT8_A_STALE_CHECKOUT_HANDS_THE_RUN_TO_ORIGIN_MAINS_RUNNER(planted, tmp_path):
+    """**MEASURED: 2026-12-04's nightly ended RED at 11:20:40Z with no
+    `NIGHTLY-VERDICT` line.** The unit runs the main CHECKOUT's copy of this script,
+    and that checkout was 34 commits behind origin/main, before 776's verdict line.
+    So the runner origin/main carries must be the one that runs: planted here as a
+    stand-in that prints a marker and a verdict line, and the checkout's copy (this
+    file's SCRIPT) must exec it rather than run its own body.
+    """
+    stand_in = (
+        "#!/usr/bin/env bash\n"
+        'echo "ORIGIN-MAIN RUNNER handed=${NIGHTLY_HANDED_OFF:-unset} args=$*"\n'
+        'echo "NIGHTLY-VERDICT result=RED date=2026-01-02 gates=test:1 head=- tree=- failing=-"\n'
+        "exit 1\n")
+    (planted / "tools" / "nightly_receipt.sh").write_text(stand_in)
+    _git(planted, "add", "tools/nightly_receipt.sh")
+    _git(planted, "commit", "-q", "-m", "a newer runner on main")
+    _git(planted, "push", "-q", "origin", "main")
+    _git(planted, "reset", "-q", "--hard", "HEAD~1")  # the checkout is stale again
+    got, _ = _run(planted, tmp_path)
+    assert "ORIGIN-MAIN RUNNER handed=" in got.stdout, got.stdout + got.stderr
+    assert "handed=unset" not in got.stdout, got.stdout
+    assert "args=--date 2026-01-02" in got.stdout, got.stdout
+    assert "NIGHTLY-VERDICT result=RED" in got.stdout, got.stdout
+    assert got.returncode == 1, got.stdout + got.stderr
+    head = _git(planted, "rev-parse", "origin/main")
+    kept = tmp_path / "archive" / "2026-01-02" / f"runner-{head}" / "tools" / "nightly_receipt.sh"
+    assert kept.read_text() == stand_in
+
+
+def test_RCPT8_A_RUNNER_MATCHING_ORIGIN_MAIN_IS_NOT_HANDED_OFF(planted, tmp_path):
+    """The hand-off happens once and only on a difference: origin/main carrying
+    THIS script runs this script's own body, and the verdict names the runner."""
+    #: the bytes of this checkout's runner, read by path (the 410 guard reads `SCRIPT`)
+    runner = (REPO / "tools/nightly_receipt.sh").read_bytes()
+    (planted / "tools" / "nightly_receipt.sh").write_bytes(runner)
+    _git(planted, "add", "tools/nightly_receipt.sh")
+    _git(planted, "commit", "-q", "-m", "the same runner")
+    _git(planted, "push", "-q", "origin", "main")
+    got, text = _run(planted, tmp_path)
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "handing off" not in got.stdout, got.stdout
+    assert "runner: " in text and "no hand-off" in text, text
+    assert "NIGHTLY-VERDICT result=GREEN" in text, text
+
+
 #: 362 (4): THE SHAPE OF 2026-11-05's LOGS, by gate. `make test` runs `-q -rs`,
 #: so its log has NO `FAILED ` line, only the section header; `test-orders`
 #: prints the anchored `FAILED <id>` line once per order (three); `test-clock`
