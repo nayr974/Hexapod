@@ -1,37 +1,42 @@
-"""BRIEF 780: the vision yardstick -- a frozen test set from his own room that he labels.
+"""BRIEF 780 (revised): the vision yardstick -- a frozen set from his room that he labels.
 
 Ryan, 2026-12-04: "The yardstick is a good idea, then bakeoff on what's possible
 with this hardware"; he will mark about a hundred readings right or wrong on a
-console page. This module is the three things the brief builds and nothing else
-(no model, no arm, no bake-off):
+console page. This module is the sample, the freeze and the labels, and nothing
+else (no model, no arm, no bake-off).
 
-THE SAMPLE. 765's collector (`perception/thing_crops.py`, 736's instrument)
-writes crops of things under `<root>/<UTC day>/`, one sidecar line per crop,
-the crops of one frame sharing a `frame_id`. A CLIP here is one such frame: its
-id is the `frame_id`, its frames are its crops as stored. A clip any of whose
-crops is missing on disk is left out. Once the collector holds at least
-`PRESENT_MIN_S` (twelve hours) of HIS presence (`person.enter`/`person.leave`
-rows naming `mind.people.PRIMARY`, inside the span the collector's clips
-cover), `ensure_sample` chooses about `SAMPLE_N` clips by strata and freezes
-them as ONE `state` row, `SAMPLE_KEY`, written by `set_if(expect=None)`: it is
-written once and never rebuilt, so every later arm reads the same set. The
-strata: people in view (0, 1, 2+, from the gist's count), each gist activity,
-daylight against lamp (the sun's height at the robot's zone's city), a motion
-trigger against quiet (a `sev_event` with `trigger: motion` near it), every
-sighting he corrected (720: a scene event a `turn_request` row's
-`sightings.closed.ids` names) and the clips behind confirmed scene events.
-Each clip carries the readings made at the time as the first candidate: the
-gist's count, activity and interruptible, the names the room's enter and leave
-rows had in view, and the scene event's description.
+THE MATERIAL IS 781's (`perception/scenes_kept.py`): what the vision readers
+were shown and what they answered, under `<scenes root>/<UTC day>/`, one
+`scenes.jsonl` line per ITEM. A CLIP here is one item: a scene event's source
+frames (`kind: clip`), or one gist frame (`kind: gist`). An item any of whose
+files is missing is left out. Its FIRST CANDIDATE is the reading on its own
+sidecar line (no join by time): the description and whether his speech stopped
+it for a clip; count, activity, interruptible and the sentence for a gist; the
+names the room row held, when the tick had one.
+
+THE STRATA the sidecar cannot carry are joined: people in view (0, 1, 2+) from
+the `person.enter`/`person.leave` rows by time; every sighting he corrected
+(720: a scene event a `turn_request` row's `sightings.closed.ids` names) and
+the confirmed scene events, both by the clip's `event_id` against the
+`sev_event` row's own `id`. The sidecar's own: the kind, the trigger (a gist
+frame is the quiet stratum), the gist's activity, and daylight against lamp
+(the sun's height at the robot's zone's city).
+
+THE FREEZE IS HIS BUTTON. Until he presses it, `collected` says what is held so
+far (items, hours with him present, the strata table with its empty cells).
+`freeze` chooses about `SAMPLE_N` items by strata, HARD-LINKS their files into
+`<yardstick root>/<day>/` (mode 700; the same filesystem, so no bytes are
+written, and 781's ring spares a file with a second link), then writes ONE
+`state` row, `SAMPLE_KEY`, by `set_if(expect=None)`: once, never rebuilt. A
+second press returns the row that stands. The page serves the frames from the
+yardstick directory, through the console's token, and nothing is copied off
+the box.
 
 THE LABELS. One `ledger` row per answer, `source: console`, event
 `LABEL_EVENT`, writer the console's; never deleted, and a relabel is a new row
-(the newest row of a clip is its label). `validate_label` refuses every bad
-field with a 400 naming it.
-
-THE FRAMES are read from the collector's own directory on this box and served
-through the console's authenticated API (`GET /api/yardstick/frame`): nothing
-is copied anywhere.
+(a clip's newest row is its label). `validate_label` refuses every bad field
+with a 400 naming it; "the description right, partly, wrong" is a question on
+a scene-event item only.
 """
 
 from __future__ import annotations
@@ -56,27 +61,26 @@ SAMPLE_KEY = "yardstick.sample"
 #: The `ledger` event of one answer (`source: console`).
 LABEL_EVENT = "yardstick.label"
 LABEL_SOURCE = "console"
-SAMPLE_VERSION = 1
+SAMPLE_VERSION = 2
 #: "about 120 clips".
 SAMPLE_N = 120
-#: "once 736's collector holds at least twelve hours with him present".
-PRESENT_MIN_S = 12 * 3600.0
 
-#: 765's collector: the same env name and default as `perception.thing_crops`
+#: 781's collector: the same env name and default as `perception.scenes_kept`
 #: (duplicated, not imported: the brain never imports perception).
-CROPS_DIR_ENV = "PERCEPTION_THING_CROPS_DIR"
-CROPS_DEFAULT_DIR = "~/bench-archive/perception/things"
-SIDECAR = "crops.jsonl"
+SCENES_DIR_ENV = "PERCEPTION_SCENES_KEPT_DIR"
+SCENES_DEFAULT_DIR = "~/bench-archive/perception/scenes"
+SIDECAR = "scenes.jsonl"
+KIND_CLIP, KIND_GIST = "clip", "gist"
+#: Where the freeze links the sample's files: beside 781's directory, so on
+#: the same filesystem (a hard link cannot cross one).
+YARDSTICK_DIR_ENV = "BRAIN_YARDSTICK_DIR"
+YARDSTICK_DEFAULT_DIR = "~/bench-archive/perception/yardstick"
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-#: A crop is at most 512 px on its longest side at JPEG 90; a file over this
-#: is not one of the collector's and is not served.
-FRAME_MAX_BYTES = 400_000
+_FILE = re.compile(r"^[A-Za-z0-9_.-]{1,96}\.jpg$")
+#: The Pi's frame is ~235 KB at q65; a gist frame encoded at q90 is larger.
+FRAME_MAX_BYTES = 2_000_000
 
-#: The gist runs once a minute, so the nearest call within 90 s is the one
-#: that read this moment; a scene event is matched within two minutes.
-GIST_NEAR_S = 90.0
-SEV_NEAR_S = 120.0
-#: Bounds on the reads the freeze makes (two days of rows at most).
+#: Bounds on the reads (two days of rows at most).
 ROWS_CAP = 20_000
 
 #: The gist's closed vocabulary, mirrored from `perception.gist.ACTIVITIES`
@@ -94,25 +98,38 @@ INTERRUPTIBLE_ANSWERS: tuple[str, ...] = ("free", "partly", "occupied")
 DESCRIPTION_ANSWERS: tuple[str, ...] = ("right", "partly", "wrong")
 NOTE_MAX = 280
 WHO_MAX = 8
-CLIP_ID_MAX = 64
+CLIP_ID_MAX = 96
 LABEL_FIELDS = frozenset({"clip", "skip", "people", "who", "doing", "interruptible",
                           "description", "note"})
 
-#: Daylight against lamp. The crops' sidecar has `light: null` (the collector
-#: does not know), so the stratum is the sun's height at the robot's zone's
-#: city, `context.blocks.DEFAULT_TZ` (America/Vancouver): above the horizon is
-#: daylight, below it the room is lit by a lamp if at all.
+#: Daylight against lamp: the sun's height at the robot's zone's city,
+#: `context.blocks.DEFAULT_TZ` (America/Vancouver). Above the horizon is
+#: daylight; below it the room is lit by a lamp if at all.
 SUN_LAT_DEG = 49.2827
 SUN_LON_DEG = -123.1207
 
-STRATA_DIMS: tuple[str, ...] = ("people", "activity", "light", "trigger",
-                                "corrected", "confirmed")
+#: Every stratum and every value it can take, so an empty cell is shown as
+#: empty rather than missing.
+STRATA: dict[str, tuple[str, ...]] = {
+    "kind": (KIND_CLIP, KIND_GIST),
+    "people": ("0", "1", "2+"),
+    "activity": GIST_ACTIVITIES,
+    "light": ("daylight", "lamp"),
+    "trigger": ("motion", "lowmotion", "quiet"),
+    "corrected": ("true", "false"),
+    "confirmed": ("true", "false"),
+}
 
 
-# --------------------------------------------------------------- the clips
+# --------------------------------------------------------------- the items
 
-def default_crops_dir() -> pathlib.Path:
-    return pathlib.Path(os.environ.get(CROPS_DIR_ENV) or CROPS_DEFAULT_DIR).expanduser()
+def default_scenes_dir() -> pathlib.Path:
+    return pathlib.Path(os.environ.get(SCENES_DIR_ENV) or SCENES_DEFAULT_DIR).expanduser()
+
+
+def default_yardstick_dir() -> pathlib.Path:
+    return pathlib.Path(os.environ.get(YARDSTICK_DIR_ENV)
+                        or YARDSTICK_DEFAULT_DIR).expanduser()
 
 
 def _epoch(value: Any) -> float | None:
@@ -126,13 +143,10 @@ def _iso(at: float) -> str:
         timespec="milliseconds").replace("+00:00", "Z")
 
 
-def read_clips(root: pathlib.Path) -> tuple[list[dict[str, Any]], int]:
-    """`(complete clips oldest first, clips left out for missing frames)`.
-
-    One clip per `frame_id` of the collector's sidecars; its crops in sidecar
-    order. A clip is complete when every crop the sidecar names is on disk.
-    """
-    clips: dict[str, dict[str, Any]] = {}
+def read_items(root: pathlib.Path) -> tuple[list[dict[str, Any]], int]:
+    """`(complete items oldest first, items left out for a missing file)`."""
+    items: list[dict[str, Any]] = []
+    missing = 0
     try:
         days = sorted(p for p in root.iterdir() if p.is_dir() and _DAY.match(p.name))
     except OSError:
@@ -149,25 +163,22 @@ def read_clips(root: pathlib.Path) -> tuple[list[dict[str, Any]], int]:
                 continue
             if not isinstance(meta, dict):
                 continue
-            frame_id, crop_id = meta.get("frame_id"), meta.get("crop_id")
-            name, file = meta.get("name"), meta.get("file")
+            item_id, kind, files = meta.get("id"), meta.get("kind"), meta.get("files")
             at = _epoch(meta.get("ts"))
-            if not (isinstance(frame_id, str) and isinstance(crop_id, str)
-                    and isinstance(file, str) and at is not None):
+            if not (isinstance(item_id, str) and kind in (KIND_CLIP, KIND_GIST)
+                    and isinstance(files, list) and files and at is not None
+                    and all(isinstance(f, str) and _FILE.match(f) for f in files)):
                 continue
-            clip = clips.setdefault(frame_id, {"clip": frame_id, "day": day.name,
-                                               "ts": meta.get("ts"), "at": at,
-                                               "crops": [], "complete": True})
-            clip["crops"].append({"crop": crop_id, "file": file, "name": name,
-                                  "role": meta.get("role")})
-            if not (day / file).is_file():
-                clip["complete"] = False
-    complete = [c for c in clips.values() if c["complete"]]
-    missing = len(clips) - len(complete)
-    for c in complete:
-        del c["complete"]
-    complete.sort(key=lambda c: (c["at"], c["clip"]))
-    return complete, missing
+            if not all((day / f).is_file() for f in files):
+                missing += 1
+                continue
+            reading = meta.get("reading") if isinstance(meta.get("reading"), dict) else {}
+            items.append({"clip": item_id, "kind": kind, "day": day.name, "ts": meta["ts"],
+                          "at": at, "files": list(files), "event_id": meta.get("event_id"),
+                          "trigger": meta.get("trigger"), "names": meta.get("names"),
+                          "reading": reading})
+    items.sort(key=lambda c: (c["at"], c["clip"]))
+    return items, missing
 
 
 # ------------------------------------------------------------ the presence
@@ -201,9 +212,9 @@ def _name_of(store: Any, payload: Mapping[str, Any], cache: dict[str, str | None
 
 def room_intervals(store: Any, *, start: float, end: float) -> list[dict[str, Any]]:
     """`[{key, name, from, to}]`: who the room's enter and leave rows had in
-    view between `start` and `end`, one interval per enter (closed by that
-    key's next leave, else open to `end`). A day before `start` is read so an
-    arrival before the collector's first clip is counted."""
+    view up to `end`, one interval per enter (closed by that key's next leave,
+    else open to `end`). A day before `start` is read so an arrival before
+    the first item is counted."""
     since = _iso(start - 86400.0)
     rows = [(r, "enter") for r in _ledger(store, "perception", "person.enter", since)]
     rows += [(r, "leave") for r in _ledger(store, "perception", "person.leave", since)]
@@ -231,8 +242,7 @@ def room_intervals(store: Any, *, start: float, end: float) -> list[dict[str, An
 
 
 def his_presence_s(intervals: Iterable[Mapping[str, Any]], *, start: float, end: float) -> float:
-    """Seconds inside `[start, end]` that some interval naming HIM covers
-    (overlapping intervals counted once)."""
+    """Seconds inside `[start, end]` some interval naming HIM covers (once)."""
     from mind import people as mind_people
 
     spans = sorted((max(start, float(i["from"])), min(end, float(i["to"])))
@@ -267,75 +277,64 @@ def sun_elevation_deg(at: float, lat: float = SUN_LAT_DEG, lon: float = SUN_LON_
     return 90.0 - math.degrees(math.acos(max(-1.0, min(1.0, cos_z))))
 
 
-def _people_stratum(count: Any) -> str:
-    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
-        return "unread"
-    return "0" if count == 0 else "1" if count == 1 else "2+"
-
-
-def _nearest(rows: list[tuple[float, dict[str, Any]]], at: float, near: float
-             ) -> tuple[float, dict[str, Any]] | None:
-    best = None
-    for when, row in rows:
-        gap = abs(when - at)
-        if gap <= near and (best is None or gap < best[0]):
-            best = (gap, row)
-    return best
-
-
-def _corrected_ids(store: Any, since: str) -> set[int]:
-    """The scene events his corrections closed (720), from the robot's own
-    `turn_request` rows."""
-    ids: set[int] = set()
+def _scene_ids(store: Any, since: str) -> tuple[set[str], set[str]]:
+    """`(corrected, confirmed)` scene-event ids (the `sev_event` row's own `id`):
+    those his corrections closed (720, from `turn_request` rows' ledger ids)
+    and those confirmed."""
+    closed: set[int] = set()
     for row in _ledger(store, "gateway", "turn_request", since):
-        closed = ((row["json"].get("sightings") or {}).get("closed") or {})
-        for i in closed.get("ids") or ():
-            if isinstance(i, int) and not isinstance(i, bool):
-                ids.add(i)
-    return ids
+        found = ((row["json"].get("sightings") or {}).get("closed") or {})
+        closed |= {i for i in found.get("ids") or ()
+                   if isinstance(i, int) and not isinstance(i, bool)}
+    corrected: set[str] = set()
+    confirmed: set[str] = set()
+    for row in _ledger(store, "perception", "sev_event", since):
+        sid = row["json"].get("id")
+        if not isinstance(sid, str):
+            continue
+        if int(row["id"]) in closed:
+            corrected.add(sid)
+        if row["json"].get("confirmed") is True:
+            confirmed.add(sid)
+    return corrected, confirmed
 
 
-def annotate(store: Any, clips: list[dict[str, Any]], intervals: list[dict[str, Any]]
-             ) -> None:
-    """Put each clip's readings (the first candidate) and strata on it."""
-    if not clips:
+def _candidate(item: Mapping[str, Any]) -> dict[str, Any]:
+    """The first candidate: the item's own sidecar reading, nothing joined."""
+    r = item.get("reading") or {}
+    names = item.get("names")
+    out: dict[str, Any] = {"names": list(names) if isinstance(names, list) else None}
+    if item["kind"] == KIND_CLIP:
+        out.update({"description": r.get("description"),
+                    "speech_stopped": r.get("speech_stopped")})
+    else:
+        out.update({"count": r.get("count"), "activity": r.get("activity"),
+                    "interruptible": r.get("interruptible"), "text": r.get("text")})
+    return out
+
+
+def annotate(store: Any, items: list[dict[str, Any]], intervals: list[dict[str, Any]]) -> None:
+    """Put each item's first candidate and its strata on it."""
+    if not items:
         return
-    since = _iso(clips[0]["at"] - 600.0)
-    gists = [(at, r) for r in _ledger(store, "perception", "gist_call", since)
-             if r["json"].get("ok") is True and (at := _row_at(r)) is not None]
-    sevs = [(at, r) for r in _ledger(store, "perception", "sev_event", since)
-            if (at := _row_at(r)) is not None]
-    described = [(at, r) for at, r in sevs if str(r["json"].get("text") or "").strip()]
-    corrected = _corrected_ids(store, since)
-    for clip in clips:
-        at = clip["at"]
-        gist = _nearest(gists, at, GIST_NEAR_S)
-        g = gist[1]["json"] if gist else {}
-        sev = _nearest(described, at, SEV_NEAR_S)
-        s = sev[1]["json"] if sev else {}
-        in_view = sorted({str(i["name"]) if i.get("name") else SOMEONE_ELSE
-                          for i in intervals if i["from"] <= at <= i["to"]})
-        interruptible = g.get("interruptible")
-        clip["readings"] = {
-            "count": g.get("people_in_frame") if gist else None,
-            "names": in_view,
-            "activity": g.get("activity") if gist else None,
-            "interruptible": interruptible if isinstance(interruptible, int | float)
-            and not isinstance(interruptible, bool) else None,
-            "description": str(s.get("text")) if sev else None,
-            "gist_row": int(gist[1]["id"]) if gist else None,
-            "sev_row": int(sev[1]["id"]) if sev else None,
-        }
-        near = [r for when, r in sevs if abs(when - at) <= SEV_NEAR_S]
-        activity = g.get("activity") if gist else None
-        clip["strata"] = {
-            "people": _people_stratum(g.get("people_in_frame")) if gist else "unread",
-            "activity": activity if activity in GIST_ACTIVITIES else "unread",
+    corrected, confirmed = _scene_ids(store, _iso(items[0]["at"] - 600.0))
+    for item in items:
+        at = item["at"]
+        in_view = sum(1 for i in intervals if i["from"] <= at <= i["to"])
+        activity = (item["reading"] or {}).get("activity")
+        event_id = item.get("event_id")
+        item["candidate"] = _candidate(item)
+        item["strata"] = {
+            "kind": item["kind"],
+            "people": "0" if in_view == 0 else "1" if in_view == 1 else "2+",
+            "activity": activity if item["kind"] == KIND_GIST
+            and activity in GIST_ACTIVITIES else "unread",
             "light": "daylight" if sun_elevation_deg(at) > 0.0 else "lamp",
-            "trigger": "motion" if any(r["json"].get("trigger") == "motion" for r in near)
-            else "quiet",
-            "corrected": any(int(r["id"]) in corrected for r in near),
-            "confirmed": any(r["json"].get("confirmed") is True for r in near),
+            "trigger": "quiet" if item["kind"] == KIND_GIST
+            else item.get("trigger") if item.get("trigger") in ("motion", "lowmotion")
+            else "unread",
+            "corrected": "true" if event_id in corrected else "false",
+            "confirmed": "true" if event_id in confirmed else "false",
         }
 
 
@@ -344,22 +343,22 @@ def _spread(clip_id: str) -> str:
     return hashlib.sha1(clip_id.encode("utf-8")).hexdigest()
 
 
-def choose(clips: list[dict[str, Any]], n: int = SAMPLE_N) -> list[str]:
-    """About `n` clip ids by strata: every corrected sighting's clip first,
-    then one clip per stratum value in turn (people, activity, light,
-    trigger, confirmed) until `n`, then the rest in a fixed order."""
-    order = sorted(clips, key=lambda c: _spread(c["clip"]))
-    chosen: list[str] = [c["clip"] for c in order if c["strata"]["corrected"]]
+def choose(items: list[dict[str, Any]], n: int = SAMPLE_N) -> list[str]:
+    """About `n` item ids by strata: every corrected sighting's item first,
+    then one item per stratum value in turn until `n`, then the rest in a
+    fixed order."""
+    order = sorted(items, key=lambda c: _spread(c["clip"]))
+    chosen: list[str] = [c["clip"] for c in order if c["strata"]["corrected"] == "true"]
     taken = set(chosen)
     buckets: list[list[str]] = []
-    for dim in ("people", "activity", "light", "trigger", "confirmed"):
-        values: dict[Any, list[str]] = {}
+    for dim in ("kind", "people", "activity", "light", "trigger", "confirmed"):
+        values: dict[str, list[str]] = {}
         for c in order:
             v = c["strata"][dim]
-            if v == "unread" or v is False:
+            if v in ("unread", "false"):
                 continue
             values.setdefault(v, []).append(c["clip"])
-        buckets += [values[v] for v in sorted(values, key=str)]
+        buckets += [values[v] for v in sorted(values)]
     while len(chosen) < n and any(any(i not in taken for i in b) for b in buckets):
         for b in buckets:
             if len(chosen) >= n:
@@ -378,19 +377,20 @@ def choose(clips: list[dict[str, Any]], n: int = SAMPLE_N) -> list[str]:
     return chosen
 
 
-def strata_table(clips: list[dict[str, Any]], chosen: Iterable[str]) -> dict[str, Any]:
-    """`{dim: {value: {"held": n, "chosen": n}}}` over the complete clips."""
+def strata_table(items: list[dict[str, Any]], chosen: Iterable[str] = ()) -> dict[str, Any]:
+    """`{dim: {value: {"held": n, "chosen": n}}}`, every value of every
+    stratum present, an empty one at 0."""
     picked = set(chosen)
-    table: dict[str, dict[str, dict[str, int]]] = {d: {} for d in STRATA_DIMS}
-    for c in clips:
-        for d in STRATA_DIMS:
-            cell = table[d].setdefault(str(c["strata"][d]).lower(), {"held": 0, "chosen": 0})
+    table = {d: {v: {"held": 0, "chosen": 0} for v in values} for d, values in STRATA.items()}
+    for c in items:
+        for d in STRATA:
+            cell = table[d].setdefault(str(c["strata"][d]), {"held": 0, "chosen": 0})
             cell["held"] += 1
             cell["chosen"] += c["clip"] in picked
     return table
 
 
-# ------------------------------------------------------------- the freeze
+# ------------------------------------------------------------- the reads
 
 def frozen(store: Any) -> dict[str, Any] | None:
     row = store.get("state", SAMPLE_KEY)
@@ -398,50 +398,91 @@ def frozen(store: Any) -> dict[str, Any] | None:
     return body if isinstance(body, dict) else None
 
 
-def ensure_sample(store: Any, root: pathlib.Path, *, now: float, writer: str
-                  ) -> dict[str, Any]:
-    """The frozen sample, freezing it first when the collector is ready.
+def _held(store: Any, root: pathlib.Path, now: float
+          ) -> tuple[list[dict[str, Any]], int, float]:
+    items, missing = read_items(root)
+    if not items:
+        return [], missing, 0.0
+    start, end = items[0]["at"], max(items[-1]["at"], now)
+    intervals = room_intervals(store, start=start, end=end)
+    annotate(store, items, intervals)
+    return items, missing, his_presence_s(intervals, start=start, end=end)
 
-    Returns `{"frozen": True, "sample": ...}` once frozen (the stored row and
-    no other, ever), else `{"frozen": False, ...}` with what it is waiting for.
-    """
+
+def collected(store: Any, root: pathlib.Path, *, now: float) -> dict[str, Any]:
+    """What is held so far, before he presses freeze."""
+    items, missing, present = _held(store, root, now)
+    return {"frozen": False, "items": len(items), "missing_files": missing,
+            "present_s": round(present, 1),
+            "span": ({"from": items[0]["ts"], "to": items[-1]["ts"]} if items else None),
+            "strata": strata_table(items)}
+
+
+def _link(src: pathlib.Path, dst: pathlib.Path) -> bool:
+    """Hard-link `src` to `dst`; True when this call made the link."""
+    try:
+        os.link(src, dst)
+        return True
+    except FileExistsError:
+        if os.path.samefile(src, dst):
+            return False
+        raise
+
+
+def _private(path: pathlib.Path) -> pathlib.Path:
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(path, 0o700)
+    return path
+
+
+def freeze(store: Any, root: pathlib.Path, linked: pathlib.Path, *, now: float, writer: str
+           ) -> dict[str, Any]:
+    """HIS BUTTON: choose, hard-link the files into `linked`, write the row once.
+
+    Returns `{"frozen": True, "sample", "made": bool}`; `made` is False when a
+    sample already stood (nothing is chosen, linked or written then). Raises a
+    409 when nothing is held."""
     held = frozen(store)
     if held is not None:
-        return {"frozen": True, "sample": held}
-    clips, missing = read_clips(root)
-    if not clips:
-        return {"frozen": False, "why": "the collector holds no complete clip",
-                "root": str(root), "clips": 0, "missing_frames": missing,
-                "present_s": 0.0, "need_s": PRESENT_MIN_S}
-    start, end = clips[0]["at"], max(clips[-1]["at"], min(now, clips[-1]["at"] + 600.0))
-    intervals = room_intervals(store, start=start, end=end)
-    present = his_presence_s(intervals, start=start, end=end)
-    if present < PRESENT_MIN_S:
-        return {"frozen": False, "why": "the collector holds under twelve hours with him present",
-                "root": str(root), "clips": len(clips), "missing_frames": missing,
-                "present_s": round(present, 1), "need_s": PRESENT_MIN_S,
-                "span": {"from": clips[0]["ts"], "to": clips[-1]["ts"]}}
-    annotate(store, clips, intervals)
-    ids = choose(clips)
-    by_id = {c["clip"]: c for c in clips}
+        return {"frozen": True, "sample": held, "made": False}
+    items, missing, present = _held(store, root, now)
+    if not items:
+        raise ConsoleError(409, "the scene collector holds no complete item yet",
+                           {"root": str(root), "missing_files": missing})
+    ids = choose(items)
+    by_id = {c["clip"]: c for c in items}
+    made: list[pathlib.Path] = []
+    base = _private(linked)
+    for i in ids:
+        c = by_id[i]
+        day = _private(base / c["day"])
+        for f in c["files"]:
+            if _link(root / c["day"] / f, day / f):
+                made.append(day / f)
     sample = {
         "version": SAMPLE_VERSION,
         "frozen_at": _iso(now),
         "present_s": round(present, 1),
-        "span": {"from": clips[0]["ts"], "to": clips[-1]["ts"]},
-        "held": len(clips),
-        "missing_frames": missing,
+        "span": {"from": items[0]["ts"], "to": items[-1]["ts"]},
+        "held": len(items),
+        "missing_files": missing,
         "clip_ids": ids,
-        "clips": {i: {k: by_id[i][k] for k in ("day", "ts", "crops", "readings", "strata")}
+        "clips": {i: {k: by_id[i][k] for k in ("kind", "day", "ts", "files", "event_id",
+                                                 "trigger", "candidate", "strata")}
                   for i in ids},
-        "strata": strata_table(clips, ids),
+        "strata": strata_table(items, ids),
     }
     if not store.set_if("state", SAMPLE_KEY, {"json": sample}, expect=None, writer=writer):
-        held = frozen(store)
-        return {"frozen": True, "sample": held}
-    log.info("yardstick: froze %d clips of %d held (%.1f h with him present)",
-             len(ids), len(clips), present / 3600.0)
-    return {"frozen": True, "sample": sample}
+        stood = frozen(store) or {}
+        keep = {base / c["day"] / f for c in (stood.get("clips") or {}).values()
+                for f in c.get("files") or ()}
+        for path in made:
+            if path not in keep:
+                path.unlink(missing_ok=True)
+        return {"frozen": True, "sample": stood, "made": False}
+    log.info("yardstick: froze %d items of %d held, %d files linked (%.1f h with him present)",
+             len(ids), len(items), len(made), present / 3600.0)
+    return {"frozen": True, "sample": sample, "made": True}
 
 
 # ------------------------------------------------------------- the labels
@@ -472,7 +513,8 @@ def validate_label(body: Any, sample: Mapping[str, Any] | None, names: Iterable[
     clip = body.get("clip")
     if not isinstance(clip, str) or not clip or len(clip) > CLIP_ID_MAX:
         raise _bad("clip", "must be a clip id", clip)
-    if clip not in (sample.get("clips") or {}):
+    held = (sample.get("clips") or {}).get(clip)
+    if held is None:
         raise _bad("clip", "is not in the frozen sample", clip)
     skip = body.get("skip", False)
     if not isinstance(skip, bool):
@@ -496,7 +538,12 @@ def validate_label(body: Any, sample: Mapping[str, Any] | None, names: Iterable[
         raise _bad("who", "names someone where he counted nobody")
     doing = _choice(body, "doing", DOING_ANSWERS)
     interruptible = _choice(body, "interruptible", INTERRUPTIBLE_ANSWERS)
-    description = _choice(body, "description", DESCRIPTION_ANSWERS)
+    if held.get("kind") == KIND_CLIP:
+        description = _choice(body, "description", DESCRIPTION_ANSWERS)
+    elif body.get("description") is not None:
+        raise _bad("description", "is asked of a scene event only", body.get("description"))
+    else:
+        description = None
     note = body.get("note")
     if note is not None:
         if not isinstance(note, str) or len(note) > NOTE_MAX or "\x00" in note:
@@ -528,23 +575,28 @@ def progress(sample: Mapping[str, Any] | None, latest: Mapping[str, Mapping[str,
             "left": len(ids) - done - skipped}
 
 
-def frame_path(sample: Mapping[str, Any] | None, root: pathlib.Path, clip: Any, crop: Any
+def frame_path(sample: Mapping[str, Any] | None, linked: pathlib.Path, clip: Any, n: Any
                ) -> pathlib.Path:
-    """The stored file of one crop of a frozen clip, or a 400 naming the field."""
+    """The yardstick's own link to frame `n` of a frozen clip, or a 400."""
     if sample is None:
         raise ConsoleError(409, "the sample is not frozen yet", {"field": "clip"})
     if not isinstance(clip, str) or not clip or clip not in (sample.get("clips") or {}):
         raise _bad("clip", "is not in the frozen sample", clip)
     held = sample["clips"][clip]
-    for c in held.get("crops") or ():
-        if c.get("crop") == crop:
-            return root / str(held["day"]) / pathlib.PurePath(str(c["file"])).name
-    raise _bad("crop", "is not a crop of this clip", crop)
+    files = held.get("files") or []
+    try:
+        index = int(n)
+    except (TypeError, ValueError):
+        raise _bad("n", "must be a frame number", n) from None
+    if str(index) != str(n).strip() or not 0 <= index < len(files):
+        raise _bad("n", f"must be 0 to {len(files) - 1}", n)
+    return linked / str(held["day"]) / pathlib.PurePath(str(files[index])).name
 
 
 __all__ = [
     "DESCRIPTION_ANSWERS", "DOING_ANSWERS", "GIST_ACTIVITIES", "INTERRUPTIBLE_ANSWERS",
-    "LABEL_EVENT", "PEOPLE_ANSWERS", "PRESENT_MIN_S", "SAMPLE_KEY", "SAMPLE_N",
-    "SOMEONE_ELSE", "choose", "default_crops_dir", "ensure_sample", "frame_path",
-    "frozen", "labels", "progress", "read_clips", "strata_table", "validate_label",
+    "LABEL_EVENT", "PEOPLE_ANSWERS", "SAMPLE_KEY", "SAMPLE_N", "SOMEONE_ELSE", "STRATA",
+    "choose", "collected", "default_scenes_dir", "default_yardstick_dir", "frame_path",
+    "freeze", "frozen", "labels", "progress", "read_items", "strata_table",
+    "validate_label",
 ]

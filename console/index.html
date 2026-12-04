@@ -7708,7 +7708,7 @@ const WALL = [
   ["Danger", { slug: "danger", group: "Settings",
     over: () => el("span", { class: "dim" }, "a new conversation, a restart of the robot app, a wipe of its memory: each asks first") }],
   ["Yardstick", { slug: "yardstick", group: "Settings",
-    over: () => el("span", { class: "dim" }, "his room's frozen clips, marked one at a time: the vision yardstick (780)") }]
+    over: () => el("span", { class: "dim" }, "what the vision readers were shown, frozen once and marked one at a time (780)") }]
 ];
 
 // ------------------------------------------------------- L3: entity pages
@@ -10165,57 +10165,94 @@ VIEWS.push({ id: "health", mode: "settings", label: "Health", render(root) {
 
 
 // ----------------------------------------------------------------- 780: YARDSTICK
-//: BRIEF 780: the vision yardstick. One frozen clip at a time, its crops as the
-//: collector stored them (served by the brain behind the token, never copied),
-//: and five questions as buttons with keys: 1-9 answer the question that is
-//: lit, Enter moves on (and sends after the last), s skips, the arrows step
-//: between clips. Each answer is one `yardstick.label` row; a relabel is a new
-//: row. Only the scene's description is shown: the other readings are the
+//: BRIEF 780: the vision yardstick, on 781's scene items. Before his freeze the
+//: page says what is held so far (items, hours with him present, the strata
+//: table, an empty cell marked) and offers the one button that freezes the
+//: sample. After it, one item at a time: a scene event's frames as a strip he
+//: steps through or plays at 2 Hz, or one gist frame, served by the brain from
+//: the yardstick's own links behind the token. Five questions as buttons with
+//: keys (1-9 answer the lit one, Enter moves on and sends after the last, s
+//: skips, the arrows step between clips); "the description" is asked of a
+//: scene event only. Each answer is one `yardstick.label` row; a relabel is a
+//: new row. Only the description is shown of the readings: the rest are the
 //: first candidate, kept on the row and not put before him.
 VIEWS.push({ id: "yardstick", mode: "settings", label: "Yardstick", render(root) {
   const head = card("Yardstick"), clipCard = card("Clip");
   root.appendChild(head); root.appendChild(clipCard);
-  let data = null, order = [], at = 0, q = 0, ans = null;
-  const QS = [["people", "How many people", false], ["who", "Who", true], ["doing", "Doing what", false],
+  let data = null, order = [], at = 0, q = 0, ans = null, shown = 0, playing = null, gone = false;
+  const ALLQ = [["people", "How many people", false], ["who", "Who", true], ["doing", "Doing what", false],
     ["interruptible", "Free, partly or occupied", false], ["description", "The description", false]];
-  const fresh = () => ({ people: null, who: [], doing: null, interruptible: null, description: null, note: "" });
+  const sceneItem = () => !!order.length && data.sample.clips[order[at]].kind === "clip";
+  const qsFor = () => ALLQ.filter(x => x[0] !== "description" || sceneItem());
+  const fresh = () => ({ people: null, who: [], doing: null, interruptible: null, description: null });
   const note = el("input", { type: "text", maxlength: "280", placeholder: "what happened (optional)" });
   const done = () => { const p = (data && data.progress) || {}; return (p.done || 0) + " of " + (p.total || 0) + " done" + (p.skipped ? ", " + p.skipped + " skipped" : ""); };
+  const stopPlay = () => { if (playing) { clearTimeout(playing); playing = null; } };
+  const move = d => { stopPlay(); at = Math.max(0, Math.min(order.length - 1, at + d)); q = 0; shown = 0; ans = fresh(); note.value = ""; draw(); };
   const send = async skip => {
     const clip = order[at];
     const body = skip ? { clip, skip: true } : { clip, people: ans.people, who: ans.who, doing: ans.doing,
-      interruptible: ans.interruptible, description: ans.description, note: note.value.trim() || null };
+      interruptible: ans.interruptible, description: sceneItem() ? ans.description : null, note: note.value.trim() || null };
     try {
       const r = await postJson("/api/yardstick/label", body);
       data.progress = r.progress; data.labels[clip] = r.label;
-      if (at < order.length - 1) at += 1;
-      q = 0; ans = fresh(); note.value = ""; draw();
+      move(at < order.length - 1 ? 1 : 0);
     } catch (e) { fail(clipCard, e); }
   };
   const pick = (field, value) => {
     if (field === "who") ans.who = ans.who.includes(value) ? ans.who.filter(x => x !== value) : ans.who.concat([value]);
-    else { ans[field] = value; q = Math.min(q + 1, QS.length - 1); }
+    else { ans[field] = value; q = Math.min(q + 1, qsFor().length - 1); }
     draw();
   };
-  const ready = () => ans.people !== null && ans.doing !== null && ans.interruptible !== null && ans.description !== null;
+  const ready = () => ans.people !== null && ans.doing !== null && ans.interruptible !== null
+    && (!sceneItem() || ans.description !== null);
+  const frames = (clip, c) => {
+    const n = (c.files || []).length;
+    const fig = el("figure", { class: "mint" }, el("div", { class: "dim2" }, "loading…"));
+    apiBlob("/api/yardstick/frame" + qs({ clip, n: shown })).then(got => {
+      const url = URL.createObjectURL(got.blob);
+      const img = el("img", { src: url, alt: "frame " + (shown + 1) + " of " + n, style: "max-width:40rem;max-height:30rem" });
+      img.addEventListener("load", () => URL.revokeObjectURL(url));
+      img.addEventListener("error", () => URL.revokeObjectURL(url));
+      fig.replaceChildren(img, el("figcaption", { class: "dim2" }, (c.kind === "clip" ? "scene event" : "gist frame") + " · frame " + (shown + 1) + " of " + n));
+    }).catch(e => fig.replaceChildren(el("p", { class: "dim" }, errText(e))));
+    const step = d => { stopPlay(); shown = (shown + d + n) % n; draw(); };
+    //: 2 Hz: one frame every 500 ms, a chain of timeouts that ends at the last frame.
+    const play = () => {
+      stopPlay(); shown = 0; draw();
+      const tick = () => { if (gone || shown >= n - 1) { playing = null; return; } shown += 1; draw(); playing = setTimeout(tick, 500); };
+      playing = setTimeout(tick, 500);
+    };
+    return el("div", null, fig, n > 1 ? el("div", { class: "row" },
+      el("button", { onclick: () => step(-1) }, "‹ frame"), el("button", { onclick: () => step(1) }, "frame ›"),
+      el("button", { onclick: play }, "▶ play 2 Hz")) : null);
+  };
+  const strataTable = t => table(["stratum", "value", "held"], Object.entries(t || {}).flatMap(([dim, cells]) =>
+    Object.entries(cells).map(([v, cell]) => ({ dim, v, held: cell.held }))), (x, col) => {
+    if (col === "stratum") return el("td", null, x.dim);
+    if (col === "value") return el("td", { class: "mono" }, x.v);
+    return el("td", null, x.held ? String(x.held) : badge("empty", "warn"));
+  });
+  const before = () => {
+    fill(head,
+      el("p", null, (data.items || 0) + " items held" + (data.missing_files ? ", " + data.missing_files + " left out for a missing file" : "")
+        + "; " + durOf(data.present_s || 0) + " with him present (person.enter / person.leave)"),
+      data.span ? el("p", { class: "dim mono" }, clock(data.span.from) + " to " + clock(data.span.to)) : null,
+      strataTable(data.strata),
+      el("button", { class: "p", disabled: data.items ? null : "", onclick: async () => {
+        if (!confirm("Freeze the sample now? It is chosen once and never rebuilt.")) return;
+        try { await postJson("/api/yardstick/freeze", {}); load(); } catch (e) { fail(head, e); }
+      } }, "freeze the sample and start"));
+    fill(clipCard, el("p", { class: "dim" }, "nothing to label until the sample is frozen"));
+  };
   const draw = () => {
+    if (gone) return;
     fill(head, el("p", null, done()));
     if (!order.length) return fill(clipCard, el("p", { class: "dim" }, "no clip in the sample"));
     const clip = order[at], c = data.sample.clips[clip], had = data.labels[clip];
-    const pics = el("div", null, (c.crops || []).map(x => {
-      const fig = el("figure", { class: "mint" }, el("div", { class: "dim2" }, "loading…"));
-      apiBlob("/api/yardstick/frame" + qs({ clip, crop: x.crop })).then(got => {
-        const url = URL.createObjectURL(got.blob);
-        const img = el("img", { src: url, alt: "a crop of " + (x.name || "a thing") });
-        img.addEventListener("load", () => URL.revokeObjectURL(url));
-        img.addEventListener("error", () => URL.revokeObjectURL(url));
-        fig.replaceChildren(img, el("figcaption", { class: "dim2" }, x.name || ""));
-      }).catch(e => fig.replaceChildren(el("p", { class: "dim" }, errText(e))));
-      return fig;
-    }));
-    const rows = QS.map(([field, title, multi], i) => {
+    const rows = qsFor().map(([field, title, multi], i) => {
       const opts = data.answers[field] || [];
-      return el("div", { class: i === q ? "row on" : "row", style: i === q ? "outline:1px solid var(--accent)" : null },
+      return el("div", { class: "row", style: i === q ? "outline:1px solid var(--accent)" : null },
         el("strong", null, title + " "),
         opts.map((o, k) => el("button", { class: (multi ? ans.who.includes(o) : ans[field] === o) ? "p" : "",
           onclick: () => { q = i; pick(field, o); } }, (k + 1) + " · " + o)),
@@ -10224,39 +10261,37 @@ VIEWS.push({ id: "yardstick", mode: "settings", label: "Yardstick", render(root)
     fill(clipCard,
       el("p", { class: "dim mono" }, (at + 1) + " / " + order.length + " · " + clip + " · " + clock(c.ts)
         + (had ? " · labelled" + (had.skip ? " (skipped)" : "") : "")),
-      pics,
-      el("p", null, el("strong", null, "The description: "), (c.readings || {}).description || el("span", { class: "dim" }, "none was made")),
+      frames(clip, c),
+      sceneItem() ? el("p", null, el("strong", null, "The description: "),
+        (c.candidate || {}).description || el("span", { class: "dim" }, "none was returned")) : null,
       rows,
       el("div", { class: "row" },
         el("button", { class: "p", disabled: ready() ? null : "", onclick: () => send(false) }, "Enter · send"),
         el("button", { onclick: () => send(true) }, "s · skip"),
-        el("button", { onclick: () => { at = Math.max(0, at - 1); q = 0; ans = fresh(); draw(); } }, "← back"),
-        el("button", { onclick: () => { at = Math.min(order.length - 1, at + 1); q = 0; ans = fresh(); draw(); } }, "next →")));
+        el("button", { onclick: () => move(-1) }, "← back"),
+        el("button", { onclick: () => move(1) }, "next →")));
   };
   const onKey = ev => {
     if (!data || !order.length || ev.target === note || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    const [field, , multi] = QS[q], opts = data.answers[field] || [];
+    const list = qsFor(), [field, , multi] = list[q], opts = data.answers[field] || [];
     const n = parseInt(ev.key, 10);
     if (n >= 1 && n <= opts.length) { pick(field, opts[n - 1]); ev.preventDefault(); }
-    else if (ev.key === "Enter") { if (multi && q < QS.length - 1) { q += 1; draw(); } else if (ready()) send(false); ev.preventDefault(); }
+    else if (ev.key === "Enter") { if (multi && q < list.length - 1) { q += 1; draw(); } else if (ready()) send(false); ev.preventDefault(); }
     else if (ev.key === "s") { send(true); ev.preventDefault(); }
-    else if (ev.key === "ArrowRight") { at = Math.min(order.length - 1, at + 1); q = 0; ans = fresh(); draw(); }
-    else if (ev.key === "ArrowLeft") { at = Math.max(0, at - 1); q = 0; ans = fresh(); draw(); }
+    else if (ev.key === "ArrowRight") move(1);
+    else if (ev.key === "ArrowLeft") move(-1);
   };
-  (async () => {
+  const load = async () => {
     try { data = await api("/api/yardstick"); } catch (e) { fail(head, e); return; }
-    if (!data.frozen) {
-      return fill(head, el("p", null, "The sample is not frozen yet: " + data.why + "."),
-        el("p", { class: "dim" }, durOf(data.present_s || 0) + " with him present of " + durOf(data.need_s || 0)
-          + " needed; " + (data.clips || 0) + " complete clips held"));
-    }
+    if (!data.frozen) return before();
     order = data.sample.clip_ids || [];
     at = Math.max(0, order.findIndex(id => !data.labels[id]));
     ans = fresh();
-    document.addEventListener("keydown", onKey);
     draw();
-  })();
-  return { stop() { document.removeEventListener("keydown", onKey); } };
+  };
+  document.addEventListener("keydown", onKey);
+  load();
+  return { stop() { gone = true; stopPlay(); document.removeEventListener("keydown", onKey); } };
 }});
 
 // ============================================================================

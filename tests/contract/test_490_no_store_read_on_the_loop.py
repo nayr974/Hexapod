@@ -185,7 +185,8 @@ ARMS: tuple[tuple[str, str, str, Any], ...] = (
     ("POST", "/api/soul/restore", "/api/soul/restore", {"version": 1}),
     #: BRIEF 780: the yardstick's sample, a frame of it, and an answer.
     ("GET", "/api/yardstick", "/api/yardstick", None),
-    ("GET", "/api/yardstick/frame", "/api/yardstick/frame?clip=c1&crop=c1-0", None),
+    ("POST", "/api/yardstick/freeze", "/api/yardstick/freeze", {}),
+    ("GET", "/api/yardstick/frame", "/api/yardstick/frame?clip=c1&n=0", None),
     ("POST", "/api/yardstick/label", "/api/yardstick/label", {"clip": "c1", "skip": True}),
 )
 
@@ -226,7 +227,8 @@ async def test_no_store_read_runs_on_the_loop_thread(app, tmp_path, method, path
     api.store = spy
     api.monitor.store = spy
     api.mint_crops_dir = tmp_path / "no-mint-crops-here"
-    api.thing_crops_dir = tmp_path / "no-thing-crops-here"
+    api.scenes_dir = tmp_path / "no-scenes-here"
+    api.yardstick_dir = tmp_path / "no-yardstick-here"
     if url.endswith("/app_restart"):
         # A run in flight, so the route answers 409 on its read and never
         # dials the Pi.
