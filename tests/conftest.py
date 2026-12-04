@@ -467,10 +467,6 @@ NET_ALLOWLIST: dict[str, str] = {
         "loopback ports, driven over real HTTP because the gateway's contract "
         "is an HTTP contract. Two tests also dial a port they have just freed, "
         "to see TierUnavailable raised inside the connect timeout.",
-    "tests/contract/test_pool_his_turn_is_never_starved.py":
-        "A stand-in Tier A on one uvicorn server on an ephemeral loopback port: "
-        "the 2026-12-03 pool fault is httpx's own connection limit, which a "
-        "MockTransport does not have.",
     "tests/contract/test_console_api.py":
         "The SSE stream tests need a real server: `TestClient` cannot hold a "
         "streaming response open across a heartbeat, so these six run uvicorn "
@@ -589,13 +585,6 @@ NET_ALLOWLIST: dict[str, str] = {
         "because the defect is the library's close waiting 3 s for a close "
         "frame its own reader thread consumes -- a wait only a real socket "
         "with a real reader thread can show. No Roon core is addressed.",
-    "tests/test_benchguard.py":
-        "`tools/benchguard.py` must cut a bench's request IN FLIGHT at his onset "
-        "(the 2026-12-04 01:22Z wait on the TTS lock), and only a real socket held "
-        "by a real server shows the cut. Each test stands up one HTTP server on an "
-        "ephemeral loopback port it binds, holding each request as the TTS lock "
-        "does; every address dialled is one this process bound, so no live unit "
-        "is reachable.",
 }
 
 def _is_loopback(host: str) -> bool:
