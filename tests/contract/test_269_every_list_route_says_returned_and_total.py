@@ -74,6 +74,8 @@ NOT_POLLED = {
     "/api/perception/mint-crop": "proxies the Pi's camera",
     "/api/perception/object_bearing": "asks the Pi for its own pose",
     "/api/perception/attention/refresh_target": "a command to the Pi",
+    #: BRIEF 780: one stored crop's bytes, never a page of rows.
+    "/api/yardstick/frame": "a stored crop's bytes, not a page of rows",
 }
 
 

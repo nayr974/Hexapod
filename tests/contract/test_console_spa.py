@@ -130,6 +130,10 @@ CONTRACT_PATHS = {
     # 262: and the curiosities themselves, which the census cannot carry.
     "/api/mind/curiosities/items",
     "/api/mind/rhythm",
+    # BRIEF 780: the vision yardstick.
+    "/api/yardstick",
+    "/api/yardstick/frame",
+    "/api/yardstick/label",
     # Task 23's four history views. They are in the contract's table and were
     # NEVER transcribed here, and nobody noticed because every one of them is
     # called with a query string and the extraction above used to skip those.
@@ -245,6 +249,8 @@ VIEW_IDS = (
     "people", "speakers", "voice", "hearing", "danger",
     "jobs",
     "knobs", "health",
+    # BRIEF 780: the yardstick page, last of Settings.
+    "yardstick",
 )
 
 
@@ -1749,7 +1755,9 @@ GROUPS = {
 #: The pages no stage holds, each a row on Home too: `(view, mode, widget)`.
 WALL = (("overview", "live", "Live"), ("ledgers", "live", "Live"),
         ("robot", "settings", "Settings"), ("knobs", "settings", "Settings"),
-        ("health", "settings", "Settings"), ("danger", "settings", "Settings"))
+        ("health", "settings", "Settings"), ("danger", "settings", "Settings"),
+        # BRIEF 780: the vision yardstick, linked from Home's Settings widget.
+        ("yardstick", "settings", "Settings"))
 
 
 def _groups(script: str) -> dict[str, dict[str, list[str]]]:
@@ -4939,3 +4947,19 @@ def test_where_the_time_went_says_what_became_of_each_speculative_start(
     assert '"aborted"' in spec and "SPEC_CAUSES[s.cause] || word(s.cause)" in spec
     from brain.turn import speculation as _spec
     assert set(_js_table(script, "SPEC_CAUSES")) == set(_spec.CAUSES)
+
+
+def test_the_yardstick_page_asks_one_clip_at_a_time_and_writes_one_route(script: str) -> None:
+    """BRIEF 780. The page reads the sample from one route, fetches each crop
+    behind the token (a blob, never a URL carrying it), posts each answer to
+    one route, keys its buttons, and takes its key handler away on leaving."""
+    page = _view(script, "yardstick")
+    assert page.count('api("/api/yardstick")') == 1
+    assert 'apiBlob("/api/yardstick/frame"' in page and "URL.revokeObjectURL(url)" in page
+    assert page.count('postJson("/api/yardstick/label"') == 1
+    for field in ('"people"', '"who"', '"doing"', '"interruptible"', '"description"'):
+        assert field in page, field
+    assert "{ clip, skip: true }" in page
+    assert 'document.addEventListener("keydown", onKey)' in page
+    assert 'return { stop() { document.removeEventListener("keydown", onKey); } };' in page
+    assert "done()" in page and "p.done" in page, "the page shows how many are done"
