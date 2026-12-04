@@ -445,7 +445,9 @@ def _hold577_class() -> Any:
         def __init__(self, store: Any) -> None:
             super().__init__(store, tail=True)
 
-        def hold_tail(self, history: Any, *, now: float | None = None) -> int:
+        def hold_tail(self, history: Any, *, now: float | None = None,
+                      held: Any = None) -> int:
+            # 793's read-ahead `held` is not 577's: 577 read its own tail.
             try:
                 rows = self.store.query("turns", where={
                     "session_id": history.session_id, "id": {">": int(history.boundary_seq)}},
