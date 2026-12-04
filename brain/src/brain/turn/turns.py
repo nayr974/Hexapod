@@ -546,6 +546,11 @@ class Run:
     #: (`RunEngine.on_onset`), after which no such continuation starts.
     tool_names: list[str] = dataclasses.field(default_factory=list)
     promise_continued: int = 0
+    #: BRIEF 790 (3): 1 when that continuation was a claimed write's (a reply
+    #: that said a removal was done or under way with no write tool run).
+    claim_held: int = 0
+    #: Set by `_terminal_for` when this pass's claim is to be re-asked.
+    claim_owed: bool = False
     heard_onset: bool = False
     #: Where the tool loop's latest pass began in the written text (645's
     #: answer step carries what that pass said).

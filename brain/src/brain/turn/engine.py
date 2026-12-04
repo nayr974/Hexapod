@@ -541,6 +541,52 @@ SILENT_CAUSE_TAGS = "tags_only"
 SILENT_CAUSE_EMPTY = "empty"
 #: BRIEF 692: the reply was his own line read back (`echo.ReadBackGuard`).
 SILENT_CAUSE_READ_BACK = "read_back"
+#: **BRIEF 790 (3): A REPLY MAY NOT CLAIM A WRITE IT DID NOT MAKE.** Live
+#: 12-04 17:52:03Z: he said "I'd remove that", the reply was "On it." with no
+#: call (`tool_loop.calls` 0) and it was spoken; nothing was removed. A turn
+#: of his that asks a removal (`asks_removal`) is held to its terminal
+#: (`_ClaimHold`); a pass that ends saying it is done or under way
+#: (`claims_write`) with no write tool run is NOT spoken and is re-asked once
+#: on the tool lap's seam, the tools offered -- the class of 733's failure
+#: text, held and re-asked once.
+CLAIM_DO_IT_NOW = (
+    "[system] You told him it is done or being done, and nothing was written: "
+    "no tool ran, and your line was not spoken. Take it back now with the tool "
+    "(forget_fact, by the key you were shown), or tell him plainly, in a "
+    "sentence, that you have not done it.")
+#: His words ask a removal (a fact, a page line, a question of its own).
+_ASKS_REMOVAL = re.compile(
+    r"\b(?:remov\w*|forg[eo]t\w*|delet\w*|eras\w*|get rid of|scrap\w*|"
+    r"take (?:it|that|this|those) (?:off|back|out)|take back|"
+    r"(?:that'?s|that is|it'?s|it is) (?:wrong|not true|not right)|isn'?t true)\b",
+    re.IGNORECASE)
+#: A sentence that says the act is done or under way.
+_CLAIMS_WRITE = re.compile(
+    r"^\W*(?:okay,?\s+|ok,?\s+|sure,?\s+|alright,?\s+|right,?\s+|done[,.!]?\s+)?"
+    r"(?:on it|done|gone|got it|will do|sure thing|"
+    r"consider it (?:done|gone|forgotten|removed|dropped|not mentioned\w*)|"
+    r"(?:it'?s|that'?s|it is|that is) (?:gone|done|off|removed|forgotten|deleted|dropped)|"
+    r"(?:i'?ve|i have|i) (?:removed|forgotten|forgot|deleted|dropped|erased|scrapped|"
+    r"taken (?:it|that) (?:off|back|out)|took (?:it|that) (?:off|back|out))|"
+    r"(?:i'?m|i am) (?:removing|forgetting|deleting|dropping|"
+    r"taking (?:it|that) (?:off|back|out))|removed|forgotten|deleted)\b",
+    re.IGNORECASE)
+_CLAIM_SENTENCE = re.compile(r"(?<=[.!?\u2026])\s+")
+
+
+def asks_removal(text: str | None) -> bool:
+    """BRIEF 790 (3): do his words ask a removal? Pure."""
+    return bool(text) and bool(_ASKS_REMOVAL.search(str(text)))
+
+
+def claims_write(text: str | None) -> bool:
+    """BRIEF 790 (3): does any sentence of the reply say the removal is done
+    or under way? Tags peeled. Pure."""
+    plain = re.sub(r"\[[^\]\n]*\]", " ", str(text or ""))
+    return any(_CLAIMS_WRITE.match(s.strip()) for s in _CLAIM_SENTENCE.split(plain)
+               if s.strip())
+
+
 #: Its own ledger event, one per continuation, with how it ended.
 PROMISE_EVENT = "promise_continued"
 PROMISE_CALLED = "called"
@@ -3721,6 +3767,12 @@ class RunEngine:
                              "content": TOOL_CAP_SPENT.format(max_iterations=bound)})
                     self._arm_watchdog(session, run)
                     continue
+            if not calls and run.claim_owed and state is RunState.FINAL \
+                    and not run.finalized and not self._closed:
+                #: BRIEF 790 (3): the claimed write, held, re-asked once.
+                self._continue_claim(run, mark)
+                self._arm_watchdog(session, run)
+                continue
             if not calls and self._promise_owed(run, state, reason):
                 #: BRIEF 670 (1): the lap a promise is owed, once.
                 self._continue_promise(run, mark)
@@ -5160,7 +5212,8 @@ class RunEngine:
         # rule ("assistant row text ``""``", `engine.py:1439-1443`) fall
         # out of the same code path rather than needing a second one.
         text = (self._hold_for(run).feed(spoken)
-                if self.silence or self._directive_guarded(run) else spoken)
+                if self.silence or self._directive_guarded(run) or self._asks_removal(run)
+                else spoken)
         if not text:
             return ""
         return self._past_read_back(session, run, text)
@@ -5365,6 +5418,10 @@ class RunEngine:
             factory = self.silence
             if run.turn.trigger == SOCIAL_TRIGGER and self.remark_silence is not None:
                 factory = self.remark_silence
+            elif self._asks_removal(run):
+                #: BRIEF 790 (3): his removal ask is held to its terminal, so a
+                #: claimed write with nothing behind it is never spoken.
+                factory = _ClaimHold
             elif self._directive_guarded(run):
                 #: BRIEF 398: a spoken robot turn with a directive in play is
                 #: held to its TERMINAL, as a remark is, so the deliverer can
@@ -5465,6 +5522,13 @@ class RunEngine:
             return run.text
         return run.text + (getattr(hold, "held", "") or "")
 
+    def _remark_held(self, run: Run) -> bool:
+        """Held to its terminal as a robot's own line is: not his removal ask
+        (BRIEF 790 (3): his turn keeps 670's after-calls and silent steps; its
+        hold only keeps a claimed write from being heard)."""
+        return self._holds_to_terminal(run) and not isinstance(
+            self._holds.get(run.run_id), _ClaimHold)
+
     def _holds_to_terminal(self, run: Run) -> bool:
         """Is this run's speech held until its terminal? (219 step 2.)
 
@@ -5561,8 +5625,15 @@ class RunEngine:
         # calls ARE "the loop will go round again": `_tool_loop` continues on
         # exactly `calls` being non-empty.
         self._flush_think(session, run)
+        #: BRIEF 790 (3): a claimed write with nothing behind it is decided
+        #: HERE, before the hold lets go of it; the tool loop re-asks it.
+        claim = not run.pending_tool_calls and self._claim_owed(run)
         declined = self._flush_hold(
-            session, run, mid_run=bool(run.pending_tool_calls) or run.late_fold is not None)
+            session, run,
+            mid_run=bool(run.pending_tool_calls) or run.late_fold is not None or claim)
+        if claim:
+            run.claim_owed = True
+            return RunState.FINAL, ""
         #: BRIEF 727 (b): nothing is left held past a stretch's end.
         self._asked_unchecked(session, run)
         if declined:
@@ -7102,6 +7173,50 @@ class RunEngine:
                     or (paragraphs and opens_with_promise(paragraphs[-1]))
                     or ends_on_promise(text))
 
+    def _asks_removal(self, run: Run) -> bool:
+        """BRIEF 790 (3): his voice or web turn, not a pass, whose words ask
+        a removal (`asks_removal`)."""
+        turn = run.turn
+        return (_turn_source(turn) in ("voice", "web") and not getattr(turn, "pass_kind", None)
+                and not self._read_only(run) and asks_removal(getattr(turn, "text", "")))
+
+    def _wrote(self, run: Run) -> bool:
+        """Did a write tool (not read-only) run on this run?"""
+        tools = self.tools
+        for name in run.tool_names:
+            got = tools.get(name) if tools is not None else None
+            if got is None or not getattr(got, "read_only", False):
+                return True
+        return False
+
+    def _claim_owed(self, run: Run) -> bool:
+        """BRIEF 790 (3): does this held pass of his removal ask end saying the
+        write is done or under way, with no write tool run? Once per run, and
+        never a sentinel decline (that is the hold's own)."""
+        hold = self._holds.get(run.run_id)
+        if (not isinstance(hold, _ClaimHold) or not hold.classifying
+                or run.finalized or self._closed or run.promise_continued
+                or run.heard_onset or self._wrote(run)):
+            return False
+        text = self._written(run)
+        return not contains_sentinel(text) and claims_write(text)
+
+    def _continue_claim(self, run: Run, mark: int) -> None:
+        """The claim, never spoken: it goes to the model as what it wrote,
+        the hold lets go of it, and `CLAIM_DO_IT_NOW` follows, tools offered."""
+        said = self._written(run)[mark:]
+        if said:
+            run.tool_messages.append({"role": "assistant", "content": said})
+        run.tool_messages.append({"role": "user", "content": CLAIM_DO_IT_NOW})
+        hold = self._holds.get(run.run_id)
+        if hold is not None:
+            hold.held = ""
+        run.claim_owed = False
+        run.promise_continued = 1
+        run.claim_held = 1
+        self._continuing.add(run.run_id)
+        self._new_think_pass(run)
+
     def _continue_promise(self, run: Run, mark: int) -> None:
         """The conversation extended as a tool lap extends it: what this pass
         said as an assistant message, then `PROMISE_DO_IT_NOW`. The request
@@ -7136,7 +7251,7 @@ class RunEngine:
         if (state in (RunState.ERROR, RunState.ABORTED)
                 or run.finalized or self._closed or reason == "structural-silence"
                 or run.heard_onset or run.tools_free_cause == TOOLS_FREE_LAST_STEP
-                or self._holds_to_terminal(run) or not self._late_serves(run)):
+                or self._remark_held(run) or not self._late_serves(run)):
             return state, reason
         if not run.tool_calls_made:
             return await self._answer_silent(session, run, state, reason)
@@ -7225,6 +7340,8 @@ class RunEngine:
         try:
             self.store.append("ledger", {"source": TOOL_LOOP_SOURCE, "json": {
                 "event": PROMISE_EVENT, "run_id": run.run_id, "session_id": run.session_id,
+                #: BRIEF 790 (3): which continuation it was.
+                "kind": "claimed_write" if run.claim_held else "promise",
                 "outcome": outcome, "calls": run.tool_calls_made,
                 "names": list(run.tool_names)}}, writer=WRITER)
         except Exception:  # noqa: BLE001 - a record never costs the turn
@@ -9141,6 +9258,17 @@ def _speak_any(text: str) -> bool:
     predicate speaks nothing ("no predicate is not a pass").
     """
     return True
+
+
+class _ClaimHold(RemarkHold):
+    """BRIEF 790 (3): his removal ask's hold: a `RemarkHold` that speaks any
+    words at its terminal (`_speak_any`), so the engine can drop a claimed
+    write before a byte of it is heard."""
+
+    __slots__ = ()
+
+    def __init__(self) -> None:
+        super().__init__(speak=_speak_any)
 
 
 def _directive_hold() -> Any:

@@ -235,8 +235,10 @@ async def test_alright_gone_with_no_forget_call_is_an_undone_act(store):
 
 
 async def test_the_continuation_makes_the_call_it_claimed(store):
+    #: BRIEF 790 (3): his removal ask is held and the claim re-asked once in
+    #: the turn; the re-ask claims it again, is spoken, and 670's check takes it.
     engine, _sink, _gateway, after, forgets = forget_rig(store, [
-        [TextDelta(text="Alright, gone.")],
+        [TextDelta(text="Alright, gone.")], [TextDelta(text="Alright, gone.")],
         [ToolCallDelta(id="f1", name="forget_fact",
                        arguments_json='{"who": "ryan", "fact": "drinks coffee"}')],
         [TextDelta(text="Actually, now it really is gone.")]])
@@ -251,8 +253,10 @@ async def test_the_continuation_makes_the_call_it_claimed(store):
 
 
 async def test_the_continuation_may_retract_the_claim_instead(store):
+    #: BRIEF 790 (3): his removal ask is held and the claim re-asked once in
+    #: the turn; the re-ask claims it again, is spoken, and 670's check takes it.
     engine, _sink, _gateway, after, forgets = forget_rig(store, [
-        [TextDelta(text="Alright, gone.")],
+        [TextDelta(text="Alright, gone.")], [TextDelta(text="Alright, gone.")],
         [TextDelta(text="Sorry, I haven't actually forgotten that yet.")]])
     await his_turn(engine, FORGET_ASK)
     await after.drain()
@@ -285,8 +289,10 @@ async def test_his_onset_cancels_the_undone_act_continuation(store):
         await never.wait()
         yield TextDelta(text="never said")
 
+    #: BRIEF 790 (3): his removal ask is held and the claim re-asked once in
+    #: the turn; the re-ask claims it again, is spoken, and 670's check takes it.
     engine, sink, _gateway, after, forgets = forget_rig(
-        store, [[TextDelta(text="Alright, gone.")], held])
+        store, [[TextDelta(text="Alright, gone.")], [TextDelta(text="Alright, gone.")], held])
     await his_turn(engine, FORGET_ASK)
     await after.drain()
     await continuation(engine, store, after, wait=False)

@@ -1004,6 +1004,11 @@ def collect_keyed(store: StoreLike, state: Mapping[str, Any], *, day: str
         question = str(row.get("question") or row.get("text") or "").strip()
         if not question or residents.is_arm(key, row):
             continue
+        #: BRIEF 790 (2): a question he had taken back leaves every page and
+        #: is never filed again (`curiosity.take_back`, the mark it leaves).
+        if row.get(TAKEN_BACK_FIELD):
+            withdrawn.update((key, f"{key}{ANSWER_SUFFIX}"))
+            continue
         topic = str(row.get("topic") or "").strip()
         about = str(row.get("about") or "").strip()
         sourced = bool(str(row.get("resolved_source") or "").strip())
@@ -1125,6 +1130,9 @@ def evidence_ref(raw: object) -> tuple[str, str, str] | None:
     return None
 
 
+#: BRIEF 790 (2): `curiosity.TAKEN_BACK_FIELD`, held equal by test (pages
+#: reads it without importing curiosity at module load).
+TAKEN_BACK_FIELD = "taken_back"
 #: 3.6: a resolved question's ANSWER is its own member, beside the question,
 #: with the standing of how it was answered.
 ANSWER_SUFFIX = "#answer"

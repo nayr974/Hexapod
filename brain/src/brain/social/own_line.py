@@ -118,6 +118,9 @@ FINDING_WITH = ", with what I found"
 FINDING_LINE = "What I found, which my line was about ({title}): {text}"
 SOURCES_LINE = "Where I read it: {sources}"
 MEANT_LINE = "What I meant to say with it: {want}"
+#: BRIEF 790 (2): the key of its own question the line came from, so "remove
+#: that" can be aimed (`forget_fact` takes it back by this key).
+MEANT_KEY = " [{key}]"
 
 
 #: BRIEF 733b: HE ASKS WHAT IT SAID. Live 12-02 18:02:17Z "Had your volume
@@ -298,7 +301,30 @@ def his_zone() -> Any:
     return ZoneInfo(DEFAULT_TZ)
 
 
-def render(row: Mapping[str, Any], *, now: float | None = None) -> str:
+def source_key(store: Any, row: Mapping[str, Any]) -> str:
+    """BRIEF 790 (2): the `curiosity.*` key the line came from: its own
+    `curiosity`, else its agenda item's `store_key`. "" when it came from
+    none, or on a fault. Never raises."""
+    own = str(row.get("curiosity") or "")
+    if own.startswith("curiosity."):
+        return own
+    agenda_id = str(row.get("agenda_id") or "")
+    if not agenda_id:
+        return ""
+    try:
+        from mind import agenda
+
+        items = agenda.load(store).get("items") or ()
+    except Exception:  # noqa: BLE001 - unread is none
+        return ""
+    for item in items:
+        if isinstance(item, Mapping) and str(item.get("id") or "") == agenda_id:
+            key = str(item.get("store_key") or "")
+            return key if key.startswith("curiosity.") else ""
+    return ""
+
+
+def render(row: Mapping[str, Any], *, now: float | None = None, key: str = "") -> str:
     """The tail section for a carried line. Pure: `now` (BRIEF 733b) adds
     when it was said, from the row's own `at`."""
     from mind import goals
@@ -323,7 +349,8 @@ def render(row: Mapping[str, Any], *, now: float | None = None) -> str:
         if pages:
             lines.append(SOURCES_LINE.format(sources=", ".join(pages)))
     elif _one(row.get("want")):
-        lines.append(MEANT_LINE.format(want=_one(row.get("want"))))
+        lines.append(MEANT_LINE.format(want=_one(row.get("want")))
+                     + (MEANT_KEY.format(key=key) if key else ""))
     return "\n".join(lines)
 
 
@@ -408,7 +435,7 @@ def block(store: Any, *, session_id: str, pending: str = "") -> str:
         live, _why = carried(row, with_pending(_after(store, row), pending),
                              lexicon=subject.lexicon(store),
                              ended=ended_after(store, row))
-        return render(row, now=time.time()) if live else ""
+        return render(row, now=time.time(), key=source_key(store, row)) if live else ""
     except Exception:  # noqa: BLE001 - a turn is never lost to the line
         log.warning("own_line: the line could not be read for the turn", exc_info=True)
         return ""
