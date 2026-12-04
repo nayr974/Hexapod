@@ -1,0 +1,38 @@
+{
+ "thread_note": {
+  "prompt_tokens": 469,
+  "system_text_tokens": 407
+ },
+ "afterthought": {
+  "prompt_tokens": 493,
+  "system_text_tokens": 431
+ },
+ "l4_interpret": {
+  "prompt_tokens": 185,
+  "system_text_tokens": 123
+ },
+ "curiosity_answer": {
+  "prompt_tokens": 619,
+  "system_text_tokens": 557
+ },
+ "exchange_appraisal": {
+  "prompt_tokens": 392,
+  "system_text_tokens": 330
+ },
+ "late_context": {
+  "prompt_tokens": 256,
+  "system_text_tokens": 194
+ },
+ "late_context_partial": {
+  "prompt_tokens": 355,
+  "system_text_tokens": 293
+ },
+ "subconscious": {
+  "prompt_tokens": 5936,
+  "system_text_tokens": 5875
+ },
+ "ask_worth": {
+  "prompt_tokens": 204,
+  "system_text_tokens": 142
+ }
+}

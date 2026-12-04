@@ -1,0 +1,243 @@
+{
+ "token_counts": {
+  "thread_note": {
+   "qwen4_prompt": 481,
+   "live_prompt": 469,
+   "delta": 12,
+   "qwen4_system_text": 407,
+   "live_system_text": 407
+  },
+  "afterthought": {
+   "qwen4_prompt": 505,
+   "live_prompt": 493,
+   "delta": 12,
+   "qwen4_system_text": 431,
+   "live_system_text": 431
+  },
+  "l4_interpret": {
+   "qwen4_prompt": 197,
+   "live_prompt": 185,
+   "delta": 12,
+   "qwen4_system_text": 123,
+   "live_system_text": 123
+  },
+  "curiosity_answer": {
+   "qwen4_prompt": 631,
+   "live_prompt": 619,
+   "delta": 12,
+   "qwen4_system_text": 557,
+   "live_system_text": 557
+  },
+  "exchange_appraisal": {
+   "qwen4_prompt": 404,
+   "live_prompt": 392,
+   "delta": 12,
+   "qwen4_system_text": 330,
+   "live_system_text": 330
+  },
+  "late_context": {
+   "qwen4_prompt": 268,
+   "live_prompt": 256,
+   "delta": 12,
+   "qwen4_system_text": 194,
+   "live_system_text": 194
+  },
+  "late_context_partial": {
+   "qwen4_prompt": 367,
+   "live_prompt": 355,
+   "delta": 12,
+   "qwen4_system_text": 293,
+   "live_system_text": 293
+  },
+  "subconscious": {
+   "qwen4_prompt": 5949,
+   "live_prompt": 5936,
+   "delta": 13,
+   "qwen4_system_text": 5875,
+   "live_system_text": 5875
+  },
+  "ask_worth": {
+   "qwen4_prompt": 216,
+   "live_prompt": 204,
+   "delta": 12,
+   "qwen4_system_text": 142,
+   "live_system_text": 142
+  }
+ },
+ "thinking": {
+  "enable_thinking_false (the brain's field)": {
+   "status": 200,
+   "reasoning_tokens_by_tokenize": 0,
+   "usage": {
+    "prompt_tokens": 33,
+    "total_tokens": 82,
+    "completion_tokens": 49,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "created_cache_tokens": 0,
+     "multimodal_tokens": null
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "content": "The sky is blue because air molecules scatter shorter (blue) wavelengths of sunlight more efficiently than longer wavelengths \u2014 a phenomenon known as Rayleigh s"
+  },
+  "no field (default)": {
+   "status": 200,
+   "reasoning_tokens_by_tokenize": 102,
+   "usage": {
+    "prompt_tokens": 32,
+    "total_tokens": 195,
+    "completion_tokens": 163,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "created_cache_tokens": 0,
+     "multimodal_tokens": null
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 102
+    }
+   },
+   "content": "Sunlight hitting the atmosphere gets scattered by air molecules in all directions, and because this scattering (Rayleigh scattering) is much stronger for short "
+  },
+  "reasoning_effort_off kwarg": {
+   "status": 200,
+   "reasoning_tokens_by_tokenize": 0,
+   "usage": {
+    "prompt_tokens": 33,
+    "total_tokens": 83,
+    "completion_tokens": 50,
+    "prompt_tokens_details": {
+     "cached_tokens": 0,
+     "created_cache_tokens": 0,
+     "multimodal_tokens": null
+    },
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "content": "The sky appears blue because air molecules scatter shorter wavelengths of sunlight (blue and violet) more effectively than longer ones (a process called Rayleig"
+  }
+ },
+ "tool_call": {
+  "status": 200,
+  "tool_calls": [
+   {
+    "id": "chatcmpl-tool-86ca0607553d8cfb",
+    "type": "function",
+    "function": {
+     "name": "get_weather",
+     "arguments": "{\"city\": \"Calgary\", \"unit\": \"c\"}"
+    }
+   }
+  ],
+  "content": null,
+  "finish": "tool_calls"
+ },
+ "image": {
+  "status": 200,
+  "answer": " red",
+  "usage": {
+   "prompt_tokens": 99,
+   "total_tokens": 101,
+   "completion_tokens": 2,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "created_cache_tokens": 0,
+    "multimodal_tokens": {
+     "image": 64
+    }
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   }
+  }
+ },
+ "prefix_cache": [
+  {
+   "prompt_tokens": 5954,
+   "cached_tokens": 0
+  },
+  {
+   "prompt_tokens": 5954,
+   "cached_tokens": 4224
+  }
+ ],
+ "structured": {
+  "thread_note": {
+   "complete_json": "valid",
+   "stream_json": "valid"
+  },
+  "afterthought": {
+   "complete_json": "valid",
+   "stream_json": "valid"
+  },
+  "l4_interpret": {
+   "complete_json": "valid",
+   "stream_json": "valid"
+  },
+  "curiosity_answer": {
+   "complete_json": "valid",
+   "stream_json": "valid"
+  },
+  "exchange_appraisal": {
+   "complete_json": "valid",
+   "stream_json": "valid"
+  },
+  "late_context": {
+   "complete_json": "valid",
+   "stream_json": "valid"
+  },
+  "late_context_partial": {
+   "complete_json": "valid",
+   "stream_json": "valid"
+  },
+  "subconscious": {
+   "complete_json": "valid",
+   "stream_json": "valid"
+  },
+  "ask_worth": {
+   "complete_json": "valid",
+   "stream_json": "valid"
+  }
+ },
+ "priority": {
+  "low0": {
+   "priority": 10,
+   "first_content_s": 0.111,
+   "done_s": 23.492
+  },
+  "low1": {
+   "priority": 10,
+   "first_content_s": 0.111,
+   "done_s": 23.493
+  },
+  "low2": {
+   "priority": 10,
+   "first_content_s": 0.111,
+   "done_s": 23.493
+  },
+  "low3": {
+   "priority": 10,
+   "first_content_s": 0.111,
+   "done_s": 23.494
+  },
+  "high": {
+   "priority": 0,
+   "first_content_s": 23.567,
+   "done_s": 24.773,
+   "sent_at_s": 2.0
+  },
+  "low5": {
+   "priority": 10,
+   "first_content_s": 23.567,
+   "done_s": 43.689
+  },
+  "low4": {
+   "priority": 10,
+   "first_content_s": 23.567,
+   "done_s": 43.689
+  }
+ }
+}
