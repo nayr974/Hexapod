@@ -5,8 +5,11 @@
     python3 -I bench/747/proof.py after     # after it; compares with before
 
 Each phase, against the LIVE voice unit on 127.0.0.1:8013:
-  1. REFUSES unless his last voice turn (turns, source 'voice', session 'reachy',
-     read with mode=ro on gx10-1) is at least 10 minutes old.
+  1. tools/benchguard.py: REFUSES unless his last voice turn (session 'reachy',
+     user, source voice/web, mode=ro on gx10-1) is at least 10 minutes old, then
+     WATCHES for his onset all through the run: at his first onset every request
+     in flight is cut, none more is sent, the phase exits nonzero "stopped at his
+     onset <ts>" and writes no raw file. A stopped phase is rerun, never resumed.
   2. The four sentences (744's three listening sentences and "I will back you
      up.") x5 runs: sha256 of each render's PCM, which must agree across runs.
   3. First byte alone: those 20 renders.
@@ -33,6 +36,9 @@ import urllib.request
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "tools"))
+import benchguard  # noqa: E402  (the one onset guard; python3 -I needs the path)
+
 RAW = os.path.join(HERE, "raw")
 TTS_URL = "http://127.0.0.1:8013"
 TIERB_URL = "http://192.168.88.3:8004/v1/chat/completions"
@@ -44,25 +50,12 @@ TEXTS = [
     "I will back you up.",
 ]
 RUNS = 5
-QUIET_S = 600
+#: The guard this phase runs under (set by main); every request goes through it.
+GUARD = None
 
 
 def utc():
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-
-
-def his_last_turn_age_s():
-    q = ("import sqlite3,datetime as D\n"
-         "c=sqlite3.connect('file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro',uri=True)\n"
-         "r=c.execute(\"select ts from turns where source='voice' and session_id='reachy' "
-         "order by id desc limit 1\").fetchone()\n"
-         "print(r[0] if r else '')\n")
-    out = subprocess.run(["ssh", "ryan@192.168.88.1", "timeout 60 python3 -"], input=q,
-                         capture_output=True, text=True, timeout=90, check=True).stdout.strip()
-    if not out:
-        return None, float("inf")
-    ts = datetime.fromisoformat(out.replace("Z", "+00:00"))
-    return out, (datetime.now(timezone.utc) - ts).total_seconds()
 
 
 def tts_key():
@@ -93,7 +86,7 @@ def render(key, text):
     t_send = time.time()
     t0 = time.perf_counter()
     first, pcm = None, b""
-    with urllib.request.urlopen(req, timeout=120) as r:
+    with GUARD.urlopen(req, timeout=120) as r:
         while True:
             b = r.read(4096)
             if not b:
@@ -120,7 +113,7 @@ def tierb_call(key, words, max_tokens, rec):
     rec["t_send"] = time.time()
     toks = []
     try:
-        with urllib.request.urlopen(req, timeout=600) as r:
+        with GUARD.urlopen(req, timeout=600) as r:
             for raw in r:
                 line = raw.decode().strip()
                 if not line.startswith("data: ") or line == "data: [DONE]":
@@ -184,11 +177,10 @@ def main():
     if phase not in ("before", "after"):
         sys.exit("usage: proof.py before|after")
     os.makedirs(RAW, exist_ok=True)
-    last, age = his_last_turn_age_s()
-    print(f"his last voice turn {last} ({age:.0f} s ago)")
-    if age < QUIET_S:
-        sys.exit(f"REFUSED: his last voice turn is {age:.0f} s old (< {QUIET_S} s); nothing was sent")
-    out = {"phase": phase, "started": utc(), "his_last_voice_turn": last, "age_s": age}
+    global GUARD
+    GUARD = benchguard.start()
+    out = {"phase": phase, "started": utc(), "his_last_voice_turn": GUARD.last_turn,
+           "age_s": GUARD.age_s}
     if phase == "after":
         out["unit"], out["container_started"] = unit_times()
         out["log_747"] = log_lines_since(out["container_started"], "747: fast_generate_streaming rebound")
@@ -220,7 +212,9 @@ def main():
         before = json.load(open(os.path.join(RAW, "before.json")))
         summary["byte_identical_to_before"] = {s: before["sha256"][s] == out["sha256"][s] for s in out["sha256"]}
     out["summary"] = summary
+    GUARD.check()  # a phase stopped at his onset writes nothing
     json.dump(out, open(os.path.join(RAW, f"{phase}.json"), "w"), indent=1)
+    GUARD.close()
     print(json.dumps(summary, indent=1))
     if phase == "after":
         print("unit:", json.dumps(out["unit"]), "container started:", out["container_started"])
