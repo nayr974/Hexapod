@@ -648,3 +648,54 @@ def test_776b_THE_337_LAND_TESTS_CARRY_THE_MARKER():
     doc = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
     markers = doc["tool"]["pytest"]["ini_options"]["markers"]
     assert any(m.startswith("serial_tail:") for m in markers), markers
+
+
+#: 776b, FOUND IN THE REAL FULL ON gx10-1 (tree b36a6db8): the three arms above ran
+#: NESTED IN A REAL SHARD, which carries PYTEST_SHARD_TAIL=exclude, and the inner
+#: driver inherited it: its one collection was filtered, its tail never ran, and
+#: the count read "OK -- 5 tests". Every child's selector is now SET by the driver.
+@pytest.mark.parametrize("outer", ["exclude", "only"])
+def test_776b_AN_OUTER_SHARDS_TAIL_SELECTOR_DOES_NOT_REACH_THE_INNER_RUN(tmp_path, outer):
+    stamps = tmp_path / "stamps"
+    stamps.mkdir()
+    tree = _tail_tree(tmp_path / "tree", stamps, busy_s=0)
+    got = _shards(tree, "--shards", "3", extra_env={"PYTEST_SHARD_TAIL": outer})
+    out = got.stdout + got.stderr
+    assert got.returncode == 0, out
+    assert "6 collected, 6 run over 3 shard(s) and the serial tail (1)" in out, out
+    assert len(list(stamps.glob("*.start"))) == 1, out
+
+
+def test_776b_A_FILTERED_ONE_COLLECTION_IS_RED_NOT_A_SHORTER_COUNT(tmp_path):
+    """The guard behind the fix: a selector that reaches the collection by a route
+    the driver does not scrub (here the pytest command itself) is caught by the
+    mode the collection REPORTS, at exit 3, and nothing runs."""
+    stamps = tmp_path / "stamps"
+    stamps.mkdir()
+    tree = _tail_tree(tmp_path / "tree", stamps, busy_s=0)
+    env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
+    leaky = f"env PYTEST_SHARD_TAIL=exclude {PYTEST}"
+    got = subprocess.run(
+        [sys.executable, str(SHARDS), "--pytest", leaky, "--cwd", str(tree),
+         "--shards", "3", "--", "-q"],
+        capture_output=True, text=True, env=env, timeout=CEILING_S)
+    out = got.stdout + got.stderr
+    assert got.returncode == 3, out
+    assert "the one collection ran with PYTEST_SHARD_TAIL='exclude'" in out, out
+    assert "test-shards: OK" not in out, out
+    assert not list(stamps.iterdir()), "it ran tests on a filtered count"
+
+
+def test_776b_WRITE_TIMINGS_KEEPS_THE_SERIAL_TAILS_SECONDS(tmp_path):
+    """`tools/arm_watcher.sh`'s derived ceiling budgets the tail from the kept
+    file's `serial_tail_s`; a refresh writes this run's tail wall time there."""
+    import json
+    stamps = tmp_path / "stamps"
+    stamps.mkdir()
+    tree = _tail_tree(tmp_path / "tree", stamps, busy_s=0)
+    out_path = tmp_path / "timings.json"
+    got = _shards(tree, "--shards", "3", "--timings", "", "--write-timings", str(out_path))
+    assert got.returncode == 0, got.stdout + got.stderr
+    doc = json.loads(out_path.read_text())
+    assert isinstance(doc.get("serial_tail_s"), float) and doc["serial_tail_s"] > 0, doc
+    assert "test_land.py" in doc["files"], doc

@@ -2450,13 +2450,24 @@ def _plant_full_receipt(home, task, unit, start, end, mode="FULL"):
         f"RECEIPT start {start}\nRECEIPT end {end}\n")
 
 
-def _derive(home):
-    """Drive the derivation through the tool, not by sourcing the function."""
+def _derive(home, tail_s: str | None = None):
+    """Drive the derivation through the tool, not by sourcing the function. The
+    function alone reads no kept file, so its serial tail is UNREAD (+0) unless
+    `tail_s` is handed in (776b)."""
+    env = {**os.environ, "HOME": str(home)}
+    if tail_s is not None:
+        env["SERIAL_TAIL_S"] = tail_s
     return subprocess.run(
         ["bash", "-c",
          f'source <(sed -n "/^_derive_ceiling() {{/,/^}}$/p" {TOOL}); _derive_ceiling'],
-        capture_output=True, text=True,
-        env={**os.environ, "HOME": str(home)})
+        capture_output=True, text=True, env=env)
+
+
+def _kept_tail_s() -> str:
+    """The kept `serial_tail_s` the whole tool reads (776b)."""
+    import json
+    return str(json.loads((REPO / "tools" / "test_shard_timings.json").read_text())
+               ["serial_tail_s"])
 
 
 def test_THE_CEILING_COMES_FROM_THIS_BOXS_OWN_LAST_THREE_FULL_RECEIPTS(tmp_path):
@@ -2815,10 +2826,53 @@ def test_421_DERIVE_SKIPS_A_WINDOW_PHASE_RECEIPT(box, tmp_path: Path):
             "mode: FULL\n" + (f"phase: {phase} -- planted\n" if phase else "")
             + f"RECEIPT start {start}\nRECEIPT end {end} sum-of-exits 0 over 1 gates: x 0\n")
     #: `_derive_ceiling` reads `$HOME/bench-archive`, so HOME is the tmp dir.
-    rc, out = box("--timer-grid", "--ceiling", "derive", HOME=str(tmp_path))
+    #: the serial tail pinned to 0 (776b): this arm is about which receipts count
+    rc, out = box("--timer-grid", "--ceiling", "derive", HOME=str(tmp_path), SERIAL_TAIL_S="0")
     assert rc == 0, out
     #: longest of the three whole runs is 110 min = 6600 s; 6600 * 1.25 = 8250 -> 8257
     assert "ceiling derivation: DERIVED 8257 longest 6600 over 3 FULL receipt(s)" in out, out
+
+
+def _plant_776b(home):
+    """776b's FULL on gx10-1 (b36a6db8): `--ceiling derive` gave 1527 s, so the
+    longest of the three was 1216 s (1216 * 1.25 = 1520 -> 1527)."""
+    for i, end in enumerate(("00:20:16", "00:19:00", "00:18:30")):
+        _plant_engine_free_receipt(home, f"t/g{i}", f"2026-12-0{i + 1}T00:00:00Z",
+                                   f"2026-12-0{i + 1}T{end}Z")
+
+
+def test_776b_THE_DERIVED_CEILING_BUDGETS_THE_SERIAL_TAILS(tmp_path):
+    """**KILLED AT 1527 s**: the test phase took 537 s and the clock-span arms plus
+    their serial tails were still running at the ceiling. The tails are time no
+    shard overlaps and no pre-776b receipt holds, so five tail runs (one for
+    `make test`, one per clock arm, four at most) at the kept measured seconds are
+    added to the longest before the 25%: (1216 + 5 x 64) * 1.25 = 1920 -> 1927."""
+    _plant_776b(tmp_path)
+    got = subprocess.run(
+        ["bash", "-c",
+         f'source <(sed -n "/^_derive_ceiling() {{/,/^}}$/p" {TOOL}); _derive_ceiling'],
+        capture_output=True, text=True,
+        env={**os.environ, "HOME": str(tmp_path), "SERIAL_TAIL_S": "63.7"})
+    assert got.stdout.startswith("DERIVED 1927 longest 1216 over 3 "), got.stdout + got.stderr
+    assert "serial tail +320 s (5 runs x 63.7 s)" in got.stdout, got.stdout
+
+
+def test_776b_THE_TOOL_READS_THE_KEPT_TAIL_FIGURE(box, tmp_path: Path):
+    """With no seam set, the figure is the kept timings file's `serial_tail_s`, the
+    one `tools/test_shards.py --write-timings` refreshes, never a literal here."""
+    import json
+    kept = json.loads((REPO / "tools" / "test_shard_timings.json").read_text())
+    tail_s = kept["serial_tail_s"]
+    assert isinstance(tail_s, (int, float)) and tail_s > 0, kept.keys()
+    _plant_776b(tmp_path)
+    assert "SERIAL_TAIL_S" not in os.environ
+    rc, out = box("--timer-grid", "--ceiling", "derive", HOME=str(tmp_path))
+    assert rc == 0, out
+    import math
+    add = math.ceil(tail_s) * 5
+    want = ((1216 + add) * 125 // 100 // 10) * 10 + 7
+    assert f"ceiling derivation: DERIVED {want} longest 1216" in out, out
+    assert f"serial tail +{add} s (5 runs x {tail_s:g} s)" in out, out
 
 
 # --------------------------------------------------------------------------
@@ -2856,7 +2910,8 @@ def test_638t_A_UNIT_THAT_EXITED_NON_ZERO_IS_REPORTED_FAILED_AND_NEVER_DONE(box)
 
 
 def _three_hour_receipts(home: Path) -> int:
-    """Three FULL receipts of one hour each: the derivation is 25% over, 4507 s.
+    """Three FULL receipts of one hour each: the derivation is 25% over the hour plus
+    the kept serial-tail budget (776b).
     The stamps are relative (only their differences are read), so no date is typed."""
     import datetime as _dt
     base = _dt.datetime.now(_dt.UTC).replace(microsecond=0)
@@ -2865,7 +2920,8 @@ def _three_hour_receipts(home: Path) -> int:
         _plant_full_receipt(home, f"t{i}", f"g{i}",
                             start.strftime("%Y-%m-%dT%H:%M:%SZ"),
                             (start + _dt.timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"))
-    got = _derive(home)
+    #: with the kept tail figure, as the whole tool derives it (776b)
+    got = _derive(home, _kept_tail_s())
     assert got.stdout.startswith("DERIVED "), got.stdout
     return int(got.stdout.split()[1])
 
