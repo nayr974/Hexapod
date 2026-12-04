@@ -1957,7 +1957,10 @@ model. After the night's window each rewritten card is embedded, and a pair of p
 that sit close and are not yet linked, refused or pending is proposed to both; the card
 writer keeps a proposal with a reason cited to rows, or refuses it for good. A link
 stands only on a row about both pages, never on the day's episode filed under every
-page that day touched, and one left resting on nothing is retracted (588). A link's
+page that day touched, and one left resting on nothing is retracted (588). A pending
+proposal whose other page is no longer live (merged, forgotten or absent) is withdrawn
+from both pages each night, one `page.link_withdrawn` row for the night (772b; before
+it such a proposal was never looked at again, 1,155 pairs on 2026-12-04). A link's
 strength fades over thirty days and is raised by each new shared row; under a floor it
 goes quiet. The vectors only propose: they never file a row or merge a page (548).
 
