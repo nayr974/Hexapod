@@ -1,0 +1,2576 @@
+{
+"a": [
+{
+"ts": "2026-12-04T04:47:55.387Z",
+"clip": "/home/ryan/voice-clips/20261204T044753.450Z_reachy.wav",
+"first": "Hey Robot.",
+"second": "A robot?",
+"stood": "A robot?",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.24
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-02T20:04:03.764Z",
+"clip": "/home/ryan/voice-clips/20261202T200402.001Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Yeah, Reachy, I'm back.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 1.28
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"reachy"
+]
+},
+{
+"ts": "2026-12-03T00:44:37.926Z",
+"clip": "/home/ryan/voice-clips/20261203T004436.554Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "See Robot.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.4
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-03T00:56:44.154Z",
+"clip": "/home/ryan/voice-clips/20261203T005642.873Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Robot.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.24
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-03T00:57:20.866Z",
+"clip": "/home/ryan/voice-clips/20261203T005710.648Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Well, Alec is one of my coworkers, but when I said he was coming over, that's because we were testing your voice to recognition and just it was a sentence to use.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 4.24
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"alec"
+]
+},
+{
+"ts": "2026-12-03T01:02:42.491Z",
+"clip": "/home/ryan/voice-clips/20261203T010240.626Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "How are you feeling, Robot?",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 0.96
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-03T01:13:39.563Z",
+"clip": "/home/ryan/voice-clips/20261203T011336.055Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "It's usually Allison and I playing.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 2.64,
+"speaker_2": 2.72
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"names": [
+"allison"
+]
+},
+{
+"ts": "2026-12-03T03:49:52.926Z",
+"clip": "/home/ryan/voice-clips/20261203T034946.419Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "It's gonna be tricky for Allison because I'm gonna take the car this time. She's gonna probably bust.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 2.72
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"names": [
+"allison"
+]
+},
+{
+"ts": "2026-12-03T07:20:40.490Z",
+"clip": "/home/ryan/voice-clips/20261203T072037.916Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Oh look, it's Alison checking what I've cooked.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.28
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"names": [
+"allison"
+]
+},
+{
+"ts": "2026-12-03T14:41:00.207Z",
+"clip": "/home/ryan/voice-clips/20261203T144058.063Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Not yet, robot.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_2": 0.88
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-03T14:41:14.833Z",
+"clip": "/home/ryan/voice-clips/20261203T144112.791Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Thanks for the robot.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.12
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-03T15:53:48.319Z",
+"clip": "/home/ryan/voice-clips/20261203T155338.249Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Hey Robot.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": null,
+"talk_s": {
+"speaker_1": 2.16
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-03T21:12:19.466Z",
+"clip": "/home/ryan/voice-clips/20261203T211218.170Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Robot",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.56
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-03T21:13:22.600Z",
+"clip": "/home/ryan/voice-clips/20261203T211319.805Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Thanks, Reachy. You're the bust.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.2
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"reachy"
+]
+},
+{
+"ts": "2026-12-03T21:57:43.103Z",
+"clip": "/home/ryan/voice-clips/20261203T215740.946Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Rob. Robot.",
+"sess": "reachy",
+"rule": "head_kept",
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 0.32
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-03T22:00:51.101Z",
+"clip": "/home/ryan/voice-clips/20261203T220047.896Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Yeah, I'd go for a hike robot, but",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.68
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-03T22:12:43.153Z",
+"clip": "/home/ryan/voice-clips/20261203T221240.387Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Ryan, are you still tinkering with Reachy?",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.36
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"reachy",
+"ryan"
+]
+},
+{
+"ts": "2026-12-03T22:13:04.333Z",
+"clip": "/home/ryan/voice-clips/20261203T221301.715Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "You're gonna type in the robot for a minute.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.88
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-03T22:13:42.012Z",
+"clip": "/home/ryan/voice-clips/20261203T221335.125Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "I don't think you remember these guys. Actually, the guy in the bottom left corner is Alec. You've heard of Alec.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 2.8
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"alec"
+]
+},
+{
+"ts": "2026-12-03T22:14:20.156Z",
+"clip": "/home/ryan/voice-clips/20261203T221417.105Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Reachy, what have I said about Alec?",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.12
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"alec",
+"reachy"
+]
+},
+{
+"ts": "2026-12-03T22:14:29.397Z",
+"clip": "/home/ryan/voice-clips/20261203T221427.382Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Oh robot's not there.",
+"sess": "reachy",
+"rule": "head_kept",
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 0.56
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-03T22:15:31.445Z",
+"clip": "/home/ryan/voice-clips/20261203T221517.911Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "That it doesn't respond to literally everything that gets said to it. But you can say robot, and it'll reply.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 2.32
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-03T22:15:45.683Z",
+"clip": "/home/ryan/voice-clips/20261203T221542.344Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Reachy, have I said anything about Neil?",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.96
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"reachy"
+]
+},
+{
+"ts": "2026-12-03T22:29:30.611Z",
+"clip": "/home/ryan/voice-clips/20261203T222922.545Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "The house we bought doesn't have space for it, but my dream was always to have like the home cinema with the projector and surround sound and and whatever. I've always been a kind of a movie buff. / The pull-down OLED over the fireplace is all I've got. / I was going to say, I remember you posting a picture of your, I think, your current setup. It's still. You still have a very comprehensive stuff. Oh yeah, it's good. It's good stuff. But not the full phone conceived reclusive. So, Ryan, do you have a projector? No. I own one in a box, like an old one in a box, but.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_2": 2.48,
+"speaker_1": 1.52
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"ryan"
+]
+},
+{
+"ts": "2026-12-03T22:29:39.684Z",
+"clip": "/home/ryan/voice-clips/20261203T222930.544Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "The house we bought doesn't have space for it, but my dream was always to have like the home cinema with the projector and surround sound and and whatever. I've always been a kind of a movie buff. / The pull-down OLED over the fireplace is all I've got. / I was going to say, I remember you posting a picture of your, I think, your current setup. It's still. You still have a very comprehensive stuff. Oh yeah, it's good. It's good stuff. But not the full phone conceived reclusive. So, Ryan, do you have a projector? No. I own one in a box, like an old one in a box, but. I used to use it kind of as a main setup. So I used to have like a 120-inch pull-down kind of projector setup.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 3.52
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"ryan"
+]
+},
+{
+"ts": "2026-12-03T22:29:42.692Z",
+"clip": "/home/ryan/voice-clips/20261203T222939.633Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "The house we bought doesn't have space for it, but my dream was always to have like the home cinema with the projector and surround sound and and whatever. I've always been a kind of a movie buff. / The pull-down OLED over the fireplace is all I've got. / I was going to say, I remember you posting a picture of your, I think, your current setup. It's still. You still have a very comprehensive stuff. Oh yeah, it's good. It's good stuff. But not the full phone conceived reclusive. So, Ryan, do you have a projector? No. I own one in a box, like an old one in a box, but. I used to use it kind of as a main setup. So I used to have like a 120-inch pull-down kind of projector setup. there really isn't a place for it in this house, so",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.44
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"ryan"
+]
+},
+{
+"ts": "2026-12-03T22:29:47.720Z",
+"clip": "/home/ryan/voice-clips/20261203T222942.643Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "The house we bought doesn't have space for it, but my dream was always to have like the home cinema with the projector and surround sound and and whatever. I've always been a kind of a movie buff. / The pull-down OLED over the fireplace is all I've got. / I was going to say, I remember you posting a picture of your, I think, your current setup. It's still. You still have a very comprehensive stuff. Oh yeah, it's good. It's good stuff. But not the full phone conceived reclusive. So, Ryan, do you have a projector? No. I own one in a box, like an old one in a box, but. I used to use it kind of as a main setup. So I used to have like a 120-inch pull-down kind of projector setup. there really isn't a place for it in this house, so Got to live with a measly 77 inches.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 2.24
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"ryan"
+]
+},
+{
+"ts": "2026-12-03T22:29:50.664Z",
+"clip": "/home/ryan/voice-clips/20261203T222948.337Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "The house we bought doesn't have space for it, but my dream was always to have like the home cinema with the projector and surround sound and and whatever. I've always been a kind of a movie buff. / The pull-down OLED over the fireplace is all I've got. / I was going to say, I remember you posting a picture of your, I think, your current setup. It's still. You still have a very comprehensive stuff. Oh yeah, it's good. It's good stuff. But not the full phone conceived reclusive. So, Ryan, do you have a projector? No. I own one in a box, like an old one in a box, but. I used to use it kind of as a main setup. So I used to have like a 120-inch pull-down kind of projector setup. there really isn't a place for it in this house, so Got to live with a measly 77 inches. Just so paltry.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 0.8
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"ryan"
+]
+},
+{
+"ts": "2026-12-03T22:46:33.351Z",
+"clip": "/home/ryan/voice-clips/20261203T224631.456Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Robot",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 0.4
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-03T22:54:10.014Z",
+"clip": "/home/ryan/voice-clips/20261203T225408.089Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "A robot.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.16
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-03T23:07:29.893Z",
+"clip": "/home/ryan/voice-clips/20261203T230727.629Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "You there, robot?",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.48
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-04T01:08:20.195Z",
+"clip": "/home/ryan/voice-clips/20261204T010818.060Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Hey robot.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.4
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-04T01:22:41.659Z",
+"clip": "/home/ryan/voice-clips/20261204T012240.581Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Okay. Robot.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.4
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-04T01:40:55.167Z",
+"clip": "/home/ryan/voice-clips/20261204T014053.170Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Hey Robot.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 0.56
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-04T01:42:03.396Z",
+"clip": "/home/ryan/voice-clips/20261204T014158.307Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Your voice model is lower precision now, robot.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.04
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-04T01:52:06.771Z",
+"clip": "/home/ryan/voice-clips/20261204T015203.764Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Reachy, I took bing bong.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.64
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"reachy"
+]
+},
+{
+"ts": "2026-12-04T02:02:05.645Z",
+"clip": "/home/ryan/voice-clips/20261204T020158.765Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Robot, think long and hard about what bing-bong decks are.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.52
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-04T02:07:01.362Z",
+"clip": "/home/ryan/voice-clips/20261204T020657.946Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "You're kind of like a bing-bong robot.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.04
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-04T02:11:49.007Z",
+"clip": "/home/ryan/voice-clips/20261204T021145.554Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Bing Bong Energy Robot.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 0.96
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-04T02:21:05.783Z",
+"clip": "/home/ryan/voice-clips/20261204T022101.577Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "We're almost out the Act Three boss robot.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.72
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-04T02:21:24.349Z",
+"clip": "/home/ryan/voice-clips/20261204T022121.312Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "No, I was addressing you as a robot.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.04
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-04T02:21:37.433Z",
+"clip": "/home/ryan/voice-clips/20261204T022132.677Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "No, you're not the boss robot, but that would be pretty cool.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 2.4
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-04T02:22:27.530Z",
+"clip": "/home/ryan/voice-clips/20261204T022224.663Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "That's John's game.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 1.12
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"john"
+]
+},
+{
+"ts": "2026-12-04T02:35:52.060Z",
+"clip": "/home/ryan/voice-clips/20261204T023548.036Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Reachy the boss killed me.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.2
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"reachy"
+]
+},
+{
+"ts": "2026-12-04T02:36:29.729Z",
+"clip": "/home/ryan/voice-clips/20261204T023624.621Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "No, Reachy, I'm saying the boss in Slay the Spire.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.36
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"reachy"
+]
+},
+{
+"ts": "2026-12-04T03:10:26.271Z",
+"clip": "/home/ryan/voice-clips/20261204T031024.467Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "How are you, Robot?",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.48
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-04T03:12:25.542Z",
+"clip": "/home/ryan/voice-clips/20261204T031222.578Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Not him a smart robot.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.96
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-04T03:14:42.126Z",
+"clip": "/home/ryan/voice-clips/20261204T031437.387Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Robot, what have you observed this afternoon?",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 1.92
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+},
+{
+"ts": "2026-12-04T03:16:45.509Z",
+"clip": "/home/ryan/voice-clips/20261204T031642.917Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Okay, thank you robot.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 1.36
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"names": [
+"robot"
+]
+}
+],
+"b": [
+{
+"ts": "2026-12-02T19:50:55.479Z",
+"clip": "/home/ryan/voice-clips/20261202T195048.888Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Basically they closed the EPIC for the 0G integration with ACOM. They closed it, but they didn't finish the things in it.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 4.32
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-02T19:51:04.166Z",
+"clip": "/home/ryan/voice-clips/20261202T195055.481Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "And I was like, hey, why'd you close it? It's not done. And Jerome's like, but our sprint's over, so it's done. And I'm like, but it's not done, because we didn't do the things under there.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 5.36
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-02T19:51:34.156Z",
+"clip": "/home/ryan/voice-clips/20261202T195121.531Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Yeah, I wrote an email to Jerome about like, hey, this is what I expect. I expect in a sprint review that people will show me working code. I never once saw working code. Any of the two sprint reviews I've been to. I expect that when things are done, the child tickets in.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 4.96
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-02T19:51:55.503Z",
+"clip": "/home/ryan/voice-clips/20261202T195150.873Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Tell me how that I can get the things done that need to be done with your process.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 2.64
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-02T19:52:14.067Z",
+"clip": "/home/ryan/voice-clips/20261202T195205.240Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Robert were like, yeah, it's terrible. I can't work with the engineering teams. And then, like, they went and talked to Jerome, too, and complained. And then Jerome's like,",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 4.72
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-02T19:52:25.578Z",
+"clip": "/home/ryan/voice-clips/20261202T195220.089Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "And he's having like a separate retro with like Josh and Robert only.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 2.16
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-02T19:53:10.494Z",
+"clip": "/home/ryan/voice-clips/20261202T195306.899Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "The things that didn't get done in West are like",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.12
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-02T19:53:21.545Z",
+"clip": "/home/ryan/voice-clips/20261202T195310.518Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Security scan, so I asked them to do the check mark security scan, and they just like, originally DeF was like, Well, we've never done this before, and I'm like, it's fine, you just need to ask Brian to do it.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 4.4
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-02T19:53:37.364Z",
+"clip": "/home/ryan/voice-clips/20261202T195332.470Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "And then like at the end of their sprint they're like, Oh, we didn't do it and we're just not gonna do it.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 2.32
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-02T19:53:51.352Z",
+"clip": "/home/ryan/voice-clips/20261202T195345.260Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Really care that much, but to me, it's like: if you're not gonna do it, don't tell me at the end of the fucking sprint.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 4.08
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-02T19:54:01.931Z",
+"clip": "/home/ryan/voice-clips/20261202T195358.069Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "They completed the integration of CRG with Acom.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.68
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-02T19:55:08.971Z",
+"clip": "/home/ryan/voice-clips/20261202T195507.842Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Uh",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": null,
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-02T19:55:32.569Z",
+"clip": "/home/ryan/voice-clips/20261202T195530.057Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "So neither me nor Josh nor Robert.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.2
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-02T19:56:19.162Z",
+"clip": "/home/ryan/voice-clips/20261202T195611.508Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "I don't think either Josh or Robert or I have a good scope. Can you explain what the development process is for Team 2 as this is not a process I used for Team?",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 3.44
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-02T19:56:24.507Z",
+"clip": "/home/ryan/voice-clips/20261202T195619.396Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "And then Robert says, I agree, all of these items are needed to prioritize ERG, we need to finish them.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 2.32
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-02T19:57:59.581Z",
+"clip": "/home/ryan/voice-clips/20261202T195752.708Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "These are for MPI. So like I'm dealing with this with 100 in that area. It blocks Alice Max Piazza.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 3.68
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-03T00:03:59.602Z",
+"clip": "/home/ryan/voice-clips/20261203T000349.569Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "I'm like, is it over a thousand arguments yet?",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 2.96
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-03T00:05:26.897Z",
+"clip": "/home/ryan/voice-clips/20261203T000521.853Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Brian asked me which change of plastic or what actually there's like four.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 2.88
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-03T01:13:26.363Z",
+"clip": "/home/ryan/voice-clips/20261203T011325.352Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Yeah.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 0.08
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-03T02:36:39.391Z",
+"clip": "/home/ryan/voice-clips/20261203T023638.045Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Um",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": null,
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-03T02:38:53.967Z",
+"clip": "/home/ryan/voice-clips/20261203T023852.062Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "But in my head.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.36
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-03T02:48:56.745Z",
+"clip": "/home/ryan/voice-clips/20261203T024853.587Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Even though I'm the product manager for a year.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.52
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-03T02:49:09.817Z",
+"clip": "/home/ryan/voice-clips/20261203T024909.203Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "In a string review, they have not illustrated a single piece of them work.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": null,
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-03T02:49:14.254Z",
+"clip": "/home/ryan/voice-clips/20261203T024909.838Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "It helps to pick it up and say we're done with the game, but they never show them anything.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.28
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-03T02:49:59.244Z",
+"clip": "/home/ryan/voice-clips/20261203T024957.857Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Oh.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": null,
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-03T03:35:55.605Z",
+"clip": "/home/ryan/voice-clips/20261203T033554.468Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "What?",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": null,
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-03T03:36:46.470Z",
+"clip": "/home/ryan/voice-clips/20261203T033645.076Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "That's a shame.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 0.48
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-03T03:46:12.760Z",
+"clip": "/home/ryan/voice-clips/20261203T034611.089Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Yeah.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 0.96
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-03T14:41:55.925Z",
+"clip": "/home/ryan/voice-clips/20261203T144153.053Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Why do you keep recording a task?",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 1.12
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-03T22:00:55.911Z",
+"clip": "/home/ryan/voice-clips/20261203T220051.024Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "It's raining, it's pouring rain out.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 3.36
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-03T22:03:49.967Z",
+"clip": "/home/ryan/voice-clips/20261203T220348.527Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Was like on our house, and he was just like classic worst project manager ever, where he like set super high expectations and then ensured he never hit a single one of them. Um",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": null,
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-03T22:11:12.807Z",
+"clip": "/home/ryan/voice-clips/20261203T221100.683Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "pretty confident in the waterproofing that I've done so far. We've had the wind and that has tested my cheap, shitty little two hundred dollar greenhouse that has also survived, impressively enough. So",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 5.84
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-03T22:11:14.064Z",
+"clip": "/home/ryan/voice-clips/20261203T221112.725Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "pretty confident in the waterproofing that I've done so far. We've had the wind and that has tested my cheap, shitty little two hundred dollar greenhouse that has also survived, impressively enough. So",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": null,
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-03T22:11:24.600Z",
+"clip": "/home/ryan/voice-clips/20261203T221121.510Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "heavy rain we had in one day.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 0.88
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-03T22:11:51.319Z",
+"clip": "/home/ryan/voice-clips/20261203T221144.917Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Yeah, the soil is still not very saturated. Like we've just not had that much rain.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 2.48
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-03T22:11:53.821Z",
+"clip": "/home/ryan/voice-clips/20261203T221151.303Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "So, kind of impressive.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.72
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-03T22:13:25.179Z",
+"clip": "/home/ryan/voice-clips/20261203T221322.009Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "He's gone through a few different voices.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.28
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-03T22:14:33.180Z",
+"clip": "/home/ryan/voice-clips/20261203T221430.881Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "information has been labeled as classified.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.12
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-03T22:16:02.530Z",
+"clip": "/home/ryan/voice-clips/20261203T221559.682Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Alex, we think you did really. Well",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": null,
+"talk_s": {
+"speaker_1": 0.96
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-03T22:17:42.552Z",
+"clip": "/home/ryan/voice-clips/20261203T221740.351Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Yeah, I was just being too niche.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.48
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-04T02:03:49.802Z",
+"clip": "/home/ryan/voice-clips/20261204T020206.772Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Sure, look it up properly.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 1.44
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-04T02:36:03.254Z",
+"clip": "/home/ryan/voice-clips/20261204T023601.021Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "The Boston Slightest Fire.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.56
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-04T03:11:10.206Z",
+"clip": "/home/ryan/voice-clips/20261204T031105.918Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "Yeah, he is usually like really tough.",
+"sess": "reachy",
+"rule": null,
+"status": null,
+"secs": 0.0,
+"differ": null,
+"talk_s": {
+"speaker_1": 1.28
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"kind": "random"
+},
+{
+"ts": "2026-12-04T04:35:09.456Z",
+"clip": "/home/ryan/voice-clips/20261204T043504.839Z_reachy.wav",
+"first": null,
+"second": null,
+"stood": "if you're named after the magnants, that are the alley sites.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 1.12
+},
+"run_id": null,
+"turn_ts": null,
+"source": "overheard",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-04T04:49:06.957Z",
+"clip": "/home/ryan/voice-clips/20261204T044905.004Z_reachy.wav",
+"first": "Sleepy",
+"second": "Slippy.",
+"stood": "Slippy.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.4
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-04T04:49:15.260Z",
+"clip": "/home/ryan/voice-clips/20261204T044911.725Z_reachy.wav",
+"first": "No, I said sleepy",
+"second": "No, I said sleepy.",
+"stood": "No, I said sleepy.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.72
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-04T04:49:35.361Z",
+"clip": "/home/ryan/voice-clips/20261204T044932.841Z_reachy.wav",
+"first": "I don't need a nap",
+"second": "I don't need a nap.",
+"stood": "I don't need a nap.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.4
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-04T04:49:36.723Z",
+"clip": "/home/ryan/voice-clips/20261204T044935.274Z_reachy.wav",
+"first": "You need enough",
+"second": "You need enough.",
+"stood": "You need enough.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": true,
+"talk_s": {
+"speaker_1": 0.24
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"kind": "homophone/coordinator"
+},
+{
+"ts": "2026-12-04T04:50:15.888Z",
+"clip": "/home/ryan/voice-clips/20261204T045013.418Z_reachy.wav",
+"first": "You need a nap.",
+"second": "You need a nap.",
+"stood": "You need a nap.",
+"sess": "reachy",
+"rule": "second_listen",
+"status": null,
+"secs": 0.0,
+"differ": false,
+"talk_s": {
+"speaker_1": 0.56
+},
+"run_id": null,
+"turn_ts": null,
+"source": "voice",
+"on_disk": true,
+"kind": "homophone/coordinator"
+}
+],
+"trim": [
+{
+"ts": "2026-12-03T21:12:19.466Z",
+"clip": "/home/ryan/voice-clips/20261203T211218.170Z_reachy.wav",
+"voiced": 0.54,
+"first": "Robot.",
+"stood": "Robot",
+"echo": false
+},
+{
+"ts": "2026-12-03T21:12:24.074Z",
+"clip": "/home/ryan/voice-clips/20261203T211222.015Z_reachy.wav",
+"voiced": 0.9,
+"first": "I'll take the briefing. Now",
+"stood": "I'll take the briefing now.",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:01:51.539Z",
+"clip": "/home/ryan/voice-clips/20261203T220149.328Z_reachy.wav",
+"voiced": 1.09,
+"first": "It'll be pretty disrupt.",
+"stood": "It'll be pretty disruptive.",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:03:49.967Z",
+"clip": "/home/ryan/voice-clips/20261203T220348.527Z_reachy.wav",
+"voiced": 1.02,
+"first": "",
+"stood": "Was like on our house, and he was just like classic worst project manager ever, where he like set super high expectations and then ensured he never hit a single one of them. Um",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:07:25.950Z",
+"clip": "/home/ryan/voice-clips/20261203T220720.977Z_reachy.wav",
+"voiced": 0.0,
+"first": "And somebody hung up clothing on one of the",
+"stood": "And somebody hung up clothing on one of the um",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:10:58.893Z",
+"clip": "/home/ryan/voice-clips/20261203T221057.171Z_reachy.wav",
+"voiced": 0.86,
+"first": "",
+"stood": "Um",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:11:00.809Z",
+"clip": "/home/ryan/voice-clips/20261203T221058.566Z_reachy.wav",
+"voiced": 1.06,
+"first": "Yeah.",
+"stood": "Yeah, and",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:11:14.064Z",
+"clip": "/home/ryan/voice-clips/20261203T221112.725Z_reachy.wav",
+"voiced": 0.51,
+"first": "",
+"stood": "pretty confident in the waterproofing that I've done so far. We've had the wind and that has tested my cheap, shitty little two hundred dollar greenhouse that has also survived, impressively enough. So",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:11:44.893Z",
+"clip": "/home/ryan/voice-clips/20261203T221143.495Z_reachy.wav",
+"voiced": 0.64,
+"first": "It's",
+"stood": "Looks like.",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:12:04.440Z",
+"clip": "/home/ryan/voice-clips/20261203T221203.015Z_reachy.wav",
+"voiced": 0.96,
+"first": "",
+"stood": "Yeah.",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:12:26.761Z",
+"clip": "/home/ryan/voice-clips/20261203T221219.787Z_reachy.wav",
+"voiced": 1.09,
+"first": "Straight.",
+"stood": "So, yeah, should hopefully change the soil composition essentially by having the",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:12:27.516Z",
+"clip": "/home/ryan/voice-clips/20261203T221226.077Z_reachy.wav",
+"voiced": 1.09,
+"first": "Straight.",
+"stood": "straight in there.",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:12:43.153Z",
+"clip": "/home/ryan/voice-clips/20261203T221240.387Z_reachy.wav",
+"voiced": 0.54,
+"first": "Brian, are you still tinkering with Rich?",
+"stood": "Ryan, are you still tinkering with Reachy?",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:13:01.786Z",
+"clip": "/home/ryan/voice-clips/20261203T221300.736Z_reachy.wav",
+"voiced": 0.77,
+"first": "",
+"stood": "You want to you wanna say hi? Yeah.",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:14:03.087Z",
+"clip": "/home/ryan/voice-clips/20261203T221400.777Z_reachy.wav",
+"voiced": 1.12,
+"first": "",
+"stood": "Here we go to five and a half.",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:15:14.894Z",
+"clip": "/home/ryan/voice-clips/20261203T221509.191Z_reachy.wav",
+"voiced": 0.0,
+"first": "It's aggressively not listening. Sometimes",
+"stood": "It's aggressively not listening sometimes.",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:15:31.445Z",
+"clip": "/home/ryan/voice-clips/20261203T221517.911Z_reachy.wav",
+"voiced": 0.0,
+"first": "That like it doesn't respond to literally everything that gets said to it so but uh you can you can say a robot.",
+"stood": "That it doesn't respond to literally everything that gets said to it. But you can say robot, and it'll reply.",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:16:28.853Z",
+"clip": "/home/ryan/voice-clips/20261203T221627.370Z_reachy.wav",
+"voiced": 0.61,
+"first": "Yeah. Sure.",
+"stood": "Yeah, sure.",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:18:02.609Z",
+"clip": "/home/ryan/voice-clips/20261203T221801.842Z_reachy.wav",
+"voiced": 0.61,
+"first": "",
+"stood": "And like if we dancer we taking, we have thirty seconds and then the person has to try to spell it Yeah.",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:18:12.605Z",
+"clip": "/home/ryan/voice-clips/20261203T221810.813Z_reachy.wav",
+"voiced": 0.51,
+"first": "Agree.",
+"stood": "I agree.",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:19:40.326Z",
+"clip": "/home/ryan/voice-clips/20261203T221938.994Z_reachy.wav",
+"voiced": 1.06,
+"first": "",
+"stood": "Switzerland is. Oh Gandhiks.",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:19:58.035Z",
+"clip": "/home/ryan/voice-clips/20261203T221955.825Z_reachy.wav",
+"voiced": 1.18,
+"first": "Although I've never seen this game before.",
+"stood": "Cool though, I've never seen this game before.",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:20:06.512Z",
+"clip": "/home/ryan/voice-clips/20261203T222005.243Z_reachy.wav",
+"voiced": 0.64,
+"first": "",
+"stood": "Um",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:20:27.477Z",
+"clip": "/home/ryan/voice-clips/20261203T222025.530Z_reachy.wav",
+"voiced": 0.86,
+"first": "Classified informat",
+"stood": "Pass the file information.",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:21:32.698Z",
+"clip": "/home/ryan/voice-clips/20261203T222131.138Z_reachy.wav",
+"voiced": 0.93,
+"first": "",
+"stood": "Thing to like port music over Uh",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:21:58.159Z",
+"clip": "/home/ryan/voice-clips/20261203T222155.963Z_reachy.wav",
+"voiced": 1.12,
+"first": "I mean these are just.",
+"stood": "Never heard of that one. And there's I think there's orb orbits or something like that too. I don't know. I think these are just",
+"echo": false
+},
+{
+"ts": "2026-12-03T22:22:29.242Z",
+"clip": "/home/ryan/voice-clips/20261203T222227.325Z_reachy.wav",
+"voiced": 1.06,
+"first": "But. um.",
+"stood": null,
+"echo": false
+},
+{
+"ts": "2026-12-03T22:23:13.533Z",
+"clip": "/home/ryan/voice-clips/20261203T222300.599Z_reachy.wav",
+"voiced": 0.61,
+"first": "It's the only other one that I've tried that competes with Spotify in terms of like the content cause everything else that I've tried is like as soon as I start using it, I'm like well this is missing and this is missing and this is annoy",
+"stood": null,
+"echo": false
+},
+{
+"ts": "2026-12-03T22:23:14.089Z",
+"clip": "/home/ryan/voice-clips/20261203T222313.484Z_reachy.wav",
+"voiced": 0.61,
+"first": "",
+"stood": null,
+"echo": false
+},
+{
+"ts": "2026-12-03T22:25:07.711Z",
+"clip": "/home/ryan/voice-clips/20261203T222506.038Z_reachy.wav",
+"voiced": 1.12,
+"first": "Yeah, they're like pretty",
+"stood": null,
+"echo": false
+},
+{
+"ts": "2026-12-03T22:25:27.445Z",
+"clip": "/home/ryan/voice-clips/20261203T222513.974Z_reachy.wav",
+"voiced": 0.0,
+"first": "Two hundred dollar uh Sony receiver that's got.",
+"stood": null,
+"echo": false
+},
+{
+"ts": "2026-12-03T22:25:35.500Z",
+"clip": "/home/ryan/voice-clips/20261203T222533.626Z_reachy.wav",
+"voiced": 0.86,
+"first": "Yeah.",
+"stood": null,
+"echo": false
+},
+{
+"ts": "2026-12-03T22:25:51.227Z",
+"clip": "/home/ryan/voice-clips/20261203T222549.429Z_reachy.wav",
+"voiced": 1.09,
+"first": "Okay. For",
+"stood": null,
+"echo": false
+},
+{
+"ts": "2026-12-03T22:29:54.952Z",
+"clip": "/home/ryan/voice-clips/20261203T222952.944Z_reachy.wav",
+"voiced": 0.93,
+"first": "That'll be my next.",
+"stood": null,
+"echo": false
+},
+{
+"ts": "2026-12-03T22:31:30.825Z",
+"clip": "/home/ryan/voice-clips/20261203T223129.710Z_reachy.wav",
+"voiced": 0.9,
+"first": "",
+"stood": null,
+"echo": false
+},
+{
+"ts": "2026-12-03T22:54:10.014Z",
+"clip": "/home/ryan/voice-clips/20261203T225408.089Z_reachy.wav",
+"voiced": 0.86,
+"first": "Hey robot",
+"stood": "A robot.",
+"echo": false
+},
+{
+"ts": "2026-12-03T23:07:29.893Z",
+"clip": "/home/ryan/voice-clips/20261203T230727.629Z_reachy.wav",
+"voiced": 1.09,
+"first": "You know, robot",
+"stood": "You there, robot?",
+"echo": false
+},
+{
+"ts": "2026-12-03T23:17:18.684Z",
+"clip": "/home/ryan/voice-clips/20261203T231716.994Z_reachy.wav",
+"voiced": 0.61,
+"first": "Robot.",
+"stood": "Romato.",
+"echo": false
+},
+{
+"ts": "2026-12-04T01:08:15.265Z",
+"clip": "/home/ryan/voice-clips/20261204T010812.999Z_reachy.wav",
+"voiced": 0.86,
+"first": "Every.",
+"stood": "Here we're on.",
+"echo": false
+},
+{
+"ts": "2026-12-04T01:08:20.195Z",
+"clip": "/home/ryan/voice-clips/20261204T010818.060Z_reachy.wav",
+"voiced": 0.93,
+"first": "Hey robot",
+"stood": "Hey robot.",
+"echo": false
+},
+{
+"ts": "2026-12-04T01:22:40.742Z",
+"clip": "/home/ryan/voice-clips/20261204T012238.471Z_reachy.wav",
+"voiced": 0.8,
+"first": "",
+"stood": "Okay.",
+"echo": false
+},
+{
+"ts": "2026-12-04T01:22:41.659Z",
+"clip": "/home/ryan/voice-clips/20261204T012240.581Z_reachy.wav",
+"voiced": 0.8,
+"first": "Robot",
+"stood": "Okay. Robot.",
+"echo": false
+},
+{
+"ts": "2026-12-04T01:24:24.119Z",
+"clip": "/home/ryan/voice-clips/20261204T012421.962Z_reachy.wav",
+"voiced": 1.02,
+"first": "Test one two three.",
+"stood": "Test one, two, three.",
+"echo": false
+},
+{
+"ts": "2026-12-04T02:03:51.408Z",
+"clip": "/home/ryan/voice-clips/20261204T020348.557Z_reachy.wav",
+"voiced": 0.0,
+"first": "Robot, you can look it up properly.",
+"stood": "Sure, look it up properly. But you can look it up properly.",
+"echo": false
+},
+{
+"ts": "2026-12-04T02:36:55.321Z",
+"clip": "/home/ryan/voice-clips/20261204T023653.490Z_reachy.wav",
+"voiced": 0.67,
+"first": "You know?",
+"stood": "No it",
+"echo": false
+},
+{
+"ts": "2026-12-04T02:37:12.602Z",
+"clip": "/home/ryan/voice-clips/20261204T023710.511Z_reachy.wav",
+"voiced": 0.83,
+"first": "Withered",
+"stood": "Withered.",
+"echo": false
+},
+{
+"ts": "2026-12-04T03:09:57.379Z",
+"clip": "/home/ryan/voice-clips/20261204T030955.572Z_reachy.wav",
+"voiced": 0.51,
+"first": "Hi Robot",
+"stood": "Hirobot",
+"echo": false
+},
+{
+"ts": "2026-12-04T03:10:26.271Z",
+"clip": "/home/ryan/voice-clips/20261204T031024.467Z_reachy.wav",
+"voiced": 0.96,
+"first": "How are you robot?",
+"stood": "How are you, Robot?",
+"echo": false
+},
+{
+"ts": "2026-12-04T04:30:18.274Z",
+"clip": "/home/ryan/voice-clips/20261204T043016.373Z_reachy.wav",
+"voiced": 0.51,
+"first": "",
+"stood": null,
+"echo": false
+},
+{
+"ts": "2026-12-04T04:34:49.245Z",
+"clip": "/home/ryan/voice-clips/20261204T043446.958Z_reachy.wav",
+"voiced": 1.15,
+"first": "How are y? Son",
+"stood": "Love ye sun.",
+"echo": false
+},
+{
+"ts": "2026-12-04T04:35:09.456Z",
+"clip": "/home/ryan/voice-clips/20261204T043504.839Z_reachy.wav",
+"voiced": 0.61,
+"first": "What if you named after the vagrants the alley?",
+"stood": "if you're named after the magnants, that are the alley sites.",
+"echo": false
+},
+{
+"ts": "2026-12-04T04:35:15.328Z",
+"clip": "/home/ryan/voice-clips/20261204T043513.518Z_reachy.wav",
+"voiced": 0.64,
+"first": "",
+"stood": "These are five.",
+"echo": false
+},
+{
+"ts": "2026-12-04T04:35:16.575Z",
+"clip": "/home/ryan/voice-clips/20261204T043515.309Z_reachy.wav",
+"voiced": 0.64,
+"first": "",
+"stood": "Yes.",
+"echo": false
+},
+{
+"ts": "2026-12-04T04:35:17.758Z",
+"clip": "/home/ryan/voice-clips/20261204T043516.175Z_reachy.wav",
+"voiced": 0.7,
+"first": "",
+"stood": "Yeah, maybe it's kind of crazy.",
+"echo": false
+},
+{
+"ts": "2026-12-04T04:44:12.802Z",
+"clip": "/home/ryan/voice-clips/20261204T044411.064Z_reachy.wav",
+"voiced": 0.7,
+"first": "",
+"stood": "Oh.",
+"echo": false
+},
+{
+"ts": "2026-12-04T04:44:15.603Z",
+"clip": "/home/ryan/voice-clips/20261204T044413.430Z_reachy.wav",
+"voiced": 1.06,
+"first": "",
+"stood": "There's only two of them.",
+"echo": false
+},
+{
+"ts": "2026-12-04T04:44:20.448Z",
+"clip": "/home/ryan/voice-clips/20261204T044418.484Z_reachy.wav",
+"voiced": 0.9,
+"first": "I don't really wan",
+"stood": "But I'll leave a water.",
+"echo": false
+},
+{
+"ts": "2026-12-04T04:45:18.136Z",
+"clip": "/home/ryan/voice-clips/20261204T044516.095Z_reachy.wav",
+"voiced": 1.02,
+"first": "But I should make.",
+"stood": "But I should make him",
+"echo": false
+},
+{
+"ts": "2026-12-04T04:45:20.137Z",
+"clip": "/home/ryan/voice-clips/20261204T044518.133Z_reachy.wav",
+"voiced": 0.86,
+"first": "Eventually",
+"stood": "event should be his boss.",
+"echo": false
+},
+{
+"ts": "2026-12-04T04:45:28.473Z",
+"clip": "/home/ryan/voice-clips/20261204T044526.719Z_reachy.wav",
+"voiced": 0.58,
+"first": "Actually, that's",
+"stood": "Actually, that's worse.",
+"echo": false
+},
+{
+"ts": "2026-12-04T04:46:04.282Z",
+"clip": "/home/ryan/voice-clips/20261204T044602.167Z_reachy.wav",
+"voiced": 0.93,
+"first": "",
+"stood": "Um",
+"echo": false
+},
+{
+"ts": "2026-12-04T04:46:52.665Z",
+"clip": "/home/ryan/voice-clips/20261204T044650.925Z_reachy.wav",
+"voiced": 1.12,
+"first": "Yeah, but like.",
+"stood": "Yeah, but like...",
+"echo": false
+},
+{
+"ts": "2026-12-04T04:47:55.387Z",
+"clip": "/home/ryan/voice-clips/20261204T044753.450Z_reachy.wav",
+"voiced": 0.8,
+"first": "Hey Robot.",
+"stood": "A robot?",
+"echo": false
+},
+{
+"ts": "2026-12-04T04:49:06.957Z",
+"clip": "/home/ryan/voice-clips/20261204T044905.004Z_reachy.wav",
+"voiced": 0.83,
+"first": "Sleepy",
+"stood": "Slippy.",
+"echo": false
+},
+{
+"ts": "2026-12-04T04:49:36.723Z",
+"clip": "/home/ryan/voice-clips/20261204T044935.274Z_reachy.wav",
+"voiced": 1.09,
+"first": "You need enough",
+"stood": "You need enough.",
+"echo": true
+}
+]
+}

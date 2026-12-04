@@ -1,0 +1,7 @@
+[asr] model=parakeet-tdt-0.6b-v2.q8_0 head=tdt backend=CUDA0
+[asr] mode=offline head=tdt attention=full-context
+[asr] speech_contexts (word boosting) ignored: this head has no LM; boosting requires the Flashlight decoder (--lm-path/--lexicon).
+[asr] model=.nemotron-speech-streaming-en-0.6b.q8_0.gguf head=rnnt backend=CUDA0
+[asr] mode=streaming head=rnnt left=70 center=1 right=1 attention=72 encoder-frames step=160ms
+[asr] RNNT word boosting requested but no phrases could be tokenized (no embedded SentencePiece tokenizer in the GGUF?); boosting disabled.
+[asr] mode=offline head=rnnt attention-left=70 attention-right=13 encoder-frames

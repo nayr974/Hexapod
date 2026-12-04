@@ -1,0 +1,13 @@
+## http: 49 (a) clips, 49 (b) clips
+| boost | (a) names right / expected | (a) 'robot' right | (b) names invented (clips) | (b) transcripts changed vs boost 0 |
+|---|---|---|---|---|
+| 0 | 38/51 | 29/30 | 1 | - |
+    invented @ 2026-12-03T22:16:02.530Z: 'Alec looked like he did really well.' adds ['alec']
+| 5 | 38/51 | 29/30 | 1 | 0 |
+    invented @ 2026-12-03T22:16:02.530Z: 'Alec looked like he did really well.' adds ['alec']
+| 10 | 38/51 | 29/30 | 1 | 0 |
+    invented @ 2026-12-03T22:16:02.530Z: 'Alec looked like he did really well.' adds ['alec']
+| 20 | 38/51 | 29/30 | 1 | 0 |
+    invented @ 2026-12-03T22:16:02.530Z: 'Alec looked like he did really well.' adds ['alec']
+04:47:55Z (he said 'Hey Robot'): {0: 'A robot?', 5: 'A robot?', 10: 'A robot?', 20: 'A robot?'}
+(a) clips whose text changed with boost:

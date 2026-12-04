@@ -1,0 +1,28 @@
+{"route": "http", "ts": "2026-12-04T04:47:55.387Z", "boost": 0, "text": "A robot.", "stood": "A robot?"}
+{"route": "http", "ts": "2026-12-04T04:47:55.387Z", "boost": 5, "text": "A robot.", "stood": "A robot?"}
+{"route": "http", "ts": "2026-12-04T04:47:55.387Z", "boost": 20, "text": "A robot.", "stood": "A robot?"}
+{"route": "http", "ts": "2026-12-02T20:04:03.764Z", "boost": 0, "text": "Yeah Richie, I'm back.", "stood": "Yeah, Reachy, I'm back."}
+{"route": "http", "ts": "2026-12-02T20:04:03.764Z", "boost": 5, "text": "Yeah Richie, I'm back.", "stood": "Yeah, Reachy, I'm back."}
+{"route": "http", "ts": "2026-12-02T20:04:03.764Z", "boost": 20, "text": "Yeah Richie, I'm back.", "stood": "Yeah, Reachy, I'm back."}
+{"route": "http", "ts": "2026-12-03T00:44:37.926Z", "boost": 0, "text": "A robot.", "stood": "See Robot."}
+{"route": "http", "ts": "2026-12-03T00:44:37.926Z", "boost": 5, "text": "A robot.", "stood": "See Robot."}
+{"route": "http", "ts": "2026-12-03T00:44:37.926Z", "boost": 20, "text": "A robot.", "stood": "See Robot."}
+{"route": "http", "ts": "2026-12-03T00:56:44.154Z", "boost": 0, "text": "Robot.", "stood": "Robot."}
+{"route": "http", "ts": "2026-12-03T00:56:44.154Z", "boost": 5, "text": "Robot.", "stood": "Robot."}
+{"route": "http", "ts": "2026-12-03T00:56:44.154Z", "boost": 20, "text": "Robot.", "stood": "Robot."}
+{"route": "http", "ts": "2026-12-03T00:57:20.866Z", "boost": 0, "text": "Well Alec is one of my coworkers, but when I said he was coming over, that's because we were testing your voice recognition and just uh it was a sentence to use.", "stood": "Well, Alec is one of my coworkers, but when I said he was coming over, that's because we were testing your voice to recognition and just it was a sentence to use."}
+{"route": "http", "ts": "2026-12-03T00:57:20.866Z", "boost": 5, "text": "Well Alec is one of my coworkers, but when I said he was coming over, that's because we were testing your voice recognition and just uh it was a sentence to use.", "stood": "Well, Alec is one of my coworkers, but when I said he was coming over, that's because we were testing your voice to recognition and just it was a sentence to use."}
+{"route": "http", "ts": "2026-12-03T00:57:20.866Z", "boost": 20, "text": "Well Alec is one of my coworkers, but when I said he was coming over, that's because we were testing your voice recognition and just uh it was a sentence to use.", "stood": "Well, Alec is one of my coworkers, but when I said he was coming over, that's because we were testing your voice to recognition and just it was a sentence to use."}
+{"route": "http", "ts": "2026-12-03T01:02:42.491Z", "boost": 0, "text": "How are you feeling, Robot?", "stood": "How are you feeling, Robot?"}
+{"route": "http", "ts": "2026-12-03T01:02:42.491Z", "boost": 5, "text": "How are you feeling, Robot?", "stood": "How are you feeling, Robot?"}
+{"route": "http", "ts": "2026-12-03T01:02:42.491Z", "boost": 20, "text": "How are you feeling, Robot?", "stood": "How are you feeling, Robot?"}
+{"route": "http", "ts": "2026-12-03T01:13:39.563Z", "boost": 0, "text": "Uh, it's usually Allison and I playing um.", "stood": "It's usually Allison and I playing."}
+{"route": "http", "ts": "2026-12-03T01:13:39.563Z", "boost": 5, "text": "Uh, it's usually Allison and I playing um.", "stood": "It's usually Allison and I playing."}
+{"route": "http", "ts": "2026-12-03T01:13:39.563Z", "boost": 20, "text": "Uh, it's usually Allison and I playing um.", "stood": "It's usually Allison and I playing."}
+{"route": "http", "ts": "2026-12-03T03:49:52.926Z", "boost": 0, "text": "It's gonna be tricky for Allison cause uh I'm I'm gonna take the car this time she's gonna probably bus so", "stood": "It's gonna be tricky for Allison because I'm gonna take the car this time. She's gonna probably bust."}
+{"route": "http", "ts": "2026-12-03T03:49:52.926Z", "boost": 5, "text": "It's gonna be tricky for Allison cause uh I'm I'm gonna take the car this time she's gonna probably bus so", "stood": "It's gonna be tricky for Allison because I'm gonna take the car this time. She's gonna probably bust."}
+{"route": "http", "ts": "2026-12-03T03:49:52.926Z", "boost": 20, "text": "It's gonna be tricky for Allison cause uh I'm I'm gonna take the car this time she's gonna probably bus so", "stood": "It's gonna be tricky for Allison because I'm gonna take the car this time. She's gonna probably bust."}
+{"route": "http", "ts": "2026-12-03T07:20:40.490Z", "boost": 0, "text": "Look, it's Alison checking what I've cooked.", "stood": "Oh look, it's Alison checking what I've cooked."}
+{"route": "http", "ts": "2026-12-03T07:20:40.490Z", "boost": 5, "text": "Look, it's Alison checking what I've cooked.", "stood": "Oh look, it's Alison checking what I've cooked."}
+{"route": "http", "ts": "2026-12-03T07:20:40.490Z", "boost": 20, "text": "Look, it's Alison checking what I've cooked.", "stood": "Oh look, it's Alison checking what I've cooked."}
+{"route": "ws_ack", "ack": [{"event_id": "event_11627", "session": {"input_audio_format": "pcm16", "model": ".nemotron-speech-streaming-en-0.6b.q8_0.gguf", "sample_rate": 16000}, "type": "session.created"}, {"event_id": "event_11628", "session": {"sample_rate": 16000, "speech_contexts": [{"boost": 5, "phrases": ["Hey Robot"]}]}, "type": "session.updated"}]}

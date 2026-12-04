@@ -1,0 +1,9 @@
+## ws: 49 (a) clips, 49 (b) clips
+| boost | (a) names right / expected | (a) 'robot' right | (b) names invented (clips) | (b) transcripts changed vs boost 0 |
+|---|---|---|---|---|
+| 0 | 26/51 | 19/30 | 0 | - |
+| 5 | 26/51 | 19/30 | 0 | 0 |
+| 10 | 26/51 | 19/30 | 0 | 0 |
+| 20 | 26/51 | 19/30 | 0 | 0 |
+04:47:55Z (he said 'Hey Robot'): {0: 'A rob', 5: 'A rob', 10: 'A rob', 20: 'A rob'}
+(a) clips whose text changed with boost:
