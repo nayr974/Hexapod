@@ -33,7 +33,7 @@ sys.path.insert(0, str(REPO / "tools"))
 import benchguard  # noqa: E402
 
 #: Every bench that sends to a live unit and so carries the guard.
-GUARDED_BENCHES = ("bench/747/proof.py", "bench/748/voice748.py")
+GUARDED_BENCHES = ("bench/747/proof.py", "bench/748/voice748.py", "tools/bakeoff.py")
 
 
 @pytest.fixture(autouse=True)
