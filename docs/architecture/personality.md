@@ -859,7 +859,13 @@ reply runs at temperature 0.7 on his word, having sent none and run at 1.0 befor
 soul is a living document (686): observations about itself stand on lived rows on
 distinct days in a self-ledger, a standing one may change the soul by one checked
 sentence at the 04:00 re-seal, his first three changes and every change to a seeded
-sentence wait for his approval, and fading alone never removes a seed.
+sentence wait for his approval, and fading alone never removes a seed. From its landing
+until 2026-12-04 no observation could stand: the lived rows an observation cited were never
+found (it cites his turn, whose reply is its own act; a taste cited a ledger id that was a
+turn id), so every one stood on 0 days. 789 resolves them, keeps the raw citation on the
+row, shows offered, resolved and unresolved on the Soul page, and repaired the 55 written
+rows whose citations could be found; an observation that cites nothing it did cannot
+stand, by design (126 of 167 from the inner life).
 
 A passing gesture is not a thing to remark on (720, 723). The camera's lines that ride
 a reply (Scene, Doing, Happening, the Just-noticed line) leave out a passing moment of
