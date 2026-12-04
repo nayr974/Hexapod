@@ -268,6 +268,42 @@ def _body_flag(result: Any, key: str) -> bool:
     return isinstance(result, Mapping) and result.get(key) is True
 
 
+#: BRIEF 741b (1): where an executor hands the registry the rows its read
+#: returned (`rk.TOOL_CALL_RETURNED`). Taken off the result before the model
+#: or the `tool_calls` row sees it: ids are the census's, not the model's.
+RETURNED_RESULT_KEY = "_returned"
+
+
+def returned_refs(refs: Any) -> list[dict[str, Any]]:
+    """BRIEF 741b (1): the well-formed refs of `refs`, first-seen order, none
+    twice, at most `rk.TOOL_CALL_RETURNED_MAX`: `{table, id, standing}` with a
+    table and a standing of the declared sets and an integer id. PURE."""
+    out: list[dict[str, Any]] = []
+    for ref in refs or ():
+        if not isinstance(ref, Mapping):
+            continue
+        table, ident, standing = ref.get("table"), ref.get("id"), ref.get("standing")
+        if (table not in rk.TOOL_CALL_RETURNED_TABLES
+                or standing not in rk.TOOL_CALL_RETURNED_STANDINGS
+                or isinstance(ident, bool) or not isinstance(ident, int)):
+            continue
+        item = {"table": str(table), "id": int(ident), "standing": str(standing)}
+        if item not in out:
+            out.append(item)
+        if len(out) >= rk.TOOL_CALL_RETURNED_MAX:
+            break
+    return out
+
+
+def _take_returned(result: Any) -> tuple[Any, tuple[Any, ...]]:
+    """BRIEF 741b (1): `(result without RETURNED_RESULT_KEY, the refs)`."""
+    if not isinstance(result, Mapping) or RETURNED_RESULT_KEY not in result:
+        return result, ()
+    refs = result.get(RETURNED_RESULT_KEY)
+    body = {k: v for k, v in result.items() if k != RETURNED_RESULT_KEY}
+    return body, tuple(refs) if isinstance(refs, (list, tuple)) else ()
+
+
 def _record_tool_call(ctx: ToolContext, tool: Tool, res: ToolResult) -> None:
     """One `ledger` row for this call. Never raises into the turn.
 
@@ -314,6 +350,8 @@ def _record_tool_call(ctx: ToolContext, tool: Tool, res: ToolResult) -> None:
                 #: approached and is countable before it is reached.
                 rk.TOOL_CALL_BROWSE_RETRIED: _body_flag(
                     res.result, rk.TOOL_CALL_BROWSE_RETRIED),
+                #: BRIEF 741b (1): the rows a read returned, ids and standings.
+                rk.TOOL_CALL_RETURNED: returned_refs(res.returned),
             },
         },
         #: **256 STEP 3a: THIS KEYWORD WAS MISSING AND EVERY ROW WAS LOST.**
@@ -392,6 +430,11 @@ class ToolContext:
     #: trigger's kind, "conversation_ended", "quiet_pressure" ...), so a row
     #: its pass writes says which pass wrote it. None on every other turn.
     pass_kind: str | None = None
+    #: BRIEF 741b (2): the ledger id of the row the camera armed this pass on
+    #: (`Turn.pass_seen`: a scene event, a seen activity), so what the pass
+    #: keeps names it among its grounds (`memory.pass_source`). None on every
+    #: other turn.
+    pass_seen: int | None = None
 
 
 #: `registry.py:20`, with the context added: every executor is async, and it
@@ -501,6 +544,9 @@ class ToolResult:
     #: improved (CLAUDE.md's "a reader and a writer share the key as one
     #: constant, never as two strings").
     refused_read_only: bool = False
+    #: BRIEF 741b (1): the rows a read returned (`RETURNED_RESULT_KEY`), for
+    #: the call's ledger row alone.
+    returned: tuple[Any, ...] = ()
 
     @property
     def ok(self) -> bool:
@@ -798,8 +844,9 @@ class ToolRegistry:
             log.warning("tool %s raised", name, exc_info=True)
             return record(error_result(name, message, ms=elapsed(),
                                        arguments=arguments))
+        result, returned = _take_returned(result)
         return record(ToolResult(name=name, arguments=arguments, result=result,
-                                 ms=elapsed()))
+                                 ms=elapsed(), returned=returned))
 
     # --------------------------------------------------------------- reading
 

@@ -177,8 +177,14 @@ def mine_of(ctx: Context, *texts: str) -> float:
     return max(0.0, min(1.0, best))
 
 
-def new_of(ctx: Context, text: str, knows: Iterable[str] = ()) -> float:
-    """Design 3.4's `new`: `1 - 0.5 x s`. Pure."""
+def new_of(ctx: Context, text: str, knows: Iterable[str] = (),
+           subject: Iterable[str] = ()) -> float:
+    """Design 3.4's `new`: `1 - 0.5 x s`. Pure.
+
+    BRIEF 773: the share against `knows` is of the text's words LESS the
+    words that name its subject (`subject`: `telling.subject_words`), since
+    every line the look found on the subject holds its name; with nothing
+    left that share is 0. The share against `ctx.heard` is of all of them."""
     mine = subj.words(text)
     if not mine:
         return 1.0
@@ -187,8 +193,10 @@ def new_of(ctx: Context, text: str, knows: Iterable[str] = ()) -> float:
         if ctx.now - at > HEARD_WINDOW_S:
             continue
         share = max(share, len(mine & said) / len(mine))
-    for line in knows:
-        share = max(share, len(mine & subj.words(line)) / len(mine))
+    rest = frozenset(mine) - frozenset(subject)
+    if rest:
+        for line in knows:
+            share = max(share, len(rest & subj.words(line)) / len(rest))
     return 1.0 - NEW_WEIGHT * share
 
 
@@ -325,13 +333,16 @@ def context(store: StoreLike, *, now: float, session: str | None = None) -> Cont
 #: (`brain.social.perform`) marks a spoken one told through `told` below and
 #: drops its item.
 TOLD_ONCE: dict[str, str] = {"found": "mind.found", "followup": "mind.followups",
-                             "feed": "mind.feed"}
+                             "feed": "mind.feed", "interest": "mind.interests"}
 #: The row each producer's note is read from, by its items' `store_key`
 #: prefix: the gate holds that read ahead of its tick
 #: (`brain.social.moment.Gate._hold_offer_notes`), so pricing one of these
 #: items reads nothing on the loop.
 NOTE_ROWS: dict[str, str] = {"found.": "mind.found", "followup.": "mind.followups",
-                             "feed.": "mind.feed"}
+                             "feed.": "mind.feed",
+                             #: BRIEF 752: an interest's note, or a taste's.
+                             "interest.": "mind.interests",
+                             "interest.taste.": "mind.opinions"}
 
 
 def told(store: StoreLike, origin: str, key: str, *, now: float) -> bool:

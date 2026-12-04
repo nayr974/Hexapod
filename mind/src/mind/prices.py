@@ -26,7 +26,8 @@ Where each is spent:
   carries (`agenda.Item.work`).
 * `price.self`: what it may say of its own soul changing (`VALUE_BY_ORIGIN
   ["self"]`), at the candidate, for an item that took its origin's price.
-* `price.base.found`, `.feed`, `.followup`, `.inner`: design 3.4's BASE. The
+* `price.base.found`, `.feed`, `.followup`, `.inner`, `.interest` (752):
+  design 3.4's BASE. The
   producers name their value at the collect with the default BASE
   (`reach.value`); the candidate rescales it by setting / default.
 * `price.cold_ask`: a cold ask's base (design 3.4: 5.0, times `consequence`),
@@ -71,7 +72,9 @@ TOPIC_PER_WORK = "price.topic.per_work"
 TOPIC_CAP = "price.topic.cap"
 #: Design 3.4's BASE for each new producer.
 BASE: dict[str, str] = {"found": "price.base.found", "feed": "price.base.feed",
-                        "followup": "price.base.followup", "inner": "price.base.inner"}
+                        "followup": "price.base.followup", "inner": "price.base.inner",
+                        #: BRIEF 752: the interest producer (`interests.agenda_items`).
+                        "interest": "price.base.interest"}
 
 SETTINGS: tuple[Setting, ...] = (
     Setting(NOTICE, 12.0, 0.0, 30.0,
@@ -103,6 +106,10 @@ SETTINGS: tuple[Setting, ...] = (
     Setting(BASE["inner"], 8.0, 0.0, 16.0,
             "BASE of a thought of its own returned to on distinct days (landing G's "
             "producer; nothing writes one yet). Read each tick."),
+    Setting(BASE["interest"], 8.0, 0.0, 16.0,
+            "BASE of something it has been into: a top interest or strong taste of its "
+            "own with evidence this week (value = BASE x interest x fresh x new x "
+            "grounded x link). Read each tick."),
     Setting(COLD_ASK, 5.0, 0.0, 12.0,
             "Base of a question only he can answer, asked cold: times its consequence "
             "(1.0 his told line, plan, person or project; 0.6 found or thought; "

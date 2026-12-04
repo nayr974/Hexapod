@@ -638,6 +638,9 @@ class LiveReads:
     #: BRIEF 720 (c): the camera lines his corrections closed for this
     #: exchange (`social.sight_close.reads`): `{"ids", "stems", "by"}`.
     sight_closed: Mapping[str, Any] = dataclasses.field(default_factory=dict)
+    #: BRIEF 750: the follower's note as the reply reads it
+    #: (`social.thread_note.block`: frozen at his onset); "" for none.
+    thread: str = ""
 
 
 class LiveBlockSource:
@@ -713,6 +716,7 @@ class LiveBlockSource:
         from ..social import log_check as _log_check
         from ..social import own_line as _own_line
         from ..social import sight_close as _sight_close
+        from ..social import thread_note as _thread_note
 
         session = str(session_id or "")
         return LiveReads(
@@ -725,7 +729,8 @@ class LiveBlockSource:
             log_check=_log_check.block(self.store, session_id=session,
                                        user_text=str(user_text or "")),
             sight_closed=_sight_close.reads(self.store, session_id=session,
-                                            user_text=str(user_text or "")))
+                                            user_text=str(user_text or "")),
+            thread=_thread_note.block(self.store, session))
 
     @contextlib.contextmanager
     def serving(self, ahead: LiveReads | None) -> Iterator[None]:
@@ -857,6 +862,16 @@ class LiveBlockSource:
         thought = row.get(MIND_LAST_THOUGHT)
         return thought if isinstance(thought, Mapping) else None
 
+    def room_unknown(self, now: float) -> bool:
+        """BRIEF 745: `state.room_now` is past room-sense's bound
+        (`mind.vitals.room_unknown`). One keyed `get`; never raises."""
+        from mind.vitals import room_unknown
+
+        try:
+            return room_unknown(self._state("room_now"), now)
+        except Exception:  # noqa: BLE001 - a read never costs a turn
+            return False
+
     def subconscious_surface(self) -> Mapping[str, Any] | None:
         """BRIEF 457: `state.mind.subconscious.surface`, or None. One `get`."""
         row = self._state(SUBCONSCIOUS_SURFACE_KEY)
@@ -888,6 +903,16 @@ class LiveBlockSource:
         from ..social import own_line as _own_line
 
         return _own_line.block(self.store, session_id=session_id)
+
+    def thread(self, session_id: str) -> str:
+        """BRIEF 750: the follower's note for the turn being built
+        (`brain.social.thread_note.block`), else "". Never raises."""
+        ahead = self._ahead
+        if ahead is not None and ahead.session_id == str(session_id or ""):
+            return ahead.thread
+        from ..social import thread_note as _thread_note
+
+        return _thread_note.block(self.store, session_id)
 
     def sight_closed(self, session_id: str | None = None) -> Mapping[str, Any]:
         """BRIEF 720 (c): what his corrections closed, from `ahead` (read by
@@ -1065,6 +1090,12 @@ PAGE_ON_TURN_SLOT = "page_on_turn"
 #: words, protected, and the budget widens by its size, so nothing else in
 #: the tail gives ground for it. No slot at all otherwise (110 B.2's rule).
 OWN_LINE_SLOT = "own_line"
+#: BRIEF 750: the follower's note (`brain.social.thread_note`): where the talk
+#: is, as the robot reads it, at most 60 tokens, just above the own-line
+#: block, protected, the budget widened by its size (506's rule). Frozen at
+#: his onset, so a speculation and its commit carry the same bytes. No slot
+#: otherwise.
+THREAD_SLOT = "thread"
 #: BRIEF 715 (c): his turn challenges what the robot said passed between them
 #: ("When did you ask that?", "Show me the line.", "There's nothing in the log
 #: about that."): what its recent lines claimed and what the live log's search
@@ -1993,10 +2024,15 @@ class ContextAssembler:
                            if hasattr(self.live, "subconscious_carried") else ())
                 closed_now = (self.live.sight_closed(session_id)
                               if hasattr(self.live, "sight_closed") else {})
+                #: BRIEF 745: withheld while the room is unknown (a row past
+                #: room-sense's bound): a notice is the camera's.
+                unknown = (self.live.room_unknown(stamp)
+                           if hasattr(self.live, "room_unknown") else False)
                 picked = pick_noticed(
                     self.live.subconscious_surface(), now=stamp, carried=carried,
                     last_turn_at=region.last_turn_at if region is not None else None,
-                    closed_stems=tuple(closed_now.get("stems") or ()))
+                    closed_stems=tuple(closed_now.get("stems") or ()),
+                    room_unknown=unknown)
                 if picked is not None:
                     slots.insert([s.name for s in slots].index("recall"),
                                  TailBlock(NOTICED_SLOT, noticed_line(picked)))
@@ -2006,6 +2042,14 @@ class ContextAssembler:
             #: the budget by its size (465's rule for a block that must arrive
             #: whole). Step 0: the 355 line that carried the finding was cut by
             #: the Self block's cap, and the reply answered overheard lyrics.
+            note = ""
+            if (not inner_life and session_id and self.live is not None
+                    and hasattr(self.live, "thread")):
+                note = self.live.thread(session_id)
+            if note:
+                slots.insert([s.name for s in slots].index("user"),
+                             TailBlock(THREAD_SLOT, note, protected=True))
+                budget += self.count_tokens(note)
             own = ""
             if (not inner_life and session_id and self.live is not None
                     and hasattr(self.live, "own_line")):

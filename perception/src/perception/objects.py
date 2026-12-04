@@ -1666,6 +1666,15 @@ class ObjectsStage:
                          head_yaw_deg=None if head is None else head.yaw_deg,
                          head_pose_age_s=None if head is None else head_age,
                          head_pose_source=None if head is None else head.source)
+        if found and any(e.last_seen == now and (len(e.names) > 1 or e.renames)
+                         for e in self.model.entities.values()):
+            #: BRIEF 731: a sighting moves the weight table (`_vote`'s
+            #: `DETECT_WEIGHT`), and the weights ride the names row; without
+            #: this only a look or a rename wrote it, so a detector-only
+            #: weight was never written and a restart read `weights {}`.
+            #: Only a thing the row carries (`_names_persist`'s filter) dirties
+            #: it; `NAMES_PERSIST_S` still throttles the write.
+            self._names_dirty = True
         # BRIEF 414 (4): THE STAGE SAW SOMETHING when an ADMITTED object was
         # sighted on this run -- not on a raw detection: in the 11-08 dark
         # (15:02 to 16:28Z) the detector returned a sparse low-confidence box

@@ -1038,6 +1038,9 @@ class Afterthought:
             if verdict.kind != CORRECTION:
                 from ..scheduler.hold import wait_to_start
 
+                #: Not `tier_b=True` (749's share): this wait is the OFFER's, not a
+                #: Tier B call's (the check above already ran) -- decision 216,
+                #: nothing is offered over its own reply's audio, in either mode.
                 await wait_to_start(self._hold())
                 ex.ended_at = self.now()
             #: BRIEF 693b (2): an addition's floor rises with the seconds the

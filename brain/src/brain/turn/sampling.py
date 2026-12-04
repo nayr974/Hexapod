@@ -463,7 +463,16 @@ CALLERS: tuple[Caller, ...] = (
                "reply's critical path"),
     Caller("early lookup judgement (late_context)", "b", JUDGING,
            "brain.turn.late_context", "_call"),
+    #: BRIEF 751: the slim pass on his stable partial.
+    Caller("early lookups from a stable partial (late_context)", "b", JUDGING,
+           "brain.turn.late_context", "_call_slim"),
+    #: BRIEF 750: the follower's own call (its fold rides 725's `_call`).
+    Caller("the follower's note (thread_note)", "b", JUDGING,
+           "brain.social.thread_note", "_call"),
     #: PERCEPTION's two raw clients, through the mirror (`perception/sampling.py`).
+    #: BRIEF 762: a position on a page, its two Tier A calls (form, test).
+    Caller("a position on a page (position_pass)", "a", THINKING,
+           "brain.mind_loop.position_pass", "ask"),
     Caller("scene-event description (sev)", "a", DESCRIBING, "perception.sev", "complete"),
     Caller("the gist", "b", JUDGING, "perception.gist", "complete"),
 )

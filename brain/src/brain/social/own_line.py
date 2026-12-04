@@ -125,20 +125,31 @@ MEANT_LINE = "What I meant to say with it: {want}"
 #: carried three content words the matcher did not join to the line, and the
 #: reply was built without the line it was asked to repeat. A turn of his that
 #: asks for the line again continues it, whatever its words.
+#: 767 (9): ANCHORED to what the robot said ("you", "that"/"it" closing the
+#: phrase) or to a short turn. Unanchored it read "I didn't catch the game
+#: last night", "What was that noise?" and "I missed that meeting" as asking
+#: again, and a stale line rode the turn.
+_END = r"(?=\s*(?:[.,!?;:]|$))"
 ASKS_AGAIN = re.compile(
     r"\b(?:what\s+did\s+you\s+(?:just\s+)?(?:say|ask|mean)"
-    r"|what\s+was\s+(?:that|it)\b(?!\s+(?:about|for))"
-    r"|did(?:n'?t|n\u2019t|\s+not)\s+(?:hear|catch)"
-    r"|(?:say|ask)\s+(?:that|it)\s+again|come\s+again|repeat\s+(?:that|it|yourself)"
-    r"|missed\s+(?:that|what\s+you\s+said)|what\s+were\s+you\s+saying)", re.I)
+    r"|what\s+were\s+you\s+saying"
+    r"|did(?:n'?t|n\u2019t|\s+not)\s+(?:hear|catch)\s+(?:you|what\s+you)\b"
+    r"|did(?:n'?t|n\u2019t|\s+not)\s+(?:hear|catch)\s+(?:that|it)" + _END +
+    r"|(?:say|ask)\s+(?:that|it)\s+again|come\s+again" + _END +
+    r"|repeat\s+(?:that|it|yourself)" + _END +
+    r"|missed\s+what\s+you\s+said"
+    r"|missed\s+(?:that|it)" + _END +
+    r"|what\s+was\s+(?:that|it)" + _END + r")", re.I)
 #: The block's words for when the line was said (BRIEF 733b: at 18:02:05Z it
 #: said "I just asked you" of a line said 2 h 20 min before).
 WHEN_LINE = "I said it {ago}."
 
 
 def asks_again(text: Any) -> bool:
-    """BRIEF 733b: does his turn ask the robot to say its line again? Pure."""
-    return bool(ASKS_AGAIN.search(_one(text)))
+    """BRIEF 733b: does his turn ask the robot to repeat or recall what it
+    said? 767 (9): anchored, see `ASKS_AGAIN`; or a bare "What?" (the short
+    turn, `clarifies`). Pure."""
+    return bool(ASKS_AGAIN.search(_one(text))) or clarifies(text)
 
 
 def _epoch(value: Any) -> float | None:
@@ -277,6 +288,16 @@ def carried(row: Mapping[str, Any] | None, turns: Sequence[Mapping[str, Any]], *
     return True, ""
 
 
+def his_zone() -> Any:
+    """767 (8): his zone, so "earlier today" and "yesterday" are his days, not
+    UTC's (`mind.common.DEFAULT_TZ`, the zone the mind keeps his days in)."""
+    from zoneinfo import ZoneInfo
+
+    from mind.common import DEFAULT_TZ
+
+    return ZoneInfo(DEFAULT_TZ)
+
+
 def render(row: Mapping[str, Any], *, now: float | None = None) -> str:
     """The tail section for a carried line. Pure: `now` (BRIEF 733b) adds
     when it was said, from the row's own `at`."""
@@ -289,7 +310,7 @@ def render(row: Mapping[str, Any], *, now: float | None = None) -> str:
         from ..context.stamps import when_words
 
         #: In bands (`when_words`), so the pause's and the commit's read agree.
-        lines.append(WHEN_LINE.format(ago=when_words(at, float(now))))
+        lines.append(WHEN_LINE.format(ago=when_words(at, float(now), his_zone())))
     lines.append(ANSWERS.format(finding=FINDING_WITH if finding else ""))
     if finding:
         texts = "; and before that: ".join(_one(t) for t in finding.get("texts") or () if t)
@@ -402,12 +423,29 @@ WAKE_WORDS = frozenset("""robot reachy richie hey hi hello hiya yo morning good 
 afternoon night""".split())
 
 
+#: 767 (7): a turn only wakes when it calls the robot or greets it; "Good."
+#: and "Morning." alone are words of his, not a call.
+CALL_WORDS = frozenset("robot reachy richie hey hi hello hiya yo".split())
+GREETING = re.compile(r"\bgood\s+(?:morning|evening|afternoon|night)\b")
+#: 767 (7): a bare "What?", "Pardon?", "Sorry?" asks him to hear the line
+#: again: no reading of it yet; his next turn is the one read.
+CLARIFY = re.compile(r"^\W*(?:what|pardon|sorry|huh|eh|come\s+again)\W*$", re.I)
+#: 767 (7): "I don't know" answers the line; it does not refuse it.
+DONT_KNOW = re.compile(r"^\W*(?:i\s+(?:don'?t|don\u2019t|do\s+not)\s+know|dunno)\W*$",
+                       re.I)
+
+
 def only_wakes(text: Any) -> bool:
     """Are his words only a wake word or a greeting? Pure."""
-    import re
+    low = str(text or "").lower()
+    words = re.findall(r"[a-z']+", low)
+    return (bool(words) and all(w in WAKE_WORDS for w in words)
+            and (any(w in CALL_WORDS for w in words) or bool(GREETING.search(low))))
 
-    words = re.findall(r"[a-z']+", str(text or "").lower())
-    return bool(words) and all(w in WAKE_WORDS for w in words)
+
+def clarifies(text: Any) -> bool:
+    """767 (7): is his turn a bare request to hear the line again? Pure."""
+    return bool(CLARIFY.match(" ".join(str(text or "").split())))
 
 
 def outcome_of(row: Mapping[str, Any], turn: Mapping[str, Any]) -> str:
@@ -428,6 +466,9 @@ def outcome_of(row: Mapping[str, Any], turn: Mapping[str, Any]) -> str:
         return OUTCOME_UNANSWERED
     if row.get("denied_turn") is not None and row.get("denied_turn") == turn.get("id"):
         return OUTCOME_DENIED
+    if DONT_KNOW.match(" ".join(str(turn.get("text") or "").split())):
+        #: 767 (7): an answer, not a refusal.
+        return OUTCOME_TAKEN_UP
     read = cooling.reading(turn.get("text"), row.get("said"), heard=False)
     if read == cooling.READ_REFUSED:
         return OUTCOME_DENIED
@@ -503,7 +544,8 @@ def denied_by_judgement(store: Any, turn_id: int, *, now: float) -> bool:
             row.update(taken_up_at=None, outcome=OUTCOME_DENIED, outcome_turn=int(turn_id),
                        withdrawn_take_up={"at": was, "run": row.get("taken_up_run")})
             store.set("state", STATE_KEY, {"json": row}, writer=WRITER)
-            unstamped = (reach_out.unanswered(store, ref=str(row["agenda_ref"]), at=was)
+            unstamped = (reach_out.unanswered(store, ref=str(row["agenda_ref"]), at=was,
+                                              now=float(now))
                          if row.get("agenda_ref") else False)
             store.append("ledger", {"source": rows.SOURCE, "json": {
                 "event": EVENT_DENIED, "at": round(float(now), 3), "turn": int(turn_id),
@@ -536,9 +578,15 @@ def take_up_run(store: Any, run_id: str, *, session_id: str) -> bool:
         turns = _after(store, row)
         his = [t for t in turns if t.get("role") == rk.TURN_ROLE_HIS
                and t.get("source") in rk.HIS_TURN_SOURCES]
+        #: 767 (7): a bare "What?" before it is no reading of the line: his
+        #: next turn is the first that answers it.
+        while len(his) > 1 and clarifies(his[0].get("text")):
+            his.pop(0)
         if not his or str(his[0].get("run_id") or "") != str(run_id):
             return False
         first = his[0]
+        if clarifies(first.get("text")):
+            return False
         #: BRIEF 738 (4): no reply, a denial or his hearing of a confession is
         #: not a take-up, whatever the subject reads.
         outcome = outcome_of(row, first)

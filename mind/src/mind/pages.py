@@ -74,10 +74,18 @@ EV_LINK_REFUSED = "page.link_refused"
 #: BRIEF 588: a kept link whose stored refs rest on no row about both pages,
 #: taken off `links` (kept whole under `retracted_links`), with its reason.
 EV_LINK_RETRACTED = "page.link_retracted"
+#: BRIEF 772: ONE row for the once-only re-screen of the pending proposals
+#: (`page_links.rescreen`): how many pairs no longer stood out, and the rule.
+EV_LINK_WITHDRAWN = "page.link_withdrawn"
+#: BRIEF 762 (reasoned opinions, O1): a position formed, tested or left
+#: untested on a page (`mind.position`). Its own event, never a member event:
+#: it files nothing and the card never reads it.
+EV_POSITION = "page.position"
 MEMBER_EVENTS: tuple[str, ...] = (EV_FILED, EV_KEPT, EV_UNFILED)
 #: Every event of the series, for the console's review page.
 REVIEW_EVENTS: tuple[str, ...] = (*MEMBER_EVENTS, EV_APART, EV_REVISED, EV_LINK_PROPOSED,
-                                  EV_LINK_KEPT, EV_LINK_REFUSED, EV_LINK_RETRACTED)
+                                  EV_LINK_KEPT, EV_LINK_REFUSED, EV_LINK_RETRACTED,
+                                  EV_LINK_WITHDRAWN, EV_POSITION)
 
 VIA_KEY = "key"
 VIA_WRITER = "writer"
@@ -163,6 +171,9 @@ RECORD_FACTS = 6
 VECTOR_PREFIX = "mind.page_vector."
 
 _NOT_SLUG = re.compile(r"[^a-z0-9]+")
+#: BRIEF 762: a URL, the one shape a row "resolves to a URL" by (the
+#: spelling `telling._URL` and `telling.source_standing` read).
+_URL = re.compile(r"https?://[^\s\]\[<>\"')]+", re.I)
 _PAGE_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 
@@ -236,6 +247,48 @@ def is_a_name(text: object) -> bool:
     return bool(words) and person_id(words) != PRIMARY and _name_runs(words) == [words]
 
 
+#: BRIEF 766 (6): words that make a run an OFFICE or a title, not a person.
+_OFFICE = frozenset({
+    "ambassador", "bishop", "captain", "ceo", "chair", "chairman", "chancellor", "chief",
+    "commissioner", "councillor", "director", "duke", "emperor", "general", "governor",
+    "judge", "justice", "king", "manager", "mayor", "minister", "pope", "premier",
+    "president", "prime", "prince", "princess", "queen", "secretary", "senator",
+    "sheriff"})
+#: BRIEF 766 (6): a lower-case word that may follow a name where the name
+#: ends its phrase ("Jon Funk and how", "Jon Funk from the photo"); any other
+#: continues the phrase the run is the head of ("Star Trek starter set").
+_PHRASE_ENDS = frozenset({
+    "about", "after", "and", "as", "asked", "at", "before", "but", "by", "did", "does",
+    "for", "from", "had", "has", "he", "her", "him", "his", "if", "in", "is", "it",
+    "mentioned", "my", "not", "on", "or", "our", "said", "she", "that", "their", "them",
+    "they", "to", "told", "was", "we", "when", "where", "which", "who", "whom", "whose",
+    "with", "you", "your"})
+
+
+def _looks_like_a_name(run: str) -> bool:
+    """BRIEF 766 (6): every word Capitalised (an initial may be one letter),
+    none an acronym ("MTG") or an office ("Prime Minister"). Pure."""
+    for word in run.split():
+        bare = word.strip(".'\u2019-")
+        if not bare[:1].isupper() or bare.lower() in _OFFICE:
+            return False
+        if len(bare) > 1 and bare.isupper():
+            return False
+    return True
+
+
+def _ends_phrase(after: str) -> bool:
+    """BRIEF 766 (6): does the text after a run end the phrase: nothing, a
+    mark, a capitalised word (another name breaks the run: "Jon Funk Ryan
+    asked"), or a word that starts the next clause? Pure."""
+    if not after or not after[0].isspace():
+        return True
+    nxt = after.split()[0]
+    if not nxt[:1].isalpha():
+        return True
+    return nxt[:1].isupper() or nxt.lower().strip(".,;:!?") in _PHRASE_ENDS
+
+
 def named_subject(text: object) -> tuple[str, bool]:
     """BRIEF 734: the subject a reason, a goal or a question NAMES, as
     `(name, is_a_person)`, or `("", False)`. A name after a person cue
@@ -256,8 +309,14 @@ def named_subject(text: object) -> tuple[str, bool]:
         #: ("identify Allison", "Allison's"), never the head of a longer one
         #: ("identify Chinese barbecue pork buns").
         after = rest[len(first):]
-        if len(first.split()) >= 2 or not after or not after[0].isspace() \
-                or not after.strip()[:1].isalpha():
+        if len(first.split()) >= 2:
+            #: BRIEF 766 (6): two capitalised words are a person only where
+            #: they LOOK LIKE A NAME and END THE PHRASE: never a title, a
+            #: product or an office ("Identify the Star Trek MTG starter set
+            #: contents", "Who is the Prime Minister of Canada").
+            if _looks_like_a_name(first) and _ends_phrase(after):
+                return first, True
+        elif not after or not after[0].isspace() or not after.strip()[:1].isalpha():
             return first, True
     for run in _name_runs(words):
         if len(run.split()) >= 2 and person_id(run.split()[0]) != PRIMARY:
@@ -281,6 +340,52 @@ def fact_who(key: object) -> str:
     """The `<who>` of a `fact.<who>.<kind>.<slug>` key, or ""."""
     parts = str(key or "").split(".")
     return parts[1] if len(parts) >= 4 and parts[0] == "fact" else ""
+
+
+def hosts_in(value: object) -> list[str]:
+    """BRIEF 762: the distinct hosts of the URLs in a source slot (a string,
+    or a list of them), first-seen order, lower case, a leading `www.`
+    dropped (`telling.source_label`'s rule). A web lookup named without a
+    URL (`web_search`) is no host. Pure."""
+    from urllib.parse import urlparse
+
+    items = value if isinstance(value, (list, tuple, set, frozenset)) else [value]
+    out: list[str] = []
+    for item in items:
+        for url in _URL.findall(str(item or "")):
+            try:
+                host = (urlparse(url).hostname or "").lower()
+            except ValueError:
+                continue
+            host = host[4:] if host.startswith("www.") else host
+            if host and "." in host and host not in out:
+                out.append(host)
+    return out
+
+
+def row_hosts(store: StoreLike, ref: object, kind: object) -> list[str]:
+    """BRIEF 762: the hosts a row was read from, read off the row itself: a
+    goal's finding by its sources (`goals.finding_sources`). Every other row
+    is given its hosts by the route that files it (`_filing(hosts=)`), or
+    has none. Reads one state row; never raises."""
+    if str(kind or "") != K_FINDING:
+        return []
+    try:
+        from . import goals
+
+        name = str(ref or "")
+        ident = goals.goal_of_key(name)
+        n = int(name.rpartition("#")[2])
+        state = goals.load(store)
+        for goal in [*(state.get("goals") or ()), *(state.get("archived") or ())]:
+            if not isinstance(goal, Mapping) or str(goal.get("id") or "").strip() != ident:
+                continue
+            for f in goal.get(goals.FINDINGS_FIELD) or ():
+                if isinstance(f, Mapping) and f.get("n") == n:
+                    return hosts_in(goals.finding_sources(f))
+    except Exception:  # noqa: BLE001 - a row with no readable source has no host
+        log.debug("pages: the hosts of %s could not be read", ref, exc_info=True)
+    return []
 
 
 # ------------------------------------------------------------------ the row
@@ -564,6 +669,9 @@ def _member_of(row: Mapping[str, Any]) -> dict[str, Any]:
            "at": row.get("of") or row.get("ts"), "filed_at": row.get("ts")}
     if row.get("text"):
         out["text"] = str(row["text"])
+    if row.get("hosts"):
+        #: BRIEF 762: the hosts it was read from, stored when it was filed.
+        out["hosts"] = [str(h) for h in row["hosts"]]
     return out
 
 
@@ -589,11 +697,16 @@ def is_person_page(page: Mapping[str, Any]) -> bool:
 
 def file(store: StoreLike, page: dict[str, Any], ref: str, *, kind: str, via: str,
          standing: str, now: float, words: Sequence[str] = (), of: object = None,
-         text: str = "", moved_from: str = "", dirty: bool = True) -> bool:
+         text: str = "", moved_from: str = "", dirty: bool = True,
+         hosts: Sequence[str] | None = None) -> bool:
     """File one row to one page: ONE `page.filed` ledger row, and the member
     on the page dict (the caller saves the row). False, and nothing written,
     when the ref is already a member, was unfiled from this page, or the page
-    is a tombstone. The raw row is never touched."""
+    is a tombstone. The raw row is never touched.
+
+    BRIEF 762: THE HOST IS STORED WHEN THE ROW IS FILED. `hosts` is what the
+    filing route read the row from; None reads it off the row (`row_hosts`).
+    A row with a host is one that resolves to a URL (a position's source)."""
     ref = str(ref or "").strip()
     ruled = page.get("unfiled") or {}
     if str(page.get("id") or "") == PRIMARY and kind not in HIS_PAGE_KINDS:
@@ -615,6 +728,9 @@ def file(store: StoreLike, page: dict[str, Any], ref: str, *, kind: str, via: st
     if moved_from:
         #: The nightly writer ruled it out of that page and named this one.
         row["from"] = moved_from
+    got_hosts = hosts_in(list(hosts)) if hosts is not None else row_hosts(store, ref, kind)
+    if got_hosts:
+        row["hosts"] = got_hosts
     if append_ledger(store, LEDGER_SOURCE, row, writer=WRITER) is None:
         return False
     page["members"] = [*members(page), _member_of(row)]
@@ -761,11 +877,13 @@ def _filing(*, ref: str, kind: str, standing: str, of: object = None, text: str 
             pid: str = "", subject: str = "", name: str = "",
             page_kind: str = interests.KIND_SUBJECT, may_mint: bool = False,
             via: str = VIA_KEY, words: Sequence[str] = (), fallback: str = "",
-            link_to: str = "") -> dict[str, Any]:
+            link_to: str = "", hosts: Sequence[str] | None = None) -> dict[str, Any]:
     return {"ref": ref, "kind": kind, "standing": standing, "of": of, "text": text,
             "pid": pid, "subject": subject, "name": name or subject,
             "page_kind": page_kind, "may_mint": may_mint, "via": via,
-            "words": [str(w) for w in words], "fallback": fallback, "link_to": link_to}
+            "words": [str(w) for w in words], "fallback": fallback, "link_to": link_to,
+            #: BRIEF 762: what the row was read from; None, read off the row.
+            "hosts": None if hosts is None else list(hosts)}
 
 
 #: BRIEF 734 (3): a question's research is `brain.context.findings`'s
@@ -951,7 +1069,8 @@ def collect_keyed(store: StoreLike, state: Mapping[str, Any], *, day: str
                     by_name.add(ref)
                 out.append(_filing(ref=ref, kind=K_FINDING,
                                    standing=FOUND, of=finding.get("at"),
-                                   text=str(finding.get("text") or ""), may_mint=True, **where))
+                                   text=str(finding.get("text") or ""), may_mint=True,
+                                   hosts=hosts_in(goals.finding_sources(finding)), **where))
     for entry in interests.entries(state, status=None):
         if entry.get(interests.MERGED_INTO_FIELD):
             continue
@@ -1055,9 +1174,12 @@ def collect_answers(store: StoreLike,
             answer = " ".join(str(row.get("answer") or "").split())
             if not answer or not str(row.get("resolved_source") or "").strip():
                 continue
+            searched = str(row.get("resolve_via") or "").strip().lower() == "search"
             out.append(_filing(ref=f"{ref}{ANSWER_SUFFIX}", kind=K_CURIOSITY,
                                standing=answer_standing(store, row),
                                of=row.get("resolved_at"), pid=pid,
+                               #: BRIEF 762: a searched answer's host.
+                               hosts=hosts_in(row.get("resolved_source")) if searched else [],
                                text=f"{str(row.get('question') or '').strip()} "
                                     f"Answer: {answer}"))
     return out
@@ -1173,7 +1295,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             via = item.get("via") or VIA_KEY
             if file(store, page, item["ref"], kind=item["kind"], via=via,
                     standing=item["standing"], now=now, of=item["of"], text=item["text"],
-                    words=item.get("words") or ()):
+                    words=item.get("words") or (), hosts=item.get("hosts")):
                 counts["candidates" if via == VIA_MATCHED else "filed"] += 1
 
     apply(filings)
@@ -1238,7 +1360,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             save_page(store, pages[pid], now=now)
     counts["linked"] = len(relinked)
     #: BRIEF 735 (1): the pairs of pages that may be one, NO MODEL CALL; the
-    #: card leg judges them (`page_same.judge`).
+    #: card leg judges them first, before its cards (`page_same.judge`, 771).
     from . import page_same
 
     due: list[dict[str, Any]] | None = None
@@ -1952,7 +2074,8 @@ def register_faculties() -> None:
 
 __all__ = [
     "EV_APART", "EV_FILED", "EV_KEPT", "EV_REVISED", "EV_UNFILED", "FOUND", "HEARD",
-    "EV_LINK_KEPT", "EV_LINK_PROPOSED", "EV_LINK_REFUSED", "EV_LINK_RETRACTED", "REVIEW_EVENTS",
+    "EV_LINK_KEPT", "EV_LINK_PROPOSED", "EV_LINK_REFUSED", "EV_LINK_RETRACTED",
+    "EV_LINK_WITHDRAWN", "REVIEW_EVENTS",
     "HELD_CANDIDATE", "HELD_KEPT", "KINDS", "KNOWABLE", "LEDGER_SOURCE", "MINTING",
     "PASS_EVENT", "PASS_STATE", "SEEN", "STANDINGS", "STATE_PREFIX", "THOUGHT", "TOLD",
     "VIA_KEY", "VIA_MATCHED", "VIA_WRITER", "WHY_UNMERGED", "all_pages", "collect_keyed",
@@ -1967,4 +2090,5 @@ __all__ = [
     "membership", "mint", "mint_refusal", "nightly", "page_key", "person_id",
     "register_faculties", "resolve_entry", "run_source", "save_page", "series",
     "tombstone", "turn_standing", "unfile",
+    "EV_POSITION", "hosts_in", "row_hosts",
 ]

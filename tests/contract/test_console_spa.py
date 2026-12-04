@@ -4168,7 +4168,10 @@ def test_a_slice_5_faculty_that_is_switched_off_says_so_from_the_brains_report(
     #: home, and the Rest page links to it and draws no second editor.
     from brain.console import knobs as knobmod
 
-    assert [n for n in knobmod.CATALOGUE_BY_NAME if "rest" in n] == ["gate.rest"]
+    #: Matched on a name's own segment: `price.base.interest` (752) holds the
+    #: letters but is the interest producer's price, homed on Curiosities.
+    assert [n for n in knobmod.CATALOGUE_BY_NAME
+            if "rest" in n.split(".")] == ["gate.rest"]
     heard = dict(_domain_sections(script)["perceive"])["Was that for me?"]
     assert "gate.rest" in _knob_names(heard)
     assert 'el("a", { href: "#/perceive/was-that-for-me" }, "Was that for me?")' in _fn(
@@ -4465,10 +4468,19 @@ def test_a_slice_6_faculty_that_is_switched_off_says_so_from_the_brains_report(
     assert "const off = fac && fac.off ? fac.off(healthNow, d) : null;" in page
     assert "if (off) slot.appendChild(offLine(off));" in page
     #: No declared setting tunes any of these faculties, so no card draws one
-    #: (`test_a_setting_is_edited_beside_its_faculty...` holds the cards).
+    #: (`test_a_setting_is_edited_beside_its_faculty...` holds the cards). The
+    #: agenda's prices are not a faculty's setting: an origin's BASE (752's
+    #: `price.base.interest` among them) is drawn with the other prices on
+    #: Curiosities, and nowhere beside the faculty its origin is named for.
+    from mind import prices
+
+    curiosities = next(src for rows in _domain_sections(script).values()
+                       for title, src in rows if title == "Curiosities")
+    assert set(prices.BASE.values()) <= set(_knob_names(curiosities))
     for word in ("ritual", "taste", "interest", "soma", "predict", "loom", "motive",
                  "activit", "correspond", "people", "eras"):
-        assert not [n for n in knobmod.CATALOGUE_BY_NAME if word in n], word
+        assert not [n for n in knobmod.CATALOGUE_BY_NAME
+                    if word in n and n not in prices.BASE.values()], word
     #: The page's closed sets are the writers' own.
     held = script.split("const ACTIVITY_REASONS = [", 1)[1].split("];", 1)[0]
     assert tuple(re.findall(r'"([^"]+)"', held)) == activities.REASONS

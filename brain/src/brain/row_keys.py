@@ -517,6 +517,9 @@ __all__ = [
     "MARKS_CLIP_PATH",
     "MARKS_TURN_STARTED_UTC",
     "MARKS_SECOND_PASS_BOUND",
+    "MARKS_SECOND_PASS_FIRST_PARTIAL_S",
+    "MARKS_SECOND_PASS_PRE_ROLL_S",
+    "MARKS_SECOND_PASS_RULE",
     "MARKS_SECOND_PASS_CHARS",
     "MARKS_SECOND_PASS_CLIP_S",
     "MARKS_SECOND_PASS_LEAD_S",
@@ -3134,6 +3137,20 @@ MARKS_CLIP_PATH = "clip_path"
 #: UTC with milliseconds, the same instant the clip's file is named for.
 #: `None` when the second pass is off or the clip was empty.
 MARKS_TURN_STARTED_UTC = "turn_started_utc"
+#: BRIEF 746 (3): WHICH RULE MADE THE TEXT the turn carries from the two
+#: listens -- `second_listen`, `head_kept`, `first_pass_short` or
+#: `first_pass_clip_late` (`gateway_voice/second_pass.py`'s `RULE_*`); `None`
+#: on every `stt_source` but `second_pass`. His next 200 turns are counted by
+#: it.
+MARKS_SECOND_PASS_RULE = "second_pass_rule"
+#: BRIEF 746 (2): SECONDS FROM THE CLIP'S START TO THE STREAMING PASS'S FIRST
+#: PARTIAL'S ARRIVAL; negative when the clip began after it, `None` when no
+#: partial arrived. Until this landing it was derived from `anchor_ts`,
+#: `marks_ms.first_partial` and `turn_started_utc`.
+MARKS_SECOND_PASS_FIRST_PARTIAL_S = "second_pass_first_partial_s"
+#: BRIEF 746 (1): THE PRE-ROLL THE ONSET TRIM USED, read from the console's
+#: `hearing.pre_roll_s` at the onset; `None` when no onset was marked.
+MARKS_SECOND_PASS_PRE_ROLL_S = "second_pass_pre_roll_s"
 
 # =====================================================================
 # `played_ms_pi` -- TASK 135 PART B: WHAT REACHED THE ROOM
@@ -3220,6 +3237,9 @@ TURN_MARKS_WRITES: frozenset[str] = frozenset({
     MARKS_CLIP_PATH,
     #: Brief 437: the clip's first frame, the turn's start.
     MARKS_TURN_STARTED_UTC,
+    #: Brief 746: the rule, the first partial's offset, the pre-roll used.
+    MARKS_SECOND_PASS_RULE, MARKS_SECOND_PASS_FIRST_PARTIAL_S,
+    MARKS_SECOND_PASS_PRE_ROLL_S,
     #: TASK 135 PART B's `played_ms_pi` WAS DECLARED HERE AND IS GONE
     #: (2026-10-03). The row is written 1.5-2.0 s before the Pi's
     #: `speaker_report` lands, so the key was non-null on 0 of 12 rows and
@@ -3249,6 +3269,9 @@ TURN_MARKS_READS: frozenset[str] = frozenset({
     #: was taken on, and the clips at the cap among turns with no onset.
     MARKS_SECOND_PASS_REASON, MARKS_SECOND_PASS_VAD_PEAK,
     MARKS_SECOND_PASS_BOUND,
+    #: Brief 746's DONE: over his next 200 turns, how often each rule fired.
+    MARKS_SECOND_PASS_RULE, MARKS_SECOND_PASS_FIRST_PARTIAL_S,
+    MARKS_SECOND_PASS_PRE_ROLL_S,
     #: and `played_ms_pi` is not read off this row either (2026-10-03). The
     #: console's turn panel still shows the figure beside `speech_outcome`;
     #: it takes it from the `body.speaker` row, joined on `run_id`
@@ -4129,13 +4152,27 @@ TOOL_CALL_RUN_ID = "run_id"
 #: `BrowseMarks`), and it is declared HERE so the reader and the writer share
 #: ONE constant rather than agreeing by spelling.
 TOOL_CALL_BROWSE_RETRIED = "browse_retried"
+#: **BRIEF 741b (1): WHAT A READ RETURNED, BY ID AND STANDING.** A
+#: `recall_memory` call (and its page read) lists the rows it handed the model:
+#: `{"table": turns|ledger|state, "id": <int>, "standing": <how it is known>}`,
+#: ids only and never a word of them, so a pass's question can cite each row
+#: it rests on in its own standing (`memory.pass_cites`). `[]` on every call
+#: that returned no row of the store. The executor hands them to the registry
+#: under `registry.RETURNED_RESULT_KEY`, which the model never sees.
+TOOL_CALL_RETURNED = "returned"
+#: The tables and standings a returned ref may name; anything else is dropped.
+TOOL_CALL_RETURNED_TABLES: frozenset[str] = frozenset({"turns", "ledger", "state"})
+TOOL_CALL_RETURNED_STANDINGS: frozenset[str] = frozenset(
+    {"told", "found", "seen", "heard", "overheard", "thought", "said"})
+#: At most this many refs on one row (the tool's own lines are fewer).
+TOOL_CALL_RETURNED_MAX = 40
 
 #: Every key the registry's run site writes, so a reader names one of these or
 #: it names nothing.
 TOOL_CALL_WRITES: frozenset[str] = frozenset({
     "event", TOOL_CALL_FAMILY, TOOL_CALL_NAME, TOOL_CALL_OK,
     TOOL_CALL_ERROR_CLASS, TOOL_CALL_REASON, TOOL_CALL_MS, TOOL_CALL_ARG_KEYS,
-    TOOL_CALL_RUN_ID, "session_id", TOOL_CALL_BROWSE_RETRIED,
+    TOOL_CALL_RUN_ID, "session_id", TOOL_CALL_BROWSE_RETRIED, TOOL_CALL_RETURNED,
 })
 
 #: BRAIN-ONLY, for the reason `TOOL_LOOP_REFUSED_READ_ONLY` gives above:
@@ -5179,3 +5216,35 @@ STANDING_STATE_KEY = "mind.objects.standing"
 #: one, carried across a restart: `{at, things: {key: {label, names,
 #: renames}}}`.
 OBJECT_NAMES_STATE_KEY = "perception.objects.names"
+
+# ----------------------------------------------------------------- brief 745
+# DECLARED IN BOTH MODULES IN ONE COMMIT (`test_the_two_keys_modules_agree`).
+#: Perception's stage set as THIS process holds it, written at every build
+#: attempt: `mode` is `full` or `ingest`; `error` is the failed build's last
+#: traceback line (None once built); `attempts` counts builds tried;
+#: `started_at` is the process's start and `pid` its own, so a reader can
+#: tell this child's row from the last one's. `/health.perception.mode` and
+#: `tools/restart_ordered.py`'s step line read it; room-sense names it.
+STAGES_STATE_KEY = "perception.stages"
+STAGES_MODE = "mode"
+STAGES_MODE_FULL = "full"
+STAGES_MODE_INGEST = "ingest"
+STAGES_ERROR = "error"
+STAGES_ATTEMPTS = "attempts"
+STAGES_STARTED_AT = "started_at"
+STAGES_NAMES = "stages"
+#: The ERROR row a failed build writes (`ledger`, writer `perception.tick`),
+#: and the row the build that finally succeeds writes after a failure.
+STAGES_FAILED_EVENT = "stages.failed"
+STAGES_BUILT_EVENT = "stages.built"
+
+# ------------------------------------------- brief 745 (planning's addition 2)
+#: Soma's one row per tick (`mind/src/mind/soma.py:TICK_EVENT`, source `soma`;
+#: `mind` imports no `brain`, so the names are held equal by test): every
+#: vital's reading, status, bad and good counts and parked beat, so a beat that
+#: should have been felt and was not can be read back from the rows.
+SOMA_TICK_EVENT = "soma.tick"
+SOMA_TICK_VITALS = "vitals"
+SOMA_TICK_READING = "reading"
+SOMA_TICK_BAD = "bad"
+SOMA_TICK_GOOD = "good"

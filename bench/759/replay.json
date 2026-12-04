@@ -1,0 +1,80 @@
+{
+ "mull": {
+  "passes": 50,
+  "calls": 387,
+  "standing_tokens": {
+   "true": 991,
+   "false": 948
+  },
+  "chars_per_token": 4.15,
+  "before": {
+   "all": {
+    "n": 387,
+    "sum": 1999501,
+    "mean": 5167,
+    "median": 3324
+   },
+   "start": {
+    "n": 50,
+    "sum": 199027,
+    "mean": 3981,
+    "median": 2900.0
+   },
+   "tools_free": {
+    "n": 14,
+    "sum": 664780,
+    "mean": 47484,
+    "median": 49558.0
+   }
+  },
+  "after_a": {
+   "all": {
+    "n": 387,
+    "sum": 1371701,
+    "mean": 3544,
+    "median": 3232
+   },
+   "start": {
+    "n": 50,
+    "sum": 199027,
+    "mean": 3981,
+    "median": 2900.0
+   },
+   "tools_free": {
+    "n": 14,
+    "sum": 36980,
+    "mean": 2641,
+    "median": 2356.0
+   }
+  },
+  "after_reorder": {
+   "all": {
+    "n": 387,
+    "sum": 1999501,
+    "mean": 5167,
+    "median": 3324
+   },
+   "start": {
+    "n": 50,
+    "sum": 199027,
+    "mean": 3981,
+    "median": 2900.0
+   },
+   "tools_free": {
+    "n": 14,
+    "sum": 664780,
+    "mean": 47484,
+    "median": 49558.0
+   }
+  },
+  "pass_starts_with_the_system_unchanged": 4,
+  "pass_starts_the_reorder_moves": 0
+ },
+ "taste": {
+  "lines": 50,
+  "measured_prompt_median": 702,
+  "hint_tokens": 138,
+  "cached_measured_max": 0,
+  "before_per_line": 706
+ }
+}

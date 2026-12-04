@@ -45,11 +45,13 @@ from __future__ import annotations
 import dataclasses
 import json
 import logging
+import math
 from collections.abc import Callable, Mapping
 from typing import Any
 
 from mind import prices as _mind_prices
 
+from ..gateway_voice import second_pass as _second_pass
 from ..turn import gates as gates_mod
 from ..turn.gates import GateConfig
 from ..turn.sampling import CONSOLE_KNOBS, GROUP_KNOBS
@@ -262,6 +264,20 @@ CATALOGUE: tuple[KnobSpec, ...] = (
         description="Stored only: this TTS server takes no volume on a request. See results.",
         restart_required=True,
     ),
+    #: BRIEF 749: whether the second model works while the voice synthesises.
+    _spec(
+        "voice.tier_b",
+        type="enum",
+        value="share",
+        choices=["share", "hold"],
+        description=(
+            "Tier B beside the voice. share: the second model's calls (the "
+            "afterthought, the after-exchange judgement, the appraisal, the "
+            "subconscious, the history fold, the early lookups) run when due "
+            "while a reply is synthesised; hold: they wait for the voice and "
+            "yield to its first clause, as before 749. His speech still stops "
+            "them either way. Live on the next call."),
+    ),
     _spec(
         "tts.instruct",
         type="str",
@@ -273,12 +289,26 @@ CATALOGUE: tuple[KnobSpec, ...] = (
     #: live with no applier: the next tick reads the row.
     *(_spec(p.name, type="float", value=p.default, min=p.low, max=p.high,
             description=p.prices) for p in _mind_prices.SETTINGS),
+    #: --- BRIEF 746 (1): the second listen's pre-roll. Read by the voice
+    #: gateway from the store at each turn's onset, so a write is live with no
+    #: applier: his next turn reads the row. Default 1.0, 0.5 the way back.
+    _spec(
+        _second_pass.PRE_ROLL_KNOB,
+        type="float",
+        value=_second_pass.ONSET_PRE_ROLL_S,
+        min=_second_pass.PRE_ROLL_MIN_S,
+        max=_second_pass.PRE_ROLL_MAX_S,
+        description=_second_pass.PRE_ROLL_DESCRIPTION,
+    ),
 )
 
 CATALOGUE_BY_NAME: dict[str, KnobSpec] = {spec.name: spec for spec in CATALOGUE}
 #: BRIEF 740 (1): the knobs the mind reads from the store itself, each tick:
 #: live with no applier.
 READ_BY_THE_MIND: frozenset[str] = frozenset(p.name for p in _mind_prices.SETTINGS)
+#: BRIEF 746 (1): the knobs the voice gateway reads from the store itself, at
+#: each turn's onset: live with no applier.
+READ_BY_THE_GATEWAY: frozenset[str] = frozenset({_second_pass.PRE_ROLL_KNOB})
 
 
 # ------------------------------------------------------------------ appliers
@@ -352,7 +382,15 @@ APPLIERS: dict[str, Applier] = {
     "turn.tool_max_iterations": _engine_attr("max_tool_iterations"),
     "turn.recall_deadline_s": _engine_attr("recall_deadline_s"),
     "tts.voice": _tts_attr("voice"),
+    "voice.tier_b": lambda _brain, value: _tier_b_mode(value),
 }
+
+
+def _tier_b_mode(value: Any) -> str:
+    """BRIEF 749: the hub's mode, read by every Tier B call after this."""
+    from ..gateway_voice.tier_b_yield import set_mode
+
+    return f"voice.tier_b = {set_mode(value)!r}; the next Tier B call reads it"
 
 
 #: BRIEF 536: the three filler-sound knobs and the `sfx_levels` field each
@@ -559,7 +597,12 @@ def coerce(name: str, knob_type: str | None, value: Any) -> Any:
         if knob_type == "float":
             if isinstance(value, bool):
                 raise ValueError("a boolean is not a float here")
-            return float(value)
+            number = float(value)
+            #: 763 (8): NaN compares false with both bounds, and inf passes a
+            #: knob with no max: neither is a setting.
+            if not math.isfinite(number):
+                raise ValueError(f"{value!r} is not a finite number")
+            return number
         if knob_type == "bool":
             if isinstance(value, bool):
                 return 1 if value else 0
@@ -629,6 +672,7 @@ def public(
     #: Brief 721: and the sampling table's group rows, the same way.
     out["live"] = (row.get("key") in APPLIERS or row.get("key") in CONSOLE_KNOBS.values()
                    or row.get("key") in READ_BY_THE_MIND
+                   or row.get("key") in READ_BY_THE_GATEWAY
                    or any(row.get("key") in g.values() for g in GROUP_KNOBS.values()))
     key = row.get("key")
     #: BRIEF 740 (1): the default beside the value, for every declared knob.
@@ -652,6 +696,7 @@ __all__ = [
     "CATALOGUE_BY_NAME",
     "GATE_MODES",
     "LIVE_FROM_CONFIG",
+    "READ_BY_THE_GATEWAY",
     "READ_BY_THE_MIND",
     "SFX_LEVEL_KNOBS",
     "live_config",

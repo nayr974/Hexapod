@@ -630,9 +630,11 @@ GROUNDS_FRAME = "\nWhere it comes from:\n{lines}"
 #: (`mind.telling.knows`), each with its standing. Absent when nothing was.
 KNOWS_FRAME = "\nWhat I already know about it:\n{lines}"
 #: BRIEF 728: THE FORM, set by code from what the item is
-#: (`mind.telling.form_of`). `tell_ask` is not produced yet.
+#: (`mind.telling.form_of`). BRIEF 742: `tell_ask` when the look found his line.
 TELL_FORM = "tell"
 ASK_FORM = "ask"
+#: BRIEF 742: an ask whose look found his own line on it (`mind.telling.look`).
+TELL_ASK_FORM = "tell_ask"
 #: BRIEF 730 (planning's ruling on the follow-ups): a follow-up's grounds are
 #: every turn of his it rests on, quoted, and it may refer to nothing else of
 #: what passed between them.
@@ -649,6 +651,10 @@ NEWS_FRAME = (
     "every name, number, place and day as the note gives them and no other. I do "
     "not suppose he knows it, I say nothing of him, and of myself only that I read "
     "it and at most a plain reaction.")
+#: BRIEF 767 (6): NEWS'S OWN FORM, in place of the tell form.
+NEWS_FORM_FRAME = (
+    "\nI say it in a sentence or two, the way a person passes on a story they read, "
+    "and stop: no question, and I do not speak of him or to him as “you”.")
 #: BRIEF 741 (3): WHAT MAY BE SAID AS FACT ABOUT HIM. Live 12-02 20:06:46Z
 #: (50618): "You were testing mics Friday." from its own Friday line and a
 #: guess; he: "I wasn't testing mics Friday". On every ask and tell.
@@ -657,6 +663,14 @@ STANDING_RULE_FRAME = (
     "me. What rests on the camera's account, on something I overheard, on my own "
     "guess or on something I said myself, I say as my impression (“it looked like "
     "you were ...”, “I guessed ...”) or ask him openly.")
+#: BRIEF 758 (his words, 12-02: "A question resting on something overheard can
+#: be asked, but it should know that it wasn't part of a conversation and that
+#: it overheard it"). On an item whose grounds are overheard speech alone (with
+#: at most its own thought): when, and that it was not said to it.
+OVERHEARD_FRAME = (
+    "\nWhat this rests on I overheard{when}: it was not said to me and was not part "
+    "of a talk with me. My line says so in my own words (“I overheard ... the other "
+    "day”), and never puts it to him as something he said, told me or mentioned to me.")
 FORM_FRAMES: dict[str, str] = {
     TELL_FORM: ("\nI say the one thing to him, as “you”, in a sentence, the way a "
                 "person shares something, and stop: no question at the end."),
@@ -667,6 +681,12 @@ FORM_FRAMES: dict[str, str] = {
                "ask him the one question, and stop. The answer is his to give: I "
                "never answer it for him, and never speak as him or as “we” about "
                "what he does."),
+    #: BRIEF 742 (design 3.7): it looked before asking and he had told it.
+    TELL_ASK_FORM: ("\nHe already told me about this (above, as his words). I say "
+                    "to him, as “you”, what he told me, as his (“you said ...”), and "
+                    "a short question, not a list of them, about what he thinks of it or did "
+                    "since, then stop. I never ask what his words above already "
+                    "answer."),
 }
 
 #: THE EMPTY-WANT BRANCH, and the duration clause in it is load-bearing rather
@@ -866,7 +886,13 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
     elif str(origin or "") not in GREETING_ORIGINS:
         #: BRIEF 741 (3): every other ask and tell.
         told += STANDING_RULE_FRAME
+    if overheard_alone(grounds):
+        told += OVERHEARD_FRAME.format(when=overheard_when(grounds))
     shape = FORM_FRAMES.get(str(form or ""), FORM_FRAMES[TELL_FORM])
+    if str(origin or "") == NEWS_ORIGIN:
+        #: BRIEF 767 (6): news has its own form: the tell form said to speak
+        #: to him as "you", and the news check refuses any "you".
+        shape = NEWS_FORM_FRAME
     #: BRIEF 728b (item 9): a question is opened as a question for him.
     opening = ASK_WANT_FRAME if str(form or "") == ASK_FORM else WANT_FRAME
     return WORDS_FRAME + opening.format(
@@ -1133,19 +1159,26 @@ UNSPEAKABLE_PREMISE = "unfounded_premise"
 #: NUMBER, PLACE OR DAY ITS NOTE DOES NOT HOLD, or anything of him or of itself
 #: beyond reading it, or that treats the story as one he knows (`news_line`).
 UNSPEAKABLE_NEWS = "news_beyond_its_note"
+#: BRIEF 758: A LINE THAT PUTS WHAT IT OVERHEARD TO HIM AS SAID TO IT ("you
+#: said", "you told me", "you mentioned" on words only an overheard ground
+#: holds), or, on an item resting on overheard speech alone, does not say it
+#: overheard (`overheard_said`). Refused once and asked again.
+UNSPEAKABLE_OVERHEARD = "overheard_as_said"
 UNSPEAKABLE: tuple[str, ...] = (UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                                 UNSPEAKABLE_NARRATION,
                                 UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
                                 UNSPEAKABLE_ECHO, UNSPEAKABLE_WITHHELD, "overlong",
                                 UNSPEAKABLE_UNSUPPORTED, UNSPEAKABLE_PREMISE,
-                                UNSPEAKABLE_WRONG_DAY, UNSPEAKABLE_EMPTY, UNSPEAKABLE_NEWS)
+                                UNSPEAKABLE_WRONG_DAY, UNSPEAKABLE_EMPTY, UNSPEAKABLE_NEWS,
+                                UNSPEAKABLE_OVERHEARD)
 #: The reasons a line is asked for once more (the echo's retry is the
 #: engine's own, 398's; 219's overlong keeps its glance; 660 never retries).
 RETRY_REASONS = frozenset({UNSPEAKABLE_TAG_ALONE, UNSPEAKABLE_THINKING,
                            UNSPEAKABLE_NARRATION,
                            UNSPEAKABLE_THIRD_PERSON, UNSPEAKABLE_OFF_ITEM,
                            UNSPEAKABLE_UNSUPPORTED, UNSPEAKABLE_PREMISE,
-                           UNSPEAKABLE_WRONG_DAY, UNSPEAKABLE_EMPTY, UNSPEAKABLE_NEWS})
+                           UNSPEAKABLE_WRONG_DAY, UNSPEAKABLE_EMPTY, UNSPEAKABLE_NEWS,
+                           UNSPEAKABLE_OVERHEARD})
 RETRY_WORDS: dict[str, str] = {
     UNSPEAKABLE_TAG_ALONE: "it had no words, only a tag",
     UNSPEAKABLE_THINKING: "it was my thinking aloud, not a line to him",
@@ -1175,6 +1208,10 @@ RETRY_WORDS: dict[str, str] = {
                           "told me; what rests on the camera, on something I overheard "
                           "or on my own guess I say as what it looked like or what I "
                           "guessed, or I ask him openly"),
+    #: BRIEF 758: asked once more, then refused.
+    UNSPEAKABLE_OVERHEARD: ("it put what I overheard to him as something he said or "
+                            "told me, or did not say I overheard it; I say that I "
+                            "overheard it, not said to me, and ask him openly"),
 }
 #: BRIEF 728: first person, as the frame it follows.
 RETRY_FRAME = (
@@ -1314,14 +1351,19 @@ CONTEXT_KEPT = 64
 #: then refused.
 NEWS_TIME_WORDS = frozenset("""
 today tonight tomorrow yesterday morning afternoon evening night overnight weekend
-weekends week weeks month months year years day days ago earlier lately recently
+weekends week weeks month months year years day days ago earlier
 hour hours minute minutes
 monday tuesday wednesday thursday friday saturday sunday january february march april
 may june july august september october november december
 """.split()) - {"may", "march"}
+#: BRIEF 767 (6): "lately" and "recently" say how it came to read the story
+#: ("I recently read ..."), not a day of the story; they left the list above.
 #: How it got the story: it read it.
 NEWS_READ_VERBS = frozenset(
     "read reading saw seen see came spotted noticed found caught ran".split())
+#: BRIEF 767 (6): the plain reaction a line of news may carry ("I'm glad").
+NEWS_REACTIONS = frozenset(
+    "glad sad sorry surprised relieved curious impressed worried happy amazed".split())
 _NEWS_HEARD_RE = __import__("re").compile(r"\b(?:heard|hear|hearing|listened)\b",
                                           __import__("re").I)
 _NEWS_HIM_RE = __import__("re").compile(
@@ -1329,8 +1371,10 @@ _NEWS_HIM_RE = __import__("re").compile(
 _NEWS_SELF_RE = __import__("re").compile(
     r"\bI(?:['’](?:ve|d|m)|\s+(?:have|had|was|am|would))?"
     r"(?:\s+(?:just|also|really|only|recently|actually|been))*\s+([a-z]+)\b"
-    r"|\b(?:me|my|myself|mine)\b", __import__("re").I)
-_NEWS_NAME_FREE = frozenset({"i", "ryan", "ok", "okay"})
+    r"|\b(?:me|my|myself)\b|\b(?:of|is|was)\s+mine\b", __import__("re").I)
+#: BRIEF 767 (6): "mine" is the robot's only as "of mine" or "is mine" ("a coal
+#: mine collapsed" is a pit), and "I'm", "I've" mid-sentence are not names.
+_NEWS_NAME_FREE = frozenset({"i", "i'm", "i've", "i'd", "i'll", "ryan", "ok", "okay"})
 _NUMBER_WORDS = {w: str(n) for n, w in enumerate(
     "zero _ two three four five six seven eight nine ten eleven twelve thirteen fourteen "
     "fifteen sixteen seventeen eighteen nineteen twenty".split()) if w != "_"}
@@ -1344,8 +1388,24 @@ _NEWS_TOKEN_RE = __import__("re").compile(r"[A-Za-z0-9][\w’'.-]*")
 _NEWS_QUOTE_RE = __import__("re").compile(r"[\"“]([^\"”]{2,120})[\"”]")
 _NEWS_KNOWN_RE = __import__("re").compile(
     r"\b(?:that|the)\s+(?:[\w.’'-]+\s+){0,3}(?:story|piece|thing|news)\s+(?:I|you)\b"
-    r"|\b(?:remember|recall)\s+(?:that|the|when)\b", __import__("re").I)
+    #: BRIEF 767 (6): remembering is his or its own ("you remember", "I
+    #: recall", "remember when"); "Toyota will recall the Tacoma" is news.
+    r"|\b(?:you|I)\s+(?:remember|recall)\b|\bremember\s+(?:that|when)\b",
+    __import__("re").I)
 _SENTENCE_START_RE = __import__("re").compile(r"(?:^|[.!?:;—–]\s+|[\"“(]\s*)$")
+
+
+def _compound_number(word: str) -> str | None:
+    """BRIEF 767 (6): a hyphenated tens-and-units number word as digits
+    ("twenty-five" -> "25"), else None. Pure."""
+    parts = word.split("-")
+    if len(parts) != 2:
+        return None
+    tens, units = (_NUMBER_WORDS.get(p) for p in parts)
+    if not tens or not units or not tens.endswith("0") or len(tens) != 2 \
+            or len(units) != 1:
+        return None
+    return str(int(tens) + int(units))
 
 
 def _news_norm(word: str) -> str:
@@ -1377,7 +1437,7 @@ def news_line(text: Any, note: str = "") -> str:
                 or _NEWS_HEARD_RE.search(speech) and not _NEWS_HEARD_RE.search(note)):
             return UNSPEAKABLE_NEWS
         for m in _NEWS_SELF_RE.finditer(speech):
-            if m.group(1) is None or m.group(1).lower() not in NEWS_READ_VERBS:
+            if m.group(1) is None or m.group(1).lower() not in NEWS_READ_VERBS | NEWS_REACTIONS:
                 return UNSPEAKABLE_NEWS
         low = str(note).lower().replace("’", "'")
         words = {_news_norm(w) for w in re.findall(r"[\w'.-]+", low)}
@@ -1402,6 +1462,12 @@ def news_line(text: Any, note: str = "") -> str:
             for run in re.findall(r"\d+", word):
                 if run not in digits:
                     return UNSPEAKABLE_NEWS
+            #: BRIEF 767 (6): "twenty-five" is the note's 25.
+            compound = _compound_number(word)
+            if compound is not None:
+                if compound not in digits and not has(word):
+                    return UNSPEAKABLE_NEWS
+                continue
             for part in [p for p in re.split(r"[-]", word) if p]:
                 if part in _NUMBER_WORDS and not (has(part) or _NUMBER_WORDS[part]
                                                   and _NUMBER_WORDS[part] in digits):
@@ -1426,12 +1492,19 @@ _NEWS: dict[str, bool] = {}
 _HELD: dict[str, list[str]] = {}
 #: Planning's ruling on 741 (2): a run's seen lines (`seen_lines`).
 _SEEN: dict[str, list[str]] = {}
+#: BRIEF 758: a run's overheard lines, and whether they are all it rests on.
+_HEARD: dict[str, tuple[list[str], bool]] = {}
 
 
 def _note_context(run_id: str, ctx: Mapping[str, Any], store: Any = None,
                   grounds: Sequence[str] | None = None, news: bool = False,
                   held: Sequence[str] | None = None,
-                  seen: Sequence[str] | None = None) -> None:
+                  seen: Sequence[str] | None = None,
+                  heard: tuple[Sequence[str], bool] | None = None) -> None:
+    if heard is not None and (heard[0] or heard[1]):
+        _HEARD[str(run_id)] = ([str(g) for g in heard[0]], bool(heard[1]))
+        while len(_HEARD) > CONTEXT_KEPT:
+            _HEARD.pop(next(iter(_HEARD)))
     if seen is not None:
         _SEEN[str(run_id)] = [str(g) for g in seen]
         while len(_SEEN) > CONTEXT_KEPT:
@@ -1497,6 +1570,49 @@ pull pulled off out
 """.split())
 
 
+#: BRIEF 767 (1): CONTRACTIONS AND INFLECTIONS ARE NOT CONTENT. `recount.content`
+#: keeps the straight-apostrophe forms only in its stop list and compares on a
+#: five-letter prefix, so "You’re testing the mics again." was refused on
+#: "youre" against "I'm testing the mics", "Still can't bend it?" on "cant",
+#: and "tested" against "testing". The apostrophe is normalised, a contraction
+#: or an auxiliary dropped, and a word compared on its stem.
+_CONTRACTION_RE = __import__("re").compile(
+    r"\b[a-z]+(?:n't|'(?:s|re|ve|d|ll|m))\b|\b(?:can't|won't|shan't|ain't)\b",
+    __import__("re").I)
+_AUXILIARIES = frozenset("""
+am is are was were be being been do does did doing done have has had having can
+cannot could will would shall should may might must ought cant wont dont didnt
+doesnt isnt arent wasnt werent hasnt havent hadnt couldnt wouldnt shouldnt
+""".split())
+_STEM_TAILS = ("ing", "ed", "es", "s")
+
+
+def _stem(word: str) -> str:
+    w = word.lower()
+    for tail in _STEM_TAILS:
+        if w.endswith(tail) and len(w) - len(tail) >= 3:
+            w = w[: -len(tail)]
+            break
+    if len(w) > 3 and w.endswith("e"):
+        w = w[:-1]
+    if len(w) > 3 and w[-1] == w[-2]:
+        w = w[:-1]
+    return w
+
+
+def _content(text: Any) -> set[str]:
+    """BRIEF 767 (1): `recount.content` with the apostrophe normalised,
+    contractions and auxiliaries out, each word on its stem. Pure."""
+    from mind import recount
+
+    plain = str(text or "").replace("’", "'").replace("‘", "'")
+    plain = _CONTRACTION_RE.sub(" ", plain)
+    words = [w for w in __import__("re").findall(r"[A-Za-z0-9']+", plain)
+             if w.lower().strip("'") not in _AUXILIARIES]
+    return {recount.skeleton(_stem(w.strip("'"))) for w in words
+            if recount.content(w.strip("'"))}
+
+
 def unfounded_question(text: Any, grounds: Sequence[str] | None) -> str:
     """BRIEF 730 (planning's ruling (6)): `UNSPEAKABLE_PREMISE` when a question
     in the line uses a content word (`recount.content`) that neither its
@@ -1510,12 +1626,12 @@ def unfounded_question(text: Any, grounds: Sequence[str] | None) -> str:
         from ..context.emotion_tags import parse_reply
 
         speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
-        have = set().union(*(recount.content(str(g)) for g in grounds)) if grounds else set()
-        free = {recount.skeleton(w) for w in ASK_FREE_WORDS}
+        have = set().union(*(_content(str(g)) for g in grounds)) if grounds else set()
+        free = {recount.skeleton(_stem(w)) for w in ASK_FREE_WORDS}
         for sentence in recount._sentences(speech):
             if not sentence.rstrip().endswith("?"):
                 continue
-            if recount.content(sentence) - have - free:
+            if _content(sentence) - have - free:
                 return UNSPEAKABLE_PREMISE
     except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
         log.warning("l4: the question's premise was not checked", exc_info=True)
@@ -1545,6 +1661,44 @@ _ABOUT_HIM_RE = __import__("re").compile(
 #: question refers to him and states nothing.
 _INDIRECT_RE = __import__("re").compile(
     r"\b(?:what|where|when|how|whether|if|why|which|who)\s+$", __import__("re").I)
+#: BRIEF 764 (1): WHAT HE HAS BEEN DOING, HOW OFTEN AND WITH WHOM IS A
+#: PREMISE. Live 12-03 01:14:07Z: "I've been thinking about how you've been
+#: playing Slay the Spire with Allison almost every night", 54 s after room
+#: speech held it; "how" made it an indirect question and nothing was checked.
+#: A habit ("you've been ...ing") or a frequency is a claim even inside "how",
+#: and "I overheard" does not soften one (758: it may say it overheard the
+#: game talked of, never that he plays it nightly).
+_HABIT_RE = __import__("re").compile(
+    r"\byou(?:['’]ve|\s+have)\s+(?:\w+\s+)?been\s+[a-z]+ing\b", __import__("re").I)
+_FREQUENCY_RE = __import__("re").compile(
+    r"\b(?:(?:almost|nearly|pretty\s+much)\s+)?(?:every|each)\s+(?:single\s+)?"
+    r"(?:night|day|morning|evening|week|weekend|time)\b|\b(?:nightly|always|usually"
+    r"|often|regularly|constantly|all\s+the\s+time|most\s+(?:nights|days|evenings))\b",
+    __import__("re").I)
+_YOU_DO_RE = __import__("re").compile(
+    r"\byou(?:['’](?:re|ve|d))?\s+(?!might\b|may\b|could\b|would\b)[a-z]+\b",
+    __import__("re").I)
+_OVERHEARD_HEDGE_RE = __import__("re").compile(r"\bI\s+overheard\b", __import__("re").I)
+_PREMISE_NOT_FREE = frozenset("work worked worker plan plans".split())
+#: BRIEF 767 (4): "you" AS THE SUBJECT, the sentence's or a clause's, and the
+#: verb it takes (past or present: "You hate the new mic.", "You work nights
+#: now."). "you" as an object ("I'll keep you posted.", "Let me tell you
+#: something.") states nothing of him, nor does "you" with a modal or a need
+#: ("You need to hear this.").
+_YOU_SUBJECT_RE = __import__("re").compile(
+    r"(?:^|[,;:—–]\s*|\b(?:and|but|so|because|since|that|while|now|then)\s+)"
+    r"(?:(?:hey|well|oh|ok|okay|ryan|so)[,!]?\s+)*"
+    r"you(?:['’](?:re|ve|d))?\s+(?:(?:were|are|was|have|had|did|do|does|just|still"
+    r"|already|always|never|really|clearly|obviously|been|seem|seemed)\s+)*([a-z]+)\b",
+    __import__("re").I)
+_NOT_A_CLAIM = frozenset("""
+need needs should can could might may must will would wanna gotta ought want know
+mean see guys all two too and or okay alright there here bet
+""".split())
+#: A statement with a tag on it is a statement ("You were testing mics Friday, right?").
+_TAG_RE_767 = __import__("re").compile(
+    r",\s*(?:right|yeah|yes|no|correct|huh|eh|or\s+not|(?:did|were|are|do|was|have|had)"
+    r"n['’]t\s+(?:you|it))\s*\?\s*$", __import__("re").I)
 _PRESUPPOSE_RE = __import__("re").compile(
     r"^\s*(?:why|how\s+come|what\s+made)\b", __import__("re").I)
 #: Day and time words: a day is `wrong_day`'s to check, not a premise.
@@ -1586,6 +1740,86 @@ def own_seeing(text: Any) -> list[str]:
     return [x for x in recount._sentences(speech) if _OWN_SEEING_RE.search(x)]
 
 
+def heard_lines(lines: Sequence[str] | None) -> list[str]:
+    """BRIEF 758: of a frame's lines, the ones it overheard. Pure."""
+    from mind import telling
+
+    return [str(x) for x in lines or ()
+            if telling.standing_of_line(str(x)) == telling.OVERHEARD]
+
+
+def overheard_alone(lines: Sequence[str] | None) -> bool:
+    """BRIEF 758: does the item rest on overheard speech alone (an overheard
+    line, and beside it at most its own guess)? Pure."""
+    from mind import telling
+
+    standings = {telling.standing_of_line(str(x)) for x in lines or ()
+                 if str(x or "").strip()}
+    return telling.OVERHEARD in standings and standings <= {telling.OVERHEARD,
+                                                             telling.THOUGHT}
+
+
+_OVERHEARD_DAY_RE = __import__("re").compile(
+    r"^I overheard, not said to me, on ([^:“]+?)\s*:")
+
+
+def overheard_when(lines: Sequence[str] | None) -> str:
+    """BRIEF 758: " on <day>" of the first overheard line, "" with none. Pure."""
+    for x in heard_lines(lines):
+        m = _OVERHEARD_DAY_RE.match(str(x))
+        if m:
+            return f" on {m.group(1).strip()}"
+    return ""
+
+
+#: BRIEF 758: the line puts something to him as said to the robot.
+_SAID_TO_ME_RE = __import__("re").compile(
+    r"\byou(?:['’](?:d|ve))?\s+(?:(?:had|have|just|once|already)\s+)?"
+    r"(?:said|told\s+me|mentioned|were\s+saying|were\s+telling\s+me)\b",
+    __import__("re").I)
+#: BRIEF 758: the line says it overheard.
+_SAYS_OVERHEARD_RE = __import__("re").compile(
+    r"\b(?:overheard|overhear(?:ing)?|heard\s+you|caught\s+you\s+saying)\b",
+    __import__("re").I)
+
+
+def _quoted(line: Any) -> str:
+    """The words a ground line quotes (“...”), else the line after its head."""
+    text = str(line or "")
+    if "“" in text:
+        return text.split("“", 1)[1].rsplit("”", 1)[0]
+    return text.split(":", 1)[-1]
+
+
+def overheard_said(text: Any, heard: Sequence[str] | None,
+                   held: Sequence[str] | None = None, *, alone: bool = False) -> str:
+    """BRIEF 758: `UNSPEAKABLE_OVERHEARD` when a sentence of the line says "you
+    said", "you told me" or "you mentioned" about a content word an overheard
+    line holds and no told line does (`held`), or when an item resting on
+    overheard speech alone (`alone`) is said without saying it overheard;
+    else "". Pure. Never raises."""
+    if not heard and not alone:
+        return ""
+    try:
+        from mind import recount
+
+        from ..context.emotion_tags import parse_reply
+
+        speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
+        if alone and speech and not _SAYS_OVERHEARD_RE.search(speech):
+            return UNSPEAKABLE_OVERHEARD
+        #: The words each line quotes, not its standing's own words.
+        was = set().union(*(recount.content(_quoted(g)) for g in heard)) if heard else set()
+        told = set().union(*(recount.content(_quoted(g)) for g in held)) if held else set()
+        for sentence in recount._sentences(speech):
+            if _SAID_TO_ME_RE.search(sentence) and \
+                    (recount.content(sentence) & was) - told:
+                return UNSPEAKABLE_OVERHEARD
+    except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
+        log.warning("l4: the overheard line was not checked", exc_info=True)
+    return ""
+
+
 def held_lines(lines: Sequence[str] | None) -> list[str]:
     """BRIEF 741 (3): of a frame's ground and recall lines, the ones a fact
     about him may rest on: what he told it (his turns, a fact he told) and
@@ -1593,8 +1827,11 @@ def held_lines(lines: Sequence[str] | None) -> list[str]:
     Pure."""
     from mind import telling
 
+    #: BRIEF 767 (3): a fact he told, recalled as a fact ("a fact I keep",
+    #: `telling.KEPT`: a fact row with no thought or overheard mark), holds
+    #: too, as this docstring always said.
     return [str(x) for x in lines or ()
-            if telling.standing_of_line(str(x)) in telling.FACT_STANDINGS]
+            if telling.standing_of_line(str(x)) in (*telling.FACT_STANDINGS, telling.KEPT)]
 
 
 def claims_about_him(text: Any) -> list[str]:
@@ -1608,16 +1845,31 @@ def claims_about_him(text: Any) -> list[str]:
     speech = parse_reply(str(text or "").strip(), head=True)[0].strip()
     out = []
     for sentence in recount._sentences(speech):
+        #: BRIEF 764 (1): a habit or a frequency of his, "how" or not.
+        habit = bool(_HABIT_RE.search(sentence)) or (
+            bool(_FREQUENCY_RE.search(sentence)) and bool(_YOU_DO_RE.search(sentence)))
+        if habit and not sentence.rstrip().endswith("?") and not _HEDGE_RE.search(
+                _OVERHEARD_HEDGE_RE.sub(" ", sentence)):
+            out.append(sentence)
+            continue
         if _HEDGE_RE.search(sentence):
             continue
         #: What he said, told or asked is 715's recount search over his own
         #: turns on the live session (`unsupported_recount`), not this check.
         if recount.claims(sentence):
             continue
-        if not any(not _INDIRECT_RE.search(sentence[:m.start()])
-                   for m in _ABOUT_HIM_RE.finditer(sentence)):
+        #: BRIEF 767 (4): a why-question presupposes by the old pattern; any
+        #: other sentence states something of him only with "you" as its
+        #: subject (`_YOU_SUBJECT_RE`), and a tag ("..., right?") is a statement.
+        question = sentence.rstrip().endswith("?") and not _TAG_RE_767.search(sentence)
+        if question:
+            if _PRESUPPOSE_RE.match(sentence) and any(
+                    not _INDIRECT_RE.search(sentence[:m.start()])
+                    for m in _ABOUT_HIM_RE.finditer(sentence)):
+                out.append(sentence)
             continue
-        if sentence.rstrip().endswith("?") and not _PRESUPPOSE_RE.match(sentence):
+        if not any(m.group(1).lower() not in _NOT_A_CLAIM
+                   for m in _YOU_SUBJECT_RE.finditer(sentence)):
             continue
         out.append(sentence)
     return out
@@ -1637,17 +1889,27 @@ def unfounded_premise(text: Any, held: Sequence[str] | None, *, note: str = "",
     try:
         from mind import recount
 
-        have = set().union(*(recount.content(str(g)) for g in held)) if held else set()
-        free = {recount.skeleton(w) for w in ASK_FREE_WORDS | _PREMISE_FREE_TIME}
+        have = set().union(*(_content(str(g)) for g in held)) if held else set()
+        #: BRIEF 767 (4): how a question is put is free; what he does is not
+        #: ("You work nights now." states his work).
+        free = {recount.skeleton(_stem(w))
+                for w in (ASK_FREE_WORDS - _PREMISE_NOT_FREE) | _PREMISE_FREE_TIME}
         for sentence in claims_about_him(text):
-            if recount.content(sentence) - have - free:
+            #: BRIEF 767 (2): a sentence worded as its own seeing is the seen
+            #: rule's, below ("I noticed you typing away." on a seen ground
+            #: "Ryan is typing" was refused here before that rule was reached).
+            if _OWN_SEEING_RE.search(sentence):
+                continue
+            if _content(sentence) - have - free:
                 return UNSPEAKABLE_PREMISE
         #: Planning's ruling (2): its own seeing, held by a seen ground.
-        saw = have | (set().union(*(recount.content(str(g)) for g in seen))
+        saw = have | (set().union(*(_content(str(g)) for g in seen))
                       if seen else set())
-        free_seeing = free | {recount.skeleton(w) for w in _SEEING_WORDS}
+        #: BRIEF 767 (2): and how an act goes on ("typing away") is no act.
+        free_seeing = free | {recount.skeleton(_stem(w))
+                              for w in _SEEING_WORDS | {"away", "along", "there"}}
         for sentence in own_seeing(text):
-            if recount.content(sentence) - saw - free_seeing:
+            if _content(sentence) - saw - free_seeing:
                 return UNSPEAKABLE_PREMISE
     except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
         log.warning("l4: the line's claim about him was not checked", exc_info=True)
@@ -1706,7 +1968,8 @@ def _words_for(day: Any, today: Any) -> set[str]:
         out |= {"yesterday", "last night"}
     elif gap == -1:
         out.add("tomorrow")
-    if 1 <= gap < 7:
+    #: BRIEF 767 (5): "last Friday" is true a week back to the day too.
+    if 1 <= gap <= 7:
         out.add(f"last {name}")
     return out
 
@@ -1733,6 +1996,23 @@ def empty_line(text: Any, grounds: Sequence[str] | None) -> str:
     except Exception:  # noqa: BLE001 - a check that cannot judge lets it pass
         log.warning("l4: the line's point was not checked", exc_info=True)
     return ""
+
+
+_REPORTED_RE = __import__("re").compile(
+    r"\b(?:said|told\s+me|mentioned|saying|telling\s+me)\b", __import__("re").I)
+
+
+def _sentence_at(text: str, at: int) -> str:
+    """The sentence of `text` around offset `at`. Pure."""
+    import re
+
+    start = max((m.end() for m in re.finditer(r"[.!?]\s+", text[:at])), default=0)
+    end = re.search(r"[.!?](?:\s|$)", text[at:])
+    return text[start: at + (end.end() if end else len(text) - at)]
+
+
+_PRESENT_DAY_WORDS = frozenset({"today", "tonight", "this morning", "this afternoon",
+                                "this evening"})
 
 
 def wrong_day(text: Any, grounds: Sequence[str] | None, note: str = "",
@@ -1787,6 +2067,12 @@ def wrong_day(text: Any, grounds: Sequence[str] | None, note: str = "",
             if said_days and word not in said_ok:
                 return UNSPEAKABLE_WRONG_DAY
         for m in _DAY_WORD_RE.finditer(speech):
+            #: BRIEF 767 (5): a day word about the present ("Any better
+            #: today?") is about now, not a day of the frame; one tied to his
+            #: saying is checked above.
+            if norm(m.group(0)) in _PRESENT_DAY_WORDS and not _REPORTED_RE.search(
+                    _sentence_at(speech, m.start())):
+                continue
             if norm(m.group(0)) not in any_ok:
                 return UNSPEAKABLE_WRONG_DAY
         #: "a few weeks ago", "last week": some date of the frame that far back.
@@ -1808,6 +2094,7 @@ def _forget_run(run_id: str) -> str:
     _NEWS.pop(str(run_id or ""), None)
     _HELD.pop(str(run_id or ""), None)
     _SEEN.pop(str(run_id or ""), None)
+    _HEARD.pop(str(run_id or ""), None)
     return _FLAGGED.pop(str(run_id or ""), "")
 
 
@@ -1820,7 +2107,9 @@ def precheck_run(run_id: Any, text: Any) -> str:
     try:
         if key not in _CONTEXT:
             return ""
-        reason = unsupported_recount(_STORES.get(key), text, _GROUNDS.get(key)) or \
+        heard, alone = _HEARD.get(key, ([], False))
+        reason = overheard_said(text, heard, _HELD.get(key), alone=alone) or \
+            unsupported_recount(_STORES.get(key), text, _GROUNDS.get(key)) or \
             unfounded_question(text, _GROUNDS.get(key)) or \
             unfounded_premise(text, _HELD.get(key),
                               note=str((_CONTEXT.get(key) or {}).get("note") or ""),
@@ -2228,7 +2517,10 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                           #: own check) and a ritual's greeting.
                           held=(None if str(origin or "") in (NEWS_ORIGIN, *GREETING_ORIGINS)
                                 else held_lines([*grounds, *knows])),
-                          seen=seen_lines([*grounds, *knows]))
+                          seen=seen_lines([*grounds, *knows]),
+                          #: BRIEF 758: what it overheard, and if that is all.
+                          heard=(heard_lines([*grounds, *knows]),
+                                 overheard_alone(grounds)))
         started = time.monotonic()
         try:
             from ..mind_loop.deliver import await_terminal

@@ -310,13 +310,15 @@ def _question(now: float, cites: list[int]) -> dict:
             "cites": [{"table": "turns", "id": i} for i in cites]}
 
 
-def test_an_overheard_only_question_is_not_raised_and_one_with_his_words_is(store):
+def test_an_overheard_only_question_is_raised_and_one_with_his_words_is(store):
+    """BRIEF 758 reversed 741 (4) on his word: an overheard-only question is
+    raised, worded as overheard (`test_758_...`)."""
     now = time.time()
     heard = _turn(store, "Three more plates to print.", "overheard")
     key = "curiosity.are-the-three-plates-for-the-card-shuffler"
     store.set("state", key, {"json": _question(now, [heard])}, writer="test")
     assert telling.overheard_only(store, _question(now, [heard]))
-    assert key not in [k for k, _r in pursuit.asked_rows(store, now=now)]
+    assert key in [k for k, _r in pursuit.asked_rows(store, now=now)]
 
     his = _turn(store, "I'm printing plates for the shuffler.", "voice")
     both = _question(now, [heard, his])

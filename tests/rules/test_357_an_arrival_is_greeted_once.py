@@ -35,9 +35,14 @@ from brain.store import Store
 from brain.turn import ManualClock, Turn
 from brain.turn.gates import MODE_ENFORCE, MODE_OFF, GateConfig, GateStack
 from mind.common import epoch
+from mind.vitals import ROOM_UNKNOWN_AFTER_S
 
 SKIP_REASON = "already in conversation"
 
+
+#: BRIEF 745: the roster window the stale-row case runs at (its row is 2 x
+#: this old, 40 s: stale to the roster, inside room-sense's 60 s bound).
+STALE_ROSTER_WINDOW_S = 20.0
 
 @pytest.fixture
 def store(tmp_path):
@@ -78,10 +83,19 @@ class Room:
         #: `room_now` as perception writes it: him alone, fresh -- or stale
         #: by twice the gate's freshness window, which is the roster's
         #: "cannot tell" word and admits a voice turn WITHOUT opening.
+        #: BRIEF 745 (4): a row past room-sense's bound (60 s) is UNKNOWN and
+        #: admits only the name, so the stale case can no longer be 2 x the
+        #: default 90 s roster window (180 s). It narrows the roster's window
+        #: instead (`STALE_ROSTER_WINDOW_S`), keeping the row stale for the
+        #: roster ("cannot tell") and inside the bound -- this file's subject
+        #: is the grace edge after an admitted CLOSED turn, not staleness.
+        if not room_fresh:
+            knobs.setdefault("floor_n_present_fresh_s", STALE_ROSTER_WINDOW_S)
         cfg = dataclasses.replace(
             GateConfig(), rest_mode=MODE_OFF,
             floor_mode=MODE_OFF, addressing_mode=MODE_ENFORCE, **knobs)
         room_ts = self.at if room_fresh else self.at - 2 * cfg.floor_n_present_fresh_s
+        assert room_fresh or self.at - room_ts < ROOM_UNKNOWN_AFTER_S
         store.set("state", "room_now",
                   {"json": {"ts": room_ts, "people": ["id:Ryan"], "n_present": 1}},
                   writer="perception.room")

@@ -99,6 +99,14 @@ SOMA_JOB = "mind_soma"
 VOICE_DISK_TIMEOUT_S = 1.5
 DRIVES_JOB = "mind_drives"
 TASTE_JOB = "mind_taste"
+#: BRIEF 759 (b): the share of `mind_taste`'s cap the scan may spend asking.
+#: gx10-1, three days to 12-03: 185 runs timed out at the 60 s cap inside a
+#: verdict call, and a cancelled scan writes nothing (580), so 6,534 answered
+#: calls kept 102 verdicts and the next fire asked the same lines again. The
+#: scan stops asking here and writes what it judged; the rest is next fire's.
+TASTE_SCAN_SHARE = 0.6
+#: The scan's time when no scheduler names the cap (a test, a hand call).
+TASTE_SCAN_S = 36.0
 RHYTHM_JOB = "mind_rhythm"
 ROUTE_JOB = "mind_route"
 APPRAISE_JOB = "mind_appraise"
@@ -225,6 +233,9 @@ PRESENCE_S = 1
 #: 10 min, `taste_verdicts.py run` every 15 min 06:00-23:00.
 MOOD_S = 900
 SOMA_S = 600
+#: BRIEF 745 (3): the least time between two early soma ticks the residents
+#: spin arms for one stale room row (one soma tick degrades it at once).
+ROOM_SENSE_REARM_S = SOMA_S
 DRIVES_S = 600
 TASTE_CRON = "*/15 6-22 * * *"
 #: `IV:2501-2507`: the rhythm comparator, at most once a minute.
@@ -853,6 +864,8 @@ class MindLoop:
         self._lock = job_meter.MeteredLock("the mind lock")
         self._prompt: str | None = None
         self._scheduler: Any = None
+        #: BRIEF 745 (3): when the residents spin last armed an early soma tick.
+        self._room_sense_armed_at: float | None = None
         #: Part D's hold, now real. `REWRITE-PLAN.md` 6.1 says *the scheduler*
         #: holds the ambient consumers from the first streamed token of a
         #: spoken reply to the last audio chunk, so the valve lives on
@@ -1141,7 +1154,10 @@ class MindLoop:
         async with self._lock:
             plan, objects = await asyncio.to_thread(self._taste_begin, classifier)
         if classifier is not None and plan["rows"] is not None:
+            until = time.monotonic() + self._taste_scan_s()
             for row, text in taste_engine.lines(plan):
+                if time.monotonic() >= until:
+                    break
                 try:
                     verdict = await classifier.ajudge(text, plan["candidates"])
                 except Exception:  # noqa: BLE001 - rule 125: stop, do not advance
@@ -1151,6 +1167,15 @@ class MindLoop:
         async with self._lock:
             return await asyncio.to_thread(self._taste_finish, now, plan, objects,
                                            classifier)
+
+    def _taste_scan_s(self) -> float:
+        """BRIEF 759 (b): how long the scan asks: `TASTE_SCAN_SHARE` of the
+        job's own cap, read from the scheduler; `TASTE_SCAN_S` without one."""
+        try:
+            cap = float(self._scheduler.spec(TASTE_JOB).wall_cap_s)
+        except Exception:  # noqa: BLE001 - no scheduler, no such job
+            return TASTE_SCAN_S
+        return TASTE_SCAN_SHARE * cap if cap > 0 else TASTE_SCAN_S
 
     def _taste_hold_bound(self) -> float:
         """BRIEF 580: how long a held verdict ask may sleep on the hold: until
@@ -1255,6 +1280,17 @@ class MindLoop:
             #: or once a minute; `mind_drives` walks them (rule 100).
             await asyncio.to_thread(residents.sample_presence, self.store, now)
             lane = await asyncio.to_thread(residents.need_lane, self.store, now)
+            #: BRIEF 745 (3): THE VITAL IS PROMPT. When the room row crosses
+            #: its bound (`vitals.ROOM_UNKNOWN_AFTER_S`) and room-sense has not
+            #: degraded, soma ticks now instead of up to 600 s later; once per
+            #: crossing (`ROOM_SENSE_REARM_S`), so a held beat is not re-asked
+            #: every spin.
+            overdue = await asyncio.to_thread(soma_engine.room_sense_overdue,
+                                              self.store, now)
+        if overdue and (self._room_sense_armed_at is None
+                        or now - self._room_sense_armed_at >= ROOM_SENSE_REARM_S):
+            self._room_sense_armed_at = now
+            self._arm(SOMA_JOB, 0.0)
         intents: dict[str, Any] = {"called": 0}
         if self.config.intent_enabled and self.gateway is not None:
             if self.held():
@@ -2559,6 +2595,10 @@ class MindLoop:
     ARMED_BY: dict[str, frozenset[str]] = {
         PROPOSE_JOB: frozenset({APPRAISE_JOB}),
         DELIVER_JOB: frozenset({RESIDENTS_JOB}),
+        #: BRIEF 745 (3): an EARLY tick when the room row crosses its bound;
+        #: soma keeps its own 600 s cadence, and `mind_residents` is never
+        #: superseded, so this hand orphans nothing.
+        SOMA_JOB: frozenset({RESIDENTS_JOB}),
     }
 
     def superseded_jobs(self) -> frozenset[str]:
@@ -2669,6 +2709,7 @@ class MindLoop:
             found,
             goals,
             intentions,
+            interests,
             pursuit,
             rituals,
             topics,
@@ -2721,10 +2762,11 @@ class MindLoop:
         #: question resolved by search; a lookup right after a talk).
         #: BRIEF 730 (3): `followups`, his plans, ended events and the night's
         #: things to come back to, the tenth; (2) `feed`, the summariser's
-        #: stories, the eleventh.
+        #: stories, the eleventh. BRIEF 752: `interests`, the twelfth: a top
+        #: interest or strong taste with evidence this week.
         writers: tuple[Any, ...] = (rituals, intentions, becoming, topics,
                                     expectation, goals, pursuit, correspond, found,
-                                    followups, feed)
+                                    followups, feed, interests)
         if not self.config.expectation:
             writers = tuple(w for w in writers if w is not expectation)
         if not self.config.goals:

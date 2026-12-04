@@ -275,6 +275,9 @@ SHELF_LIFE_S: dict[str, float] = {
     #: BRIEF 730 (2): 36 HOURS, design 3.4's shelf for a story ("off the
     #: list 36 h after first seen"); each item states what is left of it.
     "feed": 36 * 3600.0,
+    #: BRIEF 752: A WEEK, the evidence window (`interests.EVIDENCE_WINDOW_S`);
+    #: each item states what is left of it.
+    "interest": 7 * DAY_S,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
 #: BRIEF 686 (7): the origin of what it may say of its own soul changing.
@@ -421,6 +424,8 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     "followup": 8.0,
     #: BRIEF 730 (2): EIGHT, design 3.4's BASE; each item names its value.
     "feed": 8.0,
+    #: BRIEF 752: EIGHT, design 3.4's BASE; each item names its value.
+    "interest": 8.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability
@@ -881,8 +886,11 @@ CONSEQUENCE_CAMERA = 0.3
 def cold_ask(row: Mapping[str, Any] | Item | None) -> bool:
     """BRIEF 740 (3): IS THIS ITEM A COLD ASK: a question for him (origin
     `ASKED_ORIGIN`) with nothing it knows said first (every ask today; design
-    3.7's `knows` lands `tell_ask`), not an obligation. PURE."""
+    3.7's `knows` lands `tell_ask`), not an obligation. BRIEF 742: a row
+    whose look found his line or a source (`form` not `ask`) is not cold. PURE."""
     item = row if isinstance(row, Item) else from_row(row or {})
+    if not isinstance(row, Item) and looked_form(row) not in ("", "ask"):
+        return False
     return item is not None and item.origin == ASKED_ORIGIN and not item.obligation
 
 
@@ -895,6 +903,9 @@ def consequence(row: Mapping[str, Any]) -> float:
 
     if row.get(worth.CAMERA_FIELD) is True:
         return CONSEQUENCE_CAMERA
+    #: BRIEF 758: overheard speech alone weighs as a thought, whatever its kind.
+    if str(row.get(worth.GROUND_FIELD) or "") == worth.HEARD_GROUND:
+        return CONSEQUENCE_FOUND_OR_THOUGHT
     if str(row.get(worth.GROUND_FIELD) or "") == "told" \
             or str(row.get(worth.KIND_FIELD) or "") in worth.HIS_KINDS:
         return CONSEQUENCE_HIS
@@ -931,11 +942,16 @@ def priced(item: Item, row: Mapping[str, Any],
         value *= scale
         if scale != 1.0:
             terms["base_scale"] = round(scale, 4)
-    elif cold_ask(item) and not self_priced(item):
+    elif cold_ask(item) and not self_priced(item) and looked_form(row) in ("", "ask"):
         c = consequence(row)
         value = prices_mod.get(prices, prices_mod.COLD_ASK) * c
         terms["cold_ask"] = round(prices_mod.get(prices, prices_mod.COLD_ASK), 4)
         terms["consequence"] = c
+    #: BRIEF 742: what it already knows makes the line less new.
+    if NEW_FIELD in row:
+        new = knows_new(row)
+        value *= new
+        terms["new"] = new
     if item.origin == REACTION_ORIGIN:
         weight = voice_weight(item, prices)
         value *= weight
@@ -1310,7 +1326,9 @@ def add(state: dict[str, Any], item: Item, *, now: float) -> dict[str, Any]:
                          #: BRIEF 668: nor the ground its first touch stamped.
                          *sighting.ITEM_FIELDS,
                          #: BRIEF 711: nor the kind its first touch stamped.
-                         *worth.ITEM_FIELDS):
+                         *worth.ITEM_FIELDS,
+                         #: BRIEF 742: nor what the last look found.
+                         *LOOK_FIELDS):
                 if name in existing:
                     row[name] = existing[name]
             rows[index] = row
@@ -2957,6 +2975,11 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     #: family holds down are logged once per family per day.
     stamp_families(store, state)
     log_suppressed(store, state, now=now, tz=tz)
+    #: BRIEF 742: LOOK BEFORE ASKING, here on the collect's worker thread.
+    look_before_asking(store, state, now=now)
+    #: BRIEF 764 (4a, 4b): the door a camera-only item passed, and a cold
+    #: ask's price terms, written on its row.
+    stamp_door_and_price(store, state, now=now)
     save(store, state)
     row = {"event": "agenda_collect", "added": added, "dropped": len(dropped),
            "items": len(state.get("items") or ()), "writers_failed": failed,
@@ -2967,6 +2990,122 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
            "pending": len(state.get(cooling.PENDING_KEY) or ())}
     append_ledger(store, LEDGER_SOURCE, row, writer=WRITER)
     return row
+
+
+#: BRIEF 742: the row fields the look writes (`telling.LOOK_FIELDS`).
+KNOWS_FIELD = "knows"
+FORM_FIELD = "form"
+NEW_FIELD = "knows_new"
+LOOK_FIELDS: tuple[str, ...] = (KNOWS_FIELD, FORM_FIELD, NEW_FIELD)
+#: The origins whose item may be a question for him (`telling.base_form`).
+LOOK_ORIGINS: tuple[str, ...] = ("curiosity", "topic")
+
+
+def look_before_asking(store: Any, state: dict[str, Any], *, now: float) -> int:
+    """BRIEF 742 (design 3.7): FOR EVERY ITEM WHOSE FORM IS `ask`, what it
+    already holds on the subject (`telling.look`) rides on its row as `knows`
+    with ref and standing; with a told line its `form` is `tell_ask`, with a
+    found one `tell`; and `knows_new` is design 3.4's `new` by the overlap of
+    the note with a known line (`reach.new_of`), less the words that name its
+    subject (BRIEF 773, `telling.subject_words`), which `priced` multiplies in.
+    Run by `collect`, off the voice path; the gate's tick reads only the row.
+    PREPARATION NEVER CLOSES A QUESTION: no curiosity row is written. Returns
+    how many items were looked at. Never raises."""
+    from . import reach, residents, telling
+    from . import subject as subj
+
+    cache: dict[str, Any] = {}
+    lexicon = None
+    n = 0
+    for row in state.get("items") or ():
+        if not isinstance(row, dict) or str(row.get("origin") or "") not in LOOK_ORIGINS:
+            continue
+        try:
+            decision = worth.decision_of(row)
+            form = telling.base_form(store, decision, now=now)
+            if form != telling.ASK:
+                for name in LOOK_FIELDS:
+                    row.pop(name, None)
+                continue
+            key = str(row.get("store_key") or "")
+            record = telling._state(store, key) if key.startswith("curiosity.") else None
+            note = residents.note_for_key(store, key) if key else str(row.get("subject") or "")
+            if lexicon is None:
+                lexicon = subj.lexicon(store)
+            found = telling.look(store, record, key=key, note=note, now=now,
+                                 lexicon=lexicon, cache=cache)
+            #: BRIEF 773: the subject's own name is not what it knows.
+            named = telling.subject_words(store, key=key)
+            n += 1
+        except Exception:  # noqa: BLE001 - one item's look never costs the collect
+            log.warning("agenda: the look for %s failed", row.get("id"), exc_info=True)
+            continue
+        row[KNOWS_FIELD] = [telling.knows_row(g) for g in found]
+        row[FORM_FIELD] = telling.form_after(found, telling.ASK)
+        row[NEW_FIELD] = round(reach.new_of(reach.Context(now=now), note,
+                                            [g.text for g in found], subject=named), 4)
+    return n
+
+
+#: BRIEF 764 (4a): the door a camera-only item passed (`worth.door_of`):
+#: `joins`, `unusual`, or `none` (no candidate). Absent on any other item.
+DOOR_FIELD = "ask_door"
+DOOR_NONE = "none"
+#: BRIEF 764 (4b): a cold ask's price terms: its base, its consequence and the
+#: ground and kind that set it. Absent on any other item.
+ASK_PRICE_FIELD = "ask_price"
+
+
+def stamp_door_and_price(store: Any, state: dict[str, Any], *, now: float) -> int:
+    """BRIEF 764 (4a, 4b): on each camera-only row the door it passed, and
+    on each cold ask its price terms at this collect's settings, so a census
+    reads why an item was or was not a candidate and what priced it. Run by
+    `collect`, off the voice path. Returns how many rows it stamped. Never
+    raises."""
+    from . import prices as prices_mod
+
+    try:
+        settings = prices_mod.read(store)
+        joins = (worth.read(store).get(worth.JOINS_KEY) or {})
+    except Exception:  # noqa: BLE001
+        log.warning("agenda: the door and price stamps could not be read", exc_info=True)
+        return 0
+    n = 0
+    for row in state.get("items") or ():
+        if not isinstance(row, dict):
+            continue
+        try:
+            if row.get(worth.CAMERA_FIELD) is True:
+                door, _w = worth.door_of(row, joins.get(worth.joins_key(row)) or {})
+                row[DOOR_FIELD] = door or DOOR_NONE
+                n += 1
+            else:
+                row.pop(DOOR_FIELD, None)
+            item = from_row(row)
+            if item is not None and cold_ask(row) and not self_priced(item):
+                value, terms = priced(item, row, settings)
+                row[ASK_PRICE_FIELD] = {
+                    "base": terms.get("cold_ask"), "consequence": terms.get("consequence"),
+                    "ground": str(row.get(worth.GROUND_FIELD) or ""),
+                    "kind": str(row.get(worth.KIND_FIELD) or ""),
+                    "camera": bool(row.get(worth.CAMERA_FIELD)), "value": round(value, 4)}
+                n += 1
+            else:
+                row.pop(ASK_PRICE_FIELD, None)
+        except Exception:  # noqa: BLE001 - one row's stamp never costs the collect
+            log.warning("agenda: %s was not stamped", row.get("id"), exc_info=True)
+    return n
+
+
+def knows_new(row: Mapping[str, Any] | None) -> float:
+    """BRIEF 742: the `new` term the look left on the row, 1.0 without. PURE."""
+    value = as_float((row or {}).get(NEW_FIELD), 1.0)
+    return max(0.5, min(1.0, value)) if value else 1.0
+
+
+def looked_form(row: Mapping[str, Any] | None) -> str:
+    """BRIEF 742: the form the look stored on the row, or "". PURE."""
+    return str((row or {}).get(FORM_FIELD) or "")
 
 
 def topic_of(item: Item | None) -> str:
@@ -3126,4 +3265,11 @@ __all__ = [
     "to_candidate",
     "topic_of",
     "TOPIC_ORIGIN",
+    "FORM_FIELD",
+    "KNOWS_FIELD",
+    "LOOK_FIELDS",
+    "NEW_FIELD",
+    "knows_new",
+    "look_before_asking",
+    "looked_form",
 ]

@@ -1699,6 +1699,10 @@ def held_wants(store: Any, now: float, *, session: str | None = None,
                                 session=live)
     if day:
         found.append(f"{HELD_GOAL_NEW}:{day}")
+    #: BRIEF 762 (O1): one position want at a time (`position_pass`).
+    from .position_pass import want_keys as position_wants
+
+    found += position_wants(store, now)
     proposed = cursor.get(GOAL_NEW_AT_KEY)
     spent = cursor.get(HELD_SPENT_KEY) or {}
     nothing = cursor.get(HELD_NOTHING_KEY) or {}
@@ -1957,10 +1961,27 @@ HELD_HELD = "held"
 HELD_CANCELLED = "cancelled"
 
 
-def _stamp_cites(store: Any, key: str, *, run_id: str, kind: str) -> bool:
+def pass_seen_of(trigger: Any) -> int | None:
+    """BRIEF 741b (2): the ledger id of the row the camera armed a scene pass
+    on (its cursor's `ledger_id`: a scene event or a seen activity), None for
+    any other pass. PURE."""
+    if getattr(trigger, "kind", None) != TRIGGER_SCENE:
+        return None
+    ident = (getattr(trigger, "cursor", None) or {}).get("ledger_id")
+    return int(ident) if isinstance(ident, int) and not isinstance(ident, bool) else None
+
+
+def _stamp_cites(store: Any, key: str, *, run_id: str, kind: str,
+                 event: Mapping[str, Any] | None = None) -> bool:
     """BRIEF 738 (5): `cites` on a curiosity the mull minted (737: "Mull-minted
     keys record no grounds"), from its pass (`memory.pass_cites`). A row that
-    already cites something is left. Never raises."""
+    already cites something is left. Never raises.
+
+    BRIEF 741b (2, 3): read against the row's own note (its question and its
+    thought), so what recall returned is cited row by row in its standing and
+    a web call is found only on the point; and a scene pass's `event` (the row
+    the camera armed it on) is cited as the camera's, so its own line about
+    what the camera saw is the camera's."""
     if not run_id:
         return False
     try:
@@ -1968,7 +1989,12 @@ def _stamp_cites(store: Any, key: str, *, run_id: str, kind: str) -> bool:
 
         from ..tools.memory import pass_cites
 
-        cites = pass_cites(store, run_id, kind)
+        payload = (store.get("state", key) or {}).get("json")
+        payload = payload if isinstance(payload, Mapping) else {}
+        note = " ".join(str(payload.get(f) or "") for f in ("question", "thought"))
+        seen = (event or {}).get("ledger_id") if isinstance(event, Mapping) else None
+        cites = pass_cites(store, run_id, kind, note=note,
+                           seen=seen if isinstance(seen, int) else None)
 
         def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
             if row is None or row.get("cites"):
@@ -2006,7 +2032,9 @@ MULL_LEFTS = (MULL_LEFT_STEP, MULL_LEFT_FINDING, MULL_LEFT_QUESTION, MULL_LEFT_N
 #: module imports this one's neighbours, so the word is not imported back.
 HELD_BY = "held_by"
 MULL_ROW_KEYS = frozenset({"event", "at", "ts", "about", "wants", "ran", "left",
-                           "detail", "run_id", "goal", "held_by"})
+                           "detail", "run_id", "goal", "held_by",
+                           #: BRIEF 764 (4c): what the pass stood on (`mull_cites`).
+                           "cites"})
 #: The effects whose landing is a finding, and those that are a kept note.
 _FINDING_EFFECTS = ("RESOLVE", "DETAIL")
 _NOTE_EFFECTS = ("NOTE", "REFLECT", "REMEMBER", "IDEA", "FEEL", "WONDER")
@@ -2196,6 +2224,36 @@ def mull_row(*, at: float, about: str, wants: Any, got: Mapping[str, Any],
             "about": str(about or ""), "wants": [str(w) for w in (wants or ())],
             "ran": bool(ran), "left": left, "detail": str(detail or "")[:300],
             "run_id": got.get("run_id"), "goal": str(goal or ""), "held_by": held_by}
+
+
+def mull_cites(store: Any, run_id: object, trigger: str, *, now: float,
+               session_id: str = "reachy") -> list[dict[str, Any]]:
+    """BRIEF 764 (4c): what a mull's row cites -- 738's `pass_cites` for its
+    pass (the run, then each tool call it made) and, on a pass about a
+    conversation that ended, the turns that pass was shown (`kind: "shown"`,
+    `shown_turns`, the conversation block's own span). [] for a mull that ran
+    no pass. Never raises."""
+    if not run_id:
+        return []
+    try:
+        from ..tools.memory import _pass_calls, pass_cites
+
+        cites = pass_cites(store, str(run_id), str(trigger or ""))
+        #: 741b's rule cites a recall call only by its returned rows on the
+        #: item's note, and a mull has no note: each call the pass made that
+        #: is cited by nothing else keeps its bare cite (764 (4c)).
+        held = {int(c["id"]) for c in cites if c.get("table") == "ledger"
+                and isinstance(c.get("id"), int)} | {int(c["via"]) for c in cites
+                                                      if isinstance(c.get("via"), int)}
+        cites += [{"table": "ledger", "id": int(r["id"]), "kind": "tool_call"}
+                  for r in _pass_calls(store, str(run_id)) if int(r["id"]) not in held]
+        if trigger == TRIGGER_ENDED:
+            cites += [{"table": "turns", "id": int(t), "kind": "shown"}
+                      for t in shown_turns(store, now=now, session_id=session_id) if t]
+        return cites
+    except Exception:  # noqa: BLE001 - a ground unkept never costs the row
+        log.warning("inner_life: the mull's grounds were not read", exc_info=True)
+        return []
 
 
 def _deviation_stamp(deviation: Deviation | None) -> str:
@@ -3090,7 +3148,7 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             if outcome == route_effects.WONDER_MINTED:
                 #: BRIEF 738 (5): the mull's question cites its grounds.
                 _stamp_cites(store, landed, run_id=str(run_id or ""),
-                             kind=str(trigger or ""))
+                             kind=str(trigger or ""), event=event)
             if outcome == route_effects.WONDER_REARMED:
                 counts[WONDER_REARMED_COUNT] += 1
             elif event:
@@ -3201,7 +3259,8 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             #: with no work on it. The topic reaches the agenda only once it
             #: has been worked on (`mind.topics.agenda_items`).
             if not _idea_topic(store, effect, subject, now=now, counts=counts,
-                               event=event):
+                               event=event, run_id=str(run_id or ""),
+                               trigger=str(trigger or "")):
                 drop("idea_not_written")
                 continue
         elif kind == "RESOLVE":
@@ -3294,7 +3353,8 @@ IDEA_THOUGHT_COUNT = "idea_thought"
 
 
 def _idea_topic(store: Any, effect: dict[str, Any], subject: str, *, now: float,
-                counts: dict[str, Any], event: Mapping[str, Any] | None = None) -> bool:
+                counts: dict[str, Any], event: Mapping[str, Any] | None = None,
+                run_id: str = "", trigger: str = "") -> bool:
     """BRIEF 369: an IDEA joins its topic or arms one. Counts which, by state."""
     from mind import topics
 
@@ -3342,6 +3402,9 @@ def _idea_topic(store: Any, effect: dict[str, Any], subject: str, *, now: float,
     counts["idea_new_topic"] = counts.get("idea_new_topic", 0) + 1
     if outcome == route_effects.WONDER_MINTED:
         topics.stamp_idea(store, key, moment=moment, why=why)
+        #: BRIEF 741b (3): the idea cites its pass, and a scene pass's seen
+        #: row: "You grabbed the boom again ..." (7967261) was the camera's.
+        _stamp_cites(store, key, run_id=run_id, kind=trigger, event=event)
     _stamp_scene_ground(store, key, line, event)
     return True
 
@@ -4420,8 +4483,10 @@ class InnerLife:
             log.info("inner_life: a %s pass lost its Tier A drive (%s) to a reply coming; "
                      "nothing is applied and it runs again after the reply",
                      trigger.kind, ", ".join(scope.lost))
-            held_row(self.store, outcome=HELD_CANCELLED, what="pass", at=self.now(),
-                     lost=scope.lost, trigger=trigger.kind)
+            #: BRIEF 763 (1): off the loop -- his turn is starting.
+            await asyncio.to_thread(held_row, self.store, outcome=HELD_CANCELLED,
+                                    what="pass", at=self.now(), lost=scope.lost,
+                                    trigger=trigger.kind)
             await self._wait_to_start()
         if run_id is None:
             value = getattr(admission, "value", str(admission))
@@ -4781,8 +4846,10 @@ class InnerLife:
                 #: The mull starts now, after the reply: its instant is this one.
                 now = None
                 #: BRIEF 738 (5): the hold held it: a row, not a log line.
-                held_row(self.store, outcome=HELD_HELD, what="mull", at=waited_from,
-                         trigger=str(why or ""))
+                #: BRIEF 763 (1): off the loop -- his turn may be starting.
+                await asyncio.to_thread(held_row, self.store, outcome=HELD_HELD,
+                                        what="mull", at=waited_from,
+                                        trigger=str(why or ""))
             #: BRIEF 598 (decision 215): the mull is deferrable work. A reply
             #: that becomes certain aborts its Tier B call in flight; the mull
             #: is then due again, nothing is spent or written, and it runs
@@ -4794,8 +4861,10 @@ class InnerLife:
                 break
             log.info("inner_life: a mull lost its Tier B call(s) (%s) to a reply coming; "
                      "it is due again and runs after the reply", ", ".join(scope.lost))
-            held_row(self.store, outcome=HELD_CANCELLED, what="mull", at=self.now(),
-                     lost=scope.lost, trigger=str(why or ""))
+            #: BRIEF 763 (1): off the loop -- his turn is starting.
+            await asyncio.to_thread(held_row, self.store, outcome=HELD_CANCELLED,
+                                    what="mull", at=self.now(), lost=scope.lost,
+                                    trigger=str(why or ""))
             now = None
         at = self._mull_at
         wants = [str(w) for w in (wants or ())]
@@ -4808,6 +4877,11 @@ class InnerLife:
                      or str(topic or "") or "the stimulation need")
             row = mull_row(at=at, about=about, wants=wants, got=got, goal=goal,
                            recent=recent)
+            #: BRIEF 764 (4c): the row cites what the pass stood on.
+            row["cites"] = await asyncio.to_thread(
+                mull_cites, self.store, got.get("run_id"), str(got.get("trigger") or ""),
+                now=at, session_id=str(getattr(getattr(self.mind, "config", None),
+                                               "session_id", "reachy") or "reachy"))
             try:
                 append_ledger(self.store, LEDGER_SOURCE, row, writer=WRITER)
             except Exception:  # noqa: BLE001 - accounting never costs a pass
@@ -4843,6 +4917,11 @@ class InnerLife:
                 if got is None:
                     #: BRIEF 495: a day want proposes a goal.
                     got, goal = await self._held_goal_propose(at, wants)
+                if got is None:
+                    #: BRIEF 762 (O1): a position want forms or tests a view.
+                    from .position_pass import held_position
+
+                    got, goal = await held_position(self, at, wants)
             if got is None:
                 got = await self._mull(why, now=at, topic=topic)
         finally:
@@ -5319,6 +5398,8 @@ class InnerLife:
             #: the dropped call's one warning names this kind. The tool list
             #: and the head are unchanged (decision 70).
             pass_kind=trigger.kind,
+            #: BRIEF 741b (2): a scene pass's seen row, for what it keeps.
+            pass_seen=pass_seen_of(trigger),
             #: BRIEF 621: a goal step's dead searches, from the step's scope
             #: (`reflective._reading_once`); () on every other pass.
             searched_empty=searched_empty_now(),

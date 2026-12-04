@@ -88,7 +88,7 @@ The writer in 3.2 becomes a follower: one Tier B pass per finished utterance, ad
 | Room | gx10-2's GPU is 91.8% idle while he speaks and 73.9% between turns (743); the follower stays off it while a reply is synthesised, as 675b has it | Same; several speakers leave less idle time, to be measured |
 
 Two limits stated now:
-- The follower reads text about a second behind. It can say whether the robot is in a conversation and whether it has something worth saying. It cannot find the moment: gaps between people are about 200 ms and the robot's first word is about 2.7 s after speech ends (743). The moment needs a turn-taking signal from the audio (from memory, to be verified: voice activity projection, Ekstedt and Skantze), and a way to claim the floor before the words exist: a look, the antennas, a short sound, which the rungs already have.
+- The follower reads text about a second behind. It can say whether the robot is in a conversation and whether it has something worth saying. It cannot find the moment: gaps between people are about 200 ms and the robot's first word is about 2.7 s after speech ends (743). The moment needs a turn-taking signal from the audio (voice activity projection, section 8), and a way to claim the floor before the words exist: a look or the antennas, which the rungs already have.
 - Overheard speech stays `heard` (741): the follower may use it to place the talk, never as something told to the robot.
 
 Not briefed: the several-people decider. Multi-person handling stays out of scope until he sets it.
@@ -153,9 +153,27 @@ T1 fixes plain faults and carries no question of taste. F2 is a latency change, 
 4. Falsifier: if fewer than four notes in five are right by his reading, the fields are wrong and T2 does not land.
 5. The scene's kinds scored from a week of rows, as 3.6 states; and, for F3, the slim pass run offline over fifty of his utterances with the act it would have named beside his words, for his reading.
 
-## 7. Open for him
+## 7. Answered by him (2026-12-02)
 
-1. Should a thing the robot said it would do in a talk ("I'll look that up") become a goal at the talk's end, or only when he asks again?
-2. `follow` in a quiet talk: never, or rarely?
-3. A reaction while he talks: movement only is designed. Is a movement in the middle of his sentence welcome at all, or only at his pauses?
-4. `about_to_leave`: should it bring a held item forward (last chance), or hold everything so he is not kept?
+| # | Question | His answer | Effect |
+|---|---|---|---|
+| 1 | "I'll look that up" said in a talk: a task afterwards, or only if he asks again? | "I would expect it's a task or immediate action, depending on the context." | An `owed_by_me` item whose route is a lookup (memory, web) starts at once, off the voice path, and what it finds is told through 730's `found` at the next opening; one that cannot be done now becomes a goal at the talk's end (T3) |
+| 2 | `follow` in a quiet talk: never, or rarely? | "Not never." | 3.4's cost is high at low liveliness and never a bar |
+| 3 | A movement in the middle of his sentence, or only at his pauses? | "A movement from it is welsome in the middle of my sentances." | F3's slim pass acts on a stable partial, mid-sentence |
+| 4 | `about_to_leave`: bring a held item forward, or hold everything? | "I'm not sure how this would be determined, but held." | While the kind holds, every unprompted line pays an added floor weight and nothing is brought forward; a goodbye may still be offered. How it is determined: `l4.interpret`'s kind, wired only if section 6 item 5 shows it predicts a leaving better than chance |
+
+## 8. What the research says (checked 2026-12-02 against the pages named; "not verified" where only a listing was read)
+
+| Finding | Source | Use here |
+|---|---|---|
+| Speaker change happens at transition-relevance places | Sacks, Schegloff and Jefferson 1974, *Language* 50: 696-735 | The follower's `floor` field, later |
+| Gaps between turns are of the order of 200 ms (mean +208 ms over ten languages for yes/no answers), while planning an utterance takes over 600 ms, so listeners project turn ends | Stivers et al. 2009, *PNAS* 106(26); Levinson and Torreira 2015, *Frontiers in Psychology* 6:731 | Why a text reader a second behind cannot find the moment (3.5) |
+| Hearers are ratified or not, addressed or unaddressed; bystanders and eavesdroppers stand outside | Goffman 1981, "Footing" (read through Goodwin and Goodwin's summary; primary text not verified) | `to_me`, `role` |
+| Voice activity projection predicts each speaker's coming voice activity from audio, and turn shifts and backchannels from that; real time at 14.6 ms a frame on a CPU; the model is dyadic, one channel a speaker | Ekstedt and Skantze 2022, arXiv 2205.09812; Inoue et al. 2024, arXiv 2401.04868 | The audio signal the several-people stage would need; not a drop-in for one microphone and many voices |
+| A region of low pitch cues a backchannel, weakly: 18% against 13% chance in English | Ward and Tsukahara 2000, *Journal of Pragmatics* 32: 1177-1207 | F3 is chosen from his words, not from prosody; the prosodic cue alone would not carry it |
+| Understanding is grounded to a criterion sufficient for the purpose, and what that costs depends on the medium | Clark and Brennan 1991, "Grounding in communication" | `open`: what has not been grounded between them |
+| Multi-party addressee detection fuses head pose and gaze with speech cues | Bohus and Horvitz 2010, ICMI-MLMI; Johansson and Skantze 2015, SIGDIAL | `to_me` takes the roster and who looks at the robot, later |
+| Topics shift stepwise ("topic shading") as well as at boundaries | Schegloff and Sacks 1973, *Semiotica* 8(4); Jefferson, *Structures of Social Action* ch. 9 | `move: tell` from the subject in hand, with no announcement |
+| A partner that discloses first draws more disclosure (shown for computers; robots not verified) | Moon 2000, *Journal of Consumer Research* 26(4) | Outside this design; bears on first-person inner lines (740) |
+| Proactive speech is taken worse when the person is busy; "better when relevant to the activity" is asserted more than measured | Cha et al. 2020, *IMWUT* 4(3); Reicherts et al. 2021, CUI | The added floor weight while focused; no claim that relevance buys welcome |
+| Deciding when to speak among several people is open: triadic and multimodal projection models report next-speaker accuracy of 0.51 to 0.67 with no live latency; a working robot that speaks when looked at or after a long silence reports a mean delay of 1.35 s | Elmers et al. 2025, arXiv 2507.07518; Qi and Skantze 2026, arXiv 2606.16731; Abbo et al. 2025, arXiv 2503.15496 | His words stand: it is "essentially impossible for this version"; the follower is groundwork, not the answer |

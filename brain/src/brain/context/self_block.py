@@ -92,6 +92,8 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from mind.vitals import ROOM_UNKNOWN_AFTER_S
+
 from mind import agenda as _agenda
 from mind import belief as _belief
 from mind import correspond as _correspond
@@ -857,7 +859,8 @@ def _present_names(ctx: Ctx) -> list[str]:
     """Named people on a FRESH room row's roster, as written (`Ryan`)."""
     room = ctx.row(ROOM_KEY)
     stamp = as_epoch((room or {}).get("ts"))
-    if room is None or not stamp or ctx.now - stamp > ROOM_FRESH_S:
+    #: BRIEF 745: room-sense's bound, not 360 s -- past it the row is unknown.
+    if room is None or not stamp or ctx.now - stamp > ROOM_UNKNOWN_AFTER_S:
         return []
     names: list[str] = []
     for entry in room.get("roster") or ():
@@ -918,7 +921,7 @@ def _room_now(ctx: Ctx) -> str | None:
     """Someone here, the room empty, or None when the room row is not fresh."""
     room = ctx.row(ROOM_KEY)
     stamp = as_epoch((room or {}).get("ts"))
-    if room is None or not stamp or ctx.now - stamp > ROOM_FRESH_S \
+    if room is None or not stamp or ctx.now - stamp > ROOM_UNKNOWN_AFTER_S \
             or room.get("camera_ok") is False:
         return None
     try:

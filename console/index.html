@@ -6937,8 +6937,12 @@ const DOMAINS = [
       //: SLICE 3: the day's lines. Taken and overheard are the poll's; dropped
       //: and merged are counted from the gateway's own rows, under them with
       //: the chart; the page lists the lines it did not take and why.
+      //: Brief 746 (1): how much audio the second listen keeps in front of
+      //: the moment the detector heard him start, with its default (1.0;
+      //: 0.5 the way back); read at his next turn's start (`live`).
       ["Hearing", Object.assign(withOver(seriesPanel("second_pass.ms"), hearingOver), {
         group: "Hearing", view: "hearing", also: ["speakers"], fig: "last heard",
+        knobs: ["hearing.pre_roll_s"],
         gload: hearingLoad, under: hearingUnder,
         //: S8: the voices waiting for a name: turns with a tag and no name bound.
         extra: [() => api("/api/turns" + qs({ limit: 60, session: "conversation" })), r => waiting(((r && r.turns) || [])
@@ -7123,12 +7127,12 @@ const DOMAINS = [
       //: Brief 740 (1): what prices what it brings up: a cold ask, a worked
       //: topic, the new producers' BASE, its soul's changes, and the salience
       //: a curiosity springs to in view. Each with its default; read by the
-      //: mind each tick (`live`).
+      //: mind each tick (`live`). Brief 752 adds the interest producer's BASE.
       ["Curiosities", { group: "Questions and research",
         route: "/api/mind/curiosities",
         knobs: ["price.cold_ask", "price.topic.base", "price.topic.per_work", "price.topic.cap",
                 "price.base.found", "price.base.feed", "price.base.followup", "price.base.inner",
-                "price.self", "price.in_view_salience"],
+                "price.base.interest", "price.self", "price.in_view_salience"],
         load: () => api("/api/mind/curiosities"),
         glance: r => {
           const t = r.total || {};
@@ -7481,6 +7485,8 @@ const DOMAINS = [
       //: is the four charts and the last run's token counts.
       ["Speed", Object.assign(seriesPanel("first_sound.speech_end"), {
         was: ["first-sound", "time-to-first-token", "total-run-time", "where-the-time-went"],
+        //: BRIEF 749: the second model beside the voice, share or hold.
+        knobs: ["voice.tier_b"],
         fig: ["first sound", latestMs], page: speedPage, group: "Runs and tools",
         //: S8: the early start's share and fault, from the top bar's health reading.
         extra: [null, () => {
@@ -8604,6 +8610,18 @@ PAGE_PARTS.push(r => {
   box.appendChild(el("pre", { class: "scroll" }, r.run ? j(r.run) : "not written yet"));
   return box;
 });
+//: 762: a page's position (its claim, reasons, what is against it, what would
+//: change it), after the links; "none" while the page view carries no
+//: `position` (762's pages_views adds it).
+PAGE_PARTS.push(r => { const P = (r.position || {}).position, T = (r.position || {}).tried;
+  const box = el("div", null, el("h3", null, "position"));
+  if (!P) { box.appendChild(el("p", { class: "note dim2" }, T ? "none formed: " + T.why + " (" + (T.hosts || []).join(", ") + ")" : "none")); return box; }
+  box.appendChild(el("p", null, P.claim, " ", badge(P.state, P.state === "untested" ? "warn" : "")));
+  (P.reasons || []).forEach(x => { box.appendChild(el("p", null, "Because: " + x.text + " [" + (x.hosts || []).join(", ") + "]")); box.appendChild(pagePath(x.rows)); });
+  box.appendChild(el("p", { class: "dim" }, "Against: " + ((P.against || {}).text || "")));
+  box.appendChild(el("p", { class: "dim" }, "Would change it: " + (P.would_change || "")));
+  box.appendChild(el("pre", { class: "scroll" }, j({ offered: P.offered, history: P.history, formed_at: P.formed_at, tested_at: P.tested_at })));
+  return box; });
 
 VIEWS.push({ id: "room", mode: "home", nav: false, label: "Room", render(root) {
   const cam = card("The camera"), who = card("The room now"), what = card("Objects");

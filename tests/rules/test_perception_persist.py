@@ -666,12 +666,18 @@ def test_the_deployed_stage_builder_reports_what_it_loaded(monkeypatch, store):
             pass
 
     monkeypatch.setattr("perception.faces_stage.FaceStage", StubFaceStage)
-    _stages, info, _close, _save = tick_mod.build_stages(sink)
-    assert built["query"] == sink.query, "the gallery is handed the store's read leg"
-    record = info["persons_store"]["load"]
-    assert record["loaded"] is True and record["persons"] == 1
-    assert record["wake_fired"] == 1
-    assert info["persons_store"]["available"] is True
+    _stages, info, close_all, _save = tick_mod.build_stages(sink)
+    # Closed before the `store` fixture closes: where the detector builds
+    # (gx10-1) this build starts the vocabulary reader, which otherwise polled
+    # the closed store once a minute into every later test (the 731+732 derive).
+    try:
+        assert built["query"] == sink.query, "the gallery is handed the store's read leg"
+        record = info["persons_store"]["load"]
+        assert record["loaded"] is True and record["persons"] == 1
+        assert record["wake_fired"] == 1
+        assert info["persons_store"]["available"] is True
+    finally:
+        close_all()
 
 
 # =====================================================================

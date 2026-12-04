@@ -52,11 +52,14 @@ class DeferrableScope:
         with contextlib.suppress(ValueError):
             self.calls.remove(call)
 
-    def abort(self, reason: str) -> list[str]:
-        """Abort every call this scope has out. Never raises."""
+    def abort(self, reason: str, *, keep: Any = None) -> list[str]:
+        """Abort every call this scope has out (but those `keep(call)` names:
+        BRIEF 749). Never raises."""
         stopped: list[str] = []
         for call in list(self.calls):
             try:
+                if keep is not None and keep(call):
+                    continue
                 if call.abort(reason):
                     consumer = str(getattr(call, "consumer", "") or "tier b")
                     stopped.append(consumer)
@@ -116,9 +119,10 @@ def outside() -> Iterator[None]:
         _SCOPE.reset(token)
 
 
-def abort(reason: str) -> list[str]:
-    """Abort every open scope's in-flight calls. Returns their consumers."""
+def abort(reason: str, *, keep: Any = None) -> list[str]:
+    """Abort every open scope's in-flight calls (but those `keep(call)`
+    names). Returns their consumers."""
     stopped: list[str] = []
     for scope in list(_OPEN):
-        stopped.extend(scope.abort(reason))
+        stopped.extend(scope.abort(reason, keep=keep))
     return stopped

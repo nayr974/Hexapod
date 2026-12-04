@@ -220,6 +220,45 @@ def _question(row: Mapping[str, Any]) -> str:
     return str(row.get("question") or row.get("text") or "").strip()
 
 
+#: BRIEF 764 (2): A QUESTION HE HAS ANSWERED IS NOT RAISED AGAIN, by any
+#: writer. Live 12-03 01:13:51Z: a topic (`curiosity.loom-1a2369bed94`,
+#: armed 12-02 11:55Z) offered "Did you say 'slight spire' or 'Slay the
+#: Spire'?" after he had answered "Was 'Slight Ispire' a typo for Slay the
+#: Spire, or a different game?" at 03:58Z (resolved via asked). A row whose
+#: question shares at least `TWIN_MIN_SHARED` content words with a question he
+#: answered, `TWIN_SHARE` of the shorter's, is that question again.
+ANSWERED_VIA: tuple[str, ...] = ("asked",)
+TWIN_MIN_SHARED = 2
+TWIN_SHARE = 0.75
+
+
+def answered_twin(store: StoreLike, row: Mapping[str, Any], *,
+                  answered: Sequence[tuple[str, dict[str, Any]]] | None = None) -> str:
+    """BRIEF 764 (2): the key of a question he answered that this row asks
+    again (the words matcher's content words, `TWIN_SHARE` of the shorter),
+    or "". Reads the resolved rows unless handed. Never raises."""
+    from . import residents
+    from . import subject as subj
+
+    mine = subj.words(_question(row))
+    if len(mine) < TWIN_MIN_SHARED:
+        return ""
+    try:
+        pool = answered if answered is not None else residents.read_resolved_curiosities(store)
+    except Exception:  # noqa: BLE001 - an unread pool holds nothing back
+        return ""
+    for key, other in pool:
+        if str(other.get("status") or "") != "resolved" \
+                or str(other.get("resolve_via") or "") not in ANSWERED_VIA:
+            continue
+        theirs = subj.words(_question(other))
+        shared = mine & theirs
+        if len(shared) >= TWIN_MIN_SHARED and \
+                len(shared) >= TWIN_SHARE * min(len(mine), len(theirs)):
+            return str(key)
+    return ""
+
+
 def is_topic(key: str, row: Mapping[str, Any], now: float) -> bool:
     """A LIVE topic: an open curiosity, unexpired, not merged, not a glance.
 
@@ -555,19 +594,26 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
     rows = live(store, now)
     from .recount import own_error
 
+    answered: list[tuple[str, dict[str, Any]]] | None = None
     for key, row in rows:
         #: BRIEF 716 (c): a topic about its own error is kept as a thought,
         #: never raised (the asked route's rule, `pursuit.asked_rows`).
         if not raisable(row) or own_error(_question(row)):
             continue
         #: BRIEF 733 (A): a question it could not place for him is not raised.
-        from .telling import overheard_only, unplaced
+        from .telling import unplaced
 
         if unplaced(store, row, now=now):
             continue
-        #: BRIEF 741 (4): nor one resting on overheard speech alone.
-        if overheard_only(store, row, now=now):
+        #: BRIEF 764 (2): nor a question he has answered, asked again.
+        if answered is None:
+            from . import residents
+
+            answered = residents.read_resolved_curiosities(store)
+        if answered_twin(store, row, answered=answered):
             continue
+        #: BRIEF 758: one resting on overheard speech alone is raised (741 (4)
+        #: reversed), worded as overheard.
         moment, why = idea_routing(row)
         items.append(agenda.Item(
             subject=key, origin=ORIGIN,

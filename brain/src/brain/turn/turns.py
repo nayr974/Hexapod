@@ -222,6 +222,11 @@ class Turn:
     #: the dropped call's warning names the kind. It changes no tool list and
     #: nothing at the head of the prompt (decision 70).
     pass_kind: str | None = None
+    #: BRIEF 741b (2): the ledger id of the row the camera armed this pass on
+    #: (a scene event, a seen activity), set by `InnerLife.turn` on a scene
+    #: pass alone; handed to its tools (`ToolContext.pass_seen`) so what it
+    #: keeps traces to what was seen. None on every other turn.
+    pass_seen: int | None = None
     #: BRIEF 621: a goal step's reading pass is handed the searches already
     #: made for that goal that came back empty or lost their source
     #: (`brain.tools.web.search_key` each). `InnerLife.turn` reads them off
@@ -445,6 +450,11 @@ class Run:
     #: `engine.TOOLS_FREE_FINAL`, `TOOLS_FREE_EMPTY`, `TOOLS_FREE_LAST_STEP` --
     #: or `None` while tools are offered. The `_consume` warning's `cause=`.
     tools_free_cause: str | None = None
+    #: BRIEF 759 (a): a private pass's tool list as its first request carried
+    #: it. Its tools-free steps send it again on the wire (the template renders
+    #: it at the HEAD of the prompt, so a step without it is prefilled whole);
+    #: what may be CALLED is still `tool_specs`, which those steps leave empty.
+    shown_tools: list[dict[str, Any]] | None = None
     #: BRIEF 554: how much the run had written when its last tools-free call
     #: was dropped. Words after that offset are an answer, and earn no step.
     tools_free_call_at: int = 0

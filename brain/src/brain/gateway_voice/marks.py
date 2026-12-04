@@ -66,10 +66,13 @@ from ..row_keys import (
     MARKS_SECOND_PASS_BOUND,
     MARKS_SECOND_PASS_CHARS,
     MARKS_SECOND_PASS_CLIP_S,
+    MARKS_SECOND_PASS_FIRST_PARTIAL_S,
     MARKS_SECOND_PASS_LEAD_S,
     MARKS_SECOND_PASS_MODEL,
     MARKS_SECOND_PASS_MS,
+    MARKS_SECOND_PASS_PRE_ROLL_S,
     MARKS_SECOND_PASS_REASON,
+    MARKS_SECOND_PASS_RULE,
     MARKS_SECOND_PASS_STATUS,
     MARKS_SECOND_PASS_TRUNCATED,
     MARKS_SECOND_PASS_VAD_PEAK,
@@ -483,7 +486,11 @@ def build_turn_marks_row(
                      #: BRIEF 428: the kept clip's file, `None` when none.
                      MARKS_CLIP_PATH,
                      #: BRIEF 437: the clip's first frame, his turn's start.
-                     MARKS_TURN_STARTED_UTC)},
+                     MARKS_TURN_STARTED_UTC,
+                     #: BRIEF 746: the rule that made the text, the first
+                     #: partial from the clip's start, the pre-roll used.
+                     MARKS_SECOND_PASS_RULE, MARKS_SECOND_PASS_FIRST_PARTIAL_S,
+                     MARKS_SECOND_PASS_PRE_ROLL_S)},
         "marks_ms": {
             name: _ms(anchor, value) for name, value in present.items() if anchor is not None
         },

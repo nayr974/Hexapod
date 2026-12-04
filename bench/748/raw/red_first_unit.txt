@@ -1,0 +1,20 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_the_live_unit_states_int8_names_bf16_as_the_way_back_and_its_start_holds_the_compile _
+
+    def test_the_live_unit_states_int8_names_bf16_as_the_way_back_and_its_start_holds_the_compile():
+        """The unit states the setting, passes it into the container, and its start
+        budget holds the compile: bench 748 in the image, docker run to /health 200
+        31.6 s at bf16 and 39.9-40.9 s at int8 (bench/748/raw)."""
+        import re
+        from pathlib import Path
+        repo = Path(__file__).resolve().parents[2]
+        unit = (repo / "deploy" / "gx10-2" / "tts-qwen3-vc.service").read_text()
+>       assert "Environment=TTS_PRECISION=int8" in unit
+E       AssertionError: assert 'Environment=TTS_PRECISION=int8' in '# TTS voice-clone engine (faster-qwen3-tts, built locally) on gx10-1.\n# CORRECTED 2026-09-30 (task 126): this is gx1...at untested case is exactly the one it will hit.\n# ================================================================\n'
+
+tests/deploy/test_748_precision.py:115: AssertionError
+tokenizers: 6 declared, 5 resolved, 1 skipped by name on this box (nvidia/Qwen3.8-Flash-Next-FP4-Local)
+=========================== short test summary info ============================
+FAILED tests/deploy/test_748_precision.py::test_the_live_unit_states_int8_names_bf16_as_the_way_back_and_its_start_holds_the_compile
+1 failed, 18 deselected in 0.26s

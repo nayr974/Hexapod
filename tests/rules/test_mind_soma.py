@@ -72,7 +72,8 @@ def test_constants():
     """[rules 73, 74, 75, 76, 77, 80, 81, 82, 83, 96] the machine's numbers."""
     assert vitals.SIGHT_DARK_S == 1800
     assert soma.INTENT_OFF_MAX_S == 86400
-    assert vitals.ROOM_HEARTBEAT_S == 360
+    #: BRIEF 745 (3): twelve of the room writer's 5 s periods, not rule 75's 360 s.
+    assert vitals.ROOM_UNKNOWN_AFTER_S == 60 == 12 * vitals.ROOM_WRITER_PERIOD_S
     assert vitals.ROOM_STALE_S == 1800
     assert (vitals.MIND_SLOW_S, vitals.MIND_TIMEOUT_S) == (5.0, 6.0)
     assert (soma.BAD_TICKS, soma.GOOD_TICKS) == (3, 2)
@@ -210,9 +211,10 @@ def test_a_vital_the_probe_cannot_read_writes_no_body_line(store):
     ("room", "sample_age", "expected", "reason"),
     [
         ({"ts": 0}, 60, "ok", "room sense live"),
-        ({"ts": 400}, 60, "bad", "the room daemon is dead"),
+        ({"ts": 400}, 60, "bad", "my room stage has written nothing for 7 minutes"),
         ({"ts": 0}, 2000, "bad", "sampling is frozen"),
-        ({"ts": 400}, 2000, "bad", "the room daemon is dead"),   # daemon-dead dominates
+        # daemon-dead dominates (BRIEF 745 (3): its reason names the stage)
+        ({"ts": 400}, 2000, "bad", "my room stage has written nothing for 7 minutes"),
         (None, 60, "unknown", "no room row"),
     ],
 )
@@ -516,9 +518,12 @@ def test_tick_writes_the_state_row_and_the_ledger(store):
     assert row["writer"] == "mind.soma"
     assert row["json"]["version"] == 3
     assert set(row["json"]["vitals"]) == set(vitals.VITALS)
-    ledger = store.query("ledger", where={"source": "soma"})
+    rows = store.query("ledger", where={"source": "soma"})
+    ledger = [entry for entry in rows if entry["json"].get("event") == "beat"]
     assert [entry["json"]["kind"] for entry in ledger] == ["degraded"]
     assert ledger[0]["json"]["admitted"] is False   # `soma_enabled` default False
+    #: BRIEF 745: and one `soma.tick` row per tick beside the beats.
+    assert sum(entry["json"].get("event") == soma.TICK_EVENT for entry in rows) == 3
 
 
 def test_body_lines_are_gated_on_freshness(store):

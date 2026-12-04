@@ -744,8 +744,13 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
     assert _iv_mod.MULL_EVENT != _iv_mod.LEDGER_EVENT
     assert _iv_mod.HELD_EVENT != _iv_mod.LEDGER_EVENT
     tree = ast.parse(_Path(_iv_mod.__file__).read_text(encoding="utf-8"))
+    #: 763 (1): a row written off the loop is `asyncio.to_thread(<x>_row, ...)`;
+    #: its keywords are the row's own, so it counts as that writer's site.
     sites = [n for n in ast.walk(tree)
-             if isinstance(n, ast.Call) and ast.unparse(n.func).endswith("_row")]
+             if isinstance(n, ast.Call) and (
+                 ast.unparse(n.func).endswith("_row")
+                 or (ast.unparse(n.func).endswith("to_thread") and n.args
+                     and ast.unparse(n.args[0]).endswith("_row")))]
     written = {frozenset(kw.arg for kw in n.keywords): n.lineno for n in sites}
     legend = sorted((ln, sorted(keys)) for keys, ln in written.items())
 
@@ -807,7 +812,8 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
     #: shapes at nine sites -- the cancelled `held_row` is written by the
     #: mull and by a pass's Tier A drive, the two told apart by `what`.
     assert len(sites) == len(shapes) + 1 == 9, legend
-    assert [ast.unparse(n.func) for n in sites].count("held_row") == 3, legend
+    assert [ast.unparse(n.args[0]) if ast.unparse(n.func).endswith("to_thread")
+            else ast.unparse(n.func) for n in sites].count("held_row") == 3, legend
 
     assert mind_views._is_pass(
         {"run_id": "r", "state": "FINAL", "effects": {"NOTE": 1}}) is True

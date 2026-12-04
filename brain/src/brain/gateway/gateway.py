@@ -472,6 +472,23 @@ def _with_extra(req: Any, row: LedgerRow) -> LedgerRow:
     return replace(row, extra=dict(extra))
 
 
+def _tier_b_shares() -> bool:
+    """BRIEF 749: the console's `voice.tier_b` is `share`. Never raises."""
+    try:
+        from ..gateway_voice.tier_b_yield import sharing
+
+        return sharing()
+    except Exception:  # noqa: BLE001 - unread is today's hold
+        return False
+
+
+def _tier_b_kept() -> Callable[[Any], bool]:
+    """BRIEF 749: which in-flight calls a reply coming leaves alone."""
+    if not _tier_b_shares():
+        return lambda _call: False
+    return lambda call: str(getattr(call, "tier", "")) == "b"
+
+
 class _Ambient:
     """One in-flight ambient call, and the handle that stops it.
 
@@ -927,6 +944,9 @@ class ModelGateway:
             return
         if str(req.tier) not in HELD_TIERS or _is_turn_path(req):
             return
+        if str(req.tier) == "b" and _tier_b_shares():
+            #: BRIEF 749: under `share` Tier B is not held for the voice.
+            return
         if str((req.tags or {}).get(HOLD_EXEMPT_TAG) or "") == HOLD_EXEMPT_CORRECTION:
             #: BRIEF 660: a correction's follow-up (`HOLD_EXEMPT_CORRECTION`).
             return
@@ -981,7 +1001,8 @@ class ModelGateway:
             scope = None
         if scope is None and not ambient:
             return None
-        if scope is not None and not deferrable.in_reply() and self._reply_coming():
+        if (scope is not None and not deferrable.in_reply() and self._reply_coming()
+                and not (str(req.tier) == "b" and _tier_b_shares())):
             #: BRIEF 600: deferrable work that reaches the wire after the reply
             #: hold rose (`abort_deferrable` fired before it was here to be
             #: aborted: an inner-life pass's next request after a tool, a call
@@ -1031,9 +1052,13 @@ class ModelGateway:
         caller's scope records the loss and runs the work again after the
         release. Synchronous and non-blocking. Returns the consumers."""
         stopped: list[str] = []
+        #: BRIEF 749: under `share` a Tier B call runs on beside the reply.
+        keep = _tier_b_kept()
         #: This gateway's own registry first: it reaches a call whose scope's
         #: owner has already returned (a pass's drive outliving its mull).
         for entry in list(self._ambient.values()):
+            if keep(entry):
+                continue
             scope = entry.scope
             #: BRIEF 599 (decision 216): past its prefill or not. The task-18
             #: exemption is the VOICE ADMISSION's (`abort_ambient`); deferrable
@@ -1042,7 +1067,7 @@ class ModelGateway:
             if scope is not None and entry.abort(reason, force=True):
                 stopped.append(entry.consumer)
                 scope.lost.append(entry.consumer)
-        stopped.extend(deferrable.abort(reason))
+        stopped.extend(deferrable.abort(reason, keep=keep))
         for consumer in stopped:
             self.ambient_aborts[consumer] = self.ambient_aborts.get(consumer, 0) + 1
         return stopped

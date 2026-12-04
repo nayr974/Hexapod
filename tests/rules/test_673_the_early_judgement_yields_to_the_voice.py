@@ -595,3 +595,15 @@ async def test_the_afterthought_is_not_requested_while_any_clause_synthesises_an
     finally:
         await session.aclose()
         FLOOR.clear()
+
+
+@pytest.fixture(autouse=True)
+def _hold_749():
+    """BRIEF 749: these rules are the `hold` setting's (voice.tier_b, the way
+    back); `share` is the default and has its own rules (test_749)."""
+    from brain.gateway_voice import tier_b_yield
+
+    before = tier_b_yield.TIER_B_YIELD.mode
+    tier_b_yield.TIER_B_YIELD.mode = tier_b_yield.HOLD
+    yield
+    tier_b_yield.TIER_B_YIELD.mode = before

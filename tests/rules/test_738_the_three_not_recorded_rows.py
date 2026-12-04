@@ -89,7 +89,7 @@ def test_the_pause_is_written_where_the_counter_moves():
     import inspect
 
     src = inspect.getsource(subconscious.Subconscious.pass_once)
-    assert src.count("counters[PAUSED] += 1") == src.count("self._paused_row(") == 2
+    assert src.count("counters[PAUSED] += 1") == src.count("self._paused_row") == 2
 
 
 def _pass_ctx(store, run_id="r738-mull"):

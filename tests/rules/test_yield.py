@@ -2277,3 +2277,15 @@ async def test_task57_proactive_is_rearmed_without_consuming_its_proposal(store,
     active[0] = False
     assert (await loop.run_deliver())['skipped'] == 'nothing to deliver'
     assert picked == [True]
+
+
+@pytest.fixture(autouse=True)
+def _hold_749():
+    """BRIEF 749: these rules are the `hold` setting's (voice.tier_b, the way
+    back); `share` is the default and has its own rules (test_749)."""
+    from brain.gateway_voice import tier_b_yield
+
+    before = tier_b_yield.TIER_B_YIELD.mode
+    tier_b_yield.TIER_B_YIELD.mode = tier_b_yield.HOLD
+    yield
+    tier_b_yield.TIER_B_YIELD.mode = before

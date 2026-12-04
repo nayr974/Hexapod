@@ -6,8 +6,10 @@ A link comes from one of two sources and is nothing until it is KEPT:
    reason is the row. Certain, no model (`shared`, called by the `pages` leg).
 2. NEARNESS OF MEANING. The brain embeds each rebuilt card (one vector per
    page, `brain.context.page_vectors`: `mind` does not import `brain`) and
-   hands the vectors to `propose`: a pair at or above the recall leg's own
-   floor, not already linked, refused or pending, becomes a PROPOSED link.
+   hands the vectors to `propose`: a pair that STANDS OUT FOR BOTH PAGES
+   (BRIEF 772: each among the other's three nearest) at or above the recall
+   leg's own floor, not already linked, refused or pending, becomes a
+   PROPOSED link.
    The nightly card writer rules on it at the page's next write (`rule`):
    kept with a reason, or refused. A refused pair is never proposed again.
 
@@ -375,11 +377,122 @@ def propose_pair(store: StoreLike, a: str, b: str, score: float, *, now: float) 
     return True
 
 
+def nearest(vectors: Mapping[str, Sequence[float]], ids: Sequence[str]
+            ) -> tuple[dict[tuple[str, str], float], dict[str, set[str]]]:
+    """BRIEF 772: every pair's score (`(a, b)` with a < b, rounded as
+    proposed) and each page's `RELATED_SHOWN` nearest, ranked by cosine over
+    ALL the pages given, before any kept, refused or pending pair is set
+    aside: a neighbour already ruled on still holds its place, so the next one
+    down does not take it each night. Ties go by id. Pure."""
+    ordered = sorted(ids)
+    scores: dict[tuple[str, str], float] = {}
+    for i, a in enumerate(ordered):
+        for b in ordered[i + 1:]:
+            scores[(a, b)] = round(cosine(vectors[a], vectors[b]), 4)
+    near: dict[str, set[str]] = {}
+    for a in ordered:
+        ranked = sorted((b for b in ordered if b != a),
+                        key=lambda b: (-scores[(min(a, b), max(a, b))], b))
+        near[a] = set(ranked[:RELATED_SHOWN])
+    return scores, near
+
+
+def stands_out(a: str, b: str, scores: Mapping[tuple[str, str], float],
+               near: Mapping[str, set[str]]) -> bool:
+    """BRIEF 772: A PAIR IS PROPOSED ONLY WHEN IT STANDS OUT FOR BOTH PAGES:
+    each among the other's nearest (`nearest`), and the score at or above
+    `LINK_FLOOR`, which stays the absolute lower bound. Pure."""
+    score = scores.get((min(a, b), max(a, b)))
+    return (score is not None and score >= LINK_FLOOR
+            and b in near.get(a, ()) and a in near.get(b, ()))
+
+
+#: BRIEF 772: the rule a `page.link_withdrawn` row names.
+STANDS_OUT_RULE = (f"each page among the other's {RELATED_SHOWN} nearest by cosine over all "
+                   f"live pages with a vector, and the score at or above {LINK_FLOOR}")
+
+
+def drop_proposal_jump(page: dict[str, Any]) -> None:
+    """BRIEF 772: a page left with no pending proposal loses the want its
+    proposals raised (`PROPOSED_JUMP`, kept flat on `jumps` until a rewrite
+    spends it, so it would never decay): the jumps are TAKEN BACK."""
+    if _pending(page):
+        return
+    jumps = [j for j in (page.get("jumps") or ())
+             if not (isinstance(j, Mapping) and j.get("why") == PROPOSED_JUMP_WHY)]
+    if jumps != list(page.get("jumps") or ()):
+        page["jumps"] = jumps
+
+
+@interests.one_writer
+def withdraw_from(store: StoreLike, pid: str, others: Sequence[str], *, now: float) -> bool:
+    """BRIEF 772: these pending proposals taken off one page row AS IT IS NOW
+    (read here, in a guarded writer). A withdrawal is not a refusal: nothing
+    goes on `refused_links`, so the pair may be proposed again when it stands
+    out. Returns whether the row changed."""
+    page = pages.load_page(store, pid)
+    if not page:
+        return False
+    before = (list(page.get("proposals") or ()), list(page.get("jumps") or ()))
+    for other in others:
+        _drop_proposal(page, str(other))
+    drop_proposal_jump(page)
+    if (list(page.get("proposals") or ()), list(page.get("jumps") or ())) == before:
+        return False
+    pages.save_page(store, page, now=now)
+    return True
+
+
+def _rescreened(store: StoreLike) -> bool:
+    rows = store.query("ledger", where={"source": pages.LEDGER_SOURCE,
+                                        "event": pages.EV_LINK_WITHDRAWN}, limit=1)
+    return bool(rows)
+
+
+def rescreen(store: StoreLike, listed: Mapping[str, Mapping[str, Any]],
+             scores: Mapping[tuple[str, str], float], near: Mapping[str, set[str]], *,
+             now: float) -> int | None:
+    """BRIEF 772: THE PENDING ONES ARE RE-SCREENED ONCE by the proposing rule
+    (`stands_out`): each pending pair between two pages with a vector that no
+    longer qualifies is withdrawn from both rows (`withdraw_from`), and ONE
+    `page.link_withdrawn` row carries the count and the rule; the
+    `page.link_proposed` rows are left as they are. Once: it runs until that
+    row exists, and writes it the first night it finds a pending pair. A
+    qualifying pending pair keeps its place and its number (`n`). Returns the
+    count withdrawn, or None when it did not run."""
+    if _rescreened(store):
+        return None
+    pending: set[tuple[str, str]] = set()
+    for pid, page in listed.items():
+        for p in _pending(page):
+            oid = str(p["to"])
+            if oid in listed and oid != pid:
+                pending.add((min(pid, oid), max(pid, oid)))
+    if not pending:
+        return None
+    gone = sorted(pair for pair in pending if not stands_out(*pair, scores, near))
+    drop: dict[str, list[str]] = {}
+    for a, b in gone:
+        drop.setdefault(a, []).append(b)
+        drop.setdefault(b, []).append(a)
+    for pid in sorted(drop):
+        withdraw_from(store, pid, drop[pid], now=now)
+    append_ledger(store, pages.LEDGER_SOURCE, {
+        "event": pages.EV_LINK_WITHDRAWN, "count": len(gone),
+        "kept": len(pending) - len(gone), "pages": len(drop), "rule": STANDS_OUT_RULE,
+        "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER)
+    return len(gone)
+
+
 def propose(store: StoreLike, vectors: Mapping[str, Sequence[float]], *, now: float
             ) -> list[tuple[str, str, float]]:
-    """From one vector per page, the pairs to PROPOSE: both pages live, at or
-    above `LINK_FLOOR`, and not already kept, refused or pending. Compared on
-    a READ of the rows; each pair is then put on both rows by its own guarded
+    """From one vector per page, the pairs to PROPOSE: both pages live, the
+    pair STANDING OUT FOR BOTH (BRIEF 772, `stands_out`: each among the
+    other's `RELATED_SHOWN` nearest over all live pages with a vector, and at
+    or above `LINK_FLOOR`), and not already kept, refused or pending. On 12-03
+    the floor alone passed 89% of all pairs. Compared on a READ of
+    the rows; the pending ones are first re-screened once by the same rule
+    (`rescreen`); each new pair is then put on both rows by its own guarded
     writer (`propose_pair`), with ONE `page.link_proposed` row and a raise of
     both pages' want to be revised (`PROPOSED_JUMP`), so it is ruled on the
     next night. Files nothing; merges nothing. Never raises."""
@@ -387,19 +500,22 @@ def propose(store: StoreLike, vectors: Mapping[str, Sequence[float]], *, now: fl
     try:
         listed = {str(p["id"]): p for p in pages.all_pages(store)
                   if live(p) and str(p["id"]) in vectors}
-        ids = sorted(listed)
-        for i, a in enumerate(ids):
-            for b in ids[i + 1:]:
-                if pair_state(listed[a], b) or pair_state(listed[b], a):
-                    continue
-                score = round(cosine(vectors[a], vectors[b]), 4)
-                if score < LINK_FLOOR or not propose_pair(store, a, b, score, now=now):
-                    continue
-                append_ledger(store, pages.LEDGER_SOURCE, {
-                    "event": pages.EV_LINK_PROPOSED, "page": a, "other": b,
-                    "score": score, "at": round(float(now), 3), "ts": iso(now)},
-                    writer=WRITER)
-                made.append((a, b, score))
+        scores, near = nearest(vectors, list(listed))
+        if rescreen(store, listed, scores, near, now=now):
+            listed = {str(p["id"]): p for p in pages.all_pages(store)
+                      if live(p) and str(p["id"]) in vectors}
+        for (a, b), score in sorted(scores.items()):
+            if not stands_out(a, b, scores, near):
+                continue
+            if pair_state(listed[a], b) or pair_state(listed[b], a):
+                continue
+            if not propose_pair(store, a, b, score, now=now):
+                continue
+            append_ledger(store, pages.LEDGER_SOURCE, {
+                "event": pages.EV_LINK_PROPOSED, "page": a, "other": b,
+                "score": score, "at": round(float(now), 3), "ts": iso(now)},
+                writer=WRITER)
+            made.append((a, b, score))
     except Exception:  # noqa: BLE001 - a proposal never costs the night
         log.warning("page_links: the proposals could not be made", exc_info=True)
     return made
@@ -569,4 +685,6 @@ __all__ = [
     "cosine", "keep_cites", "keep_pair", "link_of", "live", "nudge_linked", "pair_state",
     "propose", "refresh_related", "refuse_pair", "refused_keeps", "retract", "rollup",
     "rule", "ruling_lines", "ruling_tokens", "shared", "strength", "unfounded",
+    "STANDS_OUT_RULE", "drop_proposal_jump", "nearest", "rescreen", "stands_out",
+    "withdraw_from",
 ]

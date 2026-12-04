@@ -276,6 +276,10 @@ SYSTEM = (
 )
 
 
+#: BRIEF 750: the follower's note rides this call; its part of the prompt.
+THREAD_HEAD = "ALSO, `thread`: the robot's note of the talk."
+
+
 def schema(n: int, questions: int | None = None) -> dict[str, Any]:
     """`questions` of the `n` are questions (numbered first); the rest are
     conclusions (638c). All questions when not given."""
@@ -937,6 +941,10 @@ class AnswerJudge:
             NOT_AN_ANSWER: 0, "booked": 0, "minted": 0, "requests": 0, "by_words": 0}
         #: BRIEF 725 (C1): the open rows' vectors.
         self.vectors = RowVectors()
+        #: BRIEF 750: the follower's note (`social.thread_note.Follower`),
+        #: written by this call where it runs (`thread` in its schema), by the
+        #: follower's own call where it does not. None: no note.
+        self.follower: Any = None
 
     # -- the two entries --------------------------------------------------
 
@@ -946,6 +954,9 @@ class AnswerJudge:
         it was taken. A FINAL reply starts the judging; his words in a reply
         he cut off are judged with his next."""
         try:
+            if self.follower is not None and session_id == self.session_id:
+                #: BRIEF 750: the note frozen for his turn is spent.
+                self.follower.exchange_done(session_id)
             if session_id != self.session_id or not str(heard or "").strip():
                 return False
             self.pending.append(Exchange(heard=str(heard), said=_speech(said),
@@ -1003,20 +1014,28 @@ class AnswerJudge:
         """One exchange, judged: asked again until no reply or onset took its
         call. None when nothing was close enough to ask about."""
         while True:
-            await wait_to_start(self._hold())
+            await wait_to_start(self._hold(), tier_b=True)
             #: The reads (every curiosity row, scored) and below the writes (a
             #: resolve re-renders, a sibling scan reads them all again) are on
             #: a worker thread: 618's reason, the loop is the reply's.
             prepared = await self.gather(ex, pass_name=pass_name)
+            follower = self.follower if pass_name == PASS_EXCHANGE else None
             if prepared is None:
+                if follower is not None:
+                    #: BRIEF 750: no judgement runs; the follower's own call
+                    #: writes the note at the same point.
+                    await follower.write(ex.session_id)
                 return None
             turn_id, heard, asked, pool, nvoiced = prepared
+            #: BRIEF 750: the note rides this call (one call, not two).
+            fold = (await asyncio.to_thread(follower.prepare, ex.session_id)
+                    if follower is not None else None)
             t0 = time.monotonic()
             with deferrable.deferrable(CONSUMER, nested=True) as scope:
                 self.scopes.append(scope)
                 try:
                     reply, error = await self._call(asked, heard, ex.said, pool,
-                                                    nvoiced), None
+                                                    nvoiced, fold=fold), None
                 except AmbientAborted:
                     reply, error = None, None if scope.lost else "aborted"
                 except AmbientHeld as exc:
@@ -1042,6 +1061,11 @@ class AnswerJudge:
                          "again", turn_id)
                 continue
             ms = int((time.monotonic() - t0) * 1000)
+            if fold is not None and isinstance(reply, dict) and not error:
+                from ..social.thread_note import BY_JUDGEMENT
+
+                await asyncio.to_thread(follower.apply, fold, reply.get("thread"),
+                                        by=BY_JUDGEMENT)
             return await asyncio.to_thread(self.apply, ex, turn_id, heard, pool, reply,
                                            error=error, ms=ms, pass_name=pass_name,
                                            nvoiced=nvoiced)
@@ -1237,16 +1261,26 @@ class AnswerJudge:
 
     async def _call(self, asked: str, heard: str, said: str,
                     pool: Sequence[tuple[str, Mapping[str, Any], float]],
-                    nvoiced: int = 0) -> Any:
+                    nvoiced: int = 0, *, fold: Any = None) -> Any:
         if self.gateway is None:
             raise RuntimeError("no gateway")
+        system, user = SYSTEM, user_message(asked, heard, said, pool, nvoiced)
+        shape = schema(len(pool), split(pool))
+        tokens = MAX_TOKENS_BASE + (MAX_TOKENS_PER + STATEMENT_TOKENS) * len(pool)
+        if fold is not None:
+            #: BRIEF 750: the follower's note, in the same call: its words
+            #: after the judgement's, its fields under `thread`.
+            system = f"{SYSTEM}\n\n{THREAD_HEAD}\n{fold.system}"
+            user = f"{user}\n\n{THREAD_HEAD}\n{fold.user()}"
+            shape = {**shape, "required": [*shape["required"], "thread"],
+                     "properties": {**shape["properties"], "thread": fold.schema()}}
+            tokens += fold.tokens
         req = JsonRequest(
             tier=TIER, priority=PRIORITY, deadline_s=DEADLINE_S,
-            messages=[{"role": "system", "content": SYSTEM},
-                      {"role": "user", "content": user_message(asked, heard, said, pool,
-                                                               nvoiced)}],
-            schema=schema(len(pool), split(pool)), schema_name="curiosity_answer",
-            max_tokens=MAX_TOKENS_BASE + (MAX_TOKENS_PER + STATEMENT_TOKENS) * len(pool),
+            messages=[{"role": "system", "content": system},
+                      {"role": "user", "content": user}],
+            schema=shape, schema_name="curiosity_answer",
+            max_tokens=tokens,
             **_sampling.request_kwargs(_sampling.JUDGING), tags={"consumer": CONSUMER})
         if self.yielding is not None:
             return await self.yielding.call(lambda: asyncio.wait_for(
@@ -1278,7 +1312,16 @@ class AnswerJudge:
         #: answer and settle nothing, whatever the judgement read in them.
         from mind import cooling
 
-        if asks_the_robot(heard):
+        from ..social import own_line as _own_line
+
+        if _own_line.asks_again(heard):
+            #: 764 (3): he asks for the line again, or says he did not hear
+            #: it: never an answer (12-02 ~18:02Z, "I didn't hear you ...
+            #: What did you say?" closed the oranges question).
+            picked = ([], [])
+            row["declined"] = True
+            row["reading"] = "asks_again"
+        elif asks_the_robot(heard):
             #: BRIEF 725 (C5): a request of his to the robot answers nothing,
             #: whatever the robot's reply then listed.
             picked = ([], [])
@@ -1313,7 +1356,8 @@ class AnswerJudge:
         #: BRIEF 726 ruling (1): A ROW ASKED ALOUD WHOSE PREMISE HE DENIED is
         #: closed with his words (never asked again), whatever reading above
         #: emptied the picks, and kept as denied.
-        denied = [pool[i][0] for i in denied_of(reply, nvoiced)]
+        denied = ([] if row.get("reading") == "asks_again"
+                  else [pool[i][0] for i in denied_of(reply, nvoiced)])
         keys += [k for k in denied if k not in keys]
         if denied:
             row["denied"] = deny(self.store, denied, turn_id=turn_id, now=now)

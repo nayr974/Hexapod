@@ -1316,7 +1316,12 @@ async def test_AN_UNREADABLE_ROSTER_KEEPS_THE_ROBOT_ANSWERING(store, clock, wall
 async def test_A_STALE_ROSTER_IS_A_DIFFERENT_BLINDNESS_AND_SAYS_SO(
     store, clock, wall
 ):
-    """`stale` and `no-row` are two causes and were one default of 1."""
+    """`stale` and `no-row` are two causes and were one default of 1.
+
+    BRIEF 745 (4): a row this old (120 s) is past room-sense's bound, so the
+    room is unknown and only the robot's name admits; before 745 this line
+    was admitted as `cannot_tell:stale`, as his "Um" was at 12-02 23:53:49Z.
+    The row still says which blindness it was."""
     engine, _gateway, stack = make_engine(store, clock, wall)
     write_room(store, wall, n_people=1,
                ts=wall() - (stack.config.floor_n_present_fresh_s + 30.0))
@@ -1326,8 +1331,9 @@ async def test_A_STALE_ROSTER_IS_A_DIFFERENT_BLINDNESS_AND_SAYS_SO(
     )
     await engine.settle()
 
-    assert admission is Admission.RUN_NOW
-    assert gate_rows(store)[-1]["detail"]["addressing"]["roster"] == "stale"
+    assert admission is Admission.DROPPED
+    seen = gate_rows(store)[-1]["detail"]["addressing"]
+    assert seen["roster"] == "stale" and seen["room"] == "room-unknown"
 
 
 @pytest.mark.asyncio

@@ -49,6 +49,7 @@ from mind.agenda import STATE as AGENDA_STATE_KEY
 from mind.people import is_stranger_key
 from mind.reach_out import STATE as REACH_OUT_STATE_KEY
 from mind.seen_activity import is_null_mint as _is_refused_mint
+from mind.vitals import ROOM_UNKNOWN_AFTER_S
 
 from mind import goals as _goals
 from mind import intentions as _intentions
@@ -71,6 +72,7 @@ from ..row_keys import (
 )
 from ..social.last_bid import STATE_KEY as LAST_BID_STATE_KEY
 from . import sighting as _sighting
+from .stamps import when_words
 
 DEFAULT_TZ = "America/Vancouver"
 TAIL_BUDGET_TOKENS = 500
@@ -446,6 +448,12 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
         return ROOM_HEADER + "\nBlind: no room model has been written yet."
     seen = as_epoch(room.get("ts"))
     age = None if seen is None else max(0.0, now - seen)
+    #: BRIEF 745 (planning's addition 1): A REPLY READS THE ROOM UNKNOWN PAST
+    #: ROOM-SENSE'S BOUND (60 s), not the 360 s window. At 12-03 00:44:39Z the
+    #: robot said "Yeah, I see you" 52 blind minutes in; from 60 s to 360 s a
+    #: frozen row's roster, objects and scene rode a reply as the room now.
+    if for_reply:
+        fresh_s = min(float(fresh_s), ROOM_UNKNOWN_AFTER_S)
     #: TASK 230, AND THE ORDER IS THE FIX. `room_sight` tests the AGE before the
     #: FLAG, because a row left behind by a reader that stopped carries whatever
     #: `camera_ok` that reader last wrote, and the flag is then exactly as stale
@@ -455,10 +463,15 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
     #: had frozen on a tick reading `camera_frozen_s` 183.9.
     sight = room_sight_of(room, now, fresh_s=fresh_s)
     if sight.unwatched:
-        return (ROOM_HEADER + "\nBlind: nothing is watching the room right now -- "
-                f"the room model is stale ({ago(age)}, the freshness window is "
-                f"{int(fresh_s)} s), so it says nothing about the camera. "
-                "The roster is withheld.")
+        #: BRIEF 745: in words, that it cannot see, and since about when
+        #: (733b's bands); nothing of the row -- people, objects, activity.
+        since = when_words(seen, now) if seen is not None else ""
+        since = f", and has not been since {since}" if since else ""
+        return (ROOM_HEADER + "\nBlind: I cannot see the room right now -- "
+                f"nothing is watching the room right now{since}. The room model "
+                f"is stale ({ago(age)}, the freshness window is {int(fresh_s)} s), "
+                "so it says nothing about the camera. The roster is withheld. So "
+                "are the objects and what was happening.")
     if sight.blind:
         return (ROOM_HEADER + "\nBlind: the camera is not ok. The roster is "
                 f"withheld (last observation {ago(age)}).")
@@ -1662,8 +1675,12 @@ def pick_noticed(surface: Mapping[str, Any] | None, *, now: float,
                  last_turn_at: float | None = None, carried: Any = (),
                  min_strength: int = NOTICED_MIN_STRENGTH,
                  max_age_s: float = NOTICED_MAX_AGE_S,
-                 closed_stems: Sequence[str] = ()) -> dict[str, Any] | None:
+                 closed_stems: Sequence[str] = (),
+                 room_unknown: bool = False) -> dict[str, Any] | None:
     """BRIEF 463: the thought the reply carries, or None.
+
+    BRIEF 745: None while the room is unknown (a row past room-sense's
+    bound): a notice is the camera's, and the reply cannot see.
 
     FRESH first: among the surface's `recent` thoughts, the strongest (then
     the newest) of strength `NOTICED_FRESH_MIN_STRENGTH` or more made after
@@ -1680,7 +1697,7 @@ def pick_noticed(surface: Mapping[str, Any] | None, *, now: float,
     39 min; the standing rule's own 600 s drops 50 of them (12.9%), every one
     a thought from before a gap. (a), (c): `_noticed_rides`.
     """
-    if not isinstance(surface, Mapping):
+    if room_unknown or not isinstance(surface, Mapping):
         return None
     spent = set(carried or ())
     if last_turn_at is not None:

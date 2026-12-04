@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as _dt
+import itertools
 import time
 from typing import Any
 
@@ -53,10 +54,21 @@ def day_of(at: float) -> _dt.date:
     return _dt.date.fromisoformat(reach_out.robot_day(at, DEFAULT_TZ))
 
 
+#: Each pass's clock is a second after the last one handed out.
+_PASSES = itertools.count()
+
+
 def night_now(at: float) -> float:
-    """A clock for the pass that is after everything seeded at `at` and never
-    before the target day's noon (`pages.nightly` takes the later)."""
-    return max(at, time.time()) + 60.0
+    """A clock for the pass that is after everything seeded at `at`, never
+    before the target day's noon (the clamp `pages.nightly` and
+    `page_cards.nightly` take, applied here so a pass called directly reads
+    the same clock), and a second after the previous pass: from 04:00 local
+    to noon every pass would otherwise stand at that noon, and a merge made
+    tonight would read as made before the due list (`tonight_merged`)."""
+    from mind.becoming import ref_epoch
+
+    noon = ref_epoch(day_of(at), tz=DEFAULT_TZ)
+    return max(at, time.time(), noon) + 60.0 + next(_PASSES)
 
 
 def ctx(day: _dt.date, gateway: Any = None, **digest: Any) -> Digest:

@@ -64,6 +64,11 @@ def _do_warmup():
     voices = openai_server.voices
     default_voice = openai_server.default_voice
 
+    # 748: the precision is applied here, before this first generation captures
+    # the CUDA graphs, and a failure refuses to start (it is not the warmup's).
+    if PRECISION == "int8":
+        _apply_int8(model)
+
     if model is None or not voices or default_voice is None:
         logger.warning("Warmup skipped: model or voices not ready")
         return
@@ -75,6 +80,7 @@ def _do_warmup():
         return
 
     logger.info("Warming up CUDA graphs (first request will be fast)...")
+    warm_t0 = time.monotonic()
     try:
         for _ in model.generate_voice_clone_streaming(
             text="Warmup.",
@@ -85,6 +91,8 @@ def _do_warmup():
             non_streaming_mode=True,
         ):
             pass
+        if PRECISION == "int8":
+            _log_int8_kernels(time.monotonic() - warm_t0)
         logger.info("CUDA warmup complete — server ready.")
     except Exception as exc:
         logger.warning("Warmup failed (non-fatal): %s", exc)
@@ -677,6 +685,262 @@ def _with_ref_context(model, frames: int | None = None):
     if frames == REF_CONTEXT_DEFAULT:
         return model
     return _RefContext(model, frames)
+
+
+# ---------------------------------------------------------------- 747
+#
+# THE SUPPRESS MASK IN TWO WRITES. Upstream's `fast_generate_streaming`
+# (faster-qwen3-tts 0.2.6, `streaming.py:49-52` in the live image) builds the
+# codec's suppress mask one element at a time on every request: 1,023
+# `suppress_mask[i] = True` writes to a CUDA tensor, each a pageable host-to-device
+# copy that blocks the host. Alone that is 6 ms. Beside Tier B on gx10-2's
+# time-sliced GPU each write waits for the voice's next slice: 1,623-1,783 ms a
+# request, which was most of the voice's 2.4-2.6 s first byte beside a Tier B call
+# (bench/744, docs/results/744-the-voice-generates-faster.md E). The same mask in
+# two fills: first byte 845-931 ms beside Tier B, and the audio byte-identical.
+#
+# THE COPY is upstream's own function, its source with only the mask loop replaced
+# and compiled into its own module's namespace, so every other line is the image's.
+# If the image's loop is not the one below, import REFUSES (the image is pinned by
+# id in the unit; a new image must be read again before this is trusted).
+# `model.py:928` imports `fast_generate_streaming` from `.streaming` inside
+# `generate_voice_clone_streaming`, at call time, so rebinding the module
+# attribute is the whole installation.
+# THE WAY BACK: delete this section (to the rebind line) and restart the voice.
+
+import inspect  # noqa: E402
+
+from faster_qwen3_tts import streaming as _fq_streaming  # noqa: E402
+
+UPSTREAM_MASK_LOOP = (
+    "    for i in range(suppress_start, vocab_size):\n"
+    "        if i != eos_id:\n"
+    "            suppress_mask[i] = True\n"
+)
+TWO_WRITE_MASK = "    _hexapod_two_write_mask(suppress_mask, suppress_start, vocab_size, eos_id)\n"
+
+
+def two_write_mask(mask, start: int, vocab_size: int, eos_id: int):
+    """Upstream's mask (True on [start, vocab_size) except eos_id) in two slice
+    fills, neither a host-to-device copy. `mask` arrives all False."""
+    if start <= eos_id < vocab_size:
+        mask[start:eos_id] = True
+        mask[eos_id + 1:vocab_size] = True
+    else:
+        mask[start:vocab_size] = True
+    return mask
+
+
+def fast_mask_source(fn) -> str:
+    """`fn`'s source with upstream's mask loop replaced; refuses any other loop."""
+    src = inspect.getsource(fn)
+    if src.count(UPSTREAM_MASK_LOOP) != 1:
+        raise RuntimeError(
+            "747: faster_qwen3_tts.streaming.fast_generate_streaming does not carry the "
+            "suppress-mask loop this server replaces; read the image's streaming.py again")
+    return src.replace(UPSTREAM_MASK_LOOP, TWO_WRITE_MASK)
+
+
+def _fast_mask_generate_streaming(module):
+    namespace = dict(vars(module))
+    namespace["_hexapod_two_write_mask"] = two_write_mask
+    code = compile(fast_mask_source(module.fast_generate_streaming),
+                   getattr(module, "__file__", "<faster_qwen3_tts.streaming>"), "exec")
+    exec(code, namespace)  # noqa: S102 -- upstream's own source, one loop replaced
+    fn = namespace["fast_generate_streaming"]
+    fn.__hexapod_747__ = True
+    return fn
+
+
+UPSTREAM_FAST_GENERATE = _fq_streaming.fast_generate_streaming
+FAST_GENERATE_STREAMING = _fast_mask_generate_streaming(_fq_streaming)
+_fq_streaming.fast_generate_streaming = FAST_GENERATE_STREAMING
+logger.info("747: fast_generate_streaming rebound (suppress mask in two writes)")
+
+
+# ---------------------------------------------------------------- 748
+#
+# THE 8-BIT VOICE. 744's arm A2, which Ryan chose ("A2_int8_both", 2026-12-02):
+# every Linear of the talker's 28 layers (196) and of the code predictor's 5
+# layers, its 15 heads and its input projection (51) keeps its weights as int8,
+# one bf16 scale per output channel (absmax / 127), and is dequantised inside a
+# Triton GEMV that torch.compile fuses (`dynamic=False`, coordinate-descent
+# tuning), captured in the library's own CUDA graphs. A prefill (more than 2
+# rows) dequantises eagerly instead of compiling per prompt length. Nothing is
+# installed: torch 2.14 in the pinned image. Bench 744 on gx10-2: a step 43.3 ->
+# 25.2 ms, 1.43 -> 2.28x real time, first byte 490 -> 328 ms; beside a busy Tier
+# B with 747's mask, 0 dries over his last 20 replies (results 744 A, E).
+#
+# ONE SETTING: `TTS_PRECISION`, read once at import. `int8` swaps the layers in
+# the warmup, before its first generation captures the graphs. `bf16`, blank or
+# unset is upstream's model untouched, THE WAY BACK (one restart). Any other value
+# refuses to start, as does a model whose graphs are already captured: a swap
+# after capture would leave the graphs replaying the old weights.
+
+PRECISION_ENV = 'TTS_PRECISION'
+PRECISIONS = ('bf16', 'int8')
+PRECISION_DEFAULT = 'bf16'
+
+
+def precision(env=None) -> str:
+    """`TTS_PRECISION`: 'int8' or 'bf16' (blank or unset); anything else refuses."""
+    raw = str((os.environ if env is None else env).get(PRECISION_ENV, '') or '').strip()
+    if not raw:
+        return PRECISION_DEFAULT
+    if raw not in PRECISIONS:
+        raise RuntimeError(
+            f"748: {PRECISION_ENV}={raw!r} is not one of {', '.join(PRECISIONS)}; refusing to start")
+    return raw
+
+
+PRECISION = precision()
+
+#: Inductor's coordinate-descent tuning times candidate kernel configs at each
+#: start and keeps the fastest. It is what makes the kernel fast: bench 748 in
+#: the image, a step 23.7 ms with it against 44.5 ms without (slower than bf16's
+#: 42.9). The price: the chosen config, and with it the sampled codes, can differ
+#: from one start to the next (two starts gave different renders of the same
+#: sentences; within a start every render repeats byte for byte). Off, two starts
+#: were byte-identical. bench/748/raw/bench_int8_*.json.
+INT8_COORDINATE_DESCENT = True
+
+_INT8_COMPILED = {}
+
+
+def _int8_kernel():
+    """The weight-only GEMV, compiled once; one specialisation per weight shape."""
+    if 'fn' not in _INT8_COMPILED:
+        import torch
+        import torch._dynamo.config as dynamo_config
+        import torch._inductor.config as inductor_config
+        import torch.nn.functional as F
+
+        inductor_config.coordinate_descent_tuning = INT8_COORDINATE_DESCENT
+        dynamo_config.recompile_limit = 128  # about 12 shapes: talker 4, predictor 7
+        dynamo_config.cache_size_limit = 128
+
+        def wo(x, w, s):
+            return F.linear(x, w.to(x.dtype)) * s
+
+        _INT8_COMPILED['fn'] = torch.compile(wo, dynamic=False, fullgraph=True)
+    return _INT8_COMPILED['fn']
+
+
+def _int8_linear_class():
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+
+    class Int8Linear(nn.Module):
+        """A Linear's weights as int8 per output channel; 744's `QLinear` int8_cc."""
+
+        def __init__(self, lin):
+            super().__init__()
+            w = lin.weight.data.float()
+            self.bias = None if lin.bias is None else lin.bias.data.clone()
+            self.out_features, self.in_features = w.shape
+            amax = w.abs().amax(dim=1, keepdim=True).clamp(min=1e-8)
+            s = amax / 127.0
+            self.w = torch.round(w / s).clamp(-127, 127).to(torch.int8).contiguous()
+            self.s = s.squeeze(1).to(torch.bfloat16).contiguous()
+            del w
+
+        def forward(self, x):
+            shp = x.shape
+            x2 = x.reshape(-1, shp[-1])
+            if x2.shape[0] > 2:
+                y = F.linear(x2, self.w.to(x2.dtype)) * self.s
+            else:
+                y = _int8_kernel()(x2, self.w, self.s)
+            if self.bias is not None:
+                y = y + self.bias
+            return y.reshape(*shp[:-1], self.out_features)
+
+    return Int8Linear
+
+
+def _swap_linears(root, cls) -> int:
+    import torch.nn as nn
+    n = 0
+    for _name, mod in list(root.named_modules()):
+        for child_name, child in list(mod.named_children()):
+            if isinstance(child, nn.Linear):
+                setattr(mod, child_name, cls(child))
+                n += 1
+    return n
+
+
+def quantize_int8(model) -> dict:
+    """Swap the talker's and the predictor's Linear layers for int8 ones."""
+    import torch
+    cls = _int8_linear_class()
+    talker = model.model.model.talker
+    predictor = talker.code_predictor
+    before = torch.cuda.memory_allocated()
+    out = {"talker": _swap_linears(talker.model.layers, cls),
+           "predictor": _swap_linears(predictor.model.layers, cls) + _swap_linears(predictor.lm_head, cls)}
+    if isinstance(predictor.small_to_mtp_projection, torch.nn.Linear):
+        predictor.small_to_mtp_projection = cls(predictor.small_to_mtp_projection)
+        out["predictor"] += 1
+    torch.cuda.empty_cache()
+    out["cuda_allocated_gib_before"] = round(before / 2**30, 3)
+    out["cuda_allocated_gib_after"] = round(torch.cuda.memory_allocated() / 2**30, 3)
+    return out
+
+
+def _inductor_cache_dir() -> str:
+    try:
+        from torch._inductor.runtime.cache_dir_utils import cache_dir
+        return cache_dir()
+    except Exception:  # noqa: BLE001 -- an older layout; the env is what sets it
+        import tempfile
+        return os.environ.get("TORCHINDUCTOR_CACHE_DIR") or os.path.join(
+            tempfile.gettempdir(), "torchinductor_" + os.environ.get("USER", ""))
+
+
+def int8_kernel_identity(root: str | None = None) -> dict:
+    """What this start's tuning chose: inductor writes each tuned kernel's chosen
+    config beside it as `<kernel>.best_config` (JSON). The identity hashes every
+    kernel's name with its config's keys and values, its timings left out, so two
+    starts that chose alike hash alike."""
+    import glob
+    import hashlib
+    root = root or _inductor_cache_dir()
+    digest = hashlib.sha256()
+    configs = []
+    for path in sorted(glob.glob(os.path.join(root, "**", "*.best_config"), recursive=True)):
+        try:
+            cfg = json.loads(open(path, encoding="utf-8").read())
+        except (OSError, ValueError):
+            continue
+        kept = {k: v for k, v in sorted(cfg.items()) if "time" not in k.lower()}
+        name = os.path.basename(path)[: -len(".best_config")]
+        digest.update(name.encode() + b"\0" + json.dumps(kept, sort_keys=True).encode() + b"\n")
+        short = ",".join(f"{k}={v}" for k, v in kept.items()
+                         if k.isupper() or k in ("num_warps", "num_stages"))
+        configs.append(f"{name[:8]}:{short}")
+    return {"kernels": len(configs), "identity": digest.hexdigest()[:16], "configs": configs}
+
+
+def _log_int8_kernels(warm_s: float) -> None:
+    """748: the start log names the kernel configs this start's tuning chose."""
+    try:
+        ident = int8_kernel_identity()
+    except Exception as exc:  # noqa: BLE001 -- a log line never fails a start
+        ident = {"kernels": "?", "identity": f"unreadable ({type(exc).__name__})", "configs": []}
+    logger.info("748: int8 kernels %s tuned, identity %s, warmup %.1f s (compile and tuning); %s",
+                ident["kernels"], ident["identity"], warm_s, " ".join(ident["configs"]))
+
+
+def _apply_int8(model) -> None:
+    if model is None:
+        raise RuntimeError("748: TTS_PRECISION=int8 but no model is loaded; refusing to start")
+    if getattr(model, "_warmed_up", False):
+        raise RuntimeError("748: the CUDA graphs are already captured; int8 must swap before them")
+    t0 = time.monotonic()
+    swapped = quantize_int8(model)
+    logger.info("748: precision int8: %s in %.1f s (compiled at the warmup's capture)",
+                swapped, time.monotonic() - t0)
 
 
 #: 490 (2): how often a queued request looks up from the lock to see whether

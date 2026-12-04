@@ -55,8 +55,20 @@ VITALS = ("sight", "room-sense", "mind", "memory-pressure", "disk", "motion",
 #: Rule 73, `soma.py:54`: "30 min continuous; robot reboots + prompt deploy
 #: relaunches don't beat".
 SIGHT_DARK_S = 1800.0
-#: Rule 75, `soma.py:56`: "the self_block.py:5 staleness convention".
-ROOM_HEARTBEAT_S = 360.0
+#: BRIEF 745 (3): THE ROOM ROW'S BOUND IS ITS WRITER'S OWN PERIOD TIMES A STATED
+#: MULTIPLE, not rule 75's 360 s. `state.room_now` is rewritten at least once
+#: per `perception/room.py:HEARTBEAT_S` (5 s, copied here because `mind`
+#: imports neither `perception` nor `brain`; `tests/rules/
+#: test_745_the_room_sense_vital_is_prompt.py` holds the two equal), so a row
+#: twelve periods old is a room stage that has written nothing for a minute.
+#: The same bound is where the addressing gate and the agenda's presence
+#: readers stop reading the row as presence (745 (4)).
+ROOM_WRITER_PERIOD_S = 5.0
+ROOM_STALE_PERIODS = 12
+ROOM_UNKNOWN_AFTER_S = ROOM_WRITER_PERIOD_S * ROOM_STALE_PERIODS
+#: Perception's own row of its stage set (`perception.row_keys.STAGES_STATE_KEY`,
+#: held equal by the same test): what room-sense names when the room is unwritten.
+PERCEPTION_STAGES_KEY = "perception.stages"
 #: Rule 76, `soma.py:57`: "3x the samples writer's hard 600s throttle".
 ROOM_STALE_S = 1800.0
 #: Rule 77, `soma.py:58-59`: the slow and the timeout bands of the mind probe.
@@ -224,8 +236,51 @@ def read_sight(
 # --------------------------------------------------------------- room sense
 
 
-def read_room_sense(room: dict[str, Any] | None, sample_ts: float | None, now: float) -> Reading:
+def room_unknown(room: Any, now: float) -> bool:
+    """BRIEF 745 (4): True when a room row exists, carries a `ts`, and is older
+    than `ROOM_UNKNOWN_AFTER_S` -- its people are a statement about an earlier
+    instant, not presence. No row (or no `ts`) is each reader's own case, as
+    before (`no-perception`, `unknown`)."""
+    if not hasattr(room, "get"):
+        return False
+    observed = epoch(room.get("ts"))
+    return observed is not None and now - observed > ROOM_UNKNOWN_AFTER_S
+
+
+def read_stages(store: StoreLike) -> dict[str, Any] | None:
+    """`state.perception.stages`'s body, or None. Never raises."""
+    try:
+        row = store.get("state", PERCEPTION_STAGES_KEY)
+    except Exception:  # noqa: BLE001 - a read must never kill a tick
+        return None
+    body = (row or {}).get("json") if isinstance(row, dict) else None
+    return body if isinstance(body, dict) else None
+
+
+def _span(seconds: float) -> str:
+    return (f"{seconds:.0f} seconds" if seconds < 90
+            else f"{seconds / 60.0:.0f} minutes")
+
+
+def room_unwritten_reason(age: float, stages: dict[str, Any] | None) -> str:
+    """BRIEF 745 (3): WHICH stage is missing, from perception's own row.
+
+    The room row's writer is the room stage; perception up in `ingest` mode
+    runs no stage at all, and its row carries the failed build's last line."""
+    if isinstance(stages, dict) and stages.get("mode") not in (None, "full"):
+        error = stages.get("error")
+        why = f" ({error})" if error else " (ingest only by its setting)"
+        return f"my room stage is not running: perception is up without its stages{why}"
+    return f"my room stage has written nothing for {_span(age)}"
+
+
+def read_room_sense(room: dict[str, Any] | None, sample_ts: float | None, now: float,
+                    *, stages: dict[str, Any] | None = None) -> Reading:
     """Rules 75-76: heartbeat first, sampling second; daemon-dead dominates.
+
+    BRIEF 745 (3): the heartbeat band is `ROOM_UNKNOWN_AFTER_S` (60 s, twelve
+    of the writer's 5 s periods), and the bad reading's reason names the
+    missing stage (`room_unwritten_reason`, off `stages`).
 
     Re-derivation: the heartbeat is `state.room_now`'s observation `ts` (the
     contract is explicit that freshness is measured from it and never from the
@@ -238,8 +293,8 @@ def read_room_sense(room: dict[str, Any] | None, sample_ts: float | None, now: f
     if observed is None:
         return Reading("unknown", "no room row")
     age = now - observed
-    if age > ROOM_HEARTBEAT_S:
-        return Reading("bad", "the room daemon is dead", round(age, 1))
+    if age > ROOM_UNKNOWN_AFTER_S:
+        return Reading("bad", room_unwritten_reason(age, stages), round(age, 1))
     if sample_ts is None:
         return Reading("unknown", "no perception rows")
     sample_age = now - sample_ts

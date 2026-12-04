@@ -28,8 +28,19 @@ resolve is left out.
 THE FORM, set by code from what the item is: `tell` (no closing question) for a
 goal's finding, a topic with a sourced detail, a notice, a reflection and every
 other origin that is not a question; `ask` (what it knows, then the one
-question) for a row that is a question. `tell_ask` is named and not produced
-yet (design 3.7 lands it).
+question) for a row that is a question.
+
+BRIEF 742: LOOK BEFORE ASKING (design 3.7). For an item whose form is `ask`,
+the agenda's collect (a worker thread every ten minutes, never the voice path)
+reads what it already holds on the subject (`look`): his turns on it on the
+live session by the words matcher, the facts in force on it, the told and found
+members of its page, its own findings and the day notes. The lines found ride
+on the item's row as `knows` with ref and standing (`agenda.KNOWS_FIELD`); with
+a told line the form becomes `tell_ask` (it says what he said, then at most one
+short question), with only a found line `tell`; and `new` falls by the overlap
+(`reach.new_of`). Preparation never closes a question: nothing here writes the
+curiosity row. At the act the stored form and `knows` are read off the item's
+row (`form_of`, `grounds`), so the gate's tick reads nothing for them.
 """
 
 from __future__ import annotations
@@ -47,8 +58,8 @@ from .common import DEFAULT_TZ, StoreLike, epoch, is_his_words, truncate
 TELL = "tell"
 TELL_ASK = "tell_ask"
 ASK = "ask"
-#: The forms code produces today; `TELL_ASK` waits for `knows` (design 3.7).
-FORMS: tuple[str, ...] = (TELL, ASK)
+#: The forms code produces. BRIEF 742: `TELL_ASK` once `knows` holds his line.
+FORMS: tuple[str, ...] = (TELL, TELL_ASK, ASK)
 
 #: The standings (`pages.STANDINGS`' words), and the robot's own past line.
 TOLD = "told"
@@ -264,6 +275,22 @@ def his_turn(store: StoreLike, turn_id: Any) -> Ground | None:
     return Ground(standing=TOLD, text=text, at=epoch(row.get("ts")), ref=f"turn:{turn_id}")
 
 
+def own_turn(store: StoreLike, turn_id: Any) -> Ground | None:
+    """BRIEF 755 (b): a turn of the ROBOT's by its id, as a `said` ground (a
+    lookup it promised in a talk); None for any other row."""
+    try:
+        rows = store.query("turns", where={"id": int(turn_id)}, limit=1)
+    except Exception:  # noqa: BLE001 - an unread turn is no ground
+        return None
+    row = rows[0] if rows else None
+    if not isinstance(row, Mapping) or str(row.get("role") or "") != "assistant":
+        return None
+    text = str(row.get("text") or "").strip()
+    if not text:
+        return None
+    return Ground(standing=SAID, text=text, at=epoch(row.get("ts")), ref=f"turn:{turn_id}")
+
+
 def heard_turn(store: StoreLike, turn_id: Any) -> Ground | None:
     """BRIEF 741 (4): room speech by its id, as an `overheard` ground; None
     for any other row."""
@@ -281,18 +308,163 @@ def heard_turn(store: StoreLike, turn_id: Any) -> Ground | None:
     return Ground(standing=OVERHEARD, text=text, at=epoch(row.get("ts")), ref=f"turn:{turn_id}")
 
 
+#: BRIEF 741b (2): a seen activity's row (`mind.seen_activity`, source
+#: `rhythm`) is the camera's account too: it arms a scene pass as a scene
+#: event does ("Ryan is doing something never seen here before: holding a
+#: microphone", 8254204, armed the pass that kept the thought-fact 8254670).
+SEEN_ACTIVITY_EVENTS: frozenset[str] = frozenset({"seen_activity.novel"})
+
+
 def _seen_row(store: StoreLike, ledger_id: Any) -> str:
-    """A perception row's words by its ledger id ("" for any other row)."""
+    """A perception row's words by its ledger id, or a seen activity's ("" for
+    any other row)."""
     try:
         rows = store.query("ledger", where={"id": int(ledger_id)}, limit=1)
     except Exception:  # noqa: BLE001
         return ""
     row = rows[0] if rows else None
-    if not isinstance(row, Mapping) or str(row.get("source") or "") != "perception":
+    if not isinstance(row, Mapping):
         return ""
     body = row.get("json")
-    text = body.get("text") if isinstance(body, Mapping) else None
+    if not isinstance(body, Mapping):
+        return ""
+    if str(row.get("source") or "") != "perception" \
+            and str(body.get("event") or "") not in SEEN_ACTIVITY_EVENTS:
+        return ""
+    text = body.get("text")
     return text.strip() if isinstance(text, str) else ""
+
+
+def _ledger_words(store: StoreLike, ledger_id: Any) -> str:
+    """BRIEF 741b (2): a ledger row's own words (a moment, a finding)."""
+    try:
+        rows = store.query("ledger", where={"id": int(ledger_id)}, limit=1)
+    except Exception:  # noqa: BLE001
+        return ""
+    body = (rows[0] if rows else {}).get("json")
+    if not isinstance(body, Mapping):
+        return ""
+    for field in ("moment", "finding", "text", "thought"):
+        text = body.get(field)
+        if isinstance(text, str) and text.strip():
+            return text.strip()
+    return ""
+
+
+#: BRIEF 741b (2): a fact told in answer to a question (`people.py`'s
+#: `Asked "<q>", he said: "<his words>"`): his part alone is his.
+_ASKED_FACT = re.compile(r'^Asked ".*", he said: "(.*)"$', re.S)
+#: How deep a thought-fact's source is followed for what it rests on.
+TRACE_DEPTH = 2
+
+
+def his_part(fact: Any) -> str:
+    """BRIEF 741b (2): a fact's words, and of one told in answer to its own
+    question (`Asked "<q>", he said: "<his words>"`) his words alone. PURE."""
+    text = " ".join(str(fact or "").split())
+    m = _ASKED_FACT.match(text)
+    return m.group(1) if m else text
+
+
+def _fact_payload(store: StoreLike, ident: Any) -> Mapping[str, Any] | None:
+    try:
+        rows = store.query("state", where={"id": int(ident)}, limit=1)
+    except Exception:  # noqa: BLE001
+        return None
+    body = (rows[0] if rows else {}).get("json")
+    return body if isinstance(body, Mapping) and body.get("fact") else None
+
+
+def _traced_seen(store: StoreLike, payload: Mapping[str, Any], depth: int) -> list[Ground]:
+    """BRIEF 741b (2): the camera's rows a thought-fact rests on: the ledger
+    rows its pass names (`source.rows`, 597's: the row the camera armed the
+    pass on first, 741b) that are seen, and what its pass's recall returned
+    as seen or as a thought-fact on the camera, on the fact's own words.
+    Bounded by `depth`. Never raises."""
+    out: list[Ground] = []
+    source = payload.get("source")
+    refs = source.get("rows") if isinstance(source, Mapping) else None
+    words = _content(payload.get("fact"))
+    for ref in refs or ():
+        text = str(ref or "")
+        if not text.startswith("ledger:") or not text[7:].isdigit():
+            continue
+        seen = _seen_row(store, text[7:])
+        if seen:
+            out.append(Ground(standing=SEEN, text=seen, ref=text))
+            continue
+        if depth <= 0 or not words:
+            continue
+        try:
+            rows = store.query("ledger", where={"id": int(text[7:])}, limit=1)
+        except Exception:  # noqa: BLE001
+            continue
+        body = (rows[0] if rows else {}).get("json")
+        returned = body.get("returned") if isinstance(body, Mapping) else None
+        for got in returned or ():
+            if not isinstance(got, Mapping) or got.get("standing") not in (SEEN, THOUGHT):
+                continue
+            if got.get("table") == "ledger" and got.get("standing") == SEEN:
+                seen = _seen_row(store, got.get("id"))
+                if seen and words & _content(seen):
+                    out.append(Ground(standing=SEEN, text=seen, ref=f"ledger:{got.get('id')}"))
+            elif got.get("table") == "state":
+                inner = _fact_payload(store, got.get("id"))
+                if inner and words & _content(inner.get("fact")):
+                    out += _traced_seen(store, inner, depth - 1)
+    return out
+
+
+def _content(text: Any) -> set[str]:
+    """Content words, as `topics.words` reads them."""
+    from . import topics
+
+    return set(topics.words(str(text or "").lower()))
+
+
+def _fact_grounds(store: StoreLike, cite: Mapping[str, Any]) -> list[Ground]:
+    """BRIEF 741b (2): a fact recall returned, in its own standing: his, as
+    his words; read, seen or overheard as that; its own thought traced to
+    the camera's rows it rests on (`_traced_seen`), else a thought."""
+    payload = _fact_payload(store, cite.get("id"))
+    if payload is None:
+        return []
+    text = " ".join(str(payload.get("fact") or "").split())
+    standing = str(cite.get("standing") or "")
+    ref = f"state:{cite.get('id')}"
+    if standing == TOLD:
+        return [Ground(standing=TOLD, text=his_part(text), ref=ref)]
+    if standing in (FOUND, SEEN):
+        return [Ground(standing=standing, text=text, ref=ref)]
+    if standing in (HEARD, OVERHEARD):
+        return [Ground(standing=OVERHEARD, text=text, ref=ref)]
+    traced = _traced_seen(store, payload, TRACE_DEPTH)
+    return traced or [Ground(standing=THOUGHT, text=text, ref=ref)]
+
+
+def _found_call(store: StoreLike, cite: Mapping[str, Any]) -> Ground | None:
+    """BRIEF 741b (2): a web call found on the point: what it read (the
+    logged result's first line) and where (the fetched URL, or the search's
+    first result URL)."""
+    try:
+        rows = store.query("tool_calls", where={"id": int(cite.get("call"))}, limit=1)
+    except Exception:  # noqa: BLE001
+        return None
+    row = rows[0] if rows else None
+    if not isinstance(row, Mapping):
+        return None
+    args = row.get("arguments") if isinstance(row.get("arguments"), Mapping) else {}
+    result = row.get("result") if isinstance(row.get("result"), Mapping) else {}
+    text = str(result.get("title") or result.get("text") or "")
+    lines = [x.strip(" -") for x in text.splitlines() if x.strip(" -")]
+    if str(cite.get("tool") or "") == "web_search":
+        lines = lines[1:] or lines
+    head = lines[0] if lines else ""
+    url = str(args.get("url") or "")
+    if not url:
+        found = _URL.search(head) or _URL.search(text)
+        url = found.group(0).rstrip("]") if found else ""
+    return Ground(standing=FOUND, text=head, source=url, ref=f"tool_calls:{cite.get('call')}")
 
 
 def unresolved(text: Any) -> bool:
@@ -386,7 +558,19 @@ def form_of(store: StoreLike, decision: Mapping[str, Any], *,
             now: float | None = None) -> str:
     """The item's form, from what it is. `ask` for a question for him (origin
     `curiosity`) and for a topic whose row is a question with no sourced
-    detail; `tell` for everything else. Never raises."""
+    detail; `tell` for everything else. BRIEF 742: the form the collect's look
+    stored on the item's row wins (`tell_ask` or `tell` when it found his line
+    or a source). Never raises."""
+    stored = str((item_row(store, decision) or {}).get(FORM_FIELD) or "")
+    if stored in FORMS:
+        return stored
+    return base_form(store, decision, now=now)
+
+
+def base_form(store: StoreLike, decision: Mapping[str, Any], *,
+              now: float | None = None) -> str:
+    """The form from what the item is, before any look (`form_of`'s rule
+    before 742). Never raises."""
     origin = str(decision.get("origin") or "")
     if origin in ASK_ORIGINS:
         return ASK
@@ -422,9 +606,27 @@ def _curiosity_grounds(store: StoreLike, row: Mapping[str, Any], *,
         #: the camera (726b), as one citing only overheard turns is heard.
         elif isinstance(cite, Mapping) and cite.get("table") == "ledger" \
                 and str(cite.get("id") or "").isdigit():
+            #: BRIEF 741b (2): a web call found on the point is read.
+            if cite.get("standing") == FOUND and str(cite.get("call") or "").isdigit():
+                g = _found_call(store, cite)
+                if g is not None:
+                    out.append(g)
+                continue
             seen = _seen_row(store, cite.get("id"))
             if seen:
                 out.append(Ground(standing=SEEN, text=seen, ref=f"ledger:{cite.get('id')}"))
+            elif cite.get("standing") == THOUGHT:
+                #: BRIEF 741b (2): a note of its own recall returned.
+                words = _ledger_words(store, cite.get("id"))
+                if words:
+                    out.append(Ground(standing=THOUGHT, text=words,
+                                      ref=f"ledger:{cite.get('id')}"))
+        #: BRIEF 741b (2): a fact recall returned, in its standing.
+        elif isinstance(cite, Mapping) and cite.get("table") == "state" \
+                and str(cite.get("id") or "").isdigit():
+            for fact_g in _fact_grounds(store, cite):
+                if fact_g not in out:
+                    out.append(fact_g)
     #: BRIEF 733 (A): the turn a quoted phrase came from, when no turn of
     #: his is cited: so a line that asks about it says where it was heard.
     if not out:
@@ -479,10 +681,10 @@ def overheard_only(store: StoreLike, row: Mapping[str, Any] | None, *,
     """BRIEF 741 (4): DOES THIS QUESTION REST ON OVERHEARD SPEECH ALONE? Its
     grounds hold room speech (a cited turn, or the turn a quoted phrase came
     from) and nothing else but its own thought: no turn of his, nothing read,
-    nothing seen. Such a question is not raised to him; it stays inner life
-    and may be looked up (planning's ruling from his "I have noticed it asking
-    me questions about overheard speech"; he can reverse it). Never raises:
-    an unreadable row is not refused."""
+    nothing seen. BRIEF 758 (his word, 12-02, reversing 741 (4)): such a
+    question IS raised, priced as a thought (`worth.HEARD_GROUND`) and worded
+    as overheard (`brain.social.l4.OVERHEARD_FRAME`, `overheard_said`); this
+    reads it. Never raises: an unreadable row is not refused."""
     if not isinstance(row, Mapping):
         return False
     try:
@@ -544,7 +746,10 @@ def grounds(store: StoreLike, decision: Mapping[str, Any], *,
     #: BRIEF 730: a follow-up carries every turn of his it rests on.
     if str(decision.get("origin") or "") == "followup":
         limit = max(int(limit), FOLLOWUP_GROUNDS_MAX)
-    return all_grounds(store, decision, now=now)[: max(0, int(limit))]
+    found = all_grounds(store, decision, now=now)[: max(0, int(limit))]
+    #: BRIEF 742: what the look found (his lines first), before the rest.
+    known = [g for g in stored_knows(item_row(store, decision)) if g not in found]
+    return known + found
 
 
 def all_grounds(store: StoreLike, decision: Mapping[str, Any], *,
@@ -608,6 +813,11 @@ def _grounds(store: StoreLike, decision: Mapping[str, Any], *,
 
     if key.startswith(feed.KEY_PREFIX):
         return feed.grounds(store, key)
+    #: BRIEF 752: something it has been into: the entry's own evidence refs.
+    from . import interests
+
+    if key.startswith(interests.KEY_PREFIX):
+        return interests.grounds(store, key)
     from . import correspond
 
     if key == correspond.STORE_KEY:
@@ -674,13 +884,271 @@ def knows(hits: Sequence[Any], *, limit: int = KNOWS_MAX) -> list[Ground]:
     return out
 
 
+# ------------------------------------------------- BRIEF 742: look before asking
+
+#: The agenda row fields the look writes (`agenda.add` keeps them on an upsert).
+KNOWS_FIELD = "knows"
+FORM_FIELD = "form"
+NEW_FIELD = "knows_new"
+LOOK_FIELDS: tuple[str, ...] = (KNOWS_FIELD, FORM_FIELD, NEW_FIELD)
+#: His turns on the subject the look keeps at most (newest first), and the
+#: day notes it reads back (today and the six before).
+LOOK_TURNS = 2
+LOOK_FINDINGS = 5
+DAYNOTE_DAYS = 7
+#: The agenda's row, spelled here because `agenda` imports this module.
+AGENDA_STATE = "mind.agenda"
+
+
+def item_row(store: StoreLike, decision: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The agenda row the decision was made from, by its `agenda_id`; None
+    with no id or no such row. One `state` read, at the act (off the loop:
+    `perform` calls the telling on a worker thread). Never raises."""
+    ident = str((decision or {}).get("agenda_id") or "")
+    if not ident:
+        return None
+    payload = _state(store, AGENDA_STATE) or {}
+    return next((dict(r) for r in payload.get("items") or ()
+                 if isinstance(r, Mapping) and str(r.get("id") or "") == ident), None)
+
+
+def knows_row(g: Ground) -> dict[str, Any]:
+    return {"standing": g.standing, "text": truncate(" ".join(str(g.text).split()),
+                                                     GROUND_CHARS),
+            "at": g.at, "source": g.source, "ref": g.ref}
+
+
+def stored_knows(row: Mapping[str, Any] | None) -> list[Ground]:
+    """The `knows` an item's row carries, as grounds. Pure."""
+    out: list[Ground] = []
+    for k in (row or {}).get(KNOWS_FIELD) or ():
+        if isinstance(k, Mapping) and str(k.get("text") or "").strip():
+            out.append(Ground(standing=str(k.get("standing") or THOUGHT),
+                              text=str(k["text"]), at=epoch(k.get("at")),
+                              source=str(k.get("source") or ""), ref=str(k.get("ref") or "")))
+    return out
+
+
+def form_after(knows_: Sequence[Ground], form: str = ASK) -> str:
+    """BRIEF 742: an ask with a told line is `tell_ask`, with only a found
+    line `tell`; else as it was. Pure."""
+    if form != ASK:
+        return form
+    standings = {g.standing for g in knows_}
+    if TOLD in standings:
+        return TELL_ASK
+    if FOUND in standings:
+        return TELL
+    return ASK
+
+
+def about_texts(row: Mapping[str, Any] | None, note: str = "") -> list[str]:
+    """What the look matches on: the record's topic, else its question, and
+    the note. Pure."""
+    row = row or {}
+    out = [str(row.get(f) or "").strip() for f in ("topic", "question")]
+    out.append(str(note or "").strip())
+    return [t for t in dict.fromkeys(out) if t]
+
+
+def _look_turns(store: StoreLike, about: Sequence[str], lexicon: Any,
+                cache: dict[str, Any]) -> list[Ground]:
+    from . import subject as subj
+
+    if "turns" not in cache:
+        try:
+            cache["turns"] = subj.session_turns(store, PHRASE_SESSION)
+        except Exception:  # noqa: BLE001 - an unread session is nothing known
+            cache["turns"] = []
+    topic = about[:1]
+    out: list[Ground] = []
+    for row in cache["turns"]:
+        if not is_his_words(row):
+            continue
+        text = " ".join(str(row.get("text") or "").split())
+        #: The subject is the record's topic (its own short words); the long
+        #: question joins too much, so it is read only with no topic.
+        if not text or not subj.turn_on(text, *topic, lexicon=lexicon):
+            continue
+        out.append(Ground(standing=TOLD, text=text, at=epoch(row.get("ts")),
+                          ref=f"turn:{row.get('id')}"))
+        if len(out) >= LOOK_TURNS:
+            break
+    return out
+
+
+def _look_facts(store: StoreLike, about: Sequence[str], lexicon: Any, *,
+                now: float) -> list[Ground]:
+    from . import pages, people
+    from . import subject as subj
+    from .reach_out import robot_day
+
+    try:
+        rows = pages._fact_rows(store)
+    except Exception:  # noqa: BLE001
+        return []
+    day = robot_day(now)
+    out: list[Ground] = []
+    for key, payload in rows:
+        text = str(payload.get("fact") or "").strip()
+        if not text or not people.tool_fact_in_force(payload, date=day):
+            continue
+        if not any(subj.match(text, a, lexicon) for a in about[:1]):
+            continue
+        standing = pages.fact_standing(payload)
+        out.append(Ground(standing=OVERHEARD if standing == HEARD else standing,
+                          text=text, at=epoch(payload.get("at")), ref=key))
+    return out
+
+
+def _look_page(store: StoreLike, key: str, *, now: float) -> list[Ground]:
+    from . import pages
+    from .reach_out import robot_day
+
+    try:
+        for page in pages.all_pages(store):
+            if pages.member(page, key) is None:
+                continue
+            out: list[Ground] = []
+            for m in pages.members(page, held=pages.HELD_KEPT):
+                standing = str(m.get("standing") or "")
+                if standing not in FACT_STANDINGS or m.get("ref") == key:
+                    continue
+                when, text = pages.member_text(store, m, day=robot_day(now))
+                if text:
+                    out.append(Ground(standing=standing, text=text, at=epoch(when),
+                                      ref=str(m.get("ref") or "")))
+            return out
+    except Exception:  # noqa: BLE001
+        return []
+    return []
+
+
+def subject_words(store: StoreLike, *, key: str = "") -> frozenset[str]:
+    """BRIEF 773: the words that name an ask's subject, which every line the
+    look read off its page holds: the key and name of the page that files the
+    key (what `_look_page` reads the told and found lines by). `reach.new_of`
+    takes them out of the question's words before its share against `knows`.
+    A record's topic is not taken out: a turn matched by it (742's sleeves)
+    still overlaps by what he said. Never raises."""
+    from . import pages
+    from . import subject as subj
+
+    if not key:
+        return frozenset()
+    try:
+        for page in pages.all_pages(store):
+            if pages.member(page, key) is not None:
+                names = (str(page.get("id") or "").replace("-", " "),
+                         str(page.get("name") or ""))
+                return frozenset().union(*(subj.words(n) for n in names if n))
+    except Exception:  # noqa: BLE001 - an unread page names nothing
+        return frozenset()
+    return frozenset()
+
+
+def _look_findings(store: StoreLike, about: Sequence[str], lexicon: Any) -> list[Ground]:
+    import json
+
+    from . import subject as subj
+
+    read = getattr(store, "read_sql", None)
+    terms = sorted(subj.words(about[0])) if about else []
+    terms = [w for w in terms if w.isalnum()]
+    if read is None or not terms:
+        return []
+    try:
+        rows = read("SELECT l.id, l.ts, l.json FROM finding_fts JOIN ledger l "
+                    "ON l.id = finding_fts.rowid WHERE finding_fts MATCH ? "
+                    "ORDER BY rank LIMIT ?",
+                    (" OR ".join(f'"{w}"*' for w in terms), LOOK_FINDINGS))
+    except Exception:  # noqa: BLE001 - a search that fails finds nothing
+        return []
+    out: list[Ground] = []
+    for raw in rows or ():
+        r = dict(raw)
+        body = r.get("json")
+        try:
+            body = json.loads(body) if isinstance(body, str) else body
+        except ValueError:
+            continue
+        if not isinstance(body, Mapping):
+            continue
+        text = " ".join(str(body.get("finding") or "").split())
+        if not text or unresolved(text) or not subj.match(text, about[0], lexicon):
+            continue
+        sources = body.get("sources") or [body.get("source")]
+        source = next((str(x) for x in sources if str(x or "").strip()), "")
+        out.append(Ground(standing=source_standing(source), text=text,
+                          at=epoch(r.get("ts")), source=source, ref=f"ledger:{r.get('id')}"))
+    return out
+
+
+def _look_daynotes(store: StoreLike, about: Sequence[str], lexicon: Any, *,
+                   now: float) -> list[Ground]:
+    from . import daynotes
+    from . import subject as subj
+    from .reach_out import robot_day
+
+    root = daynotes.memory_root(getattr(store, "path", None))
+    if root is None or not about:
+        return []
+    out: list[Ground] = []
+    for back in range(DAYNOTE_DAYS):
+        day = robot_day(now - back * 86400.0)
+        try:
+            text = daynotes.note_path(root, day).read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for raw in text.splitlines():
+            line = raw.strip(" -*#\t")
+            if len(line.split()) >= KNOWS_MIN_WORDS and subj.match(line, about[0], lexicon):
+                out.append(Ground(standing=THOUGHT, text=line, ref=f"daynote:{day}"))
+    return out
+
+
+def look(store: StoreLike, row: Mapping[str, Any] | None, *, key: str = "",
+         note: str = "", now: float, lexicon: Any = None,
+         cache: dict[str, Any] | None = None) -> list[Ground]:
+    """BRIEF 742: WHAT IT ALREADY HOLDS ON AN ASK'S SUBJECT, read before it is
+    asked: his turns on it on the live session (the words matcher), facts in
+    force, the told and found members of its page, its own findings
+    (`finding_fts`) and the day notes. Each with ref and standing, his first,
+    at most `KNOWS_MAX`. Off the voice path (the agenda's collect); it writes
+    nothing. Never raises."""
+    from . import subject as subj
+
+    about = about_texts(row, note)
+    if not about:
+        return []
+    lex = lexicon if lexicon is not None else subj.lexicon(store)
+    cache = cache if cache is not None else {}
+    found: list[Ground] = []
+    for read in (lambda: _look_turns(store, about, lex, cache),
+                 lambda: _look_page(store, key, now=now) if key else [],
+                 lambda: _look_facts(store, about, lex, now=now),
+                 lambda: _look_findings(store, about, lex),
+                 lambda: _look_daynotes(store, about, lex, now=now)):
+        try:
+            for g in read():
+                if all(g.text != h.text for h in found):
+                    found.append(g)
+        except Exception:  # noqa: BLE001 - one source never costs the others
+            continue
+    rank = {TOLD: 0, FOUND: 1, KEPT: 2, SEEN: 3, OVERHEARD: 4, THOUGHT: 5}
+    found.sort(key=lambda g: rank.get(g.standing, 6))
+    return found[:KNOWS_MAX]
+
+
 __all__ = [
     "ASK", "ASK_ORIGINS", "BOUND_ORIGINS", "FORMS", "FOUND", "GROUNDS_MAX", "GROUND_CHARS",
     "Ground", "KEPT", "KNOWS_MAX", "OVERHEARD", "PLACING", "SAID", "SEEN", "TELL",
     "TELL_ASK", "THOUGHT", "TOLD", "TOPIC_ORIGINS", "all_grounds", "day_words",
     "FACT_STANDINGS", "HEARD", "SAID_MARK", "STANDING_WORDS",
     "detail_ground", "form_of", "ground_line", "ground_lines", "grounds", "heard_turn",
-    "his_turn", "overheard_only", "standing_of_line",
+    "his_turn", "own_turn", "overheard_only", "standing_of_line",
     "knows", "phrase_turn", "quoted_phrases", "record_grounds", "source_label",
     "source_standing", "sourced_details", "unplaced", "unresolved",
+    "FORM_FIELD", "KNOWS_FIELD", "LOOK_FIELDS", "NEW_FIELD", "about_texts", "base_form",
+    "form_after", "item_row", "knows_row", "look", "stored_knows", "subject_words",
 ]

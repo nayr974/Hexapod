@@ -14,8 +14,9 @@ when it carries the robot's name (`gates.name_in` over `all_names`, the sleep
 name gate's matcher). A waiting question, an open conversation and a reply
 window admit nothing there; the line is overheard, why `nobody-visible`; a
 name-admitted line opens no window, so the next one needs the name again.
-Blind is not empty: a stale row, a dark camera or no perception admits as
-before and the gate row says which. When the room empties, the robot's
+Blind is not empty: a dark camera or no perception admits as before and
+the gate row says which (a row past room-sense's bound is unknown since 745
+(4), and admits only the name). When the room empties, the robot's
 waiting question stops holding the floor and goes back among the questions
 it keeps for him (625's curiosity rows), to be asked when he is there. The
 robot does not speak unprompted to an empty room.
@@ -179,7 +180,10 @@ async def test_robot_is_not_its_name(store):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("blind, word", [("camera", "camera-dark"), ("stale", "daemon-stale")])
+#: BRIEF 745 (4): a row past room-sense's bound (60 s) no longer admits: it is
+#: `room-unknown` and only the name admits there
+#: (`test_745_a_stale_room_is_not_presence.py`). This rig's stale row is 3 h.
+@pytest.mark.parametrize("blind, word", [("camera", "camera-dark")])
 async def test_a_dark_camera_or_a_stale_row_admits_with_its_why(store, blind, word):
     """RED on the pre-643 tree: admitted, but no row said the room could not
     be seen. MUTATION: read a dark camera as an empty room."""

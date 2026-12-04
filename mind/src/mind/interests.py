@@ -1346,6 +1346,235 @@ def register_faculties() -> None:
                      timeout_s=TIMEOUT_S, order=ORDER["interests"]))
 
 
+# ------------------------------------------------- BRIEF 752: the interest producer
+
+#: Design 3.3 row D, section 7 row D: A TOP INTEREST OR A STRONG TASTE WITH
+#: EVIDENCE IN THE LAST SEVEN DAYS yields one agenda item, code only, its
+#: grounds the entry's own evidence refs, told as something it has been into.
+#: One with no evidence this week yields nothing. Priced by design 3.4
+#: (`BASE x interest x fresh x new x grounded x link`), its BASE the console's
+#: `price.base.interest` (`prices.BASE`). Told once per piece of evidence: the
+#: act marks it told (`reach.TOLD_ONCE`), and a newer piece of evidence lets it
+#: be told again.
+ORIGIN = "interest"
+KEY_PREFIX = "interest."
+TASTE_PREFIX = "taste."
+#: The row the told marks live on, apart from the nightly pass's own row.
+TOLD_STATE = "mind.interests.told"
+#: "evidence in the last seven days".
+EVIDENCE_WINDOW_S = 7 * 86400.0
+#: "a top interest": one the Self line names (`SELF_TOP`).
+PRODUCER_TOP = SELF_TOP
+#: "a strong taste": an opinion of its own (`subject` reachy) whose taste
+#: (`spent.opinion_taste`) is at least this; `becoming`'s promotion bar.
+STRONG_TASTE = 0.5
+TASTE_SUBJECT = "reachy"
+#: Design 3.4: `fresh`'s half-life for `interest` is 2 days, from the newest
+#: evidence; the item's shelf is the evidence window that is left.
+FRESH_H_S = 2 * 86400.0
+#: How many of the entry's refs (newest first) are its grounds.
+GROUND_REFS = 3
+NOTE_CHARS = 300
+_TURN_REF_RE = re.compile(r"^(?:turn:|t)(\d+)$")
+
+
+def _taste_entries(store: StoreLike, *, now: float) -> list[dict[str, Any]]:
+    """The strong tastes of its own with evidence this week, as entries
+    `{id, topic, charge, at, evidence, kind: taste, summary}`."""
+    from .spent import opinion_taste
+
+    row = read_state(store, "mind.opinions") or {}
+    out = []
+    for key, o in (row.get("opinions") or {}).items():
+        if not isinstance(o, Mapping) or str(o.get("status") or "active") != ACTIVE:
+            continue
+        if str(o.get("subject") or "") != TASTE_SUBJECT:
+            continue
+        taste = opinion_taste(o)
+        refs = [str(e) for e in (o.get("evidence") or ()) if e is not None and str(e)]
+        at = epoch(f"{o.get('last_seen')}T12:00:00Z") if o.get("last_seen") else None
+        if taste < STRONG_TASTE or not refs or at is None:
+            continue
+        #: `last_seen` is a day: its noon, never later than now.
+        at = min(at, now)
+        out.append({"id": f"{TASTE_PREFIX}{id_slug(key)}", "kind": "taste",
+                    "topic": str(o.get("target") or key), "charge": taste, "at": at,
+                    "evidence": refs, "summary": str(o.get("summary") or "")})
+    return out
+
+
+def producer_entries(store: StoreLike, *, now: float, tastes: bool = True
+                     ) -> list[dict[str, Any]]:
+    """Every top interest and strong taste WITH EVIDENCE IN THE LAST SEVEN DAYS
+    (its newest evidence, `risen_at` or the opinion's `last_seen`, inside the
+    window). Never raises."""
+    out: list[dict[str, Any]] = []
+    try:
+        state = load(store)
+        for e in top(state, PRODUCER_TOP):
+            at = epoch(e.get(RISEN_AT_FIELD))
+            refs = [str(r) for r in (e.get("evidence") or ()) if str(r or "").strip()]
+            if not refs or at is None or not 0 <= now - at <= EVIDENCE_WINDOW_S:
+                continue
+            out.append({"id": str(e.get(ID_FIELD) or id_slug(e.get("topic"))),
+                        "kind": "interest", "topic": str(e.get("topic") or ""),
+                        "charge": min(1.0, as_float(e.get("charge"))), "at": at,
+                        "evidence": refs})
+    except Exception:  # noqa: BLE001 - a read never costs the agenda
+        log.warning("interests: the producer's interests could not be read", exc_info=True)
+    try:
+        out += [t for t in (_taste_entries(store, now=now) if tastes else ())
+                if 0 <= now - t["at"] <= EVIDENCE_WINDOW_S]
+    except Exception:  # noqa: BLE001
+        log.warning("interests: the producer's tastes could not be read", exc_info=True)
+    return [e for e in out if e["topic"].strip()]
+
+
+def _told(store: StoreLike) -> dict[str, float]:
+    row = read_state(store, TOLD_STATE) or {}
+    return {str(k): float(v) for k, v in (row.get("told") or {}).items()
+            if isinstance(v, (int, float))}
+
+
+def note_of(entry: Mapping[str, Any]) -> str:
+    """Told as something it has been into, its own first person."""
+    topic = str(entry.get("topic") or "").strip()
+    if entry.get("kind") == "taste":
+        summary = str(entry.get("summary") or "").strip()
+        tail = f": {summary}" if summary else ""
+        return truncate(f"Something I've been into lately, a taste of my own: {topic}{tail}",
+                        NOTE_CHARS)
+    return truncate(f"Something I've been into lately: {topic}", NOTE_CHARS)
+
+
+def by_key(store: StoreLike, key: str, *, now: float | None = None) -> dict[str, Any] | None:
+    ident = str(key or "").removeprefix(KEY_PREFIX)
+    if not ident or not str(key).startswith(KEY_PREFIX):
+        return None
+    at = time.time() if now is None else now
+    #: One row read: a taste's key names the opinions row, an interest's ours
+    #: (both held ahead of the tick, `reach.NOTE_ROWS`).
+    if ident.startswith(TASTE_PREFIX):
+        pool = [t for t in _taste_entries(store, now=at)
+                if 0 <= at - t["at"] <= EVIDENCE_WINDOW_S]
+    else:
+        pool = [e for e in producer_entries(store, now=at, tastes=False)]
+    return next((e for e in pool if e["id"] == ident), None)
+
+
+def note(store: StoreLike, key: str) -> str:
+    """The item's note (`residents.note_for_key`)."""
+    entry = by_key(store, key)
+    return note_of(entry) if entry else ""
+
+
+def ref_ground(store: StoreLike, ref: str, topic: str) -> Any:
+    """One evidence ref as a ground, by its standing: his turn told, room
+    speech overheard, a goal's finding as `telling` words it, a resolved
+    curiosity found (a URL source) or its own thought, anything else (a mull
+    run, a worked topic, a music choice) its own thought on the topic."""
+    from . import goals, telling
+
+    m = _TURN_REF_RE.match(ref)
+    if m:
+        return telling.his_turn(store, m.group(1)) or telling.heard_turn(store, m.group(1))
+    if ref.startswith(goals.FINDING_KEY_PREFIX):
+        found = telling._finding_grounds(store, ref)
+        return found[0] if found else None
+    key = ref.split("@", 1)[0]
+    if key.startswith("curiosity."):
+        row = telling._state(store, key) or {}
+        question = str(row.get("question") or "").strip()
+        source = str(row.get("resolved_source") or "")
+        if question:
+            return telling.Ground(standing=telling.source_standing(source) if source
+                                  else telling.THOUGHT, text=question, source=source,
+                                  at=epoch(row.get("resolved_at")), ref=ref)
+    return telling.Ground(standing=telling.THOUGHT,
+                          text=f"I kept coming back to {topic} in my own thinking", ref=ref)
+
+
+def grounds(store: StoreLike, key: str) -> list[Any]:
+    """BRIEF 752: the entry's own evidence refs, newest first, as grounds
+    (`telling.grounds`)."""
+    entry = by_key(store, key)
+    if not entry:
+        return []
+    out = []
+    for ref in reversed(entry["evidence"]):
+        try:
+            g = ref_ground(store, ref, entry["topic"])
+        except Exception:  # noqa: BLE001 - one unreadable ref is left out
+            g = None
+        if g is not None and g not in out:
+            out.append(g)
+        if len(out) >= GROUND_REFS:
+            break
+    return out
+
+
+def told(store: StoreLike, key: str, *, now: float) -> bool:
+    """The entry behind `key` was spoken: not offered again until newer evidence."""
+    from .common import write_state
+
+    ident = str(key or "").removeprefix(KEY_PREFIX)
+    if not ident:
+        return False
+    marks = _told(store)
+    marks[ident] = round(float(now), 3)
+    return write_state(store, TOLD_STATE, {"told": marks}, writer=WRITER)
+
+
+def item_for(store: StoreLike, entry: Mapping[str, Any], ctx: Any, *, now: float) -> Any:
+    """The agenda item an entry is, priced by design 3.4 at the default BASE
+    (the candidate rescales it by `price.base.interest`)."""
+    from . import agenda, reach, telling
+
+    about = (str(entry["topic"]),)
+    x = max(reach.his_of(ctx, *about), float(entry.get("charge") or 0.0))
+    note_text = note_of(entry)
+    found = grounds(store, f"{KEY_PREFIX}{entry['id']}")
+    standing = "found" if any(g.standing in (telling.TOLD, telling.FOUND) for g in found) \
+        else "thought"
+    age = max(0.0, now - float(entry["at"]))
+    terms = {"base": agenda.VALUE_BY_ORIGIN[ORIGIN], "interest": reach.interest(x),
+             "fresh": reach.fresh(age, FRESH_H_S), "new": reach.new_of(ctx, note_text),
+             "grounded": reach.GROUNDED.get(standing, 0.5),
+             "link": reach.link_of(ctx, *about)}
+    value = 1.0
+    for t in terms.values():
+        value *= t
+    return agenda.Item(
+        subject=f"{entry['id']} {entry['topic']}", origin=ORIGIN,
+        best_moment=agenda.MOMENT_ANY, value_asked=max(round(value, 4), 0.01),
+        shelf_life_s=max(60.0, EVIDENCE_WINDOW_S - age),
+        why=truncate(f"a {entry.get('kind')} of its own with evidence this week; "
+                     f"{reach.terms_words({k: round(v, 4) for k, v in terms.items()})}", 240),
+        store_key=f"{KEY_PREFIX}{entry['id']}")
+
+
+def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[Any]:
+    """BRIEF 752: the agenda writer. One item per top interest or strong taste
+    with evidence this week that was not told since that evidence. Code only.
+    Never raises."""
+    from . import reach
+
+    del tz
+    live = producer_entries(store, now=now)
+    marks = _told(store)
+    live = [e for e in live if marks.get(e["id"], -1.0) < float(e["at"])]
+    if not live:
+        return []
+    ctx = reach.context(store, now=now)
+    out = []
+    for e in live:
+        try:
+            out.append(item_for(store, e, ctx, now=now))
+        except Exception:  # noqa: BLE001 - one entry never costs the others
+            log.warning("interests: entry %s made no item", e.get("id"), exc_info=True)
+    return out
+
+
 __all__ = [
     "APART_MEMBER", "FORGOTTEN_FIELD", "ID_FIELD", "KINDS", "KIND_FIELD", "KIND_PERSON",
     "KIND_SUBJECT",
@@ -1365,4 +1594,7 @@ __all__ = [
     "retire_into", "run_clock", "save",
     "subject_evidence", "theme_evidence", "top",
     "top_interest", "topic_evidence", "touch",
+    "EVIDENCE_WINDOW_S", "KEY_PREFIX", "ORIGIN", "STRONG_TASTE", "TOLD_STATE", "agenda_items",
+    "by_key", "grounds", "item_for", "note", "note_of", "producer_entries", "ref_ground",
+    "told",
 ]

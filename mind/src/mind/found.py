@@ -269,7 +269,7 @@ def by_key(store: StoreLike, key: str) -> dict[str, Any] | None:
 def grounds(store: StoreLike, key: str) -> list[Any]:
     """The URL and what it read there; and, for a lookup after a talk, the
     turn of his that raised it (`telling.grounds`)."""
-    from .telling import FOUND, Ground, his_turn
+    from .telling import FOUND, Ground, his_turn, own_turn
 
     entry = by_key(store, key)
     if not entry:
@@ -278,7 +278,8 @@ def grounds(store: StoreLike, key: str) -> list[Any]:
     out = [Ground(standing=FOUND, text=str(entry.get("text") or entry.get("question") or ""),
                   at=entry.get("at"), source=url, ref=f"url:{url}")]
     if entry.get("turn") is not None:
-        g = his_turn(store, entry["turn"])
+        #: BRIEF 755 (b): an owed lookup cites the robot's own promise.
+        g = (own_turn if entry.get("owed") else his_turn)(store, entry["turn"])
         if g is not None:
             out.append(g)
     return out
@@ -336,3 +337,32 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
 
 __all__ = ["KEY_PREFIX", "ORIGIN", "STATE", "agenda_items", "by_key", "entry_from",
            "grounds", "harvest", "item_for", "note", "note_of", "raised_by", "told"]
+
+
+#: BRIEF 755 (b): a lookup the robot said it would make in a talk, made at
+#: once and offered as a found item linked to that talk.
+OWED_PREFIX = "owed"
+
+
+def add_owed(store: StoreLike, *, what: str, text: str, source: str, cite: int,
+             session: str, now: float) -> dict[str, Any] | None:
+    """BRIEF 755 (b): what an `owed_by_me` lookup found, as an entry offered
+    at the next opening, linked to the talk (`KIND_AFTER_TALK`'s shelf), its
+    grounds the robot's own turn that promised it (`cite`). None when it found
+    nothing or the entry is there already. Never raises."""
+    body = " ".join(str(text or "").split())
+    if not body:
+        return None
+    ident = entry_id(f"{OWED_PREFIX}{int(cite)}", str(what))
+    state = load(store)
+    if any(e.get("id") == ident for e in state["entries"]):
+        return None
+    url = _url(source)
+    entry = {"id": ident, "kind": KIND_AFTER_TALK, "key": "", "owed": True,
+             "question": truncate(str(what or ""), 300),
+             "text": truncate(body, TEXT_CHARS), "source": str(source or "")[:500],
+             "url": url, "at": round(float(now), 3), "ledger_id": None, "told_at": None,
+             "talk": {"session": str(session or ""), "ended_at": round(float(now), 3)},
+             "turn": int(cite)}
+    state["entries"] = [*state["entries"], entry][-KEPT:]
+    return entry if write_state(store, STATE, state, writer=WRITER) else None

@@ -28,9 +28,10 @@ DRY RUN IS THE DEFAULT and opens the store read-only: it prints the counts
 `[on his page, on other person pages, worded]` and every row.
 
 `--apply --expect H,O,W` re-reads, refuses unless all three equal the dry
-run's, writes ONE ledger row (`fact.repair_738`, source `memory`), then the
-unfilings by their own writer and the marks by `cas_row`. NOTHING IS DELETED.
-A second run offers nothing.
+run's, makes the unfilings by their own writer and the marks by `cas_row`,
+then writes ONE ledger row (`fact.repair_738`, source `memory`) naming what
+was done, and gives each mark that row's id (BRIEF 763 (9)). NOTHING IS
+DELETED. A second run offers nothing: what an earlier row named is left.
 
 USAGE
     tools/repair_738_thoughts.py [--db PATH] [--apply --expect H,O,W]
@@ -94,13 +95,31 @@ def worded(store: Any) -> list[dict[str, Any]]:
     return out
 
 
+def repaired(store: Any) -> tuple[set[tuple[str, str]], set[str]]:
+    """BRIEF 763 (9): the (page, ref) unfilings and the fact keys an earlier
+    repair row named; neither is offered again."""
+    pairs: set[tuple[str, str]] = set()
+    keys: set[str] = set()
+    for r in store.query("ledger", where={"source": LEDGER_SOURCE, "event": EVENT},
+                         order="id"):
+        body = r.get("json")
+        if not isinstance(body, dict) or body.get("event") != EVENT:
+            continue
+        for pair in body.get("unfiled") or ():
+            if isinstance(pair, list) and len(pair) == 2:
+                pairs.add((str(pair[0]), str(pair[1])))
+        keys.update(str(k) for k in body.get("worded") or ())
+    return pairs, keys
+
+
 def plan(store: Any) -> dict[str, Any]:
     from mind import pages
 
-    rows = unfilings(store)
+    pairs, keys = repaired(store)
+    rows = [r for r in unfilings(store) if (r["page"], r["ref"]) not in pairs]
     his = [r for r in rows if r["page"] == pages.PRIMARY]
     other = [r for r in rows if r["page"] != pages.PRIMARY]
-    words = worded(store)
+    words = [w for w in worded(store) if w["key"] not in keys]
     return {"counts": [len(his), len(other), len(words)], "unfile_his": his,
             "unfile_other": other, "worded": words}
 
@@ -122,14 +141,9 @@ def apply(store: Any, *, expect: tuple[int, int, int] | None = None,
     if not any(p["counts"]):
         return {"written": False, **p}
     rows = [*p["unfile_his"], *p["unfile_other"]]
-    by = store.append("ledger", {"source": LEDGER_SOURCE, "json": {
-        "event": EVENT, "brief": "738", "at": round(now, 3), "ts": _iso(now),
-        "counts": p["counts"], "unfiled": [[r["page"], r["ref"]] for r in rows],
-        "worded": [w["key"] for w in p["worded"]],
-        "why": "a thought (or heard) fact is no fact about a person; a thought worded "
-               "as his statement with no turn of his cited is not his words"}},
-        writer=WRITER)
-    done_unfiled = 0
+    #: BRIEF 763 (9): THE CHANGES FIRST, then ONE row naming what was done
+    #: (a ref skipped is not named), then each mark given the row's id.
+    unfiled: list[list[str]] = []
     for pid in dict.fromkeys(r["page"] for r in rows):
         page = pages.load_page(store, pid)
         if page is None:
@@ -137,13 +151,13 @@ def apply(store: Any, *, expect: tuple[int, int, int] | None = None,
         changed = False
         for r in [r for r in rows if r["page"] == pid]:
             if pages.unfile(store, page, r["ref"], why=pages.WHY_NOT_ABOUT_A_PERSON, now=now):
-                done_unfiled += 1
+                unfiled.append([r["page"], r["ref"]])
                 changed = True
         if changed:
             pages.save_page(store, page, now=now)
-    mark = {"at": _iso(now), "by": WRITER, "ledger": by,
+    mark = {"at": _iso(now), "by": WRITER,
             "why": "worded as his statement; no turn of his cited (738)"}
-    done_worded = 0
+    marked: list[str] = []
     for w in p["worded"]:
         def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
             if row is None or row.get(people.NOT_HIS_STATEMENT_FIELD):
@@ -151,10 +165,28 @@ def apply(store: Any, *, expect: tuple[int, int, int] | None = None,
             return {**row, people.NOT_HIS_STATEMENT_FIELD: mark}
 
         if cas_row(store, w["key"], change, writer=WRITER) is not None:
-            done_worded += 1
+            marked.append(w["key"])
+    if not unfiled and not marked:
+        return {"written": False, "unfiled": 0, "marked": 0, **p}
+    by = store.append("ledger", {"source": LEDGER_SOURCE, "json": {
+        "event": EVENT, "brief": "738", "at": round(now, 3), "ts": _iso(now),
+        "counts": [sum(1 for u in unfiled if u[0] == pages.PRIMARY),
+                   sum(1 for u in unfiled if u[0] != pages.PRIMARY), len(marked)],
+        "offered": p["counts"], "unfiled": unfiled, "worded": marked,
+        "why": "a thought (or heard) fact is no fact about a person; a thought worded "
+               "as his statement with no turn of his cited is not his words"}},
+        writer=WRITER)
+    for key in marked:
+        def cite(row: dict[str, Any] | None) -> dict[str, Any] | None:
+            got = (row or {}).get(people.NOT_HIS_STATEMENT_FIELD)
+            if not isinstance(got, dict) or got.get("by") != WRITER or "ledger" in got:
+                return None
+            return {**row, people.NOT_HIS_STATEMENT_FIELD: {**got, "ledger": by}}
+
+        cas_row(store, key, cite, writer=WRITER)
     #: The people record's copy of each thought carries the mark at its next
     #: rebuild; the marked words are read through `memory.thought_mark` now.
-    return {"written": True, "ledger": by, "unfiled": done_unfiled, "marked": done_worded,
+    return {"written": True, "ledger": by, "unfiled": len(unfiled), "marked": len(marked),
             **p}
 
 

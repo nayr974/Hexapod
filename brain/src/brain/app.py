@@ -131,6 +131,8 @@ from .integrations import (
 from .row_keys import (
     ROOM_ANON_SUPPRESSED,
     ROOM_TS,
+    STAGES_MODE,
+    STAGES_STATE_KEY,
     SWALLOWED_EXC_SHA8,
     SWALLOWED_EXC_TYPE,
     SWALLOWED_EXCEPTION_EVENT,
@@ -288,6 +290,19 @@ def objects_list_health(store: Any) -> dict[str, Any] | None:
             "changes_last_hour": body.get(VOCAB_CHANGES_LAST_HOUR),
             "tiers": {k: len(v) for k, v in tiers.items() if isinstance(v, dict)},
             "at": body.get("at")}
+
+
+def perception_stages_health(store: Any) -> dict[str, Any] | None:
+    """BRIEF 745 (2): `/health.perception.stages`, perception's own
+    `state.perception.stages` row (mode, the failed build's last traceback
+    line, attempts, the process's start and pid). None with no row: a
+    perception before 745 writes none. Never raises."""
+    try:
+        got = store.get("state", STAGES_STATE_KEY) if store is not None else None
+    except Exception:  # noqa: BLE001 - the surface must not fail
+        return None
+    body = got.get("json") if isinstance(got, dict) else None
+    return dict(body) if isinstance(body, dict) else None
 
 
 class BrainUnconfigured(ValueError):
@@ -3584,6 +3599,9 @@ class Brain:
                     circadian=lambda: self.gates.config.rest_circadian))
             log.info("social moment: built (answerer=%s, gate=yes)",
                      self.social_answerer is not None)
+            #: BRIEF 756: the slim pass's act (751's `LateContext.reacted`)
+            #: is performed by `social.react` through this one gate.
+            self._wire_late_react(social_store)
             if self.social_answerer is not None:
                 #: BRIEF 493 (3): his answer releases the addressing claim.
                 self._answered_loop = asyncio.get_running_loop()
@@ -6983,6 +7001,32 @@ class Brain:
             self.store, self.gateway, hold=self._speech_hold,
             now=getattr(self.mind, "now", time.time),
             session_id=str(getattr(cfg, "session_id", "") or "reachy"))
+        #: BRIEF 750: the follower's note rides this judgement where it runs;
+        #: an overheard utterance gets the follower's own call.
+        from .social.thread_note import Follower, agenda_due_on
+        from .tools import ToolContext
+
+        engine = self.engine
+        store = self.store
+
+        async def owed_lookup(name: str, arguments_json: str) -> Any:
+            """BRIEF 755 (b): an owed lookup, through the registry's own tool,
+            read-only, under no run."""
+            tools = getattr(engine, "tools", None)
+            if tools is None:
+                return None
+            return await tools.execute(name, arguments_json, ToolContext(
+                store=store, gateway=self.gateway, session_id=judge.session_id, run_id="",
+                read_only=True, turn_source="voice"))
+
+        follower = Follower(self.store, self.gateway, hold=self._speech_hold,
+                            now=getattr(self.mind, "now", time.time),
+                            session_id=judge.session_id,
+                            due_tell=lambda on: agenda_due_on(store, on),
+                            execute=owed_lookup)
+        judge.follower = follower
+        self.thread_follower = follower
+        self.engine.utterance_heard = follower.overheard
         hooks = [h for h in (self.engine.exchange_done, judge.exchange) if h is not None]
 
         def exchange_done(**exchange: Any) -> None:
@@ -7009,10 +7053,44 @@ class Brain:
         #: other yielding Tier B call wait for its first byte, then go again.
         #: Keyed, so the brain built last is the one listening.
         TIER_B_YIELD.listen(late.yield_to_voice, key="late_context")
+        #: BRIEF 749: the console's `voice.tier_b`, as it stands at start.
+        try:
+            from .gateway_voice.tier_b_yield import MODE_KNOB, set_mode
+
+            row = self.store.get("knobs", MODE_KNOB) if self.store is not None else None
+            if isinstance(row, dict) and row.get("value") is not None:
+                set_mode(row.get("value"))
+        except Exception:  # noqa: BLE001 - unread is the default, share
+            log.warning("voice: the voice.tier_b knob was not read", exc_info=True)
         gateway_yield = getattr(self.gateway, "yield_to_voice", None)
         if callable(gateway_yield):
             TIER_B_YIELD.listen(gateway_yield, key="gateway")
         return late
+
+    def _wire_late_react(self, social_store: Any) -> Any:
+        """BRIEF 756: 751's slim pass hands its act to `LateContext.reacted`;
+        here that is `social.react.late_sink` over one `Reactor` on the social
+        moment task (the one decider's path) and answerer, read against the
+        scene row. None when any part is absent (nobody performs it)."""
+        late = getattr(self, "late_context", None)
+        task = getattr(self, "social_moment_task", None)
+        answerer = getattr(self, "social_answerer", None)
+        if late is None or task is None or answerer is None:
+            return None
+        from .social import react, rows
+
+        def scene() -> dict[str, Any]:
+            got = social_store.get("state", rows.SCENE_STATE)
+            payload = (got or {}).get("json")
+            return payload if isinstance(payload, dict) else {}
+
+        def present() -> list[str]:
+            return [str(p["who"]) for p in (scene().get("people") or ())
+                    if isinstance(p, dict) and p.get("who")]
+
+        reactor = react.Reactor(task, answerer, present=present)
+        late.reacted = react.late_sink(reactor, scene)
+        return reactor
 
     def _build_asked_again(self) -> Any:
         """BRIEF 727 (b): the opening-question check
@@ -7107,6 +7185,12 @@ class Brain:
         judge = getattr(self, "curiosity_answers", None)
         if judge is not None:
             judge.on_onset()
+        #: BRIEF 750: the follower's own call stops, and the note is frozen
+        #: for his turn -- after the chain release above, whose exchange
+        #: spends the previous freeze.
+        follower = getattr(self, "thread_follower", None)
+        if follower is not None:
+            follower.on_onset()
         scope = self._fold_scope
         if scope is None:
             return
@@ -7385,6 +7469,14 @@ class Brain:
         if hold is None:
             return False
         try:
+            from .gateway_voice.tier_b_yield import sharing
+
+            if sharing() and self._fold_tier(False) == "b":
+                #: BRIEF 749: under share the Tier B fold waits for his turn
+                #: only, never for the voice.
+                from .scheduler.hold import his_turn
+
+                return his_turn(hold)
             deferring = getattr(hold, "deferring", None)
             return bool(deferring() if callable(deferring) else hold.held())
         except Exception:  # noqa: BLE001 - a valve that cannot be read holds nothing
@@ -8635,10 +8727,16 @@ class Brain:
         #: `tests/rules/test_gates_room_age.py`), never a third spelling.
         row = read_room(self.store)
         objects_list = objects_list_health(self.store)
+        stages = perception_stages_health(self.store)
+        #: BRIEF 745 (2): the mode the running perception's stage set is in,
+        #: `full` or `ingest`, off its own `state.perception.stages` row.
+        mode = stages.get(STAGES_MODE) if isinstance(stages, dict) else None
         if not isinstance(row, dict):
-            return {"anon_suppressed": None, "room_ts": None, "objects_list": objects_list}
+            return {"anon_suppressed": None, "room_ts": None,
+                    "objects_list": objects_list, "mode": mode, "stages": stages}
         return {"anon_suppressed": row.get(ROOM_ANON_SUPPRESSED),
-                "room_ts": row.get(ROOM_TS), "objects_list": objects_list}
+                "room_ts": row.get(ROOM_TS), "objects_list": objects_list,
+                "mode": mode, "stages": stages}
 
     def _subconscious_health(self) -> dict[str, Any]:
         """BRIEF 457 (7): `/health.subconscious`. Never raises."""

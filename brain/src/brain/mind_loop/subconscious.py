@@ -297,6 +297,34 @@ SURFACE_MAX_AGE_S = 600.0
 SURFACE_FRESH_MIN_STRENGTH = NOTICED_FRESH_MIN_STRENGTH
 SURFACE_RECENT_MAX = 12
 
+#: **BRIEF 753: A REPEAT REINFORCES, IT IS NOT A NEW THOUGHT.** 737's audit:
+#: 844 of 1,223 thoughts in a week were near-repeats of an earlier one by the
+#: embedder at `mind.subject.MEANING_BAR`, and 436 rode his reply as "Just
+#: noticed:"; the word guard above catches only a repeat in the same words.
+#: Every new thought (not `nothing`, not filed) is kept on the stream's row
+#: under `KEPT_KEY` with its vector, a count and a last-seen time. A later
+#: thought at `REPEAT_BAR` or over to one still HELD reinforces it (count + 1,
+#: last seen now; one `REPEAT_EVENT` row naming it) and is no thought: no
+#: `LEDGER_EVENT` row, no surface line (so it rides no reply), no attention,
+#: no curiosity, no mull, no connect; a feeling it carries only refreshes its
+#: episode, 703 (2)'s rule for a repeat. The hold is a half-life, not a cap:
+#: `hold` = the weight at its last sighting halving every
+#: `REPEAT_HALF_LIFE_S`, a sighting adding 1 to the weight left, so a thing
+#: seen once is held one half-life and a thing seen often longer; an entry
+#: under `REPEAT_HOLD_FLOOR` is let go and its next sighting is new. With no
+#: vector (no embedder, a failure) nothing is reinforced and the word guard
+#: stands alone. The half-life is a working value (737 gave the bar, not the
+#: span).
+REPEAT_EVENT = "subconscious.reinforced"
+REPEAT_BAR = 0.78  # == mind.subject.MEANING_BAR, held equal by test 753
+REPEAT_HALF_LIFE_S = 1800.0
+REPEAT_HOLD_FLOOR = 0.5
+KEPT_KEY = "kept"
+REPEAT_CONSUMER = "subconscious.repeat"
+REPEAT_EMBED_DEADLINE_S = 2.0
+#: Vectors are kept rounded: the cosine needs no more, and the row stays small.
+REPEAT_VECTOR_DIGITS = 4
+
 #: The starting events.
 EV_SEV = "sev"
 EV_ACTIVITY = "activity"
@@ -770,6 +798,51 @@ def _filed(t: Thought, why: str, *, keep_feeling: bool = True) -> Thought:
     return Thought(t.thought, KIND_NOTHING, 0, t.touches,
                    t.feeling if keep_feeling else "", valid=t.valid, filed=why, meets="",
                    was=t.strength)
+
+
+def kept_entry(ledger_id: int | None, text: str, vector: Sequence[float], *,
+               now: float) -> dict[str, Any]:
+    """BRIEF 753: a new thought as it is held: seen once, now. PURE."""
+    return {"ledger_id": ledger_id, "thought": str(text), "first_at": float(now),
+            "last_seen": float(now), "count": 1, "weight": 1.0,
+            "vector": [round(float(x), REPEAT_VECTOR_DIGITS) for x in vector]}
+
+
+def hold(entry: Mapping[str, Any], now: float) -> float:
+    """BRIEF 753: how strongly a kept thought is still held at `now`: its
+    weight at its last sighting halving every `REPEAT_HALF_LIFE_S`. PURE."""
+    age = max(0.0, float(now) - as_float(entry.get("last_seen")))
+    return as_float(entry.get("weight"), 1.0) * 0.5 ** (age / REPEAT_HALF_LIFE_S)
+
+
+def reinforce(entry: Mapping[str, Any], now: float) -> dict[str, Any]:
+    """BRIEF 753: the kept thought seen again: count + 1, last seen `now`,
+    the weight left plus one. PURE."""
+    return {**entry, "count": as_int(entry.get("count"), 1) + 1, "last_seen": float(now),
+            "weight": round(hold(entry, now) + 1.0, 6)}
+
+
+def still_held(kept: Sequence[Any], now: float) -> list[dict[str, Any]]:
+    """BRIEF 753: the kept thoughts not yet let go (`REPEAT_HOLD_FLOOR`). PURE."""
+    return [dict(e) for e in kept
+            if isinstance(e, Mapping) and hold(e, now) >= REPEAT_HOLD_FLOOR]
+
+
+def repeat_of(vector: Sequence[float] | None, kept: Sequence[Any], now: float
+              ) -> tuple[dict[str, Any], float] | None:
+    """BRIEF 753: the held thought `vector` repeats -- the nearest at
+    `REPEAT_BAR` or over among those still held -- with its cosine, or None.
+    PURE."""
+    if not vector:
+        return None
+    best: tuple[dict[str, Any], float] | None = None
+    for entry in kept:
+        if not isinstance(entry, Mapping) or hold(entry, now) < REPEAT_HOLD_FLOOR:
+            continue
+        got = cosine(vector, entry.get("vector") or ())
+        if got >= REPEAT_BAR and (best is None or got > best[1]):
+            best = (entry, got)  # type: ignore[assignment]
+    return best
 
 
 def _mark_view(row: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -1725,7 +1798,7 @@ class Subconscious:
             #: coming or being spoken (598's hold, `wait_to_start`); one a reply
             #: aborted in flight (its call is deferrable, `_call`) put its
             #: events back, and its successor waits here and runs after.
-            await wait_to_start(getattr(self.mind, "_hold", None))
+            await wait_to_start(getattr(self.mind, "_hold", None), tier_b=True)
             await self.pass_once(self.now(), events)
             if not self.can_start(self.now(), chained=True):
                 return
@@ -1981,8 +2054,9 @@ class Subconscious:
                     self.health_state.counters["aborted"] += 1
                     self.health_state.counters[PAUSED] += 1
                     self._carried = [*keys, *(k for k in self._carried if k not in keys)]
-                    self._paused_row(events, why=ABORTED, at="look", now=now)
-                    self._save(state)
+                    await asyncio.to_thread(self._paused_row, events, why=ABORTED, at="look",
+                                            now=now)
+                    await asyncio.to_thread(self._save, state)
                     return {"ok": False, "why": ABORTED}
                 if got.ok:
                     seen, frame, eye = got.text, None, EYE_A
@@ -2004,7 +2078,8 @@ class Subconscious:
                 self.health_state.counters[PAUSED] += 1
                 keys = [(e.table, e.row_id) for e in events]
                 self._carried = [*keys, *(k for k in self._carried if k not in keys)]
-                self._paused_row(events, why=error, at="call", now=now)
+                await asyncio.to_thread(self._paused_row, events, why=error, at="call",
+                                            now=now)
             else:
                 self.health_state.counters["failed"] += 1
                 if error.startswith(BAD_JSON):
@@ -2012,11 +2087,25 @@ class Subconscious:
                 elif error.startswith(TRUNCATED):
                     self.health_state.counters[TRUNCATED] += 1
                 self._need_row = True
-            self._save(state)
+            await asyncio.to_thread(self._save, state)
             return {"ok": False, "why": error}
         latency_ms = int((time.monotonic() - started) * 1000)
         thought = validate(reply, touchable=self._touchable(
             list(state.get("wants") or []), events, names), meetable=meetable)
+        #: BRIEF 753: a thought near in meaning to one still held reinforces
+        #: it and is not a new thought; the held ones decay by half-life.
+        meaning = await self._meaning_vector(thought)
+        held = still_held(list(state.get(KEPT_KEY) or []), now)
+        state[KEPT_KEY] = held
+        match = repeat_of(meaning, held, now)
+        if match is not None:
+            out = self.reinforce_row(state, match[0], thought, events, now=now,
+                                     cos=match[1])
+            state["last_key"] = key
+            self._save(state)
+            self.health_state.last_pass_ts = now
+            self.health_state.counters["passes"] += 1
+            return {"ok": True, **out}
         #: BRIEF 466 (3), 459's rule (4): the stranger filing only when no
         #: named person is present -- an anon id beside him is most often his
         #: own face under changed light.
@@ -2032,6 +2121,9 @@ class Subconscious:
         meet = await self._meet_cosine(state, thought, vector)
         out = self.apply(state, thought, events, now=now, frame=bool(frame),
                          latency_ms=latency_ms, eye=eye, meet_cosine=meet)
+        if meaning is not None and thought.kind != KIND_NOTHING and not thought.filed:
+            state[KEPT_KEY] = [*held, kept_entry(out.get("ledger_id"), thought.thought,
+                                                 meaning, now=now)]
         if vector is not None:
             from . import want_taste
 
@@ -2044,6 +2136,71 @@ class Subconscious:
         self.health_state.last_pass_ts = now
         self.health_state.counters["passes"] += 1
         return {"ok": True, **out}
+
+    async def _meaning_vector(self, t: Thought) -> list[float] | None:
+        """BRIEF 753: a thought's vector through the gateway's embedder (the
+        one 737 measured with), for the repeat rule. None for a `nothing`,
+        with no gateway embedder, or on any failure: the word guard then
+        stands alone. Never raises."""
+        text = str(t.thought or "").strip()
+        if t.kind == KIND_NOTHING or not text:
+            return None
+        embed = getattr(getattr(self.mind, "gateway", None), "embed", None)
+        if embed is None:
+            return None
+        try:
+            got = await embed([text], deadline_s=REPEAT_EMBED_DEADLINE_S, priority=1,
+                              tags={"consumer": REPEAT_CONSUMER})
+            return [float(x) for x in got[0]] if got and got[0] else None
+        except Exception:  # noqa: BLE001 - an unembedded thought is judged by words
+            log.warning("subconscious: the thought was not embedded", exc_info=True)
+            return None
+
+    def reinforce_row(self, state: dict[str, Any], entry: Mapping[str, Any], t: Thought,
+                      events: Sequence[Event], *, now: float, cos: float) -> dict[str, Any]:
+        """BRIEF 753: `t` repeats the held `entry`: the entry's count and last
+        seen move, one `REPEAT_EVENT` row names it, and nothing else is done
+        -- no thought row, no surface line, no attention, curiosity, mull or
+        connect. A feeling refreshes its episode and pushes nothing (703 (2)).
+        The pass habituates as a filed one."""
+        from . import route_effects
+
+        self.habituate(state, events, _filed(t, REPEAT_EVENT))
+        self._no_look.difference_update((e.table, e.row_id) for e in events)
+        effect: dict[str, Any] = {}
+        if t.feeling:
+            took = route_effects.apply_emotion(
+                self.store, t.feeling, FEEL_BASE + FEEL_PER_STRENGTH * t.strength, now=now,
+                nuance=t.thought, source=SOURCE, tz=self._tz(), refresh=True)
+            effect["feel"] = FEEL_REFRESHED if took else False
+        again = reinforce(entry, now)
+        state[KEPT_KEY] = [again if e is entry else e
+                           for e in list(state.get(KEPT_KEY) or [])]
+        row = {
+            "event": REPEAT_EVENT,
+            "origin": SOURCE,
+            "at": now,
+            "of": entry.get("ledger_id"),
+            "count": again["count"],
+            "first_at": again["first_at"],
+            "last_seen": again["last_seen"],
+            "cosine": round(float(cos), 4),
+            **t.as_dict(),
+            "cites": [e.cite() for e in events],
+            "effect": effect,
+        }
+        ledger_id = append_ledger(self.store, LEDGER_SOURCE, row, writer=WRITER)
+        today = dict(state.get("today") or {})
+        day = local_date(now, self._tz())
+        if today.get("day") != day:
+            today = {"day": day, "counts": {}}
+        counts = dict(today.get("counts") or {})
+        counts[REPEAT_EVENT] = as_int(counts.get(REPEAT_EVENT)) + 1
+        today["counts"] = counts
+        state["today"] = today
+        state["last_pass_ts"] = now
+        return {"kind": KIND_NOTHING, "reinforced": entry.get("ledger_id"),
+                "count": again["count"], "ledger_id": ledger_id, "effect": effect}
 
     async def _connect_vector(self, t: Thought) -> list[float] | None:
         """BRIEF 707 (2): a connect's thought, embedded through the gateway
@@ -2687,8 +2844,10 @@ def register_jobs(scheduler: Any, mind: Any) -> list[str]:
 
 __all__ = [
     "ENABLED_ENV", "HEALTH_KEYS", "JOB", "KINDS", "LEDGER_EVENT", "LEDGER_SOURCE",
+    "KEPT_KEY", "REPEAT_BAR", "REPEAT_EVENT", "REPEAT_HALF_LIFE_S", "REPEAT_HOLD_FLOOR",
     "READERS", "SOURCE", "STATE", "Event", "Said", "Subconscious", "Thought",
     "classify_ledger", "classify_turn", "exchange", "filed_by_noise", "health",
     "named_present", "never_seen", "phantom", "register_jobs", "scene_key", "seen_before",
     "stream_view", "unnamed", "validate", "want_id", "without_phantoms",
+    "hold", "kept_entry", "reinforce", "repeat_of", "still_held",
 ]

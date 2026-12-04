@@ -104,6 +104,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from mind.common import REST_CIRCADIAN_CURVE, circadian_mult
+from mind.vitals import room_unknown
 
 from ..body import frames
 from ..gateway import GatewayError, JsonRequest
@@ -188,6 +189,18 @@ LOOK_OBSERVE_EVERY_S = 1.0
 #: somebody with no face counted (a face lost is not gone: rulings 94, 103).
 ROOM_NOBODY = "nobody-visible"
 ROOM_HELD = "held"
+#: **BRIEF 745 (4): A STALE ROOM IS NOT PRESENCE.** A row older than
+#: room-sense's bound (`mind.vitals.ROOM_UNKNOWN_AFTER_S`, twelve of the room
+#: writer's 5 s periods) is UNKNOWN, and addressing with the room unknown does
+#: what it does with nobody visible: only the robot's name admits (no open
+#: conversation, no waiting question, no "cannot tell" fail-open). On 12-02
+#: 23:53:49Z and 23:54:47Z his fragments passed on a row 108.6 s and 166.4 s
+#: old as `cannot_tell:stale` and `question`. Not a departure: the
+#: empty-room refusal of the robot's own lines and the departure close still
+#: read `nobody-visible` alone.
+ROOM_UNKNOWN = "room-unknown"
+#: The room words that admit only the robot's name.
+ROOM_NAME_ONLY = frozenset({ROOM_NOBODY, ROOM_UNKNOWN})
 #: 643 (4): the robot's own turns that are SPOKEN to the room, refused when
 #: nobody is in view: the spoken robot triggers that are its own impulse
 #: (`presence` is an arrival, a person reaching for it) and `ritual`, which
@@ -894,6 +907,9 @@ def read_room(store: Any) -> dict[str, Any] | None:
          BLIND => respond, reason `daemon-stale`. Fail-open and deliberate
          (RRRobot `engine.py:469-479`: one stale sample "must never deafen a
          live conversation"). Window: `config.presence_fresh_s`, 60 s.
+         BRIEF 745 (4): for ADDRESSING a row past room-sense's bound
+         (`mind.vitals.ROOM_UNKNOWN_AFTER_S`, 60 s) is `room-unknown`
+         (`_room_word`), which admits only the robot's name.
       3. `turn/gates.py:GateStack._floor` -> `n_present_from` -- stale => 1, the
          solo bypass. Deliberate, and the reason is in `n_present_from`'s own
          docstring rather than in the `engine.py:532-533` this line used to
@@ -928,7 +944,7 @@ def read_room(store: Any) -> dict[str, Any] | None:
     where they bound at all: `mind/predict.py` at its own `ROOM_FRESH_S` 60 s,
     `mind/mood.py` at `ROOM_NOW_FRESH_S` 360 s, `mind_loop/brief.present_roster`
     at its own `ROOM_FRESH_S` 360 s, `mind/soma.py`'s room-sense band through
-    `vitals.read_room_sense` at `ROOM_HEARTBEAT_S` 360 s. `mind/rhythm.py`'s
+    `vitals.read_room_sense` at `ROOM_UNKNOWN_AFTER_S` 60 s (BRIEF 745). `mind/rhythm.py`'s
     `identities_in` takes no clock and so cannot bound at all; whether
     `rhythm.observe` bounds it downstream was not read by step 4(b) and is
     owed.
@@ -2721,7 +2737,7 @@ class GateStack:
         #: 671: AND A NAME THAT IS NOT A CALL is refused here too, so a
         #: mention stirs and wakes nothing either; the near-name fixup is
         #: first put back where it was no call.
-        nobody_enforced = (room_word == ROOM_NOBODY
+        nobody_enforced = (room_word in ROOM_NAME_ONLY
                            and self.config.addressing_mode == MODE_ENFORCE
                            and not turn.supersedes_run_id)
         if nobody_enforced:
@@ -2791,7 +2807,7 @@ class GateStack:
         #: Its store reads run off the loop (494's idiom), and only when the
         #: state is not OPEN -- an open conversation admits him already.
         #: 643: not read with nobody in view, where no question admits.
-        question = (None if room_word == ROOM_NOBODY
+        question = (None if room_word in ROOM_NAME_ONLY
                     else await self._question_floor(turn, room, wall))
         ruling = self._addressing(turn, room, now, wall, details,
                                   dismissal_confirmed=confirmed, question=question,
@@ -2948,6 +2964,10 @@ class GateStack:
             if (respond and reason != "present") or not isinstance(room, Mapping):
                 #: 652d: a blind reading is no evidence of an empty room
                 self._sight = look_back.blind(self._sight, at=wall)
+                #: BRIEF 745 (4): and a row past room-sense's bound is unknown.
+                if (reason == "daemon-stale" and isinstance(room, Mapping)
+                        and room_unknown(dict(room), wall)):
+                    return ROOM_UNKNOWN
                 return reason
             #: 652: every fresh, camera-working reading is evidence, folded
             #: into the one sighting: who was seen last and where, and whether
@@ -3647,7 +3667,8 @@ class GateStack:
                 question=floor_why is not None and floor_why != WHY_SPOKE,
                 spoke=floor_why == WHY_SPOKE,
                 #: 643: nobody in view or held present -- only the name.
-                nobody=room_word == ROOM_NOBODY,
+                #: 745 (4): and a room unknown (a row past the bound).
+                nobody=room_word in ROOM_NAME_ONLY,
                 robot_names=self.config.all_names,
             )
             if step.why == _social_rows().ADDRESSING_WHY_NO_WHO:
