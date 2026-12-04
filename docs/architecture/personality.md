@@ -253,7 +253,14 @@ streaming pass heard no words and the voice detector never crossed its threshold
 nothing is sent and no turn is written (297, 303). The streaming words stand whole when
 the clip began after their first word or the second listen holds under half of them, and
 their leading words are kept when the second listen is the rest; the turn's row names
-the rule that applied (746). Whether a turn was addressed to the
+the rule that applied (746). On a brief utterance the streaming words stand whenever the
+two differ in words (1.2 s of voiced speech or less; the console's
+`hearing.first_stands_under_s`, 0 ends the rule; 782): on the night of 2026-12-04 he said
+"the fridge" four times and the second listen's "The French" stood each time,
+and across that night's turns the streaming listen was the right or nearer one on every
+brief pair that differed, the second on none; on long turns the second is the better.
+The streaming model runs with a right context of 6 frames (16 ms later at the final,
+names right 33 of 51 against 26 on the bench; 778). Whether a turn was addressed to the
 robot is the conversation state of 3.2, not a model's judgement: the decision engine's
 `addressed` question ran only as a shadow beside that state, its right and wrong
 answers carried the same confidence, and it is switched off on his word (decision 129:
