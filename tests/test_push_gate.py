@@ -4255,16 +4255,39 @@ def commit_code_in(w: pathlib.Path, pkg: str, text: str) -> str:
 
 def land337(work: pathlib.Path, tmp_path: pathlib.Path, *,
             make_body: str | None = None, poll: str = "1", margin: str = "1",
+            peer: str | None = None,
             **env_extra: str) -> subprocess.CompletedProcess:
     """`--land` with the LIGHT classifier, the two seams, and an optional
     `make` that DOES SOMETHING -- which is how "a peer window appeared and
-    cleared mid-gate" and "origin moved under the gates" are driven at all."""
+    cleared mid-gate" and "origin moved under the gates" are driven at all.
+
+    **785: THE INNER LAND DOES ONLY WHAT THESE ARMS ASSERT.** Their subject is
+    the boundary (the wait, the push, the ceiling, the refusal's wording), so
+    everything before it is made trivial BY THE FIXTURE through the seams the
+    script already reads, never by a switch of its own: `make` exits 0 (the
+    gates), the import probe is the stub `land_probe` plants, the classifier
+    says LIGHT, `$PUSH_ARM_WATCHER` answers an EMPTY timer grid (the 353 arms
+    drive the real one), and the room, the temp root and the replay archive
+    are the arm's own, so nothing reads or sweeps the box's `/tmp` or
+    `~/bench-archive`. Measured on gx10-2 before this: the real timer grid was
+    0.54 s of the 0.67 s before the boundary.
+
+    `peer` is the OTHER box's move, run by `sh -c` once, right AFTER this
+    land's FIRST boundary read (`peer_after_first_read`). It replaced a fixed
+    `sleep 2`: on a loaded box the land reached its boundary after the peer
+    had already moved, and a ceiling arm then waited on the RENEWED window's
+    25-minute ceiling into the 90 s limit (three receipts, 2026-12-04).
+    """
     import os
 
     bindir = tmp_path / f"bin337_{next(_DRIVE)}"
     bindir.mkdir()
     (bindir / "make").write_text(make_body or ("#!/bin/sh" + NL + "exit 0" + NL))
     (bindir / "make").chmod(0o755)
+    (bindir / "empty_timer_grid.sh").write_text("#!/bin/sh" + NL + "exit 0" + NL)
+    (bindir / "empty_timer_grid.sh").chmod(0o755)
+    roots = bindir / "tmp-roots"
+    roots.mkdir()
     env = {k: v for k, v in os.environ.items()
            if k not in ("UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")}
     env.update({
@@ -4276,7 +4299,13 @@ def land337(work: pathlib.Path, tmp_path: pathlib.Path, *,
         "PYTHONPATH": "",
         "PUSH_LAND_POLL_S": poll,
         "PUSH_LAND_MARGIN_S": margin,
+        "PUSH_ARM_WATCHER": str(bindir / "empty_timer_grid.sh"),
+        "GATE_TMP_ROOTS": str(roots),
+        "GATE_ROOM_FREE_BYTES": str(10**15),
+        "LAND_REPLAY_ARCHIVE": str(tmp_path / "no-replay-archive"),
     })
+    if peer is not None:
+        env["PUSH_TAKE_TOOL"] = str(peer_after_first_read(work, bindir, peer))
     env.update(env_extra)
     #: **BOUNDED, AND THE BOUND IS A FINDING RATHER THAN HOUSEKEEPING.** The
     #: first run of these arms hung for three minutes in `land_yield` on an arm
@@ -4288,17 +4317,38 @@ def land337(work: pathlib.Path, tmp_path: pathlib.Path, *,
                           text=True, cwd=work, env=env, timeout=90)
 
 
-def after(work: pathlib.Path, seconds: float, *args: str) -> subprocess.Popen:
-    """Something the OTHER box does `seconds` into this box's wait.
+def peer_after_first_read(work: pathlib.Path, bindir: pathlib.Path,
+                          peer: str) -> pathlib.Path:
+    """`$PUSH_TAKE_TOOL` (the seam the 433 arms use): the REAL owner answers
+    every call, and after the first `holders` answer -- the land's boundary
+    read -- `peer` runs once. Its exit is written to `peer.rc` beside it, which
+    `peer_rc` reads, so a peer move that failed cannot pass as one made."""
+    tool = bindir / "push_take_then_peer.py"
+    tool.write_text(NL.join([
+        "import os, subprocess, sys",
+        f"rc = subprocess.call([sys.executable, {str(work / 'tools' / 'push_take.py')!r},"
+        " *sys.argv[1:]])",
+        f"mark = {str(bindir / 'peer.rc')!r}",
+        "if sys.argv[1:2] == ['holders'] and not os.path.exists(mark):",
+        "    sys.stdout.flush()",
+        f"    got = subprocess.call(['sh', '-c', {peer!r}],",
+        "                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)",
+        "    open(mark, 'w').write(str(got))",
+        "sys.exit(rc)",
+        ""]))
+    return tool
 
-    A detached `sh -c` and not a Python thread: the subject is a shell tool
-    reading a real remote, and the clock the wait compares against is bash's.
-    """
+
+def peer_rc(tmp_path: pathlib.Path) -> list[str]:
+    """Every peer move's exit in this arm (one per `land337(peer=...)`)."""
+    return [p.read_text() for p in sorted(tmp_path.glob("bin337_*/peer.rc"))]
+
+
+def peer_git(work: pathlib.Path, *args: str) -> str:
+    """A `git -C <work>` command line for `peer`, with the real binary."""
     real_git = shutil.which("git")
     assert real_git
-    quoted = " ".join(args)
-    return subprocess.Popen(
-        ["sh", "-c", f"sleep {seconds}; {real_git} -C {work} {quoted} >/dev/null 2>&1"])
+    return f"{real_git} -C {work} " + " ".join(args)
 
 
 def origin_main(work: pathlib.Path) -> str:
@@ -4321,22 +4371,22 @@ def test_337_A_CODE_LAND_REFUSES_AT_THE_CEILING_NAMING_THE_REF_AND_ITS_DUE(
     wait by holding nothing -- the permissive direction, and correct. So the
     ceiling is reachable only by a peer that RENEWS (a re-stamped window, or
     one receipt after another), which is precisely the starvation case the
-    brief sends to a message. The window below ends fifteen seconds out, the
-    peer takes a second one two seconds in, and the ceiling of the FIRST is
-    what stops this box -- never extended, or a busy peer would hold origin
-    for ever.
+    brief sends to a message. The window below ends six seconds out, the
+    peer takes a second one right after this box's first read, and the
+    ceiling of the FIRST is what stops this box -- never extended, or a busy
+    peer would hold origin for ever.
     """
     land_probe(work, four_inside(work))
-    due = gate_now() - 885
+    due = gate_now() - 894
     ref = window_ref(work, "boxB", due)
     commit_code(work, "a LIGHT change that would void that receipt")
     before = origin_main(work)
     renewed = f"refs/push-take/receipt-boxB-{gate_now() + 600}"
-    peer = after(work, 2, "push", "-q", "origin", f"HEAD:{renewed}")
 
-    got = land337(work, tmp_path)
-    peer.wait()
+    got = land337(work, tmp_path,
+                  peer=peer_git(work, "push", "-q", "origin", f"HEAD:{renewed}"))
 
+    assert peer_rc(tmp_path) == ["0"], peer_rc(tmp_path)
     assert got.returncode == 19, got.stdout + got.stderr
     #: THE REF IT STARTED ON IS NAMED WITH ITS DUE TIME...
     assert ref in got.stdout, got.stdout
@@ -4344,8 +4394,14 @@ def test_337_A_CODE_LAND_REFUSES_AT_THE_CEILING_NAMING_THE_REF_AND_ITS_DUE(
     iso = dt.datetime.fromtimestamp(due, dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     assert iso in got.stdout, (iso, got.stdout)
     #: ...AND SO IS WHAT IS HOLDING AT THE CEILING, which is what the message
-    #: to the other box has to be about.
-    assert renewed in got.stdout, got.stdout
+    #: to the other box has to be about -- IN THE REFUSAL ITSELF (785: the
+    #: poll lines also name it, so a whole-stdout read passed with the
+    #: refusal's own `ref` line removed).
+    refusal = got.stdout.split("REFUSING (exit 19)", 1)[-1]
+    assert f"ref      {renewed}" in refusal, got.stdout
+    renewed_iso = dt.datetime.fromtimestamp(
+        int(renewed.rsplit("-", 1)[1]), dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert f"due      {renewed_iso}" in refusal, got.stdout
     #: THE OUTCOME, read from the remote and never from the script's word.
     assert origin_main(work) == before, "it pushed anyway"
     #: AND IT TOOK, ARMED AND ANNOUNCED NOTHING: the only refs at origin are
@@ -4366,10 +4422,10 @@ def test_337_A_LIVE_PEER_WINDOW_MAKES_THE_LAND_WAIT_AND_THEN_PUSH(
     commit_code(work, "mine, behind the other box's window")
     head = git(work, "rev-parse", "HEAD")
 
-    releaser = after(work, 2, "push", "-q", "origin", "--delete", ref)
-    got = land337(work, tmp_path)
-    releaser.wait()
+    got = land337(work, tmp_path,
+                  peer=peer_git(work, "push", "-q", "origin", "--delete", ref))
 
+    assert peer_rc(tmp_path) == ["0"], peer_rc(tmp_path)
     assert got.returncode == 0, got.stdout + got.stderr
     assert "WAITING" in got.stdout and "CLEARED" in got.stdout, got.stdout
     assert origin_main(work) == head, got.stdout
@@ -4387,10 +4443,10 @@ def test_337_A_BARE_PUSH_LOCK_IS_WAITED_OUT_AND_THE_LAND_FOLLOWS_IT(
     commit_code(work, "mine, behind a push in flight")
     head = git(work, "rev-parse", "HEAD")
 
-    releaser = after(work, 2, "push", "-q", "origin", "--delete", lock)
-    got = land337(work, tmp_path)
-    releaser.wait()
+    got = land337(work, tmp_path,
+                  peer=peer_git(work, "push", "-q", "origin", "--delete", lock))
 
+    assert peer_rc(tmp_path) == ["0"], peer_rc(tmp_path)
     assert got.returncode == 0, got.stdout + got.stderr
     assert lock in got.stdout and "CLEARED" in got.stdout, got.stdout
     assert origin_main(work) == head
@@ -4410,7 +4466,7 @@ def test_337_A_PEER_DONE_REF_INSIDE_ITS_DUE_HOLDS_AND_PAST_IT_IS_ABANDONED(
     parses it.
     """
     land_probe(work, four_inside(work))
-    inside = done_window_ref(work, "boxB", gate_now() + 8)
+    inside = done_window_ref(work, "boxB", gate_now() + 4)
     commit_code(work, "mine")
     head = git(work, "rev-parse", "HEAD")
 
@@ -4538,8 +4594,8 @@ def test_337_ORIGIN_MOVING_WITH_CODE_WHILE_THE_LAND_WAITS_RE_PREPARES(
     (moved with code), and exit 19 (the ceiling).
 
     The peer does here exactly what a peer does: it finishes its receipt, drops
-    its window and lands its code, in that order, two seconds into this box's
-    wait.
+    its window and lands its code, in that order, right after this box's
+    first boundary read.
     """
     land_probe(work, four_inside(work))
     ref = window_ref(work, "boxB", gate_now() + 600)
@@ -4554,14 +4610,12 @@ def test_337_ORIGIN_MOVING_WITH_CODE_WHILE_THE_LAND_WAITS_RE_PREPARES(
     git(other, "add", "-A")
     git(other, "commit", "-q", "-m", "their code, pushed while we waited")
     theirs = git(other, "rev-parse", "HEAD")
-    peer = subprocess.Popen(
-        ["sh", "-c",
-         f"sleep 2; {shutil.which('git')} -C {other} push -q origin HEAD:main; "
-         f"{shutil.which('git')} -C {work} push -q origin --delete {ref}"])
+    peer = (f"{shutil.which('git')} -C {other} push -q origin HEAD:main && "
+            + peer_git(work, "push", "-q", "origin", "--delete", ref))
 
-    got = land337(work, tmp_path)
-    peer.wait()
+    got = land337(work, tmp_path, peer=peer)
 
+    assert peer_rc(tmp_path) == ["0"], peer_rc(tmp_path)
     assert got.returncode == 5, got.stdout + got.stderr
     assert "WAITING" in got.stdout and "CLEARED" in got.stdout, got.stdout
     assert "RE-PREPARING" in got.stdout, got.stdout
@@ -4792,7 +4846,7 @@ def test_337_NO_ANCESTRY_TEST_EXISTS_IN_THE_LANDER(work, tmp_path, gate_now):
 
     #: (1) a done ref pointing at origin's own tip -- "already landed" to any
     #: ancestry test, and a hold here.
-    landed_ref = f"refs/push-take/receipt-done-boxB-{gate_now() + 6}"
+    landed_ref = f"refs/push-take/receipt-done-boxB-{gate_now() + 3}"
     git(work, "push", "-q", "origin", f"{before}:{landed_ref}")
     first = land337(work, tmp_path)
     assert first.returncode == 0, first.stdout
@@ -4802,7 +4856,7 @@ def test_337_NO_ANCESTRY_TEST_EXISTS_IN_THE_LANDER(work, tmp_path, gate_now):
     #: (2) the same shape, the same due, pointing at a commit origin has never
     #: seen. IDENTICALLY waited on, because presence is the whole condition.
     commit_code(work, "mine, a second time")
-    unlanded_ref = done_window_ref(work, "boxB", gate_now() + 6)
+    unlanded_ref = done_window_ref(work, "boxB", gate_now() + 3)
     second = land337(work, tmp_path)
     assert second.returncode == 0, second.stdout
     assert f"WAITING  {unlanded_ref}" in second.stdout, second.stdout
