@@ -132,6 +132,7 @@ CONTRACT_PATHS = {
     "/api/mind/rhythm",
     # BRIEF 780: the vision yardstick.
     "/api/yardstick",
+    "/api/yardstick/freeze",
     "/api/yardstick/frame",
     "/api/yardstick/label",
     # Task 23's four history views. They are in the contract's table and were
@@ -4950,16 +4951,28 @@ def test_where_the_time_went_says_what_became_of_each_speculative_start(
 
 
 def test_the_yardstick_page_asks_one_clip_at_a_time_and_writes_one_route(script: str) -> None:
-    """BRIEF 780. The page reads the sample from one route, fetches each crop
-    behind the token (a blob, never a URL carrying it), posts each answer to
-    one route, keys its buttons, and takes its key handler away on leaving."""
+    """BRIEF 780. The page reads one route; before the freeze it shows what is
+    held (an empty stratum marked) and the one button that freezes; after it,
+    each frame is fetched behind the token (a blob, never a URL carrying it),
+    a scene event's frames step or play at 2 Hz by a chain of timeouts (the
+    page keeps its one interval), each answer posts to one route, and "the
+    description" is asked of a scene-event item only."""
     page = _view(script, "yardstick")
     assert page.count('api("/api/yardstick")') == 1
-    assert 'apiBlob("/api/yardstick/frame"' in page and "URL.revokeObjectURL(url)" in page
+    assert page.count('postJson("/api/yardstick/freeze", {})') == 1
+    assert "freeze the sample and start" in page and "confirm(" in page
+    assert 'badge("empty", "warn")' in page
+    assert 'apiBlob("/api/yardstick/frame" + qs({ clip, n: shown }))' in page
+    assert "URL.revokeObjectURL(url)" in page
+    assert "setTimeout(tick, 500)" in page and "setInterval(" not in page
     assert page.count('postJson("/api/yardstick/label"') == 1
     for field in ('"people"', '"who"', '"doing"', '"interruptible"', '"description"'):
         assert field in page, field
+    assert 'ALLQ.filter(x => x[0] !== "description" || sceneItem())' in page
+    assert 'data.sample.clips[order[at]].kind === "clip"' in page
+    assert "description: sceneItem() ? ans.description : null" in page
     assert "{ clip, skip: true }" in page
     assert 'document.addEventListener("keydown", onKey)' in page
-    assert 'return { stop() { document.removeEventListener("keydown", onKey); } };' in page
+    assert ('stop() { gone = true; stopPlay(); '
+            'document.removeEventListener("keydown", onKey); }') in page
     assert "done()" in page and "p.done" in page, "the page shows how many are done"

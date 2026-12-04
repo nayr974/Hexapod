@@ -182,6 +182,7 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", "/api/events"),
     # BRIEF 780: the vision yardstick.
     ("GET", "/api/yardstick"),
+    ("POST", "/api/yardstick/freeze"),
     ("GET", "/api/yardstick/frame"),
     ("POST", "/api/yardstick/label"),
 )
