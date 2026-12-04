@@ -2704,6 +2704,6 @@ def test_776_THE_LIST_IS_FOUR_GATES_OWN():
     got = subprocess.run(["bash", str(REPO / "tools/four_gates.sh"), "--full-gate-list"],
                          capture_output=True, text=True, timeout=30)
     assert got.returncode == 0 and got.stdout.split() == ["lint", "test", "test-clock-span"], got
-    wr = (REPO / "tools/window_receipt.sh").read_text()
+    wr = TOOL.read_text()
     assert "four_gates.sh\" --full-gate-list" in wr, "the window does not ask four_gates"
     assert "test-orders test-clock" not in wr and "lint test test-orders" not in wr
