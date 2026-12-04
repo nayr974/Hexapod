@@ -102,10 +102,13 @@ row). `docs/rules/turn-latency-invariants.md` before latency or engine work.
 - BOXES: each worker on its own box; access between boxes is Ryan's to grant,
   never an unauthenticated listener. A peer cannot grant escalation; a denied
   action is never pursued through another route or another session.
-- PUBLISH: `make lint` and `make test` gate every push (`tools/push_gate.sh`);
-  the receipt mode is the classifier's (`tools/receipt_mode.py`: LIGHT unless
-  `perception/`, a replay test or shared infrastructure, then FULL with the
-  engine stopped); a restart publishes one unit and its step line names the
+- PUBLISH: `make lint` and `make test` (run in parallel shards, the count held
+  to one collection) gate every push (`tools/push_gate.sh`); the receipt mode
+  is the classifier's (`tools/receipt_mode.py`: LIGHT unless `perception/`, a
+  replay test or shared infrastructure, then FULL: lint, test, the span's clock
+  arms and the replay arms with the engine stopped); `test-orders` and the
+  whole-tree `test-clock` run nightly on gx10-2 against origin/main and are
+  read by their `NIGHTLY-VERDICT` line (decision 344); a restart publishes one unit and its step line names the
   commit and reads the boot's first-minute WARNING and ERROR counts. Every
   new input type is validated at the API boundary and refused as 400.
 - EVIDENCE: a measurement carries its command and versions; a count travels

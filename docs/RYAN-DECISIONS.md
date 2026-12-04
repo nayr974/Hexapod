@@ -13,6 +13,12 @@ each section.
 
 ## Answered
 
+### 347. The array's noise suppression turned down, as a live try (his own session; recorded 2026-12-04 08:01Z)
+**His words.** "are there any microphone settings that could help?"; told the levels are sound (speech a median 34 dB over the room), that the one lead is a noisier floor on the short turns where the two listens differ, and that the array's stationary noise suppression could be tried live but that a day's baseline first was the planning session's advice: "let's try it now". **Effect.** `PP_MIN_NS` 0.15 to 0.5 through the daemon's `/api/audio/config/apply`, 06:12:33Z on the Pi's clock, read back 0.5, not saved to flash (a power cycle or the same call with 0.15 is the way back); `PP_MIN_NN` 0.51 untouched. Judged by the share of his short voice turns whose two listens differ in words, before and after.
+
+### 346. The second listen's pre-roll is 0.65 s (his own session; recorded 2026-12-04 08:01Z)
+**His words.** On the second listen hearing "A Robot" for his "Hey Robot" and the planning session's suspicion of 746's 1.0 s pre-roll: "a full second seems too long? what was it before making it 1s?"; told 0.5: "let's set it to 0.65s". **Effect.** `hearing.pre_roll_s` 0.65, set live through the console's own route at 04:55:53Z and to be the code default. 777's pre-roll arm then showed the pre-roll is NOT the cause of the short-turn losses (the same texts at 1.0, 0.65 and 0.5 s): the second listen's model is. The setting stands as he set it.
+
 ### 345. Qwen4-35B-A3B: hold (his own session; recorded 2026-12-04 04:47Z)
 **His words.** "Qwen4-35B-A3B has been released but I don't think there's vLLM support yet"; told a search found day-0 vLLM support and an official FP8 build, and offered a test copy beside Tier B: "No, just hold for now. I'll watch user forums for the Spark to see otherse try it first". **Effect.** No Qwen4 model is downloaded, benched or briefed until he raises it.
 
