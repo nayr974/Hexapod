@@ -193,3 +193,5 @@ lists of common words (p90 3-7x median); moments/made with the whole source they
    for one WAL writer, and there is one writing process by design. It would change with several
    processes writing at once, or ANN search over millions of vectors. The nearer limits are the
    brain's own stalls (section 3) and gx10-1's disk (89 GB free, about +46 GB a year).
+
+No `personality.md` audit row moved: a read-only measurement; its builds are briefs 795 to 799.
