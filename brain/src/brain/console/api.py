@@ -68,6 +68,7 @@ from . import (
     series_views,
     social_views,
     world_views,
+    yardstick,
 )
 from . import knobs as knobmod
 from . import prompt_views as promptmod
@@ -458,6 +459,8 @@ class ConsoleAPI:
         #: Task 35 Part D: the tree perception writes a mint's crops into.
         self.mint_crops_dir = pathlib.Path(mint_crops_dir).expanduser() \
             if mint_crops_dir else default_mint_crops_dir()
+        #: BRIEF 780: 765's collector's tree, which the yardstick serves from.
+        self.thing_crops_dir = yardstick.default_crops_dir()
         self.bus = bus if bus is not None else EventBus()
         self.brain = brain
         self.hub = hub if hub is not None else getattr(brain, "hub", None)
@@ -2752,6 +2755,83 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             headers["X-Crop-Bearing-Deg"] = f"{float(meta['bearing_deg']):.2f}"
         return Response(content=crop["jpeg"], media_type=MINT_CROP_MEDIA_TYPE,
                         headers=headers)
+
+    # ------------------------------------------------- BRIEF 780: the yardstick
+
+    @router.get("/yardstick", summary="the frozen vision sample, its progress and its answers")
+    async def yardstick_sample(request: Request) -> dict[str, Any]:
+        """BRIEF 780: the frozen sample (frozen here, once, when 765's collector
+        holds twelve hours with him present), how many are labelled, and the
+        page's closed answers. Before it freezes, what it is waiting for."""
+        api.authorize(request)
+
+        def read() -> dict[str, Any]:
+            got = yardstick.ensure_sample(api.store, api.thing_crops_dir,
+                                          now=time.time(), writer=WRITER)
+            names = [str(r["name"]) for r in perception_views.people(api.store)
+                     if r.get("name")]
+            latest = yardstick.labels(api.store)
+            return {**got, "progress": yardstick.progress(got.get("sample"), latest),
+                    "labels": {k: v for k, v in latest.items()
+                               if k in ((got.get("sample") or {}).get("clips") or {})},
+                    "answers": {"people": list(yardstick.PEOPLE_ANSWERS),
+                                "who": sorted(set(names)) + [yardstick.SOMEONE_ELSE],
+                                "doing": list(yardstick.DOING_ANSWERS),
+                                "interruptible": list(yardstick.INTERRUPTIBLE_ANSWERS),
+                                "description": list(yardstick.DESCRIPTION_ANSWERS)}}
+
+        return await asyncio.to_thread(read)
+
+    @router.get("/yardstick/frame", summary="one stored crop of a frozen yardstick clip")
+    async def yardstick_frame(request: Request) -> Response:
+        """`?clip=&crop=`: the crop as 765's collector stored it, read from its
+        own directory on this box and sent to the console only. 400 for a clip
+        not in the frozen sample or a crop not of that clip; 404 when the
+        collector's ring has removed the file."""
+        api.authorize(request)
+        clip = request.query_params.get("clip")
+        crop = request.query_params.get("crop")
+
+        def read() -> bytes:
+            path = yardstick.frame_path(yardstick.frozen(api.store), api.thing_crops_dir,
+                                        clip, crop)
+            try:
+                size = path.stat().st_size
+            except FileNotFoundError:
+                raise ConsoleError(404, "the collector no longer holds this crop",
+                                   {"clip": clip, "crop": crop,
+                                    "why": "765's ring keeps two UTC days"}) from None
+            if size > yardstick.FRAME_MAX_BYTES:
+                raise ConsoleError(503, "the crop is larger than the cap",
+                                   {"bytes": size, "max_bytes": yardstick.FRAME_MAX_BYTES})
+            blob = path.read_bytes()
+            if jpeg_size(blob) is None:
+                raise ConsoleError(503, "the crop is not a JPEG", {"bytes": len(blob)})
+            return blob
+
+        blob = await asyncio.to_thread(read)
+        return Response(content=blob, media_type=FRAME_MEDIA_TYPE,
+                        headers={"Cache-Control": "no-store"})
+
+    @router.post("/yardstick/label", summary="his answer for one yardstick clip")
+    async def yardstick_label(request: Request) -> dict[str, Any]:
+        """One `yardstick.label` ledger row (source console), never deleted; a
+        relabel is a new row. Every field is validated and a bad one is a 400
+        that names it."""
+        api.authorize(request)
+        body = await _json_body(request)
+
+        def write() -> dict[str, Any]:
+            sample = yardstick.frozen(api.store)
+            names = [str(r["name"]) for r in perception_views.people(api.store)
+                     if r.get("name")]
+            row = yardstick.validate_label(body, sample, names)
+            rid = api.store.append("ledger", {"source": yardstick.LABEL_SOURCE, "json": row},
+                                   writer=WRITER)
+            return {"row": rid, "label": row,
+                    "progress": yardstick.progress(sample, yardstick.labels(api.store))}
+
+        return await asyncio.to_thread(write)
 
     @router.get("/perception/room", summary="the room now (task 33 Part C.1)")
     async def perception_room(request: Request) -> dict[str, Any]:
