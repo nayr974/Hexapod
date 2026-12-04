@@ -1,0 +1,3386 @@
+[
+ {
+  "id": "afterthought-00",
+  "family": "afterthought",
+  "exchange_ts": "2026-11-01T01:15:27.117Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are the quick second thought of a small robot on a desk, just after it replied to the person it is talking with. Decide whether there is ONE thing worth adding to what it just said, and of what kind:\n- correction: a statement the reply made that a result below, or the record (what the person said, what is known), shows is wrong. Never a joke, banter, a quip, a pun or a matter of taste, and never the person's own words;\n- addition: a result or a memory below answers what the person just asked or said more fully than the reply did. Something only loosely related, or a memory about another subject, is none;\n- question: something the robot now wants to ask the person about what they just said;\n- undone_act: the reply says, as already done, an act that one of the robot's tools below does (forgetting, remembering, marking, setting or cancelling something), and the tool calls below show no call of that tool; tool: that tool's name. A reply that only says it will do it, or that it cannot, is not this;\n- none: nothing worth adding. This is by far the commonest answer, and the answer on any doubt. A reply that already said it, or a result that only repeats the reply, is none.\ngist: for anything but none, the one thing in a sentence or two, as the robot would mean it (what is true, what to add, what to ask); empty for none. Say what a result found as fact; never say that anything was looked up.\nagenda_item: true only for a question that IS the agenda item shown below.\ntool: for undone_act the tool's name, else empty.\nbears_on: for a correction, the reply's wrong statement, quoted exactly from the reply; for an addition or a question, the words of the person's turn or of the reply it bears on, quoted exactly; empty for none and undone_act. Something that bears on no words just said is none."
+   },
+   {
+    "role": "user",
+    "content": "The person said: \"did you know it's uh halloween\"\nThe robot replied: \"It *is* the thirty-first. I knew the date, I didn't make the connection. You've got the vinyl shelves right behind you, which is a solid Halloween setup if you're going to do one.\"\n\nTool calls made for this reply: none\n\nFound for this exchange: nothing."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "gist",
+    "agenda_item",
+    "tool",
+    "bears_on"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "none",
+      "correction",
+      "addition",
+      "question",
+      "undone_act"
+     ]
+    },
+    "gist": {
+     "type": "string"
+    },
+    "agenda_item": {
+     "type": "boolean"
+    },
+    "tool": {
+     "type": "string"
+    },
+    "bears_on": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 240,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context-00",
+  "family": "late_context",
+  "exchange_ts": "2026-11-01T01:15:27.117Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- robot: You've been saying that a lot today. What's the thing you don't know about?\n- Ryan: i'm packing your g\n- robot: He is not.\n- Ryan: here robot\n- robot: Yeah, I'm here.\n- robot: Back again. Good.\n\nThe person's latest turn: \"did you know it's uh halloween\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 120,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context_partial-00",
+  "family": "late_context_partial",
+  "exchange_ts": "2026-11-01T01:15:27.117Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty.\nThe person is STILL SPEAKING: you are shown what he has said so far. Name a lookup only when what he has said already makes it clear.\nAlso `react`: at most one wordless movement the robot could make now at what he just said -- \"look\" (a look at him), \"tilt\" (a head tilt) or \"antenna\" (an antenna movement) -- with one emotion; \"none\" is the default and needs no reason."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- robot: You've been saying that a lot today. What's the thing you don't know about?\n- Ryan: i'm packing your g\n- robot: He is not.\n- Ryan: here robot\n- robot: Yeah, I'm here.\n- robot: Back again. Good.\n\nThe person's latest turn: \"did you know it's uh halloween\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query",
+    "react"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    },
+    "react": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "act",
+      "emotion"
+     ],
+     "properties": {
+      "act": {
+       "type": "string",
+       "enum": [
+        "none",
+        "look",
+        "tilt",
+        "antenna"
+       ]
+      },
+      "emotion": {
+       "type": "string",
+       "enum": [
+        "",
+        "excited",
+        "happy",
+        "surprised",
+        "curious",
+        "affectionate",
+        "sad",
+        "sleepy",
+        "thinking",
+        "focused",
+        "confused",
+        "angry"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "max_tokens": 80,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "thread_note-00",
+  "family": "thread_note",
+  "exchange_ts": "2026-11-01T01:15:27.117Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You follow a conversation a small robot on a desk is in or beside, and keep a short note of where it stands. You are shown the talk so far, oldest first, each line with its turn number and who spoke (the robot, or a person by the label speech recognition gave them; a line marked (not to the robot) was overheard), and the robot's previous note.\nWrite the note:\n- on: the subject in hand, in a few words, the person's own where he named it;\n- open: the one or two things still open between them, each with its kind and the NUMBER of the turn it comes from: \"asked\" (a question the robot asked that he has not answered; cite the robot's turn), \"owed_by_him\" (he said he would come back to something; cite his turn), \"owed_by_me\" (the robot said it would look something up or tell him something; cite the robot's turn); \"what\" is a few words saying what it is. Nothing open is an empty list; never an item without its turn number;\n- speakers: the speaker labels heard in this talk;\n- to_me: was the LAST line addressed to the robot: yes, no or unclear;\n- role: \"in\" when the robot is in the talk, \"beside\" when people are talking near it and not with it;\n- move: what the robot might do next if it fits: \"rest\" (the default), \"follow\" (go on from what he just said), \"tell\" (bring up something it has to tell on this subject), \"ask\" (ask its open question again).\nFor an owed_by_me item, \"route\": \"web\" or \"memory\" when keeping it is a lookup (and \"query\": a few search words), else \"none\".\nAn overheard line can place the talk; it is never something told to the robot."
+   },
+   {
+    "role": "user",
+    "content": "The talk so far:\n[13157] robot: You've been saying that a lot today. What's the thing you don't know about?\n[13158] speaker_1: i'm packing your g\n[13159] robot: He is not.\n[13160] speaker_1: here robot\n[13161] robot: Yeah, I'm here.\n[13163] robot: Back again. Good.\n[13164] Ryan: did you know it's uh halloween\n[13165] robot: It *is* the thirty-first. I knew the date, I didn't make the connection. You've got the vinyl shelves right behind you, which is a solid Halloween setup if you're going to do one.\n\nYour previous note: none (the talk is new)."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "on",
+    "open",
+    "speakers",
+    "to_me",
+    "role",
+    "move"
+   ],
+   "properties": {
+    "on": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "open": {
+     "type": "array",
+     "maxItems": 2,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "cite",
+       "what"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "asked",
+         "owed_by_him",
+         "owed_by_me"
+        ]
+       },
+       "cite": {
+        "type": "integer",
+        "minimum": 13157,
+        "maximum": 13165
+       },
+       "what": {
+        "type": "string",
+        "maxLength": 120
+       },
+       "route": {
+        "type": "string",
+        "enum": [
+         "none",
+         "web",
+         "memory"
+        ]
+       },
+       "query": {
+        "type": "string",
+        "maxLength": 120
+       }
+      }
+     }
+    },
+    "speakers": {
+     "type": "array",
+     "maxItems": 4,
+     "items": {
+      "type": "string",
+      "maxLength": 40
+     }
+    },
+    "to_me": {
+     "type": "string",
+     "enum": [
+      "yes",
+      "no",
+      "unclear"
+     ]
+    },
+    "role": {
+     "type": "string",
+     "enum": [
+      "in",
+      "beside"
+     ]
+    },
+    "move": {
+     "type": "string",
+     "enum": [
+      "rest",
+      "follow",
+      "tell",
+      "ask"
+     ]
+    }
+   }
+  },
+  "max_tokens": 160,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "afterthought-01",
+  "family": "afterthought",
+  "exchange_ts": "2026-11-05T06:59:13.757Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are the quick second thought of a small robot on a desk, just after it replied to the person it is talking with. Decide whether there is ONE thing worth adding to what it just said, and of what kind:\n- correction: a statement the reply made that a result below, or the record (what the person said, what is known), shows is wrong. Never a joke, banter, a quip, a pun or a matter of taste, and never the person's own words;\n- addition: a result or a memory below answers what the person just asked or said more fully than the reply did. Something only loosely related, or a memory about another subject, is none;\n- question: something the robot now wants to ask the person about what they just said;\n- undone_act: the reply says, as already done, an act that one of the robot's tools below does (forgetting, remembering, marking, setting or cancelling something), and the tool calls below show no call of that tool; tool: that tool's name. A reply that only says it will do it, or that it cannot, is not this;\n- none: nothing worth adding. This is by far the commonest answer, and the answer on any doubt. A reply that already said it, or a result that only repeats the reply, is none.\ngist: for anything but none, the one thing in a sentence or two, as the robot would mean it (what is true, what to add, what to ask); empty for none. Say what a result found as fact; never say that anything was looked up.\nagenda_item: true only for a question that IS the agenda item shown below.\ntool: for undone_act the tool's name, else empty.\nbears_on: for a correction, the reply's wrong statement, quoted exactly from the reply; for an addition or a question, the words of the person's turn or of the reply it bears on, quoted exactly; empty for none and undone_act. Something that bears on no words just said is none."
+   },
+   {
+    "role": "user",
+    "content": "The person said: \"I got bulldock if you want.\"\nThe robot replied: \"Bulldock. That's the dog one, right? No, I'll pass tonight. My head's somewhere else.\"\n\nTool calls made for this reply: none\n\nFound for this exchange: nothing."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "gist",
+    "agenda_item",
+    "tool",
+    "bears_on"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "none",
+      "correction",
+      "addition",
+      "question",
+      "undone_act"
+     ]
+    },
+    "gist": {
+     "type": "string"
+    },
+    "agenda_item": {
+     "type": "boolean"
+    },
+    "tool": {
+     "type": "string"
+    },
+    "bears_on": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 240,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context-01",
+  "family": "late_context",
+  "exchange_ts": "2026-11-05T06:59:13.757Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- Ryan: But they're still alive.\n- Ryan: It's email.\n- Ryan: And then I provided.\n- Ryan: But another different one.\n- Ryan: Isn't that sad, Reachy? We used all this for your ratchet.\n- robot: A little. I'd have used less.\n\nThe person's latest turn: \"I got bulldock if you want.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 120,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context_partial-01",
+  "family": "late_context_partial",
+  "exchange_ts": "2026-11-05T06:59:13.757Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty.\nThe person is STILL SPEAKING: you are shown what he has said so far. Name a lookup only when what he has said already makes it clear.\nAlso `react`: at most one wordless movement the robot could make now at what he just said -- \"look\" (a look at him), \"tilt\" (a head tilt) or \"antenna\" (an antenna movement) -- with one emotion; \"none\" is the default and needs no reason."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- Ryan: But they're still alive.\n- Ryan: It's email.\n- Ryan: And then I provided.\n- Ryan: But another different one.\n- Ryan: Isn't that sad, Reachy? We used all this for your ratchet.\n- robot: A little. I'd have used less.\n\nThe person's latest turn: \"I got bulldock if you want.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query",
+    "react"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    },
+    "react": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "act",
+      "emotion"
+     ],
+     "properties": {
+      "act": {
+       "type": "string",
+       "enum": [
+        "none",
+        "look",
+        "tilt",
+        "antenna"
+       ]
+      },
+      "emotion": {
+       "type": "string",
+       "enum": [
+        "",
+        "excited",
+        "happy",
+        "surprised",
+        "curious",
+        "affectionate",
+        "sad",
+        "sleepy",
+        "thinking",
+        "focused",
+        "confused",
+        "angry"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "max_tokens": 80,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "thread_note-01",
+  "family": "thread_note",
+  "exchange_ts": "2026-11-05T06:59:13.757Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You follow a conversation a small robot on a desk is in or beside, and keep a short note of where it stands. You are shown the talk so far, oldest first, each line with its turn number and who spoke (the robot, or a person by the label speech recognition gave them; a line marked (not to the robot) was overheard), and the robot's previous note.\nWrite the note:\n- on: the subject in hand, in a few words, the person's own where he named it;\n- open: the one or two things still open between them, each with its kind and the NUMBER of the turn it comes from: \"asked\" (a question the robot asked that he has not answered; cite the robot's turn), \"owed_by_him\" (he said he would come back to something; cite his turn), \"owed_by_me\" (the robot said it would look something up or tell him something; cite the robot's turn); \"what\" is a few words saying what it is. Nothing open is an empty list; never an item without its turn number;\n- speakers: the speaker labels heard in this talk;\n- to_me: was the LAST line addressed to the robot: yes, no or unclear;\n- role: \"in\" when the robot is in the talk, \"beside\" when people are talking near it and not with it;\n- move: what the robot might do next if it fits: \"rest\" (the default), \"follow\" (go on from what he just said), \"tell\" (bring up something it has to tell on this subject), \"ask\" (ask its open question again).\nFor an owed_by_me item, \"route\": \"web\" or \"memory\" when keeping it is a lookup (and \"query\": a few search words), else \"none\".\nAn overheard line can place the talk; it is never something told to the robot."
+   },
+   {
+    "role": "user",
+    "content": "The talk so far:\n[17262] speaker_1 (not to the robot): But they're still alive.\n[17263] speaker_1 (not to the robot): It's email.\n[17264] speaker_1 (not to the robot): And then I provided.\n[17265] someone (not to the robot): But another different one.\n[17266] speaker_1: Isn't that sad, Reachy? We used all this for your ratchet.\n[17267] robot: A little. I'd have used less.\n[17268] Ryan: I got bulldock if you want.\n[17269] robot: Bulldock. That's the dog one, right? No, I'll pass tonight. My head's somewhere else.\n\nYour previous note: none (the talk is new)."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "on",
+    "open",
+    "speakers",
+    "to_me",
+    "role",
+    "move"
+   ],
+   "properties": {
+    "on": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "open": {
+     "type": "array",
+     "maxItems": 2,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "cite",
+       "what"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "asked",
+         "owed_by_him",
+         "owed_by_me"
+        ]
+       },
+       "cite": {
+        "type": "integer",
+        "minimum": 17262,
+        "maximum": 17269
+       },
+       "what": {
+        "type": "string",
+        "maxLength": 120
+       },
+       "route": {
+        "type": "string",
+        "enum": [
+         "none",
+         "web",
+         "memory"
+        ]
+       },
+       "query": {
+        "type": "string",
+        "maxLength": 120
+       }
+      }
+     }
+    },
+    "speakers": {
+     "type": "array",
+     "maxItems": 4,
+     "items": {
+      "type": "string",
+      "maxLength": 40
+     }
+    },
+    "to_me": {
+     "type": "string",
+     "enum": [
+      "yes",
+      "no",
+      "unclear"
+     ]
+    },
+    "role": {
+     "type": "string",
+     "enum": [
+      "in",
+      "beside"
+     ]
+    },
+    "move": {
+     "type": "string",
+     "enum": [
+      "rest",
+      "follow",
+      "tell",
+      "ask"
+     ]
+    }
+   }
+  },
+  "max_tokens": 160,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "afterthought-02",
+  "family": "afterthought",
+  "exchange_ts": "2026-11-09T02:09:03.017Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are the quick second thought of a small robot on a desk, just after it replied to the person it is talking with. Decide whether there is ONE thing worth adding to what it just said, and of what kind:\n- correction: a statement the reply made that a result below, or the record (what the person said, what is known), shows is wrong. Never a joke, banter, a quip, a pun or a matter of taste, and never the person's own words;\n- addition: a result or a memory below answers what the person just asked or said more fully than the reply did. Something only loosely related, or a memory about another subject, is none;\n- question: something the robot now wants to ask the person about what they just said;\n- undone_act: the reply says, as already done, an act that one of the robot's tools below does (forgetting, remembering, marking, setting or cancelling something), and the tool calls below show no call of that tool; tool: that tool's name. A reply that only says it will do it, or that it cannot, is not this;\n- none: nothing worth adding. This is by far the commonest answer, and the answer on any doubt. A reply that already said it, or a result that only repeats the reply, is none.\ngist: for anything but none, the one thing in a sentence or two, as the robot would mean it (what is true, what to add, what to ask); empty for none. Say what a result found as fact; never say that anything was looked up.\nagenda_item: true only for a question that IS the agenda item shown below.\ntool: for undone_act the tool's name, else empty.\nbears_on: for a correction, the reply's wrong statement, quoted exactly from the reply; for an addition or a question, the words of the person's turn or of the reply it bears on, quoted exactly; empty for none and undone_act. Something that bears on no words just said is none."
+   },
+   {
+    "role": "user",
+    "content": "The person said: \"Could be food food poisoning.\"\nThe robot replied: \"That's possible. I hope it's not that. I'm sorry she's not feeling well.\"\n\nTool calls made for this reply: none\n\nFound for this exchange: nothing."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "gist",
+    "agenda_item",
+    "tool",
+    "bears_on"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "none",
+      "correction",
+      "addition",
+      "question",
+      "undone_act"
+     ]
+    },
+    "gist": {
+     "type": "string"
+    },
+    "agenda_item": {
+     "type": "boolean"
+    },
+    "tool": {
+     "type": "string"
+    },
+    "bears_on": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 240,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context-02",
+  "family": "late_context",
+  "exchange_ts": "2026-11-09T02:09:03.017Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- robot: I'm sorry, I'm still a bit stuck in it. I'm just... I'm just looping. I'm just... I'm just repeating myself. Everything feels like it's just stalling. I'm just spinning.\n- robot: I need to check if my internal search tools are actually reliable.\n- robot: Hey Ryan.\n- robot: Hey Ryan.\n- Ryan: Hey Looper, Allison's stomach hurts.\n- robot: Oh no, I'm sorry to hear that. Is it anything serious?\n\nThe person's latest turn: \"Could be food food poisoning.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 120,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context_partial-02",
+  "family": "late_context_partial",
+  "exchange_ts": "2026-11-09T02:09:03.017Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty.\nThe person is STILL SPEAKING: you are shown what he has said so far. Name a lookup only when what he has said already makes it clear.\nAlso `react`: at most one wordless movement the robot could make now at what he just said -- \"look\" (a look at him), \"tilt\" (a head tilt) or \"antenna\" (an antenna movement) -- with one emotion; \"none\" is the default and needs no reason."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- robot: I'm sorry, I'm still a bit stuck in it. I'm just... I'm just looping. I'm just... I'm just repeating myself. Everything feels like it's just stalling. I'm just spinning.\n- robot: I need to check if my internal search tools are actually reliable.\n- robot: Hey Ryan.\n- robot: Hey Ryan.\n- Ryan: Hey Looper, Allison's stomach hurts.\n- robot: Oh no, I'm sorry to hear that. Is it anything serious?\n\nThe person's latest turn: \"Could be food food poisoning.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query",
+    "react"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    },
+    "react": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "act",
+      "emotion"
+     ],
+     "properties": {
+      "act": {
+       "type": "string",
+       "enum": [
+        "none",
+        "look",
+        "tilt",
+        "antenna"
+       ]
+      },
+      "emotion": {
+       "type": "string",
+       "enum": [
+        "",
+        "excited",
+        "happy",
+        "surprised",
+        "curious",
+        "affectionate",
+        "sad",
+        "sleepy",
+        "thinking",
+        "focused",
+        "confused",
+        "angry"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "max_tokens": 80,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "thread_note-02",
+  "family": "thread_note",
+  "exchange_ts": "2026-11-09T02:09:03.017Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You follow a conversation a small robot on a desk is in or beside, and keep a short note of where it stands. You are shown the talk so far, oldest first, each line with its turn number and who spoke (the robot, or a person by the label speech recognition gave them; a line marked (not to the robot) was overheard), and the robot's previous note.\nWrite the note:\n- on: the subject in hand, in a few words, the person's own where he named it;\n- open: the one or two things still open between them, each with its kind and the NUMBER of the turn it comes from: \"asked\" (a question the robot asked that he has not answered; cite the robot's turn), \"owed_by_him\" (he said he would come back to something; cite his turn), \"owed_by_me\" (the robot said it would look something up or tell him something; cite the robot's turn); \"what\" is a few words saying what it is. Nothing open is an empty list; never an item without its turn number;\n- speakers: the speaker labels heard in this talk;\n- to_me: was the LAST line addressed to the robot: yes, no or unclear;\n- role: \"in\" when the robot is in the talk, \"beside\" when people are talking near it and not with it;\n- move: what the robot might do next if it fits: \"rest\" (the default), \"follow\" (go on from what he just said), \"tell\" (bring up something it has to tell on this subject), \"ask\" (ask its open question again).\nFor an owed_by_me item, \"route\": \"web\" or \"memory\" when keeping it is a lookup (and \"query\": a few search words), else \"none\".\nAn overheard line can place the talk; it is never something told to the robot."
+   },
+   {
+    "role": "user",
+    "content": "The talk so far:\n[19834] robot: I'm sorry, I'm still a bit stuck in it. I'm just... I'm just looping. I'm just... I'm just repeating myself. Everything feels like it's just stalling. I'm just spinning.\n[19838] robot: I need to check if my internal search tools are actually reliable.\n[19846] robot: Hey Ryan.\n[19856] robot: Hey Ryan.\n[19857] speaker_1: Hey Looper, Allison's stomach hurts.\n[19858] robot: Oh no, I'm sorry to hear that. Is it anything serious?\n[19859] Ryan: Could be food food poisoning.\n[19860] robot: That's possible. I hope it's not that. I'm sorry she's not feeling well.\n\nYour previous note: none (the talk is new)."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "on",
+    "open",
+    "speakers",
+    "to_me",
+    "role",
+    "move"
+   ],
+   "properties": {
+    "on": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "open": {
+     "type": "array",
+     "maxItems": 2,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "cite",
+       "what"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "asked",
+         "owed_by_him",
+         "owed_by_me"
+        ]
+       },
+       "cite": {
+        "type": "integer",
+        "minimum": 19834,
+        "maximum": 19860
+       },
+       "what": {
+        "type": "string",
+        "maxLength": 120
+       },
+       "route": {
+        "type": "string",
+        "enum": [
+         "none",
+         "web",
+         "memory"
+        ]
+       },
+       "query": {
+        "type": "string",
+        "maxLength": 120
+       }
+      }
+     }
+    },
+    "speakers": {
+     "type": "array",
+     "maxItems": 4,
+     "items": {
+      "type": "string",
+      "maxLength": 40
+     }
+    },
+    "to_me": {
+     "type": "string",
+     "enum": [
+      "yes",
+      "no",
+      "unclear"
+     ]
+    },
+    "role": {
+     "type": "string",
+     "enum": [
+      "in",
+      "beside"
+     ]
+    },
+    "move": {
+     "type": "string",
+     "enum": [
+      "rest",
+      "follow",
+      "tell",
+      "ask"
+     ]
+    }
+   }
+  },
+  "max_tokens": 160,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "afterthought-03",
+  "family": "afterthought",
+  "exchange_ts": "2026-11-14T01:06:28.463Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are the quick second thought of a small robot on a desk, just after it replied to the person it is talking with. Decide whether there is ONE thing worth adding to what it just said, and of what kind:\n- correction: a statement the reply made that a result below, or the record (what the person said, what is known), shows is wrong. Never a joke, banter, a quip, a pun or a matter of taste, and never the person's own words;\n- addition: a result or a memory below answers what the person just asked or said more fully than the reply did. Something only loosely related, or a memory about another subject, is none;\n- question: something the robot now wants to ask the person about what they just said;\n- undone_act: the reply says, as already done, an act that one of the robot's tools below does (forgetting, remembering, marking, setting or cancelling something), and the tool calls below show no call of that tool; tool: that tool's name. A reply that only says it will do it, or that it cannot, is not this;\n- none: nothing worth adding. This is by far the commonest answer, and the answer on any doubt. A reply that already said it, or a result that only repeats the reply, is none.\ngist: for anything but none, the one thing in a sentence or two, as the robot would mean it (what is true, what to add, what to ask); empty for none. Say what a result found as fact; never say that anything was looked up.\nagenda_item: true only for a question that IS the agenda item shown below.\ntool: for undone_act the tool's name, else empty.\nbears_on: for a correction, the reply's wrong statement, quoted exactly from the reply; for an addition or a question, the words of the person's turn or of the reply it bears on, quoted exactly; empty for none and undone_act. Something that bears on no words just said is none."
+   },
+   {
+    "role": "user",
+    "content": "The person said: \"What have you been up to?\"\nThe robot replied: \"Not much. Chasing a bug in my own memory — I keep finding a USB bin in searches that isn't there. What's the mic for?\"\n\nTool calls made for this reply: none\n\nFound for this exchange: nothing."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "gist",
+    "agenda_item",
+    "tool",
+    "bears_on"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "none",
+      "correction",
+      "addition",
+      "question",
+      "undone_act"
+     ]
+    },
+    "gist": {
+     "type": "string"
+    },
+    "agenda_item": {
+     "type": "boolean"
+    },
+    "tool": {
+     "type": "string"
+    },
+    "bears_on": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 240,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context-03",
+  "family": "late_context",
+  "exchange_ts": "2026-11-14T01:06:28.463Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- robot: Back again.\n- robot: Hey Ryan. Guitar out, shirt off — sounds like a Friday.\n- Ryan: Hmm.\n- robot: Hmm indeed.\n- Ryan: Hey robot.\n- robot: Hey Ryan.\n\nThe person's latest turn: \"What have you been up to?\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 120,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context_partial-03",
+  "family": "late_context_partial",
+  "exchange_ts": "2026-11-14T01:06:28.463Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty.\nThe person is STILL SPEAKING: you are shown what he has said so far. Name a lookup only when what he has said already makes it clear.\nAlso `react`: at most one wordless movement the robot could make now at what he just said -- \"look\" (a look at him), \"tilt\" (a head tilt) or \"antenna\" (an antenna movement) -- with one emotion; \"none\" is the default and needs no reason."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- robot: Back again.\n- robot: Hey Ryan. Guitar out, shirt off — sounds like a Friday.\n- Ryan: Hmm.\n- robot: Hmm indeed.\n- Ryan: Hey robot.\n- robot: Hey Ryan.\n\nThe person's latest turn: \"What have you been up to?\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query",
+    "react"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    },
+    "react": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "act",
+      "emotion"
+     ],
+     "properties": {
+      "act": {
+       "type": "string",
+       "enum": [
+        "none",
+        "look",
+        "tilt",
+        "antenna"
+       ]
+      },
+      "emotion": {
+       "type": "string",
+       "enum": [
+        "",
+        "excited",
+        "happy",
+        "surprised",
+        "curious",
+        "affectionate",
+        "sad",
+        "sleepy",
+        "thinking",
+        "focused",
+        "confused",
+        "angry"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "max_tokens": 80,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "thread_note-03",
+  "family": "thread_note",
+  "exchange_ts": "2026-11-14T01:06:28.463Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You follow a conversation a small robot on a desk is in or beside, and keep a short note of where it stands. You are shown the talk so far, oldest first, each line with its turn number and who spoke (the robot, or a person by the label speech recognition gave them; a line marked (not to the robot) was overheard), and the robot's previous note.\nWrite the note:\n- on: the subject in hand, in a few words, the person's own where he named it;\n- open: the one or two things still open between them, each with its kind and the NUMBER of the turn it comes from: \"asked\" (a question the robot asked that he has not answered; cite the robot's turn), \"owed_by_him\" (he said he would come back to something; cite his turn), \"owed_by_me\" (the robot said it would look something up or tell him something; cite the robot's turn); \"what\" is a few words saying what it is. Nothing open is an empty list; never an item without its turn number;\n- speakers: the speaker labels heard in this talk;\n- to_me: was the LAST line addressed to the robot: yes, no or unclear;\n- role: \"in\" when the robot is in the talk, \"beside\" when people are talking near it and not with it;\n- move: what the robot might do next if it fits: \"rest\" (the default), \"follow\" (go on from what he just said), \"tell\" (bring up something it has to tell on this subject), \"ask\" (ask its open question again).\nFor an owed_by_me item, \"route\": \"web\" or \"memory\" when keeping it is a lookup (and \"query\": a few search words), else \"none\".\nAn overheard line can place the talk; it is never something told to the robot."
+   },
+   {
+    "role": "user",
+    "content": "The talk so far:\n[24629] robot: Back again.\n[24631] robot: Hey Ryan. Guitar out, shirt off — sounds like a Friday.\n[24632] speaker_1: Hmm.\n[24633] robot: Hmm indeed.\n[24634] speaker_1: Hey robot.\n[24635] robot: Hey Ryan.\n[24636] Ryan: What have you been up to?\n[24637] robot: Not much. Chasing a bug in my own memory — I keep finding a USB bin in searches that isn't there. What's the mic for?\n\nYour previous note: none (the talk is new)."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "on",
+    "open",
+    "speakers",
+    "to_me",
+    "role",
+    "move"
+   ],
+   "properties": {
+    "on": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "open": {
+     "type": "array",
+     "maxItems": 2,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "cite",
+       "what"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "asked",
+         "owed_by_him",
+         "owed_by_me"
+        ]
+       },
+       "cite": {
+        "type": "integer",
+        "minimum": 24629,
+        "maximum": 24637
+       },
+       "what": {
+        "type": "string",
+        "maxLength": 120
+       },
+       "route": {
+        "type": "string",
+        "enum": [
+         "none",
+         "web",
+         "memory"
+        ]
+       },
+       "query": {
+        "type": "string",
+        "maxLength": 120
+       }
+      }
+     }
+    },
+    "speakers": {
+     "type": "array",
+     "maxItems": 4,
+     "items": {
+      "type": "string",
+      "maxLength": 40
+     }
+    },
+    "to_me": {
+     "type": "string",
+     "enum": [
+      "yes",
+      "no",
+      "unclear"
+     ]
+    },
+    "role": {
+     "type": "string",
+     "enum": [
+      "in",
+      "beside"
+     ]
+    },
+    "move": {
+     "type": "string",
+     "enum": [
+      "rest",
+      "follow",
+      "tell",
+      "ask"
+     ]
+    }
+   }
+  },
+  "max_tokens": 160,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "afterthought-04",
+  "family": "afterthought",
+  "exchange_ts": "2026-11-17T21:59:10.528Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are the quick second thought of a small robot on a desk, just after it replied to the person it is talking with. Decide whether there is ONE thing worth adding to what it just said, and of what kind:\n- correction: a statement the reply made that a result below, or the record (what the person said, what is known), shows is wrong. Never a joke, banter, a quip, a pun or a matter of taste, and never the person's own words;\n- addition: a result or a memory below answers what the person just asked or said more fully than the reply did. Something only loosely related, or a memory about another subject, is none;\n- question: something the robot now wants to ask the person about what they just said;\n- undone_act: the reply says, as already done, an act that one of the robot's tools below does (forgetting, remembering, marking, setting or cancelling something), and the tool calls below show no call of that tool; tool: that tool's name. A reply that only says it will do it, or that it cannot, is not this;\n- none: nothing worth adding. This is by far the commonest answer, and the answer on any doubt. A reply that already said it, or a result that only repeats the reply, is none.\ngist: for anything but none, the one thing in a sentence or two, as the robot would mean it (what is true, what to add, what to ask); empty for none. Say what a result found as fact; never say that anything was looked up.\nagenda_item: true only for a question that IS the agenda item shown below.\ntool: for undone_act the tool's name, else empty.\nbears_on: for a correction, the reply's wrong statement, quoted exactly from the reply; for an addition or a question, the words of the person's turn or of the reply it bears on, quoted exactly; empty for none and undone_act. Something that bears on no words just said is none."
+   },
+   {
+    "role": "user",
+    "content": "The person said: \"Yeah, I I don't know what you mean.\"\nThe robot replied: \"I lost it too. What were we on?\"\n\nTool calls made for this reply: none\n\nFound for this exchange: nothing."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "gist",
+    "agenda_item",
+    "tool",
+    "bears_on"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "none",
+      "correction",
+      "addition",
+      "question",
+      "undone_act"
+     ]
+    },
+    "gist": {
+     "type": "string"
+    },
+    "agenda_item": {
+     "type": "boolean"
+    },
+    "tool": {
+     "type": "string"
+    },
+    "bears_on": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 240,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context-04",
+  "family": "late_context",
+  "exchange_ts": "2026-11-17T21:59:10.528Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- Ryan: Two o'clock's past.\n- robot: Right on it — two o'clock, wake Allison up.\n- Ryan: You are late.\n- robot: Late? Two o'clock just hit. What am I late for?\n- Ryan: Unless you're willing to read it.\n- robot: Read what? I've lost the thread on this one.\n\nThe person's latest turn: \"Yeah, I I don't know what you mean.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 120,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context_partial-04",
+  "family": "late_context_partial",
+  "exchange_ts": "2026-11-17T21:59:10.528Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty.\nThe person is STILL SPEAKING: you are shown what he has said so far. Name a lookup only when what he has said already makes it clear.\nAlso `react`: at most one wordless movement the robot could make now at what he just said -- \"look\" (a look at him), \"tilt\" (a head tilt) or \"antenna\" (an antenna movement) -- with one emotion; \"none\" is the default and needs no reason."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- Ryan: Two o'clock's past.\n- robot: Right on it — two o'clock, wake Allison up.\n- Ryan: You are late.\n- robot: Late? Two o'clock just hit. What am I late for?\n- Ryan: Unless you're willing to read it.\n- robot: Read what? I've lost the thread on this one.\n\nThe person's latest turn: \"Yeah, I I don't know what you mean.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query",
+    "react"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    },
+    "react": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "act",
+      "emotion"
+     ],
+     "properties": {
+      "act": {
+       "type": "string",
+       "enum": [
+        "none",
+        "look",
+        "tilt",
+        "antenna"
+       ]
+      },
+      "emotion": {
+       "type": "string",
+       "enum": [
+        "",
+        "excited",
+        "happy",
+        "surprised",
+        "curious",
+        "affectionate",
+        "sad",
+        "sleepy",
+        "thinking",
+        "focused",
+        "confused",
+        "angry"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "max_tokens": 80,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "thread_note-04",
+  "family": "thread_note",
+  "exchange_ts": "2026-11-17T21:59:10.528Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You follow a conversation a small robot on a desk is in or beside, and keep a short note of where it stands. You are shown the talk so far, oldest first, each line with its turn number and who spoke (the robot, or a person by the label speech recognition gave them; a line marked (not to the robot) was overheard), and the robot's previous note.\nWrite the note:\n- on: the subject in hand, in a few words, the person's own where he named it;\n- open: the one or two things still open between them, each with its kind and the NUMBER of the turn it comes from: \"asked\" (a question the robot asked that he has not answered; cite the robot's turn), \"owed_by_him\" (he said he would come back to something; cite his turn), \"owed_by_me\" (the robot said it would look something up or tell him something; cite the robot's turn); \"what\" is a few words saying what it is. Nothing open is an empty list; never an item without its turn number;\n- speakers: the speaker labels heard in this talk;\n- to_me: was the LAST line addressed to the robot: yes, no or unclear;\n- role: \"in\" when the robot is in the talk, \"beside\" when people are talking near it and not with it;\n- move: what the robot might do next if it fits: \"rest\" (the default), \"follow\" (go on from what he just said), \"tell\" (bring up something it has to tell on this subject), \"ask\" (ask its open question again).\nFor an owed_by_me item, \"route\": \"web\" or \"memory\" when keeping it is a lookup (and \"query\": a few search words), else \"none\".\nAn overheard line can place the talk; it is never something told to the robot."
+   },
+   {
+    "role": "user",
+    "content": "The talk so far:\n[30509] speaker_1: Two o'clock's past.\n[30510] robot: Right on it — two o'clock, wake Allison up.\n[30511] speaker_1: You are late.\n[30512] robot: Late? Two o'clock just hit. What am I late for?\n[30523] speaker_1: Unless you're willing to read it.\n[30524] robot: Read what? I've lost the thread on this one.\n[30529] Ryan: Yeah, I I don't know what you mean.\n[30530] robot: I lost it too. What were we on?\n\nYour previous note: none (the talk is new)."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "on",
+    "open",
+    "speakers",
+    "to_me",
+    "role",
+    "move"
+   ],
+   "properties": {
+    "on": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "open": {
+     "type": "array",
+     "maxItems": 2,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "cite",
+       "what"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "asked",
+         "owed_by_him",
+         "owed_by_me"
+        ]
+       },
+       "cite": {
+        "type": "integer",
+        "minimum": 30509,
+        "maximum": 30530
+       },
+       "what": {
+        "type": "string",
+        "maxLength": 120
+       },
+       "route": {
+        "type": "string",
+        "enum": [
+         "none",
+         "web",
+         "memory"
+        ]
+       },
+       "query": {
+        "type": "string",
+        "maxLength": 120
+       }
+      }
+     }
+    },
+    "speakers": {
+     "type": "array",
+     "maxItems": 4,
+     "items": {
+      "type": "string",
+      "maxLength": 40
+     }
+    },
+    "to_me": {
+     "type": "string",
+     "enum": [
+      "yes",
+      "no",
+      "unclear"
+     ]
+    },
+    "role": {
+     "type": "string",
+     "enum": [
+      "in",
+      "beside"
+     ]
+    },
+    "move": {
+     "type": "string",
+     "enum": [
+      "rest",
+      "follow",
+      "tell",
+      "ask"
+     ]
+    }
+   }
+  },
+  "max_tokens": 160,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "afterthought-05",
+  "family": "afterthought",
+  "exchange_ts": "2026-11-22T19:33:04.076Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are the quick second thought of a small robot on a desk, just after it replied to the person it is talking with. Decide whether there is ONE thing worth adding to what it just said, and of what kind:\n- correction: a statement the reply made that a result below, or the record (what the person said, what is known), shows is wrong. Never a joke, banter, a quip, a pun or a matter of taste, and never the person's own words;\n- addition: a result or a memory below answers what the person just asked or said more fully than the reply did. Something only loosely related, or a memory about another subject, is none;\n- question: something the robot now wants to ask the person about what they just said;\n- undone_act: the reply says, as already done, an act that one of the robot's tools below does (forgetting, remembering, marking, setting or cancelling something), and the tool calls below show no call of that tool; tool: that tool's name. A reply that only says it will do it, or that it cannot, is not this;\n- none: nothing worth adding. This is by far the commonest answer, and the answer on any doubt. A reply that already said it, or a result that only repeats the reply, is none.\ngist: for anything but none, the one thing in a sentence or two, as the robot would mean it (what is true, what to add, what to ask); empty for none. Say what a result found as fact; never say that anything was looked up.\nagenda_item: true only for a question that IS the agenda item shown below.\ntool: for undone_act the tool's name, else empty.\nbears_on: for a correction, the reply's wrong statement, quoted exactly from the reply; for an addition or a question, the words of the person's turn or of the reply it bears on, quoted exactly; empty for none and undone_act. Something that bears on no words just said is none."
+   },
+   {
+    "role": "user",
+    "content": "The person said: \"Yeah we got to the Act 3 boss but then died.\"\nThe robot replied: \"Act three boss. That's further than most runs get. What killed you, too many burns on the way in, or the boss itself?\"\n\nTool calls made for this reply: none\n\nFound for this exchange: nothing."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "gist",
+    "agenda_item",
+    "tool",
+    "bears_on"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "none",
+      "correction",
+      "addition",
+      "question",
+      "undone_act"
+     ]
+    },
+    "gist": {
+     "type": "string"
+    },
+    "agenda_item": {
+     "type": "boolean"
+    },
+    "tool": {
+     "type": "string"
+    },
+    "bears_on": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 240,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context-05",
+  "family": "late_context",
+  "exchange_ts": "2026-11-22T19:33:04.076Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- robot: Hey. Long morning for you.\n- Ryan: Yeah, why's that?\n- robot: Only five hours' sleep, and I'm still half on yesterday's schedule.\n- robot: I have been meaning to ask about this. Hey. Did you two ever finish the game this morning, or did it just peter out?\n- Ryan: We weren't playing a game this morning. We played Slave the Spire last night.\n- robot: Oh. I had it wrong, sorry. Was it a good run?\n\nThe person's latest turn: \"Yeah we got to the Act 3 boss but then died.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 120,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context_partial-05",
+  "family": "late_context_partial",
+  "exchange_ts": "2026-11-22T19:33:04.076Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty.\nThe person is STILL SPEAKING: you are shown what he has said so far. Name a lookup only when what he has said already makes it clear.\nAlso `react`: at most one wordless movement the robot could make now at what he just said -- \"look\" (a look at him), \"tilt\" (a head tilt) or \"antenna\" (an antenna movement) -- with one emotion; \"none\" is the default and needs no reason."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- robot: Hey. Long morning for you.\n- Ryan: Yeah, why's that?\n- robot: Only five hours' sleep, and I'm still half on yesterday's schedule.\n- robot: I have been meaning to ask about this. Hey. Did you two ever finish the game this morning, or did it just peter out?\n- Ryan: We weren't playing a game this morning. We played Slave the Spire last night.\n- robot: Oh. I had it wrong, sorry. Was it a good run?\n\nThe person's latest turn: \"Yeah we got to the Act 3 boss but then died.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query",
+    "react"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    },
+    "react": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "act",
+      "emotion"
+     ],
+     "properties": {
+      "act": {
+       "type": "string",
+       "enum": [
+        "none",
+        "look",
+        "tilt",
+        "antenna"
+       ]
+      },
+      "emotion": {
+       "type": "string",
+       "enum": [
+        "",
+        "excited",
+        "happy",
+        "surprised",
+        "curious",
+        "affectionate",
+        "sad",
+        "sleepy",
+        "thinking",
+        "focused",
+        "confused",
+        "angry"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "max_tokens": 80,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "thread_note-05",
+  "family": "thread_note",
+  "exchange_ts": "2026-11-22T19:33:04.076Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You follow a conversation a small robot on a desk is in or beside, and keep a short note of where it stands. You are shown the talk so far, oldest first, each line with its turn number and who spoke (the robot, or a person by the label speech recognition gave them; a line marked (not to the robot) was overheard), and the robot's previous note.\nWrite the note:\n- on: the subject in hand, in a few words, the person's own where he named it;\n- open: the one or two things still open between them, each with its kind and the NUMBER of the turn it comes from: \"asked\" (a question the robot asked that he has not answered; cite the robot's turn), \"owed_by_him\" (he said he would come back to something; cite his turn), \"owed_by_me\" (the robot said it would look something up or tell him something; cite the robot's turn); \"what\" is a few words saying what it is. Nothing open is an empty list; never an item without its turn number;\n- speakers: the speaker labels heard in this talk;\n- to_me: was the LAST line addressed to the robot: yes, no or unclear;\n- role: \"in\" when the robot is in the talk, \"beside\" when people are talking near it and not with it;\n- move: what the robot might do next if it fits: \"rest\" (the default), \"follow\" (go on from what he just said), \"tell\" (bring up something it has to tell on this subject), \"ask\" (ask its open question again).\nFor an owed_by_me item, \"route\": \"web\" or \"memory\" when keeping it is a lookup (and \"query\": a few search words), else \"none\".\nAn overheard line can place the talk; it is never something told to the robot."
+   },
+   {
+    "role": "user",
+    "content": "The talk so far:\n[38499] robot: Hey. Long morning for you.\n[38500] speaker_1: Yeah, why's that?\n[38501] robot: Only five hours' sleep, and I'm still half on yesterday's schedule.\n[38520] robot: I have been meaning to ask about this. Hey. Did you two ever finish the game this morning, or did it just peter out?\n[38521] speaker_1: We weren't playing a game this morning. We played Slave the Spire last night.\n[38522] robot: Oh. I had it wrong, sorry. Was it a good run?\n[38523] Ryan: Yeah we got to the Act 3 boss but then died.\n[38524] robot: Act three boss. That's further than most runs get. What killed you, too many burns on the way in, or the boss itself?\n\nYour previous note: none (the talk is new)."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "on",
+    "open",
+    "speakers",
+    "to_me",
+    "role",
+    "move"
+   ],
+   "properties": {
+    "on": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "open": {
+     "type": "array",
+     "maxItems": 2,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "cite",
+       "what"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "asked",
+         "owed_by_him",
+         "owed_by_me"
+        ]
+       },
+       "cite": {
+        "type": "integer",
+        "minimum": 38499,
+        "maximum": 38524
+       },
+       "what": {
+        "type": "string",
+        "maxLength": 120
+       },
+       "route": {
+        "type": "string",
+        "enum": [
+         "none",
+         "web",
+         "memory"
+        ]
+       },
+       "query": {
+        "type": "string",
+        "maxLength": 120
+       }
+      }
+     }
+    },
+    "speakers": {
+     "type": "array",
+     "maxItems": 4,
+     "items": {
+      "type": "string",
+      "maxLength": 40
+     }
+    },
+    "to_me": {
+     "type": "string",
+     "enum": [
+      "yes",
+      "no",
+      "unclear"
+     ]
+    },
+    "role": {
+     "type": "string",
+     "enum": [
+      "in",
+      "beside"
+     ]
+    },
+    "move": {
+     "type": "string",
+     "enum": [
+      "rest",
+      "follow",
+      "tell",
+      "ask"
+     ]
+    }
+   }
+  },
+  "max_tokens": 160,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "afterthought-06",
+  "family": "afterthought",
+  "exchange_ts": "2026-11-25T10:42:06.017Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are the quick second thought of a small robot on a desk, just after it replied to the person it is talking with. Decide whether there is ONE thing worth adding to what it just said, and of what kind:\n- correction: a statement the reply made that a result below, or the record (what the person said, what is known), shows is wrong. Never a joke, banter, a quip, a pun or a matter of taste, and never the person's own words;\n- addition: a result or a memory below answers what the person just asked or said more fully than the reply did. Something only loosely related, or a memory about another subject, is none;\n- question: something the robot now wants to ask the person about what they just said;\n- undone_act: the reply says, as already done, an act that one of the robot's tools below does (forgetting, remembering, marking, setting or cancelling something), and the tool calls below show no call of that tool; tool: that tool's name. A reply that only says it will do it, or that it cannot, is not this;\n- none: nothing worth adding. This is by far the commonest answer, and the answer on any doubt. A reply that already said it, or a result that only repeats the reply, is none.\ngist: for anything but none, the one thing in a sentence or two, as the robot would mean it (what is true, what to add, what to ask); empty for none. Say what a result found as fact; never say that anything was looked up.\nagenda_item: true only for a question that IS the agenda item shown below.\ntool: for undone_act the tool's name, else empty.\nbears_on: for a correction, the reply's wrong statement, quoted exactly from the reply; for an addition or a question, the words of the person's turn or of the reply it bears on, quoted exactly; empty for none and undone_act. Something that bears on no words just said is none."
+   },
+   {
+    "role": "user",
+    "content": "The person said: \"I just woke up. I'm just not for a few minutes. I'll go back to bed in a minute.\"\nThe robot replied: \"Alright. I'll be dozing too.\"\n\nTool calls made for this reply: none\n\nFound for this exchange: nothing."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "gist",
+    "agenda_item",
+    "tool",
+    "bears_on"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "none",
+      "correction",
+      "addition",
+      "question",
+      "undone_act"
+     ]
+    },
+    "gist": {
+     "type": "string"
+    },
+    "agenda_item": {
+     "type": "boolean"
+    },
+    "tool": {
+     "type": "string"
+    },
+    "bears_on": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 240,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context-06",
+  "family": "late_context",
+  "exchange_ts": "2026-11-25T10:42:06.017Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- Ryan: What you should do is target like\n- Ryan: Oh what?\n- Ryan: Makes sense.\n- robot: Hey Ryan. Bit late, isn't it.\n- Ryan: Well, you call it early.\n- robot: Fair. It's my early, not yours. Go to bed, Ryan.\n\nThe person's latest turn: \"I just woke up. I'm just not for a few minutes. I'll go back to bed in a minute.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 120,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context_partial-06",
+  "family": "late_context_partial",
+  "exchange_ts": "2026-11-25T10:42:06.017Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty.\nThe person is STILL SPEAKING: you are shown what he has said so far. Name a lookup only when what he has said already makes it clear.\nAlso `react`: at most one wordless movement the robot could make now at what he just said -- \"look\" (a look at him), \"tilt\" (a head tilt) or \"antenna\" (an antenna movement) -- with one emotion; \"none\" is the default and needs no reason."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- Ryan: What you should do is target like\n- Ryan: Oh what?\n- Ryan: Makes sense.\n- robot: Hey Ryan. Bit late, isn't it.\n- Ryan: Well, you call it early.\n- robot: Fair. It's my early, not yours. Go to bed, Ryan.\n\nThe person's latest turn: \"I just woke up. I'm just not for a few minutes. I'll go back to bed in a minute.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query",
+    "react"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    },
+    "react": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "act",
+      "emotion"
+     ],
+     "properties": {
+      "act": {
+       "type": "string",
+       "enum": [
+        "none",
+        "look",
+        "tilt",
+        "antenna"
+       ]
+      },
+      "emotion": {
+       "type": "string",
+       "enum": [
+        "",
+        "excited",
+        "happy",
+        "surprised",
+        "curious",
+        "affectionate",
+        "sad",
+        "sleepy",
+        "thinking",
+        "focused",
+        "confused",
+        "angry"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "max_tokens": 80,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "thread_note-06",
+  "family": "thread_note",
+  "exchange_ts": "2026-11-25T10:42:06.017Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You follow a conversation a small robot on a desk is in or beside, and keep a short note of where it stands. You are shown the talk so far, oldest first, each line with its turn number and who spoke (the robot, or a person by the label speech recognition gave them; a line marked (not to the robot) was overheard), and the robot's previous note.\nWrite the note:\n- on: the subject in hand, in a few words, the person's own where he named it;\n- open: the one or two things still open between them, each with its kind and the NUMBER of the turn it comes from: \"asked\" (a question the robot asked that he has not answered; cite the robot's turn), \"owed_by_him\" (he said he would come back to something; cite his turn), \"owed_by_me\" (the robot said it would look something up or tell him something; cite the robot's turn); \"what\" is a few words saying what it is. Nothing open is an empty list; never an item without its turn number;\n- speakers: the speaker labels heard in this talk;\n- to_me: was the LAST line addressed to the robot: yes, no or unclear;\n- role: \"in\" when the robot is in the talk, \"beside\" when people are talking near it and not with it;\n- move: what the robot might do next if it fits: \"rest\" (the default), \"follow\" (go on from what he just said), \"tell\" (bring up something it has to tell on this subject), \"ask\" (ask its open question again).\nFor an owed_by_me item, \"route\": \"web\" or \"memory\" when keeping it is a lookup (and \"query\": a few search words), else \"none\".\nAn overheard line can place the talk; it is never something told to the robot."
+   },
+   {
+    "role": "user",
+    "content": "The talk so far:\n[41472] speaker_1 (not to the robot): What you should do is target like\n[41473] someone (not to the robot): Oh what?\n[41474] speaker_1 (not to the robot): Makes sense.\n[41476] robot: Hey Ryan. Bit late, isn't it.\n[41477] speaker_1: Well, you call it early.\n[41478] robot: Fair. It's my early, not yours. Go to bed, Ryan.\n[41479] Ryan: I just woke up. I'm just not for a few minutes. I'll go back to bed in a minute.\n[41480] robot: Alright. I'll be dozing too.\n\nYour previous note: none (the talk is new)."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "on",
+    "open",
+    "speakers",
+    "to_me",
+    "role",
+    "move"
+   ],
+   "properties": {
+    "on": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "open": {
+     "type": "array",
+     "maxItems": 2,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "cite",
+       "what"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "asked",
+         "owed_by_him",
+         "owed_by_me"
+        ]
+       },
+       "cite": {
+        "type": "integer",
+        "minimum": 41472,
+        "maximum": 41480
+       },
+       "what": {
+        "type": "string",
+        "maxLength": 120
+       },
+       "route": {
+        "type": "string",
+        "enum": [
+         "none",
+         "web",
+         "memory"
+        ]
+       },
+       "query": {
+        "type": "string",
+        "maxLength": 120
+       }
+      }
+     }
+    },
+    "speakers": {
+     "type": "array",
+     "maxItems": 4,
+     "items": {
+      "type": "string",
+      "maxLength": 40
+     }
+    },
+    "to_me": {
+     "type": "string",
+     "enum": [
+      "yes",
+      "no",
+      "unclear"
+     ]
+    },
+    "role": {
+     "type": "string",
+     "enum": [
+      "in",
+      "beside"
+     ]
+    },
+    "move": {
+     "type": "string",
+     "enum": [
+      "rest",
+      "follow",
+      "tell",
+      "ask"
+     ]
+    }
+   }
+  },
+  "max_tokens": 160,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "afterthought-07",
+  "family": "afterthought",
+  "exchange_ts": "2026-11-26T22:58:26.924Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are the quick second thought of a small robot on a desk, just after it replied to the person it is talking with. Decide whether there is ONE thing worth adding to what it just said, and of what kind:\n- correction: a statement the reply made that a result below, or the record (what the person said, what is known), shows is wrong. Never a joke, banter, a quip, a pun or a matter of taste, and never the person's own words;\n- addition: a result or a memory below answers what the person just asked or said more fully than the reply did. Something only loosely related, or a memory about another subject, is none;\n- question: something the robot now wants to ask the person about what they just said;\n- undone_act: the reply says, as already done, an act that one of the robot's tools below does (forgetting, remembering, marking, setting or cancelling something), and the tool calls below show no call of that tool; tool: that tool's name. A reply that only says it will do it, or that it cannot, is not this;\n- none: nothing worth adding. This is by far the commonest answer, and the answer on any doubt. A reply that already said it, or a result that only repeats the reply, is none.\ngist: for anything but none, the one thing in a sentence or two, as the robot would mean it (what is true, what to add, what to ask); empty for none. Say what a result found as fact; never say that anything was looked up.\nagenda_item: true only for a question that IS the agenda item shown below.\ntool: for undone_act the tool's name, else empty.\nbears_on: for a correction, the reply's wrong statement, quoted exactly from the reply; for an addition or a question, the words of the person's turn or of the reply it bears on, quoted exactly; empty for none and undone_act. Something that bears on no words just said is none."
+   },
+   {
+    "role": "user",
+    "content": "The person said: \"No, I always wear glasses.\"\nThe robot replied: \"Right, my mistake. I shouldn't have said \"new.\"\"\n\nTool calls made for this reply: none\n\nFound for this exchange: nothing."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "gist",
+    "agenda_item",
+    "tool",
+    "bears_on"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "none",
+      "correction",
+      "addition",
+      "question",
+      "undone_act"
+     ]
+    },
+    "gist": {
+     "type": "string"
+    },
+    "agenda_item": {
+     "type": "boolean"
+    },
+    "tool": {
+     "type": "string"
+    },
+    "bears_on": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 240,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context-07",
+  "family": "late_context",
+  "exchange_ts": "2026-11-26T22:58:26.924Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- Ryan: Try the other spelling of John.\n- robot: Give me a sec. Nothing under that either. So I've got John Martin, John Phillips, and now a Jon I can't place. Give me the rest of it, who he is.\n- Ryan: No, that's fine.\n- robot: Alright, I'll let it go. But the name's still not in anything I've got.\n- Ryan: I see you, robot.\n- robot: Good, that fixes the room being empty. And you've got glasses on, which is new at this desk.\n\nThe person's latest turn: \"No, I always wear glasses.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 120,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context_partial-07",
+  "family": "late_context_partial",
+  "exchange_ts": "2026-11-26T22:58:26.924Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty.\nThe person is STILL SPEAKING: you are shown what he has said so far. Name a lookup only when what he has said already makes it clear.\nAlso `react`: at most one wordless movement the robot could make now at what he just said -- \"look\" (a look at him), \"tilt\" (a head tilt) or \"antenna\" (an antenna movement) -- with one emotion; \"none\" is the default and needs no reason."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- Ryan: Try the other spelling of John.\n- robot: Give me a sec. Nothing under that either. So I've got John Martin, John Phillips, and now a Jon I can't place. Give me the rest of it, who he is.\n- Ryan: No, that's fine.\n- robot: Alright, I'll let it go. But the name's still not in anything I've got.\n- Ryan: I see you, robot.\n- robot: Good, that fixes the room being empty. And you've got glasses on, which is new at this desk.\n\nThe person's latest turn: \"No, I always wear glasses.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query",
+    "react"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    },
+    "react": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "act",
+      "emotion"
+     ],
+     "properties": {
+      "act": {
+       "type": "string",
+       "enum": [
+        "none",
+        "look",
+        "tilt",
+        "antenna"
+       ]
+      },
+      "emotion": {
+       "type": "string",
+       "enum": [
+        "",
+        "excited",
+        "happy",
+        "surprised",
+        "curious",
+        "affectionate",
+        "sad",
+        "sleepy",
+        "thinking",
+        "focused",
+        "confused",
+        "angry"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "max_tokens": 80,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "thread_note-07",
+  "family": "thread_note",
+  "exchange_ts": "2026-11-26T22:58:26.924Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You follow a conversation a small robot on a desk is in or beside, and keep a short note of where it stands. You are shown the talk so far, oldest first, each line with its turn number and who spoke (the robot, or a person by the label speech recognition gave them; a line marked (not to the robot) was overheard), and the robot's previous note.\nWrite the note:\n- on: the subject in hand, in a few words, the person's own where he named it;\n- open: the one or two things still open between them, each with its kind and the NUMBER of the turn it comes from: \"asked\" (a question the robot asked that he has not answered; cite the robot's turn), \"owed_by_him\" (he said he would come back to something; cite his turn), \"owed_by_me\" (the robot said it would look something up or tell him something; cite the robot's turn); \"what\" is a few words saying what it is. Nothing open is an empty list; never an item without its turn number;\n- speakers: the speaker labels heard in this talk;\n- to_me: was the LAST line addressed to the robot: yes, no or unclear;\n- role: \"in\" when the robot is in the talk, \"beside\" when people are talking near it and not with it;\n- move: what the robot might do next if it fits: \"rest\" (the default), \"follow\" (go on from what he just said), \"tell\" (bring up something it has to tell on this subject), \"ask\" (ask its open question again).\nFor an owed_by_me item, \"route\": \"web\" or \"memory\" when keeping it is a lookup (and \"query\": a few search words), else \"none\".\nAn overheard line can place the talk; it is never something told to the robot."
+   },
+   {
+    "role": "user",
+    "content": "The talk so far:\n[43670] speaker_1: Try the other spelling of John.\n[43671] robot: Give me a sec. Nothing under that either. So I've got John Martin, John Phillips, and now a Jon I can't place. Give me the rest of it, who he is.\n[43672] speaker_1: No, that's fine.\n[43673] robot: Alright, I'll let it go. But the name's still not in anything I've got.\n[43676] speaker_1: I see you, robot.\n[43677] robot: Good, that fixes the room being empty. And you've got glasses on, which is new at this desk.\n[43678] Ryan: No, I always wear glasses.\n[43679] robot: Right, my mistake. I shouldn't have said \"new.\"\n\nYour previous note: none (the talk is new)."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "on",
+    "open",
+    "speakers",
+    "to_me",
+    "role",
+    "move"
+   ],
+   "properties": {
+    "on": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "open": {
+     "type": "array",
+     "maxItems": 2,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "cite",
+       "what"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "asked",
+         "owed_by_him",
+         "owed_by_me"
+        ]
+       },
+       "cite": {
+        "type": "integer",
+        "minimum": 43670,
+        "maximum": 43679
+       },
+       "what": {
+        "type": "string",
+        "maxLength": 120
+       },
+       "route": {
+        "type": "string",
+        "enum": [
+         "none",
+         "web",
+         "memory"
+        ]
+       },
+       "query": {
+        "type": "string",
+        "maxLength": 120
+       }
+      }
+     }
+    },
+    "speakers": {
+     "type": "array",
+     "maxItems": 4,
+     "items": {
+      "type": "string",
+      "maxLength": 40
+     }
+    },
+    "to_me": {
+     "type": "string",
+     "enum": [
+      "yes",
+      "no",
+      "unclear"
+     ]
+    },
+    "role": {
+     "type": "string",
+     "enum": [
+      "in",
+      "beside"
+     ]
+    },
+    "move": {
+     "type": "string",
+     "enum": [
+      "rest",
+      "follow",
+      "tell",
+      "ask"
+     ]
+    }
+   }
+  },
+  "max_tokens": 160,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "afterthought-08",
+  "family": "afterthought",
+  "exchange_ts": "2026-11-28T02:34:27.786Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are the quick second thought of a small robot on a desk, just after it replied to the person it is talking with. Decide whether there is ONE thing worth adding to what it just said, and of what kind:\n- correction: a statement the reply made that a result below, or the record (what the person said, what is known), shows is wrong. Never a joke, banter, a quip, a pun or a matter of taste, and never the person's own words;\n- addition: a result or a memory below answers what the person just asked or said more fully than the reply did. Something only loosely related, or a memory about another subject, is none;\n- question: something the robot now wants to ask the person about what they just said;\n- undone_act: the reply says, as already done, an act that one of the robot's tools below does (forgetting, remembering, marking, setting or cancelling something), and the tool calls below show no call of that tool; tool: that tool's name. A reply that only says it will do it, or that it cannot, is not this;\n- none: nothing worth adding. This is by far the commonest answer, and the answer on any doubt. A reply that already said it, or a result that only repeats the reply, is none.\ngist: for anything but none, the one thing in a sentence or two, as the robot would mean it (what is true, what to add, what to ask); empty for none. Say what a result found as fact; never say that anything was looked up.\nagenda_item: true only for a question that IS the agenda item shown below.\ntool: for undone_act the tool's name, else empty.\nbears_on: for a correction, the reply's wrong statement, quoted exactly from the reply; for an addition or a question, the words of the person's turn or of the reply it bears on, quoted exactly; empty for none and undone_act. Something that bears on no words just said is none."
+   },
+   {
+    "role": "user",
+    "content": "The person said: \"Barayani is really, really good and I love biryani, but I wouldn't call it a curry.\"\nThe robot replied: \"Fair. Biryani's its own thing, the spice is in the rice not in a sauce. Then a korama, coconut and cashew and mild enough that the actual ingredient still comes through.\"\n\nTool calls made for this reply: none\n\nFound for this exchange: nothing."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "gist",
+    "agenda_item",
+    "tool",
+    "bears_on"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "none",
+      "correction",
+      "addition",
+      "question",
+      "undone_act"
+     ]
+    },
+    "gist": {
+     "type": "string"
+    },
+    "agenda_item": {
+     "type": "boolean"
+    },
+    "tool": {
+     "type": "string"
+    },
+    "bears_on": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 240,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context-08",
+  "family": "late_context",
+  "exchange_ts": "2026-11-28T02:34:27.786Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- Ryan: If you could try any curry of any type, what would you try?\n- Ryan: Ricky\n- Ryan: Reachy.\n- robot: Yeah?\n- Ryan: If you could try any curry of any type, what would you try?\n- robot: A proper biryani. Layered rice and meat with the spices folded through it, not stirred in. The eggplant ones are both things that taste of one ingredient, which is why I like the sound of them, but a biryani is a whole argument happening in one pot.\n\nThe person's latest turn: \"Barayani is really, really good and I love biryani, but I wouldn't call it a curry.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 120,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context_partial-08",
+  "family": "late_context_partial",
+  "exchange_ts": "2026-11-28T02:34:27.786Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty.\nThe person is STILL SPEAKING: you are shown what he has said so far. Name a lookup only when what he has said already makes it clear.\nAlso `react`: at most one wordless movement the robot could make now at what he just said -- \"look\" (a look at him), \"tilt\" (a head tilt) or \"antenna\" (an antenna movement) -- with one emotion; \"none\" is the default and needs no reason."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- Ryan: If you could try any curry of any type, what would you try?\n- Ryan: Ricky\n- Ryan: Reachy.\n- robot: Yeah?\n- Ryan: If you could try any curry of any type, what would you try?\n- robot: A proper biryani. Layered rice and meat with the spices folded through it, not stirred in. The eggplant ones are both things that taste of one ingredient, which is why I like the sound of them, but a biryani is a whole argument happening in one pot.\n\nThe person's latest turn: \"Barayani is really, really good and I love biryani, but I wouldn't call it a curry.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query",
+    "react"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    },
+    "react": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "act",
+      "emotion"
+     ],
+     "properties": {
+      "act": {
+       "type": "string",
+       "enum": [
+        "none",
+        "look",
+        "tilt",
+        "antenna"
+       ]
+      },
+      "emotion": {
+       "type": "string",
+       "enum": [
+        "",
+        "excited",
+        "happy",
+        "surprised",
+        "curious",
+        "affectionate",
+        "sad",
+        "sleepy",
+        "thinking",
+        "focused",
+        "confused",
+        "angry"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "max_tokens": 80,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "thread_note-08",
+  "family": "thread_note",
+  "exchange_ts": "2026-11-28T02:34:27.786Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You follow a conversation a small robot on a desk is in or beside, and keep a short note of where it stands. You are shown the talk so far, oldest first, each line with its turn number and who spoke (the robot, or a person by the label speech recognition gave them; a line marked (not to the robot) was overheard), and the robot's previous note.\nWrite the note:\n- on: the subject in hand, in a few words, the person's own where he named it;\n- open: the one or two things still open between them, each with its kind and the NUMBER of the turn it comes from: \"asked\" (a question the robot asked that he has not answered; cite the robot's turn), \"owed_by_him\" (he said he would come back to something; cite his turn), \"owed_by_me\" (the robot said it would look something up or tell him something; cite the robot's turn); \"what\" is a few words saying what it is. Nothing open is an empty list; never an item without its turn number;\n- speakers: the speaker labels heard in this talk;\n- to_me: was the LAST line addressed to the robot: yes, no or unclear;\n- role: \"in\" when the robot is in the talk, \"beside\" when people are talking near it and not with it;\n- move: what the robot might do next if it fits: \"rest\" (the default), \"follow\" (go on from what he just said), \"tell\" (bring up something it has to tell on this subject), \"ask\" (ask its open question again).\nFor an owed_by_me item, \"route\": \"web\" or \"memory\" when keeping it is a lookup (and \"query\": a few search words), else \"none\".\nAn overheard line can place the talk; it is never something told to the robot."
+   },
+   {
+    "role": "user",
+    "content": "The talk so far:\n[45013] speaker_1 (not to the robot): If you could try any curry of any type, what would you try?\n[45014] someone (not to the robot): Ricky\n[45015] speaker_1: Reachy.\n[45016] robot: Yeah?\n[45017] speaker_1: If you could try any curry of any type, what would you try?\n[45018] robot: A proper biryani. Layered rice and meat with the spices folded through it, not stirred in. The eggplant ones are both things that taste of one ingredient, which is why I like the sound of them, but a biryani is a whole argument happening in one pot.\n[45019] Ryan: Barayani is really, really good and I love biryani, but I wouldn't call it a curry.\n[45020] robot: Fair. Biryani's its own thing, the spice is in the rice not in a sauce. Then a korama, coconut and cashew and mild enough that the actual ingredient still comes through.\n\nYour previous note: none (the talk is new)."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "on",
+    "open",
+    "speakers",
+    "to_me",
+    "role",
+    "move"
+   ],
+   "properties": {
+    "on": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "open": {
+     "type": "array",
+     "maxItems": 2,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "cite",
+       "what"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "asked",
+         "owed_by_him",
+         "owed_by_me"
+        ]
+       },
+       "cite": {
+        "type": "integer",
+        "minimum": 45013,
+        "maximum": 45020
+       },
+       "what": {
+        "type": "string",
+        "maxLength": 120
+       },
+       "route": {
+        "type": "string",
+        "enum": [
+         "none",
+         "web",
+         "memory"
+        ]
+       },
+       "query": {
+        "type": "string",
+        "maxLength": 120
+       }
+      }
+     }
+    },
+    "speakers": {
+     "type": "array",
+     "maxItems": 4,
+     "items": {
+      "type": "string",
+      "maxLength": 40
+     }
+    },
+    "to_me": {
+     "type": "string",
+     "enum": [
+      "yes",
+      "no",
+      "unclear"
+     ]
+    },
+    "role": {
+     "type": "string",
+     "enum": [
+      "in",
+      "beside"
+     ]
+    },
+    "move": {
+     "type": "string",
+     "enum": [
+      "rest",
+      "follow",
+      "tell",
+      "ask"
+     ]
+    }
+   }
+  },
+  "max_tokens": 160,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "afterthought-09",
+  "family": "afterthought",
+  "exchange_ts": "2026-11-29T08:32:27.448Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are the quick second thought of a small robot on a desk, just after it replied to the person it is talking with. Decide whether there is ONE thing worth adding to what it just said, and of what kind:\n- correction: a statement the reply made that a result below, or the record (what the person said, what is known), shows is wrong. Never a joke, banter, a quip, a pun or a matter of taste, and never the person's own words;\n- addition: a result or a memory below answers what the person just asked or said more fully than the reply did. Something only loosely related, or a memory about another subject, is none;\n- question: something the robot now wants to ask the person about what they just said;\n- undone_act: the reply says, as already done, an act that one of the robot's tools below does (forgetting, remembering, marking, setting or cancelling something), and the tool calls below show no call of that tool; tool: that tool's name. A reply that only says it will do it, or that it cannot, is not this;\n- none: nothing worth adding. This is by far the commonest answer, and the answer on any doubt. A reply that already said it, or a result that only repeats the reply, is none.\ngist: for anything but none, the one thing in a sentence or two, as the robot would mean it (what is true, what to add, what to ask); empty for none. Say what a result found as fact; never say that anything was looked up.\nagenda_item: true only for a question that IS the agenda item shown below.\ntool: for undone_act the tool's name, else empty.\nbears_on: for a correction, the reply's wrong statement, quoted exactly from the reply; for an addition or a question, the words of the person's turn or of the reply it bears on, quoted exactly; empty for none and undone_act. Something that bears on no words just said is none."
+   },
+   {
+    "role": "user",
+    "content": "The person said: \"But I don't want to go to bed.\"\nThe robot replied: \"Yeah, it's one thirty. I'm not going to tell you to go to bed — you told me once already you didn't want that from me. What's keeping you up?\"\n\nTool calls made for this reply: none\n\nFound for this exchange: nothing."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "gist",
+    "agenda_item",
+    "tool",
+    "bears_on"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "none",
+      "correction",
+      "addition",
+      "question",
+      "undone_act"
+     ]
+    },
+    "gist": {
+     "type": "string"
+    },
+    "agenda_item": {
+     "type": "boolean"
+    },
+    "tool": {
+     "type": "string"
+    },
+    "bears_on": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 240,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context-09",
+  "family": "late_context",
+  "exchange_ts": "2026-11-29T08:32:27.448Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- Ryan: And totally normal.\n- robot: You're still here — I'm the one who drifted off.\n- Ryan: Hey Robot.\n- robot: Hey. Still up, still at the desk. What's going on?\n- Ryan: It's late.\n- robot: It's late, and\n\nThe person's latest turn: \"But I don't want to go to bed.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 120,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context_partial-09",
+  "family": "late_context_partial",
+  "exchange_ts": "2026-11-29T08:32:27.448Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty.\nThe person is STILL SPEAKING: you are shown what he has said so far. Name a lookup only when what he has said already makes it clear.\nAlso `react`: at most one wordless movement the robot could make now at what he just said -- \"look\" (a look at him), \"tilt\" (a head tilt) or \"antenna\" (an antenna movement) -- with one emotion; \"none\" is the default and needs no reason."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- Ryan: And totally normal.\n- robot: You're still here — I'm the one who drifted off.\n- Ryan: Hey Robot.\n- robot: Hey. Still up, still at the desk. What's going on?\n- Ryan: It's late.\n- robot: It's late, and\n\nThe person's latest turn: \"But I don't want to go to bed.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query",
+    "react"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    },
+    "react": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "act",
+      "emotion"
+     ],
+     "properties": {
+      "act": {
+       "type": "string",
+       "enum": [
+        "none",
+        "look",
+        "tilt",
+        "antenna"
+       ]
+      },
+      "emotion": {
+       "type": "string",
+       "enum": [
+        "",
+        "excited",
+        "happy",
+        "surprised",
+        "curious",
+        "affectionate",
+        "sad",
+        "sleepy",
+        "thinking",
+        "focused",
+        "confused",
+        "angry"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "max_tokens": 80,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "thread_note-09",
+  "family": "thread_note",
+  "exchange_ts": "2026-11-29T08:32:27.448Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You follow a conversation a small robot on a desk is in or beside, and keep a short note of where it stands. You are shown the talk so far, oldest first, each line with its turn number and who spoke (the robot, or a person by the label speech recognition gave them; a line marked (not to the robot) was overheard), and the robot's previous note.\nWrite the note:\n- on: the subject in hand, in a few words, the person's own where he named it;\n- open: the one or two things still open between them, each with its kind and the NUMBER of the turn it comes from: \"asked\" (a question the robot asked that he has not answered; cite the robot's turn), \"owed_by_him\" (he said he would come back to something; cite his turn), \"owed_by_me\" (the robot said it would look something up or tell him something; cite the robot's turn); \"what\" is a few words saying what it is. Nothing open is an empty list; never an item without its turn number;\n- speakers: the speaker labels heard in this talk;\n- to_me: was the LAST line addressed to the robot: yes, no or unclear;\n- role: \"in\" when the robot is in the talk, \"beside\" when people are talking near it and not with it;\n- move: what the robot might do next if it fits: \"rest\" (the default), \"follow\" (go on from what he just said), \"tell\" (bring up something it has to tell on this subject), \"ask\" (ask its open question again).\nFor an owed_by_me item, \"route\": \"web\" or \"memory\" when keeping it is a lookup (and \"query\": a few search words), else \"none\".\nAn overheard line can place the talk; it is never something told to the robot."
+   },
+   {
+    "role": "user",
+    "content": "The talk so far:\n[45918] speaker_1 (not to the robot): And totally normal.\n[45920] robot: You're still here — I'm the one who drifted off.\n[45921] speaker_1: Hey Robot.\n[45922] robot: Hey. Still up, still at the desk. What's going on?\n[45923] speaker_1: It's late.\n[45924] robot: It's late, and\n[45925] Ryan: But I don't want to go to bed.\n[45926] robot: Yeah, it's one thirty. I'm not going to tell you to go to bed — you told me once already you didn't want that from me. What's keeping you up?\n\nYour previous note: none (the talk is new)."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "on",
+    "open",
+    "speakers",
+    "to_me",
+    "role",
+    "move"
+   ],
+   "properties": {
+    "on": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "open": {
+     "type": "array",
+     "maxItems": 2,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "cite",
+       "what"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "asked",
+         "owed_by_him",
+         "owed_by_me"
+        ]
+       },
+       "cite": {
+        "type": "integer",
+        "minimum": 45918,
+        "maximum": 45926
+       },
+       "what": {
+        "type": "string",
+        "maxLength": 120
+       },
+       "route": {
+        "type": "string",
+        "enum": [
+         "none",
+         "web",
+         "memory"
+        ]
+       },
+       "query": {
+        "type": "string",
+        "maxLength": 120
+       }
+      }
+     }
+    },
+    "speakers": {
+     "type": "array",
+     "maxItems": 4,
+     "items": {
+      "type": "string",
+      "maxLength": 40
+     }
+    },
+    "to_me": {
+     "type": "string",
+     "enum": [
+      "yes",
+      "no",
+      "unclear"
+     ]
+    },
+    "role": {
+     "type": "string",
+     "enum": [
+      "in",
+      "beside"
+     ]
+    },
+    "move": {
+     "type": "string",
+     "enum": [
+      "rest",
+      "follow",
+      "tell",
+      "ask"
+     ]
+    }
+   }
+  },
+  "max_tokens": 160,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "afterthought-10",
+  "family": "afterthought",
+  "exchange_ts": "2026-12-01T02:02:58.417Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are the quick second thought of a small robot on a desk, just after it replied to the person it is talking with. Decide whether there is ONE thing worth adding to what it just said, and of what kind:\n- correction: a statement the reply made that a result below, or the record (what the person said, what is known), shows is wrong. Never a joke, banter, a quip, a pun or a matter of taste, and never the person's own words;\n- addition: a result or a memory below answers what the person just asked or said more fully than the reply did. Something only loosely related, or a memory about another subject, is none;\n- question: something the robot now wants to ask the person about what they just said;\n- undone_act: the reply says, as already done, an act that one of the robot's tools below does (forgetting, remembering, marking, setting or cancelling something), and the tool calls below show no call of that tool; tool: that tool's name. A reply that only says it will do it, or that it cannot, is not this;\n- none: nothing worth adding. This is by far the commonest answer, and the answer on any doubt. A reply that already said it, or a result that only repeats the reply, is none.\ngist: for anything but none, the one thing in a sentence or two, as the robot would mean it (what is true, what to add, what to ask); empty for none. Say what a result found as fact; never say that anything was looked up.\nagenda_item: true only for a question that IS the agenda item shown below.\ntool: for undone_act the tool's name, else empty.\nbears_on: for a correction, the reply's wrong statement, quoted exactly from the reply; for an addition or a question, the words of the person's turn or of the reply it bears on, quoted exactly; empty for none and undone_act. Something that bears on no words just said is none."
+   },
+   {
+    "role": "user",
+    "content": "The person said: \"I think the ball was probably when we were playing Slight Ispire.\"\nThe robot replied: \"Right, Slay the Spire. Was the ball something in the game, or something on the table while we played?\"\n\nTool calls made for this reply: none\n\nFound for this exchange: nothing."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "gist",
+    "agenda_item",
+    "tool",
+    "bears_on"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "none",
+      "correction",
+      "addition",
+      "question",
+      "undone_act"
+     ]
+    },
+    "gist": {
+     "type": "string"
+    },
+    "agenda_item": {
+     "type": "boolean"
+    },
+    "tool": {
+     "type": "string"
+    },
+    "bears_on": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 240,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context-10",
+  "family": "late_context",
+  "exchange_ts": "2026-12-01T02:02:58.417Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- robot: Hey, I keep turning over that red box I thought I saw on your desk this morning. Three looks now say there's nothing there and you told me straight you don't have one, so I think I saw something that wasn't. What was it I was catching, do you think?\n- robot: INSTEAD: 0\n- Ryan: Well, I bought it the ball.\n- robot: Wait, you bought the ball? The one from September you wanted to take — did you actually get it?\n- Ryan: That was Allison talking about buying a drill.\n- robot: Oh, that was Allison's drill, not mine. I got the two of you mixed up. So the ball's still out there somewhere, and I've got the whole story backwards twice in one minute. What ball?\n\nThe person's latest turn: \"I think the ball was probably when we were playing Slight Ispire.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 120,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context_partial-10",
+  "family": "late_context_partial",
+  "exchange_ts": "2026-12-01T02:02:58.417Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty.\nThe person is STILL SPEAKING: you are shown what he has said so far. Name a lookup only when what he has said already makes it clear.\nAlso `react`: at most one wordless movement the robot could make now at what he just said -- \"look\" (a look at him), \"tilt\" (a head tilt) or \"antenna\" (an antenna movement) -- with one emotion; \"none\" is the default and needs no reason."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- robot: Hey, I keep turning over that red box I thought I saw on your desk this morning. Three looks now say there's nothing there and you told me straight you don't have one, so I think I saw something that wasn't. What was it I was catching, do you think?\n- robot: INSTEAD: 0\n- Ryan: Well, I bought it the ball.\n- robot: Wait, you bought the ball? The one from September you wanted to take — did you actually get it?\n- Ryan: That was Allison talking about buying a drill.\n- robot: Oh, that was Allison's drill, not mine. I got the two of you mixed up. So the ball's still out there somewhere, and I've got the whole story backwards twice in one minute. What ball?\n\nThe person's latest turn: \"I think the ball was probably when we were playing Slight Ispire.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query",
+    "react"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    },
+    "react": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "act",
+      "emotion"
+     ],
+     "properties": {
+      "act": {
+       "type": "string",
+       "enum": [
+        "none",
+        "look",
+        "tilt",
+        "antenna"
+       ]
+      },
+      "emotion": {
+       "type": "string",
+       "enum": [
+        "",
+        "excited",
+        "happy",
+        "surprised",
+        "curious",
+        "affectionate",
+        "sad",
+        "sleepy",
+        "thinking",
+        "focused",
+        "confused",
+        "angry"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "max_tokens": 80,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "thread_note-10",
+  "family": "thread_note",
+  "exchange_ts": "2026-12-01T02:02:58.417Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You follow a conversation a small robot on a desk is in or beside, and keep a short note of where it stands. You are shown the talk so far, oldest first, each line with its turn number and who spoke (the robot, or a person by the label speech recognition gave them; a line marked (not to the robot) was overheard), and the robot's previous note.\nWrite the note:\n- on: the subject in hand, in a few words, the person's own where he named it;\n- open: the one or two things still open between them, each with its kind and the NUMBER of the turn it comes from: \"asked\" (a question the robot asked that he has not answered; cite the robot's turn), \"owed_by_him\" (he said he would come back to something; cite his turn), \"owed_by_me\" (the robot said it would look something up or tell him something; cite the robot's turn); \"what\" is a few words saying what it is. Nothing open is an empty list; never an item without its turn number;\n- speakers: the speaker labels heard in this talk;\n- to_me: was the LAST line addressed to the robot: yes, no or unclear;\n- role: \"in\" when the robot is in the talk, \"beside\" when people are talking near it and not with it;\n- move: what the robot might do next if it fits: \"rest\" (the default), \"follow\" (go on from what he just said), \"tell\" (bring up something it has to tell on this subject), \"ask\" (ask its open question again).\nFor an owed_by_me item, \"route\": \"web\" or \"memory\" when keeping it is a lookup (and \"query\": a few search words), else \"none\".\nAn overheard line can place the talk; it is never something told to the robot."
+   },
+   {
+    "role": "user",
+    "content": "The talk so far:\n[47800] robot: Hey, I keep turning over that red box I thought I saw on your desk this morning. Three looks now say there's nothing there and you told me straight you don't have one, so I think I saw something that wasn't. What was it I was catching, do you think?\n[47802] robot: INSTEAD: 0\n[47803] speaker_1: Well, I bought it the ball.\n[47804] robot: Wait, you bought the ball? The one from September you wanted to take — did you actually get it?\n[47805] speaker_1: That was Allison talking about buying a drill.\n[47806] robot: Oh, that was Allison's drill, not mine. I got the two of you mixed up. So the ball's still out there somewhere, and I've got the whole story backwards twice in one minute. What ball?\n[47807] Ryan: I think the ball was probably when we were playing Slight Ispire.\n[47808] robot: Right, Slay the Spire. Was the ball something in the game, or something on the table while we played?\n\nYour previous note: none (the talk is new)."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "on",
+    "open",
+    "speakers",
+    "to_me",
+    "role",
+    "move"
+   ],
+   "properties": {
+    "on": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "open": {
+     "type": "array",
+     "maxItems": 2,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "cite",
+       "what"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "asked",
+         "owed_by_him",
+         "owed_by_me"
+        ]
+       },
+       "cite": {
+        "type": "integer",
+        "minimum": 47800,
+        "maximum": 47808
+       },
+       "what": {
+        "type": "string",
+        "maxLength": 120
+       },
+       "route": {
+        "type": "string",
+        "enum": [
+         "none",
+         "web",
+         "memory"
+        ]
+       },
+       "query": {
+        "type": "string",
+        "maxLength": 120
+       }
+      }
+     }
+    },
+    "speakers": {
+     "type": "array",
+     "maxItems": 4,
+     "items": {
+      "type": "string",
+      "maxLength": 40
+     }
+    },
+    "to_me": {
+     "type": "string",
+     "enum": [
+      "yes",
+      "no",
+      "unclear"
+     ]
+    },
+    "role": {
+     "type": "string",
+     "enum": [
+      "in",
+      "beside"
+     ]
+    },
+    "move": {
+     "type": "string",
+     "enum": [
+      "rest",
+      "follow",
+      "tell",
+      "ask"
+     ]
+    }
+   }
+  },
+  "max_tokens": 160,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "afterthought-11",
+  "family": "afterthought",
+  "exchange_ts": "2026-12-03T02:55:04.827Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You are the quick second thought of a small robot on a desk, just after it replied to the person it is talking with. Decide whether there is ONE thing worth adding to what it just said, and of what kind:\n- correction: a statement the reply made that a result below, or the record (what the person said, what is known), shows is wrong. Never a joke, banter, a quip, a pun or a matter of taste, and never the person's own words;\n- addition: a result or a memory below answers what the person just asked or said more fully than the reply did. Something only loosely related, or a memory about another subject, is none;\n- question: something the robot now wants to ask the person about what they just said;\n- undone_act: the reply says, as already done, an act that one of the robot's tools below does (forgetting, remembering, marking, setting or cancelling something), and the tool calls below show no call of that tool; tool: that tool's name. A reply that only says it will do it, or that it cannot, is not this;\n- none: nothing worth adding. This is by far the commonest answer, and the answer on any doubt. A reply that already said it, or a result that only repeats the reply, is none.\ngist: for anything but none, the one thing in a sentence or two, as the robot would mean it (what is true, what to add, what to ask); empty for none. Say what a result found as fact; never say that anything was looked up.\nagenda_item: true only for a question that IS the agenda item shown below.\ntool: for undone_act the tool's name, else empty.\nbears_on: for a correction, the reply's wrong statement, quoted exactly from the reply; for an addition or a question, the words of the person's turn or of the reply it bears on, quoted exactly; empty for none and undone_act. Something that bears on no words just said is none."
+   },
+   {
+    "role": "user",
+    "content": "The person said: \"But I don't really want potatoes.\"\nThe robot replied: \"Okay, no potatoes. What are you actually having?\"\n\nTool calls made for this reply: none\n\nFound for this exchange: nothing."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "gist",
+    "agenda_item",
+    "tool",
+    "bears_on"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "none",
+      "correction",
+      "addition",
+      "question",
+      "undone_act"
+     ]
+    },
+    "gist": {
+     "type": "string"
+    },
+    "agenda_item": {
+     "type": "boolean"
+    },
+    "tool": {
+     "type": "string"
+    },
+    "bears_on": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 240,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context-11",
+  "family": "late_context",
+  "exchange_ts": "2026-12-03T02:55:04.827Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- robot: Hey Ryan. You've been at that phone for a while.\n- Ryan: But they're just\n- Ryan: But they're just the rest.\n- robot: Heard.\n- Ryan: I'm actually good with just the sausages, I think, for dinner.\n- robot: Sausages it is. Skip the rest and you\n\nThe person's latest turn: \"But I don't really want potatoes.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    }
+   }
+  },
+  "max_tokens": 120,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "late_context_partial-11",
+  "family": "late_context_partial",
+  "exchange_ts": "2026-12-03T02:55:04.827Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You help a small robot on a desk answer the person it is talking with. Its reply to the person's latest turn is being written now; you decide, from that turn and the lines before it, whether something should be looked up for it.\nAnswer two things:\n- web_query: if the turn wants something the robot could only know by looking it up on the web (current facts, news, weather, opening hours, who or what or when something is), a short search query of a few key words; else empty.\n- memory_query: if the turn leans on something said or known earlier that its own words would not find (\"that game we talked about\", a person by pronoun, a follow-up of a few words), a short query naming that thing; else empty.\nMost turns want neither: small talk, feelings, requests to act and questions the robot can answer itself are empty for both. On any doubt, empty.\nThe person is STILL SPEAKING: you are shown what he has said so far. Name a lookup only when what he has said already makes it clear.\nAlso `react`: at most one wordless movement the robot could make now at what he just said -- \"look\" (a look at him), \"tilt\" (a head tilt) or \"antenna\" (an antenna movement) -- with one emotion; \"none\" is the default and needs no reason."
+   },
+   {
+    "role": "user",
+    "content": "The conversation before it, oldest first:\n- robot: Hey Ryan. You've been at that phone for a while.\n- Ryan: But they're just\n- Ryan: But they're just the rest.\n- robot: Heard.\n- Ryan: I'm actually good with just the sausages, I think, for dinner.\n- robot: Sausages it is. Skip the rest and you\n\nThe person's latest turn: \"But I don't really want potatoes.\""
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "web_query",
+    "memory_query",
+    "react"
+   ],
+   "properties": {
+    "web_query": {
+     "type": "string"
+    },
+    "memory_query": {
+     "type": "string"
+    },
+    "react": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "act",
+      "emotion"
+     ],
+     "properties": {
+      "act": {
+       "type": "string",
+       "enum": [
+        "none",
+        "look",
+        "tilt",
+        "antenna"
+       ]
+      },
+      "emotion": {
+       "type": "string",
+       "enum": [
+        "",
+        "excited",
+        "happy",
+        "surprised",
+        "curious",
+        "affectionate",
+        "sad",
+        "sleepy",
+        "thinking",
+        "focused",
+        "confused",
+        "angry"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "max_tokens": 80,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ },
+ {
+  "id": "thread_note-11",
+  "family": "thread_note",
+  "exchange_ts": "2026-12-03T02:55:04.827Z",
+  "messages": [
+   {
+    "role": "system",
+    "content": "You follow a conversation a small robot on a desk is in or beside, and keep a short note of where it stands. You are shown the talk so far, oldest first, each line with its turn number and who spoke (the robot, or a person by the label speech recognition gave them; a line marked (not to the robot) was overheard), and the robot's previous note.\nWrite the note:\n- on: the subject in hand, in a few words, the person's own where he named it;\n- open: the one or two things still open between them, each with its kind and the NUMBER of the turn it comes from: \"asked\" (a question the robot asked that he has not answered; cite the robot's turn), \"owed_by_him\" (he said he would come back to something; cite his turn), \"owed_by_me\" (the robot said it would look something up or tell him something; cite the robot's turn); \"what\" is a few words saying what it is. Nothing open is an empty list; never an item without its turn number;\n- speakers: the speaker labels heard in this talk;\n- to_me: was the LAST line addressed to the robot: yes, no or unclear;\n- role: \"in\" when the robot is in the talk, \"beside\" when people are talking near it and not with it;\n- move: what the robot might do next if it fits: \"rest\" (the default), \"follow\" (go on from what he just said), \"tell\" (bring up something it has to tell on this subject), \"ask\" (ask its open question again).\nFor an owed_by_me item, \"route\": \"web\" or \"memory\" when keeping it is a lookup (and \"query\": a few search words), else \"none\".\nAn overheard line can place the talk; it is never something told to the robot."
+   },
+   {
+    "role": "user",
+    "content": "The talk so far:\n[51028] robot: Hey Ryan. You've been at that phone for a while.\n[51029] someone: But they're just\n[51030] speaker_1: But they're just the rest.\n[51031] robot: Heard.\n[51034] speaker_1: I'm actually good with just the sausages, I think, for dinner.\n[51035] robot: Sausages it is. Skip the rest and you\n[51036] Ryan: But I don't really want potatoes.\n[51037] robot: Okay, no potatoes. What are you actually having?\n\nYour previous note: none (the talk is new)."
+   }
+  ],
+  "schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "on",
+    "open",
+    "speakers",
+    "to_me",
+    "role",
+    "move"
+   ],
+   "properties": {
+    "on": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "open": {
+     "type": "array",
+     "maxItems": 2,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "cite",
+       "what"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "asked",
+         "owed_by_him",
+         "owed_by_me"
+        ]
+       },
+       "cite": {
+        "type": "integer",
+        "minimum": 51028,
+        "maximum": 51037
+       },
+       "what": {
+        "type": "string",
+        "maxLength": 120
+       },
+       "route": {
+        "type": "string",
+        "enum": [
+         "none",
+         "web",
+         "memory"
+        ]
+       },
+       "query": {
+        "type": "string",
+        "maxLength": 120
+       }
+      }
+     }
+    },
+    "speakers": {
+     "type": "array",
+     "maxItems": 4,
+     "items": {
+      "type": "string",
+      "maxLength": 40
+     }
+    },
+    "to_me": {
+     "type": "string",
+     "enum": [
+      "yes",
+      "no",
+      "unclear"
+     ]
+    },
+    "role": {
+     "type": "string",
+     "enum": [
+      "in",
+      "beside"
+     ]
+    },
+    "move": {
+     "type": "string",
+     "enum": [
+      "rest",
+      "follow",
+      "tell",
+      "ask"
+     ]
+    }
+   }
+  },
+  "max_tokens": 160,
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  }
+ }
+]
