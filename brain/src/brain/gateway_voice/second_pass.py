@@ -277,7 +277,9 @@ MAX_BUFFER_BYTES = int(MAX_BUFFER_S * _BYTES_PER_S)
 #: of turns against 11.7% for any other word. This is the DEFAULT of the
 #: console setting `PRE_ROLL_KNOB`, read at each turn's onset
 #: (`pre_roll_s`); 0.5 is the way back, written on the console.
-ONSET_PRE_ROLL_S = 1.0
+#:
+#: DECISION 346 (Ryan: "let's set it to 0.65s"): the default is 0.65 s.
+ONSET_PRE_ROLL_S = 0.65
 PRE_ROLL_WAY_BACK_S = 0.5
 PRE_ROLL_KNOB = "hearing.pre_roll_s"
 PRE_ROLL_MIN_S = 0.0
@@ -285,7 +287,7 @@ PRE_ROLL_MAX_S = 3.0
 PRE_ROLL_DESCRIPTION = (
     "Seconds of audio the second listen keeps in front of the moment the voice "
     "detector heard him start. The detector opens late on a soft first word, so "
-    "too little cuts his first word off; 0.5 was the value before 2026-12-03. "
+    "too little cuts his first word off; 0.65 since decision 346, 0.5 the way back. "
     "Read at his next turn's start.")
 
 
