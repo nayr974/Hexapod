@@ -30,4 +30,4 @@ exec /usr/bin/docker run --rm --restart no \
     --limit-mm-per-prompt '{"image":1,"video":0}' \
     --skip-mm-profiling \
     --reasoning-parser qwen4 \
-    --enable-auto-tool-choice --tool-call-parser qwen4
+    --enable-auto-tool-choice --tool-call-parser qwen4 "$@"

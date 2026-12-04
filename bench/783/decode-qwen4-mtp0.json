@@ -1,0 +1,64 @@
+{
+ "arm": "decode",
+ "label": "qwen4-mtp0",
+ "base": "http://127.0.0.1:18404",
+ "started": "2026-12-04T17:09:42Z",
+ "ended": "2026-12-04T17:10:21Z",
+ "result": [
+  {
+   "sent_s": 0.0,
+   "ttft_s": 0.291,
+   "total_s": 7.92,
+   "completion_tokens": 256,
+   "prompt_tokens": 35,
+   "cached_tokens": 0,
+   "decode_tok_s": 33.43,
+   "finish": "length",
+   "text": null
+  },
+  {
+   "sent_s": 0.0,
+   "ttft_s": 0.069,
+   "total_s": 7.674,
+   "completion_tokens": 256,
+   "prompt_tokens": 35,
+   "cached_tokens": 0,
+   "decode_tok_s": 33.53,
+   "finish": "length",
+   "text": null
+  },
+  {
+   "sent_s": 0.0,
+   "ttft_s": 0.067,
+   "total_s": 7.672,
+   "completion_tokens": 256,
+   "prompt_tokens": 35,
+   "cached_tokens": 0,
+   "decode_tok_s": 33.53,
+   "finish": "length",
+   "text": null
+  },
+  {
+   "sent_s": 0.0,
+   "ttft_s": 0.07,
+   "total_s": 7.692,
+   "completion_tokens": 256,
+   "prompt_tokens": 35,
+   "cached_tokens": 0,
+   "decode_tok_s": 33.45,
+   "finish": "length",
+   "text": null
+  },
+  {
+   "sent_s": 0.0,
+   "ttft_s": 0.07,
+   "total_s": 7.653,
+   "completion_tokens": 256,
+   "prompt_tokens": 35,
+   "cached_tokens": 0,
+   "decode_tok_s": 33.63,
+   "finish": "length",
+   "text": null
+  }
+ ]
+}

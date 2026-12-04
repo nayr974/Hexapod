@@ -1,0 +1,93 @@
+{
+ "arm": "prio1",
+ "label": "qwen4-mtp0",
+ "base": "http://127.0.0.1:18404",
+ "started": "2026-12-04T17:10:57Z",
+ "ended": "2026-12-04T17:11:41Z",
+ "result": {
+  "low2": {
+   "sent_s": 0.002,
+   "ttft_s": 0.111,
+   "total_s": 23.627,
+   "completion_tokens": 700,
+   "prompt_tokens": 31,
+   "cached_tokens": 0,
+   "decode_tok_s": 29.72,
+   "finish": "length",
+   "priority": 20,
+   "first_s": 0.113
+  },
+  "low0": {
+   "sent_s": 0.0,
+   "ttft_s": 0.141,
+   "total_s": 23.7,
+   "completion_tokens": 700,
+   "prompt_tokens": 31,
+   "cached_tokens": 0,
+   "decode_tok_s": 29.67,
+   "finish": "length",
+   "priority": 20,
+   "first_s": 0.141
+  },
+  "low3": {
+   "sent_s": 0.002,
+   "ttft_s": 0.139,
+   "total_s": 23.699,
+   "completion_tokens": 700,
+   "prompt_tokens": 31,
+   "cached_tokens": 0,
+   "decode_tok_s": 29.67,
+   "finish": "length",
+   "priority": 20,
+   "first_s": 0.141
+  },
+  "low5": {
+   "sent_s": 0.004,
+   "ttft_s": 0.138,
+   "total_s": 23.698,
+   "completion_tokens": 700,
+   "prompt_tokens": 31,
+   "cached_tokens": 0,
+   "decode_tok_s": 29.67,
+   "finish": "length",
+   "priority": 20,
+   "first_s": 0.142
+  },
+  "high": {
+   "sent_s": 2.005,
+   "ttft_s": 21.756,
+   "total_s": 22.956,
+   "completion_tokens": 40,
+   "prompt_tokens": 30,
+   "cached_tokens": 0,
+   "decode_tok_s": 32.48,
+   "finish": "length",
+   "priority": 5,
+   "first_s": 23.761
+  },
+  "low1": {
+   "sent_s": 0.001,
+   "ttft_s": 23.775,
+   "total_s": 44.225,
+   "completion_tokens": 700,
+   "prompt_tokens": 31,
+   "cached_tokens": 0,
+   "decode_tok_s": 34.18,
+   "finish": "length",
+   "priority": 20,
+   "first_s": 23.776
+  },
+  "low4": {
+   "sent_s": 0.002,
+   "ttft_s": 23.774,
+   "total_s": 44.224,
+   "completion_tokens": 700,
+   "prompt_tokens": 31,
+   "cached_tokens": 0,
+   "decode_tok_s": 34.18,
+   "finish": "length",
+   "priority": 20,
+   "first_s": 23.776
+  }
+ }
+}
