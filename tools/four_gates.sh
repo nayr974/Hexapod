@@ -164,6 +164,13 @@
 # (`tools/box_census.sh`, 2026-10-03) is this file's rule too, and
 # `tests/test_four_gates.py` drives the NVRM block positive and negative.
 set -uo pipefail
+
+#: 776: THE FULL RECEIPT'S WHOLE-RUN GATE LIST HAS ONE OWNER, THIS LINE. The gate
+#: loop runs it (`test-overlay` nested after `test`), and `tools/window_receipt.sh`
+#: asks for it (`--full-gate-list`) to check the engine-free receipt before it opens
+#: a window -- until 776's first window it kept its own copy, still naming
+#: `test-orders` and `test-clock`, and refused a green engine-free phase at exit 99.
+FULL_GATES="lint test test-clock-span"
 #: **THE REPO ROOT IS DERIVED FROM THIS FILE, NEVER TYPED.** It lives at
 #: `<repo>/tools/`, so it can say where it is. `check_live.py:25` hardcodes one box's
 #: spelling of the path and had therefore NEVER RUN on the other box, dying at a
@@ -937,6 +944,8 @@ case "${1:-}" in
   #: no override either, which is the one case `${1:-}` cannot distinguish and
   #: `precheck_gate` therefore tests for with `-n` on its own line.
   --precheck-self-test) shift; precheck_gate "${1:-}"; exit $? ;;
+  #: 776: the FULL list, for the window's precondition; nothing else is read or run.
+  --full-gate-list) echo "$FULL_GATES"; exit 0 ;;
   "" ) echo "usage: $0 [--window-minutes T] [--engine-outage NAME] [--force-window REASON] [--no-precheck REASON] [--grid-at STAMP] [--phase engine-free|window] <output-dir> | --nvrm-window <since> [<until>] [label] | --nvrm-self-test | --infra-self-test [reason] | --precheck-self-test [reason]"; exit 2 ;;
 esac
 
@@ -1780,7 +1789,7 @@ exec 3>&1
     GATES="test-replay"
     MAKE_VARS=()
   elif [ "$MODE" = FULL ]; then
-    GATES="lint test test-clock-span"
+    GATES="$FULL_GATES"
     #: 776: `test-orders` and the WHOLE-TREE `test-clock` LEFT THIS LIST. They run
     #: in the 09:30Z nightly on gx10-2 against origin/main
     #: (`tools/nightly_receipt.sh`); a FULL's clock gate is the span's own files (`make test-clock-span`),

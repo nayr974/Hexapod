@@ -59,7 +59,7 @@
 #
 #   1. tools/arm_watcher.sh --task <NNN> --unit gates<NNN>f --ceiling derive -- \
 #        tools/window_receipt.sh <worktree> <archive-dir> derive --phase engine-free
-#      lint, test, test-overlay, test-orders, test-clock with REPLAY_GATE=0 and the
+#      lint, test, test-overlay, test-clock-span with REPLAY_GATE=0 and the
 #      ENGINE LIVE, into <archive-dir>/engine-free. No guard, no stop, any hour.
 #   2. (the quiet gate), then
 #      tools/arm_watcher.sh --task <NNN> --unit gates<NNN>w --ceiling window -- \
@@ -1091,8 +1091,16 @@ if [ "$MODE" = FULL ] && [ "$WR_PHASE" = window ]; then
     if [ -z "$_ef_bad" ]; then
       grep -q '^phase: engine-free' "$EF_R" || _ef_bad="it carries no 'phase: engine-free' line"
     fi
+    #: 776: THE LIST IS FOUR_GATES.SH'S, ASKED FOR, NEVER RETYPED HERE: the copy
+    #: this loop carried still named `test-orders` and `test-clock` after 776 moved
+    #: them to the nightly, and refused the first green engine-free phase at 99.
+    _ef_gates=""
     if [ -z "$_ef_bad" ]; then
-      for _g in lint test test-orders test-clock; do
+      _ef_gates=$(bash "$W/tools/four_gates.sh" --full-gate-list 2>/dev/null)
+      [ -n "$_ef_gates" ] || _ef_bad="tools/four_gates.sh --full-gate-list gave no gate list, so nothing could be checked"
+    fi
+    if [ -z "$_ef_bad" ]; then
+      for _g in $_ef_gates; do
         grep -qE "^GATE $_g exit 0 " "$EF_R" || { _ef_bad="GATE $_g is not 'exit 0' in it"; break; }
       done
     fi
@@ -1101,7 +1109,7 @@ if [ "$MODE" = FULL ] && [ "$WR_PHASE" = window ]; then
     fi
   fi
   if [ -n "$_ef_bad" ]; then
-    log "REFUSING (exit 99): test, test-orders and test-clock were not run green FIRST,"
+    log "REFUSING (exit 99): the engine-free gates (${_ef_gates:-the FULL list of four_gates.sh}) were not run green FIRST,"
     log "  with the engine live, for this tree: $_ef_bad."
     log "  A FULL window holds only the gates that need the engine stopped (421); the rest"
     log "  run before it. Run, on this same worktree and archive dir:"
@@ -1329,7 +1337,7 @@ if [ "$MODE" = FULL ] && [ "$ENGINE_HERE" = yes ] && [ "$WR_PHASE" = window ]; t
 elif [ "$MODE" = FULL ] && [ "$WR_PHASE" = engine-free ]; then
   #: 421: THE ENGINE-FREE PHASE, AND IT STOPS NOTHING ON ANY BOX.
   log "######## NO TIER A OUTAGE -- the ENGINE-FREE phase of a FULL receipt (421)"
-  log "  lint, test, test-overlay, test-orders and test-clock with REPLAY_GATE=0 and the"
+  log "  lint, test, test-overlay and test-clock-span with REPLAY_GATE=0 and the"
   log "  engine LIVE. NOTHING IS ARMED OR STOPPED. The replay arms run in the window"
   log "  phase, which refuses to open until this phase's receipt is green for this tree."
   #: An outage declared on this phase is a contradiction the gates refuse at

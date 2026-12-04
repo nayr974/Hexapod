@@ -173,7 +173,12 @@ sys.exit(int(os.environ.get("WR_MODE_RC", "1")))
 #: witness DOWNSTREAM of the gates' own decision, so the disagreement arm can
 #: drive both sides rather than asserting an agreement nothing enforces.
 GATES_STUB = r'''#!/usr/bin/env bash
-''' + _REC.replace("PROGNAME", "four_gates.sh") + r'''
+''' + (
+    #: 776: the window ASKS the real script for its FULL list; the stub hands the
+    #: question to it, unrecorded (it is a read, not a gates run).
+    'if [ "${1-}" = --full-gate-list ]; then exec bash '
+    + str(Path(__file__).resolve().parents[1] / "tools" / "four_gates.sh")
+    + ' --full-gate-list; fi\n') + _REC.replace("PROGNAME", "four_gates.sh") + r'''
 d="${!#}"
 #: **A 93 WRITES NOTHING, AND THAT IS THE WHOLE OF 274 STEP 6 ITEM 2.** The real
 #: refusal for an occupied output directory (`tools/four_gates.sh:741`) runs
@@ -385,16 +390,21 @@ def box(tmp_path: Path):
     return call
 
 
+ENGINE_FREE_GATES = ["lint", "test", "test-overlay", "test-clock-span"]
+
+
 def _engine_free_receipt(out: Path, tree: str, *, red: str | None = None,
                          phase: str = "engine-free", code_tree: str | None = None,
-                         head: str = "deadbeef") -> Path:
+                         head: str = "deadbeef", gates: list[str] | None = None) -> Path:
     """Plant `<out>/engine-free/receipt.txt` as `four_gates.sh --phase engine-free`
     writes it: the mode and phase lines, HEAD, TREE, (425) CODE-TREE when given,
     real-format GATE lines and the RECEIPT end line. `red` names a gate to plant
     with exit 1. `code_tree=None` is a receipt from before 425, with no line."""
     d = out / "engine-free"
     d.mkdir(parents=True, exist_ok=True)
-    gates = ["lint", "test", "test-overlay", "test-orders", "test-clock"]
+    #: 776: the engine-free phase's gates as `four_gates.sh` runs them now (its
+    #: FULL list, `test-overlay` nested after `test`); `gates=` plants another set.
+    gates = ENGINE_FREE_GATES if gates is None else gates
     lines = ["mode: FULL", "reason: planted", f"phase: {phase} -- planted",
              "RECEIPT start 2026-11-10T08:00:00Z", f"HEAD {head}", f"TREE {tree}"]
     if code_tree is not None:
@@ -405,7 +415,8 @@ def _engine_free_receipt(out: Path, tree: str, *, red: str | None = None,
         rcs += rc
         lines.append(f"GATE {g} exit {rc}  2026-11-10T08:{i:02d}:00Z -> 2026-11-10T08:{i:02d}:30Z")
     exits = " ".join(f"{g} {1 if g == red else 0}" for g in gates)
-    lines.append(f"RECEIPT end 2026-11-10T09:47:00Z sum-of-exits {rcs} over 5 gates: {exits}")
+    lines.append(f"RECEIPT end 2026-11-10T09:47:00Z sum-of-exits {rcs} over {len(gates)} gates: "
+                 f"{exits}")
     r = d / "receipt.txt"
     r.write_text("\n".join(lines) + "\n")
     return r
@@ -2314,11 +2325,11 @@ def test_421_THE_WINDOW_REFUSES_WITHOUT_A_GREEN_ENGINE_FREE_RECEIPT(box):
     assert not _calls(box.calls(), "four_gates.sh"), box.calls()
 
 
-@pytest.mark.parametrize("spoil", ["red-orders", "other-tree", "no-phase-line", "no-end"])
+@pytest.mark.parametrize("spoil", ["red-clock-span", "other-tree", "no-phase-line", "no-end"])
 def test_421_A_SPOILED_ENGINE_FREE_RECEIPT_IS_NOT_A_GREEN_ONE(box, spoil):
     r = box.out / "engine-free" / "receipt.txt"
-    if spoil == "red-orders":
-        _engine_free_receipt(box.out, _tree(box.worktree), red="test-orders")
+    if spoil == "red-clock-span":
+        _engine_free_receipt(box.out, _tree(box.worktree), red="test-clock-span")
     elif spoil == "other-tree":
         _engine_free_receipt(box.out, "dead" * 10)
     elif spoil == "no-phase-line":
@@ -2663,3 +2674,36 @@ def test_647_LIGHT_AND_THE_ENGINE_FREE_PHASE_DO_NOT_ASK_THE_REPLAY_QUESTION(box)
     rc, out = box(WR_MODE="LIGHT", WR_MODE_RC="0")
     assert rc == 0, out
     assert not _calls(box.calls(), "make "), box.calls()
+
+
+# ============================================================ 776
+#: THE WINDOW'S PRECONDITION READS FOUR_GATES.SH'S FULL LIST. 776's first FULL on
+#: gx10-1 ran a green engine-free phase (lint, test, test-overlay, test-clock-span)
+#: and the window refused it at 99 -- "GATE test-orders is not 'exit 0'" -- from a
+#: list of its own that still named the two gates 776 moved to the nightly.
+def test_776_THE_NEW_ENGINE_FREE_GATES_GREEN_OPEN_THE_WINDOW(box):
+    _engine_free_receipt(box.out, _tree(box.worktree), code_tree=_code_tree(box.worktree),
+                         head=_head(box.worktree), gates=ENGINE_FREE_GATES)
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 0, out
+    assert "engine-free phase GREEN for tree" in out, out
+
+
+def test_776_AN_ENGINE_FREE_RECEIPT_WITHOUT_TEST_CLOCK_SPAN_IS_REFUSED(box):
+    _engine_free_receipt(box.out, _tree(box.worktree), code_tree=_code_tree(box.worktree),
+                         head=_head(box.worktree), gates=["lint", "test", "test-overlay"])
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 99, out
+    assert "GATE test-clock-span is not 'exit 0'" in _flat(out), out
+    assert not _stopped(box) and not _armed(box), box.calls()
+
+
+def test_776_THE_LIST_IS_FOUR_GATES_OWN():
+    """One owner: the window asks `four_gates.sh --full-gate-list`; the gate loop
+    runs the same variable; neither script spells the list a second time."""
+    got = subprocess.run(["bash", str(REPO / "tools/four_gates.sh"), "--full-gate-list"],
+                         capture_output=True, text=True, timeout=30)
+    assert got.returncode == 0 and got.stdout.split() == ["lint", "test", "test-clock-span"], got
+    wr = (REPO / "tools/window_receipt.sh").read_text()
+    assert "four_gates.sh\" --full-gate-list" in wr, "the window does not ask four_gates"
+    assert "test-orders test-clock" not in wr and "lint test test-orders" not in wr

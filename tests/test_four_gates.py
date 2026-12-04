@@ -1628,6 +1628,19 @@ def _executable_numbered(text):
             if ln.strip() and not ln.lstrip().startswith("#")]
 
 
+def _owned_gates(assign: str) -> str:
+    """776: the FULL list has one owner, `FULL_GATES="..."` near the top of the
+    script (the window asks for it with `--full-gate-list`); its assignment
+    `GATES="$FULL_GATES"` is read as that literal, so every pin below still pins
+    the names and not a variable."""
+    if assign != 'GATES="$FULL_GATES"':
+        return assign
+    owners = [ln.strip() for ln in SCRIPT.read_text().splitlines()
+              if re.match(r'FULL_GATES="[^"$]+"$', ln.strip())]
+    assert len(owners) == 1, owners
+    return owners[0][len("FULL_"):]
+
+
 def test_THE_CENSUS_CALL_SITS_INSIDE_THE_GATE_LOOP():
     """**ASSERTED ON THE SOURCE, because the two arms above could both pass on a script
     that ran the census ONCE before the loop.** A census before the first gate and
@@ -1676,7 +1689,7 @@ def test_THE_CENSUS_CALL_SITS_INSIDE_THE_GATE_LOOP():
     for a in assigns:
         if a in window:
             continue
-        got = re.search(r'GATES="([^"]+)"', a)
+        got = re.search(r'GATES="([^"]+)"', _owned_gates(a))
         assert got, a
         assert got.group(1).split()[:2] == ["lint", "test"], a
 
@@ -2261,7 +2274,7 @@ def test_THE_MID_GATE_SAMPLER_BRACKETS_THE_GATE_AND_CANNOT_BE_SWITCHED_OFF():
     for a in assigns:
         if a == 'GATES="test-replay"':
             continue
-        got = re.search(r'GATES="([^"]+)"', a)
+        got = re.search(r'GATES="([^"]+)"', _owned_gates(a))
         assert got, a
         assert sampled in got.group(1).split(), (
             f"MIDGATE_GATE={sampled} is not in {a} -- that mode would run its "
