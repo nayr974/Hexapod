@@ -314,9 +314,9 @@ def apply(
 
         if selfhood.about_self(realization):
             try:
+                cited = " ".join(b.id for b in beats)
                 offered = selfhood.offer(store, realization, origin=selfhood.ORIGIN_LOOM,
-                                         now=now, refs=selfhood.parse_refs(
-                                             " ".join(b.id for b in beats)))
+                                         now=now, refs=selfhood.parse_refs(cited), raw=cited)
                 thought["self_offer"] = offered.get("outcome")
             except Exception:  # noqa: BLE001 - an offer lost is not a pass lost
                 log.warning("loom: the self offer failed", exc_info=True)

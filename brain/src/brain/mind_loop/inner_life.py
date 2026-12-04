@@ -3074,8 +3074,9 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             #: only at night, by the soul faculty, and never by this pass.
             from mind import selfhood
 
+            raw = str(effect.get("refs") or "")
             offered = selfhood.offer(store, text, origin=selfhood.ORIGIN_INNER, now=now,
-                                     refs=selfhood.parse_refs(str(effect.get("refs") or "")))
+                                     refs=selfhood.parse_refs(raw), raw=raw)
             if offered.get("outcome") == "refused":
                 drop("self_refused")
                 continue
