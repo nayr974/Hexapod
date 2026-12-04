@@ -224,6 +224,17 @@ def test_a_clip_is_kept_unless_one_was_kept_in_the_pacing_window(tmp_path):
     assert scenes.counters.skipped_paced == 1
 
 
+def test_rcpt8_the_clip_pacing_is_the_briefs_sixty_seconds(tmp_path):
+    """Planning (rcpt8): a kept frame measured 104 KB, not the 235 KB 781's
+    120 s was projected on, so the pacing goes back to the brief's 60 s: a
+    clip a minute after the last one is kept, one at 59 s is not."""
+    scenes = _scenes(tmp_path / "scenes")
+    kw = dict(event_id="sev_1", trigger="motion", description="d", speech_stopped=False)
+    assert scenes.offer_clip(FRAMES, wall=WALL0, **kw) is True
+    assert scenes.offer_clip(FRAMES, wall=WALL0 + 59, **kw) is False
+    assert scenes.offer_clip(FRAMES, wall=WALL0 + 60, **kw) is True
+
+
 def test_a_gist_frame_is_kept_only_after_the_quiet_window_of_either_kind(tmp_path):
     from perception.scenes_kept import QUIET_S
 
