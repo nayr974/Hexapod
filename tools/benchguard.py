@@ -41,7 +41,8 @@ USE (stdlib only, so a bench run under `python3 -I` loads it by path):
     g.check()                              # before writing a result
     g.close()
 
-Benches wired: bench/747/proof.py, bench/748/voice748.py (before/after).
+Benches wired: bench/747/proof.py, bench/748/voice748.py (before/after),
+tools/bakeoff.py (787: every live arm; it resumes after a stop, item by item).
 A bench that runs ON gx10-1 from ssh stdin cannot import this module by path;
 its launcher prepends `preamble()` (this module's DB_URI, LAST_TURN_SQL and
 QUIET_S as source) to the script it sends, so the query has one copy here:
