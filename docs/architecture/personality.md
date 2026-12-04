@@ -268,7 +268,11 @@ was right is 0.96 s or under, and at 1.02 s "Did you remember?" stood over the
 second listen's right "Did you remove it?". Every word that reaches him, by the
 voice, the console or the turn's row, passes one owner (`mind/words.py: words_for_him`),
 which drops a line-start `SAY:` wherever it stands: the old robot's wake grammar, which
-this brain never had and its instructions no longer teach (788). When he asks for
+this brain never had and its instructions no longer teach (788). The same owner drops a
+history label at a reply's head (`head_labels()`: a timestamp or a role or turn tag, the
+form the record of the conversation is shown to the model in), so a reply that echoes
+its own history's framing is spoken, shown and stored without it (792; 1 of 458 replies
+in three days opened with one). When he asks for
 something to be removed, the removal is made or the reply is not spoken: `forget_fact`
 takes back a fact he told it or a question of its own by its key (archived as retracted,
 off every page at once, nothing deleted), and a reply that claims a removal no write tool
