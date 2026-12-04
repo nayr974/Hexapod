@@ -144,6 +144,10 @@ def main(argv: list[str]) -> int:
     #: 776 (gx10-1): ARMS x SHARDS PROCESSES, CAPPED BY MemAvailable the way
     #: `tools/test_shards.py` caps a suite (its constants, its reading).
     sh = _shards_module()
+    #: never two test runs at once (776): the same wait-then-refuse as a suite's
+    refused = sh.wait_for_a_quiet_box("test-clock")
+    if refused is not None:
+        return refused
     cap = sh.memory_cap()
     at_once, per_arm = arm_plan(max(1, len(arms)), args.shards, cap.n)
     lowered = (f" -- CLOCK_SHARDS={args.shards} LOWERED to {per_arm}: the memory cap is "

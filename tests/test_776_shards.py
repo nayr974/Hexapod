@@ -59,6 +59,12 @@ def _plenty_of_memory(tmp_path, monkeypatch):
     """Every arm runs against a FAKED meminfo (64 GiB unless the arm says
     otherwise), so no arm's shard count depends on what the box is doing."""
     monkeypatch.setenv(MEMINFO_ENV, str(_meminfo(tmp_path / "meminfo-plenty", 64.0)))
+    #: the 8 GiB margin these arms' figures are computed with is gx10-1's, named
+    #: through the host seam so they read the same on every box.
+    monkeypatch.setenv("TEST_SHARDS_HOST", "gx10-1")
+    #: a planted run of a few tests in tmp_path is not "a second test run": the
+    #: concurrency guard's own arms below remove this to drive the refusal.
+    monkeypatch.setenv("TEST_SHARDS_ALLOW_CONCURRENT", "planted-tree arm of test_776_shards")
 
 
 def _plant(root: pathlib.Path, files: dict[str, str]) -> pathlib.Path:
@@ -251,7 +257,7 @@ def test_776_THE_SHARD_COUNT_IS_COMPUTED_FROM_A_FAKED_MEMINFO(tmp_path, monkeypa
     got = _shards(_plain_tree(tmp_path / "tree"), extra_env={"SHARD_RECORD_DIR": str(rec)})
     out = got.stdout
     assert got.returncode == 0, out + got.stderr
-    want = "shards: 3 (MemAvailable 12.3 GiB, margin 8.0, per shard 1.4)"
+    want = "shards: 3 (MemAvailable 12.3 GiB, margin 8.0 (gx10-1), per shard 1.4)"
     assert out.splitlines()[0] == want, out
     assert "3 shard(s)" in out, out
 
@@ -276,7 +282,8 @@ def test_776_AN_EXPLICIT_SHARDS_ABOVE_THE_MEMORY_CAP_IS_LOWERED_AND_SAYS_SO(tmp_
     out = got.stdout
     assert got.returncode == 0, out + got.stderr
     first = out.splitlines()[0]
-    assert first.startswith("shards: 2 (MemAvailable 11.0 GiB, margin 8.0, per shard 1.4)"), first
+    assert first.startswith(
+        "shards: 2 (MemAvailable 11.0 GiB, margin 8.0 (gx10-1), per shard 1.4)"), first
     assert "SHARDS=8 LOWERED to 2" in first, first
     assert "2 shard(s)" in out, out
     #: and one BELOW the cap is honoured as given
@@ -301,7 +308,8 @@ def test_776_THE_CLOCK_ARMS_ARE_CAPPED_THE_SAME_WAY(tmp_path, monkeypatch):
     got = _arms(tree, tmp_path / "clock", shards="3")
     out = got.stdout + got.stderr
     assert got.returncode == 0, out
-    want = "clock arms: 1 at once x 1 shard(s) (MemAvailable 9.5 GiB, margin 8.0, per shard 1.4)"
+    want = ("clock arms: 1 at once x 1 shard(s) "
+            "(MemAvailable 9.5 GiB, margin 8.0 (gx10-1), per shard 1.4)")
     assert want in out, out
     assert "CLOCK_SHARDS=3 LOWERED to 1" in out, out
     got_spans = sorted(tuple(map(int, p.read_text().split())) for p in spans.iterdir())
@@ -312,3 +320,100 @@ def test_776_THE_CLOCK_ARMS_ARE_CAPPED_THE_SAME_WAY(tmp_path, monkeypatch):
     monkeypatch.setenv(MEMINFO_ENV, str(_meminfo(tmp_path / "high", 64.0)))
     got = _arms(tree, tmp_path / "clock2", shards="2")
     assert "clock arms: 3 at once x 2 shard(s)" in got.stdout, got.stdout
+
+
+# ============================================ THE MARGIN IS THE BOX'S (776, gx10-2)
+def test_776_GX10_2S_MARGIN_KEEPS_THE_TIER_B_WATCHDOG_FLOOR_PLUS_EIGHT(tmp_path, monkeypatch):
+    """gx10-2's Tier B watchdog kills the engine below 16 GiB MemAvailable, so its
+    margin is that floor plus the 8 GiB every box keeps; an unknown host gets the
+    safe side."""
+    mod = _load_shards()
+    assert mod.MARGIN_GIB_BY_HOST["gx10-2"] >= mod.GX10_2_WATCHDOG_FLOOR_GIB + 8.0
+    assert mod.GX10_2_WATCHDOG_FLOOR_GIB == 16.0
+    assert mod.MARGIN_GIB_BY_HOST["gx10-1"] == 8.0
+    assert mod.UNKNOWN_HOST_MARGIN_GIB >= mod.MARGIN_GIB_BY_HOST["gx10-2"]
+    monkeypatch.setenv(MEMINFO_ENV, str(_meminfo(tmp_path / "m", 46.3)))
+    for host, margin, n in (("gx10-2", 24.0, 12), ("gx10-1", 8.0, 12), ("elsewhere", 24.0, 12)):
+        monkeypatch.setenv("TEST_SHARDS_HOST", host)
+        cap = mod.memory_cap()
+        assert (cap.margin, cap.n) == (margin, n), (host, cap)
+    monkeypatch.setenv(MEMINFO_ENV, str(_meminfo(tmp_path / "m2", 30.0)))
+    monkeypatch.setenv("TEST_SHARDS_HOST", "gx10-2")
+    #: (30 - 24) / 1.4 -> 4: 5.6 GiB of shards, 24.4 GiB left
+    assert mod.memory_cap().n == 4
+    #: and the first line prints the margin USED
+    rec = tmp_path / "rec"
+    rec.mkdir()
+    got = _shards(_plain_tree(tmp_path / "tree"), extra_env={"SHARD_RECORD_DIR": str(rec)})
+    assert got.stdout.splitlines()[0] == (
+        "shards: 4 (MemAvailable 30.0 GiB, margin 24.0 (gx10-2), per shard 1.4)"), got.stdout
+
+
+# ================================== NEVER TWO TEST RUNS AT ONCE ON A BOX (776, planning)
+_SLEEPER = "import time\ntime.sleep({secs})\n"
+
+
+@pytest.fixture
+def foreign_pytest(tmp_path):
+    """A `python .../pytest` process OUTSIDE this run's process tree: started
+    by a shell that exits at once, so it is reparented away from us. Killed by
+    its own PID at the end."""
+    d = tmp_path / "foreign"
+    d.mkdir()
+    (d / "pytest").write_text(_SLEEPER.format(secs=60))
+    got = subprocess.run(
+        ["sh", "-c", f"{shlex.quote(sys.executable)} {shlex.quote(str(d / 'pytest'))}"
+                     " >/dev/null 2>&1 & echo $!"], capture_output=True, text=True)
+    pid = int(got.stdout.strip())
+    yield pid
+    try:
+        os.kill(pid, 9)
+    except ProcessLookupError:
+        pass
+
+
+def test_776_A_SECOND_TEST_RUN_IS_REFUSED_WITH_THE_OTHER_NAMED(
+        tmp_path, monkeypatch, foreign_pytest):
+    monkeypatch.delenv("TEST_SHARDS_ALLOW_CONCURRENT")
+    rec = tmp_path / "rec"
+    rec.mkdir()
+    got = _shards(_plain_tree(tmp_path / "tree"),
+                  extra_env={"SHARD_RECORD_DIR": str(rec), "TEST_SHARDS_WAIT_S": "1"})
+    out = got.stdout + got.stderr
+    assert got.returncode == 4, out
+    assert f"pid {foreign_pytest}" in out, out
+    assert "REFUSED: another test run is on this box" in out, out
+    assert not list(rec.iterdir()), "a test ran beside the other run"
+
+
+def test_776_THE_CLOCK_ARMS_REFUSE_BESIDE_ANOTHER_RUN_TOO(tmp_path, monkeypatch, foreign_pytest):
+    monkeypatch.delenv("TEST_SHARDS_ALLOW_CONCURRENT")
+    monkeypatch.setenv("TEST_SHARDS_WAIT_S", "0")
+    tree = _calendar_tree(tmp_path / "tree", red_days=None)
+    got = _arms(tree, tmp_path / "clock", "1")
+    assert got.returncode == 4, got.stdout + got.stderr
+    assert f"pid {foreign_pytest}" in got.stdout, got.stdout
+
+
+def test_776_THE_OVERRIDE_NAMES_ITS_REASON_AND_RUNS(tmp_path, monkeypatch, foreign_pytest):
+    monkeypatch.setenv("TEST_SHARDS_ALLOW_CONCURRENT", "the arm's own reason")
+    rec = tmp_path / "rec"
+    rec.mkdir()
+    got = _shards(_plain_tree(tmp_path / "tree"), extra_env={"SHARD_RECORD_DIR": str(rec)})
+    out = got.stdout
+    assert got.returncode == 0, out + got.stderr
+    assert "CONCURRENT RUN ALLOWED (TEST_SHARDS_ALLOW_CONCURRENT=the arm's own reason)" in out, out
+    assert f"pid {foreign_pytest}" in out, out
+
+
+def test_776_ITS_OWN_RUNS_PROCESSES_ARE_NOT_ANOTHER_RUN(tmp_path, monkeypatch):
+    """This arm runs INSIDE pytest (and inside a sharded suite's siblings): those
+    are this run's own tree and never refuse it. Arms of one clock sweep are
+    siblings too -- three arms x two shards here, no override."""
+    monkeypatch.delenv("TEST_SHARDS_ALLOW_CONCURRENT")
+    monkeypatch.setenv("TEST_SHARDS_WAIT_S", "0")
+    mod = _load_shards()
+    mine = [pid for pid, _ in mod.foreign_pytests()]
+    assert os.getpid() not in mine, mine
+    got = _arms(_calendar_tree(tmp_path / "tree", red_days=None), tmp_path / "clock", "2")
+    assert got.returncode == 0, got.stdout + got.stderr

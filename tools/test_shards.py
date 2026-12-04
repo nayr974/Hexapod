@@ -40,7 +40,8 @@ ISOLATION (what N concurrent sessions actually share, found by running them):
   Anything else that collides is a cross-file leak in a TEST and is fixed
   there: a shard-only failure is never pinned to a shard.
 
-EXIT: 0 green; 1 red tests and nothing else; 3 the RUN is not whole (a shard
+EXIT: 0 green; 1 red tests and nothing else; 4 REFUSED beside another test run
+(nothing ran); 3 the RUN is not whole (a shard
 with no report, a count mismatch, a pytest exit with no red test); 2 usage.
 
 `--drop-shard K` is the FAULT INJECTION: shard K is planned and never
@@ -84,22 +85,43 @@ DEFAULT_SHARDS = 12
 #: (0.68-0.94 GiB measured at 4-12 shards), so the whole-suite figure is the
 #: upper bound: it is what a shard COULD cost, and a cap is about the worst case.
 PER_SHARD_GIB = 1.4
-#: MARGIN_GIB: held back from the shards for everything that is NOT this run --
-#: the engine's and live units' growth while the suite runs (a turn's buffers,
-#: an STT/TTS reload, a decision call), and the kernel's own reserve. 8 GiB is half
-#: the ~16 GiB free at which gx10-1's three segfaults came, so even a cap filled to
-#: the last shard leaves more free than the box had then.
-MARGIN_GIB = 8.0
+#: THE MARGIN, PER BOX: held back from the shards for everything that is NOT this
+#: run. The 8 GiB every box keeps is the engine's and live units' growth while the
+#: suite runs (a turn's buffers, an STT/TTS reload, a decision call) and the
+#: kernel's own reserve -- half the ~16 GiB free at which gx10-1's three segfaults
+#: came, so even a cap filled to the last shard leaves more free than it had then.
+#: gx10-2 adds its Tier B watchdog's floor: below 16 GiB MemAvailable the watchdog
+#: kills Tier B (2026-11-07 a bench balloon took TTS down that way), so a test run
+#: there must never spend into it. An unknown host takes gx10-2's figure: a box
+#: nobody has measured gets the safe side.
+LIVE_GROWTH_MARGIN_GIB = 8.0
+GX10_2_WATCHDOG_FLOOR_GIB = 16.0
+MARGIN_GIB_BY_HOST = {
+    "gx10-1": LIVE_GROWTH_MARGIN_GIB,
+    "gx10-2": GX10_2_WATCHDOG_FLOOR_GIB + LIVE_GROWTH_MARGIN_GIB,
+}
+UNKNOWN_HOST_MARGIN_GIB = GX10_2_WATCHDOG_FLOOR_GIB + LIVE_GROWTH_MARGIN_GIB
 MEMINFO_ENV = "TEST_SHARDS_MEMINFO"  # a test's seam; the box's is /proc/meminfo
+HOST_ENV = "TEST_SHARDS_HOST"  # a test's seam; the box's is its hostname
+
+
+def host_margin() -> tuple[str, float]:
+    import socket
+    host = os.environ.get(HOST_ENV) or socket.gethostname().split(".")[0]
+    return host, MARGIN_GIB_BY_HOST.get(host, UNKNOWN_HOST_MARGIN_GIB)
 
 
 class MemoryCap(NamedTuple):
     n: int
     avail_gib: float | None
+    margin: float = UNKNOWN_HOST_MARGIN_GIB
+    host: str = "?"
 
     def why(self) -> str:
         avail = "UNREAD" if self.avail_gib is None else f"{self.avail_gib:.1f} GiB"
-        return f"MemAvailable {avail}, margin {MARGIN_GIB:.1f}, per shard {PER_SHARD_GIB:.1f}"
+        known = "" if self.host in MARGIN_GIB_BY_HOST else ", unknown host"
+        return (f"MemAvailable {avail}, margin {self.margin:.1f} ({self.host}{known}), "
+                f"per shard {PER_SHARD_GIB:.1f}")
 
 
 def memory_cap(default: int = DEFAULT_SHARDS) -> MemoryCap:
@@ -108,13 +130,117 @@ def memory_cap(default: int = DEFAULT_SHARDS) -> MemoryCap:
     An UNREADABLE meminfo gives 1, never the default: a cap nobody could read
     is not a cap that allows twelve."""
     path = os.environ.get(MEMINFO_ENV) or "/proc/meminfo"
+    host, margin = host_margin()
     try:
         with open(path, encoding="utf-8") as fh:
             kb = next(int(ln.split()[1]) for ln in fh if ln.startswith("MemAvailable:"))
     except (OSError, ValueError, StopIteration, IndexError):
-        return MemoryCap(1, None)
+        return MemoryCap(1, None, margin, host)
     avail = kb / (1024 * 1024)
-    return MemoryCap(max(1, min(default, int((avail - MARGIN_GIB) // PER_SHARD_GIB))), avail)
+    n = max(1, min(default, int((avail - margin) // PER_SHARD_GIB)))
+    return MemoryCap(n, avail, margin, host)
+
+
+#: ---- NEVER TWO TEST RUNS AT ONCE ON ONE BOX (776, planning's rule) -------------
+#: A pytest that is not this run's (a scan of /proc for python processes running
+#: pytest, outside this run's own process tree) makes this run WAIT, up to
+#: `TEST_SHARDS_WAIT_S` (default 600 s, polled every 10 s), and then REFUSE at exit 4
+#: naming each one by pid. "This run's own tree" is the subtree of the HIGHEST
+#: ancestor that is itself a test process (pytest, test_shards.py, clock_arms.py):
+#: so a sharded suite's shards, one clock sweep's arms, and a test that drives this
+#: tool from inside pytest are all one run. `TEST_SHARDS_ALLOW_CONCURRENT=<reason>`
+#: overrides it, printed with the reason and the pids; no gate script needs it
+#: (four_gates, the nightly and push_gate --land run their gates one after another).
+ALLOW_ENV = "TEST_SHARDS_ALLOW_CONCURRENT"
+WAIT_ENV = "TEST_SHARDS_WAIT_S"
+DEFAULT_WAIT_S = 600.0
+REFUSED_EXIT = 4
+
+
+def _procs() -> dict[int, tuple[int, list[str]]]:
+    out = {}
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        try:
+            with open(f"/proc/{d}/stat", encoding="utf-8", errors="replace") as fh:
+                ppid = int(fh.read().rsplit(")", 1)[1].split()[1])
+            with open(f"/proc/{d}/cmdline", "rb") as fh:
+                argv = [a.decode(errors="replace") for a in fh.read().split(b"\0") if a]
+        except (OSError, ValueError, IndexError):
+            continue
+        out[int(d)] = (ppid, argv)
+    return out
+
+
+def _is_pytest(argv: list[str]) -> bool:
+    if not argv or "python" not in os.path.basename(argv[0]):
+        return False
+    return any(os.path.basename(a) == "pytest" or (a == "pytest" and argv[i - 1] == "-m")
+               for i, a in enumerate(argv[1:], 1))
+
+
+def _is_test_process(argv: list[str]) -> bool:
+    return _is_pytest(argv) or any(os.path.basename(a) in ("test_shards.py", "clock_arms.py")
+                                   for a in argv[:3])
+
+
+def foreign_pytests() -> list[tuple[int, str]]:
+    """(pid, command) of every pytest on the box outside this run's own tree."""
+    procs = _procs()
+    me = os.getpid()
+    root, pid, seen = me, me, set()
+    while pid in procs and pid not in seen and pid > 1:
+        seen.add(pid)
+        if _is_test_process(procs[pid][1]):
+            root = pid
+        pid = procs[pid][0]
+    children: dict[int, list[int]] = {}
+    for p, (pp, _) in procs.items():
+        children.setdefault(pp, []).append(p)
+    own, stack = {root}, [root]
+    while stack:
+        for c in children.get(stack.pop(), []):
+            if c not in own:
+                own.add(c)
+                stack.append(c)
+    return [(p, " ".join(argv)[:160]) for p, (_, argv) in sorted(procs.items())
+            if p not in own and _is_pytest(argv)]
+
+
+def wait_for_a_quiet_box(label: str = "test-shards") -> int | None:
+    """None to proceed; REFUSED_EXIT when another run held the box past the bound."""
+    allow = os.environ.get(ALLOW_ENV, "").strip()
+    others = foreign_pytests()
+    if allow:
+        if others:
+            print(f"{label}: CONCURRENT RUN ALLOWED ({ALLOW_ENV}={allow}) beside "
+                  + "; ".join(f"pid {p}: {c}" for p, c in others))
+        return None
+    try:
+        bound = float(os.environ.get(WAIT_ENV, "") or DEFAULT_WAIT_S)
+    except ValueError:
+        bound = DEFAULT_WAIT_S
+    t0 = time.monotonic()
+    said = False
+    while others:
+        waited = time.monotonic() - t0
+        if waited >= bound:
+            print(f"{label}: REFUSED: another test run is on this box after waiting "
+                  f"{waited:.0f} s (bound {bound:.0f} s, {WAIT_ENV}); nothing was run. "
+                  "Never two test runs at once:")
+            for p, c in others:
+                print(f"  pid {p}: {c}")
+            print(f"  Wait for it to end, or set {ALLOW_ENV}=<reason> if this run is "
+                  "part of it.")
+            return REFUSED_EXIT
+        if not said:
+            print(f"{label}: WAITING up to {bound:.0f} s for another test run to end: "
+                  + "; ".join(f"pid {p}" for p, _ in others))
+            said = True
+        time.sleep(min(10.0, max(0.1, bound - waited)))
+        others = foreign_pytests()
+    return None
 
 
 def choose(asked: int | None) -> tuple[int, str]:
@@ -236,6 +362,13 @@ def main(argv: list[str]) -> int:
     #: THE FIRST LINE: the count, and the memory reading it came from.
     n_shards, line = choose(args.shards)
     print(line)
+    refused = wait_for_a_quiet_box()
+    if refused is not None:
+        return refused
+    #: re-read after any wait: the memory the box has NOW is the one that counts
+    n_shards, line2 = choose(args.shards)
+    if line2 != line:
+        print(line2)
 
     runner = shlex.split(args.pytest) if args.pytest else [_uv(), "run", "pytest"]
     cwd = pathlib.Path(args.cwd)
