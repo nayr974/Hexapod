@@ -170,3 +170,5 @@ This file gives no verdict on quality.
 8. MTP: item 6 keeps it off until the withheld block is handled. MTP 1 is the
    one measured speedup here (33.5 → 46.5 tok/s).
 9. `--mamba-ssm-cache-dtype float32` against the live unit's bfloat16.
+
+`personality.md`: no audit row changed. This is a measurement for his decision; the live Tier B is unchanged, and row 2.x for Tier B moves only if he swaps.
