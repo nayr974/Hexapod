@@ -920,5 +920,6 @@
 "tests/test_window_budget.py": 0.471,
 "tests/test_window_cost.py": 0.299,
 "tests/test_window_receipt.py": 43.401
-}
+},
+"serial_tail_s": 63.7
 }

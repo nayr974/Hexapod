@@ -324,6 +324,18 @@ def load_timings(path: pathlib.Path | None) -> dict[str, float]:
     return {k: float(v) for k, v in files.items() if isinstance(v, (int, float))}
 
 
+#: 776b: the kept file's key for the serial tail's measured wall seconds
+SERIAL_TAIL_KEY = "serial_tail_s"
+
+
+def _serial_tail_s(path: pathlib.Path | None) -> float | None:
+    try:
+        v = json.loads(path.read_text(encoding="utf-8")).get(SERIAL_TAIL_KEY)
+    except (OSError, ValueError, AttributeError):
+        return None
+    return float(v) if isinstance(v, (int, float)) else None
+
+
 def weights(counts: dict[str, int], timings: dict[str, float]) -> dict[str, float]:
     known = [(timings[f], counts[f]) for f in counts if f in timings and counts[f]]
     per_test = (sum(s for s, _ in known) / sum(n for _, n in known)
@@ -348,9 +360,16 @@ def plan(counts: dict[str, int], timings: dict[str, float], n: int) -> list[list
     return [sorted(s) for s in shards if s]
 
 
-def room_env(base_env: dict, room: pathlib.Path, report: pathlib.Path) -> dict:
-    """One shard's environment: its own temp dir and report."""
+def room_env(base_env: dict, room: pathlib.Path, report: pathlib.Path,
+             tail_mode: str = "") -> dict:
+    """One child's environment: its own temp dir and report, and the tail selector
+    SET BY THIS DRIVER, never inherited (776b, gx10-1's FULL on b36a6db8: a run
+    nested in an outer shard inherited `exclude`, its one collection was filtered,
+    its tail never ran and the count still read OK). "" scrubs it."""
     env = gate_env(base_env)
+    env.pop(TAIL_ENV, None)
+    if tail_mode:
+        env[TAIL_ENV] = tail_mode
     existing = env.get("PYTHONPATH")
     env["PYTHONPATH"] = f"{TOOLS_DIR}:{existing}" if existing else str(TOOLS_DIR)
     (room / "tmp").mkdir(parents=True, exist_ok=True)
@@ -385,8 +404,7 @@ def run_tail(args, tail: dict[str, int], base: dict, rows: list[dict],
     room, report, log = top / "tail", top / "tail.json", top / "tail.log"
     real = [base.get("paths", {}).get(f, f) for f in files]
     cmd = runner + pytest_opts + ["-p", PLUGIN, f"--basetemp={room / 'basetemp'}"] + real
-    env = room_env(os.environ, room, report)
-    env[TAIL_ENV] = "only"
+    env = room_env(os.environ, room, report, "only")
     handed = sum(tail.values())
     out = {"k": "tail", "name": "the serial tail", "files": files, "handed": handed,
            "proc": None, "report": report, "log": log}
@@ -425,6 +443,9 @@ def main(argv: list[str]) -> int:
                     help="FAULT INJECTION: plan shard K and never launch it")
     ap.add_argument("--drop-tail", action="store_true",
                     help="FAULT INJECTION: plan the serial tail and never launch it")
+    ap.add_argument("--tail-excluded", action="store_true",
+                    help="the serial_tail tests are the CALLER's to run (a clock arm): "
+                         "collect and run without them")
     ap.add_argument("--cwd", default=str(REPO_ROOT))
     ap.add_argument("--pytest", default="",
                     help="the pytest command (default: `$UV run pytest`)")
@@ -469,7 +490,11 @@ def main(argv: list[str]) -> int:
         base_cmd = runner + pytest_opts + ["-p", PLUGIN, "--collect-only",
                                            f"--basetemp={base_room / 'basetemp'}"] + args.paths
         print(f"test-shards: collecting once: {shlex.join(base_cmd)}")
-        rc = subprocess.run(base_cmd, cwd=cwd, env=room_env(os.environ, base_room, base_report),
+        #: THE ONE COLLECTION IS UNFILTERED unless the caller says the tail is its own
+        #: (`--tail-excluded`, a clock arm, whose sweep runs the tail after all arms).
+        base_mode = "exclude" if args.tail_excluded else ""
+        rc = subprocess.run(base_cmd, cwd=cwd,
+                            env=room_env(os.environ, base_room, base_report, base_mode),
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         base = _read(base_report)
         if rc.returncode != 0 or base is None:
@@ -478,6 +503,17 @@ def main(argv: list[str]) -> int:
                   f"{rc.returncode}, report {'missing' if base is None else 'written'}); "
                   "nothing was run.")
             return 1
+        #: AND IT IS CHECKED, not assumed: a collection the tail selector filtered is a
+        #: count of the wrong thing, and every sum held to it would read OK.
+        if base.get("tail_mode", "") != base_mode:
+            print(f"test-shards: RED -- the one collection ran with {TAIL_ENV}="
+                  f"{base.get('tail_mode')!r} (this driver set {base_mode!r}); "
+                  f"{base.get('tail_deselected', '?')} serial_tail test(s) were filtered "
+                  "out of the count, so it would count the wrong thing. Nothing was run.")
+            return 3
+        if args.tail_excluded and base.get("tail_deselected"):
+            print(f"test-shards: {base['tail_deselected']} serial_tail test(s) EXCLUDED "
+                  "(--tail-excluded): the caller runs them after this run")
         counts: dict[str, int] = base["collected"]
         want = sum(counts.values())
         #: 776b: the tail's tests are counted in the one collection and handed to
@@ -502,8 +538,7 @@ def main(argv: list[str]) -> int:
             #: a path outside the rootdir does not resolve from the nodeid.
             real = [base.get("paths", {}).get(f, f) for f in files]
             cmd = runner + pytest_opts + ["-p", PLUGIN, f"--basetemp={room / 'basetemp'}"] + real
-            env = room_env(os.environ, room, report)
-            env[TAIL_ENV] = "exclude"
+            env = room_env(os.environ, room, report, "exclude")
             handed = sum(sharded[f] for f in files)
             name = f"shard {k}/{len(shards)}"
             if k == args.drop_shard:
@@ -554,6 +589,10 @@ def main(argv: list[str]) -> int:
                 continue
             got = sum(rep["collected"].values())
             ran += got
+            mode = "only" if row["k"] == "tail" else "exclude"
+            if rep.get("tail_mode", "") != mode:
+                problems.append(f"{k}: ran with {TAIL_ENV}={rep.get('tail_mode')!r}, "
+                                f"not {mode!r}: its selection is not the one it was handed")
             if got != row["handed"] or set(rep["collected"]) != set(row["files"]):
                 problems.append(f"{k}: COUNT MISMATCH -- handed {row['handed']} tests in "
                                 f"{len(row['files'])} files, collected {got} in "
@@ -594,8 +633,16 @@ def main(argv: list[str]) -> int:
             merged = load_timings(timings_path)
             merged.update({f: round(s, 3) for f, s in durations.items()})
             out = pathlib.Path(args.write_timings)
-            out.write_text(json.dumps({"files": dict(sorted(merged.items()))}, indent=0) + "\n",
-                           encoding="utf-8")
+            doc = {"files": dict(sorted(merged.items()))}
+            #: 776b: the serial tail's own wall seconds, which `tools/arm_watcher.sh`'s
+            #: derived ceiling budgets (a tail is time no shard overlaps)
+            tail_row = next((r for r in rows if r["k"] == "tail" and r["rc"] == 0), None)
+            kept = _serial_tail_s(timings_path)
+            if tail_row is not None:
+                doc[SERIAL_TAIL_KEY] = round(tail_row["secs"], 1)
+            elif kept is not None:
+                doc[SERIAL_TAIL_KEY] = kept
+            out.write_text(json.dumps(doc, indent=0) + "\n", encoding="utf-8")
             print(f"  timings: {len(durations)} file(s) written to {out}")
         print(_summary(total, secs))
         if problems:
