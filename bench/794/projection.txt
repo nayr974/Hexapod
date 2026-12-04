@@ -1,0 +1,32 @@
+file bytes (sum of btrees) 7.28 GB; ledger family 6.79 GB = 93.2%
+ledger rows 8672978, payload 3.34 GB, on-disk/payload ratio 2.03
+last full week 2026-11-27..2026-12-03: 140245 rows/day, payload 62.5 MB/day, on disk ~127 MB/day
++6 months: ledger rows +25.5 M (total 34.2 M), file ~30.4 GB
++12 months: ledger rows +51.2 M (total 59.9 M), file ~53.7 GB
+per source, last full week, rows/day and payload MB/day:
+  perception         63422   27.33
+  gateway            51222   23.88
+  model_gateway      10215    5.81
+  social              3883    1.81
+  becoming            4658    1.46
+  memory              1794    0.66
+  scheduler           2000    0.43
+  route               1073    0.37
+  appraiser            682    0.35
+  predict              416    0.14
+  mood                 183    0.06
+  integration          117    0.05
+  loom                  97    0.04
+  belief               100    0.03
+  taste                 83    0.02
+  reverie               58    0.02
+  soma                  15    0.02
+  intent               120    0.02
+  preoccupation         49    0.01
+  console               36    0.01
+  rituals                6    0.00
+  episodic               1    0.00
+  replay                 5    0.00
+  rhythm                 4    0.00
+  intentions             4    0.00
+  people                 2    0.00
