@@ -800,6 +800,8 @@ class UtteranceBuffer:
 #:   `head_kept`            -- the second listen is the first pass from its
 #:       k-th word on ("I could put it in your servos." against "put it in
 #:       your servos."): the first pass's leading k words go in front of it.
+#:       BRIEF 788: not when those k words (`readings.bare_words`) are the
+#:       second listen's own leading words -- a stutter, not a clipped head.
 #:   `second_listen`        -- everything else: the second listen stands, as
 #:       before (it fixes heads too: "Stop tap cucumber" -> "Chopped up
 #:       cucumber"). Two different first words are never guessed between
@@ -849,6 +851,14 @@ def settle(first: str, second: str, *,
     for k in range(1, len(s_norm)):
         if s_norm[k:] == t_norm:
             head = " ".join(tok for tok, _ in s_words[:k])
+            #: BRIEF 788: a head that is the second listen's own opening
+            #: words again is the streaming pass repeating itself, not a
+            #: clipped first word ("I'd remove that I'd remove that robot."
+            #: against "I'd remove that robot.", live 17:52:01Z): the
+            #: second stands.
+            head_bare, second_bare = bare_words(head), bare_words(second)
+            if head_bare and (second_bare + " ").startswith(head_bare + " "):
+                break
             body = (second or "").strip()
             lead = s_words[k][0]
             #: The second listen capitalises its own first word as a

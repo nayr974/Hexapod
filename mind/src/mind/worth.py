@@ -48,6 +48,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from .common import append_ledger, as_float, cas_row, epoch, read_state
+from .words import words_for_him
 
 log = logging.getLogger(__name__)
 
@@ -95,9 +96,7 @@ MOMENT_ORIGINS: frozenset[str] = frozenset({"activity"})
 
 
 def strip_tags(text: Any) -> str:
-    t = re.sub(r"\[[A-Z]+:[^\]]*\]", " ", str(text or ""))
-    t = re.sub(r"^\s*SAY:\s*", "", t.strip())
-    return re.sub(r"\s+", " ", t).strip()
+    return words_for_him(text)  # BRIEF 788: the one owner
 
 
 def kind_of(text: Any, record_origin: str = "", agenda_origin: str = "") -> str:

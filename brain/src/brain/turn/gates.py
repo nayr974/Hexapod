@@ -105,6 +105,7 @@ from typing import Any
 
 from mind.common import REST_CIRCADIAN_CURVE, circadian_mult
 from mind.vitals import room_unknown
+from mind.words import words_for_him
 
 from ..body import frames
 from ..gateway import GatewayError, JsonRequest
@@ -1954,15 +1955,16 @@ def strip_lead(text: str) -> str:
 #: Only the head: a "say:" inside the line is his words or the robot's.
 #: BRIEF 730 (FEED rulings, round 5 (2)): and the cue in markdown emphasis,
 #: "**SAY:**" or "*SAY:*", as the model writes it on a speak-first line.
-_HEAD_SAY_RE = re.compile(
-    r"^(\s*(?:\[[^\]\n]*\]\s*)*)(?:\*{1,2}|_{1,2})?SAY[ \t]*:(?:\*{1,2}|_{1,2})?[ \t]*",
-    re.IGNORECASE)
+#: BRIEF 788: the cue's spelling is the one owner's (`mind.words.SAY_LINE_RE`).
 
 
 def strip_say(text: str) -> str:
     """BRIEF 727 (d): `text` without a `SAY:` cue at its head (after leading
-    tags, which stay). Anything else is untouched. Pure."""
-    return _HEAD_SAY_RE.sub(r"\1", text or "", count=1)
+    tags, which stay). Anything else is untouched. Pure.
+
+    BRIEF 788: and on every line, through the one owner of the words that
+    reach him (`mind.words.words_for_him`)."""
+    return words_for_him(text or "", keep_tags=True)
 
 
 #: BRIEF 774 (step 3): THE `FIRST:` ANSWER of a speak-first line -- a short line

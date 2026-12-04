@@ -64,6 +64,8 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from mind.words import at_line_start_after, open_say_at
+
 from .. import speaking_state, speech_onset
 from ..context import felt_mood
 from ..context.emotion_tags import BRACKET_COUNTS, parse_delta
@@ -4403,9 +4405,9 @@ class VoiceSession:
 
         `head` is the reply's head, not the delta's: it survives until the
         first delta with anything in it, because a `SAY:` prefix on a reply
-        that opens with whitespace is still a prefix. A `SAY:` that arrives
-        split across two deltas is still not caught, and the real fix for that
-        one is prompt-side.
+        that opens with whitespace is still a prefix. Since brief 788 it is
+        "this chunk starts a line" (`at_line_start_after`), and a line-start
+        `SAY:` still arriving is carried like a split tag (`open_say_at`).
 
         **Task 32.** A split `[EMOTION:x]` WAS the same limitation and is no
         longer, because Ryan can hear it. `parse_tags` runs per delta, so on
@@ -4433,6 +4435,10 @@ class VoiceSession:
         text = self._tag_carry + (text or "")
         self._tag_carry = ""
         start = open_tag_at(text)
+        if start is None:
+            #: BRIEF 788: a line-start `SAY:` still arriving (`\nSA` + `Y:`)
+            #: is held the same way, so the owner sees the cue whole.
+            start = open_say_at(text, self._at_head)
         if start is not None:
             self._tag_carry, text = text[start:], text[:start]
         await self._consume_delta(text)
@@ -4466,8 +4472,10 @@ class VoiceSession:
             # Part D: the buffer is the speakable text, so the tag and cue
             # strip happens first -- `[EMOTION:curious]` is never spoken.
             progress.note_emitted(speech)
-        if text.strip():
-            self._at_head = False
+        #: BRIEF 788: `head` is "this chunk starts a line": the reply's head,
+        #: and every chunk after a line break, so a `SAY:` on any line is
+        #: dropped by the owner (`mind.words.words_for_him`).
+        self._at_head = at_line_start_after(text, self._at_head)
         for tag in tags:
             if tag.is_emotion:
                 self._span.arm(tag.param)

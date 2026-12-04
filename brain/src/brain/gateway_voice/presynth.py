@@ -80,6 +80,8 @@ import time
 from collections.abc import AsyncIterator
 from typing import Any
 
+from mind.words import at_line_start_after, open_say_at
+
 from ..context import felt_mood
 from ..context.emotion_tags import parse_delta
 from .tier_b_yield import TIER_B_YIELD
@@ -283,6 +285,8 @@ class FirstClause:
         text = self._carry + (delta or "")
         self._carry = ""
         start = open_tag_at(text)
+        if start is None:
+            start = open_say_at(text, self._at_head)  # BRIEF 788, as the socket
         if start is not None:
             self._carry, text = text[start:], text[:start]
         self._consume(text)
@@ -305,8 +309,7 @@ class FirstClause:
 
     def _consume(self, text: str) -> None:
         speech, tags, _brackets = parse_delta(text, head=self._at_head)
-        if text.strip():
-            self._at_head = False
+        self._at_head = at_line_start_after(text, self._at_head)  # BRIEF 788
         for tag in tags:
             if tag.is_emotion:
                 self._span.arm(tag.param)

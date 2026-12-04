@@ -90,6 +90,8 @@ import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any
 
+from mind.words import words_for_him
+
 from .. import speech_onset
 from ..body import frames
 from ..context.assembly import ROOM_SLOT, apply_system_context
@@ -8578,7 +8580,10 @@ class RunEngine:
                 "session_id": run.session_id,
                 "turn_seq": self._next_turn_seq(run.session_id),
                 "role": "assistant",
-                "text": run.text,
+                #: BRIEF 788: the words that reach him, from their one owner:
+                #: a line-start `SAY:` is control, never kept as said (tags
+                #: stay, the history learns its tag habit from them).
+                "text": words_for_him(run.text, keep_tags=True),
                 "run_id": run.run_id,
                 # Task 20 Part B.5, migration 0010: on a delivering turn this
                 # names the proposal being spoken, which is what the writeback
@@ -8715,7 +8720,8 @@ class RunEngine:
         `runs.json` column is the alternative and it is a schema change for a
         record that is not per state transition -- this is per reply.
 
-        The `turns` row keeps the reply VERBATIM. What the model said and what
+        The `turns` row keeps the reply VERBATIM but for a line-start `SAY:`
+        cue (BRIEF 788: control, never words). What the model said and what
         the speaker hears are different things and the store keeps both.
         """
         _, _, cues = parse_reply(run.text, head=True)

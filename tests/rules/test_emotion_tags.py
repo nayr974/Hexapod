@@ -284,13 +284,15 @@ def test_a_clean_reply_writes_no_ledger_row(tmp_path) -> None:
 
 
 def test_the_assistant_turn_keeps_the_reply_verbatim(tmp_path) -> None:
-    """The strip is a SPEECH path rule. What the model said stays in `turns`;
-    what the speaker hears is what the gateway sends TTS."""
+    """The bracket strip is a SPEECH path rule: what the model said stays in
+    `turns`, brackets included. BRIEF 788: the `SAY:` cue is not words, so
+    the row is written through the one owner (`mind.words.words_for_him`)
+    and keeps everything but the cue."""
     reply = "SAY: [thinking] Sure."
     with Store.open(tmp_path / "hexapod.db") as store:
         _run_one(store, [reply])
         rows = [r for r in store.query("turns", order="id asc") if r["role"] == "assistant"]
-    assert [row["text"] for row in rows] == [reply]
+    assert [row["text"] for row in rows] == ["[thinking] Sure."]
 
 
 if __name__ == "__main__":  # pragma: no cover

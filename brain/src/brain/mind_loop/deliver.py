@@ -21,11 +21,12 @@ does not, and where each comes from:**
    `SILENT`. So `reachy-iv`'s region replays the proposer's own thinking and
    nothing of the voice session's.
 2. *the engine-injected grammar frame* (D3b). The shared system prompt carries
-   `AGENTS.md`'s `SAY:` actuator grammar, and the proposer needs the opposite
-   one; RRRobot injected the frame in the engine because its per-turn
-   `directive` field was dropped for wakes. Here `Turn.system_context` is a
-   live per-turn channel that the assembler renders into the system message as
-   a delimited final section after the aligned prefix (contract 3.1, task 10
+   `AGENTS.md`'s reply grammar (prose spoken as written, a bare
+   `STAY_SILENT` declines), and the proposer needs the opposite one; RRRobot
+   injected the frame in the engine because its per-turn `directive` field
+   was dropped for wakes. Here `Turn.system_context` is a live per-turn
+   channel that the assembler renders into the system message as a
+   delimited final section after the aligned prefix (contract 3.1, task 10
    Part A.1), so the frame rides it and the engine needs no hook.
 3. *the grounding block* (D3c). Same channel, ahead of the frame.
 
@@ -229,7 +230,7 @@ IV_PROPOSAL_DIRECTIVE = (
     '(↑ A thought your quieter inner voice formed and chose to hand you. It ALREADY '
     "weighed whether this is worth surfacing — so don't re-decide that from a blank slate. "
     '**Default: act on it.** Voice it now in your own words (the line above is a draft — '
-    'reword it freely to fit the moment) and/or use your tools. `SAY: STAY_SILENT` is only '
+    'reword it freely to fit the moment) and/or use your tools. `STAY_SILENT` is only '
     'for when it genuinely no longer fits THIS moment — you already handled it, it went '
     "stale, or someone's mid-sentence. Reply with just the words to speak (and/or a tool "
     "call); don't write a reasoning monologue about whether to.)"
@@ -250,20 +251,20 @@ DIRECTIVES = {
         '(↑ A reflection your quieter inner voice has been carrying — it is ALLOWED to be '
         "about earlier, not this exact moment. Offer it naturally, the way you'd voice a "
         'thought that\'s been sitting with you ("I keep thinking about…" / "earlier, '
-        'when…"). Don\'t force it onto what\'s happening right now. `SAY: STAY_SILENT` '
+        'when…"). Don\'t force it onto what\'s happening right now. `STAY_SILENT` '
         'only if it genuinely no longer fits — it may be re-offered at a better moment. '
         'Reply with just the words to speak.)'
     ),
     "ask": (
         '(↑ A question your quieter inner voice genuinely wants answered. Ask it directly '
         "and plainly — you're curious, not performing curiosity. It's allowed to be about "
-        "earlier or about his plans. `SAY: STAY_SILENT` only if it truly doesn't fit; it "
+        "earlier or about his plans. `STAY_SILENT` only if it truly doesn't fit; it "
         'may be re-offered. Reply with just the words to speak.)'
     ),
     "ritual-beat": (
         '(↑ This is your established beat with him — a rhythm you two actually have. '
         '**Default strongly to voicing it**, in your own words, warm and brief. Decline '
-        "with `SAY: STAY_SILENT` ONLY if: he's mid-conversation with someone else, he's on "
+        "with `STAY_SILENT` ONLY if: he's mid-conversation with someone else, he's on "
         "a call, he's not actually present — or you already marked this beat with them "
         'today. Reply with just the words to speak.)'
     ),
