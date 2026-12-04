@@ -1312,6 +1312,7 @@ class GistStage:
                  onset_watch_s: float = ONSET_WATCH_S,
                  swallowed: Callable[[str, BaseException], None] | None = None,
                  client_a: Any = None,
+                 scenes: Any = None,
                  ) -> None:
         #: TASK 113: injected by the tick, a no-op when a test or a bench builds
         #: the stage directly, so the instrument is opt-in at construction
@@ -1319,6 +1320,9 @@ class GistStage:
         self._swallowed = swallowed or no_swallow_recorder
         self.faces = faces
         self.persons = persons
+        #: BRIEF 781: `scenes_kept.ScenesKept`, or None. Offered each reading
+        #: with its one frame, from the worker, after the reply.
+        self.scenes = scenes
         self.client = client if client is not None else TierBClient()
         #: BRIEF 476 (2): outside a conversation the frame goes here (`tier_for`).
         #: None: no Tier A, every gist on Tier B as before.
@@ -1475,7 +1479,8 @@ class GistStage:
                 self.counters.skipped_inflight += 1
                 return
             # A REFERENCE, not a copy. See the module docstring.
-            self._pending = (frame, utcnow(), getattr(last, "etag", None), tier)
+            self._pending = (frame, utcnow(), getattr(last, "etag", None), tier,
+                             self._scene_hold(slot, last))
         self.last_handoff_at = now
         #: BRIEF 600: a slot run again after its abort keeps the grid its
         #: first handoff set; only a slot past the grid moves it.
@@ -1977,6 +1982,9 @@ class GistStage:
             # reading of the room, and letting one vote `unknown` would make an
             # engine outage look like a change of activity.
             self.activity.offer(result.activity)
+        # BRIEF 781: the frame and the reading, to the scene collector. Its
+        # offer never raises and `_keep_scene` guards it again.
+        self._keep_scene(job, frame, result)
         # THE WHOLE ROW, NOT A PREFIX. The first Part D cell logged this
         # `[:600]` and two of its three gists were cut mid-string, so
         # `encode_ms` and `call_ms` -- the two numbers the cell exists to
@@ -1998,6 +2006,47 @@ class GistStage:
             self.counters.aborted += 1
         else:
             self.counters.failed += 1
+
+    # ---- BRIEF 781: the scene collector's two seams ------------------
+
+    def _scene_hold(self, slot: Any, last: Any) -> dict[str, Any] | None:
+        """At the handoff, on the tick: the Pi's bytes of the frame handed
+        over (a reference, when the slot still holds that frame) and the head
+        at that instant -- only when the collector would keep a gist now."""
+        scenes = self.scenes
+        if scenes is None:
+            return None
+        try:
+            wall = float(self._wall())
+            if not scenes.gist_due(wall):
+                return None
+            got = getattr(slot, "frame", None)
+            payload = None
+            if got is not None and getattr(got, "etag", None) == getattr(last, "etag", None):
+                payload = getattr(got, "payload", None)
+            return {"payload": payload, "heads": scenes.heads([wall])}
+        except Exception:  # noqa: BLE001 -- the collector never costs a tick
+            return None
+
+    def _keep_scene(self, job: tuple[Any, ...], frame: Any, result: GistResult) -> None:
+        scenes = self.scenes
+        if scenes is None or result.aborted:
+            return
+        if not result.ok and result.people_in_frame is None:
+            return
+        try:
+            hold = job[4] if len(job) > 4 and isinstance(job[4], dict) else {}
+            image = hold.get("payload") or frame
+            scenes.offer_gist(image, wall=float(self._wall()), frame_ts=result.ts,
+                              heads=hold.get("heads"), reading={
+                                  "count": result.people_in_frame,
+                                  "activity": result.activity,
+                                  "activity_raw": result.activity_raw,
+                                  INTERRUPTIBLE_KEY: result.interruptible,
+                                  "text": result.text, "tier": result.tier,
+                                  "source": "pi_jpeg" if hold.get("payload") else "decoded"})
+        except Exception:  # noqa: BLE001 -- never into the fold
+            log.warning("perception.gist: the scene collector failed", exc_info=True)
 
     # ---- what the publisher folds ------------------------------------
 
