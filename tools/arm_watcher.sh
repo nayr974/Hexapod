@@ -71,6 +71,13 @@ set -uo pipefail
 
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 REPO=${ARM_WATCHER_REPO:-$(cd -- "$HERE/.." && pwd -P)}
+#: 776b: THE SERIAL TAIL'S MEASURED WALL SECONDS, the kept timings file's
+#: `serial_tail_s` (written by `tools/test_shards.py --write-timings`), read by
+#: `_derive_ceiling`. `SERIAL_TAIL_S` set in the environment is the tests' seam.
+if [ -z "${SERIAL_TAIL_S:-}" ]; then
+  SERIAL_TAIL_S=$(sed -n 's/^"serial_tail_s": *\([0-9.]*\).*/\1/p' \
+                    "$HERE/test_shard_timings.json" 2>/dev/null | head -1)
+fi
 #: The archive root is overridable ONLY for the tests, which must not write into the
 #: real one. It is still asserted absolute, so an override cannot smuggle a relative
 #: path past clause (5).
@@ -431,9 +438,27 @@ _derive_ceiling() {
   fi
   local longest=0 d
   for d in "${durs[@]}"; do [ "$d" -gt "$longest" ] && longest=$d; done
-  #: 25% over the longest, then forced off a round hundred by the trailing 7.
-  local derived=$(( (longest * 125 / 100 / 10) * 10 + 7 ))
-  echo "DERIVED $derived longest $longest over ${#durs[@]} FULL receipt(s): ${durs[*]}"
+  #: 776b: + THE SERIAL TAILS. Since 776b the `serial_tail` tests (the 337 family)
+  #: run AFTER the shards, alone, in `make test` (one run) and after the clock-span
+  #: arms (one per arm, four at most): time no shard overlaps, which no receipt
+  #: before 776b holds. MEASURED: 776b's FULL on gx10-1 (b36a6db8) was killed at
+  #: 1527 s with the clock-span arms' tails still running. So the budget is five
+  #: tail runs at the kept measured `serial_tail_s`, added to the longest before
+  #: the 25%. A receipt taken since 776b already holds its tails, so for it this is
+  #: margin, never a shortfall. An unread figure adds 0 and SAYS so.
+  local tail_s=${SERIAL_TAIL_S:-} tail_runs=5 tail_add=0 tail_note
+  if [[ "$tail_s" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+    #: whole seconds, rounded UP: a ceiling under-budgeted by a fraction is still short
+    local whole=${tail_s%%.*} frac=${tail_s#*.}
+    [ "$frac" != "$tail_s" ] && [ -n "${frac//0/}" ] && whole=$(( 10#$whole + 1 ))
+    tail_add=$(( 10#$whole * tail_runs ))
+    tail_note="serial tail +${tail_add} s (${tail_runs} runs x ${tail_s} s)"
+  else
+    tail_note="serial tail UNREAD (+0 s)"
+  fi
+  #: 25% over the longest plus the tails, then forced off a round hundred by the 7.
+  local derived=$(( ((longest + tail_add) * 125 / 100 / 10) * 10 + 7 ))
+  echo "DERIVED $derived longest $longest over ${#durs[@]} FULL receipt(s): ${durs[*]}; $tail_note"
 }
 
 CEILING_FROM_WINDOW=no
