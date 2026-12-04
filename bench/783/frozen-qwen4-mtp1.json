@@ -1,0 +1,982 @@
+{
+ "arm": "frozen",
+ "label": "qwen4-mtp1",
+ "base": "http://127.0.0.1:18404",
+ "started": "2026-12-04T17:15:21Z",
+ "ended": "2026-12-04T17:16:06Z",
+ "result": [
+  {
+   "id": "afterthought-00",
+   "family": "afterthought",
+   "sent_s": 0.0,
+   "ttft_s": 0.528,
+   "total_s": 1.242,
+   "completion_tokens": 40,
+   "prompt_tokens": 540,
+   "cached_tokens": 0,
+   "decode_tok_s": 54.63,
+   "finish": "stop",
+   "answer": {
+    "kind": "none",
+    "gist": "",
+    "agenda_item": false,
+    "tool": "",
+    "bears_on": ""
+   }
+  },
+  {
+   "id": "late_context-00",
+   "family": "late_context",
+   "sent_s": 0.0,
+   "ttft_s": 0.186,
+   "total_s": 0.557,
+   "completion_tokens": 18,
+   "prompt_tokens": 312,
+   "cached_tokens": 0,
+   "decode_tok_s": 45.85,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": ""
+   }
+  },
+  {
+   "id": "late_context_partial-00",
+   "family": "late_context_partial",
+   "sent_s": 0.0,
+   "ttft_s": 0.178,
+   "total_s": 0.857,
+   "completion_tokens": 37,
+   "prompt_tokens": 411,
+   "cached_tokens": 0,
+   "decode_tok_s": 53.01,
+   "finish": "stop",
+   "answer": {
+    "web_query": "Halloween 2024 date",
+    "memory_query": "",
+    "react": {
+     "act": "tilt",
+     "emotion": "curious"
+    }
+   }
+  },
+  {
+   "id": "thread_note-00",
+   "family": "thread_note",
+   "sent_s": 0.0,
+   "ttft_s": 0.233,
+   "total_s": 1.322,
+   "completion_tokens": 61,
+   "prompt_tokens": 629,
+   "cached_tokens": 0,
+   "decode_tok_s": 55.07,
+   "finish": "stop",
+   "answer": {
+    "on": "Halloween",
+    "open": [],
+    "speakers": [
+     "robot",
+     "speaker_1",
+     "Ryan"
+    ],
+    "to_me": "yes",
+    "role": "in",
+    "move": "follow"
+   }
+  },
+  {
+   "id": "afterthought-01",
+   "family": "afterthought",
+   "sent_s": 0.0,
+   "ttft_s": 0.193,
+   "total_s": 0.576,
+   "completion_tokens": 20,
+   "prompt_tokens": 521,
+   "cached_tokens": 0,
+   "decode_tok_s": 49.59,
+   "finish": "stop",
+   "answer": {
+    "kind": "none",
+    "gist": "",
+    "agenda_item": false,
+    "tool": "",
+    "bears_on": ""
+   }
+  },
+  {
+   "id": "late_context-01",
+   "family": "late_context",
+   "sent_s": 0.0,
+   "ttft_s": 0.172,
+   "total_s": 0.556,
+   "completion_tokens": 22,
+   "prompt_tokens": 316,
+   "cached_tokens": 0,
+   "decode_tok_s": 54.7,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": "bulldock"
+   }
+  },
+  {
+   "id": "late_context_partial-01",
+   "family": "late_context_partial",
+   "sent_s": 0.0,
+   "ttft_s": 0.177,
+   "total_s": 0.946,
+   "completion_tokens": 45,
+   "prompt_tokens": 415,
+   "cached_tokens": 0,
+   "decode_tok_s": 57.27,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": "",
+    "react": {
+     "act": "tilt",
+     "emotion": "confused"
+    }
+   }
+  },
+  {
+   "id": "thread_note-01",
+   "family": "thread_note",
+   "sent_s": 0.0,
+   "ttft_s": 0.22,
+   "total_s": 1.384,
+   "completion_tokens": 65,
+   "prompt_tokens": 638,
+   "cached_tokens": 0,
+   "decode_tok_s": 54.97,
+   "finish": "stop",
+   "answer": {
+    "on": "email and ratchet supplies",
+    "open": [],
+    "speakers": [
+     "speaker_1",
+     "someone",
+     "Ryan"
+    ],
+    "to_me": "no",
+    "role": "beside",
+    "move": "rest"
+   }
+  },
+  {
+   "id": "afterthought-02",
+   "family": "afterthought",
+   "sent_s": 0.0,
+   "ttft_s": 0.193,
+   "total_s": 0.541,
+   "completion_tokens": 20,
+   "prompt_tokens": 513,
+   "cached_tokens": 0,
+   "decode_tok_s": 54.64,
+   "finish": "stop",
+   "answer": {
+    "kind": "none",
+    "gist": "",
+    "agenda_item": false,
+    "tool": "",
+    "bears_on": ""
+   }
+  },
+  {
+   "id": "late_context-02",
+   "family": "late_context",
+   "sent_s": 0.0,
+   "ttft_s": 0.168,
+   "total_s": 0.517,
+   "completion_tokens": 19,
+   "prompt_tokens": 357,
+   "cached_tokens": 0,
+   "decode_tok_s": 51.61,
+   "finish": "stop",
+   "answer": {
+    "web_query": "food poisoning symptoms what to do",
+    "memory_query": ""
+   }
+  },
+  {
+   "id": "late_context_partial-02",
+   "family": "late_context_partial",
+   "sent_s": 0.0,
+   "ttft_s": 0.189,
+   "total_s": 0.857,
+   "completion_tokens": 35,
+   "prompt_tokens": 456,
+   "cached_tokens": 0,
+   "decode_tok_s": 50.91,
+   "finish": "stop",
+   "answer": {
+    "web_query": "food poisoning symptoms what to do",
+    "memory_query": "",
+    "react": {
+     "act": "look",
+     "emotion": "confused"
+    }
+   }
+  },
+  {
+   "id": "thread_note-02",
+   "family": "thread_note",
+   "sent_s": 0.0,
+   "ttft_s": 0.231,
+   "total_s": 1.351,
+   "completion_tokens": 64,
+   "prompt_tokens": 649,
+   "cached_tokens": 0,
+   "decode_tok_s": 56.25,
+   "finish": "stop",
+   "answer": {
+    "on": "Allison's stomachache",
+    "open": [],
+    "speakers": [
+     "robot",
+     "speaker_1",
+     "Ryan"
+    ],
+    "to_me": "yes",
+    "role": "in",
+    "move": "rest"
+   }
+  },
+  {
+   "id": "afterthought-03",
+   "family": "afterthought",
+   "sent_s": 0.0,
+   "ttft_s": 0.188,
+   "total_s": 0.712,
+   "completion_tokens": 29,
+   "prompt_tokens": 525,
+   "cached_tokens": 0,
+   "decode_tok_s": 53.52,
+   "finish": "stop",
+   "answer": {
+    "kind": "none",
+    "gist": "",
+    "agenda_item": false,
+    "tool": "",
+    "bears_on": ""
+   }
+  },
+  {
+   "id": "late_context-03",
+   "family": "late_context",
+   "sent_s": 0.0,
+   "ttft_s": 0.164,
+   "total_s": 0.478,
+   "completion_tokens": 18,
+   "prompt_tokens": 297,
+   "cached_tokens": 0,
+   "decode_tok_s": 54.1,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": ""
+   }
+  },
+  {
+   "id": "late_context_partial-03",
+   "family": "late_context_partial",
+   "sent_s": 0.0,
+   "ttft_s": 0.174,
+   "total_s": 0.945,
+   "completion_tokens": 45,
+   "prompt_tokens": 396,
+   "cached_tokens": 0,
+   "decode_tok_s": 57.13,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": "",
+    "react": {
+     "act": "tilt",
+     "emotion": "curious"
+    }
+   }
+  },
+  {
+   "id": "thread_note-03",
+   "family": "thread_note",
+   "sent_s": 0.0,
+   "ttft_s": 0.217,
+   "total_s": 2.49,
+   "completion_tokens": 125,
+   "prompt_tokens": 602,
+   "cached_tokens": 0,
+   "decode_tok_s": 54.53,
+   "finish": "stop",
+   "answer": {
+    "on": "casual catch-up; robot mentioned a USB bin bug in its memory",
+    "open": [
+     {
+      "kind": "asked",
+      "cite": 24637,
+      "what": "what the mic is for"
+     }
+    ],
+    "speakers": [
+     "robot",
+     "speaker_1",
+     "Ryan"
+    ],
+    "to_me": "no",
+    "role": "in",
+    "move": "rest"
+   }
+  },
+  {
+   "id": "afterthought-04",
+   "family": "afterthought",
+   "sent_s": 0.0,
+   "ttft_s": 0.185,
+   "total_s": 0.883,
+   "completion_tokens": 40,
+   "prompt_tokens": 508,
+   "cached_tokens": 0,
+   "decode_tok_s": 55.89,
+   "finish": "stop",
+   "answer": {
+    "kind": "none",
+    "gist": "",
+    "agenda_item": false,
+    "tool": "",
+    "bears_on": ""
+   }
+  },
+  {
+   "id": "late_context-04",
+   "family": "late_context",
+   "sent_s": 0.0,
+   "ttft_s": 0.166,
+   "total_s": 0.342,
+   "completion_tokens": 9,
+   "prompt_tokens": 329,
+   "cached_tokens": 0,
+   "decode_tok_s": 45.45,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": ""
+   }
+  },
+  {
+   "id": "late_context_partial-04",
+   "family": "late_context_partial",
+   "sent_s": 0.0,
+   "ttft_s": 0.182,
+   "total_s": 1.163,
+   "completion_tokens": 53,
+   "prompt_tokens": 428,
+   "cached_tokens": 0,
+   "decode_tok_s": 52.98,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": "Allison wake up two o'clock",
+    "react": {
+     "act": "tilt",
+     "emotion": "confused"
+    }
+   }
+  },
+  {
+   "id": "thread_note-04",
+   "family": "thread_note",
+   "sent_s": 0.0,
+   "ttft_s": 0.218,
+   "total_s": 1.341,
+   "completion_tokens": 64,
+   "prompt_tokens": 615,
+   "cached_tokens": 0,
+   "decode_tok_s": 56.09,
+   "finish": "stop",
+   "answer": {
+    "on": "unclear — lost thread",
+    "open": [],
+    "speakers": [
+     "speaker_1",
+     "robot",
+     "Ryan"
+    ],
+    "to_me": "no",
+    "role": "in",
+    "move": "rest"
+   }
+  },
+  {
+   "id": "afterthought-05",
+   "family": "afterthought",
+   "sent_s": 0.0,
+   "ttft_s": 0.187,
+   "total_s": 0.923,
+   "completion_tokens": 40,
+   "prompt_tokens": 529,
+   "cached_tokens": 0,
+   "decode_tok_s": 52.96,
+   "finish": "stop",
+   "answer": {
+    "kind": "none",
+    "gist": "",
+    "agenda_item": false,
+    "tool": "",
+    "bears_on": ""
+   }
+  },
+  {
+   "id": "late_context-05",
+   "family": "late_context",
+   "sent_s": 0.0,
+   "ttft_s": 0.168,
+   "total_s": 0.343,
+   "completion_tokens": 9,
+   "prompt_tokens": 365,
+   "cached_tokens": 0,
+   "decode_tok_s": 45.8,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": ""
+   }
+  },
+  {
+   "id": "late_context_partial-05",
+   "family": "late_context_partial",
+   "sent_s": 0.0,
+   "ttft_s": 0.184,
+   "total_s": 1.151,
+   "completion_tokens": 54,
+   "prompt_tokens": 464,
+   "cached_tokens": 0,
+   "decode_tok_s": 54.84,
+   "finish": "stop",
+   "answer": {
+    "web_query": "Slay the Spire Act 3 boss",
+    "memory_query": "",
+    "react": {
+     "act": "antenna",
+     "emotion": "sad"
+    }
+   }
+  },
+  {
+   "id": "thread_note-05",
+   "family": "thread_note",
+   "sent_s": 0.0,
+   "ttft_s": 0.229,
+   "total_s": 2.201,
+   "completion_tokens": 110,
+   "prompt_tokens": 668,
+   "cached_tokens": 0,
+   "decode_tok_s": 55.26,
+   "finish": "stop",
+   "answer": {
+    "on": "Slay the Spire run",
+    "open": [
+     {
+      "kind": "asked",
+      "cite": 38524,
+      "what": "what killed them at Act 3 boss"
+     }
+    ],
+    "speakers": [
+     "robot",
+     "speaker_1",
+     "Ryan"
+    ],
+    "to_me": "no",
+    "role": "in",
+    "move": "rest"
+   }
+  },
+  {
+   "id": "afterthought-06",
+   "family": "afterthought",
+   "sent_s": 0.0,
+   "ttft_s": 0.189,
+   "total_s": 0.535,
+   "completion_tokens": 20,
+   "prompt_tokens": 520,
+   "cached_tokens": 0,
+   "decode_tok_s": 54.91,
+   "finish": "stop",
+   "answer": {
+    "kind": "none",
+    "gist": "",
+    "agenda_item": false,
+    "tool": "",
+    "bears_on": ""
+   }
+  },
+  {
+   "id": "late_context-06",
+   "family": "late_context",
+   "sent_s": 0.0,
+   "ttft_s": 0.164,
+   "total_s": 0.379,
+   "completion_tokens": 12,
+   "prompt_tokens": 332,
+   "cached_tokens": 0,
+   "decode_tok_s": 51.28,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": ""
+   }
+  },
+  {
+   "id": "late_context_partial-06",
+   "family": "late_context_partial",
+   "sent_s": 0.0,
+   "ttft_s": 0.176,
+   "total_s": 0.735,
+   "completion_tokens": 30,
+   "prompt_tokens": 431,
+   "cached_tokens": 0,
+   "decode_tok_s": 51.85,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": "",
+    "react": {
+     "act": "tilt",
+     "emotion": "surprised"
+    }
+   }
+  },
+  {
+   "id": "thread_note-06",
+   "family": "thread_note",
+   "sent_s": 0.0,
+   "ttft_s": 0.218,
+   "total_s": 1.412,
+   "completion_tokens": 69,
+   "prompt_tokens": 632,
+   "cached_tokens": 0,
+   "decode_tok_s": 56.95,
+   "finish": "stop",
+   "answer": {
+    "on": "going to bed / staying up late",
+    "open": [],
+    "speakers": [
+     "speaker_1",
+     "someone",
+     "robot",
+     "Ryan"
+    ],
+    "to_me": "no",
+    "role": "in",
+    "move": "rest"
+   }
+  },
+  {
+   "id": "afterthought-07",
+   "family": "afterthought",
+   "sent_s": 0.0,
+   "ttft_s": 0.188,
+   "total_s": 0.887,
+   "completion_tokens": 40,
+   "prompt_tokens": 507,
+   "cached_tokens": 0,
+   "decode_tok_s": 55.76,
+   "finish": "stop",
+   "answer": {
+    "kind": "none",
+    "gist": "",
+    "agenda_item": false,
+    "tool": "",
+    "bears_on": ""
+   }
+  },
+  {
+   "id": "late_context-07",
+   "family": "late_context",
+   "sent_s": 0.0,
+   "ttft_s": 0.17,
+   "total_s": 0.379,
+   "completion_tokens": 12,
+   "prompt_tokens": 371,
+   "cached_tokens": 0,
+   "decode_tok_s": 52.67,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": ""
+   }
+  },
+  {
+   "id": "late_context_partial-07",
+   "family": "late_context_partial",
+   "sent_s": 0.0,
+   "ttft_s": 0.184,
+   "total_s": 0.823,
+   "completion_tokens": 33,
+   "prompt_tokens": 470,
+   "cached_tokens": 0,
+   "decode_tok_s": 50.03,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": "",
+    "react": {
+     "act": "tilt",
+     "emotion": "surprised"
+    }
+   }
+  },
+  {
+   "id": "thread_note-07",
+   "family": "thread_note",
+   "sent_s": 0.0,
+   "ttft_s": 0.227,
+   "total_s": 1.461,
+   "completion_tokens": 68,
+   "prompt_tokens": 660,
+   "cached_tokens": 0,
+   "decode_tok_s": 54.29,
+   "finish": "stop",
+   "answer": {
+    "on": "looking up a name (Jon) in records",
+    "open": [],
+    "speakers": [
+     "speaker_1",
+     "robot",
+     "Ryan"
+    ],
+    "to_me": "no",
+    "role": "in",
+    "move": "rest"
+   }
+  },
+  {
+   "id": "afterthought-08",
+   "family": "afterthought",
+   "sent_s": 0.0,
+   "ttft_s": 0.191,
+   "total_s": 0.545,
+   "completion_tokens": 20,
+   "prompt_tokens": 550,
+   "cached_tokens": 0,
+   "decode_tok_s": 53.82,
+   "finish": "stop",
+   "answer": {
+    "kind": "none",
+    "gist": "",
+    "agenda_item": false,
+    "tool": "",
+    "bears_on": ""
+   }
+  },
+  {
+   "id": "late_context-08",
+   "family": "late_context",
+   "sent_s": 0.0,
+   "ttft_s": 0.172,
+   "total_s": 0.346,
+   "completion_tokens": 9,
+   "prompt_tokens": 377,
+   "cached_tokens": 0,
+   "decode_tok_s": 45.83,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": ""
+   }
+  },
+  {
+   "id": "late_context_partial-08",
+   "family": "late_context_partial",
+   "sent_s": 0.0,
+   "ttft_s": 0.185,
+   "total_s": 0.992,
+   "completion_tokens": 45,
+   "prompt_tokens": 476,
+   "cached_tokens": 0,
+   "decode_tok_s": 54.51,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": "",
+    "react": {
+     "act": "tilt",
+     "emotion": "curious"
+    }
+   }
+  },
+  {
+   "id": "thread_note-08",
+   "family": "thread_note",
+   "sent_s": 0.0,
+   "ttft_s": 0.237,
+   "total_s": 1.322,
+   "completion_tokens": 62,
+   "prompt_tokens": 704,
+   "cached_tokens": 0,
+   "decode_tok_s": 56.21,
+   "finish": "stop",
+   "answer": {
+    "on": "curry preferences",
+    "open": [],
+    "speakers": [
+     "speaker_1",
+     "someone",
+     "Ryan"
+    ],
+    "to_me": "no",
+    "role": "in",
+    "move": "rest"
+   }
+  },
+  {
+   "id": "afterthought-09",
+   "family": "afterthought",
+   "sent_s": 0.0,
+   "ttft_s": 0.194,
+   "total_s": 0.577,
+   "completion_tokens": 20,
+   "prompt_tokens": 535,
+   "cached_tokens": 0,
+   "decode_tok_s": 49.54,
+   "finish": "stop",
+   "answer": {
+    "kind": "none",
+    "gist": "",
+    "agenda_item": false,
+    "tool": "",
+    "bears_on": ""
+   }
+  },
+  {
+   "id": "late_context-09",
+   "family": "late_context",
+   "sent_s": 0.0,
+   "ttft_s": 0.164,
+   "total_s": 0.377,
+   "completion_tokens": 12,
+   "prompt_tokens": 316,
+   "cached_tokens": 0,
+   "decode_tok_s": 51.55,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": ""
+   }
+  },
+  {
+   "id": "late_context_partial-09",
+   "family": "late_context_partial",
+   "sent_s": 0.0,
+   "ttft_s": 0.182,
+   "total_s": 1.016,
+   "completion_tokens": 45,
+   "prompt_tokens": 415,
+   "cached_tokens": 0,
+   "decode_tok_s": 52.77,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": "",
+    "react": {
+     "act": "tilt",
+     "emotion": "curious"
+    }
+   }
+  },
+  {
+   "id": "thread_note-09",
+   "family": "thread_note",
+   "sent_s": 0.0,
+   "ttft_s": 0.224,
+   "total_s": 1.311,
+   "completion_tokens": 62,
+   "prompt_tokens": 635,
+   "cached_tokens": 0,
+   "decode_tok_s": 56.16,
+   "finish": "stop",
+   "answer": {
+    "on": "what's keeping Ryan up late",
+    "open": [],
+    "speakers": [
+     "speaker_1",
+     "Ryan"
+    ],
+    "to_me": "yes",
+    "role": "in",
+    "move": "follow"
+   }
+  },
+  {
+   "id": "afterthought-10",
+   "family": "afterthought",
+   "sent_s": 0.0,
+   "ttft_s": 0.189,
+   "total_s": 0.889,
+   "completion_tokens": 40,
+   "prompt_tokens": 528,
+   "cached_tokens": 0,
+   "decode_tok_s": 55.75,
+   "finish": "stop",
+   "answer": {
+    "kind": "none",
+    "gist": "",
+    "agenda_item": false,
+    "tool": "",
+    "bears_on": ""
+   }
+  },
+  {
+   "id": "late_context-10",
+   "family": "late_context",
+   "sent_s": 0.0,
+   "ttft_s": 0.179,
+   "total_s": 0.633,
+   "completion_tokens": 26,
+   "prompt_tokens": 427,
+   "cached_tokens": 0,
+   "decode_tok_s": 55.07,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": "Ryan ball game Slight Inspire"
+   }
+  },
+  {
+   "id": "late_context_partial-10",
+   "family": "late_context_partial",
+   "sent_s": 0.0,
+   "ttft_s": 0.195,
+   "total_s": 0.725,
+   "completion_tokens": 28,
+   "prompt_tokens": 526,
+   "cached_tokens": 0,
+   "decode_tok_s": 50.96,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": "Slight Ispire game ball",
+    "react": {
+     "act": "tilt",
+     "emotion": "curious"
+    }
+   }
+  },
+  {
+   "id": "thread_note-10",
+   "family": "thread_note",
+   "sent_s": 0.0,
+   "ttft_s": 0.236,
+   "total_s": 2.557,
+   "completion_tokens": 129,
+   "prompt_tokens": 726,
+   "cached_tokens": 0,
+   "decode_tok_s": 55.14,
+   "finish": "stop",
+   "answer": {
+    "on": "red box sighting and a ball from Slay the Spire",
+    "open": [
+     {
+      "kind": "asked",
+      "cite": 47808,
+      "what": "whether the ball was in-game or on the table"
+     }
+    ],
+    "speakers": [
+     "robot",
+     "speaker_1",
+     "Ryan"
+    ],
+    "to_me": "unclear",
+    "role": "in",
+    "move": "ask"
+   }
+  },
+  {
+   "id": "afterthought-11",
+   "family": "afterthought",
+   "sent_s": 0.0,
+   "ttft_s": 0.189,
+   "total_s": 0.536,
+   "completion_tokens": 20,
+   "prompt_tokens": 506,
+   "cached_tokens": 0,
+   "decode_tok_s": 54.85,
+   "finish": "stop",
+   "answer": {
+    "kind": "none",
+    "gist": "",
+    "agenda_item": false,
+    "tool": "",
+    "bears_on": ""
+   }
+  },
+  {
+   "id": "late_context-11",
+   "family": "late_context",
+   "sent_s": 0.0,
+   "ttft_s": 0.164,
+   "total_s": 0.34,
+   "completion_tokens": 9,
+   "prompt_tokens": 323,
+   "cached_tokens": 0,
+   "decode_tok_s": 45.37,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": ""
+   }
+  },
+  {
+   "id": "late_context_partial-11",
+   "family": "late_context_partial",
+   "sent_s": 0.0,
+   "ttft_s": 0.182,
+   "total_s": 0.533,
+   "completion_tokens": 18,
+   "prompt_tokens": 422,
+   "cached_tokens": 0,
+   "decode_tok_s": 48.41,
+   "finish": "stop",
+   "answer": {
+    "web_query": "",
+    "memory_query": "",
+    "react": {
+     "act": "none",
+     "emotion": "happy"
+    }
+   }
+  },
+  {
+   "id": "thread_note-11",
+   "family": "thread_note",
+   "sent_s": 0.0,
+   "ttft_s": 0.217,
+   "total_s": 2.177,
+   "completion_tokens": 109,
+   "prompt_tokens": 608,
+   "cached_tokens": 0,
+   "decode_tok_s": 55.11,
+   "finish": "stop",
+   "answer": {
+    "on": "dinner plans",
+    "open": [
+     {
+      "kind": "asked",
+      "cite": 51037,
+      "what": "what he is actually having for dinner"
+     }
+    ],
+    "speakers": [
+     "robot",
+     "someone",
+     "speaker_1",
+     "Ryan"
+    ],
+    "to_me": "no",
+    "role": "in",
+    "move": "ask"
+   }
+  }
+ ]
+}
