@@ -39,6 +39,8 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from mind.words import words_for_him
+
 # --------------------------------------------- 711's kind rule, mirrored
 
 #: The kinds, spelled as `mind.worth` spells them (held equal by test).
@@ -70,9 +72,7 @@ _WORK = (r"(work|sprint|meeting|project|code|coding|\bgta\b|game|spire|boss|magi
 
 def strip_tags(text: Any) -> str:
     """`mind.worth.strip_tags`, mirrored."""
-    t = re.sub(r"\[[A-Z]+:[^\]]*\]", " ", str(text or ""))
-    t = re.sub(r"^\s*SAY:\s*", "", t.strip())
-    return re.sub(r"\s+", " ", t).strip()
+    return words_for_him(text)  # BRIEF 788: the one owner
 
 
 def kind_of(text: Any) -> str:

@@ -48,6 +48,8 @@ import re
 import threading
 from collections.abc import Iterable
 
+from mind.words import words_for_him
+
 __all__ = [
     "ACTION_TAG_RE",
     "BARE_CUE_WORDS",
@@ -327,13 +329,11 @@ def _scan(
     per tag and `parse_reply` is on the speech path of every delta, so only
     `parse_marks` pays for it.
     """
-    text = text or ""
     cues: list[str] = []
-    if head:
-        prefix = SAY_PREFIX_RE.match(text)
-        if prefix is not None:
-            cues.append(prefix.group(1))
-            text = text[prefix.end() :]
+    #: BRIEF 788: the cue goes through the one owner of the words that reach
+    #: him -- at the head when `head`, and after every line break wherever it
+    #: stands (`[spoke first, unprompted]\n\nSAY: ...` was spoken, turn 52192).
+    text = words_for_him(text or "", head=head, keep_tags=True, cues=cues)
     tags: list[ActionTag] = []
     out: list[str] = []
     tag_at: list[int] = []

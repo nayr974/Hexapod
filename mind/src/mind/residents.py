@@ -63,6 +63,7 @@ from .common import (
     truncate,
     write_state,
 )
+from .words import words_for_him
 
 log = logging.getLogger("mind.residents")
 
@@ -264,14 +265,12 @@ def _turn_beat(row: Mapping[str, Any], reply: str = "") -> Beat:
 #: `brain`; held equal by test_697c).
 REPLY_WORDS = 30
 I_SAID = "I said:"
-_TAG_RE = re.compile(r"\[[^\[\]\n]{0,80}\]|\[[^\]\n]*$")
-_SAY_HEAD_RE = re.compile(r"^\s*SAY:\s*")
 
 
 def spoken(text: object) -> str:
     """697c (4): a saved reply as it was said: tags and a `SAY:` head off, at
     most `REPLY_WORDS` words. Pure."""
-    words = _SAY_HEAD_RE.sub("", _TAG_RE.sub(" ", str(text or ""))).split()
+    words = words_for_him(text).split()  # BRIEF 788: the one owner
     if len(words) > REPLY_WORDS:
         words = words[:REPLY_WORDS]
         words[-1] += "..."
