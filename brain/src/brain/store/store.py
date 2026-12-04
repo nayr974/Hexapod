@@ -784,10 +784,11 @@ class Store:
         """Read rows. Never joins -- a join is a view under `brain/store/views/`.
 
         ``where`` keys are column names. A scalar means ``=``; a list means
-        ``IN``; a one-entry dict is an operator, one of ``= != < <= > >= like
-        match``. On the virtual tables the table's own name is a key meaning
-        ``MATCH`` (`turns_fts`), and on `embeddings` a vector value on the
-        `embedding` column is a k-nearest MATCH whose ``k`` is ``limit`` unless
+        ``IN``; a dict is operators, one of ``= != < <= > >= like
+        match``, ANDed when there are several (BRIEF 795: a key range). On
+        the virtual tables the table's own name is a key meaning ``MATCH``
+        (`turns_fts`), and on `embeddings` a vector value on the `embedding`
+        column is a k-nearest MATCH whose ``k`` is ``limit`` unless
         ``where["k"]`` says otherwise. BRIEF 793 (3): timed on the loop thread
         (`read_clock`), its decode included.
         """
@@ -1071,16 +1072,21 @@ class Store:
                 raise ColumnError(
                     f"{info.name} has no column {name!r}; columns are {', '.join(info.columns)}"
                 )
-            if isinstance(value, dict) and len(value) == 1:
-                op, operand = next(iter(value.items()))
-                if op not in _OPS:
-                    raise ColumnError(f"unknown operator {op!r}; one of {', '.join(_OPS)}")
-                if op == "match":
-                    matched = True
-                    if name == vector_column:
-                        operand = _serialize_vector(operand, f"{info.name}.{name}")
-                clauses.append(f"{_q(name)} {_OPS[op]} ?")
-                params.append(operand)
+            if isinstance(value, dict) and value:
+                #: BRIEF 795: several operators on one column are ANDed, so a
+                #: key PREFIX is a range (`{">=": "fact.", "<": "fact/"}`) that
+                #: SEARCHes the column's index where `LIKE` scans the table.
+                for op, given in value.items():
+                    if op not in _OPS:
+                        raise ColumnError(
+                            f"unknown operator {op!r}; one of {', '.join(_OPS)}")
+                    operand = given
+                    if op == "match":
+                        matched = True
+                        if name == vector_column:
+                            operand = _serialize_vector(given, f"{info.name}.{name}")
+                    clauses.append(f"{_q(name)} {_OPS[op]} ?")
+                    params.append(operand)
             elif name == vector_column:
                 clauses.append(f"{_q(name)} MATCH ?")
                 params.append(_serialize_vector(value, f"{info.name}.{name}"))
