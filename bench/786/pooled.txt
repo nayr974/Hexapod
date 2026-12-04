@@ -1,0 +1,4 @@
+old wording (step 0 + base2): runs=4 pairs=6 mean agree of 12: to_me=11.50 role=12.00 move=9.67 all_three=9.33 per_pair=[8, 9, 9, 10, 11, 9]; ask on question-last items 21/24
+try2/3 (short ask clause): runs=4 pairs=6 mean agree of 12: to_me=11.00 role=12.00 move=10.00 all_three=9.50 per_pair=[10, 7, 10, 9, 12, 9]; ask on question-last items 21/24
+try1 (to_me+ask, not kept): runs=2 pairs=1 mean agree of 12: to_me=10.00 role=12.00 move=9.00 all_three=7.00 per_pair=[7]; ask on question-last items 2/12
+try4/5 (ask clause of try1, to_me as was): runs=4 pairs=6 mean agree of 12: to_me=11.33 role=12.00 move=10.33 all_three=9.67 per_pair=[9, 10, 11, 9, 10, 9]; ask on question-last items 3/24

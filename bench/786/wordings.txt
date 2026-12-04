@@ -1,0 +1,14 @@
+Brief 786 after-reads: live Tier B http://192.168.88.3:8004 (tier-b-qwen36-a3b.service), the 12
+thread_note requests of frozen_requests.json, JUDGING sampling (0.2/0.8/20; no sampling.* knob rows on
+gx10-1's store, read 2026-12-04T22:48Z), priority 10, under tools/benchguard.py (his last voice turn
+2026-12-04T21:06:30Z at every start). Command: python -I run.py http://192.168.88.3:8004 [--after];
+--after swaps in the tree's thread_note.SYSTEM; outputs renamed to the prefixes below. Pooled: pool.py.
+
+base2 (ended 22:55:08Z)  old wording (750/755), a second baseline pair beside step 0's run-1/run-2.
+try1  (ended 22:51:42Z)  to_me: "was the last line a person spoke addressed to the robot: yes, no or
+                         unclear (the robot's own lines are never that line)" + the try4/5 ask clause.
+try2  (ended 22:53:24Z)  to_me as was; ask: "(ask its open question again: only once he has spoken after
+try3  (ended 22:54:15Z)  it and not answered it, so never while the robot's question is the last line)".
+try4  (ended ~22:56:30Z) to_me as was; ask: "(ask its open question again, only when he has spoken since
+try5  (ended 22:57:16Z)  it was asked and his words did not answer it; while the robot's question is the
+                         last line he has not had his turn, and the move is "rest")". KEPT (the tree's).
