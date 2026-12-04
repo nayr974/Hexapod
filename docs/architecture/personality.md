@@ -171,7 +171,7 @@ that he is free; his yes brings the held question, anything else leaves it held.
 raises no price and is no rule the words follow (Ryan, 2026-12-03, decision 341: "this shouldn't be a hard rule or a explicit script it reads"; "I don't want the cost raised yet, I just want the hedging"). What the two readers were shown is kept, as an
 instrument and not a sense: a scene event's frames before the downscale with the
 description returned, and the gist's frame with its reading when nothing else was kept
-for five minutes, on gx10-1 for two days (781). From those kept items he freezes one sample on the
+for five minutes, a clip at most once a minute, on gx10-1 for two days (781). From those kept items he freezes one sample on the
 console's Yardstick page and marks each reading (how many people, who, doing what, free
 or occupied, the description right or wrong); every reader tried later is scored on that
 one set (780, decision 348). The scene's description of a person never
