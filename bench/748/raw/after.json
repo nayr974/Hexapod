@@ -1,0 +1,324 @@
+{
+ "phase": "after",
+ "started": "2026-12-04T01:20:41.376Z",
+ "his_last_voice_turn": "2026-12-04T01:08:30.488Z",
+ "age_s": 731.462855,
+ "unit": {
+  "MainPID": "2006384",
+  "NRestarts": "0",
+  "ExecMainStartTimestamp": "Thu 2026-12-03 18:10:24 MST",
+  "ActiveState": "active",
+  "InactiveExitTimestamp": "Thu 2026-12-03 18:10:24 MST",
+  "ActiveEnterTimestamp": "Thu 2026-12-03 18:11:21 MST",
+  "ActiveExitTimestamp": "Thu 2026-12-03 18:10:20 MST",
+  "InactiveEnterTimestamp": "Thu 2026-12-03 18:10:24 MST"
+ },
+ "container_started": "2026-12-04T01:10:24.805784694Z",
+ "log_748": [
+  "INFO:__main__:748: precision int8: {'talker': 196, 'predictor': 51, 'cuda_allocated_gib_before': 3.911, 'cuda_allocated_gib_after': 2.502} in 0.5 s (compiled at the warmup's capture)\n"
+ ],
+ "log_ready": [
+  "INFO:__main__:CUDA warmup complete \u2014 server ready.",
+  "INFO:     Application startup complete."
+ ],
+ "alone": [
+  {
+   "first_byte_ms": 338.0623949924484,
+   "total_ms": 2754.086288041435,
+   "audio_s": 6.48,
+   "xrt": 2.352867456672261,
+   "sha256": "acd1ecc06599a632d32a0bcc002502433c529dec2bc406e2e37f85f40db865d5",
+   "run": 0,
+   "s": "s0"
+  },
+  {
+   "first_byte_ms": 338.026138022542,
+   "total_ms": 1588.4819880593568,
+   "audio_s": 3.68,
+   "xrt": 2.3166771972629316,
+   "sha256": "1027c91eb9f7471ee5d3b745a204d5a114adb59ec0b0a9a211671b1ee4a2b11e",
+   "run": 0,
+   "s": "s1"
+  },
+  {
+   "first_byte_ms": 329.828622052446,
+   "total_ms": 1499.5249250205234,
+   "audio_s": 3.36,
+   "xrt": 2.2407096700670133,
+   "sha256": "923550648cf8d45c6022187740e2366c97017ed9359a8afa1459f1e20941d5c1",
+   "run": 0,
+   "s": "s2"
+  },
+  {
+   "first_byte_ms": 339.01498501654714,
+   "total_ms": 653.0675339745358,
+   "audio_s": 1.28,
+   "xrt": 1.9599810638418744,
+   "sha256": "2628ad398c9355102bf8f0d3a0feda8e48955e4d9e2f3f53141ae611310152db",
+   "run": 0,
+   "s": "s3"
+  },
+  {
+   "first_byte_ms": 344.34802108444273,
+   "total_ms": 2729.0663570165634,
+   "audio_s": 6.48,
+   "xrt": 2.374438416764621,
+   "sha256": "acd1ecc06599a632d32a0bcc002502433c529dec2bc406e2e37f85f40db865d5",
+   "run": 1,
+   "s": "s0"
+  },
+  {
+   "first_byte_ms": 343.5791250085458,
+   "total_ms": 1647.8603130672127,
+   "audio_s": 3.68,
+   "xrt": 2.233198998008699,
+   "sha256": "1027c91eb9f7471ee5d3b745a204d5a114adb59ec0b0a9a211671b1ee4a2b11e",
+   "run": 1,
+   "s": "s1"
+  },
+  {
+   "first_byte_ms": 299.9852900393307,
+   "total_ms": 1478.9373070234433,
+   "audio_s": 3.36,
+   "xrt": 2.271901576925153,
+   "sha256": "923550648cf8d45c6022187740e2366c97017ed9359a8afa1459f1e20941d5c1",
+   "run": 1,
+   "s": "s2"
+  },
+  {
+   "first_byte_ms": 337.1148379519582,
+   "total_ms": 603.1205609906465,
+   "audio_s": 1.28,
+   "xrt": 2.122295412873266,
+   "sha256": "2628ad398c9355102bf8f0d3a0feda8e48955e4d9e2f3f53141ae611310152db",
+   "run": 1,
+   "s": "s3"
+  },
+  {
+   "first_byte_ms": 334.95743200182915,
+   "total_ms": 2734.4258039956912,
+   "audio_s": 6.48,
+   "xrt": 2.3697845414313576,
+   "sha256": "acd1ecc06599a632d32a0bcc002502433c529dec2bc406e2e37f85f40db865d5",
+   "run": 2,
+   "s": "s0"
+  },
+  {
+   "first_byte_ms": 318.0991989793256,
+   "total_ms": 1615.1339639909565,
+   "audio_s": 3.68,
+   "xrt": 2.2784487739374946,
+   "sha256": "1027c91eb9f7471ee5d3b745a204d5a114adb59ec0b0a9a211671b1ee4a2b11e",
+   "run": 2,
+   "s": "s1"
+  },
+  {
+   "first_byte_ms": 345.69019300397485,
+   "total_ms": 1521.8866970390081,
+   "audio_s": 3.36,
+   "xrt": 2.2077859058346694,
+   "sha256": "923550648cf8d45c6022187740e2366c97017ed9359a8afa1459f1e20941d5c1",
+   "run": 2,
+   "s": "s2"
+  },
+  {
+   "first_byte_ms": 356.36444203555584,
+   "total_ms": 626.7595839453861,
+   "audio_s": 1.28,
+   "xrt": 2.042250382423407,
+   "sha256": "2628ad398c9355102bf8f0d3a0feda8e48955e4d9e2f3f53141ae611310152db",
+   "run": 2,
+   "s": "s3"
+  },
+  {
+   "first_byte_ms": 347.2689420450479,
+   "total_ms": 2774.373408057727,
+   "audio_s": 6.48,
+   "xrt": 2.3356625251596883,
+   "sha256": "acd1ecc06599a632d32a0bcc002502433c529dec2bc406e2e37f85f40db865d5",
+   "run": 3,
+   "s": "s0"
+  },
+  {
+   "first_byte_ms": 316.4662850322202,
+   "total_ms": 1610.453280969523,
+   "audio_s": 3.68,
+   "xrt": 2.285070944612918,
+   "sha256": "1027c91eb9f7471ee5d3b745a204d5a114adb59ec0b0a9a211671b1ee4a2b11e",
+   "run": 3,
+   "s": "s1"
+  },
+  {
+   "first_byte_ms": 307.87940905429423,
+   "total_ms": 1476.1687240097672,
+   "audio_s": 3.36,
+   "xrt": 2.276162572306178,
+   "sha256": "923550648cf8d45c6022187740e2366c97017ed9359a8afa1459f1e20941d5c1",
+   "run": 3,
+   "s": "s2"
+  },
+  {
+   "first_byte_ms": 340.0570070371032,
+   "total_ms": 624.5294990949333,
+   "audio_s": 1.28,
+   "xrt": 2.0495428988622204,
+   "sha256": "2628ad398c9355102bf8f0d3a0feda8e48955e4d9e2f3f53141ae611310152db",
+   "run": 3,
+   "s": "s3"
+  },
+  {
+   "first_byte_ms": 322.3870329093188,
+   "total_ms": 2935.2577979443595,
+   "audio_s": 6.48,
+   "xrt": 2.2076425466063387,
+   "sha256": "acd1ecc06599a632d32a0bcc002502433c529dec2bc406e2e37f85f40db865d5",
+   "run": 4,
+   "s": "s0"
+  },
+  {
+   "first_byte_ms": 686.9132720166817,
+   "total_ms": 2707.757123047486,
+   "audio_s": 3.68,
+   "xrt": 1.3590583766457933,
+   "sha256": "1027c91eb9f7471ee5d3b745a204d5a114adb59ec0b0a9a211671b1ee4a2b11e",
+   "run": 4,
+   "s": "s1"
+  },
+  {
+   "first_byte_ms": 329.54393804538995,
+   "total_ms": 1764.3661249894649,
+   "audio_s": 3.36,
+   "xrt": 1.904366646134777,
+   "sha256": "923550648cf8d45c6022187740e2366c97017ed9359a8afa1459f1e20941d5c1",
+   "run": 4,
+   "s": "s2"
+  },
+  {
+   "first_byte_ms": 441.1009659525007,
+   "total_ms": 761.9478680426255,
+   "audio_s": 1.28,
+   "xrt": 1.6799049563432773,
+   "sha256": "2628ad398c9355102bf8f0d3a0feda8e48955e4d9e2f3f53141ae611310152db",
+   "run": 4,
+   "s": "s3"
+  }
+ ],
+ "sha256": {
+  "s0": [
+   "acd1ecc06599a632d32a0bcc002502433c529dec2bc406e2e37f85f40db865d5"
+  ],
+  "s1": [
+   "1027c91eb9f7471ee5d3b745a204d5a114adb59ec0b0a9a211671b1ee4a2b11e"
+  ],
+  "s2": [
+   "923550648cf8d45c6022187740e2366c97017ed9359a8afa1459f1e20941d5c1"
+  ],
+  "s3": [
+   "2628ad398c9355102bf8f0d3a0feda8e48955e4d9e2f3f53141ae611310152db"
+  ]
+ },
+ "stable_across_runs": true,
+ "against_clip": {
+  "byte_equal": false,
+  "bytes": [
+   787200,
+   718080
+  ],
+  "snr_db": -3.094906332407623,
+  "per_sentence": [
+   {
+    "s": "s0",
+    "ours_s": 6.48,
+    "clip_s": 5.199854166666666,
+    "equal": false
+   },
+   {
+    "s": "s1",
+    "ours_s": 3.68,
+    "clip_s": 3.6743333333333332,
+    "equal": false
+   },
+   {
+    "s": "s2",
+    "ours_s": 3.36,
+    "clip_s": 3.3657916666666665,
+    "equal": false
+   },
+   {
+    "s": "s3",
+    "ours_s": 1.28,
+    "clip_s": 1.1195,
+    "equal": false
+   }
+  ]
+ },
+ "tagged": [
+  {
+   "first_byte_ms": 281.03964298497885,
+   "total_ms": 282.0253869285807,
+   "audio_s": 0.48,
+   "xrt": 1.701974440058312,
+   "sha256": "4017458d5577d0ca13791fabe68b16ed9655f64f18f03eaea766fbb765bff67a",
+   "chars": 3,
+   "instruct": "excited, energetic",
+   "ended": true
+  },
+  {
+   "first_byte_ms": 330.66091197542846,
+   "total_ms": 1085.0775679573417,
+   "audio_s": 2.24,
+   "xrt": 2.064368544837582,
+   "sha256": "3064c1d95550e3d8c2281deae1bf1db3e0d660a2c461da66526f81d3c8ea4fc3",
+   "chars": 31,
+   "instruct": "speak sadly, subdued",
+   "ended": true
+  },
+  {
+   "first_byte_ms": 334.0462539345026,
+   "total_ms": 1825.783826992847,
+   "audio_s": 4.24,
+   "xrt": 2.322290260936029,
+   "sha256": "e386e708b1ffe8817e7ef988b4ba6e16f6ed726ceb0f1686ba5f024dc1df6d60",
+   "chars": 67,
+   "instruct": "sound curious and inquisitive",
+   "ended": true
+  },
+  {
+   "first_byte_ms": 354.7462580027059,
+   "total_ms": 3293.417770997621,
+   "audio_s": 7.92,
+   "xrt": 2.4047966430936345,
+   "sha256": "4eb589b1a48079f8dc81f62a6aa2ec8f45b4cc3168f371dc7cb11bac2027c823",
+   "chars": 154,
+   "instruct": "speak thoughtfully, considered and unhurried",
+   "ended": true
+  },
+  {
+   "first_byte_ms": 338.57535396236926,
+   "total_ms": 5287.784995045513,
+   "audio_s": 12.96,
+   "xrt": 2.4509317251255696,
+   "sha256": "b18780bfcec46141badf6fb4b7f7927657fa5b40bfe19f54cc456fb4acf2d597",
+   "chars": 220,
+   "instruct": "speak happily, warm and bright",
+   "ended": true
+  }
+ ],
+ "ended": "2026-12-04T01:21:28.496Z",
+ "server_log": {
+  "step_ms_p50": 28.1675,
+  "n_steps_chunks": 127,
+  "engine_first_chunk_ms_p50": 335.9065
+ },
+ "gpu_mib": 6022,
+ "summary": {
+  "first_byte_alone_p50": 338.0442665074952,
+  "xrt_p50": 2.236954334037856,
+  "step_ms_p50": 28.1675,
+  "stable_across_runs": true,
+  "clip_byte_equal": false,
+  "clip_snr_db": -3.094906332407623,
+  "all_tagged_ended": true,
+  "gpu_mib": 6022
+ }
+}
