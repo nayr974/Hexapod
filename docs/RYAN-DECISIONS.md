@@ -13,6 +13,9 @@ each section.
 
 ## Answered
 
+### 351. Qwen4 is not swapped in; it waits for the bake-off (his own session; recorded 2026-12-04 17:34Z)
+**His words.** Given 783's results (it boots and passes every drop-in check; decode 46 to 55 tok/s with MTP 1 against the live model's 72; its answers not visibly better on four Tier B call families, 12 exchanges each) and the suggestion to leave the live model and make Qwen4 an arm of the vision bake-off: "Suprising that the results aren't better, in benchmarks it scores significantly higher than 3.6. Ok we will hold for the bakeoff". **Effect.** The live Tier B stays Qwen3.6-35B-A3B. Qwen4-35B-A3B is an arm of the bake-off for the gist's read, scored on his yardstick labels, one run of it with light thinking on. The candidate unit (`deploy/gx10-2/tier-b-qwen4-a3b.service`, not linked) and the swap-change list (`docs/results/783-qwen4-tier-b.md`) stand ready.
+
 ### 350. A dev key seen in a session is not rotated (his own session; recorded 2026-12-04 16:27Z)
 **His words.** Told the TTS service's key was printed once into the worker's session output by a process search, and asked whether to rotate it: "No, I'm not concerned about dev keys". **Effect.** No rotation, as with the Tier B key before it. The cause is fixed (784: the key leaves the command line). A dev key of the boxes' own services seen only inside a session is told to him, not asked about.
 
