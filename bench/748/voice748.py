@@ -20,8 +20,10 @@ Every phase:
      about 68 s);
   4. the memory the engine holds: nvidia-smi's used_memory for the container's
      main process.
-before/after also REFUSE unless his last voice turn is at least 10 minutes old
-(gx10-1's turns, mode=ro), and use the live key (the container's TTS_API_KEY,
+before/after run under tools/benchguard.py: they REFUSE unless his last voice turn
+is at least 10 minutes old (gx10-1's turns, mode=ro), and at his first onset during
+the run every request in flight is cut, none more is sent, the phase exits nonzero
+"stopped at his onset <ts>" and writes no raw file (rerun, never resumed). They use the live key (the container's TTS_API_KEY,
 that one name, never printed). `after` adds the restart's times: systemd's own
 stamps (the stop, the start, active), the container's start, the log's 748
 line and "server ready", so the start's duration and the outage are read off them.
@@ -44,7 +46,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 RAW = os.path.join(HERE, "raw")
 sys.path.insert(0, os.path.join(REPO, "bench", "747"))
-import proof as p747  # noqa: E402  (747's activity check and key read)
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import benchguard  # noqa: E402  (the one onset guard)
+import proof as p747  # noqa: E402  (747's key read and unit times)
 
 TEXTS = p747.TEXTS
 TAGGED = [
@@ -63,6 +67,9 @@ TAGGED = [
 GAP = b"\0" * (2 * 24000 * 400 // 1000)
 RUNS = 5
 LOG = os.path.expanduser("~/.local/state/hexapod/log/tts-qwen3-vc.log")
+LIVE_URL = "http://127.0.0.1:8013"
+#: How a request is opened: plain for the bench server, the guard's for a live phase.
+OPEN = urllib.request.urlopen
 
 
 def utc():
@@ -79,7 +86,7 @@ def render(url, key, text, instruct=None):
     req = urllib.request.Request(f"{url}/v1/audio/speech", data=json.dumps(body).encode(), headers=headers)
     t0 = time.perf_counter()
     first, pcm = None, b""
-    with urllib.request.urlopen(req, timeout=180) as r:
+    with OPEN(req, timeout=180) as r:
         while True:
             b = r.read(4096)
             if not b:
@@ -158,17 +165,17 @@ def main():
         sys.exit(__doc__)
     os.makedirs(RAW, exist_ok=True)
     out = {"phase": phase, "started": utc()}
+    guard = None
     if phase == "bench":
         url, key, container = "http://127.0.0.1:8015", "", "bench748-srv"
         name = f"bench_{sys.argv[2]}"
         log = sys.argv[3] if len(sys.argv) > 3 else None
     else:
-        last, age = p747.his_last_turn_age_s()
-        print(f"his last voice turn {last} ({age:.0f} s ago)")
-        if age < p747.QUIET_S:
-            sys.exit(f"REFUSED: his last voice turn is {age:.0f} s old (< {p747.QUIET_S} s); nothing was sent")
-        out.update(his_last_voice_turn=last, age_s=age)
-        url, key, container, name, log = "http://127.0.0.1:8013", p747.tts_key(), "qwen3-tts-vc", phase, LOG
+        global OPEN
+        guard = benchguard.start()
+        OPEN = guard.urlopen
+        out.update(his_last_voice_turn=guard.last_turn, age_s=guard.age_s)
+        url, key, container, name, log = LIVE_URL, p747.tts_key(), "qwen3-tts-vc", phase, LOG
         if not key:
             sys.exit("TTS_API_KEY not found in the container")
         if phase == "after":
@@ -217,6 +224,8 @@ def main():
         "clip_snr_db": out["against_clip"]["snr_db"],
         "all_tagged_ended": all(r["ended"] for r in tagged),
         "gpu_mib": out["gpu_mib"]}
+    if guard:
+        guard.check()  # a phase stopped at his onset writes nothing
     json.dump(out, open(os.path.join(RAW, f"{name}.json"), "w"), indent=1)
     print(json.dumps(out["summary"], indent=1))
     print(json.dumps(out["against_clip"]["per_sentence"]))
@@ -236,11 +245,14 @@ def main():
         out["summary"]["restart"] = out["restart"]
         before = json.load(open(os.path.join(RAW, "before.json")))
         out["summary"]["before"] = before["summary"]
+        guard.check()
         json.dump(out, open(os.path.join(RAW, f"{name}.json"), "w"), indent=1)
         print(json.dumps(out["restart"], indent=1))
         print("before:", json.dumps(before["summary"]))
         print("unit:", json.dumps(out["unit"]), "container started:", out["container_started"])
         print("748 line:", out["log_748"] or "MISSING")
+    if guard:
+        guard.close()
 
 
 if __name__ == "__main__":
