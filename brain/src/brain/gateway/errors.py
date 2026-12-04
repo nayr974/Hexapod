@@ -39,6 +39,27 @@ class TierUnavailable(GatewayError):
         self.tier = tier
 
 
+class PoolExhausted(TierUnavailable):
+    """The 2026-12-03 pool fault: no free slot in the tier's connection pool
+    within `pool.POOL_ACQUIRE_S`. A `TierUnavailable` so every caller's
+    existing handling applies; it never marks the tier unreachable, because
+    the engine answered nothing -- the brain never asked it."""
+
+    def __init__(self, message: str, *, tier: str, in_use: int, size: int) -> None:
+        super().__init__(message, tier=tier)
+        self.in_use = in_use
+        self.size = size
+
+
+class PoolPreempted(GatewayError):
+    """This call's connection was taken for his turn (`pool.Pool.oldest_not_his`)."""
+
+    def __init__(self, message: str, *, tier: str, consumer: str = "") -> None:
+        super().__init__(message)
+        self.tier = tier
+        self.consumer = consumer
+
+
 class DeadlineExceeded(GatewayError):
     """`deadline_s` passed. The HTTP request is cancelled and closed."""
 

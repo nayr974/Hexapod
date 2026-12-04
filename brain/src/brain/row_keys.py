@@ -302,6 +302,7 @@ __all__ = [
     "HEALTH_CONTEXT_SEAL_KEYS",
     "HEALTH_GATEWAY_CLIP_RING_KEYS",
     "HEALTH_ENGINE_KEYS",
+    "HEALTH_GATEWAY_POOL_KEYS",
     "LINTED",
     "DIARIZATION_EVENT",
     "MIC_INGEST_EVENT",
@@ -520,6 +521,8 @@ __all__ = [
     "MARKS_SECOND_PASS_FIRST_PARTIAL_S",
     "MARKS_SECOND_PASS_PRE_ROLL_S",
     "MARKS_SECOND_PASS_RULE",
+    "MARKS_FIRST_TEXT",
+    "MARKS_SECOND_TEXT",
     "MARKS_SECOND_PASS_CHARS",
     "MARKS_SECOND_PASS_CLIP_S",
     "MARKS_SECOND_PASS_LEAD_S",
@@ -2620,6 +2623,12 @@ HEALTH_ENGINE_KEYS: frozenset[str] = frozenset({
     "boot_tracebacks", "boot_tracebacks_read", "container_source",
 })
 
+#: The 2026-12-03 pool fault: `/health.gateway.pool`, the Tier A pool's slots
+#: held and its size (`ModelGateway.pool_health`). Nested, so declared beside
+#: `HEALTH_WRITES` the way `HEALTH_ENGINE_KEYS` is;
+#: `tests/contract/test_pool_his_turn_is_never_starved.py` holds it equal.
+HEALTH_GATEWAY_POOL_KEYS: frozenset[str] = frozenset({"in_use", "max"})
+
 #: BRIEF 429 (5): the key `/health.mind.inner_life` gains -- rows written with
 #: `turns.source='inner_life'` since boot. Nested, so declared beside
 #: `HEALTH_WRITES` the way 426 declared `HEALTH_ENGINE_VERIFICATION_ADDS`;
@@ -3151,6 +3160,14 @@ MARKS_SECOND_PASS_FIRST_PARTIAL_S = "second_pass_first_partial_s"
 #: BRIEF 746 (1): THE PRE-ROLL THE ONSET TRIM USED, read from the console's
 #: `hearing.pre_roll_s` at the onset; `None` when no onset was marked.
 MARKS_SECOND_PASS_PRE_ROLL_S = "second_pass_pre_roll_s"
+#: BOTH LISTENS' TEXTS, on Ryan's word (decision 107: rows may carry his
+#: words; planning 2026-12-03). `first_text` is the first (streaming) listen's
+#: final text; `second_text` is the second listen's own returned text, kept
+#: when a rule (`head_kept`, `first_pass_short`) or an empty return left the
+#: first listen's words standing, `None` when it returned nothing (no clip, a
+#: timeout, an error). Both `None` when the second pass is off.
+MARKS_FIRST_TEXT = "first_text"
+MARKS_SECOND_TEXT = "second_text"
 
 # =====================================================================
 # `played_ms_pi` -- TASK 135 PART B: WHAT REACHED THE ROOM
@@ -3240,6 +3257,8 @@ TURN_MARKS_WRITES: frozenset[str] = frozenset({
     #: Brief 746: the rule, the first partial's offset, the pre-roll used.
     MARKS_SECOND_PASS_RULE, MARKS_SECOND_PASS_FIRST_PARTIAL_S,
     MARKS_SECOND_PASS_PRE_ROLL_S,
+    #: Planning 2026-12-03: both listens' texts.
+    MARKS_FIRST_TEXT, MARKS_SECOND_TEXT,
     #: TASK 135 PART B's `played_ms_pi` WAS DECLARED HERE AND IS GONE
     #: (2026-10-03). The row is written 1.5-2.0 s before the Pi's
     #: `speaker_report` lands, so the key was non-null on 0 of 12 rows and

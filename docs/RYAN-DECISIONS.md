@@ -13,6 +13,12 @@ each section.
 
 ## Answered
 
+### 345. Qwen4-35B-A3B: hold (his own session; recorded 2026-12-04 04:47Z)
+**His words.** "Qwen4-35B-A3B has been released but I don't think there's vLLM support yet"; told a search found day-0 vLLM support and an official FP8 build, and offered a test copy beside Tier B: "No, just hold for now. I'll watch user forums for the Spark to see otherse try it first". **Effect.** No Qwen4 model is downloaded, benched or briefed until he raises it.
+
+### 344. The gates run in parallel; the orders and the whole-tree clock run nightly (his own session; recorded 2026-12-04 04:47Z)
+**His words.** "These test runs seem rather inefficient, is there a way to speed them up?"; asked whether CLAUDE.md's PUBLISH sentence may change to say `make test` runs in twelve processes, a FULL is lint, test, the span's clock arms and the replay arms with the engine stopped, and `test-orders` and the whole-tree `test-clock` run nightly: "ok to change it"; and, the same evening, on the day's pace: "oh man we worked hard yesterday to speed up dev but we haven't gone live with that work almost 24 hours later, sad". **Effect.** Brief 776 (message brief, built as review/776): `make test` 1,643 s to 165 s on gx10-2 at twelve shards with the count held to one collection; the clock arms at once; the shard count on a box taken from its free memory (margins gx10-2 24 GiB, gx10-1 8 GiB) and a runner that refuses while another pytest runs; the existing 09:30Z nightly keeps the orders and the whole-tree clock and ends in a `NIGHTLY-VERDICT` line. It lands by one last old-style FULL; CLAUDE.md's sentence is written at that landing.
+
 ### 343. Expediting the backlog; a hold set and lifted (his own session; recorded 2026-12-03 23:45Z)
 **His words.** "anything else we can expidite to get the backlog of changes in?"; told the remaining work would land as one long run about 00:45Z: "brutal"; then "hold on the long run and further changes if the short run is successful"; then, the short run being late: "ok never mind on the hold then, if the robot can't be ready at 3 then go ahead with the long run after". **Effect.** The remaining LIGHT briefs go as one batch, built in parallel ahead of their gate; a pre-flight of minutes (lint, the batch's tests, the one-place and census tests) runs before every gate; the batch was split from the FULL so a RED costs one LIGHT gate and not a derive (wb5L landed 303de476d, the FULL wbF2 follows). The hold stood from about 21:45Z to about 21:50Z and stopped nothing.
 

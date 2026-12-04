@@ -56,12 +56,17 @@ button.chip{background:none;cursor:pointer}
 #health-pop{position:fixed;top:3.2rem;right:16px;z-index:60;width:min(440px,calc(100vw - 32px));
   max-height:70vh;overflow:auto;background:var(--panel);border:1px solid var(--line);
   border-radius:9px;padding:.6rem .75rem;box-shadow:0 8px 24px rgba(0,0,0,.35)}
-main{padding:.9rem;display:flex;flex-direction:column;gap:.9rem;max-width:1600px}
+/* BRIEF 682. The page fills the window up to 150rem and is centred past that.
+   It is the container the width rules below ask, so a pinned chat, which
+   narrows it, moves the breakpoints as a narrower window would. */
+main{padding:.9rem;display:flex;flex-direction:column;gap:.9rem;max-width:150rem;
+  margin-inline:auto;container-type:inline-size;container-name:page}
+p.note{max-width:100ch}
 section.card{background:var(--panel);border:1px solid var(--line);border-radius:9px;
   padding:.7rem .85rem;min-width:0}
 section.card > h2{margin:0 0 .55rem;font-size:12px;text-transform:uppercase;
   letter-spacing:.09em;color:var(--dim)}
-.grid{display:grid;gap:.9rem;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.grid{display:grid;gap:.9rem;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
 .tiles{display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
 .tile{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:.45rem .6rem}
 .tile .k{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
@@ -74,7 +79,6 @@ tbody tr:hover{background:var(--panel2)}
 td.wrap,th.wrap{white-space:normal}
 .scroll{overflow:auto;max-height:60vh}
 .scroll.full{max-height:none}
-.scrollx{overflow-x:auto}
 code,.mono{font-family:var(--mono)}
 pre{margin:0;font:11.5px/1.45 var(--mono);white-space:pre-wrap;word-break:break-word;
   background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:.5rem;
@@ -114,7 +118,7 @@ input[type=number]{width:8rem} input[type=text],input[type=password]{width:14rem
   padding:1.4rem 1.6rem;max-width:34rem}
 #gate h2{margin:.1rem 0 .5rem;font-size:17px}
 .hidden{display:none !important}
-.kv{display:grid;grid-template-columns:max-content 1fr;gap:.15rem .8rem;font-size:12.5px}
+.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.15rem .8rem;font-size:12.5px}
 .kv dt{color:var(--dim)} .kv dd{margin:0;font-family:var(--mono);word-break:break-word}
 /* Task 33 Part C. The thumbnail is capped in CSS as well as at the route:
    the route refuses an image larger than the faces feed's frame, and this
@@ -158,14 +162,7 @@ input[type=number]{width:8rem} input[type=text],input[type=password]{width:14rem
 #modes button:hover{background:var(--panel2);color:var(--fg)}
 #modes button.on{background:var(--accent);color:#fff}
 #pause.on{border-color:var(--warn);color:var(--warn)}
-/* The map reads left to right as the progression of inputs to outputs
-   (A.2, Ryan: "it is intended to represent the progression of inputs to
-   outputs"), with the chevrons as real elements between the nodes so a narrow
-   window wraps the arrows with the nodes instead of pointing off the edge. */
-.map{display:flex;gap:.4rem;align-items:stretch;flex-wrap:wrap}
-.map .flow{align-self:center;flex:0 0 auto;color:var(--dim2);font-size:17px;
-  user-select:none}
-.node{flex:1 1 14rem;min-width:12.5rem;background:var(--panel);
+.node{background:var(--panel);
   border:1px solid var(--line);border-radius:9px;padding:.5rem .6rem;min-width:0;
   position:relative;overflow:hidden}
 .node > .hd{display:flex;gap:.4rem;align-items:baseline;margin-bottom:.35rem}
@@ -187,15 +184,11 @@ input[type=number]{width:8rem} input[type=text],input[type=password]{width:14rem
 /* C.2: the domain pages. `absent` is a list of the API's own reasons under a
    table that came back short; it is part of the answer and is styled to be
    read, not tucked away. */
-.kvwrap{margin-top:.5rem}
-.kvwrap .kv{font-size:12.5px}
 ul.absent{margin:.45rem 0 0;padding-left:1.1rem;line-height:1.5}
 ul.absent li{margin-bottom:.2rem}
 ul.absent code{background:var(--panel2);border:1px solid var(--line);border-radius:4px;
   padding:0 .25rem;margin-right:.3rem}
 section.card > p.note.mono{font-size:11px;color:var(--dim2);margin:-.3rem 0 .5rem}
-.map .node a.nm{color:inherit;text-decoration:none}
-.map .node a.nm:hover{color:var(--accent);text-decoration:underline}
 /* C.3: the four primitives. No library, so no vendored bundle: the shapes are
    svg paths and divs and the colours are the page's own tokens. */
 .spark svg{display:block;background:var(--panel2);border:1px solid var(--line);
@@ -237,19 +230,46 @@ section.card > p.note.mono{font-size:11px;color:var(--dim2);margin:-.3rem 0 .5re
 .heatrow .hk{font-size:11px;color:var(--dim)}
 .heatrow .hnow{text-align:right;color:var(--accent);font-family:var(--mono);font-size:10.5px}
 .heatrow .heat{flex-wrap:nowrap}
+/* The stacked bar (`segBar`): a ribbon with a tick on it, and its rows, whose
+   name column is wider than a heat row's. The plane and the link graph. */
+.sbar{position:relative;min-width:4rem}
+.sbar i{min-width:2px}
+.sbar i.gap{min-width:0}
+.sbar b{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--fg)}
+.srows .heatrow{grid-template-columns:minmax(4rem,11rem) 1fr 5.5rem}
+.srows .hk{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plane{max-width:15rem}
+.lgraph{max-width:34rem}
+.plane text,.lgraph text{fill:var(--dim);font:9px var(--mono)}
 .heatrow .heat i{flex:1 1 0;min-width:0}
 /* Task 114: the organism as RRRobot drew it (web2 M6), rebuilt. Each domain
    is a LANE: its node on the map, a connector, and under it a column of
    summary blocks, one per child page, each a link into that page. The lanes
    share one grid whose rows are a subgrid, so every node sits on one line and
    every column starts at one height, and a narrow window wraps a lane as a
-   unit -- a node never ends up above somebody else's column. */
-.org{position:relative;display:grid;gap:0 2.2rem;padding-top:3.4rem;
-  grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:auto 1.9rem auto}
-.lane{display:grid;grid-row:span 3;grid-template-rows:subgrid;min-width:0}
-.lane > .ocol{align-self:start}
+   unit -- a node never ends up above somebody else's column.
+   BRIEF 682, THE WIDTH RULE. layStages() in the script cuts the width it is
+   given into --tracks equal tracks and hands each stage --sub of them by how
+   much the stage holds. A stage spans its tracks, lays what it holds in that
+   many columns (down each, then across, nothing split) and its node's figures
+   in that many pairs. No stage's number is written here or there. */
+.org{position:relative;display:grid;gap:0 1.6rem;padding-top:3.4rem;
+  grid-template-columns:repeat(var(--tracks,6),minmax(0,1fr));grid-auto-rows:auto 1.9rem auto}
+.lane{display:grid;grid-row:span 3;grid-column:span var(--sub,1);grid-template-rows:subgrid;min-width:0}
+.lane > .ocol{align-self:start;display:block;columns:var(--sub,1);column-gap:.4rem}
+.lane > .ocol > *{break-inside:avoid;margin:0 0 .4rem}
+.lane > .ocol > .ot{column-span:all;margin-bottom:.4rem}
+.lane > .ocol > :last-child{margin-bottom:0}
+/* Stages on more than one row: room over the next row for its arcs and for
+   the wires that come down from the row above (organism()'s `between`: down
+   the gap beside the upper stage, along this space, into the lower stage).
+   In one column there is no gap to run in, so none is drawn; each stage
+   keeps the connector down to its own cards. */
+.org.wrapped .lane > .ocol{margin-bottom:4.8rem}
+.org.stacked{padding-top:.4rem}
+.org.stacked .lane > .ocol{margin-bottom:.9rem}
 .org .node{min-width:0;z-index:2}
-.org .node .kv{grid-template-columns:max-content minmax(0,1fr)}
+.org .node .kv{grid-template-columns:repeat(var(--sub,1),max-content minmax(0,1fr))}
 .org .node .kv dd{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .org .node{cursor:pointer}
 .org .node.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
@@ -258,11 +278,10 @@ section.card > p.note.mono{font-size:11px;color:var(--dim2);margin:-.3rem 0 .5re
    across the whole width. */
 .org.flat{grid-auto-rows:auto;row-gap:.9rem}
 .org.flat > .dcols{grid-column:1/-1;margin-top:2.4rem}
-@media (max-width:1180px){.org{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:640px){
-  .org{grid-template-columns:minmax(0,1fr);padding-top:.4rem}
+@container page (max-width:1150px){.org.flat{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container page (max-width:610px){
   /* On a phone the map above a page is navigation and nothing else. */
-  .org.flat{grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}
+  .org.flat{gap:.4rem;padding-top:.4rem}
   .org.flat .node .kv,.org.flat .node .none,.org.flat .node .why{display:none}
   .org.flat .node{padding:.35rem .4rem}
   .org.flat .node > .hd .nm{font-size:10px;letter-spacing:.03em}
@@ -361,7 +380,7 @@ section.card.mapnav{padding-bottom:.5rem}
   stroke-width:3px}
 .cap{font:10.5px/1.6 var(--mono);color:var(--dim2);margin-top:.2rem;overflow-wrap:anywhere}
 .camgrid{display:grid;gap:.9rem;grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
-@media (max-width:900px){.camgrid{grid-template-columns:minmax(0,1fr)}}
+@container page (max-width:870px){.camgrid{grid-template-columns:minmax(0,1fr)}}
 a.oblk .livebit{display:grid;gap:.35rem;margin:.25rem 0 .35rem}
 a.oblk .livebit .radar{max-width:9.5rem;margin:0 auto}
 /* The radar: the body frame, ahead up, left left. */
@@ -441,12 +460,12 @@ figure.mint img{max-width:18rem;max-height:14rem;border-radius:6px;display:block
 .aside.rows .asiderow{display:block} .aside .asidemore{font-size:10px;padding:0 .3rem;margin-top:.15rem}
 .atnone{color:var(--dim2);opacity:.6} body.noasides .aside, body.noasides .atnone{display:none}
 body:not(.chatpinned) main{padding-bottom:4rem}
-body.chatpinned main,body.chatpinned header{padding-right:calc(24rem + .9rem)}
+body.chatpinned{padding-right:24rem}
 body.chatpinned #chatdock{top:0;right:0;bottom:0;width:24rem;max-height:none;border-radius:0;
   box-shadow:none;border-top:0;border-bottom:0;border-right:0}
 @media (max-width:760px){
   #chatdock{left:.5rem;right:.5rem;width:auto}
-  body.chatpinned main,body.chatpinned header{padding-right:.9rem}
+  body.chatpinned{padding-right:0}
   body.chatpinned #chatdock{top:auto;left:.5rem;right:.5rem;bottom:.5rem;width:auto;max-height:62vh;
     border:1px solid var(--line);border-radius:9px}
 }
@@ -455,6 +474,37 @@ button#c-mute{cursor:pointer;background:none}
 button#c-mute:hover{border-color:var(--accent)}
 #c-vol{display:inline-flex;align-items:center;gap:.35rem}
 #c-vol input{width:5.5rem;padding:0;accent-color:var(--accent)}
+/* S8: Home's widgets: one a group of child pages, a row a page. A widget
+   takes the width of whatever column it is put in. */
+.ogrp{break-inside:avoid;min-width:0;background:var(--panel);border:1px solid var(--line);
+  border-radius:7px;padding:.3rem .45rem .1rem}
+.ogrp > h4{margin:0 0 .2rem;font-size:10.5px;font-weight:700;color:var(--dim);
+  text-transform:uppercase;letter-spacing:.07em;overflow-wrap:anywhere}
+.orow{display:flex;align-items:flex-start;min-width:0;border-top:1px solid var(--line)}
+.orow > a.oblk{flex:1 1 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .5rem;
+  background:none;border:0;border-radius:4px;padding:.2rem 0}
+.orow > a.oblk > .k{flex:1 1 4rem;display:block;min-width:0;font-size:12.5px;color:var(--fg);
+  text-transform:none;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.orow > a.oblk:hover > .k{color:var(--accent);text-decoration:underline}
+.orow .f{max-width:100%;font:11.5px/1.6 var(--mono);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+.orow .g,.orow a.oblk > .v,.orow .livebit{flex:1 1 100%;min-width:0}
+.orow .g{font-size:11.5px;color:var(--dim)}
+.orow .g > div:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.orow .g > div:first-child > span + span::before{content:" \00b7  ";color:var(--dim2)}
+.orow .g > svg{display:block;width:100%;height:1.1rem;background:var(--panel2);border-radius:3px}
+.orow .g > :nth-child(2){margin:.15rem 0 .1rem}
+.orow .g .bars{display:flex;gap:.4rem}
+.orow .g .bar{display:block;flex:1 1 0;min-width:0}
+.orow .g .bk{font-size:10px} .orow .g .bv{display:none}
+.orow .g .bt,.orow .g .heat i,.orow .g .ribbon{height:.4rem}
+.orow > a.oblk:not(.open) > .v,.orow > a.oblk:not(.open) .livebit > div + div,.orow > a.oblk.open > .g{display:none}
+.ox{flex:none;margin:.15rem 0 0 .2rem;padding:0 .3rem;border:0;background:none;color:var(--dim2);
+  font:12px/1.6 var(--mono)}
+.ox::before{content:"\25b8"} .ox[aria-expanded=true]::before{content:"\25be"}
+.ox:hover{color:var(--accent)}
+.oside{display:grid;gap:.6rem;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));
+  align-items:start;margin-top:.9rem}
 </style>
 </head>
 <body>
@@ -552,13 +602,17 @@ const clock = t => {
   const d = new Date(t);
   return isNaN(d) ? String(t) : d.toISOString().replace("T", " ").replace("Z", "").slice(0, 23);
 };
+//: The one wording of a length of time: seconds under 90, minutes under 90,
+//: hours under 48, then days. `u` is the four units' words. (`agoS` and
+//: `spanS`, further down, still spell their own.)
+const durOf = (s, u) => {
+  u = u || ["s", "m", "h", "d"];
+  return s < 90 ? Math.round(s) + u[0] : s < 5400 ? Math.round(s / 60) + u[1]
+    : s < 172800 ? Math.round(s / 3600) + u[2] : Math.round(s / 86400) + u[3];
+};
 const ago = t => {
-  const d = new Date(t); if (isNaN(d)) return "";
-  const s = (Date.now() - d.getTime()) / 1000;
-  if (s < 90) return Math.round(s) + "s ago";
-  if (s < 5400) return Math.round(s / 60) + "m ago";
-  if (s < 172800) return Math.round(s / 3600) + "h ago";
-  return Math.round(s / 86400) + "d ago";
+  const d = new Date(t);
+  return isNaN(d) ? "" : durOf((Date.now() - d.getTime()) / 1000) + " ago";
 };
 const table = (cols, rows, cell, cls) => {
   const t = el("table", null,
@@ -572,47 +626,6 @@ const tile = (k, v, cls) => el("div", { class: "tile" },
   el("div", { class: "k" }, k), el("div", { class: "v " + (cls || "") }, v === undefined ? "-" : v));
 const card = (title, ...kids) => el("section", { class: "card" }, el("h2", null, title), ...kids);
 
-//: 262: A LIST OF ITEMS UNDER A COUNT CARD, PAGED BY `offset`.
-//:
-//: Ryan, 2026-10-23: "in fact all of these sub tabs don't show the actual
-//: lists". The count cards had tiles and a bucket table and nothing he could
-//: read; this is the list that goes under them.
-//:
-//: **IT OWNS ITS OWN FETCH and does not ride the card's `load`.** A card's
-//: `body` renders one response, so paging through it would mean the card
-//: re-reading its census every time he asks for more -- and the census is a
-//: 5,000-row prefix scan. The list reads its own bounded route instead.
-//:
-//: **RENDERED AGAINST THE EMPTY STORE**: `table` draws a `<tr>` reading "no
-//: rows" for an empty list (CLAUDE.md's placeholder-is-a-`<tr>` rule), so an
-//: empty faculty says so in the shape of the thing it would have been.
-//:
-//: **269 STEP 2 REMOVED `filter`.** It read: "`filter` picks one faculty out
-//: of the shared route: Reverie and Curiosities read the SAME `/items` and
-//: differ only in which bucket they draw". They do not differ only in that.
-//: `/items` pages the WHOLE `curiosity.` family newest-first, so a client
-//: filter kept whichever reverie arms happened to fall in the first page and
-//: drew the rest of the family's count under them -- a list that was a page
-//: of someone else's population and a denominator that was never this
-//: faculty's. Reverie reads `/api/mind/domain/reverie` now, whose scan is
-//: `curiosity.reverie-` and whose `total` is its own; nothing filters.
-//:
-//: **THE DENOMINATOR IS `total`, THE ROUTE'S POPULATION** (269 step 4). It
-//: was `n`, which meant the page on some routes and the population on
-//: others; `total` means one thing everywhere and is `null` where the route
-//: genuinely cannot know it, which this says rather than printing the page
-//: as the whole.
-//:
-//: A route that pages answers `more` and this walks it by `offset`; one that
-//: does not (the domain route) answers `truncated` and `cap`, and the note
-//: names the bound by name and value instead of a button that cannot exist.
-//: **284 STEP 3: THE KIND COLUMN AND WHICH AGE IS DRAWN ARE THE CALLER'S.**
-//: `kind: true` adds the marker column, and `ageField`/`ageName` say which
-//: stamp this list is about. They travel TOGETHER because the curiosity card
-//: needs both and nothing else needs either: its rows are six different kinds
-//: of thing under one prefix, and its `age` was the row's last write, which
-//: the 300 s decay pass bumps on every open row -- so the column was not arm
-//: age and the note under the card said so instead of the page being right.
 function itemsList(route, opts) {
   opts = opts || {};
   const limit = opts.limit || 50;
@@ -767,14 +780,6 @@ const stream = {
   emit(name, ev) { for (const fn of (this.handlers[name] || [])) { try { fn(ev); } catch (e) { console.error(e); } } },
   start() {
     if (this.es || !tok()) return;
-    //: TASK 191 STEP 0: THE STREAM NAMES THE SESSIONS IT WANTS, AND THE BRAIN
-    //: ENFORCES IT. Before 191 this URL asked for nothing and `/api/events`
-    //: therefore delivered every session's events -- including the whole
-    //: newest `turns` row, `text` and all -- to be dropped in JavaScript after
-    //: it had crossed the wire. The scope is now server-side
-    //: (`api.py`'s `/events`, `events.py`'s `Subscriber.offer`), and this says
-    //: which two sessions this page is for: his conversation and the inner
-    //: life, by the WORDS and never by a name (188's rule). Never `all`.
     const url = "/api/events" + qs({ token: tok(), last_event_id: this.last || "",
                                      session: "conversation,inner_life" });
     const es = new EventSource(url);
@@ -878,20 +883,6 @@ const hub = {
 };
 
 // ------------------------------------------------------------- "JUST NOW"
-//: SLICE 7 (the plan's section 5, its first addition; his question: "what is
-//: it doing right now?"). WHAT IT IS DOING THIS MOMENT, AND THE LAST TEN
-//: THINGS THAT HAPPENED, in plain labels. The second half is the stream's own
-//: events, each a line as it arrives; the first is the poll's reading of the
-//: mic, rest, the conversation and the head, with "speaking" and "working on
-//: a reply" brought forward by the stream between two polls.
-//:
-//: IT IS KEPT HERE, NOT IN THE VIEW, so the lines gathered while another page
-//: was open are there when Home is. Nothing is stored: a reload starts empty
-//: and the poll's "last time" rows fill it until events arrive.
-//:
-//: NO WORD OF HIS OR OF A PASS: every line is built from an event's closed
-//: words and counts (`dot_events.DOT_KEYS`) through `word`, which is the
-//: summary cards' own label test. A frame's text and a turn's are never read.
 const JUST_MAX = 10;
 //: Why the addressing gate took or left a line, as a person says it: the
 //: brain's own table (`social_views.ADDRESSING_WORDS`), which the "Was that
@@ -1055,9 +1046,6 @@ const just = {
     try { got = justOf(ev); } catch (e) { got = null; }
     if (got) this.add(got[0], got[1], isNaN(t) ? Date.now() : t, isNaN(t));
   },
-  //: The poll's half. What no event says is read from the difference between
-  //: two polls, and so is what a brain from before slice 7 sends no event
-  //: for: a line left, a coming or going, the mood. Never on the first read.
   poll(o) {
     const p = this.prev;
     if (!o || (p && p.ts === o.ts)) return;
@@ -1206,21 +1194,10 @@ function strip(o) {
   mutedNow = muted === true ? true : muted === false ? false : null;
   const rest = o && o.quiet ? o.quiet.resting : undefined;
   set("#c-rest", rest === true ? "resting" : rest === false ? "awake" : "rest —",
-      //: SLICE 5, A FAULT MET WHILE BUILDING REST AND SLEEP: this read "since"
-      //: and `resting_at` (now `rest_looked_at`), the rest-beat job's own stamp. That job
-      //: rewrites its row on every ten-second run, so the stamp is when it
-      //: last LOOKED and was never more than seconds old. Since when is on
-      //: the card, from the row that first shows the state.
       rest === null || rest === undefined ? why("quiet.resting")
         : "as the mind last looked" + (o.quiet.rest_looked_at ? ", " + o.quiet.rest_looked_at : "")
           + "; since when is on Feel \u203a Rest and sleep", "");
 }
-//: SLICE 7: THE MUTE'S COUNTDOWN ON THE MIC BUTTON. The countdown is the
-//: brain's own derivation, served by `/api/body/mute` and by nothing the poll
-//: reads (slice 5's card feeds the map from it). So while the mic is muted,
-//: and only then, that route is read once a minute, and the time left is
-//: counted down between reads from the brain's own figure (`leftOf`). Not
-//: muted, no countdown running, or a brain without the route: no words.
 const RELEASE_EVERY_MS = 60000;
 const micHeld = { d: null, asked: 0, busy: false };
 function micRelease(muted) {
@@ -1236,23 +1213,11 @@ function micRelease(muted) {
 }
 $("#pause").addEventListener("click", () => hub.setPaused(!hub.paused));
 
-//: EVERY POLL ON THE PAGE GOES THROUGH HERE (task 117). Six views used to own a
-//: bare `setInterval` each, and only the shared store above honoured the Pause
-//: button, so Overview, Robot, Health and Room went on polling behind a page
-//: that said it was paused, and in a tab nobody was looking at. `fn` is skipped,
-//: not queued, while paused or hidden; the next tick after either lifts runs it.
-//: Returns the stop function a view hands back to the router.
 function every(ms, fn) {
   const t = setInterval(() => { if (!hub.paused && !document.hidden) fn(); }, ms);
   return () => clearInterval(t);
 }
 
-//: TASK 120: THE TOP BAR'S WORST-OF DOT. One colour for everything `/api/health`
-//: reports, the worst of them, and a popover that lists each reading so the
-//: colour is never the only thing a person gets. The levels are the ones the
-//: tables below already draw: a unit `failed` or a probe that did not answer 200
-//: is bad; a unit not `active`, or an engine the brain did not probe, is warn.
-//: An `/api/health` that did not answer is bad, and says so.
 const LEVEL_RANK = { ok: 0, warn: 1, bad: 2 };
 function probeSays(p) {
   return p ? (p.ok ? "200" : String(p.status || p.error || "down")) : null;
@@ -1270,6 +1235,7 @@ function healthParts(h) {
       : u.state === "active" ? "ok" : "warn";
     parts.push({ what: u.name, level, says: (u.state || "?") + (said ? " \u00b7 " + said : "") });
   }
+  const pool = ((h.brain || {}).gateway || {}).pool; if (pool) parts.push({ what: "tier A pool", level: pool.in_use >= pool.max ? "bad" : "ok", says: pool.in_use + " of " + pool.max + " in use" });
   for (const e of h.engines || []) {
     const said = probeSays(e.health);
     parts.push({ what: e.name, level: !e.health ? "warn" : e.health.ok ? "ok" : "bad",
@@ -1281,16 +1247,7 @@ function worstOf(parts) {
   return parts.reduce((w, p) => (LEVEL_RANK[p.level] > LEVEL_RANK[w] ? p.level : w), "ok");
 }
 let healthRead = null;
-//: BRIEF 649: the last whole health reading, for the cards that say whether a
-//: faculty is switched on. Set here and nowhere else, so on every page it is
-//: as old as the top bar's own poll (ten seconds).
 let healthNow = null;
-//: BRIEF 649: THE SESSION CHIP, FILLED ON EVERY PAGE. Overview alone used to
-//: set it, so every other page read "session -" until Live had been opened.
-//: The chip shows the store's session (`brain.session_id`, the day the 04:00
-//: boundary opened), which on the live brain is NOT the session the
-//: conversation's turns are written on (2026-11-26: `2026-11-26` against
-//: `reachy`), so it teaches `SESSIONS` nothing: `/api/turns` does.
 function sessionChip(h) {
   const id = (h.brain || {}).session_id || null;
   const c = $("#c-session");
@@ -1381,10 +1338,6 @@ function viewFor(hash) {
   return VIEWS.find(x => x.id === want)
       || VIEWS.find(x => x.id === HOME_VIEW) || VIEWS[0];
 }
-//: TASK 117: a view that is a domain's page (`nav: false`) is drawn AS that
-//: page, under the map, whichever address reached it: `#/room` is `#/world/room`
-//: without the address bar being rewritten, so every link and bookmark made
-//: while Room was a Live tab still lands, and lands on the organism.
 function homeOf(v) {
   if (!v || v.nav !== false || typeof DOMAINS === "undefined") return null;
   for (const d of DOMAINS) {
@@ -1443,10 +1396,6 @@ function dt(s) { return el("dt", null, s); }
 function dd(s) { return el("dd", null, s === undefined || s === null ? "-" : String(s)); }
 function fill(cardEl, ...kids) {
   while (cardEl.childNodes.length > 1) cardEl.removeChild(cardEl.lastChild);
-  // Flatten like el() does: the Prompt view passes `usr.blocks.map(...)`, an
-  // array, as one kid, and appendChild(array) throws "Argument 1 does not
-  // implement interface Node" (Ryan, 2026-09-25 17:1xZ, the "This prompt"
-  // card). A string kid becomes a text node for the same reason.
   for (const k of kids.flat(Infinity)) {
     if (k === null || k === undefined || k === false) continue;
     cardEl.appendChild(typeof k === "object" ? k : document.createTextNode(String(k)));
@@ -1460,11 +1409,6 @@ const postJson = (path, body, method) => api(path, { method: method || "POST",
   headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
 const errText = e => (e.status ? e.status + " " : "") + e.message;
 
-//: BRIEF 649: A READ SEVERAL CARDS SHARE. Home hangs a card under every stage
-//: and several read one route (`/api/health` feeds six of them), so each asks
-//: through here and one refresh of the cards costs that route one request.
-//: `ms` is how old an answer may be and still be handed out; a read that
-//: failed is forgotten at once, so the next card asks again.
 const reads = new Map();
 function cached(key, ms, fetcher) {
   const hit = reads.get(key);
@@ -1489,12 +1433,6 @@ const innerLife = limit => api("/api/mind/inner_life" + qs({ limit: limit || 40,
 });
 const innerNow = () => cached("inner", 10000, () => innerLife(40));
 
-//: BRIEF 649: WHETHER A FACULTY IS SWITCHED ON, read from what the running
-//: brain reports and never assumed. `jobOn` answers true, false, or null when
-//: the reading does not say (an older brain, a loop not attached yet): a card
-//: then says it does not know, which is not the same as off. A faculty behind
-//: a switch registers its job only when the switch is on, and the brain lists
-//: the jobs it registered by name.
 const INNER_LIFE_JOB = "mind_inner_life";
 function jobOn(h, job) {
   const mind = (h || {}).mind;
@@ -1538,11 +1476,6 @@ async function apiBlob(path) {
   return { blob: await r.blob(), headers: r.headers };
 }
 
-//: ONE picture of a mint (task 117: the Room view and People each had their
-//: own). `GET /api/perception/mint-crop` exists only for a pid nobody can name
-//: (task 35 Part D: the crop is dropped when a name lands, and the route 403s a
-//: named pid). Fetched with the bearer, since an <img> cannot carry one, and the
-//: blob URL is revoked as soon as the image has decoded, so nothing leaks.
 function mintPicture(pid, which, opts) {
   opts = opts || {};
   const fig = el("figure", { class: "mint" }, el("div", { class: "dim2" }, "loading…"));
@@ -1599,12 +1532,6 @@ const svg = (tag, attrs, ...kids) => {
   return n;
 };
 
-//: `/api/series` points are `{ts, v, ...}`, oldest first, and they are NOT
-//: evenly spaced in time: mood moves when the engines move it. Plotting by
-//: INDEX would draw an hour's gap the same width as a second's and make a
-//: rate out of nothing, so x is the timestamp and the span is printed under
-//: the line. This is the one place these primitives differ from RRRobot's,
-//: which plots by index.
 const epochOf = p => {
   const d = new Date(p.ts);
   return isNaN(d) ? null : d.getTime();
@@ -1656,14 +1583,7 @@ function sparkline(points, opts) {
 }
 
 const fmtNum = v => (Math.abs(v) >= 1000 ? Math.round(v) : Number(v.toFixed(2))) + "";
-const spanOf = (a, b) => {
-  const s = (b - a) / 1000;
-  if (s < 1) return "one moment";
-  if (s < 90) return Math.round(s) + "s";
-  if (s < 5400) return Math.round(s / 60) + "m";
-  if (s < 172800) return Math.round(s / 3600) + "h";
-  return Math.round(s / 86400) + "d";
-};
+const spanOf = (a, b) => (b - a) / 1000 < 1 ? "one moment" : durOf((b - a) / 1000);
 
 //: A truncated series is a series with a beginning you cannot see. Every panel
 //: that draws one prints this under it rather than letting the left edge read
@@ -1739,10 +1659,95 @@ function ribbon(spans, opts) {
           badge(k + " ×" + counts[k], cls(k)))));
 }
 
+//: A stacked bar: `[{ label, value, cls, k, title }]` end to end against
+//: `opts.total` (their sum when that is larger), with a tick at `opts.mark`.
+//: Its numbers are its title, its aria-label and (`opts.legend`) the badges
+//: under it, summed by `k`, so nothing is read from colour alone. A `gap`
+//: segment is room left empty. Nothing to draw is `null`, never an empty track.
+function segBar(segs, opts) {
+  opts = opts || {};
+  const u = opts.unit ? " " + opts.unit : "", by = {};
+  const live = (segs || []).filter(s => s && isNum(s.value) && s.value > 0);
+  const named = live.filter(s => s.cls !== "gap");
+  if (!named.length) return null;
+  const total = Math.max(live.reduce((a, s) => a + s.value, 0), opts.total || 0);
+  const pct = v => Math.min(100, 100 * v / total).toFixed(2) + "%";
+  const said = s => s.title || s.label + " " + fmtNum(s.value) + u;
+  for (const s of named) {
+    const k = s.k || s.label;
+    by[k] = { v: ((by[k] || {}).v || 0) + s.value, cls: s.cls };
+  }
+  const text = named.map(said).concat(opts.markSays || []).join(", ");
+  return el("div", null,
+    el("div", { class: "ribbon sbar", role: "img", "aria-label": text, title: text },
+      isNum(opts.mark) && opts.mark >= 0 ? el("b", { style: "left:" + pct(opts.mark) }) : null,
+      live.map(s => el("i", { class: s.cls || "", style: "width:" + pct(s.value),
+        title: s.cls === "gap" ? null : said(s) }))),
+    opts.legend ? el("div", { class: "row rlegend" }, Object.keys(by).map(k =>
+      badge(k + " " + fmtNum(by[k].v) + u, by[k].cls))) : null);
+}
+//: Rows on one scale, `[name, bar, number]` a row: the name and the number
+//: are text beside every bar.
+const barRows = rows => (rows.length ? el("div", { class: "heatwrap srows" }, rows.map(r =>
+  el("div", { class: "heatrow" }, el("div", { class: "hk", title: r[0] }, r[0]), r[1] || el("div"),
+    el("div", { class: "hnow" }, r[2])))) : null);
+//: Signed numbers either side of a zero tick, `[name, v]` a row.
+function signedBars(rows) {
+  const ok = (rows || []).filter(r => isNum(r[1]) && r[1]);
+  const hi = ok.reduce((m, r) => Math.max(m, Math.abs(r[1])), 0);
+  return barRows(ok.map(([k, v]) => [k, segBar([{ value: v < 0 ? hi + v : hi, cls: "gap" },
+    { label: k, title: k + " " + sign(v), value: Math.abs(v), cls: v < 0 ? "bad" : "ok" }],
+    { total: 2 * hi, mark: hi }), sign(v)]));
+}
+//: Legs of work on one clock, a row a leg: `[{ name, from, to, ms, state, cls }]`,
+//: a stamp an ISO string or epoch seconds. A leg with no start is left out.
+const stampOf = v => {
+  const t = isNum(v) ? v * (v < 1e11 ? 1000 : 1) : v ? new Date(v).getTime() : NaN;
+  return isNaN(t) ? null : t;
+};
+function gantt(legs) {
+  const ok = (legs || []).map(g => {
+    const a = stampOf(g.from), b = stampOf(g.to);
+    return Object.assign({}, g, { a, b: b === null && a !== null && isNum(g.ms) ? a + g.ms : b });
+  }).filter(g => g.a !== null && g.b !== null && g.b >= g.a);
+  if (!ok.length) return null;
+  const lo = Math.min.apply(null, ok.map(g => g.a)), hi = Math.max.apply(null, ok.map(g => g.b));
+  const span = (hi - lo) || 1, hm = t => clock(t).slice(11, 16) + " UTC";
+  return el("div", null,
+    barRows(ok.map(g => [g.name, segBar([{ value: g.a - lo, cls: "gap" },
+      { label: g.name, title: g.name + ": " + g.state + ", " + hm(g.a) + " to " + hm(g.b),
+        value: (g.b - g.a) || span / 200, cls: g.cls }], { total: span }),
+      g.state + " · " + Math.round((g.b - g.a) / 1000) + " s"])),
+    el("div", { class: "spark" }, el("div", { class: "axis" }, el("span", null, hm(lo)),
+      el("span", { class: "mid" }, "each step where it ran, as long as it ran"), el("span", null, hm(hi)))));
+}
+//: The mood as a place: valence across, arousal up, each -1 to 1. `m` holds
+//: the layers now (`slow`, `fast`, `felt`), `trail` the felt points, oldest
+//: first. The sentence under it is the same reading in words.
+function moodPlane(m, trail) {
+  const S = 160, at = v => Number((S / 2 + Math.max(-1, Math.min(1, v)) * (S / 2 - 10)).toFixed(1));
+  const pts = ["slow", "fast", "felt"].map(k => Object.assign({ k }, (m || {})[k]))
+    .filter(p => isNum(p.valence) && isNum(p.arousal));
+  const path = (trail || []).filter(p => p && isNum(p.v) && isNum(p.a)).slice(-48);
+  if (!pts.length && path.length < 2) return null;
+  const says = pts.map(p => p.k + " " + sign(p.valence) + " valence, " + sign(p.arousal) + " arousal")
+    .concat(path.length > 1 ? "the line is its last " + path.length + " felt points" : []).join("; ");
+  return el("div", { class: "plane" },
+    svg("svg", { viewBox: `0 0 ${S} ${S}`, width: "100%", role: "img", "aria-label": "mood: " + says },
+      svg("rect", { x: 1, y: 1, width: S - 2, height: S - 2, fill: "var(--panel2)", stroke: "var(--line)" }),
+      svg("path", { d: `M${S / 2} 1V${S - 1}M1 ${S / 2}H${S - 1}`, fill: "none", stroke: "var(--line)" }),
+      svg("text", { x: S - 4, y: S / 2 - 3, "text-anchor": "end" }, txt("valence +")),
+      svg("text", { x: S / 2 + 3, y: 10 }, txt("arousal +")),
+      path.length > 1 ? svg("polyline", { points: path.map(p => at(p.v) + "," + at(-p.a)).join(" "),
+        fill: "none", stroke: "var(--accent)", opacity: .5 }) : null,
+      pts.map(p => [svg("circle", { cx: at(p.valence), cy: at(-p.arousal), r: p.k === "felt" ? 4 : 2.5,
+          fill: p.k === "felt" ? "var(--accent)" : "var(--panel)", stroke: "var(--accent)" }),
+        svg("text", { x: at(p.valence) + (p.valence > .4 ? -6 : 6), y: at(-p.arousal) + 3,
+          "text-anchor": p.valence > .4 ? "end" : null }, txt(p.k))])),
+    el("p", { class: "note dim2" }, says));
+}
+
 // -------------------------------------------------------- a shared poller
-// RRRobot's store (`store.js`): ONE fetch loop per URL however many panels
-// read it, so a strip on Home and the dock beside it do not double a poll.
-// Every loop stops when its last reader leaves and pauses with the page.
 const polls = new Map();
 function share(url, everyMs, fn) {
   let p = polls.get(url);
@@ -1782,18 +1787,6 @@ const bearingBar = deg => {
 };
 
 // --------------------------------------------------------- the camera strip
-// RRRobot `livestrip.js`: the frame with what perception sees drawn over it.
-// Here the frame is `GET /api/perception/frame` (fetched with the token and
-// shown as a `blob:` URL, since an <img> cannot carry a header) and the boxes
-// are `faces.json`, which is in pixels of the SAME decoded frame
-// (`console/api.py`, the frame route's docstring: "the console draws them over
-// the thumbnail itself -- one source of truth for the geometry"). One SVG with
-// the frame's own viewBox holds both, so the boxes cannot drift off the image.
-//
-// The frame route answers 503 unless perception writes thumbnails
-// (`PERCEPTION_FRAME_SNAPSHOT=1`); the boxes are still drawn then, on a dark
-// field of the frame's shape, with the reason in the caption. `faces.json` is
-// read `?from=console` so these reads are never counted as the robot's pulls.
 function cameraStrip(host, opts) {
   opts = opts || {};
   const box = el("div", { class: "camstrip" + (opts.big ? " big" : "") });
@@ -1870,14 +1863,6 @@ function cameraStrip(host, opts) {
 }
 
 // ---------------------------------------------------------------- the radar
-// RRRobot `radar.js`: an egocentric map of where things are around the robot,
-// with the camera's field of view as a cone. Hexapod's version is drawn in the
-// BODY frame and places only what has a body-frame bearing (`yaw_frame` is
-// `body`): a camera-relative bearing is an angle the head itself can move, and
-// adding today's head yaw to one recorded during another pan would place it
-// wrong (task 111 D.6's defect). Those are counted under the map, not drawn.
-// `body_yaw_deg` is LEFT-positive (`perception/room.py`: head yaw minus the
-// camera bearing), so left is left on the screen.
 function radar(host, opts) {
   opts = opts || {};
   const S = 200, C = S / 2, R = opts.compact ? 80 : 74;
@@ -1941,23 +1926,6 @@ function radar(host, opts) {
 }
 
 // ------------------------------- task 191: which inner-life passes are open
-// RYAN-DECISIONS 75: "maybe in the chat but a minimized by default that could
-// be expanded." COLLAPSED IS THE DEFAULT ON EVERY LOAD, and the SERVER says so
-// -- `/api/mind/inner_life` marks every entry `collapsed: true`, so the default
-// is not a property of one branch of JavaScript. This set is the viewer's own
-// exceptions to it and nothing else.
-//
-// `localStorage` and not `sessionStorage`, and it is one of the two
-// `localStorage` keys in this file (691's `ASIDES_KEY` is the other): a disclosure preference should survive the tab, what it holds is a
-// list of `run_id`s and never a word of what a pass thought, and it is PER
-// VIEWER -- it never reaches another browser, another device or the brain. It
-// is NEVER shared state, and the token stays in `sessionStorage` (TOKEN_KEY).
-//
-// EVERY READ AND WRITE IS WRAPPED, both for the throw and for the empty: a
-// private window, blocked site data, a cleared profile or a thumbnail capture
-// each give one or the other. Nothing degrades, because EMPTY IS THE DEFAULT
-// STATE and not a broken one -- the view a viewer with no storage at all sees
-// is exactly the view the brief asks for.
 const IV_OPEN_KEY = "hexapod.console.ivopen";
 const IV_OPEN_MAX = 200;
 const ivOpenLoad = () => {
@@ -1973,11 +1941,6 @@ const ivOpenSave = set => {
     localStorage.setItem(IV_OPEN_KEY, JSON.stringify(Array.from(set).slice(-IV_OPEN_MAX)));
   } catch (e) { /* a viewer with no storage keeps the default, which is right */ }
 };
-//: BRIEF 691: THE ONE SETTING BESIDE THE LOG: whether its quiet lines (how
-//: lively the talk is, what the after-reply check thought of adding, a remark
-//: it started) are drawn. ON BY DEFAULT: only a stored "0" hides them, so a
-//: viewer with no storage, or whose storage throws, sees them. Per viewer, a
-//: flag and never a word, the second and last `localStorage` key here.
 const ASIDES_KEY = "hexapod.console.asides";
 const asidesShown = () => {
   try { return localStorage.getItem(ASIDES_KEY) !== "0"; } catch (e) { return true; }
@@ -1986,17 +1949,6 @@ const asidesSave = on => {
   try { localStorage.setItem(ASIDES_KEY, on ? "1" : "0"); } catch (e) { /* the default stands */ }
 };
 const asidesApply = on => document.body.classList.toggle("noasides", !on);
-//: TASK 191: two deliveries of ONE pass, folded. The live `turn` arrives with
-//: its own row and no counts; the pull that follows arrives with the
-//: `mind.inner_life` row and both turns.
-//:
-//: THE RULE IS "THE LATER ONE WINS, BUT A ROW IS NEVER THROWN AWAY". A
-//: non-null `effects` is the test for having read the row -- `null` means
-//: there is no row (or none read yet) and `{}` means the row says the pass
-//: wrote nothing, which is exactly the distinction the server keeps -- so a
-//: refresh that has not read the row cannot overwrite counts we already have,
-//: and a fresher delivery wins everything else. The turns are unioned by row
-//: id and ordered by it, because the two deliveries overlap by one.
 const ivHasRow = e => !!e && e.effects !== null && e.effects !== undefined;
 const ivMerge = (was, now) => {
   const rich = (ivHasRow(now) || !ivHasRow(was)) ? now : was;
@@ -2014,34 +1966,9 @@ const ivMerge = (was, now) => {
 };
 
 // ------------------------------------------------------- the transcript
-// ONE implementation of the task 51 rules, used by the chat panel on every page
-// and by Live's Transcript pane (task 117: each used to carry its own copy, and
-// the rules that stopped every line being drawn twice lived in two places).
-//
-// A turn is drawn from its `turn` ROW, deduplicated by row id. The engine
-// persists a row BEFORE it emits the matching frame (`engine.py:2259` then
-// `:2276-2292` for the user; `:3944` then `:3963` for the assistant), so the
-// row is the one source: a `frame` is never drawn as a line. A reply streams
-// into a live bubble that its own row then REPLACES, and only the row: a merge
-// abort writes no assistant row (`engine.py:3941-3943`), so its partial text
-// stays on screen and `run_state` only clears the live mark. Opts: `detail`
-// adds the run id and speaker to each line (Live); `chips` notes a silent,
-// failed or aborted run and each tool call and wake (the panel).
-//
-// TASK 191: AND THE INNER LIFE, COLLAPSED, IN TIME ORDER AMONG HIS OWN TURNS.
-// Two streams, merged by `ts`: his conversation from `/api/turns` and the
-// robot's own passes from `/api/mind/inner_life`, which carries each pass's
-// collapsed line (built from its `mind.inner_life` row's counts, never from
-// the turns) and the pass's two turns for the expansion. The page names
-// neither session: it sends the words `conversation` and `inner_life` and
-// displays the names the answers carry (188's rule).
 function transcript(log, opts) {
   opts = opts || {};
   const rows = new Set(), live = new Map(), offs = [];
-  //: TASK 191: `run_id` -> the collapsed entry's node, so a live `turn` on the
-  //: inner life's session lands in the pass it belongs to instead of opening a
-  //: second entry for the same thought. `ivOpen` is the viewer's own
-  //: expansions, read ONCE per transcript at construction.
   const passes = new Map(), ivOpen = ivOpenLoad();
   const atBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 60;
   const put = (node, follow) => {
@@ -2053,11 +1980,6 @@ function transcript(log, opts) {
   };
   const bubble = (role, who, text, cls) => el("div", { class: "msg " + role + (cls ? " " + cls : "") },
     el("div", { class: "meta" }, who), el("div", { class: "body" }, text));
-  //: BRIEF 687: A LINE HE TALKED PAST IS STRUCK, WITH WHAT REPLACED IT. The
-  //: merge folds his first fragment into the next run's row and marks the
-  //: first `superseded_by` that row's id; the brain re-publishes the marked
-  //: row live (`store_tap`, keyed), so a bubble already drawn is struck where
-  //: it stands, and a reload draws it struck. Never removed: it is the record.
   const drawn = new Map();
   const strike = (node, row) => {
     if (!node || !row || row.superseded_by == null || node.classList.contains("superseded")) return;
@@ -2066,11 +1988,6 @@ function transcript(log, opts) {
       (row.replaced_by_text ? ": " + String(row.replaced_by_text).slice(0, 200) : "")));
   };
   const chip = (text, cls) => { if (opts.chips) put(el("div", { class: "mchip " + (cls || "") }, text), atBottom()); };
-  //: TASK 191: ONE COLLAPSED ENTRY. The disclosure is the whole line (a
-  //: `button`, so the keyboard and a screen reader get it for free, with
-  //: `aria-expanded` saying which way it is). `open` is read from `ivOpen`
-  //: ALONE -- there is no literal here that could make a fresh viewer, whose
-  //: set is empty, see an expanded pass.
   const passNode = (key, entry) => {
     const open = ivOpen.has(key);
     const mark = el("span", { class: "ivmark" }, open ? "▾" : "▸");
@@ -2118,9 +2035,6 @@ function transcript(log, opts) {
     node.ivFill(entry);
     return node;
   };
-  //: BRIEF 691: ONE QUIET LINE, IN THREE DEPTHS: the line; a click opens its
-  //: fields (what the line was made from); "the stored row" opens the rows
-  //: themselves. Text only, never markup: the rows carry his words.
   const asideNode = a => {
     const line = el("span", { class: "asideline" });
     const body = el("div", { class: "asidebody" });
@@ -2147,30 +2061,12 @@ function transcript(log, opts) {
   };
   const t = {
     pending: [],
-    //: TASK 188: THE SESSION THIS TRANSCRIPT IS SHOWING. `all` draws every
-    //: session; a session id draws only that one. It starts `null` because the
-    //: PAGE MAY NOT SPELL THE SESSION'S NAME -- the name is the brain's
-    //: `BRAIN_SESSION_ID`, and a copy of its value here would be a second
-    //: place to change it. The page asks for `conversation` and is told, so the
-    //: scope is known one round trip in, and a live event arriving inside that
-    //: window is HELD rather than drawn or dropped: the privacy default must
-    //: not turn on which of the two round trips won.
-    //:
-    //: A transcript that never calls `history()` therefore never resolves a
-    //: scope and holds its live events. Both constructors call it (the Live
-    //: page and the chat dock), and `opts.session: "all"` resolves at once for
-    //: a caller that wants every session and no history read.
     scope: opts.session === "all" ? "all" : null,
     held: [],
     scopeIs(s) {
       t.scope = s || null;
       if (t.scope === null) return;
       const q = t.held; t.held = [];
-      //: TASK 191: a held event is replayed through the SAME two-destination
-      //: decision as a live one (`pair[2]` is its `inner` handler, if the
-      //: subscription gave one). Replaying only `keeps()` would silently drop
-      //: a pass that happened during the round trip -- which is the shape of
-      //: the fault this hold was built to avoid in the first place.
       for (const pair of q) {
         if (t.keeps(pair[1])) pair[0](pair[1]);
         else if (pair[2] && t.isInner(pair[1])) pair[2](pair[1]);
@@ -2187,10 +2083,6 @@ function transcript(log, opts) {
       const s = d && (d.session_id || d.session);
       return !s || s === t.scope;
     },
-    //: TASK 191: the inner life's session, as `/api/mind/inner_life` NAMES it
-    //: in its answer. `null` until that read lands or if it fails, and the
-    //: test for it is `=== t.ivScope` on a non-empty string, so a null scope
-    //: cannot match an event with no session and claim it as a pass.
     ivScope: null,
     isInner(d) {
       const s = d && (d.session_id || d.session);
@@ -2234,25 +2126,6 @@ function transcript(log, opts) {
                  line: "inner life · a pass just now" });
       if (t.passPull) t.passPull();
     },
-    //: TASK 303: WHO SPOKE, AND `you` IS NOT THE FALLBACK ANY MORE.
-    //:
-    //: It was `row.speaker || "you"` -- the raw diarizer tag, or him. On
-    //: 2026-10-29 that painted a phantom nobody spoke as `you` while his own
-    //: words two seconds later wore `speaker_1`, and `speaker_bindings` held
-    //: `Ryan` at 0.982 for that very turn (results 301). Three changes, in
-    //: this order:
-    //:
-    //:   1. `speaker_label` -- the name the brain BOUND to this turn's voice,
-    //:      resolved server-side by `binder.label_for` from
-    //:      `<epoch>:<turn_seq>:<speaker_N>`. The same resolution the model's
-    //:      own user line gets, so the screen and the prompt cannot disagree.
-    //:   2. the raw tag, when nothing is bound. Unchanged.
-    //:   3. "untagged" when the row carries no tag at all -- NOT "you". An
-    //:      empty column is the absence of a label, not a claim that it was
-    //:      him.
-    //:
-    //: `you` is now reserved for what he TYPED here, read from the row's own
-    //: `source` and not from an empty field.
     userLabel(row) {
       if (row.source === "web") return "you";
       return row.speaker_label || row.speaker || "untagged";
@@ -2273,19 +2146,6 @@ function transcript(log, opts) {
         const i = t.pending.findIndex(p => p.text === row.text);
         if (i >= 0) { const p = t.pending.splice(i, 1)[0]; if (p.node.parentNode) p.node.parentNode.removeChild(p.node); }
       }
-      // TASK 163: THE THIRD SITE OF ONE DEFAULT. `row.speaker || "you"` reads
-      // "you" -- Ryan, from the operator's seat -- for every `role='user'` row
-      // with no speaker, which is every turn the ROBOT writes. So a remark, a
-      // presence wake and both inner-voice turns were all attributed to him
-      // here, with the ` · <source>` chip the only thing disclosing it. That is
-      // the same default as `context/history.py`'s renderer and
-      // `mind_loop/deliver.py`'s grounding block: ATTRIBUTE TO RYAN WHATEVER
-      // YOU DO NOT RECOGNISE, in a UI, a history and a grounding block.
-      //
-      // The chip was never wrong, but a label that says "you" with a chip
-      // beside it is read as him on a channel, not as the robot. The names are
-      // `turns.source`'s own values, so this list is the CHECK's robot slice
-      // and a new one appears as itself rather than as "you".
       const ROBOT_SOURCES = ["social", "presence", "iv_proposal", "iv_proposal_deliver", "inner_life", "timer"];
       let who = row.role === "user"
         ? (ROBOT_SOURCES.includes(row.source)
@@ -2337,14 +2197,6 @@ function transcript(log, opts) {
       return node;
     },
     unpend(node) { t.pending = t.pending.filter(p => p.node !== node); },
-    //: 593: a chip, never a turn row; once per entry id. 635 (decision 235,
-    //: withdrawing 622's): `nothing` and `said` are not drawn, live or on load.
-    //: 634: THE ONE DRAWING FUNCTION for the live push and the load, so they
-    //: cannot differ. An entry whose `fold` (the server's `fold_key`: same
-    //: kind, same normalised text) equals the open run's, while that run is
-    //: still the log's LAST node, raises the run's count in place and adds no
-    //: node; anything drawn after it (a turn, a pass, a chip, a different
-    //: entry) ends the run. Drawing only: every member is kept on the node.
     noticed: new Set(),
     foldRun: null,
     noticedLine(sc) {
@@ -2415,14 +2267,6 @@ function transcript(log, opts) {
       if (t._passTimer) return;
       t._passTimer = setTimeout(() => { t._passTimer = null; t.passes(8); }, 900);
     },
-    //: BRIEF 691: A QUIET LINE IS PLACED BY ROW ID, NEVER BY ARRIVAL. It goes
-    //: under the turn it names (`turn_id`), after that turn's other lines of a
-    //: lower ledger id (`id`), whenever it arrives; one whose turn is not drawn
-    //: yet waits for that turn's `onRow`. The live push and the load are the
-    //: same entries (`asides.py`), so a page opened later draws the same.
-    //: A line already drawn with the same `key` is refilled in place (a check
-    //: whose follow-up was then said or dropped). `faint` is the check's
-    //: `none`: a mark on the reply's own line, no line of its own.
     asides: new Map(),
     asideWait: new Map(),
     onAside(a) {
@@ -2462,16 +2306,6 @@ function transcript(log, opts) {
       //: `conversation`, never a session's name: the brain resolves it from
       //: its own config and names the session it read back as `r.session`.
       const want = session || "conversation";
-      //: TASK 191: TWO STREAMS, MERGED BY `ts` BEFORE EITHER IS DRAWN. Drawing
-      //: one and then the other would put every pass below every one of his
-      //: lines whatever the clock said, which is not "in time order" and is
-      //: the one thing a merged view has to get right. A pass's `ts` is its
-      //: FIRST turn's (the server decides that, `mind_views.inner_life`).
-      //:
-      //: The inner-life read is allowed to FAIL without taking the
-      //: conversation with it: `/api/mind/inner_life` is new, and a page
-      //: served from a newer tree than the brain it is talking to must still
-      //: show him his conversation.
       const inner = opts.inner === false ? Promise.resolve(null)
         : t.passFetch(limit).catch(() => null);
       return Promise.all([api("/api/turns" + qs({ limit, session: want })), inner])
@@ -2494,9 +2328,6 @@ function transcript(log, opts) {
         //: belongs after it.
         items.sort((a, b) => String(a[0] || "").localeCompare(String(b[0] || "")) || (a[1] - b[1]));
         for (const item of items) item[2]();
-        //: BRIEF 691: the quiet lines of the same period, each under its turn.
-        //: The conversation's only: the read named its session (a belt, the
-        //: server keeps no other).
         const shown = r.session || want;
         for (const a of ((iv || {}).asides || [])) if (a && a.session_id === shown) t.onAside(a);
         //: AFTER the history is drawn, so the events held during the round
@@ -2506,24 +2337,6 @@ function transcript(log, opts) {
       });
     },
     attach() {
-      //: TASK 188, THE LIVE HALF OF THE SAME LEAK. `/api/turns` is only the
-      //: history: these four events are how a turn reaches an OPEN page, and
-      //: the transcript drew every one of them whatever session it belonged
-      //: to, so the inner life's reply arrived live in the conversation view
-      //: even with the history read fixed. The filter is at the SUBSCRIPTION
-      //: and not inside the handlers, so there is ONE site to be right rather
-      //: than four that must each remember.
-      //:
-      //: TASK 191 adds a SECOND destination and not a second filter. `keep`
-      //: still decides on the scope at the one site; an event the conversation
-      //: scope refuses is now offered to `inner` -- a handler the caller gives
-      //: for that event or none at all -- so a pass arrives COLLAPSED and
-      //: nothing else about the inner life's session is drawn. The page's
-      //: `keeps()` is a BELT since 191 step 0: the brain scopes `/events` by
-      //: session now, so an inner-life event only reaches a page that asked
-      //: for that session, and this never sees one it did not ask for. (The
-      //: session's NAME is nowhere in this file, in a comment either: it is
-      //: the brain's to spell, and a copy here is a copy to go stale.)
       const keep = (fn, inner) => e => {
         const d = e.data || {};
         if (t.scope === null) {
@@ -2554,9 +2367,6 @@ function transcript(log, opts) {
 }
 
 // ----------------------------------------------------------------- 1. OVERVIEW
-//: TASK 117: the units table and the brain tiles, ONE each. Overview (a
-//: reading), Robot (the same table with the start / stop / restart buttons) and
-//: Health (the tiles above its probe bodies) drew three versions between them.
 function unitsTable(units, opts) {
   opts = opts || {};
   const cols = ["unit", "state", "sub", "pid", "restarts", "since", "health", "ms"]
@@ -2576,9 +2386,6 @@ function unitsTable(units, opts) {
       unitBtn("start", u), unitBtn("stop", u), unitBtn("restart", u)));
   });
 }
-//: TASK 118: the engines the brain talks to, as READINGS: where each answers
-//: (`host`: gx10-2, or the container's loopback port) and whether its /health
-//: did. No buttons: none of them is a unit this box's systemctl can act on.
 function enginesTable(engines) {
   return table(["engine", "host", "health", "ms"], engines || [], (e, c) => {
     if (c === "engine") return el("td", null, el("strong", null, e.name));
@@ -2589,26 +2396,6 @@ function enginesTable(engines) {
     return el("td", { class: "mono dim" }, e.health ? ms(e.health.ms) : "-");
   });
 }
-//: BRIEF 321: THE BODY'S HEAD-SPEED BUDGET, PER CAPPED CHANNEL.
-//: Ryan, 2026-10-30 (decision 126): "when the robot does it's bid for
-//: attention, it's antennas move very fast and don't seem to adhere to the
-//: speed limit we put in". One `clamped_ticks` summed over head.yaw, ant_left
-//: and ant_right cannot answer that -- an aggregate that cannot be split
-//: reads as an answer about whichever channel the reader had in mind -- so
-//: the body splits it (`body/motion/budget.py:detail`, task 319) and this is
-//: the first NAMED renderer any key of the `/health` body block has ever had.
-//: Until now the whole block was readable only in the Raw card's JSON, which
-//: is why 319's key could be dropped by the brain and nobody see it.
-//:
-//: The rows are the BODY's channel names, read off the object and never typed
-//: here: the key set IS the population of capped channels, so a channel that
-//: has never moved is a row of zeros and not an absence.
-//:
-//: `moving_ticks` is the DENOMINATOR and is drawn beside every count. A
-//: `clamped_ticks` of 311 is a fault with no `moving_ticks` beside it and a
-//: rounding error with 20,418. `leased` is the counted hole: a finite gesture
-//: (the antennas' wag, the surprised jolt's one tick) runs uncapped under a
-//: lease, and the whole justification for that hole is that it is counted.
 function headSpeedPanel(body) {
   const hs = ((body || {}).motion_detail || {}).head_speed;
   if (!hs) {
@@ -2648,24 +2435,6 @@ function headSpeedPanel(body) {
       ? "last refusal: " + hs.last_reason
       : "the cap has never bound"));
 }
-//: BRIEF 331: THE DEVICE'S OWN SPEECH FIGURES, on the Body card.
-//: Task 40 put `first_speech_sample`, `buffered_samples_at_start` and
-//: `device_rate` on the body's `playback` frame on 2026-09-18 so the brain
-//: could write turn-end -> first-heard. It does -- the latency series' own
-//: `eos_to_first_heard_ms` is derived from exactly these -- but until this
-//: card nothing showed the figures the derived number came FROM, so a reader
-//: looking at a slow first word could see the result and not the evidence.
-//:
-//: `filler_ahead_ms` IS THE COMPLAINT'S OWN SIZE: how much audio of any kind
-//: the speaker played between this reply's `audio.start` and its first real
-//: speech sample. With the filler flush working it is ~0; before it, it was
-//: whatever was queued ahead, up to the speaker's 3.0 s high-water mark.
-//:
-//: EVERY FIGURE IS DRAWN AS A DASH WHEN IT IS NULL AND NEVER AS A ZERO. The
-//: three absences are different statements and the card says which: no frame
-//: at all (a quiet robot), frames from a body older than task 40, and a real
-//: 0 (nothing played before the first word -- the healthy robot). `num`
-//: renders 0 as 0, so the null check has to be the panel's own.
 function playbackPanel(body) {
   const p = (body || {}).playback;
   if (!p) return el("p", { class: "note" },
@@ -2723,15 +2492,6 @@ function integrationsTable(ints) {
   });
 }
 
-//: BRIEF 649: the gate trace, ONE reader and one drawing, for Live's Transcript.
-//: (SLICE 4: Perceive > "Was that for me?" drew it too, as raw rows; its page
-//: is each decision in a sentence now, from the addressing route.)
-//: SLICE 3 (the plan's 7.2): IT ASKS FOR GATE ROWS BY KIND. A gate decision is
-//: a `gateway` row whose payload is `{kind: "gate"}`, and the body's telemetry
-//: shares that source, so the newest `limit` rows of the source could hold
-//: few of them or none. `kind=gate` makes the read the newest `limit` GATE
-//: rows. The filter below stays for a brain older than `kind`, which ignores
-//: it and answers the source's newest rows as before.
 const gateRows = (limit, n) => api("/api/ledger" + qs({ source: "gateway", kind: "gate", limit }))
   .then(r => (r.ledger || []).filter(x => (x.json || {}).kind === "gate").slice(0, n));
 function gateTrace(box, rows) {
@@ -2751,15 +2511,6 @@ function gateTrace(box, rows) {
   }
 }
 
-//: BRIEF 649, DECISION 250 ("A setting can be edited beside the function it
-//: tunes"): ONE KNOB CONTROL, DRAWN IN TWO PLACES. Settings > Knobs draws every
-//: declared knob through it; a faculty's own page draws the few that tune it
-//: (`names`, the section's `knobs`). Both are this one function, so there is
-//: one editor, one `PUT /api/knobs/{name}` and one reading of its answer. They
-//: are KEPT IN STEP by the stream: a `knob` event (a write from either place,
-//: or from anywhere else) re-reads the list and redraws the VALUE cells only,
-//: never the inputs, so a value being typed is not wiped. Danger, the units'
-//: start, stop and restart, and the token are not knobs and stay in Settings.
 function knobTable(host, opts) {
   opts = opts || {};
   const names = opts.names || null, editors = {}, shown = {};
@@ -2817,9 +2568,6 @@ function knobTable(host, opts) {
         "A ", badge("live", "ok"), " knob answers 200 and reaches the running object in the same request. ",
         "A knob that tunes one faculty is also drawn on that faculty's page under Home."));
     }
-    //: Brief 740 (1): each knob with its DEFAULT beside its value (`default`
-    //: on `/api/knobs`, the catalogue's own), and its description says what
-    //: it prices; a price the mind reads each tick is `live`.
     body.appendChild(table(["knob", "type", "bounds", "value", "default", "new value", "", "result"], rows,
       (k, col) => {
         const st = editors[k.key] || (editors[k.key] = {});
@@ -2878,9 +2626,6 @@ function unitBtn(action, u) {
 }
 
 function robotPanel() {
-  // TASK 117: the controls are the TOP BAR's, on every page (Ryan's ruling,
-  // task 114 Part D); this page used to carry a second set of the same three.
-  // What stays is what the controls do, which the top bar has no room to say.
   return el("div", null,
     el("p", { class: "note" }, "The mic switch and the volume are in the top bar, on every page. ",
       "Volume is stored as ", el("code", null, "knobs.robot.volume"),
@@ -2922,22 +2667,28 @@ function robotPanel() {
 // `objects_n` 0 for exactly the same reason. Six rules meant the dot meant six
 // things, which is the failure this whole surface exists to avoid.
 
-//: THE WIRES BETWEEN THE LAYERS, and what travels along each (task 114). The
-//: map is a pipeline, so the wires are its adjacent pairs, plus two that skip:
-//: heard words go from PERCEIVE to THINK without passing through FEEL, and
-//: what the robot says goes from ACT back out into the WORLD, which is the
-//: loop that makes this an organism rather than a conveyor. `arc` is how high
-//: a skipping wire rises over the nodes it passes, in px.
-//: SLICE 3: an eighth, the plan's new wire. What recall brings into a reply
-//: goes from REMEMBER back to THINK, over ACT.
 const WIRES = [
   { from: "world", to: "perceive" }, { from: "perceive", to: "feel" },
   { from: "feel", to: "think" }, { from: "think", to: "act" },
   { from: "act", to: "remember" },
-  { from: "perceive", to: "think", arc: 26 },
-  { from: "act", to: "world", arc: 46 },
-  { from: "remember", to: "think", arc: 36 }
+  { from: "perceive", to: "think", arc: 26, lvl: 1 },
+  { from: "act", to: "world", arc: 46, lvl: 2 },
+  { from: "remember", to: "think", arc: 36, lvl: 1 }
 ];
+
+//: A path through `pts` with its corners rounded by `r`.
+const elbow = (pts, r) => {
+  let d = `M ${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i += 1) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+    const a = Math.min(r, Math.hypot(x1 - x0, y1 - y0) / 2);
+    const b = Math.min(r, Math.hypot(x2 - x1, y2 - y1) / 2);
+    d += ` L ${x1 - Math.sign(x1 - x0) * a} ${y1 - Math.sign(y1 - y0) * a}` +
+         ` Q ${x1} ${y1} ${x1 + Math.sign(x2 - x1) * b} ${y1 + Math.sign(y2 - y1) * b}`;
+  }
+  const z = pts[pts.length - 1];
+  return d + ` L ${z[0]} ${z[1]}`;
+};
 
 //: WHAT MOVES A PULSE, drawn only from messages the stream really carries.
 //: `brain/console/events.py` is the census: the engine's frame tap publishes
@@ -2979,11 +2730,6 @@ const FLOWS = {
              what: "speech going out into the room (assistant_delta, at most one a second)" },
   kept:    { hops: ["act", "remember"], cls: "keep",
              what: "a turn written into the store (turn)" },
-  //: SLICE 3 drew these three with no stream event behind them: `overheard`
-  //: from the poll's count, `expressed` and `recalled` from their cards'
-  //: reads, up to two minutes late. SLICE 7: each is its event's now (`gate`
-  //: with `admit` false, `expression`, `recall`), and the late way is kept
-  //: only for a brain whose `hello` names no such event.
   overheard: { hops: ["world", "perceive"], cls: "in dim",
                what: "a line heard and left: a gate decision that did not admit it (gate)" },
   expressed: { hops: ["act", "world"], cls: "out",
@@ -2992,14 +2738,6 @@ const FLOWS = {
                what: "recall ran for a reply (recall)" }
 };
 
-//: The poll's half: what changed between two overview reads, and which flow or
-//: which node that is. A number that merely drifts is not a message, so the
-//: mood's two floats need to move by 0.05 before it counts, as RRRobot's did
-//: (and as the brain's own `mood` event does: `dot_events.MOOD_STEP`).
-//: SLICE 7: a rule's THIRD element names the stream event that draws the same
-//: dot. Where this brain sends it (`stream.makes`), the rule is skipped: the
-//: event has drawn the dot already, at the write, and the poll would draw it
-//: again up to five seconds later.
 const POLL_FLOWS = [
   ["looked", (a, b) => a.world.n_present !== b.world.n_present, "perception"],
   ["looked", (a, b) => typeof b.perceive.sev_last_s === "number"
@@ -3032,10 +2770,6 @@ const POLL_FLOWS = [
   ["@remember", (a, b) => a.remember.night_date !== b.remember.night_date
                           || a.remember.night_ok !== b.remember.night_ok
                           || a.remember.night_failed !== b.remember.night_failed],
-  //: SLICE 6 (the plan's 7.9): a new thing seen done; a vital crossing its
-  //: line, a taste or an interest gained or lost; an activity of its own
-  //: begun or ended, a ritual given, a surprise; a note left or taken up.
-  //: An age that only grows is not a change: a NEWER one is.
   ["@world", (a, b) => a.world.seen_phrases_n !== b.world.seen_phrases_n],
   ["@feel", (a, b) => a.feel.vitals_degraded_n !== b.feel.vitals_degraded_n
                       || a.feel.tastes_n !== b.feel.tastes_n
@@ -3052,11 +2786,6 @@ const newer = (was, now) => typeof now === "number" && (typeof was !== "number" 
 //: One stream event to at most one flow, or to a flash of one node ("@id"), or
 //: nothing. Reads `type` and `trigger` and `state` -- labels, never words.
 const DELTA_GAP_MS = 1000;
-//: BRIEF 649: THE WORD THE ENGINE WRITES FOR A RUN THAT FAILED. The Act stage
-//: tested the last run's state against "failed", which is not one of the six
-//: states a `runs` row can hold (`store/schema.sql`: PENDING, STREAMING, FINAL,
-//: SILENT, ABORTED, ERROR), so its dot could never turn red. ABORTED is not a
-//: fault: it is his own speech cutting a reply short.
 const RUN_ERROR = "ERROR";
 //: BRIEF 649: which stage a setting belongs to: the one whose card draws it
 //: (a section's `knobs`). The voice and the robot's own levels are Act's.
@@ -3066,13 +2795,6 @@ function stageOfKnob(name) {
   }
   return /^(tts|robot)\./.test(String(name)) ? "act" : null;
 }
-//: BRIEF 684: a `job` event is every write of a `jobs` row, start and end, so
-//: the interval jobs (every 1-2 s) flashed Remember about eight times a
-//: second with nothing remembered. Only the night's jobs (each step's
-//: `nightly:`/`weekly:` stamp, and the window, resume and once-run) pulse it,
-//: and a run that FAILED (the ledger's `error`, and decision 250's
-//: `unavailable`) flashes it red, interval or not. A clean interval run's
-//: start and end, and a held or skipped fire, pulse nothing.
 const NIGHT_JOB = /^(nightly|weekly)[:_]/;
 const JOB_FAULTS = new Set(["error", "unavailable"]);
 function jobFlow(d) {
@@ -3081,10 +2803,6 @@ function jobFlow(d) {
 }
 function flowFor(ev, seen) {
   const d = ev.data || {};
-  //: BRIEF 649. A turn written by a thinking pass drew "Act to Remember", as
-  //: if a reply had been kept; it is the mind stirring, so it rings Think,
-  //: and nothing else of a pass (its deltas, its run states) is a message
-  //: between two stages at all.
   const own = ownPass(d);
   if (ev.name === "turn") return own ? "~think" : "kept";
   //: Four names that arrived on the stream and moved nothing: something the
@@ -3161,12 +2879,15 @@ const boxIn = (node, hb) => {
 //: from the live layout whenever anything in it resizes. A wire whose geometry
 //: does not hold at this width (two nodes wrapped onto different rows) is NOT
 //: drawn rather than drawn wrong, and a pulse on it degrades to the two flashes.
-function wireLayer(host) {
+function wireLayer(host, lay) {
   const layer = svg("svg", { class: "wires", "aria-hidden": "true" });
   host.appendChild(layer);
   const specs = new Map(), paths = new Map(), inflight = new Set();
   const draw = () => {
     if (!document.contains(host)) return;
+    //: BRIEF 682: the layout is settled first, so a wire is drawn to where a
+    //: box is after its stage changed its columns and never to where it was.
+    if (lay) lay();
     const hb = host.getBoundingClientRect();
     if (!hb.width) return;
     layer.setAttribute("viewBox", `0 0 ${hb.width} ${hb.height}`);
@@ -3221,6 +2942,40 @@ function wireLayer(host) {
   };
 }
 
+//: BRIEF 682, THE ONE LAYOUT RULE OF HOME. It is JavaScript and not CSS because
+//: CSS cannot weigh what one stage holds against what its neighbours hold.
+//: The width is cut into as many tracks of TRACK_REM as fit. The stages sit
+//: as many across as fit and divide them into equal rows. Each row's tracks go
+//: one to each stage, then one at a time to the stage holding the most per
+//: track, so a long stage spreads and the row ends at about one depth. What a
+//: stage holds is counted from its column's children as they are now, whatever
+//: they are; no stage is named here. CSS does the rest from `--tracks` and
+//: each stage's `--sub`.
+const TRACK_REM = 10.5;
+function layStages(host) {
+  const lanes = [...host.children].filter(x => x.classList.contains("lane"));
+  const css = getComputedStyle(host), gap = parseFloat(css.columnGap) || 0;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  if (!lanes.length || !host.clientWidth || !rem) return;
+  const tracks = Math.max(1, Math.floor((host.clientWidth + gap) / (TRACK_REM * rem + gap)));
+  let across = Math.min(tracks, lanes.length);
+  while (lanes.length % across) across -= 1;
+  const put = (node, name, v) => {
+    if (node.style.getPropertyValue(name) !== String(v)) node.style.setProperty(name, v);
+  };
+  put(host, "--tracks", tracks);
+  for (let i = 0; i < lanes.length; i += across) {
+    const row = lanes.slice(i, i + across).map(lane => ({
+      lane, sub: 1, holds: lane.querySelectorAll(":scope > .ocol > :not(.ot)").length }));
+    for (let spare = tracks - across; spare > 0; spare -= 1) {
+      row.reduce((a, b) => b.holds / b.sub > a.holds / a.sub ? b : a).sub += 1;
+    }
+    for (const s of row) put(s.lane, "--sub", s.sub);
+  }
+  host.classList.toggle("wrapped", across < lanes.length);
+  host.classList.toggle("stacked", across === 1);
+}
+
 //: Restart a CSS animation on a node: remove, reflow, add.
 const flashOn = (node, cls) => {
   if (!node) return;
@@ -3230,14 +2985,6 @@ const flashOn = (node, cls) => {
   setTimeout(() => node.classList.remove(cls), 900);
 };
 
-//: What a glance's change is measured on: its text with the relative ages and
-//: the decimals taken out, so "12s ago" becoming "17s ago", or a valence
-//: creeping by a thousandth, is not a change and does not flash. A new label,
-//: a new count or a new row is.
-//: SLICE 3: an age is taken out WHEREVER IT STANDS. The pattern began at a word
-//: boundary, and a summary's text is its label and its value run together
-//: ("last turn" and "12s ago" read "last turn12s ago"), where there is none:
-//: so the age stayed in, and every card that prints one flashed on every read.
 const glanceSig = node => (node && node.textContent || "")
   .replace(/(^|[^\d.])\d+(?:\.\d+)?\s*[smhd]\b(\s+ago)?/g, "$1")
   .replace(/[-+]?\b\d+\.\d+\b/g, "");
@@ -3557,12 +3304,67 @@ function drawNode(n, c, o) {
 
 //: A summary block: the child page's glance, linked to the child page. It is
 //: an anchor, so it opens in a new tab and reads as a link to a screen reader.
-function glanceBlock(domain, s) {
+//: S8: `w` is what its page holds and the summary did not say (`extra`). ON
+//: HOME (`row`) the block is ONE ROW of its group's widget: the page's name,
+//: its figure on the map (`f`), the summary in one line (`g`), and a button
+//: that shows the whole summary in place. Which rows are open is kept in
+//: `OPEN`, in memory only. No `domain`: a view at its own address (`WALL`).
+const OPEN = new Set();
+function glanceBlock(domain, s, row) {
   const v = el("div", { class: "v" }, el("span", { class: "dim2" }, "…"));
-  const x = el("div", { class: "v" });
-  const a = el("a", { class: "oblk", href: leafHref(domain, s.slug), title: "open " + s.title },
-    el("div", { class: "k" }, s.title), v, x);
-  return { s, a, v, x, domain, sig: undefined, xsig: undefined };
+  const b = { s, v, w: el("div", { class: "v" }), x: el("div", { class: "v" }), domain, sig: undefined, xsig: undefined };
+  if (row) { b.f = el("span", { class: "f" }); b.g = el("div", { class: "g" }); }
+  b.a = el("a", { class: "oblk", href: leafHref(domain, s.slug), title: "open " + s.title },
+    el("div", { class: "k" }, s.title), b.f, b.g, b.w, v, b.x);
+  if (!row) return b;
+  if (!domain) b.a.setAttribute("href", "#/" + s.slug);
+  const key = b.a.getAttribute("href");
+  const show = () => more.setAttribute("aria-expanded", b.a.classList.toggle("open", OPEN.has(key)));
+  const more = el("button", { class: "ox", title: "the whole summary, here", "aria-label": "more of " + s.title,
+    onclick: () => { OPEN[OPEN.has(key) ? "delete" : "add"](key); show(); } });
+  b.row = el("div", { class: "orow" }, b.a, more);
+  show(); setLine(b);
+  return b;
+}
+
+//: S8: a row's one line: the first lines of what the block holds, run
+//: together, and under them its first drawing, small.
+function setLine(b) {
+  if (!b.g) return;
+  const parts = [];
+  const walk = n => {
+    for (const c of n.children) {
+      if (parts.length > 3 || c.matches(".spark,.bars,.heat,.ribbon,.row,svg")) continue;
+      if (c.matches(".gl")) parts.push(el("span", { title: c.lastChild.title || null },
+        el("span", { class: "dim" }, c.firstChild.textContent + " "), c.lastChild.textContent));
+      else if (c.children.length && [...c.children].every(k => k.tagName === "DIV")) walk(c);
+      else if (c.textContent) parts.push(el("span", { class: c.className, title: c.title || null }, c.textContent));
+    }
+  };
+  [b.w, b.v, b.x].forEach(walk);
+  const pic = b.a.querySelector(".v .spark svg,.v .bars,.v .heat,.v .ribbon");
+  b.g.textContent = "";
+  b.g.appendChild(el("div", null, parts));
+  if (pic) b.g.appendChild(pic.cloneNode(true));
+}
+//: S8: a row's figure is the one its section names on the map: the poll's, as
+//: the node reads it, or the one a card's read feeds (its own, or `from`'s).
+function setFig(b, o) {
+  const fig = b.s.sec.fig, own = typeof fig === "function", v = (b.from || b).fv;
+  const poll = typeof fig === "string" && !b.from;
+  if (!b.f || !fig || ((poll || own) && !o)) return;
+  const dd = poll ? field(NODES.find(n => n.id === b.domain), fig, o)[1] : null;
+  b.f.textContent = dd ? dd.textContent : own ? fig(o)
+    : v === undefined ? "…" : v === null ? "—" : typeof v === "object" ? ago(v.at) : String(v);
+  b.f.title = own ? "" : (Array.isArray(fig) ? fig[0] : fig) + (dd && dd.title ? ": " + dd.title : "");
+}
+function setExtra(b, data, err) {
+  let node;
+  const [read, say] = b.s.sec.extra;
+  try { node = !err ? say(data) : read ? glanceErr(err) : null; } catch (e) { node = glanceErr(e); }
+  b.w.textContent = "";
+  if (node) b.w.appendChild(node);
+  setLine(b);
 }
 
 //: Put a fresh glance into a block and say whether it CHANGED. The first
@@ -3571,6 +3373,7 @@ function glanceBlock(domain, s) {
 function setGlance(b, node) {
   b.v.textContent = "";
   b.v.appendChild(node);
+  setLine(b);
   const sig = glanceSig(b.v);
   const changed = b.sig !== undefined && b.sig !== sig;
   b.sig = sig;
@@ -3582,6 +3385,7 @@ function setGlance(b, node) {
 function setUnder(b, node) {
   b.x.textContent = "";
   b.x.appendChild(node);
+  setLine(b);
   const sig = glanceSig(b.x);
   const changed = b.xsig !== undefined && b.xsig !== sig;
   b.xsig = sig;
@@ -3632,15 +3436,25 @@ function glances(blocks, changed, fed, flowed) {
     try { mounted.push(b.s.sec.live(holder)); } catch (e) { holder.appendChild(glanceErr(e)); }
   }
   const slow = blocks.filter(b => !b.s.sec.over || b.s.sec.under);
+  //: S8: `extra: [read, say]`, a line above the summary: from a read of its
+  //: own, in turn after the summaries, or (no `read`) from the card's own.
+  const more = blocks.filter(b => (b.s.sec.extra || [])[0]);
+  for (const b of blocks) {
+    b.from = blocks.find(x => x.domain === b.domain && Array.isArray(x.s.sec.fig) && x.s.sec.fig[0] === b.s.sec.fig);
+  }
   const readOf = sec => (sec.gload ? { load: sec.gload } : sec);
-  const refresh = () => loadInTurn(slow.map(b => readOf(b.s.sec)), () => live, (i, data, err) => {
+  const turn = () => slow.map(b => readOf(b.s.sec)).concat(more.map(b => ({ load: b.s.sec.extra[0] })));
+  const refresh = () => loadInTurn(turn(), () => live, (i, data, err) => {
+    if (i >= slow.length) { setExtra(more[i - slow.length], data, err); return; }
     const b = slow[i], sec = b.s.sec;
+    if (sec.extra && !sec.extra[0]) setExtra(b, data, err);
     const hit = sec.under ? setUnder(b, err ? glanceErr(err) : underOf(sec, data))
                           : setGlance(b, err ? glanceErr(err) : glanceOf(sec, data));
     if (hit) changed(b);
     //: A 404 is an absence ("nothing written yet"), which is a reading.
     b.readAt = Date.now(); b.readErr = !!err && err.status !== 404;
-    if (fed && Array.isArray(sec.fig)) fed(b.domain, sec.fig[0], err ? null : figOf(sec, data));
+    if (fed && Array.isArray(sec.fig)) fed(b.domain, sec.fig[0], b.fv = err ? null : figOf(sec, data));
+    setFig(b);
     if (flowed && sec.flow && !err) {
       let key = null;
       try { key = sec.flow[1](data) || null; } catch (e) { key = null; }
@@ -3666,6 +3480,7 @@ function glances(blocks, changed, fed, flowed) {
   return {
     draw(o) {
       for (const b of blocks) {
+        setFig(b, o);
         if (!b.s.sec.over) continue;
         let node;
         try { node = b.s.sec.over(o); } catch (e) { node = glanceErr(e); }
@@ -3724,11 +3539,42 @@ function organism(root, opts) {
   if (fan.length) host.appendChild(el("div", { class: "dcols" }, fan.map(f => f.col)));
   root.appendChild(host);
 
-  const wires = wireLayer(host);
+  //: BRIEF 682: Home's stages are laid once before the first paint, then
+  //: again ahead of every redraw of the wires (a resize, a card that grew).
+  const lay = opts.lanes ? () => layStages(host) : null;
+  if (lay) lay();
+  const wires = wireLayer(host, lay);
+  //: Ryan, 2026-12-02: "I'd still like to see the dashed lines between domains
+  //: on the 1024x view". A wire whose stages sit on two NEIGHBOURING rows runs
+  //: in clear space: out of the upper stage's side, down the gap beside it,
+  //: along the room over the lower row and into the lower stage's top. Each
+  //: wire keeps to its own stage's half of the gap and to its own height
+  //: (`lvl`), so two that share a gap or a row never overdraw. Rows that are
+  //: not neighbours, and one column (no gap), draw none.
+  const between = (w, a, b, hb) => {
+    if (host.classList.contains("stacked")) return null;
+    const up = a.t < b.t ? a : b, low = a.t < b.t ? b : a;
+    for (const n of NODES) {
+      const t = boxIn(cells[n.id].box, hb).t;
+      if (t > up.t + 6 && t < low.t - 6) return null;
+    }
+    const gap = parseFloat(getComputedStyle(host).columnGap) || 0;
+    if (gap < 12) return null;
+    const lvl = w.lvl || 0;
+    let dir = low.cx < up.cx - 1 ? -1 : low.cx > up.cx + 1 ? 1 : -1;
+    if (dir < 0 && up.l < gap / 2) dir = 1;
+    if (dir > 0 && up.r > hb.width - gap / 2) dir = -1;
+    const edge = dir < 0 ? up.l : up.r;
+    const gx = edge + dir * (Math.abs(low.cx - up.cx) <= 1 ? 11 : 6);
+    const uy = up.b - 14 - 8 * lvl, gy = low.t - 44 - 11 * lvl;
+    const lx = w.arc ? low.cx + (up.cx > low.cx ? -14 : 14) : low.cx;
+    const pts = [[edge, uy], [gx, uy], [gx, gy], [lx, gy], [lx, low.t]];
+    return elbow(up === a ? pts : pts.reverse(), 6);
+  };
   for (const w of WIRES) {
     wires.add(w.from + ">" + w.to, hb => {
       const a = boxIn(cells[w.from].box, hb), b = boxIn(cells[w.to].box, hb);
-      if (Math.abs(a.t - b.t) > 6) return null;          // wrapped onto two rows
+      if (Math.abs(a.t - b.t) > 6) return between(w, a, b, hb);
       if (!w.arc) {
         if (b.l < a.r) return null;
         const y = a.t + 15;
@@ -3764,9 +3610,6 @@ function organism(root, opts) {
   });
 
   const nodeFlash = (id, cls) => { const c = cells[id]; if (c) flashOn(c.box, cls || "flash"); };
-  //: When a message lands on a node, a dot goes on DOWN to what hangs off it
-  //: (RRRobot M6.5 #8): its own column on Home; on a domain page, the columns
-  //: whose numbers come from the poll, which are the ones about to change.
   const descend = (id, cls) => {
     const c = cells[id];
     if (c && c.col) { wires.travel(id + "|", false, cls, () => flashOn(c.col, "flash")); return; }
@@ -3860,30 +3703,31 @@ function underMap(domain, root, draw) {
 
 VIEWS.push({ id: "home", mode: "home", label: "Organism", render(root) {
   const lanes = {}, blocks = [];
-  for (const n of NODES) {
-    const col = el("div", { class: "ocol" },
-      el("h3", { class: "ot" }, el("a", { href: "#/" + n.id }, n.label)));
-    for (const s of sectionsOf(n.id)) {
-      const b = glanceBlock(n.id, s);
-      b.wire = n.id + "|";
-      col.appendChild(b.a);
+  //: S8: ONE WIDGET A GROUP, not one card a page: the groups in the order
+  //: they first appear, each page a row of its group's widget.
+  const widgets = (id, secs) => {
+    const made = new Map();
+    for (const s of secs) {
+      const b = glanceBlock(id, s, true), g = s.sec.group;
+      b.wire = id && id + "|";
+      if (!made.has(g)) made.set(g, el("section", { class: "ogrp" }, el("h4", null, g)));
+      made.get(g).appendChild(b.row);
       blocks.push(b);
     }
-    lanes[n.id] = col;
+    return [...made.values()];
+  };
+  for (const n of NODES) {
+    lanes[n.id] = el("div", { class: "ocol" },
+      el("h3", { class: "ot" }, el("a", { href: "#/" + n.id }, n.label)), widgets(n.id, sectionsOf(n.id)));
   }
-  //: SLICE 7 (the plan's section 5): what it is doing this moment and what
-  //: just happened, above the map, where a glance at the page lands first.
-  //: (The plan says under the map; on Home the map and its columns of cards
-  //: are one grid, so under it is the foot of the page.)
   const jn = justStrip();
   root.appendChild(jn.box);
   const box = el("section", { class: "card" }, el("h2", null, "The organism"));
   root.appendChild(box);
   const org = organism(box, { lanes });
-  //: SLICE 7: WHERE THE DOTS COME FROM, SAID FOR THE BRAIN IT IS TALKING TO.
-  //: The page said flatly that the stream carried no perception or mood
-  //: event. A brain that sends the dots' own events names them on `hello`;
-  //: one that does not still gets the old sentence, which is still true of it.
+  //: S8: and under the map, the pages no stage holds (`WALL`).
+  box.appendChild(el("div", { class: "oside" },
+    widgets("", WALL.map(([title, sec]) => ({ title, sec, slug: sec.slug })))));
   const dotsSay = el("span");
   const sayDots = () => {
     dotsSay.textContent = "";
@@ -3911,23 +3755,21 @@ VIEWS.push({ id: "home", mode: "home", label: "Organism", render(root) {
   const offHello = stream.on("hello", sayDots);
   const legend = el("p", { class: "note" },
     "Left to right is the progression of inputs to outputs. Under each domain are its ",
-    "child pages in summary; a block opens its page and the domain's name opens the domain. ",
+    "child pages, grouped, a row each: the name opens the page, beside it is its figure on the map, ",
+    "under it its summary, and the mark at the row's end shows the whole summary here. ",
+    "The domain's name opens the domain. ",
     "A dot travelling a wire is a message between two layers. ", dotsSay,
-    " A block whose summary changes flashes ",
+    " A row whose summary changes flashes ",
     "and sends a dot up to its node. A node's figures come from the one poll; its last few ",
-    "come from their cards' own reads, every two minutes, where the poll's reads cannot reach them. ",
-    "A card that is not being refreshed is dimmed. The node's dot is ",
+    "come from their rows' own reads, every two minutes, where the poll's reads cannot reach them. ",
+    "A row that is not being refreshed is dimmed. The node's dot is ",
     el("strong", null, "red on a fault, green when the domain has a reading, grey when nothing in it is written yet"),
     " — not a judgement that the robot is well. A dash is a field with no reading; hover it for the API's reason.");
   const foot = el("p", { class: "fresh" }, "waiting for the first poll");
   box.appendChild(flowKey());
   box.appendChild(legend);
   box.appendChild(foot);
-  //: BRIEF 649: the loose Quiet card is gone. `quiet` is still the overview's
-  //: seventh key; what it carries is drawn where it belongs: the mic on Act's
-  //: Mute, resting on Feel's Rest, and who it is talking with on Perceive's
-  //: "Was that for me?". `engagement` has no writer and was a permanent dash.
-  const g = glances(blocks, b => { flashOn(b.a, "flash"); org.climb(b.domain, b.wire); },
+  const g = glances(blocks, b => { flashOn(b.a, "flash"); if (b.wire) org.climb(b.domain, b.wire); },
                     (domain, label, text) => org.feed(domain, label, text), name => org.run(name));
   const unsub = hub.sub((o, h) => {
     if (h.err) { foot.textContent = "poll failed: " + (h.err.status || "") + " " + (h.err.message || h.err); }
@@ -4043,15 +3885,7 @@ function sectionsOf(id) {
 }
 //: Give a section built by a helper an address of its own.
 const named = (slug, sec) => Object.assign(sec, { slug });
-//: Draw a section's summary from the overview poll instead of from its own
-//: read: live every five seconds and no request of its own, which is what
-//: RRRobot's `over` blocks were. The child page still reads the route.
 const withOver = (sec, over) => Object.assign(sec, { over });
-//: BRIEF 705: THE SILENCE MADE LOUD, under the drives on the Feel page. The
-//: appraisal row was seven weeks old and read as now; the connection need
-//: read 0 with no input. The need's level, how many presence samples it was
-//: walked from (0 is an empty read), and each row's age, STALE past its
-//: writer's period (`/api/overview`'s `feel.*_stale`).
 const wantsRows = o => glRows([
   ovRow(o, "feel", "connection", "connection need", v => Number(v).toFixed(2)),
   ovRow(o, "feel", "presence_samples_n", "presence samples",
@@ -4060,9 +3894,6 @@ const wantsRows = o => glRows([
     (v, d) => agoS(v) + (d["need_stale"] ? " STALE" : "")),
   ovRow(o, "feel", "appraisal_age_s", "appraisal written",
     (v, d) => agoS(v) + (d["appraisal_stale"] ? " STALE" : "")),
-  //: BRIEF 706: the rhythm, aged since the end of the newest day it folded
-  //: (`feel.rhythm_stale` past two nights and the window), its days and the
-  //: samples the newest day was folded from.
   ovRow(o, "feel", "rhythm_age_s", "rhythm learned to",
     (v, d) => agoS(v) + (d["rhythm_stale"] ? " STALE" : "")),
   ovRow(o, "feel", "rhythm_days_n", "rhythm days folded",
@@ -4157,6 +3988,7 @@ const listRows = (route, params, pick, cols, cell, gcols) => ({
       notes.push(el("li", null, el("code", null, k), " ", r.absent[k]));
     }
     return el("div", null,
+      LIST_PICTURE[route] ? LIST_PICTURE[route](rows) : null,
       table(cols, rows, cell),
       notes.length ? el("ul", { class: "note absent" }, notes) : null);
   },
@@ -4216,13 +4048,6 @@ const latestMs = r => {
 const withHealth = (first, key) => () => first().then(got =>
   healthOnce().catch(() => null).then(h => ({ [key]: got, health: h })));
 
-//: SLICE 3 (the plan's 7.2): LEDGER ROWS ASKED FOR BY EVENT, with a count per
-//: UTC day when `days` is given (`GET /api/ledger?source=&event=&days=`).
-//: A BRAIN OLDER THAN THE FILTER ignores `event` and answers the newest rows
-//: of the whole source. Its answer does not echo the `filter` it applied, so
-//: such an answer is NOT this event's rows and is never drawn as them: the
-//: read comes back `old`, with no rows and no counts, and the card says the
-//: brain does not serve it.
 const byEvent = (source, event, opts) =>
   api("/api/ledger" + qs(Object.assign({ source, event }, opts || {})))
     .then(r => (r && r.filter ? r : { old: true, ledger: [], counts: null }));
@@ -4369,13 +4194,6 @@ const trendOf = r => {
   const t = ((r && r.mood) || {}).trend;
   return typeof t === "string" && isLabel(t) ? t : null;
 };
-//: SLICE 3 (the plan's 7.2): HOW EACH EXCHANGE LANDED, the `mood.exchange`
-//: rows the appraisal writes on the `mood` source
-//: (`mind_loop/exchange_appraisal.py:apply`): `outcome` (appraised or failed),
-//: `landed` (liked, disliked, nothing), `strength`, `feeling`, and on one that
-//: moved the mood its `cause` and what it applied (`dv`, `da`, `trace`). The
-//: card prints the verdict's label and counts; the cause is words and is on
-//: the page.
 const exchangesNow = () => cached("exchanges", 20000, () => byEvent("mood", "mood.exchange", { limit: 40, days: 1 }));
 const movedLoad = () => affectNow().then(aff => soft(exchangesNow())
   .then(ex => Object.assign({}, aff, { exchanges: ex })));
@@ -4408,6 +4226,7 @@ function movedBody(r) {
     m ? el("div", null,
         el("p", { class: "note" }, "trend: " + (m.trend || "steady")),
         el("h3", null, "what is moving it now (" + (m.causes || []).length + ")"),
+        signedBars((m.causes || []).map(x => [x.cause, x.trace])),
         table(["cause", "trace", "words"], m.causes || [],
           (row, col) => el("td", { class: col === "words" ? "wrap" : "mono" }, num(row[col]))))
       : el("p", { class: "note" }, "no mood row yet"),
@@ -4608,11 +4427,6 @@ function voiceBody(d) {
       el("a", { href: "#/act/expression" }, "Expression"), "."));
 }
 const toolName = n => String(n || "tool").replace(/^mcp__\w+__/, "");
-//: The charts of Act > Speed, read ONE AT A TIME: `/api/series` sheds
-//: rather than queues (`loadInTurn` says why), so four cards that each read
-//: at once would refuse each other.
-//: BRIEF 672: `brain/turn/speculation.py:CAUSES`, each in words, held equal
-//: by test. A cause the page does not know is shown as its own label.
 const SPEC_CAUSES = {
   "changed_final": "the final was not the text of the pause",
   "more_speech": "his voice went on after the pause",
@@ -4626,9 +4440,6 @@ const SPEC_CAUSES = {
   "unsupported": "the decode mode does not build it",
   "closed": "the socket or the engine closed"
 };
-//: BRIEF 672: what became of each run's speculative start (`/api/runs`'
-//: `speculation`, off its `commit_to_submit` row), once per run: the runs page
-//: has a row per transition and each carries the same field.
 function specBody(rows) {
   const seen = new Set(), items = [];
   let adopted = 0, aborted = 0;
@@ -4651,10 +4462,6 @@ function specBody(rows) {
            el("ul", { class: "jnl" }, items.slice(0, 10)))
       : el("p", { class: "dim" }, "no run in this window had a speculative start"));
 }
-//: BRIEF 683 (4): the early start off `/api/health` (`brain.turn.
-//: speculation`): started, adopted and aborted by cause, what differed by
-//: name, and the adoption share over the last twenty turns -- a FAULT under
-//: one half (`speculation.py:SpeculationStats.share`).
 function earlyStartBody(h) {
   const s = ((((h || {}).brain || {}).turn) || {}).speculation;
   if (!s) return el("p", { class: "dim" }, "no reading of the early start");
@@ -4677,6 +4484,20 @@ function earlyStartBody(h) {
           + differs.map(([k, n]) => (word(k) || "?") + " " + n).join(", "))
       : null);
 }
+//: Each finished run as a bar split at its first token, the newest first and
+//: all on the slowest one's scale, so a slow turn is the long bar. The Runs
+//: page draws it above its table (`LIST_PICTURE`: a list route's picture).
+function runBars(rows) {
+  const done = (rows || []).filter(x => isNum(x.total_ms) && x.total_ms > 0).slice(0, 24);
+  const hi = done.reduce((m, x) => Math.max(m, x.total_ms), 0);
+  return barRows(done.map(x => {
+    const t = x.ttft_ms > 0 ? Math.min(x.ttft_ms, x.total_ms) : 0;
+    return [ago(x.ts) + " · " + (x.state || "?"), segBar([{ label: "to its first token", value: t, cls: "acc" },
+      { label: "after it", value: x.total_ms - t, cls: x.state === "FINAL" ? "ok" : x.state === RUN_ERROR ? "bad" : "" }],
+      { total: hi, unit: "ms" }), ms(x.total_ms)];
+  }));
+}
+const LIST_PICTURE = { "/api/runs": runBars };
 function whereBody(r) {
   //: `runs` holds one row per state TRANSITION, so a run's duration is on its
   //: terminal row and the intermediate ones carry none. The ribbon is over the
@@ -4686,6 +4507,7 @@ function whereBody(r) {
   const done = rows.filter(x => typeof x.total_ms === "number" && x.total_ms > 0);
   const open = rows.length - done.length, last = rows[0];
   return el("div", null,
+    runBars(rows),
     ribbon(done.map(x => ({ state: x.state || "?", ms: x.total_ms })),
            { cls: st => st === "FINAL" ? "ok" : st === RUN_ERROR ? "bad" : "" }),
     el("p", { class: "note dim2" },
@@ -4718,9 +4540,6 @@ const speedPage = root => chartCards(root, "Act", SPEED);
 
 // ---- Remember: last night, the chapters, the links, the store
 const nightOf = h => ((h || {}).brain || {}).nightly;
-//: A step's state is one of the run states `mind/nightly.py` names (live
-//: 2026-11-26: `done` and `pending`); `failed`, `timeout` and `abandoned` are
-//: the three that did not do the job, as the map's night badge counts them.
 const nightCls = s => /fail|error|timeout|abort|abandon/i.test(s) ? "bad" : /^(ok|done)/i.test(s) ? "ok" : "";
 const nightStates = n => {
   const by = {};
@@ -4751,6 +4570,8 @@ function nightBody(h) {
       tile("next window", n.next_window ? clock(n.next_window) : "—"),
       tile("armed", n.armed === undefined ? "—" : String(n.armed)),
       tile("steps", (n.faculties || []).length)),
+    gantt((n.faculties || []).map(x => ({ name: num(x.name), from: x.started, to: x.ended, ms: x.ms,
+      state: String(x.state || "?"), cls: nightCls(String(x.state || "")) }))),
     table(["step", "state", "started", "ended", "ms"], n.faculties || [], (x, c) =>
       c === "step" ? el("td", null, el("strong", null, num(x.name)))
       : c === "state" ? el("td", null, badge(String(x.state || "?"), nightCls(String(x.state || ""))))
@@ -4785,15 +4606,21 @@ function chaptersUnder(r) {
             ["vivid days", n(a.vivid_days), "the archive carries no vivid days"]]),
     noSource("eras", NO_ERAS));
 }
+//: A page's links as one bar, in the order `linkCounts` prints them.
+const linkBar = (l, hi) => segBar([["proposed", "warn"], ["kept", "ok"], ["refused", "bad"]].map(([k, cls]) =>
+  ({ label: k, value: (l || {})[k], cls })), { total: hi });
 function linksBody(r) {
   const t = (r && r.links) || {};
   const rows = ((r && r.pages) || []).filter(p => {
     const l = p.links || {};
     return (l.proposed || 0) + (l.kept || 0) + (l.refused || 0) > 0;
   });
+  const hi = rows.reduce((m, p) => Math.max(m, (p.links.proposed || 0) + (p.links.kept || 0) + (p.links.refused || 0)), 0);
   return el("div", null, missingNote(r || {}),
     el("div", { class: "tiles" }, tile("kept", num(t.kept)), tile("proposed", num(t.proposed)),
       tile("refused", num(t.refused)), tile("pages with a link", rows.length)),
+    barRows(rows.map(p => [p.name || p.id, linkBar(p.links, hi), linkCounts(p.links)])),
+    rows.length ? el("p", { class: "note dim2" }, "A bar and its number: proposed, kept, refused, in that order.") : null,
     table(["page", "kind", "kept", "proposed", "refused"], rows, (p, c) =>
       c === "page" ? el("td", null, p.name || p.id)
       : c === "kind" ? el("td", { class: "dim" }, num(p.kind))
@@ -4827,22 +4654,6 @@ function storeBody(h) {
 // `isLabel` all the same.
 
 // ---- Perceive: the body's own senses
-//: `gateway` rows `brain/body/telemetry.py` writes from the body's frames:
-//: `body.doa` (`doa_deg`, `doa_confidence`, `head_yaw_deg`, `head_yaw_source`:
-//: a bearing in the head's frame, at most one a second, on change; the
-//: ReSpeaker's angle in degrees, 0..180 with 90 straight ahead, by
-//: `body/shell/audio.py:maybe_send_sensors` (radians to degrees, no sign
-//: change); BRIEF 652b: his in-view voice turns settle 90 as ahead; BRIEF
-//: 652c: with him ~85 deg to the robot's left by the camera's follow pose,
-//: the reading sat LOW, so below 90 is left and the card prints the side),
-//: `body.touch` (`sensor`, `touched`, `held_ms`: one row per edge) and
-//: `body.imu_event` (`kind`, `magnitude`); and `body.gesture`, the double tap
-//: `brain/body/gesture.py` recognises in the touches (`fired`, `suppressed`,
-//: `muted`). TWO THINGS HAVE NO SOURCE. Nothing in the body sends an
-//: `imu_event`, so a bump is never recorded. And head touch is the body's own
-//: switch (`BODY_TOUCH`, off unless set on the Pi) which its status frame does
-//: not carry: the brain cannot tell "switched off" from "nobody touched it",
-//: and this card does not pretend to.
 const TOUCH_SWITCH = "Head touch is switched on in the body's own settings (BODY_TOUCH, off unless set "
   + "on the Pi). The body does not report that switch to the brain, so no touch here is either "
   + "\"switched off\" or \"nobody touched it\", and nothing served can say which.";
@@ -4861,10 +4672,6 @@ const touchSwitch = d => {
   const t = statusPart((d || {}).status, "touch");
   return t && typeof t.enabled === "boolean" ? t.enabled : null;
 };
-//: BRIEF 661b: the disk vital's two roots, the brain's box and the box that
-//: carries the voice, as soma holds them (`mind.soma`'s `vitals.disk.value`,
-//: `mind/vitals.py:combine_disks`). An older brain holds one figure, this box's
-//: free GB alone; no soma row is no reading.
 const DISK_BOXES = [["gx10-1", "this box (the brain)"], ["gx10-2", "the voice box"]];
 const diskVital = d => ((((d.soma || {}).now || {})["mind.soma"] || {}).vitals || {}).disk || null;
 function disksOf(d) {
@@ -5002,18 +4809,6 @@ function sensesBody(d) {
 }
 
 // ---- Act: what the body last expressed
-//: `gateway` rows: `body.emotion`, one per reply that carried an emotion tag
-//: (`brain/body/emotion.py:_write_row`: `tags`, `sent`, `mapped`, `dropped`,
-//: `capped`, `anchored`, `run_id`), and `body.sfx` / `body.sfx_suppressed`,
-//: one per tone frame sent and one per acknowledgement held back
-//: (`brain/body/sfx.py`: `bank`, `stop`, `suppressed`, `run_id`). And on the
-//: `social` source `social.openness`, written on change by the one decider of
-//: its own acts (`brain/social/moment.py`: `openness`, `from`, `why`,
-//: `policy`, `interruptible`), which exists only where that decider runs.
-//: BRIEF 655 (body 0.8.30): what the body did with them is now on its own
-//: status row (`state.body_status`: `emotion.last_tag`, `eyes`, `tone.last`
-//: with the clip it picked); an older body still reports none of it, and the
-//: card then says so (`NO_BODY_ECHO`).
 const NO_BODY_ECHO = "the body plays the gesture and lights the eyes from the emotion frame it is sent, "
   + "and reports neither back to the brain (its eyes are on the Pi's own status page only)";
 const TONE_EVENTS = "body.sfx,body.sfx_suppressed";
@@ -5157,6 +4952,20 @@ function recallGlance(d) {
     el("div", { class: "row" }, Object.keys(by).sort().map(k => badge(k + " ×" + by[k], k === "found" ? "ok" : ""))),
     noSource("what kind each was", NO_HIT_KINDS));
 }
+//: The newest recalls' time against the limit (the tick): embedding, the
+//: search, the rest, on one scale that reaches the limit.
+function recallBars(all) {
+  const rows = all.filter(x => isNum((x.json || {}).total_ms)).slice(0, 24);
+  const lim = j => (isNum(j.deadline_s) ? j.deadline_s * 1000 : null);
+  const hi = rows.reduce((m, x) => Math.max(m, x.json.total_ms, lim(x.json) || 0), 0);
+  return barRows(rows.map(x => {
+    const j = x.json, e = j.embed_ms > 0 ? j.embed_ms : 0, q = j.query_ms > 0 ? j.query_ms : 0;
+    return [ago(x.ts) + " · " + outcomeOf(j), segBar([{ label: "embed", value: e, cls: "acc" },
+      { label: "search", value: q, cls: j.hits > 0 ? "ok" : "warn" }, { label: "the rest", value: j.total_ms - e - q }],
+      { total: hi, unit: "ms", mark: lim(j), markSays: lim(j) === null ? null : "time limit " + lim(j) + " ms" }),
+      ms(j.total_ms)];
+  }));
+}
 function recallBody(d) {
   const rc = (d.health || {}).recall, all = rowsOf(d.recall), day = todays(d.recall);
   const found = day.filter(x => (x.json || {}).hits > 0).length;
@@ -5170,6 +4979,7 @@ function recallBody(d) {
       tile("model", rc ? num(rc.model) : "—")),
     el("h3", null, "each recall (" + all.length + ")"),
     notServed(d.recall),
+    recallBars(all),
     table(["at", "found", "searches", "why nothing", "chars", "embed", "search", "total", "limit", "run"], all, (x, c) => {
       const j = x.json || {};
       return c === "at" ? el("td", { class: "dim" }, ago(x.ts))
@@ -5230,7 +5040,9 @@ function linesBody(r) {
     return n === undefined ? "—" : n + (c.capped && day === c.floor_day ? "+" : "");
   };
   return el("div", null, notServed(r),
+    heardFunnel(),
     el("h3", null, "a day, by what became of the line"),
+    dayHeat(days, NOT_TAKEN.map(e => [words[e], countOf(r, e)])),
     table(["day (UTC)"].concat(NOT_TAKEN.map(e => words[e])), days, (day, c) =>
       c === "day (UTC)" ? el("td", { class: "mono" }, day)
         : el("td", { class: "mono" }, dayCell(NOT_TAKEN.find(e => words[e] === c), day))),
@@ -5282,8 +5094,7 @@ const absentList = v => Object.keys((v && v.absent) || {}).length
   ? el("ul", { class: "note absent" }, Object.keys(v.absent).sort().map(k =>
       el("li", null, el("code", null, k), " ", v.absent[k]))) : null;
 const ageOr = (s, dash) => isNum(s) ? agoS(s) : (dash || "—");
-const lastsOf = s => !isNum(s) ? "—" : s < 90 ? Math.round(s) + " s" : s < 5400 ? Math.round(s / 60) + " min"
-  : s < 172800 ? Math.round(s / 3600) + " h" : Math.round(s / 86400) + " d";
+const lastsOf = s => isNum(s) ? durOf(s, [" s", " min", " h", " d"]) : "—";
 const labelOf = v => (typeof v === "string" && v && isLabel(v) ? v : null);
 //: A count per UTC day of some events, newest day first: the route's own
 //: `counts`, a "+" on the day a count stopped at its cap.
@@ -5293,11 +5104,38 @@ function dayTable(counts, cols) {
   //: The day the brain counted on (`counts.day`): UTC's, or the robot's own
   //: (04:00 to 04:00 local) where a card's other figure is a robot-day count.
   const head = counts && counts.day === "robot" ? "robot day" : "day (UTC)";
-  return table([head].concat(cols.map(c => c[1])), days, (day, c) => {
-    if (c === head) return el("td", { class: "mono" }, day);
-    const e = evs[cols.find(x => x[1] === c)[0]], n = e ? e.by_day[day] : undefined;
-    return el("td", { class: "mono" }, n === undefined ? "—" : n + (e.capped && day === e.floor_day ? "+" : ""));
-  });
+  return el("div", null, dayHeat(days, cols.map(c => [c[1], evs[c[0]]])),
+    table([head].concat(cols.map(c => c[1])), days, (day, c) => {
+      if (c === head) return el("td", { class: "mono" }, day);
+      const e = evs[cols.find(x => x[1] === c)[0]], n = e ? e.by_day[day] : undefined;
+      return el("td", { class: "mono" }, n === undefined ? "—" : n + (e.capped && day === e.floor_day ? "+" : ""));
+    }));
+}
+//: The same counts as a picture over the table: a heat row an event
+//: (`[name, the event's count]`), its days left to right, oldest first, each
+//: row against its own busiest day. A day nothing counted is hatched.
+function dayHeat(days, rows) {
+  const span = days.slice().sort();
+  if (span.length < 2) return null;
+  return el("div", null, barRows(rows.map(([name, e]) => {
+    const by = (e && e.by_day) || {};
+    const cells = span.map(day => ({ label: day, v: isNum(by[day]) ? by[day] : null }));
+    return [name, el("div", { role: "img", "aria-label": name + " by day: "
+        + cells.map(c => c.label + " " + (c.v === null ? "not counted" : c.v)).join(", ") }, heatRow(cells)),
+      cells.reduce((a, c) => a + (c.v || 0), 0) + (e && e.capped ? "+" : "") + " in all"];
+  })), el("p", { class: "note dim2" }, span[0] + " to " + span[span.length - 1]
+    + ", left to right: darker is more of that row, hatched is a day not counted."));
+}
+//: The day's lines as a funnel, from the poll's own counts (UTC): heard, taken
+//: as meant for it, replies it tried, replies heard. All on the largest's scale.
+function heardFunnel() {
+  const o = hub.data || {}, p = o.perceive || {}, a = o.act || {};
+  const steps = [["lines heard", p.heard_today, ""], ["taken as for it", p.taken_today, "ok"],
+    ["replies it tried", a.replies_attempted, "acc"], ["replies heard", a.replies_heard, "ok"]]
+    .filter(s => isNum(s[1]));
+  const hi = steps.reduce((m, s) => Math.max(m, s[1]), 0);
+  return hi > 0 ? el("div", null, el("h3", null, "today, from a line heard to a reply heard"),
+    barRows(steps.map(([k, n, cls]) => [k, segBar([{ label: k, value: n, cls }], { total: hi }), n]))) : null;
 }
 //: A want as a shape: a bar against the strongest on the page, and its number.
 const wantBar = (v, hi) => el("div", { class: "bar", style: "grid-template-columns:1fr 2.6rem" },
@@ -5370,12 +5208,29 @@ function yieldLine(y) {
     + (isNum(y.last_new) ? " (newness " + num(y.last_new) + ")" : "")
     + " · " + num(y.passes) + " passes kept");
 }
+//: An item's price as one bar on the page's largest value. The whole bar is
+//: its value: first what it is priced at now (the want times its worth and its
+//: yield, where the row carries them), then what those two hold back when
+//: they lower it, then what cooling holds back (hatched).
+//: The tick is the floor: where the pressure of a raise stands, in the want's
+//: own units; a want short of it is held down.
+function priceBar(it, hi) {
+  const wp = (it.worth || {}).product, yf = (it.yield || {}).factor;
+  const f = (isNum(wp) ? wp : 1) * (isNum(yf) ? yf : 1), price = it.want * f;
+  const floor = it.want_ratio > 0 && it.raise_pressure > 0 ? it.raise_pressure * it.want / it.want_ratio : null;
+  return el("div", { class: "bar", style: "grid-template-columns:1fr 2.6rem" },
+    segBar([{ label: "priced at", value: price, cls: "acc" },
+      { label: "worth and yield (×" + fmtNum(f) + ") hold back", value: it.want - price, cls: "warn" },
+      { label: "cooling (×" + num(it.cooling) + ") holds back", value: it.value - it.want, cls: "none" }],
+      { total: hi, mark: floor, markSays: floor === null ? null : "a raise presses to " + fmtNum(floor) }) || el("div"),
+    el("div", { class: "bv mono" }, Number(it.want).toFixed(1)));
+}
 function agendaBody(d) {
   const v = viewOf(d);
   if (!v) return el("div", null, agendaOff(d) ? offLine(AGENDA_SWITCH) : null, unserved(d));
   const s = v.summary || {}, items = v.items || [], refs = {};
   for (const it of items) refs[it.ref] = it;
-  const hi = items.reduce((m, it) => Math.max(m, it.want || 0), 0);
+  const hi = items.reduce((m, it) => Math.max(m, it.value || 0), 0);
   const keeps = it => it.until_told ? "until he is told"
     : isNum(it.must_by_in_s) ? "must by " + lastsOf(Math.max(0, it.must_by_in_s))
     : isNum(it.shelf_left_s) ? lastsOf(it.shelf_left_s) + " more" : "—";
@@ -5395,7 +5250,7 @@ function agendaBody(d) {
     table(["want", "what", "from", "for", "when", "keeps", "now"], items, (it, c) =>
       c === "want" ? el("td", { style: "min-width:8rem", title: "value " + it.value + " × cooling " + it.cooling
             + "; a raise still presses " + it.raise_pressure + " against " + it.want_ratio },
-            wantBar(it.want, hi))
+            priceBar(it, hi))
         : c === "what" ? el("td", { class: "wrap" }, it.subject,
             it.obligation ? [" ", badge("promised", "warn")] : null,
             it.immediate ? [" ", badge("at once")] : null,
@@ -5474,12 +5329,17 @@ function agendaBody(d) {
       + "near the line in words or in meaning.")),
     el("h3", null, "what is cooling (" + num((v.families || {}).holding) + " subjects held down, "
       + num(cool.cooled) + " topics cooled, " + num(cool.pending) + " replies awaited)"),
-    table(["subject", "state", "step", "raised", "rests", "pressure", "holds now"], fam, (r, c) =>
+    table(["subject", "state", "step", "raised", "rests", "left of it", "pressure", "holds now"], fam, (r, c) =>
       c === "subject" ? el("td", { class: "mono wrap" }, r.family)
         : c === "state" ? el("td", null, badge(num(r.state), r.state === "taken_up" ? "ok" : ""))
         : c === "step" ? el("td", { class: "mono" }, num(r.step))
         : c === "raised" ? el("td", { class: "dim" }, ageOr(r.raised_age_s) + (r.raises ? " (×" + r.raises + ")" : ""))
         : c === "rests" ? el("td", { class: "dim" }, isNum(r.until_in_s) ? lastsOf(r.until_in_s) + " more" : "—")
+        //: What is left of the rest, against the time since it was last raised.
+        : c === "left of it" ? el("td", { style: "min-width:7rem" },
+            segBar([{ label: "rest", title: Math.round(r.until_in_s / 60) + " min of rest left, "
+              + Math.round((r.raised_age_s || 0) / 60) + " min since it was last raised",
+              value: r.until_in_s, cls: "warn" }], { total: r.until_in_s + (r.raised_age_s || 0) }))
         : c === "pressure" ? el("td", { class: "mono" }, num(r.pressure))
         : el("td", null, r.holds ? badge("yes", "warn") : el("span", { class: "dim2" }, "no"))),
     el("h3", null, "asked what it wants to say"),
@@ -5542,9 +5402,6 @@ function speakingGlance(d) {
       ["liveliness", engagementWord(v), whyNo(d, absentOf(v, "mind.engagement", "no state"))]]),
     el("div", { class: "row" }, now.map(k => badge(k + " ×" + counts[k]))));
 }
-//: SLICE 7: how its acts of the last days landed, as the brain tallied the
-//: outcome rows' own verdicts (`score`). An act with no outcome was not
-//: judged: it reached no body, or its window has not closed.
 function takenWord(v) {
   const sc = v && v.score;
   if (!sc || !isNum(sc.judged)) return null;
@@ -5583,9 +5440,6 @@ function engagementBody(v) {
       + "takes a share and a second in a row returns it to nothing; not now, the mute and rest zero it. "
       + "At full liveliness the bar for a line it starts is halved."));
 }
-//: BRIEF 695: the mute's damper (`unmute_damper`): flat while muted; after
-//: an unmute, its weight halving every half-life from the unmute. BRIEF
-//: 695b: and 0 from his first turn to it after the unmute.
 function unmuteLine(u) {
   if (!u || !isNum(u.weight)) return null;
   const rule = "The mute's damper is " + Number(u.weight).toFixed(1) + " while muted, and after an unmute "
@@ -5747,6 +5601,11 @@ function addressingBody(d) {
     v ? el("div", { class: "tiles" },
       tile("taken today", dayN(t, t.taken) || "—"), tile("left today", dayN(t, t.left) || "—"),
       tile("nobody in view, no name", dayN(t, t.nobody_in_view) || "—")) : null,
+    //: Today's lines as one bar: taken, and those left by why each was left.
+    v ? segBar([{ label: "taken", value: t.taken, cls: "ok" }].concat(Object.keys(t.left_by_verdict || {}).sort()
+      .map(k => ({ label: "left: " + k.replace(/^addressing:/, ""), value: t.left_by_verdict[k], cls: "warn" }))),
+      { legend: true }) : null,
+    heardFunnel(),
     v ? el("h3", null, "each line, taken or left (" + (v.decisions || []).length + ")") : null,
     v && v.decisions ? table(["at", "", "why", "marks", "took"], v.decisions, (x, c) =>
       c === "at" ? el("td", { class: "dim" }, ago(x.ts))
@@ -5786,13 +5645,6 @@ function addressingBody(d) {
 }
 
 // ---- Think: the questions it keeps for him
-//: The open `curiosity.` rows by how each will be settled
-//: (`mind/pursuit.py:route_of`), the ones to be asked of him, what it has
-//: worked out for itself (kinds loom and reverie), and the questions he
-//: answered. `held` is the mind's own hold (brief 625): while he cannot be
-//: asked a question does not age. A `curiosity.answered` ledger row is one
-//: JUDGEMENT of an exchange (did his words answer anything close to them),
-//: not one answer; an answered question is the resolved row itself.
 const ROUTE_WORDS = { asked: "ask him", search: "search", look: "look", observe: "watch" };
 const HELD_WHY = "at the mind's last pass he could not be asked (nobody it knows in view, the mute on, or the "
   + "robot resting), so the question's want and its age stand still";
@@ -6257,9 +6109,6 @@ function vocabBody(v) {
     el("h3", null, "on trial (proposed by the look, not yet confirmed)"), tierTable(tiers.trial),
     absentList(v));
 }
-//: BRIEF 702d: the Objects leaf. The route leads with what the room model
-//: admits now, then the newest seen; a row unseen for over a day is behind
-//: a fold, and the page says how many of the store's rows it is showing.
 const OLD_OBJECT_S = 86400;
 const OBJ_COLS = ["key", "label", "here", "frame", "x", "y", "bearing", "seen"];
 const objCell = (o, c) => {
@@ -6432,17 +6281,6 @@ const CALLS = {
 };
 
 // ------------------------------- BRIEF 649 SLICE 6 (the plan's 7.9 and 7.7):
-// eleven more kinds of thought, each with a card, a page and a figure on the
-// map: rituals, its own activities, what it has seen him doing, tastes,
-// interests, body feel, expectation, realizations, which of its reasons for
-// speaking up he answers, the note the night left and the people it knows.
-// Each is a domain of `GET /api/mind/domain/{name}`
-// (`brain/console/faculty_views.py`), read through `socialRead`, so a brain
-// older than the name is said to be older. The route's `summary` is what a
-// card draws (counts, labels, ages); its `items` are the page's, and may be
-// words. The page is the domain's own (`mindDomainPage`), which draws a
-// faculty's block (`FACULTY`) where it has one. And the charts the plan's 7.7
-// asked for, on the pages of the cards they belong to (`chartCards`).
 
 const facultyRead = name => socialRead("dom." + name, "/api/mind/domain/" + name + qs({ limit: 40 }));
 const sumOf = v => (v && v.summary) || {};
@@ -6609,10 +6447,6 @@ function interestsGlance(d) {
 }
 
 // ---- Think: expectation, realizations, which of its reasons he answers
-//: `state.mind.predict` (`mind/predict.py`): RETIRED 2026-12-02 (brief 739).
-//: It forecast the next fifteen minutes every five while someone was here,
-//: scored against a forecaster that only knows what this house usually does.
-//: Its row is shown as it was left, under the retirement line.
 const retiredLine = s => (s && s.retired ? el("p", { class: "note" }, "Retired on " + s.retired.on
   + ": " + s.retired.why + "." + (isNum((s.retired.last_score || {}).llm_brier)
   ? " Its last score was " + s.retired.last_score.llm_brier.toFixed(3) + " against the usual day's "
@@ -6968,7 +6802,7 @@ const DOMAINS = [
   { id: "world", label: "World",
     what: "what is out there: the room, the people in it, the objects placed in it",
     sections: [
-      ["Room", {
+      ["Room", { group: "The room",
         route: "/api/perception/room",
         load: () => api("/api/perception/room"),
         body: r => {
@@ -6993,12 +6827,12 @@ const DOMAINS = [
       //: the Room page. The newest of each is the poll's; the day's counts
       //: are under them, and the page is each in a sentence with one strip
       //: of the day a person.
-      ["Comings and goings", {
+      ["Comings and goings", { group: "Who is here",
         route: "/api/perception/comings", load: comingsLoad, fig: "arrived",
         over: comingsOver, gload: comingsLoad, under: comingsUnder, body: comingsBody
       }],
       ["Objects", Object.assign(listRows("/api/perception/objects", { limit: 50 }, r => r.objects,
-        OBJ_COLS, objCell), { fig: "objects", body: objectsBody,
+        OBJ_COLS, objCell), { group: "The room", fig: "objects", body: objectsBody,
         //: BRIEF 702b (5): the three tiers of names the detector looks for.
         more: (root, isLive) => {
           root.appendChild(bodyCard("World › What it looks for", VOCAB, isLive));
@@ -7014,11 +6848,13 @@ const DOMAINS = [
           if (c === "source") return el("td", { class: "dim" }, p.source || "—");
           if (c === "seen") return el("td", { class: "dim" }, p.last_seen ? ago(p.last_seen) : "—");
           return el("td", { class: "mono" }, p.confidence === null ? "—" : p.confidence);
-        }), { view: "people", fig: "people" })],
+        }), { group: "Who is here", view: "people", fig: "people",
+        //: S8: the faces waiting for a name, which only the gallery counts.
+        extra: [() => api("/api/perception/gallery"), g => waiting(g.unnamed_total, "seen and not named")] })],
       //: SLICE 5 (the plan's 7.8): what it heard playing. Playing or not is
       //: the poll's; the last track's age and the day's counts are under it,
       //: and the titles are on the page.
-      ["Music", {
+      ["Music", { group: "What is going on",
         route: "/api/mind/music", load: musicLoad, fig: "music",
         over: musicOver, gload: musicLoad, under: musicUnder, body: musicBody
       }],
@@ -7027,7 +6863,7 @@ const DOMAINS = [
       //: counts today's sightings; the page lists what the night has folded
       //: in, and under it what surfaced as new or as returning.
       ["Seen activities", Object.assign(mindSection("seen_activity", "world"), {
-        load: seenLoad, glance: seenGlance, fig: "seen doing",
+        group: "What is going on", load: seenLoad, glance: seenGlance, fig: "seen doing",
         more: (root, isLive) => {
           root.appendChild(bodyCard("World › New and returning", SIGHTINGS, isLive));
         }
@@ -7036,7 +6872,7 @@ const DOMAINS = [
   { id: "perceive", label: "Perceive",
     what: "what it makes of the world: the camera, what it describes, what it hears, its faults",
     sections: [
-      ["Camera", {
+      ["Camera", { group: "Seeing",
         route: "/api/perception/room",
         load: () => api("/api/perception/room"),
         body: r => {
@@ -7078,7 +6914,7 @@ const DOMAINS = [
       //: SLICE 5 (the plan's 7.6): the face ids it creates, recognises and
       //: re-keys, which only one person's page showed. How many were created
       //: today is a figure this card feeds.
-      ["Faces", {
+      ["Faces", { group: "Seeing",
         route: "/api/perception/identities", load: facesLoad, glance: facesGlance, body: facesBody,
         fig: ["new ids", d => {
           const n = ((viewOf(d) || {}).summary || {}).created_today;
@@ -7090,7 +6926,7 @@ const DOMAINS = [
       //: activity word and the day's counts are under them, and the page is
       //: the description, the scene events, and the describes' timing table
       //: (the card this one took in).
-      ["Scene", {
+      ["Scene", { group: "Seeing",
         route: "/api/perception/scene", load: sceneLoad, was: ["describes"], fig: "last describe",
         over: sceneOver, gload: sceneLoad, under: sceneUnder, body: sceneBody,
         more: (root, isLive) => {
@@ -7106,9 +6942,12 @@ const DOMAINS = [
       //: the moment the detector heard him start, with its default (1.0;
       //: 0.5 the way back); read at his next turn's start (`live`).
       ["Hearing", Object.assign(withOver(seriesPanel("second_pass.ms"), hearingOver), {
-        view: "hearing", also: ["speakers"], fig: "last heard",
+        group: "Hearing", view: "hearing", also: ["speakers"], fig: "last heard",
         knobs: ["hearing.pre_roll_s"],
         gload: hearingLoad, under: hearingUnder,
+        //: S8: the voices waiting for a name: turns with a tag and no name bound.
+        extra: [() => api("/api/turns" + qs({ limit: 60, session: "conversation" })), r => waiting(((r && r.turns) || [])
+          .filter(t => t.role === "user" && t.speaker && t.speaker_epoch && !t.speaker_label).length, "heard and not named")],
         more: (root, isLive) => {
           root.appendChild(bodyCard("Perceive › Lines it did not take", LINES, isLive));
         }
@@ -7119,14 +6958,14 @@ const DOMAINS = [
       //: and left sit under them, and the page is the addressing route's:
       //: since when, each decision in a sentence, the dismissals, with the
       //: gates' modes from the health reading and the four gate settings.
-      ["Was that for me?", {
+      ["Was that for me?", { group: "Hearing",
         route: "/api/social/addressing", load: addressingLoad, fig: "conversation",
         knobs: ["gate.addressing", "gate.rest", "gate.floor", "gate.floor_theta0"],
         over: addressingGlance, gload: addressingLoad, under: addressingUnder, body: addressingBody
       }],
       //: SLICE 3: where a sound came from and when its head was touched. Not
       //: shown anywhere before this.
-      ["Body senses", {
+      ["Body senses", { group: "Body and faults",
         route: "/api/ledger", load: sensesLoad, glance: sensesGlance, body: sensesBody,
         //: BRIEF 661b: the figure carries both disks beside the newest sense.
         fig: ["senses", d => {
@@ -7137,7 +6976,7 @@ const DOMAINS = [
       //: The fault line over a day, by EPISODE: a fault is re-reported every
       //: ten seconds while it stands, so a count of reports is not the number a
       //: person means. The child page is the Faults page itself.
-      ["Faults", {
+      ["Faults", { group: "Body and faults",
         route: "/api/perception/faults",
         load: () => api("/api/perception/faults" + qs({ hours: 24 })),
         glance: r => {
@@ -7164,7 +7003,7 @@ const DOMAINS = [
       //: SLICE 6 (the plan's 7.7): and the slow and fast layers, four series
       //: that had no card, as charts on the page.
       ["Mood", withOver(Object.assign(stateRow("mind.mood"), {
-        view: "affect", was: ["mood-now", "valence", "arousal"], fig: "emotion",
+        group: "Mood", view: "affect", was: ["mood-now", "valence", "arousal"], fig: "emotion",
         gload: affectNow, under: moodUnder,
         more: root => chartCards(root, "Feel", MOOD_LAYERS) }), o => glRows([
         ovRow(o, "feel", "emotion", "emotion"),
@@ -7173,7 +7012,7 @@ const DOMAINS = [
       //: BRIEF 649: the causes holding the mood where it is, which were at
       //: the foot of the Affect page and nowhere above it.
       //: SLICE 3: and how each exchange landed, from the appraisal's own rows.
-      ["What moved it", {
+      ["What moved it", { group: "Mood",
         route: "/api/mind/affect", load: movedLoad, fig: "trend",
         glance: movedGlance, body: movedBody
       }],
@@ -7186,7 +7025,7 @@ const DOMAINS = [
           return el("div", null, v === null || v === undefined
             ? glRows([["drives", null, (o.absent || {})["feel.drives"] || "no reason given"]])
             : microbars(v), wantsRows(o));
-        }), { fig: "drives", more: root => chartCards(root, "Feel", NEED_CHARTS) })],
+        }), { group: "Needs", fig: "drives", more: root => chartCards(root, "Feel", NEED_CHARTS) })],
       //: SLICE 5 (the plan's 7.5): was Rest, whose page was the rest-beat
       //: job's own row field by field. The state and the sleep need are the
       //: poll's; since when and the day's ribbon are under them; the page is
@@ -7194,7 +7033,7 @@ const DOMAINS = [
       //: day. Its one setting, the rest gate's mode, stays beside the gates.
       //: SLICE 6 (the plan's 7.7): and its depth and sleep need as far back
       //: as the rest watcher's rows reach, under the day.
-      ["Rest and sleep", {
+      ["Rest and sleep", { group: "Needs",
         route: "/api/body/rest", load: restLoad, was: ["rest"], fig: "rest",
         over: restOver, gload: restLoad, under: restUnder, body: restBody,
         more: root => chartCards(root, "Feel", REST_CHARTS)
@@ -7203,12 +7042,12 @@ const DOMAINS = [
       //: and what it keeps coming back to. Three kinds of thought the domain
       //: route did not serve; each count is a figure the poll serves now.
       ["Body feel", Object.assign(mindSection("soma", "feel"), {
-        load: somaLoad, glance: somaGlance, fig: "body feel" })],
-      ["Opinions", Object.assign(mindSection("opinions", "feel"), { fig: "opinions" })],
+        group: "Needs", load: somaLoad, glance: somaGlance, fig: "body feel" })],
+      ["Opinions", Object.assign(mindSection("opinions", "feel"), { group: "Likes and views", fig: "opinions" })],
       ["Tastes", Object.assign(mindSection("taste", "feel"), {
-        load: tasteLoad, glance: tasteGlance, fig: "tastes" })],
+        group: "Likes and views", load: tasteLoad, glance: tasteGlance, fig: "tastes" })],
       ["Interests", Object.assign(mindSection("interests", "feel"), {
-        load: interestsLoad, glance: interestsGlance, fig: "interests" })]
+        group: "Likes and views", load: interestsLoad, glance: interestsGlance, fig: "interests" })]
     ] },
   { id: "think", label: "Think",
     what: "what it is working on. Counts, ages and labels only: what a curiosity "
@@ -7217,13 +7056,13 @@ const DOMAINS = [
       //: SLICE 4 (the plan's 7.3): what it means to bring up. The summary is
       //: counts, the strongest want and an age; an item's own words are on
       //: the page, in the order the decider would raise them.
-      ["Agenda", {
+      ["Agenda", { group: "What it wants to say",
         route: "/api/mind/agenda", load: agendaLoad, glance: agendaGlance, body: agendaBody,
         fig: "agenda"
       }],
       //: SLICE 4: the one decider of its own acts, what it did and what it
       //: held or declined. Its newest act is a figure this card feeds.
-      ["Speaking up", {
+      ["Speaking up", { group: "What it wants to say",
         route: "/api/social/speaking_up", load: speakingLoad, glance: speakingGlance,
         body: speakingBody, fig: ["spoke up", d => atOf(lastActOf(d))]
       }],
@@ -7231,11 +7070,11 @@ const DOMAINS = [
       //: up he answers. The gain is spent where the agenda prices a want, so
       //: the agenda's figure is the one that carries it.
       ["What he answers", Object.assign(mindSection("motive_gains", "think"), {
-        load: gainsLoad, glance: gainsGlance, fig: "agenda" })],
+        group: "What it wants to say", load: gainsLoad, glance: gainsGlance, fig: "agenda" })],
       //: What the mind decided, tick by tick: the lane, the tier, what the
       //: appraiser suggested. RRRobot's "unconscious thoughts". The summary
       //: counts labels; `why` is prose and stays on the child page.
-      ["Decisions", {
+      ["Decisions", { group: "Thinking now",
         route: "/api/mind/route",
         load: () => api("/api/mind/route" + qs({ limit: 200 })),
         glance: r => {
@@ -7245,7 +7084,7 @@ const DOMAINS = [
           const open = (((r && r.intents) || {}).open || []).length;
           return el("div", null,
             glRows([["newest", ds.length ? agoOf(ds[0].at) : null, "no decision rows"],
-                    ["open intents", open]]),
+                    ["open intents", open], ["things it made", ((r && r.made) || []).length]]),
             el("div", { class: "row" }, Object.keys(by).sort().map(k => badge(k + " \u00d7" + by[k]))),
             ds.length ? el("div", { class: "dim2" }, "suggestions across the newest " + ds.length) : null);
         },
@@ -7259,21 +7098,21 @@ const DOMAINS = [
       //: was one dim line in the chat panel and nowhere else. The summary is
       //: counts, an age and the trigger's label; what a pass thought is on
       //: the page, behind the same collapsed line the chat draws.
-      ["Its own thinking", {
+      ["Its own thinking", { group: "Thinking now",
         route: "/api/mind/inner_life", load: mindLoad, glance: thinkingGlance, page: thinkingPage,
         fig: "own thought"
       }],
       //: BRIEF 649: what the subconscious noticed, by kind. The same read.
       //: Brief 740 (1): what a notice and a reaction to him are worth, each
       //: with its default; read by the mind at the next notice and each tick.
-      ["Noticed", {
+      ["Noticed", { group: "Thinking now",
         route: "/api/mind/inner_life", load: mindLoad, glance: noticedGlance, body: noticedBody,
         fig: "noticed", knobs: ["price.notice", "price.voice.incidental"]
       }],
       //: SLICE 4 (the plan's 7.10): the curiosities it will settle by asking
       //: him, and what it has worked out for itself. How many wait for him is
       //: a figure this card feeds; what each asks is on the page.
-      ["Questions for him", {
+      ["Questions for him", { group: "Questions and research",
         route: "/api/mind/questions", load: questionsLoad, glance: questionsGlance,
         body: questionsBody,
         fig: ["questions", d => {
@@ -7290,7 +7129,7 @@ const DOMAINS = [
       //: topic, the new producers' BASE, its soul's changes, and the salience
       //: a curiosity springs to in view. Each with its default; read by the
       //: mind each tick (`live`). Brief 752 adds the interest producer's BASE.
-      ["Curiosities", {
+      ["Curiosities", { group: "Questions and research",
         route: "/api/mind/curiosities",
         knobs: ["price.cold_ask", "price.topic.base", "price.topic.per_work", "price.topic.cap",
                 "price.base.found", "price.base.feed", "price.base.followup", "price.base.inner",
@@ -7370,7 +7209,7 @@ const DOMAINS = [
         }]
       }],
       ["Reverie", {
-        slug: "reverie-arms",
+        slug: "reverie-arms", group: "Questions and research",
         route: "/api/mind/curiosities",
         load: () => api("/api/mind/curiosities"),
         glance: r => {
@@ -7439,36 +7278,36 @@ const DOMAINS = [
       //: full with the raw record, which the row page and the list page each
       //: had half of. The row page's address still lands here.
       ["Preoccupation", withOver(Object.assign(mindSection("preoccupation", "think"), {
-        was: ["preoccupation-row"], fig: "preoccupied" }), o => glRows([
+        group: "Thinking now", was: ["preoccupation-row"], fig: "preoccupied" }), o => glRows([
         ovRow(o, "think", "preoccupation", "on its mind", v => v.present ? v.n + (v.n === 1 ? " concern" : " concerns") : "nothing"),
         ovRow(o, "think", "preoccupation", "newest", v => v.present && v.age_s !== null ? agoS(v.age_s) : "—")]))],
       //: SLICE 6 (the plan's 7.9): the loom's realizations, reverie's twin.
       //: Each is a `state` row of its own under a key prefix, so how many are
       //: open is a figure this card feeds.
       ["Realizations", Object.assign(mindSection("loom", "think"), {
-        load: loomLoad, glance: loomGlance, fig: ["realizations", loomFig] })],
+        group: "Questions and research", load: loomLoad, glance: loomGlance, fig: ["realizations", loomFig] })],
       //: BRIEF 649: goals and beliefs had pages reached only from a row in
       //: the index table below.
-      ["Goals", Object.assign(mindSection("goals", "think"), { fig: "goals" })],
-      ["Beliefs", named("belief", Object.assign(mindSection("belief", "think"), { fig: "beliefs" }))],
-      ["Intentions", Object.assign(mindSection("intentions", "think"), { fig: "intentions" })],
+      ["Goals", Object.assign(mindSection("goals", "think"), { group: "Goals and beliefs", fig: "goals" })],
+      ["Beliefs", named("belief", Object.assign(mindSection("belief", "think"), { group: "Goals and beliefs", fig: "beliefs" }))],
+      ["Intentions", Object.assign(mindSection("intentions", "think"), { group: "Goals and beliefs", fig: "intentions" })],
       //: BRIEF 513 (6): the tasks with a time, from the same row.
-      ["Tasks", Object.assign(mindSection("tasks", "think"), { fig: "intentions" })],
+      ["Tasks", Object.assign(mindSection("tasks", "think"), { group: "Goals and beliefs", fig: "intentions" })],
       //: SLICE 6 (the plan's 7.9): its rituals and when each was last given,
       //: and what it does for itself when alone. What it is doing now is the
       //: poll's, every five seconds; why is under it, and each start and stop
       //: is the page's second card.
       ["Rituals", Object.assign(mindSection("rituals", "think"), {
-        load: ritualsLoad, glance: ritualsGlance, fig: "rituals" })],
+        group: "Habits and expectation", load: ritualsLoad, glance: ritualsGlance, fig: "rituals" })],
       ["Its own activities", Object.assign(mindSection("activity", "think"), {
-        load: activityLoad, fig: "doing", over: activityOver, gload: activityLoad, under: activityUnder,
+        group: "Habits and expectation", load: activityLoad, fig: "doing", over: activityOver, gload: activityLoad, under: activityUnder,
         more: (root, isLive) => {
           root.appendChild(bodyCard("Think › What it began and ended", DOINGS, isLive));
         }
       })],
       //: BRIEF 649: Rhythm takes in the Rhythm row card, whose page was the
       //: stored record of the one cell this card already shows.
-      ["Rhythm", {
+      ["Rhythm", { group: "Habits and expectation",
         route: "/api/mind/rhythm",
         load: () => api("/api/mind/rhythm"),
         //: Where the robot is in its week and the day it is in, as one heat
@@ -7529,11 +7368,11 @@ const DOMAINS = [
       //: SLICE 6 (the plan's 7.9): what it expected against what happened,
       //: beside the rhythm it is scored against.
       ["Expectation", Object.assign(mindSection("predict", "think"), {
-        load: predictLoad, glance: predictGlance, fig: "expectation" })],
+        group: "Habits and expectation", load: predictLoad, glance: predictGlance, fig: "expectation" })],
       //: What the robot was TOLD on its last turn. RRRobot's "live brief". The
       //: summary is sizes and an age; the turn's own words stay on the child
       //: page, where the Prompt view has always shown them.
-      ["What it was told", {
+      ["What it was told", { group: "What it works from",
         route: "/api/prompt",
         load: () => api("/api/prompt" + qs({ limit: 1, session: "conversation" })),
         glance: r => {
@@ -7552,7 +7391,7 @@ const DOMAINS = [
             ? { at: new Date(Date.now() - p.age_s * 1000).toISOString() } : null;
         }]
       }],
-      ["Kinds of thought", {
+      ["Kinds of thought", { group: "What it works from",
         route: "/api/mind/domains",
         load: () => api("/api/mind/domains"),
         glance: r => {
@@ -7582,7 +7421,7 @@ const DOMAINS = [
       //: The conversation as it happens: the Live page, whose transcript is
       //: his words behind the token as it has always been. The summary is who
       //: spoke last and when, never what.
-      ["Conversation", {
+      ["Conversation", { group: "Conversation",
         route: "/api/turns",
         load: () => api("/api/turns" + qs({ limit: 20, session: "conversation" })),
         glance: r => {
@@ -7597,7 +7436,7 @@ const DOMAINS = [
         fig: "last spoke"
       }],
       //: A day's replies against what was heard of them: the Speech page.
-      ["Speech today", {
+      ["Speech today", { group: "Conversation",
         route: "/api/mind/speech",
         load: () => api("/api/mind/speech" + qs({ session: "conversation" })),
         glance: r => {
@@ -7640,7 +7479,7 @@ const DOMAINS = [
               el("span", null, (x.trigger || "\u2014") + " \u00b7 " + x.state))),
             el("div", { class: "dim2" }, "over the newest " + rows.length + " transitions"));
         }
-      }), { fig: "runs today" })],
+      }), { group: "Runs and tools", fig: "runs today" })],
       //: BRIEF 649: one card for First sound, Time to first token, Total run
       //: time and Where the time went, whose pages were each the card's own
       //: chart a little larger. The card is the time to first sound; the page
@@ -7649,11 +7488,24 @@ const DOMAINS = [
         was: ["first-sound", "time-to-first-token", "total-run-time", "where-the-time-went"],
         //: BRIEF 749: the second model beside the voice, share or hold.
         knobs: ["voice.tier_b"],
-        fig: ["first sound", latestMs], page: speedPage })],
+        fig: ["first sound", latestMs], page: speedPage, group: "Runs and tools",
+        //: S8: the early start's share and fault, from the top bar's health reading.
+        extra: [null, () => {
+          const e = ((((healthNow || {}).brain || {}).turn) || {}).speculation, n = e && e.adopted_share_recent;
+          return e ? el("div", { class: e.fault ? "bad" : "dim" }, "early start "
+            + (e.fault ? "FAULT" : isNum(n) ? Math.round(n * 100) + "% adopted" : "not adopted yet")) : null;
+        }] })],
       //: BRIEF 649: also Settings › Voice (the form under this card), four
       //: of the Knobs, and the speaker's figures from Settings › Health.
-      ["Voice and sounds", {
+      ["Voice and sounds", { group: "Voice",
         route: "/api/knobs", load: voiceLoad, glance: voiceGlance, body: voiceBody, view: "voice",
+        //: S8: the sampling and the words turned down, from the same knob rows.
+        extra: [null, d => {
+          const w = knobVal(d, "turn.word_bias"), set = /^sampling\.|^turn\.(temp|top_|presence)/;
+          return glRows([
+            ["sampling set here", (d.knobs || []).filter(k => set.test(k.key) && k.value !== null).length],
+            ["words turned down", (((typeof w === "string" ? JSON.parse(w) : w) || {}).entries || []).length]]);
+        }],
         knobs: ["robot.beep_volume", "robot.chirp_volume", "robot.thinking_volume", "robot.beeps"],
         fig: ["voice", d => {
           const v = knobVal(d, "tts.voice");
@@ -7664,7 +7516,7 @@ const DOMAINS = [
       //: no. Muted or live is the poll's; who set it, since when and the
       //: countdown to its release are under it, and the countdown is a
       //: figure this card feeds. The switch stays the top bar's.
-      ["Mute", {
+      ["Mute", { group: "Voice",
         route: "/api/body/mute", load: muteNow, fig: ["release", releaseWord],
         over: muteOver, gload: muteNow, under: muteUnder, body: muteBody
       }],
@@ -7676,7 +7528,7 @@ const DOMAINS = [
         load: () => Promise.all([stateRow("body_pose").load(), bodyStatusNow().catch(() => null)])
           .then(([r, status]) => Object.assign({}, r, { status })),
         body: r => el("div", null, stateRow("body_pose", headBody).body(r), headFollowPanel(r && r.status)),
-        was: ["body-pose"], glance: headGlance, fig: "looking at",
+        group: "Body", was: ["body-pose"], glance: headGlance, fig: "looking at",
         more: root => {
           const c = card("Around the robot");
           root.appendChild(c);
@@ -7685,7 +7537,7 @@ const DOMAINS = [
       })],
       //: BRIEF 649: also Settings › Health's Body card: how much of each
       //: channel's movement the head-speed limit held back.
-      ["Movement limits", {
+      ["Movement limits", { group: "Body",
         route: "/api/health", load: limitsLoad, glance: limitsGlance, body: limitsBody,
         fig: "held back"
       }],
@@ -7693,7 +7545,7 @@ const DOMAINS = [
       //: SLICE 7: the dot from Act out to the World is the `expression`
       //: event's, as each is sent; from this card's read (a new one since it
       //: last read) only on a brain that sends no such event.
-      ["Expression", {
+      ["Expression", { group: "Body",
         route: "/api/ledger", load: expressionLoad, glance: expressionGlance, body: expressionBody,
         fig: ["expressed", d => atOf(newestOf(d.emotion, d.tones))],
         flow: ["expressed", d => newestOf(d.emotion, d.tones), "expression"]
@@ -7702,7 +7554,7 @@ const DOMAINS = [
       //: services. SLICE 5 (the plan's 7.8): the counts are per tool and day,
       //: taken on the brain, where slice 1 counted the newest hundred calls;
       //: those calls are the page's second card.
-      ["Tools", {
+      ["Tools", { group: "Runs and tools",
         route: "/api/tools/usage", load: usageLoad, glance: usageGlance, body: usageBody,
         fig: "tools",
         more: (root, isLive) => {
@@ -7716,9 +7568,14 @@ const DOMAINS = [
       //: BRIEF 649: the night's steps and whether each succeeded, which the
       //: Becoming card (one date) stood in for. The Nights page is this
       //: card's page now, with the schedule (Settings › Jobs) under it.
-      ["Last night", {
+      ["Last night", { group: "The night",
         route: "/api/health", load: healthOnce, glance: nightGlance, body: nightBody,
-        view: "nights", also: ["jobs"], fig: "last night"
+        view: "nights", also: ["jobs"], fig: "last night",
+        //: S8: the schedule, as far as the health reading carries it.
+        extra: [null, h => {
+          const reg = (((h || {}).mind || {}).jobs || {}).registered;
+          return glRows([["jobs registered", Array.isArray(reg) ? reg.length : null, "this brain does not list its jobs"]]);
+        }]
       }],
       //: TASK 257. Ryan: "I'd like to see and be able to edit the soul.md
       //: file through the console". The glance is the SOURCE and whether an
@@ -7727,7 +7584,7 @@ const DOMAINS = [
       //: BRIEF 686: MOVED UNDER REMEMBER, the brief's place for it: the soul
       //: is now a view over what the robot has noticed about itself, and its
       //: page carries the three depths below his editor.
-      ["Soul", {
+      ["Soul", { group: "Who it is",
         route: "/api/soul",
         load: () => api("/api/soul"),
         glance: r => {
@@ -7739,10 +7596,13 @@ const DOMAINS = [
             el("div", { class: "dim2" }, "who I am: read at boot and re-sealed at night"));
         },
         view: "soul",
+        //: S8: THE CHANGES HELD FOR HIS APPROVAL, counted on Home.
+        extra: [() => api("/api/soul/self"), r => waiting(((r && r.proposals) || [])
+          .filter(p => p.status === "pending").length, "waiting for your approval" + (r && r.frozen ? " (frozen)" : ""))],
         nofig: "a file read at boot and at the 04:00 re-seal: its page has the three depths"
       }],
       //: The becoming row: the date it is becoming, and the record.
-      ["Becoming", withOver(Object.assign(stateRow("mind.becoming"), { fig: "becoming" }), o => glRows([
+      ["Becoming", withOver(Object.assign(stateRow("mind.becoming"), { group: "Who it is", fig: "becoming" }), o => glRows([
         ovRow(o, "remember", "becoming_date", "becoming")]))],
       //: BRIEF 649: Episodes takes in the Chapters card. The week chapters and the
       //: vivid days kept past the prune are the second card on this page, from
@@ -7763,7 +7623,7 @@ const DOMAINS = [
                                     : el("td", { class: "wrap" }, r.summary || "")),
         kv)), o => glRows([
         ovRow(o, "remember", "episodes_n", "episodes")])), {
-        was: ["chapters"], fig: "episodes", gload: CHAPTERS.load, under: chaptersUnder,
+        group: "What it keeps", was: ["chapters"], fig: "episodes", gload: CHAPTERS.load, under: chaptersUnder,
         more: (root, isLive) => {
           root.appendChild(bodyCard("Remember \u203a Chapters", CHAPTERS, isLive));
         }
@@ -7773,13 +7633,13 @@ const DOMAINS = [
       //: records it keeps and the facts in them are under it; the page is a
       //: person a row, with what it knows and how its acts land with them.
       ["People it knows", Object.assign(withOver(mindSection("people", "remember"), peopleOver), {
-        was: ["people"], fig: "people", gload: peopleLoad, under: peopleUnder })],
+        group: "What it keeps", was: ["people"], fig: "people", gload: peopleLoad, under: peopleUnder })],
       //: SLICE 6 (the plan's 7.9): the note the night left for him, and
       //: whether it still waits.
       ["Notes", Object.assign(mindSection("correspond", "remember"), {
-        load: noteLoad, glance: noteGlance, fig: "note" })],
+        group: "The night", load: noteLoad, glance: noteGlance, fig: "note" })],
       //: Topic pages (541, design 3.8): the read-only review page.
-      ["Topic pages", {
+      ["Topic pages", { group: "What it keeps",
         route: "/api/mind/pages", view: "pages", load: pagesNow,
         glance: r => { const ps = (r && r.pages) || [];
           return glRows([["pages", ps.length], ["active", ps.filter(p => p.state === "active").length]]); },
@@ -7788,7 +7648,7 @@ const DOMAINS = [
       //: BRIEF 649: the links between topic pages, counted as pairs. The
       //: route has carried the totals since 561; only the page's list drew
       //: them.
-      ["Links", {
+      ["Links", { group: "What it keeps",
         route: "/api/mind/pages", load: pagesNow, body: linksBody,
         glance: r => {
           const t = (r && r.links) || {};
@@ -7803,7 +7663,7 @@ const DOMAINS = [
       //: with its time limit beside it (the setting was on Store). SLICE 7:
       //: the dot from Remember back to Think is the `recall` event's; from
       //: this card's read only on a brain that sends no such event.
-      ["Recall", {
+      ["Recall", { group: "Recall and store",
         route: "/api/ledger", load: recallLoad, glance: recallGlance, body: recallBody,
         knobs: ["turn.recall_deadline_s"],
         fig: ["recalled", d => atOf(newestOf(d.recall))],
@@ -7811,11 +7671,42 @@ const DOMAINS = [
       }],
       //: BRIEF 649: also Live › Overview's database figure, with the recall
       //: model beside it.
-      ["Store", {
+      ["Store", { group: "Recall and store",
         route: "/api/health", load: healthOnce, glance: storeGlance, body: storeBody,
         fig: ["store", h => mib(((h || {}).store || {}).bytes)]
       }]
     ] }
+];
+//: S8: a count of what waits on him, loud when there is any.
+const waiting = (n, what) => el("div", { class: n ? "warn" : "dim" }, (isNum(n) ? n : "—") + " " + what);
+
+//: S8: THE PAGES NO STAGE HOLDS, a row each on Home under the map. Readings
+//: and links only (the top bar's health reading, the poll, the knobs); what
+//: those pages DO stays on them.
+const ofHealth = say => () => (healthNow ? say(healthNow) : el("span", { class: "dim2" }, "no health reading yet"));
+const activeOf = h => (h.units || []).filter(u => u.state === "active").length + " of " + (h.units || []).length;
+const WALL = [
+  ["Overview", { slug: "overview", group: "Live", fig: () => (healthNow || {}).status || "—",
+    over: ofHealth(h => glRows([["units active", activeOf(h)],
+      ["engines answering", (h.engines || []).filter(e => e.health && e.health.ok).length + " of " + (h.engines || []).length],
+      ["store", (h.store || {}).open ? "open" : "not open"]])) }],
+  ["Ledgers", { slug: "ledgers", group: "Live", fig: o => (isNum((o.act || {}).runs_today) ? o.act.runs_today + " runs" : "—"),
+    over: o => el("div", null, glRows([ovRow(o, "act", "last_run_state", "last run")]),
+      el("div", { class: "dim2" }, "every run and every ledger row, by filter")) }],
+  ["Robot", { slug: "robot", group: "Settings", fig: () => (healthNow ? activeOf(healthNow) + " up" : "—"),
+    over: ofHealth(h => glRows((h.units || []).slice().sort((a, b) => (a.state === "active") - (b.state === "active"))
+      .map(u => [u.name, u.state]))) }],
+  ["Knobs", { slug: "knobs", group: "Settings", load: knobsNow, fig: ["settings", r => ((r && r.knobs) || []).length + " settings"],
+    glance: r => glRows([["off their default", ((r && r.knobs) || []).filter(k => k.default !== null && k.default !== undefined
+      && String(k.value) !== String(k.default)).length]]) }],
+  ["Health", { slug: "health", group: "Settings", fig: () => (healthRead ? worstOf(healthRead.parts) : "—"),
+    over: () => {
+      const p = (healthRead || {}).parts || [], off = p.filter(x => x.level !== "ok");
+      return off.length ? glRows(off.map(x => [x.what, x.says]))
+        : el("span", { class: "dim" }, p.length ? p.length + " readings, all ok" : "not read yet");
+    } }],
+  ["Danger", { slug: "danger", group: "Settings",
+    over: () => el("span", { class: "dim" }, "a new conversation, a restart of the robot app, a wipe of its memory: each asks first") }]
 ];
 
 // ------------------------------------------------------- L3: entity pages
@@ -7896,9 +7787,6 @@ function objectPage(key, root) {
       ["confidence", row.confidence],
       ["camera yaw", row.yaw === null ? null : Number(row.yaw).toFixed(4) + " rad"],
       ["frame", row.frame],
-      // TASK 111 D.1's four. `yaw_frame` is printed BESIDE the angle and not
-      // instead of it: which frame an angle is in is the reading, not a note
-      // about it.
       ["body yaw", row.body_yaw_deg === null ? null : row.body_yaw_deg + "°"],
       ["yaw frame", row.yaw_frame],
       ["head yaw", row.head_yaw_deg === null ? null : row.head_yaw_deg + "°"],
@@ -7964,9 +7852,6 @@ function personPage(key, root) {
       return;
     }
     const who = card("Who");
-    // TASK 113 B.2: the same four the object page shows, in the same words and
-    // the same order, because a person row and an object row now carry the
-    // same geometry and a reader should not have to learn it twice.
     const where = card("Where");
     where.appendChild(kpis([
       ["camera yaw", p.bearing_deg === null || p.bearing_deg === undefined
@@ -8031,10 +7916,6 @@ function personPage(key, root) {
     }
     box.appendChild(rel);
 
-    // TASK 113 C.2: WHY THIS PID EXISTS. The one question a reader of a
-    // stranger's page actually has, answered with the number that before task
-    // 113 B.0.2 existed nowhere at all -- the cosine the match was refused at.
-    // A pid minted before that instrument landed has no row and says so.
     const mint = card("Why this pid");
     mint.appendChild(el("p", { class: "note mono" }, "ledger person.minted"));
     const m = p.minted;
@@ -8076,9 +7957,6 @@ function personPage(key, root) {
           + "\u2014 the shape a picture on a wall has."));
       }
     }
-    // TASK 35 PART D, moved here from the Room view by task 117: what the
-    // camera saw when this pid was minted. Only for a row with no name; a named
-    // person's crops are dropped by the tick and refused by the route (403).
     if (p.pid && !p.name) {
       mint.appendChild(el("h3", null, "what the camera saw"));
       mint.appendChild(el("div", { class: "shot" },
@@ -8125,14 +8003,6 @@ function personPage(key, root) {
   return null;
 }
 
-//: A DOMAIN PAGE (RRRobot M6, `main.js:renderDomain`): the map with this
-//: domain's node active, and one column per child page hanging off that node
-//: by an elbow, each column the child page in summary and a link into it.
-//: There is no separate domain card and no page list: "the section columns
-//: ARE the sub-navigation" (M6.2), and the node carries the domain's badges.
-//:
-//: The summaries are read by `glances`, which reads them in turn through
-//: `loadInTurn`; one route answering 404 or 503 leaves every other column up.
 function domainPage(spec, root) {
   const blocks = sectionsOf(spec.id).map((s, i) => {
     const b = glanceBlock(spec.id, s);
@@ -8155,15 +8025,6 @@ function domainPage(spec, root) {
   return { stop() { g.stop(); org.stop(); unsub(); } };
 }
 
-//: A CHILD PAGE (RRRobot's leaf): the map as the way back, this domain's pages
-//: as a row with this one marked, then the page in full -- the section's own
-//: read with its raw JSON, and, where a page already exists for it (the
-//: Room, the Faults, the Affect history, the Route, the Prompt, the Live
-//: transcript, the Speech day, the Nights), that page itself. The same page
-//: is under Live too; this is RRRobot's one component in two homes.
-//: One section's own read drawn in full, with the route it reads and the raw
-//: JSON under it. A child page's main card, and (649) any further card a page
-//: holds from a second read.
 function bodyCard(title, sec, isLive, hold) {
   const box = card(title);
   const slot = el("div", null, el("p", { class: "dim2" }, "loading…"));
@@ -8199,10 +8060,6 @@ function sectionPage(spec, s, root) {
     if (sec.top) keep(sec.top(root));
     if (sec.page) keep(sec.page(root));
     else if (sec.body) root.appendChild(bodyCard(spec.label + " › " + s.title, sec, () => live));
-    //: BRIEF 649. What else the page holds (`more`); the settings that tune
-    //: this faculty, editable here through the one knob control (`knobs`,
-    //: decision 250); and every page already built for it (`view`, `also`),
-    //: the same component Live or Settings draws.
     if (sec.more) keep(sec.more(root, () => live));
     if (sec.knobs) {
       const c = card("Settings that tune this");
@@ -8254,14 +8111,6 @@ function mindDomainPage(name, root, back) {
       tile("updated", d.updated_age_s === null ? "—" : agoS(d.updated_age_s)),
       tile("state key", d.state_key),
       tile("truncated", d.truncated === null ? "no" : String(d.truncated))));
-    //: **269 STEP 3: A PAGE SAYS SO, AND NAMES THE CAP THAT MADE IT ONE.**
-    //: This route does not take an `offset`, so this page cannot walk the
-    //: rest; what it can do is stop reading as the whole. The curiosity
-    //: domain is the one that reaches the bound today -- `ITEM_LIMIT` is 200
-    //: against ~170 rows and climbing -- and the list under the Curiosities
-    //: card is where the rest of them are, paged.
-    //: SLICE 6: a faculty's members are in ITS order (`order`), which is not
-    //: always newest first; one past the bound keeps the rest on its row.
     const order = fac ? fac.order || "" : "newest ";
     slot.appendChild(el("p", { class: "note" + (d.truncated ? " warn" : " dim2") },
       d.total === null || d.total === undefined
@@ -8344,11 +8193,6 @@ function mindDomainPage(name, root, back) {
 
 for (const spec of DOMAINS) {
   VIEWS.push({ id: spec.id, mode: "home", label: spec.label, render(root, path) {
-    // `#/think/<domain>` is the same view one level down: the domain page owns
-    // its own children, so a deep link into a child lands in the right mode and
-    // the right nav entry without a second routing table.
-    //: Every page under a domain wears the map above it, because in RRRobot
-    //: the map is the navigation on every organism page (M6.1).
     if (spec.id === "world" && path && path.length > 1) {
       if (path[0] === "obj") return underMap("world", root, r => objectPage(path.slice(1).join("/"), r));
       if (path[0] === "person") return underMap("world", root, r => personPage(path.slice(1).join("/"), r));
@@ -8366,9 +8210,6 @@ for (const spec of DOMAINS) {
 }
 
 // ------------------------------------------------------- 6. THE MIND'S HISTORY
-// REWRITE-PLAN 7's Phase 3 gate: "mood and route behaviour is judged by Ryan
-// from the console's history views". Task 13 marked these Not yet; task 23
-// built them. All four are read-only and the brain does the aggregation.
 
 // A tiny inline chart. No library: the console loads nothing from a CDN, and a
 // sparkline is a polyline. Values are normalised per series so mood (-1..1) and
@@ -8427,12 +8268,14 @@ VIEWS.push({ id: "affect", mode: "home", nav: false, label: "Affect", render(roo
     const m = r.mood;
     if (m) {
       c.appendChild(el("h3", null, "the mood now: slow, fast, felt"));
+      c.appendChild(moodPlane(m, r.recent) || txt(""));
       c.appendChild(table(["layer", "valence", "arousal"],
         ["slow", "fast", "felt"].map(k => Object.assign({ layer: k }, m[k] || {})),
         (row, col) => el("td", { class: "mono" }, col === "layer" ? row.layer : num(row[col]))));
       c.appendChild(el("p", { class: "note" }, "trend: " + (m.trend || "steady")));
       if (m.line) c.appendChild(el("p", { class: "note dim2" }, m.line));
       c.appendChild(el("h3", null, "live causes (" + (m.causes || []).length + ")"));
+      c.appendChild(signedBars((m.causes || []).map(x => [x.cause, x.trace])) || txt(""));
       c.appendChild(table(["cause", "trace", "words"], m.causes || [],
         (row, col) => el("td", { class: col === "words" ? "wrap" : "mono" }, num(row[col]))));
     }
@@ -8499,6 +8342,8 @@ VIEWS.push({ id: "nights", mode: "home", nav: false, label: "Nights", render(roo
     catch (e) { return fail(body, e); }
     const note = missingNote(r); if (note) body.appendChild(note);
     body.appendChild(el("h3", null, "the window, " + r.date));
+    body.appendChild(gantt((r.faculties || []).map(f => ({ name: num(f.faculty), from: f.start, to: f.end,
+      ms: f.ms, state: String(f.status || "?"), cls: nightCls(String(f.status || "")) }))) || txt(""));
     body.appendChild(table(["faculty", "status", "start", "end", "ms", "calls", "tokens", "gaps"],
       r.faculties || [], (f, col) => col === "gaps"
         ? el("td", { class: "wrap dim2" }, f.gaps ? j(f.gaps) : "-")
@@ -8541,15 +8386,15 @@ VIEWS.push({ id: "speech", mode: "home", nav: false, label: "Speech", render(roo
       tile("cut", num(t.cut)), tile("cancelled", num(t.cancelled)),
       tile("silent", num(t.silent)), tile("sessions", (r.sessions || []).length),
       tile("session", r.session || "?")));
+    //: What became of each reply, as one bar: a day's, then each session's.
+    const outcomes = s => segBar([["spoken", "ok"], ["cut", "warn"], ["cancelled", "bad"], ["silent", ""],
+      ["no_run", "none"]].map(([k, cls]) => ({ label: k.replace("_", " "), value: s[k], cls })), { legend: true })
+      || txt("");
+    body.appendChild(outcomes(t));
     body.appendChild(el("p", { class: "note" },
       "A reply marked [not spoken: …] was never heard and [cut off: …] was heard only in part. " +
       "Repetition here may be the robot's own replies being cut off and retried, not the person " +
       "repeating themselves."));
-    // TASK 135 PART B. The BLANK is the point of the new column, so it is
-    // explained where it is read: results 118 8.5 published 0.32 s of audible
-    // speech as a zero, because the figure came from a DISCARD counter
-    // (cleared_samples) subtracted from the synthesis length. A dash here is
-    // "not measured" and never "nothing reached the room".
     body.appendChild(el("p", { class: "note" },
       "\u201cplayed (pi)\u201d is the Pi speaker's own figure for what reached the room, from " +
       "its speaker_report. A dash means the body reported no playback for that run \u2014 an " +
@@ -8560,6 +8405,7 @@ VIEWS.push({ id: "speech", mode: "home", nav: false, label: "Speech", render(roo
     (r.sessions || []).forEach(sess => {
       body.appendChild(el("h3", null, sess.session_id + " — " + sess.heard + " of " +
         sess.attempted + " replies heard"));
+      body.appendChild(outcomes(sess));
       body.appendChild(table(["at", "who", "said", "outcome", "played (pi)", "ms", "chunks"],
         sess.turns || [],
         (turn, col) => {
@@ -8572,11 +8418,6 @@ VIEWS.push({ id: "speech", mode: "home", nav: false, label: "Speech", render(roo
           if (col === "outcome") return el("td", null, turn.speech_outcome
             ? badge(turn.speech_outcome, turn.speech_outcome === "spoken" ? "ok"
                 : (turn.speech_outcome === "cut" ? "warn" : "bad")) : el("span", { class: "dim2" }, "-"));
-          // TASK 135 PART B, BESIDE `speech_outcome` AS THE BRIEF ASKS. The
-          // null test is `== null`, which catches undefined too and does NOT
-          // catch 0: `num()` and a truthiness test would both render a
-          // measured zero as a dash, and telling those two apart is the whole
-          // reason the field exists.
           if (col === "played (pi)") return el("td", { class: "mono" },
             turn.played_ms_pi == null
               ? el("span", { class: "dim2", title: "no speaker_report for this run" }, "-")
@@ -8625,8 +8466,13 @@ VIEWS.push({ id: "pages", mode: "home", nav: false, label: "Topic pages", render
     let r;
     try { r = await api("/api/mind/pages"); } catch (e) { return fail(list, e); }
     const note = missingNote(r); if (note) list.appendChild(note);
+    const wantHi = (r.pages || []).reduce((m, p) => Math.max(m, p.want || 0, p.bar || 0), 0);
     list.appendChild(table(PAGE_LIST_COLS, r.pages || [], (p, col) =>
       col === "page" ? el("td", null, el("button", { onclick: () => open(p.id) }, p.name || p.id))
+        //: The want to be revised as a bar, the bar it must clear ticked on it.
+        : col === "want" ? el("td", { class: "mono", style: "min-width:6rem" }, num(p.want),
+            segBar([{ label: "want", value: p.want, cls: p.want >= p.bar ? "ok" : "" }],
+              { total: wantHi, mark: p.bar, markSays: isNum(p.bar) ? "the bar it must clear " + p.bar : null }))
         : td(col === "rows" ? j(p.rows || {}) : col === "card_try" ? cardTry(p.card_try)
           : col === "links" ? linkCounts(p.links) : p[col])));
     list.appendChild(el("pre", { class: "scroll" }, "last filing pass: " + (r.last_pass ? j(r.last_pass) : "never")));
@@ -8664,6 +8510,31 @@ PAGE_LIST_PARTS.push(r => {
     el("pre", { class: "scroll" }, ix.text || "(no active page: no section)"),
     el("p", { class: "note dim2" }, "handed to a turn on them: " + ((ix.on_turn || []).join(", ") || "none")));
 });
+//: One page and the pages it is linked to, as a small graph. A line is a
+//: link: solid when kept and thicker the stronger it is now, dashed while
+//: only proposed, dotted when refused. Each end is named, and the sentence
+//: under the picture says the same.
+function linkGraph(name, K) {
+  const far = (K.kept || []).map(x => [x.to, "kept", x.strength_now])
+    .concat((K.proposed || []).map(p => [p.to, "proposed", p.score]), (K.refused || []).map(to => [to, "refused"]));
+  if (!far.length) return null;
+  const W = 420, H = 190, says = num(name) + " is linked to "
+    + far.map(f => f[0] + " (" + f[1] + (isNum(f[2]) ? " " + fmtNum(f[2]) : "") + ")").join(", ");
+  const node = (x, y, label, on) => [
+    svg("circle", { cx: x, cy: y, r: 5, fill: on ? "var(--accent)" : "var(--panel)", stroke: "var(--accent)" }),
+    svg("text", { x, y: y + (y > H / 2 ? 15 : -9), "text-anchor": "middle" }, txt(num(label)))];
+  return el("div", { class: "lgraph" },
+    svg("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", role: "img", "aria-label": says },
+      far.map((f, i) => {
+        const a = 2 * Math.PI * i / far.length - Math.PI / 2;
+        const x = W / 2 + 150 * Math.cos(a), y = H / 2 + 68 * Math.sin(a);
+        return [svg("line", { x1: W / 2, y1: H / 2, x2: x.toFixed(1), y2: y.toFixed(1), stroke: "var(--dim)",
+          "stroke-width": f[1] === "kept" ? (1 + 3 * Math.max(0, Math.min(1, f[2] || 0))).toFixed(1) : 1,
+          "stroke-dasharray": f[1] === "kept" ? null : f[1] === "proposed" ? "5 3" : "1 4" }),
+          node(Number(x.toFixed(1)), Number(y.toFixed(1)), f[0], f[1] === "kept")];
+      }), node(W / 2, H / 2, name, true)),
+    el("p", { class: "note dim2" }, says + ". Solid is kept (thicker is stronger now), dashed proposed, dotted refused."));
+}
 const pagePath = rows => el("ul", { class: "note" }, (rows || []).map(x =>
   el("li", { class: x.gone ? "dim2" : "" },
     el("code", null, x.ref), " ", x.gone ? "(gone, or no longer in force)" : x.line)));
@@ -8724,6 +8595,7 @@ PAGE_PARTS.push(r => {
   // Landing 8: links kept and refused, with reasons; proposals; apart.
   const K = r.links || {};
   box.appendChild(el("h3", null, "links"));
+  box.appendChild(linkGraph((r.summary || {}).name || (r.summary || {}).id, K) || txt(""));
   box.appendChild(table(["to", "why", "source", "strength_now", "refs"], K.kept || [],
     (x, col) => el("td", { class: col === "why" ? "wrap" : "mono" },
       col === "refs" ? j(x.refs || []) : num(x[col]))));
@@ -8757,9 +8629,6 @@ VIEWS.push({ id: "room", mode: "home", nav: false, label: "Room", render(root) {
   const ev = card("Recent events");
   root.appendChild(cam); root.appendChild(who);
   root.appendChild(what); root.appendChild(ev);
-  //: TASK 117: the frame is the camera strip Perceive › Camera shows (boxes
-  //: over it), not a second renderer of the same thumbnail; and a person is
-  //: the World person page, not a second person page drawn in here.
   const shot = el("div");
   const strip = cameraStrip(shot, {});
   const load = async () => {
@@ -8782,20 +8651,6 @@ VIEWS.push({ id: "room", mode: "home", nav: false, label: "Room", render(root) {
       "right now, not counts. The counts beside them are fault EPISODES over the " +
       "window, with the ten-second repeat reports in brackets. “transport” is " +
       "the ledger's camera_fault state “error”."));
-    //: BRIEF 272 STEP 2: THE SENTENCE THE TILES ABOVE CANNOT SAY. They are an
-    //: instantaneous flag and counts over a window; this is "the camera has
-    //: been faulted since 22:57 and still is", which is what went unanswered
-    //: for six hours on 2026-10-23. The API computes the whole thing -- state,
-    //: line, since, span -- so this renders `o.line` and never rebuilds the
-    //: sentence or re-subtracts the stamps in JavaScript.
-    //:
-    //: THE CLOSED LINE SAYS "fault cleared" AND "row span", NEVER "recovered
-    //: after N s" or "blind for N s", and the caveat is rendered beside it.
-    //: `camera_recovered.at` is when the fault STATE cleared, not when frames
-    //: returned: across all 39 recovered rows only 10 carry a NEW frame seq.
-    //: Brief 272 ships no stored field for this -- planning withdrew it on
-    //: 2026-10-24 once the boundary was measured -- so the span is the API's
-    //: own subtraction and says so in `row_span_from`.
     const og = c.outage || {};
     cam.appendChild(el("p", {
       class: og.state === "open" ? "err" : og.state === "stale" ? "note" : "mono dim",
@@ -8814,13 +8669,6 @@ VIEWS.push({ id: "room", mode: "home", nav: false, label: "Room", render(root) {
       ? el("p", { class: "mono" }, clock(c.last_self_heal.at) + " — " +
           c.last_self_heal.event + (c.last_self_heal.why ? " — " + c.last_self_heal.why : ""))
       : el("p", { class: "dim" }, "the tick has never asked the robot to restart its app"));
-    //: BRIEF 282: ON A LATE CLOSE `at` IS WHEN THE STORE CAME BACK, NOT THE
-    //: CAMERA. `perception/tick.py` re-states a close the degraded store sink
-    //: dropped, stamped at the upgrade, and this line would otherwise name
-    //: that instant as the camera's return. Still a pure render -- the row's
-    //: own `late_close` field decides the words, and no stamp is re-derived
-    //: here (the outage block above carries the span, its bound and the
-    //: caveat).
     if (c.last_recovery) cam.appendChild(el("p", { class: "mono dim" },
       "recovered " + clock(c.last_recovery.at) + " from " + c.last_recovery.was
       + (c.last_recovery.late_close
@@ -9046,13 +8894,6 @@ VIEWS.push({ id: "soul", mode: "home", nav: false, label: "Soul", render(root) {
   soulSelf(root);
 } });
 
-//: BRIEF 686: the soul as a view over what it has noticed about itself.
-//: Depth one is the text as it reads; depth two each sentence with whose it
-//: is (seeded, yours, its own) and its strength; depth three, under each, the
-//: observation and the lived rows it stands on. Below: the changes held for
-//: your reading (THE STOP: the first three are applied only when you approve
-//: them here, at the next night's re-seal), the freeze, and every version
-//: with its date, any of which can be put back.
 function soulSelf(root) {
   const reads = card("The soul as it reads"), lines = card("Each sentence");
   const held = card("Changes waiting for you"), vers = card("Versions");
@@ -9125,9 +8966,6 @@ function soulSelf(root) {
 VIEWS.push({ id: "overview", mode: "live", label: "Overview", render(root) {
   const top = card("Brain"), units = card("Units"), integ = card("Integrations");
   const sess = card("Session"), run = card("Last run");
-  // Task 112 C.2: the robot controls moved to Settings. Units stays here as a
-  // READING -- which engine is up is the first thing a person looking at the
-  // wall wants -- and the start/stop/restart buttons live in one place now.
   root.appendChild(el("div", { class: "grid" }, top, sess));
   root.appendChild(units);
   root.appendChild(el("div", { class: "grid" }, run, integ));
@@ -9160,11 +8998,6 @@ VIEWS.push({ id: "overview", mode: "live", label: "Overview", render(root) {
       dt("recall"), dd((h.recall || {}).available ? (h.recall.model + " @ " + h.recall.deadline_s + "s") : "off"),
       dt("voice"), dd((h.voice || {}).enabled ? (h.voice.path + " :" + h.voice.port) : "off"),
       dt("perception"), dd((h.perception || {}).available ? "up" : "Phase 4"),
-      //: BRIEF 272 STEP 2. `/api/health.perception.camera` is the same block
-      //: Perceive › Camera renders, from the same function. It is read out
-      //: here because this is the page a human opens to ask "is the robot
-      //: well", and on 2026-10-23 it could not have answered "no, it has been
-      //: blind for six hours".
       dt("camera"), dd(((h.perception || {}).camera || {}).line
         || "no reading (the API returned no camera block)"),
       dt("wake names"), dd(((h.gates || {}).wake_names || []).join(", "))));
@@ -9228,10 +9061,6 @@ VIEWS.push({ id: "live", mode: "live", label: "Transcript", render(root) {
       //: TASK 188: WHICH TRANSCRIPT THIS IS. Not decoration: the page used to
       //: draw every session into one log, so "the conversation" was a guess.
       tile("session", tx.scope || "resolving…"),
-      //: TASK 191: WHICH SESSIONS THE STREAM IS CARRYING, as the SERVER
-      //: reports them in `hello`. The reading that distinguishes "no pass has
-      //: happened" from "this stream was never scoped to carry one", which is
-      //: the question a client-side filter could never answer about itself.
       tile("stream scope", ((stream.hello || {}).sessions || []).join(" + ") || "-")),
       el("p", { class: "note" }, "GET /api/events — hello, then the Last-Event-ID replay, then live. ",
         "Timings and the gate trace are not frames: they are read from ",
@@ -9317,11 +9146,6 @@ VIEWS.push({ id: "live", mode: "live", label: "Transcript", render(root) {
 
 // ---------------------------------------------------- 3. LEDGERS (runs / jobs)
 // ------------------------------------------------------------------- 3. PROMPT
-// Task 98. "all the context that's fed to the robot each prompt in its own
-// tab" (Ryan, 2026-09-24). The source is `GET /api/prompt*`, which serves one
-// IN-MEMORY ring in the brain: the last 20 assembled contexts per session,
-// gone at the next restart. Nothing here is stored anywhere, and the page
-// holds the text only while it is on screen.
 VIEWS.push({ id: "prompt", mode: "live", label: "Prompt", render(root) {
   const pickCard = card("Turns"), aboutCard = card("This prompt");
   const sceneCard = card("Scene — what the camera saw"), sysCard = card("System message");
@@ -9330,7 +9154,7 @@ VIEWS.push({ id: "prompt", mode: "live", label: "Prompt", render(root) {
   root.appendChild(el("div", { class: "grid" }, aboutCard, sceneCard));
   root.appendChild(sysCard); root.appendChild(userCard);
 
-  const picker = el("select", { style: "min-width:28rem" });
+  const picker = el("select", { style: "min-width:min(28rem,calc(100cqi - 3rem))" });
   //: TASK 188: blank is the CONVERSATION now, not "any". `all` is every
   //: session, and a session id -- the inner life's among them -- is only it.
   const sess = el("input", { type: "text", placeholder: "session id, blank = conversation, all" });
@@ -9398,6 +9222,14 @@ VIEWS.push({ id: "prompt", mode: "live", label: "Prompt", render(root) {
 
     const sys = p.messages.find(m => m.role === "system") || { blocks: [], chars: 0 };
     const usr = p.messages.find(m => m.role === "user") || { blocks: [], chars: 0 };
+    //: The blocks by their tokens in one bar, the seal ticked: left of it is
+    //: kept between turns, right of it every turn pays for again.
+    const kept = sys.blocks.filter(b => b.sealed), seg = (k, cls) => b => ({ label: b.name, value: b.tokens, cls, k });
+    const sealAt = kept.reduce((a, b) => a + (b.tokens || 0), 0);
+    aboutCard.appendChild(segBar(kept.map(seg("below the seal, kept", "ok"))
+      .concat(sys.blocks.filter(b => !b.sealed).map(seg("system, above the seal", "warn")),
+        usr.blocks.map(seg("the turn", "acc"))),
+      { unit: "tok", legend: true, mark: sealAt, markSays: "the seal after " + sealAt + " tok" }) || txt(""));
     const sysBody = el("div");
     let drawn = false;
     for (const b of sys.blocks) {
@@ -9442,12 +9274,6 @@ VIEWS.push({ id: "prompt", mode: "live", label: "Prompt", render(root) {
       if (held.length) { if (!keep) picker.value = held[0].id; await load(picker.value); }
       else fill(aboutCard, el("p", { class: "dim" }, "no prompt has been assembled yet"));
     } catch (e) {
-      // A 404 on the LIST route is not an empty ring -- that answers 200 with
-      // no rows, and a brain with no assembler answers 503. It is the route
-      // not being in the RUNNING process: this bundle is read from disk on
-      // every request, so it is live the moment it is written, while
-      // `/api/prompt` arrives only with the brain's next restart (task 34's
-      // mirror hazard, both directions).
       if (e.status === 404) {
         fill(pickCard, el("p", { class: "err" },
           "This brain has not restarted since the Prompt view was built: the routes "
@@ -9516,9 +9342,6 @@ VIEWS.push({ id: "ledgers", mode: "live", label: "Ledgers", render(root) {
     source: el("select", null, [el("option", { value: "" }, "every source")].concat(
       ["console", "gateway", "model_gateway", "integration", "scheduler", "memory",
        "perception", "mood", "soma", "appraiser", "becoming"].map(s => el("option", { value: s }, s)))),
-    //: SLICE 3 (the plan's 7.2): one source's rows BY EVENT, so a rare row is
-    //: not buried under the source's newest. The brain refuses an event with
-    //: no source chosen (400), and the refusal is printed.
     event: el("input", { type: "text", placeholder: "event, e.g. turn_dropped (needs a source)" }),
     since: el("input", { type: "text", placeholder: "2026-09-06T00:00:00Z" }),
     limit: el("input", { type: "number", min: 1, max: 1000, value: 50 })
@@ -9570,11 +9393,6 @@ VIEWS.push({ id: "robot", mode: "settings", label: "Robot", render(root) {
     try { h = await api("/api/health"); } catch (e) { return fail(root, e); }
     fill(units, unitsTable(h.units, { actions: true }));
   };
-  //: TASK 112 C.5. The spec's Settings also names BACKEND and DANGER OPS, and
-  //: neither is built. They are listed rather than omitted, because a
-  //: switchboard with a missing switch and no note looks like a switchboard
-  //: with every switch -- the same rule as a badge that reads 0 for a number
-  //: nobody writes, one level up.
   root.appendChild(card("Not built here",
     el("dl", { class: "kv" },
       dt("backend"),
@@ -9601,16 +9419,9 @@ VIEWS.push({ id: "robot", mode: "settings", label: "Robot", render(root) {
 }});
 
 // ----------------------------------------- TASK 116: the pages "Not yet" named
-// Ryan, 2026-09-29: "move on to the 3 Not Yet pages and 4 settings". Four
-// Settings pages: People (the gallery and console enrolment), Voice, Hearing
-// (the STT fixes) and Danger (reset, restart the robot app, wipe; RYAN-DECISIONS
-// 23). Each writes through a route the contract names, with the token.
 
 
 VIEWS.push({ id: "people", mode: "settings", label: "People", render(root) {
-  //: The picture rule, as the page states it: a crop is kept only of someone
-  //: the robot cannot name, and naming them drops it (task 35 Part D). So the
-  //: named half has no pictures by design, and the unnamed half does.
   const named = card("Known by name"), unnamed = card("Seen, not named");
   root.appendChild(named);
   root.appendChild(unnamed);
@@ -9666,15 +9477,6 @@ function strangerCard(p, reload) {
     form, out);
 }
 
-//: TASK 120: THE SPEAKER RELABEL VIEW. `POST /api/speakers/{id}/relabel` has
-//: existed since task 34 with no page. A binding is keyed by the TURN
-//: (`<speaker_epoch>:<turn_seq>:<speaker_N>`, migration 0014), because the
-//: diarizer's tags renumber and a row keyed short of the turn is a standing map
-//: the next lone speaker inherits (the route's docstring). So the page names a
-//: voice ONE TURN AT A TIME, and every form sends the whole key, never the bare
-//: tag, whose resolution to "the newest turn carrying it" is the route's
-//: fallback for callers that cannot know the turn. No poll: a refresh would
-//: wipe a name being typed; the button re-reads.
 VIEWS.push({ id: "speakers", mode: "settings", label: "Speakers", render(root) {
   const heard = card("Voices heard"), bound = card("Names given");
   root.appendChild(heard);
@@ -9736,9 +9538,6 @@ function relabelForm(key, session, reload) {
     try {
       const r = await postJson("/api/speakers/" + encodeURIComponent(key) + "/relabel",
                                { name: name.value.trim(), session });
-      //: TASK 124: the name is the STORE's. Body protocol v2 section 8 has no
-      //: robot consumer for `speaker_relabel`, so claiming the robot heard it
-      //: claimed a delivery that means nothing; the brain reads the binding.
       out.textContent = r.name + " is stored as the voice of turn " + r.turn_seq;
       out.className = "note ok";
       setTimeout(reload, 1500);
@@ -9800,12 +9599,6 @@ VIEWS.push({ id: "voice", mode: "settings", label: "Voice", render(root) {
   return null;
 }});
 
-//: THE REPLY'S SAMPLING (Ryan, 2026-11-30: "add a setting and I can adjust it
-//: to experiment"). `GET /api/turn/sampling` gives each field IN USE with its
-//: source; `PUT` sets one, or clears it with null back to the BRAIN_TURN_*
-//: env default, live on the next reply with no restart, and refuses a value
-//: outside its bounds as 400. Brief 721: the table's three groups below it,
-//: and the callers no setting moves, read-only.
 async function samplingCard(host) {
   let r;
   try { r = await api("/api/turn/sampling"); }
@@ -9865,15 +9658,6 @@ async function samplingCard(host) {
     })));
 }
 
-//: BRIEF 722: WORDS IT REACHES FOR TOO OFTEN CAN BE TURNED DOWN (Ryan:
-//: "can we put a setting the console for words with negative modifiers?").
-//: `GET /api/turn/word_bias` is the list as stored, what each entry turns down
-//: form by form, and each entry's rate before and since; `POST .../preview`
-//: expands an edited list without saving (the forms and the shared-token
-//: warnings); `PUT` saves it, answering 409 while a shared first token is not
-//: acknowledged, so the warning always comes BEFORE the save. The helper is
-//: its thirty most-used words and phrases this week against his rate, each
-//: with an add button (added to the edit, saved with the list).
 async function wordBiasCard(host) {
   let r;
   try { r = await api("/api/turn/word_bias"); }
@@ -10042,15 +9826,6 @@ function samplingGroup(name, g, send) {
     }));
 }
 
-//: TASK 119 PART E: the clone form. It is drawn only when `/api/health` carries
-//: the `voice_clone` block, which is how a brain says it FORWARDS the clip to
-//: the speech box (Part D). A brain before that wrote the clip into its own
-//: checkout on gx10-1, where the engine on gx10-2 never reads, so on such a
-//: brain the card says why there is no form rather than offering one that
-//: would store a voice nobody hears. The words of the clip travel with it, and
-//: are needed: the speech box builds the voice from the clip AND its words.
-//: Nothing is enabled by an upload: the voice is chosen in the setting above
-//: once gx10-2 has restarted its speech unit (the answer says so).
 async function cloneCard(host) {
   let h;
   try { h = await api("/api/health"); } catch (e) { return fill(host, el("div", { class: "err" }, errText(e))); }
@@ -10254,9 +10029,6 @@ VIEWS.push({ id: "danger", mode: "settings", label: "Danger", render(root) {
 
 // -------------------------------------------------------------------- 4. KNOBS
 // -------------------------------------------------------------------- 6b. JOBS
-// Moved out of Ledgers by task 112 C.2, unchanged in content. A schedule that
-// can be armed, held quiet or seen to have failed is a SETTING; it sat beside
-// the run and ledger tails because that is where the reading of them began.
 VIEWS.push({ id: "jobs", mode: "settings", label: "Jobs", render(root) {
   const jobsCard = card("Jobs");
   root.appendChild(jobsCard);
@@ -10264,10 +10036,6 @@ VIEWS.push({ id: "jobs", mode: "settings", label: "Jobs", render(root) {
   const jonly = el("select", null, el("option", { value: "" }, "all"),
     el("option", { value: "armed" }, "armed"), el("option", { value: "quiet" }, "quiet"),
     el("option", { value: "failed" }, "failed"), el("option", { value: "running" }, "running"));
-  // The nightly window writes one `jobs` row per faculty per target date
-  // (`nightly:<faculty>@<date>`, `weekly:<faculty>@<sunday>`). 22 faculties a
-  // night is 154 rows a week against the route's 1,000-row cap, so the API
-  // hides them unless `?stamps=1` asks; this is the toggle. Task 21 Part D.3.
   const jstamps = el("select", { title: "nightly:/weekly: completion stamps, one row per faculty per date" },
     el("option", { value: "" }, "hidden"), el("option", { value: "1" }, "shown"));
   const jobsBody = el("div");
@@ -10352,9 +10120,6 @@ VIEWS.push({ id: "health", mode: "settings", label: "Health", render(root) {
         bodyCard = card("Body \u2014 head-speed budget per channel"), raw = card("Raw");
   root.appendChild(top); root.appendChild(engines);
   root.appendChild(el("div", { class: "grid" }, rest));
-  //: BRIEF 321: before this card the body block had NO named renderer at all
-  //: and was readable only in Raw's JSON, which is exactly why a key the
-  //: brain dropped could go unnoticed for as long as it did.
   root.appendChild(bodyCard); root.appendChild(raw);
   const load = async force => {
     let h;
@@ -10367,9 +10132,6 @@ VIEWS.push({ id: "health", mode: "settings", label: "Health", render(root) {
         el("span", { class: "note" }, "the unit probes are cached 3 s; ?force=1 bypasses it")),
       brainTiles(h));
 
-    //: TASK 118: this box's units, then the engines the brain uses, each with
-    //: what its /health answered. The engines are not this box's units: Tier B,
-    //: TTS and STT run on gx10-2 and Tier A is a container.
     fill(engines, unitsTable(h.units), el("div", { class: "grid" }, (h.engines || []).map(e =>
       el("section", { class: "card", style: "background:var(--panel2)" },
         el("h2", null, e.name + " — " + (e.host || "?")),
@@ -10413,11 +10175,6 @@ VIEWS.push({ id: "health", mode: "settings", label: "Health", render(root) {
 // with the token, and every number that has no reading drawn as absent.
 
 // ---------------------------------------------------------- top-bar controls
-// The mic's switch and the speaker volume, in the top bar on Ryan's word,
-// which reverses task 112 C.1's read-only strip. `strip()` still only READS;
-// the writes are these two functions, and both go through the routes the
-// Robot page has always used, so there is still ONE mute (`MuteSwitch`, which
-// the head tap shares) and one volume path (the state row, then the frame).
 async function setMute(want) {
   const b = $("#c-mute");
   b.disabled = true;
@@ -10465,13 +10222,6 @@ function readVolume() {
 }
 
 // ------------------------------------------------------------ the chat dock
-// RRRobot `chat.js`, "chat is not a destination you leave -- it docks on every
-// screen": the conversation as it happens, beside whatever page is open, and a
-// box that SENDS (Ryan, 2026-09-29, "the same "chat" side panel"). A typed
-// message is a `web` turn into the robot's session (`POST /api/message`) and
-// the robot answers it aloud, as RRRobot's did. It is drawn by `transcript()`;
-// what it sends is shown at once as "sending" and replaced by its row, or
-// marked as not taken when the gates dropped it -- a dropped turn writes no row.
 const dock = {
   built: false, t: null,
   build() {

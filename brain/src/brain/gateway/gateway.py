@@ -49,9 +49,19 @@ from .errors import (
     EngineError,
     GatewayError,
     ImageLimitExceeded,
+    PoolExhausted,
+    PoolPreempted,
     TierUnavailable,
 )
 from .ledger import InMemoryLedger, LedgerRow, LedgerSink, write_row
+from .pool import (
+    HIS_POOL_WAIT_S,
+    POOL_ACQUIRE_S,
+    POOL_MAX_CONNECTIONS,
+    Lease,
+    Pool,
+    is_his,
+)
 from .types import (
     MAX_IMAGES,
     Completion,
@@ -794,7 +804,11 @@ class ModelGateway:
         self.reachability = reachability
         self.ledger: LedgerSink = ledger if ledger is not None else InMemoryLedger()
         self._transport = transport
-        self._clients: dict[str, httpx.AsyncClient] = {}
+        #: The 2026-12-03 pool fault: one `Pool` per tier, its client and its
+        #: slots (`pool.py`). A pool replaced for his turn is closed behind it
+        #: on a task held here until it is done.
+        self._pools: dict[str, Pool] = {}
+        self._retiring: set[asyncio.Future[Any]] = set()
         self._embedder = embedder
         #: Task 14 Part D.10: the scheduler's `SpeechHold`, installed by
         #: `Brain._lifespan` the moment the scheduler exists. Duck-typed on
@@ -849,24 +863,82 @@ class ModelGateway:
 
     def client(self, tier: str) -> httpx.AsyncClient:
         """The pool for one tier. Invariant 3: one per tier, never shared."""
+        return self._pool(tier).client
+
+    def _pool(self, tier: str, *, fresh: bool = False) -> Pool:
         cfg = self.config.for_tier(tier)
-        client = self._clients.get(tier)
-        if client is None or client.is_closed:
+        pool = self._pools.get(tier)
+        if pool is None or pool.client.is_closed or fresh:
             client = httpx.AsyncClient(
                 # Invariant 5: the read budget is the caller's deadline, set
-                # per request. Only the connect timeout is configuration.
-                timeout=httpx.Timeout(None, connect=cfg.connect_timeout_s),
-                limits=httpx.Limits(max_connections=8, max_keepalive_connections=8),
+                # per request. Only the connect timeout is configuration; the
+                # pool wait is `POOL_ACQUIRE_S` (the 2026-12-03 fault).
+                timeout=httpx.Timeout(None, connect=cfg.connect_timeout_s,
+                                      pool=POOL_ACQUIRE_S),
+                limits=httpx.Limits(max_connections=POOL_MAX_CONNECTIONS,
+                                    max_keepalive_connections=POOL_MAX_CONNECTIONS),
                 transport=self._transport,
             )
-            self._clients[tier] = client
-        return client
+            old, pool = pool, Pool(tier, client)
+            self._pools[tier] = pool
+            if old is not None and fresh:
+                task = asyncio.ensure_future(old.client.aclose())
+                self._retiring.add(task)
+                task.add_done_callback(self._retiring.discard)
+        return pool
+
+    def pool_health(self, tier: str = "a") -> dict[str, int]:
+        """`/health.gateway.pool`: the tier's slots held and its size."""
+        pool = self._pools.get(tier)
+        if pool is None:
+            return {"in_use": 0, "max": POOL_MAX_CONNECTIONS}
+        return pool.health()
+
+    async def _acquire(self, req: Any) -> Lease:
+        """A slot in the tier's pool before the call touches it (`pool.py`).
+
+        His turn takes one at once (preempting the oldest call that is not
+        his, or on a fresh client); every other call waits `POOL_ACQUIRE_S`
+        and then raises `PoolExhausted`, loudly."""
+        tier = str(req.tier)
+        pool = self._pool(tier)
+        if not pool.full:
+            return pool.take(req)
+        if is_his(req):
+            victim = pool.oldest_not_his()
+            if victim is not None:
+                log.warning(
+                    "gateway: tier %s pool full (%d of %d in use: %s); his turn takes "
+                    "the slot of %s, held %.1f s", tier, pool.in_use, pool.size,
+                    pool.holders(), victim.consumer, time.monotonic() - victim.t0)
+                victim.stop()
+            if await pool.wait_free(HIS_POOL_WAIT_S):
+                return pool.take(req)
+            log.error(
+                "gateway: tier %s pool still full after %.1f s (%d of %d in use: %s); "
+                "his turn goes out on a fresh client and the old one is closed",
+                tier, HIS_POOL_WAIT_S, pool.in_use, pool.size, pool.holders())
+            return self._pool(tier, fresh=True).take(req)
+        if await pool.wait_free(POOL_ACQUIRE_S):
+            return pool.take(req)
+        consumer = str((req.tags or {}).get("consumer") or "call")
+        log.error(
+            "gateway: tier %s pool exhausted: %d of %d connections in use for %.1f s "
+            "(%s); %s refused", tier, pool.in_use, pool.size, POOL_ACQUIRE_S,
+            pool.holders(), consumer)
+        raise PoolExhausted(
+            f"tier {tier}: connection pool exhausted ({pool.in_use} of {pool.size} in "
+            f"use for {POOL_ACQUIRE_S} s); {consumer} not sent",
+            tier=tier, in_use=pool.in_use, size=pool.size)
 
     async def aclose(self) -> None:
-        for client in list(self._clients.values()):
+        for pool in list(self._pools.values()):
             with contextlib.suppress(Exception):
-                await client.aclose()
-        self._clients.clear()
+                await pool.client.aclose()
+        self._pools.clear()
+        for task in list(self._retiring):
+            with contextlib.suppress(BaseException):
+                await task
 
     async def __aenter__(self) -> ModelGateway:
         return self
@@ -1207,6 +1279,7 @@ class ModelGateway:
         # loop below is byte for byte the one it has always been; an ambient
         # stream reads through the handle so a voice turn can close it.
         handle = self._register_ambient("stream_turn", req)
+        lease: Lease | None = None
 
         def record(failure: BaseException | None) -> None:
             # At most one row, written as soon as the last token is in hand:
@@ -1219,13 +1292,15 @@ class ModelGateway:
                 write_row(self.ledger, call.row(failure))
 
         try:
-            async with self.client(req.tier).stream(
+            lease = await self._acquire(req)
+            async with lease.pool.client.stream(
                 "POST",
                 cfg.chat_url,
                 json=body,
                 headers=_headers(cfg),
                 timeout=_timeout(cfg, req.deadline_s),
             ) as resp:
+                lease.resp = resp
                 if resp.status_code >= 400:
                     raise _engine_error(req.tier, resp.status_code, (await resp.aread()))
                 tools = _ToolCalls()
@@ -1287,6 +1362,9 @@ class ModelGateway:
             error = exc
             raise
         except BaseException as exc:
+            if lease is not None and lease.preempted and isinstance(exc, Exception):
+                error = _preempted(req, lease)
+                raise error from exc
             mapped = _map_transport(exc, tier=req.tier, deadline_s=req.deadline_s)
             error = mapped or exc
             if isinstance(mapped, TierUnavailable):
@@ -1298,6 +1376,8 @@ class ModelGateway:
                 raise
             raise mapped from exc
         finally:
+            if lease is not None:
+                lease.pool.release(lease)
             self._release_ambient(handle)
             record(error)
 
@@ -1587,25 +1667,30 @@ class ModelGateway:
         call = _Call(method, req)
         error: BaseException | None = None
         handle = self._register_ambient(method, req)
+        lease: Lease | None = None
         try:
+            lease = await self._acquire(req)
             async with asyncio.timeout(req.deadline_s):
                 # Task 14 Part F.6: the request rides its own future so an
                 # abort can cancel *it* rather than the caller's task. The
                 # cancellation closes the connection and vLLM stops on the
                 # disconnect (measured: `bench/14/partF6/`), which is what
                 # makes the abort real on a non-streaming call.
-                send = asyncio.ensure_future(self.client(req.tier).post(
+                send = asyncio.ensure_future(lease.pool.client.post(
                     cfg.chat_url,
                     json=body,
                     headers=_headers(cfg),
                     timeout=_timeout(cfg, req.deadline_s),
                 ))
+                lease.send = send
                 if handle is not None:
                     handle[1].bind(send)
                 try:
                     resp = await send
                 except asyncio.CancelledError:
                     send.cancel()
+                    if lease.preempted:
+                        raise _preempted(req, lease) from None
                     if handle is not None and handle[1].aborted_by:
                         # Ours, not the caller's: the future was cancelled
                         # under us, and this task was never cancelled.
@@ -1636,6 +1721,8 @@ class ModelGateway:
                 raise
             raise mapped from exc
         finally:
+            if lease is not None:
+                lease.pool.release(lease)
             self._release_ambient(handle)
             write_row(self.ledger, call.row(error))
 
@@ -1664,8 +1751,16 @@ def _headers(cfg: TierConfig) -> dict[str, str]:
 
 
 def _timeout(cfg: TierConfig, deadline_s: float | None) -> httpx.Timeout:
-    """Invariant 5: the caller's deadline, never a library default."""
-    return httpx.Timeout(deadline_s, connect=cfg.connect_timeout_s)
+    """Invariant 5: the caller's deadline, never a library default. The pool
+    wait is its own bound (`POOL_ACQUIRE_S`, the 2026-12-03 fault): a turn's
+    deadline is None, and a wait for a connection bounded by it was forever."""
+    return httpx.Timeout(deadline_s, connect=cfg.connect_timeout_s, pool=POOL_ACQUIRE_S)
+
+
+def _preempted(req: Any, lease: Lease) -> PoolPreempted:
+    return PoolPreempted(
+        f"tier {req.tier}: {lease.consumer}'s connection was taken for his turn",
+        tier=str(req.tier), consumer=lease.consumer)
 
 
 def _parse_json(raw: str, *, tier: str, finish_reason: str | None = None) -> JsonReply:

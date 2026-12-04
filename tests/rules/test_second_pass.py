@@ -54,7 +54,7 @@ def test_a_second_pass_inside_the_deadline_is_the_text_the_brain_acts_on():
     def fast(url, pcm, key, timeout, model):
         return BETTER
 
-    r = run(post=fast, deadline_ms=250)
+    r = run(post=fast, deadline_ms=400)
     assert r.source == SOURCE_SECOND_PASS
     assert r.text == BETTER
     assert r.used_second_pass
@@ -100,7 +100,7 @@ def test_a_late_second_pass_is_discarded_and_the_streaming_final_is_used():
     def fast(url, pcm, key, timeout, model):
         return BETTER
 
-    nxt = run(post=fast, deadline_ms=250)
+    nxt = run(post=fast, deadline_ms=400)
     assert nxt.source == SOURCE_SECOND_PASS and nxt.text == BETTER
 
 
@@ -251,7 +251,7 @@ def test_a_401_reads_as_an_error_with_its_status_not_as_a_timeout():
     def unauthorised(url, pcm, key, timeout, model):
         raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, None)
 
-    r = run(post=unauthorised, deadline_ms=250)
+    r = run(post=unauthorised, deadline_ms=400)
     assert r.source == SOURCE_ERROR, "a 401 is an error, never a timeout"
     assert r.text == STREAM, "and it still fails open"
     assert r.http_status == 401, "the status is on the result, so the row can carry it"

@@ -70,6 +70,7 @@ from ..context.emotion_tags import BRACKET_COUNTS, parse_delta
 from ..mind_loop.speech_outcome import RECORDER
 from ..row_keys import (
     MARKS_CLIP_PATH,
+    MARKS_FIRST_TEXT,
     MARKS_SECOND_PASS_BOUND,
     MARKS_SECOND_PASS_CHARS,
     MARKS_SECOND_PASS_CLIP_S,
@@ -83,6 +84,7 @@ from ..row_keys import (
     MARKS_SECOND_PASS_STATUS,
     MARKS_SECOND_PASS_TRUNCATED,
     MARKS_SECOND_PASS_VAD_PEAK,
+    MARKS_SECOND_TEXT,
     MARKS_STREAMING_CHARS,
     MARKS_STT_SOURCE,
     MARKS_TEXTS_DIFFER,
@@ -3963,8 +3965,8 @@ class VoiceSession:
     async def _maybe_second_pass(self, text: str) -> str:
         """Re-read the committed utterance, or return `text` unchanged.
 
-        The row records the SOURCE, the latency, both char counts and whether
-        they differ -- never either string, per the task's hazard.
+        The row records the SOURCE, the latency, both char counts, whether
+        they differ and, since 2026-12-03 (decision 107), both texts.
         """
         # TASK 297: READ BEFORE THE TAKE. All three describe the clip being
         # taken, and `take` resets the buffer, so a read after it would
@@ -4052,6 +4054,12 @@ class VoiceSession:
             MARKS_SECOND_PASS_FIRST_PARTIAL_S: (
                 None if first_partial_s is None else round(first_partial_s, 3)),
             MARKS_SECOND_PASS_PRE_ROLL_S: pre_roll_used,
+            #: Planning 2026-12-03 (decision 107): both listens' texts. The
+            #: first is the streaming final this call was handed; the second
+            #: is what the second listen returned, `None` when it returned
+            #: nothing.
+            MARKS_FIRST_TEXT: text,
+            MARKS_SECOND_TEXT: result.second_text,
         }
         #: BRIEF 428: AFTER the request, and off the turn's path.
         self._keep_clip(pcm, clip_started_wall, self._stt_source,

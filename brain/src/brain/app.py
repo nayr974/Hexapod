@@ -8797,8 +8797,13 @@ class Brain:
             #: BRIEF 423: the fixed line spoken when Tier A does not answer.
             #: BRIEF 428: `clip_ring`, the kept clips and the three knobs as
             #: this child read them. A NESTED key, so no `HEALTH_WRITES` entry.
+            #: The 2026-12-03 pool fault: `pool`, the Tier A connection
+            #: pool's slots held and its size; None before the gateway is
+            #: built. Nested (`row_keys.HEALTH_GATEWAY_POOL_KEYS`).
             "gateway": {**VOICE_OFFLINE.health(),
-                        "clip_ring": VOICE_CLIP_RING.health(self.config.voice)},
+                        "clip_ring": VOICE_CLIP_RING.health(self.config.voice),
+                        "pool": (self.gateway.pool_health("a")
+                                 if hasattr(self.gateway, "pool_health") else None)},
             "prefix_warm_periodic": (self.periodic_warm.snapshot()
                                      if self.periodic_warm else None),
             #: 252. `None` when the loop was never built, which is a
