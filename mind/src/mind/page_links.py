@@ -444,9 +444,12 @@ def withdraw_from(store: StoreLike, pid: str, others: Sequence[str], *, now: flo
 
 
 def _rescreened(store: StoreLike) -> bool:
+    """BRIEF 772b: only the re-screen's OWN row (`STANDS_OUT_RULE`) makes it
+    done; a nightly `NOT_LIVE_RULE` row is another rule's and does not."""
     rows = store.query("ledger", where={"source": pages.LEDGER_SOURCE,
-                                        "event": pages.EV_LINK_WITHDRAWN}, limit=1)
-    return bool(rows)
+                                        "event": pages.EV_LINK_WITHDRAWN})
+    return any(isinstance(r.get("json"), Mapping)
+               and r["json"].get("rule") == STANDS_OUT_RULE for r in rows)
 
 
 def rescreen(store: StoreLike, listed: Mapping[str, Mapping[str, Any]],
@@ -482,6 +485,53 @@ def rescreen(store: StoreLike, listed: Mapping[str, Mapping[str, Any]],
         "kept": len(pending) - len(gone), "pages": len(drop), "rule": STANDS_OUT_RULE,
         "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER)
     return len(gone)
+
+
+#: BRIEF 772b: the rule a nightly `page.link_withdrawn` row names when the
+#: other page of a pending proposal is merged, forgotten or not in the store.
+NOT_LIVE_RULE = "other_page_not_live"
+
+
+def withdraw_not_live(store: StoreLike, *, now: float) -> int:
+    """BRIEF 772b: EVERY NIGHT, not once. Each pending proposal whose other
+    page is not `live` (merged, forgotten, or absent from the store) is
+    withdrawn (`withdraw_from`) from the page that holds it, and from the
+    other page's row where that row still exists. A withdrawal is not a
+    refusal and deletes nothing; a pending pair between two live pages is
+    left as it is. ONE `page.link_withdrawn` row when any was withdrawn, with
+    the pairs before and after, the count, the pages and `NOT_LIVE_RULE`.
+    Returns the pairs withdrawn. Never raises."""
+    try:
+        rows = {str(p["id"]): p for p in pages.all_pages(store)}
+        pending: set[tuple[str, str]] = set()
+        gone: set[tuple[str, str]] = set()
+        drop: dict[str, set[str]] = {}
+        for pid, page in rows.items():
+            for p in _pending(page):
+                oid = str(p["to"])
+                if oid == pid:
+                    continue
+                pair = (min(pid, oid), max(pid, oid))
+                pending.add(pair)
+                if live(rows.get(oid)):
+                    continue
+                gone.add(pair)
+                drop.setdefault(pid, set()).add(oid)
+                if oid in rows:
+                    drop.setdefault(oid, set()).add(pid)
+        changed = sorted(pid for pid in sorted(drop)
+                         if withdraw_from(store, pid, sorted(drop[pid]), now=now))
+        if not changed:
+            return 0
+        append_ledger(store, pages.LEDGER_SOURCE, {
+            "event": pages.EV_LINK_WITHDRAWN, "count": len(gone), "pending": len(pending),
+            "left": len(pending) - len(gone), "pages": changed, "rule": NOT_LIVE_RULE,
+            "at": round(float(now), 3), "ts": iso(now)}, writer=WRITER)
+        return len(gone)
+    except Exception:  # noqa: BLE001 - a withdrawal never costs the night
+        log.warning("page_links: the proposals to pages not live were not withdrawn",
+                    exc_info=True)
+        return 0
 
 
 def propose(store: StoreLike, vectors: Mapping[str, Sequence[float]], *, now: float
@@ -686,5 +736,5 @@ __all__ = [
     "propose", "refresh_related", "refuse_pair", "refused_keeps", "retract", "rollup",
     "rule", "ruling_lines", "ruling_tokens", "shared", "strength", "unfounded",
     "STANDS_OUT_RULE", "drop_proposal_jump", "nearest", "rescreen", "stands_out",
-    "withdraw_from",
+    "withdraw_from", "NOT_LIVE_RULE", "withdraw_not_live",
 ]
