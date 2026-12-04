@@ -79,11 +79,15 @@ CHECK_PHRASE_LINE = (
 #: (`brain.context.prelude`), and the prompts that WRITE from his words carry
 #: the same bytes (`exchange_appraisal.SYSTEM`, `followups.messages`,
 #: `people.named_messages`), so a slip is not stored as a fact. The stored
-#: turn text is never rewritten.
+#: turn text is never rewritten. BRIEF 779: it also says the other listen's
+#: reading may be shown beside his words (`blocks.OTHER_READING_LINE`, in his
+#: turn's tail when the two listens differed in words).
 MISHEARD_WORD_LINE = (
     "What is said to me is machine-heard and often has a word wrong, usually "
-    "one that sounds alike: \"dusk\" for \"desk\". When a word does not fit "
-    "what is being talked about and a word that sounds like it does, I take "
+    "one that sounds alike: \"dusk\" for \"desk\". Where my other listen "
+    "heard it differently, its reading may be shown beside the words. When a "
+    "word does not fit what is being talked about and a word that sounds like "
+    "it does, I take "
     "the one that fits and answer that, without remarking on the slip; I ask "
     "only when nothing fits and the answer turns on it.")
 

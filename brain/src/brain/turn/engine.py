@@ -160,6 +160,7 @@ from .pacing import (
     cut_at_sentence_end,
 )
 from .played import PLAYED
+from .readings import READINGS
 from .sampling import TurnSampling
 from .states import (
     INNER_LIFE_TRIGGER,
@@ -1129,7 +1130,15 @@ class RunEngine:
         (decision 216), the same rule `_abort_ambient_for` applies to ambient
         calls. The speculation on his own session is left for his run's first
         request to claim or abort (`_claim_speculation`).
+
+        BRIEF 779: a spoken turn takes the other listen's reading the gateway
+        noted for these words (`readings.READINGS`), before anything else
+        reads the turn. Never raises.
         """
+        with contextlib.suppress(Exception):
+            if turn.trigger == "voice" and turn.other_reading is None:
+                turn.other_reading = READINGS.take(
+                    turn.session_id, turn.text_raw or turn.text)
         outcome = await self._submit(turn)
         if turn.trigger in speech_onset.VOICE_TRIGGERS and self._speculations:
             if outcome[1] is Admission.DROPPED:
@@ -6331,6 +6340,11 @@ class RunEngine:
             late = _late_tail_of(self, run)
             if late:
                 own_tail["late"] = late
+            #: BRIEF 779: the other listen's reading, named only when there
+            #: is one, so an assembler double that predates it builds.
+            other = _other_reading_of(run)
+            if other:
+                own_tail["other_reading"] = other
             build_t0 = time.perf_counter()
             built = self.assembler.build(
                 user_text,
@@ -7876,6 +7890,7 @@ class RunEngine:
             getattr(run, "session_id", None))
         return (spec is not None and spec.live and spec.ready
                 and not getattr(run, "requests_sent", 0)
+                and not _other_reading_of(run)  # BRIEF 779: it never serves one
                 and spec.text == (getattr(getattr(run, "turn", None), "text", None) or ""))
 
     def _speculative_base(self, run: Run, user_text: str,
@@ -7884,6 +7899,10 @@ class RunEngine:
         today). Taken only on the run's first request and only when every
         assembly input agrees; the request comparison follows in the claim."""
         spec = (getattr(self, "_speculations", None) or {}).get(run.session_id)
+        #: BRIEF 779: the speculation was built before either listen settled,
+        #: so it never carries the other reading's line.
+        if _other_reading_of(run):
+            return None
         if (spec is None or not spec.live or not spec.ready or run.requests_sent > 1
                 or run.tool_messages
                 or run.turn.trigger not in speech_onset.VOICE_TRIGGERS
@@ -9047,6 +9066,22 @@ class RunEngine:
         self._background.add(task)
         task.add_done_callback(self._background.discard)
         return task
+
+
+def _other_reading_of(run: Any) -> str:
+    """BRIEF 779: the other listen's reading this run's prompt carries, or "".
+
+    Only on his spoken turn as one utterance: a turn whose text joined
+    another's (a merge, a coalesce) is no longer the words either listen
+    read, so it carries none.
+    """
+    turn = getattr(run, "turn", None)
+    other = getattr(turn, "other_reading", None)
+    if (not other or getattr(turn, "trigger", None) != "voice"
+            or getattr(turn, "text_joined", False)
+            or getattr(turn, "merged_fragments", 0)):
+        return ""
+    return str(other)
 
 
 def note_in_instruction_position(turn: Turn) -> tuple[str, str]:

@@ -1419,6 +1419,20 @@ def fit_tail(blocks: Sequence[TailBlock], *, budget: int = TAIL_BUDGET_TOKENS,
     return kept, sum(count_tokens(b.text) for b in kept if b.text), truncated
 
 
+#: BRIEF 779 (personality.md 2.5, 7.1): THE OTHER LISTEN'S READING, beside his
+#: words when the two listens differed in them (778: each is right where the
+#: other is wrong, "Hey Robot." against "A robot?"). In the frame's own voice,
+#: the robot's first person, as 775's sentence is; that sentence is the only
+#: instruction, and it says such a reading may be shown.
+OTHER_READING_LINE = 'My other listen heard: "{other}"'
+
+
+def render_other_reading(other: str | None) -> str:
+    """The one line, or "" when there is no other reading."""
+    other = " ".join(str(other or "").split())
+    return OTHER_READING_LINE.format(other=other) if other else ""
+
+
 def render_tail(blocks: Sequence[TailBlock]) -> str:
     """The fitted tail as one user-message body; empty slots contribute
     nothing to the text but stay in the list."""

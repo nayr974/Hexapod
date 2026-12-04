@@ -79,6 +79,12 @@ class Turn:
     #: shape `_record_stripped_cues` and `_record_pacing` already use for
     #: per-turn facts with no column of their own (`engine.py:3800-3805`).
     text_raw: str | None = None
+    #: BRIEF 779: the other listen's reading, when the two listens differed in
+    #: words; taken from `readings.READINGS` by `RunEngine.submit` on a voice
+    #: turn. It reaches his turn's TAIL only, as one line beside his words;
+    #: `text` (the stored turn, the history, every writer) is the text that
+    #: stood. None on every other turn.
+    other_reading: str | None = None
     #: Task 14 Part C. A turn the robot started itself: the inner-voice
     #: proposer, and since task 138 the social bid (`social/submit.py`'s
     #: `remark_turn`). It may not change the world.

@@ -101,6 +101,7 @@ from ..turn import why  # noqa: F401
 from ..turn.clock import Clock
 from ..turn.committed import COMMITS
 from ..turn.heard import HEARD, Speaking
+from ..turn.readings import READINGS
 from . import clip_ring, head_ring, protocol, second_pass
 from . import speculate as speculate_mod
 from .anchors import ANCHORS
@@ -4071,6 +4072,10 @@ class VoiceSession:
             # `has_speech` guard, which this call has always run ABOVE, now
             # has an empty string to judge instead of the engine's invention.
             log.info("voice: no turn from this capture (%s)", result.reason)
+        if not result.committed_nothing:
+            #: BRIEF 779: the reading the stood text beat, for his turn's
+            #: tail; noted only when the two listens differ in words.
+            READINGS.note(self.session_id, result.text, text, result.second_text)
         if result.refused_script:
             #: BRIEF 710: counted at the commit, once per turn; the row's
             #: `stt_source` and reason above are the ledger half.
