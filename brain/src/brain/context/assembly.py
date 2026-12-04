@@ -1850,7 +1850,8 @@ class ContextAssembler:
                                   self_block=self_block, speaker=speaker, now=now,
                                   session_id=session_id, system_context=system_context,
                                   sealed_only=sealed_only, inner_life=inner_life,
-                                  invited=invited, late=late)
+                                  invited=invited, late=late,
+                                  other_reading=other_reading)
         stamp = self.clock() if now is None else now
         #: Task 98: `state.room_now.gist` as the live source read it this turn,
         #: for the console's Scene line. None on every path that did not read
