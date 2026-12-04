@@ -89,11 +89,14 @@ def _uv() -> str:
 
 
 def arm_command(runner: list[str], shards: int, tests: list[str], cwd: str,
-                opts: list[str]) -> list[str]:
+                opts: list[str], tail_excluded: bool = False) -> list[str]:
     if shards <= 1:
         return runner + opts + tests
+    #: 776b: a sharded arm's driver is TOLD the tail is the sweep's, never left to
+    #: read it from an inherited environment
     return ([sys.executable, str(TOOLS_DIR / "test_shards.py"), "--shards", str(shards),
-             "--pytest", shlex.join(runner), "--cwd", cwd] + tests + ["--"] + opts)
+             "--pytest", shlex.join(runner), "--cwd", cwd]
+            + (["--tail-excluded"] if tail_excluded else []) + tests + ["--"] + opts)
 
 
 def tail_files(runner: list[str], opts: list[str], tests: list[str], cwd: str,
@@ -207,6 +210,8 @@ def main(argv: list[str]) -> int:
             env["PYTEST_CLOCK_EDGE"] = "1"
         else:
             env.pop("PYTEST_CLOCK_EDGE", None)
+        #: the selector is SET here or scrubbed, never inherited (776b)
+        env.pop(sh.TAIL_ENV, None)
         if tail:
             env[sh.TAIL_ENV] = "exclude"
         return env
@@ -216,7 +221,7 @@ def main(argv: list[str]) -> int:
 
     def _launch(arm):
         env = _env(arm)
-        cmd = arm_command(runner, per_arm, arm["tests"], args.cwd, arm_opts)
+        cmd = arm_command(runner, per_arm, arm["tests"], args.cwd, arm_opts, bool(tail))
         fh = open(arm["log"], "w", encoding="utf-8")
         arm["t0"] = time.monotonic()
         arm["proc"] = subprocess.Popen(cmd, cwd=args.cwd, env=env, stdout=fh,

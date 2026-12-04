@@ -43,7 +43,7 @@ TAIL_MARK = "serial_tail"
 TAIL_ENV = "PYTEST_SHARD_TAIL"
 
 _state: dict = {"collected": {}, "paths": {}, "tests": {}, "durations": {}, "deselected": 0,
-                "tail": {}}
+                "tail": {}, "tail_mode": "", "tail_deselected": 0}
 
 
 def pytest_configure(config):
@@ -58,10 +58,14 @@ def _in_tail(item) -> bool:
 @pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config, items):
     mode = os.environ.get(TAIL_ENV, "")
+    #: the mode it RAN with, in the report: the driver checks it against the one
+    #: it set (776b: an inherited `exclude` filtered a nested run's one collection)
+    _state["tail_mode"] = mode
     if mode not in ("exclude", "only"):
         return
     want = mode == "only"
     gone = [i for i in items if _in_tail(i) != want]
+    _state["tail_deselected"] = sum(1 for i in gone if _in_tail(i))
     if gone:
         items[:] = [i for i in items if _in_tail(i) == want]
         config.hook.pytest_deselected(items=gone)
@@ -126,6 +130,8 @@ def pytest_sessionfinish(session, exitstatus):
         "durations": _state["durations"],
         "deselected": _state["deselected"],
         "tail": _state["tail"],
+        "tail_mode": _state["tail_mode"],
+        "tail_deselected": _state["tail_deselected"],
         "exitstatus": int(exitstatus),
     }
     tmp = f"{path}.tmp"
