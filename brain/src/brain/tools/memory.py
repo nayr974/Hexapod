@@ -533,6 +533,17 @@ def _terms(text: str) -> set[str]:
             if len(w) > 2 and w not in _NO_SUBJECT and not w.isdigit()}
 
 
+def key_range(prefix: str) -> dict[str, Any]:
+    """BRIEF 795: the `state` rows whose key starts with `prefix`, as a RANGE.
+
+    `key LIKE 'fact.%'` is case-insensitive, so it cannot use `state.key`'s
+    unique index and plans as a SCAN of the whole table (794: 3.4 ms on
+    gx10-1); `key >= 'fact.' AND key < 'fact/'` (the prefix's last character
+    plus one) SEARCHes that index and returns the same rows, the keys being
+    written lowercase by `slug`."""
+    return {"key": {">=": prefix, "<": prefix[:-1] + chr(ord(prefix[-1]) + 1)}}
+
+
 def _recall_facts(store: Any, query: str, about: str | None,
                   since: str | None, counts: dict[str, int]) -> list[str]:
     """`state` rows under the `fact.` grammar, matched on their own words.
@@ -570,7 +581,7 @@ def _recall_facts(store: Any, query: str, about: str | None,
     rows: list[tuple[str, str, str, str]] = []
     names = _terms(about or "")
     today = _today()
-    for row in store.query("state", {"key": {"like": f"{prefix}%"}}):
+    for row in store.query("state", key_range(prefix)):
         payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
         text = str(payload.get("fact") or "")
         when = payload.get("at") or row.get("updated_at")
@@ -608,13 +619,20 @@ def _recall_moments(store: Any, source: str, query: str, since: str | None,
 
     Step 0's second correction to the brief: moments have no `state` row and
     no key grammar. They are `event: mark_moment` in the ledger.
+
+    BRIEF 795: READ BY THE EVENT, EVERY ONE. Before it the leg took the newest
+    500 rows of the whole source and kept the moments in Python; the tool's own
+    `recall_memory` rows share the source and filled that window, so on
+    2026-12-04 it reached 91 of 4,191 marked moments (794 section 6). The
+    event is in the `where`, so the read is a SEARCH of `ledger_source_event_id`
+    newest first, and no count takes the cap's place: the tool's ten lines are
+    the bound.
     """
     want = [w for w in slug(query).split("-") if len(w) > 2]
     out: list[str] = []
-    for row in store.query("ledger", {"source": source}, order="id desc", limit=500):
+    for row in store.query("ledger", {"source": source, "event": MOMENT_EVENT},
+                           order="id desc"):
         payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
-        if payload.get("event") != "mark_moment":
-            continue
         text = str(payload.get("moment") or "")
         when = payload.get("at")
         if not text or not _since_ok(when, since):
@@ -632,6 +650,8 @@ def _recall_moments(store: Any, source: str, query: str, since: str | None,
 #: it there, as 354's one-shot `make` did.
 MADE_SOURCE = "social"
 MADE_EVENT = "mind.made"
+#: BRIEF 795: what `mark_moment` writes, the moments leg's event.
+MOMENT_EVENT = "mark_moment"
 
 
 def _recall_made(store: Any, query: str, since: str | None,
@@ -640,15 +660,16 @@ def _recall_made(store: Any, query: str, since: str | None,
 
     The text is returned in full, never cut to a line: the point of the read
     is that the robot shares what it made and not something it makes up.
+
+    BRIEF 795: by the event on `ledger_source_event_id`, every one (the newest
+    500 `social` rows held 0 of the 2 made things on 2026-12-04).
     """
     want = str(query or "").strip().lower()
     words = [w for w in slug(query).split("-") if len(w) > 2]
     out: list[str] = []
-    for row in store.query("ledger", {"source": MADE_SOURCE}, order="id desc",
-                           limit=500):
+    for row in store.query("ledger", {"source": MADE_SOURCE, "event": MADE_EVENT},
+                           order="id desc"):
         payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
-        if payload.get("event") != MADE_EVENT:
-            continue
         text = str(payload.get("text") or "")
         if not text or not _since_ok(row.get("ts"), since):
             continue
@@ -1159,7 +1180,7 @@ def _recall_day_stamped(store: Any, source: str, since: str | None,
 
     facts: list[tuple[str, str]] = []
     today = _today()
-    for row in store.query("state", {"key": {"like": "fact.%"}}):
+    for row in store.query("state", key_range("fact.")):
         payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
         text = str(payload.get("fact") or "")
         when = str(payload.get("at") or row.get("updated_at") or "")
@@ -1169,18 +1190,21 @@ def _recall_day_stamped(store: Any, source: str, since: str | None,
                                           str(payload.get("who") or ""),
                                           standing_mark(payload), text)))
     moments: list[tuple[str, str]] = []
-    for row in store.query("ledger", {"source": source}, order="id desc", limit=500):
+    #: BRIEF 795: each kind by its event, every row (the 500 cap is gone).
+    for row in store.query("ledger", {"source": source, "event": MOMENT_EVENT},
+                           order="id desc"):
         payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
         text = str(payload.get("moment") or "")
         when = str(payload.get("at") or "")
-        if payload.get("event") == "mark_moment" and text and inside(when):
+        if text and inside(when):
             moments.append((when, f"moment · {when[:16]} · {text}"))
     made: list[tuple[str, str]] = []
-    for row in store.query("ledger", {"source": MADE_SOURCE}, order="id desc", limit=500):
+    for row in store.query("ledger", {"source": MADE_SOURCE, "event": MADE_EVENT},
+                           order="id desc"):
         payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
         text = str(payload.get("text") or "")
         when = str(row.get("ts") or "")
-        if payload.get("event") == MADE_EVENT and text and inside(when):
+        if text and inside(when):
             made.append((when, " · ".join(p for p in (
                 "made", when[:16], str(payload.get("topic") or ""),
                 f"(id {payload.get('goal_id')})" if payload.get("goal_id") else "",
@@ -2822,7 +2846,7 @@ def build(config: ToolsConfig) -> list[Tool]:
         except SchemaError as exc:
             return {"ok": False, "error": str(exc)}
 
-        entry = dict(_base(ctx, "mark_moment"))
+        entry = dict(_base(ctx, MOMENT_EVENT))
         entry.update({"moment": moment, "significance": significance, "at": _now()})
         try:
             row_id = await asyncio.to_thread(_append_ledger, ctx.store, source, entry)
