@@ -268,7 +268,12 @@ was right is 0.96 s or under, and at 1.02 s "Did you remember?" stood over the
 second listen's right "Did you remove it?". Every word that reaches him, by the
 voice, the console or the turn's row, passes one owner (`mind/words.py: words_for_him`),
 which drops a line-start `SAY:` wherever it stands: the old robot's wake grammar, which
-this brain never had and its instructions no longer teach (788). Whether a turn was addressed to the
+this brain never had and its instructions no longer teach (788). When he asks for
+something to be removed, the removal is made or the reply is not spoken: `forget_fact`
+takes back a fact he told it or a question of its own by its key (archived as retracted,
+off every page at once, nothing deleted), and a reply that claims a removal no write tool
+made is held and asked again once with the tools (790). It can take back a fact or a
+page line; it cannot erase the record of the conversation, and says so. Whether a turn was addressed to the
 robot is the conversation state of 3.2, not a model's judgement: the decision engine's
 `addressed` question ran only as a shadow beside that state, its right and wrong
 answers carried the same confidence, and it is switched off on his word (decision 129:
