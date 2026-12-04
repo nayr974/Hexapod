@@ -436,7 +436,7 @@ def test_each_stage_lays_what_it_holds_in_the_columns_it_is_given(
         "the rule is written more than once")
     assert set(re.findall(r"\b\d+(?:\.\d+)?\b", lay)) <= {"0", "1"}, "a number typed into the rule"
     for stage in ("world", "perceive", "feel", "think", "act", "remember"):
-        assert not re.search(r"""["'`]%s["'`]""" % stage, lay), f"the rule names {stage}"
+        assert not re.search(rf"""["'`]{stage}["'`]""", lay), f"the rule names {stage}"
     #: The wires are redrawn from the new layout: it is settled inside their
     #: own redraw, ahead of the first measurement.
     org = _fn(script, "function organism(root, opts) {")
@@ -3630,7 +3630,8 @@ def test_a_cards_own_dot_is_drawn_only_when_its_read_holds_a_newer_row(script: s
     that sends none (`flow`'s third element names the event; the card draws
     nothing where `stream.makes` it). The new wire is the plan's Remember to
     Think."""
-    assert '{ from: "remember", to: "think", arc: 36 }' in script
+    #: S8's redesign routes the arcs on rows (`lvl`), so the wire carries one more field.
+    assert '{ from: "remember", to: "think", arc: 36, lvl: 1 }' in script
     flows = script.split("const FLOWS = {", 1)[1].split("\n};", 1)[0]
     for name, hops in (("overheard", '["world", "perceive"]'), ("expressed", '["act", "world"]'),
                        ("recalled", '["remember", "think"]')):
