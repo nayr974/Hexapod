@@ -2428,7 +2428,12 @@ saved by compare-and-set: a writer whose row moved under it runs again from its 
 and gives up loudly after four tries rather than overwrite (551, 552). Nothing holds
 the brain's event loop while a reply is spoken: store reads run on worker threads over
 read-only connections, the moment's tick is served from reads taken ahead, and a watch
-names any hold of a fifth of a second or more in the log (488, 490, 491, 612).
+names any hold of a fifth of a second or more in the log (488, 490, 491, 612). Between
+his commit and the Tier A request no store read runs on the loop: the tail's hold is read
+with the build's other reads on a worker thread, the store's eight read connections are
+warmed at boot so the first turn after a restart pays no cold read, and each
+`loop.reply_hold` row names the read it waited on, its site and its milliseconds (793;
+on 2026-12-04 a one-word reply of his waited 526 ms on that read).
 
 ---
 
