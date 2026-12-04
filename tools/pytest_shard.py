@@ -30,9 +30,41 @@ from __future__ import annotations
 import json
 import os
 
-REPORT_ENV = "PYTEST_SHARD_REPORT"
+import pytest
 
-_state: dict = {"collected": {}, "paths": {}, "tests": {}, "durations": {}, "deselected": 0}
+REPORT_ENV = "PYTEST_SHARD_REPORT"
+#: 776b: THE SERIAL TAIL. A test marked `serial_tail` drives a tool end to end under
+#: its OWN wall-clock limit (the 337 family's `push_gate.sh --land`, 90 s), a limit
+#: written for a suite that ran alone. `PYTEST_SHARD_TAIL=exclude` deselects those
+#: tests (the shards, the clock arms), `=only` deselects every other (the tail, run
+#: after every shard has exited). Unset, nothing is deselected and the report still
+#: counts them under `tail`, so the one collection says how big the tail is.
+TAIL_MARK = "serial_tail"
+TAIL_ENV = "PYTEST_SHARD_TAIL"
+
+_state: dict = {"collected": {}, "paths": {}, "tests": {}, "durations": {}, "deselected": 0,
+                "tail": {}}
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", f"{TAIL_MARK}: runs after every shard has exited, alone (776b)")
+
+
+def _in_tail(item) -> bool:
+    return item.get_closest_marker(TAIL_MARK) is not None
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config, items):
+    mode = os.environ.get(TAIL_ENV, "")
+    if mode not in ("exclude", "only"):
+        return
+    want = mode == "only"
+    gone = [i for i in items if _in_tail(i) != want]
+    if gone:
+        items[:] = [i for i in items if _in_tail(i) == want]
+        config.hook.pytest_deselected(items=gone)
 
 
 def _file_of(nodeid: str) -> str:
@@ -51,6 +83,8 @@ def pytest_collection_finish(session):
         #: the file's REAL path: a nodeid is rootdir-relative, and a path handed
         #: from outside the rootdir does not resolve from its nodeid (776).
         _state["paths"].setdefault(f, str(item.path))
+        if _in_tail(item):
+            _state["tail"][f] = _state["tail"].get(f, 0) + 1
     _state["collected"] = by_file
 
 
@@ -91,6 +125,7 @@ def pytest_sessionfinish(session, exitstatus):
         "errors": sorted(k for k, v in _state["tests"].items() if v == "error"),
         "durations": _state["durations"],
         "deselected": _state["deselected"],
+        "tail": _state["tail"],
         "exitstatus": int(exitstatus),
     }
     tmp = f"{path}.tmp"

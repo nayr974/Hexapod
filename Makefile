@@ -143,6 +143,10 @@ REPLAY_GATE ?= 1
 # leak: the test is fixed, never pinned to a shard. SHARD_TIMINGS_OUT=<path> writes
 # this run's per-file seconds there (merged over the kept file): how the kept file is
 # refreshed, deliberately, never as a side effect of a gate.
+# 776b: THE SERIAL TAIL. A test marked `serial_tail` (the 337 family's `push_gate.sh
+# --land` under its own 90 s limit) is in no shard; it runs as ONE pytest after every
+# shard has exited, and the count check covers shards plus tail. SHARDS=1 is one
+# process, so the tail is simply in it, in file order, alone by construction.
 SHARDS ?=
 SHARD_ARGS = $(if $(SHARDS),--shards $(SHARDS)) $(if $(SHARD_TIMINGS_OUT),--write-timings $(SHARD_TIMINGS_OUT))
 test:  ## the row-keys lint, the suite (SHARDS=N processes at once; SHARDS=1 is one), then the replay gate ALONE (REPLAY_GATE=0 omits it)
