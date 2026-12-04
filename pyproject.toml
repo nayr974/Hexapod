@@ -79,6 +79,13 @@ markers = [
     # `span_tests.declares_whole_tree` reads by AST, so the set lives in the
     # arms rather than in a list beside them.
     "whole_tree: its population is the TREE, not the span; always in `make precheck`",
+    # Brief 776b: a test that drives a tool end to end under its OWN wall-clock
+    # limit (the 337 family: `push_gate.sh --land` under 90 s), a limit written
+    # for a suite that ran alone. A sharded `make test` (`tools/test_shards.py`)
+    # and the clock arms (`tools/clock_arms.py`) run these AFTER every shard or
+    # arm has exited, as one pytest; SHARDS=1 runs them in its one process. No
+    # limit is raised. `tools/pytest_shard.py` reads the mark.
+    "serial_tail: runs after every shard has exited, alone (776b)",
 ]
 # pytest-asyncio: strict mode, so every async test carries its own
 # `@pytest.mark.asyncio` and nothing is collected by accident. The fixture loop

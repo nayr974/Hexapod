@@ -4308,6 +4308,7 @@ def origin_main(work: pathlib.Path) -> str:
 # ------------------------------------- the four states, each driven SEPARATELY
 
 
+@pytest.mark.serial_tail
 def test_337_A_CODE_LAND_REFUSES_AT_THE_CEILING_NAMING_THE_REF_AND_ITS_DUE(
         work, tmp_path, gate_now):
     """**THE REFUSAL NAMES THE REF AND ITS DUE TIME, ALWAYS**, because the
@@ -4353,6 +4354,7 @@ def test_337_A_CODE_LAND_REFUSES_AT_THE_CEILING_NAMING_THE_REF_AND_ITS_DUE(
     assert sorted(take_refs(work)) == sorted([ref, renewed]), take_refs(work)
 
 
+@pytest.mark.serial_tail
 def test_337_A_LIVE_PEER_WINDOW_MAKES_THE_LAND_WAIT_AND_THEN_PUSH(
         work, tmp_path, gate_now):
     """**THE ACTION AT THE BOUNDARY IS WAIT, NOT ABORT** (gx10-1's correction,
@@ -4376,6 +4378,7 @@ def test_337_A_LIVE_PEER_WINDOW_MAKES_THE_LAND_WAIT_AND_THEN_PUSH(
     assert take_refs(work) == [], take_refs(work)
 
 
+@pytest.mark.serial_tail
 def test_337_A_BARE_PUSH_LOCK_IS_WAITED_OUT_AND_THE_LAND_FOLLOWS_IT(
         work, tmp_path, gate_now):
     """A bare lock means a push IN FLIGHT, which clears in seconds -- and it is
@@ -4396,6 +4399,7 @@ def test_337_A_BARE_PUSH_LOCK_IS_WAITED_OUT_AND_THE_LAND_FOLLOWS_IT(
     assert origin_main(work) == head
 
 
+@pytest.mark.serial_tail
 def test_337_A_PEER_DONE_REF_INSIDE_ITS_DUE_HOLDS_AND_PAST_IT_IS_ABANDONED(
         work, tmp_path, gate_now):
     """**THE ONE STATE 312 READ THE OTHER WAY, AND WHY IT MOVED.** Under 312 a
@@ -4442,6 +4446,7 @@ def test_337_A_PEER_DONE_REF_INSIDE_ITS_DUE_HOLDS_AND_PAST_IT_IS_ABANDONED(
     assert past in take_refs(work), take_refs(work)
 
 
+@pytest.mark.serial_tail
 def test_337_AN_EXPIRED_PEER_RECEIPT_LANDS_AND_THE_BOXS_OWN_RECEIPT_LANDS(
         work, tmp_path, gate_now):
     """The two permissive cases the brief names beside the docs span: an
@@ -4465,6 +4470,7 @@ def test_337_AN_EXPIRED_PEER_RECEIPT_LANDS_AND_THE_BOXS_OWN_RECEIPT_LANDS(
     assert sorted(take_refs(work)) == sorted([dead, mine, mine_done])
 
 
+@pytest.mark.serial_tail
 def test_337_A_DOCS_SPAN_LANDS_AGAINST_THE_SAME_LIVE_PEER_RECEIPT(
         work, tmp_path, gate_now):
     """Only a CODE span can void a receipt, so only a CODE span yields. A
@@ -4492,6 +4498,7 @@ def test_337_A_DOCS_SPAN_LANDS_AGAINST_THE_SAME_LIVE_PEER_RECEIPT(
     assert take_refs(work) == [ref]
 
 
+@pytest.mark.serial_tail
 def test_337_A_PEER_WINDOW_THAT_APPEARED_AND_CLEARED_MID_GATE_COSTS_NOTHING(
         work, tmp_path, gate_now):
     """**THE RE-READ IS AT THE BOUNDARY, WHICH IS WHY THIS COSTS NOTHING.** A
@@ -4529,6 +4536,7 @@ def test_337_A_PEER_WINDOW_THAT_APPEARED_AND_CLEARED_MID_GATE_COSTS_NOTHING(
     assert take_refs(work) == []
 
 
+@pytest.mark.serial_tail
 def test_337_ORIGIN_MOVING_WITH_CODE_WHILE_THE_LAND_WAITS_RE_PREPARES(
         work, tmp_path, gate_now):
     """**THE THIRD OUTCOME OF THE WAIT, AND THE BRIEF NAMES IT SEPARATELY**:
@@ -4573,6 +4581,7 @@ def test_337_ORIGIN_MOVING_WITH_CODE_WHILE_THE_LAND_WAITS_RE_PREPARES(
 # ----------------------------- the exit-8 churn: rebase and retry INSIDE
 
 
+@pytest.mark.serial_tail
 def test_337_A_DOCS_ONLY_MOVE_AT_THE_BOUNDARY_IS_REBASED_AND_RETRIED_HERE(
         work, tmp_path):
     """**336 WENT GREEN ON THREE BASES AND LOST THE PUSH EACH TIME** to a docs
@@ -4619,6 +4628,7 @@ def test_337_A_DOCS_ONLY_MOVE_AT_THE_BOUNDARY_IS_REBASED_AND_RETRIED_HERE(
         work, "rev-parse", f"{tree}:mind")
 
 
+@pytest.mark.serial_tail
 def test_337_A_CODE_MOVE_AT_THE_BOUNDARY_RE_PREPARES_AND_DOES_NOT_PUSH(
         work, tmp_path):
     """**A CODE MOVE STILL RE-PREPARES**, and that is the other half of the
@@ -4767,6 +4777,7 @@ def test_337_THE_RELEASE_AND_THE_LOCK_ARE_ONE_REF_UPDATE_ON_BOTH_PUBLISHES(
 # ------------------------------------------ what the brief PINS as absent
 
 
+@pytest.mark.serial_tail
 def test_337_NO_ANCESTRY_TEST_EXISTS_IN_THE_LANDER(work, tmp_path, gate_now):
     """**PINNED ABSENT, AND BOTH HALVES ARE HERE.**
 
@@ -5484,6 +5495,7 @@ def test_433_AN_UNREAD_TAKE_LISTING_REFUSES_THE_PUSH_ROUTE(work, tmp_path):
     assert git(work, "ls-remote", "origin", "refs/heads/main") == before, "it pushed"
 
 
+@pytest.mark.serial_tail
 def test_433_AN_UNREAD_HOLDERS_LISTING_REFUSES_THE_LAND_93(work, tmp_path):
     """`land_holders` is the lander's whole read: an unread origin must stop
     the land with 93 and the owner's line, never print YIELD none."""
@@ -5502,6 +5514,7 @@ def test_433_AN_UNREAD_HOLDERS_LISTING_REFUSES_THE_LAND_93(work, tmp_path):
     assert origin_main(work) == before, "the land pushed past an unread origin"
 
 
+@pytest.mark.serial_tail
 def test_433_AN_EMPTY_LISTING_AT_EXIT_0_IS_STILL_NO_HOLDS(work, tmp_path):
     """The behaviour that must not change: a read that SUCCEEDED and found
     nothing is no holds, on both readers."""
@@ -5600,6 +5613,7 @@ def test_661_A_LAND_SWEEPS_ITS_OWN_DEAD_TREES_AND_NOTHING_ELSE(work, tmp_path):
 
 
 # ------------------- 661b-2: a land killed or timed out is never GREEN (2026-11-29)
+@pytest.mark.serial_tail
 @pytest.mark.parametrize("how", ["timeout", "sigterm"])
 def test_661b_A_LAND_STOPPED_WHILE_IT_WAITS_ON_A_TIMER_IS_WAITED_AND_NON_ZERO(
         work, tmp_path, gate_now, how):

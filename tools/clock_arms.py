@@ -26,6 +26,14 @@ the exit is 1 if any arm is red. A pytest exit other than 0 or 1 (a crash,
 an interrupt, a usage error) is a red on its own: a run that did not finish
 is not a run whose failures matched the artefact list.
 
+THE SERIAL TAIL (776b). Planning's rule is one test run at a time, and four arms
+at once would run every `serial_tail` test (the 337 family's `push_gate.sh --land`
+under its own 90 s limit) four at once. So the arms' files are collected once
+first; if any test in them is marked `serial_tail`, every arm deselects it
+(`PYTEST_SHARD_TAIL=exclude`), and once ALL arms have ended it runs per arm, one
+pytest after another, under that arm's clock and environment, its output appended
+to that arm's own log -- so `check()` and the arm's verdict cover it as before.
+
 Stdlib only; runs on the box's python3.
 """
 
@@ -86,6 +94,33 @@ def arm_command(runner: list[str], shards: int, tests: list[str], cwd: str,
         return runner + opts + tests
     return ([sys.executable, str(TOOLS_DIR / "test_shards.py"), "--shards", str(shards),
              "--pytest", shlex.join(runner), "--cwd", cwd] + tests + ["--"] + opts)
+
+
+def tail_files(runner: list[str], opts: list[str], tests: list[str], cwd: str,
+               base: dict, sh) -> dict[str, int]:
+    """{real path: count} of the `serial_tail` tests in `tests`: ONE collection,
+    with the clock unshifted and the tail not deselected (776b)."""
+    import json
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="clock-tail-") as d:
+        report = pathlib.Path(d) / "collect.json"
+        env = {k: v for k, v in base.items()
+               if k not in (sh.TAIL_ENV, "PYTEST_CLOCK_SHIFT_DAYS", "PYTEST_CLOCK_EDGE")}
+        env[sh.REPORT_ENV] = str(report)
+        cmd = runner + opts + ["-p", sh.PLUGIN, "--collect-only",
+                               f"--basetemp={pathlib.Path(d) / 'basetemp'}"] + tests
+        got = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+        try:
+            doc = json.loads(report.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            #: said out loud: the arms then run any tail test in their own runs
+            print(f"clock arms: the serial-tail collection wrote no report (pytest exit "
+                  f"{got.returncode}); NO serial tail this sweep")
+            return {}
+    paths = doc.get("paths", {})
+    return {str(pathlib.Path(cwd, paths.get(f, f)).resolve()): n
+            for f, n in doc.get("tail", {}).items() if n}
 
 
 def main(argv: list[str]) -> int:
@@ -155,14 +190,33 @@ def main(argv: list[str]) -> int:
                f"{cap.n} process(es)" if per_arm < args.shards else "")
     print(f"clock arms: {at_once} at once x {per_arm} shard(s) ({cap.why()}){lowered}")
 
-    def _launch(arm):
+    #: 776b: the serial tail, found by one collection; no tail, nothing changes.
+    tail = tail_files(runner, opts, tests, args.cwd, base, sh)
+    if tail:
+        print(f"clock arms: serial tail of {sum(tail.values())} test(s), after every arm "
+              f"ended, one arm's at a time ({len(tail)} file(s), marked serial_tail)")
+    for arm in arms:
+        mine = {str(pathlib.Path(args.cwd, t).resolve()) for t in arm["tests"]}
+        arm["tail"] = sorted(f for f in tail
+                             if f in mine or any(f.startswith(m + os.sep) for m in mine))
+
+    def _env(arm):
         env = dict(base)
         env["PYTEST_CLOCK_SHIFT_DAYS"] = arm["days"]
         if arm["edge"]:
             env["PYTEST_CLOCK_EDGE"] = "1"
         else:
             env.pop("PYTEST_CLOCK_EDGE", None)
-        cmd = arm_command(runner, per_arm, arm["tests"], args.cwd, opts)
+        if tail:
+            env[sh.TAIL_ENV] = "exclude"
+        return env
+
+    #: the plugin that reads the tail's selector: a sharded arm's driver loads it
+    arm_opts = opts + ["-p", sh.PLUGIN] if tail and per_arm <= 1 else opts
+
+    def _launch(arm):
+        env = _env(arm)
+        cmd = arm_command(runner, per_arm, arm["tests"], args.cwd, arm_opts)
         fh = open(arm["log"], "w", encoding="utf-8")
         arm["t0"] = time.monotonic()
         arm["proc"] = subprocess.Popen(cmd, cwd=args.cwd, env=env, stdout=fh,
@@ -186,6 +240,32 @@ def main(argv: list[str]) -> int:
                 running.remove(arm)
         if running:
             time.sleep(0.2)
+
+    #: 776b: EVERY ARM HAS ENDED; now each arm's tail, one pytest at a time, under
+    #: that arm's clock, appended to that arm's log. Its exit joins the arm's.
+    for arm in arms:
+        if not arm["tail"]:
+            continue
+        if arm["rc"] == 5:
+            arm["rc"] = 0  # every test of this arm was in the tail: nothing collected
+        env = _env(arm)
+        env[sh.TAIL_ENV] = "only"
+        cmd = runner + opts + ["-p", sh.PLUGIN] + arm["tail"]
+        t0 = time.monotonic()
+        with open(arm["log"], "a", encoding="utf-8") as fh:
+            fh.write(f"\n--- clock arm {arm['name']}: the serial tail, every arm ended ---\n")
+            fh.flush()
+            proc = subprocess.Popen(cmd, cwd=args.cwd, env=env, stdout=fh,
+                                    stderr=subprocess.STDOUT)
+            procs.append(proc)
+            print(f"test-clock: arm {arm['name']} serial tail started, pid {proc.pid}")
+            trc = proc.wait()
+        arm["secs"] += time.monotonic() - t0
+        arm["tail_rc"] = trc
+        if trc not in (0, 1):
+            arm["rc"] = trc if arm["rc"] in (0, 1) else arm["rc"]
+        elif trc == 1 and arm["rc"] == 0:
+            arm["rc"] = 1
 
     rc = 0
     for arm in arms:
@@ -221,7 +301,8 @@ def main(argv: list[str]) -> int:
             red = True
         red = red or code != 0
         print(f"  clock arm {arm['name']} {'RED' if red else 'GREEN'} "
-              f"(pytest exit {arm['rc']}, {arm['secs']:.1f} s)")
+              f"(pytest exit {arm['rc']}, {arm['secs']:.1f} s"
+              + (f", serial tail exit {arm['tail_rc']}" if "tail_rc" in arm else "") + ")")
         rc = rc or (1 if red else 0)
     if "edge" in want and not edge_files:
         print("=== edge: 1 s before 04:00 local at +30 days, stepping across it ===")
