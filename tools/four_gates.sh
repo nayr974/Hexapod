@@ -23,7 +23,7 @@
 #     the engine stopped. Refused under LIGHT. With no --phase a FULL receipt is
 #     its four gates in one run, exactly as before 421. (776: `test-orders` and
 #     the WHOLE-TREE `test-clock` left the FULL receipt for the nightly on gx10-2,
-#     `tools/nightly_orders_clock_unit.sh`; FULL's clock gate is the span's.) `tools/window_receipt.sh`
+#     `tools/nightly_receipt.sh`, 09:30Z; FULL's clock gate is the span's.) `tools/window_receipt.sh`
 #     is the caller of both phases on gx10-1, and refuses to open a window
 #     without a green engine-free receipt for the same tree.
 #   tools/four_gates.sh --nvrm-window <since> [<until>] [<label>]  print one NVRM reading
@@ -1782,9 +1782,8 @@ exec 3>&1
   elif [ "$MODE" = FULL ]; then
     GATES="lint test test-clock-span"
     #: 776: `test-orders` and the WHOLE-TREE `test-clock` LEFT THIS LIST. They run
-    #: nightly on gx10-2 against origin/main (`tools/nightly_receipt.sh --gates
-    #: "test-orders test-clock"`, the unit `tools/nightly_orders_clock_unit.sh`
-    #: makes); a FULL's clock gate is the span's own files (`make test-clock-span`),
+    #: in the 09:30Z nightly on gx10-2 against origin/main
+    #: (`tools/nightly_receipt.sh`); a FULL's clock gate is the span's own files (`make test-clock-span`),
     #: as a LIGHT land's has been since 348. ~3.5 h of an engine-free phase on gx10-2
     #: was those two gates' eight whole-suite runs.
     #: 421: the engine-free phase is the same gates with the replay invocation

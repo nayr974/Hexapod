@@ -483,9 +483,8 @@ test-clock:  ## +30, +180, +400 days and the 04:00 edge AT ONCE (112 C.10, 776);
 
 # 776: A FULL RECEIPT'S CLOCK GATE IS THE SPAN'S, as a LIGHT land's has been since 348:
 # `make test-clock` over the test files `tools/span_tests.py` says the span reaches
-# (merge-base with origin/main). The WHOLE-TREE sweep and `test-orders` run nightly on
-# gx10-2 against origin/main (`tools/nightly_receipt.sh --gates "test-orders
-# test-clock"`, its unit made by `tools/nightly_orders_clock_unit.sh`). No file
+# (merge-base with origin/main). The WHOLE-TREE sweep and `test-orders` run in the
+# 09:30Z nightly on gx10-2 against origin/main (`tools/nightly_receipt.sh`). No file
 # reached prints so and runs nothing; an unreadable span is a red (exit 21's rule).
 test-clock-span:  ## 776: test-clock over the span's own test files (FULL's clock gate)
 	@reached=$$(mktemp "$${TMPDIR:-/tmp}/clock-span.XXXXXX") || exit 1; \

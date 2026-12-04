@@ -7,11 +7,9 @@
 # that classified FULL.
 #
 # Usage:
-#   tools/nightly_receipt.sh [--date YYYY-MM-DD] [--keep] [--gates "g1 g2 ..."]
-#       --gates (776) runs a SUBSET of the five, in the order given: the
-#       orders-and-clock nightly (`tools/nightly_orders_clock_unit.sh` makes its
-#       timer) is `--gates "test-orders test-clock"`, the two whole-tree sweeps
-#       that left the FULL receipt. Default: all five.
+#   tools/nightly_receipt.sh [--date YYYY-MM-DD] [--keep]
+#   776: THIS NIGHTLY (the 09:30Z unit, five gates, unchanged) IS WHERE `test-orders`
+#   AND THE WHOLE-TREE `test-clock` RUN since they left the FULL receipt.
 #   EVERY RUN THAT REACHES A VERDICT ENDS WITH ONE MACHINE LINE (776), beside the
 #   human `NIGHTLY GREEN|RED|SKIPPED` line and read by `tools/nightly_verdict.py`:
 #       NIGHTLY-VERDICT result=<GREEN|RED|SKIPPED> date=<d> gates=<g>:<exit>,...
@@ -64,15 +62,8 @@ while [ $# -gt 0 ]; do
     --derive-timeout) DERIVE_ONLY=1; shift ;;
     --date) DATE="${2-}"; shift 2 || { echo "--date needs a value"; exit 2; } ;;
     --keep) KEEP=1; shift ;;
-    --gates) GATES="${2-}"; shift 2 || { echo "--gates needs a value"; exit 2; } ;;
-    *) echo "usage: $0 [--date YYYY-MM-DD] [--keep] [--gates \"g1 g2 ...\"]"; exit 2 ;;
+    *) echo "usage: $0 [--date YYYY-MM-DD] [--keep]"; exit 2 ;;
   esac
-done
-#: 776: a gate this runner does not know would be a `make` target nobody wrote
-#: a verdict reader for; an empty list would be a GREEN over nothing.
-[ -n "${GATES// /}" ] || { echo "--gates is empty: a nightly of no gates is a green over nothing"; exit 2; }
-for _g in $GATES; do
-  case " $ALL_GATES " in *" $_g "*) ;; *) echo "--gates: unknown gate '$_g' (known: $ALL_GATES)"; exit 2 ;; esac
 done
 
 #: ---- 661: THE START TIMEOUT IS DERIVED FROM THE SUITE'S MEASURED TIME
@@ -178,15 +169,9 @@ esac
 #: did NOT happen failed, along with the 5 arms that never set the variable at all.
 #: A branch whose test passes only while the box is idle is untested on the one
 #: occasion it runs: every FULL receipt. `+x` tests SET-ness, which is the question.
-#: 776: AND ANOTHER NIGHTLY. Two nightly units now share this box (the five gates,
-#: and `test-orders test-clock`); each yields to the other's running SERVICE, never
-#: to its own (its unit name is read from its own cgroup).
 _gates_probe() {
   if [ -n "${NIGHTLY_GATES_PROBE+x}" ]; then printf '%s' "$NIGHTLY_GATES_PROBE"; return 0; fi
-  local self
-  self=$(sed -n 's#.*/\([^/]*\.service\)$#\1#p' /proc/self/cgroup 2>/dev/null | head -n 1)
-  systemctl --user list-units --no-legend --state=active 'gates*' 'hexapod-nightly-*.service' 2>/dev/null \
-    | awk -v self="$self" '$1 != self {print $1}'
+  systemctl --user list-units --no-legend --state=active 'gates*' 2>/dev/null | awk '{print $1}'
 }
 #: ---- THE NIGHTLY'S ENTRY, AND THE ONE SEAM A TEST REPLACES IT AT (410)
 #:
@@ -477,7 +462,7 @@ fi
 
 _active_gates=$(_gates_probe | tr '\n' ' ' | sed 's/ *$//')
 if [ -n "$_active_gates" ]; then
-  say "NIGHTLY SKIPPED $DATE -- a receipt or another nightly is running on this box: $_active_gates"
+  say "NIGHTLY SKIPPED $DATE -- a receipt is running on this box: $_active_gates"
   verdict_line SKIPPED - - - -
   say "  A nightly and a receipt are two pytest trees on one box, which voids the"
   say "  receipt's mid-gate census (gates242c, exit 97 at 4m48s). The nightly yields;"

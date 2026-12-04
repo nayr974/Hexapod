@@ -13,8 +13,7 @@ for the replay arm's GPU collision. Most spans do not need either.
            no outage declared
 
 **776: `test-orders` AND THE WHOLE-TREE `test-clock` ARE IN NEITHER.** They run
-nightly on gx10-2 against origin/main (`tools/nightly_receipt.sh --gates
-"test-orders test-clock"`, its timer made by `tools/nightly_orders_clock_unit.sh`),
+in the 09:30Z nightly on gx10-2 against origin/main (`tools/nightly_receipt.sh`),
 whose `NIGHTLY-VERDICT` line `tools/nightly_verdict.py` parses. A FULL's extra
 weight over LIGHT is now the replay arms and the engine stop, nothing else.
 
