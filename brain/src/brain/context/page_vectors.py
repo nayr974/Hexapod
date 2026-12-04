@@ -139,9 +139,13 @@ async def embed_pages(store: Any, gateway: Any, *, now: float) -> dict[str, Any]
     read and write is off the loop. Never raises."""
     stamp = float(now)
     out: dict[str, Any] = {"embedded": 0, "proposed": [], "error": None, "left": 0,
-                           "cleared": 0}
+                           "cleared": 0, "withdrawn": 0}
     try:
         out["cleared"] = await asyncio.to_thread(clear_forgotten, store, now=stamp)
+        #: BRIEF 772b: every night, a pending proposal to a page that is not
+        #: live (merged, forgotten, absent) is withdrawn before any proposing.
+        out["withdrawn"] = await asyncio.to_thread(mind_links.withdraw_not_live, store,
+                                                   now=stamp)
         rows = await asyncio.to_thread(stale, store)
         rows, out["left"] = rows[:EMBED_BATCH_MAX], max(0, len(rows) - EMBED_BATCH_MAX)
         if rows and gateway is not None:
