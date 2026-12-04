@@ -57,6 +57,7 @@ GIT=${NIGHTLY_GIT:-git}
 
 ALL_GATES="lint test test-overlay test-orders test-clock"
 DATE="" KEEP=0 DERIVE_ONLY=0 GATES=$ALL_GATES
+ORIG_ARGS=("$@")
 while [ $# -gt 0 ]; do
   case "$1" in
     --derive-timeout) DERIVE_ONLY=1; shift ;;
@@ -119,6 +120,38 @@ _unit_timeout() {
   awk -F= '/^TimeoutStartSec=/ { print $2; exit }' "$f" 2>/dev/null
 }
 
+#: ---- RCPT8: THE RUNNER IS ORIGIN/MAIN'S, NOT THE CHECKOUT'S
+#: **MEASURED: 2026-12-04's 09:30Z nightly ended RED (exit 1, 11:20:40Z) with NO
+#: `NIGHTLY-VERDICT` line.** The unit's ExecStart is the MAIN CHECKOUT's copy of
+#: this file (/home/ryan/repos/Hexapod, then at cdbb5af2b, 34 behind), and that copy
+#: predates 776's verdict line (8961844c8): the gates ran origin/main dbb83b6dc in
+#: the worktree, the verdict was written by a stale script. A checkout is pulled by
+#: hand; origin/main is fetched here every night. So the runner hands itself off:
+#: when origin/main's `tools/nightly_receipt.sh` differs from the file running, its
+#: copy (and `gate_room.sh`, which it sources) is extracted into this date's archive
+#: directory and exec'd with `NIGHTLY_HANDED_OFF` set, once. No copy on origin/main
+#: (a planted test repo) or a failed fetch keeps the running file, and says so.
+#: A test's work double (410) replaces the work, so it is not handed off either.
+if [ -z "${NIGHTLY_HANDED_OFF:-}" ] && [ -z "${NIGHTLY_WORK_DOUBLE+x}" ]; then
+  _self="$HERE/$(basename -- "${BASH_SOURCE[0]}")"
+  if "$GIT" -C "$REPO" fetch --quiet origin 2>/dev/null \
+     && _main=$("$GIT" -C "$REPO" rev-parse --verify --quiet origin/main) \
+     && "$GIT" -C "$REPO" cat-file -e "origin/main:tools/nightly_receipt.sh" 2>/dev/null; then
+    if ! "$GIT" -C "$REPO" show "origin/main:tools/nightly_receipt.sh" | cmp -s - "$_self"; then
+      _rdate=${DATE:-$(date -u +%F)}
+      _runner="$ARCHIVE/$_rdate/runner-$_main"
+      mkdir -p "$_runner/tools" || { echo "NIGHTLY ABORT: cannot make $_runner"; exit 2; }
+      for _f in nightly_receipt.sh gate_room.sh; do
+        "$GIT" -C "$REPO" show "origin/main:tools/$_f" > "$_runner/tools/$_f" 2>/dev/null \
+          || rm -f -- "$_runner/tools/$_f"
+      done
+      echo "runner: $_self differs from origin/main $_main; handing off to $_runner/tools/nightly_receipt.sh"
+      NIGHTLY_HANDED_OFF="$_main from $_self" NIGHTLY_REPO="$REPO" \
+        exec bash "$_runner/tools/nightly_receipt.sh" "${ORIG_ARGS[@]}"
+    fi
+  fi
+fi
+
 DATE=${DATE:-$(date -u +%F)}
 OUT="$ARCHIVE/$DATE"
 mkdir -p "$OUT" || { echo "cannot make $OUT"; exit 2; }
@@ -133,6 +166,7 @@ verdict_line() {
 : > "$VERDICT"
 say "NIGHTLY start $(date -u +%FT%TZ)  box $(hostname)  date $DATE"
 say "gates: $GATES"
+say "runner: ${NIGHTLY_HANDED_OFF:+handed off, origin/main }${NIGHTLY_HANDED_OFF:-$HERE (no hand-off: it matches origin/main, or origin/main has no copy)}"
 _dt=$(_derive_timeout); _ut=$(_unit_timeout)
 say "timeout: unit TimeoutStartSec=${_ut:-UNREAD}  derivation: $_dt"
 case "$_dt" in
