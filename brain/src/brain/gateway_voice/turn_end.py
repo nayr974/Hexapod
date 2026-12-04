@@ -286,6 +286,13 @@ class TurnEndpointer:
         self.audio_s = 0.0
         self._speech_start_at: float | None = None
         self._voiced_s = 0.0
+        #: BRIEF 782: the voiced span the VAD held for the turn just emitted
+        #: (`_voiced_s` at its last `speech_end`), kept past `_reset_turn` so
+        #: the commit's second pass can weigh it; `None` when no `speech_end`
+        #: measured one. Set in `_emit`, before `emit_final`.
+        self.last_voiced_s: float | None = None
+        #: BRIEF 782: the VAD's own open/closed, by its last event.
+        self._vad_open = False
         self._high_water = 0
         self._first_words: int | None = None
         self._partials = 0
@@ -436,8 +443,10 @@ class TurnEndpointer:
         if event.kind == "speech_start":
             # Rules 1: reset `turn_buf` so the guard measures the voiced span.
             self._speech_start_at = self.audio_s
+            self._vad_open = True
             self._cancel_fallback()
         elif event.kind == "speech_end":
+            self._vad_open = False
             self._voiced_s = self._voiced_span()
             # The audio clock at the last *speech* frame is the only
             # unambiguous "end of speech" the gateway has, and Part C's smoke
@@ -570,6 +579,10 @@ class TurnEndpointer:
             voiced_s=self._voiced_span(),
             partials=self._partials,
         )
+        #: A VAD still open at the emit (a timeout, the max-speech cap) means
+        #: the last `speech_end`'s span is not this utterance's: none.
+        self.last_voiced_s = (self._voiced_s if self._voiced_s > 0.0
+                              and not self._vad_open else None)
         rejected = False
         try:
             rejected = bool(self.filter.rejects(evidence))

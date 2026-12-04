@@ -3908,6 +3908,12 @@ class VoiceSession:
                     peak_prob=buf.peak_prob,
                     vad_threshold=self.config.vad_threshold,
                     first_partial_s=buf.first_partial_s(len(clip)),
+                    #: BRIEF 782: the commit's rule, on the span the VAD
+                    #: holds at this pause, so a brief turn speculates on
+                    #: the text its commit will carry.
+                    voiced_s=getattr(self.endpointer, "_voiced_s", 0.0) or None,
+                    first_stands_under_s=second_pass.first_stands_under_s(
+                        getattr(self.engine, "store", None)),
                 )
                 if result.committed_nothing:
                     return
@@ -3989,6 +3995,10 @@ class VoiceSession:
         #: the pre-roll the onset used -- read above the take, like the rest.
         first_partial_s = self._second_pass_audio.first_partial_s()
         pre_roll_used = self._second_pass_audio.pre_roll_used
+        #: BRIEF 782: the utterance's voiced span as the VAD held it, kept by
+        #: the endpointer past its reset (`None`: none measured), read before
+        #: the first await like the rest.
+        voiced_s = getattr(self.endpointer, "last_voiced_s", None)
         pcm = self._second_pass_audio.take()
         truncated = self._second_pass_audio.truncated
         self._second_pass_audio.truncated = False
@@ -4006,6 +4016,11 @@ class VoiceSession:
             peak_prob=peak_prob,
             vad_threshold=self.config.vad_threshold,
             first_partial_s=first_partial_s,
+            #: BRIEF 782: on a brief utterance the first listen stands; the
+            #: console's setting read once, here.
+            voiced_s=voiced_s,
+            first_stands_under_s=second_pass.first_stands_under_s(
+                getattr(self.engine, "store", None)),
         )
         self._stt_source = {
             MARKS_STT_SOURCE: result.source,

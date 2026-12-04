@@ -65,6 +65,7 @@ import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from ..turn.readings import bare_words
 from .turn_end import VAD_THRESHOLD
 
 log = logging.getLogger(__name__)
@@ -289,6 +290,43 @@ PRE_ROLL_DESCRIPTION = (
     "detector heard him start. The detector opens late on a soft first word, so "
     "too little cuts his first word off; 0.65 since decision 346, 0.5 the way back. "
     "Read at his next turn's start.")
+
+
+#: BRIEF 782: ON A BRIEF UTTERANCE THE FIRST LISTEN STANDS. Planning,
+#: 2026-12-04, on his live pairs: where the two listens differ in words on a
+#: brief turn, the first is the right or nearer one every time it can be told
+#: ("Hey Robot." / "A robot?" at 0.80 s voiced, "Sleepy" / "Slippy." 0.83,
+#: "Oh. Okay." / "Okay." 0.51, "The fridge." / "The French." 0.93, "The
+#: friends" / "Left main short." 0.96) and the second in none; on the long
+#: turns the second is the better. The setting is the voiced span at or under
+#: which the first stands (`RULE_FIRST_BRIEF`); 0 ends the rule. Read once per
+#: turn, at the commit (`first_stands_under_s`).
+FIRST_STANDS_UNDER_S = 1.2
+FIRST_STANDS_KNOB = "hearing.first_stands_under_s"
+FIRST_STANDS_MIN_S = 0.0
+FIRST_STANDS_MAX_S = 5.0
+FIRST_STANDS_DESCRIPTION = (
+    "Seconds of his voice at or under which the first listen's words stand when "
+    "the two listens differ in words: on a brief utterance the streaming listen "
+    "is the nearer one. Equal words keep the second listen's text. 0 ends the "
+    "rule. Read at his next turn's end.")
+
+
+def first_stands_under_s(store: object) -> float:
+    """BRIEF 782: the setting now, from its `knobs` row inside its bounds; the
+    default with no store, no row or an unreadable one. ONE read per turn, at
+    the commit. Never raises."""
+    if store is None:
+        return FIRST_STANDS_UNDER_S
+    try:
+        row = store.get("knobs", FIRST_STANDS_KNOB)  # type: ignore[attr-defined]
+        value = row.get("value") if isinstance(row, Mapping) else None
+        if value is None:
+            return FIRST_STANDS_UNDER_S
+        return min(FIRST_STANDS_MAX_S, max(FIRST_STANDS_MIN_S, float(value)))
+    except Exception:  # noqa: BLE001 - a failed read hears with the default
+        log.warning("voice: the first-stands setting could not be read", exc_info=True)
+        return FIRST_STANDS_UNDER_S
 
 
 def _even(n: float) -> int:
@@ -753,6 +791,12 @@ class UtteranceBuffer:
 #:       piece, so the first pass stands whole.
 #:   `first_pass_short`     -- the second listen holds fewer than half the
 #:       first pass's words: the first pass stands whole.
+#:   `first_pass_brief`     -- BRIEF 782: the utterance's voiced span (the
+#:       gateway VAD's own, `TurnEndpointer.last_voiced_s`) is at or under
+#:       `hearing.first_stands_under_s` and the two listens differ in words
+#:       (`readings.bare_words`): the first pass stands whole. Equal words go
+#:       on to the rules below (the second's punctuation is the better); an
+#:       empty first pass never stands by it; no span measured, no rule.
 #:   `head_kept`            -- the second listen is the first pass from its
 #:       k-th word on ("I could put it in your servos." against "put it in
 #:       your servos."): the first pass's leading k words go in front of it.
@@ -762,6 +806,7 @@ class UtteranceBuffer:
 #:       ("Hey robot." / "See Robot."): that is the pre-roll's to fix.
 RULE_CLIP_LATE = "first_pass_clip_late"
 RULE_SHORT = "first_pass_short"
+RULE_FIRST_BRIEF = "first_pass_brief"
 RULE_HEAD_KEPT = "head_kept"
 RULE_SECOND_LISTEN = "second_listen"
 
@@ -784,12 +829,20 @@ def _words(text: str) -> list[tuple[str, str]]:
 
 
 def settle(first: str, second: str, *,
-           first_partial_s: float | None = None) -> tuple[str, str]:
+           first_partial_s: float | None = None,
+           voiced_s: float | None = None,
+           first_stands_under_s: float = FIRST_STANDS_UNDER_S) -> tuple[str, str]:
     """BRIEF 746 (3): the text the turn carries from the two listens, and
-    the rule that made it. PURE; on the two texts and the clip's timing."""
+    the rule that made it. PURE; on the two texts, the clip's timing and
+    (BRIEF 782) the utterance's voiced span against the setting."""
     s_words, t_words = _words(first), _words(second)
     if first_partial_s is not None and first_partial_s < 0.0 and s_words:
         return first, RULE_CLIP_LATE
+    first_bare = bare_words(first)
+    if (voiced_s is not None and first_stands_under_s > 0.0
+            and float(voiced_s) <= float(first_stands_under_s)
+            and first_bare and first_bare != bare_words(second)):
+        return first, RULE_FIRST_BRIEF
     if len(t_words) * 2 < len(s_words):
         return first, RULE_SHORT
     s_norm, t_norm = [n for _, n in s_words], [n for _, n in t_words]
@@ -840,7 +893,8 @@ class SecondPassResult:
     #: source but `SOURCE_SECOND_PASS`.
     rule: str | None = None
     #: The second listen's own returned text, kept even when a rule
-    #: (`head_kept`, `first_pass_short`, `first_pass_clip_late`), a refusal
+    #: (`head_kept`, `first_pass_short`, `first_pass_clip_late`,
+    #: `first_pass_brief`), a refusal
     #: or an empty return left `text` as the first listen's. `None` when the
     #: second listen returned nothing (no request, a timeout, an error).
     second_text: str | None = None
@@ -908,6 +962,8 @@ async def transcribe(
     post=_post,
     served: ServedModel | None = None,
     first_partial_s: float | None = None,
+    voiced_s: float | None = None,
+    first_stands_under_s: float = FIRST_STANDS_UNDER_S,
 ) -> SecondPassResult:
     """Re-read `pcm`; return the text the gateway should act on, and why.
 
@@ -1015,7 +1071,11 @@ async def transcribe(
     #: BRIEF 746 (3): the head the first pass heard is not dropped.
     #: `first_partial_s` is the first partial's arrival from the clip's start
     #: (`UtteranceBuffer.first_partial_s`), `None` when none arrived.
-    final, rule = settle(streaming_text, text, first_partial_s=first_partial_s)
+    #: BRIEF 782: `voiced_s` is the VAD's voiced span for this utterance
+    #: (`None` when none was measured) and the setting read at the commit.
+    final, rule = settle(streaming_text, text, first_partial_s=first_partial_s,
+                         voiced_s=voiced_s,
+                         first_stands_under_s=first_stands_under_s)
     return SecondPassResult(
         SOURCE_SECOND_PASS, final, round(ms, 1), n_stream, len(text),
         #: Compared on the normalised strings, so casing and trailing

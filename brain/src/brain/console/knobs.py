@@ -300,6 +300,17 @@ CATALOGUE: tuple[KnobSpec, ...] = (
         max=_second_pass.PRE_ROLL_MAX_S,
         description=_second_pass.PRE_ROLL_DESCRIPTION,
     ),
+    #: --- BRIEF 782: the voiced span at or under which the first listen's
+    #: words stand when the listens differ. Read by the voice gateway from the
+    #: store at each commit, so a write is live with no applier. 0 ends it.
+    _spec(
+        _second_pass.FIRST_STANDS_KNOB,
+        type="float",
+        value=_second_pass.FIRST_STANDS_UNDER_S,
+        min=_second_pass.FIRST_STANDS_MIN_S,
+        max=_second_pass.FIRST_STANDS_MAX_S,
+        description=_second_pass.FIRST_STANDS_DESCRIPTION,
+    ),
 )
 
 CATALOGUE_BY_NAME: dict[str, KnobSpec] = {spec.name: spec for spec in CATALOGUE}
@@ -308,7 +319,12 @@ CATALOGUE_BY_NAME: dict[str, KnobSpec] = {spec.name: spec for spec in CATALOGUE}
 READ_BY_THE_MIND: frozenset[str] = frozenset(p.name for p in _mind_prices.SETTINGS)
 #: BRIEF 746 (1): the knobs the voice gateway reads from the store itself, at
 #: each turn's onset: live with no applier.
-READ_BY_THE_GATEWAY: frozenset[str] = frozenset({_second_pass.PRE_ROLL_KNOB})
+READ_BY_THE_GATEWAY: frozenset[str] = frozenset(
+    {_second_pass.PRE_ROLL_KNOB, _second_pass.FIRST_STANDS_KNOB})
+#: BRIEF 782: the knobs whose bad value is REFUSED AS 400 at the API (a new
+#: input type at the boundary, CLAUDE.md), not the catalogue's 422: nothing
+#: is stored.
+REFUSED_AS_400: frozenset[str] = frozenset({_second_pass.FIRST_STANDS_KNOB})
 
 
 # ------------------------------------------------------------------ appliers

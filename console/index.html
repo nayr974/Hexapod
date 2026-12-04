@@ -6941,9 +6941,11 @@ const DOMAINS = [
       //: Brief 746 (1): how much audio the second listen keeps in front of
       //: the moment the detector heard him start, with its default (1.0;
       //: 0.5 the way back); read at his next turn's start (`live`).
+      //: Brief 782: the voiced seconds at or under which the first listen's
+      //: words stand when the two differ (default 1.2; 0 ends it).
       ["Hearing", Object.assign(withOver(seriesPanel("second_pass.ms"), hearingOver), {
         group: "Hearing", view: "hearing", also: ["speakers"], fig: "last heard",
-        knobs: ["hearing.pre_roll_s"],
+        knobs: ["hearing.pre_roll_s", "hearing.first_stands_under_s"],
         gload: hearingLoad, under: hearingUnder,
         //: S8: the voices waiting for a name: turns with a tag and no name bound.
         extra: [() => api("/api/turns" + qs({ limit: 60, session: "conversation" })), r => waiting(((r && r.turns) || [])

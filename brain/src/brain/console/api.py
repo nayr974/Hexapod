@@ -1923,7 +1923,13 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                     "applied": view["source"], "error": None,
                     "note": f"in use on the next call: {path}="
                             f"{view['in_use']} ({view['source']})"}
-        value = knobmod.validate(name, row, body["value"])
+        try:
+            value = knobmod.validate(name, row, body["value"])
+        except ConsoleError as exc:
+            #: BRIEF 782: a knob new at the boundary is refused as 400.
+            if name in knobmod.REFUSED_AS_400:
+                raise ConsoleError(400, exc.message, exc.detail) from None
+            raise
         try:
             api.store.set("knobs", name, {"value": value}, writer=WRITER)
         except KnobBoundsError as exc:  # pragma: no cover - `validate` got there first

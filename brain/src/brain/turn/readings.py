@@ -49,8 +49,9 @@ def other_reading(stood: str | None, first: str | None, second: str | None) -> s
     None when either listen is missing or empty, when they agree in words,
     or when what is left over says nothing the stood text does not. The
     second listen's text stood (its own source): the other is the first's.
-    Otherwise the first's words stood whole or in part (746's rules), and
-    the other is the second's.
+    Otherwise the first's words stood whole or in part (746's rules, and
+    782's `first_pass_brief` on a brief utterance), and the other is the
+    second's: the note is written from whichever text did not stand.
     """
     first_w, second_w = bare_words(first), bare_words(second)
     if not first_w or not second_w or first_w == second_w:

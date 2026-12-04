@@ -218,9 +218,10 @@
 # library. It buys 37 ms straight off end-of-speech-to-first-audio, which is
 # the number task 09 Part D reports. It is not a tuning experiment on top of a
 # baseline; it is the setting that RESTORES the measured baseline.
-# Everything else is a default: batching's other keys, streaming
-# (chunk_size 0.16, rnnt_right_context 1 -- the `left=70 center=1 right=1
-# step=160ms` task 04 measured), decoder greedy, no VAD model, no PnC model,
+# Everything else is a default (but the right context, BRIEF 782: R=6 below
+# since 12-04): batching's other keys, streaming (chunk_size 0.16;
+# rnnt_right_context 1 was the `left=70 center=1 right=1 step=160ms` task 04
+# measured), decoder greedy, no VAD model, no PnC model,
 # no ITN, no diarizer, --threads 4, --max-upload-mb 512, timeouts 30 s.
 # =================================================================
 #
@@ -401,6 +402,11 @@ ExecStartPre=/bin/sh -c 'test -s /home/ryan/.config/hexapod/stt-api-key.yaml && 
 #   --device cuda:0           explicit. `auto` would also pick the GB10, but a
 #                             unit should not decide that at boot.
 #   --asr.batching.enabled=false   see THE BATCHING FLAG. Worth 37 ms a turn.
+#   --asr.streaming.rnnt_right_context=6   BRIEF 782: the right context R=6
+#                             (560 ms chunks) in place of the default 1, made
+#                             the unit's own after 778b's live try (names right
+#                             26 -> 33 of 51, none invented:
+#                             docs/results/778-fuller-precision.md, 778b).
 # No --endpointing (see THE ENDPOINTER), no --vad-model, no --pnc-model, no
 # --diar-model, no --tts-model: this unit is ASR and nothing else, and
 # `/v1/models` confirms it answers with capabilities ["asr"] only.
@@ -421,7 +427,8 @@ ExecStart=/home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bi
     --asr-model /home/ryan/build/nemo-speech/models/nvidia/nemotron-speech-streaming-en-0.6b/ebe59e5a817142986528bbbee5dba8db7b38ed50/nemotron-speech-streaming-en-0.6b.q8_0.gguf \
     --device cuda:0 \
     --diar-model /home/ryan/build/nemo-speech/models/nvidia/diar_streaming_sortformer_4spk-v2/5240a64075176943f677d30fa2171c780229f341/diar_streaming_sortformer_4spk-v2.q8_0.gguf \
-    --asr.batching.enabled=false
+    --asr.batching.enabled=false \
+    --asr.streaming.rnnt_right_context=6
 
 # RESTART=ALWAYS, NOT on-failure, AND THE DIFFERENCE IS A SIGNAL.
 # `on-failure` does not fire on SIGTERM, because a clean exit is not a
