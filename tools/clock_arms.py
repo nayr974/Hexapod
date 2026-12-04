@@ -17,6 +17,9 @@ line. The output is printed in the serial loop's order after all four end,
 so a reader -- and `tools/four_gates.sh`'s `CLOCK` grep -- reads the same
 lines in the same order it always did.
 
+A sharded arm's driver exits 3 when the RUN is not whole (a shard short or
+crashed); like any exit but 0 and 1 that is red here, never "the artefacts".
+
 A RED IN ANY ARM IS THE GATE'S RED: each arm ends with `clock arm <name>
 GREEN|RED`, the unexpected test ids are `check()`'s own lines under it, and
 the exit is 1 if any arm is red. A pytest exit other than 0 or 1 (a crash,
@@ -138,9 +141,17 @@ def main(argv: list[str]) -> int:
         procs.append(arm["proc"])
     print(f"test-clock: {len(arms)} arm(s) at once, {args.shards} shard(s) each: "
           + ", ".join(f"{a['name']} pid {a['proc'].pid}" for a in arms))
-    for arm in arms:
-        arm["rc"] = arm["proc"].wait()
-        arm["secs"] = time.monotonic() - arm["t0"]
+    #: each arm's wall time is ITS OWN, taken when it ends, not when the loop
+    #: reaches it.
+    pending = list(arms)
+    while pending:
+        for arm in list(pending):
+            rc = arm["proc"].poll()
+            if rc is not None:
+                arm["rc"], arm["secs"] = rc, time.monotonic() - arm["t0"]
+                pending.remove(arm)
+        if pending:
+            time.sleep(0.2)
 
     rc = 0
     for arm in arms:
@@ -167,6 +178,12 @@ def main(argv: list[str]) -> int:
         if arm["rc"] not in (0, 1):
             print(f"  pytest exit {arm['rc']}: the run did not complete, so its failures "
                   "were never all reported")
+            red = True
+        elif arm["rc"] == 1 and not any(ln.startswith(("FAILED ", "ERROR "))
+                                        for ln in text.splitlines()):
+            #: exit 1 is "tests failed": one that names NO test is not the
+            #: artefacts failing, whatever `check()` reads from nothing.
+            print("  pytest exit 1 and the log names no failing test")
             red = True
         red = red or code != 0
         print(f"  clock arm {arm['name']} {'RED' if red else 'GREEN'} "

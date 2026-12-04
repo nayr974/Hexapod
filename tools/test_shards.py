@@ -40,6 +40,9 @@ ISOLATION (what N concurrent sessions actually share, found by running them):
   Anything else that collides is a cross-file leak in a TEST and is fixed
   there: a shard-only failure is never pinned to a shard.
 
+EXIT: 0 green; 1 red tests and nothing else; 3 the RUN is not whole (a shard
+with no report, a count mismatch, a pytest exit with no red test); 2 usage.
+
 `--drop-shard K` is the FAULT INJECTION: shard K is planned and never
 launched, so the count check is seen to fail. Never a receipt.
 
@@ -216,7 +219,10 @@ def main(argv: list[str]) -> int:
             room = top / f"shard-{k}"
             report = top / f"shard-{k}.json"
             log = top / f"shard-{k}.log"
-            cmd = runner + pytest_opts + ["-p", PLUGIN, f"--basetemp={room / 'basetemp'}"] + files
+            #: each file by its REAL path (the baseline's), never its nodeid name:
+            #: a path outside the rootdir does not resolve from the nodeid.
+            real = [base.get("paths", {}).get(f, f) for f in files]
+            cmd = runner + pytest_opts + ["-p", PLUGIN, f"--basetemp={room / 'basetemp'}"] + real
             env = room_env(os.environ, room, report)
             handed = sum(counts[f] for f in files)
             if k == args.drop_shard:
@@ -303,8 +309,14 @@ def main(argv: list[str]) -> int:
                            encoding="utf-8")
             print(f"  timings: {len(durations)} file(s) written to {out}")
         print(_summary(total, secs))
-        bad = problems or reds or any(r["rc"] not in (0,) for r in rows)
-        if bad:
+        if problems:
+            #: EXIT 3, NOT 1: a shard that crashed, collected short or never ran
+            #: is not a test outcome, and a caller that expects some reds (the
+            #: clock arms' artefacts) must never read it as one.
+            print(f"test-shards: RED -- {len(problems)} problem(s) beside {len(reds)} red "
+                  "test(s): the run itself is not whole")
+            return 3
+        if reds or any(r["rc"] not in (0,) for r in rows):
             print(f"test-shards: RED -- {len(reds)} red test(s), {len(problems)} problem(s)")
             return 1
         print(f"test-shards: OK -- {want} tests, {len(rows)} shard(s), every one green "

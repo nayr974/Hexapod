@@ -678,7 +678,7 @@ def test_THE_RECEIPT_PATH_IS_DRIVEN_with_a_stubbed_make(tmp_path):
     text = receipt.read_text()
 
     #: THE FOUR GATES EACH APPEAR ONCE, by name, which is what the loop is for.
-    for gate in ("lint", "test", "test-orders", "test-clock"):
+    for gate in ("lint", "test", "test-clock-span"):
         assert text.count(f"GATE {gate} exit ") == 1, (gate, text)
     assert "RECEIPT start " in text and "RECEIPT end " in text
     assert "sum-of-exits 0" in text
@@ -698,7 +698,7 @@ def test_THE_RECEIPT_PATH_IS_DRIVEN_with_a_stubbed_make(tmp_path):
     assert "nvrm-prior-hour prior-hour" not in text
     #: Each gate's own whole log is kept, because a summary is for the message and
     #: never the record (CLAUDE.md: a tail -8 once lost a replay's assertion).
-    for gate in ("lint", "test", "test-orders", "test-clock"):
+    for gate in ("lint", "test", "test-clock-span"):
         assert (out / f"{gate}.log").is_file(), gate
 
 
@@ -1144,7 +1144,7 @@ def _mode_tool(tmp_path, mode="FULL") -> str:
     return str(tool)
 
 
-@pytest.mark.parametrize("red_gate", ["lint", "test", "test-orders", "test-clock"])
+@pytest.mark.parametrize("red_gate", ["lint", "test", "test-clock-span"])
 def test_A_RED_GATE_EXITS_NON_ZERO_so_NOTHING_CAN_CHAIN_ON_A_RED_RECEIPT(
         tmp_path, red_gate):
     """**THE SCRIPT EXITED 0 ON A RED RECEIPT UNTIL 2026-10-12.**
@@ -1344,7 +1344,7 @@ def test_THE_OVERLAY_STAYS_OUT_OF_make_test_SO_THE_BARE_MODE_STAYS_BARE():
 def test_THE_VERDICT_LINE_NAMES_EVERY_GATE_AND_STATES_HOW_MANY(tmp_path):
     """The count is what makes the sum readable across the boxes.
 
-    `over 5 gates` is the term count the other box can compare against its own
+    `over 4 gates` is the term count the other box can compare against its own
     before it compares the sums -- the same discipline as reading a receipt's
     skip set before comparing its totals.
     """
@@ -1355,13 +1355,12 @@ def test_THE_VERDICT_LINE_NAMES_EVERY_GATE_AND_STATES_HOW_MANY(tmp_path):
     line = [ln for ln in (out / "receipt.txt").read_text().splitlines()
             if ln.startswith("RECEIPT end")]
     assert len(line) == 1, line
-    assert "sum-of-exits 0 over 5 gates:" in line[0], line[0]
-    for gate in ("lint", "test", "test-overlay", "test-orders", "test-clock"):
+    assert "sum-of-exits 0 over 4 gates:" in line[0], line[0]
+    for gate in ("lint", "test", "test-overlay", "test-clock-span"):
         assert f" {gate} 0" in line[0], (gate, line[0])
 
 
-@pytest.mark.parametrize("red_gate", ["lint", "test", "test-orders", "test-clock",
-                                      "test-overlay"])
+@pytest.mark.parametrize("red_gate", ["lint", "test", "test-clock-span", "test-overlay"])
 def test_THE_RED_GATE_IS_NAMED_BY_ITS_OWN_NON_ZERO_IN_THE_VERDICT_LINE(
         tmp_path, red_gate):
     """**A SUM CANNOT SAY WHICH GATE FAILED; this line can.**
@@ -1377,10 +1376,10 @@ def test_THE_RED_GATE_IS_NAMED_BY_ITS_OWN_NON_ZERO_IN_THE_VERDICT_LINE(
     assert got.returncode != 0, got.stdout
     line = [ln for ln in (out / "receipt.txt").read_text().splitlines()
             if ln.startswith("RECEIPT end")][0]
-    assert "sum-of-exits 2 over 5 gates:" in line, line
+    assert "sum-of-exits 2 over 4 gates:" in line, line
     assert f" {red_gate} 2" in line, (red_gate, line)
     #: And every OTHER gate reads 0 on the same line, so one red cannot smear.
-    others = [g for g in ("lint", "test", "test-overlay", "test-orders", "test-clock")
+    others = [g for g in ("lint", "test", "test-overlay", "test-clock-span")
               if g != red_gate]
     for gate in others:
         assert f" {gate} 0" in line, (gate, line)
@@ -1528,7 +1527,7 @@ def test_A_CLEAN_CENSUS_LETS_THE_RECEIPT_REACH_ITS_VERDICT(tmp_path):
                          text=True, cwd=tmp_path, env=env)
     assert got.returncode == 0, got.stdout + got.stderr
     text = (out / "receipt.txt").read_text()
-    for gate in ("lint", "test", "test-orders", "test-clock"):
+    for gate in ("lint", "test", "test-clock-span"):
         assert f"census before {gate}: foreign=0 matched=0 own-cgroup=0 ps-lines=" in text, (
             gate, text)
         assert f"census after {gate}: foreign=0 matched=0 own-cgroup=0 ps-lines=" in text, (
@@ -2373,7 +2372,7 @@ def test_THE_GRID_DOES_NOT_HOLD_AND_THE_GATES_RUN(tmp_path):
     #: 5 -- a substring count over a header that says "GATE" somewhere else
     #: too. The file's older arm already used this form and I typed a weaker
     #: one beside it.
-    for gate in ("lint", "test", "test-overlay", "test-orders", "test-clock"):
+    for gate in ("lint", "test", "test-overlay", "test-clock-span"):
         assert text.count(f"GATE {gate} exit ") == 1, (gate, text)
     assert "sum-of-exits 0" in text
 
@@ -2585,7 +2584,7 @@ def test_AN_UNREADABLE_GRID_IS_NOT_AN_EMPTY_ONE_in_the_verdict(tmp_path):
     #: grid it could not read, which is the right trade only because the header
     #: says so in the line above -- the record carries the blindness instead of
     #: the hold carrying it.
-    for gate in ("lint", "test", "test-overlay", "test-orders", "test-clock"):
+    for gate in ("lint", "test", "test-overlay", "test-clock-span"):
         assert text.count(f"GATE {gate} exit ") == 1, (gate, text)
 
 
@@ -2747,7 +2746,7 @@ def test_THE_RECEIPT_PROCEEDS_INSIDE_A_RUNNING_CALL_and_names_what_it_kills(tmp_
     #: where the stub must NEVER have been called.
     assert calls.exists(), "no gate ran: the hold is still in the script"
     #: 647: five gates and, first, the uv-cache check (not a gate).
-    assert calls.read_text().count("\n") == 6, calls.read_text()
+    assert calls.read_text().count("\n") == 5, calls.read_text()  # 776: uv-cache-check + four gates
     assert calls.read_text().startswith("uv-cache-check"), calls.read_text()
 
 
@@ -2798,16 +2797,20 @@ def test_A_LIGHT_SPAN_RUNS_LINT_AND_ONE_TEST_and_says_so_in_its_first_lines(tmp_
     assert got.returncode == 0, got.stdout + got.stderr
 
 
-def test_A_FULL_SPAN_RUNS_THE_FIVE(tmp_path):
+def test_A_FULL_SPAN_RUNS_ITS_FOUR(tmp_path):
+    """776: a FULL is lint, test (and its nested test-overlay) and the span's
+    clock arms; `test-orders` and the whole-tree `test-clock` run nightly."""
     env = {**_stub_make(tmp_path),
            "FOUR_GATES_MODE_TOOL": _stub_mode(tmp_path, "FULL", 1)}
     out = tmp_path / "full"
     _receipt(tmp_path, env=env, name=out.name)
     text = (out / "receipt.txt").read_text()
     assert text.splitlines()[0] == "mode: FULL", text[:200]
-    for gate in ("lint", "test", "test-orders", "test-clock", "test-overlay"):
+    for gate in ("lint", "test", "test-clock-span", "test-overlay"):
         assert f"GATE {gate} exit 0" in text, f"{gate} missing{NL}{text}"
-    assert "sum-of-exits 0 over 5 gates" in text, text
+    for gone in ("GATE test-orders ", "GATE test-clock "):
+        assert gone not in text, f"{gone.strip()} is the nightly's now (776){NL}{text}"
+    assert "sum-of-exits 0 over 4 gates" in text, text
 
 
 def test_A_CLASSIFIER_THAT_CANNOT_ANSWER_GETS_FULL_never_LIGHT(tmp_path):
@@ -2825,7 +2828,7 @@ def test_A_CLASSIFIER_THAT_CANNOT_ANSWER_GETS_FULL_never_LIGHT(tmp_path):
     text = (out / "receipt.txt").read_text()
     assert "the classifier exited 2" in text, text
     assert "takes FULL" in text, text
-    assert "sum-of-exits 0 over 5 gates" in text, text
+    assert "sum-of-exits 0 over 4 gates" in text, text
 
 
 def test_A_LIGHT_RECEIPT_REFUSES_A_DECLARED_ENGINE_OUTAGE(tmp_path):
@@ -3031,7 +3034,7 @@ def test_A_SECOND_PYTEST_ON_THE_BOX_DOES_NOT_CHANGE_THE_ARMS_VERDICT(tmp_path):
         assert "VOID" not in text, (
             "the sandboxed copy still voids on a foreign tree" + NL + text)
         assert "RECEIPT end" in text and got.returncode == 0, text
-        assert "sum-of-exits 0 over 5 gates" in text, text
+        assert "sum-of-exits 0 over 4 gates" in text, text
 
         #: BEFORE -- the tracked script with the real census, same instant.
         #: `make` is still stubbed, so no gate of this repo can run; what is
@@ -4666,7 +4669,7 @@ def test_AN_OUTPUT_DIR_HOLDING_A_PREVIOUS_RUN_IS_REFUSED_WITH_ITS_COUNT(tmp_path
     out = tmp_path / "held"
     out.mkdir()
     (out / "test.log").write_text("gates251c's FULL test.log, 70 minutes" + NL)
-    (out / "receipt.txt").write_text("sum-of-exits 0 over 5 gates" + NL)
+    (out / "receipt.txt").write_text("sum-of-exits 0 over 4 gates" + NL)
     before = _listing(out)
 
     got, _ = _receipt(tmp_path, name=out.name)
@@ -5560,7 +5563,7 @@ def test_A_FULL_RECEIPT_STILL_RUNS_THE_REPLAY_INVOCATION(tmp_path):
     assert got.returncode == 0, got.stdout + got.stderr
     lines = log.read_text().splitlines()
     assert [ln.split()[0] for ln in lines] == \
-        ["uv-cache-check", "lint", "test", "test-overlay", "test-orders", "test-clock"], lines
+        ["uv-cache-check", "lint", "test", "test-overlay", "test-clock-span"], lines
     #: NO OVERRIDE ANYWHERE: FULL stops the engine by design, so the replay arm
     #: is the gate it was always meant to be. Asserted over EVERY line, because
     #: the defect this pins would be the flag leaking into the mode that wants
@@ -5738,8 +5741,9 @@ def test_421_THE_ENGINE_FREE_PHASE_OMITS_ONLY_THE_REPLAY_INVOCATIONS(tmp_path):
     assert got.returncode == 0, got.stdout + got.stderr
     lines = log.read_text().splitlines()
     assert [ln.split()[0] for ln in lines] == \
-        ["uv-cache-check", "lint", "test", "test-overlay", "test-orders", "test-clock"], lines
-    assert "test REPLAY_GATE=0" in lines and "test-orders REPLAY_GATE=0" in lines, lines
+        ["uv-cache-check", "lint", "test", "test-overlay", "test-clock-span"], lines
+    assert "test REPLAY_GATE=0" in lines, lines
+    assert not any(ln.startswith("test-orders") for ln in lines), lines
     text = (out / "receipt.txt").read_text()
     assert "\nphase: engine-free" in text, text
     assert "replay-set IN THE WINDOW PHASE" in text, text

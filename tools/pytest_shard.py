@@ -32,7 +32,7 @@ import os
 
 REPORT_ENV = "PYTEST_SHARD_REPORT"
 
-_state: dict = {"collected": {}, "tests": {}, "durations": {}, "deselected": 0}
+_state: dict = {"collected": {}, "paths": {}, "tests": {}, "durations": {}, "deselected": 0}
 
 
 def _file_of(nodeid: str) -> str:
@@ -48,6 +48,9 @@ def pytest_collection_finish(session):
     for item in session.items:
         f = _file_of(item.nodeid)
         by_file[f] = by_file.get(f, 0) + 1
+        #: the file's REAL path: a nodeid is rootdir-relative, and a path handed
+        #: from outside the rootdir does not resolve from its nodeid (776).
+        _state["paths"].setdefault(f, str(item.path))
     _state["collected"] = by_file
 
 
@@ -82,6 +85,7 @@ def pytest_sessionfinish(session, exitstatus):
         outcomes[outcome] = outcomes.get(outcome, 0) + 1
     doc = {
         "collected": _state["collected"],
+        "paths": _state["paths"],
         "outcomes": outcomes,
         "failed": sorted(k for k, v in _state["tests"].items() if v == "failed"),
         "errors": sorted(k for k, v in _state["tests"].items() if v == "error"),

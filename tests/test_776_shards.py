@@ -175,3 +175,33 @@ def test_776_A_RED_IN_ANY_CLOCK_ARM_IS_THE_GATES_RED_WITH_THE_TEST_NAMED(tmp_pat
     assert "test_cal.py::test_a_literal_the_clock_walks_past" in out, out
     assert f"clock arm +{days} RED" in out, out
     assert "test-clock: read the lines above" in out, out
+
+
+def test_776_A_SHARDED_ARM_HANDED_A_PATH_OUTSIDE_ITS_ROOTDIR_STILL_RUNS_IT(tmp_path):
+    """Found by the first whole-tree sharded clock sweep: `test_348_...` hands
+    `make test-clock` an ABSOLUTE path outside the repo; the shards were handed
+    the nodeid's rootdir-relative name, collected nothing (pytest exit 4), and
+    the arm read that as GREEN -- the driver's own red (exit 1) looked like the
+    artefacts' expected exit 1. Both are fixed: shards get the real path, and a
+    driver PROBLEM exits 3, which no clock arm reads as a test outcome."""
+    tree = _calendar_tree(tmp_path / "tree", red_days="30")
+    env = dict(os.environ)
+    env.pop("PYTEST_ADDOPTS", None)
+    got = subprocess.run(
+        [sys.executable, str(ARMS), "--pytest", PYTEST, "--cwd", str(tmp_path),
+         "--log", str(tmp_path / "clock"), "--shards", "2", "--only", "30",
+         str(tree / "test_cal.py")],
+        capture_output=True, text=True, env=env, timeout=CEILING_S)
+    out = got.stdout + got.stderr
+    assert got.returncode != 0, out
+    assert "test_a_literal_the_clock_walks_past" in out, out
+    assert "clock arm +30 RED" in out, out
+
+
+def test_776_A_DRIVER_PROBLEM_IS_EXIT_3_NOT_A_TEST_RED(tmp_path):
+    rec = tmp_path / "rec"
+    rec.mkdir()
+    tree = _plain_tree(tmp_path / "tree")
+    got = _shards(tree, "--shards", "3", "--drop-shard", "1",
+                  extra_env={"SHARD_RECORD_DIR": str(rec)})
+    assert got.returncode == 3, got.stdout + got.stderr

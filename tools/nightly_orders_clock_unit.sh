@@ -36,6 +36,7 @@ ARCHIVE="$HOME/bench-archive/nightly-orders-clock"
 #: The five-gate unit's bound (deploy/gx10-2/hexapod-nightly-receipt.service): a
 #: hung run must not block the next night's; a bound, not a prediction.
 TIMEOUT_S=25200
+CLOCK_SHARDS=3
 CREATE=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -59,6 +60,9 @@ CMD=("$SYSTEMD_RUN" --user "--unit=$UNIT"
      --service-type=oneshot "--property=TimeoutStartSec=$TIMEOUT_S"
      "--working-directory=$REPO"
      "--setenv=NIGHTLY_ARCHIVE=$ARCHIVE"
+     #: each clock arm in three shards: four arms x 3 = 12 pytest processes, the
+     #: whole-tree sweep in 627 s on gx10-2 (776, measured; ~0.9 GiB RSS each)
+     "--setenv=CLOCK_SHARDS=$CLOCK_SHARDS"
      "--setenv=PATH=$PATH"
      "$REPO/tools/nightly_receipt.sh" --gates "test-orders test-clock")
 
