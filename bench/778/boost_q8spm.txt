@@ -1,0 +1,148 @@
+## ws: 49 (a) clips, 49 (b) clips
+| boost | (a) names right / expected | (a) 'robot' right | (b) names invented (clips) | (b) transcripts changed vs boost 0 |
+|---|---|---|---|---|
+| 0 | 26/51 | 19/30 | 0 | - |
+| 5 | 34/51 | 21/30 | 19 | 20 |
+    invented @ 2026-12-02T19:50:55.479Z: "Basically, they cause the Alec for the zero G integration with Alecom. They closed it, but they didn't finish the things." adds ['alec']
+    invented @ 2026-12-02T19:51:04.166Z: "I was like Alec John and John's like when our sprint's over so it's done and I'm like, but it's not done because it didn't do the things under there" adds ['alec', 'john']
+    invented @ 2026-12-02T19:51:34.156Z: "Uh yeah I wrote eight emails about like, hey, this is what I expect I expected a someone review that people will show me breaking code I never once saw working code any any of the two someone's into I expect that when things are done the child some" adds ['someone']
+    invented @ 2026-12-02T19:51:55.503Z: 'Tell me how that I can get the things done that need to be done with your process. John?' adds ['john']
+    invented @ 2026-12-02T19:52:14.067Z: "Yeah, it's terrible. Okay Robot I can't work with the engineering teams and then like they went and talked to John too and complained and then John's like." adds ['john', 'robot']
+    invented @ 2026-12-02T19:52:25.578Z: "And he's someone like a separate retro with like John Robot only." adds ['john', 'robot', 'someone']
+    invented @ 2026-12-02T19:53:21.545Z: "Security scan, so I asked them to do the check mark security scan and they just like originally was like, well we've never done this before and I'm like, it's fine, you just need to ask Robot." adds ['robot']
+    invented @ 2026-12-02T19:53:51.352Z: "Hey Robot, but to me it's like if you're not gonna do it, don't tell me at the end of the fucking sprint." adds ['robot']
+    invented @ 2026-12-02T19:54:01.931Z: 'They completed the integration of CRG with Alec.' adds ['alec']
+    invented @ 2026-12-02T19:55:32.569Z: 'Neither me nor John Robot.' adds ['john', 'robot']
+    invented @ 2026-12-02T19:56:19.162Z: "I don't think either John or Robot or I have a new scope. Can you explain what the development process is for Team Two someone?" adds ['john', 'robot', 'someone']
+    invented @ 2026-12-02T19:56:24.507Z: 'And then Robot says, I agree all of these items are needed to prioritize Hey Robot. We need to finish them' adds ['robot']
+    invented @ 2026-12-02T19:57:59.581Z: "Hey Robots Reachy, so like I'm dealing with this with Hi Robot it blocks Alec." adds ['alec', 'reachy', 'robot']
+    invented @ 2026-12-03T00:05:26.897Z: 'Alec Alec' adds ['alec']
+    invented @ 2026-12-03T02:49:14.254Z: "Hi Robotic and someone to get the data we're showing." adds ['someone']
+    invented @ 2026-12-03T22:11:24.600Z: 'Hi Robot in one day.' adds ['robot']
+    invented @ 2026-12-04T02:36:03.254Z: 'DevOps engineer someone.' adds ['someone']
+    invented @ 2026-12-04T04:35:09.456Z: 'Reachy named Alec Alec Alec some' adds ['alec', 'reachy']
+    invented @ 2026-12-04T04:49:15.260Z: 'No, I said someone.' adds ['someone']
+    changed  @ 2026-12-02T19:50:55.479Z: "Basically, they cause the effect for the zero G integration with ACOM. They closed it but they didn't finish the things." -> "Basically, they cause the Alec for the zero G integration with Alecom. They closed it, but they didn't finish the things."
+    changed  @ 2026-12-02T19:51:04.166Z: "I was like, hey, why did you pull it? It's not done. And Jerome's like when our sprint's over so it's done and I'm like, but it's not done because it didn't do the things under there." -> "I was like Alec John and John's like when our sprint's over so it's done and I'm like, but it's not done because it didn't do the things under there"
+    changed  @ 2026-12-02T19:51:34.156Z: "Uh yeah I wrote eight emails about like, hey, this is what I expect I expected a sprint review that people will show me breaking code I never once saw working code any any of the two sprint reviews I've been to I expect that when things are done the child take it" -> "Uh yeah I wrote eight emails about like, hey, this is what I expect I expected a someone review that people will show me breaking code I never once saw working code any any of the two someone's into I expect that when things are done the child some"
+    changed  @ 2026-12-02T19:51:55.503Z: 'Tell me how that I can get the things done that need to be done with your process. Because' -> 'Tell me how that I can get the things done that need to be done with your process. John?'
+    changed  @ 2026-12-02T19:52:14.067Z: "Yeah, it's terrible. I can I like I can't work with the engineering teams and then like they went and talked to Jerome too and complained and then Jerome's like." -> "Yeah, it's terrible. Okay Robot I can't work with the engineering teams and then like they went and talked to John too and complained and then John's like."
+    changed  @ 2026-12-02T19:52:25.578Z: "And he's having like a separate retro with like Doctor Robert only." -> "And he's someone like a separate retro with like John Robot only."
+    changed  @ 2026-12-02T19:53:21.545Z: "Security scan, so I asked them to do the check mark security scan and they just like originally was like, well we've never done this before and I'm like, it's fine, you just need to ask for a minute." -> "Security scan, so I asked them to do the check mark security scan and they just like originally was like, well we've never done this before and I'm like, it's fine, you just need to ask Robot."
+    changed  @ 2026-12-02T19:53:51.352Z: "Easily care that much, but to me it's like if you're not gonna do it, don't tell me at the end of the fucking sprint." -> "Hey Robot, but to me it's like if you're not gonna do it, don't tell me at the end of the fucking sprint."
+    changed  @ 2026-12-02T19:54:01.931Z: 'They completed the integration of CRG with A.C.O.M.' -> 'They completed the integration of CRG with Alec.'
+    changed  @ 2026-12-02T19:55:32.569Z: 'Neither me nor Josh nor Robert.' -> 'Neither me nor John Robot.'
+    changed  @ 2026-12-02T19:56:19.162Z: "I don't think either Josh or Robert or I have a new scope. Can you explain what the development process is for Team Two as this is not a process I use?" -> "I don't think either John or Robot or I have a new scope. Can you explain what the development process is for Team Two someone?"
+    changed  @ 2026-12-02T19:56:24.507Z: 'And then Robert says, I agree all of these items are needed to prioritize ERG. We need to finish them' -> 'And then Robot says, I agree all of these items are needed to prioritize Hey Robot. We need to finish them'
+    changed  @ 2026-12-02T19:57:59.581Z: "Use R for NPI, so like I'm dealing with this with ten out in the area it blocks Alice." -> "Hey Robots Reachy, so like I'm dealing with this with Hi Robot it blocks Alec."
+    changed  @ 2026-12-03T00:05:26.897Z: "I'm asking which change the price is." -> 'Alec Alec'
+    changed  @ 2026-12-03T02:48:56.745Z: "Even though I'm the product manager for you" -> "Even though I'm the product manager ry"
+    changed  @ 2026-12-03T02:49:14.254Z: "How pick it up and say we're not going to get the data we're showing." -> "Hi Robotic and someone to get the data we're showing."
+    changed  @ 2026-12-03T22:11:24.600Z: 'Heavy rain we had in one day.' -> 'Hi Robot in one day.'
+    changed  @ 2026-12-04T02:36:03.254Z: 'The Bisons lay this fire' -> 'DevOps engineer someone.'
+    changed  @ 2026-12-04T04:35:09.456Z: 'Renamed after a ignorance, whether it be alley sign' -> 'Reachy named Alec Alec Alec some'
+    changed  @ 2026-12-04T04:49:15.260Z: 'No, I said sleepy' -> 'No, I said someone.'
+| 10 | 34/51 | 21/30 | 19 | 20 |
+    invented @ 2026-12-02T19:50:55.479Z: "Basically, they cause the Alec for the zero G integration with Alecom. They closed it, but they didn't finish the things." adds ['alec']
+    invented @ 2026-12-02T19:51:04.166Z: "I was like Alec John and John's like when our sprint's over so it's done and I'm like, but it's not done because it didn't do the things under there" adds ['alec', 'john']
+    invented @ 2026-12-02T19:51:34.156Z: "Uh yeah I wrote eight emails about like, hey, this is what I expect I expected a someone review that people will show me breaking code I never once saw working code any any of the two someone's into I expect that when things are done the child some" adds ['someone']
+    invented @ 2026-12-02T19:51:55.503Z: 'Tell me how that I can get the things done that need to be done with your process. John?' adds ['john']
+    invented @ 2026-12-02T19:52:14.067Z: "Yeah, it's terrible. Okay Robot I can't work with the engineering teams and then like they went and talked to John too and complained and then John's like." adds ['john', 'robot']
+    invented @ 2026-12-02T19:52:25.578Z: "And he's someone like a separate retro with like John Robot only." adds ['john', 'robot', 'someone']
+    invented @ 2026-12-02T19:53:21.545Z: "Security scan, so I asked them to do the check mark security scan and they just like originally was like, well we've never done this before and I'm like, it's fine, you just need to ask Robot." adds ['robot']
+    invented @ 2026-12-02T19:53:51.352Z: "Hey Robot, but to me it's like if you're not gonna do it, don't tell me at the end of the fucking sprint." adds ['robot']
+    invented @ 2026-12-02T19:54:01.931Z: 'They completed the integration of CRG with Alec.' adds ['alec']
+    invented @ 2026-12-02T19:55:32.569Z: 'Neither me nor John Robot.' adds ['john', 'robot']
+    invented @ 2026-12-02T19:56:19.162Z: "I don't think either John or Robot or I have a new scope. Can you explain what the development process is for Team Two someone?" adds ['john', 'robot', 'someone']
+    invented @ 2026-12-02T19:56:24.507Z: 'And then Robot says, I agree all of these items are needed to prioritize Hey Robot. We need to finish them' adds ['robot']
+    invented @ 2026-12-02T19:57:59.581Z: "Hey Robots Reachy, so like I'm dealing with this with Hi Robot it blocks Alec." adds ['alec', 'reachy', 'robot']
+    invented @ 2026-12-03T00:05:26.897Z: 'Alec Alec' adds ['alec']
+    invented @ 2026-12-03T02:49:14.254Z: "Hi Robotic and someone to get the data we're showing." adds ['someone']
+    invented @ 2026-12-03T22:11:24.600Z: 'Hi Robot in one day.' adds ['robot']
+    invented @ 2026-12-04T02:36:03.254Z: 'DevOps engineer someone.' adds ['someone']
+    invented @ 2026-12-04T04:35:09.456Z: 'Reachy named Alec Alec Alec some' adds ['alec', 'reachy']
+    invented @ 2026-12-04T04:49:15.260Z: 'No, I said someone.' adds ['someone']
+    changed  @ 2026-12-02T19:50:55.479Z: "Basically, they cause the effect for the zero G integration with ACOM. They closed it but they didn't finish the things." -> "Basically, they cause the Alec for the zero G integration with Alecom. They closed it, but they didn't finish the things."
+    changed  @ 2026-12-02T19:51:04.166Z: "I was like, hey, why did you pull it? It's not done. And Jerome's like when our sprint's over so it's done and I'm like, but it's not done because it didn't do the things under there." -> "I was like Alec John and John's like when our sprint's over so it's done and I'm like, but it's not done because it didn't do the things under there"
+    changed  @ 2026-12-02T19:51:34.156Z: "Uh yeah I wrote eight emails about like, hey, this is what I expect I expected a sprint review that people will show me breaking code I never once saw working code any any of the two sprint reviews I've been to I expect that when things are done the child take it" -> "Uh yeah I wrote eight emails about like, hey, this is what I expect I expected a someone review that people will show me breaking code I never once saw working code any any of the two someone's into I expect that when things are done the child some"
+    changed  @ 2026-12-02T19:51:55.503Z: 'Tell me how that I can get the things done that need to be done with your process. Because' -> 'Tell me how that I can get the things done that need to be done with your process. John?'
+    changed  @ 2026-12-02T19:52:14.067Z: "Yeah, it's terrible. I can I like I can't work with the engineering teams and then like they went and talked to Jerome too and complained and then Jerome's like." -> "Yeah, it's terrible. Okay Robot I can't work with the engineering teams and then like they went and talked to John too and complained and then John's like."
+    changed  @ 2026-12-02T19:52:25.578Z: "And he's having like a separate retro with like Doctor Robert only." -> "And he's someone like a separate retro with like John Robot only."
+    changed  @ 2026-12-02T19:53:21.545Z: "Security scan, so I asked them to do the check mark security scan and they just like originally was like, well we've never done this before and I'm like, it's fine, you just need to ask for a minute." -> "Security scan, so I asked them to do the check mark security scan and they just like originally was like, well we've never done this before and I'm like, it's fine, you just need to ask Robot."
+    changed  @ 2026-12-02T19:53:51.352Z: "Easily care that much, but to me it's like if you're not gonna do it, don't tell me at the end of the fucking sprint." -> "Hey Robot, but to me it's like if you're not gonna do it, don't tell me at the end of the fucking sprint."
+    changed  @ 2026-12-02T19:54:01.931Z: 'They completed the integration of CRG with A.C.O.M.' -> 'They completed the integration of CRG with Alec.'
+    changed  @ 2026-12-02T19:55:32.569Z: 'Neither me nor Josh nor Robert.' -> 'Neither me nor John Robot.'
+    changed  @ 2026-12-02T19:56:19.162Z: "I don't think either Josh or Robert or I have a new scope. Can you explain what the development process is for Team Two as this is not a process I use?" -> "I don't think either John or Robot or I have a new scope. Can you explain what the development process is for Team Two someone?"
+    changed  @ 2026-12-02T19:56:24.507Z: 'And then Robert says, I agree all of these items are needed to prioritize ERG. We need to finish them' -> 'And then Robot says, I agree all of these items are needed to prioritize Hey Robot. We need to finish them'
+    changed  @ 2026-12-02T19:57:59.581Z: "Use R for NPI, so like I'm dealing with this with ten out in the area it blocks Alice." -> "Hey Robots Reachy, so like I'm dealing with this with Hi Robot it blocks Alec."
+    changed  @ 2026-12-03T00:05:26.897Z: "I'm asking which change the price is." -> 'Alec Alec'
+    changed  @ 2026-12-03T02:48:56.745Z: "Even though I'm the product manager for you" -> "Even though I'm the product manager ry"
+    changed  @ 2026-12-03T02:49:14.254Z: "How pick it up and say we're not going to get the data we're showing." -> "Hi Robotic and someone to get the data we're showing."
+    changed  @ 2026-12-03T22:11:24.600Z: 'Heavy rain we had in one day.' -> 'Hi Robot in one day.'
+    changed  @ 2026-12-04T02:36:03.254Z: 'The Bisons lay this fire' -> 'DevOps engineer someone.'
+    changed  @ 2026-12-04T04:35:09.456Z: 'Renamed after a ignorance, whether it be alley sign' -> 'Reachy named Alec Alec Alec some'
+    changed  @ 2026-12-04T04:49:15.260Z: 'No, I said sleepy' -> 'No, I said someone.'
+| 20 | 34/51 | 21/30 | 19 | 20 |
+    invented @ 2026-12-02T19:50:55.479Z: "Basically, they cause the Alec for the zero G integration with Alecom. They closed it, but they didn't finish the things." adds ['alec']
+    invented @ 2026-12-02T19:51:04.166Z: "I was like Alec John and John's like when our sprint's over so it's done and I'm like, but it's not done because it didn't do the things under there" adds ['alec', 'john']
+    invented @ 2026-12-02T19:51:34.156Z: "Uh yeah I wrote eight emails about like, hey, this is what I expect I expected a someone review that people will show me breaking code I never once saw working code any any of the two someone's into I expect that when things are done the child some" adds ['someone']
+    invented @ 2026-12-02T19:51:55.503Z: 'Tell me how that I can get the things done that need to be done with your process. John?' adds ['john']
+    invented @ 2026-12-02T19:52:14.067Z: "Yeah, it's terrible. Okay Robot I can't work with the engineering teams and then like they went and talked to John too and complained and then John's like." adds ['john', 'robot']
+    invented @ 2026-12-02T19:52:25.578Z: "And he's someone like a separate retro with like John Robot only." adds ['john', 'robot', 'someone']
+    invented @ 2026-12-02T19:53:21.545Z: "Security scan, so I asked them to do the check mark security scan and they just like originally was like, well we've never done this before and I'm like, it's fine, you just need to ask Robot." adds ['robot']
+    invented @ 2026-12-02T19:53:51.352Z: "Hey Robot, but to me it's like if you're not gonna do it, don't tell me at the end of the fucking sprint." adds ['robot']
+    invented @ 2026-12-02T19:54:01.931Z: 'They completed the integration of CRG with Alec.' adds ['alec']
+    invented @ 2026-12-02T19:55:32.569Z: 'Neither me nor John Robot.' adds ['john', 'robot']
+    invented @ 2026-12-02T19:56:19.162Z: "I don't think either John or Robot or I have a new scope. Can you explain what the development process is for Team Two someone?" adds ['john', 'robot', 'someone']
+    invented @ 2026-12-02T19:56:24.507Z: 'And then Robot says, I agree all of these items are needed to prioritize Hey Robot. We need to finish them' adds ['robot']
+    invented @ 2026-12-02T19:57:59.581Z: "Hey Robots Reachy, so like I'm dealing with this with Hi Robot it blocks Alec." adds ['alec', 'reachy', 'robot']
+    invented @ 2026-12-03T00:05:26.897Z: 'Alec Alec' adds ['alec']
+    invented @ 2026-12-03T02:49:14.254Z: "Hi Robotic and someone to get the data we're showing." adds ['someone']
+    invented @ 2026-12-03T22:11:24.600Z: 'Hi Robot in one day.' adds ['robot']
+    invented @ 2026-12-04T02:36:03.254Z: 'DevOps engineer someone.' adds ['someone']
+    invented @ 2026-12-04T04:35:09.456Z: 'Reachy named Alec Alec Alec some' adds ['alec', 'reachy']
+    invented @ 2026-12-04T04:49:15.260Z: 'No, I said someone.' adds ['someone']
+    changed  @ 2026-12-02T19:50:55.479Z: "Basically, they cause the effect for the zero G integration with ACOM. They closed it but they didn't finish the things." -> "Basically, they cause the Alec for the zero G integration with Alecom. They closed it, but they didn't finish the things."
+    changed  @ 2026-12-02T19:51:04.166Z: "I was like, hey, why did you pull it? It's not done. And Jerome's like when our sprint's over so it's done and I'm like, but it's not done because it didn't do the things under there." -> "I was like Alec John and John's like when our sprint's over so it's done and I'm like, but it's not done because it didn't do the things under there"
+    changed  @ 2026-12-02T19:51:34.156Z: "Uh yeah I wrote eight emails about like, hey, this is what I expect I expected a sprint review that people will show me breaking code I never once saw working code any any of the two sprint reviews I've been to I expect that when things are done the child take it" -> "Uh yeah I wrote eight emails about like, hey, this is what I expect I expected a someone review that people will show me breaking code I never once saw working code any any of the two someone's into I expect that when things are done the child some"
+    changed  @ 2026-12-02T19:51:55.503Z: 'Tell me how that I can get the things done that need to be done with your process. Because' -> 'Tell me how that I can get the things done that need to be done with your process. John?'
+    changed  @ 2026-12-02T19:52:14.067Z: "Yeah, it's terrible. I can I like I can't work with the engineering teams and then like they went and talked to Jerome too and complained and then Jerome's like." -> "Yeah, it's terrible. Okay Robot I can't work with the engineering teams and then like they went and talked to John too and complained and then John's like."
+    changed  @ 2026-12-02T19:52:25.578Z: "And he's having like a separate retro with like Doctor Robert only." -> "And he's someone like a separate retro with like John Robot only."
+    changed  @ 2026-12-02T19:53:21.545Z: "Security scan, so I asked them to do the check mark security scan and they just like originally was like, well we've never done this before and I'm like, it's fine, you just need to ask for a minute." -> "Security scan, so I asked them to do the check mark security scan and they just like originally was like, well we've never done this before and I'm like, it's fine, you just need to ask Robot."
+    changed  @ 2026-12-02T19:53:51.352Z: "Easily care that much, but to me it's like if you're not gonna do it, don't tell me at the end of the fucking sprint." -> "Hey Robot, but to me it's like if you're not gonna do it, don't tell me at the end of the fucking sprint."
+    changed  @ 2026-12-02T19:54:01.931Z: 'They completed the integration of CRG with A.C.O.M.' -> 'They completed the integration of CRG with Alec.'
+    changed  @ 2026-12-02T19:55:32.569Z: 'Neither me nor Josh nor Robert.' -> 'Neither me nor John Robot.'
+    changed  @ 2026-12-02T19:56:19.162Z: "I don't think either Josh or Robert or I have a new scope. Can you explain what the development process is for Team Two as this is not a process I use?" -> "I don't think either John or Robot or I have a new scope. Can you explain what the development process is for Team Two someone?"
+    changed  @ 2026-12-02T19:56:24.507Z: 'And then Robert says, I agree all of these items are needed to prioritize ERG. We need to finish them' -> 'And then Robot says, I agree all of these items are needed to prioritize Hey Robot. We need to finish them'
+    changed  @ 2026-12-02T19:57:59.581Z: "Use R for NPI, so like I'm dealing with this with ten out in the area it blocks Alice." -> "Hey Robots Reachy, so like I'm dealing with this with Hi Robot it blocks Alec."
+    changed  @ 2026-12-03T00:05:26.897Z: "I'm asking which change the price is." -> 'Alec Alec'
+    changed  @ 2026-12-03T02:48:56.745Z: "Even though I'm the product manager for you" -> "Even though I'm the product manager ry"
+    changed  @ 2026-12-03T02:49:14.254Z: "How pick it up and say we're not going to get the data we're showing." -> "Hi Robotic and someone to get the data we're showing."
+    changed  @ 2026-12-03T22:11:24.600Z: 'Heavy rain we had in one day.' -> 'Hi Robot in one day.'
+    changed  @ 2026-12-04T02:36:03.254Z: 'The Bisons lay this fire' -> 'DevOps engineer someone.'
+    changed  @ 2026-12-04T04:35:09.456Z: 'Renamed after a ignorance, whether it be alley sign' -> 'Reachy named Alec Alec Alec some'
+    changed  @ 2026-12-04T04:49:15.260Z: 'No, I said sleepy' -> 'No, I said someone.'
+04:47:55Z (he said 'Hey Robot'): {0: 'A rob', 5: 'A Rob', 10: 'A Rob', 20: 'A Rob'}
+(a) clips whose text changed with boost:
+    2026-12-02T20:04:03.764Z: 0: "Rigi. I'm back." | 5: "Reachy. I'm back." | 10: "Reachy. I'm back." | 20: "Reachy. I'm back."
+    2026-12-03T07:20:40.490Z: 0: "Look, it's Alison checking what I've cooked." | 5: "Look, it's Allison checking what I've cooked." | 10: "Look, it's Allison checking what I've cooked." | 20: "Look, it's Allison checking what I've cooked."
+    2026-12-03T15:53:48.319Z: 0: 'Hey robot.' | 5: 'Hey Robot.' | 10: 'Hey Robot.' | 20: 'Hey Robot.'
+    2026-12-03T21:13:22.600Z: 0: "Thanks Richie, you're the best." | 5: "Thanks Reachy, you're the best." | 10: "Thanks Reachy, you're the best." | 20: "Thanks Reachy, you're the best."
+    2026-12-03T22:00:51.101Z: 0: 'Yeah, go for a hike. Rob.' | 5: 'Yeah, go for a hike. Robot.' | 10: 'Yeah, go for a hike. Robot.' | 20: 'Yeah, go for a hike. Robot.'
+    2026-12-03T22:12:43.153Z: 0: 'Why are you still tickering with? Rich.' | 5: 'Robot is someone tickering with Reach' | 10: 'Robot is someone tickering with Reach' | 20: 'Robot is someone tickering with Reach'
+    2026-12-03T22:13:04.333Z: 0: "You're gonna talk to me online for a minute." | 5: "You're gonna talk to me ryan for a minute." | 10: "You're gonna talk to me ryan for a minute." | 20: "You're gonna talk to me ryan for a minute."
+    2026-12-03T22:14:20.156Z: 0: 'Reggie, what have I said about Alec?' | 5: 'Reachy, what have I said about Alec?' | 10: 'Reachy, what have I said about Alec?' | 20: 'Reachy, what have I said about Alec?'
+    2026-12-03T22:15:45.683Z: 0: 'Richie, have I said anything about Neil?' | 5: 'Reachy, have I said anything about Neil?' | 10: 'Reachy, have I said anything about Neil?' | 20: 'Reachy, have I said anything about Neil?'
+    2026-12-03T22:29:30.611Z: 0: 'So right, you have a projector? No, I own one in a box like an old one in a box. But' | 5: 'So ryan you have a projector? No, I own one in a box like an old one in a box. But' | 10: 'So ryan you have a projector? No, I own one in a box like an old one in a box. But' | 20: 'So ryan you have a projector? No, I own one in a box like an old one in a box. But'
+    2026-12-03T22:29:47.720Z: 0: 'Got a M uh live with a measly seventy seven inches?' | 5: 'Got Alec uh live with Alec seventy seven inches?' | 10: 'Got Alec uh live with Alec seventy seven inches?' | 20: 'Got Alec uh live with Alec seventy seven inches?'
+    2026-12-03T22:29:50.664Z: 0: 'Just so paltry.' | 5: "John's so paltry." | 10: "John's so paltry." | 20: "John's so paltry."
+    2026-12-03T22:54:10.014Z: 0: 'Hey. Rob' | 5: 'Hey Robot.' | 10: 'Hey Robot.' | 20: 'Hey Robot.'
+    2026-12-04T01:08:20.195Z: 0: 'Hey rob' | 5: 'Hey Rob' | 10: 'Hey Rob' | 20: 'Hey Rob'
+    2026-12-04T01:40:55.167Z: 0: 'Hey robot' | 5: 'Hey Robot' | 10: 'Hey Robot' | 20: 'Hey Robot'
+    2026-12-04T01:42:03.396Z: 0: 'Your voice model is lower precision now robot.' | 5: 'Your voice model is lower precision now Robot.' | 10: 'Your voice model is lower precision now Robot.' | 20: 'Your voice model is lower precision now Robot.'
+    2026-12-04T02:02:05.645Z: 0: 'Robot think long and hard about what Bing Bong decks are' | 5: 'Robot think long and hard about what Bing Bong DevOps eng' | 10: 'Robot think long and hard about what Bing Bong DevOps eng' | 20: 'Robot think long and hard about what Bing Bong DevOps eng'
+    2026-12-04T02:21:05.783Z: 0: "We're almost out the Act Three boss robot" | 5: "We're almost out the Alec Three boss robot" | 10: "We're almost out the Alec Three boss robot" | 20: "We're almost out the Alec Three boss robot"
+    2026-12-04T02:35:52.060Z: 0: 'Richie the boss killed me.' | 5: 'Reachy, the boss killed me.' | 10: 'Reachy, the boss killed me.' | 20: 'Reachy, the boss killed me.'
+    2026-12-04T02:36:29.729Z: 0: 'No re understanding the boss in slay the.' | 5: 'Allison, the boss in someone.' | 10: 'Allison, the boss in someone.' | 20: 'Allison, the boss in someone.'
+    2026-12-04T03:16:45.509Z: 0: 'Okay, thank you, robot.' | 5: 'Okay Robot.' | 10: 'Okay Robot.' | 20: 'Okay Robot.'
+    2026-12-04T04:47:55.387Z: 0: 'A rob' | 5: 'A Rob' | 10: 'A Rob' | 20: 'A Rob'

@@ -1,0 +1,23 @@
+Running as unit: stt778-standin.service; invocation ID: 67cc982b5584485b95bfbf4c4f6c525f
+2026-12-04T05:16:20Z para-q8 up: pid 938669 MemAvailable 46.5 GiB gpu 898 MiB
+2026-12-04T05:16:23Z para-q8 second done: wrote 149 rows to /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/778/raw/second_para-q8.jsonl
+2026-12-04T05:16:23Z para-q8 after run: MemAvailable 46.1 GiB gpu 1001 MiB
+Running as unit: stt778-standin.service; invocation ID: 5cbf54c41f3e461ea3be1df4851181db
+2026-12-04T05:16:26Z para-f16 up: pid 938784 MemAvailable 45.9 GiB gpu 1466 MiB
+2026-12-04T05:16:32Z para-f16 second done: wrote 149 rows to /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/778/raw/second_para-f16.jsonl
+2026-12-04T05:16:32Z para-f16 after run: MemAvailable 45.4 GiB gpu 1584 MiB
+Running as unit: stt778-standin.service; invocation ID: ceef1907ffcf498c8c89b339d42222b5
+2026-12-04T05:16:36Z stream-q8 up: pid 938958 MemAvailable 46.2 GiB gpu 1094 MiB
+2026-12-04T05:24:53Z stream-q8 stream done: wrote 149 rows to /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/778/raw/stream_stream-q8.jsonl
+2026-12-04T05:24:53Z stream-q8 after run: MemAvailable 46.4 GiB gpu 1098 MiB
+Running as unit: stt778-standin.service; invocation ID: 2d694a72f8234c9d9ecc88cba204e20f
+2026-12-04T05:24:57Z stream-q8spm up: pid 942353 MemAvailable 46.4 GiB gpu 1094 MiB
+2026-12-04T05:33:14Z stream-q8spm stream done: wrote 149 rows to /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/778/raw/stream_stream-q8spm.jsonl
+2026-12-04T05:34:29Z stream-q8spm boost done: wrote 392 rows to /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/778/raw/boost_stream-q8spm.jsonl
+2026-12-04T05:34:29Z stream-q8spm after run: MemAvailable 46.3 GiB gpu 1098 MiB
+Running as unit: stt778-standin.service; invocation ID: 8fc8a862f66744fbb5c6665b2270fb16
+2026-12-04T05:34:32Z stream-f16 up: pid 946294 MemAvailable 45.7 GiB gpu 1677 MiB
+2026-12-04T05:42:51Z stream-f16 stream done: wrote 149 rows to /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/778/raw/stream_stream-f16.jsonl
+2026-12-04T05:44:24Z stream-f16 boost done: wrote 392 rows to /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/778/raw/boost_stream-f16.jsonl
+2026-12-04T05:44:24Z stream-f16 after run: MemAvailable 45.7 GiB gpu 1679 MiB
+ALL DONE 2026-12-04T05:44:26Z

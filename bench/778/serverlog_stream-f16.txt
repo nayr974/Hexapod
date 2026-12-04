@@ -1,0 +1,2 @@
+[asr] model=nemotron-speech-streaming-en-0.6b.f16 head=rnnt backend=CUDA0
+[asr] mode=streaming head=rnnt left=70 center=1 right=1 attention=72 encoder-frames step=160ms

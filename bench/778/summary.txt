@@ -1,0 +1,33 @@
+## timing
+para-q8: n=149 return ms median 14.1 p95 27.4 max 44.4
+para-f16: n=149 return ms median 37.6 p95 47.7 max 65.5
+stream-q8: n=149 first partial ms median 1247 p95 1947 (n=104); commit-to-final ms median 14.7 p95 56.0
+stream-q8spm: n=149 first partial ms median 1248 p95 1948 (n=104); commit-to-final ms median 14.7 p95 55.9
+stream-f16: n=149 first partial ms median 1249 p95 1949 (n=103); commit-to-final ms median 20.9 p95 62.3
+
+## second listen: clips whose text differs from q8 (words, case and punctuation ignored)
+- 2026-12-02T19:52:25.578Z | first: "And he's having like a separate retro with like Josh and Robert only." | q8: "And he's having like a separate retro with like Josh and Robert only." | f16: "And he's having like a separate retro with like Joshua Robert only."
+- 2026-12-02T19:56:19.162Z | first: "I don't think either Josh or Robert are either new scope. Can you explain what the development process is for Team Two as this is not a process I'd like to see?" | q8: "I don't think either Josh or Robert or I have a good scope. Can you explain what the development process is for Team 2 as this is not a process I used for Team?" | f16: "I don't think either Josh or Robert or I have a good scope. Can you explain what the development process is for Team 2 as this is not a process I used to see?"
+- 2026-12-03T00:03:59.602Z | first: 'Like is it worth a thousand items yet?' | q8: "I'm like, is it over a thousand arguments yet?" | f16: "I'm like, is it over a thousand urgents yet?"
+- 2026-12-03T00:57:20.866Z | first: "Well, I like is one of my coworkers, but when I said he was coming over, that's because we were testing your voice recognition and just uh it was a sentence to use" | q8: "Well, Alec is one of my coworkers, but when I said he was coming over, that's because we were testing your voice to recognition and just it was a sentence to use." | f16: "Well, Alec is one of my coworkers, but when I said he was coming over, that's because we were testing your voice recognition and just it was a sentence to use."
+- 2026-12-03T03:46:12.760Z | first: 'Yeah.' | q8: 'Yeah.' | f16: 'Yeah, cardio.'
+- 2026-12-03T22:20:27.477Z | first: 'Classified informat' | q8: 'Pass the file information.' | f16: 'Pass the power information.'
+- 2026-12-03T22:29:47.720Z | first: 'Got a M uh live with a measly seventy seven inches?' | q8: 'Got to live with a measly 77 inches.' | f16: 'Gotta live with a measly 77 inches.'
+- 2026-12-03T23:17:18.684Z | first: 'Robot.' | q8: 'Romato.' | f16: 'Remote.'
+- 2026-12-04T01:22:41.659Z | first: 'Robot' | q8: 'Robot.' | f16: 'Yeah.'
+- 2026-12-04T02:36:03.254Z | first: 'The bisons lay this fire' | q8: 'The Boston Slightest Fire.' | f16: 'The Boston Slay this Fire.'
+- 2026-12-04T04:35:09.456Z | first: 'What if you named after the vagrants the alley?' | q8: "if you're named after the magnants, that are the alley sites." | f16: "if you're named after the magnants, that are the alley signs."
+differ: 11/149; exact-string differ: 15
+
+## streaming: clips whose final differs from the live q8 file's
+- 2026-12-04T03:09:57.379Z | first(live): 'Hi Robot' | q8: 'Hi robot' | q8spm: 'Hi robot' | f16: 'Hi Rob'
+- 2026-12-04T03:11:10.206Z | first(live): 'Yeah, he is usually like really tough.' | q8: 'Yeah, he is usually like really tough' | q8spm: "Yeah, he's usually like really tough" | f16: 'Yeah, he is usually like really tough'
+- 2026-12-04T04:45:20.137Z | first(live): 'Eventually' | q8: 'Ben should be.' | q8spm: 'Eventually' | f16: 'Then should be'
+- 2026-12-04T04:50:15.888Z | first(live): 'You need a nap.' | q8: 'You need an app' | q8spm: 'You need a nap' | f16: 'You need a nap'
+differ: 4/149
+
+## the known-wrong clips, every build
+- 2026-12-04T04:47:55.387Z said 'Hey Robot' | first(live) 'Hey Robot.' | para-q8 'A robot?' | para-f16 'A robot?' | stream-q8 'A rob' | stream-q8spm 'A rob' | stream-f16 'A rob'
+- 2026-12-04T04:49:06.957Z said 'Sleepy' | first(live) 'Sleepy' | para-q8 'Slippy.' | para-f16 'Slippy.' | stream-q8 'Sleepy' | stream-q8spm 'Sleepy' | stream-f16 'Sleepy'
+- 2026-12-04T04:49:36.723Z said 'You need a nap' | first(live) 'You need enough' | para-q8 'You need enough.' | para-f16 'You need enough.' | stream-q8 'You need enough' | stream-q8spm 'You need enough' | stream-f16 'You need enough'
+- 2026-12-04T04:44:20.448Z said '(unknown)' | first(live) "I don't really wan" | para-q8 "But I'll leave a water." | para-f16 "But I'll leave a water." | stream-q8 "I don't really" | stream-q8spm "I don't really" | stream-f16 "I don't really"
