@@ -180,6 +180,10 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", "/api/perception/faults"),
     # Event stream
     ("GET", "/api/events"),
+    # BRIEF 780: the vision yardstick.
+    ("GET", "/api/yardstick"),
+    ("GET", "/api/yardstick/frame"),
+    ("POST", "/api/yardstick/label"),
 )
 
 #: The contract writes `POST /api/speakers/{id}/relabel`; FastAPI names the
