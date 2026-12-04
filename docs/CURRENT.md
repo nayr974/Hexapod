@@ -3721,8 +3721,8 @@ hold, then the holder moved out), 797 (decision 355: `ledger_fts` dropped, the t
 798 (the on-loop reads off the loop), 799 (memory in the FIRST Tier A request: legs on the stable partial with no judge in
 front, a short turn searched by its thread, each turn's row says in or late). 787 PART 1 BUILT (`tools/bakeoff.py`,
 review/787 49787c7f3), its land queued. Recorded 2026-12-04 23:28Z.
-LANDED 12-04, 787 Part 1 5f25e66ec (LIGHT, 18,569 tests, GREEN 23:42:26Z; its first two gates REFUSED, the second at
-23:29:02Z with the tests green: a planning-session push arrived mid-gate, and CURRENT.md and personality.md are CODE to the
+LANDED 12-04, 787 Part 1 5f25e66ec (LIGHT, 18,569 tests, GREEN 23:42:26Z; its first gate REFUSED at
+23:29:02Z with the tests green, as 772b's was at 22:40:44Z: a planning-session push arrived mid-gate, and CURRENT.md and personality.md are CODE to the
 lander, read by `tests/rules/test_332_*` and `tools/push_gate.sh`), LIVE 23:42:36Z: `tools/bakeoff.py`, the vision bake-off's
 harness. Reads only `state.yardstick.sample` and the newest `yardstick.label` per clip (`mode=ro`), frames from the hard
 links into memory, one JSON line per item and arm, scores right/n per question and stratum, runs under the bench guard; one
