@@ -260,7 +260,15 @@ two differ in words (1.2 s of voiced speech or less; the console's
 and across that night's turns the streaming listen was the right or nearer one on every
 brief pair that differed, the second on none; on long turns the second is the better.
 The streaming model runs with a right context of 6 frames (16 ms later at the final,
-names right 33 of 51 against 26 on the bench; 778). Whether a turn was addressed to the
+names right 33 of 51 against 26 on the bench; 778). The streaming words' head is not kept
+when it only repeats the second listen's own opening (the streaming pass stuttering:
+"I'd remove that I'd remove that robot."); the second stands (788). The brief-turn
+setting has run at 1.0 s since 2026-12-04 17:59:56Z: every pair where the streaming listen
+was right is 0.96 s or under, and at 1.02 s "Did you remember?" stood over the
+second listen's right "Did you remove it?". Every word that reaches him, by the
+voice, the console or the turn's row, passes one owner (`mind/words.py: words_for_him`),
+which drops a line-start `SAY:` wherever it stands: the old robot's wake grammar, which
+this brain never had and its instructions no longer teach (788). Whether a turn was addressed to the
 robot is the conversation state of 3.2, not a model's judgement: the decision engine's
 `addressed` question ran only as a shadow beside that state, its right and wrong
 answers carried the same confidence, and it is switched off on his word (decision 129:
