@@ -2466,6 +2466,17 @@ def build_stages(
     # that cannot reach its engine is a warning every 60 s and not a stage. Both
     # switches are env knobs so a box with no GPU or no engine runs Part A/B's
     # tick unchanged, which is the whole argument for `After=` in the unit.
+    # BRIEF 781: the scene collector, ON (`scenes_kept.ENABLE_ENV` ends it),
+    # ONE instance for SEV and the gist (one pacing across both), and never
+    # for a replay, for `mint_crops`' reason above.
+    scenes = None
+    scenes_record: dict[str, Any] = {"attached": False, "why": "crops=False"}
+    if crops:
+        from .scenes_kept import ScenesKept
+        from .scenes_kept import enabled_from_env as scenes_on
+
+        scenes = ScenesKept(enabled=scenes_on(), pose=pose)
+        scenes_record = {"attached": True, **scenes.describe()}
     objects = None
     gist = None
     object_record: dict[str, Any] = {"attached": False, "why": f"{OBJECTS_ENV}=off"}
@@ -2509,7 +2520,7 @@ def build_stages(
                              store=sink, wall=wall,
                              swallowed=swallowed,
                              onset_enabled=_env_on(GIST_ONSET_ENV, True),
-                             client_a=gist_tier_a_client())
+                             client_a=gist_tier_a_client(), scenes=scenes)
             gist_record = {"attached": True, **gist.describe()}
         else:
             gist_record = {"attached": False,
@@ -2569,7 +2580,8 @@ def build_stages(
                                MOTIONFIRE_GRACE_ENV, MOTIONFIRE_ABSENT_GRACE_S),
                            onset_enabled=_env_on(ONSET_ENV, True),
                            onset_watch_s=_env_float(ONSET_WATCH_ENV,
-                                                    ONSET_WATCH_S))
+                                                    ONSET_WATCH_S),
+                           scenes=scenes)
             sev_record = {"attached": True, **sev.describe()}
         else:
             sev_record = {"attached": False,
@@ -2584,6 +2596,10 @@ def build_stages(
             objects, "objects", None)
     room = RoomStage(persons, faces=faces, store=sink, wall=wall, wakes=wakes,
                      gist=gist, objects=objects, pose=pose, sev=sev)
+    if scenes is not None:
+        # BRIEF 781: the names in view on the room row this tick last
+        # published (the occupancy `person.enter` is derived from).
+        scenes.names_source = lambda: (room.last_payload or {}).get("names")
     # TASK 38 PART E.1. AFTER `room` and BEFORE `faces_feed`, and the position
     # is the rule `build_stages` already states: `faces_feed` is last because
     # `tracker.detected()` is only this tick's `misses == 0` set after
@@ -2642,6 +2658,11 @@ def build_stages(
                 log.exception("perception: closing %s failed",
                               getattr(stage, "name", stage))
         faces.close()
+        if scenes is not None:
+            try:
+                scenes.close()
+            except Exception:          # noqa: BLE001 -- a close never fails a stop
+                log.exception("perception: closing the scene collector failed")
         if mint_crops is not None:
             # The worker owns a queue of pending writes; a stop that did not
             # drain it would lose the crop of the mint that happened in the
@@ -2697,6 +2718,7 @@ def build_stages(
         "sev": sev_record,
         "snapshot": snapshot_record,
         "mint_crops": crops_record,
+        "scenes_kept": scenes_record,
         # TASK 38 PART E, ON THE `tick_started` ROW. Both halves say what they
         # are attached to and why, so "did this run have a pose" and "did this
         # run publish gaze anywhere" are answered by the run's own record

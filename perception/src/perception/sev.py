@@ -2276,6 +2276,14 @@ def write_keyframe(frames: list[tuple[float, bytes]], *, event_id: str,
 # =====================================================================
 
 
+def _scene_reading(reply: Reply, result_class: str,
+                   emitted: bool | None) -> dict[str, Any]:
+    """BRIEF 781: the describe's answer as the collector's sidecar carries it."""
+    return {"event": reply.event, "doing": reply.doing,
+            "doing_class": reply.doing_class, "vl_score": reply.vl_score,
+            "result_class": result_class, "emitted": emitted}
+
+
 def _p50(xs: Any) -> float:
     """TASK 54 B.5. The median of a counter list, as a NUMBER, because the
     scalars-only dict at `describe()` drops anything else. Empty reads 0.0,
@@ -2480,13 +2488,16 @@ class SevStage:
                  # double for the tests; `pause_enabled=False` is the way
                  # back to a stage that never looks at the file at all.
                  pause: Any = None, pause_enabled: bool = True,
-                 start: bool = True) -> None:
+                 start: bool = True, scenes: Any = None) -> None:
         #: TASK 113 B.7: injected, defaulting to a no-op, and passed to the
         #: readers this stage builds so the one recorder reaches them.
         self._swallowed = swallowed or no_swallow_recorder
         self.faces = faces
         self.pose = pose
         self.persons = persons
+        #: BRIEF 781: `scenes_kept.ScenesKept`, or None. Offered each clip that
+        #: went to the describer, from the worker, after the reply.
+        self.scenes = scenes
         self.store = store
         self.client = client if client is not None else TierAClient()
         #: BRIEF 721: the client reads the console's sampling rows through it.
@@ -3299,9 +3310,13 @@ class SevStage:
             if self._pending is not None or self._in_flight:
                 c.skipped_inflight += 1
                 return
+            jpegs = self.buffer.slice_jpegs(t0, t1)
             self._pending = {
                 "fire_at": fire_at, "trigger": trigger, "gate": gate,
-                "jpegs": self.buffer.slice_jpegs(t0, t1),
+                "jpegs": jpegs,
+                # BRIEF 781: the head at each frame, read here (the pose
+                # reader's thread) and only when the collector would keep it.
+                "heads": self._scene_heads(now, jpegs),
                 "clip_score": score_sequence(self.buffer.slice_grays(t0, t1),
                                              pose_px=self._pose_px),
                 "at": _iso(now),
@@ -3741,6 +3756,8 @@ class SevStage:
             self._aborted(onset, job, clip, clip_score, started=t0,
                           posted=started, sent_at=(sent[0] if sent else None),
                           error=f"{type(exc).__name__}: {exc}")
+            self._keep_scene(job, event_id=None, description=None,
+                             speech_stopped=True, reading=None)
             return
         except Exception as exc:  # noqa: BLE001 -- a blind detector is a fact
             error = f"{type(exc).__name__}: {exc}"
@@ -3820,6 +3837,9 @@ class SevStage:
             # CALLS INVISIBLE WAS THIS `return`. It is still a return -- a
             # filtered describe is not an event and must not become one --
             # but it leaves a row now.
+            self._keep_scene(job, event_id=event_id, description=text,
+                             speech_stopped=False, reading=_scene_reading(
+                                 reply, dropped_by or FILTER_NON_EVENT, None))
             self._queue_row(self._call_row(
                 event_id=event_id, describe_n=describe_n, at=now,
                 result_class=dropped_by or FILTER_NON_EVENT,
@@ -3854,6 +3874,9 @@ class SevStage:
         self.last_event = row
         log.info("perception.sev: %s", json.dumps(row, default=str))
         self._queue_row(row)
+        self._keep_scene(job, event_id=event_id, description=text,
+                         speech_stopped=False, reading=_scene_reading(
+                             reply, RESULT_EVENT, bool(scored["emitted"])))
         # TASK 106 PART D.1. THE CALL ROW IS WRITTEN FOR AN EVENT TOO, and
         # that is what makes it one instrument rather than two: `sev_call` is
         # EVERY describe, `sev_event` is the subset that survived, they share
@@ -3867,6 +3890,37 @@ class SevStage:
             started=started, trigger=trigger, fire_at=fire_at,
             gate=job.get("gate"), score=clip_score, clip=clip,
             emitted=bool(scored["emitted"]), event_chars=len(event_text)))
+
+    # ---- BRIEF 781: the scene collector's two seams --------------------
+
+    def _scene_heads(self, now: float, jpegs: list[tuple[float, bytes]]) -> list[Any] | None:
+        scenes = self.scenes
+        if scenes is None:
+            return None
+        try:
+            if not scenes.clip_due(now):
+                return None
+            return scenes.heads([t for t, _ in jpegs])
+        except Exception:  # noqa: BLE001 -- the collector never costs a tick
+            return None
+
+    def _keep_scene(self, job: dict[str, Any], *, event_id: str | None,
+                    description: str | None, speech_stopped: bool,
+                    reading: dict[str, Any] | None) -> None:
+        """The clip's SOURCE frames (the Pi's JPEGs, before `build_clip`'s
+        downscale) and what came back. The collector's offer never raises and
+        this guard is the second wall: nothing here reaches the emit path."""
+        scenes = self.scenes
+        if scenes is None:
+            return
+        try:
+            scenes.offer_clip(job.get("jpegs") or [], wall=float(self._wall()),
+                              event_id=event_id, trigger=job.get("trigger"),
+                              description=description,
+                              speech_stopped=speech_stopped, reading=reading,
+                              heads=job.get("heads"))
+        except Exception:  # noqa: BLE001 -- never into the emit path
+            log.warning("perception.sev: the scene collector failed", exc_info=True)
 
     # ---- the rows -------------------------------------------------------
 
