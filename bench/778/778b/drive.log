@@ -1,0 +1,47 @@
+Running as unit: stt778b-standin.service; invocation ID: a9728650601549cba92e34d99608fe7e
+2026-12-04T06:20:09Z R1 up: R=1 boost=0 MemAvailable 46.3 GiB gpu 1094 MiB
+2026-12-04T06:20:10Z R1 try 1: REFUSED: his last voice turn is 272 s old (< 600 s); nothing was sent
+2026-12-04T06:21:10Z R1 try 2: REFUSED: his last voice turn is 333 s old (< 600 s); nothing was sent
+2026-12-04T06:22:11Z R1 try 3: REFUSED: his last voice turn is 394 s old (< 600 s); nothing was sent
+2026-12-04T06:23:12Z R1 try 4: REFUSED: his last voice turn is 454 s old (< 600 s); nothing was sent
+2026-12-04T06:24:12Z R1 try 5: REFUSED: his last voice turn is 515 s old (< 600 s); nothing was sent
+2026-12-04T06:25:13Z R1 try 6: REFUSED: his last voice turn is 576 s old (< 600 s); nothing was sent
+2026-12-04T06:34:31Z R1 done: wrote 149 rows to /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/778b/raw/arm_R1.jsonl
+Running as unit: stt778b-standin.service; invocation ID: 14cadce170ae4a68bb90543398c6b526
+2026-12-04T06:34:34Z R6 up: R=6 boost=0 MemAvailable 46.3 GiB gpu 1101 MiB
+2026-12-04T06:36:07Z R6 try 1: websockets.exceptions.ConnectionClosedError: no close frame received or sent
+2026-12-04T06:45:25Z R6 done: wrote 149 rows to /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/778b/raw/arm_R6.jsonl
+Running as unit: stt778b-standin.service; invocation ID: 095066530fb04bc98b7c621950a252c2
+2026-12-04T06:45:29Z Rmax up: R=-1 boost=0 MemAvailable 46.2 GiB gpu 1108 MiB
+2026-12-04T06:53:48Z Rmax done: wrote 149 rows to /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/778b/raw/arm_Rmax.jsonl
+Running as unit: stt778b-standin.service; invocation ID: c8f0987b88a1448cbe569440e4c94f55
+2026-12-04T06:53:51Z R1-b1 up: R=1 boost=1 MemAvailable 46.3 GiB gpu 1094 MiB
+2026-12-04T07:01:18Z R1-b1 try 1: websockets.exceptions.ConnectionClosedError: no close frame received or sent
+2026-12-04T07:02:20Z R1-b1 try 2: websockets.exceptions.ConnectionClosedError: no close frame received or sent
+2026-12-04T07:03:21Z R1-b1 try 3: REFUSED: his last voice turn is 54 s old (< 600 s); nothing was sent
+2026-12-04T07:04:22Z R1-b1 try 4: REFUSED: his last voice turn is 5 s old (< 600 s); nothing was sent
+2026-12-04T07:05:22Z R1-b1 try 5: REFUSED: his last voice turn is 33 s old (< 600 s); nothing was sent
+2026-12-04T07:06:23Z R1-b1 try 6: REFUSED: his last voice turn is 21 s old (< 600 s); nothing was sent
+2026-12-04T07:07:24Z R1-b1 try 7: REFUSED: his last voice turn is 82 s old (< 600 s); nothing was sent
+2026-12-04T07:08:25Z R1-b1 try 8: REFUSED: his last voice turn is 143 s old (< 600 s); nothing was sent
+2026-12-04T07:09:25Z R1-b1 try 9: REFUSED: his last voice turn is 204 s old (< 600 s); nothing was sent
+2026-12-04T07:10:26Z R1-b1 try 10: REFUSED: his last voice turn is 264 s old (< 600 s); nothing was sent
+2026-12-04T07:11:27Z R1-b1 try 11: REFUSED: his last voice turn is 24 s old (< 600 s); nothing was sent
+2026-12-04T07:12:27Z R1-b1 try 12: REFUSED: his last voice turn is 38 s old (< 600 s); nothing was sent
+2026-12-04T07:13:28Z R1-b1 try 13: REFUSED: his last voice turn is 99 s old (< 600 s); nothing was sent
+2026-12-04T07:14:29Z R1-b1 try 14: REFUSED: his last voice turn is 159 s old (< 600 s); nothing was sent
+2026-12-04T07:15:29Z R1-b1 try 15: REFUSED: his last voice turn is 220 s old (< 600 s); nothing was sent
+2026-12-04T07:16:30Z R1-b1 try 16: REFUSED: his last voice turn is 281 s old (< 600 s); nothing was sent
+2026-12-04T07:17:30Z R1-b1 try 17: REFUSED: his last voice turn is 341 s old (< 600 s); nothing was sent
+2026-12-04T07:18:31Z R1-b1 try 18: REFUSED: his last voice turn is 402 s old (< 600 s); nothing was sent
+2026-12-04T07:19:32Z R1-b1 try 19: REFUSED: his last voice turn is 463 s old (< 600 s); nothing was sent
+2026-12-04T07:20:33Z R1-b1 try 20: REFUSED: his last voice turn is 523 s old (< 600 s); nothing was sent
+2026-12-04T07:21:33Z R1-b1 try 21: REFUSED: his last voice turn is 584 s old (< 600 s); nothing was sent
+2026-12-04T07:30:51Z R1-b1 done: wrote 149 rows to /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/778b/raw/arm_R1-b1.jsonl
+Running as unit: stt778b-standin.service; invocation ID: a18af7ac52a0436fb1e199cfad271d7d
+2026-12-04T07:30:54Z R1-b2 up: R=1 boost=2 MemAvailable 46.2 GiB gpu 1094 MiB
+2026-12-04T07:39:12Z R1-b2 done: wrote 149 rows to /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/778b/raw/arm_R1-b2.jsonl
+Running as unit: stt778b-standin.service; invocation ID: dfef95884aba47d38ffb41e441212853
+2026-12-04T07:39:16Z R1-b3 up: R=1 boost=3 MemAvailable 46.2 GiB gpu 1094 MiB
+2026-12-04T07:47:34Z R1-b3 done: wrote 149 rows to /tmp/claude-1000/-home-ryan/e4d14523-303e-4486-b396-5ac43f029c2b/scratchpad/778b/raw/arm_R1-b3.jsonl
+ALL DONE 2026-12-04T07:47:36Z

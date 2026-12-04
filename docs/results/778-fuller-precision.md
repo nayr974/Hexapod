@@ -161,3 +161,27 @@ f16 adds one more: 04:49:06Z "Sleepy" → "someone".
 04:47:55Z stays "A Rob" at every boost.
 
 Lower boosts (1 to 4) were not in the brief's arms and were not run.
+
+## 6. 778b: right context and low boosts (streaming q8_0 + tokenizer)
+
+Command: `bash bench/778/778b/drive778b.sh`, then `python3 -I bench/778/778b/analyse778b.py <raw> sets.json <arms>`.
+The stand-in serves `…q8_0.spm.gguf` with `--asr.streaming.rnnt_right_context=R`. Each arm runs all 149 clips, fed at real time, under the bench guard.
+The guard stopped three attempts at his onset (R=6 once, R=1 boost 1 twice) and refused 25 starts; each stopped arm was rerun from the start (`drive.log`).
+Supported values for R are {0, 1, 6, 13}. They come from the model card at the pinned revision (README lines 319 and 350–354, `att_context_size` [70,R]), and the GGUF's `asr.encoder.train_right_ctx` is 13.
+-1 is logged as `right=13 … step=1120ms` (`serverlog_Rmax.txt`).
+
+| arm | (a) names right | (b) clips with a name invented | 04:47:55 (Hey Robot) | 04:49:06 (Sleepy) | 04:49:36 (You need a nap) | 04:44:20 | first partial ms median / p95 | commit-to-final ms median / p95 |
+|---|---|---|---|---|---|---|---|---|
+| R=1, boost 0 (live setting) | 26/51 | 0/49 | A rob | Sleepy | You need enough | I don't really | 1247 / 1947 | 14.1 / 55.5 |
+| R=6, boost 0 | 33/51 | 1/49 | **Hey Robot.** | Sleepy. | You need enough. | I don't really wanna. | 1647 / 1653 | 13.7 / 58.2 |
+| R=-1 (13), boost 0 | 30/51 | 1/49 | Hey R. R.? | Sleepy. | You need enough. | I don't really wanna. | 1253 / 2266 | 20.1 / 62.0 |
+| R=1, boost 1 | 28/51 | 1/49 | A rob | Sleepy | You need enough | I don't really | 1248 / 1948 | 14.7 / 56.2 |
+| R=1, boost 2 | 30/51 | 2/49 | A rob | Sleepy | You need enough | I don't really | 1248 / 1947 | 15.0 / 56.2 |
+| R=1, boost 3 | 35/51 | 9/49 | A rob | Sleepy | You need enough | I don't really | 1248 / 1947 | 14.9 / 56.3 |
+
+Notes on the table:
+- **Clips without a first partial:** 45 (R=1), 48 (R=6) and 62 (R=13) clips had no first partial. Partials arrive once per chunk (160, 560 or 1120 ms), so the medians are quantised to that step.
+- **The single "invention" at R=6 and R=13** is the same clip at boost 0: 12-03 22:16:02Z, stood text "Alex…", heard "Alec…". Parakeet hears it the same way at boost 0 (777).
+- **Boosts 1 and 2** invent "Allison" and "Alec/Reachy/John/someone" on 04:35:09Z and 19:52:25Z.
+- **Boost 3** brings back 777's pattern on 9 clips: "Robert" becomes "Robot", "Jerome" becomes "John", plus "ask Robot". Every invented transcript is in `summary778b.txt`.
+- **PP_MIN_NS:** the array's `PP_MIN_NS` has been 0.5 since 06:12:33Z (it was 0.15). Every clip here was recorded before that, so no arm is affected.

@@ -1,0 +1,23 @@
+| arm | (a) names right | (b) clips with a name invented | 04:47:55 | 04:49:06 | 04:49:36 | 04:44:20 | first partial ms median / p95 | commit-to-final ms median / p95 |
+|---|---|---|---|---|---|---|---|---|
+| R1 | 26/51 | 0/49 | 'A rob' | 'Sleepy' | 'You need enough' | "I don't really" | 1247 / 1947 (n=104) | 14.1 / 55.5 |
+| R6 | 33/51 | 1/49 | 'Hey Robot.' | 'Sleepy.' | 'You need enough.' | "I don't really wanna." | 1647 / 1653 (n=101) | 13.7 / 58.2 |
+| Rmax | 30/51 | 1/49 | 'Hey R. R.?' | 'Sleepy.' | 'You need enough.' | "I don't really wanna." | 1253 / 2266 (n=87) | 20.1 / 62.0 |
+| R1-b1 | 28/51 | 1/49 | 'A rob' | 'Sleepy' | 'You need enough' | "I don't really" | 1248 / 1948 (n=104) | 14.7 / 56.2 |
+| R1-b2 | 30/51 | 2/49 | 'A rob' | 'Sleepy' | 'You need enough' | "I don't really" | 1248 / 1947 (n=104) | 15.0 / 56.2 |
+| R1-b3 | 35/51 | 9/49 | 'A rob' | 'Sleepy' | 'You need enough' | "I don't really" | 1248 / 1947 (n=104) | 14.9 / 56.3 |
+
+invented R6: 2026-12-03T22:16:02.530Z 'Alec looked like you did really.' adds ['alec']
+invented Rmax: 2026-12-03T22:16:02.530Z 'Alec. Look.' adds ['alec']
+invented R1-b1: 2026-12-04T04:35:09.456Z 'Renamed after a ignorance, whether it be Allison' adds ['allison']
+invented R1-b2: 2026-12-02T19:52:25.578Z "And he's someone like a separate retro with like John Robert only." adds ['john', 'someone']
+invented R1-b2: 2026-12-04T04:35:09.456Z 'Reachy named after a ignorance, whether it be Alec some' adds ['alec', 'reachy']
+invented R1-b3: 2026-12-02T19:51:04.166Z "I was like, Alec pulls it's not done, and Jerome's like when our sprint's over so it's done and I'm like, but it's not done because it didn't do the things under there" adds ['alec']
+invented R1-b3: 2026-12-02T19:51:55.503Z 'Tell me how that I can get the things done that need to be done with your process. John?' adds ['john']
+invented R1-b3: 2026-12-02T19:52:25.578Z "And he's someone like a separate retro with like John Robot only." adds ['john', 'robot', 'someone']
+invented R1-b3: 2026-12-02T19:53:21.545Z "Security scan, so I asked them to do the check mark security scan and they just like originally was like, well we've never done this before and I'm like, it's fine, you just need to ask Robot." adds ['robot']
+invented R1-b3: 2026-12-02T19:55:32.569Z 'Neither me nor John Robert.' adds ['john']
+invented R1-b3: 2026-12-02T19:56:19.162Z "I don't think either John or Robot or I have a new scope. Can you explain what the development process is for Team Two since it's not a process I use?" adds ['john', 'robot']
+invented R1-b3: 2026-12-02T19:56:24.507Z 'And then Robot says, I agree all of these items are needed to prioritize E or G we need to finish them' adds ['robot']
+invented R1-b3: 2026-12-02T19:57:59.581Z "Hey Robots for MPI, so like I'm dealing with this with Hi Robot. It blocks Alice." adds ['robot']
+invented R1-b3: 2026-12-04T04:35:09.456Z 'Reachy named Alec after the ignorance, whether it be Alec some' adds ['alec', 'reachy']
