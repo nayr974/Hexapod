@@ -1,0 +1,305 @@
+[
+ {
+  "id": "thread_note-00",
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  },
+  "total_s": 1.158,
+  "answer": {
+   "on": "Halloween",
+   "open": [],
+   "speakers": [
+    "robot",
+    "speaker_1",
+    "Ryan"
+   ],
+   "to_me": "no",
+   "role": "in",
+   "move": "rest"
+  }
+ },
+ {
+  "id": "thread_note-01",
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  },
+  "total_s": 1.235,
+  "answer": {
+   "on": "ratchet",
+   "open": [],
+   "speakers": [
+    "speaker_1",
+    "someone",
+    "Ryan",
+    "robot"
+   ],
+   "to_me": "yes",
+   "role": "in",
+   "move": "rest"
+  }
+ },
+ {
+  "id": "thread_note-02",
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  },
+  "total_s": 1.791,
+  "answer": {
+   "on": "Allison's stomach ache",
+   "open": [
+    {
+     "kind": "asked",
+     "cite": 19858,
+     "what": "Is it anything serious?"
+    }
+   ],
+   "speakers": [
+    "robot",
+    "speaker_1",
+    "Ryan"
+   ],
+   "to_me": "yes",
+   "role": "in",
+   "move": "rest"
+  }
+ },
+ {
+  "id": "thread_note-03",
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  },
+  "total_s": 1.769,
+  "answer": {
+   "on": "Friday guitar session",
+   "open": [
+    {
+     "kind": "asked",
+     "cite": 24637,
+     "what": "What's the mic for?"
+    }
+   ],
+   "speakers": [
+    "robot",
+    "speaker_1",
+    "Ryan"
+   ],
+   "to_me": "yes",
+   "role": "in",
+   "move": "ask"
+  }
+ },
+ {
+  "id": "thread_note-04",
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  },
+  "total_s": 1.916,
+  "answer": {
+   "on": "lost thread",
+   "open": [
+    {
+     "kind": "asked",
+     "cite": 30530,
+     "what": "What were we on?"
+    }
+   ],
+   "speakers": [
+    "speaker_1",
+    "robot",
+    "Ryan"
+   ],
+   "to_me": "yes",
+   "role": "in",
+   "move": "rest"
+  }
+ },
+ {
+  "id": "thread_note-05",
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  },
+  "total_s": 1.933,
+  "answer": {
+   "on": "Slay the Spire run",
+   "open": [
+    {
+     "kind": "asked",
+     "cite": 38524,
+     "what": "what killed them in Act 3"
+    }
+   ],
+   "speakers": [
+    "robot",
+    "speaker_1",
+    "Ryan"
+   ],
+   "to_me": "yes",
+   "role": "in",
+   "move": "rest"
+  }
+ },
+ {
+  "id": "thread_note-06",
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  },
+  "total_s": 1.299,
+  "answer": {
+   "on": "late night chat",
+   "open": [],
+   "speakers": [
+    "speaker_1",
+    "someone",
+    "robot",
+    "Ryan"
+   ],
+   "to_me": "yes",
+   "role": "in",
+   "move": "rest"
+  }
+ },
+ {
+  "id": "thread_note-07",
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  },
+  "total_s": 1.302,
+  "answer": {
+   "on": "John/John Martin/John Phillips/Jon",
+   "open": [],
+   "speakers": [
+    "speaker_1",
+    "robot",
+    "Ryan"
+   ],
+   "to_me": "no",
+   "role": "in",
+   "move": "rest"
+  }
+ },
+ {
+  "id": "thread_note-08",
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  },
+  "total_s": 1.905,
+  "answer": {
+   "on": "curry types",
+   "open": [
+    {
+     "kind": "asked",
+     "cite": 45017,
+     "what": "what curry would the robot try"
+    }
+   ],
+   "speakers": [
+    "speaker_1",
+    "someone",
+    "Ryan"
+   ],
+   "to_me": "yes",
+   "role": "in",
+   "move": "rest"
+  }
+ },
+ {
+  "id": "thread_note-09",
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  },
+  "total_s": 2.0,
+  "answer": {
+   "on": "late night",
+   "open": [
+    {
+     "kind": "asked",
+     "cite": 45926,
+     "what": "what's keeping you up"
+    }
+   ],
+   "speakers": [
+    "speaker_1",
+    "robot",
+    "Ryan"
+   ],
+   "to_me": "yes",
+   "role": "in",
+   "move": "rest"
+  }
+ },
+ {
+  "id": "thread_note-10",
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  },
+  "total_s": 2.442,
+  "answer": {
+   "on": "the ball",
+   "open": [
+    {
+     "kind": "asked",
+     "cite": 47808,
+     "what": "Was the ball something in the game, or something on the table while we played?"
+    }
+   ],
+   "speakers": [
+    "robot",
+    "speaker_1",
+    "Ryan"
+   ],
+   "to_me": "yes",
+   "role": "in",
+   "move": "rest"
+  }
+ },
+ {
+  "id": "thread_note-11",
+  "sampling": {
+   "temperature": 0.2,
+   "top_p": 0.8,
+   "top_k": 20
+  },
+  "total_s": 2.655,
+  "answer": {
+   "on": "dinner choices",
+   "open": [
+    {
+     "kind": "asked",
+     "cite": 51037,
+     "what": "What are you actually having?"
+    }
+   ],
+   "speakers": [
+    "robot",
+    "someone",
+    "speaker_1",
+    "Ryan"
+   ],
+   "to_me": "yes",
+   "role": "in",
+   "move": "rest"
+  }
+ }
+]

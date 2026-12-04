@@ -64,6 +64,17 @@ action, depending on the context", "Not never").
 * `owed_by_him` at the talk's end is a follow-up candidate for 730's producer
   with his turn as its cite (`followups.add_talk_candidate`).
 
+BRIEF 786: THE WORDING OF `ask`. `ask` is offered only once he has spoken
+since the question and not answered it; while the robot's question is the
+talk's last line (the note is written after the reply) he has not had his
+turn, and the move is `rest`. On the live Tier B the old wording wrote `ask`
+there 21 times in 24, this one 3 in 24 (`bench/786/pooled.txt`). Self-agreement
+on `to_me`, `role` and `move` over the same 12 requests: 9.33 of 12 (old,
+6 pairs) and 9.67 (this, 6 pairs) -- within the old wording's own pair-to-pair
+spread (8 to 11). The sampling (JUDGING, no console override) and the field
+order (`open` before the three) were not the lever; a `to_me` reworded to "the
+last line a person spoke" read worse (7 of 12) and was not kept.
+
 NOT BUILT HERE: `to_me` offered to the addressing gate, and the console's
 conversation view of the note.
 """
@@ -161,7 +172,10 @@ SYSTEM = (
     "talking near it and not with it;\n"
     "- move: what the robot might do next if it fits: \"rest\" (the default), "
     "\"follow\" (go on from what he just said), \"tell\" (bring up something it "
-    "has to tell on this subject), \"ask\" (ask its open question again).\n"
+    "has to tell on this subject), \"ask\" (ask its open question again, only when "
+    "he has spoken since it was asked and his words did not answer it; while the "
+    "robot's question is the last line he has not had his turn, and the move is "
+    "\"rest\").\n"
     "For an owed_by_me item, \"route\": \"web\" or \"memory\" when keeping it is "
     "a lookup (and \"query\": a few search words), else \"none\".\n"
     "An overheard line can place the talk; it is never something told to the robot.")

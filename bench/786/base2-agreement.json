@@ -1,0 +1,49 @@
+{
+ "agree_of_12": {
+  "to_me": 12,
+  "role": 12,
+  "move": 9,
+  "all_three": 9
+ },
+ "disagreements": [
+  {
+   "id": "thread_note-02",
+   "run1": {
+    "to_me": "yes",
+    "role": "in",
+    "move": "ask"
+   },
+   "run2": {
+    "to_me": "yes",
+    "role": "in",
+    "move": "rest"
+   }
+  },
+  {
+   "id": "thread_note-07",
+   "run1": {
+    "to_me": "yes",
+    "role": "in",
+    "move": "follow"
+   },
+   "run2": {
+    "to_me": "yes",
+    "role": "in",
+    "move": "rest"
+   }
+  },
+  {
+   "id": "thread_note-09",
+   "run1": {
+    "to_me": "yes",
+    "role": "in",
+    "move": "rest"
+   },
+   "run2": {
+    "to_me": "yes",
+    "role": "in",
+    "move": "ask"
+   }
+  }
+ ]
+}

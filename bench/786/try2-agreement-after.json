@@ -1,0 +1,36 @@
+{
+ "agree_of_12": {
+  "to_me": 12,
+  "role": 12,
+  "move": 10,
+  "all_three": 10
+ },
+ "disagreements": [
+  {
+   "id": "thread_note-03",
+   "run1": {
+    "to_me": "yes",
+    "role": "in",
+    "move": "rest"
+   },
+   "run2": {
+    "to_me": "yes",
+    "role": "in",
+    "move": "ask"
+   }
+  },
+  {
+   "id": "thread_note-09",
+   "run1": {
+    "to_me": "yes",
+    "role": "in",
+    "move": "rest"
+   },
+   "run2": {
+    "to_me": "yes",
+    "role": "in",
+    "move": "ask"
+   }
+  }
+ ]
+}
