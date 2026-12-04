@@ -42,6 +42,10 @@ USE (stdlib only, so a bench run under `python3 -I` loads it by path):
     g.close()
 
 Benches wired: bench/747/proof.py, bench/748/voice748.py (before/after).
+A bench that runs ON gx10-1 from ssh stdin cannot import this module by path;
+its launcher prepends `preamble()` (this module's DB_URI, LAST_TURN_SQL and
+QUIET_S as source) to the script it sends, so the query has one copy here:
+bench/774/run.py -> bench/774/bench_interruptible.py.
 `tests/test_benchguard.py` holds the guard and that list.
 """
 from __future__ import annotations
@@ -347,6 +351,13 @@ def start(source=None, quiet_s: float = QUIET_S) -> Guard:
     g = Guard(src, first, it)
     atexit.register(g.close)
     return g
+
+
+def preamble() -> str:
+    """The start check's constants as Python source, for a bench run on gx10-1 from
+    ssh stdin: its launcher prepends this, so the script carries no copy of its own."""
+    return (f"DB_URI = {DB_URI!r}\nLAST_TURN_SQL = {LAST_TURN_SQL!r}\n"
+            f"QUIET_S = {float(QUIET_S)!r}\n")
 
 
 def _close(src) -> None:

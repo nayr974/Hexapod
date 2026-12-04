@@ -1,10 +1,12 @@
 """Brief 774 step 0: is the gist's `interruptible` steady on the current model?
 
-Run ON gx10-1 (Tier A listens on 127.0.0.1 only), fed on stdin over ssh:
+Run ON gx10-1 (Tier A listens on 127.0.0.1 only), fed on stdin over ssh by its
+launcher, which prepends `tools/benchguard.py`'s `preamble()` (DB_URI,
+LAST_TURN_SQL, QUIET_S: the ONE copy of the quiet check's query):
 
-    ssh ryan@192.168.88.1 'PYTHONDONTWRITEBYTECODE=1 \
-        /home/ryan/Repos/Hexapod/.venv/bin/python - --pairs 19' \
-        < bench/774/bench_interruptible.py > bench/774/run-<UTC>.json
+    python3 bench/774/run.py --pairs 19 > bench/774/run-<UTC>.json
+
+Sent without the launcher it stops before any read (NameError on DB_URI).
 
 THE FRAME is taken the way the gist takes it: one GET of the robot's
 `/camera/latest.jpg` (`perception.ingest_head.DEFAULT_CAMERA_URL`), decoded,
@@ -20,14 +22,12 @@ at a time. No turn, no row and no session is written anywhere: an engine
 completion carries no session_id, and this script opens the store read-only.
 
 QUIET: before each arm and before each call, his newest live voice/web turn
-(`turns`, session 'reachy', role user) must be more than 600 s old by this box's
-clock; otherwise the arm stops and says so.
+(benchguard's LAST_TURN_SQL) must be more than QUIET_S old by this box's clock;
+otherwise the arm stops and says so.
 
 Recorded per call: the parsed activity, the parsed interruptible (number or
 word), completion tokens, finish_reason, latency, answer length. No sentence.
 """
-
-from __future__ import annotations
 
 import argparse
 import hashlib
@@ -50,8 +50,8 @@ import perception.gist as gist  # noqa: E402
 import perception.ingest_head as ingest  # noqa: E402
 import perception.sampling as sampling  # noqa: E402
 
-STORE = "file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro"
-QUIET_S = 600.0
+# DB_URI, LAST_TURN_SQL and QUIET_S come from benchguard.preamble(), prepended by run.py.
+STORE = DB_URI  # noqa: F821
 TIER_A = "http://127.0.0.1:18300"   # the live container's argv: --host 127.0.0.1 --port 18300
 MODEL = "qwen3.8-flash-next"        # the live container's --served-model-name
 
@@ -76,12 +76,11 @@ class RoStore:
 
 
 def quiet(conn) -> dict:
-    ts = conn.execute("select max(ts) from turns where session_id='reachy' and role='user' "
-                      "and source in ('voice','web')").fetchone()[0]
+    ts = conn.execute(LAST_TURN_SQL).fetchone()[0]  # noqa: F821
     now = time.time()
     last = datetime.strptime(ts, "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=timezone.utc).timestamp()
     return {"last_turn": ts, "now": datetime.fromtimestamp(now, timezone.utc).isoformat(),
-            "age_s": round(now - last, 1), "quiet": now - last > QUIET_S}
+            "age_s": round(now - last, 1), "quiet": now - last > QUIET_S}  # noqa: F821
 
 
 def frame() -> tuple[bytes, dict]:

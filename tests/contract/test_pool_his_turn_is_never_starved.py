@@ -53,6 +53,8 @@ from brain.gateway.pool import (
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 pytestmark = pytest.mark.asyncio
 
 #: A request whose last message says this is held open after one chunk, as a

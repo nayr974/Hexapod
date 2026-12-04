@@ -331,6 +331,26 @@ def test_no_second_copy_of_the_start_check_anywhere_in_bench_or_tools():
     assert hits == []
 
 
+def test_the_774_stdin_bench_takes_the_guards_query_from_its_launcher():
+    """bench/774 runs ON gx10-1 from ssh stdin, so it cannot import the guard by
+    path: its launcher prepends `benchguard.preamble()`, and the script itself
+    carries no query, no store URI and no 600 s of its own."""
+    bench = (REPO / "bench/774/bench_interruptible.py").read_text()
+    assert "from turns" not in bench and "?mode=ro" not in bench
+    assert "600" not in bench
+    spec = importlib.util.spec_from_file_location("run774", REPO / "bench/774/run.py")
+    run774 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(run774)
+    sent = run774.script()
+    assert sent.startswith(benchguard.preamble())
+    assert sent.count(repr(benchguard.LAST_TURN_SQL)) == 1
+    ns: dict = {}
+    exec(compile(benchguard.preamble(), "preamble", "exec"), ns)
+    assert ns["LAST_TURN_SQL"] == benchguard.LAST_TURN_SQL
+    assert ns["DB_URI"] == benchguard.DB_URI and ns["QUIET_S"] == benchguard.QUIET_S
+    compile(sent, "bench_interruptible", "exec")
+
+
 def test_the_helper_is_stdlib_only_for_isolated_python():
     """`proof.sh` runs `python3 -I`: the helper must load by path, stdlib only."""
     tree = ast.parse((REPO / "tools/benchguard.py").read_text())
