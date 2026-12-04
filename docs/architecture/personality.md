@@ -538,7 +538,11 @@ The robot follows the talk (750, 751, 755, 756). At each utterance a note is wri
 where the talk is (`state.social.thread`): what it is on, at most two open items each
 citing a turn, who is speaking and to whom, and a next move (rest, follow, tell, ask)
 priced by how many of its replies in a row ended in a question and by quiet, never
-barred by quiet alone. The reply reads the note as one short slot, frozen at his onset.
+barred by quiet alone. The move is `ask` only once he has spoken since the robot's
+question and not answered it; while that question is the talk's last line the move is
+`rest` (786: before it the note said `ask` on such a line in 21 of 24 runs, 3 of 24
+after; the note's run-to-run agreement, about 9.5 of 12 on its three fields, is the
+model's own and was not moved). The reply reads the note as one short slot, frozen at his onset.
 While he is still speaking, a slim second-model pass on a stable partial starts his
 turn's lookups, adopted at his commit when their words survived and dropped otherwise,
 and may name one small wordless movement, performed at once through the one decider and

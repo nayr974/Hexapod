@@ -13,6 +13,9 @@ each section.
 
 ## Answered
 
+### 355. The event log's free-text search index is dropped (his own session; recorded 2026-12-04 23:28Z)
+**His words.** Shown 794's results (the store 7.28 GB, `ledger_fts` 1.61 GB of it with no production reader; dropping it removes free-text search of events from the console) and asked drop or keep: "Drop the index. What can we do about the deeper memory lookup being 0 for 45?" **Effect.** Folded into brief 797: one engine-down window drops `ledger_fts` and what feeds it, builds `ledger(source, id)` and `turns(session_id, id)`, runs `ANALYZE` and one `VACUUM`. The console's free-text search over events goes or answers by indexed filters only. The monthly split of the event log and any removal of rows stay his and are not touched; the planning session's advice was to leave the log whole until the disk is about half full. His question is brief 799: the memory legs start on the stable partial with no Tier B call in front of them, what is in hand joins the first Tier A request, the request never waits, a short turn is searched by its thread, and each turn's row says in or late.
+
 ### 354. Silero 5 stays; no fused or newer voice detector (his own session; recorded 2026-12-04 22:06Z)
 **His words.** He raised that some people run Silero 5 and 6 together ("Fusing the two scores at or below v5 alone on every benchmark set, so neither model's weak spot shows up", the scriptrs project) and that 6.3 is out. Shown 685b's table (seven arms on the day's own clips; no arm meets 685's bar against the same run's v5): "ok we'll keep what we have, great". **Effect.** The live detector stays Silero 5 (5.1.2). Nothing was built or swapped. The results are on `review/685b` (`docs/results/685-silero-vad-6.md`), not landed. The clip pull on gx10-2 (`bench/685/pull.sh`) was refused by the worker's permission check and ran only after he added the allow rule in that session himself.
 
