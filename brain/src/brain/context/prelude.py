@@ -455,7 +455,7 @@ def prelude_for_store(store: Any, memory_root: str | pathlib.Path | None = None,
     stamp = time.time() if kw.get("now") is None else float(kw["now"])
     return render_prelude(memory_root, service_day=day, session_id=session_id,
                           count_tokens=count_tokens,
-                          known_people=_known_people_rows(store),
+                          known_people=known_people_rows(store),
                           on_my_mind=on_my_mind_rows(store, now=stamp),
                           pages=pages_rows(store), **kw)
 
@@ -491,7 +491,7 @@ def pages_rows(store: Any) -> Mapping[str, Any] | None:
         return None
 
 
-def _known_people_rows(store: Any) -> Mapping[str, Any] | None:
+def known_people_rows(store: Any) -> Mapping[str, Any] | None:
     """`state.mind.people`'s own `people` member, or None.
 
     **281.** The read belongs here and not in `LiveBlockSource` because this
@@ -519,7 +519,7 @@ def _known_people_rows(store: Any) -> Mapping[str, Any] | None:
 def on_my_mind_rows(store: Any, *, now: float | None = None) -> Mapping[str, Any] | None:
     """BRIEF 404: the four ledgers' rows, as `render_on_my_mind` reads them.
 
-    Read through the store as `_known_people_rows` reads `mind.people` -- no
+    Read through the store as `known_people_rows` reads `mind.people` -- no
     `mind` import -- once per prelude build (boot, 04:00, an off-turn
     re-seal), never on a turn. The curiosity read is the prefix range
     `residents.read_curiosities` uses, unbounded for that function's reason

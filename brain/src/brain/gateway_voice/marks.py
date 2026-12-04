@@ -64,6 +64,8 @@ from ..row_keys import (
     MARKS_FIRST_HEARD_ANCHOR,
     MARKS_FIRST_TEXT,
     MARKS_MIC,
+    MARKS_NAME_BOOST,
+    MARKS_NAME_PHRASES,
     MARKS_SECOND_PASS_BOUND,
     MARKS_SECOND_PASS_CHARS,
     MARKS_SECOND_PASS_CLIP_S,
@@ -496,7 +498,9 @@ def build_turn_marks_row(
                      #: Planning 2026-12-03 (decision 107): both listens'
                      #: texts, the second's own even when a rule kept the
                      #: first's.
-                     MARKS_FIRST_TEXT, MARKS_SECOND_TEXT)},
+                     MARKS_FIRST_TEXT, MARKS_SECOND_TEXT,
+                     #: BRIEF 777: the phrase count and boost it was told.
+                     MARKS_NAME_PHRASES, MARKS_NAME_BOOST)},
         "marks_ms": {
             name: _ms(anchor, value) for name, value in present.items() if anchor is not None
         },

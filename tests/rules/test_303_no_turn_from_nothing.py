@@ -86,7 +86,7 @@ def _run(coro):
     return asyncio.run(coro)
 
 
-def _granite(url, pcm, key, timeout, model):
+def _granite(url, pcm, key, timeout, model, contexts):
     """The engine's answer at 18:40:25Z, as a `_post` double.
 
     Production's signature, positionally -- `_post`'s own docstring says why
@@ -107,7 +107,7 @@ def test_the_18_40_25z_fixture_commits_nothing_and_names_why():
     No request is made at all -- the `_post` double raises if called -- so
     the engine never gets the chance to write words into silence.
     """
-    def never(url, pcm, key, timeout, model):  # pragma: no cover - must not run
+    def never(url, pcm, key, timeout, model, contexts):  # pragma: no cover - must not run
         raise AssertionError("the engine was asked to transcribe silence")
 
     res = _run(sp.transcribe(
@@ -244,7 +244,7 @@ def _engine(*, never: bool = False):
     `never=True` asserts the engine is not asked at all, which is half of
     what the refusal is for.
     """
-    def post(url, pcm, key, timeout, model):
+    def post(url, pcm, key, timeout, model, contexts):
         if never:  # pragma: no cover - the assertion is that this never runs
             raise AssertionError("the engine was asked to transcribe silence")
         return "Thank you."

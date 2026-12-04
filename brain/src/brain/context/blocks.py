@@ -1847,6 +1847,66 @@ def _known_people_text(names: Sequence[str]) -> str:
             + "the room; the room model below says who is.")
 
 
+def known_people_names(people: Mapping[str, Any] | None, *,
+                       limit: int = KNOWN_PEOPLE_MAX,
+                       budget: int | None = KNOWN_PEOPLE_BUDGET_TOKENS,
+                       count_tokens: TokenCounter = approx_tokens) -> list[str]:
+    """BRIEF 777: the display names `render_known_people` shows, in its order
+    and under its bound -- THE ONE OWNER of which names those are. The voice
+    gateway boosts these on both listens (`gateway_voice/name_boost.py`), so
+    the names it listens for are the names the prompt says it knows. A
+    faceless person's relation is not part of a name and is not returned."""
+    return [display for display, _shown in _known_people_entries(
+        people, limit=limit, budget=budget, count_tokens=count_tokens)]
+
+
+def _known_people_entries(people: Mapping[str, Any] | None, *, limit: int,
+                          budget: int | None,
+                          count_tokens: TokenCounter) -> list[tuple[str, str]]:
+    """`(display, shown)` per person the block shows: the bare name, and the
+    name as the block writes it (with a faceless person's relation)."""
+    if not isinstance(people, Mapping) or not people:
+        return []
+    #: BRIEF 402 (3): THE BACKSTOP. A record keyed by a stranger's handle, or
+    #: displaying one, is not a person the robot knows (Ryan, 2026-11-08: "I don't
+    #: think we should include 'anon cda8c2'"). The nightly no longer mints them
+    #: and retires the ones it did; this refusal is for a store that has not had
+    #: that nightly yet, so a hash never reaches the prelude.
+    records = [(str(slug), rec) for slug, rec in people.items()
+               if isinstance(rec, Mapping)
+               and not is_stranger_key(slug) and not is_stranger_key(rec.get("display"))]
+    if not records:
+        return []
+    records.sort(key=_known_people_key, reverse=True)
+    entries: list[tuple[str, str]] = []
+    for slug, record in records[:max(0, limit)]:
+        display = record.get("display")
+        name = str(display).strip() if isinstance(display, str) else ""
+        #: THE SLUG IS THE FALLBACK AND NOT A SKIP. A record with no `display`
+        #: is still someone the robot knows, and the slug is derived from the
+        #: name it was first told -- 12 of 12 carry `display` on the live store
+        #: today, so this is the untested branch and is recorded as one.
+        name = name or slug
+        shown = name
+        #: BRIEF 567: a person he named and no face carries how he spoke of
+        #: them, in his words, and nothing about being seen or in the room.
+        relation = record.get("relation") if record.get("faceless") else None
+        if isinstance(relation, str) and " ".join(relation.split()):
+            shown = f'{name} ("{" ".join(relation.split()[:KNOWN_RELATION_WORDS])}")'
+        entries.append((name, shown))
+    #: The budget is a CEILING ON THE BLOCK, paid by dropping names from the
+    #: END -- the oldest-seen -- and never by cutting the sentence, which is
+    #: the part that does the work. A truncated instruction is worse than a
+    #: shorter list, so the sentence is built ONCE, by `_known_people_text`,
+    #: and only the list it wraps gets shorter.
+    while len(entries) > 1:
+        if budget is None or count_tokens(
+                _known_people_text([s for _n, s in entries])) <= budget:
+            break
+        entries.pop()
+    return entries
+
+
 def render_known_people(people: Mapping[str, Any] | None, *,
                         limit: int = KNOWN_PEOPLE_MAX,
                         budget: int | None = KNOWN_PEOPLE_BUDGET_TOKENS,
@@ -1859,47 +1919,17 @@ def render_known_people(people: Mapping[str, Any] | None, *,
     string, because **an empty block is absent and not a heading**: a heading
     over no names tells the model there is a list and that it is empty, which
     is a worse thing to say than nothing.
+
+    Which names, in which order and under which bound, is
+    `_known_people_entries`'s (BRIEF 777: shared with the listens' boost).
     """
-    if not isinstance(people, Mapping) or not people:
+    entries = _known_people_entries(people, limit=limit, budget=budget,
+                                    count_tokens=count_tokens)
+    if not entries:
         return ""
-    #: BRIEF 402 (3): THE BACKSTOP. A record keyed by a stranger's handle, or
-    #: displaying one, is not a person the robot knows (Ryan, 2026-11-08: "I don't
-    #: think we should include 'anon cda8c2'"). The nightly no longer mints them
-    #: and retires the ones it did; this refusal is for a store that has not had
-    #: that nightly yet, so a hash never reaches the prelude.
-    records = [(str(slug), rec) for slug, rec in people.items()
-               if isinstance(rec, Mapping)
-               and not is_stranger_key(slug) and not is_stranger_key(rec.get("display"))]
-    if not records:
-        return ""
-    records.sort(key=_known_people_key, reverse=True)
-    names: list[str] = []
-    for slug, record in records[:max(0, limit)]:
-        display = record.get("display")
-        name = str(display).strip() if isinstance(display, str) else ""
-        #: THE SLUG IS THE FALLBACK AND NOT A SKIP. A record with no `display`
-        #: is still someone the robot knows, and the slug is derived from the
-        #: name it was first told -- 12 of 12 carry `display` on the live store
-        #: today, so this is the untested branch and is recorded as one.
-        name = name or slug
-        #: BRIEF 567: a person he named and no face carries how he spoke of
-        #: them, in his words, and nothing about being seen or in the room.
-        relation = record.get("relation") if record.get("faceless") else None
-        if isinstance(relation, str) and " ".join(relation.split()):
-            name = f'{name} ("{" ".join(relation.split()[:KNOWN_RELATION_WORDS])}")'
-        names.append(name)
-    #: The budget is a CEILING ON THE BLOCK, paid by dropping names from the
-    #: END -- the oldest-seen -- and never by cutting the sentence, which is
-    #: the part that does the work. A truncated instruction is worse than a
-    #: shorter list, so the sentence is built ONCE, by `_known_people_text`,
-    #: and only the list it wraps gets shorter.
-    while len(names) > 1:
-        body = _known_people_text(names)
-        if budget is None or count_tokens(body) <= budget:
-            return body
-        names.pop()
+    names = [shown for _name, shown in entries]
     #: **THE LAST NAME AND THE SENTENCE ARE THE FLOOR, NOT A STEP ON THE WAY
-    #: TO NOTHING.** The loop above stops at one name rather than popping it:
+    #: TO NOTHING.** The entries loop stops at one name rather than popping it:
     #: a budget too small to hold the sentence plus one name is a budget that
     #: is wrong, and the honest reading of it is "this block costs more than
     #: you budgeted" -- not an empty string, which reads downstream as "the

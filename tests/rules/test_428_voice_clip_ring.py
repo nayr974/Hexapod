@@ -95,7 +95,7 @@ def _session(config: VoiceConfig, rows: list, *, session_id: str = LIVE,
 @contextlib.contextmanager
 def _engine(order: list[str] | None = None, *, answer: str = SECOND):
     """`transcribe` with the HTTP leg doubled; `test_303`'s `_engine`."""
-    def post(url, pcm, key, timeout, model):
+    def post(url, pcm, key, timeout, model, contexts):
         if order is not None:
             order.append("post")
         return answer

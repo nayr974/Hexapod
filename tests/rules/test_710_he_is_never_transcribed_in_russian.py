@@ -74,7 +74,7 @@ def _run(coro):
 
 def _answer(text: str):
     """A `_post` double with production's signature, positionally."""
-    def post(url, pcm, key, timeout, model):
+    def post(url, pcm, key, timeout, model, contexts):
         return text
     return post
 

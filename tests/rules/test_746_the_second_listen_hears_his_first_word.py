@@ -7,7 +7,7 @@ STT". The second listen's clip began 0.5 s before the VAD's open; when the VAD
 opened late on a soft first word the clip began mid-word or after it, and its
 text replaced the first pass's.
 
-(1) the pre-roll is 1.0 s and a console setting (`hearing.pre_roll_s`), read
+(1) the pre-roll is a console setting (`hearing.pre_roll_s`), read
     at each turn's onset; 0.5 is the way back.
 (2) where the first partial arrived before the VAD's open less the pre-roll,
     the clip starts at that partial less `FIRST_PARTIAL_MARGIN_S`, bounded by
@@ -76,7 +76,7 @@ def _run(coro):
 
 
 def _answer(text: str):
-    def post(url, pcm, key, timeout, model):
+    def post(url, pcm, key, timeout, model, contexts):
         return text
     return post
 
@@ -84,16 +84,16 @@ def _answer(text: str):
 # ------------------------------------------------------------- (1) the setting
 
 
-def test_the_pre_roll_is_one_second_and_a_console_setting():
-    assert sp.ONSET_PRE_ROLL_S == 1.0
+def test_the_pre_roll_is_a_console_setting_defaulting_to_0_65():
+    assert sp.ONSET_PRE_ROLL_S == 0.65  # decision 346 (777): was 1.0
     assert sp.PRE_ROLL_WAY_BACK_S == 0.5
     spec = knobs.CATALOGUE_BY_NAME[sp.PRE_ROLL_KNOB]
-    assert spec.type == "float" and spec.value == 1.0
+    assert spec.type == "float" and spec.value == 0.65
     assert spec.min <= 0.5 <= spec.max and not spec.restart_required
     #: live with no applier: the gateway reads the row itself.
     assert sp.PRE_ROLL_KNOB in knobs.READ_BY_THE_GATEWAY
-    assert knobs.public({"key": sp.PRE_ROLL_KNOB, "value": 1.0})["live"] is True
-    assert knobs.public({"key": sp.PRE_ROLL_KNOB, "value": 1.0})["default"] == 1.0
+    assert knobs.public({"key": sp.PRE_ROLL_KNOB, "value": 0.65})["live"] is True
+    assert knobs.public({"key": sp.PRE_ROLL_KNOB, "value": 0.65})["default"] == 0.65
 
 
 class _Store:
@@ -110,9 +110,9 @@ class _Store:
 
 
 def test_the_setting_is_read_at_the_onset_and_bounded():
-    assert sp.pre_roll_s(None) == 1.0
-    assert sp.pre_roll_s(_Store()) == 1.0
-    assert sp.pre_roll_s(_Store(fail=True)) == 1.0
+    assert sp.pre_roll_s(None) == 0.65
+    assert sp.pre_roll_s(_Store()) == 0.65
+    assert sp.pre_roll_s(_Store(fail=True)) == 0.65
     assert sp.pre_roll_s(_Store({sp.PRE_ROLL_KNOB: {"value": 0.5}})) == 0.5
     assert sp.pre_roll_s(_Store({sp.PRE_ROLL_KNOB: {"value": 99}})) == sp.PRE_ROLL_MAX_S
     #: A buffer given the reader asks it at the onset, once per clip.
@@ -123,11 +123,11 @@ def test_the_setting_is_read_at_the_onset_and_bounded():
     b.mark_onset()
     assert store.reads == 1
     assert b.seconds == pytest.approx(0.5) and b.pre_roll_used == 0.5
-    #: And without one the default holds: 1.0 s in front of the open.
+    #: And without one the default holds: 0.65 s in front of the open (decision 346).
     d = sp.UtteranceBuffer()
     d.add(_speech(5.0))
     d.mark_onset()
-    assert d.seconds == pytest.approx(1.0) and d.lead_s == pytest.approx(4.0)
+    assert d.seconds == pytest.approx(0.65) and d.lead_s == pytest.approx(4.35)
 
 
 # ------------------------------------------------- (2) the clip reaches back
@@ -169,11 +169,11 @@ def test_a_partial_after_the_open_leaves_the_pre_roll_alone():
     b.note_partial()
     b.add(_speech(1.0))
     assert b.reached_partial is False
-    assert b.first_partial_s() == pytest.approx(1.4)
+    assert b.first_partial_s() == pytest.approx(sp.ONSET_PRE_ROLL_S + 0.4)
     #: only the first partial counts, and `take` forgets it.
     b.add(_speech(0.2))
     b.note_partial()
-    assert b.first_partial_s() == pytest.approx(1.4)
+    assert b.first_partial_s() == pytest.approx(sp.ONSET_PRE_ROLL_S + 0.4)
     b.take()
     assert b.first_partial_s() is None and b.pre_roll_used is None
 
@@ -232,7 +232,7 @@ def test_a_capitalised_second_listen_takes_the_word_as_he_said_it():
 
 
 def test_only_the_second_listen_s_own_source_carries_a_rule():
-    def late(url, pcm, key, timeout, model):
+    def late(url, pcm, key, timeout, model, contexts):
         raise OSError("down")
     res = _run(sp.transcribe(_speech(1.0), "Hey robot.", url="http://x", post=late))
     assert res.source == sp.SOURCE_ERROR and res.rule is None

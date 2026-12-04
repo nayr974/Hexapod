@@ -664,8 +664,16 @@ class NemoSpeechWsEngine:
         api_key: str = "",
         diarization: bool = True,
         backoff: ConnectBackoff | None = None,
+        speech_contexts: Callable[[], list[dict[str, Any]]] | None = None,
     ) -> None:
         self.url = url
+        #: BRIEF 777: the names this socket is told, read at each open (the
+        #: field is accepted only before the first frame, so a socket keeps the
+        #: list it opened with and the next rotation reads the list again).
+        self.speech_contexts = speech_contexts
+        #: The phrase count and boost the last `session_update` carried.
+        self.last_name_phrases = 0
+        self.last_name_boost = 0.0
         #: Task 34 D.2: ask for speaker tags on EVERY session -- the first one
         #: and every rotation -- because the field is accepted only before the
         #: first audio frame and this box replaces its socket every 30 minutes.
@@ -721,6 +729,18 @@ class NemoSpeechWsEngine:
             session["word_timestamps"] = False
         if self.language:
             session["language"] = self.language
+        #: BRIEF 777: the robot's name and the known names, with the boost;
+        #: nothing at boost 0. A failed read opens the socket without them.
+        contexts: list[dict[str, Any]] = []
+        if self.speech_contexts is not None:
+            try:
+                contexts = list(self.speech_contexts() or ())
+            except Exception:  # noqa: BLE001 - the socket opens without names
+                log.warning("voice: the STT name phrases could not be built", exc_info=True)
+        if contexts:
+            session["speech_contexts"] = contexts
+        self.last_name_phrases = sum(len(c.get("phrases") or ()) for c in contexts)
+        self.last_name_boost = float(max((c.get("boost") or 0.0 for c in contexts), default=0.0))
         return {"type": "session.update", "session": session}
 
     def authorized(self) -> tuple[str, dict[str, str]]:
@@ -791,12 +811,14 @@ class NemoSpeechWsEngine:
         # every open rather than argued about.
         log.info(
             "voice: STT session %d open on %s in %.1f ms "
-            "(epoch %s, speaker_diarization=%s)",
+            "(epoch %s, speaker_diarization=%s, name phrases %d at boost %.1f)",
             self._sessions,
             self.url,
             (asyncio.get_running_loop().time() - started) * 1000.0,
             stream.speaker_epoch,
             self.diarization,
+            self.last_name_phrases,
+            self.last_name_boost,
         )
         return stream
 

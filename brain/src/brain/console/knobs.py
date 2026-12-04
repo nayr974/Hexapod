@@ -51,6 +51,7 @@ from typing import Any
 
 from mind import prices as _mind_prices
 
+from ..gateway_voice import name_boost as _name_boost
 from ..gateway_voice import second_pass as _second_pass
 from ..turn import gates as gates_mod
 from ..turn.gates import GateConfig
@@ -300,6 +301,17 @@ CATALOGUE: tuple[KnobSpec, ...] = (
         max=_second_pass.PRE_ROLL_MAX_S,
         description=_second_pass.PRE_ROLL_DESCRIPTION,
     ),
+    #: --- BRIEF 777: how strongly both listens lean toward the names. Read by
+    #: the voice gateway from the store at each request (the streaming
+    #: listen: at each socket's open), so a write is live with no applier.
+    _spec(
+        _name_boost.NAME_BOOST_KNOB,
+        type="float",
+        value=_name_boost.NAME_BOOST_DEFAULT,
+        min=_name_boost.NAME_BOOST_MIN,
+        max=_name_boost.NAME_BOOST_MAX,
+        description=_name_boost.NAME_BOOST_DESCRIPTION,
+    ),
 )
 
 CATALOGUE_BY_NAME: dict[str, KnobSpec] = {spec.name: spec for spec in CATALOGUE}
@@ -308,7 +320,8 @@ CATALOGUE_BY_NAME: dict[str, KnobSpec] = {spec.name: spec for spec in CATALOGUE}
 READ_BY_THE_MIND: frozenset[str] = frozenset(p.name for p in _mind_prices.SETTINGS)
 #: BRIEF 746 (1): the knobs the voice gateway reads from the store itself, at
 #: each turn's onset: live with no applier.
-READ_BY_THE_GATEWAY: frozenset[str] = frozenset({_second_pass.PRE_ROLL_KNOB})
+READ_BY_THE_GATEWAY: frozenset[str] = frozenset({_second_pass.PRE_ROLL_KNOB,
+                                                 _name_boost.NAME_BOOST_KNOB})
 
 
 # ------------------------------------------------------------------ appliers

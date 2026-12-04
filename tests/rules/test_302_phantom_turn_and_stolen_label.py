@@ -288,7 +288,7 @@ def test_any_non_empty_answer_replaces_the_streaming_text_however_long():
     """
     longer = "Thank you. So what I was going to say about the album is this."
 
-    def post_longer(url, pcm, key, timeout, model):
+    def post_longer(url, pcm, key, timeout, model, contexts):
         return longer
 
     res = _run(sp.transcribe(b"\x00\x00" * 8000, PHANTOM, url="http://x",
@@ -300,7 +300,7 @@ def test_any_non_empty_answer_replaces_the_streaming_text_however_long():
     assert res.differs is True
     assert res.used_second_pass is True
 
-    def post_shorter(url, pcm, key, timeout, model):
+    def post_shorter(url, pcm, key, timeout, model, contexts):
         return "Hm."
 
     short = _run(sp.transcribe(b"\x00\x00" * 8000, longer, url="http://x",
@@ -360,7 +360,7 @@ def test_a_phantom_final_and_a_real_short_reply_leave_identical_evidence():
     the streaming pass produced from music from one he actually spoke, it is
     not in `SecondPassResult` today.
     """
-    def post(url, pcm, key, timeout, model):
+    def post(url, pcm, key, timeout, model, contexts):
         return "Thank you."
 
     fields = ("source", "text", "streaming_chars", "second_pass_chars",
@@ -672,7 +672,7 @@ def test_a_silent_clip_and_an_empty_streaming_final_still_become_a_turn():
     silence = b"\x00\x00" * int(2.944 * sp.SAMPLE_RATE)
     assert len(silence) == 94208
 
-    def granite(url, pcm, key, timeout, model):
+    def granite(url, pcm, key, timeout, model, contexts):
         return "Thank you."
 
     #: FLIPPED BY 303, AND THE FLIP IS A CHANGE OF SUBJECT, NOT OF VERDICT.

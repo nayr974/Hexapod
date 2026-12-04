@@ -6939,11 +6939,13 @@ const DOMAINS = [
       //: and merged are counted from the gateway's own rows, under them with
       //: the chart; the page lists the lines it did not take and why.
       //: Brief 746 (1): how much audio the second listen keeps in front of
-      //: the moment the detector heard him start, with its default (1.0;
-      //: 0.5 the way back); read at his next turn's start (`live`).
+      //: the moment the detector heard him start, with its default (0.65,
+      //: decision 346; 0.5 the way back); read at his next turn's start (`live`).
+      //: Brief 777: how strongly both listens lean toward the robot's name and
+      //: the names it knows (0 sends none); read at each request (`live`).
       ["Hearing", Object.assign(withOver(seriesPanel("second_pass.ms"), hearingOver), {
         group: "Hearing", view: "hearing", also: ["speakers"], fig: "last heard",
-        knobs: ["hearing.pre_roll_s"],
+        knobs: ["hearing.pre_roll_s", "hearing.name_boost"],
         gload: hearingLoad, under: hearingUnder,
         //: S8: the voices waiting for a name: turns with a tag and no name bound.
         extra: [() => api("/api/turns" + qs({ limit: 60, session: "conversation" })), r => waiting(((r && r.turns) || [])

@@ -72,7 +72,7 @@ def _session(clips: Path, rows: list, *, drive: bool = True) -> VoiceSession:
 
 @contextlib.contextmanager
 def _engine(answer: str):
-    def post(url, pcm, key, timeout, model):
+    def post(url, pcm, key, timeout, model, contexts):
         return answer
 
     real = sp.transcribe

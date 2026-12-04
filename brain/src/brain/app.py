@@ -4245,7 +4245,7 @@ class Brain:
         if not voice.enabled:
             log.info("voice: gateway disabled (BRAIN_VOICE_ENABLED=0)")
             return
-        from .gateway_voice import NemoSpeechWsEngine, Qwen3TtsEngine, mount_voice
+        from .gateway_voice import NemoSpeechWsEngine, Qwen3TtsEngine, mount_voice, name_boost
 
         # TASK 54 PART B.1. THE ONLY `start()` IN THE PROCESS, and it is here
         # because this is the line that knows it is a real gateway and not a
@@ -4274,6 +4274,9 @@ class Brain:
             # the engine rejects the field once audio has started and a
             # service without a diarizer loaded refuses it outright.
             diarization=voice.stt_diarization,
+            #: BRIEF 777: both listens are told the names; this one at each
+            #: socket's open, from the store as it is then.
+            speech_contexts=lambda: name_boost.speech_contexts(self.store),
         )
         self.tts = Qwen3TtsEngine(
             url=voice.tts_url,

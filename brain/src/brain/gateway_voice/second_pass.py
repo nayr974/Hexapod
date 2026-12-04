@@ -64,6 +64,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from .turn_end import VAD_THRESHOLD
 
@@ -277,7 +278,11 @@ MAX_BUFFER_BYTES = int(MAX_BUFFER_S * _BYTES_PER_S)
 #: of turns against 11.7% for any other word. This is the DEFAULT of the
 #: console setting `PRE_ROLL_KNOB`, read at each turn's onset
 #: (`pre_roll_s`); 0.5 is the way back, written on the console.
-ONSET_PRE_ROLL_S = 1.0
+#:
+#: BRIEF 777: 0.65, on decision 346 (Ryan: "let's set it to 0.65s"). The live
+#: knob was written to 0.65 on the console first (2026-12-04 04:55:53Z); this
+#: moves the code default with it. 0.5 stays the way back.
+ONSET_PRE_ROLL_S = 0.65
 PRE_ROLL_WAY_BACK_S = 0.5
 PRE_ROLL_KNOB = "hearing.pre_roll_s"
 PRE_ROLL_MIN_S = 0.0
@@ -285,7 +290,7 @@ PRE_ROLL_MAX_S = 3.0
 PRE_ROLL_DESCRIPTION = (
     "Seconds of audio the second listen keeps in front of the moment the voice "
     "detector heard him start. The detector opens late on a soft first word, so "
-    "too little cuts his first word off; 0.5 was the value before 2026-12-03. "
+    "too little cuts his first word off; 0.65 since decision 346, 0.5 the way back. "
     "Read at his next turn's start.")
 
 
@@ -865,8 +870,18 @@ def _wav(pcm: bytes, rate: int = SAMPLE_RATE) -> bytes:
             b"data" + struct.pack("<I", len(pcm)) + pcm)
 
 
+def _contexts_part(boundary: str, contexts: list[dict[str, Any]]) -> bytes:
+    """BRIEF 777: the `speech_contexts` form field, or nothing for `[]`. Kept
+    out of `_post` so the second-pass path's branch census (302) is unchanged:
+    whether names are sent is not a question about speech."""
+    if not contexts:
+        return b""
+    return (f"--{boundary}\r\nContent-Disposition: form-data; "
+            f"name=\"speech_contexts\"\r\n\r\n").encode() + json.dumps(contexts).encode() + b"\r\n"
+
+
 def _post(url: str, pcm: bytes, key: str | None, timeout_s: float,
-          model: str) -> str:
+          model: str, contexts: list[dict[str, Any]]) -> str:
     """One transcription. `model` is REQUIRED and positional on purpose.
 
     TASK 285. It could have been given a default equal to `MODEL`, and then a
@@ -878,10 +893,14 @@ def _post(url: str, pcm: bytes, key: str | None, timeout_s: float,
     double fail loudly in the suite instead of quietly on the robot; the
     signature itself is pinned by
     `test_a_post_double_carries_production_s_signature`.
+
+    BRIEF 777: `contexts` is the `speech_contexts` field (the names, and the
+    boost), REQUIRED for the same reason; `[]` sends no field.
     """
     b = "----hexapod-second-pass"
     body = (f"--{b}\r\nContent-Disposition: form-data; "
             f"name=\"model\"\r\n\r\n{model}\r\n").encode()
+    body += _contexts_part(b, contexts)
     body += (f"--{b}\r\nContent-Disposition: form-data; name=\"file\"; "
              f"filename=\"utterance.wav\"\r\nContent-Type: audio/wav\r\n\r\n").encode()
     body += _wav(pcm) + b"\r\n" + f"--{b}--\r\n".encode()
@@ -906,6 +925,7 @@ async def transcribe(
     post=_post,
     served: ServedModel | None = None,
     first_partial_s: float | None = None,
+    contexts: list[dict[str, Any]] | None = None,
 ) -> SecondPassResult:
     """Re-read `pcm`; return the text the gateway should act on, and why.
 
@@ -968,7 +988,7 @@ async def transcribe(
     budget = max(0.001, float(deadline_ms) / 1000.0)
     try:
         text = await asyncio.wait_for(
-            asyncio.to_thread(post, url, pcm, api_key, budget, model),
+            asyncio.to_thread(post, url, pcm, api_key, budget, model, list(contexts or ())),
             timeout=budget)
     except TimeoutError:
         # A LATE REPLY IS DISCARDED, NOT CARRIED. `wait_for` cancels the wait;

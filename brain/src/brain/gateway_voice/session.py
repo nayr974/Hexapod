@@ -101,7 +101,7 @@ from ..turn import why  # noqa: F401
 from ..turn.clock import Clock
 from ..turn.committed import COMMITS
 from ..turn.heard import HEARD, Speaking
-from . import clip_ring, head_ring, protocol, second_pass
+from . import clip_ring, head_ring, name_boost, protocol, second_pass
 from . import speculate as speculate_mod
 from .anchors import ANCHORS
 from .config import VoiceConfig
@@ -3883,6 +3883,16 @@ class VoiceSession:
             with contextlib.suppress(Exception):
                 abandon(self.session_id, cause)
 
+    def _name_contexts(self) -> list[dict[str, Any]]:
+        """BRIEF 777: the second listen's `speech_contexts` for this request:
+        the robot's forms and the known names, at the console's boost, read
+        from the store now (`gateway_voice/name_boost.py`). Never raises."""
+        try:
+            return name_boost.speech_contexts(getattr(self.engine, "store", None))
+        except Exception:  # noqa: BLE001 - the listen goes on without names
+            log.warning("voice: the name phrases could not be built", exc_info=True)
+            return []
+
     async def _speculate(self, gen: int) -> None:
         """His words so far, as the commit would make them: the second listen
         on the clip up to the pause (`UtteranceBuffer.peek`, nothing taken),
@@ -3907,6 +3917,8 @@ class VoiceSession:
                     peak_prob=buf.peak_prob,
                     vad_threshold=self.config.vad_threshold,
                     first_partial_s=buf.first_partial_s(len(clip)),
+                    #: BRIEF 777: the names, on every request.
+                    contexts=self._name_contexts(),
                 )
                 if result.committed_nothing:
                     return
@@ -3993,6 +4005,8 @@ class VoiceSession:
         self._second_pass_audio.truncated = False
         if not self.config.second_pass:
             return text
+        #: BRIEF 777: the robot's name and the known names, with the boost.
+        contexts = self._name_contexts()
         result = await second_pass.transcribe(
             pcm, text,
             url=self.config.second_pass_url,
@@ -4005,6 +4019,7 @@ class VoiceSession:
             peak_prob=peak_prob,
             vad_threshold=self.config.vad_threshold,
             first_partial_s=first_partial_s,
+            contexts=contexts,
         )
         self._stt_source = {
             MARKS_STT_SOURCE: result.source,
@@ -4060,6 +4075,10 @@ class VoiceSession:
             #: nothing.
             MARKS_FIRST_TEXT: text,
             MARKS_SECOND_TEXT: result.second_text,
+            #: BRIEF 777: how many phrases the request was told, and the
+            #: boost; `None` when no request was made (an empty clip, or the
+            #: no-speech refusal).
+            **name_boost.marks(contexts, sent=result.model is not None),
         }
         #: BRIEF 428: AFTER the request, and off the turn's path.
         self._keep_clip(pcm, clip_started_wall, self._stt_source,

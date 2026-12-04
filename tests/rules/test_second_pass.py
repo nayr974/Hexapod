@@ -51,7 +51,7 @@ def run(**kw):
 
 
 def test_a_second_pass_inside_the_deadline_is_the_text_the_brain_acts_on():
-    def fast(url, pcm, key, timeout, model):
+    def fast(url, pcm, key, timeout, model, contexts):
         return BETTER
 
     r = run(post=fast, deadline_ms=400)
@@ -68,7 +68,7 @@ def test_two_texts_that_agree_are_not_reported_as_differing():
     """`differs` is the field a reader counts to ask whether the second pass is
     earning its place; casing and trailing punctuation are not a disagreement
     about the words."""
-    def same(url, pcm, key, timeout, model):
+    def same(url, pcm, key, timeout, model, contexts):
         return STREAM.upper()
 
     r = run(post=same)
@@ -83,7 +83,7 @@ def test_a_late_second_pass_is_discarded_and_the_streaming_final_is_used():
     """And the late reply must not reach the NEXT turn. A stamp applied to the
     turn after the one it belongs to is the exact fault results 95 spent two
     rounds removing from the first-sound instrument."""
-    def slow(url, pcm, key, timeout, model):
+    def slow(url, pcm, key, timeout, model, contexts):
         import time
         time.sleep(0.40)
         return BETTER
@@ -97,7 +97,7 @@ def test_a_late_second_pass_is_discarded_and_the_streaming_final_is_used():
 
     #: The next turn is unaffected: a fresh call with a fast responder gets its
     #: own answer and not the late one.
-    def fast(url, pcm, key, timeout, model):
+    def fast(url, pcm, key, timeout, model, contexts):
         return BETTER
 
     nxt = run(post=fast, deadline_ms=400)
@@ -112,7 +112,7 @@ def test_a_late_second_pass_is_discarded_and_the_streaming_final_is_used():
     ValueError("not json"),
 ])
 def test_an_error_keeps_the_streaming_final_and_names_itself(boom):
-    def bad(url, pcm, key, timeout, model):
+    def bad(url, pcm, key, timeout, model, contexts):
         raise boom
 
     r = run(post=bad)
@@ -122,7 +122,7 @@ def test_an_error_keeps_the_streaming_final_and_names_itself(boom):
 
 
 def test_an_empty_transcript_is_not_an_improvement_on_a_final_with_words():
-    def empty(url, pcm, key, timeout, model):
+    def empty(url, pcm, key, timeout, model, contexts):
         return "   "
 
     r = run(post=empty)
@@ -133,7 +133,7 @@ def test_an_empty_transcript_is_not_an_improvement_on_a_final_with_words():
 def test_no_audio_means_no_request_at_all():
     called = []
 
-    def never(url, pcm, key, timeout, model):
+    def never(url, pcm, key, timeout, model, contexts):
         called.append(url)
         return BETTER
 
@@ -248,7 +248,7 @@ def test_a_401_reads_as_an_error_with_its_status_not_as_a_timeout():
     """
     import urllib.error
 
-    def unauthorised(url, pcm, key, timeout, model):
+    def unauthorised(url, pcm, key, timeout, model, contexts):
         raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, None)
 
     r = run(post=unauthorised, deadline_ms=400)
@@ -258,7 +258,7 @@ def test_a_401_reads_as_an_error_with_its_status_not_as_a_timeout():
 
 
 def test_a_transport_failure_has_no_status_rather_than_a_made_up_one():
-    def refused(url, pcm, key, timeout, model):
+    def refused(url, pcm, key, timeout, model, contexts):
         raise OSError("connection refused")
 
     r = run(post=refused)
@@ -267,7 +267,7 @@ def test_a_transport_failure_has_no_status_rather_than_a_made_up_one():
 
 
 def test_a_timeout_carries_no_status_either():
-    def slow(url, pcm, key, timeout, model):
+    def slow(url, pcm, key, timeout, model, contexts):
         import time
         time.sleep(0.30)
         return BETTER
@@ -411,7 +411,7 @@ def test_the_model_the_caller_names_is_the_model_the_request_carries():
     """Through `transcribe` to the double, and on to the result."""
     seen = {}
 
-    def capture(url, pcm, key, timeout, model):
+    def capture(url, pcm, key, timeout, model, contexts):
         seen["model"] = model
         return BETTER
 
@@ -453,7 +453,7 @@ def test_the_multipart_body_carries_the_model_part():
     urllib.request.urlopen = fake_urlopen
     try:
         out = sp._post("http://192.0.2.1:18806/v1/audio/transcriptions",
-                       PCM, "k", 1.0, "granite-speech-4.1-2b")
+                       PCM, "k", 1.0, "granite-speech-4.1-2b", [])
     finally:
         urllib.request.urlopen = real
 
@@ -483,7 +483,7 @@ def test_a_post_double_carries_production_s_signature():
     from brain.gateway_voice import second_pass as sp
 
     params = list(inspect.signature(sp._post).parameters)
-    assert params == ["url", "pcm", "key", "timeout_s", "model"]
+    assert params == ["url", "pcm", "key", "timeout_s", "model", "contexts"]
     assert all(
         p.default is inspect.Parameter.empty
         for p in inspect.signature(sp._post).parameters.values()), (
@@ -500,7 +500,7 @@ def test_a_miss_names_the_engine_it_missed_on():
     import time
     import urllib.error
 
-    def slow(url, pcm, key, timeout, model):
+    def slow(url, pcm, key, timeout, model, contexts):
         time.sleep(0.30)
         return BETTER
 
@@ -509,7 +509,7 @@ def test_a_miss_names_the_engine_it_missed_on():
     assert r.text == STREAM, "a miss still returns the streaming text"
     assert r.model == "granite-speech-4.1-2b"
 
-    def unauthorised(url, pcm, key, timeout, model):
+    def unauthorised(url, pcm, key, timeout, model, contexts):
         raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, None)
 
     e = run(post=unauthorised, model="granite-speech-4.1-2b")

@@ -37,7 +37,7 @@ def _run(coro):
 
 
 def test_a_second_listen_answering_at_300_ms_stands_as_the_second_listen():
-    def at_300(url, pcm, key, timeout, model):
+    def at_300(url, pcm, key, timeout, model, contexts):
         time.sleep(0.300)
         return "Chopped up cucumber"
 
@@ -55,7 +55,7 @@ def test_a_second_listen_answering_at_300_ms_stands_as_the_second_listen():
 
 def test_the_result_keeps_the_second_listen_s_words_when_a_rule_keeps_the_first():
     def answer(text):
-        def post(url, pcm, key, timeout, model):
+        def post(url, pcm, key, timeout, model, contexts):
             return text
         return post
 
@@ -79,7 +79,7 @@ def test_the_result_keeps_the_second_listen_s_words_when_a_rule_keeps_the_first(
     assert empty.second_text == ""
 
     #: No return at all: there was no second text.
-    def down(url, pcm, key, timeout, model):
+    def down(url, pcm, key, timeout, model, contexts):
         raise OSError("down")
     err = _run(sp.transcribe(_speech(2.0), "Hey robot.", url="http://x", post=down))
     assert err.second_text is None
@@ -109,7 +109,7 @@ def _engine(answer: str):
     real = sp.transcribe
 
     async def wrapped(pcm, streaming_text, **kw):
-        def post(url, pcm, key, timeout, model):
+        def post(url, pcm, key, timeout, model, contexts):
             return answer
         kw["post"] = post
         return await real(pcm, streaming_text, **kw)

@@ -89,7 +89,7 @@ def _served(reader, clock=None) -> sp.ServedModel:
 
 
 def _post(answer: str, sent: list[str] | None = None):
-    def post(url, pcm, key, timeout, model):
+    def post(url, pcm, key, timeout, model, contexts):
         if sent is not None:
             sent.append(model)
         return answer
@@ -146,7 +146,7 @@ def test_a_request_that_reached_no_server_reads_again_at_once():
     _run(sp.transcribe(_pcm(), "hello", url=URL, peak_prob=0.96,
                        served=served, post=_post("Hello.")))
 
-    def refused(url, pcm, key, timeout, model):
+    def refused(url, pcm, key, timeout, model, contexts):
         raise urllib.error.URLError(ConnectionRefusedError())
 
     down = _run(sp.transcribe(_pcm(), "hello", url=URL, peak_prob=0.96,
