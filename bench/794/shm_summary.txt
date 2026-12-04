@@ -1,0 +1,4 @@
+span 562 s; frames appended 113881 (203/s, 0.83 MB/s, 72 GB/day of WAL writes)
+WAL restarts 97 (one per 5.8 s); largest WAL 3933 frames (16.1 MB)
+first backfill to restart: n 86, median 0.75 s, max 4.01 s
+# sampler stopped at the brain restart of 22:44:38Z (the -shm file was removed when the writer closed)

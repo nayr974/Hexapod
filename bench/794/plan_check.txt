@@ -1,0 +1,10 @@
+-- as live
+   SELECT * FROM ledger WHERE source=? AND id>? ORDER BY id ASC LIMIT 50 => ['SEARCH ledger USING INDEX ledger_source_event_id (source=?)', 'USE TEMP B-TREE FOR ORDER BY']
+   SELECT * FROM ledger WHERE source=? ORDER BY id DESC LIMIT 40 => ['SEARCH ledger USING INDEX ledger_source_event_id (source=?)', 'USE TEMP B-TREE FOR ORDER BY']
+   SELECT * FROM turns WHERE session_id=? AND id<? ORDER BY id DESC LIMIT => ['SEARCH turns USING INDEX turns_session_seq (session_id=?)', 'USE TEMP B-TREE FOR ORDER BY']
+   SELECT * FROM turns WHERE session_id=? ORDER BY id DESC LIMIT 400 => ['SEARCH turns USING INDEX turns_session_seq (session_id=?)', 'USE TEMP B-TREE FOR ORDER BY']
+-- with ledger(source, id) and turns(session_id, id)
+   SELECT * FROM ledger WHERE source=? AND id>? ORDER BY id ASC LIMIT 50 => ['SEARCH ledger USING INDEX ledger_source_id (source=? AND id>?)']
+   SELECT * FROM ledger WHERE source=? ORDER BY id DESC LIMIT 40 => ['SEARCH ledger USING INDEX ledger_source_id (source=?)']
+   SELECT * FROM turns WHERE session_id=? AND id<? ORDER BY id DESC LIMIT => ['SEARCH turns USING INDEX turns_session_id (session_id=? AND id<?)']
+   SELECT * FROM turns WHERE session_id=? ORDER BY id DESC LIMIT 400 => ['SEARCH turns USING INDEX turns_session_id (session_id=?)']
