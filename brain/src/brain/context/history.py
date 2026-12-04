@@ -169,6 +169,8 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from mind.words import HeadLabels
+
 from ..row_keys import (
     HIS_TURN_SOURCES,
     SWALLOWED_SITE_HISTORY_BOUNDARY,
@@ -311,6 +313,64 @@ HEARD_DURING_KEY = "heard_during_track"
 #: `turn_seq` and written BEFORE the row, so no refresh can see the row
 #: without it.
 HEARD_DURING_EVENT = "overheard.during_track"
+
+
+#: BRIEF 792: THE LABELS THIS WRITER PUTS AT A LINE'S HEAD, which the model
+#: reads in every prompt and so may open a reply with (turn 52192 opened
+#: `[spoke first, unprompted]`). `mind.words.words_for_him` drops them at a
+#: REPLY's head on every path (the voice, the presynth, the `turns` row the
+#: console's transcript draws); this is the one owner of the set. The
+#: bracketed notes: every robot path's marker and the silence marker.
+HEAD_MARKERS: frozenset[str] = frozenset(
+    {m for m in ROBOT_ROW_MARKERS.values() if m} | {SOCIAL_MARKER, SILENT_MARKER})
+#: The room's labels, written `heard in the room: ...` and `the music
+#: ("Fix You"): ...` (the music's may carry its track's title).
+ROOM_LABELS: frozenset[str] = frozenset({HEARD_LABEL, MUSIC_LABEL})
+TITLED_LABELS: frozenset[str] = frozenset({MUSIC_LABEL})
+#: How many speaker names one session's set keeps (a guard, not a policy).
+NAMES_IN_USE_MAX = 32
+
+
+class NamesInUse:
+    """BRIEF 792: per session, the speaker labels its history is using: the
+    robot's own (`SessionHistory.robot_label`) and every name a line was
+    written under (`SessionHistory._entry`, `HistorySource.tail`). Lowercased,
+    whitespace folded. Process-wide and bounded; never raises."""
+
+    def __init__(self) -> None:
+        self._by: dict[str, set[str]] = {}
+
+    def note(self, session_id: str | None, label: str | None) -> None:
+        name = " ".join(str(label or "").split()).lower()
+        if not session_id or not name or len(name) > 60:
+            return
+        names = self._by.setdefault(str(session_id), set())
+        if name in names or len(names) >= NAMES_IN_USE_MAX:
+            return
+        names.add(name)
+
+    def of(self, session_id: str | None) -> frozenset[str]:
+        return frozenset(self._by.get(str(session_id or ""), ()))
+
+    def clear(self) -> None:
+        self._by.clear()
+
+
+NAMES_IN_USE = NamesInUse()
+
+
+def head_labels(session_id: str | None = None, *,
+                robot_label: str | None = None) -> HeadLabels:
+    """BRIEF 792: the labels a reply of `session_id` may not open with: the
+    history's markers, the room's labels, the robot's own name (the default,
+    and `robot_label` when given) and the names this session's history is
+    using. Never raises."""
+    robot = {" ".join(str(r).split()).lower()
+             for r in (DEFAULT_ROBOT_LABEL, robot_label) if r}
+    return HeadLabels(
+        markers=frozenset(" ".join(m.split()).lower() for m in HEAD_MARKERS),
+        names=frozenset(ROOM_LABELS) | robot | NAMES_IN_USE.of(session_id),
+        titled=TITLED_LABELS)
 
 
 
@@ -1475,6 +1535,7 @@ class SessionHistory:
         self.block = max(1, int(block))
         self.max_blocks = history_ceiling(max_blocks, self.block)
         self.robot_label = robot_label or DEFAULT_ROBOT_LABEL
+        NAMES_IN_USE.note(session_id, self.robot_label)  # BRIEF 792
         #: TASK 110 B.5: the robot's timezone, for the line stamps, and the
         #: day the last entry fell on so a marker is written EXACTLY at a
         #: change and nowhere else.
@@ -1925,6 +1986,7 @@ class SessionHistory:
                 return None
             body = text
         label = head.label
+        NAMES_IN_USE.note(self.session_id, label)  # BRIEF 792
         clipped = _clip(body, self.turn_chars)
         line = f"{label}: {clipped}" if label else clipped
         if history_line_stamps():
@@ -3598,6 +3660,10 @@ class HistorySource:
         #: region's and never a tail line.
         rows = [self.labelled([r])[0] if r.get("role") == "user"
                 and str(r.get("source") or "") in HIS_TURN_SOURCES else r for r in rows]
+        for row in rows:  # BRIEF 792: the tail's speaker labels are in use too
+            if row.get("role") == "user":
+                NAMES_IN_USE.note(history.session_id,
+                                  row_label(row, robot_label=history.robot_label).label)
         lines = tail_lines(rows, robot_label=history.robot_label,
                            cut_points=self.cut_points(cut) if cut else None,
                            tool_calls=self.tool_calls_of(rows))

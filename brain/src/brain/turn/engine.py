@@ -97,7 +97,7 @@ from ..body import frames
 from ..context.assembly import ROOM_SLOT, apply_system_context
 from ..context.blocks import scene_line
 from ..context.emotion_tags import parse_reply, spoken_len
-from ..context.history import USER_LABEL, ends_on_promise, opens_with_promise
+from ..context.history import USER_LABEL, ends_on_promise, head_labels, opens_with_promise
 from ..context.recall import DEADLINE_S as RECALL_DEADLINE_S
 from ..gateway import (
     GatewayError,
@@ -8700,7 +8700,10 @@ class RunEngine:
                 #: BRIEF 788: the words that reach him, from their one owner:
                 #: a line-start `SAY:` is control, never kept as said (tags
                 #: stay, the history learns its tag habit from them).
-                "text": words_for_him(run.text, keep_tags=True),
+                #: BRIEF 792: and the history's own labels at the reply's
+                #: head (`history.head_labels`); the console draws this row.
+                "text": words_for_him(run.text, keep_tags=True,
+                                      head_labels=head_labels(run.session_id)),
                 "run_id": run.run_id,
                 # Task 20 Part B.5, migration 0010: on a delivering turn this
                 # names the proposal being spoken, which is what the writeback

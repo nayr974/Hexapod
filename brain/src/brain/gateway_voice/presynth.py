@@ -80,10 +80,11 @@ import time
 from collections.abc import AsyncIterator
 from typing import Any
 
-from mind.words import at_line_start_after, open_say_at
+from mind.words import at_line_start_after, open_say_at, still_reply_head
 
 from ..context import felt_mood
 from ..context.emotion_tags import parse_delta
+from ..context.history import head_labels
 from .tier_b_yield import TIER_B_YIELD
 from .tts import (
     EMIT_END_OF_STREAM,
@@ -249,6 +250,8 @@ class FirstClause:
         self._span = felt_mood.reply_span()
         self._carry = ""
         self._at_head = True
+        #: BRIEF 792: the reply's head, where the history's labels are dropped.
+        self._reply_head = True
         #: Clause 0 as the voice model is asked for it (`_TtsItem.text`), and
         #: the style it is asked in (`_TtsItem.instruct`). None until the cut.
         self.text: str | None = None
@@ -286,7 +289,8 @@ class FirstClause:
         self._carry = ""
         start = open_tag_at(text)
         if start is None:
-            start = open_say_at(text, self._at_head)  # BRIEF 788, as the socket
+            # BRIEF 788 and 792, as the socket
+            start = open_say_at(text, self._at_head, self._head_labels())
         if start is not None:
             self._carry, text = text[start:], text[:start]
         self._consume(text)
@@ -307,9 +311,15 @@ class FirstClause:
                 self._start(clause)
                 break
 
+    def _head_labels(self) -> Any:
+        """BRIEF 792: the socket's `_head_labels`."""
+        return head_labels(self.session_id) if self._reply_head else None
+
     def _consume(self, text: str) -> None:
-        speech, tags, _brackets = parse_delta(text, head=self._at_head)
+        labels = self._head_labels()
+        speech, tags, _brackets = parse_delta(text, head=self._at_head, labels=labels)
         self._at_head = at_line_start_after(text, self._at_head)  # BRIEF 788
+        self._reply_head = still_reply_head(text, self._reply_head, labels)  # BRIEF 792
         for tag in tags:
             if tag.is_emotion:
                 self._span.arm(tag.param)

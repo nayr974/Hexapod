@@ -153,7 +153,8 @@ def test_the_turns_row_is_written_without_the_cue(tmp_path):
         tid = RunEngine._persist_assistant_turn(engine, run)  # type: ignore[arg-type]
         row = store.query("turns", where={"id": tid})[0]
     assert "SAY" not in row["text"]
-    assert row["text"].startswith("[spoke first, unprompted]")
+    #: BRIEF 792: the history's own note at the head goes too.
+    assert row["text"].startswith("Right, you did take it")
     assert "[EMOTION:affectionate]" in row["text"], "the row keeps its tags"
 
 

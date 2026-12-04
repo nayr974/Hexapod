@@ -48,7 +48,7 @@ import re
 import threading
 from collections.abc import Iterable
 
-from mind.words import words_for_him
+from mind.words import HeadLabels, words_for_him
 
 __all__ = [
     "ACTION_TAG_RE",
@@ -316,7 +316,7 @@ def _bracket_key(inner: str) -> str:
 
 
 def _scan(
-    text: str, head: bool,
+    text: str, head: bool, labels: HeadLabels | None = None,
 ) -> tuple[list[str], list[ActionTag], list[str], list[int], list[str]]:
     """The ONE walk over a chunk of reply text, shared by both readers.
 
@@ -333,7 +333,10 @@ def _scan(
     #: BRIEF 788: the cue goes through the one owner of the words that reach
     #: him -- at the head when `head`, and after every line break wherever it
     #: stands (`[spoke first, unprompted]\n\nSAY: ...` was spoken, turn 52192).
-    text = words_for_him(text or "", head=head, keep_tags=True, cues=cues)
+    #: BRIEF 792: and, given `labels` (the reply's head), the history's own
+    #: labels there (`history.head_labels`, its one owner of the set).
+    text = words_for_him(text or "", head=head, keep_tags=True, cues=cues,
+                         head_labels=labels)
     tags: list[ActionTag] = []
     out: list[str] = []
     tag_at: list[int] = []
@@ -357,7 +360,8 @@ def _scan(
     return out, tags, cues, tag_at, brackets
 
 
-def parse_marks(text: str, *, head: bool = False) -> list[TagMark]:
+def parse_marks(text: str, *, head: bool = False,
+                labels: HeadLabels | None = None) -> list[TagMark]:
     """Every action tag in `text`, **with its offset into the spoken text.**
 
     Task 44, and the brain half of `docs/rules/body-audio.md` section 22. The
@@ -375,7 +379,7 @@ def parse_marks(text: str, *, head: bool = False) -> list[TagMark]:
     five tags (`brain/body/emotion.py`'s measurement), so this is bounded by
     construction; `parse_reply` is unchanged and pays none of it.
     """
-    out, tags, _cues, tag_at, _brackets = _scan(text or "", head)
+    out, tags, _cues, tag_at, _brackets = _scan(text or "", head, labels)
     return [
         TagMark(tag.label, tag.param, len(_collapse("".join(out[:index]))))
         for tag, index in zip(tags, tag_at, strict=True)
@@ -387,7 +391,8 @@ def _collapse(text: str) -> str:
     return _BLANK_RUN_RE.sub(" ", text)
 
 
-def parse_reply(text: str, *, head: bool = False) -> tuple[str, list[ActionTag], list[str]]:
+def parse_reply(text: str, *, head: bool = False, labels: HeadLabels | None = None,
+                ) -> tuple[str, list[ActionTag], list[str]]:
     """One chunk of reply text as `(speech, action tags, stripped cues)`.
 
     Two channels are removed, in this order:
@@ -418,14 +423,14 @@ def parse_reply(text: str, *, head: bool = False) -> tuple[str, list[ActionTag],
     brain's one table two. The record is what closes the loop -- the real fix
     is in the prompt that emitted it (task 09 Part C follow-ups).
     """
-    out, tags, cues, _, _brackets = _scan(text, head)
+    out, tags, cues, _, _brackets = _scan(text, head, labels)
     # A tag between two words leaves "a  b"; a tag on its own line leaves the
     # newlines. Collapse runs of blanks but keep one, and keep the ends.
     return _collapse("".join(out)), tags, cues
 
 
 def parse_delta(
-    text: str, *, head: bool = False,
+    text: str, *, head: bool = False, labels: HeadLabels | None = None,
 ) -> tuple[str, list[ActionTag], list[str]]:
     """BRIEF 400: `(speech, action tags, stripped brackets)` for the speech path.
 
@@ -435,7 +440,7 @@ def parse_delta(
     voice session can count them (`BRACKET_COUNTS`) on the one path that
     strips them from what Ryan hears. Same scan, same collapse.
     """
-    out, tags, _cues, _, brackets = _scan(text, head)
+    out, tags, _cues, _, brackets = _scan(text, head, labels)
     return _collapse("".join(out)), tags, brackets
 
 

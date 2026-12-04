@@ -134,7 +134,10 @@ from collections import OrderedDict
 from collections.abc import Callable
 from typing import Any
 
+from mind.words import HeadLabels
+
 from ..context.emotion_tags import EPISODE_TAGS, TagMark, parse_marks
+from ..context.history import head_labels
 from ..row_keys import BODY_EMOTION_EVENT, EVENT
 from . import v2
 
@@ -467,7 +470,7 @@ class EmotionTap:
             self._write_row(dropped_id, dropped)
             log.info("emotion: dropped the buffer for run %s (bound)", dropped_id)
 
-        marks = _emotion_marks(run.text)
+        marks = _emotion_marks(run.text, head_labels(session_id))  # BRIEF 792
         for mark in marks[run.spent:]:
             run.spent += 1
             self._decide(session_id, run_id, run, mark)
@@ -480,7 +483,7 @@ class EmotionTap:
             # truncation parses as nothing, which is the right answer -- it was
             # decided while it was whole.
             run.text = run.text[-self.max_chars:]
-            run.spent = len(_emotion_marks(run.text))
+            run.spent = len(_emotion_marks(run.text, head_labels(session_id)))
             # Task 44: the head is gone, so a spoken offset counted from the
             # head is no longer countable. Say so once and fall back to the
             # immediate path for the rest of this run, rather than reporting an
@@ -644,7 +647,7 @@ class EmotionTap:
             log.exception("emotion: the body.emotion row could not be written")
 
 
-def _emotion_marks(text: str) -> list[TagMark]:
+def _emotion_marks(text: str, labels: HeadLabels | None = None) -> list[TagMark]:
     """Every COMPLETE `[EMOTION:x]` in the accumulated reply, **with its offset**.
 
     Through `emotion_tags.parse_tags`, which is the one parser for this
@@ -664,8 +667,11 @@ def _emotion_marks(text: str) -> list[TagMark]:
     delta, so its head IS the reply's head and a `SAY:` prefix is not spoken;
     the session strips it on the same terms (`_at_head`), and an axis the two
     ends count differently is not an axis.
+
+    BRIEF 792: `labels`, the history's labels the session drops at the
+    reply's head (`history.head_labels`), for the same reason.
     """
-    return [mark for mark in parse_marks(text, head=True)
+    return [mark for mark in parse_marks(text, head=True, labels=labels)
             if mark.label == EMOTION_LABEL and mark.param]
 
 

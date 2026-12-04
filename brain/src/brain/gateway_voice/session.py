@@ -64,11 +64,12 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from mind.words import at_line_start_after, open_say_at
+from mind.words import at_line_start_after, open_say_at, still_reply_head
 
 from .. import speaking_state, speech_onset
 from ..context import felt_mood
 from ..context.emotion_tags import BRACKET_COUNTS, parse_delta
+from ..context.history import head_labels
 from ..mind_loop.speech_outcome import RECORDER
 from ..row_keys import (
     MARKS_CLIP_PATH,
@@ -246,6 +247,8 @@ DRIVEN_REPLY_STATE: dict[str, Any] = {
     "_tag_carry": "",
     #: The `SAY:` prefix is stripped at the head of a reply only.
     "_at_head": True,
+    #: BRIEF 792: nothing but blanks, brackets and the history's labels yet.
+    "_reply_head": True,
     #: The run's terminal frame has been handled.
     "_run_done": False,
     #: How the LAST reply ended; `_finish_turn` consumes it and it must not
@@ -786,6 +789,8 @@ class VoiceSession:
         #: True until the first non-blank delta of the run has been seen. The
         #: `SAY:` prefix is stripped only at the head of a reply.
         self._at_head = True
+        #: BRIEF 792: the REPLY's head, where the history's labels are dropped.
+        self._reply_head = True
 
         self._tasks: set[asyncio.Task[Any]] = set()
         self.closed = False
@@ -4321,6 +4326,7 @@ class VoiceSession:
         self._span = felt_mood.reply_span()
         self._tag_carry = ""
         self._at_head = True
+        self._reply_head = True
         self._turn_text = text
         self._turn_run_id = None
         self._run_done = False
@@ -4438,10 +4444,17 @@ class VoiceSession:
         if start is None:
             #: BRIEF 788: a line-start `SAY:` still arriving (`\nSA` + `Y:`)
             #: is held the same way, so the owner sees the cue whole.
-            start = open_say_at(text, self._at_head)
+            #: BRIEF 792: and a history label still arriving at the reply's
+            #: head (`Ry` + `an: ...`).
+            start = open_say_at(text, self._at_head, self._head_labels())
         if start is not None:
             self._tag_carry, text = text[start:], text[:start]
         await self._consume_delta(text)
+
+    def _head_labels(self) -> Any:
+        """BRIEF 792: the history's labels (`history.head_labels`, its one
+        owner) while the reply is still at its head, else None."""
+        return head_labels(self.session_id) if self._reply_head else None
 
     async def _flush_tag_carry(self) -> None:
         """The run ended with an unmatched `[`: it was prose, so speak it.
@@ -4461,7 +4474,11 @@ class VoiceSession:
         (`_flush_tag_carry`) takes exactly the same path and there is one copy
         of what a delta does.
         """
-        speech, tags, brackets = parse_delta(text, head=self._at_head)
+        labels = self._head_labels()
+        speech, tags, brackets = parse_delta(text, head=self._at_head, labels=labels)
+        #: BRIEF 792: a reply that opens with a history label drops it -- a
+        #: reply of nothing else says nothing.
+        self._reply_head = still_reply_head(text, self._reply_head, labels)
         if self._speaks and (brackets or tags):
             # BRIEF 400: counted where it is kept from the speaker, once per
             # reply (a `speak=0` socket parses the same text and says none of
