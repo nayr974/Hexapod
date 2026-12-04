@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Brief 776: `make test-clock`'s four arms AT ONCE.
+
+Until 776 `make test-clock` ran +30, +180 and +400 days and then the edge arm
+one after another -- four whole runs of the same files in series, 45 minutes
+of a LIGHT land on gx10-2 for a span's own files. The arms share nothing but
+the files they read (each is its own pytest process with its own shifted
+clock), so this runs the four as four processes at the same time, each of
+which may itself be sharded (`--shards N`, `tools/test_shards.py`).
+
+EVERY ARM KEEPS ITS OWN LOG AND ITS OWN VERDICT, exactly as the serial loop
+had them: `<log>.30.log`, `<log>.180.log`, `<log>.400.log`, `<log>.edge.log`;
+each offset's verdict is `tools/pytest_clock_shift.py`'s `check()` over that
+log (the five known artefacts and nothing else, each with its property
+re-derived), and the edge arm still refuses a log with no `clock-edge:`
+line. The output is printed in the serial loop's order after all four end,
+so a reader -- and `tools/four_gates.sh`'s `CLOCK` grep -- reads the same
+lines in the same order it always did.
+
+A RED IN ANY ARM IS THE GATE'S RED: each arm ends with `clock arm <name>
+GREEN|RED`, the unexpected test ids are `check()`'s own lines under it, and
+the exit is 1 if any arm is red. A pytest exit other than 0 or 1 (a crash,
+an interrupt, a usage error) is a red on its own: a run that did not finish
+is not a run whose failures matched the artefact list.
+
+Stdlib only; runs on the box's python3.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import os
+import pathlib
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+TOOLS_DIR = pathlib.Path(__file__).resolve().parent
+REPO_ROOT = TOOLS_DIR.parent
+OFFSETS = ("30", "180", "400")
+EDGE_DAYS = "30"
+MARKS = "not replay and not live"
+PYTEST_OPTS = ["-p", "pytest_clock_shift", "-p", "no:warnings",
+               "--tb=line", "-q", "-q", "-m", MARKS]
+
+
+def _shift_module():
+    spec = importlib.util.spec_from_file_location(
+        "clock_shift_for_arms", TOOLS_DIR / "pytest_clock_shift.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _uv() -> str:
+    return (os.environ.get("UV") or shutil.which("uv")
+            or str(pathlib.Path.home() / ".local" / "bin" / "uv"))
+
+
+def arm_command(runner: list[str], shards: int, tests: list[str], cwd: str,
+                opts: list[str]) -> list[str]:
+    if shards <= 1:
+        return runner + opts + tests
+    return ([sys.executable, str(TOOLS_DIR / "test_shards.py"), "--shards", str(shards),
+             "--pytest", shlex.join(runner), "--cwd", cwd] + tests + ["--"] + opts)
+
+
+def main(argv: list[str]) -> int:
+    #: `[arms args and test paths] -- [pytest options]`: the Makefile states
+    #: the options (its arms pin `--tb=line -q -q` and the selector there);
+    #: with none given, `PYTEST_OPTS` is the same set.
+    opts = PYTEST_OPTS
+    if "--" in argv:
+        i = argv.index("--")
+        argv, opts = argv[:i], argv[i + 1:]
+    ap = argparse.ArgumentParser(prog="clock-arms")
+    ap.add_argument("--log", required=True, help="log prefix: <log>.<arm>.log")
+    ap.add_argument("--shards", type=int, default=1, help="shards per arm (1: one pytest)")
+    ap.add_argument("--cwd", default=str(REPO_ROOT))
+    ap.add_argument("--pytest", default="", help="the pytest command (default `$UV run pytest`)")
+    ap.add_argument("--only", default="", help="comma list of arms (30,180,400,edge); default all")
+    ap.add_argument("tests", nargs="*", default=["tests/"])
+    args = ap.parse_args(argv)
+    sys.stdout.reconfigure(line_buffering=True)
+
+    shift = _shift_module()
+    runner = shlex.split(args.pytest) if args.pytest else [_uv(), "run", "pytest"]
+    tests = args.tests or ["tests/"]
+    #: the Makefile's `$(filter-out tests/,...)`: the whole tree expects every
+    #: artefact; a narrowed run only its own files'.
+    files = None if tests == ["tests/"] else tests
+    want = set(args.only.split(",")) if args.only else set(OFFSETS) | {"edge"}
+
+    base = dict(os.environ)
+    pp = base.get("PYTHONPATH")
+    base["PYTHONPATH"] = f"{TOOLS_DIR}:{pp}" if pp else str(TOOLS_DIR)
+
+    arms = []
+    for d in OFFSETS:
+        if d in want:
+            arms.append({"name": f"+{d}", "days": d, "edge": False, "tests": tests,
+                         "log": pathlib.Path(f"{args.log}.{d}.log")})
+    edge_files: list[str] = []
+    if "edge" in want:
+        edge_files = shift.edge_select(tests, repo=pathlib.Path(args.cwd))
+        if edge_files:
+            arms.append({"name": "edge", "days": EDGE_DAYS, "edge": True, "tests": edge_files,
+                         "log": pathlib.Path(f"{args.log}.edge.log")})
+
+    procs: list[subprocess.Popen] = []
+
+    def _stop(signum, _frame):
+        for p in procs:
+            if p.poll() is None:
+                p.terminate()
+        raise SystemExit(128 + signum)
+
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+
+    for arm in arms:
+        env = dict(base)
+        env["PYTEST_CLOCK_SHIFT_DAYS"] = arm["days"]
+        if arm["edge"]:
+            env["PYTEST_CLOCK_EDGE"] = "1"
+        else:
+            env.pop("PYTEST_CLOCK_EDGE", None)
+        cmd = arm_command(runner, args.shards, arm["tests"], args.cwd, opts)
+        fh = open(arm["log"], "w", encoding="utf-8")
+        arm["t0"] = time.monotonic()
+        arm["proc"] = subprocess.Popen(cmd, cwd=args.cwd, env=env, stdout=fh,
+                                       stderr=subprocess.STDOUT)
+        fh.close()
+        procs.append(arm["proc"])
+    print(f"test-clock: {len(arms)} arm(s) at once, {args.shards} shard(s) each: "
+          + ", ".join(f"{a['name']} pid {a['proc'].pid}" for a in arms))
+    for arm in arms:
+        arm["rc"] = arm["proc"].wait()
+        arm["secs"] = time.monotonic() - arm["t0"]
+
+    rc = 0
+    for arm in arms:
+        text = arm["log"].read_text(encoding="utf-8", errors="replace")
+        red = False
+        if arm["edge"]:
+            print("=== edge: 1 s before 04:00 local at +30 days, stepping across it ===")
+            print(f"  edge arm: {len(edge_files)} file(s); log {arm['log']}")
+            line = next((ln for ln in text.splitlines()
+                         if ln.startswith("clock-edge: collected")), None)
+            if line is None:
+                print("  edge arm: the log has no clock-edge line, so the clock was NOT moved")
+                red = True
+            else:
+                print(line)
+            code, lines = shift.check(text, edge_files)
+        else:
+            print(f"=== {arm['name']} days ===")
+            print(f"  per-offset log: {arm['log']} (--tb=line: one")
+            print("  path:lineno: line per failure). The verdict is the next line.")
+            code, lines = shift.check(text, files)
+        for ln in lines:
+            print(ln)
+        if arm["rc"] not in (0, 1):
+            print(f"  pytest exit {arm['rc']}: the run did not complete, so its failures "
+                  "were never all reported")
+            red = True
+        red = red or code != 0
+        print(f"  clock arm {arm['name']} {'RED' if red else 'GREEN'} "
+              f"(pytest exit {arm['rc']}, {arm['secs']:.1f} s)")
+        rc = rc or (1 if red else 0)
+    if "edge" in want and not edge_files:
+        print("=== edge: 1 s before 04:00 local at +30 days, stepping across it ===")
+        print("  edge arm: none of these files touches a day helper or 04:00")
+
+    if rc == 0:
+        print("test-clock: no literal in tests/ is inside a window the clock is")
+        print("  walking towards, out to 400 days.")
+    else:
+        print("test-clock: read the lines above -- a CALENDAR FINDING is a literal")
+        print("  stamp a TTL, a window or an age is read against; a STALE artefact")
+        print("  means tools/pytest_clock_shift.py's ARTEFACTS list needs re-deriving;")
+        print("  a NETWORK FAILURE died on name resolution and is neither (647).")
+    return rc
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

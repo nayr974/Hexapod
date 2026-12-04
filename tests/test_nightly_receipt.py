@@ -157,7 +157,8 @@ def _stub_make(tmp_path, *, red_gate=None, logs=None):
     return str(stub)
 
 
-def _run(planted, tmp_path, *, red_gate=None, extra_env=None, logs=None):
+def _run(planted, tmp_path, *, red_gate=None, extra_env=None, logs=None,
+         args=("--date", "2026-01-02")):
     env = {**os.environ,
            "PATH": f"{_stub_make(tmp_path, red_gate=red_gate, logs=logs)}:{os.environ['PATH']}",
            "NIGHTLY_REPO": str(planted),
@@ -171,7 +172,7 @@ def _run(planted, tmp_path, *, red_gate=None, extra_env=None, logs=None):
            "NIGHTLY_GATES_PROBE": "",
            **(extra_env or {})}
     (tmp_path / "wt").mkdir(exist_ok=True)
-    got = _nightly(env, cwd=planted)
+    got = _nightly(env, cwd=planted, args=args)
     verdict = tmp_path / "archive" / "2026-01-02" / "verdict.txt"
     return got, (verdict.read_text() if verdict.exists() else "")
 
@@ -921,3 +922,105 @@ def test_661b_A_NIGHTLY_SWEEPS_ITS_OWN_DEAD_WORKTREES_AND_NOTHING_ELSE(planted, 
     assert str(stale) not in _git(planted, "worktree", "list", "--porcelain")
     #: listed BEFORE the first removal: every "removing" line precedes the count
     assert text.index("nightly sweep: removing") < text.index("stale nightly-* worktree(s)")
+
+
+# ============================================== 776: THE ORDERS-AND-CLOCK NIGHTLY
+#: `test-orders` and the whole-tree `test-clock` left the FULL receipt for a
+#: nightly of their own, `--gates "test-orders test-clock"`, whose LAST verdict
+#: line is one machine line `tools/nightly_verdict.py` parses.
+VERDICT_TOOL = REPO / "tools/nightly_verdict.py"
+UNIT_TOOL = REPO / "tools/nightly_orders_clock_unit.sh"
+ORDERS_CLOCK = ("--date", "2026-01-02", "--gates", "test-orders test-clock")
+
+
+def _verdict_mod():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("nightly_verdict_under_test", VERDICT_TOOL)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_776_THE_ORDERS_AND_CLOCK_NIGHTLY_RUNS_ITS_TWO_GATES_AND_ITS_VERDICT_LINE_PARSES(
+        planted, tmp_path):
+    got, text = _run(planted, tmp_path, args=ORDERS_CLOCK)
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert [ln.split()[1] for ln in text.splitlines() if ln.startswith("GATE ")] == [
+        "test-orders", "test-clock"], text
+    assert "sum-of-exits 0 over 2 gates" in text, text
+    v = _verdict_mod().parse(text)
+    assert v is not None, text
+    assert v["result"] == "GREEN" and v["date"] == "2026-01-02", v
+    assert v["gates"] == {"test-orders": 0, "test-clock": 0}, v
+    assert v["head"] == _git(planted, "rev-parse", "origin/main"), v
+    assert v["failing"] == [], v
+    #: and the CLI reads the archived file the same way, exit 0 on GREEN
+    cli = subprocess.run([sys.executable, str(VERDICT_TOOL),
+                          str(tmp_path / "archive" / "2026-01-02" / "verdict.txt")],
+                         capture_output=True, text=True)
+    assert cli.returncode == 0 and "result=GREEN" in cli.stdout, cli.stdout
+
+
+def test_776_A_RED_ORDERS_AND_CLOCK_NIGHTLY_PARSES_RED_WITH_THE_TEST_NAMED(planted, tmp_path):
+    got, text = _run(planted, tmp_path, red_gate="test-orders", args=ORDERS_CLOCK)
+    assert got.returncode == 1, got.stdout + got.stderr
+    v = _verdict_mod().parse(text)
+    assert v["result"] == "RED", v
+    assert v["gates"] == {"test-orders": 2, "test-clock": 0}, v
+    assert v["failing"] == ["tests/rules/test_planted.py::test_a_planted_red"], v
+
+
+def test_776_A_SKIPPED_NIGHTLY_STILL_WRITES_A_VERDICT_LINE_THAT_PARSES(planted, tmp_path):
+    got, text = _run(planted, tmp_path, args=ORDERS_CLOCK,
+                     extra_env={"NIGHTLY_GATES_PROBE": "hexapod-nightly-receipt.service"})
+    assert got.returncode == 0, got.stdout + got.stderr
+    v = _verdict_mod().parse(text)
+    assert v["result"] == "SKIPPED" and v["gates"] == {}, v
+
+
+def test_776_NO_VERDICT_LINE_IS_NEVER_A_GREEN(tmp_path):
+    mod = _verdict_mod()
+    assert mod.parse("NIGHTLY start x\nGATE test exit 0\n") is None
+    f = tmp_path / "verdict.txt"
+    f.write_text("NIGHTLY start x\n")
+    cli = subprocess.run([sys.executable, str(VERDICT_TOOL), str(f)],
+                         capture_output=True, text=True)
+    assert cli.returncode == 2, cli.stdout
+    with pytest.raises(mod.VerdictError):
+        mod.parse_line("NIGHTLY-VERDICT result=GREEN date=2026-01-02 gates=test:1 "
+                       "head=- tree=- failing=-")
+
+
+def test_776_AN_UNKNOWN_GATE_IS_REFUSED_BEFORE_ANYTHING_RUNS(planted, tmp_path):
+    got, _ = _run(planted, tmp_path, args=("--date", "2026-01-02", "--gates", "test-ordrs"))
+    assert got.returncode == 2, got.stdout + got.stderr
+    assert "unknown gate 'test-ordrs'" in got.stdout, got.stdout
+
+
+def _unit_stub(tmp_path):
+    rec = tmp_path / "systemd-run.argv"
+    stub = tmp_path / "systemd-run-stub"
+    stub.write_text(f'#!/usr/bin/env bash\nprintf "%s\\n" "$@" > {shlex.quote(str(rec))}\n')
+    stub.chmod(0o755)
+    return stub, rec
+
+
+def test_776_THE_UNIT_TOOL_PRINTS_AND_CREATES_NOTHING_UNLESS_ASKED(tmp_path):
+    stub, rec = _unit_stub(tmp_path)
+    env = {**os.environ, "NIGHTLY_UNIT_SYSTEMD_RUN": str(stub)}
+    got = subprocess.run(["bash", str(UNIT_TOOL)], capture_output=True, text=True, env=env,
+                         timeout=RUN_CEILING_S)
+    assert got.returncode == 0, got.stderr
+    assert "NOT CREATED" in got.stdout, got.stdout
+    assert not rec.exists(), "the bare tool ran systemd-run"
+    got = subprocess.run(["bash", str(UNIT_TOOL), "--create"], capture_output=True,
+                         text=True, env=env, timeout=RUN_CEILING_S)
+    assert got.returncode == 0, got.stderr
+    argv = rec.read_text().splitlines()
+    assert "--user" in argv and "--unit=hexapod-nightly-orders-clock" in argv, argv
+    assert any(a.startswith("--on-calendar=") for a in argv), argv
+    assert "--service-type=oneshot" in argv, argv
+    assert any(a.startswith(f"--working-directory={REPO}") for a in argv), argv
+    #: the command is the runner, absolute, with the two gates
+    i = argv.index(str(REPO / "tools/nightly_receipt.sh"))
+    assert argv[i + 1:] == ["--gates", "test-orders test-clock"], argv

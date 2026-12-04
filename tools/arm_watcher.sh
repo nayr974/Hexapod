@@ -388,7 +388,7 @@ _timer_span_s() {
 #: explicit number is still accepted and the derivation is printed BESIDE it, so an
 #: operator overriding the figure sees what they are overriding.
 _derive_ceiling() {
-  local r m s e start secs
+  local r m s e start secs o os
   local -a durs=()
   #: Sorted by START STAMP, not by filename: gates251g sorts before gates253b and ran
   #: after it. The last three are the three most recent FULL receipts in TIME.
@@ -412,7 +412,17 @@ _derive_ceiling() {
       s=$(grep -m1 '^RECEIPT start' "$r" | awk '{print $3}')
       e=$(grep -m1 '^RECEIPT end' "$r" | awk '{print $3}')
       [ -n "$s" ] && [ -n "$e" ] || continue
-      printf '%s %s\n' "$s" "$(( $(date -u -d "$e" +%s) - $(date -u -d "$s" +%s) ))"
+      #: 776: `test-orders` LEFT THE FULL RECEIPT (it runs nightly now), so a
+      #: pre-776 receipt's duration is read WITHOUT its `GATE test-orders` span --
+      #: the gate list this ceiling bounds no longer holds it. Its whole-tree
+      #: `test-clock` stays in: an upper bound on today's span-only clock gate.
+      o=$(awk '$1 == "GATE" && $2 == "test-orders" && $3 == "exit" { print $5, $7; exit }' "$r")
+      os=0
+      if [ -n "$o" ]; then
+        os=$(( $(date -u -d "${o##* }" +%s 2>/dev/null || echo 0) - $(date -u -d "${o%% *}" +%s 2>/dev/null || echo 0) ))
+        [ "$os" -ge 0 ] || os=0
+      fi
+      printf '%s %s\n' "$s" "$(( $(date -u -d "$e" +%s) - $(date -u -d "$s" +%s) - os ))"
     done | sort -r | head -3
   )
   if [ "${#durs[@]}" -lt 3 ]; then

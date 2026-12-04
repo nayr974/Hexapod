@@ -1786,7 +1786,10 @@ def test_280_THE_SUITE_AND_THE_REPLAY_GATE_NAME_THEIR_SKIPS(tmp_path: Path):
     recipes = (REPO / "Makefile").read_text()
     i = recipes.index("\ntest:")
     body = recipes[i:recipes.index("\n\n", i)]
-    invocations = [ln for ln in body.splitlines() if "pytest" in ln]
+    #: 776: the suite's SHARDED invocation is `tools/test_shards.py ... -- <the
+    #: pytest flags>`, a run like the others, so it is counted with them.
+    invocations = [ln for ln in body.splitlines()
+                   if "pytest" in ln or "tools/test_shards.py" in ln]
     #: **283 STEP 5 ADDED A THIRD LINE THAT IS NOT A RUN.** `REPLAY_GATE=0` (the
     #: receipt's LIGHT path) replaces the replay invocation with a
     #: `--collect-only` of the same selection, so the omission can carry the
@@ -1796,7 +1799,7 @@ def test_280_THE_SUITE_AND_THE_REPLAY_GATE_NAME_THEIR_SKIPS(tmp_path: Path):
     #: rather than the count being widened to 3 and the property weakened.
     runs = [ln for ln in invocations if "--collect-only" not in ln]
     collects = [ln for ln in invocations if "--collect-only" in ln]
-    assert len(runs) == 2, invocations
+    assert len(runs) == 3, invocations
     assert len(collects) == 1, invocations
     for ln in runs:
         assert " -rs " in ln or ln.endswith(" -rs"), ln

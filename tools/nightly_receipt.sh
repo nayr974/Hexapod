@@ -7,7 +7,15 @@
 # that classified FULL.
 #
 # Usage:
-#   tools/nightly_receipt.sh [--date YYYY-MM-DD] [--keep]
+#   tools/nightly_receipt.sh [--date YYYY-MM-DD] [--keep] [--gates "g1 g2 ..."]
+#       --gates (776) runs a SUBSET of the five, in the order given: the
+#       orders-and-clock nightly (`tools/nightly_orders_clock_unit.sh` makes its
+#       timer) is `--gates "test-orders test-clock"`, the two whole-tree sweeps
+#       that left the FULL receipt. Default: all five.
+#   EVERY RUN THAT REACHES A VERDICT ENDS WITH ONE MACHINE LINE (776), beside the
+#   human `NIGHTLY GREEN|RED|SKIPPED` line and read by `tools/nightly_verdict.py`:
+#       NIGHTLY-VERDICT result=<GREEN|RED|SKIPPED> date=<d> gates=<g>:<exit>,...
+#           head=<sha|-> tree=<sha|-> failing=<id>,...|-
 #   tools/nightly_receipt.sh --derive-timeout
 #       READ-ONLY: the FLOOR the unit's start timeout must clear (661, a floor
 #       since 732), derived from this box's last three COMPLETED nightlies the way
@@ -49,14 +57,22 @@ ARCHIVE=${NIGHTLY_ARCHIVE:-$HOME/bench-archive/nightly}
 WORKTREE_ROOT=${NIGHTLY_WORKTREE_ROOT:-/dev/shm}
 GIT=${NIGHTLY_GIT:-git}
 
-DATE="" KEEP=0 DERIVE_ONLY=0
+ALL_GATES="lint test test-overlay test-orders test-clock"
+DATE="" KEEP=0 DERIVE_ONLY=0 GATES=$ALL_GATES
 while [ $# -gt 0 ]; do
   case "$1" in
     --derive-timeout) DERIVE_ONLY=1; shift ;;
     --date) DATE="${2-}"; shift 2 || { echo "--date needs a value"; exit 2; } ;;
     --keep) KEEP=1; shift ;;
-    *) echo "usage: $0 [--date YYYY-MM-DD] [--keep]"; exit 2 ;;
+    --gates) GATES="${2-}"; shift 2 || { echo "--gates needs a value"; exit 2; } ;;
+    *) echo "usage: $0 [--date YYYY-MM-DD] [--keep] [--gates \"g1 g2 ...\"]"; exit 2 ;;
   esac
+done
+#: 776: a gate this runner does not know would be a `make` target nobody wrote
+#: a verdict reader for; an empty list would be a GREEN over nothing.
+[ -n "${GATES// /}" ] || { echo "--gates is empty: a nightly of no gates is a green over nothing"; exit 2; }
+for _g in $GATES; do
+  case " $ALL_GATES " in *" $_g "*) ;; *) echo "--gates: unknown gate '$_g' (known: $ALL_GATES)"; exit 2 ;; esac
 done
 
 #: ---- 661: THE START TIMEOUT IS DERIVED FROM THE SUITE'S MEASURED TIME
@@ -118,9 +134,14 @@ mkdir -p "$OUT" || { echo "cannot make $OUT"; exit 2; }
 VERDICT="$OUT/verdict.txt"
 
 say() { printf '%s\n' "$*" | tee -a "$VERDICT"; }
+#: 776: THE ONE MACHINE LINE. Args: result, gates field, head, tree, failing.
+verdict_line() {
+  say "NIGHTLY-VERDICT result=$1 date=$DATE gates=${2:--} head=${3:--} tree=${4:--} failing=${5:--}"
+}
 
 : > "$VERDICT"
 say "NIGHTLY start $(date -u +%FT%TZ)  box $(hostname)  date $DATE"
+say "gates: $GATES"
 _dt=$(_derive_timeout); _ut=$(_unit_timeout)
 say "timeout: unit TimeoutStartSec=${_ut:-UNREAD}  derivation: $_dt"
 case "$_dt" in
@@ -157,9 +178,15 @@ esac
 #: did NOT happen failed, along with the 5 arms that never set the variable at all.
 #: A branch whose test passes only while the box is idle is untested on the one
 #: occasion it runs: every FULL receipt. `+x` tests SET-ness, which is the question.
+#: 776: AND ANOTHER NIGHTLY. Two nightly units now share this box (the five gates,
+#: and `test-orders test-clock`); each yields to the other's running SERVICE, never
+#: to its own (its unit name is read from its own cgroup).
 _gates_probe() {
   if [ -n "${NIGHTLY_GATES_PROBE+x}" ]; then printf '%s' "$NIGHTLY_GATES_PROBE"; return 0; fi
-  systemctl --user list-units --no-legend --state=active 'gates*' 2>/dev/null | awk '{print $1}'
+  local self
+  self=$(sed -n 's#.*/\([^/]*\.service\)$#\1#p' /proc/self/cgroup 2>/dev/null | head -n 1)
+  systemctl --user list-units --no-legend --state=active 'gates*' 'hexapod-nightly-*.service' 2>/dev/null \
+    | awk -v self="$self" '$1 != self {print $1}'
 }
 #: ---- THE NIGHTLY'S ENTRY, AND THE ONE SEAM A TEST REPLACES IT AT (410)
 #:
@@ -294,12 +321,16 @@ say "guard: all four packages resolve inside $WT"
 #: it cannot build a 249 MB venv in the tree it is testing (162 item 5).
 rcs=0
 exits=""
-for g in lint test test-overlay test-orders test-clock; do
+gcsv=""
+ngates=0
+for g in $GATES; do
   s=$(date -u +%FT%TZ)
   (cd "$WT" && make "$g") >"$OUT/$g.log" 2>&1
   rc=$?
   rcs=$(( rcs + rc ))
   exits="$exits $g $rc"
+  gcsv="${gcsv:+$gcsv,}$g:$rc"
+  ngates=$(( ngates + 1 ))
   say "GATE $g exit $rc  $s -> $(date -u +%FT%TZ)"
   say "  anchored-FAILED $(grep -c '^FAILED ' "$OUT/$g.log")  anchored-ERROR $(grep -c '^ERROR ' "$OUT/$g.log")"
   grep -E 'passed,|passed in' "$OUT/$g.log" | tail -2 | sed 's/^/  /' | tee -a "$VERDICT" >/dev/null
@@ -309,7 +340,8 @@ done
 #: `test-clock`'s five known artefacts are NOT reds -- its own verdict line is the
 #: instrument there, and a bare anchored count on a clock log reads 5 as failures.
 say "failing tests (anchored, excluding test-clock's declared artefacts):"
-for g in lint test test-overlay test-orders; do
+for g in $GATES; do
+  [ "$g" = test-clock ] && continue
   grep '^FAILED ' "$OUT/$g.log" 2>/dev/null | sed "s/^/  $g /" | tee -a "$VERDICT" >/dev/null
   grep '^FAILED ' "$OUT/$g.log" 2>/dev/null | sed "s/^/  $g /"
 done
@@ -338,7 +370,9 @@ if [ -s "$OUT/test-clock.log" ]; then
   #: +0 is not a calendar finding, and saying so is the whole value.
   grep -oE '^  tests/[^ ]+::[A-Za-z0-9_]+' "$OUT/test-clock.log" | sed 's/^  //' \
     | sort -u > "$OUT/.clock-names" || true
-  grep -oE '^FAILED tests/[^ ]+::[A-Za-z0-9_]+' "$OUT/test.log" 2>/dev/null \
+  #: 776: `test-orders` runs unshifted too, and is the only +0 run the
+  #: orders-and-clock nightly has.
+  grep -hoE '^FAILED tests/[^ ]+::[A-Za-z0-9_]+' "$OUT/test.log" "$OUT/test-orders.log" 2>/dev/null \
     | sed 's/^FAILED //' | sort -u > "$OUT/.plain-names" || true
   BOTH=$(comm -12 "$OUT/.clock-names" "$OUT/.plain-names" | wc -l)
   CLOCKN=$(wc -l < "$OUT/.clock-names")
@@ -373,15 +407,15 @@ fi
 #: A RED with no id in any log (a lint red, a collection crash) says so in the
 #: line, rather than ending as if nothing was named.
 failing_ids() {
-  local g
-  for g in lint test test-overlay test-orders test-clock; do
+  local g mode=${1:-text}
+  for g in $GATES; do
     [ -f "$OUT/$g.log" ] || continue
     awk -v gate="$g" '
       /^(FAILED|ERROR) [^ ]/ { print $2; next }
       gate == "test-clock" && /^  tests\/[^ ]+::[^ ]+$/ { sub(/^  /, ""); print; next }
       gate == "test" && /^_+ [^ ]+ _+$/ && $2 !~ /^(ERROR|FAILURES|warnings)$/ { print $2; next }
     ' "$OUT/$g.log"
-  done | awk '
+  done | awk -v mode="$mode" '
     { id = $0; key = id; sub(/^.*::/, "", key)
       #: a class arm is `Class.test_x` in a header and `Class::test_x` in a
       #: summary: the key is the name after the last `.` BEFORE any `[param]`.
@@ -391,6 +425,12 @@ failing_ids() {
       if (!(key in full)) { order[++n] = key; full[key] = id }
       else if (full[key] !~ /::/ && id ~ /::/) { full[key] = id } }
     END {
+      if (mode == "csv") {
+        #: 776: every id, comma-joined, no spaces (the NIGHTLY-VERDICT field)
+        for (i = 1; i <= n; i++) { v = full[order[i]]; gsub(/[ ,]/, "_", v); printf "%s%s", (i > 1 ? "," : ""), v }
+        if (n == 0) printf "-"
+        exit
+      }
       if (n == 0) { printf "failing: no test id in the gate logs"; exit }
       if (n <= 5) printf "failing %d distinct:", n
       else printf "failing %d distinct, first 5:", n
@@ -400,9 +440,11 @@ failing_ids() {
 }
 
 if [ "$rcs" -eq 0 ]; then
-  say "NIGHTLY GREEN $DATE tree $TREE sum-of-exits 0 over 5 gates:$exits"
+  say "NIGHTLY GREEN $DATE tree $TREE sum-of-exits 0 over $ngates gates:$exits"
+  verdict_line GREEN "$gcsv" "$HEADC" "$TREE" -
 else
-  say "NIGHTLY RED $DATE tree $TREE sum-of-exits $rcs over 5 gates:$exits -- $(failing_ids)"
+  say "NIGHTLY RED $DATE tree $TREE sum-of-exits $rcs over $ngates gates:$exits -- $(failing_ids)"
+  verdict_line RED "$gcsv" "$HEADC" "$TREE" "$(failing_ids csv)"
 fi
 say "NIGHTLY end $(date -u +%FT%TZ)"
 
@@ -435,7 +477,8 @@ fi
 
 _active_gates=$(_gates_probe | tr '\n' ' ' | sed 's/ *$//')
 if [ -n "$_active_gates" ]; then
-  say "NIGHTLY SKIPPED $DATE -- a receipt is running on this box: $_active_gates"
+  say "NIGHTLY SKIPPED $DATE -- a receipt or another nightly is running on this box: $_active_gates"
+  verdict_line SKIPPED - - - -
   say "  A nightly and a receipt are two pytest trees on one box, which voids the"
   say "  receipt's mid-gate census (gates242c, exit 97 at 4m48s). The nightly yields;"
   say "  the receipt is the window someone is holding origin for. Nothing was run."

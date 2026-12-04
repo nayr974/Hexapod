@@ -5603,12 +5603,15 @@ def test_THE_MAKEFILE_IS_WHAT_DROPS_THE_SECOND_INVOCATION_and_only_the_second(tm
     #: LIGHT arm keeps passing `REPLAY_GATE=0` where the receipt puts it -- on the
     #: command line -- so the two arms still differ by the ARGUMENT and nothing
     #: else, and the Makefile is untouched by this fix.
-    DROP = ("REPLAY_GATE", "MAKEFLAGS")
+    DROP = ("REPLAY_GATE", "MAKEFLAGS", "SHARDS")
 
     def calls(*extra, environ=None):
         rec.write_text("")
         src = os.environ if environ is None else environ
-        got = subprocess.run(["make", "-C", str(REPO), "test", f"UV={uv}", *extra],
+        #: 776: `SHARDS=1`, the one-process run, so the recording `uv` sees the
+        #: suite's own invocation (a sharded run first COLLECTS through it, and a
+        #: stub that collects nothing is a red collection, not a recipe).
+        got = subprocess.run(["make", "-C", str(REPO), "test", f"UV={uv}", "SHARDS=1", *extra],
                              capture_output=True, text=True,
                              env={k: v for k, v in src.items() if k not in DROP})
         assert got.returncode == 0, got.stdout + got.stderr

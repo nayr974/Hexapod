@@ -5,10 +5,18 @@ Task 193, RYAN-DECISIONS 76 ("sure let's adopt 76"). Every landing has run five
 gates -- about 58 minutes at 8,800 tests -- and on gx10-1 a receipt stops Tier A
 for the replay arm's GPU collision. Most spans do not need either.
 
-    FULL   the five gates, and the caller may stop the engine
+    FULL   `make lint`, `make test`, the span's clock arms (`make
+           test-clock-span`) and the window's replay arms (`make test-replay`,
+           with the engine stopped)
     LIGHT  `make lint`, one `make test`, and `make test-clock` over the
            span's OWN test files (`test-clock-span`, 348); no engine stop,
            no outage declared
+
+**776: `test-orders` AND THE WHOLE-TREE `test-clock` ARE IN NEITHER.** They run
+nightly on gx10-2 against origin/main (`tools/nightly_receipt.sh --gates
+"test-orders test-clock"`, its timer made by `tools/nightly_orders_clock_unit.sh`),
+whose `NIGHTLY-VERDICT` line `tools/nightly_verdict.py` parses. A FULL's extra
+weight over LIGHT is now the replay arms and the engine stop, nothing else.
 
 **WHAT A LIGHT LANDING CERTIFIES, AND WHAT IT STILL DOES NOT** (348). Until
 348 a LIGHT land ran no clock shift at all, so 345 landed two arms that read
@@ -20,7 +28,7 @@ WITHOUT the whole-tree arms, and refuses before the push on a red. So LIGHT
 certifies: the span's own test files pass shifted. It does NOT certify:
 
   * the whole-tree arms, or any file the span does not reach, under the
-    shift -- that is still FULL's `test-clock`;
+    shift -- that is the nightly's whole-tree `test-clock` (776);
   * that the span has no clock seam. A shifted run catches a seam only when
     an arm's own arithmetic puts an instant NEAR the boundary. An arm whose
     instant stays on one side of now under any shift (an expiry an hour
@@ -110,6 +118,11 @@ PERCEPTION = "perception/"
 SHARED_INFRA = (
     "tests/conftest.py",
     "tools/pytest_clock_shift",
+    #: 776: THE SHARD DRIVER, ITS PLUGIN AND THE CLOCK ARMS' DRIVER run every
+    #: gate's pytest, so a change to one is a change to every gate.
+    "tools/test_shards.py",
+    "tools/pytest_shard.py",
+    "tools/clock_arms.py",
     "pyproject.toml",
     "Makefile",
     "tools/four_gates.sh",

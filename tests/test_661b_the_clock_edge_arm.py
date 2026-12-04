@@ -91,7 +91,12 @@ def test_the_selection_is_resolved_when_the_arm_runs(tmp_path):
 def test_make_test_clock_runs_the_edge_arm_after_its_offsets():
     make = (REPO / "Makefile").read_text(encoding="utf-8")
     clock = make.split("\ntest-clock:", 1)[1].split("\n\n", 1)[0]
-    assert "$(MAKE) --no-print-directory test-clock-edge" in clock
+    #: 776: the four arms run AT ONCE from `tools/clock_arms.py`, the edge arm
+    #: among them unless `--only` narrows it, which the recipe never passes.
+    assert "tools/clock_arms.py" in clock and "--only" not in clock, clock
+    arms = (REPO / "tools" / "clock_arms.py").read_text(encoding="utf-8")
+    assert 'set(OFFSETS) | {"edge"}' in arms
+    assert 'env["PYTEST_CLOCK_EDGE"] = "1"' in arms and 'EDGE_DAYS = "30"' in arms
     edge = make.split("\ntest-clock-edge:", 1)[1].split("\n\n", 1)[0]
     assert "--edge-select $(CLOCK_TESTS)" in edge
     assert "PYTEST_CLOCK_SHIFT_DAYS=30 PYTEST_CLOCK_EDGE=1" in edge

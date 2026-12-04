@@ -17,11 +17,13 @@
 #     without it this script refuses at exit 98 unless `make precheck` has
 #     written `.precheck/<tree-id>` for the tree it is about to certify.
 #     --phase engine-free|window (421) splits a FULL receipt in two: `engine-free`
-#     runs lint, test, test-overlay, test-orders and test-clock with
+#     runs lint, test, test-overlay and test-clock-span with
 #     REPLAY_GATE=0 and declares NO outage (the engine stays live); `window`
 #     runs `make test-replay` alone -- the replay arms, the only gates that need
 #     the engine stopped. Refused under LIGHT. With no --phase a FULL receipt is
-#     the five gates in one run, exactly as before 421. `tools/window_receipt.sh`
+#     its four gates in one run, exactly as before 421. (776: `test-orders` and
+#     the WHOLE-TREE `test-clock` left the FULL receipt for the nightly on gx10-2,
+#     `tools/nightly_orders_clock_unit.sh`; FULL's clock gate is the span's.) `tools/window_receipt.sh`
 #     is the caller of both phases on gx10-1, and refuses to open a window
 #     without a green engine-free receipt for the same tree.
 #   tools/four_gates.sh --nvrm-window <since> [<until>] [<label>]  print one NVRM reading
@@ -633,7 +635,7 @@ network_mark() {
   local g=$1 rc=$2 log=$3 reading
   [ "$rc" -eq 0 ] && return 0
   red_gates=$(( red_gates + 1 ))
-  if [ "$g" = test-clock ]; then
+  if [ "$g" = test-clock ] || [ "$g" = test-clock-span ]; then
     reading=$(python3 -B "$HERE/network_failure.py" --clock "$log" 2>&1) || return 0
   else
     reading=$(python3 -B "$HERE/network_failure.py" "$log" 2>&1) || return 0
@@ -1079,7 +1081,7 @@ _fg_exit() {
     0) class=GREEN ;;
     1) class=RED
        red=$(gate_first_red_in "$DIR/lint.log" "$DIR/test.log" "$DIR/test-overlay.log" \
-             "$DIR/test-orders.log" "$DIR/test-clock.log") \
+             "$DIR/test-orders.log" "$DIR/test-clock.log" "$DIR/test-clock-span.log") \
          || red=$(awk '/^GATE [^ ]+ exit [1-9]/ { print $2 "(no_test_id)"; exit }' "$DIR/receipt.txt" 2>/dev/null)
        ;;
     87) class=NETWORK ;;
@@ -1176,7 +1178,7 @@ if [ -d "$DIR" ]; then
       [ "$_n" -le 20 ] && echo "    $_h"
     done
     [ "${#HELD[@]}" -gt 20 ] && echo "    ... and $(( ${#HELD[@]} - 20 )) more (20 of ${#HELD[@]} shown)"
-    echo "  This run would write lint.log, test.log, test-orders.log, test-clock.log,"
+    echo "  This run would write lint.log, test.log, test-clock-span.log,"
     echo "  test-overlay.log, midgate-census.txt, .midgate-state and receipt.txt into"
     echo "  that directory and OVERWRITE every one of those names it already holds."
     echo "  results 251 section 13.9(a) is how gates251c's FULL test.log was lost:"
@@ -1520,7 +1522,7 @@ exec 3>&1
   #: invocations' time out of such a receipt's test.log and test-orders.log.
   if [ -n "$PHASE" ]; then
     case "$PHASE" in
-      engine-free) echo "phase: engine-free -- lint, test, test-overlay, test-orders, test-clock with REPLAY_GATE=0 and the engine LIVE; the replay arms are the window phase's (421)" ;;
+      engine-free) echo "phase: engine-free -- lint, test, test-overlay, test-clock-span with REPLAY_GATE=0 and the engine LIVE; the replay arms are the window phase's (421)" ;;
       window)      echo "phase: window -- make test-replay ALONE, the replay arms, the only gates that need the engine stopped; the rest ran in this tree's engine-free phase (421)" ;;
     esac
   fi
@@ -1778,10 +1780,16 @@ exec 3>&1
     GATES="test-replay"
     MAKE_VARS=()
   elif [ "$MODE" = FULL ]; then
-    GATES="lint test test-orders test-clock"
-    #: 421: the engine-free phase is the same four gates with the replay
-    #: invocations OMITTED -- `REPLAY_GATE=0` is read by `test` and `test-orders`
-    #: and inert for `lint` and `test-clock` -- so it can run with the engine live.
+    GATES="lint test test-clock-span"
+    #: 776: `test-orders` and the WHOLE-TREE `test-clock` LEFT THIS LIST. They run
+    #: nightly on gx10-2 against origin/main (`tools/nightly_receipt.sh --gates
+    #: "test-orders test-clock"`, the unit `tools/nightly_orders_clock_unit.sh`
+    #: makes); a FULL's clock gate is the span's own files (`make test-clock-span`),
+    #: as a LIGHT land's has been since 348. ~3.5 h of an engine-free phase on gx10-2
+    #: was those two gates' eight whole-suite runs.
+    #: 421: the engine-free phase is the same gates with the replay invocation
+    #: OMITTED -- `REPLAY_GATE=0` is read by `test` and inert for `lint` and
+    #: `test-clock-span` -- so it can run with the engine live.
     if [ "$PHASE" = engine-free ]; then MAKE_VARS=(REPLAY_GATE=0); else MAKE_VARS=(); fi
   else
     GATES="lint test"
@@ -1954,9 +1962,9 @@ for m in (brain, perception, mind, body):
     census after "$g"
     echo "  anchored-FAILED $(grep -c '^FAILED ' "$DIR/$g.log")  anchored-ERROR $(grep -c '^ERROR ' "$DIR/$g.log")"
     grep -E '^[0-9]+ (passed|failed)|passed,|=== .* (passed|failed)' "$DIR/$g.log" | tail -4 | sed 's/^/  /'
-    if [ "$g" = "test-clock" ]; then
-      grep -E '^=== \+|artefact|known|no literal|CALENDAR|NETWORK' "$DIR/$g.log" | sed 's/^/  CLOCK /'
-      for d in 30 180 400; do cp -f /tmp/test-clock.$d.log "$DIR/test-clock.$d.log" 2>/dev/null; done
+    if [ "$g" = "test-clock" ] || [ "$g" = "test-clock-span" ]; then
+      grep -E '^=== \+|artefact|known|no literal|CALENDAR|NETWORK|clock arm|test-clock-span' "$DIR/$g.log" | sed 's/^/  CLOCK /'
+      for d in 30 180 400 edge; do cp -f /tmp/test-clock.$d.log "$DIR/test-clock.$d.log" 2>/dev/null; done
     fi
     #: **WHAT THE `test` GATE DID NOT COLLECT, AND THEN THE GATE THAT COLLECTS IT.**
     #:

@@ -23,7 +23,7 @@ export RRROBOT_SSH_KEY ?= $(HOME)/.ssh/id_ed25519
 ROBOT_FLAGS := $(if $(DRY),--dry-run,) $(if $(YES),--yes,) $(ARGS)
 
 .DEFAULT_GOAL := help
-.PHONY: help precheck test test-overlay uv-cache-check uv-cache-fill test-orders test-clock test-clock-edge seams test-replay lint shadow shadow-list row-keys row-keys-list models-check models-check-full units-install \
+.PHONY: help precheck test test-overlay uv-cache-check uv-cache-fill test-orders test-clock test-clock-edge test-clock-span seams test-replay lint shadow shadow-list row-keys row-keys-list models-check models-check-full units-install \
         robot-pull-env robot-deploy robot-rollback robot-build-wheel \
         speech-local speech-remote
 
@@ -126,9 +126,24 @@ precheck:  ## lint + the span's own tests, then certify this tree for a receipt 
 # The DEFAULT IS 1: a bare `make test` by hand is the full thing, and only a caller who
 # has declared why drops an arm.
 REPLAY_GATE ?= 1
-test:  ## the row-keys lint, the suite, then the replay gate ALONE (REPLAY_GATE=0 omits it)
+# 776: THE SUITE IN SHARDS=N PROCESSES AT ONCE (`tools/test_shards.py`): the test
+# FILES split N ways by the kept timings (`tools/test_shard_timings.json`), each
+# shard its own pytest with its own basetemp and TMPDIR, the outcomes summed and the
+# sum held to ONE collection's count (a truncated run also exits 0). SHARDS=1 is the
+# one-process run this replaced, unchanged. The default is the fastest of 4, 8 and
+# 12 measured on gx10-2 (bench/776). A red only a sharded run shows is a cross-file
+# leak: the test is fixed, never pinned to a shard. SHARD_TIMINGS_OUT=<path> writes
+# this run's per-file seconds there (merged over the kept file): how the kept file is
+# refreshed, deliberately, never as a side effect of a gate.
+SHARDS ?= 12
+SHARD_ARGS = $(if $(SHARD_TIMINGS_OUT),--write-timings $(SHARD_TIMINGS_OUT))
+test:  ## the row-keys lint, the suite (SHARDS=N processes at once; SHARDS=1 is one), then the replay gate ALONE (REPLAY_GATE=0 omits it)
 	$(UV) run python tools/row_keys_lint.py
-	$(UV) run pytest -q -rs -m "not replay and not live"
+	if [ "$(SHARDS)" = 1 ]; then \
+	    $(UV) run pytest -q -rs -m "not replay and not live"; \
+	else \
+	    UV="$(UV)" $(PY) tools/test_shards.py --shards $(SHARDS) $(SHARD_ARGS) -- -q -rs -m "not replay and not live"; \
+	fi
 	@if [ "$(REPLAY_GATE)" = 1 ]; then \
 	    echo "--- the replay gate, alone: nothing else in the suite is live ---"; \
 	else \
@@ -453,28 +468,33 @@ test-clock-edge:  ## 661b: the day-helper tests stepping across 04:00 local at +
 	    || { echo "  edge arm: the log has no clock-edge line, so the clock was NOT moved"; exit 1; }; \
 	$(UV) run python tools/pytest_clock_shift.py --check $(CLOCK_LOG).edge.log --files $$files
 
-test-clock:  ## the whole suite at +30, +180 and +400 days (task 112 C.10); CLOCK_TESTS= narrows it (348)
-	@rc=0; for d in 30 180 400; do \
-	    echo "=== +$$d days ==="; \
-	    PYTEST_CLOCK_SHIFT_DAYS=$$d PYTHONPATH=tools:$$PYTHONPATH \
-	        $(UV) run pytest -p pytest_clock_shift -p no:warnings \
-	        --tb=line -q -q -m "not replay and not live" $(CLOCK_TESTS) > $(CLOCK_LOG).$$d.log 2>&1; \
-	    echo "  per-offset log: $(CLOCK_LOG).$$d.log (--tb=line: one"; \
-	    echo "  path:lineno: line per failure). The verdict is the next line."; \
-	    $(UV) run python tools/pytest_clock_shift.py --check \
-	        $(CLOCK_LOG).$$d.log $(if $(filter-out tests/,$(CLOCK_TESTS)),--files $(CLOCK_TESTS)) || rc=1; \
-	done; \
-	$(MAKE) --no-print-directory test-clock-edge CLOCK_TESTS="$(CLOCK_TESTS)" CLOCK_LOG="$(CLOCK_LOG)" || rc=1; \
-	if [ $$rc -eq 0 ]; then \
-	    echo "test-clock: no literal in tests/ is inside a window the clock is"; \
-	    echo "  walking towards, out to 400 days."; \
-	else \
-	    echo "test-clock: read the lines above -- a CALENDAR FINDING is a literal"; \
-	    echo "  stamp a TTL, a window or an age is read against; a STALE artefact"; \
-	    echo "  means tools/pytest_clock_shift.py's ARTEFACTS list needs re-deriving;"; \
-	    echo "  a NETWORK FAILURE died on name resolution and is neither (647)."; \
-	fi; \
-	exit $$rc
+# 776: THE FOUR ARMS AT ONCE (`tools/clock_arms.py`). +30, +180, +400 and the edge
+# arm were four runs of the same files in series; they share nothing but the files,
+# so they are four processes started together, each with its own log
+# ($(CLOCK_LOG).<arm>.log) and its own `--check` verdict, printed after all four end
+# in the order the serial loop printed them. CLOCK_SHARDS=N shards EACH arm
+# (`tools/test_shards.py`); 1 is one pytest per arm. A red in any arm is the gate's red,
+# its unexpected test ids under `clock arm <arm> RED`. `test-clock-edge` still runs the
+# edge arm alone.
+CLOCK_SHARDS ?= 1
+test-clock:  ## +30, +180, +400 days and the 04:00 edge AT ONCE (112 C.10, 776); CLOCK_TESTS= narrows it (348)
+	@UV="$(UV)" $(PY) tools/clock_arms.py --log $(CLOCK_LOG) --shards $(CLOCK_SHARDS) $(CLOCK_TESTS) \
+	    -- -p pytest_clock_shift -p no:warnings --tb=line -q -q -m "not replay and not live"
+
+# 776: A FULL RECEIPT'S CLOCK GATE IS THE SPAN'S, as a LIGHT land's has been since 348:
+# `make test-clock` over the test files `tools/span_tests.py` says the span reaches
+# (merge-base with origin/main). The WHOLE-TREE sweep and `test-orders` run nightly on
+# gx10-2 against origin/main (`tools/nightly_receipt.sh --gates "test-orders
+# test-clock"`, its unit made by `tools/nightly_orders_clock_unit.sh`). No file
+# reached prints so and runs nothing; an unreadable span is a red (exit 21's rule).
+test-clock-span:  ## 776: test-clock over the span's own test files (FULL's clock gate)
+	@reached=$$(mktemp "$${TMPDIR:-/tmp}/clock-span.XXXXXX") || exit 1; \
+	PYTHONPATH= $(PY) -B tools/span_tests.py --repo $(CURDIR) --reached-out "$$reached" >/dev/null 2>&1; rc=$$?; \
+	files=$$(paste -sd' ' "$$reached"); rm -f "$$reached"; \
+	case $$rc in 0|4) ;; *) echo "test-clock-span UNMEASURED: span_tests.py exited $$rc"; exit 1 ;; esac; \
+	if [ -z "$$files" ]; then echo "test-clock-span none -- no test file is reached by this span, so nothing ran"; exit 0; fi; \
+	echo "test-clock-span: $$(printf '%s\n' $$files | wc -l) test file(s) this span reaches"; \
+	$(MAKE) --no-print-directory test-clock CLOCK_TESTS="$$files" CLOCK_LOG="$(CLOCK_LOG)"
 
 shadow:  ## the shadowing lint alone (task 112 C.7)
 	$(UV) run python tools/shadow_lint.py

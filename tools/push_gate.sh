@@ -2072,7 +2072,7 @@ union_lint() {
     #: collection list was once read as a failure list.
     say "union test 0  anchored-FAILED $(grep -c '^FAILED ' "$log")"
   else
-    say "union test SKIPPED: the span classifies FULL, whose receipt ran five gates"
+    say "union test SKIPPED: the span classifies FULL, whose receipt ran its gates (lint, test, test-clock-span, the replay arms)"
   fi
 }
 
@@ -2674,7 +2674,9 @@ land_predicted_ceiling() {
     test -n "$s" || continue
     l=$(land_gate_secs "$r" lint) || continue
     t=$(land_gate_secs "$r" test) || continue
-    c=$(land_gate_secs "$r" test-clock) || continue
+    #: 776: a FULL receipt's clock gate is `test-clock-span` now; an older one's
+    #: whole-tree `test-clock` is still read (an upper bound on the span's).
+    c=$(land_gate_secs "$r" test-clock-span) || c=$(land_gate_secs "$r" test-clock) || continue
     if [ -z "$best_s" ] || [[ "$s" > "$best_s" ]]; then
       best=$r best_s=$s bl=$l bt=$t bc=$c
     fi
