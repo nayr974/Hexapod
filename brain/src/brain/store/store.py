@@ -39,6 +39,7 @@ from .errors import (
     TableKindError,
     UnknownTableError,
 )
+from .read_clock import READS as _READS
 
 log = logging.getLogger(__name__)
 
@@ -378,7 +379,16 @@ class Store:
         block: a statement left open holds its snapshot, and the next read on
         that connection would not see a write made since. A store with no read
         pool (in-memory, handed a connection, opened read-only) yields its
-        one connection under the lock, which is what every read did before."""
+        one connection under the lock, which is what every read did before.
+        BRIEF 793 (3): on the loop thread its wall is recorded (`read_clock`)."""
+        with _READS.timing("reading"), self._reading() as conn:
+            yield conn
+
+    @contextlib.contextmanager
+    def _reading(self) -> Iterator[sqlite3.Connection]:
+        """`reading`'s connection, untimed. (`get`, `query` and `read_sql`
+        time themselves, decode included, and their `reading` inside is not
+        timed again: `ReadClock` records the outermost read only.)"""
         if self._read_uri is None:
             with self._lock:
                 if self._closed:
@@ -404,6 +414,32 @@ class Store:
                     self._read_open.discard(conn)
             if not keep:
                 conn.close()
+
+    #: BRIEF 793 (2): the tables the first turn after a boot read cold (the
+    #: reaction's decision, the scene, the console tap, the tail).
+    WARM_TABLES: tuple[str, ...] = ("state", "ledger", "entities", "turns", "jobs",
+                                    "knobs", "tool_calls")
+
+    def warm_readers(self, n: int = READ_POOL_IDLE) -> int:
+        """BRIEF 793 (2): open the read pool's `n` idle connections and read
+        on each the tables the first turn reads, so no read after the boot
+        opens a connection (`sqlite_vec` loaded, `PRAGMA`s run) or parses
+        the schema on first use. For a worker thread at boot: live 12-04
+        17:41:48Z the first turn after the boot made eight reads on the loop
+        on fresh connections. Returns the connections warmed; 0 with no pool.
+        Never raises: a table that cannot be read is skipped."""
+        if self._read_uri is None or n <= 0:
+            return 0
+        with contextlib.ExitStack() as stack:
+            conns = [stack.enter_context(self._reading()) for _ in range(int(n))]
+            for conn in conns:
+                for table in self.WARM_TABLES:
+                    try:
+                        conn.execute(f"SELECT * FROM {_q(table)} "
+                                     f"ORDER BY rowid DESC LIMIT 1").fetchall()
+                    except sqlite3.Error:
+                        continue
+        return len(conns)
 
     def __enter__(self) -> Store:
         return self
@@ -448,13 +484,18 @@ class Store:
         For the readers that wrote SQL against `_conn` because the typed API
         has no shape for theirs (an expression filter, a correlated subquery,
         a count). The statement is run to its end, so nothing is held open."""
-        with self.reading() as conn:
+        with _READS.timing("read_sql"), self.reading() as conn:
             return conn.execute(sql, params).fetchall()
 
     # ------------------------------------------------------------ the four
 
     def get(self, table: str, key: str) -> Row | None:
-        """One row of a keyed table, or None."""
+        """One row of a keyed table, or None. BRIEF 793 (3): timed on the
+        loop thread (`read_clock`), its decode included."""
+        with _READS.timing("get", table):
+            return self._get(table, key)
+
+    def _get(self, table: str, key: str) -> Row | None:
         info = self._require(table, "keyed", "get")
         with self.reading() as conn:
             cur = conn.execute(
@@ -747,8 +788,14 @@ class Store:
         match``. On the virtual tables the table's own name is a key meaning
         ``MATCH`` (`turns_fts`), and on `embeddings` a vector value on the
         `embedding` column is a k-nearest MATCH whose ``k`` is ``limit`` unless
-        ``where["k"]`` says otherwise.
+        ``where["k"]`` says otherwise. BRIEF 793 (3): timed on the loop thread
+        (`read_clock`), its decode included.
         """
+        with _READS.timing("query", table):
+            return self._query(table, where, order, limit)
+
+    def _query(self, table: str, where: dict | None, order: str | None,
+               limit: int | None) -> list[Row]:
         info = self._table(table)
         clauses, params, matched, k_governs = self._where(info, where or {}, limit)
         select = info.select

@@ -41,6 +41,8 @@ import httpx
 import pytest
 from brain.store.read_ahead import _on_loop, _stack
 
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
+
 from .test_console_api import CONTRACT_ROUTES, auth
 
 READ_METHODS = frozenset({"query", "get", "current_session_id", "pragma",
@@ -263,3 +265,57 @@ def test_the_loop_watch_reports_a_hold_a_voice_turn_would_notice() -> None:
     assert Config().loop_lag_ms == 200.0
     assert Config.from_env({}).loop_lag_ms == 200.0
     assert LOOP_LAG_MS >= 2 * TICK_S * 1000
+
+
+# ---------------------------------------------------------------- BRIEF 793 (1)
+
+SESSION_793 = "bench-793"
+
+
+async def _two_turns_through_the_engine(tmp_path: Any) -> tuple[Any, Any]:
+    """Two of his turns through `RunEngine` with a history source that holds
+    the tail, its store behind the spy. Returns (spy, the assembler)."""
+    from brain.context.assembly import ContextAssembler, LiveBlockSource
+    from brain.context.history import HistorySource
+    from brain.store import Store
+    from brain.turn import ManualClock, RunEngine
+    from brain.turn.turns import Turn
+
+    from tests.rules.test_779_the_reply_is_shown_both_readings import (
+        ScriptedGateway,
+        fixture_prompts,
+        stub_tokens,
+    )
+
+    store = Store.open(tmp_path / "bench-793.db")
+    spy = ReadSpy(store)
+    asm = ContextAssembler(fixture_prompts(tmp_path), count_tokens=stub_tokens, block=1600,
+                           live=LiveBlockSource(store, count_tokens=stub_tokens),
+                           history=HistorySource(spy, tail=True))
+    asm.align(stub_tokens)
+    engine = RunEngine(store=store, gateway=ScriptedGateway(), assembler=asm,
+                       broadcast=lambda s, f: None, clock=ManualClock(1000.0),
+                       merge_window_s=0.0)
+    for words in ("I fixed the desk lamp", "Good."):
+        await engine.submit(Turn(text=words, session_id=SESSION_793, speaker="Ryan",
+                                 via="voice"))
+        await engine.settle()
+    return spy, asm
+
+
+@pytest.mark.asyncio
+async def test_his_turns_build_reads_the_tail_ahead_and_never_on_the_loop(tmp_path) -> None:
+    """BRIEF 793 (1): live 2026-12-04 20:20:21Z (turn 52284, "Good.") the loop
+    was held 526 ms inside `HistorySource.hold_tail`'s `turns` read while the
+    reply was built: commit to submit 759 ms. The hold's read is now taken with
+    the build's other reads ahead (`ContextAssembler.take_ahead`, awaited on a
+    worker thread at the commit), and the build takes the held rows: no read
+    under `hold_tail` runs on the loop thread."""
+    spy, asm = await _two_turns_through_the_engine(tmp_path)
+    try:
+        region = asm.histories[SESSION_793]
+        assert region.hold_from > 0, "the tail was never held: the arm has no subject"
+        held = [s for s in spy.on_loop if "hold_tail" in s]
+        assert not held, f"{len(held)} tail read(s) ran on the loop thread: {held}"
+    finally:
+        spy._store.close()

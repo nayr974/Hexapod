@@ -4330,6 +4330,9 @@ class Brain:
         """
         from .scheduler import build_brain_scheduler
 
+        #: BRIEF 793 (2): the store's read pool, opened and warmed on a worker
+        #: thread before the socket answers (the first turn read cold).
+        await self.warm_store_reads()
         self._engine_verify_task = asyncio.create_task(self._verify_engine_boot())
         voice_cfg = self.config.voice
         if SECOND_PASS_SERVED.enabled and voice_cfg is not None:
@@ -9561,6 +9564,27 @@ class Brain:
             await asyncio.to_thread(self.body_telemetry.flush, 1.0)
         self._shutdown_step = "stop"
         await self.stop()
+
+    async def warm_store_reads(self) -> int:
+        """BRIEF 793 (2): `Store.warm_readers` awaited on a worker thread.
+
+        Live 2026-12-04, the first turn after the 17:41:30Z boot made eight
+        store reads on the loop (the reaction's decision through the
+        read-ahead's door: `state` gets, `his_turn_ts`, the `social` ledger,
+        `entities`) and the console tap held it 401 ms in a `get`, each on a
+        read connection opened on first use (`sqlite_vec` loaded, the schema
+        parsed). `_lifespan` awaits this before the socket answers: the
+        loop runs on, and the first turn finds the pool open and warm.
+        Returns the connections warmed; 0 with no store. Never raises."""
+        store = self.store
+        warm = getattr(store, "warm_readers", None)
+        if warm is None:
+            return 0
+        try:
+            return int(await asyncio.to_thread(warm))
+        except Exception:  # noqa: BLE001 - a cold pool is the pre-793 boot
+            log.warning("store: the read pool was not warmed at boot", exc_info=True)
+            return 0
 
     def _start_loop_watch(self) -> Any:
         """BRIEF 488 (2): arm `LoopLagWatch` on the running loop, or nothing.

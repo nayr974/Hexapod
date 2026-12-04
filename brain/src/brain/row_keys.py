@@ -3944,9 +3944,13 @@ LOOP_REPLY_HOLD_EVENT = "loop.reply_hold"
 #: repository's code, None when unsampled), the task the loop was stepping,
 #: the sampled stack innermost last, a garbage collection's share when one ran
 #: (`gc_ms`), and the runs whose reply was coming (`run_ids`, for the join to
-#: `turn_marks`).
+#: `turn_marks`). BRIEF 793 (3): and the store read made on the loop inside
+#: the hold that took longest (`read`, e.g. `query turns`), the first frame
+#: outside the store that made it (`read_site`) and its own wall (`read_ms`);
+#: all three None when no store read was made inside it.
 LOOP_REPLY_HOLD_WRITES: frozenset[str] = frozenset({
     EVENT, "ms", "floor_ms", "frame", "task", "stack", "gc_ms", "run_ids",
+    "read", "read_site", "read_ms",
 })
 
 

@@ -3269,6 +3269,32 @@ def well_formed(messages: Sequence[Mapping[str, Any]]) -> list[str]:
 
 
 
+#: BRIEF 793 (1): `HistorySource.hold_tail`'s default: read the tail here.
+READ_TAIL_HERE: Any = object()
+
+
+@dataclasses.dataclass(frozen=True)
+class HeldTail:
+    """BRIEF 793 (1): `hold_tail`'s reads, made ahead on a worker thread.
+
+    Live 2026-12-04 20:20:21Z (turn 52284, "Good.") the loop was held 526 ms
+    inside `hold_tail`'s `turns` read while his reply was built: commit to
+    submit 759 ms. `ContextAssembler.take_ahead` now makes this read with the
+    build's other reads ahead (`HistorySource.read_tail`, awaited on a worker
+    thread at the commit, `RunEngine._take_ahead`), and the build hands it to
+    `hold_tail`, which then reads nothing. `boundary_seq` and `since` are the
+    region's as the read saw them: a region whose day boundary has moved
+    since does not take these rows."""
+
+    session_id: str
+    boundary_seq: int
+    #: The hold the `tool_calls` probe was taken from.
+    since: int
+    #: The newest `TAIL_SCAN` rows above the boundary, NEWEST first, as read.
+    rows: tuple[Mapping[str, Any], ...]
+    tool_calls: Mapping[str, list[dict[str, Any]]]
+
+
 class HistorySource:
     """The `turns` rows and the day boundary the region is built from.
 
@@ -3472,7 +3498,8 @@ class HistorySource:
                           history.session_id, covered, upto, len(history.summary))
         return adopted
 
-    def refresh(self, history: SessionHistory, *, now: float | None = None) -> int:
+    def refresh(self, history: SessionHistory, *, now: float | None = None,
+                held: Any = READ_TAIL_HERE) -> int:
         """Bring `history` up to date. Returns the entries it gained.
 
         Idempotent within a turn: the engine calls `build()` once per streaming
@@ -3491,7 +3518,8 @@ class HistorySource:
         # BEFORE the rows are read, so the turns it covers are never replayed.
         self.adopt_summary(history)
         #: BRIEF 577: the tail is held out BEFORE the rows are taken in.
-        self.hold_tail(history, now=now)
+        #: BRIEF 793 (1): from the build's read ahead, when it hands one.
+        self.hold_tail(history, now=now, held=held)
         try:
             rows = self.store.query(
                 "turns",
@@ -3526,31 +3554,69 @@ class HistorySource:
             return set()
         return {int(r["id"]) for r in found if is_superseded(r)}
 
-    def hold_tail(self, history: SessionHistory, *, now: float | None = None) -> int:
+    def read_tail(self, session_id: str, *, boundary_seq: int | None = None,
+                  since: int = 0) -> HeldTail | None:
+        """BRIEF 793 (1): every read `hold_tail` makes, for a worker thread.
+        Reads only: nothing on `history` is touched. `boundary_seq` is the
+        region's (None: none built yet, so the store's own, as `refresh`
+        would read it first); `since` the region's hold. None when this
+        source holds no tail for the session, or a read raised."""
+        if not self.holds_tail or not session_id or session_id in NO_TAIL_SESSIONS:
+            return None
+        boundary = (self.boundary_seq(unreadable=0) if boundary_seq is None
+                    else int(boundary_seq))
+        try:
+            rows = self.store.query(
+                "turns", where={"session_id": session_id, "id": {">": boundary}},
+                order="id desc", limit=TAIL_SCAN)
+        except Exception:  # noqa: BLE001 - an unread tail is a hold kept
+            self.log.debug("history: turns unreadable for %s", session_id, exc_info=True)
+            return None
+        ordered = list(reversed(rows))
+        return HeldTail(session_id=str(session_id), boundary_seq=boundary,
+                        since=int(since), rows=tuple(rows),
+                        tool_calls=self.tool_calls_of(ordered, since=int(since)))
+
+    def hold_tail(self, history: SessionHistory, *, now: float | None = None,
+                  held: Any = READ_TAIL_HERE) -> int:
         """BRIEF 582: move `history.hold_from` to the tail's start by
         `tail_start`, never back. One indexed read, and one `tool_calls` probe
         per reply since the hold. Returns the hold. Never raises: an unread
-        tail holds what it held."""
+        tail holds what it held.
+
+        BRIEF 793 (1): `held` is the build's: a `HeldTail` read ahead on a
+        worker thread (`read_tail`), whose rows are taken instead of a read;
+        or None -- not there, or read under a boundary or a hold the region
+        has since left -- and then NOTHING is read: the hold stays where it
+        is. That is right because the hold only ever moves forward: kept, the
+        region (the system message, the prefix the last warm cached) is
+        byte-for-byte what it was, and every row since sits in the tail, so
+        his turn still carries the whole conversation, each line once; the
+        cost is a tail longer by the lines since, for this build only, and
+        the next read moves it. A wait on the loop for the read is the 526 ms
+        this exists to remove. The default reads here, as before 793 (the
+        reseal and the warm, after a reply)."""
         if not self.holds_tail or history.session_id in NO_TAIL_SESSIONS:
             return history.hold_from
-        try:
-            rows = self.store.query(
-                "turns", where={"session_id": history.session_id,
-                                "id": {">": int(history.boundary_seq)}},
-                order="id desc", limit=TAIL_SCAN)
-        except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
-            self.log.debug("history: turns unreadable for %s", history.session_id,
-                           exc_info=True)
-            return history.hold_from
-        if not rows:
+        if held is READ_TAIL_HERE:
+            got = self.read_tail(history.session_id,
+                                 boundary_seq=int(history.boundary_seq),
+                                 since=history.hold_from)
+        else:
+            got = held if isinstance(held, HeldTail) else None
+            if got is not None and (got.session_id != history.session_id
+                                    or got.boundary_seq != int(history.boundary_seq)
+                                    or got.since > history.hold_from):
+                got = None
+        if got is None or not got.rows:
             return history.hold_from
         #: Unlabelled: the bound only asks WHICH rows are his, not his name,
         #: and a label is a store read per row.
-        ordered = list(reversed(rows))
+        ordered = list(reversed(got.rows))
         start = tail_start(ordered,
                            now=time.time() if now is None else float(now),
                            robot_label=history.robot_label, hold=history.hold_from,
-                           tool_calls=self.tool_calls_of(ordered, since=history.hold_from),
+                           tool_calls=got.tool_calls,
                            max_tokens=self.tail_tokens)
         history.hold_from = max(history.hold_from, start, history.last_row_id + 1)
         return history.hold_from
