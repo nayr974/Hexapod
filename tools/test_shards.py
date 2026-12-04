@@ -25,6 +25,16 @@ WHAT IT DOES, in order:
      MISMATCH, and the sum over shards must equal the baseline -- the check
      `tools/test_orders.py` makes, for the reason it makes it: A TRUNCATED RUN
      ALSO EXITS 0.
+  4b. THE SERIAL TAIL (776b, planning's ruling after wb7's FULL of 2026-12-04).
+     A test marked `serial_tail` (the 337 family in tests/test_push_gate.py,
+     which drive `push_gate.sh --land` under their OWN 90 s limits) is
+     deselected from every shard (`PYTEST_SHARD_TAIL=exclude`), and once EVERY
+     shard has exited it runs as ONE pytest (`=only`), its own room and log,
+     with nothing else of this run alive -- so its limits mean what they meant
+     before the suite was sharded. No limit is raised. The count check covers
+     shards plus tail: their sum must equal the one collection. The one-process
+     `make test SHARDS=1` does not come here: there the tail is in the single
+     run, in file order, which is alone by construction.
   5. PRINT. Each shard's whole log (so `-rs` skip lines, `--tb=line` entries
      and `clock-edge:` lines reach whatever reads this output), then every red
      id ANCHORED (`FAILED <id>` / `ERROR <id>`) unless that shard's log
@@ -45,7 +55,8 @@ EXIT: 0 green; 1 red tests and nothing else; 4 REFUSED beside another test run
 with no report, a count mismatch, a pytest exit with no red test); 2 usage.
 
 `--drop-shard K` is the FAULT INJECTION: shard K is planned and never
-launched, so the count check is seen to fail. Never a receipt.
+launched, so the count check is seen to fail. `--drop-tail` is the same for the
+serial tail. Never a receipt.
 
 Stdlib only; runs on the box's python3 like `tools/test_orders.py`.
 """
@@ -69,6 +80,9 @@ TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 REPO_ROOT = TOOLS_DIR.parent
 PLUGIN = "pytest_shard"
 REPORT_ENV = "PYTEST_SHARD_REPORT"
+#: 776b: the serial tail's selector, read by `pytest_shard` (its one owner of the
+#: marker): "exclude" in every shard, "only" in the tail.
+TAIL_ENV = "PYTEST_SHARD_TAIL"
 #: Planning, after the three exit-139s of 12-03: every pytest a gate starts runs
 #: with the fault handler on, so a SIGSEGV prints every thread's Python stack
 #: instead of a bare 139. THE ONE OWNER for the Python drivers: each shard (and
@@ -362,6 +376,41 @@ def _summary(outcomes: dict[str, int], secs: float) -> str:
     return f"{', '.join(parts) or 'no tests ran'} in {secs:.2f}s"
 
 
+def run_tail(args, tail: dict[str, int], base: dict, rows: list[dict],
+             procs: list[subprocess.Popen], top: pathlib.Path, runner: list[str],
+             pytest_opts: list[str], cwd: pathlib.Path) -> dict:
+    """776b: THE SERIAL TAIL, one pytest over the `serial_tail` tests, started only
+    once every shard in `rows` has exited; a row shaped like a shard's."""
+    files = sorted(tail)
+    room, report, log = top / "tail", top / "tail.json", top / "tail.log"
+    real = [base.get("paths", {}).get(f, f) for f in files]
+    cmd = runner + pytest_opts + ["-p", PLUGIN, f"--basetemp={room / 'basetemp'}"] + real
+    env = room_env(os.environ, room, report)
+    env[TAIL_ENV] = "only"
+    handed = sum(tail.values())
+    out = {"k": "tail", "name": "the serial tail", "files": files, "handed": handed,
+           "proc": None, "report": report, "log": log}
+    #: nothing else of this run is alive: every shard was waited on
+    assert all(r["proc"] is None or r["proc"].poll() is not None for r in rows)
+    if args.drop_tail:
+        print(f"  !! --drop-tail: the serial tail ({len(files)} files, {handed} tests) "
+              "is NOT launched -- FAULT INJECTION, not a receipt")
+    elif (refused := wait_for_a_quiet_box("test-shards tail")) is None:
+        fh = open(log, "w", encoding="utf-8")
+        out["proc"] = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=fh,
+                                       stderr=subprocess.STDOUT)
+        fh.close()
+        procs.append(out["proc"])
+        print(f"  serial tail: pid {out['proc'].pid}, {len(files)} files, {handed} tests, "
+              f"every shard exited, basetemp {room / 'basetemp'}")
+    else:
+        print(f"  serial tail REFUSED (exit {refused}): another test run is on the box")
+    out["t0"] = time.monotonic()
+    out["rc"] = out["proc"].wait() if out["proc"] is not None else None
+    out["secs"] = time.monotonic() - out["t0"]
+    return out
+
+
 def main(argv: list[str]) -> int:
     own, pytest_opts = split_argv(argv)
     ap = argparse.ArgumentParser(prog="test-shards", description=__doc__.split("\n")[0])
@@ -374,6 +423,8 @@ def main(argv: list[str]) -> int:
                     help="write this run's per-file seconds here (merged over --timings)")
     ap.add_argument("--drop-shard", type=int, default=0, metavar="K",
                     help="FAULT INJECTION: plan shard K and never launch it")
+    ap.add_argument("--drop-tail", action="store_true",
+                    help="FAULT INJECTION: plan the serial tail and never launch it")
     ap.add_argument("--cwd", default=str(REPO_ROOT))
     ap.add_argument("--pytest", default="",
                     help="the pytest command (default: `$UV run pytest`)")
@@ -429,10 +480,17 @@ def main(argv: list[str]) -> int:
             return 1
         counts: dict[str, int] = base["collected"]
         want = sum(counts.values())
-        shards = plan(counts, load_timings(timings_path), n_shards)
+        #: 776b: the tail's tests are counted in the one collection and handed to
+        #: no shard; a file whose every test is in the tail goes to no shard at all.
+        tail: dict[str, int] = {f: n for f, n in base.get("tail", {}).items() if n}
+        sharded = {f: n - tail.get(f, 0) for f, n in counts.items() if n - tail.get(f, 0)}
+        shards = plan(sharded, load_timings(timings_path), n_shards)
         print(f"test-shards: {want} tests in {len(counts)} files, "
               f"{base.get('deselected', 0)} deselected; {len(shards)} shard(s) "
               f"(of {n_shards}), timings {timings_path or 'none'}")
+        if tail:
+            print(f"test-shards: serial tail: {sum(tail.values())} test(s) in {len(tail)} "
+                  "file(s), after every shard exited (marked serial_tail)")
 
         # ---- 2+3. one process per shard, at once ----------------------------
         rows = []
@@ -445,20 +503,23 @@ def main(argv: list[str]) -> int:
             real = [base.get("paths", {}).get(f, f) for f in files]
             cmd = runner + pytest_opts + ["-p", PLUGIN, f"--basetemp={room / 'basetemp'}"] + real
             env = room_env(os.environ, room, report)
-            handed = sum(counts[f] for f in files)
+            env[TAIL_ENV] = "exclude"
+            handed = sum(sharded[f] for f in files)
+            name = f"shard {k}/{len(shards)}"
             if k == args.drop_shard:
                 print(f"  !! --drop-shard {k}: shard {k} ({len(files)} files, {handed} tests) "
                       "is NOT launched -- FAULT INJECTION, not a receipt")
-                rows.append({"k": k, "files": files, "handed": handed, "proc": None,
-                             "report": report, "log": log, "t0": time.monotonic()})
+                rows.append({"k": k, "name": name, "files": files, "handed": handed,
+                             "proc": None, "report": report, "log": log,
+                             "t0": time.monotonic()})
                 continue
             fh = open(log, "w", encoding="utf-8")
             proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=fh, stderr=subprocess.STDOUT)
             fh.close()
             procs.append(proc)
-            print(f"  shard {k}/{len(shards)}: pid {proc.pid}, {len(files)} files, "
+            print(f"  {name}: pid {proc.pid}, {len(files)} files, "
                   f"{handed} tests, basetemp {room / 'basetemp'}")
-            rows.append({"k": k, "files": files, "handed": handed, "proc": proc,
+            rows.append({"k": k, "name": name, "files": files, "handed": handed, "proc": proc,
                          "report": report, "log": log, "t0": time.monotonic()})
         for row in rows:
             if row["proc"] is not None:
@@ -467,6 +528,10 @@ def main(argv: list[str]) -> int:
                 row["rc"] = None
             row["secs"] = time.monotonic() - row["t0"]
 
+        # ---- 4b. the serial tail: every shard has exited, so it runs alone ----
+        if tail:
+            rows.append(run_tail(args, tail, base, rows, procs, top, runner, pytest_opts, cwd))
+
         # ---- 4. sum and check ------------------------------------------------
         total: dict[str, int] = {"deselected": int(base.get("deselected", 0))}
         ran = 0
@@ -474,23 +539,23 @@ def main(argv: list[str]) -> int:
         problems: list[str] = []
         durations: dict[str, float] = {}
         for row in rows:
-            k = row["k"]
+            k = row["name"].split("/")[0]
             log = row["log"]
             text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
-            print(f"\n{'-' * 30} shard {k}/{len(rows)}: {len(row['files'])} files, "
+            print(f"\n{'-' * 30} {row['name']}: {len(row['files'])} files, "
                   f"{row['handed']} tests, exit {row['rc']}, {row['secs']:.1f} s {'-' * 30}")
             if text:
                 sys.stdout.write(text if text.endswith("\n") else text + "\n")
             rep = _read(row["report"])
             if rep is None:
-                problems.append(f"shard {k}: NO REPORT (exit {row['rc']}) -- it ran nothing "
+                problems.append(f"{k}: NO REPORT (exit {row['rc']}) -- it ran nothing "
                                 f"this driver can count, so its {row['handed']} tests are "
                                 "unverified")
                 continue
             got = sum(rep["collected"].values())
             ran += got
             if got != row["handed"] or set(rep["collected"]) != set(row["files"]):
-                problems.append(f"shard {k}: COUNT MISMATCH -- handed {row['handed']} tests in "
+                problems.append(f"{k}: COUNT MISMATCH -- handed {row['handed']} tests in "
                                 f"{len(row['files'])} files, collected {got} in "
                                 f"{len(rep['collected'])}")
             for key, n in rep["outcomes"].items():
@@ -505,19 +570,22 @@ def main(argv: list[str]) -> int:
                     if nid not in anchored:
                         print(f"{kind} {nid}")
             if row["rc"] not in (0, None) and not rep["failed"] and not rep["errors"]:
-                problems.append(f"shard {k}: pytest exit {row['rc']} with no red test "
+                problems.append(f"{k}: pytest exit {row['rc']} with no red test "
                                 "(a collection error, an internal error or an interrupt)")
+        who = "the shards and the tail" if tail else "the shards"
         if ran != want:
-            problems.append(f"COUNT MISMATCH: the shards ran {ran} tests; the one collection "
+            problems.append(f"COUNT MISMATCH: {who} ran {ran} tests; the one collection "
                             f"has {want}. A truncated run also exits 0.")
 
         # ---- 5. the verdict --------------------------------------------------
         secs = time.monotonic() - t0
         print("\n" + "=" * 78)
         for row in rows:
-            print(f"  shard {row['k']}: exit {row['rc']}, {row['secs']:.1f} s, "
+            print(f"  {row['name'].split('/')[0]}: exit {row['rc']}, {row['secs']:.1f} s, "
                   f"{row['handed']} tests in {len(row['files'])} files")
-        print(f"  {want} collected, {ran} run over {len(rows)} shard(s)")
+        n_sh = sum(1 for r in rows if r["k"] != "tail")
+        also = f" and the serial tail ({sum(tail.values())})" if tail else ""
+        print(f"  {want} collected, {ran} run over {n_sh} shard(s){also}")
         for p in problems:
             print(f"  {p}")
         for nid in reds:
@@ -540,7 +608,7 @@ def main(argv: list[str]) -> int:
         if reds or any(r["rc"] not in (0,) for r in rows):
             print(f"test-shards: RED -- {len(reds)} red test(s), {len(problems)} problem(s)")
             return 1
-        print(f"test-shards: OK -- {want} tests, {len(rows)} shard(s), every one green "
+        print(f"test-shards: OK -- {want} tests, {n_sh} shard(s){also}, every one green "
               "and every one counted")
         return 0
     finally:

@@ -473,3 +473,178 @@ def test_776_THE_GUARD_ARMS_ARE_GREEN_BESIDE_AN_UNRELATED_PYTEST(tmp_path, forei
     assert os.path.exists(f"/proc/{foreign_pytest}"), "the unrelated pytest was not alive"
     assert got.returncode == 0, out[-4000:]
     assert "4 passed" in out, out[-2000:]
+
+
+# ============================== 776b: THE SERIAL TAIL (planning's ruling, 12-04)
+#: wb7's FULL on gx10-1 (2026-12-04 09:24Z) ran `make test` as 5 shards beside a
+#: busy brain, and three `test_337_*` arms timed out at their subprocesses' OWN 90 s
+#: limits: limits written for a suite that ran alone. A test marked `serial_tail`
+#: runs AFTER every shard has exited, as one pytest, with nothing else of the run
+#: alive; no limit is raised. The clock arms do the same after all four arms end.
+
+_TAIL_MARK = "import pytest\n\n@pytest.mark.serial_tail\n"
+
+
+def _stamp(d: pathlib.Path, name: str, what: str) -> str:
+    """A test body line that records `what` (start/end, monotonic ns) under `d`."""
+    return (f"    pathlib.Path({str(d)!r}, {name!r} + '.' + "
+            f"os.environ.get('PYTEST_CLOCK_SHIFT_DAYS', '0') + '.{what}')"
+            ".write_text(str(time.monotonic_ns()))\n")
+
+
+def _tail_tree(root: pathlib.Path, stamps: pathlib.Path, tail_body: str = "pass\n",
+               busy_s: float = 1.5) -> pathlib.Path:
+    """Two BUSY files (each sleeps `busy_s`, stamping its end) and one file whose
+    second test is in the tail (stamping its start). With 3 shards each file is its
+    own shard, so a tail inside a shard starts while the busy ones still sleep."""
+    head = "import os, pathlib, time\n" + _TAIL_MARK.split("\n\n")[0] + "\n"
+    files = {}
+    for n in ("test_busy1.py", "test_busy2.py"):
+        files[n] = (head + f"\ndef test_busy():\n    time.sleep({busy_s})\n"
+                    + _stamp(stamps, n, "end") + "\ndef test_quick():\n    pass\n")
+    files["test_land.py"] = (
+        head + "\ndef test_not_tail():\n    pass\n\n@pytest.mark.serial_tail\n"
+        "def test_in_the_tail():\n" + _stamp(stamps, "test_land.py", "start")
+        + "    " + tail_body)
+    return _plant(root, files)
+
+
+def test_776b_WITH_THE_SHARDS_STILL_BUSY_THE_TAIL_HAS_NOT_STARTED(tmp_path):
+    stamps = tmp_path / "stamps"
+    stamps.mkdir()
+    tree = _tail_tree(tmp_path / "tree", stamps)
+    got = _shards(tree, "--shards", "3")
+    out = got.stdout + got.stderr
+    assert got.returncode == 0, out
+    ends = [int(p.read_text()) for p in stamps.glob("*.end")]
+    start = [int(p.read_text()) for p in stamps.glob("*.start")]
+    assert len(ends) == 2 and len(start) == 1, (sorted(stamps.iterdir()), out)
+    assert start[0] >= max(ends), "the tail started while a shard was still busy"
+    assert "serial tail: 1 test(s) in 1 file(s), after every shard exited" in out, out
+    assert "test-shards: OK" in out, out
+
+
+def test_776b_A_RED_IN_THE_TAIL_IS_THE_GATES_RED_WITH_THE_TEST_NAMED(tmp_path):
+    stamps = tmp_path / "stamps"
+    stamps.mkdir()
+    tree = _tail_tree(tmp_path / "tree", stamps, busy_s=0,
+                      tail_body="assert 1 == 2, 'planted'\n")
+    got = _shards(tree, "--shards", "3", opts=("-q", "-rs"))
+    out = got.stdout + got.stderr
+    assert got.returncode == 1, out
+    named = [ln for ln in out.splitlines()
+             if ln.startswith("FAILED test_land.py::test_in_the_tail")]
+    assert len(named) == 1, out
+    #: and it is the TAIL's red: named inside the tail's section, after every shard's
+    section = out.split("--- the serial tail: 1 files, 1 tests, exit 1,", 1)
+    assert len(section) == 2, out
+    assert "FAILED test_land.py::test_in_the_tail" in section[1], out
+    assert "red: test_land.py::test_in_the_tail" in out, out
+    assert "test-shards: RED" in out, out
+
+
+def test_776b_THE_COUNT_CHECK_HOLDS_WITH_A_TAIL(tmp_path):
+    """The one collection's 6 = the shards' 5 + the tail's 1; and a tail that never
+    ran (`--drop-tail`, the fault injection) is a COUNT MISMATCH at exit 3."""
+    stamps = tmp_path / "stamps"
+    stamps.mkdir()
+    tree = _tail_tree(tmp_path / "tree", stamps, busy_s=0)
+    got = _shards(tree, "--shards", "3")
+    out = got.stdout + got.stderr
+    assert got.returncode == 0, out
+    assert "6 collected, 6 run over 3 shard(s) and the serial tail (1)" in out, out
+    for p in stamps.iterdir():
+        p.unlink()
+    dropped = _shards(tree, "--shards", "3", "--drop-tail")
+    out = dropped.stdout + dropped.stderr
+    assert dropped.returncode == 3, out
+    assert "COUNT MISMATCH: the shards and the tail ran 5 tests; the one collection has 6" \
+        in out, out
+    assert not list(stamps.glob("*.start")), "the dropped tail ran"
+
+
+def test_776b_THE_CLOCK_ARMS_RUN_THE_TAIL_AFTER_ALL_FOUR_ARMS(tmp_path):
+    """Four arms at once would run the tail four at once; it runs after every arm
+    has ended, once per offset, one after another, into each arm's own log."""
+    stamps = tmp_path / "stamps"
+    stamps.mkdir()
+    tree = _tail_tree(tmp_path / "tree", stamps, busy_s=1.0)
+    env = dict(os.environ)
+    env.pop("PYTEST_ADDOPTS", None)
+    got = subprocess.run(
+        [sys.executable, str(ARMS), "--pytest", PYTEST, "--cwd", str(tree),
+         "--log", str(tmp_path / "clock"), "--shards", "1", "--only", "30,180,400",
+         "test_busy1.py", "test_busy2.py", "test_land.py"],
+        capture_output=True, text=True, env=env, timeout=CEILING_S)
+    out = got.stdout + got.stderr
+    assert got.returncode == 0, out
+    ends = [int(p.read_text()) for p in stamps.glob("*.end")]
+    starts = sorted(int(p.read_text()) for p in stamps.glob("*.start"))
+    assert len(ends) == 6 and len(starts) == 3, (sorted(stamps.iterdir()), out)
+    assert starts[0] >= max(ends), "a tail started while a clock arm was still running"
+    assert "clock arms: serial tail of 1 test(s), after every arm ended" in out, out
+    for d in ("30", "180", "400"):
+        assert (stamps / f"test_land.py.{d}.start").exists(), d
+
+
+def test_776b_A_RED_IN_THE_CLOCK_TAIL_IS_THAT_ARMS_RED_WITH_THE_TEST_NAMED(tmp_path):
+    stamps = tmp_path / "stamps"
+    stamps.mkdir()
+    tree = _tail_tree(tmp_path / "tree", stamps, busy_s=0,
+                      tail_body="assert os.environ['PYTEST_CLOCK_SHIFT_DAYS'] != '180'\n")
+    env = dict(os.environ)
+    env.pop("PYTEST_ADDOPTS", None)
+    got = subprocess.run(
+        [sys.executable, str(ARMS), "--pytest", PYTEST, "--cwd", str(tree),
+         "--log", str(tmp_path / "clock"), "--shards", "2", "--only", "30,180",
+         "test_busy1.py", "test_busy2.py", "test_land.py"],
+        capture_output=True, text=True, env=env, timeout=CEILING_S)
+    out = got.stdout + got.stderr
+    assert got.returncode == 1, out
+    assert "test_land.py::test_in_the_tail" in out, out
+    assert "clock arm +180 RED" in out and "clock arm +30 GREEN" in out, out
+    #: the red came from the +180 arm's TAIL, run after the arms, into its log
+    assert "serial tail exit 1)" in out and "serial tail exit 0)" in out, out
+    log = (tmp_path / "clock.180.log").read_text()
+    tail_part = log.split("the serial tail, every arm ended", 1)
+    assert len(tail_part) == 2 and "test_in_the_tail" in tail_part[1], log
+
+
+#: THE 337 FAMILY: every test in tests/test_push_gate.py whose subprocess drives
+#: `push_gate.sh --land` under its own wall-clock limit (`land337`'s timeout=90, and
+#: 661b's `communicate(timeout=60)`). The three that timed out on 12-04 are named.
+TIMED_OUT_ON_12_04 = (
+    "test_337_A_BARE_PUSH_LOCK_IS_WAITED_OUT_AND_THE_LAND_FOLLOWS_IT",
+    "test_337_A_CODE_LAND_REFUSES_AT_THE_CEILING_NAMING_THE_REF_AND_ITS_DUE",
+    "test_337_ORIGIN_MOVING_WITH_CODE_WHILE_THE_LAND_WAITS_RE_PREPARES",
+)
+
+
+def _push_gate_tests():
+    import ast
+    src = (REPO / "tests" / "test_push_gate.py").read_text(encoding="utf-8")
+    out = {}
+    for node in ast.parse(src).body:
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):
+            marked = any(ast.unparse(d).endswith("mark.serial_tail")
+                         for d in node.decorator_list)
+            body = ast.get_source_segment(src, node) or ""
+            timed_land = "land337(" in body or (
+                '"--land"' in body and "timeout=" in body)
+            out[node.name] = (marked, timed_land)
+    return out
+
+
+def test_776b_THE_337_LAND_TESTS_CARRY_THE_MARKER():
+    tests = _push_gate_tests()
+    for name in TIMED_OUT_ON_12_04:
+        assert tests[name][0], f"{name} is not in the serial tail"
+    timed = sorted(n for n, (_, t) in tests.items() if t)
+    marked = sorted(n for n, (m, _) in tests.items() if m)
+    assert len(timed) >= 14, timed
+    assert marked == timed, (set(marked) ^ set(timed))
+    #: and the marker is declared, so a SHARDS=1 run reads it without a warning
+    import tomllib
+    doc = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
+    markers = doc["tool"]["pytest"]["ini_options"]["markers"]
+    assert any(m.startswith("serial_tail:") for m in markers), markers
