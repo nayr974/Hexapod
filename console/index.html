@@ -8924,7 +8924,12 @@ function soulSelf(root) {
            r.frozen ? "Thaw" : "Freeze the whole file"), out),
       el("pre", { class: "wrap" }, r.text || "not seeded yet"),
       el("p", { class: "note dim2" }, "A sentence stands at strength " + r.stand
-        + " or more; strength halves in " + r.half_life_d + " days when nothing it does bears it out."));
+        + " or more; strength halves in " + r.half_life_d + " days when nothing it does bears it out."),
+      r.refs ? el("p", { class: "note dim2" }, "Rows its noticings cited: " + r.refs.offered
+        + " offered, " + r.refs.resolved + " resolved to something it did, "
+        + r.refs.unresolved + " unresolved"
+        + (r.refs.unrecorded ? " (" + r.refs.unrecorded + " earlier offers kept no rows)" : "")
+        + ".") : null);
     fill(held, ((r.proposals || []).length ? (r.proposals || []).map(p => el("div", { class: "card" },
       el("div", { class: "row" }, badge("#" + p.n + " " + p.kind + " \u00b7 " + p.section, ""),
          badge(p.status, p.status === "pending" ? "warn" : "ok"),

@@ -370,19 +370,68 @@ def names_a_thing(store: StoreLike, sentence: str) -> str:
 #: (this module's own rows among them), not `memory` except a lived beat or a
 #: moment marked outside the inner life.
 LIVED_LEDGER_SOURCES = frozenset({"mood", "social", "soma", "taste", "rituals", "intent"})
-_REF = re.compile(r"\b(turn|tool|ledger|t|m|l)\s*[#:]?\s*(\d+)\b", re.I)
+#: BRIEF 789: the inner life's own hidden session (`deliver.PROPOSER_SESSION`,
+#: held equal by test: `mind` does not import `brain`). A turn or a tool call
+#: of a run on it is a thought, never lived evidence; most of its rows carry
+#: no `source` at all (live 12-04: 654 of 672 passes), so `source` alone
+#: let a pass's own tool calls count as acts.
+THINKING_SESSION = "reachy-iv"
+#: BRIEF 789: the most rows one written range (`turns 47980-47985`) names. A
+#: longer span is its two ends, so a typo cannot cite a thousand rows.
+RANGE_MAX = 12
+#: BRIEF 789: THE SHAPES THE WRITERS ACTUALLY HAND OVER. Live 12-04: the
+#: inner life writes `turn 47985` (his turn, the robot's reply in its run),
+#: `turns 48040-48046` (plural, a range: the old `turn|t` alternation matched
+#: neither and the line rested on nothing), loom hands its beat ids (`t51309`,
+#: `m8212127`, `l9`), and the canonical `turns:12` / `ledger:88` shape this
+#: module writes (`table:id`) parsed to nothing (`turns` is not `turn`).
+_REF = re.compile(
+    r"\b(turns|turn|tool_calls|tools|tool|ledgers|ledger|t|m|l)\s*[#:]?\s*(\d+)\b"
+    r"((?:\s*(?:[-\u2013\u2014]|,|&|\band\b|\bto\b)\s*\d+\b)*)", re.I)
+_TAIL = re.compile(r"\s*([-\u2013\u2014]|,|&|and|to)\s*(\d+)", re.I)
+_TABLE = {"turn": "turns", "turns": "turns", "t": "turns", "tool": "tool_calls",
+          "tools": "tool_calls", "tool_calls": "tool_calls", "ledger": "ledger",
+          "ledgers": "ledger", "m": "ledger", "l": "ledger"}
+#: Kinds whose number may be followed by a LIST (`turns 3, 5 and 9`); a
+#: singular kind takes only a range, so `t44928, 3 times` is one ref.
+_PLURAL = frozenset({"turns", "tools", "tool_calls", "ledgers"})
+
+
+def _span(start: int, end_text: str) -> list[int]:
+    """`48040-48046` or the short form `48040-46`, at most `RANGE_MAX` rows
+    (a longer span is its two ends)."""
+    end = int(end_text)
+    if end < start and len(end_text) < len(str(start)):
+        end = int(str(start)[: len(str(start)) - len(end_text)] + end_text)
+    if end < start:
+        return [start, end]
+    if end - start + 1 > RANGE_MAX:
+        return [start, end]
+    return list(range(start, end + 1))
 
 
 def parse_refs(text: str) -> list[str]:
-    """`turn 12, tool 4, ledger 88`, or a loom beat id (`t12`, `m88`, `l9`),
-    as `table:id` refs. Pure."""
-    table = {"turn": "turns", "t": "turns", "tool": "tool_calls", "ledger": "ledger",
-             "m": "ledger", "l": "ledger"}
+    """`turn 12, tool 4, ledger 88`, `turns 40-46`, `turns 3, 5 and 9`, a
+    loom beat id (`t12`, `m88`, `l9`) or a `table:id` ref, as `table:id`
+    refs. Pure."""
     out: list[str] = []
-    for kind, num in _REF.findall(str(text or "")):
-        ref = f"{table[kind.lower()]}:{int(num)}"
-        if ref not in out:
-            out.append(ref)
+    for m in _REF.finditer(str(text or "")):
+        kind = m.group(1).lower()
+        table = _TABLE[kind]
+        nums = [int(m.group(2))]
+        last = nums[0]
+        for sep, num in _TAIL.findall(m.group(3) or ""):
+            if sep in "-\u2013\u2014" or sep.lower() == "to":
+                nums.extend(_span(last, num)[1:])
+            elif kind in _PLURAL:
+                nums.append(int(num))
+            else:
+                break
+            last = nums[-1]
+        for n in nums:
+            ref = f"{table}:{n}"
+            if ref not in out:
+                out.append(ref)
     return out
 
 
@@ -394,6 +443,11 @@ def _one(store: StoreLike, table: str, rid: int) -> dict[str, Any] | None:
     return dict(rows[0]) if rows else None
 
 
+def _thinking(row: Mapping[str, Any]) -> bool:
+    return (str(row.get("source") or "") == "inner_life"
+            or str(row.get("session_id") or "") == THINKING_SESSION)
+
+
 def _thinking_run(store: StoreLike, run_id: Any) -> bool:
     if not run_id:
         return False
@@ -401,12 +455,33 @@ def _thinking_run(store: StoreLike, run_id: Any) -> bool:
         rows = store.query("turns", where={"run_id": str(run_id)}, limit=1)
     except Exception:  # noqa: BLE001
         return False
-    return bool(rows) and str(rows[0].get("source") or "") == "inner_life"
+    return bool(rows) and _thinking(rows[0])
+
+
+def _reply(store: StoreLike, row: Mapping[str, Any]) -> dict[str, Any] | None:
+    """BRIEF 789: the robot's own reply to his turn `row`: the assistant row
+    of its run (`residents.reply_to`'s join). None without one."""
+    run = str(row.get("run_id") or "")
+    if not run:
+        return None
+    try:
+        rows = store.query("turns", where={"run_id": run, "role": "assistant"},
+                           order="id", limit=1)
+    except Exception:  # noqa: BLE001
+        return None
+    return dict(rows[0]) if rows else None
 
 
 def resolve(store: StoreLike, ref: str, *, tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
     """One ref as LIVED EVIDENCE, or None. A reply said aloud; a tool called
-    outside a thinking pass; a lived ledger row. Never a thought."""
+    outside a thinking pass; a lived ledger row. Never a thought.
+
+    BRIEF 789: A REF TO HIS TURN IS THE REPLY THE ROBOT SAID TO IT. The inner
+    life cites `turn 47985` (his "Tell me all the things you're curious
+    about" -> "I listed them") and loom cites the beat `t51309` it was shown
+    with the reply beside it; what the robot did there is its reply, in his
+    turn's run. The evidence is that reply row, by its own id and day, so
+    citing both the turn and the reply counts once."""
     table, _, num = str(ref).partition(":")
     try:
         rid = int(num)
@@ -417,8 +492,13 @@ def resolve(store: StoreLike, ref: str, *, tz: str = DEFAULT_TZ) -> dict[str, An
         return None
     kind = ""
     if table == "turns":
+        if row.get("role") == "user":
+            row = _reply(store, row)
+            if row is None:
+                return None
+            ref = f"turns:{row.get('id')}"
         if (row.get("role") == "assistant" and row.get("speech_outcome") == "spoken"
-                and str(row.get("source") or "") != "inner_life"):
+                and not _thinking(row)):
             kind = "spoken"
     elif table == "tool_calls":
         if not _thinking_run(store, row.get("run_id")):
@@ -505,10 +585,57 @@ def _ledger(store: StoreLike, event: str, payload: Mapping[str, Any]) -> None:
                   writer=WRITER)
 
 
+#: BRIEF 789 (2): the raw ref text kept on a `self.offered` row, at most this.
+RAW_REFS_MAX = 300
+
+
+def _refs_record(raw: str | None, refs: Sequence[str],
+                 got: Mapping[str, Mapping[str, Any] | None]) -> dict[str, Any]:
+    """BRIEF 789 (2): what an offer was handed and what became of each ref.
+    A raw text that parsed to no ref at all is one unresolved ref (`""`)."""
+    text = " ".join(str(raw if raw is not None else ", ".join(refs)).split())[:RAW_REFS_MAX]
+    resolved = [r for r, e in got.items() if e is not None]
+    unresolved = [r for r, e in got.items() if e is None]
+    if text and not got:
+        unresolved = [""]
+    return {"refs_raw": text, "refs": list(got), "resolved": resolved,
+            "unresolved": unresolved}
+
+
+def ref_counts(store: StoreLike) -> dict[str, int]:
+    """BRIEF 789 (2): over every `self.offered` row, the refs OFFERED, those
+    that RESOLVED to a lived row and those that did NOT; `unrecorded` is the
+    offers written before 789, which kept no refs. Never raises."""
+    out = {"offers": 0, "offered": 0, "resolved": 0, "unresolved": 0, "unrecorded": 0}
+    try:
+        rows = store.query("ledger", where={"source": LEDGER_SOURCE, "event": EVENT_OFFERED})
+    except Exception:  # noqa: BLE001
+        log.warning("selfhood: the offered rows could not be read", exc_info=True)
+        return out
+    for row in rows:
+        body = row.get("json")
+        if not isinstance(body, Mapping) or body.get("event") != EVENT_OFFERED:
+            continue
+        out["offers"] += 1
+        if "resolved" not in body:
+            out["unrecorded"] += 1
+            continue
+        good, bad = len(body.get("resolved") or ()), len(body.get("unresolved") or ())
+        out["resolved"] += good
+        out["unresolved"] += bad
+        out["offered"] += good + bad
+    return out
+
+
 def offer(store: StoreLike, sentence: str, *, origin: str, now: float,
           refs: Sequence[str] = (), section: str | None = None,
-          tz: str = DEFAULT_TZ) -> dict[str, Any]:
+          tz: str = DEFAULT_TZ, raw: str | None = None) -> dict[str, Any]:
     """(2) One noticing, from any of the four doors. Returns what became of it.
+
+    BRIEF 789 (2): `raw` is the ref text the writer was given (a SELF line's
+    rows after the bar, loom's beat ids, a taste's receipts), kept on the
+    `self.offered` row with the refs that resolved and those that did not
+    (`_refs_record`), so a ref nothing can resolve is seen as such.
 
     Refused when it is not one first-person sentence or names a fact or a
     thing. A near-duplicate of an observation already held strengthens THAT
@@ -529,12 +656,15 @@ def offer(store: StoreLike, sentence: str, *, origin: str, now: float,
         if why:
             _ledger(store, EVENT_REFUSED, {"origin": origin, "why": why})
             return {"outcome": "refused", "why": why}
-    items = [e for e in (resolve(store, r, tz=tz) for r in refs) if e is not None]
+    got = {r: resolve(store, r, tz=tz) for r in dict.fromkeys(str(r) for r in refs)}
+    items = [e for e in got.values() if e is not None]
+    record = _refs_record(raw, refs, got)
     if his:
         #: HIS VIEW is his word, one piece of evidence and never the robot's
         #: own: the turn is held as the row's ground, of its own kind.
         items = [{"ref": r, "kind": "his_word", "day": local_date(now, tz), "ts": round(now, 3)}
                  for r in refs]
+        record = _refs_record(raw, refs, {r: {"ref": r} for r in refs})
     every = observations(store)
     same = None
     for oid, obs in every.items():
@@ -547,7 +677,7 @@ def offer(store: StoreLike, sentence: str, *, origin: str, now: float,
         _history(obs, "noticed again", now, origin=origin, text=text, days=added)
         _save_obs(store, obs)
         _ledger(store, EVENT_OFFERED, {"origin": origin, "obs": same, "joined": True,
-                                       "days": added})
+                                       "days": added, **record})
         return {"outcome": "strengthened", "obs": same, "days": added}
     oid = f"{origin[:4]}-{int(now * 1000):x}-{sentence_id(text)[:6]}"
     obs = {"id": oid, "sentence": text, "section": section or section_for(text),
@@ -575,7 +705,7 @@ def offer(store: StoreLike, sentence: str, *, origin: str, now: float,
     _history(obs, "noticed", now, origin=origin, days=added)
     _save_obs(store, obs)
     _ledger(store, EVENT_OFFERED, {"origin": origin, "obs": oid, "joined": False,
-                                   "days": added})
+                                   "days": added, **record})
     return {"outcome": "new", "obs": oid, "days": added}
 
 
@@ -974,6 +1104,16 @@ def his_view_words(text: str) -> list[str]:
     return [m.lower() for m in _YOU_ARE.findall(text) if m.lower() not in _NOT_A_VIEW]
 
 
+def receipt_refs(row: Mapping[str, Any]) -> list[str]:
+    """BRIEF 789: a concept taste's receipts as refs. A receipt's `moment_id`
+    is the TURN of the voiced verdict (`taste._verdicts_onto_taste`:
+    `moment_id=j["turn_id"]`, the robot's spoken reply), never a ledger row:
+    as `ledger:<id>` it named some other writer's row (live: 2954 is a
+    `model_gateway` row, 12090 a `scheduler` one) and nothing resolved."""
+    return [f"turns:{r.get('moment_id')}" for r in row.get("receipts") or ()
+            if isinstance(r, Mapping) and str(r.get("moment_id") or "").isdigit()]
+
+
 def offer_tastes(store: StoreLike, *, now: float) -> int:
     """(2) A concept taste that has stood (5.3: asserted, so recurred on
     several nights) offered as something it cares about, its receipts (its
@@ -991,9 +1131,9 @@ def offer_tastes(store: StoreLike, *, now: float) -> int:
         if charge == 0.0 or not taste.has_content_word(label):
             continue
         sentence = f"I'm drawn to {label}." if charge > 0 else f"I'm uneasy in {label}."
-        refs = [f"ledger:{r.get('moment_id')}" for r in row.get("receipts") or ()
-                if str(r.get("moment_id") or "").isdigit()]
-        got = offer(store, sentence, origin=ORIGIN_TASTE, now=now, refs=refs, section="care")
+        refs = receipt_refs(row)
+        got = offer(store, sentence, origin=ORIGIN_TASTE, now=now, refs=refs, section="care",
+                    raw=" ".join(refs))
         n += got.get("outcome") in ("new", "strengthened")
     return n
 
@@ -1327,6 +1467,7 @@ def describe(store: StoreLike, *, now: float) -> dict[str, Any]:
         "frozen": bool(soul.get("frozen")), "hold": _hold(soul) if soul else True,
         "hold_first": HOLD_FIRST, "ryan_approved": int(soul.get("ryan_approved") or 0),
         "stand": STAND, "half_life_d": HALF_LIFE_S / 86400.0,
+        "refs": ref_counts(store),
         "sentences": present, "observations": obs_out,
         "proposals": [{k: v for k, v in p.items() if k != "after_text"}
                       for p in soul.get("proposals") or ()],
@@ -1350,5 +1491,6 @@ def register_faculties() -> None:
 __all__ = [
     "HOLD_FIRST", "SEED_STRENGTH", "STAND", "apply_approved", "changes", "check_edit",
     "decide", "describe", "edit", "names_a_thing", "nightly", "note_hand_edit", "offer",
+    "parse_refs", "receipt_refs", "ref_counts", "resolve",
     "propose", "restore", "seed", "seed_observations", "set_frozen", "standing", "strength",
 ]
