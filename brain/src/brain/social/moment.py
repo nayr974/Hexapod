@@ -4496,9 +4496,14 @@ class MomentTask:
         #: open question, each `VALUE_PER_HELD` less what a mull that ran about
         #: it has spent. The keys ride on the candidate so the mull works the
         #: want that raised it and its row can say which.
-        from ..mind_loop.inner_life import held_wants
+        held = getattr(self, "_held_ahead", None)
+        self._held_ahead = None
+        if held is None:
+            #: LOOPHOLD: only a tick no worker thread went ahead of (a plain
+            #: store, or the work ahead raised) works them out here.
+            from ..mind_loop.inner_life import held_wants
 
-        held = held_wants(self._store, wall)
+            held = held_wants(self._store, wall)
         worth += sum(v for _k, v in held)
         if worth <= 0.0:
             return []
@@ -4631,6 +4636,24 @@ class MomentTask:
             log.warning("moment: the key migrations' cursor could not be placed "
                         "ahead of the tick", exc_info=True)
         self._fold_engagement()
+        self._hold_wants_ahead()
+
+    def _hold_wants_ahead(self) -> None:
+        """LOOPHOLD (decision 216): on the prefetch's worker thread, before the
+        tick, the mull's held wants (`inner_life.held_wants`) are worked out and
+        kept for the tick's `_mull_candidates`, which takes them once. Live, its
+        day want (`goals.day_want` <- `risen_interest` <- `_carried`, every risen
+        interest's subject matched against every open goal's) held the loop up
+        to 405 ms inside the tick. Never raises: on a failure the tick works
+        them out itself, as before."""
+        self._held_ahead = None
+        try:
+            from ..mind_loop.inner_life import held_wants
+
+            self._held_ahead = held_wants(self._store, self._moment._wall())
+        except Exception:  # noqa: BLE001 - the tick's own call will say
+            log.warning("moment: the held wants could not be worked out ahead of "
+                        "the tick", exc_info=True)
 
     def _fold_engagement(self) -> list[dict[str, Any]]:
         """BRIEF 632: his new turns, its own lines, 628's judgements, the mute
