@@ -1599,6 +1599,106 @@ def _fact_key_argument(store: Any, key: str, name: str) -> Mapping[str, Any]:
     return payload
 
 
+#: BRIEF 790 (2): a question of the robot's own, as its key is shown (the
+#: own-line block, a page's member): `curiosity.<slug>`, its answer's
+#: `#answer` suffix taken off.
+_QUESTION_KEY = re.compile(r"^curiosity\.[a-z0-9]+(?:-[a-z0-9]+)*(?:#answer)?$")
+#: His words take something back (677's `_WITHDRAW` is wider: a task's
+#: "later" or "move" is a withdrawal of a time, not of a question).
+_TAKE_BACK = re.compile(
+    r"\b(?:remov\w*|forg[eo]t\w*|delet\w*|eras\w*|drop (?:it|that|this)|scrap\w*|"
+    r"get rid of|take (?:it|that|this) (?:off|back|out)|take back|wrong|not true|"
+    r"isn'?t true)\b", re.IGNORECASE)
+#: How long after its own unprompted line his "remove that" names the
+#: question the line came from (the line block's own reach is his reply).
+OWN_LINE_TAKE_BACK_S = 600.0
+
+
+def is_question_key(text: str) -> bool:
+    """BRIEF 790: `text` is a `curiosity.<slug>` key. Pure."""
+    return isinstance(text, str) and len(text) <= 120 and bool(_QUESTION_KEY.match(text))
+
+
+def _line_names(store: Any, ctx: Any, key: str, now: float) -> bool:
+    """BRIEF 790 (2): is `key` the question the robot's own unprompted line
+    in this session came from, said within `OWN_LINE_TAKE_BACK_S`? Then his
+    "remove that" names it. Never raises."""
+    try:
+        from ..social import own_line
+
+        row = own_line.read(store)
+        if not row or str(row.get("session_id") or "") != str(
+                getattr(ctx, "session_id", "") or ""):
+            return False
+        at = float(row.get("at") or 0.0)
+        return now - at <= OWN_LINE_TAKE_BACK_S and own_line.source_key(store, row) == key
+    except Exception:  # noqa: BLE001 - unread is not named
+        return False
+
+
+def question_refused(store: Any, ctx: Any, key: str, payload: Mapping[str, Any], *,
+                     now: float) -> str:
+    """BRIEF 790 (2): 677's rule for a question of its own: "" when his turn
+    asks it (a withdrawal word, the question named in his words or the reply
+    he answers) or confirms it, or asks a withdrawal and the question is the
+    one its own line just raised ("I'd remove that"); else the instruction to
+    name it and ask."""
+    from ..row_keys import HIS_TURN_SOURCES
+
+    named = [(key, {"fact": str(payload.get("question") or ""), "who": ""})]
+    refused = withdrawal_refused(store, ctx, named, ask="drop that question")
+    if not refused:
+        return ""
+    if getattr(ctx, "turn_source", None) not in (None, *HIS_TURN_SOURCES):
+        return refused
+    run_id = str(getattr(ctx, "run_id", "") or "")
+    rows = store.query("turns", where={"run_id": run_id, "role": "user"}, order="id",
+                       limit=4) if run_id else []
+    if not rows or any(r.get("source") not in HIS_TURN_SOURCES for r in rows):
+        return refused
+    said = " ".join(" ".join(str(r.get("text") or "").lower().split()) for r in rows)
+    if _TAKE_BACK.search(said) and not _NOT_YES.search(said) \
+            and _line_names(store, ctx, key, now):
+        return ""
+    return refused
+
+
+async def _take_back_question(ctx: Any, key: str, why: str) -> dict[str, Any]:
+    """BRIEF 790 (2): `forget_fact` on a question of its own: refused unless
+    he asked (`question_refused`), else `curiosity.take_back`."""
+    from mind import curiosity as mind_curiosity
+
+    store = ctx.store
+    got = await asyncio.to_thread(store.get, "state", key)
+    payload = got.get("json") if isinstance(got, Mapping) else None
+    if not isinstance(payload, Mapping) or not payload.get("question"):
+        return {"ok": False, "error": f"no question of mine is kept as {key}; use the "
+                                      "key as it was shown"}
+    if mind_curiosity.taken_back(payload):
+        return {"ok": False, "error": f"{key} is already taken back; leave it"}
+    now = time.time()
+
+    def write() -> str:
+        refused = question_refused(store, ctx, key, payload, now=now)
+        if refused:
+            return refused
+        mind_curiosity.take_back(store, key, run_id=str(getattr(ctx, "run_id", "") or ""),
+                                 why=why, now=now)
+        return ""
+
+    try:
+        refused = await asyncio.to_thread(write)
+    except Exception as exc:  # noqa: BLE001 - a refused write is a fact
+        log.warning("forget_fact could not take back %s", key, exc_info=True)
+        return {"ok": False, "error": f"could not take that back: {type(exc).__name__}: {exc}"}
+    if refused:
+        log.info("forget_fact: refused, not asked on run %r", getattr(ctx, "run_id", None))
+        return {"ok": False, "status": "refused", "error": refused}
+    return {"ok": True, "forgotten": [key],
+            "said": withdrawn_said([(key, {"fact": payload.get("question")})], "Taken back"),
+            "note": "taken back; it is off every page and will not be raised again."}
+
+
 def _facts_by_words(store: Any, who: str, words: str) -> list[str]:
     """BRIEF 447: the in-force keys of `who`'s facts that `words` name.
 
@@ -1735,17 +1835,21 @@ REMEMBER_PARAMETERS: Mapping[str, Any] = {
 #: think we should allow for both". The row is never deleted: it is marked
 #: `retracted` and every reader of `fact.*` rows skips it.
 FORGET_DESCRIPTION = (
-    "Forget a fact you were told that is wrong or no longer true, when he says "
-    "'forget that' or 'that's not true any more'. Name it by its key as recall "
-    "showed it, or by who and the fact's words. It is never recalled again."
+    "Take back a fact you were told that is wrong or no longer true, or a "
+    "question or note of your own that sits on someone's page, when he says "
+    "'forget that', 'remove that', 'take that off her page', 'that's wrong' or "
+    "'that's not true any more'. Name it by its key as recall or your own line "
+    "showed it ([fact.…] or [curiosity.…]), or a fact by who and its words. It "
+    "is marked, never deleted, and never recalled or filed again."
 )
 
 FORGET_PARAMETERS: Mapping[str, Any] = {
     "type": "object",
     "properties": {
         "key": {"type": "string",
-                "description": "The fact's key as recall showed it, "
-                               "e.g. fact.ryan.pref.likes-tea."},
+                "description": "The key as it was shown, e.g. "
+                               "fact.ryan.pref.likes-tea or a curiosity.… key "
+                               "of your own question."},
         "who": {"type": "string",
                 "description": "Who the fact is about, with fact instead of key."},
         "fact": {"type": "string",
@@ -2660,6 +2764,9 @@ def build(config: ToolsConfig) -> list[Tool]:
             why = _text(arguments, "why", required=False)
             if key and (who or fact):
                 raise SchemaError("give key, or who and fact, not both")
+            if key and is_question_key(key):
+                #: BRIEF 790 (2): its own question, by the key it was shown.
+                return await _take_back_question(ctx, key.split("#", 1)[0], why)
             if key:
                 await asyncio.to_thread(_fact_key_argument, ctx.store, key, "key")
                 keys = [key]

@@ -1276,6 +1276,67 @@ def decline(store: StoreLike, key: str, *, turn_id: int, now: float | None = Non
     return True
 
 
+# ------------------------------------- BRIEF 790 (2): he had it taken back
+
+#: Live 12-04 17:52Z: he said "I'd remove that" of a question of its own
+#: (`curiosity.about-allison-s-spreadsheet-did-ryan-ever-send-a`, origin
+#: `page`), and `forget_fact` reached only `fact.*` rows. The row's mark: the
+#: run that took it back on his word. A taken-back question is archived
+#: `retracted` (never deleted), leaves every page at once, and is never filed
+#: on a page again (`pages.collect_keyed`).
+TAKEN_BACK_FIELD = "taken_back"
+TAKEN_BACK_EVENT = "curiosity.taken_back"
+TAKEN_BACK_KIND = "retracted"
+
+
+def taken_back(row: Mapping[str, Any] | None) -> bool:
+    """Was this question taken back on his word? Pure."""
+    return isinstance(row, Mapping) and bool(row.get(TAKEN_BACK_FIELD))
+
+
+def take_back(store: StoreLike, key: str, *, run_id: str, why: str = "",
+              now: float | None = None) -> bool:
+    """BRIEF 790 (2): take back the robot's own question `key` on his word:
+    one `curiosity.taken_back` ledger row, the row archived `retracted` with
+    `taken_back` (the run), `retracted_by` (the ledger row) and its why, and
+    the row unfiled from every page now (`pages.withdraw`, one `page.unfiled`
+    row per page: the page's history). Nothing is deleted. A row already
+    taken back is left alone. Returns whether it acted."""
+    now = time.time() if now is None else now
+    got = store.get("state", key)
+    row = got.get("json") if isinstance(got, Mapping) else None
+    if not isinstance(row, Mapping) or taken_back(row):
+        return False
+    by = append_ledger(store, LEDGER_SOURCE, {
+        "event": TAKEN_BACK_EVENT, "family": LEDGER_SOURCE, "key": key,
+        "run_id": str(run_id or ""), "why": truncate(str(why or ""), 300),
+        "question": truncate(str(row.get("question") or ""), 300), "at": iso(now)},
+        writer=ROW_WRITER)
+    stamp = {TAKEN_BACK_FIELD: str(run_id or "") or "his word",
+             "retracted_by": int(by or 0), "retracted_why": str(why or "taken back")}
+    if is_open(row):
+        drop_curiosity(store, key, now, TAKEN_BACK_KIND, fields=stamp)
+
+    def change(now_row: dict[str, Any] | None) -> dict[str, Any] | None:
+        if now_row is None or taken_back(now_row):
+            return None
+        return {**now_row, **stamp}
+
+    cas_row(store, key, change, writer=ROW_WRITER)
+    from . import pages
+
+    for ref in (key, f"{key}{ANSWER_REF_SUFFIX}"):
+        pages.withdraw(store, ref, now=now, why=WHY_TAKEN_BACK)
+    _render(store, now)
+    return True
+
+
+#: A question's answer as a page files it (`pages.collect_answers`).
+ANSWER_REF_SUFFIX = "#answer"
+#: The `page.unfiled` reason a taken-back question leaves its pages with.
+WHY_TAKEN_BACK = "taken back: he asked me to remove it"
+
+
 # ------------------------------------------- BRIEF 716 (b): told, not asked
 
 #: The row's mark: the robot's own line that told him (`turn:<id>`).
