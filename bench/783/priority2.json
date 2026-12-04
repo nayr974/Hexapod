@@ -1,0 +1,44 @@
+{
+ "low0": {
+  "priority": 10,
+  "sent_s": 0.0,
+  "first_s": 0.123,
+  "done_s": 5.068
+ },
+ "high": {
+  "priority": 0,
+  "sent_s": 2.001,
+  "first_s": 5.156,
+  "done_s": 6.455
+ },
+ "low1": {
+  "priority": 10,
+  "sent_s": 0.009,
+  "first_s": 0.151,
+  "done_s": 15.153
+ },
+ "low4": {
+  "priority": 10,
+  "sent_s": 1.001,
+  "first_s": 6.547,
+  "done_s": 16.561
+ },
+ "low2": {
+  "priority": 10,
+  "sent_s": 0.009,
+  "first_s": 0.152,
+  "done_s": 24.65
+ },
+ "low5": {
+  "priority": 10,
+  "sent_s": 1.002,
+  "first_s": 15.241,
+  "done_s": 24.677
+ },
+ "low3": {
+  "priority": 10,
+  "sent_s": 0.009,
+  "first_s": 0.152,
+  "done_s": 33.605
+ }
+}

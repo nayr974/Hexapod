@@ -1,0 +1,127 @@
+# Tier B candidate: Qwen4-35B-A3B NVFP4 (primitive-ai) on the official
+# vllm/vllm-openai qwen4 image. BRIEF 783 STEP 2. NOT INSTALLED, NOT ENABLED:
+# the swap is Ryan's word after results 783. The live unit
+# tier-b-qwen36-a3b.service is the way back and its file is not edited.
+#
+# WRITTEN AS A DIFF FROM THE LIVE ARGV (checklist item 3), read from
+# `systemctl --user cat tier-b-qwen36-a3b.service` on 2026-12-04:
+#
+#   KEPT, unchanged:
+#     docker --rm --restart no   systemd supervises from outside (Restart=always)
+#     --gpus all --network host --ipc host, SYS_NICE/SYS_PTRACE, memlock/stack
+#     --memory 60g --memory-swap 60g   the PRIMARY guard, same as live; the
+#                                n-gram table is on disk (below), so its page
+#                                cache is reclaimable inside this cgroup
+#     -e VLLM_API_KEY            BARE form: the value passes from speech-box.env
+#                                through the unit's environment, never on argv
+#     -e HF_HUB_OFFLINE / TRANSFORMERS_OFFLINE / HF_HOME, both -v mounts
+#     --host ${HEXAPOD_BIND_ADDR} --port 8004 --served-model-name tier-b
+#                                every consumer reaches it unchanged
+#     --tensor-parallel-size 1, --enable-prompt-tokens-details (the gateway
+#     reads cached_tokens from it), --gpu-memory-utilization 0.35 (the brief's
+#     ceiling), --max-model-len 16384, --max-num-seqs 4,
+#     --max-num-batched-tokens 2048, --enable-chunked-prefill,
+#     --scheduling-policy priority (warm_loop.py and every Tier B caller send
+#     `priority`), --kv-cache-dtype fp8 (NVFP4 KV, which primitive-ai's card
+#     recommends, is reported failing on GB10 in this image; not tried),
+#     --limit-mm-per-prompt '{"image":1,"video":0}', --skip-mm-profiling,
+#     --enable-auto-tool-choice
+#   CHANGED:
+#     image   vllm/vllm-openai:qwen38-flash-next  ->  vllm/vllm-openai@sha256:
+#             d835af2c... (arm64 entry of :qwen4, vLLM 0.1.dev26393+gf247de72b,
+#             CUDA 13.2.1), pinned by DIGEST, not tag (item 10: provenance)
+#     model   unsloth/Qwen3.6-35B-A3B-NVFP4 @739af1e7 -> primitive-ai/
+#             Qwen4-35B-A3B-NVFP4 @5e97d194 (remote code byte-equal to Qwen's,
+#             results 783 step 0)
+#     --mamba-ssm-cache-dtype bfloat16 -> float32: the checkpoint declares
+#             text_config.mamba_ssm_dtype float32 (30 Gated DeltaNet layers)
+#     --reasoning-parser qwen3 -> qwen4; --tool-call-parser qwen3_coder -> qwen4
+#             (both registered in this image: reasoning/__init__.py:172,
+#             tool_parsers/__init__.py:221)
+#     container name tier-b-qwen36-a3b -> tier-b-qwen4-a3b
+#   ADDED:
+#     --trust-remote-code       the tokenizer and processor are remote code
+#                               (tokenization_qwen4.py, encoding_qwen4.py,
+#                               processing_qwen4.py); read and hashed in step 0
+#     --engram-config '{"disk_offload": true}'   the 20.5 GB FP8 n-gram table
+#                               stays in the ple-*.safetensors files and rows
+#                               are read on the host per step
+#                               (Qwen4ExpPLEDiskOffloadEmbedding); the default
+#                               cpu_offload pins it in RAM (one Spark froze)
+#     -e VLLM_HOST_IP=127.0.0.1 -e GLOO_SOCKET_IFNAME=lo   vLLM's internal
+#                               sockets on loopback under host networking
+#                               (item 3; results 58 D8: 22 listeners on the
+#                               public IPv6 without them). The live unit lacks
+#                               these; named here, not back-ported.
+#   DROPPED: nothing from the live argv.
+#   NOT ADDED: MTP / --speculative-config (item 6: off until the withheld
+#     block is handled); VLLM_USE_RUST_FRONTEND (default 0 in this image, so
+#     the Python front end serves and owns `priority`).
+#   WATCHDOG: the live pair's tier-b-qwen36-a3b-watchdog.service is bound to the
+#     live unit by name and does NOT guard this one. A swap must write its
+#     counterpart (or retarget it) before this is enabled; until then --memory
+#     is the only guard. TTS's Requires= names the live unit too (same swap).
+
+[Unit]
+Description=Tier B LLM candidate: Qwen4-35B-A3B NVFP4 on vLLM qwen4 image (container), gx10-2 (Hexapod brief 783)
+Documentation=file:///home/ryan/repos/Hexapod/docs/results/783-qwen4-tier-b.md
+After=network.target docker.service
+Wants=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/ryan
+EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env
+EnvironmentFile=-/home/ryan/.config/hexapod/speech-box.env
+Environment=HF_HUB_OFFLINE=1
+Environment=HF_HOME=/home/ryan/.cache/huggingface
+
+ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
+ExecStartPre=-/usr/bin/docker rm -f tier-b-qwen4-a3b
+ExecStart=/usr/bin/docker run --rm --restart no \
+    --name tier-b-qwen4-a3b \
+    --gpus all --network host --ipc host \
+    --cap-add SYS_NICE --cap-add SYS_PTRACE \
+    --ulimit memlock=-1 --ulimit stack=67108864 \
+    --memory 60g --memory-swap 60g \
+    -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 \
+    -e VLLM_API_KEY \
+    -e VLLM_HOST_IP=127.0.0.1 -e GLOO_SOCKET_IFNAME=lo \
+    -e HF_HOME=/root/.cache/huggingface \
+    -v /home/ryan/.cache/huggingface:/root/.cache/huggingface \
+    -v /home/ryan/.cache/vllm:/root/.cache/vllm \
+    vllm/vllm-openai@sha256:d835af2c76ac370346ada7d8e8e61152fbf0a401b03f7732be3039fb49951d67 \
+    primitive-ai/Qwen4-35B-A3B-NVFP4 \
+    --revision 5e97d1942e826550f81f3b22035fa66c219897c4 \
+    --trust-remote-code \
+    --host ${HEXAPOD_BIND_ADDR} \
+    --port 8004 \
+    --served-model-name tier-b \
+    --tensor-parallel-size 1 \
+    --enable-prompt-tokens-details \
+    --gpu-memory-utilization 0.35 \
+    --max-model-len 16384 \
+    --max-num-seqs 4 \
+    --max-num-batched-tokens 2048 \
+    --enable-chunked-prefill \
+    --scheduling-policy priority \
+    --kv-cache-dtype fp8 \
+    --mamba-ssm-cache-dtype float32 \
+    --engram-config '{"disk_offload": true}' \
+    --limit-mm-per-prompt '{"image":1,"video":0}' \
+    --skip-mm-profiling \
+    --reasoning-parser qwen4 \
+    --enable-auto-tool-choice \
+    --tool-call-parser qwen4
+
+# Same bounded readiness poll as the live unit (200 or 401 both mean serving).
+ExecStartPost=/bin/sh -c 'for i in $(seq 1 300); do curl -sf -o /dev/null --max-time 3 http://${HEXAPOD_BIND_ADDR}:8004/v1/models && exit 0; curl -s -o /dev/null -w "%{http_code}" --max-time 3 http://${HEXAPOD_BIND_ADDR}:8004/v1/models | grep -q 401 && exit 0; sleep 2; done; echo "tier-b on ${HEXAPOD_BIND_ADDR}:8004 did not serve in 600 s" >&2; exit 1'
+ExecStop=-/usr/bin/docker stop -t 30 tier-b-qwen4-a3b
+
+Restart=always
+RestartSec=5
+TimeoutStartSec=900
+TimeoutStopSec=60
+
+[Install]
+WantedBy=default.target

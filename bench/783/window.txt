@@ -1,0 +1,13 @@
+BRIEF 783 STEP 2 WINDOW (gx10-2 clock, UTC)
+MemAvailable before: 49 GiB (free -g). Candidate at 0.35 = 42.57 GiB + 24 GiB spare = 66.6 > 49 -> WINDOW, not beside.
+16:38:34Z restore timer armed: systemd-run --user --on-active=5400 --unit=tierb-restore-783 /usr/bin/systemctl --user start tier-b-qwen36-a3b.service
+16:38:3xZ memguard unit tierb-memguard-783 (bench/783/memguard.sh: stop bench if MemAvailable < 20 GiB)
+16:38:44.373Z systemctl --user stop --job-mode=ignore-dependencies tier-b-qwen36-a3b.service   (done 16:38:51.459Z)
+   ignore-dependencies so tts-qwen3-vc's Requires= did not stop TTS; TTS/STT/second-pass stayed active; the watchdog (BindsTo) stopped with it
+16:38:56.233Z systemd-run --user --unit=tierb-qwen4-bench --collect ... bench/783/run_bench.sh  (127.0.0.1:18404, no key)
+16:40:49Z Starting vLLM server on http://127.0.0.1:18404 (init 72.07 s, weights 23.18 GiB, load 19.51 s)
+16:41:08Z-16:42:33Z step3.py; 16:42:5xZ-16:43:2xZ priority2.py
+16:43:27.088Z systemctl --user stop tierb-qwen4-bench.service (container removed by --rm)
+16:43:29Z systemctl --user start tier-b-qwen36-a3b.service -> active 16:47:04Z, NRestarts=0, /health 200 on 192.168.88.3:8004; watchdog active
+   then tierb-restore-783.timer and tierb-memguard-783 stopped. memguard low 49,600,184 kB; no stop fired.
+Tier B outage: 16:38:51Z to 16:47:04Z (8 min 13 s).

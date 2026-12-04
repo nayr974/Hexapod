@@ -1,0 +1,86 @@
+BRIEF 783 STEPS 0-1 RAW NOTES (gx10-2). All Hub reads unauthenticated (token=False, HF_TOKEN unset, HF_HUB_DISABLE_IMPLICIT_TOKEN=1).
+Scripts: .../scratchpad/783/scripts/*.py (run with python -I from the scripts dir; fetched files sit in remote_* dirs, never imported).
+Raw outputs alongside: filelists.txt, commits.txt, official_blobs_by_rev.txt, remote_code_cmp.txt, prim_vs_official_sha256.txt,
+prim_config.txt, prim_index.txt, prim_headers.txt, manifest_qwen4.json, hub_tags_qwen4.json, image_config_arm64.json, download.log, sha256_files.txt
+
+== STEP 0(a) remote code ==
+Official Qwen/Qwen4-35B-A3B HEAD 849378c8db0d4537b7c6731738147378729d8920 (2026-12-04 04:11Z). 11 commits; remote code changed at
+66faf22/6e9af30/0fc55b3 (16:22Z 12-03, encoding/README-tokenizer/compat tokenizer_config) and e4636e2/419177e (16:54Z, tokenization_qwen4.py + chat_template.jinja).
+
+RadixArk/Qwen4-35B-A3B-NVFP4 @ 7d83fac3c8f038eebf69d6373e332853fb5001a7 (one commit, 2026-12-03 19:07Z), 35 files, 46,920,516,696 B. REJECTED:
+  processing_qwen4.py   EQUAL to official HEAD (sha256 8dc71255...)
+  qwen4_detector.py     EQUAL (c2d6667e...)
+  tokenizer_config.json EQUAL
+  encoding_qwen4.py     DIFFERS from HEAD; equals the official INIT commit 42b50dc (superseded): HEAD adds thinking_off handling
+                        (prefilled <think></think> tags untrainable; _render_assistant(thinking_off=...)).
+  tokenizer-compat/chat_template.jinja DIFFERS; equals init commit: HEAD prefills <think> in historical assistant turns and
+                        emits '</think>' when effort=='off' with no reasoning.
+  tokenizer-compat/tokenizer_config.json DIFFERS; equals init commit (HEAD: parser format "text" not "json", close_pattern regex).
+  tokenization_qwen4.py DIFFERS and matches NO official revision (init c33119c 14783 B, HEAD b2dbd06 14766 B; RadixArk 3cc289a 14370 B, LF):
+                        vs official (CR-stripped): drops `import logging`/logger, and apply_chat_template now RAISES
+                        TypeError("unsupported apply_chat_template arguments") where official logs a warning and ignores
+                        unknown kwargs. A behaviour change in code --trust-remote-code would run.
+  test_compat_tool_order.py, test_tokenization_qwen4.py: extra, not in official (not loaded by the runtime).
+  Also: official HEAD files are CRLF; RadixArk's are LF.
+
+Other candidates (blob-id comparison against official HEAD, remote_code_cmp.txt):
+  primitive-ai/Qwen4-35B-A3B-NVFP4 @5e97d1942e826550f81f3b22035fa66c219897c4: ALL remote code + tokenizer files EQUAL; no extra .py. CHOSEN.
+  sambit9238/Qwen4-35B-A3B-NVFP4 @e4f0d2d1: remote code EQUAL, ships 6 extra scripts/*.py; 66.1 GB (BF16 table). Not taken (table size).
+  primitive-ai ...-PLE-NVFP4 (37.96 GB, NVFP4 table), ...-mixed-NVFP4-FP8 (54.0 GB), ...-mixed-NVFP4-FP8-PLE-NVFP4: remote code EQUAL; not taken
+  (NVFP4 in-shard table is the layout results 58 B saw refused; the FP8 table is what the image's README path names).
+
+Chosen repo's files fetched alone into remote_prim/ and sha256 compared to official HEAD fetched alone into remote_qwen_head/: all 7 EQUAL
+(prim_vs_official_sha256.txt). What each does (read, not run):
+  tokenization_qwen4.py  Qwen4Tokenizer(PreTrainedTokenizer): tiktoken BPE from tiktoken.model (248044 base + 276 specials = 248320,
+                         hard-checked), init_xgrammar hook (raw-byte vocab for XGrammar, masks NUL-prefixed tokens), apply_chat_template
+                         delegating to Qwen4ChatEncoder; unknown kwargs warned and ignored. Imports only tiktoken/tokenizers/transformers/os/shutil.
+  encoding_qwen4.py      pure-Python chat encoder: messages+tools -> segments with allow_special flags (anti-injection), tool block,
+                         tool-result reordering by tool_call_id, think block rendering, parse_assistant_response_ids. Imports copy/json/re only.
+                         THINKING: reasoning_effort in {xhigh,high,low,off}; enable_thinking False == effort "off"; "none" is INVALID (ValueError);
+                         conflicts (enable_thinking=True + off, False + low/high) raise. Default effort "high" (thinking ON). It inserts a system
+                         turn "Reasoning effort is set to <x>." at position 0 ALWAYS (seal/token-count consequence for item 2), and with "off"
+                         prefills "<think></think>" in the generation prompt.
+  processing_qwen4.py    Qwen4VLProcessor(ProcessorMixin): image/video glue vendored from Qwen3VLProcessor, apply_chat_template via the
+                         tokenizer's Python encoder, rejects a Jinja chat_template, expands vision pads in token space from grid_thw.
+  qwen4_detector.py      SGLang tool-call detector (imports sglang.*): parses <tool_call><function=..><parameter=..> XML. vLLM does not load it.
+  tokenizer-compat/chat_template.jinja  backward-compat Jinja equivalent of the encoder (same effort mapping/raises); compat dir only.
+  No network, subprocess, eval/exec, pickle, env reads in any of them (grep + read).
+
+== STEP 0(b) checklist item 1, primitive-ai/Qwen4-35B-A3B-NVFP4 @5e97d19 ==
+  architectures Qwen4MoeForConditionalGeneration, model_type qwen4_moe (text qwen4_moe_text, vision qwen4_moe_vision depth 27)
+  40 layers: 30 linear_attention (Gated DeltaNet) + 10 full_attention (full_attention_interval 4, sparse indexer budget 2048, compress 4)
+  hidden 2048, 16 heads / 2 KV heads, head_dim 256, partial rotary 0.25, mrope, vocab 248320, max_position_embeddings 1,048,576
+  MoE: 256 routed experts, top-8, moe_intermediate 512, 1 shared expert (512); hyper-connections hc_count 4
+  MTP: 1 layer (full_attention), mtp.* tensors BF16 (rest-001)
+  mamba_ssm_dtype float32
+  PLE / n-gram table: ple_layer_ids [2] in config, tensors keyed under layers.1.ple (0- vs 1-based to check at boot), ngram_size 3,
+    ple_embed_dim 2048, split_ngram_parts 128, text_config.ple_embedding_dtype float8_e4m3fn.
+    Table = 128 tensors ngram_embedding.shard_N.weight F8_E4M3 [1,250,028 x 128] each (= 20.48e9 params, ~20.5 GB) in 5 SEPARATE
+    files ple-000..004 (21,480,479,722 B), one per-tensor weight_scale BF16 [1]; layer_multipliers I64 [3] and PLE conv/norm/proj BF16 in rest-000.
+  Quant: config.json quantization_config, compressed-tensors, format nvfp4-pack-quantized, one group: targets routed experts
+    gate/up/down only; weights FP4 E2M1 tensor_group group 16 (E4M3 scales + FP32 global scale), input activations FP4 dynamic "local"
+    group 16 (W4A4); kv_cache_scheme null. ignore: ple, visual, embed_tokens, mtp, norms, router gate, shared_expert, hyper-connections,
+    indexer, conv1d, linear_attn, self_attn, lm_head (all BF16).
+  Index: 124,267 tensors over 48 files, total_size 46,861,382,282. experts-layer00..39 (U8 packed / F8_E4M3 scales / F32 globals),
+    input-scales.safetensors (30,720 F32), rest-000/001 BF16, ple-000..004 FP8.
+  Loader acceptance: not testable without the image (step 2). README (third-party data) claims the qwen4 image loads the FP8 table and
+    keeps it in host RAM by default (~20.5 GB); it recommends --kv-cache-dtype nvfp4, which the brief's web read says fails on this GPU.
+
+== STEP 0(c) image ==
+  vllm/vllm-openai:qwen4  index sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286 (Hub last_updated 2026-12-04T02:03:18Z)
+  arm64: vllm/vllm-openai:qwen4-arm64-cu132@sha256:d835af2c76ac370346ada7d8e8e61152fbf0a401b03f7732be3039fb49951d67
+         (= the arm64 entry of the qwen4 index). Created 2026-12-03T12:38:04Z, label ai.vllm.build.commit f247de72ba79b767ef778ec3b8ae042f77f56c13,
+         pipeline release, CUDA 13.2.1, TORCH_CUDA_ARCH_LIST incl 12.0, entrypoint `vllm serve`. Read by `docker manifest inspect` and
+         `docker buildx imagetools inspect` (registry only, nothing pulled).
+  Host driver 580.173.02 (CUDA 13.0 class); image wants cuda>=13.2 but lists brand driver 580.x as accepted; VLLM_ENABLE_CUDA_COMPATIBILITY=0.
+  Whether it initialises on this driver is a step-2 read.
+
+== STEP 1 download ==
+  free before: df -B1 / : 358,215,069,696 B avail (334G -h); MemAvailable 48,503,144 kB at 2026-12-04T14:54:15Z
+  snapshot_download(primitive-ai/Qwen4-35B-A3B-NVFP4, revision=5e97d1942e826550f81f3b22035fa66c219897c4, token=False, max_workers=4)
+  into ~/.cache/huggingface/hub (default cache). See download.log, sha256_files.txt.
+  download 2026-12-04T14:54:22Z -> 14:59:02Z (279.5 s), rc 0, unauthenticated. Snapshot:
+    /home/ryan/.cache/huggingface/hub/models--primitive-ai--Qwen4-35B-A3B-NVFP4/snapshots/5e97d1942e826550f81f3b22035fa66c219897c4
+  verify (scripts/verify.py, sha256 + git-blob sha1 against the Hub listing): 70 files, 46,920,495,249 B, 0 mismatches -> sha256_files.txt
+  monitor MemAvailable<20 GiB during download: no event. MemAvailable after 50,439,504 kB.
+  free after: 311,291,252,736 B avail (290G -h) at 2026-12-04T15:00:19Z.
