@@ -107,6 +107,7 @@ from ..gateway import (
     deferrable,
 )
 from ..gateway.errors import TIER_NOT_ANSWERING
+from ..gateway.pool import HIS_TURN_TAG
 from ..row_keys import (
     DROPPED_EMPTY_REASON,
     TOOL_LOOP_CALLS,
@@ -1942,12 +1943,15 @@ class RunEngine:
         run.aborted_by_trigger = by_trigger
         run.aborted_by_run_id = by_run_id
         session.generation += 1
+        #: The 2026-12-03 pool fault: read BEFORE the cancel. The drive's own
+        #: `finally` sets `session.stream = None`, so a read after `await
+        #: task` found nothing and the close below never ran.
+        stream = session.stream
         task = session.task
         if task is not None and task is not asyncio.current_task():
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
-        stream = session.stream
         if stream is not None:
             with contextlib.suppress(Exception):
                 await stream.aclose()
@@ -3495,12 +3499,12 @@ class RunEngine:
         is not in a state to take one. An abort that lands meanwhile owns the
         run (it bumped the generation), and this stands down."""
         generation = session.generation
+        stream = session.stream  # before the cancel: see `abort`
         task = session.task
         if task is not None and task is not asyncio.current_task():
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
-        stream = session.stream
         if stream is not None:
             with contextlib.suppress(Exception):
                 await stream.aclose()
@@ -4004,9 +4008,22 @@ class RunEngine:
         finally:
             self._disarm_echo(run)
             self._disarm_watchdog(run)
-            session.stream = None
+            await self._let_go(session, stream)
         await self._precheck_terminal(run)
         return self._terminal_for(session, run)
+
+    async def _let_go(self, session: _Session, stream: Any) -> None:
+        """The 2026-12-03 pool fault: the drive that opened a stream closes
+        it, whatever ended the drive -- its end, an error, an abort's cancel
+        landing while the drive was suspended OUTSIDE the stream (an asked-
+        again check, a hold), a fold. A stream left suspended at its `yield`
+        holds its connection until a full collection finalizes it, and full
+        collections wait while a reply is coming (BRIEF 612). Closing an
+        exhausted or already-closed stream is a no-op. Never raises."""
+        if session.stream is stream:
+            session.stream = None
+        with contextlib.suppress(Exception):
+            await stream.aclose()
 
     def _arm_echo(self, run: Run, prior: str, *, session: _Session | None = None) -> None:
         """Arm D-E2's re-say guard for the request about to be issued.
@@ -4178,7 +4195,7 @@ class RunEngine:
                     run.error = f"{type(exc).__name__}: {exc}"
                     return RunState.ERROR, str(exc)
                 finally:
-                    session.stream = None
+                    await self._let_go(session, stream)
                 # A burst boundary is a provider event: the 120 s inactivity
                 # watchdog must not fire between bursts of a healthy reply.
                 self._arm_watchdog(session, run)
@@ -4858,7 +4875,7 @@ class RunEngine:
             return None, 0, False
         finally:
             self._disarm_echo(run)
-            session.stream = None
+            await self._let_go(session, stream)
             if bound_chars is not None:
                 # The RESULT of the bound, not its value: a row that carries
                 # only `continuation_bound_chars` cannot tell a bound that
@@ -5766,6 +5783,7 @@ class RunEngine:
                 "run_id": run.run_id,
                 "session": run.session_id,
                 "burst": str(run.bursts + 1),
+                **self._his_tag(run),
             },
         )
 
@@ -5802,8 +5820,17 @@ class RunEngine:
             **self._sampling_for(run),
             ledger_extra=self._finish_probe(run, run.requests_sent),
             tags={"consumer": "turn", "run_id": run.run_id, "session": run.session_id,
-                  **self._correction_tags(run)},
+                  **self._correction_tags(run), **self._his_tag(run)},
         )
+
+    def _his_tag(self, run: Run) -> dict[str, str]:
+        """The 2026-12-03 pool fault: his turn (a person on voice or web, at
+        priority 0) is marked so the gateway never makes it wait for a
+        connection (`gateway/pool.py`). A speculation's request is re-tagged
+        with this run's tags when the run adopts it."""
+        if self._wire_priority(run) == 0 and _turn_source(run.turn) in ("voice", "web"):
+            return {HIS_TURN_TAG: "1"}
+        return {}
 
     def _sampling_for(self, run: Run) -> dict[str, Any]:
         """The sampling fields this run's requests carry: the env default

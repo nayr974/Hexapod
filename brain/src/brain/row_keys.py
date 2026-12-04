@@ -302,6 +302,7 @@ __all__ = [
     "HEALTH_CONTEXT_SEAL_KEYS",
     "HEALTH_GATEWAY_CLIP_RING_KEYS",
     "HEALTH_ENGINE_KEYS",
+    "HEALTH_GATEWAY_POOL_KEYS",
     "LINTED",
     "DIARIZATION_EVENT",
     "MIC_INGEST_EVENT",
@@ -2619,6 +2620,12 @@ HEALTH_ENGINE_VERIFICATION_ADDS: frozenset[str] = frozenset({
 HEALTH_ENGINE_KEYS: frozenset[str] = frozenset({
     "boot_tracebacks", "boot_tracebacks_read", "container_source",
 })
+
+#: The 2026-12-03 pool fault: `/health.gateway.pool`, the Tier A pool's slots
+#: held and its size (`ModelGateway.pool_health`). Nested, so declared beside
+#: `HEALTH_WRITES` the way `HEALTH_ENGINE_KEYS` is;
+#: `tests/contract/test_pool_his_turn_is_never_starved.py` holds it equal.
+HEALTH_GATEWAY_POOL_KEYS: frozenset[str] = frozenset({"in_use", "max"})
 
 #: BRIEF 429 (5): the key `/health.mind.inner_life` gains -- rows written with
 #: `turns.source='inner_life'` since boot. Nested, so declared beside

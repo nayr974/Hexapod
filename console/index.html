@@ -1235,6 +1235,7 @@ function healthParts(h) {
       : u.state === "active" ? "ok" : "warn";
     parts.push({ what: u.name, level, says: (u.state || "?") + (said ? " \u00b7 " + said : "") });
   }
+  const pool = ((h.brain || {}).gateway || {}).pool; if (pool) parts.push({ what: "tier A pool", level: pool.in_use >= pool.max ? "bad" : "ok", says: pool.in_use + " of " + pool.max + " in use" });
   for (const e of h.engines || []) {
     const said = probeSays(e.health);
     parts.push({ what: e.name, level: !e.health ? "warn" : e.health.ok ? "ok" : "bad",
