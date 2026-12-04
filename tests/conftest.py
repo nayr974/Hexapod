@@ -585,6 +585,13 @@ NET_ALLOWLIST: dict[str, str] = {
         "because the defect is the library's close waiting 3 s for a close "
         "frame its own reader thread consumes -- a wait only a real socket "
         "with a real reader thread can show. No Roon core is addressed.",
+    "tests/test_benchguard.py":
+        "`tools/benchguard.py` must cut a bench's request IN FLIGHT at his onset "
+        "(the 2026-12-04 01:22Z wait on the TTS lock), and only a real socket held "
+        "by a real server shows the cut. Each test stands up one HTTP server on an "
+        "ephemeral loopback port it binds, holding each request as the TTS lock "
+        "does; every address dialled is one this process bound, so no live unit "
+        "is reachable.",
 }
 
 def _is_loopback(host: str) -> bool:
