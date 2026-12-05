@@ -1880,8 +1880,9 @@ limit, and facts by key range (795; before it the moments leg read the newest 50
 `memory` rows and reached 91 of 4,191 marked moments, the made leg none). The automatic half: a fast leg on the turn's critical path over the corpus and this
 conversation's spoken turns only, with a 0.4 s deadline (a cache that distils
 memories between turns is intended, not built: 558). Beside it, memory held warm: the
-page vectors and gists, every fact and the newest marked moments sit in one matrix in
-memory, refreshed on a thread when a row changes, and are searched on his stable
+page vectors and gists, every fact and every marked moment sit in one matrix in
+memory, refreshed on a thread when a row changes, their vectors kept in the store by row
+and a hash of the text so a boot loads them and embeds only what is new (799b), and are searched on his stable
 partial while he is still speaking, with no second-model call in front (the same 0.35
 floor; at most one page, two facts, two moments). Whatever is in hand when the first
 request is built joins it; the request never waits, a miss is kept for his next turn,
