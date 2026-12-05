@@ -2014,7 +2014,9 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                 else applied or (f"stored; {name} is read at the mind's next tick"
                                  if name in knobmod.READ_BY_THE_MIND else
                                  f"stored; {name} is read at his next turn's start"
-                                 if name in knobmod.READ_BY_THE_GATEWAY else "stored")
+                                 if name in knobmod.READ_BY_THE_GATEWAY else
+                                 f"stored; {name} is read at his next line the gate weighs"
+                                 if name in knobmod.READ_BY_THE_GATE else "stored")
             ),
         }
         # Contract: "`restart_required` knobs return 202 and a note".

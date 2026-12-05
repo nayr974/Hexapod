@@ -881,6 +881,7 @@ def step_voice(
     spoke: bool = False,
     nobody: bool = False,
     robot_names: Sequence[str] | None = None,
+    unmuted: bool = False,
 ) -> Step:
     """A `voice` turn arrives. The one question this module exists to answer.
 
@@ -951,6 +952,12 @@ def step_voice(
     it was -- so in a room still empty the next line needs the name again.
     A confirmed dismissal that names the robot still closes, as below.
 
+    **BRIEF 801: `unmuted`** is the caller's reading that his console unmute,
+    faded by time and by the lines since and weighed with the line's other
+    evidence (`unmute_evidence.weigh`: the music and a second voice outweigh
+    it), carries this line. DATA here, like `question`: it opens where
+    `question` and `spoke` open, by `unmute`, after both of them.
+
     **ONLY A CONFIRMED ONE WINS.** An unconfirmed candidate still falls
     through to the name, exactly as before: 253 put the engine between a
     candidate phrase and a close precisely because "I'm busy" is a thing
@@ -963,7 +970,8 @@ def step_voice(
     who = (speaker or "").strip() or None
     #: 520 and 532: the floor's open, and the reason its row carries.
     floor_by = (rows.ADDRESSING_BY_QUESTION if question
-                else rows.ADDRESSING_BY_SPOKE if spoke else None)
+                else rows.ADDRESSING_BY_SPOKE if spoke
+                else rows.ADDRESSING_BY_UNMUTE if unmuted else None)
 
     if in_flight:
         return dataclasses.replace(
@@ -1097,6 +1105,7 @@ def step_voice(
             run_id=run_id,
             question=question,
             spoke=spoke,
+            unmuted=unmuted,
         )
         #: 520: a Step carries one row, and for his answer it is the open
         #: his turn caused, so the row agrees with the OPEN state it leaves;

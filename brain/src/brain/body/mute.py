@@ -53,7 +53,9 @@ __all__ = [
     "MUTE_SOURCES",
     "SOURCE_LEAVE",
     "SOURCE_VOICE",
+    "HIS_UNMUTE_SCAN",
     "MuteSwitch",
+    "his_unmute",
     "muted_from_row",
 ]
 
@@ -127,6 +129,50 @@ MUTE_SOURCES: tuple[str, ...] = (SOURCE_CONSOLE, SOURCE_GESTURE, SOURCE_LEAVE,
 #: it, and his next leave starts a fresh one. Derived from rows on the mind's
 #: ordinary tick (`presence.due_leave`), never held in memory. No switch.
 MUTE_LEAVE_COOLDOWN_S = 600.0
+
+
+#: BRIEF 801: how many of the console's newest ledger rows `his_unmute` looks
+#: through for its newest mute or unmute. A bound on rows, not on time: an
+#: unmute further back than this many console writes is long past mattering
+#: to the gate it is read for.
+HIS_UNMUTE_SCAN = 20
+
+
+def his_unmute(store: Any, *, scan: int = HIS_UNMUTE_SCAN) -> dict[str, Any] | None:
+    """**BRIEF 801: HIS LAST UNMUTE, AND ONLY HIS.** `{"row_id", "ts"}` (`ts`
+    epoch seconds) of the newest console mute row when that row is an UNMUTE
+    he made, else None.
+
+    His unmute is the console route's own row, the one `set` writes through
+    the console's request-aware ledger (`console/api.py:_robot_action`):
+    `source='console'`, `event='robot_action'`, `action='unmute'`, and
+    `"source": "console"` -- the log's "unmute by console". Nothing else
+    counts: a release on his leaving is a `gateway` row
+    (`body.mute_released`, source `leave`), a double tap writes no row, the
+    microphone reopening after the robot's own speech is not this state at
+    all, and a restart writes nothing. A console MUTE newer than the unmute
+    ends it: the newest of the two is the one read. Never raises: a fault is
+    no unmute."""
+    try:
+        got = store.query("ledger", where={"source": "console"}, order="id desc",
+                          limit=int(scan))
+    except Exception:  # noqa: BLE001 - an unread ledger is no unmute
+        log.debug("mute: the console's rows could not be read", exc_info=True)
+        return None
+    for row in got or ():
+        body = row.get("json") if isinstance(row, Mapping) else None
+        if not isinstance(body, Mapping) or body.get("event") != "robot_action":
+            continue
+        action = body.get("action")
+        if action not in ("mute", "unmute"):
+            continue
+        if action != "unmute" or body.get("source") != SOURCE_CONSOLE:
+            return None
+        ts = _epoch(row.get("ts"))
+        if ts is None:
+            return None
+        return {"row_id": row.get("id"), "ts": ts}
+    return None
 
 
 class MuteSwitch:

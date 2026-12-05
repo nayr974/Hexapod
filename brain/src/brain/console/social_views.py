@@ -1020,6 +1020,7 @@ ADDRESSING_WORDS = {
     "reply": "it was his reply to what the robot had just said",
     "question": "it answered a question the robot had asked",
     "spoke": "the robot had just spoken to him",
+    "unmute": "he had just unmuted it from the console",
     "addressed": "it was judged to be addressed to the robot",
     "remark": "it followed a remark of the robot's own",
     "arrival": "he had just arrived",

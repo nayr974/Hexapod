@@ -895,6 +895,7 @@ const WHY_WORDS = {
   "reply": "it was his reply to what the robot had just said",
   "question": "it answered a question the robot had asked",
   "spoke": "the robot had just spoken to him",
+  "unmute": "he had just unmuted it from the console",
   "addressed": "it was judged to be addressed to the robot",
   "remark": "it followed a remark of the robot's own",
   "arrival": "he had just arrived",
@@ -6943,9 +6944,12 @@ const DOMAINS = [
       //: 0.5 the way back); read at his next turn's start (`live`).
       //: Brief 782: the voiced seconds at or under which the first listen's
       //: words stand when the two differ (default 1.2; 0 ends it).
+      //: Brief 801: the half-life of his console unmute as evidence that he is
+      //: talking to the robot (default 10 s); read at his next line.
       ["Hearing", Object.assign(withOver(seriesPanel("second_pass.ms"), hearingOver), {
         group: "Hearing", view: "hearing", also: ["speakers"], fig: "last heard",
-        knobs: ["hearing.pre_roll_s", "hearing.first_stands_under_s"],
+        knobs: ["hearing.pre_roll_s", "hearing.first_stands_under_s",
+                "hearing.unmute_half_life_s"],
         gload: hearingLoad, under: hearingUnder,
         //: S8: the voices waiting for a name: turns with a tag and no name bound.
         extra: [() => api("/api/turns" + qs({ limit: 60, session: "conversation" })), r => waiting(((r && r.turns) || [])

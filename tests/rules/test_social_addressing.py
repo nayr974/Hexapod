@@ -932,6 +932,9 @@ def test_EVERY_REASON_A_TRANSITION_CAN_CARRY_IS_DECLARED():
         #: BRIEF 532: his reply to a line the robot spoke that asked nothing.
         addr.step_voice(closed(), text="two please", speaker="id:Ryan", names=NAMES,
                         now=T0 + 1.0, roster="fresh", spoke=True),
+        #: BRIEF 801: his line just after his console unmute, weighed.
+        addr.step_voice(closed(), text="we beat it", speaker="id:Ryan", names=NAMES,
+                        now=T0 + 1.0, roster="fresh", unmuted=True),
     ):
         assert step.transition is not None
         produced.add(step.transition.reason)
