@@ -232,4 +232,4 @@ def test_the_migration_is_idempotent(tmp_path):
         conn.close()
     # And the migrator itself runs nothing the second time.
     with Store.open(db) as store:
-        assert store.schema_version == migrate_mod.discover()[-1][0] == 30
+        assert store.schema_version == migrate_mod.discover()[-1][0] >= 30
