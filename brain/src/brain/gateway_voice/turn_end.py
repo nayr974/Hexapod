@@ -301,6 +301,12 @@ class TurnEndpointer:
         #: the commit's second pass can weigh it; `None` when no `speech_end`
         #: measured one. Set in `_emit`, before `emit_final`.
         self.last_voiced_s: float | None = None
+        #: BRIEF 803: did the commit watchdog close the last turn from the
+        #: streaming pass's latest partial (rules 2)? Kept past `_reset_turn`
+        #: so the turn's `turn_marks` row can say so (`from_partial`, which
+        #: contract ambiguity 4 had no field for). Set in `_emit`.
+        self.last_from_partial = False
+        self._from_partial = False
         #: BRIEF 782: the VAD's own open/closed, by its last event.
         self._vad_open = False
         self._high_water = 0
@@ -592,6 +598,8 @@ class TurnEndpointer:
             self.commit_timeout_s,
             seq,
         )
+        #: BRIEF 803: this turn's words are the partial's, and its row says so.
+        self._from_partial = True
         self._emit(self.latest_text, self.finalize_reason)
 
     def _emit(self, text: str, reason: str) -> None:
@@ -612,6 +620,7 @@ class TurnEndpointer:
         #: the last `speech_end`'s span is not this utterance's: none.
         self.last_voiced_s = (self._voiced_s if self._voiced_s > 0.0
                               and not self._vad_open else None)
+        self.last_from_partial, self._from_partial = self._from_partial, False
         rejected = False
         try:
             rejected = bool(self.filter.rejects(evidence))

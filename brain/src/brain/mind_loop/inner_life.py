@@ -67,6 +67,7 @@ from mind.seen_activity import EVENTS as ACTIVITY_EVENTS
 from mind.seen_activity import LEDGER_SOURCE as ACTIVITY_SOURCE
 from mind.seen_activity import is_refused as is_refused_activity
 
+from mind import fragment as fragment_mod
 from mind import residents as residents_mod
 
 from ..context.blocks import HAPPENING_MAX_AGE_S, SEV_STRONG
@@ -1971,6 +1972,18 @@ def pass_seen_of(trigger: Any) -> int | None:
     return int(ident) if isinstance(ident, int) and not isinstance(ident, bool) else None
 
 
+def _on_fragment(store: Any, site: str, refs: Any, *, now: float, key: str = "") -> bool:
+    """BRIEF 803: does this line rest on a turn of his that was cut off or
+    incomplete (`mind.fragment`)? When it does, the refusal's row is written.
+    Never raises: a ground that cannot be judged is not refused."""
+    try:
+        return fragment_mod.refused_on(store, site=site, refs=refs, now=now, key=key,
+                                       writer=WRITER) is not None
+    except Exception:  # noqa: BLE001
+        log.warning("inner_life: the fragment check failed", exc_info=True)
+        return False
+
+
 def _stamp_cites(store: Any, key: str, *, run_id: str, kind: str,
                  event: Mapping[str, Any] | None = None) -> bool:
     """BRIEF 738 (5): `cites` on a curiosity the mull minted (737: "Mull-minted
@@ -3109,6 +3122,12 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                     store, text, shown=shown_turns(store, now=now, session_id=session_id))
                 if _why:
                     drop("wonder_ungrounded_recount")
+            #: BRIEF 803: a line resting on a turn of his that was cut off (or
+            #: naming one) mints nothing; the wonder is kept as its thought.
+            if text and _on_fragment(store, fragment_mod.SITE_WONDER, [rests, wonder, text],
+                                     now=now):
+                drop("wonder_on_fragment")
+                text = ""
             if not text:
                 #: A bare `WONDER NONE` (697c's bench, one of 24 passes) wonders
                 #: nothing, so nothing is kept.
@@ -3259,6 +3278,12 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             #: re-derivation; or, matching none, it becomes a NEW topic row
             #: with no work on it. The topic reaches the agenda only once it
             #: has been worked on (`mind.topics.agenda_items`).
+            #: BRIEF 803: an idea naming a turn of his that was cut off is no
+            #: topic's work and no new topic.
+            if _on_fragment(store, fragment_mod.SITE_IDEA,
+                            [subject, str(effect.get("text") or "")], now=now):
+                drop("idea_on_fragment")
+                continue
             if not _idea_topic(store, effect, subject, now=now, counts=counts,
                                event=event, run_id=str(run_id or ""),
                                trigger=str(trigger or "")):
@@ -3279,6 +3304,15 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                 drop("resolve_no_such_curiosity")
                 continue
         elif kind == "DETAIL":
+            #: BRIEF 803: A DETAIL WHOSE SOURCE IS A TURN OF HIS THAT WAS CUT
+            #: OFF IS NOT KEPT. 11-21's "the ask itself ("How about") came
+            #: through truncated" (source `turn 37641`) became a topic's work
+            #: and was raised 13 days later; a fragment is clarified in its
+            #: exchange or never.
+            if _on_fragment(store, fragment_mod.SITE_DETAIL, effect.get("source"), now=now,
+                            key=str(effect.get("key") or "")):
+                drop("detail_on_fragment")
+                continue
             if not _detail_curiosity(store, effect, now=now, stamp=stamp):
                 drop("detail_no_such_curiosity")
                 continue

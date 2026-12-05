@@ -54,7 +54,7 @@ from dataclasses import dataclass, field
 from datetime import date as _date
 from typing import Any
 
-from . import agenda, cooling, reach_out, recent_yield, relief, subject
+from . import agenda, cooling, fragment, reach_out, recent_yield, relief, subject
 from .common import (
     CHECK_PHRASE_LINE,
     DEFAULT_TZ,
@@ -1582,7 +1582,10 @@ def mint_sources(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ,
             "kind": CITE_TURN, "text": turn["text"], "ref": turn["id"],
             #: 697 B (6): shown beside his words, never part of `text`
             #: (what a citation is matched against).
-            "heard": str(turn.get("heard") or "")}
+            "heard": str(turn.get("heard") or ""),
+            #: BRIEF 803: how the turn ended when it was cut off ("" whole):
+            #: a goal citing it is refused (`REFUSED_FRAGMENT`).
+            FRAGMENT_FIELD: fragment.ending(store, turn["id"])}
     for n, entry in enumerate(_interest_rows(store)[:PROMPT_INTERESTS], 1):
         topic = truncate(str(entry.get("topic") or "").strip(), SOURCE_CHARS)
         out[f"{CITE_PREFIX[CITE_INTEREST]}{n}"] = {
@@ -2081,6 +2084,7 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
     counts["meta_refused"] = sum(1 for r in refused if r.get("why") == REFUSED_META)
     counts["workings_refused"] = sum(1 for r in refused if r.get("why") == REFUSED_WORKINGS)
     counts["duplicate_refused"] = sum(1 for r in refused if r.get("why") == REFUSED_DUPLICATE)
+    counts["fragment_refused"] = sum(1 for r in refused if r.get("why") == REFUSED_FRAGMENT)
     answers: dict[str, Any] = {}
     if dropped:
         answers[DROPPED_FIELD] = dropped
@@ -2142,6 +2146,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                                     "uncited": counts["refused"],
                                     "meta": counts["meta_refused"],
                                     "workings": counts["workings_refused"],
+                                    "fragment": counts["fragment_refused"],
                                     "his_turns": out["his_turns"], "resent": resent,
                                     REFUSED_GOALS_FIELD: refused})
     _row(store, PASS_EVENT, {**_pass_clock(now), "date": day,
@@ -2224,6 +2229,10 @@ REFUSED_WORKINGS = "workings"
 #: day's door) one with no step the robot can take.
 REFUSED_DUPLICATE = "duplicate"
 REFUSED_NO_STEP = "no_step"
+#: BRIEF 803: a goal citing a turn of his that was cut off or incomplete
+#: (`mind.fragment`), and the cite source's field that says how it ended.
+REFUSED_FRAGMENT = "fragment"
+FRAGMENT_FIELD = "fragment"
 #: BRIEF 479 (2): how a minted goal got its `cites`: the model's own tokens,
 #: or the code's match of the goal's words to one of his turns.
 CITED_BY_FIELD = "cited_by"
@@ -2440,6 +2449,12 @@ def _take_new(state: dict[str, Any], offered: Any,
                 refused.append(_refused(item, REFUSED_WORKINGS))
                 continue
             cites, by = [token], CITED_BY_MATCH
+        #: BRIEF 803: A GOAL ON A TURN OF HIS THAT WAS CUT OFF IS REFUSED. A
+        #: fragment is clarified in its exchange or never; counted on the
+        #: night's `goals.refused` row (`fragment`).
+        if any((sources.get(str(c)) or {}).get(FRAGMENT_FIELD) for c in cites):
+            refused.append(_refused(item, REFUSED_FRAGMENT))
+            continue
         #: BRIEF 508: each by THE ONE MATCHER, the words it matched on the row.
         found = duplicates(item.get("title"), open_titles(state), lexicon,
                            repeats=not_like)

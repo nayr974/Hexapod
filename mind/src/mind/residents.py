@@ -156,6 +156,11 @@ INNER_LIFE_OWN_SOURCES = REFLECTIVE_SOURCES | frozenset({"rest"})
 #: The reason on the pass row and on the `curiosity.refused` row.
 WHY_INNER_LIFE_ONLY = "every cited row is the inner life's own"
 REFUSED_EVENT = "curiosity.refused"
+#: BRIEF 803: the reason on the pass row and on the `curiosity.refused` row
+#: when a cited turn of his was cut off or incomplete (`mind.fragment`): a
+#: fragment is clarified in its exchange or never, so nothing lasting is
+#: armed on it.
+WHY_FRAGMENT = "a cited turn of his was cut off"
 #: BRIEF 443: his turns offered beside the moments, newest last, at most this
 #: many. A turn is cited as `t<turns.id>`.
 TURN_KIND = "turn"

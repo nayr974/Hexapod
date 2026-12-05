@@ -337,6 +337,32 @@ def logged_words(logged: Mapping[str, Any] | None) -> str:
     return " ".join(str(result.get(f) or "") for f in ("title", "text"))[:WEB_TEXT_CHARS]
 
 
+#: BRIEF 803: what `note_curiosity` answers when the question rests on a turn
+#: of his that was cut off: nothing is kept, the reply may ask him now.
+FRAGMENT_REFUSED = ("not noted: his words were cut off, so nothing is kept for later; "
+                    "if it matters, ask him what he meant now, in this reply.")
+
+
+def _fragment_ground(store: Any, ctx: Any, cites: Any, key: str = "") -> tuple[int, str] | None:
+    """BRIEF 803: the turn of his a `note_curiosity` would rest on, when it was
+    cut off or incomplete: the turn this run answers (a live turn, by its
+    `run_id`) and every turn a pass's cites name. The refusal's row is
+    written (`mind.fragment.refused_on`). None for a whole ground. Never
+    raises."""
+    from mind import fragment
+
+    refs: list[Any] = [cites or ()]
+    try:
+        if getattr(ctx, "turn_source", None) != INNER_LIFE_SOURCE and getattr(ctx, "run_id", None):
+            refs.append(store.query("turns", where={"run_id": str(ctx.run_id), "role": "user"},
+                                    limit=1))
+        return fragment.refused_on(store, site=fragment.SITE_NOTE_CURIOSITY, refs=refs,
+                                   key=key, writer=WRITER)
+    except Exception:  # noqa: BLE001 - a ground that cannot be judged is not refused
+        log.warning("note_curiosity: the fragment check failed", exc_info=True)
+        return None
+
+
 def pass_cites(store: Any, run_id: str, kind: str = "", *, note: str = "",
                seen: int | None = None) -> list[dict[str, Any]]:
     """BRIEF 738 (5): A MULL'S CURIOSITY CITES ITS GROUNDS. The pass that
@@ -3079,6 +3105,14 @@ def build(config: ToolsConfig) -> list[Tool]:
                 pass_cites, ctx.store, str(ctx.run_id or ""),
                 str(getattr(ctx, "pass_kind", None) or ""),
                 note=f"{question} {why or ''}", seen=getattr(ctx, "pass_seen", None))
+        #: BRIEF 803: A QUESTION ON A TURN OF HIS THAT WAS CUT OFF IS ASKED NOW
+        #: OR NEVER. The turn this run answers (a live turn) or a turn the
+        #: pass cites, cut off or incomplete by its own record, keeps nothing
+        #: for later; the reply may still ask him what he meant.
+        cut = await asyncio.to_thread(_fragment_ground, ctx.store, ctx,
+                                      payload.get("cites"), key)
+        if cut is not None:
+            return {"ok": False, "status": "refused", "error": FRAGMENT_REFUSED}
         entry = dict(_base(ctx, "note_curiosity"))
         entry.update({"key": key, **{k: v for k, v in payload.items() if k != "last_seen"}})
 

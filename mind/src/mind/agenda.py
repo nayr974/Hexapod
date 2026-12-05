@@ -2875,6 +2875,41 @@ def log_lifecycle(store: Any, event: str, *, ident: str, origin: str = "",
         log.warning("agenda: the %s row was not written", event, exc_info=True)
 
 
+#: BRIEF 803: the idents the last collect refused for resting on a turn of
+#: his that was cut off, so each refusal's row is written once while it stays
+#: refused (replaced at every collect: what is offered now, not a history).
+FRAGMENT_REFUSED_KEY = "fragment_refused"
+
+
+def on_fragment(store: Any, item: Item, *, was: set[str] | frozenset[str] = frozenset(),
+                now: float) -> bool:
+    """BRIEF 803: does this offered item rest on a turn of his that was cut
+    off or incomplete (`mind.fragment`)? Its grounds as the frame reads them
+    (`telling.all_grounds`: his turns, a curiosity's cites and details with
+    their sources, a follow-up's quotes), and its own `why` (a connection's
+    `event t<id> met ...`). The refusal's row is written unless the ident
+    was refused at the last collect. Never raises: a ground that cannot be
+    judged is not refused."""
+    from . import fragment, telling
+
+    try:
+        decision = {"origin": item.origin, "store_key": item.store_key,
+                    "candidate_why": item.why, "event_text": item.event_text}
+        refs = [telling.all_grounds(store, decision, now=now)]
+        if item.origin == "connect":
+            refs.append(item.why)
+        cut = fragment.cut_ground(store, refs)
+    except Exception:  # noqa: BLE001
+        log.warning("agenda: the item's grounds were not judged", exc_info=True)
+        return False
+    if cut is None:
+        return False
+    if item.ident() not in was:
+        fragment.refuse(store, site=fragment.SITE_AGENDA, turn_id=cut[0], how=cut[1],
+                        now=now, key=item.store_key or item.ident(), writer=WRITER)
+    return True
+
+
 def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
             tz: str = DEFAULT_TZ) -> dict[str, Any]:
     """Ask every faculty for its items, sweep, and save. Returns a count row.
@@ -2942,6 +2977,10 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     added = 0
     failed = 0
     refused = 0
+    #: BRIEF 803: the idents refused at the last collect for resting on a cut
+    #: turn, and this collect's.
+    was_cut = {str(i) for i in (state.get(FRAGMENT_REFUSED_KEY) or ())}
+    cut_now: list[str] = []
     for writer in writers:
         items_for = getattr(writer, "agenda_items", None)
         if items_for is None:
@@ -2960,6 +2999,12 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
                 continue
             if isinstance(item, Item):
                 ident = item.ident()
+                #: BRIEF 803: AN ITEM WHOSE GROUNDS HOLD A TURN OF HIS THAT
+                #: WAS CUT OFF IS NOT ADDED. Its refusal row is written once
+                #: per ident while it stays refused (`FRAGMENT_REFUSED_KEY`).
+                if on_fragment(store, item, was=was_cut, now=now):
+                    cut_now.append(ident)
+                    continue
                 add(state, item, now=now)
                 added += 1
                 if ident not in before:
@@ -2971,6 +3016,7 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
                                   topic=topic_of(item))
     if refused:
         log.warning("agenda: %d raw-origin item(s) refused from a writer", refused)
+    state[FRAGMENT_REFUSED_KEY] = sorted(set(cut_now))
     #: BRIEF 368: first touch keys every new or pre-368 row, and the items a
     #: family holds down are logged once per family per day.
     stamp_families(store, state)

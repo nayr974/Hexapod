@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from . import agenda, cooling, curiosity, recount, residents, topics
+from . import agenda, cooling, curiosity, fragment, recount, residents, topics
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -295,6 +295,18 @@ def apply(
                                  writer=spec.writer)
         return _record(store, now, spec, {
             "armed": None, "why": residents.WHY_INNER_LIFE_ONLY,
+            "beat_ids": [b.id for b in beats], **expired})
+    #: BRIEF 803: A CITED TURN OF HIS THAT WAS CUT OFF ARMS NOTHING. A
+    #: fragment is clarified in the exchange it was heard in, or never: the
+    #: refusal is counted (`fragment.refused`, and 443's `curiosity.refused`).
+    cut = fragment.refused_on(store, site=spec.name, refs=[b.id for b in beats],
+                              now=now, writer=spec.writer)
+    if cut is not None:
+        residents.record_refused(store, now=now, faculty=spec.name,
+                                 reason=residents.WHY_FRAGMENT, beats=beats,
+                                 writer=spec.writer)
+        return _record(store, now, spec, {
+            "armed": None, "why": residents.WHY_FRAGMENT, "fragment": list(cut),
             "beat_ids": [b.id for b in beats], **expired})
     #: **697 B, PLANNING'S RULING: THE THOUGHT IS KEPT, THE ARM IS THE LINE TO
     #: HIM.** The realization is the robot's own thought and is kept on this
