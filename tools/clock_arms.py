@@ -105,6 +105,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("tests", nargs="*", default=["tests/"])
     args = ap.parse_args(argv)
     sys.stdout.reconfigure(line_buffering=True)
+    #: BRIEF 800 (b): the arms yield to the live units, as the shards do.
+    print(_shards_module().yield_to_live("clock-arms"))
 
     shift = _shift_module()
     runner = shlex.split(args.pytest) if args.pytest else [_uv(), "run", "pytest"]

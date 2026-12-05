@@ -464,6 +464,13 @@ class NemoSpeechWsStream:
         self.diarization_empty = 0
         self._audio_started = False
         self._words: tuple[SpeakerWord, ...] = ()
+        #: BRIEF 800: the monotonic instant of the last frame each way, so the
+        #: socket's end can say which side went quiet first.
+        self._last_rx: float | None = None
+        self._last_tx: float | None = None
+        #: BRIEF 800: why the socket ended, once it has; a push or a commit on
+        #: an ended socket raises at once instead of writing into a dead one.
+        self.ended: str | None = None
 
     def start(self) -> None:
         self._reader = asyncio.get_running_loop().create_task(self._read(), name="stt:read")
@@ -471,6 +478,7 @@ class NemoSpeechWsStream:
     async def _read(self) -> None:
         try:
             async for raw in self._ws:
+                self._last_rx = time.monotonic()
                 if isinstance(raw, bytes | bytearray):
                     continue  # the engine sends no binary; the contract ignores it
                 try:
@@ -481,8 +489,44 @@ class NemoSpeechWsStream:
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - a dead socket ends the session
-            log.info("voice: STT socket ended (%s)", exc)
-            self._fail(f"STT socket ended: {exc}")
+            self._ended(exc)
+            return
+        if not self._closed:
+            #: BRIEF 800: a CLEAN close ends the iteration without raising, and
+            #: until this line it ended the reader silently with a commit still
+            #: owed -- the turn then waited on the 3 s watchdog.
+            self._ended(None)
+
+    def end_detail(self, exc: BaseException | None) -> str:
+        """BRIEF 800: what this code can know about the socket's end -- the
+        close frames each way (code and reason) or the exception text, and the
+        seconds since the last frame each way (`None`: none ever)."""
+        now = time.monotonic()
+
+        def _close(frame: Any) -> str:
+            if frame is None:
+                return "none"
+            return f"{getattr(frame, 'code', '?')} {getattr(frame, 'reason', '') or ''!r}"
+
+        rcvd = getattr(exc, "rcvd", None) if exc is not None else None
+        sent = getattr(exc, "sent", None) if exc is not None else None
+        if exc is None:
+            code = getattr(self._ws, "close_code", None)
+            reason = getattr(self._ws, "close_reason", None)
+            what = f"closed cleanly, close code {code} {reason or ''!r}"
+        else:
+            what = f"{type(exc).__name__}: {exc}"
+        since = [None if t is None else round(now - t, 3)
+                 for t in (self._last_rx, self._last_tx)]
+        return (f"{what}; close rcvd {_close(rcvd)}, sent {_close(sent)}; "
+                f"{since[0]} s since the last frame received, "
+                f"{since[1]} s since the last frame sent")
+
+    def _ended(self, exc: BaseException | None) -> None:
+        detail = self.end_detail(exc)
+        self.ended = detail
+        log.info("voice: STT socket ended (%s)", detail)
+        self._fail(f"STT socket ended: {exc if exc is not None else 'closed cleanly'}")
 
     async def _on_message(self, message: dict[str, Any]) -> None:
         kind = message.get("type")
@@ -616,15 +660,21 @@ class NemoSpeechWsStream:
         # no longer be changed. It is recorded because an `error` arriving
         # before it is an answer to the update and one after it is not.
         self._audio_started = True
+        if self.ended is not None:
+            raise SttError(f"STT socket ended: {self.ended}")
         await self._ws.send(pcm16)
+        self._last_tx = time.monotonic()
         return []
 
     async def commit(self) -> list[SttEvent]:
         """`input_audio_buffer.commit`, then the one `completed` it answers."""
         if self._closed:
             return []
+        if self.ended is not None:
+            raise SttError(f"STT socket ended: {self.ended}")
         self._final = asyncio.get_running_loop().create_future()
         await self._ws.send(json.dumps({"type": "input_audio_buffer.commit"}))
+        self._last_tx = time.monotonic()
         try:
             text = await asyncio.wait_for(self._final, timeout=self._engine.commit_timeout)
         finally:

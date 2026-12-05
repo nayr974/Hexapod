@@ -74,6 +74,15 @@ log = logging.getLogger(__name__)
 #: planning's word of 2026-12-03 moved it to 400.
 DEADLINE_MS = 400.0
 
+#: BRIEF 800: THE DEADLINE WHEN THE FIRST LISTEN WAS LOST -- the streaming
+#: socket ended, or its commit failed, after speech was heard. The second
+#: listen is then the only reading of his words there will be, so missing
+#: `DEADLINE_MS` would close his turn empty for 400 ms of patience (decision
+#: 216: his voice turn wins over anything that delays it). 2 s is five times
+#: that deadline and eleven times the measured cold max (180 ms); the live
+#: lost turn of 03:41:09Z 12-05 was answered in 39 ms.
+LOST_DEADLINE_MS = 2000.0
+
 #: THE ENGINE'S MODEL FIELD, AND IT IS NOW A KNOB (task 285). It was the
 #: literal `"parakeet-tdt"` inside `_post`, which is the live
 #: `stt-second-pass.service`'s short name -- and NOT the server's own catalogue
@@ -811,6 +820,37 @@ RULE_SHORT = "first_pass_short"
 RULE_FIRST_BRIEF = "first_pass_brief"
 RULE_HEAD_KEPT = "head_kept"
 RULE_SECOND_LISTEN = "second_listen"
+#: BRIEF 800: the first listen was lost (its socket ended or its commit
+#: failed after speech was heard), so there is no final to weigh: the second
+#: listen's words stand, whatever partial the first left behind.
+RULE_FIRST_LOST = "first_pass_lost"
+
+#: BRIEF 800: how a turn whose first listen was lost was settled, on the
+#: `turn_marks` row's `first_pass_lost` (`None` on every other turn).
+LOST_SECOND_LISTEN = "second_listen"
+LOST_SECOND_EMPTY = "second_empty"
+LOST_SECOND_ERROR = "second_error"
+LOST_SECOND_TIMEOUT = "second_timeout"
+LOST_SECOND_REFUSED = "second_refused"
+LOST_NO_SPEECH = "no_speech"
+LOST_NO_AUDIO = "no_audio"
+
+
+def lost_settle(result: SecondPassResult) -> str:
+    """BRIEF 800: which way a lost first listen's turn settled -- on the
+    second listen's words, or closed (from the partial, empty or not) because
+    the second listen was empty, errored, late, refused or had nothing."""
+    if result.source == SOURCE_SECOND_PASS:
+        return LOST_SECOND_LISTEN
+    if result.source == SOURCE_TIMEOUT:
+        return LOST_SECOND_TIMEOUT
+    if result.source == SOURCE_NOT_LATIN:
+        return LOST_SECOND_REFUSED
+    if result.source == SOURCE_NO_SPEECH:
+        return LOST_NO_SPEECH
+    if result.source == SOURCE_ERROR:
+        return LOST_SECOND_EMPTY if result.second_text == "" else LOST_SECOND_ERROR
+    return LOST_NO_AUDIO
 
 
 def _norm(token: str) -> str:
@@ -974,8 +1014,15 @@ async def transcribe(
     first_partial_s: float | None = None,
     voiced_s: float | None = None,
     first_stands_under_s: float = FIRST_STANDS_UNDER_S,
+    first_lost: bool = False,
 ) -> SecondPassResult:
     """Re-read `pcm`; return the text the gateway should act on, and why.
+
+    BRIEF 800: `first_lost` -- the streaming socket ended or its commit
+    failed after speech was heard, so `streaming_text` is at most a partial.
+    The deadline is `LOST_DEADLINE_MS` (never shorter than `deadline_ms`),
+    and a second listen with words stands as `RULE_FIRST_LOST` without the
+    rules that weigh a first listen's final against it.
 
     **Fails open in every branch but one.** The second pass's text is
     returned only when it arrived inside the deadline and was non-empty;
@@ -1033,6 +1080,8 @@ async def transcribe(
     served = served or SERVED_MODEL
     model = served.model_for(url, model)
     t0 = time.monotonic()
+    if first_lost:
+        deadline_ms = max(float(deadline_ms), LOST_DEADLINE_MS)
     budget = max(0.001, float(deadline_ms) / 1000.0)
     try:
         text = await asyncio.wait_for(
@@ -1083,9 +1132,12 @@ async def transcribe(
     #: (`UtteranceBuffer.first_partial_s`), `None` when none arrived.
     #: BRIEF 782: `voiced_s` is the VAD's voiced span for this utterance
     #: (`None` when none was measured) and the setting read at the commit.
-    final, rule = settle(streaming_text, text, first_partial_s=first_partial_s,
-                         voiced_s=voiced_s,
-                         first_stands_under_s=first_stands_under_s)
+    if first_lost:
+        final, rule = text, RULE_FIRST_LOST
+    else:
+        final, rule = settle(streaming_text, text, first_partial_s=first_partial_s,
+                             voiced_s=voiced_s,
+                             first_stands_under_s=first_stands_under_s)
     return SecondPassResult(
         SOURCE_SECOND_PASS, final, round(ms, 1), n_stream, len(text),
         #: Compared on the normalised strings, so casing and trailing

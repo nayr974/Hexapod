@@ -618,7 +618,7 @@ def test_nothing_on_the_second_pass_path_asks_whether_there_was_speech():
 
     What is asserted now is the shape of the answer rather than its absence:
     the path holds exactly TEN conditions (TWELVE since brief 710's script
-    refusal), exactly one of them weighs the
+    refusal, SEVENTEEN since brief 800's lost first listen), exactly one of them weighs the
     VAD's peak against a threshold, and exactly one asks whether that peak
     was ever measured -- the third state, which a two-case fix gets wrong.
     """
@@ -633,15 +633,22 @@ def test_nothing_on_the_second_pass_path_asks_whether_there_was_speech():
         #: below -- a question about the answer's letters, not about speech.
         "result.refused_script",
         "result.used_second_pass and result.differs",
+        #: BRIEF 800: the first listen was lost -- its log line, then its
+        #: settle onto the row; a fact about the socket, not about speech.
+        "first_lost",
         "peak_prob is None",
         #: BRIEF 746: the first partial's offset onto the row -- a time, not
         #: a measure of speech.
         "first_partial_s is None",
+        "first_lost",
         "not pcm",
         "n_stream == 0 and peak_prob is not None "
         "and (float(peak_prob) < float(vad_threshold))",
+        #: BRIEF 800: the lost turn's longer deadline, and below its settle.
+        "first_lost",
         "not (text or '').strip()",
         "non_latin_letters(text)",
+        "first_lost",
         "status",
         "status",
         "key",

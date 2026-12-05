@@ -73,6 +73,7 @@ from ..context.history import head_labels
 from ..mind_loop.speech_outcome import RECORDER
 from ..row_keys import (
     MARKS_CLIP_PATH,
+    MARKS_FIRST_PASS_LOST,
     MARKS_FIRST_TEXT,
     MARKS_SECOND_PASS_BOUND,
     MARKS_SECOND_PASS_CHARS,
@@ -176,7 +177,13 @@ from .tts import (
     strip_reasoning_tags,
     trace_enabled,
 )
-from .turn_end import VAD_THRESHOLD, EouVote, HallucinationFilter, TurnEndpointer
+from .turn_end import (
+    REASON_FIRST_PASS_LOST,
+    VAD_THRESHOLD,
+    EouVote,
+    HallucinationFilter,
+    TurnEndpointer,
+)
 from .vad import VadVote
 
 log = logging.getLogger(__name__)
@@ -710,6 +717,18 @@ class VoiceSession:
             pre_roll=lambda: second_pass.pre_roll_s(
                 getattr(self.engine, "store", None)))
         self._stt_source: dict[str, Any] | None = None
+        #: BRIEF 800: a turn whose first listen was lost is HELD from the
+        #: endpointer's emit until its `final` and `turn_end` are sent: while
+        #: it is, a failing STT push sends no `stream_begin_failed` (the body
+        #: drops its session on that code, and on 03:41:09Z 12-05 the drop
+        #: closed this socket 13 ms after the second listen had his words).
+        self._holding_lost_turn = False
+        self._lost_hold_task: Any = None
+        #: BRIEF 800: the endpointer's reason for the final `_emit_final` is
+        #: settling, handed to `_maybe_second_pass`.
+        self._first_lost = False
+        #: BRIEF 800: the push failure already logged for the turn it held.
+        self._push_failure_held = False
         #: BRIEF 672: the speculative start. The watch reads every scored VAD
         #: window; `_spec_gen` makes a pause's late second listen give way to a
         #: resume or a newer pause; `_spec_live` says THIS socket started the
@@ -1596,16 +1615,34 @@ class VoiceSession:
         # audio (see `second_pass.UtteranceBuffer`).
         if self.config.second_pass:
             self._second_pass_audio.add(data)
+        pushed = False
         if self.stt is not None:
             try:
                 for event in await self.stt.push(data):
                     await self._on_stt_event(event)
+                pushed = True
             except Exception as exc:  # noqa: BLE001
-                log.exception("voice: STT push failed")
-                await self.send_error(
-                    protocol.ERROR_STREAM_BEGIN_FAILED, f"STT stream failed: {exc}"
-                )
-                return
+                if not self._holds_his_turn():
+                    self._push_failure_held = False
+                    log.exception("voice: STT push failed")
+                    await self.send_error(
+                        protocol.ERROR_STREAM_BEGIN_FAILED, f"STT stream failed: {exc}"
+                    )
+                    return
+                # BRIEF 800: HIS TURN IS OPEN (the VAD is open, a partial or a
+                # commit is in flight) or HELD for its second listen, so the
+                # error waits for its final: the frame is already in the second
+                # listen's buffer (above), and the VAD below still hears it, so
+                # the turn reaches its speech end and its commit fails over to
+                # the second listen. The first frame after the turn's final
+                # that still fails sends the error, as before.
+                if not self._push_failure_held:
+                    self._push_failure_held = True
+                    log.warning(
+                        "voice: STT push failed during his turn (%s); the error "
+                        "waits for the turn's final, the second listen keeps the "
+                        "audio", exc)
+        if pushed:
             # Task 30 Part A: the bytes that reached the engine socket, which
             # is the quantity its 512 MiB cap measures. Counted on EVERY
             # frame, silence included, because the Pi's keepalive zeros fill
@@ -1680,6 +1717,11 @@ class VoiceSession:
         # and the `final` the commit is waiting for.
         if self._stt_clock.due() and not self.endpointer.turn_in_progress:
             await self._rotate_stt()
+
+    def _holds_his_turn(self) -> bool:
+        """BRIEF 800: is a turn of his open on this socket, or held for its
+        second listen after its first listen was lost?"""
+        return bool(self._holding_lost_turn or self.endpointer.turn_in_progress)
 
     def _attach_diarization(self, stream: Any) -> None:
         """Watch one STT socket's diarization state, and record what it is.
@@ -3981,7 +4023,14 @@ class VoiceSession:
 
         The row records the SOURCE, the latency, both char counts, whether
         they differ and, since 2026-12-03 (decision 107), both texts.
+
+        BRIEF 800: `_first_lost` (set by `_emit_final`, taken here) -- the
+        first listen's socket ended or its commit failed after speech was
+        heard; the second listen is the turn's reading
+        (`second_pass.RULE_FIRST_LOST`) and the row's `first_pass_lost` says
+        how it settled.
         """
+        first_lost, self._first_lost = self._first_lost, False
         # TASK 297: READ BEFORE THE TAKE. All three describe the clip being
         # taken, and `take` resets the buffer, so a read after it would
         # report the NEXT clip's zeros under this turn's timestamp -- the
@@ -4028,6 +4077,7 @@ class VoiceSession:
             voiced_s=voiced_s,
             first_stands_under_s=second_pass.first_stands_under_s(
                 getattr(self.engine, "store", None)),
+            first_lost=first_lost,
         )
         self._stt_source = {
             MARKS_STT_SOURCE: result.source,
@@ -4083,6 +4133,9 @@ class VoiceSession:
             #: nothing.
             MARKS_FIRST_TEXT: text,
             MARKS_SECOND_TEXT: result.second_text,
+            #: BRIEF 800: `None` unless the first listen was lost.
+            MARKS_FIRST_PASS_LOST: (
+                second_pass.lost_settle(result) if first_lost else None),
         }
         #: BRIEF 428: AFTER the request, and off the turn's path.
         self._keep_clip(pcm, clip_started_wall, self._stt_source,
@@ -4107,6 +4160,10 @@ class VoiceSession:
             log.info("voice: second pass replaced the final (%d -> %d chars, "
                      "%.0f ms)", result.streaming_chars,
                      result.second_pass_chars or 0, result.latency_ms or 0.0)
+        if first_lost:
+            log.info("voice: the first listen was lost; the turn settled %s "
+                     "(%d chars)", second_pass.lost_settle(result),
+                     len(result.text or ""))
         return result.text
 
     def _keep_clip(self, pcm: bytes, started_wall: float | None,
@@ -4174,7 +4231,20 @@ class VoiceSession:
         # The next turn starts able to barge, onset or none (case (c)).
         self._turn_barged = False
         self._words_logged = ""
-        self._spawn(self._emit_final(text, reason, rejected), "voice:final")
+        task = self._spawn(self._emit_final(text, reason, rejected), "voice:final")
+        if reason == REASON_FIRST_PASS_LOST:
+            #: BRIEF 800: held until `_emit_final` has sent its final (it
+            #: clears the hold there); the task's end clears it whatever
+            #: raised, and only if no later turn has taken the hold since.
+            self._holding_lost_turn = True
+            self._lost_hold_task = task
+
+            def _release(done: Any) -> None:
+                if self._lost_hold_task is done:
+                    self._holding_lost_turn = False
+                    self._lost_hold_task = None
+
+            task.add_done_callback(_release)
 
     async def _emit_final(self, text: str, reason: str, rejected: bool) -> None:
         log.info("voice: turn ended (%s): %r", reason, text)
@@ -4184,6 +4254,8 @@ class VoiceSession:
         # happen before this could possibly answer. Fails open in every
         # branch: `transcribe` returns `text` unchanged on a timeout, an
         # error, an empty transcript or no audio.
+        # BRIEF 800: on a lost first listen the second listen IS the reading.
+        self._first_lost = reason == REASON_FIRST_PASS_LOST
         text = await self._maybe_second_pass(text)
         #: BRIEF 672: the final against the speculation, before anything waits.
         self._spec_gen += 1
@@ -4255,6 +4327,8 @@ class VoiceSession:
                 text=text)
         await self.send(protocol.final(text, fields))
         await self.send(protocol.turn_end(fields))
+        #: BRIEF 800: the final is out; a failing push may now say so.
+        self._holding_lost_turn = False
         if not self.drive or rejected or not has_speech(text):
             # Nothing further happens on this socket for this turn: on the
             # deployed topology (contract 2.3) the reply comes back over

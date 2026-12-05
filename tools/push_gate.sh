@@ -120,6 +120,18 @@
 # `git merge-base --is-ancestor HEAD origin/main` after a fresh fetch.
 set -uo pipefail
 
+#: BRIEF 800 (b): THE GATE YIELDS THE PROCESSOR TO THE LIVE UNITS, from its first
+#: line, so lint, every test run, every arm and every git call it starts inherit
+#: nice 19 and the idle I/O class. Set here and in `tools/test_shards.py` /
+#: `tools/clock_arms.py` themselves so no caller can omit it; no root, and the
+#: STT, TTS and Tier B units are not touched. Why not a `systemd-run --user
+#: --scope -p CPUWeight=`: `tools/test_shards.py`'s YIELD_* note. Read back from
+#: /proc and printed, never assumed. Not a schedule or a hold: it runs at any hour.
+#: On STDERR: some routes' stdout is read by machine (the LIVE WINDOW and take lines).
+renice -n 19 -p $$ >/dev/null 2>&1 || echo "push-gate: could not lower the CPU priority" >&2
+ionice -c 3 -p $$ >/dev/null 2>&1 || echo "push-gate: could not take the idle I/O class" >&2
+echo "push-gate: yielding to the live units: nice $(awk '{print $19}' /proc/$$/stat), io $(ionice -p $$ 2>/dev/null | cut -d: -f1) (brief 800)" >&2
+
 #: THE REPO ROOT IS DERIVED FROM THIS FILE AND ASSERTED, never spelled: the two boxes do
 #: not spell `~/Repos` the same way, and `check_live.py:25` hardcoded one of them and had
 #: therefore never run on the other (CLAUDE.md, 2026-10-03). `$PUSH_GATE_REPO` overrides

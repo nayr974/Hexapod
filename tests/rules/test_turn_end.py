@@ -388,7 +388,16 @@ def test_a_failing_commit_still_closes_the_turn() -> None:
     h.partial("close me anyway")
     h.audio(1.0)
     h.audio(0.01, event="speech_end")
-    assert h.finals == [("close me anyway", "engine_send_failed", False)]
+    #: BRIEF 800: speech was heard, so the reason is `first_pass_lost` and the
+    #: session holds the turn for the second listen; one final, as before.
+    assert h.finals == [("close me anyway", te.REASON_FIRST_PASS_LOST, False)]
+
+
+def test_a_failing_commit_with_nothing_heard_is_engine_send_failed() -> None:
+    h = Harness()
+    h.commit_error = RuntimeError("engine socket is gone")
+    h.endpointer.client_commit()
+    assert h.finals == [("", "engine_send_failed", False)]
 
 
 def test_a_second_path_cannot_finalize_while_one_is_in_flight() -> None:

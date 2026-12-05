@@ -523,6 +523,7 @@ __all__ = [
     "MARKS_SECOND_PASS_RULE",
     "MARKS_FIRST_TEXT",
     "MARKS_SECOND_TEXT",
+    "MARKS_FIRST_PASS_LOST",
     "MARKS_SECOND_PASS_CHARS",
     "MARKS_SECOND_PASS_CLIP_S",
     "MARKS_SECOND_PASS_LEAD_S",
@@ -3170,6 +3171,14 @@ MARKS_SECOND_PASS_PRE_ROLL_S = "second_pass_pre_roll_s"
 #: timeout, an error). Both `None` when the second pass is off.
 MARKS_FIRST_TEXT = "first_text"
 MARKS_SECOND_TEXT = "second_text"
+#: BRIEF 800: THE FIRST LISTEN WAS LOST -- the streaming socket ended, or its
+#: commit failed, after speech was heard -- and how the turn settled:
+#: `second_listen` (the second listen's words stand), or why it closed from
+#: the partial instead: `second_empty`, `second_error`, `second_timeout`,
+#: `second_refused`, `no_speech`, `no_audio` (`second_pass.LOST_*`). `None`
+#: on every turn whose first listen answered its commit, and with the second
+#: pass off (the block is absent then).
+MARKS_FIRST_PASS_LOST = "first_pass_lost"
 
 # =====================================================================
 # `played_ms_pi` -- TASK 135 PART B: WHAT REACHED THE ROOM
@@ -3261,6 +3270,8 @@ TURN_MARKS_WRITES: frozenset[str] = frozenset({
     MARKS_SECOND_PASS_PRE_ROLL_S,
     #: Planning 2026-12-03: both listens' texts.
     MARKS_FIRST_TEXT, MARKS_SECOND_TEXT,
+    #: Brief 800: a lost first listen, and how its turn settled.
+    MARKS_FIRST_PASS_LOST,
     #: TASK 135 PART B's `played_ms_pi` WAS DECLARED HERE AND IS GONE
     #: (2026-10-03). The row is written 1.5-2.0 s before the Pi's
     #: `speaker_report` lands, so the key was non-null on 0 of 12 rows and

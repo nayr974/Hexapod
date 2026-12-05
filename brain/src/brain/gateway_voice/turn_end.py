@@ -59,6 +59,7 @@ __all__ = [
     "COMMIT_TIMEOUT_S",
     "EOU_GRACE_S",
     "REASONS",
+    "REASON_FIRST_PASS_LOST",
     "TURN_MAX_PARTIAL_STALL_S",
     "TURN_MAX_SILENCE_S",
     "TURN_MAX_SPEECH_S",
@@ -139,7 +140,16 @@ REASONS = (
     "partial_stall",  # 5
     "client_commit",  # 6
     "engine_send_failed",  # degraded: `realtime.py:254-257`
+    "first_pass_lost",  # BRIEF 800: the same, after speech was heard
 )
+
+#: BRIEF 800: the commit failed (the streaming socket ended, or the send
+#: raised) AFTER SPEECH WAS HEARD on this turn -- the VAD opened, or a partial
+#: arrived. The turn is not closed empty: the session holds it for the second
+#: listen over the audio it already buffered and settles on that text
+#: (`session._emit_final`, `second_pass.RULE_FIRST_LOST`). `engine_send_failed`
+#: stays for a commit that failed with nothing heard.
+REASON_FIRST_PASS_LOST = "first_pass_lost"
 
 
 # --------------------------------------------------------------------------
@@ -420,11 +430,30 @@ class TurnEndpointer:
         self._emit(text, self.finalize_reason)
 
     def commit_failed(self, exc: BaseException | None = None) -> None:
-        """`realtime.py:254-257`: engine gone -- still close the turn."""
+        """`realtime.py:254-257`: engine gone -- still close the turn.
+
+        BRIEF 800: when speech was heard on this turn the reason is
+        `first_pass_lost`, and the session holds the turn for the second
+        listen on the buffered audio instead of closing it from a partial
+        that may be empty (03:41:09Z 12-05: 0.80 s voiced, partial '', the
+        second listen had 18 chars 41 ms later)."""
         if self.closed or not self.committing:
+            return
+        if self.heard_speech:
+            log.warning(
+                "voice: STT commit failed (%s) after speech was heard (%d chars of "
+                "partial); holding the turn for the second listen", exc,
+                len(self.latest_text))
+            self._emit(self.latest_text, REASON_FIRST_PASS_LOST)
             return
         log.warning("voice: STT commit failed (%s); closing the turn from the partial", exc)
         self._emit(self.latest_text, "engine_send_failed")
+
+    @property
+    def heard_speech(self) -> bool:
+        """BRIEF 800: did this turn hear speech -- the VAD opened on it, or a
+        partial with words arrived?"""
+        return bool(self._speech_start_at is not None or self.latest_text.strip())
 
     def close(self) -> None:
         """Cancel every timer. Contract 3.5: a turn in progress at disconnect

@@ -83,6 +83,65 @@ def gate_env(base_env: dict) -> dict:
     return {**base_env, **GATE_ENV}
 DEFAULT_TIMINGS = TOOLS_DIR / "test_shard_timings.json"
 
+#: ---- BRIEF 800 (b): EVERY TEST RUN YIELDS THE PROCESSOR TO THE LIVE UNITS.
+#: Decision 216: his voice turn wins over anything that delays it. Set HERE, at
+#: the top of `main`, and in `tools/push_gate.sh` and `tools/clock_arms.py`, so
+#: no caller can omit it; every collection and shard is a child and inherits
+#: both. No root: raising one's own nice and taking the idle I/O class are
+#: both allowed to any user.
+#:
+#: WHY nice + ionice AND NOT a `systemd-run --user --scope -p CPUWeight= -p
+#: IOWeight=` (read on gx10-2, 2026-12-05): the user slice delegates
+#: `cpu memory pids` and NO `io`, so an IOWeight is silently ignored; and
+#: `app.slice` -- where the STT, TTS and Tier B units AND every shell that
+#: starts a gate live -- enables only `memory pids` below it, so they all share
+#: ONE cpu group, inside which nice 19 (CFS weight 15 against 1024 at nice 0)
+#: yields to the units directly. A CPUWeight scope would make systemd switch the
+#: cpu controller on for app.slice's children, regrouping the live units'
+#: scheduling, which this brief may not touch. nice and the I/O class also
+#: need no user bus (a gate under ssh or a nightly unit gets them the same).
+#: THE I/O CLASS IS RECORDED, NOT YET ENFORCED, on gx10-2: its NVMe runs the
+#: `none` scheduler, which ignores I/O priorities; mq-deadline or bfq would
+#: honour it, and choosing one is root's.
+YIELD_NICE = 19
+YIELD_IO_CLASS = 3  # idle
+YIELD_IO_NAMES = {0: "none", 1: "realtime", 2: "best-effort", 3: "idle"}
+
+
+def proc_nice(pid: int | str = "self") -> int:
+    """The nice value from `/proc/<pid>/stat` (field 19)."""
+    raw = pathlib.Path(f"/proc/{pid}/stat").read_text()
+    return int(raw[raw.rindex(")") + 2:].split()[16])
+
+
+def io_class(pid: int) -> str:
+    """The I/O scheduling class by `ionice -p` (ioprio_get: /proc has no field
+    for it); '' when it cannot be read."""
+    try:
+        out = subprocess.run(["ionice", "-p", str(pid)], capture_output=True,
+                             text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return out.split(":", 1)[0].strip()
+
+
+def yield_to_live(label: str) -> str:
+    """Lower THIS process to nice 19 and the idle I/O class, read both back,
+    and return the line that says so. Never raises: a gate is not refused for
+    a priority it could not take, it says it ran without it."""
+    pid = os.getpid()
+    try:
+        os.setpriority(os.PRIO_PROCESS, 0, YIELD_NICE)
+    except OSError as exc:
+        print(f"{label}: could not lower the CPU priority: {exc}", file=sys.stderr)
+    try:
+        subprocess.run(["ionice", "-c", str(YIELD_IO_CLASS), "-p", str(pid)],
+                       capture_output=True, timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"{label}: could not take the idle I/O class: {exc}", file=sys.stderr)
+    return (f"{label}: yielding to the live units: nice {proc_nice()}, "
+            f"io {io_class(pid) or 'unknown'} (brief 800)")
+
 #: ---- THE SHARD COUNT IS THE BOX'S MEMORY'S, read at start (776, gx10-1).
 #: gx10-1 serves Tier A and had ~18.5 GiB of 121.6 GiB available; three pytest
 #: SIGSEGVs there came with several pytests at once and ~16 GiB free. A fixed 12
@@ -387,6 +446,9 @@ def main(argv: list[str]) -> int:
     #: THE FIRST LINE: the count, and the memory reading it came from.
     n_shards, line = choose(args.shards)
     print(line)
+    #: BRIEF 800 (b): before any process is started, so every child inherits
+    #: it; the count stays THE FIRST LINE (`choose` reads a file, starts none).
+    print(yield_to_live("test-shards"))
     refused = wait_for_a_quiet_box()
     if refused is not None:
         return refused
