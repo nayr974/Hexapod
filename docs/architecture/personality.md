@@ -1911,7 +1911,11 @@ waiting for the interpreter lock beside the boot's threads, 799c), and are searc
 partial while he is still speaking, with no second-model call in front (the same 0.35
 floor; at most one page, two facts, two moments). Whatever is in hand when the first
 request is built joins it; the request never waits, a miss is kept for his next turn,
-and the turn's row says which ("in the first request" or late by how many ms). A turn
+and the turn's row says which ("in the first request" or late by how many ms). The moment's
+read-ahead (the sets the social decider reads at each tick and at his partial) keeps a
+set while the tables it came from are unchanged and reads only what changed, so a
+prefetch steps about 410 rows where it stepped about 5,190 beside the reply's own
+threads (805; `/health.social.read_ahead` counts reused, delta and whole re-reads). A turn
 under 24 characters is searched as its thread's subject with his words (799; Ryan,
 2026-12-04, decision 352: "nearly instant data retrevial and having conversation context from memory recall"; on that
 day the second model's memory lookups were in 0 of 45 replies they were made for). The deadline is the turn's own: at 0.4 seconds his words go to the
