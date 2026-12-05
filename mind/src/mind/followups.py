@@ -65,7 +65,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from . import agenda, fragment, reach
+from . import agenda, fragment, hearing, reach
 from .common import (
     DEFAULT_TZ,
     HIS_SOURCES,
@@ -84,6 +84,9 @@ ORIGIN = "followup"
 WRITER = "mind.followups"
 #: BRIEF 803: the night's refusal of a follow-up resting on a cut-off turn.
 REFUSED_FRAGMENT = "a cite of his was cut off"
+#: BRIEF 825: the night's refusal of a follow-up that is a doubt about what
+#: was heard (an overheard-only cite is already "a cite that is not his turn").
+REFUSED_HEARING = "a doubt about what was heard"
 STATE = "mind.followups"
 KEY_PREFIX = "followup."
 KIND_PLAN = "plan"
@@ -448,6 +451,14 @@ def accept(store: StoreLike, payload: Mapping[str, Any], *, session: str, now: f
         if cut is not None:
             refused.append({"about": truncate(about, 120), "turns": cites,
                             "why": f"{REFUSED_FRAGMENT}: turn {cut[0]} ({cut[1]})"})
+            continue
+        #: BRIEF 825: A FOLLOW-UP WHOSE ASK IS WHETHER IT HEARD HIM RIGHT IS
+        #: REFUSED WHOLE: a repair of the live exchange, never carried past it.
+        heard = hearing.refused_on(store, site=fragment.SITE_FOLLOWUP, text=[about, ask],
+                                   refs=[int(r["id"]) for r in rows], now=now, writer=WRITER)
+        if heard is not None:
+            refused.append({"about": truncate(about, 120), "turns": cites,
+                            "why": f"{REFUSED_HEARING} ({heard[0]})"})
             continue
         #: PLANNING'S RULING (a): A WEAK CITE IS REFUSED. A quoted turn must
         #: share a subject word with what the item is about (715's `content`:

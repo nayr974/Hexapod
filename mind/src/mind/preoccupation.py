@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from . import curiosity, fragment, recount, residents
+from . import curiosity, fragment, hearing, recount, residents
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -515,6 +515,18 @@ def apply(
         residents.record_refused(store, now=now, faculty="preoccupation",
                                  reason=residents.WHY_FRAGMENT, beats=cited, writer=WRITER)
         return _record(store, now, {"concern": None, "why": residents.WHY_FRAGMENT})
+    #: BRIEF 825: a concern that is a doubt about what was heard, or that
+    #: rests on overheard turns alone, arms nothing.
+    heard = hearing.refused_on(store, site=fragment.SITE_PREOCCUPATION,
+                               text=[text, str(reply.get(residents.TO_HIM_FIELD) or "")],
+                               refs=[[b.id for b in cited], text,
+                                     str(reply.get(residents.TO_HIM_FIELD) or "")],
+                               now=now, writer=WRITER)
+    if heard is not None:
+        why = residents.WHY_HEARING[heard[0]]
+        residents.record_refused(store, now=now, faculty="preoccupation",
+                                 reason=why, beats=cited, writer=WRITER)
+        return _record(store, now, {"concern": None, "why": why})
     refused = _refused_by_resolution(text, cited)
     if refused:
         return _record(store, now, {"concern": None, "why": refused})

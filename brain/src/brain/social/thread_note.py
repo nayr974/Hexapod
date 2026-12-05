@@ -497,7 +497,7 @@ def end_talk(store: Any, note: Mapping[str, Any], *, now: float | None = None) -
     """BRIEF 755 (b, c): the talk is over. What he owes is a follow-up
     candidate citing his turn; what the robot owes that was no lookup becomes
     a goal citing its own turn. Then the note goes. Never raises."""
-    from mind import followups, fragment
+    from mind import followups, fragment, hearing
 
     at = time.time() if now is None else float(now)
     out = {"followups": 0, "goals": 0}
@@ -506,6 +506,14 @@ def end_talk(store: Any, note: Mapping[str, Any], *, now: float | None = None) -
         for item in note.get("open") or ():
             row = _turn_row(store, int(item.get("cite") or 0))
             if row is None:
+                continue
+            #: BRIEF 825: an item that is a doubt about what was heard, or that
+            #: rests on an overheard turn alone, ends with the talk it arose
+            #: in: the repair was the talk's to make (`fragment.refused`).
+            if item.get("kind") in (OWED_BY_HIM, OWED_BY_ME) and hearing.refused_on(
+                    store, site=fragment.SITE_THREAD_NOTE, text=str(item.get("what") or ""),
+                    refs=[row], now=at, writer=WRITER) is not None:
+                out["hearing"] = out.get("hearing", 0) + 1
                 continue
             if item.get("kind") == OWED_BY_HIM and not item.get("overheard"):
                 #: BRIEF 803: what he owes on a turn of his that was cut off is

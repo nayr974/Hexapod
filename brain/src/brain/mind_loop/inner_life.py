@@ -68,6 +68,7 @@ from mind.seen_activity import LEDGER_SOURCE as ACTIVITY_SOURCE
 from mind.seen_activity import is_refused as is_refused_activity
 
 from mind import fragment as fragment_mod
+from mind import hearing as hearing_mod
 from mind import residents as residents_mod
 
 from ..context.blocks import HAPPENING_MAX_AGE_S, SEV_STRONG
@@ -745,6 +746,18 @@ def scene_lines(arming: dict[str, Any], *, now: float) -> str:
     )
 
 
+#: BRIEF 825: WHAT A WONDER'S SLOT SAYS OF A DOUBT ABOUT ITS OWN HEARING, and
+#: `note_curiosity`'s tool text says the same (`memory.CURIOSITY_DESCRIPTION`).
+#: Ryan, on 12-05's "did you actually say those, or was that my ears?": "just
+#: asking to clarify transcription, not an interesting question".
+HEARING_LINE = (
+    f"{hearing_mod.WONDER_WORD} after the bar when the wonder is whether you "
+    "heard him right (whether he said a word or a name, what a garbled stretch "
+    "was): a doubt about your own hearing is not a curiosity, so nothing is "
+    "kept; it could only have been asked in the moment it was heard. Nothing "
+    "you only overheard, said to someone else, is a question for him.")
+
+
 #: **BRIEF 697c (2): A WONDER CARRIES ITS LINE TO HIM**, by 697 B's own rule
 #: (`residents.TO_HIM_LINE`, `to_him_line`, the same word limit): its
 #: curiosity is asked by the line, the wonder kept beside it; NONE and the
@@ -753,9 +766,11 @@ WONDER_LINE = (
     "After a WONDER's bar: ONE short question or remark to him, in your voice, "
     f"at most {residents_mod.TO_HIM_WORDS} words, about him and his world (his day, the "
     "room, a thing he told you about) that he can simply answer; or NONE when "
-    "the wonder is about your own errors or mishearings, his feelings or "
+    "the wonder is about your own errors, his feelings or "
     "intentions toward you, or your own workings -- then it stays your thought. "
-    "Never a reading of his attitude, mood or motive.")
+    "Never a reading of his attitude, mood or motive. "
+    #: BRIEF 825: a doubt about its own hearing is no curiosity at all.
+    + HEARING_LINE)
 
 
 def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
@@ -820,7 +835,7 @@ def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
         "  REFLECT <text>            a private reflection\n"
         "  REMEMBER <text>           a fact to keep\n"
         #: BRIEF 697c (2): a WONDER carries its line to him, 697 B's rule.
-        "  WONDER <question> | <line to him, or NONE>   something you want to "
+        "  WONDER <question> | <line to him, NONE, or HEARING>   something you want to "
         "find out\n"
         #: BRIEF 697 A (1), 664's proposal 1: what is before the bar is the
         #: item's name. Planning's ruling: asked "<subject> as you would say
@@ -1984,6 +1999,36 @@ def _on_fragment(store: Any, site: str, refs: Any, *, now: float, key: str = "")
         return False
 
 
+def _on_hearing(store: Any, site: str, *, text: Any, refs: Any, now: float,
+                key: str = "", declared: bool = False) -> str:
+    """BRIEF 825: is this line a doubt about what was heard (`hearing_doubt`)
+    or does it rest on overheard turns alone (`overheard_only`)? The reason
+    ("" when it stands); the refusal's `fragment.refused` row is written.
+    Never raises: a line that cannot be judged is not refused."""
+    try:
+        found = hearing_mod.refused_on(store, site=site, text=text, refs=refs,
+                                       declared=declared, now=now, key=key, writer=WRITER)
+    except Exception:  # noqa: BLE001
+        log.warning("inner_life: the hearing check failed", exc_info=True)
+        return ""
+    return found[0] if found is not None else ""
+
+
+def _pass_ground(store: Any, run_id: str, kind: str, note: str) -> list[Any]:
+    """BRIEF 825: what a pass's WONDER would cite (`memory.pass_cites`, the
+    same read `_stamp_cites` makes after the mint), read before it. Never
+    raises."""
+    if not run_id:
+        return []
+    try:
+        from ..tools.memory import pass_cites
+
+        return list(pass_cites(store, run_id, kind, note=note))
+    except Exception:  # noqa: BLE001
+        log.warning("inner_life: the pass's grounds were not read", exc_info=True)
+        return []
+
+
 def _stamp_cites(store: Any, key: str, *, run_id: str, kind: str,
                  event: Mapping[str, Any] | None = None) -> bool:
     """BRIEF 738 (5): `cites` on a curiosity the mull minted (737: "Mull-minted
@@ -3109,6 +3154,21 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             from mind import residents as mind_residents
 
             wonder = text
+            #: BRIEF 825: A DOUBT ABOUT ITS OWN HEARING IS NOT A CURIOSITY. The
+            #: line's slot says so (`HEARING`), or the code finds it (a quoted
+            #: stretch of a ground turn asked about as heard), or every turn it
+            #: rests on was overheard: nothing is kept, not even the thought.
+            declared = str(effect.get("to_him") or "").strip(" .").upper() \
+                == hearing_mod.WONDER_WORD
+            heard_why = _on_hearing(
+                store, fragment_mod.SITE_WONDER, text=[wonder, str(effect.get("to_him") or "")],
+                refs=[wonder, str(effect.get("to_him") or ""),
+                      _pass_ground(store, str(run_id or ""), str(trigger or ""),
+                                   f"{wonder} {effect.get('to_him') or ''}")],
+                now=now, declared=declared)
+            if heard_why:
+                drop(f"wonder_{heard_why}")
+                continue
             #: BRIEF 740 (2): an inner-life line in its own first person.
             text, _not_said = mind_residents.to_him_line(effect.get("to_him"),
                                                          origin="inner_life")
@@ -3284,6 +3344,14 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                             [subject, str(effect.get("text") or "")], now=now):
                 drop("idea_on_fragment")
                 continue
+            #: BRIEF 825: an idea that is a doubt about what was heard, or
+            #: rests on overheard turns alone, is nothing to raise.
+            heard_why = _on_hearing(store, fragment_mod.SITE_IDEA,
+                                    text=[subject, str(effect.get("text") or "")],
+                                    refs=[subject, str(effect.get("text") or "")], now=now)
+            if heard_why:
+                drop(f"idea_{heard_why}")
+                continue
             if not _idea_topic(store, effect, subject, now=now, counts=counts,
                                event=event, run_id=str(run_id or ""),
                                trigger=str(trigger or "")):
@@ -3312,6 +3380,18 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             if _on_fragment(store, fragment_mod.SITE_DETAIL, effect.get("source"), now=now,
                             key=str(effect.get("key") or "")):
                 drop("detail_on_fragment")
+                continue
+            #: BRIEF 825: A DETAIL THAT IS A DOUBT ABOUT WHAT WAS HEARD, OR
+            #: WHOSE TURNS WERE ALL OVERHEARD, IS NOT KEPT. 11-20's "the garbled
+            #: names came through the input channel" (source `turns 36869,
+            #: 36872-36875`, all overheard) became a topic's work and was
+            #: raised on 12-05 as "did you actually say those?".
+            heard_why = _on_hearing(store, fragment_mod.SITE_DETAIL,
+                                    text=str(effect.get("text") or ""),
+                                    refs=effect.get("source"), now=now,
+                                    key=str(effect.get("key") or ""))
+            if heard_why:
+                drop(f"detail_{heard_why}")
                 continue
             if not _detail_curiosity(store, effect, now=now, stamp=stamp):
                 drop("detail_no_such_curiosity")

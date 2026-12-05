@@ -2915,8 +2915,64 @@ def log_lifecycle(store: Any, event: str, *, ident: str, origin: str = "",
 FRAGMENT_REFUSED_KEY = "fragment_refused"
 
 
+def item_grounds(store: Any, item: Item, *, now: float) -> list[Any]:
+    """BRIEF 803/825: an offered item's grounds as the frame reads them
+    (`telling.all_grounds`), and a connection's own `why`. Raises on a read
+    that fails (each caller decides)."""
+    from . import telling
+
+    decision = {"origin": item.origin, "store_key": item.store_key,
+                "candidate_why": item.why, "event_text": item.event_text}
+    refs: list[Any] = [telling.all_grounds(store, decision, now=now)]
+    if item.origin == "connect":
+        refs.append(item.why)
+    return refs
+
+
+#: BRIEF 825: the idents the last collect refused as a doubt about what was
+#: heard or as resting on overheard turns alone; each refusal's row is
+#: written once while it stays refused (as `FRAGMENT_REFUSED_KEY`).
+HEARING_REFUSED_KEY = "hearing_refused"
+
+
+def item_asks(store: Any, item: Item) -> list[str]:
+    """BRIEF 825: what the item would ask or say: its subject and event text,
+    and the question and line of the row it stands on. Never raises."""
+    words = [item.subject, item.event_text or ""]
+    try:
+        got = store.get("state", item.store_key) if item.store_key else None
+        row = got.get("json") if isinstance(got, Mapping) else None
+    except Exception:  # noqa: BLE001
+        row = None
+    if isinstance(row, Mapping):
+        words.extend(str(row.get(f) or "") for f in ("question", "to_him", "thought"))
+    return [w for w in words if w]
+
+
+def on_hearing(store: Any, item: Item, *, was: set[str] | frozenset[str] = frozenset(),
+               now: float, refs: Any = None) -> str:
+    """BRIEF 825: is this offered item a doubt about what was heard
+    (`hearing_doubt`), or does it rest on overheard turns alone
+    (`overheard_only`)? The reason, "" when it stands. The refusal's row is
+    written unless the ident was refused at the last collect. Never raises."""
+    from . import fragment, hearing
+
+    try:
+        refs = item_grounds(store, item, now=now) if refs is None else refs
+        found = hearing.judge(store, text=item_asks(store, item), refs=refs)
+    except Exception:  # noqa: BLE001
+        log.warning("agenda: the item's hearing was not judged", exc_info=True)
+        return ""
+    if found is None:
+        return ""
+    if item.ident() not in was:
+        hearing.refuse(store, site=fragment.SITE_AGENDA, reason=found[0], turns=found[1],
+                       now=now, key=item.store_key or item.ident(), writer=WRITER)
+    return found[0]
+
+
 def on_fragment(store: Any, item: Item, *, was: set[str] | frozenset[str] = frozenset(),
-                now: float) -> bool:
+                now: float, refs: Any = None) -> bool:
     """BRIEF 803: does this offered item rest on a turn of his that was cut
     off or incomplete (`mind.fragment`)? Its grounds as the frame reads them
     (`telling.all_grounds`: his turns, a curiosity's cites and details with
@@ -2924,14 +2980,10 @@ def on_fragment(store: Any, item: Item, *, was: set[str] | frozenset[str] = froz
     `event t<id> met ...`). The refusal's row is written unless the ident
     was refused at the last collect. Never raises: a ground that cannot be
     judged is not refused."""
-    from . import fragment, telling
+    from . import fragment
 
     try:
-        decision = {"origin": item.origin, "store_key": item.store_key,
-                    "candidate_why": item.why, "event_text": item.event_text}
-        refs = [telling.all_grounds(store, decision, now=now)]
-        if item.origin == "connect":
-            refs.append(item.why)
+        refs = item_grounds(store, item, now=now) if refs is None else refs
         cut = fragment.cut_ground(store, refs)
     except Exception:  # noqa: BLE001
         log.warning("agenda: the item's grounds were not judged", exc_info=True)
@@ -3068,6 +3120,10 @@ def _collect(store: Any, *, now: float, writers: Sequence[Any], tz: str,
     #: turn, and this collect's.
     was_cut = {str(i) for i in (state.get(FRAGMENT_REFUSED_KEY) or ())}
     cut_now: list[str] = []
+    #: BRIEF 825: and those refused as a doubt about what was heard or as
+    #: resting on overheard turns alone.
+    was_heard = {str(i) for i in (state.get(HEARING_REFUSED_KEY) or ())}
+    heard_now: list[str] = []
     for writer in writers:
         items_for = getattr(writer, "agenda_items", None)
         if items_for is None:
@@ -3100,8 +3156,17 @@ def _collect(store: Any, *, now: float, writers: Sequence[Any], tz: str,
                     #: BRIEF 803: AN ITEM WHOSE GROUNDS HOLD A TURN OF HIS THAT
                     #: WAS CUT OFF IS NOT ADDED. Its refusal row is written once
                     #: per ident while it stays refused (`FRAGMENT_REFUSED_KEY`).
-                    if on_fragment(store, item, was=was_cut, now=now):
+                    try:
+                        grounds = item_grounds(store, item, now=now)
+                    except Exception:  # noqa: BLE001 - each judge then reads its own
+                        grounds = None
+                    if on_fragment(store, item, was=was_cut, now=now, refs=grounds):
                         cut_now.append(ident)
+                        continue
+                    #: BRIEF 825: AN ITEM THAT IS A DOUBT ABOUT WHAT WAS HEARD,
+                    #: OR THAT RESTS ON OVERHEARD TURNS ALONE, IS NOT ADDED.
+                    if on_hearing(store, item, was=was_heard, now=now, refs=grounds):
+                        heard_now.append(ident)
                         continue
                     add(state, item, now=now)
                     added += 1
@@ -3115,6 +3180,7 @@ def _collect(store: Any, *, now: float, writers: Sequence[Any], tz: str,
     if refused:
         log.warning("agenda: %d raw-origin item(s) refused from a writer", refused)
     state[FRAGMENT_REFUSED_KEY] = sorted(set(cut_now))
+    state[HEARING_REFUSED_KEY] = sorted(set(heard_now))
     #: BRIEF 368: first touch keys every new or pre-368 row, and the items a
     #: family holds down are logged once per family per day.
     with stage("families"):

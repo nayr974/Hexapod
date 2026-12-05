@@ -54,7 +54,7 @@ from dataclasses import dataclass, field
 from datetime import date as _date
 from typing import Any
 
-from . import agenda, cooling, fragment, reach_out, recent_yield, relief, subject
+from . import agenda, cooling, fragment, hearing, reach_out, recent_yield, relief, subject
 from .common import (
     CHECK_PHRASE_LINE,
     DEFAULT_TZ,
@@ -2085,6 +2085,7 @@ def _nightly_pass(store: StoreLike, digest: Any, d: Any, target_date: _date, *, 
     counts["workings_refused"] = sum(1 for r in refused if r.get("why") == REFUSED_WORKINGS)
     counts["duplicate_refused"] = sum(1 for r in refused if r.get("why") == REFUSED_DUPLICATE)
     counts["fragment_refused"] = sum(1 for r in refused if r.get("why") == REFUSED_FRAGMENT)
+    counts["hearing_refused"] = sum(1 for r in refused if r.get("why") == REFUSED_HEARING)
     answers: dict[str, Any] = {}
     if dropped:
         answers[DROPPED_FIELD] = dropped
@@ -2147,6 +2148,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                                     "meta": counts["meta_refused"],
                                     "workings": counts["workings_refused"],
                                     "fragment": counts["fragment_refused"],
+                                    "hearing": counts["hearing_refused"],
                                     "his_turns": out["his_turns"], "resent": resent,
                                     REFUSED_GOALS_FIELD: refused})
     _row(store, PASS_EVENT, {**_pass_clock(now), "date": day,
@@ -2232,6 +2234,8 @@ REFUSED_NO_STEP = "no_step"
 #: BRIEF 803: a goal citing a turn of his that was cut off or incomplete
 #: (`mind.fragment`), and the cite source's field that says how it ended.
 REFUSED_FRAGMENT = "fragment"
+#: BRIEF 825: a goal whose ask is a doubt about what was heard (`mind.hearing`).
+REFUSED_HEARING = "hearing_doubt"
 FRAGMENT_FIELD = "fragment"
 #: BRIEF 479 (2): how a minted goal got its `cites`: the model's own tokens,
 #: or the code's match of the goal's words to one of his turns.
@@ -2454,6 +2458,15 @@ def _take_new(state: dict[str, Any], offered: Any,
         #: night's `goals.refused` row (`fragment`).
         if any((sources.get(str(c)) or {}).get(FRAGMENT_FIELD) for c in cites):
             refused.append(_refused(item, REFUSED_FRAGMENT))
+            continue
+        #: BRIEF 825: A GOAL WHOSE ASK IS WHETHER IT HEARD HIM RIGHT (a quoted
+        #: stretch of a cited turn, asked about as heard) is no goal: the
+        #: repair was the exchange's. Counted on `goals.refused` (`hearing`).
+        if hearing.asks_about_hearing(
+                " ".join(str(item.get(f) or "")
+                         for f in ("title", "motivation", "next_step", "step")),
+                [(sources.get(str(c)) or {}).get("text") or "" for c in cites]):
+            refused.append(_refused(item, REFUSED_HEARING))
             continue
         #: BRIEF 508: each by THE ONE MATCHER, the words it matched on the row.
         found = duplicates(item.get("title"), open_titles(state), lexicon,
