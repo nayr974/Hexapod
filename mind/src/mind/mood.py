@@ -51,6 +51,7 @@ from .common import (
     clamp,
     decay,
     epoch,
+    iso,
     local_date,
     local_dt,
     local_hour,
@@ -2134,19 +2135,42 @@ def _focus_goal(store: StoreLike) -> Goal | None:
     return Goal(title=title, last_progressed=epoch(goal.get("last_progressed")))
 
 
+#: BRIEF 829: the store's lower bound on `last_seen` sits this far before the
+#: freshness window, so a stamp at the window's edge (rounded to the
+#: millisecond on the way in) is read and the window itself decides it.
+OBJECT_SEEK_MARGIN_S = 1.0
+
+
 def _entity_objects(store: StoreLike, now: float) -> tuple[str, ...] | None:
+    """Rule 49: the object classes seen inside `ROOM_NOW_FRESH_S`, newest
+    first, one per class. `None` when the store cannot be read.
+
+    **BRIEF 829: THE FRESH ROWS, NOT THE 200 OLDEST.** This read was
+    `kind = 'object' LIMIT 200` with no order, which is the 200 OLDEST object
+    rows (`entities_kind`, rowid order): on gx10-1 12-05 the first 200 of
+    374,892, last seen in September, so the window kept none and rule 52 never
+    saw a thing in the room. It is now a range read on `last_seen` from the
+    window's start, newest first, with no limit: a SEARCH of
+    `entities_kind_last_seen (kind=? AND last_seen>?)` (migration 0022), on the
+    live `sqlite_stat1` and without it. `last_seen` is the contract's stamp
+    (`common.iso`, `perception/objects.py:_iso`), so the string bound is the
+    time bound; the epoch test below still decides each row. A row with no
+    `last_seen` is no longer read (none on gx10-1 12-05)."""
+    since = iso(now - ROOM_NOW_FRESH_S - OBJECT_SEEK_MARGIN_S)
     try:
-        rows = store.query("entities", where={"kind": "object"}, limit=200)
+        rows = store.query("entities",
+                           where={"kind": "object", "last_seen": {">=": since}},
+                           order="last_seen desc")
     except Exception:  # noqa: BLE001
         return None
-    labels: list[str] = []
+    labels: dict[str, None] = {}
     for row in rows:
         seen = epoch(row.get("last_seen"))
-        if seen is not None and now - seen > ROOM_NOW_FRESH_S:
+        if seen is None or now - seen > ROOM_NOW_FRESH_S:
             continue
         label = row.get("label")
         if label:
-            labels.append(str(label))
+            labels.setdefault(str(label), None)
     return tuple(labels)
 
 
