@@ -161,6 +161,11 @@ REFUSED_EVENT = "curiosity.refused"
 #: fragment is clarified in its exchange or never, so nothing lasting is
 #: armed on it.
 WHY_FRAGMENT = "a cited turn of his was cut off"
+#: BRIEF 825: the reasons when the line is a doubt about what was heard, or
+#: every turn it rests on was overheard (`mind.hearing`): neither is a
+#: question for him, so nothing lasting is armed.
+WHY_HEARING = {"hearing_doubt": "a doubt about what was heard",
+               "overheard_only": "every turn it rests on was overheard"}
 #: BRIEF 443: his turns offered beside the moments, newest last, at most this
 #: many. A turn is cited as `t<turns.id>`.
 TURN_KIND = "turn"

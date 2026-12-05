@@ -337,6 +337,41 @@ def logged_words(logged: Mapping[str, Any] | None) -> str:
     return " ".join(str(result.get(f) or "") for f in ("title", "text"))[:WEB_TEXT_CHARS]
 
 
+#: BRIEF 825: what `note_curiosity` answers when the question is a doubt about
+#: what was heard, or rests on overheard turns alone.
+HEARING_REFUSED = ("not noted: a doubt about what you heard is no question to keep; "
+                   "if it matters, ask him now, in this reply.")
+OVERHEARD_REFUSED = ("not noted: it rests only on talk you overheard, not said to you, "
+                     "so it is no question for him.")
+
+
+def _hearing_ground(store: Any, ctx: Any, question: str, why: str, cites: Any,
+                    key: str = "", declared: bool = False) -> str:
+    """BRIEF 825: `hearing_doubt` when the call says its subject is its own
+    hearing (`about_my_hearing`) or the code finds it on the grounds;
+    `overheard_only` when every turn it rests on was overheard (a pass's
+    cites and the quoted stretches; the turn this run answers, a live one,
+    is a ground too). "" when it stands. The refusal's row is written. Never
+    raises."""
+    from mind import hearing
+
+    refs: list[Any] = [cites or ()]
+    try:
+        if getattr(ctx, "turn_source", None) != INNER_LIFE_SOURCE and getattr(ctx, "run_id", None):
+            refs.append(store.query("turns", where={"run_id": str(ctx.run_id), "role": "user"},
+                                    limit=1))
+        found = hearing.refused_on(store, site=SITE_NOTE_CURIOSITY, text=[question, why],
+                                   refs=refs, declared=declared, key=key, writer=WRITER)
+    except Exception:  # noqa: BLE001 - a ground that cannot be judged is not refused
+        log.warning("note_curiosity: the hearing check failed", exc_info=True)
+        return ""
+    return found[0] if found is not None else ""
+
+
+#: The site's name on the refusal row (`mind.fragment.SITE_NOTE_CURIOSITY`).
+SITE_NOTE_CURIOSITY = "note_curiosity"
+
+
 #: BRIEF 803: what `note_curiosity` answers when the question rests on a turn
 #: of his that was cut off: nothing is kept, the reply may ask him now.
 FRAGMENT_REFUSED = ("not noted: his words were cut off, so nothing is kept for later; "
@@ -2151,7 +2186,12 @@ MARK_PARAMETERS: Mapping[str, Any] = {
 CURIOSITY_DESCRIPTION = (
     "Note a question you actually want the answer to and cannot answer now -- "
     "something you would chase up later, not a rhetorical one. It is kept as "
-    "an open question you can come back to."
+    "an open question you can come back to. "
+    #: BRIEF 825: a doubt about its own hearing is not a curiosity.
+    "A doubt about your own hearing -- whether he said a word or a name, what "
+    "a garbled stretch was -- is not a curiosity: ask it now, in this reply, or "
+    "let it go; such a call sets about_my_hearing and nothing is kept. Nor is "
+    "anything you only overheard, said to someone else."
 )
 
 #: BRIEF 445: the robot's own "when X, do Y" (design 6.3). The opening is a
@@ -2493,6 +2533,12 @@ CURIOSITY_PARAMETERS: Mapping[str, Any] = {
             "description": "One or two words for what it is about, e.g. 'roon', 'the hall light'.",
         },
         "why": {"type": "string", "description": "Why you want to know. One line."},
+        #: BRIEF 825: the minting call says when its subject is its own hearing.
+        "about_my_hearing": {
+            "type": "boolean",
+            "description": "True when the question is whether you heard him right "
+                           "(whether he said a word or name, what a garbled stretch was).",
+        },
     },
     "required": ["question"],
     "additionalProperties": False,
@@ -3063,6 +3109,9 @@ def build(config: ToolsConfig) -> list[Tool]:
             question = _text(arguments, "question")
             topic = _text(arguments, "topic", required=False)
             why = _text(arguments, "why", required=False)
+            about_hearing = arguments.get("about_my_hearing", False)
+            if not isinstance(about_hearing, bool):
+                raise SchemaError("give about_my_hearing as true or false, or leave it out")
         except SchemaError as exc:
             return {"ok": False, "error": str(exc)}
 
@@ -3113,6 +3162,15 @@ def build(config: ToolsConfig) -> list[Tool]:
                                       payload.get("cites"), key)
         if cut is not None:
             return {"ok": False, "status": "refused", "error": FRAGMENT_REFUSED}
+        #: BRIEF 825: A DOUBT ABOUT WHAT WAS HEARD IS ASKED NOW OR NEVER, and a
+        #: question resting on overheard talk alone is none of his.
+        heard_why = await asyncio.to_thread(_hearing_ground, ctx.store, ctx, question,
+                                            why or "", payload.get("cites"), key,
+                                            about_hearing)
+        if heard_why:
+            return {"ok": False, "status": "refused", "reason": heard_why,
+                    "error": HEARING_REFUSED if heard_why == "hearing_doubt"
+                    else OVERHEARD_REFUSED}
         entry = dict(_base(ctx, "note_curiosity"))
         entry.update({"key": key, **{k: v for k, v in payload.items() if k != "last_seen"}})
 

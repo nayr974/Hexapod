@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from . import agenda, cooling, curiosity, fragment, recount, residents, topics
+from . import agenda, cooling, curiosity, fragment, hearing, recount, residents, topics
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -307,6 +307,19 @@ def apply(
                                  writer=spec.writer)
         return _record(store, now, spec, {
             "armed": None, "why": residents.WHY_FRAGMENT, "fragment": list(cut),
+            "beat_ids": [b.id for b in beats], **expired})
+    #: BRIEF 825: A REALIZATION THAT IS A DOUBT ABOUT WHAT WAS HEARD, OR
+    #: RESTS ON OVERHEARD TURNS ALONE, ARMS NOTHING (`mind.hearing`).
+    line_words = str(reply.get(residents.TO_HIM_FIELD) or "")
+    heard = hearing.refused_on(store, site=spec.name, text=[realization, line_words],
+                               refs=[[b.id for b in beats], realization, line_words],
+                               now=now, writer=spec.writer)
+    if heard is not None:
+        why = residents.WHY_HEARING[heard[0]]
+        residents.record_refused(store, now=now, faculty=spec.name, reason=why,
+                                 beats=beats, writer=spec.writer)
+        return _record(store, now, spec, {
+            "armed": None, "why": why, "hearing": heard[0],
             "beat_ids": [b.id for b in beats], **expired})
     #: **697 B, PLANNING'S RULING: THE THOUGHT IS KEPT, THE ARM IS THE LINE TO
     #: HIM.** The realization is the robot's own thought and is kept on this
