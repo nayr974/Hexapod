@@ -273,10 +273,16 @@ def test_804_EVERY_SHARD_RUNS_AT_ITS_ARMS_OFFSET(tmp_path):
     import datetime as dt
     import time
     from zoneinfo import ZoneInfo
+    #: "now" from the kernel's stamp, not `time.time()`: under a clock arm this
+    #: test's own clock is already shifted, and the shard's shift would count twice
+    #: (804's receipt, 12-05: the edge arm read 00:21, the night arm 21:48).
+    stamp = tmp_path / "now"
+    stamp.touch()
+    now = stamp.stat().st_mtime
     night = [(pid, shift) for arm, pid, _, shift in rows if arm == "night"]
     assert len({pid for pid, _ in night}) >= 2, out
     for pid, shift in night:
-        at = dt.datetime.fromtimestamp(time.time() + shift, ZoneInfo("America/Vancouver"))
+        at = dt.datetime.fromtimestamp(now + shift, ZoneInfo("America/Vancouver"))
         assert (1, 30) <= (at.hour, at.minute) < (4, 0), (pid, at)
     edge = [(pid, shift) for arm, pid, _, shift in rows if arm == "edge"]
     assert edge and all(30 * DAY_S - 120 < s < 31 * DAY_S + 120 for _, s in edge), edge
