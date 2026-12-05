@@ -627,7 +627,12 @@ from a goal's own step (6.1) is an item kept until it is told: it suits any open
 no shelf life expires it, its want halves every seven
 days, and once told it is not offered again. The agenda has no limit of its own (589):
 an item leaves only by ageing out or by being met, and the moment is offered every
-due item, highest want first. An item written before topics
+due item, highest want first. The list is collected by one job (`mind_agenda`, under a 60 s
+wall cap) that asks each faculty for its items; within one collect the pages, the facts
+and the open questions are each read once and shared (807, 808), a question's twin among
+the answered ones is found through a word index with the pairwise test's exact result
+(810), and the job's end row carries each faculty's seconds and rows (`stages`). A
+collect took 25 to 29 s on the live store before and 7 s after. An item written before topics
 existed is never raised: it is kept, marked superseded, and its text joins its topic (373).
 A bid with nothing to say that he does not take up makes the next such bid wait, seven
 minutes, then fifteen, thirty, an hour; his answer, his word to it, or an arrival clears
