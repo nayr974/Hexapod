@@ -37,6 +37,7 @@ which is not what a knob is for.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -2910,16 +2911,34 @@ def on_fragment(store: Any, item: Item, *, was: set[str] | frozenset[str] = froz
     return True
 
 
+def _unmetered(name: str) -> contextlib.AbstractContextManager[Any]:
+    return contextlib.nullcontext()
+
+
+def writer_name(writer: Any) -> str:
+    """BRIEF 807: a faculty's name on the job row (`mind.rituals` -> `rituals`)."""
+    return str(getattr(writer, "__name__", None) or type(writer).__name__).rsplit(".", 1)[-1]
+
+
 def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
-            tz: str = DEFAULT_TZ) -> dict[str, Any]:
+            tz: str = DEFAULT_TZ,
+            stage: Callable[[str], contextlib.AbstractContextManager[Any]] | None = None,
+            ) -> dict[str, Any]:
     """Ask every faculty for its items, sweep, and save. Returns a count row.
 
     The faculties are PASSED IN rather than imported, so this module does not
     import five others to call one function on each -- and so a test drives the
     collection with a stub that cannot be mistaken for a faculty's real answer.
     `brain`'s mind loop is what hands it the real five.
+
+    BRIEF 807: `stage(name)` is entered around each stage of the collect (each
+    faculty by its `writer_name`, and the collect's own passes), so the caller
+    can put each one's seconds and rows read on the job's row. `mind/` only
+    names the stages; what is measured is `brain`'s.
     """
-    state = load(store, now=now)
+    stage = stage if stage is not None else _unmetered
+    with stage("load"):
+        state = load(store, now=now)
     #: **TASK 310 step 3: THE RESPONSE WATCHER RUNS HERE, FIRST.**
     #:
     #: Before the sweep, because a check settles against the item that was
@@ -2935,7 +2954,8 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     #: BRIEF 571: whose turn answers a raise is `cooling.reply`'s one rule
     #: (his channels and room speech inside the window, never the robot's own
     #: rows), not a pair handed in from `brain/`.
-    settled = cooling.settle(store, state, now=now, ledger_source=LEDGER_SOURCE)
+    with stage("settle"):
+        settled = cooling.settle(store, state, now=now, ledger_source=LEDGER_SOURCE)
     #: THE IDENTS BEFORE THE SWEEP, so `created` means created and not
     #: re-offered: `add` is a keyed UPSERT, and a faculty that offers the same
     #: want every tick would otherwise write a creation row every ten minutes.
@@ -2957,23 +2977,27 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
                for r in (state.get("items") or ())}
     #: BRIEF 368: the settled checks move their families, and a taken-up
     #: family with new work on its topic is re-opened.
-    for event, fam in apply_settled(state, settled, now=now):
-        _log_family(store, event, str(fam.get(FAMILY_FIELD)), fam, now=now)
-    #: BRIEF 716 (b): a rebuke or a heard confession cools its neighbours.
-    cool_neighbours(store, state, settled, now=now)
-    resolve_asked(store, settled, now=now)
-    #: BRIEF 711 (c): his response moves the standing of the raise's KIND.
-    worth.learn(store, settled, now=now)
-    #: BRIEF 711: and each curiosity an item stands on carries its kind.
-    worth.stamp_records(store, state)
-    #: BRIEF 726b: an item read camera-only is read by its grounds again.
-    worth.restamp_camera(store, state)
-    goal_heard(store, settled)
-    reopen_families(store, state, now=now)
-    dropped = sweep(state, now=now, tz=tz)
-    for ident in dropped:
-        log_lifecycle(store, EVENT_EXPIRED, ident=str(ident),
-                      origin=origins.get(str(ident), ""), now=now)
+    with stage("settled"):
+        for event, fam in apply_settled(state, settled, now=now):
+            _log_family(store, event, str(fam.get(FAMILY_FIELD)), fam, now=now)
+        #: BRIEF 716 (b): a rebuke or a heard confession cools its neighbours.
+        cool_neighbours(store, state, settled, now=now)
+        resolve_asked(store, settled, now=now)
+        #: BRIEF 711 (c): his response moves the standing of the raise's KIND.
+        worth.learn(store, settled, now=now)
+    with stage("worth"):
+        #: BRIEF 711: and each curiosity an item stands on carries its kind.
+        worth.stamp_records(store, state)
+        #: BRIEF 726b: an item read camera-only is read by its grounds again.
+        worth.restamp_camera(store, state)
+    with stage("reopen"):
+        goal_heard(store, settled)
+        reopen_families(store, state, now=now)
+    with stage("sweep"):
+        dropped = sweep(state, now=now, tz=tz)
+        for ident in dropped:
+            log_lifecycle(store, EVENT_EXPIRED, ident=str(ident),
+                          origin=origins.get(str(ident), ""), now=now)
     added = 0
     failed = 0
     refused = 0
@@ -2986,47 +3010,53 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
         if items_for is None:
             continue
         try:
-            offered = items_for(store, now=now, tz=tz) or ()
+            with stage(writer_name(writer)):
+                offered = list(items_for(store, now=now, tz=tz) or ())
         except Exception:  # noqa: BLE001 - one faculty never stops the agenda
             failed += 1
             continue
-        for item in offered:
-            #: BRIEF 373: A RAW ORIGIN IS NOT A WRITER. An Item of origin loom,
-            #: reverie or inner_life offered here is refused, and a writer that
-            #: reopens 369's closed path is logged once per collect below.
-            if isinstance(item, Item) and is_raw(item):
-                refused += 1
-                continue
-            if isinstance(item, Item):
-                ident = item.ident()
-                #: BRIEF 803: AN ITEM WHOSE GROUNDS HOLD A TURN OF HIS THAT
-                #: WAS CUT OFF IS NOT ADDED. Its refusal row is written once
-                #: per ident while it stays refused (`FRAGMENT_REFUSED_KEY`).
-                if on_fragment(store, item, was=was_cut, now=now):
-                    cut_now.append(ident)
+        with stage("add"):
+            for item in offered:
+                #: BRIEF 373: A RAW ORIGIN IS NOT A WRITER. An Item of origin loom,
+                #: reverie or inner_life offered here is refused, and a writer that
+                #: reopens 369's closed path is logged once per collect below.
+                if isinstance(item, Item) and is_raw(item):
+                    refused += 1
                     continue
-                add(state, item, now=now)
-                added += 1
-                if ident not in before:
-                    before.add(ident)
-                    log_lifecycle(store, EVENT_CREATED, ident=ident,
-                                  origin=str(item.origin or ""),
-                                  best_moment=str(item.best_moment or ""),
-                                  shelf_s=item.shelf, now=now,
-                                  topic=topic_of(item))
+                if isinstance(item, Item):
+                    ident = item.ident()
+                    #: BRIEF 803: AN ITEM WHOSE GROUNDS HOLD A TURN OF HIS THAT
+                    #: WAS CUT OFF IS NOT ADDED. Its refusal row is written once
+                    #: per ident while it stays refused (`FRAGMENT_REFUSED_KEY`).
+                    if on_fragment(store, item, was=was_cut, now=now):
+                        cut_now.append(ident)
+                        continue
+                    add(state, item, now=now)
+                    added += 1
+                    if ident not in before:
+                        before.add(ident)
+                        log_lifecycle(store, EVENT_CREATED, ident=ident,
+                                      origin=str(item.origin or ""),
+                                      best_moment=str(item.best_moment or ""),
+                                      shelf_s=item.shelf, now=now,
+                                      topic=topic_of(item))
     if refused:
         log.warning("agenda: %d raw-origin item(s) refused from a writer", refused)
     state[FRAGMENT_REFUSED_KEY] = sorted(set(cut_now))
     #: BRIEF 368: first touch keys every new or pre-368 row, and the items a
     #: family holds down are logged once per family per day.
-    stamp_families(store, state)
-    log_suppressed(store, state, now=now, tz=tz)
+    with stage("families"):
+        stamp_families(store, state)
+        log_suppressed(store, state, now=now, tz=tz)
     #: BRIEF 742: LOOK BEFORE ASKING, here on the collect's worker thread.
-    look_before_asking(store, state, now=now)
+    with stage("look"):
+        look_before_asking(store, state, now=now)
     #: BRIEF 764 (4a, 4b): the door a camera-only item passed, and a cold
     #: ask's price terms, written on its row.
-    stamp_door_and_price(store, state, now=now)
-    save(store, state)
+    with stage("door_price"):
+        stamp_door_and_price(store, state, now=now)
+    with stage("save"):
+        save(store, state)
     row = {"event": "agenda_collect", "added": added, "dropped": len(dropped),
            "items": len(state.get("items") or ()), "writers_failed": failed,
            #: TASK 310: the watcher's two counts. `pending` is the one a wiring
@@ -3081,7 +3111,7 @@ def look_before_asking(store: Any, state: dict[str, Any], *, now: float) -> int:
             found = telling.look(store, record, key=key, note=note, now=now,
                                  lexicon=lexicon, cache=cache)
             #: BRIEF 773: the subject's own name is not what it knows.
-            named = telling.subject_words(store, key=key)
+            named = telling.subject_words(store, key=key, cache=cache)
             n += 1
         except Exception:  # noqa: BLE001 - one item's look never costs the collect
             log.warning("agenda: the look for %s failed", row.get("id"), exc_info=True)

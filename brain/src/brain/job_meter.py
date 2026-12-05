@@ -33,10 +33,13 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import contextvars
+import time
 from collections.abc import AsyncIterator, Callable, Iterator
 from typing import Any
 
-__all__ = ["JobMeter", "MeteredLock", "current", "doing", "waiting"]
+from .store.read_clock import counting
+
+__all__ = ["JobMeter", "MeteredLock", "current", "doing", "stage", "waiting"]
 
 
 class JobMeter:
@@ -60,6 +63,10 @@ class JobMeter:
         self._doing: list[str] = []
         #: Set on every change of waiting state; the cap re-reads the clock.
         self.changed = asyncio.Event()
+        #: BRIEF 807: each named stage's seconds and rows read (`stage`), in
+        #: the order the stages first ran; the scheduler writes them on the
+        #: job's end row as its `stages` field. A stage run twice adds up.
+        self.stages: dict[str, dict[str, float | int]] = {}
 
     # ------------------------------------------------------------ reading
 
@@ -111,6 +118,13 @@ class JobMeter:
             self._since = None
             self.waiting_on = None
             self.changed.set()
+
+    def note_stage(self, name: str, seconds: float, rows: int) -> None:
+        """BRIEF 807: one stage's run, added to its line. Any thread: one
+        dict per stage, each assignment atomic under the GIL."""
+        got = self.stages.get(name) or {"s": 0.0, "rows": 0}
+        self.stages[name] = {"s": round(float(got["s"]) + float(seconds), 3),
+                             "rows": int(got["rows"]) + int(rows)}
 
     def close(self) -> None:
         self.closed = True
@@ -166,6 +180,28 @@ def doing(what: str) -> Iterator[None]:
     finally:
         with contextlib.suppress(ValueError):
             meter._doing.remove(what)
+
+
+@contextlib.contextmanager
+def stage(name: str) -> Iterator[None]:
+    """BRIEF 807: one named stage of the running job: its wall seconds and the
+    rows the store handed back inside it (`read_clock.counting`) go on the
+    meter's `stages`, and while it runs it is what the job is `doing` (so a
+    cap that fires names it). Usable on a worker thread the job started
+    (`asyncio.to_thread` carries the meter). A no-op outside a job."""
+    meter = current()
+    if meter is None:
+        yield
+        return
+    meter._doing.append(name)
+    t0 = time.perf_counter()
+    with counting() as tally:
+        try:
+            yield
+        finally:
+            meter.note_stage(name, time.perf_counter() - t0, tally.rows)
+            with contextlib.suppress(ValueError):
+                meter._doing.remove(name)
 
 
 class MeteredLock:

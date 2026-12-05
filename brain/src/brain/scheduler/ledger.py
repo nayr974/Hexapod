@@ -34,7 +34,7 @@ from __future__ import annotations
 import datetime as _dt
 import logging
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -89,6 +89,10 @@ HANDLER_STATUSES: frozenset[str] = frozenset({SKIPPED, HELD, MISFIRE, UNAVAILABL
 #: and namespaced so it cannot collide with a payload's own fields: the
 #: briefing's handler returns the same dict it writes to `state`.
 HANDLER_STATUS_KEY = "job_status"
+
+#: BRIEF 807: the end row's field holding each named stage's seconds and
+#: rows read, `{stage: {"s": seconds, "rows": rows}}`.
+STAGES_FIELD = "stages"
 
 #: `scheduler.py:258`: a run killed at its wall-clock cap exits 124 and is
 #: recorded `error`.
@@ -201,6 +205,7 @@ class JobLedger:
         detail: str = "",
         exit_code: int | None = None,
         ms: float | None = None,
+        stages: Mapping[str, Any] | None = None,
     ) -> None:
         self.store.set(
             "jobs",
@@ -208,7 +213,8 @@ class JobLedger:
             {"last_end": _iso(when), "last_status": status, "running_pid": None},
             writer=WRITER,
         )
-        self._event(name, status, when, detail=detail, exit_code=exit_code, ms=ms)
+        self._event(name, status, when, detail=detail, exit_code=exit_code, ms=ms,
+                    stages=stages)
 
     def record(
         self,
@@ -259,10 +265,11 @@ class JobLedger:
         detail: str,
         exit_code: int | None,
         ms: float | None = None,
+        stages: Mapping[str, Any] | None = None,
     ) -> None:
         if not self.history or name in self.quiet:
             return
-        payload = {
+        payload: dict[str, Any] = {
             "job": name,
             "status": status,
             "at": _iso(when),
@@ -270,6 +277,11 @@ class JobLedger:
             "ms": None if ms is None else round(ms, 1),
             "detail": detail[-DETAIL_CHARS:],
         }
+        #: BRIEF 807: a job that names its stages (`job_meter.stage`) carries
+        #: each one's seconds and rows read on its end row, one field; a job
+        #: that names none writes the row it always did.
+        if stages:
+            payload[STAGES_FIELD] = {str(k): dict(v) for k, v in stages.items()}
         try:
             self.store.append("ledger", {"source": "scheduler", "json": payload}, writer=WRITER)
         except Exception as exc:  # pragma: no cover - the row is the record

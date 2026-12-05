@@ -2722,10 +2722,11 @@ class MindLoop:
         from . import feed as feed_prep
 
         try:
-            await asyncio.wait_for(
-                feed_prep.prep(self.store, self.gateway, now=now,
-                               config=self.camera_config),
-                timeout=feed_prep.PREP_BUDGET_S)
+            with job_meter.stage("feed_prep"):
+                await asyncio.wait_for(
+                    feed_prep.prep(self.store, self.gateway, now=now,
+                                   config=self.camera_config),
+                    timeout=feed_prep.PREP_BUDGET_S)
         except TimeoutError:
             log.info("agenda: the feed's preparation goes on at the next tick")
         #: **TASK 311: THE SIXTH WRITER, AND THE KNOB IS SPENT BY LEAVING IT
@@ -2776,6 +2777,9 @@ class MindLoop:
             writers=writers,
             #: TASK 310 step 3 -> BRIEF 571: whose turn answers a raise is
             #: `mind.cooling.reply`'s one rule, no longer a pair handed down.
+            #: BRIEF 807: each faculty's and pass's seconds and rows read go
+            #: on the job's end row (`stages`).
+            stage=job_meter.stage,
         )
 
     @property
