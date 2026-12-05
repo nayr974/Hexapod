@@ -1538,33 +1538,51 @@ async def test_an_abort_and_a_deferral_together_still_drops_the_deferral(
     empty `stopped`, so the parameter survived -- and the in-flight abort test
     above has no deferral to lose. The sequence, not the predicates: an abort AND
     a deferral in one call is where a right implementation and this one part.
+
+    BRIEF 813b: 813's event form. The stub HOLDS the request (it was a 5 s
+    `response_delay_s`, the same clock 813 took out of the in-flight abort
+    test); the abort is sent once the stub has the request, and the stub is
+    released only after it, so the order is the test's whatever the box's load.
     """
-    stubs.a.state.response_delay_s = 5.0
+    state = stubs.a.state
+    state.hold = threading.Event()
     dropped: list[str] = []
-    async with make_gateway(stubs) as gw:
-        gw.ambient_hold = _Valve()
-        call = asyncio.ensure_future(gw.complete(completion(
-            priority=1, deadline_s=30.0, tags={"consumer": "history_summary"})))
-        await _wait_for(lambda: gw.ambient_in_flight("a"))
-        #: The callback takes the REASON (`drop_deferred` calls `drop(reason)`)
-        #: and runs under `contextlib.suppress(Exception)`, so that a drop can
-        #: never cost the admission path. That means a callback with the wrong
-        #: signature is invisible -- the first draft of this test had a zero-arg
-        #: lambda and read exactly like the product defect -- so the assertion
-        #: below is on what the callback RECORDED, which is the only place the
-        #: suppressed failure can show.
-        gw.defer_ambient("warm:reachy", dropped.append, tier="a", consumer="warm")
-        assert gw.deferred_ambient() == ["warm:reachy"], "precondition"
+    try:
+        async with make_gateway(stubs) as gw:
+            gw.ambient_hold = _Valve()
+            call = asyncio.ensure_future(gw.complete(completion(
+                priority=1, deadline_s=None, tags={"consumer": "history_summary"})))
+            arrived = asyncio.ensure_future(asyncio.to_thread(state.arrived.wait))
+            await asyncio.wait({arrived, call}, return_when=asyncio.FIRST_COMPLETED)
+            assert arrived.done() and not call.done(), (
+                "the call ended before the stub had its request")
+            assert gw.ambient_in_flight("a"), "precondition: the call is registered"
+            #: The callback takes the REASON (`drop_deferred` calls `drop(reason)`)
+            #: and runs under `contextlib.suppress(Exception)`, so that a drop can
+            #: never cost the admission path. That means a callback with the wrong
+            #: signature is invisible -- the first draft of this test had a zero-arg
+            #: lambda and read exactly like the product defect -- so the assertion
+            #: below is on what the callback RECORDED, which is the only place the
+            #: suppressed failure can show.
+            gw.defer_ambient("warm:reachy", dropped.append, tier="a", consumer="warm")
+            assert gw.deferred_ambient() == ["warm:reachy"], "precondition"
 
-        assert gw.abort_ambient(tier="a", reason="voice:reachy") == ["history_summary"]
-        with pytest.raises(AmbientAborted):
-            await call
+            assert gw.abort_ambient(tier="a", reason="voice:reachy") == ["history_summary"]
+            #: the engine would answer now: only the abort stands between the
+            #: caller and a normal return.
+            state.hold.set()
+            with pytest.raises(AmbientAborted):
+                await call
 
-        assert gw.deferred_ambient() == [], \
-            "the deferral survived a call that aborted something"
-        assert dropped == ["voice:reachy"], \
-            "the drop callback never ran, or not with the abort's reason"
-        assert gw.ambient_dropped == {"warm": 1}
+            assert gw.deferred_ambient() == [], \
+                "the deferral survived a call that aborted something"
+            assert dropped == ["voice:reachy"], \
+                "the drop callback never ran, or not with the abort's reason"
+            assert gw.ambient_dropped == {"warm": 1}
+    finally:
+        #: never leave the stub's handler (or the arrival wait's thread) held
+        state.hold.set()
+        state.arrived.set()
 
 
 @pytest.mark.asyncio
