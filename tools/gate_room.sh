@@ -257,13 +257,19 @@ gate_first_red_in() {
 #: THE END LINE (brief 661 (3)). Args: gate name, exit, class, first red, file.
 #: Printed as stdout's LAST line and written (overwritten, never appended) to the
 #: file, so the unit's journal, the arm_watcher log and that file carry one line:
-#:   GATE_END gate=<g> unit=<u> exit=<n> class=<GREEN|RED|REFUSED|VOID|WAITED|NETWORK> first_red=<id|-> at=<UTC>
+#:   GATE_END gate=<g> unit=<u> exit=<n> class=<GREEN|RED|REFUSED|VOID|WAITED|NETWORK> first_red=<id|-> [load_flake=<id>,<id>] at=<UTC>
 #: A failure line is WORK OWED by whoever reads it (docs/rules/worker-conduct.md),
-#: never a thing to wait on.
+#: never a thing to wait on. 818: `load_flake=` is there only when a land's test
+#: step was red under load on ids that then passed alone (arg 6, newline-separated
+#: ids; each id's blanks become `_` as first_red's do, the ids joined by `,`). It
+#: is work owed too: each id's test is to be fixed.
 gate_end_line() {
-  local g=$1 rc=$2 class=$3 red=${4:--} file=${5:-} line
+  local g=$1 rc=$2 class=$3 red=${4:--} file=${5:-} flakes=${6:-} line lf=""
   red=$(printf '%s' "$red" | tr -s ' \t\n' '_')
-  line="GATE_END gate=$g unit=$(gate_unit) exit=$rc class=$class first_red=${red:--} at=$(date -u +%FT%TZ)"
+  if [ -n "$flakes" ]; then
+    lf=" load_flake=$(printf '%s\n' "$flakes" | sed '/^$/d; s/[[:space:]]\{1,\}/_/g' | paste -sd, -)"
+  fi
+  line="GATE_END gate=$g unit=$(gate_unit) exit=$rc class=$class first_red=${red:--}$lf at=$(date -u +%FT%TZ)"
   if [ -n "$file" ]; then printf '%s\n' "$line" > "$file" 2>/dev/null || true; fi
   printf '%s\n' "$line"
 }

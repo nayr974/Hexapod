@@ -116,3 +116,8 @@ bench/58/gx10-1/B-first-boot-*.log
 # A marker is a fact about THIS box having run the pre-check, never a record
 # anybody else reads, so it is ignored like `.union-test.log` above.
 .precheck/
+
+# 818: the land gate's load-flake record, one per box, written under the MAIN
+# checkout by tools/push_gate.sh --land (every worktree's land appends to it).
+# Never committed: each id in it is a test owed a fix, named in the DONE.
+/bench/load_flakes.txt
