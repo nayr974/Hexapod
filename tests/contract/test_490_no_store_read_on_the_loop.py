@@ -319,3 +319,251 @@ async def test_his_turns_build_reads_the_tail_ahead_and_never_on_the_loop(tmp_pa
         assert not held, f"{len(held)} tail read(s) ran on the loop thread: {held}"
     finally:
         spy._store.close()
+
+
+# ---------------------------------------------------------------- BRIEF 798
+
+class WhereSpy(ReadSpy):
+    """490's spy that also keeps every read's stack, on the loop or off it, so
+    an arm can see that the read it moved still happens."""
+
+    def __init__(self, store: Any) -> None:
+        super().__init__(store)
+        self.stacks: list[str] = []
+
+    def read(self, name: str) -> None:
+        self.stacks.append(f"{name}: {_stack()}")
+        super().read(name)
+
+
+@pytest.fixture()
+def drained():
+    """The loop reads an arm provokes on purpose (read-ahead's door, under
+    test), kept out of the suite's autouse check and read by the arm."""
+    from brain.store import read_ahead as ra
+
+    ra.LOOP_READS.clear()
+    yield ra.LOOP_READS
+    ra.LOOP_READS.clear()
+
+
+@pytest.mark.asyncio
+async def test_798_his_commit_reads_the_judgements_lines_off_the_loop(tmp_path) -> None:
+    """BRIEF 798 (1): `RunEngine._late_lines` (the last six `turns` of the
+    session, for 645's judgement) was read on the loop at every commit of his,
+    inside `_start_late`: 794 found it holding a reply on 269 of his 911
+    reply runs (median 40 ms, worst 262). The judgement now takes the read on
+    a worker thread; the read still happens."""
+    from brain.gateway import TextDelta
+    from brain.store import Store
+    from brain.tools import ToolRegistry
+    from brain.turn import ManualClock, RunEngine
+    from brain.turn import late_context as late_mod
+    from brain.turn.turns import Turn
+
+    from tests.rules.test_645_a_lookup_starts_early_and_folds_into_the_reply import (
+        Gateway,
+        judgement_done,
+    )
+    from tests.rules.test_tool_loop import Sink
+
+    store = Store.open(tmp_path / "bench-798-late.db")
+    spy = WhereSpy(store)
+    try:
+        gateway = Gateway([[TextDelta(text="It is.")], [TextDelta(text="Sure.")]])
+        engine = RunEngine(store=spy, gateway=gateway, broadcast=Sink(),
+                           clock=ManualClock(1_000.0), tools=ToolRegistry([]),
+                           merge_window_s=0.0)
+        engine.late_context = late_mod.LateContext(gateway)
+        for words in ("Is the hall light on?", "And the kitchen?"):
+            await engine.submit(Turn(text=words, session_id="bench-798", via="voice"))
+            await engine.settle()
+            await judgement_done(engine)
+        read = [s for s in spy.stacks if "_late_lines" in s]
+        assert read, "the judgement's lines were never read: the arm has no subject"
+        held = [s for s in spy.on_loop if "_late_lines" in s]
+        assert not held, f"{len(held)} late-lines read(s) ran on the loop thread: {held}"
+    finally:
+        store.close()
+
+
+@pytest.mark.asyncio
+async def test_798_the_per_turn_seal_and_its_warm_read_the_tail_off_the_loop(
+        tmp_path, monkeypatch) -> None:
+    """BRIEF 798 (4): the per-turn seal's refresh and its warm's builds read
+    the session tail's hold (`HistorySource.read_tail`) on the loop: 735 and
+    455 ms at 00:11Z 12-05 from task history-per-turn, 736 ms at 00:49:47Z
+    from the warm's `_issue`. Each now reads it ahead on a worker thread and
+    the synchronous refresh or build takes it (`ContextAssembler.tail_held`)."""
+    from brain.app import Brain, Config
+    from brain.context import history as history_mod
+    from brain.context.assembly import ContextAssembler
+    from brain.store import Store
+
+    from tests.conftest import OFFLINE_TIER_A
+    from tests.rules import test_582_the_conversation_as_messages as t582
+
+    store = Store.open(tmp_path / "bench-798-seal.db")
+    spy = WhereSpy(store)
+    try:
+        brain = Brain(Config(prompts_root=str(t582.PROMPTS), tier_a_url=OFFLINE_TIER_A,
+                             session_id=t582.SESSION, history_reseal_min_s=30.0,
+                             history_layout=history_mod.LAYOUT_PER_TURN,
+                             history_fold_silence_s=0.0))
+        brain.store = store
+        brain.gateway = t582._WarmGateway()
+        asm = ContextAssembler(t582.PROMPTS, count_tokens=t582.stub_tokens, block=t582.BLOCK,
+                               live=t582.Live(store),
+                               history=history_mod.HistorySource(spy, tail=True),
+                               history_layout=history_mod.LAYOUT_PER_TURN)
+        asm.align(t582.stub_tokens)
+        brain.assembler = asm
+        brain.aligned = asm.aligned
+        monkeypatch.setattr(Brain, "prefix_token_counter",
+                            lambda self, specs=None: t582.stub_tokens)
+        t582.reply(store, "r1", "is the kitchen light on", "The kitchen light is off.")
+        await brain.per_turn_seal(t582.SESSION)
+        t582.reply(store, "r2", "and the hall", "The hall light is on.")
+        result = await brain.per_turn_seal(t582.SESSION)
+        assert result.get("warm", {}).get("ok") is True, result
+        read = [s for s in spy.stacks if "read_tail" in s]
+        assert read, "the tail was never read: the arm has no subject"
+        held = [s for s in spy.on_loop if "read_tail" in s]
+        assert not held, f"{len(held)} tail read(s) ran on the loop thread: {held}"
+    finally:
+        store.close()
+
+
+def _seed_records(store: Any) -> tuple[str, str]:
+    """A curiosity merged into another, and an agenda item standing on the
+    merged one: the record a tick finds only by the item's key."""
+    from mind.common import write_state
+
+    from mind import agenda
+
+    old, new = "curiosity.which-lamp-is-it", "curiosity.which-lamp-he-means"
+    store.set("state", new, {"json": {"question": "Which lamp does he mean?",
+                                      "status": "open", "kind": "question",
+                                      "salience": 0.5}}, writer="test")
+    store.set("state", old, {"json": {"question": "Which lamp is it?", "status": "archived",
+                                      "archived_why": "merged", "merged_into": new,
+                                      "kind": "question", "salience": 0.2}}, writer="test")
+    state = agenda.empty_state()
+    state["items"] = [{"id": "a798", "subject": old, "origin": "curiosity",
+                       "store_key": old, "family": old, "why": "curiosity",
+                       "best_moment": "any"}]
+    assert write_state(store, agenda.STATE, state, writer="test")
+    return old, new
+
+
+def test_798_a_record_the_tick_finds_by_its_key_is_held_ahead(tmp_path, drained) -> None:
+    """BRIEF 798 (2): inside the moment's `serving()`, `residents._raw` under
+    `topics.follow` (the want's taste, `_taste_of`) and the agenda's
+    `drop_closed_sources` (every `agenda.load`) read a curiosity row by a key
+    first found in the tick; a merged, resolved or dropped row is not in the
+    held scan of the live rows, so it was read on the loop (794: 19 warnings,
+    301 ms at the 22:34Z boot; `drop_closed_sources` held 132 of his runs).
+    The gate now holds every such record, through its `merged_into` hops,
+    on the worker thread before the prefetch (`Gate._hold_record_reads`)."""
+    import asyncio
+    import time
+
+    from brain.social import moment as moment_mod
+    from brain.store import Store
+    from brain.store.read_ahead import ReadAhead
+    from mind.common import read_state
+
+    from mind import agenda, topics
+
+    store = Store.open(tmp_path / "bench-798-records.db")
+    try:
+        old, new = _seed_records(store)
+        ahead = ReadAhead(store)
+        clock = [1000.0]
+        wall = time.time()
+
+        async def run() -> tuple[str, int]:
+            moment = await asyncio.to_thread(lambda: moment_mod.Moment(
+                ahead, clock=lambda: clock[0], wall=lambda: wall))
+            gate = await asyncio.to_thread(lambda: moment_mod.Gate(
+                ahead, moment, clock=lambda: clock[0], wall=lambda: wall, rng=None))
+
+            def before() -> int:
+                gate.ahead_of_tick()
+                return ahead.prefetch()
+
+            await asyncio.to_thread(before)
+            state = dict(read_state(store, agenda.STATE) or {})
+            with ahead.serving():
+                followed = topics.follow(ahead, old)
+                gone = agenda.drop_closed_sources(ahead, state, now=wall)
+            return followed, gone
+
+        followed, gone = asyncio.run(run())
+        assert followed == new
+        assert gone == 1, "the merged record's item was not dropped: no subject"
+        assert not drained, f"{len(drained)} record read(s) ran on the loop: {drained}"
+    finally:
+        store.close()
+
+
+def test_798_the_partials_reaction_decides_from_reads_taken_ahead(tmp_path, drained) -> None:
+    """BRIEF 798 (3): the slim pass's act (751's partial, 756's reaction) ran
+    the scene read and the one decider's price on the loop OUTSIDE the
+    moment's `serving()`: his turn's damper, the recent acts, the mute, the
+    route, the last bid, the arrival, the person's record, each a read the
+    loop waited for (794: 9 warnings each in 7 days). On the read-ahead the
+    decision now runs as the tick does, its reads taken ahead on a worker
+    thread, and the act is still performed."""
+    import asyncio
+
+    from brain.social import bid as bid_mod
+    from brain.social import moment as moment_mod
+    from brain.social import react, rows
+    from brain.store import Store
+    from brain.store.read_ahead import ReadAhead
+    from brain.turn.late_context import Reaction
+
+    from tests.rules.test_452_the_room_gets_a_wordless_answer import _Hub, _Relay
+    from tests.rules.test_756_a_movement_while_he_talks import WHO, _acts, _seeded_now
+
+    store = Store.open(tmp_path / "bench-798-react.db")
+    try:
+        onset = _seeded_now(store)
+        box = [onset + 2.0]
+        store.set("state", rows.SCENE_STATE,
+                  {"json": {"people": [{"who": WHO, "attentive": True}]}},
+                  writer="brain.social.scene")
+        ahead = ReadAhead(store)
+
+        async def run() -> Any:
+            def build() -> Any:
+                moment = moment_mod.Moment(ahead, relay=_Relay(), clock=lambda: box[0],
+                                           wall=lambda: box[0])
+                gate = moment_mod.Gate(ahead, moment, clock=lambda: box[0],
+                                       wall=lambda: box[0], rng=None)
+                ans = bid_mod.Answerer(ahead, moment, hub=_Hub(), relay=_Relay(),
+                                       session_id="reachy", clock=lambda: box[0],
+                                       wall=lambda: box[0])
+                task = moment_mod.MomentTask(ahead, moment, answerer=ans, gate=gate,
+                                             clock=lambda: box[0])
+                return react.Reactor(task, ans, present=lambda: [WHO])
+
+            reactor = await asyncio.to_thread(build)
+
+            def scene() -> dict[str, Any]:
+                got = ahead.get("state", rows.SCENE_STATE)
+                return dict((got or {}).get("json") or {})
+
+            sink = react.late_sink(reactor, scene)
+            sink(Reaction(session_id="bench-798", utterance=1, act="tilt",
+                          emotion="curious", partial="and then the dog ran off",
+                          at=0.0, at_partial_s=2.0))
+            while reactor.pending:
+                await asyncio.gather(*list(reactor.pending))
+
+        asyncio.run(run())
+        assert not drained, f"{len(drained)} reaction read(s) ran on the loop: {drained}"
+        assert len(_acts(store)) == 1, "no act was performed: the arm has no subject"
+    finally:
+        store.close()

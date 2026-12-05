@@ -6463,6 +6463,12 @@ EPSILON_WANT = 1.0
 
 #: BRIEF 650: the read-ahead slot an offer's curiosity row is held in, by key.
 OFFER_NOTE_SLOT = "moment.offer_note."
+#: BRIEF 798 (2): the slots of the record reads held ahead of a tick, the
+#: fields a want or an agenda item names its record by (`spent.record_of`,
+#: `agenda.source_of`), and `topics.follow`'s hops.
+RECORD_SLOT = "moment.record."
+RECORD_KEY_FIELDS = ("store_key", "family", "until_told")
+FOLLOW_HOPS = 4
 
 
 def _words_sig(offer: frozenset[str]) -> tuple[Any, ...]:
@@ -7022,6 +7028,8 @@ class Gate:
         self._offers_seen: dict[str, Any] = {}
         self._offers_known: dict[str, Any] = {}
         self._note_slots: set[str] = set()
+        #: BRIEF 798 (2): the record reads held ahead (`_hold_record_reads`).
+        self._record_slots: set[str] = set()
         #: BRIEF 730 (3): whether a private follow-up's subject is in the talk
         #: in hand, by offer key, decided ahead of the tick (`_private_term`).
         self._in_talk: dict[str, bool] = {}
@@ -7827,6 +7835,7 @@ class Gate:
                 self._offers_known, self._offers_seen = self._offers_seen, {}
             offers = {**self._offers_known, **self._upcoming_offers(wall)}
             self._hold_offer_notes(list(offers.values()))
+            self._hold_record_reads(list(offers.values()))
             lines = self._conversation_lines(wall)
             made: dict[str, frozenset[str]] = {}
             for candidate in offers.values():
@@ -7896,6 +7905,54 @@ class Gate:
         for slot, key in want.items():
             self._store.hold(slot, "get", "state", key)
         self._note_slots = set(want)
+
+    def _hold_record_reads(self, offers: list[Any]) -> None:
+        """BRIEF 798 (2): on the worker thread, before the prefetch: hold the
+        `get` of every curiosity record a tick reads by a key it only finds in
+        the tick -- each agenda item's source (`agenda.drop_closed_sources`,
+        under every `agenda.load`) and each want's record, through every
+        `merged_into` hop `topics.follow` takes (`_taste_of`'s
+        `residents._raw`). A record that was merged, resolved or dropped is
+        not in the held scan of the live rows, so before this its row was read
+        on the loop inside `serving()` (794: 19 warnings; 301 ms at the 22:34Z
+        boot). The hops are read here, off the loop, as `follow` reads them.
+        Never raises; nothing on a plain store."""
+        from ..store.read_ahead import ReadAhead
+
+        if not isinstance(self._store, ReadAhead):
+            return
+        try:
+            from mind.common import read_state
+
+            from mind import agenda, residents, topics
+
+            prefix = residents.CURIOSITY_PREFIX
+            row = read_state(self._store, agenda.STATE)
+            items = [r for r in ((row or {}).get("items") or ()) if isinstance(r, Mapping)]
+            keys = {agenda.source_of(r) for r in items} - {""}
+            for source in [*(dict(getattr(c, "meta", None) or {}) for c in offers), *items]:
+                for name in RECORD_KEY_FIELDS:
+                    key = str(source.get(name) or "")
+                    if key.startswith(prefix):
+                        keys.add(key)
+            want: dict[str, str] = {}
+            for key in sorted(keys):
+                current = key
+                for _ in range(FOLLOW_HOPS):
+                    want[f"{RECORD_SLOT}{current}"] = current
+                    got = residents._raw(self._store, current)
+                    nxt = str((got or {}).get(topics.MERGED_INTO_FIELD) or "")
+                    if not nxt or f"{RECORD_SLOT}{nxt}" in want:
+                        break
+                    current = nxt
+            for slot in self._record_slots - set(want):
+                self._store.release(slot)
+            for slot, key in want.items():
+                self._store.hold(slot, "get", "state", key)
+            self._record_slots = set(want)
+        except Exception:  # noqa: BLE001 - the tick reads what is not held
+            log.warning("gate: the records' reads could not be held ahead of the tick",
+                        exc_info=True)
 
     def _his_turn_damper(self, now: float) -> float:
         """`W_HIS_TURN`, fading linearly to nothing by `HIS_TURN_FADE_S`. 202.

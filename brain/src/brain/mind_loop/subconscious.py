@@ -2097,7 +2097,8 @@ class Subconscious:
         meaning = await self._meaning_vector(thought)
         held = still_held(list(state.get(KEPT_KEY) or []), now)
         state[KEPT_KEY] = held
-        match = repeat_of(meaning, held, now)
+        #: BRIEF 798 (6): a cosine per held thought, on a worker thread.
+        match = await asyncio.to_thread(repeat_of, meaning, held, now)
         if match is not None:
             out = self.reinforce_row(state, match[0], thought, events, now=now,
                                      cos=match[1])

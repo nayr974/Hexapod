@@ -373,6 +373,20 @@ def resolved_voiced(store: Any, *, since: float | None = None) -> list[Asked]:
     return out
 
 
+def nearest_hit(mine: Sequence[float], pairs: Sequence[tuple[Asked, Any]], question: str,
+                bar: float) -> Hit | None:
+    """BRIEF 798 (6): the nearest asked question at `bar` or over, as `check`
+    took it inline. Pure: run on a worker thread."""
+    best: Hit | None = None
+    for item, vector in pairs:
+        if not vector:
+            continue
+        score = _cosine(mine, vector)
+        if score >= bar and (best is None or score > best.score):
+            best = Hit(item, question, round(score, 4))
+    return best
+
+
 def _cosine(a: Sequence[float], b: Sequence[float]) -> float:
     num = sum(float(x) * float(y) for x, y in zip(a, b, strict=False))
     den = (sum(float(x) * float(x) for x in a) * sum(float(y) * float(y) for y in b)) ** 0.5
@@ -489,15 +503,10 @@ class Checker:
         cost["embed_ms"] = round((time.perf_counter() - t1) * 1000, 3)
         if not got:
             return None, cost
-        mine = got[0]
-        best: Hit | None = None
-        for item in asked:
-            vector = self._vectors.get(item.question)
-            if not vector:
-                continue
-            score = _cosine(mine, vector)
-            if score >= self.bar and (best is None or score > best.score):
-                best = Hit(item, question, round(score, 4))
+        #: BRIEF 798 (6): the scan over every resolved question's vector, a
+        #: pure-Python cosine each, on a worker thread: this runs on his reply.
+        pairs = [(item, self._vectors.get(item.question)) for item in asked]
+        best = await asyncio.to_thread(nearest_hit, got[0], pairs, question, self.bar)
         return best, cost
 
 

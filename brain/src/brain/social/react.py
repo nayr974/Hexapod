@@ -145,6 +145,14 @@ class Reactor:
         self._utterance: str | None = None
         self._acts = 0
 
+    def ahead(self) -> Any:
+        """BRIEF 798 (3): the decider's read-ahead (`store.read_ahead.
+        ReadAhead`, the moment's own front), or None on a plain store."""
+        from ..store.read_ahead import ReadAhead
+
+        store = getattr(self._task, "_store", None)
+        return store if isinstance(store, ReadAhead) else None
+
     def acts_in(self, utterance_id: str) -> int:
         return self._acts if utterance_id == self._utterance else 0
 
@@ -225,9 +233,20 @@ def late_sink(reactor: Reactor, scene: Any) -> Any:
     at_partial_s, utterance_id}, the id `<session>:<utterance>`) and handed to
     `reactor.act`, the one decider. `scene()` reads the social scene row:
     the person looked at is the attentive one present (else the first), and
-    he is looking away when that person is not attentive. Never raises."""
+    he is looking away when that person is not attentive. Never raises.
 
-    def reacted(reaction: Any) -> Any:
+    BRIEF 798 (3): THE DECISION READS NOTHING ON THE LOOP. The slim pass's
+    callback ran the scene read and the one decider's price (his turn's
+    damper, the recent acts, the mute, the route, the last bid, the arrival,
+    the person's record) on the loop OUTSIDE the moment's `serving()`, each
+    read waited for on a worker thread (794: 9 warnings each in 7 days, six at
+    22:36:37Z). On the moment's read-ahead the decision now runs as the tick
+    does: the reads are taken ahead on a worker thread (`prefetch`), then the
+    scene and the decision are served from them on the loop. The callback
+    returns that task (kept in `reactor.pending`); a plain store decides on
+    the call, as before."""
+
+    def decide(reaction: Any) -> Any:
         try:
             got = scene() or {}
         except Exception:  # noqa: BLE001 - an unread scene is nobody known
@@ -244,6 +263,24 @@ def late_sink(reactor: Reactor, scene: Any) -> Any:
                "utterance_id": f"{getattr(reaction, 'session_id', '')}:"
                                f"{getattr(reaction, 'utterance', 0)}"}
         return reactor.act(act, who=who, looking_away=away)
+
+    async def served(ahead: Any, reaction: Any) -> Any:
+        await asyncio.to_thread(ahead.prefetch)
+        with ahead.serving():
+            return decide(reaction)
+
+    def reacted(reaction: Any) -> Any:
+        ahead = reactor.ahead()
+        try:
+            loop = asyncio.get_running_loop() if ahead is not None else None
+        except RuntimeError:
+            loop = None
+        if loop is None:
+            return decide(reaction)
+        task = loop.create_task(served(ahead, reaction))
+        reactor.pending.add(task)
+        task.add_done_callback(reactor.pending.discard)
+        return task
 
     return reacted
 

@@ -4833,8 +4833,10 @@ class Brain:
             # `tools` field (`cached 0`, TTFT 7,366 ms). This is also what
             # makes a reseal's re-warm pay for the block the reseal just
             # added, rather than leaving the next person's turn to.
-            built = self.assembler.build(WARM_TEXT, session_id=session,
-                                         sealed_only=sealed)
+            #: BRIEF 798 (4): the tail's hold read ahead, off the loop.
+            with await self._tail_ahead(session):
+                built = self.assembler.build(WARM_TEXT, session_id=session,
+                                             sealed_only=sealed)
             fingerprint = hashlib.sha256(json.dumps(
                 [built.messages, specs, self.config.thinking], sort_keys=True,
                 default=str).encode()).hexdigest()
@@ -5098,7 +5100,9 @@ class Brain:
             out["reason"] = "no sealable region"
             return out
         try:
-            region = self.assembler.refresh_history(session_id)
+            #: BRIEF 798 (4): the tail's hold read ahead, off the loop.
+            with await self._tail_ahead(session_id):
+                region = self.assembler.refresh_history(session_id)
             if region is None or not region.needs_reseal:
                 out["reason"] = ("the region is already sealed" if region is not None
                                  else "history is off")
@@ -6602,6 +6606,21 @@ class Brain:
         self._history_task = self._history_loop.create_task(
             self.per_turn_seal(session_id), name="history-per-turn")
 
+    async def _tail_ahead(self, session_id: str) -> Any:
+        """BRIEF 798 (4): the session tail's hold (`ContextAssembler.read_tail`)
+        read on a worker thread, as a context for the synchronous refresh or
+        build that follows on the loop (`tail_held`): `hold_tail` takes it and
+        reads nothing there. A null context for an assembler without it."""
+        held_of = getattr(self.assembler, "tail_held", None)
+        read = getattr(self.assembler, "read_tail", None)
+        if not callable(held_of) or not callable(read) or not session_id:
+            return contextlib.nullcontext()
+        try:
+            held = await asyncio.to_thread(read, session_id)
+        except Exception:  # noqa: BLE001 - an unread tail is a hold kept
+            held = None
+        return held_of(held)
+
     async def per_turn_seal(self, session_id: str) -> dict[str, Any]:
         """Seal the region to the next boundary, warm it, summarise at the top.
 
@@ -6626,7 +6645,10 @@ class Brain:
             # it, so it needs no equivalent.)
             with contextlib.suppress(Exception):
                 if self.assembler is not None:
-                    self.assembler.refresh_history(session)
+                    #: BRIEF 798 (4): the tail's hold read ahead, off the loop
+                    #: (history.py `read_tail` held it 735 and 455 ms at 00:11Z).
+                    with await self._tail_ahead(session):
+                        self.assembler.refresh_history(session)
             sealed = await self.reseal_history(session, throttle=False)
             result["passes"] += 1
             result.setdefault("seals", []).append(sealed)

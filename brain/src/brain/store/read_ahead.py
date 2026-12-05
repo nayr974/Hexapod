@@ -562,6 +562,9 @@ class ReadAhead:
     def __init__(self, store: Any, *, name: str = HOOK_NAME) -> None:
         self._store = store
         self._lock = threading.Lock()
+        #: BRIEF 798 (3): one prefetch at a time (the tick's and the react
+        #: pass's run on two worker threads); the second takes the reads again.
+        self._prefetching = threading.Lock()
         #: Write generations: `table` counts every write to the table,
         #: `(table, key)` the writes to one key (`key` None for an unkeyed one).
         self._gen: dict[Any, int] = {}
@@ -809,6 +812,10 @@ class ReadAhead:
         """Take the recent ticks' reads again (BRIEF 498: every call kept, not
         only the last tick's). On a worker thread. Never raises: a read that
         fails here is read live in the tick, and fails there."""
+        with self._prefetching:
+            return self._prefetch()
+
+    def _prefetch(self) -> int:
         ahead: dict[str, tuple[tuple[int, ...], Any]] = {}
         handed: dict[str, Any] = {}
         snaps: dict[str, _Snapshot] = {}
