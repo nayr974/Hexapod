@@ -64,6 +64,8 @@ ENGINE_MODULES = (
     "rituals",
     "episodic",
     "people",
+    #: BRIEF 826: retires the strangers never named, ORDER 51, no model call.
+    "people_expiry",
     "intentions",
     # BRIEF 456: the nightly note, ORDER 70 -- the slot that had no module.
     "correspond",
@@ -121,6 +123,8 @@ ORDER: dict[str, int] = {
     "goals": 46,
     "curiosity": 48,
     "people": 50,
+    #: BRIEF 826: the unnamed person rows past the setting are retired.
+    "people_expiry": 51,
     "rituals": 52,
     "intentions": 54,
     "episodic": 56,

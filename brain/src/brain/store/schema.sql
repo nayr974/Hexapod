@@ -357,6 +357,10 @@ CREATE INDEX IF NOT EXISTS entities_face_person ON entities (face_person_id);
 -- of what they are (`label > ?`), not the oldest rows of the kind.
 CREATE INDEX IF NOT EXISTS entities_person_label
     ON entities (kind, label) WHERE kind = 'person' AND label IS NOT NULL;
+-- Migration 0033 (BRIEF 826): the merged person rows, the gallery's
+-- retired read (`merged_into > ?`), as a SEARCH of what they are.
+CREATE INDEX IF NOT EXISTS entities_person_merged
+    ON entities (kind, merged_into) WHERE kind = 'person' AND merged_into IS NOT NULL;
 
 -- Replaces `state/persons.json` (docs/rules/perception.md section 13): the
 -- anonymous ledger's face bank, one row per prototype. Section 5 fixes the

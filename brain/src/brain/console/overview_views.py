@@ -607,7 +607,12 @@ def overview(store: Any, *, now: float | None = None,
         """
         if "entities" in failed:
             return None
-        return sum(1 for e in entities if (e.get("kind") or "") == kind)
+        #: BRIEF 826: a retired row (migration 0015: `merged_into` or
+        #: `retired_reason` set) is not one of them -- a merged half is the
+        #: survivor, an expired stranger is nobody -- so it is not counted.
+        return sum(1 for e in entities if (e.get("kind") or "") == kind
+                   and not str(e.get("merged_into") or "").strip()
+                   and not str(e.get("retired_reason") or "").strip())
 
     #: True when the entity scan hit its cap, so every `kind_n` is a floor.
     entities_capped = "entities" not in failed and len(entities) >= ENTITY_CAP

@@ -4338,7 +4338,9 @@ def test_each_slice_6_card_is_a_domains_own_page_with_a_summary_and_a_figure(
             assert "over:" in src or "withOver(" in src, title
         else:
             assert f"load: {load}, glance:" in src and "over:" not in src, title
-        assert "knobs:" not in src, f"{title} draws a setting"
+        #: BRIEF 826: People it knows draws its one setting (held below).
+        if title != "People it knows":
+            assert "knobs:" not in src, f"{title} draws a setting"
     for label, (stage, field) in SLICE_6_POLLED.items():
         assert label in nodes[stage][0] and cells[stage][label][0] == field, label
         assert not re.search(r'\bfig: \["' + re.escape(label) + '", ', script), label
@@ -4492,10 +4494,18 @@ def test_a_slice_6_faculty_that_is_switched_off_says_so_from_the_brains_report(
     curiosities = next(src for rows in _domain_sections(script).values()
                        for title, src in rows if title == "Curiosities")
     assert set(prices.BASE.values()) <= set(_knob_names(curiosities))
+    #: BRIEF 826: the one exception, the days after which a person nobody
+    #: named is retired by the nightly leg, drawn beside People it knows.
+    from mind import people_expiry
+
+    people_card = next(src for rows in _domain_sections(script).values()
+                       for title, src in rows if title == "People it knows")
+    assert _knob_names(people_card) == [people_expiry.EXPIRE_DAYS_KNOB]
     for word in ("ritual", "taste", "interest", "soma", "predict", "loom", "motive",
                  "activit", "correspond", "people", "eras"):
         assert not [n for n in knobmod.CATALOGUE_BY_NAME
-                    if word in n and n not in prices.BASE.values()], word
+                    if word in n and n not in prices.BASE.values()
+                    and n != people_expiry.EXPIRE_DAYS_KNOB], word
     #: The page's closed sets are the writers' own.
     held = script.split("const ACTIVITY_REASONS = [", 1)[1].split("];", 1)[0]
     assert tuple(re.findall(r'"([^"]+)"', held)) == activities.REASONS

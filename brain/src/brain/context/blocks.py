@@ -883,6 +883,10 @@ def _room_sentence(room: Mapping[str, Any], ordered: Sequence[Mapping[str, Any]]
         # slot on somebody already named two lines up.
         if str(row.get("merged_into") or "").strip():
             continue
+        # BRIEF 826: and a row retired with no survivor (an unnamed stranger
+        # expired by the nightly, a phantom bank) is nobody in the room.
+        if str(row.get("retired_reason") or "").strip():
+            continue
         # **A row with no `last_seen` at all is admitted**, exactly as
         # `_roster_admits` admits one and for the reason written out there:
         # the gate is here to drop rows KNOWN to be old, and a null stamp is
@@ -986,6 +990,11 @@ def _room_sentence(room: Mapping[str, Any], ordered: Sequence[Mapping[str, Any]]
 #: admitted, as before and for the same reason.
 def _roster_admits(e: Mapping[str, Any], *, now: float, present_s: float) -> bool:
     if str(e.get("merged_into") or "").strip():
+        return False
+    #: BRIEF 826: either retirement (migration 0015): a row retired with no
+    #: survivor -- an unnamed stranger the nightly expired, whose `last_seen`
+    #: may be NULL and so not "known to be old" -- is never on the roster.
+    if str(e.get("retired_reason") or "").strip():
         return False
     seen = as_epoch(e.get("last_seen"))
     return seen is None or (now - seen) <= present_s
