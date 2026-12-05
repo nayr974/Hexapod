@@ -923,6 +923,91 @@ class Store:
             rows = conn.execute(sql, params).fetchall()
         return [self._decode(info, r) for r in rows]
 
+    def query_one_row(
+        self,
+        table: str,
+        where: dict | None = None,
+        order: str | None = None,
+        limit: int | None = None,
+        *,
+        keys: Sequence[str] | None = None,
+    ) -> tuple[list[Row], int]:
+        """BRIEF 805: `query`'s rows, read as ONE stepped row (799c's form).
+
+        sqlite3 hands the GIL back around every row it steps, so beside busy
+        threads each row waits its turn back; this steps one. The statement is
+        `query`'s own (the same `WHERE`, `ORDER BY` and `LIMIT`, so the same
+        plan) inside one `json_group_array`, in its order. `keys` narrows it
+        to those keys of a keyed table (`AND "key" IN (...)`, the key's own
+        unique index): the read-ahead's read of only the rows a hook marked
+        changed. Returns the rows -- equal to `query`'s, json columns decoded
+        as `_decode` does, a REAL column exact (`printf('%!.17g')`, which
+        round-trips a double; `json_array` would round it to 15 digits) -- and
+        the bytes of the one text read. Not for a virtual table or a MATCH."""
+        info = self._table(table)
+        if info.virtual:
+            raise ColumnError(f"{table} is virtual; query_one_row reads plain tables")
+        clauses, params, matched, _k = self._where(info, where or {}, limit)
+        if matched:
+            raise ColumnError("query_one_row does not read a MATCH")
+        if keys is not None:
+            if "key" not in info.columns:
+                raise ColumnError(f"{table} has no key column to narrow by")
+            keys = list(keys)
+            clauses.append(f"{_q('key')} IN ({', '.join('?' * len(keys))})")
+            params.extend(keys)
+        names = info.columns if "id" in info.columns else ("id", *info.columns)
+        inner = f"SELECT {info.select} FROM {_q(table)}"
+        if clauses:
+            inner += " WHERE " + " AND ".join(clauses)
+        if order:
+            inner += " ORDER BY " + self._order(info, order, False)
+        if limit is not None:
+            inner += " LIMIT ?"
+            params.append(int(limit))
+        cells = ", ".join(self._one_row_cell(info, n) for n in names)
+        sql = f"SELECT json_group_array(json_array({cells})) FROM ({inner})"
+        with _READS.timing("query_one_row", table), self.reading() as conn:
+            cur = conn.execute(sql, params)
+            try:
+                got = cur.fetchone()
+            finally:
+                cur.close()
+        text = got[0] if got is not None and got[0] is not None else "[]"
+        found = json.loads(text)
+        return [self._one_row_decode(info, names, cells) for cells in found], len(text)
+
+    @staticmethod
+    def _one_row_cell(info: _Table, name: str) -> str:
+        """BRIEF 805: one column's cell in `query_one_row`'s array. A json
+        column is `[its document]` when SQLite finds it valid (799c's CASE;
+        `json()` keeps a number's own text) and its raw value otherwise, which
+        Python decodes as `_decode` does (a `NaN` `json.dumps` wrote); a REAL
+        is `[text]` and a BLOB `[hex, 0]`, told apart from plain values on
+        the way back (`_one_row_decode`)."""
+        col = _q(name)
+        if (info.name, name) in _JSON_COLUMNS:
+            return (f"CASE WHEN typeof({col}) = 'text' AND json_valid({col}) "
+                    f"THEN json_array(json({col})) ELSE {col} END")
+        return (f"CASE typeof({col}) WHEN 'real' THEN json_array(printf('%!.17g', {col})) "
+                f"WHEN 'blob' THEN json_array(hex({col}), 0) ELSE {col} END")
+
+    @staticmethod
+    def _one_row_decode(info: _Table, names: Sequence[str], cells: list[Any]) -> Row:
+        out: dict[str, Any] = {}
+        for name, cell in zip(names, cells, strict=True):
+            value = cell
+            if (info.name, name) in _JSON_COLUMNS:
+                if isinstance(cell, list):
+                    value = cell[0]
+                elif isinstance(cell, str):
+                    with contextlib.suppress(json.JSONDecodeError):
+                        value = json.loads(cell)
+            elif isinstance(cell, list):
+                value = float(cell[0]) if len(cell) == 1 else bytes.fromhex(cell[0])
+            out[name] = value
+        return out
+
     # ------------------------------------------------------- rendered views
 
     def register_view_hook(

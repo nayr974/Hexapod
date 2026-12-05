@@ -5894,7 +5894,20 @@ class MomentTask:
                 "worth": None if self._decider is None else self._decider.describe(),
                 "response": (None if self._response_decider is None
                              else self._response_decider.describe()),
-                "moment": self._moment.describe()}
+                "moment": self._moment.describe(),
+                #: BRIEF 805: the tick's read-ahead -- its prefetches, the rows
+                #: stepped and bytes read by the last and on average, and how
+                #: each held call was answered (kept, by its marked keys,
+                #: whole). None on a plain store (a rig).
+                "read_ahead": self._read_ahead_health()}
+
+    def _read_ahead_health(self) -> dict[str, Any] | None:
+        describe = getattr(self._store, "describe", None)
+        from ..store.read_ahead import ReadAhead
+
+        if not isinstance(self._store, ReadAhead) or not callable(describe):
+            return None
+        return describe()
 
 
 #: **BRIEF 382: THE DECIDER'S TALLY OF IMMEDIATE REACTIONS**, one state row,

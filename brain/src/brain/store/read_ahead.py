@@ -166,8 +166,8 @@ and tuples, on purpose: every reader keeps its `isinstance(x, dict)`, its
 so a tick cannot change what the next caller or tick reads: under test it
 raises `TypeError`; live it FAILS SOFT (`_written_into`): said once per call
 site, made on the object that caller holds (its own from then on), and the
-dirtied snapshot is never served again -- the next caller is handed the
-SPARE the worker froze beside it, and with that dirtied too, reads live.
+dirtied snapshot is never served again -- the next caller reads live
+(BRIEF 805: there is no spare; 579 froze each answer twice for one).
 A caller that must edit what it read takes its own plain copy, `thawed()`,
 off the loop (or copies the one small row it edits). The 557 guard is
 widened to the copy (`_copied_on_the_loop`): a `copy.deepcopy` or
@@ -176,11 +176,38 @@ loop thread raises `ReadOnTheLoop` under test and is said once per site
 live, then made. A single row may still be copied on the loop (the tick's own
 written row, 557's patch rows, a caller's one edited row): one row is under
 the watch's threshold, measured in `tests/rules/test_579_...`.
+
+BRIEF 805: A TICK STEPS FEW ROWS. Live 12-05 every prefetch stepped about
+5,190 rows and 4.6 MB (the object entities, every person, the live, settled,
+stamped and merged curiosities, the knobs, the openings) and froze every
+answer twice, each tick and again at his partial's react; sqlite3 hands the
+GIL back on every row it steps, so beside busy threads each row cost
+milliseconds. Now the prefetch is a KEEPER (799's form), on a store that
+reads a set as one row (`Store.query_one_row`):
+
+* a `get` or `query` of a keyed or append table whose write generations are
+  unchanged since its last take is KEPT: no read, no freeze;
+* a keyed set whose table was written is narrowed by the hook's MARKS (the
+  view hook names the key; it reads nothing): keys outside its `LIKE`
+  prefix leave it kept; the rest (at most `DELTA_MAX`) are read under the
+  set's own `where` as one row and merged in, in its order and limit, each
+  new row frozen once (`_merged`; a set cut at its limit that might now need
+  a row it never held is read whole);
+* anything else is read whole, a `query` as ONE row (799c's aggregate), and
+  frozen ONCE;
+* a write no hook sees (another process's) reaches a kept answer within
+  `FULL_EVERY_S`: each prefetch reads whole the one kept call longest
+  unread past it.
+
+A write through the store is visible to the next tick, and the tick is
+served the same values a read would give. The rows stepped and bytes read
+per prefetch are `describe()`'s (`/health.social.read_ahead`).
 """
 
 from __future__ import annotations
 
 import asyncio
+import bisect
 import concurrent.futures
 import contextlib
 import copy
@@ -190,6 +217,7 @@ import logging
 import os
 import sys
 import threading
+import time
 import traceback
 from collections.abc import Iterator
 from typing import Any
@@ -206,6 +234,18 @@ MAX_CALLS = 256
 #: BRIEF 498: a call is taken ahead for this many ticks after the last tick
 #: that made it (the moment ticks on its queue, a few times a second at most).
 KEEP_TICKS = 2000
+
+#: BRIEF 805: a keyed set whose hook-marked keys since its last read number
+#: more than this is read whole (one row) instead of by those keys.
+DELTA_MAX = 256
+#: BRIEF 805: the marks kept per table (a call older than the oldest is read
+#: whole); a prefetch runs before every tick, so its marks are seconds old.
+MARKS_MAX = 8192
+#: BRIEF 805: THE BACKSTOP. A write no hook sees (another process's: the
+#: nightly faculties open their own connection) reaches a kept answer within
+#: this long: each prefetch re-reads, whole, at most ONE kept call whose last
+#: whole read is older -- the oldest -- so no prefetch re-reads every set.
+FULL_EVERY_S = 30.0
 
 #: BRIEF 496: the append-only tables whose `query` answers are kept per
 #: `source`: written only by `append`, so the append hook sees every write.
@@ -448,8 +488,8 @@ def _written_into(frozen: Any, how: str) -> None:
     raises `TypeError` (a caller that edits what it is served is found and
     given its own copy). LIVE IT FAILS SOFT: the first write per call site
     is said once, with its stack; the snapshot is marked dirty, so the
-    read-ahead never serves it again (the next caller is served the spare
-    made with it on the worker, or reads live), and the write proceeds on
+    read-ahead never serves it again (BRIEF 805: the next caller reads
+    live; the next prefetch reads it whole), and the write proceeds on
     the object this caller holds, which from then on is that caller's own.
     Nothing in a live tick breaks for it."""
     if _strict():
@@ -604,6 +644,93 @@ def _copied_on_the_loop(rows: list[Any], how: str) -> None:
         log.warning("read-ahead: %s, made there; stack: %s", what, stack)
 
 
+def _order_terms(order: Any) -> list[tuple[str, bool]] | None:
+    """BRIEF 805: a `query` order as `(column, descending)` terms; no order
+    is `id` ascending (the rowid order a plain scan returns). None for one
+    this cannot sort as SQLite does."""
+    if not order:
+        return [("id", False)]
+    if not isinstance(order, str):
+        return None
+    terms: list[tuple[str, bool]] = []
+    for raw in order.split(","):
+        parts = raw.split()
+        if not parts or len(parts) > 2 or (len(parts) == 2
+                                           and parts[1].lower() not in ("asc", "desc")):
+            return None
+        terms.append((parts[0], len(parts) == 2 and parts[1].lower() == "desc"))
+    return terms
+
+
+def _sql_rank(value: Any) -> tuple[int, Any]:
+    """BRIEF 805: SQLite's order of values: NULL, numbers, text (BINARY:
+    UTF-8 bytes, which is code point order), blobs."""
+    if value is None:
+        return (0, 0)
+    if isinstance(value, (int, float)):
+        return (1, value)
+    if isinstance(value, str):
+        return (2, value)
+    if isinstance(value, (bytes, bytearray)):
+        return (3, bytes(value))
+    raise TypeError(f"not a column value: {type(value).__name__}")
+
+
+def _after(a: Any, b: Any, terms: list[tuple[str, bool]]) -> bool:
+    """BRIEF 805: does row `a` come strictly after row `b` in `terms`' order?"""
+    for column, desc in terms:
+        ka, kb = _sql_rank(a.get(column)), _sql_rank(b.get(column))
+        if ka != kb:
+            return ka < kb if desc else ka > kb
+    return False
+
+
+def _merged(old: list[Any], fresh: list[dict[str, Any]], changed: set[str],
+            terms: list[tuple[str, bool]], limit: int | None) -> Any:
+    """BRIEF 805: a held set brought up to now: its rows under no changed key,
+    plus the changed keys' rows that still match (`fresh`, read under the
+    set's own `where`), in its order, to its limit. `old` itself when nothing
+    in it moved; `_MISSING` when a held set cut at its limit may now need a
+    row it never held (fewer than the limit left, or the last kept row after
+    the old last): that set is read whole."""
+    kept = [r for r in old if not (isinstance(r, dict) and r.get("key") in changed)]
+    if len(kept) == len(old) and not fresh:
+        return old
+    rows = list(kept) + list(fresh)
+    for column, desc in reversed(terms):
+        rows.sort(key=lambda r, c=column: _sql_rank(r.get(c)), reverse=desc)
+    if limit is not None:
+        if len(old) >= limit and old:
+            if len(rows) < limit or _after(rows[limit - 1], old[-1], terms):
+                return _MISSING
+        rows = rows[:limit]
+    return rows
+
+
+def _row_count(answer: Any) -> int:
+    """BRIEF 805: the rows a plain read stepped: a list's length, one row, or
+    none."""
+    if answer is None:
+        return 0
+    if isinstance(answer, (list, tuple)):
+        return len(answer)
+    return 1
+
+
+def _size(value: Any) -> int:
+    """BRIEF 805: about the bytes a plain read's answer carries (text and
+    blobs by length, a number 8)."""
+    if isinstance(value, (str, bytes, bytearray)):
+        return len(value)
+    if isinstance(value, dict):
+        return sum(len(str(k)) + _size(v) for k, v in value.items())
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return sum(_size(v) for v in value)
+    if _is_row(value):
+        return sum(len(str(k)) + _size(value[k]) for k in value.keys())
+    return 8
+
+
 def _call_key(method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> str:
     return json.dumps([method, list(args), kwargs], sort_keys=True, default=repr)
 
@@ -660,15 +787,42 @@ class ReadAhead:
         #: on the worker thread instead; key -> that answer, for one caller.
         self._direct: set[str] = set()
         self._handed: dict[str, Any] = {}
-        #: BRIEF 579 (follow-up): each taken answer's mark, and its spare.
+        #: BRIEF 579 (follow-up): each taken answer's mark. BRIEF 805: no
+        #: spare -- an answer is frozen ONCE (a dirtied one is read again).
         self._snaps: dict[str, _Snapshot] = {}
-        self._spares: dict[str, tuple[_Snapshot, Any]] = {}
         #: BRIEF 579 (follow-up): answers a live write dirtied, not served again.
         self.dirtied = 0
         #: BRIEF 503: the readers whose failure has been logged (once each).
         self._said: set[str] = set()
         #: BRIEF 503: failures seen, logged or not.
         self.failed = 0
+        #: BRIEF 805: THE KEEPER. A store that reads a set as one row
+        #: (`Store.query_one_row`) and says each table's kind keeps a `get` or
+        #: `query` answer across prefetches while no hook marks it changed.
+        self._keeper = (callable(getattr(store, "query_one_row", None))
+                        and callable(getattr(store, "kind", None)))
+        self._kinds: dict[str, str | None] = {}
+        #: BRIEF 805: every keyed write's mark, `(seq, key)` per table, in order
+        #: (`_written`); `_floor` is the newest mark dropped (`MARKS_MAX`).
+        self._seq = 0
+        self._marks: dict[str, list[tuple[int, str | None]]] = {}
+        self._floor: dict[str, int] = {}
+        #: BRIEF 805: key -> (the deps and the mark seq its answer was taken
+        #: at, the monotonic time of its last whole read).
+        self._basis: dict[str, tuple[tuple[Any, ...], int, float]] = {}
+        #: BRIEF 805: the rows stepped and the bytes read, per prefetch (the
+        #: last one's, and the totals over `prefetches`), and how each kept
+        #: call was answered: `reused` (no read), `delta` (its marked keys,
+        #: one row), `whole` (read whole), `backstop` (`FULL_EVERY_S`).
+        self.prefetches = 0
+        self.rows_last = 0
+        self.bytes_last = 0
+        self.rows_total = 0
+        self.bytes_total = 0
+        self.reused = 0
+        self.delta = 0
+        self.whole = 0
+        self.backstop = 0
         store.register_view_hook(name, self._written)
         register = getattr(store, "register_append_hook", None)
         #: A store that cannot say which source an append wrote (a double)
@@ -679,9 +833,50 @@ class ReadAhead:
 
     # -- the write generations ------------------------------------------------
     def _written(self, table: str, key: str | None) -> None:
+        #: BRIEF 805: an append table's writes are not marked (its sets are
+        #: read whole when written); the kind is the store's own map, no read.
+        marked = self._keeper and self._kind(table) != "append"
         with self._lock:
             self._gen[table] = self._gen.get(table, 0) + 1
             self._gen[(table, key)] = self._gen.get((table, key), 0) + 1
+            if not marked:
+                return
+            #: BRIEF 805: and the key's mark, for the keeper (a hook reads
+            #: nothing: invariant 22).
+            self._seq += 1
+            marks = self._marks.setdefault(table, [])
+            marks.append((self._seq, key))
+            if len(marks) > MARKS_MAX:
+                cut = len(marks) // 2
+                self._floor[table] = marks[cut - 1][0]
+                del marks[:cut]
+
+    def _changed(self, table: str, since: int) -> set[str] | None:
+        """BRIEF 805: the keys of `table` marked written after mark `since`,
+        or None when that cannot be said (a write with no key, or marks
+        dropped past it): the set is then read whole."""
+        with self._lock:
+            if since < self._floor.get(table, 0):
+                return None
+            marks = self._marks.get(table) or []
+            start = bisect.bisect_right(marks, since, key=lambda m: m[0])
+            keys = [k for _seq, k in marks[start:]]
+        if any(k is None for k in keys):
+            return None
+        return set(keys)  # type: ignore[arg-type]
+
+    def _kind(self, table: Any) -> str | None:
+        """BRIEF 805: the store's kind of `table` (`keyed`, `append`), cached;
+        None for a view or anything the store cannot name (never kept: no
+        hook marks a view's rows)."""
+        if not isinstance(table, str):
+            return None
+        if table not in self._kinds:
+            try:
+                self._kinds[table] = str(self._store.kind(table))
+            except Exception:  # noqa: BLE001 - an unknown table is never kept
+                self._kinds[table] = None
+        return self._kinds[table]
 
     def _appended(self, table: str, source: Any) -> None:
         with self._lock:
@@ -871,46 +1066,155 @@ class ReadAhead:
             return self._prefetch()
 
     def _prefetch(self) -> int:
+        """BRIEF 805: each call's answer KEPT while nothing it reads was
+        written (no read, no freeze), a keyed set's marked keys read and
+        merged into it (one row), anything else read whole -- a `query` as
+        one row (`Store.query_one_row`) -- and frozen ONCE."""
         ahead: dict[str, tuple[tuple[int, ...], Any]] = {}
         handed: dict[str, Any] = {}
         snaps: dict[str, _Snapshot] = {}
-        spares: dict[str, tuple[_Snapshot, Any]] = {}
+        rows = nbytes = 0
+        now = time.monotonic()
+        due = self._due(now) if self._keeper else None
         for key, (method, args, kwargs) in list(self._calls.items()):
+            #: The mark seq BEFORE the deps (a write between them is looked
+            #: at again), both before the read.
+            seq = self._seq
             deps = self._depends(method, args, kwargs)
             if deps is None:
                 continue
+            kept = (self._kept(key, method, args, kwargs, deps, due == key)
+                    if self._keeper else _MISSING)
+            if kept is not _MISSING:
+                answer, snaps[key], stepped, read = kept
+                rows += stepped
+                nbytes += read
+                ahead[key] = (deps, answer)
+                self._basis[key] = (deps, seq, self._basis[key][2])
+                continue
+            if due == key:
+                self.backstop += 1
             try:
-                answer = self._call(method, args, kwargs)
+                answer, stepped, read = self._whole(method, args, kwargs)
             except Exception as exc:  # noqa: BLE001 - the tick's own read will say
                 #: BRIEF 503: said once; the tick reads it live, as before.
                 self._failed(method, args, "could not be taken ahead", exc)
                 continue
+            rows += stepped
+            nbytes += read
             if key not in self._direct:
                 try:
                     #: BRIEF 579: the value the loop serves, made HERE, on
                     #: the worker that read it: an immutable snapshot every
-                    #: caller is handed by reference (`_serve`).
-                    #: BRIEF 579 (follow-up): and a SPARE, the same answer
-                    #: frozen again, served in its place if a live write
-                    #: dirties it (`_current`); both made here, off the loop.
-                    raw, snaps[key] = answer, _Snapshot()
-                    answer = _frozen(raw, snaps[key])
-                    spare = _Snapshot()
-                    spares[key] = (spare, _frozen(raw, spare))
+                    #: caller is handed by reference (`_serve`). BRIEF 805:
+                    #: made once -- no spare -- and kept while unchanged.
+                    snaps[key] = _Snapshot()
+                    answer = _frozen(answer, snaps[key])
                 except Exception as exc:  # noqa: BLE001 - BRIEF 503: said once
                     self._failed(method, args, "could not be served", exc)
                     self._direct.add(key)
+                    snaps.pop(key, None)
             if key in self._direct:
                 #: BRIEF 503: a direct read on this worker thread, for one caller.
                 handed[key] = (deps, answer)
+                self._basis.pop(key, None)
             else:
                 ahead[key] = (deps, answer)
+                self._basis[key] = (deps, seq, now)
+        for gone in [k for k in self._basis if k not in ahead]:
+            self._basis.pop(gone, None)
         self._ahead = ahead
         self._snaps = snaps
-        self._spares = spares
         self._handed = handed
         self.prefetched += len(ahead)
+        self.prefetches += 1
+        self.rows_last, self.bytes_last = rows, nbytes
+        self.rows_total += rows
+        self.bytes_total += nbytes
         return len(ahead)
+
+    def _due(self, now: float) -> str | None:
+        """BRIEF 805: the ONE kept call whose last whole read is the oldest
+        and older than `FULL_EVERY_S`, read whole at this prefetch (a write
+        no hook saw reaches it), or None."""
+        oldest = None
+        for key, (_deps, _seq, full_at) in self._basis.items():
+            if now - full_at >= FULL_EVERY_S and (oldest is None or full_at < oldest[1]):
+                oldest = (key, full_at)
+        return None if oldest is None else oldest[0]
+
+    def _kept(self, key: str, method: str, args: tuple[Any, ...], kwargs: dict[str, Any],
+              deps: tuple[Any, ...], due: bool) -> Any:
+        """BRIEF 805: `(answer, snapshot, rows, bytes)` from the last take, or
+        `_MISSING` (read it whole). Kept as it is when nothing it depends on
+        was written since (no row read); a keyed set whose writes since were
+        to keys outside its prefix kept too; else its marked keys are read
+        (one row, under the set's own `where`) and merged in, in its order
+        and limit, each new row frozen once."""
+        if due or method not in ("get", "query") or key in self._direct:
+            return _MISSING
+        table = args[0] if args else kwargs.get("table")
+        kind = self._kind(table)
+        basis, taken, snap = self._basis.get(key), self._ahead.get(key), self._snaps.get(key)
+        if (kind not in ("keyed", "append") or basis is None or taken is None
+                or snap is None or snap.dirty):
+            return _MISSING
+        if basis[0] == deps:
+            self.reused += 1
+            return taken[1], snap, 0, 0
+        if method != "query" or kind != "keyed" or not isinstance(taken[1], list):
+            return _MISSING
+        changed = self._changed(table, basis[1])
+        if changed is None:
+            return _MISSING
+        call = _bind(args, kwargs)
+        where = call.get("where") or {}
+        prefix = self._key_prefix(where) or self._narrowed_prefix(where)
+        if prefix is not None:
+            #: LIKE folds ASCII case; lower() folds at least that much.
+            low = prefix.lower()
+            changed = {k for k in changed if str(k).lower().startswith(low)}
+        if not changed:
+            self.reused += 1
+            return taken[1], snap, 0, 0
+        terms = _order_terms(call.get("order"))
+        limit = call.get("limit")
+        if (len(changed) > DELTA_MAX or terms is None or not isinstance(where, dict)
+                or (limit is not None and (not isinstance(limit, int)
+                                           or isinstance(limit, bool) or limit <= 0))):
+            return _MISSING
+        try:
+            fresh, read = self._store.query_one_row(table, where, keys=sorted(changed))
+            merged = _merged(taken[1], fresh, changed, terms, limit)
+        except Exception:  # noqa: BLE001 - read whole instead, which will say
+            return _MISSING
+        if merged is _MISSING:
+            return _MISSING
+        self.delta += 1
+        if merged is taken[1]:
+            return taken[1], snap, 1, read
+        rows = FrozenRows(r if isinstance(r, FrozenRow) else _frozen(r, snap) for r in merged)
+        rows._snap = snap
+        return rows, snap, 1, read
+
+    def _whole(self, method: str, args: tuple[Any, ...],
+               kwargs: dict[str, Any]) -> tuple[Any, int, int]:
+        """BRIEF 805: a call read whole: `(answer, rows stepped, bytes)`. A
+        `query` of a table the store reads as one row is one row."""
+        if method == "query" and self._keeper and self._kind(
+                args[0] if args else kwargs.get("table")) in ("keyed", "append"):
+            call = _bind(args, kwargs)
+            try:
+                found, read = self._store.query_one_row(
+                    call["table"], call.get("where"), call.get("order"), call.get("limit"))
+            except Exception:  # noqa: BLE001 - a shape it does not read: as before
+                pass
+            else:
+                self.whole += 1
+                return found, 1, read
+        answer = self._call(method, args, kwargs)
+        self.whole += 1
+        return answer, _row_count(answer), _size(answer)
 
     @contextlib.contextmanager
     def serving(self) -> Iterator[None]:
@@ -1053,21 +1357,19 @@ class ReadAhead:
     def _current(self, key: str) -> Any:
         """BRIEF 579 (follow-up): `(deps, answer)` taken for `key`, or
         `_MISSING`. An answer a live write dirtied (`_written_into`) is never
-        served again: its spare takes its place, once; with no spare left it
-        is dropped and the call is read as one not taken ahead."""
+        served again: it is dropped and the call is read as one not taken
+        ahead."""
         taken = self._ahead.get(key, _MISSING)
         snap = self._snaps.get(key)
         if taken is _MISSING or snap is None or not snap.dirty:
             return taken
+        #: BRIEF 805: no spare (an answer is frozen once): a dirtied answer
+        #: is dropped, read as one not taken ahead, and read whole at the
+        #: next prefetch.
         self.dirtied += 1
-        spare = self._spares.pop(key, None)
-        if spare is None:
-            self._ahead.pop(key, None)
-            self._snaps.pop(key, None)
-            return _MISSING
-        self._snaps[key] = spare[0]
-        self._ahead[key] = (taken[0], spare[1])
-        return self._ahead[key]
+        self._ahead.pop(key, None)
+        self._snaps.pop(key, None)
+        return _MISSING
 
     def _call(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
         if method == "read":
@@ -1290,9 +1592,19 @@ class ReadAhead:
                 self._own[k] = self._own.get(k, 0) + 1
 
     def describe(self) -> dict[str, int]:
+        """The counters. BRIEF 805: `rows_last`/`bytes_last` are the last
+        prefetch's rows stepped and bytes read, `rows_per_prefetch`/
+        `bytes_per_prefetch` the mean since boot (`/health.social.read_ahead`)."""
+        per = max(self.prefetches, 1)
         return {"served": self.served, "live": self.live, "prefetched": self.prefetched,
                 "patched": self.patched, "stale": self.stale, "failed": self.failed,
-                "scanned": self.scanned, "dirtied": self.dirtied}
+                "scanned": self.scanned, "dirtied": self.dirtied,
+                "prefetches": self.prefetches, "rows_last": self.rows_last,
+                "bytes_last": self.bytes_last,
+                "rows_per_prefetch": round(self.rows_total / per),
+                "bytes_per_prefetch": round(self.bytes_total / per),
+                "reused": self.reused, "delta": self.delta, "whole": self.whole,
+                "backstop": self.backstop}
 
     def __getattr__(self, name: str) -> Any:
         """The store's attribute. BRIEF 522: a READ the front has no method

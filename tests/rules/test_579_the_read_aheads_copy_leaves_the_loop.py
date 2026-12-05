@@ -318,9 +318,9 @@ async def test_a_live_write_into_a_snapshot_is_said_once_and_breaks_nothing(
     """Live (`STRICT` False) a caller that writes into what it was served is
     not broken: its write is made on the object it holds, the first write
     per call site is said once, and the snapshot is never served again --
-    the next caller is handed the spare the worker froze with it (equal to
-    the store's rows), and once the spare is dirtied too the call is read
-    live. Under test the same write raises (`test_a_caller_that_mutates_...`).
+    BRIEF 805: there is no spare (an answer is frozen once), so the next
+    caller, and a member read from the dropped scan, read live (the store's
+    rows). Under test the same write raises (`test_a_caller_that_mutates_...`).
     MUTATION: drop the `snap.dirty = True` in `_written_into` and the next
     caller is served the first caller's edit; raise in it live and the
     caller breaks."""
@@ -341,12 +341,10 @@ async def test_a_live_write_into_a_snapshot_is_said_once_and_breaks_nothing(
             second = _scan(ahead)
             member = ahead.get("state", f"{PREFIX}00001")
             assert second is not first and second == want, "the edit reached the next caller"
-            assert member == want[1] and member is second[1]
-            second.sort(key=lambda r: r["key"], reverse=True)   # the spare, dirtied
-            third = _scan(ahead)
+            assert member == want[1]
     said = [r.getMessage() for r in caplog.records
             if "into a served snapshot" in r.getMessage()]
-    assert len(said) == 3, said
+    assert len(said) == 2, said
     assert all("test_579" in m for m in said), said
-    assert third == want and ahead.live == 1 and ahead.dirtied == 2, ahead.describe()
+    assert ahead.live == 2 and ahead.dirtied == 1, ahead.describe()
     assert not drained

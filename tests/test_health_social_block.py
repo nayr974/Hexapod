@@ -283,7 +283,10 @@ def test_the_enabled_block_names_its_whole_key_set(store):
         #: a caller, so the counters existed, were correct and were readable
         #: nowhere -- `MomentTask.describe()`'s own task 139 fault, one level
         #: down.
-        "worth", "response"}
+        "worth", "response",
+        #: BRIEF 805: the tick's read-ahead -- rows stepped and bytes read per
+        #: prefetch, and how each held call was answered (None on a plain store).
+        "read_ahead"}
 
 
 def test_the_answerer_is_None_without_one_and_that_differs_from_plainer_zero(store):
