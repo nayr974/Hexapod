@@ -308,8 +308,8 @@ def apply(
         return _record(store, now, spec, {
             "armed": None, "why": residents.WHY_FRAGMENT, "fragment": list(cut),
             "beat_ids": [b.id for b in beats], **expired})
-    #: BRIEF 825: A REALIZATION THAT IS A DOUBT ABOUT WHAT WAS HEARD, OR
-    #: RESTS ON OVERHEARD TURNS ALONE, ARMS NOTHING (`mind.hearing`).
+    #: BRIEF 825: A REALIZATION THAT IS A DOUBT ABOUT WHAT WAS HEARD ARMS
+    #: NOTHING (`mind.hearing`).
     line_words = str(reply.get(residents.TO_HIM_FIELD) or "")
     heard = hearing.refused_on(store, site=spec.name, text=[realization, line_words],
                                refs=[[b.id for b in beats], realization, line_words],

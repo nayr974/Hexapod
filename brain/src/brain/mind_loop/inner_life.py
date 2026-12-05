@@ -754,8 +754,7 @@ HEARING_LINE = (
     f"{hearing_mod.WONDER_WORD} after the bar when the wonder is whether you "
     "heard him right (whether he said a word or a name, what a garbled stretch "
     "was): a doubt about your own hearing is not a curiosity, so nothing is "
-    "kept; it could only have been asked in the moment it was heard. Nothing "
-    "you only overheard, said to someone else, is a question for him.")
+    "kept; it could only have been asked in the moment it was heard.")
 
 
 #: **BRIEF 697c (2): A WONDER CARRIES ITS LINE TO HIM**, by 697 B's own rule
@@ -2001,8 +2000,8 @@ def _on_fragment(store: Any, site: str, refs: Any, *, now: float, key: str = "")
 
 def _on_hearing(store: Any, site: str, *, text: Any, refs: Any, now: float,
                 key: str = "", declared: bool = False) -> str:
-    """BRIEF 825: is this line a doubt about what was heard (`hearing_doubt`)
-    or does it rest on overheard turns alone (`overheard_only`)? The reason
+    """BRIEF 825: is this line a doubt about what was heard (`hearing_doubt`)?
+    The reason
     ("" when it stands); the refusal's `fragment.refused` row is written.
     Never raises: a line that cannot be judged is not refused."""
     try:
@@ -3156,8 +3155,8 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             wonder = text
             #: BRIEF 825: A DOUBT ABOUT ITS OWN HEARING IS NOT A CURIOSITY. The
             #: line's slot says so (`HEARING`), or the code finds it (a quoted
-            #: stretch of a ground turn asked about as heard), or every turn it
-            #: rests on was overheard: nothing is kept, not even the thought.
+            #: stretch of a ground turn asked about as heard): nothing is kept,
+            #: not even the thought.
             declared = str(effect.get("to_him") or "").strip(" .").upper() \
                 == hearing_mod.WONDER_WORD
             heard_why = _on_hearing(
@@ -3344,8 +3343,8 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                             [subject, str(effect.get("text") or "")], now=now):
                 drop("idea_on_fragment")
                 continue
-            #: BRIEF 825: an idea that is a doubt about what was heard, or
-            #: rests on overheard turns alone, is nothing to raise.
+            #: BRIEF 825: an idea that is a doubt about what was heard is
+            #: nothing to raise.
             heard_why = _on_hearing(store, fragment_mod.SITE_IDEA,
                                     text=[subject, str(effect.get("text") or "")],
                                     refs=[subject, str(effect.get("text") or "")], now=now)
@@ -3381,8 +3380,8 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                             key=str(effect.get("key") or "")):
                 drop("detail_on_fragment")
                 continue
-            #: BRIEF 825: A DETAIL THAT IS A DOUBT ABOUT WHAT WAS HEARD, OR
-            #: WHOSE TURNS WERE ALL OVERHEARD, IS NOT KEPT. 11-20's "the garbled
+            #: BRIEF 825: A DETAIL THAT IS A DOUBT ABOUT WHAT WAS HEARD IS NOT
+            #: KEPT. 11-20's "the garbled
             #: names came through the input channel" (source `turns 36869,
             #: 36872-36875`, all overheard) became a topic's work and was
             #: raised on 12-05 as "did you actually say those?".

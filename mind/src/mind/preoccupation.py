@@ -515,8 +515,7 @@ def apply(
         residents.record_refused(store, now=now, faculty="preoccupation",
                                  reason=residents.WHY_FRAGMENT, beats=cited, writer=WRITER)
         return _record(store, now, {"concern": None, "why": residents.WHY_FRAGMENT})
-    #: BRIEF 825: a concern that is a doubt about what was heard, or that
-    #: rests on overheard turns alone, arms nothing.
+    #: BRIEF 825: a concern that is a doubt about what was heard arms nothing.
     heard = hearing.refused_on(store, site=fragment.SITE_PREOCCUPATION,
                                text=[text, str(reply.get(residents.TO_HIM_FIELD) or "")],
                                refs=[[b.id for b in cited], text,

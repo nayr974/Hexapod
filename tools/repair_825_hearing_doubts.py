@@ -1,27 +1,26 @@
 #!/usr/bin/env python3
-"""Brief 825: what is already held as a doubt about what was heard, or on
-overheard talk alone, is retracted.
+"""Brief 825: what is already held as a doubt about what was heard is retracted.
 
 personality.md 3.4. Ryan, on the remark of 2026-12-05T20:53:21Z (turn 53223,
 "Did you actually say those, or was that my ears making things up?"): "just
 asking to clarify transcription, not an interesting question, and only
 potentially useful in the moment after any confusion but I think this is from
-some random overheard conversation yesterday". 825 refuses a new mint of
-either kind (`mind.hearing`); this tool retracts what was minted before it,
-judged by the same test (`hearing.judge`), each row naming its reason
-(`hearing_doubt` or `overheard_only`):
+some random overheard conversation yesterday". 825 refuses a new mint that is
+a doubt about what was heard (`mind.hearing`); this tool retracts what was
+minted before it, judged by the same test (`hearing.judge`), each row naming
+its reason (`hearing_doubt`). What rests on overheard talk alone and is no
+such doubt is left: 758 stands (planning's ruling on 825).
 
 * `detail`    -- a sourced detail on an open curiosity that is a doubt about
-                 what was heard, or whose source's turns were all overheard
-                 (11-20's "the garbled names came through the input channel",
+                 what was heard (11-20's "the garbled names came through the input channel",
                  `turns 36869, 36872-36875`): moved from `details` to
                  `retracted_details`, and the topic work it made (same stamp)
                  from `work` to `retracted_work`;
-* `curiosity` -- an open curiosity whose question is such a doubt, or whose
-                 own grounds (`cites`, `beat_ids`, `rests_on`, the turns its
-                 quoted stretches came from) are overheard turns alone:
-                 archived, `archived_why` `retracted`, `retracted_by` this
-                 brief (its agenda item then leaves with it, 654 (4));
+* `curiosity` -- an open curiosity whose question is such a doubt, read on
+                 its own grounds (`cites`, `beat_ids`, `rests_on`, the turns
+                 its quoted stretches came from): archived, `archived_why`
+                 `retracted`, `retracted_by` this brief (its agenda item then
+                 leaves with it, 654 (4));
 * `agenda`    -- an agenda item judged so on its ask and its grounds
                  (`agenda.item_asks`, `agenda.item_grounds`): moved from
                  `items` to `hearing_archived` on the agenda's row;
@@ -32,8 +31,8 @@ judged by the same test (`hearing.judge`), each row naming its reason
 
 NOTHING IS DELETED: every row it moves is kept on its own record, and one
 `hearing.retracted` ledger row (source `route`) names every key it moved.
-THIS ITEM FIRST: `FIRST_KEY`, the curiosity whose detail on the overheard
-turns was raised at 20:53:21Z, leads the plan and is applied first.
+THIS ITEM FIRST: `FIRST_KEY`, the curiosity whose detail doubting the
+overheard names was raised at 20:53:21Z, leads the plan and is applied first.
 
 DRY RUN IS THE DEFAULT and opens the store read-only (`mode=ro`): it prints
 the counts per kind (`counts`, in `KINDS` order), their total (`count`) and,
@@ -195,8 +194,7 @@ def _named(row: Mapping[str, Any], names: frozenset[str]) -> bool:
 
 def plan(store: Any, *, now: float | None = None,
          leave: tuple[str, ...] = ()) -> dict[str, Any]:
-    """Every held doubt about what was heard, and every held thing on
-    overheard talk alone, this item first. Reads only. `leave`: ids or keys
+    """Every held doubt about what was heard, this item first. Reads only. `leave`: ids or keys
     held out (`--except`), listed and not counted."""
     now = time.time() if now is None else float(now)
     names = frozenset(leave)
@@ -327,7 +325,7 @@ def apply(store: Any, *, expect: int | None = None, dry: Mapping[str, Any] | Non
     by = append_ledger(store, "route", {
         "event": EVENT, "brief": BRIEF, "at": _iso(now), "counts": p["counts"],
         "kinds": list(KINDS), "first": FIRST_KEY, "moved": moved,
-        "why": "a doubt about what was heard, or held on overheard talk alone (825)"},
+        "why": "a doubt about what was heard (825)"},
         writer=WRITER)
     return {"written": True, "ledger": by, "moved": len(moved), **p}
 

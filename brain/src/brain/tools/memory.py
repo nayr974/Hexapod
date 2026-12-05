@@ -338,20 +338,17 @@ def logged_words(logged: Mapping[str, Any] | None) -> str:
 
 
 #: BRIEF 825: what `note_curiosity` answers when the question is a doubt about
-#: what was heard, or rests on overheard turns alone.
+#: what was heard.
 HEARING_REFUSED = ("not noted: a doubt about what you heard is no question to keep; "
                    "if it matters, ask him now, in this reply.")
-OVERHEARD_REFUSED = ("not noted: it rests only on talk you overheard, not said to you, "
-                     "so it is no question for him.")
 
 
 def _hearing_ground(store: Any, ctx: Any, question: str, why: str, cites: Any,
                     key: str = "", declared: bool = False) -> str:
     """BRIEF 825: `hearing_doubt` when the call says its subject is its own
-    hearing (`about_my_hearing`) or the code finds it on the grounds;
-    `overheard_only` when every turn it rests on was overheard (a pass's
-    cites and the quoted stretches; the turn this run answers, a live one,
-    is a ground too). "" when it stands. The refusal's row is written. Never
+    hearing (`about_my_hearing`) or the code finds it on the grounds (a
+    pass's cites and the quoted stretches; the turn this run answers, a live
+    one, is a ground too). "" when it stands. The refusal's row is written. Never
     raises."""
     from mind import hearing
 
@@ -2190,8 +2187,7 @@ CURIOSITY_DESCRIPTION = (
     #: BRIEF 825: a doubt about its own hearing is not a curiosity.
     "A doubt about your own hearing -- whether he said a word or a name, what "
     "a garbled stretch was -- is not a curiosity: ask it now, in this reply, or "
-    "let it go; such a call sets about_my_hearing and nothing is kept. Nor is "
-    "anything you only overheard, said to someone else."
+    "let it go; such a call sets about_my_hearing and nothing is kept."
 )
 
 #: BRIEF 445: the robot's own "when X, do Y" (design 6.3). The opening is a
@@ -3162,15 +3158,13 @@ def build(config: ToolsConfig) -> list[Tool]:
                                       payload.get("cites"), key)
         if cut is not None:
             return {"ok": False, "status": "refused", "error": FRAGMENT_REFUSED}
-        #: BRIEF 825: A DOUBT ABOUT WHAT WAS HEARD IS ASKED NOW OR NEVER, and a
-        #: question resting on overheard talk alone is none of his.
+        #: BRIEF 825: A DOUBT ABOUT WHAT WAS HEARD IS ASKED NOW OR NEVER.
         heard_why = await asyncio.to_thread(_hearing_ground, ctx.store, ctx, question,
                                             why or "", payload.get("cites"), key,
                                             about_hearing)
         if heard_why:
             return {"ok": False, "status": "refused", "reason": heard_why,
-                    "error": HEARING_REFUSED if heard_why == "hearing_doubt"
-                    else OVERHEARD_REFUSED}
+                    "error": HEARING_REFUSED}
         entry = dict(_base(ctx, "note_curiosity"))
         entry.update({"key": key, **{k: v for k, v in payload.items() if k != "last_seen"}})
 

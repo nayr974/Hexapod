@@ -507,9 +507,9 @@ def end_talk(store: Any, note: Mapping[str, Any], *, now: float | None = None) -
             row = _turn_row(store, int(item.get("cite") or 0))
             if row is None:
                 continue
-            #: BRIEF 825: an item that is a doubt about what was heard, or that
-            #: rests on an overheard turn alone, ends with the talk it arose
-            #: in: the repair was the talk's to make (`fragment.refused`).
+            #: BRIEF 825: an item that is a doubt about what was heard ends
+            #: with the talk it arose in: the repair was the talk's to make
+            #: (`fragment.refused`).
             if item.get("kind") in (OWED_BY_HIM, OWED_BY_ME) and hearing.refused_on(
                     store, site=fragment.SITE_THREAD_NOTE, text=str(item.get("what") or ""),
                     refs=[row], now=at, writer=WRITER) is not None:

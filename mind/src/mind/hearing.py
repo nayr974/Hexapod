@@ -12,24 +12,20 @@ overheard conversation yesterday". The line was a topic raised from a
 curiosity's DETAIL (route 6896779/6896780, 11-20 23:53:56Z) whose source cited
 turns 36869 and 36872-36875: room speech, every one `overheard`.
 
-Two refusals, decided structurally, at every site 803 refuses at:
+ONE REFUSAL, `HEARING_DOUBT`, at every site 803 refuses at: AN ITEM WHOSE
+ASK IS ABOUT THE TRANSCRIPT ITSELF (whether he said a word or a name, what a
+garbled stretch was). The minting call says so in a field of its schema
+(`note_curiosity`'s `about_my_hearing`, the inner life's WONDER line
+`HEARING`), and `doubts_hearing` is the code's backstop on the grounds: the
+words quote a stretch a turn of the ground holds (or the turn a quoted stretch
+came from) AND say their subject is the hearing of it.
 
-(a) `OVERHEARD_ONLY` -- NOTHING WHOSE ONLY GROUNDS ARE TURNS NOT ADDRESSED TO
-    IT MINTS A QUESTION TO HIM. The addressing verdict is the turn row's own
-    `source`: `overheard` is speech not addressed to the robot, `voice` and
-    `web` are his (`common.HIS_SOURCES`). A ground whose turns of the room
-    (role `user`) hold at least one overheard turn and no turn of his, and
-    that holds nothing read or seen besides (`read_or_seen`: a URL, a found
-    web call, the camera's line), is refused, whatever the question is
-    about. One addressed turn beside an overheard one keeps it.
-
-(b) `HEARING_DOUBT` -- AN ITEM WHOSE ASK IS ABOUT THE TRANSCRIPT ITSELF
-    (whether he said a word or a name, what a garbled stretch was). The
-    minting call says so in a field of its schema (`note_curiosity`'s
-    `about_my_hearing`, the inner life's WONDER line `HEARING`), and
-    `doubts_hearing` is the code's backstop on the grounds: the words quote a
-    stretch a turn of the ground holds (or the turn a quoted stretch came
-    from) AND say their subject is the hearing of it.
+WHAT IT DOES NOT REFUSE: a question resting on overheard talk alone that is
+not about the hearing. 758 stands (Ryan, 12-02: "A question resting on
+something overheard can be asked, but it should know that it wasn't part of a
+conversation and that it overheard it"); planning's ruling on 825 took the
+overheard-only refusal out. Overheard turns are read here only as grounds a
+quoted stretch may come from.
 
 Each refusal is one `fragment.refused` row (803's event) naming the site,
 the reason and the turns. The in-the-moment repair -- the reply asking "sorry,
@@ -54,11 +50,11 @@ WRITER = "mind.hearing"
 LEDGER_SOURCE = fragment.LEDGER_SOURCE
 REFUSED_EVENT = fragment.REFUSED_EVENT
 REASON_FIELD = "reason"
-#: The two reasons this brief names.
+#: The one reason this brief names.
 HEARING_DOUBT = "hearing_doubt"
-OVERHEARD_ONLY = "overheard_only"
-REASONS: tuple[str, ...] = (HEARING_DOUBT, OVERHEARD_ONLY)
-#: The addressing verdict on a turn's row that is speech not addressed to it.
+REASONS: tuple[str, ...] = (HEARING_DOUBT,)
+#: The addressing verdict on a turn's row that is speech not addressed to it
+#: (a ground a quoted stretch may come from).
 OVERHEARD_SOURCE = "overheard"
 #: The schema field a minting call declares a hearing doubt in
 #: (`note_curiosity`), and the inner life's WONDER slot word for it.
@@ -187,54 +183,8 @@ def _room_rows(store: Any, ids: Iterable[int]) -> list[dict[str, Any]]:
     return out
 
 
-#: WHAT ELSE A GROUND MAY HOLD THAT IS NOT TALK: something read (a URL, a web
-#: call found on the point) or seen (the camera's account). 741 (4)'s
-#: `telling.overheard_only` reads a question the same way: overheard and
-#: nothing read, nothing seen. Its own thought and recall are no rescue.
-_READ_OR_SEEN = re.compile(
-    r"https?://|\bwww\.|\b[\w-]+\.(?:com|org|net|io|gov|edu|ca|co\.uk)\b"
-    r"|\bcamera\b|\bview[\s:#]*\d+", re.IGNORECASE)
-_RESCUING_STANDINGS = frozenset({"found", "seen"})
-
-
-def read_or_seen(refs: Any) -> bool:
-    """Does the ground hold something read or seen beside its talk? A URL or
-    a camera line in a source string, a cite or `telling.Ground` in the
-    `found` or `seen` standing, a scene cite. Pure."""
-    def walk(ref: Any) -> bool:
-        if ref is None or isinstance(ref, (bool, int, float)):
-            return False
-        if isinstance(ref, str):
-            return bool(_READ_OR_SEEN.search(ref))
-        if isinstance(ref, Mapping):
-            if str(ref.get("standing") or "") in _RESCUING_STANDINGS \
-                    or ref.get("kind") == "scene":
-                return True
-            return walk(ref.get("source"))
-        if isinstance(ref, Iterable) and not isinstance(ref, (bytes, bytearray)):
-            return any(walk(r) for r in ref)
-        if str(getattr(ref, "standing", "") or "") in _RESCUING_STANDINGS:
-            return True
-        return walk(getattr(ref, "source", None))
-
-    return walk(refs)
-
-
-def overheard_only(store: Any, ids: Iterable[int]) -> list[int]:
-    """(a): the overheard turns among `ids` when the ground holds overheard
-    turns and NO turn addressed to it (his words, by the turn row's own
-    verdict); [] otherwise. Never raises."""
-    try:
-        rows = _room_rows(store, ids)
-    except Exception:  # noqa: BLE001 - a ground that cannot be read is not refused
-        return []
-    if not rows or any(is_his_words(r) for r in rows):
-        return []
-    return [int(r["id"]) for r in rows]
-
-
 def asks_about_hearing(text: Any, held: Iterable[Any]) -> bool:
-    """(b)'s backstop, pure: a hearing cue (`_HEARING_CUE`) AND a quoted
+    """The backstop, pure: a hearing cue (`_HEARING_CUE`) AND a quoted
     stretch that one of the `held` texts (the ground turns' words) holds
     whole."""
     words = str(text or "")
@@ -255,7 +205,7 @@ def evidence(text: Any) -> dict[str, list[str]]:
 
 
 def doubts_hearing(store: Any, text: Any, ids: Iterable[int] = ()) -> bool:
-    """(b)'s backstop: do these words ask about the hearing of a stretch the
+    """The backstop: do these words ask about the hearing of a stretch the
     ground holds? A hearing cue (`_HEARING_CUE`) AND a quoted stretch that a
     ground turn holds whole, or that a turn of his or of the room holds
     (`quoted_turns`). Never raises."""
@@ -287,9 +237,6 @@ def judge(store: Any, *, text: Any = "", refs: Any = (),
             return HEARING_DOUBT, ids
         if doubts_hearing(store, words, ids):
             return HEARING_DOUBT, ids
-        heard = overheard_only(store, ids)
-        if heard and not read_or_seen(refs):
-            return OVERHEARD_ONLY, heard
     except Exception:  # noqa: BLE001 - a mint that cannot be judged is not refused
         log.warning("hearing: the mint was not judged", exc_info=True)
     return None
@@ -327,8 +274,8 @@ def refused_on(store: Any, *, site: str, text: Any = "", refs: Any = (),
 
 
 __all__ = [
-    "DECLARED_FIELD", "HEARING_DOUBT", "OVERHEARD_ONLY", "OVERHEARD_SOURCE", "REASONS",
+    "DECLARED_FIELD", "HEARING_DOUBT", "OVERHEARD_SOURCE", "REASONS",
     "REASON_FIELD", "REFUSED_EVENT", "WONDER_WORD", "asks_about_hearing", "doubts_hearing",
-    "evidence", "judge", "overheard_only", "quoted", "quoted_turns", "read_or_seen",
+    "evidence", "judge", "quoted", "quoted_turns",
     "refuse", "refused_on", "turn_ids",
 ]

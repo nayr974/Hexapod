@@ -10,10 +10,12 @@ one `overheard`. His word: "just asking to clarify transcription, not an
 interesting question ... from some random overheard conversation".
 
 * this line's own item, seeded from its rows' shape, is refused at each
-  minting site (`hearing_doubt` or `overheard_only` on a `fragment.refused`
-  row);
+  minting site as a doubt about what was heard (`hearing_doubt` on a
+  `fragment.refused` row);
 * an item grounded on one addressed turn and one overheard turn still mints;
-* an overheard-only curiosity about the WORLD is refused under (a) too;
+* an overheard-only item that is NOT a hearing doubt still mints: 758 stands
+  (his word of 12-02; planning's ruling took 825's overheard-only refusal
+  out), at the detail, the wonder, note_curiosity and the agenda;
 * a same-exchange repair question is still there to be spoken.
 
 Every time is relative to the test's own now; the goal test derives the
@@ -115,11 +117,8 @@ def test_the_judge_reads_the_turn_rows_addressing_verdict():
     #: A quote alone, or a cue alone, is not a doubt about the hearing.
     assert not hearing.asks_about_hearing("Who is \"Tom Deluxe\" on his team?", [HEARD_TOM])
     assert not hearing.asks_about_hearing("Did you actually say that?", [HEARD_TOM])
-    #: Something read or seen beside the overheard talk is a ground (741's
-    #: reading of "overheard only"); its own recall is not.
-    assert hearing.read_or_seen("psycnet.apa.org/record/1 vs turn 34743")
-    assert hearing.read_or_seen([{"table": "ledger", "id": 9, "standing": "found"}])
-    assert not hearing.read_or_seen("my own day notes vs turn 34743; recall 2026-11-19")
+    #: One reason only: 758 stands for what is overheard and no such doubt.
+    assert hearing.REASONS == (hearing.HEARING_DOUBT,)
 
 
 # ------------------------------------------------- each minting site, this item
@@ -140,20 +139,33 @@ def test_this_lines_detail_is_not_kept_and_one_on_an_addressed_turn_too_is(store
         now=now, why="inner_life")
     out = il.apply_effects(store, [{"kind": "DETAIL", "key": key, "text": DETAIL_TEXT,
                                     "source": detail_source(room, tom, dave)}], now=now)
-    assert not state(store, key).get("details"), "nothing kept on overheard turns"
+    assert not state(store, key).get("details"), "nothing kept: a doubt about the hearing"
     assert out["drops"] == {"detail_hearing_doubt": 1}, out
     assert reasons(store, fragment.SITE_DETAIL) == ["hearing_doubt"]
-    #: The same overheard ground under a detail about the world: (a).
-    out = il.apply_effects(store, [{
-        "kind": "DETAIL", "key": key, "text": "His team is new to the build he described.",
-        "source": f"turns {room}, {tom}"}], now=now + 1)
-    assert out["drops"] == {"detail_overheard_only": 1}, out
     #: One addressed turn beside an overheard one: kept.
     his = turn(store, "Brandon's team is new to the build, I'm helping them.", "voice", "r1")
     il.apply_effects(store, [{
         "kind": "DETAIL", "key": key, "text": "His team is new to the build he described.",
         "source": f"turns {his}, {room}"}], now=now + 2)
     assert [d["source"] for d in state(store, key)["details"]] == [f"turns {his}, {room}"]
+
+
+def test_an_overheard_only_detail_that_is_no_hearing_doubt_is_kept_758_stands(store):
+    """The same overheard ground under a detail about the world is kept: what
+    it only overheard may still be asked, as overheard (758)."""
+    from brain.mind_loop import inner_life as il
+    from brain.mind_loop import route_effects
+
+    room, tom, _dave = overheard_names(store)
+    now = time.time()
+    key = route_effects.note_curiosity(store, "What is the build his team is on?",
+                                       now=now, why="inner_life")
+    out = il.apply_effects(store, [{
+        "kind": "DETAIL", "key": key, "text": "His team is new to the build he described.",
+        "source": f"turns {room}, {tom}"}], now=now)
+    assert not out.get("drops"), out
+    assert [d["source"] for d in state(store, key)["details"]] == [f"turns {room}, {tom}"]
+    assert refusals(store) == []
 
 
 def test_a_wonder_or_idea_doubting_the_hearing_mints_nothing(store):
@@ -180,9 +192,9 @@ def test_a_wonder_or_idea_doubting_the_hearing_mints_nothing(store):
     assert set(reasons(store)) == {"hearing_doubt"}
 
 
-def test_an_overheard_only_wonder_about_the_world_is_refused_and_a_mixed_one_mints(store):
-    """(a): what it only overheard is no question to him, about the world
-    too; one addressed turn beside it keeps the wonder."""
+def test_an_overheard_only_wonder_that_is_no_hearing_doubt_mints_758_stands(store):
+    """758 stands: a wonder about the world on what it only overheard is
+    minted (to be asked as overheard); one addressed turn beside it too."""
     from brain.mind_loop import inner_life as il
 
     heard = turn(store, "Three more plates to print for the shuffler.", "overheard")
@@ -191,13 +203,14 @@ def test_an_overheard_only_wonder_about_the_world_is_refused_and_a_mixed_one_min
     out = il.apply_effects(store, [
         {"kind": "WONDER", "text": f"What are the plates he printed (turn {heard}) for?",
          "to_him": "What are the three plates for?"}], now=now)
-    assert out["drops"] == {"wonder_overheard_only": 1}, out
-    assert _open_keys(store) == before
+    assert not out.get("drops"), out
+    assert len(_open_keys(store) - before) == 1
+    assert refusals(store) == []
     his = turn(store, "I'm printing plates for the card shuffler.", "voice", "r2")
     il.apply_effects(store, [
-        {"kind": "WONDER", "text": f"What are the plates of turn {heard} and turn {his} for?",
+        {"kind": "WONDER", "text": f"What are the parts of turn {heard} and turn {his} for?",
          "to_him": "How many plates does the card shuffler need?"}], now=now + 1)
-    assert len(_open_keys(store) - before) == 1
+    assert len(_open_keys(store) - before) == 2
 
 
 def _registry():
@@ -238,14 +251,11 @@ def test_note_curiosity_refuses_a_hearing_doubt_by_its_field_and_by_the_code(sto
     assert got["ok"] is True, got
 
 
-def test_note_curiosity_on_overheard_talk_alone_is_refused(store):
+def test_note_curiosity_on_overheard_talk_alone_is_noted_758_stands(store):
     turn(store, "Three more plates to print for the shuffler.", "overheard")
     got = _note(store, {"question": "What are \"three more plates to print\" for?"}, None)
-    assert got["status"] == "refused" and got["reason"] == "overheard_only", got
-    turn(store, "The shuffler needs three more plates to print, it's for cards.", "voice",
-         "r-his")
-    got = _note(store, {"question": "What are \"three more plates to print\" for?"}, "r-his")
     assert got["ok"] is True, got
+    assert refusals(store) == []
 
 
 def _moment(store, text: str, at: float) -> str:
@@ -344,7 +354,9 @@ def _curiosity(store, key: str, question: str, cites: list[int]) -> None:
         "cites": [{"table": "turns", "id": i} for i in cites]}}, writer=WRITER)
 
 
-def test_an_agenda_item_on_overheard_turns_alone_is_not_added_and_a_mixed_one_is(store):
+def test_an_agenda_item_doubting_the_hearing_is_not_added_and_overheard_ones_are(store):
+    """This line's item is refused; one on overheard turns alone that is no
+    such doubt is added (758 stands), as is one with an addressed turn too."""
     from mind import agenda, fragment
 
     room, tom, dave = overheard_names(store)
@@ -367,12 +379,13 @@ def test_an_agenda_item_on_overheard_turns_alone_is_not_added_and_a_mixed_one_is
     now = time.time()
     row = agenda.collect(store, now=now, writers=[Writer(["curiosity.names",
                                                           "curiosity.plates"])])
-    assert row["added"] == 0, row
+    assert row["added"] == 1, row
     held = agenda.load(store, now=now)
-    assert not held["items"] and len(held[agenda.HEARING_REFUSED_KEY]) == 2, held
-    assert sorted(reasons(store, fragment.SITE_AGENDA)) == ["hearing_doubt", "overheard_only"]
+    assert [i.get("store_key") for i in held["items"]] == ["curiosity.plates"], held
+    assert len(held[agenda.HEARING_REFUSED_KEY]) == 1, held
+    assert reasons(store, fragment.SITE_AGENDA) == ["hearing_doubt"]
     agenda.collect(store, now=now + 1, writers=[Writer(["curiosity.names"])])
-    assert len(refusals(store, fragment.SITE_AGENDA)) == 2, "one row while it stays refused"
+    assert len(refusals(store, fragment.SITE_AGENDA)) == 1, "one row while it stays refused"
     row = agenda.collect(store, now=now + 2, writers=[Writer(["curiosity.plates-mixed"])])
     assert row["added"] == 1, row
 
@@ -449,10 +462,16 @@ def _seed_held(store) -> dict[str, Any]:
                [plates])
     _curiosity(store, "curiosity.plates-mixed", "How many plates does the shuffler need?",
                [plates, his])
-    item = agenda.Item(subject="curiosity.plates", origin="topic",
+    #: This line itself, as a question row on the overheard names.
+    _curiosity(store, "curiosity.names", LINE, [tom, dave])
+    item = agenda.Item(subject="curiosity.names", origin="topic",
+                       store_key="curiosity.names", family="curiosity.names")
+    #: 758 stands: an overheard-only ask that is no hearing doubt stays.
+    kept = agenda.Item(subject="curiosity.plates", origin="topic",
                        store_key="curiosity.plates", family="curiosity.plates")
     state_ = agenda.load(store, now=now)
     agenda.add(state_, item, now=now)
+    agenda.add(state_, kept, now=now)
     agenda.save(store, state_)
     fstate = followups.load(store)
     for ident, about in (("f-doubt", "whether he said \"Tom Deluxe\" or I misheard"),
@@ -468,7 +487,7 @@ def _seed_held(store) -> dict[str, Any]:
                         "status": goals.ACTIVE, "origin": "pass",
                         goals.CITES_FIELD: [f"t{his}"]}]
     write_state(store, goals.STATE, gstate, writer=WRITER)
-    return {"first": first, "item": item.ident(), "his": his}
+    return {"first": first, "item": item.ident(), "kept": kept.ident(), "his": his}
 
 
 def _sizes(store) -> dict[str, int]:
@@ -490,8 +509,8 @@ def test_the_repairs_dry_run_equals_its_run_deletes_nothing_and_takes_this_item_
     assert dry["counts"] == [1, 1, 1, 1, 1], dry
     assert dry["rows"][0]["key"] == seeded["first"], "this item first"
     assert {r["kind"]: r["reason"] for r in dry["rows"]} == {
-        "detail": "hearing_doubt", "curiosity": "overheard_only",
-        "agenda": "overheard_only", "followup": "hearing_doubt", "goal": "hearing_doubt"}
+        "detail": "hearing_doubt", "curiosity": "hearing_doubt",
+        "agenda": "hearing_doubt", "followup": "hearing_doubt", "goal": "hearing_doubt"}
     with Store.open(db) as store:
         out = repair.apply(store, expect=dry["count"], dry=dry)
         after = _sizes(store)
@@ -502,11 +521,12 @@ def test_the_repairs_dry_run_equals_its_run_deletes_nothing_and_takes_this_item_
             "Self-generated items beat read ones on recall."]
         assert [d["text"] for d in row["retracted_details"]] == [DETAIL_TEXT]
         assert len(row["work"]) == 1 and len(row["retracted_work"]) == 1
-        assert state(store, "curiosity.plates")["status"] == "archived"
-        assert "curiosity.plates-mixed" in {k for k, _ in
-                                            residents.read_live_curiosities(store)}
+        assert state(store, "curiosity.names")["status"] == "archived"
+        live = {k for k, _ in residents.read_live_curiosities(store)}
+        assert {"curiosity.plates", "curiosity.plates-mixed"} <= live, "758 stands"
         raw = state(store, "mind.agenda")
         assert seeded["item"] not in {i["id"] for i in raw["items"]}
+        assert seeded["kept"] in {i["id"] for i in raw["items"]}
         assert [i["id"] for i in raw[repair.AGENDA_ARCHIVE]] == [seeded["item"]]
         closed = {e["id"]: e.get("closed_why") for e in followups.load(store)["entries"]}
         assert closed == {"f-doubt": "hearing_doubt", "f-plain": None}

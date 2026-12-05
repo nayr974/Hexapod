@@ -2930,7 +2930,7 @@ def item_grounds(store: Any, item: Item, *, now: float) -> list[Any]:
 
 
 #: BRIEF 825: the idents the last collect refused as a doubt about what was
-#: heard or as resting on overheard turns alone; each refusal's row is
+#: heard; each refusal's row is
 #: written once while it stays refused (as `FRAGMENT_REFUSED_KEY`).
 HEARING_REFUSED_KEY = "hearing_refused"
 
@@ -2952,8 +2952,7 @@ def item_asks(store: Any, item: Item) -> list[str]:
 def on_hearing(store: Any, item: Item, *, was: set[str] | frozenset[str] = frozenset(),
                now: float, refs: Any = None) -> str:
     """BRIEF 825: is this offered item a doubt about what was heard
-    (`hearing_doubt`), or does it rest on overheard turns alone
-    (`overheard_only`)? The reason, "" when it stands. The refusal's row is
+    (`hearing_doubt`)? The reason, "" when it stands. The refusal's row is
     written unless the ident was refused at the last collect. Never raises."""
     from . import fragment, hearing
 
@@ -3120,8 +3119,7 @@ def _collect(store: Any, *, now: float, writers: Sequence[Any], tz: str,
     #: turn, and this collect's.
     was_cut = {str(i) for i in (state.get(FRAGMENT_REFUSED_KEY) or ())}
     cut_now: list[str] = []
-    #: BRIEF 825: and those refused as a doubt about what was heard or as
-    #: resting on overheard turns alone.
+    #: BRIEF 825: and those refused as a doubt about what was heard.
     was_heard = {str(i) for i in (state.get(HEARING_REFUSED_KEY) or ())}
     heard_now: list[str] = []
     for writer in writers:
@@ -3163,8 +3161,8 @@ def _collect(store: Any, *, now: float, writers: Sequence[Any], tz: str,
                     if on_fragment(store, item, was=was_cut, now=now, refs=grounds):
                         cut_now.append(ident)
                         continue
-                    #: BRIEF 825: AN ITEM THAT IS A DOUBT ABOUT WHAT WAS HEARD,
-                    #: OR THAT RESTS ON OVERHEARD TURNS ALONE, IS NOT ADDED.
+                    #: BRIEF 825: AN ITEM THAT IS A DOUBT ABOUT WHAT WAS HEARD
+                    #: IS NOT ADDED.
                     if on_hearing(store, item, was=was_heard, now=now, refs=grounds):
                         heard_now.append(ident)
                         continue
