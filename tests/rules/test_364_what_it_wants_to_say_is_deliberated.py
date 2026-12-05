@@ -251,7 +251,10 @@ async def test_AN_UNREACHABLE_TIER_IS_NEVER_A_NOTHING(store, how):
     if how == "refused socket":
         task, sent = build(store, now, refuse=True)
     else:
-        task, sent = build(store, now, nothing(), delay_s=0.5, budget_s=0.05)
+        #: the stub holds its answer far past the budget, and the budget is long
+        #: enough to cover the send under a 12-shard load (a 50 ms budget expired
+        #: before the request reached the stub twice in 817's lands, 12-05)
+        task, sent = build(store, now, nothing(), delay_s=60.0, budget_s=2.0)
 
     out = await task.tick()
 
