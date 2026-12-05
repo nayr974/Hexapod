@@ -262,7 +262,12 @@ brief pair that differed, the second on none; on long turns the second is the be
 The streaming model runs with a right context of 6 frames (16 ms later at the final,
 names right 33 of 51 against 26 on the bench; 778). The streaming words' head is not kept
 when it only repeats the second listen's own opening (the streaming pass stuttering:
-"I'd remove that I'd remove that robot."); the second stands (788). The brief-turn
+"I'd remove that I'd remove that robot."); the second stands (788). A turn of his is
+never closed empty while a second listen is coming: when the streaming socket ends or
+the commit fails after speech was heard, the turn is held for the second listen on the
+audio already buffered and settles on it (`first_pass_lost`; 800: at 03:41Z on
+2026-12-05 a turn was closed empty 40 ms before the second listen's words, the
+gateway's own error frame having ended the session). The brief-turn
 setting has run at 1.0 s since 2026-12-04 17:59:56Z: every pair where the streaming listen
 was right is 0.96 s or under, and at 1.02 s "Did you remember?" stood over the
 second listen's right "Did you remove it?". Every word that reaches him, by the
