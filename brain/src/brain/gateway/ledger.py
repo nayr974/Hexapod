@@ -161,6 +161,9 @@ class _StoreLedgerSink:
         self._writer = writer
         self._source = source
         self._encode = encode
+        #: BRIEF 798b (3): the rows queued on the store's writer and not yet
+        #: made, so the gateway's close waits for them (`drain`).
+        self._pending: set[Any] = set()
 
     def write(self, row: Mapping[str, Any]) -> None:
         payload = dict(row)
@@ -171,7 +174,19 @@ class _StoreLedgerSink:
         #: waits for its id.
         from ..store.read_ahead import write_off_the_loop
 
-        write_off_the_loop(self._store.append, "ledger", value, writer=self._writer)
+        done = write_off_the_loop(self._store.append, "ledger", value, writer=self._writer)
+        if done is not None:
+            self._pending.add(done)
+            done.add_done_callback(self._pending.discard)
+
+    async def drain(self) -> None:
+        """BRIEF 798b (3): wait until every row this sink queued is made
+        (`ModelGateway.aclose`): a row queued and then lost to a close, or
+        read before it lands, is the land's red under the clock arms."""
+        import asyncio
+
+        while self._pending:
+            await asyncio.wait([asyncio.wrap_future(f) for f in list(self._pending)])
 
 
 def store_ledger_sink(

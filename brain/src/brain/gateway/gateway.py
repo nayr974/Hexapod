@@ -939,6 +939,12 @@ class ModelGateway:
         for task in list(self._retiring):
             with contextlib.suppress(BaseException):
                 await task
+        #: BRIEF 798b (3): the rows the sink queued on the store's writer are
+        #: made before the gateway reports itself closed.
+        drain = getattr(self.ledger, "drain", None)
+        if callable(drain):
+            with contextlib.suppress(Exception):
+                await drain()
 
     async def __aenter__(self) -> ModelGateway:
         return self
