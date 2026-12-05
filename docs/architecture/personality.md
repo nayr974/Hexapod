@@ -559,7 +559,17 @@ the one funnel. A lookup the robot said it owed starts at once and is offered as
 finding; at the talk's end his owed item is a candidate follow-up and the robot's own a
 goal. A turn of his that asks for the line again, or says he did not hear, is never an
 answer (764); a bare "What?" is no reading of the line, "I don't know" is no denial, and
-asking again is anchored to what the robot said (767).
+asking again is anchored to what the robot said (767). A fragment of his speech is
+clarified in the exchange it was heard in, or never (decision 359): a turn that was cut
+off or ends mid-clause (read from how the turn ended: closed from a partial, a barge, a
+dropped socket, a cut, a kept head, or words like "How about") mints nothing that
+outlives the exchange, at every site that mints (the inner life's details, wonders and
+ideas, a curiosity, a loom, a preoccupation, a follow-up, the note's open items at the
+talk's end, the agenda, a goal), each refusal a `fragment.refused` row; the reply may
+still ask what he meant then and there. A volunteered line whose grounds have dates may
+not carry a past day word they do not make true, "this afternoon" included (803: on
+2026-12-05 it asked about "the game thing from this afternoon", minted thirteen days
+earlier on "How about" and a calendar entry).
 
 <a id="s3-4"></a>
 **3.4 Motives and the agenda (L2).** A spoken act of the robot's own waits ten
