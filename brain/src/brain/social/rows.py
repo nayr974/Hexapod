@@ -575,12 +575,19 @@ ADDRESSING_BY_QUESTION = "question"
 #: an answered question from a reply to a remark.
 ADDRESSING_BY_SPOKE = "spoke"
 
+#: **BRIEF 801: HIS CONSOLE UNMUTE, WEIGHED.** An open where `question` and
+#: `spoke` open, when his unmute's fading weight with the line's other
+#: evidence reaches `unmute_evidence.ADMIT_AT` (Ryan: "yes, if I unmute it's
+#: probably _to_ talk to the robot"). The gate row's
+#: `detail.addressing.unmute` carries what was weighed.
+ADDRESSING_BY_UNMUTE = "unmute"
+
 ADDRESSING_REASONS: frozenset[str] = frozenset({
     ADDRESSING_BY_NAME, ADDRESSING_BY_ARRIVAL, ADDRESSING_BY_WAKE,
     ADDRESSING_BY_ADDRESSED, ADDRESSING_BY_REPLY, ADDRESSING_BY_REMARK,
     ADDRESSING_BY_DECAY, ADDRESSING_BY_DISMISSAL, ADDRESSING_BY_DEPARTURE,
     ADDRESSING_BY_MUTE, ADDRESSING_BY_SILENCE, ADDRESSING_BY_UNANSWERED,
-    ADDRESSING_BY_QUESTION, ADDRESSING_BY_SPOKE,
+    ADDRESSING_BY_QUESTION, ADDRESSING_BY_SPOKE, ADDRESSING_BY_UNMUTE,
 })
 
 #: **BRIEF 385: A WINDOW OPENS ON SPEECH OR ON HIM, AND NOTHING ELSE.** The
@@ -1607,6 +1614,7 @@ __all__ = [
     "ADDRESSING_BY_DISMISSAL",
     "ADDRESSING_BY_MUTE",
     "ADDRESSING_BY_NAME",
+    "ADDRESSING_BY_UNMUTE",
     "ADDRESSING_BY_REMARK",
     "ADDRESSING_BY_REPLY",
     "ADDRESSING_BY_QUESTION",

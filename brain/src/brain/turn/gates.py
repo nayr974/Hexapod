@@ -2848,11 +2848,17 @@ class GateStack:
         #: Its store reads run off the loop (494's idiom), and only when the
         #: state is not OPEN -- an open conversation admits him already.
         #: 643: not read with nobody in view, where no question admits.
-        question = (None if room_word in ROOM_NAME_ONLY
-                    else await self._question_floor(turn, room, wall))
+        #: BRIEF 801: his console unmute, weighed -- read beside the question
+        #: floor, off the loop, so the two reads cost one wait and not two.
+        if room_word in ROOM_NAME_ONLY:
+            question, unmute = None, None
+        else:
+            question, unmute = await asyncio.gather(
+                self._question_floor(turn, room, wall),
+                self._unmute_evidence(turn, room, now, wall))
         ruling = self._addressing(turn, room, now, wall, details,
                                   dismissal_confirmed=confirmed, question=question,
-                                  room_word=room_word)
+                                  room_word=room_word, unmute=unmute)
         stands = self._apply(ruling, self.config.addressing_mode, trace)
         #: AFTER `_apply` AND ABOVE ITS RETURN, so the ask still happens on
         #: every turn that reached this gate -- including the ones the gate
@@ -3633,8 +3639,15 @@ class GateStack:
         dismissal_confirmed: bool = False,
         question: tuple[bool, str, Mapping[str, Any]] | None = None,
         room_word: str | None = None,
+        unmute: Mapping[str, Any] | None = None,
     ) -> Ruling:
         """Is this utterance the robot's to answer? Design 3.2, brief 228.
+
+        **801: `unmute`** is `_unmute_evidence`'s weighing of his console
+        unmute (None: no unmute of his, or faded past counting). Its `admits`
+        reaches the state machine as `unmuted`; the weighing rides the row as
+        `detail.addressing.unmute` whenever there was one, and the row's
+        `why` is `unmute` when it carried the decision.
 
         **643: `room_word`** is `_room_word`'s reading, taken at the top of
         `_decide`; `nobody-visible` there admits only the robot's name
@@ -3711,6 +3724,8 @@ class GateStack:
                 #: 745 (4): and a room unknown (a row past the bound).
                 nobody=room_word in ROOM_NAME_ONLY,
                 robot_names=self.config.all_names,
+                #: 801: his unmute, weighed with the line's other evidence.
+                unmuted=bool(unmute and unmute.get("admits")),
             )
             if step.why == _social_rows().ADDRESSING_WHY_NO_WHO:
                 self._addressing_counts["reply_refused_no_who"] += 1
@@ -3742,6 +3757,9 @@ class GateStack:
                 detail["question"] = question[1]
                 detail["question_turn"] = question[2].get("question_turn")
                 detail["question_kind"] = question[2].get("kind")
+            if unmute is not None:
+                #: 801: what his unmute weighed, and against what.
+                detail["unmute"] = dict(unmute)
             if details is not None:
                 details["addressing"] = dict(detail)
             if step.admit:
@@ -3785,6 +3803,42 @@ class GateStack:
                 speaker_epoch=turn.speaker_epoch, n_present=n_present, wall=wall)
         except Exception as exc:  # noqa: BLE001
             log.debug("addressing: the question floor was not read", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
+            return None
+
+    async def _unmute_evidence(
+        self, turn: Turn, room: Mapping[str, Any] | None, now: float, wall: float
+    ) -> dict[str, Any] | None:
+        """BRIEF 801: his console unmute as evidence this line is to the robot.
+
+        `social/unmute_evidence.py` reads (in a thread: his newest console
+        mute row, the half-life setting, the lines heard since, the music)
+        and weighs it with this line's other evidence: the floor gate's
+        count of voices, the room's count, his gaze. None when there is
+        nothing to weigh: the gate is OFF, the state is already OPEN, the
+        line is a fragment already being answered, or there is no unmute of
+        his still above the evidence floor. Never raises.
+        """
+        try:
+            if (self.config.addressing_mode == MODE_OFF or self.store is None
+                    or bool(turn.supersedes_run_id)
+                    or getattr(self.addressing, "open", False)):
+                return None
+            from ..social import unmute_evidence
+
+            reading = await asyncio.to_thread(
+                unmute_evidence.read, self.store, session_id=turn.session_id, wall=wall)
+            if reading is None:
+                return None
+            return unmute_evidence.weigh(
+                reading, speaker=turn.speaker, speaker_epoch=turn.speaker_epoch,
+                n_speakers=self.floor.n_speakers(now),
+                n_present=n_present_from(
+                    room, wall, fresh_s=self.config.floor_n_present_fresh_s),
+                gaze=gaze_on_robot(room, turn.speaker, wall))
+        except Exception as exc:  # noqa: BLE001
+            log.debug("addressing: his unmute was not weighed", exc_info=True)
             if self._swallowed is not None:
                 self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
             return None

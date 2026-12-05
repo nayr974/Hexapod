@@ -187,9 +187,12 @@ def test_THE_RULING_CANNOT_SEE_THE_SHADOWS_ANSWER():
     #: 520's `question` is argued here: it is the robot's own last spoken
     #: question, read from the turns rows (`question_floor`), never anything
     #: the shadow ask produces. 643's `room_word` is the room as `_decide`
-    #: read it (`_room_word`), also never the shadow's.
+    #: read it (`_room_word`), also never the shadow's. 801's `unmute` is
+    #: his console unmute weighed (`_unmute_evidence`: the console's mute row,
+    #: the turns since, the music, the floor's voices, his gaze), never the
+    #: shadow's.
     assert params == ["self", "turn", "room", "now", "wall", "details",
-                      "dismissal_confirmed", "question", "room_word"], params
+                      "dismissal_confirmed", "question", "room_word", "unmute"], params
     calls = [n for n in ast.walk(fns["_decide"])
              if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
              and n.func.attr == "_addressing"]
@@ -201,7 +204,7 @@ def test_THE_RULING_CANNOT_SEE_THE_SHADOWS_ANSWER():
               for c in calls]
     assert handed == [["turn", "room", "now", "wall", "details", "room_word"],
                       ["turn", "room", "now", "wall", "details", "confirmed",
-                       "question", "room_word"]]
+                       "question", "room_word", "unmute"]]
     #: And nothing the shadow ask produces is in scope at the call: the name
     #: the pre-335 code bound its answer to is gone from `_decide` entirely.
     assert not [n for n in ast.walk(fns["_decide"])

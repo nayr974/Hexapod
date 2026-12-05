@@ -52,6 +52,7 @@ from typing import Any
 from mind import prices as _mind_prices
 
 from ..gateway_voice import second_pass as _second_pass
+from ..social import unmute_evidence as _unmute_evidence
 from ..turn import gates as gates_mod
 from ..turn.gates import GateConfig
 from ..turn.sampling import CONSOLE_KNOBS, GROUP_KNOBS
@@ -311,6 +312,17 @@ CATALOGUE: tuple[KnobSpec, ...] = (
         max=_second_pass.FIRST_STANDS_MAX_S,
         description=_second_pass.FIRST_STANDS_DESCRIPTION,
     ),
+    #: --- BRIEF 801: the half-life of his console unmute as evidence that he
+    #: is talking to the robot. Read by the addressing gate from the store at
+    #: each line of his it weighs, so a write is live with no applier.
+    _spec(
+        _unmute_evidence.UNMUTE_HALF_LIFE_KNOB,
+        type="float",
+        value=_unmute_evidence.UNMUTE_HALF_LIFE_S,
+        min=_unmute_evidence.UNMUTE_HALF_LIFE_MIN_S,
+        max=_unmute_evidence.UNMUTE_HALF_LIFE_MAX_S,
+        description=_unmute_evidence.UNMUTE_HALF_LIFE_DESCRIPTION,
+    ),
 )
 
 CATALOGUE_BY_NAME: dict[str, KnobSpec] = {spec.name: spec for spec in CATALOGUE}
@@ -324,7 +336,11 @@ READ_BY_THE_GATEWAY: frozenset[str] = frozenset(
 #: BRIEF 782: the knobs whose bad value is REFUSED AS 400 at the API (a new
 #: input type at the boundary, CLAUDE.md), not the catalogue's 422: nothing
 #: is stored.
-REFUSED_AS_400: frozenset[str] = frozenset({_second_pass.FIRST_STANDS_KNOB})
+REFUSED_AS_400: frozenset[str] = frozenset(
+    {_second_pass.FIRST_STANDS_KNOB, _unmute_evidence.UNMUTE_HALF_LIFE_KNOB})
+#: BRIEF 801: the knobs the addressing gate reads from the store itself, at
+#: each line it weighs: live with no applier.
+READ_BY_THE_GATE: frozenset[str] = frozenset({_unmute_evidence.UNMUTE_HALF_LIFE_KNOB})
 
 
 # ------------------------------------------------------------------ appliers
@@ -689,6 +705,7 @@ def public(
     out["live"] = (row.get("key") in APPLIERS or row.get("key") in CONSOLE_KNOBS.values()
                    or row.get("key") in READ_BY_THE_MIND
                    or row.get("key") in READ_BY_THE_GATEWAY
+                   or row.get("key") in READ_BY_THE_GATE
                    or any(row.get("key") in g.values() for g in GROUP_KNOBS.values()))
     key = row.get("key")
     #: BRIEF 740 (1): the default beside the value, for every declared knob.
@@ -712,6 +729,7 @@ __all__ = [
     "CATALOGUE_BY_NAME",
     "GATE_MODES",
     "LIVE_FROM_CONFIG",
+    "READ_BY_THE_GATE",
     "READ_BY_THE_GATEWAY",
     "READ_BY_THE_MIND",
     "SFX_LEVEL_KNOBS",
