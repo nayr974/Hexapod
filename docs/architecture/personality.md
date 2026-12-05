@@ -2443,7 +2443,12 @@ his commit and the Tier A request no store read runs on the loop: the tail's hol
 with the build's other reads on a worker thread, the store's eight read connections are
 warmed at boot so the first turn after a restart pays no cold read, and each
 `loop.reply_hold` row names the read it waited on, its site and its milliseconds (793;
-on 2026-12-04 a one-word reply of his waited 526 ms on that read).
+on 2026-12-04 a one-word reply of his waited 526 ms on that read). Once the loop has
+not run for a second a watchdog thread writes every thread's stack, once per hold, and
+the hold's length when it ends (796): on its first half hour it named one holder, the
+inner life's table of what it has said by meaning (`said_meaning.table`, pure-Python
+cosines run inline each minute, 1.0 to 1.7 s each time), now built on a worker thread
+with each vector's norm taken once.
 
 ---
 
