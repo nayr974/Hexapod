@@ -35,6 +35,7 @@ from mind.common import iso, write_state
 from brain import job_meter
 from mind import agenda, followups, interests, people, reach
 from mind import subject as subj
+from tests.rules.live_state import no_live_state_dir  # noqa: F401
 
 SESSION = "s823"
 DAY_S = 86400.0
