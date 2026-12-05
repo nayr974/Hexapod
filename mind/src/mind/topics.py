@@ -334,13 +334,64 @@ def match(store: StoreLike, texts: Iterable[str], *, now: float, ref: str = "",
     return best
 
 
+def served_on_the_loop(store: Any) -> bool:
+    """BRIEF 809: is `store` the brain's read-ahead, answering this thread
+    (the loop) inside its `serving()`? Duck-typed (`mind` does not import the
+    brain): only a store whose `serving_on_the_loop()` says `True` is."""
+    on = getattr(store, "serving_on_the_loop", None)
+    try:
+        return callable(on) and on() is True
+    except Exception:  # noqa: BLE001 - not known is not serving
+        return False
+
+
+def merged_pointers(store: StoreLike) -> dict[str, str]:
+    """BRIEF 809: every curiosity row's `merged_into`, by key, from ONE read
+    of the rows carrying it (`residents.read_merged_curiosities`, 648's
+    narrowed read). A key absent here carries no pointer."""
+    return {k: str(row.get(MERGED_INTO_FIELD) or "")
+            for k, row in residents.read_merged_curiosities(store)}
+
+
+def record_row(store: StoreLike, key: str) -> dict[str, Any] | None:
+    """BRIEF 809: a curiosity record's payload by its key (`residents._raw`),
+    and inside the moment's `serving()` on the loop first from the held sets
+    no live-row scan holds -- the resolved rows and the rows carrying
+    `merged_into` -- so a record that left the live rows is not read by its
+    key there. A row in neither is read by its key as before (the live scan,
+    or 798's held `get`). Anywhere else it is that one `get`."""
+    key = str(key or "")
+    if served_on_the_loop(store) and key.startswith(residents.CURIOSITY_PREFIX):
+        for rows in (residents.read_merged_curiosities(store),
+                     residents.read_resolved_curiosities(store)):
+            for k, row in rows:
+                if k == key:
+                    return dict(row)
+    return residents._raw(store, key)
+
+
 def follow(store: StoreLike, key: str, *, hops: int = 4) -> str:
-    """A key, through any `merged_into` pointers, to the topic that holds it."""
+    """A key, through any `merged_into` pointers, to the topic that holds it.
+
+    BRIEF 809: INSIDE THE MOMENT'S `serving()`, ON THE LOOP, NO ROW IS READ
+    BY ITS KEY. 804's boot said `residents._raw` <- `follow` <- `_taste_of`
+    on the loop: a want's record, found by a key first known in the tick, was
+    not taken ahead. There the pointers come from the moment's HELD set of
+    every curiosity row carrying `merged_into` (`hold_tick_reads`'
+    `moment.curiosities.merged_into`, 805's keeper: re-read only when the
+    table changed): a row in it points where its `merged_into` says, a
+    curiosity key not in it points nowhere -- what a read of its row would
+    have said. A key outside `curiosity.` is read as before. Anywhere else
+    (every worker-thread and plain-store caller) each hop is one `get`."""
+    held = merged_pointers(store) if served_on_the_loop(store) else None
     seen = set()
     current = str(key or "")
     for _ in range(hops):
-        row = residents._raw(store, current)
-        nxt = str((row or {}).get(MERGED_INTO_FIELD) or "")
+        if held is not None and current.startswith(residents.CURIOSITY_PREFIX):
+            nxt = held.get(current, "")
+        else:
+            row = residents._raw(store, current)
+            nxt = str((row or {}).get(MERGED_INTO_FIELD) or "")
         if not nxt or nxt in seen:
             break
         seen.add(current)

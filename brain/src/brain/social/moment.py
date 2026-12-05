@@ -3835,16 +3835,17 @@ class MomentTask:
         want whose agenda row is gone is that nobody can name its subject any
         more -- `resolve_refs` leaves such a candidate carrying only its ref, and
         158's D3 then reads `unknown` rather than being handed a subject that is
-        not its own.
+        not its own. BRIEF 809: in a served tick "fresh" is the agenda loaded
+        on the worker thread just before it (`_tick_agenda`), never an earlier
+        tick's; its first touch is off the loop.
 
         An unreadable agenda is an EMPTY lookup, so every ref fails to resolve
         and every held candidate is still offered. The failure direction is a
         missed join, never a wrong one.
         """
-        from mind import agenda
-
         try:
-            state = agenda.load(self._store)
+            #: BRIEF 809: in a served tick, the agenda loaded ahead of it.
+            state = self._tick_agenda()
         except Exception:  # noqa: BLE001 - an unreadable agenda is an empty lookup
             log.warning("moment: the agenda could not be read for the held join",
                         exc_info=True)
@@ -4386,7 +4387,8 @@ class MomentTask:
 
         from mind import agenda, motive_gains
 
-        state = agenda.load(self._store)
+        #: BRIEF 809: loaded ahead of the tick, off the loop (`_tick_agenda`).
+        state = self._tick_agenda()
         #: **BRIEF 325: ONE STATE READ PER TICK, AND THE GAINS TRAVEL AS AN
         #: ARGUMENT.** `mind/agenda.py` has no store handle in `due` or
         #: `to_candidate` -- that is why `store_key` and `topic_key` are fields
@@ -4681,6 +4683,9 @@ class MomentTask:
         await asyncio.to_thread(ahead_of_tick)
         with ahead.serving():
             decided = self.tick()
+        if getattr(self, "_agenda_ahead", None) is not None:
+            #: BRIEF 809: the agenda loaded ahead is this tick's only.
+            self._agenda_ahead = None
         moment = getattr(self, "_moment", None)
         after = moment.take_after_tick() if moment is not None else []
         if after:
@@ -4705,6 +4710,50 @@ class MomentTask:
                         "ahead of the tick", exc_info=True)
         self._fold_engagement()
         self._hold_wants_ahead()
+        self._load_agenda_ahead()
+
+    def _load_agenda_ahead(self) -> None:
+        """BRIEF 809: on the prefetch's worker thread, before the tick (and
+        before the gate holds each item's record, `Gate._hold_record_reads`):
+        the agenda is LOADED here (`agenda.load`, its first touch included --
+        `drop_closed_sources`' record reads, `sighting.stamp`, `worth.stamp`'s
+        grounds through `telling.record_grounds` and `_stamp_camera`, each
+        saved), and kept for this tick's reads of it (`_tick_agenda`). Live
+        12-04/05 an item the mind loop wrote while the prefetch ran was first
+        touched INSIDE the tick, on the loop: 45 of the day's 60
+        `not taken ahead` lines. Its reads are keyed by each new item (its
+        record, its words, his turns, the tool calls, the ledger), so they
+        are not held: the load that makes them leaves the loop. Never raises:
+        on a failure the tick loads it itself, as before."""
+        self._agenda_ahead = None
+        try:
+            from mind import agenda
+
+            self._agenda_ahead = agenda.load(self._store)
+        except Exception:  # noqa: BLE001 - the tick's own load will say
+            log.warning("moment: the agenda could not be loaded ahead of the tick",
+                        exc_info=True)
+
+    def _tick_agenda(self) -> dict[str, Any]:
+        """BRIEF 809: the agenda a SERVED tick reads (its drain,
+        `_agenda_candidates`, and the held join and the correction's look,
+        `_agenda_rows`): the one loaded ahead (`_load_agenda_ahead`), unless
+        the tick itself has written the agenda's row since (498: a tick reads
+        its own writes). Every other read -- outside `serving()`, on a tick no
+        worker went ahead of -- is `agenda.load` as before. An item another
+        writer added while the prefetch ran is the next tick's, as 498 serves
+        any answer someone else's write made stale. Each caller gets its own
+        state and items list (the rows are shared, read only)."""
+        from mind.common import state_key
+
+        from mind import agenda, topics
+
+        ahead = getattr(self, "_agenda_ahead", None)
+        wrote = getattr(self._store, "tick_wrote", None)
+        if (ahead is not None and topics.served_on_the_loop(self._store)
+                and not (callable(wrote) and wrote("state", state_key(agenda.STATE)))):
+            return {**ahead, "items": list(ahead.get("items") or ())}
+        return agenda.load(self._store)
 
     def _hold_wants_ahead(self) -> None:
         """LOOPHOLD (decision 216): on the prefetch's worker thread, before the
@@ -8195,7 +8244,6 @@ class Gate:
         opinion reading made at its making (by the item's ref), else none.
         Never raises: a failure is the fault reading, 1.0."""
         from mind import agenda, spent, subject, topics
-        from mind import residents as mind_residents
 
         try:
             meta = dict(getattr(candidate, "meta", None) or {})
@@ -8210,7 +8258,8 @@ class Gate:
                 if kind == spent.KIND_CURIOSITY:
                     key = topics.follow(self._store, key)
                 return spent.record_reading(
-                    kind, key, read_row=lambda k: mind_residents._raw(self._store, k),
+                    #: BRIEF 809: in the tick, from the held sets (`topics.record_row`).
+                    kind, key, read_row=lambda k: topics.record_row(self._store, k),
                     goals_state=rows_read.get(subject.GOALS_STATE), agenda_state=state,
                     family=str((item or {}).get("family") or ""),
                     topic_key=str((item or {}).get("topic_key") or ""), now=self._wall())
