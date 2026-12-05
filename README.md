@@ -301,7 +301,7 @@ flowchart LR
     merge --> guard["One line per snippet, clipped, role forgeries stripped"] --> block["Recall block: 160 tokens in the prompt tail"]
 ```
 
-The legs run in order of value, and the clock is read after each one. When the budget is gone the remaining legs are skipped. Recall never raises, so the turn always goes out (`brain/src/brain/context/recall.py`).
+The legs run in order of value, and the clock is read after each one. When the budget is gone the remaining legs are skipped. Recall never raises, so the turn always goes out (`brain/src/brain/context/recall.py`). Beside the legs, pages, facts and the newest marked moments are held as one numpy matrix in memory (`brain/src/brain/context/warm_memory.py`) and searched on his stable partial while he is still speaking; what is in hand when the first request is built joins it, the request never waits, and the `late_context` row records in or late (799).
 
 - Automatic recall reads this conversation's spoken turns and the ledger rows a person could have caused. It leaves out inner-life text and the robot's own findings.
 - On request, the `recall_memory` tool searches his own words on the live session first, whatever session the caller is on (715), then facts, moments, findings (FTS5 and `finding_vectors`), conversation, topic pages and whole days, with no deadline (`brain/src/brain/tools/memory.py`).

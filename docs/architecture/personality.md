@@ -1878,9 +1878,17 @@ give the robot the ability to search it's own memories?"). Every marked moment a
 every made thing is reachable: those legs query by event on the ledger's index with no
 limit, and facts by key range (795; before it the moments leg read the newest 500
 `memory` rows and reached 91 of 4,191 marked moments, the made leg none). The automatic half: a fast leg on the turn's critical path over the corpus and this
-conversation's spoken turns only, with a 0.4 s deadline and nothing kept between
-turns (a warm cache that distils memories between turns is intended, not built:
-558). The deadline is the turn's own: at 0.4 seconds his words go to the
+conversation's spoken turns only, with a 0.4 s deadline (a cache that distils
+memories between turns is intended, not built: 558). Beside it, memory held warm: the
+page vectors and gists, every fact and the newest marked moments sit in one matrix in
+memory, refreshed on a thread when a row changes, and are searched on his stable
+partial while he is still speaking, with no second-model call in front (the same 0.35
+floor; at most one page, two facts, two moments). Whatever is in hand when the first
+request is built joins it; the request never waits, a miss is kept for his next turn,
+and the turn's row says which ("in the first request" or late by how many ms). A turn
+under 24 characters is searched as its thread's subject with his words (799; Ryan,
+2026-12-04, decision 352: "nearly instant data retrevial and having conversation context from memory recall"; on that
+day the second model's memory lookups were in 0 of 45 replies they were made for). The deadline is the turn's own: at 0.4 seconds his words go to the
 model with whatever recall has by then, and what recall returns later is kept and
 rides his next turn when that turn is on the same subject, never the reply being
 written (667: until 2026-11-28 the turn waited for recall however long it took, and one
