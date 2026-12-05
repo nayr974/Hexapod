@@ -589,7 +589,7 @@ def asked_rows(store: StoreLike, *, now: float) -> list[tuple[str, dict[str, Any
     #: overheard speech alone IS asked, priced as a thought and worded as
     #: overheard (`brain.social.l4.OVERHEARD_FRAME`, `overheard_said`).
     from .telling import unplaced
-    from .topics import answered_twin
+    from .topics import answered_twin, twin_index
 
     #: BRIEF 808: in a collect, the collect's one read (`agenda.collect_cache`).
     out = [(k, r) for k, r in curiosity.open_rows(store, cache=agenda.collect_cache())
@@ -597,9 +597,11 @@ def asked_rows(store: StoreLike, *, now: float) -> list[tuple[str, dict[str, Any
            and about_him_or_the_room(r) and not own_error(r.get("question"))
            and not unplaced(store, r, now=now)]
     #: BRIEF 764 (2): nor a question he has answered, asked again.
+    #: BRIEF 810: against the collect's one index of the answered pool, each
+    #: question's words once a collect (`topics.twin_index`).
     if out:
-        answered = curiosity.resolved_rows(store, cache=agenda.collect_cache())
-        out = [(k, r) for k, r in out if not answered_twin(store, r, answered=answered)]
+        index = twin_index(store, cache=agenda.collect_cache())
+        out = [(k, r) for k, r in out if not answered_twin(store, r, index=index)]
     out.sort(key=lambda kr: -curiosity.effective_salience(kr[1], now))
     return out
 
