@@ -57,6 +57,7 @@ from .common import (
     pressure,
     pressure_clears_at,
     read_state,
+    row_memo_for,
     slug,
     state_key,
     write_state,
@@ -2984,7 +2985,20 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     faculty by its `writer_name`, and the collect's own passes), so the caller
     can put each one's seconds and rows read on the job's row. `mind/` only
     names the stages; what is measured is `brain`'s.
+
+    BRIEF 812: the collect's one cache (808's) holds its row memo
+    (`common.row_memo_for`) for the whole collect: a ledger or fact row read
+    by its id is read once a collect, and none is kept past it.
     """
+    #: BRIEF 808: one cache for the collect, the faculties' and the look's.
+    cache: dict[str, Any] = {}
+    with row_memo_for(cache):
+        return _collect(store, now=now, writers=writers, tz=tz, stage=stage, cache=cache)
+
+
+def _collect(store: Any, *, now: float, writers: Sequence[Any], tz: str,
+             stage: Callable[[str], contextlib.AbstractContextManager[Any]] | None,
+             cache: dict[str, Any]) -> dict[str, Any]:
     stage = stage if stage is not None else _unmetered
     with stage("load"):
         state = load(store, now=now)
@@ -3054,8 +3068,6 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     #: turn, and this collect's.
     was_cut = {str(i) for i in (state.get(FRAGMENT_REFUSED_KEY) or ())}
     cut_now: list[str] = []
-    #: BRIEF 808: one cache for the collect, the faculties' and the look's.
-    cache: dict[str, Any] = {}
     for writer in writers:
         items_for = getattr(writer, "agenda_items", None)
         if items_for is None:

@@ -23,6 +23,8 @@ Local time. `local_hour` and `quiet_hours` are wall-clock rules ("07..20 only",
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import copy
 import datetime as _dt
 import json
@@ -30,7 +32,7 @@ import logging
 import math
 import re
 import threading
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from typing import Any, Protocol, runtime_checkable
 from zoneinfo import ZoneInfo
 
@@ -1025,12 +1027,114 @@ def cas_update(store: StoreLike, name: str,
             return None
         if landed:
             rebase(name, body)
+            forget_row("state", key)
             return body
         log.info("mind: state %s moved under its writer (attempt %d of %d); re-applying "
                  "its change", key, attempt, ROW_ATTEMPTS)
     log.error("mind: state %s moved under its writer on all %d attempts; gave up, the row "
               "keeps the other writer's value", key, ROW_ATTEMPTS)
     return None
+
+
+#: **BRIEF 812: THE COLLECT'S ROW MEMO.** A row the collect reads by its id
+#: (`telling`'s ledger and fact rows, `_seen_row` / `_fact_payload` /
+#: `_traced_seen`) is read ONCE per collect: what is left of the agenda's
+#: collect was 42.5k single-row reads in `add` and 6.3k in `worth` (gx10-1
+#: 15:09Z 12-05, read-only: 38,351 ledger reads of 779 rows, 3,700 fact
+#: reads of 122), each one waiting on the GIL beside the brain's threads.
+#: The memo is one dict in the collect's cache (807's, `agenda.collect`'s
+#: `cache["rows"]`), keyed `(table, id)` -> the row (None: no such row), set
+#: as this context for the one collect and gone with it, so a row changed
+#: between two collects is read changed by the second. NOTHING IS WRITTEN
+#: THROUGH IT: a write goes to the store as it always did, and a `state` row
+#: a `cas_row` or `cas_update` lands is dropped from it (`forget_row`), with
+#: every answer derived from a state row (`DERIVED`), so it is read again.
+#: Outside a collect there is no memo and every read is the read it was.
+ROW_MEMO_KEY = "rows"
+#: The memo's own answers derived from rows (`telling._traced_seen`'s), cleared
+#: whenever a state row is dropped.
+DERIVED = "derived"
+#: The most ids one `IN` read names.
+ROW_CHUNK = 500
+_ROW_MEMO: contextvars.ContextVar[dict[Any, Any] | None] = contextvars.ContextVar(
+    "mind_row_memo", default=None)
+
+
+def row_memo() -> dict[Any, Any] | None:
+    """BRIEF 812: the running collect's row memo, or None outside a collect."""
+    return _ROW_MEMO.get()
+
+
+@contextlib.contextmanager
+def row_memo_for(cache: dict[str, Any]) -> Iterator[dict[Any, Any]]:
+    """BRIEF 812: the row memo, `cache[ROW_MEMO_KEY]`, for the `with` body."""
+    memo = cache.setdefault(ROW_MEMO_KEY, {})
+    held = _ROW_MEMO.set(memo)
+    try:
+        yield memo
+    finally:
+        _ROW_MEMO.reset(held)
+
+
+def rows_by_id(store: StoreLike, table: str, ids: Iterable[Any]) -> dict[int, Any]:
+    """BRIEF 812: each id's row of `table` (an id that is not an integer, or
+    no row, is left out). In a collect an id the memo holds is not read
+    again; the rest are read together, one id as the single-row read it
+    always was (`where={"id": i}, limit=1`), several in ONE `IN` read on the
+    table's integer primary key (`ROW_CHUNK` a read). The rows are the
+    store's, shared through the memo: read them, never change them. Raises
+    what the store raises."""
+    want: dict[int, None] = {}
+    for ident in ids:
+        try:
+            want[int(ident)] = None
+        except (TypeError, ValueError):
+            continue
+    memo = _ROW_MEMO.get()
+    out: dict[int, Any] = {}
+    miss: list[int] = []
+    for ident in want:
+        if memo is not None and (table, ident) in memo:
+            row = memo[(table, ident)]
+            if row is not None:
+                out[ident] = row
+        else:
+            miss.append(ident)
+    for start in range(0, len(miss), ROW_CHUNK):
+        part = miss[start:start + ROW_CHUNK]
+        where: dict[str, Any] = {"id": part[0] if len(part) == 1 else part}
+        got: dict[int, Any] = {}
+        for row in store.query(table, where=where, limit=len(part)) or ():
+            if isinstance(row, Mapping) and row.get("id") is not None:
+                got[int(row["id"])] = row
+        for ident in part:
+            row = got.get(ident)
+            if memo is not None:
+                memo[(table, ident)] = row
+                if row is not None and row.get("key"):
+                    memo[(table, "key", str(row["key"]))] = ident
+            if row is not None:
+                out[ident] = row
+    return out
+
+
+def forget_row(table: str, key: str) -> None:
+    """BRIEF 812: a row just written under `key` is not served from the
+    running collect's memo afterwards: its entry and every derived answer
+    go. Outside a collect it does nothing."""
+    memo = _ROW_MEMO.get()
+    if memo is None:
+        return
+    ident = memo.pop((table, "key", str(key)), None)
+    if ident is not None:
+        memo.pop((table, ident), None)
+    memo.pop(DERIVED, None)
+
+
+def derived_memo() -> dict[Any, Any] | None:
+    """BRIEF 812: the running collect's answers derived from rows, or None."""
+    memo = _ROW_MEMO.get()
+    return None if memo is None else memo.setdefault(DERIVED, {})
 
 
 def cas_row(store: StoreLike, key: str,
@@ -1062,9 +1166,12 @@ def cas_row(store: StoreLike, key: str,
         try:
             if set_if is None:
                 store.set("state", key, {"json": body}, writer=writer)
+                forget_row("state", key)
                 return body
             expect = None if got is None else {"json": got.get("json")}
             if set_if("state", key, {"json": body}, expect=expect, writer=writer):
+                #: BRIEF 812: what a collect's memo held of this row is gone.
+                forget_row("state", key)
                 return body
         except Exception:  # noqa: BLE001
             log.warning("mind: state %s could not be written", key, exc_info=True)
