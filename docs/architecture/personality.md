@@ -174,7 +174,11 @@ description returned, and the gist's frame with its reading when nothing else wa
 for five minutes, a clip at most once a minute, on gx10-1 for two days (781). From those kept items he freezes one sample on the
 console's Yardstick page and marks each reading (how many people, who, doing what, free
 or occupied, the description right or wrong); every reader tried later is scored on that
-one set (780, decision 348). The scene's description of a person never
+one set (780, decision 348). The same page runs a guided gesture session: it prompts
+him one gesture at a time, near then far, with lookalikes that are no gesture, and for
+the session every frame is kept as it arrives, so the labels come from the script; a
+landmark model and the vision readers are scored on it as a bench arm, and no live
+gesture event is built from it (802, decision 358). The scene's description of a person never
 becomes something the robot says to him. Not everything the scene reader writes is an
 activity: "nothing happening", a sentence about the camera, the view or the robot
 itself, and a description of a person are each refused by kind before they can be
