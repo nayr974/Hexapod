@@ -219,18 +219,18 @@ def test_the_half_life_is_a_hearing_setting_and_lands_switched_on():
     from brain.social import unmute_evidence as ue
 
     spec = knobs.CATALOGUE_BY_NAME["hearing.unmute_half_life_s"]
-    assert spec.value == ue.UNMUTE_HALF_LIFE_S == 10.0
+    assert spec.value == ue.UNMUTE_HALF_LIFE_S == 30.0
     assert spec.min > 0.0, "a half-life of zero would land it switched off"
     assert spec.name in knobs.REFUSED_AS_400 and spec.name in knobs.READ_BY_THE_GATE
-    assert knobs.public({"key": spec.name, "value": 10.0})["live"] is True
+    assert knobs.public({"key": spec.name, "value": 30.0})["live"] is True
 
 
 def test_the_gate_reads_the_setting_inside_its_bounds(store):
     from brain.social import unmute_evidence as ue
 
-    assert ue.half_life_s(store) == 10.0
-    store.set("knobs", ue.UNMUTE_HALF_LIFE_KNOB, {"value": 30.0}, writer="brain.console")
     assert ue.half_life_s(store) == 30.0
+    store.set("knobs", ue.UNMUTE_HALF_LIFE_KNOB, {"value": 45.0}, writer="brain.console")
+    assert ue.half_life_s(store) == 45.0
 
 
 TOKEN = "console-token-for-the-801-tests"
@@ -263,7 +263,7 @@ def test_a_bad_half_life_is_refused_400_and_nothing_is_stored(client, bad):
                    json={"value": bad})
     assert r.status_code == 400, (r.status_code, r.text)
     listed = {k["key"]: k for k in client.get("/api/knobs", headers=auth).json()["knobs"]}
-    assert listed["hearing.unmute_half_life_s"]["value"] == 10.0
+    assert listed["hearing.unmute_half_life_s"]["value"] == 30.0
 
 
 def test_a_good_half_life_is_stored_and_live(client):
