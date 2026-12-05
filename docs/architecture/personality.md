@@ -572,7 +572,10 @@ ideas, a curiosity, a loom, a preoccupation, a follow-up, the note's open items 
 talk's end, the agenda, a goal), each refusal a `fragment.refused` row (a doubt about what it
 heard, whether he said a word or what a garbled stretch was, is refused the same way,
 reason `hearing_doubt`: it is a repair of the live exchange and never a thing to raise
-later; 825, decision 360); the reply may
+later; 825, decision 360); an ask that was put to him and answered closes
+its item whichever of the item's lines carried it and whichever row the answer was
+booked to (`ask_answered`; 827), and a line the check withheld is named on its retry's
+row, the retry withdrawn if any of the first was heard; the reply may
 still ask what he meant then and there. A volunteered line whose grounds have dates may
 not carry a past day word they do not make true, "this afternoon" included (803: on
 2026-12-05 it asked about "the game thing from this afternoon", minted thirteen days
