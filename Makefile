@@ -476,7 +476,7 @@ test-clock-edge:  ## 661b: the day-helper tests stepping across 04:00 local at +
 	    || { echo "  edge arm: the log has no clock-edge line, so the clock was NOT moved"; exit 1; }; \
 	$(UV) run python tools/pytest_clock_shift.py --check $(CLOCK_LOG).edge.log --files $$files
 
-# 776: THE FOUR ARMS AT ONCE (`tools/clock_arms.py`). +30, +180, +400 and the edge
+# 776: THE ARMS AT ONCE (`tools/clock_arms.py`; 804 added the night arm). +30, +180, +400 and the edge
 # arm were four runs of the same files in series; they share nothing but the files,
 # so they are four processes started together, each with its own log
 # ($(CLOCK_LOG).<arm>.log) and its own `--check` verdict, printed after all four end
@@ -489,7 +489,7 @@ test-clock-edge:  ## 661b: the day-helper tests stepping across 04:00 local at +
 # unexpected test ids under `clock arm <arm> RED`. `test-clock-edge` still runs the
 # edge arm alone.
 CLOCK_SHARDS ?= 0
-test-clock:  ## +30, +180, +400 days and the 04:00 edge AT ONCE (112 C.10, 776); CLOCK_TESTS= narrows it (348)
+test-clock:  ## +30, +180, +400 days, the 04:00 edge and the 01:30 night arm AT ONCE (776, 804); CLOCK_TESTS= narrows it (348)
 	@UV="$(UV)" $(PY) tools/clock_arms.py --log $(CLOCK_LOG) --shards $(CLOCK_SHARDS) $(CLOCK_TESTS) \
 	    -- -p pytest_clock_shift -p no:warnings --tb=line -q -q -m "not replay and not live"
 
