@@ -53,7 +53,16 @@ from typing import Any
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
-from .common import DEFAULT_TZ, StoreLike, epoch, is_his_words, truncate
+from .common import (
+    DEFAULT_TZ,
+    StoreLike,
+    derived_memo,
+    epoch,
+    is_his_words,
+    row_memo,
+    rows_by_id,
+    truncate,
+)
 
 TELL = "tell"
 TELL_ASK = "tell_ask"
@@ -317,12 +326,17 @@ SEEN_ACTIVITY_EVENTS: frozenset[str] = frozenset({"seen_activity.novel"})
 
 def _seen_row(store: StoreLike, ledger_id: Any) -> str:
     """A perception row's words by its ledger id, or a seen activity's ("" for
-    any other row)."""
+    any other row). BRIEF 812: in a collect the row is read once
+    (`common.rows_by_id`, the collect's memo)."""
     try:
-        rows = store.query("ledger", where={"id": int(ledger_id)}, limit=1)
+        row = rows_by_id(store, "ledger", [ledger_id]).get(int(ledger_id))
     except Exception:  # noqa: BLE001
         return ""
-    row = rows[0] if rows else None
+    return _seen_words(row)
+
+
+def _seen_words(row: Any) -> str:
+    """`_seen_row`'s words of a ledger row already read. PURE."""
     if not isinstance(row, Mapping):
         return ""
     body = row.get("json")
@@ -338,10 +352,10 @@ def _seen_row(store: StoreLike, ledger_id: Any) -> str:
 def _ledger_words(store: StoreLike, ledger_id: Any) -> str:
     """BRIEF 741b (2): a ledger row's own words (a moment, a finding)."""
     try:
-        rows = store.query("ledger", where={"id": int(ledger_id)}, limit=1)
+        row = rows_by_id(store, "ledger", [ledger_id]).get(int(ledger_id))
     except Exception:  # noqa: BLE001
         return ""
-    body = (rows[0] if rows else {}).get("json")
+    body = (row or {}).get("json")
     if not isinstance(body, Mapping):
         return ""
     for field in ("moment", "finding", "text", "thought"):
@@ -368,51 +382,112 @@ def his_part(fact: Any) -> str:
 
 def _fact_payload(store: StoreLike, ident: Any) -> Mapping[str, Any] | None:
     try:
-        rows = store.query("state", where={"id": int(ident)}, limit=1)
+        row = rows_by_id(store, "state", [ident]).get(int(ident))
     except Exception:  # noqa: BLE001
         return None
-    body = (rows[0] if rows else {}).get("json")
+    return _fact_body(row)
+
+
+def _fact_body(row: Any) -> Mapping[str, Any] | None:
+    """`_fact_payload`'s fact of a state row already read. PURE."""
+    body = (row or {}).get("json") if isinstance(row, Mapping) else None
     return body if isinstance(body, Mapping) and body.get("fact") else None
 
 
-def _traced_seen(store: StoreLike, payload: Mapping[str, Any], depth: int) -> list[Ground]:
+def _traced_seen(store: StoreLike, payload: Mapping[str, Any], depth: int,
+                 ident: Any = None) -> list[Ground]:
     """BRIEF 741b (2): the camera's rows a thought-fact rests on: the ledger
     rows its pass names (`source.rows`, 597's: the row the camera armed the
     pass on first, 741b) that are seen, and what its pass's recall returned
     as seen or as a thought-fact on the camera, on the fact's own words.
-    Bounded by `depth`. Never raises."""
+    Bounded by `depth`. Never raises.
+
+    BRIEF 812: the rows its pass names are read in one read, and the rows
+    their recalls returned in one more a table (`common.rows_by_id`); in a
+    collect each is read once for the collect, and the answer for a fact
+    (`ident`, its state id) at a depth is kept for the collect
+    (`common.derived_memo`), so a fact cited by many items is traced once."""
+    derived = derived_memo() if ident is not None else None
+    memo_key: tuple[Any, ...] | None = None
+    if derived is not None:
+        try:
+            memo_key = ("traced", int(ident), int(depth))
+        except (TypeError, ValueError):
+            memo_key = None
+        if memo_key is not None and memo_key in derived:
+            return list(derived[memo_key])
+    out = _trace(store, payload, depth)
+    if derived is not None and memo_key is not None:
+        derived[memo_key] = tuple(out)
+    return out
+
+
+def _trace(store: StoreLike, payload: Mapping[str, Any], depth: int) -> list[Ground]:
     out: list[Ground] = []
     source = payload.get("source")
     refs = source.get("rows") if isinstance(source, Mapping) else None
     words = _content(payload.get("fact"))
-    for ref in refs or ():
-        text = str(ref or "")
-        if not text.startswith("ledger:") or not text[7:].isdigit():
-            continue
-        seen = _seen_row(store, text[7:])
+    named = [str(ref or "") for ref in refs or ()]
+    named = [t for t in named if t.startswith("ledger:") and t[7:].isdigit()]
+    try:
+        rows = rows_by_id(store, "ledger", [t[7:] for t in named])
+    except Exception:  # noqa: BLE001
+        rows = {}
+    #: What their recalls returned, each table in one read.
+    returned_of: dict[int, list[Mapping[str, Any]]] = {}
+    ledger_ids: list[Any] = []
+    state_ids: list[Any] = []
+    if depth > 0 and words:
+        for text in named:
+            row = rows.get(int(text[7:]))
+            if _seen_words(row):
+                continue
+            body = row.get("json") if isinstance(row, Mapping) else None
+            returned = body.get("returned") if isinstance(body, Mapping) else None
+            kept = [g for g in returned or () if isinstance(g, Mapping)
+                    and g.get("standing") in (SEEN, THOUGHT)]
+            returned_of[int(text[7:])] = kept
+            for got in kept:
+                if got.get("table") == "ledger" and got.get("standing") == SEEN:
+                    ledger_ids.append(got.get("id"))
+                elif got.get("table") == "state":
+                    state_ids.append(got.get("id"))
+    seen_rows = _read_ids(store, "ledger", ledger_ids)
+    fact_rows = _read_ids(store, "state", state_ids)
+    for text in named:
+        seen = _seen_words(rows.get(int(text[7:])))
         if seen:
             out.append(Ground(standing=SEEN, text=seen, ref=text))
             continue
         if depth <= 0 or not words:
             continue
-        try:
-            rows = store.query("ledger", where={"id": int(text[7:])}, limit=1)
-        except Exception:  # noqa: BLE001
-            continue
-        body = (rows[0] if rows else {}).get("json")
-        returned = body.get("returned") if isinstance(body, Mapping) else None
-        for got in returned or ():
-            if not isinstance(got, Mapping) or got.get("standing") not in (SEEN, THOUGHT):
-                continue
+        for got in returned_of.get(int(text[7:])) or ():
             if got.get("table") == "ledger" and got.get("standing") == SEEN:
-                seen = _seen_row(store, got.get("id"))
+                seen = _seen_words(_by_id(seen_rows, got.get("id")))
                 if seen and words & _content(seen):
                     out.append(Ground(standing=SEEN, text=seen, ref=f"ledger:{got.get('id')}"))
             elif got.get("table") == "state":
-                inner = _fact_payload(store, got.get("id"))
+                inner = _fact_body(_by_id(fact_rows, got.get("id")))
                 if inner and words & _content(inner.get("fact")):
-                    out += _traced_seen(store, inner, depth - 1)
+                    out += _traced_seen(store, inner, depth - 1, ident=got.get("id"))
     return out
+
+
+def _read_ids(store: StoreLike, table: str, ids: Sequence[Any]) -> dict[int, Any]:
+    """`rows_by_id`, an unread table no rows (as each single read was)."""
+    if not ids:
+        return {}
+    try:
+        return rows_by_id(store, table, ids)
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _by_id(rows: Mapping[int, Any], ident: Any) -> Any:
+    try:
+        return rows.get(int(ident))
+    except (TypeError, ValueError):
+        return None
 
 
 def _content(text: Any) -> set[str]:
@@ -438,7 +513,7 @@ def _fact_grounds(store: StoreLike, cite: Mapping[str, Any]) -> list[Ground]:
         return [Ground(standing=standing, text=text, ref=ref)]
     if standing in (HEARD, OVERHEARD):
         return [Ground(standing=OVERHEARD, text=text, ref=ref)]
-    traced = _traced_seen(store, payload, TRACE_DEPTH)
+    traced = _traced_seen(store, payload, TRACE_DEPTH, ident=cite.get("id"))
     return traced or [Ground(standing=THOUGHT, text=text, ref=ref)]
 
 
@@ -595,6 +670,14 @@ def record_grounds(store: StoreLike, row: Mapping[str, Any], *,
 def _curiosity_grounds(store: StoreLike, row: Mapping[str, Any], *,
                        now: float | None) -> list[Ground]:
     out: list[Ground] = []
+    #: BRIEF 812: in a collect, the ledger and fact rows the row cites are
+    #: read together, one read a table, into the collect's memo.
+    if row_memo() is not None:
+        cites = [c for c in row.get("cites") or () if isinstance(c, Mapping)
+                 and not (c.get("standing") == FOUND and str(c.get("call") or "").isdigit())]
+        for table in ("ledger", "state"):
+            _read_ids(store, table, [c.get("id") for c in cites if c.get("table") == table
+                                     and str(c.get("id") or "").isdigit()])
     #: His turns the row cites (`cites`: `{table: turns, id}`).
     for cite in row.get("cites") or ():
         if isinstance(cite, Mapping) and cite.get("table") == "turns":
