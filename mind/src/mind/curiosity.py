@@ -23,6 +23,7 @@ this module is s4.5's integrator, which is that replacement.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
@@ -52,6 +53,7 @@ from .residents import (
     BUDGET_NAMES,
     BUDGET_OFFERED_PER_TICK,
     CURIOSITY_CLOSED,
+    CURIOSITY_PREFIX,
     DECAY_STATE,
     DURABLE_ABANDON_S,
     DURABLE_OFFERED_PER_TICK,
@@ -64,6 +66,7 @@ from .residents import (
     KIND_SOURCES,
     KNOWN_FIXTURE,
     REFLECTIVE_CAP,
+    RESOLVED_STATUSES,
     SALIENCE_HALFLIFE_D,
     curiosity_budget,
     curiosity_key,
@@ -366,7 +369,8 @@ def is_open(row: Mapping[str, Any]) -> bool:
     return str(row.get("status") or "open") in OPEN_STATUSES
 
 
-def open_rows(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
+def open_rows(store: StoreLike, *, cache: dict[str, Any] | None = None
+              ) -> list[tuple[str, dict[str, Any]]]:
     """Every open row, LESS any the seen-activity ledger minted from a null
     observation (brief 396): "No activity observed." is nothing to wonder
     about, so it is no candidate, no arm and no render, whether or not the
@@ -375,11 +379,85 @@ def open_rows(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
     BRIEF 648: read as the live rows (`residents.read_live_curiosities`),
     never the whole ledger: `is_open` is the same predicate the store's
     narrowing applies, and it is kept here so a double that does not narrow
-    still answers the same rows."""
+    still answers the same rows.
+
+    BRIEF 808: with a `cache` (the agenda collect's, `agenda.collect_cache`)
+    the rows are read ONCE into it (`open_rows_one_read`) and every caller
+    in that collect is handed that read, each row a copy of its own."""
     from .seen_activity import is_null_mint
 
-    return [(k, r) for k, r in read_live_curiosities(store)
-            if is_open(r) and not is_null_mint(r)]
+    if cache is not None:
+        if OPEN_ROWS_CACHE not in cache:
+            cache[OPEN_ROWS_CACHE] = open_rows_one_read(store)
+        rows: Sequence[tuple[str, dict[str, Any]]] = [
+            (k, dict(r)) for k, r in cache[OPEN_ROWS_CACHE]]
+    else:
+        rows = read_live_curiosities(store)
+    return [(k, r) for k, r in rows if is_open(r) and not is_null_mint(r)]
+
+
+#: **BRIEF 808: THE OPEN ROWS IN ONE ROW, BY A SEEK.** The agenda's topics
+#: and pursuit each read every open curiosity row (1,011 of 3,924 on 12-05)
+#: one row at a time, and beside the brain's busy threads each row waits for
+#: the GIL back (799c): 13 s and 6.4 s of the collect. Now one collect reads
+#: them once, as ONE aggregate row (807's `pages._ONE_READ_SQL` form), and
+#: hands both that read. Nothing is capped: every open row is in it. The
+#: read is `state_curiosity_status` (0028) by its expression -- spelled
+#: EXACTLY as `brain.store.store._EXPR_COLUMNS` spells it, or the index is
+#: lost silently -- with the `curiosity.` key RANGE beside it: on gx10-1's
+#: own statistics the store's `LIKE` read (`residents.curiosity_where`)
+#: plans `SCAN state USING INDEX sqlite_autoindex_state_1`, the whole table;
+#: this one plans `SEARCH state USING INDEX state_curiosity_status
+#: (<expr>=? AND key>? AND key<?)`.
+OPEN_ROWS_CACHE = "curiosity_open"
+RESOLVED_ROWS_CACHE = "curiosity_resolved"
+STATUS_EXPR = "coalesce(nullif(json_extract(json, '$.status'), ''), 'open')"
+
+
+def _status_one_read(statuses: Sequence[str]) -> tuple[str, tuple[str, ...]]:
+    return ("SELECT json_group_array(json_array(key, json(json))) FROM state "
+            f"WHERE {STATUS_EXPR} IN ({', '.join('?' for _ in statuses)}) "
+            "AND key >= ? AND key < ?",
+            (*statuses, CURIOSITY_PREFIX, CURIOSITY_PREFIX[:-1] + "/"))
+
+
+OPEN_ONE_READ: tuple[str, tuple[str, ...]] = _status_one_read(OPEN_STATUSES)
+#: And the rows he answered, which both faculties also read whole once each
+#: has a row to raise (`topics.answered_twin`'s pool): the same one read.
+RESOLVED_ONE_READ: tuple[str, tuple[str, ...]] = _status_one_read(RESOLVED_STATUSES)
+
+
+def _one_read(store: StoreLike, read: tuple[str, tuple[str, ...]], fallback: Any
+              ) -> list[tuple[str, dict[str, Any]]]:
+    read_sql = getattr(store, "read_sql", None)
+    if read_sql is None:
+        return fallback(store)
+    try:
+        got = read_sql(*read)
+        pairs = json.loads((got[0][0] if got else "[]") or "[]")
+    except Exception:  # noqa: BLE001 - the many-row read is the way back
+        return fallback(store)
+    return sorted(((str(k), v) for k, v in pairs if isinstance(v, dict)),
+                  key=lambda kv: kv[0])
+
+
+def open_rows_one_read(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
+    """BRIEF 808: `read_live_curiosities(store)` in one row (`OPEN_ONE_READ`):
+    the same rows, by key. A store without `read_sql`, or a row whose json is
+    not JSON, reads the many-row way instead. Never raises."""
+    return _one_read(store, OPEN_ONE_READ, read_live_curiosities)
+
+
+def resolved_rows(store: StoreLike, *, cache: dict[str, Any] | None = None
+                  ) -> list[tuple[str, dict[str, Any]]]:
+    """BRIEF 808: `read_resolved_curiosities(store)`; with a collect's `cache`,
+    read once into it in one row (`RESOLVED_ONE_READ`), each row a copy."""
+    if cache is None:
+        return read_resolved_curiosities(store)
+    if RESOLVED_ROWS_CACHE not in cache:
+        cache[RESOLVED_ROWS_CACHE] = _one_read(store, RESOLVED_ONE_READ,
+                                               read_resolved_curiosities)
+    return [(k, dict(r)) for k, r in cache[RESOLVED_ROWS_CACHE]]
 
 
 #: **BRIEF 443: A NEAR-DUPLICATE RE-ARMS THE OPEN ROW INSTEAD OF MINTING.**
