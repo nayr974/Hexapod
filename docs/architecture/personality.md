@@ -1874,7 +1874,10 @@ conversation without a tool call, and the robot can also ask its own memory a
 question when the conversation refers to something the automatic recall did
 not carry (`recall_memory`, 254, under the same scoping and exclusions, so a
 remembered thing reads the same however it arrived; Ryan, 2026-10-22: "Can we
-give the robot the ability to search it's own memories?"). The automatic half: a fast leg on the turn's critical path over the corpus and this
+give the robot the ability to search it's own memories?"). Every marked moment and
+every made thing is reachable: those legs query by event on the ledger's index with no
+limit, and facts by key range (795; before it the moments leg read the newest 500
+`memory` rows and reached 91 of 4,191 marked moments, the made leg none). The automatic half: a fast leg on the turn's critical path over the corpus and this
 conversation's spoken turns only, with a 0.4 s deadline and nothing kept between
 turns (a warm cache that distils memories between turns is intended, not built:
 558). The deadline is the turn's own: at 0.4 seconds his words go to the
