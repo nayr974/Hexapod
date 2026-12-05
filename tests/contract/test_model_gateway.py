@@ -201,6 +201,10 @@ class StubState:
     #: Threading events because the stub runs on its own loop in its own thread.
     hold: threading.Event | None = None
     arrived: threading.Event = field(default_factory=threading.Event)
+    #: BRIEF 819: set when the client closes the connection of a request the
+    #: stub is HOLDING (before it has sent the response headers), so a test
+    #: sees the abort reach the wire rather than inferring it.
+    disconnected: threading.Event = field(default_factory=threading.Event)
 
     def reset(self) -> None:
         self.requests.clear()
@@ -217,6 +221,7 @@ class StubState:
         self.continuous_prompt_tokens = 1600
         self.hold = None
         self.arrived = threading.Event()
+        self.disconnected = threading.Event()
 
     @property
     def last(self) -> dict[str, Any]:
@@ -237,7 +242,17 @@ def build_app(state: StubState) -> FastAPI:
         state.arrived.set()
         hold = state.hold
         if hold is not None:
-            await asyncio.to_thread(hold.wait)
+            #: BRIEF 819: while the headers are held, the next ASGI message
+            #: after the body is the client's disconnect, if it closes.
+            async def watch() -> None:
+                if (await request.receive()).get("type") == "http.disconnect":
+                    state.disconnected.set()
+
+            watcher = asyncio.ensure_future(watch())
+            try:
+                await asyncio.to_thread(hold.wait)
+            finally:
+                watcher.cancel()
         if state.status != 200:
             return PlainTextResponse(state.error_body, status_code=state.status)
         if state.response_delay_s:
@@ -1647,6 +1662,121 @@ async def test_a_streamed_ambient_call_waiting_on_a_full_pool_and_not_aborted_pr
             assert isinstance(rest[-1], UsageDelta)
             assert len(state.requests) == 1
             assert pool.in_use == pool.size - 1
+
+    assert [r.get("error") for r in ledger.rows] == [None]
+    assert ABORTED_IN not in ledger.rows[0]
+
+
+# --------------------------------------------------------------------------
+# BRIEF 819 (personality.md section 9, decision 216): 817's last window. An
+# abort that arrives after `stream_turn`'s POST and before the response
+# headers found nothing bound to the handle (the read loop had not begun), so
+# the stream waited for the headers and the cancel reached the engine late,
+# beside his turn. The stub HOLDS the headers on an event; the abort is sent
+# once the stub has the request; the call must raise before the event is set.
+# --------------------------------------------------------------------------
+
+#: A hang guard only, never an order: on a gateway with the window open the
+#: call waits for headers the stub never sends, and this turns that hang into
+#: a failure. The pass path never reaches it; the order is asserted on events.
+_HANG_GUARD_S = 60.0
+
+
+@pytest.mark.asyncio
+async def test_a_streamed_ambient_call_aborted_before_its_headers_raises_at_once(
+    stubs: Stubs,
+) -> None:
+    """POSTed, headers held: the abort cancels the wait for the headers, the
+    call raises `AmbientAborted` while the stub still holds them, the stub sees
+    the connection close, the slot is handed back, his voice stream goes out,
+    and the row says `in_flight`."""
+    from brain.gateway.pool import HIS_TURN_TAG
+
+    state = stubs.a.state
+    held = threading.Event()
+    state.hold = held
+    ledger = InMemoryLedger()
+    try:
+        async with make_gateway(stubs, ledger=ledger) as gw:
+            gw.ambient_hold = _Valve()
+            stream = gw.stream_turn(turn(priority=1, tags={"consumer": "warm"}))
+            call = asyncio.ensure_future(stream.__anext__())
+            arrived = asyncio.ensure_future(asyncio.to_thread(state.arrived.wait))
+            await asyncio.wait({arrived, call}, return_when=asyncio.FIRST_COMPLETED)
+            assert arrived.done() and not call.done(), (
+                "the stream ended before the stub had its request")
+
+            assert gw.abort_ambient(tier="a", reason="voice:reachy") == ["warm"]
+            done, _ = await asyncio.wait({call}, timeout=_HANG_GUARD_S)
+            assert call in done, (
+                "the aborted stream is still waiting for its response headers")
+            #: the order: it raised while the stub still held the headers.
+            assert not held.is_set(), "the headers were released before it raised"
+            with pytest.raises(AmbientAborted) as caught:
+                call.result()
+
+            closed = asyncio.ensure_future(asyncio.to_thread(state.disconnected.wait))
+            await closed
+            assert state.disconnected.is_set(), "the stub saw the connection close"
+            pool = gw._pool("a")
+            assert pool.in_use == 0, "its slot was handed back"
+
+            #: his turn: the held handler keeps its own event; this one is not held.
+            state.hold = None
+            voice = [d async for d in gw.stream_turn(turn(
+                tags={"consumer": "turn", HIS_TURN_TAG: "1"}))]
+            assert isinstance(voice[0], TextDelta)
+            assert isinstance(voice[-1], UsageDelta)
+            assert len(state.requests) == 2, "the aborted POST, then his voice stream"
+            assert state.streams_completed == 1
+    finally:
+        #: never leave the stub's handler (or the wait threads) held
+        held.set()
+        state.arrived.set()
+        state.disconnected.set()
+
+    assert caught.value.consumer == "warm"
+    assert gw.ambient_in_flight() == [], "the registry is emptied by the finally"
+    aborted = [r for r in ledger.rows if r.get("error") == "AmbientAborted"]
+    assert len(aborted) == 1, "one row for the aborted stream"
+    assert aborted[0]["method"] == "stream_turn"
+    assert aborted[0].get(ABORTED_IN) == ABORTED_IN_IN_FLIGHT
+    assert [r.get(ABORTED_IN) for r in ledger.rows if r is not aborted[0]] == [None]
+
+
+@pytest.mark.asyncio
+async def test_a_streamed_ambient_call_not_aborted_while_its_headers_are_held_proceeds(
+    stubs: Stubs,
+) -> None:
+    """The other side: the same held headers and no abort. Released, the
+    stream reads to its end, the connection is not closed under it, and its
+    row carries no aborted_in."""
+    state = stubs.a.state
+    held = threading.Event()
+    state.hold = held
+    ledger = InMemoryLedger()
+    try:
+        async with make_gateway(stubs, ledger=ledger) as gw:
+            gw.ambient_hold = _Valve()
+            stream = gw.stream_turn(turn(priority=1, tags={"consumer": "warm"}))
+            call = asyncio.ensure_future(stream.__anext__())
+            arrived = asyncio.ensure_future(asyncio.to_thread(state.arrived.wait))
+            await asyncio.wait({arrived, call}, return_when=asyncio.FIRST_COMPLETED)
+            assert arrived.done() and not call.done(), (
+                "the stream ended before the stub had its request")
+            assert gw.ambient_in_flight("a")[0]["consumer"] == "warm"
+
+            held.set()
+            first = await call
+            rest = [d async for d in stream]
+            assert isinstance(first, TextDelta)
+            assert isinstance(rest[-1], UsageDelta)
+            assert state.streams_completed == 1 and state.streams_aborted == 0
+            assert not state.disconnected.is_set()
+            assert gw._pool("a").in_use == 0
+    finally:
+        held.set()
+        state.arrived.set()
 
     assert [r.get("error") for r in ledger.rows] == [None]
     assert ABORTED_IN not in ledger.rows[0]
