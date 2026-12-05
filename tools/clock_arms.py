@@ -35,6 +35,14 @@ once), its verdict line -- and:
     collection and on each shard by name, each shard's line prints it, and
     the names are removed from what the arm inherits, so a shard has no other
     way to get an offset. The edge arm needs one `clock-edge:` line PER SHARD.
+  * THE NIGHT ARM (planning, after 803): the arm's files (the span's, like
+    the offsets) with "now" at 01:30 local on the +30-day date, whatever the
+    wall clock reads -- inside 00:00-04:00, where the calendar date is a day
+    ahead of the note day (`mind.daynotes.NOTE_DAY_START_HOUR`). 803's test
+    took its day as the calendar date and was red only in that window; the
+    offset arms keep the wall clock's hour and the edge arm starts at 03:59:59
+    over the day-helper files only. Each shard must end inside the window
+    (`clock-night:` line), or the arm is red.
   * 800's PRIORITY: this process yields first (nice 19, idle I/O class) and
     every runner, collection and shard is its child.
 
@@ -68,6 +76,9 @@ TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 REPO_ROOT = TOOLS_DIR.parent
 OFFSETS = ("30", "180", "400")
 EDGE_DAYS = "30"
+#: 804: the night arm: the arm's files at local 01:30 on the +30-day date
+NIGHT_DAYS = "30"
+ARM_NAMES = (*OFFSETS, "edge", "night")
 MARKS = "not replay and not live"
 PYTEST_OPTS = ["-p", "pytest_clock_shift", "-p", "no:warnings",
                "--tb=line", "-q", "-q", "-m", MARKS]
@@ -129,7 +140,7 @@ def _uv() -> str:
 
 
 #: the names an arm's offset travels in: set per shard, never inherited (804)
-CLOCK_ENV = ("PYTEST_CLOCK_SHIFT_DAYS", "PYTEST_CLOCK_EDGE")
+CLOCK_ENV = ("PYTEST_CLOCK_SHIFT_DAYS", "PYTEST_CLOCK_EDGE", "PYTEST_CLOCK_NIGHT")
 
 
 def arm_command(runner: list[str], shards: int, tests: list[str], cwd: str,
@@ -180,7 +191,12 @@ def main(argv: list[str]) -> int:
     #: the Makefile's `$(filter-out tests/,...)`: the whole tree expects every
     #: artefact; a narrowed run only its own files'.
     files = None if tests == ["tests/"] else tests
-    want = set(args.only.split(",")) if args.only else set(OFFSETS) | {"edge"}
+    want = set(args.only.split(",")) if args.only else set(ARM_NAMES)
+    if want - set(ARM_NAMES):
+        #: an unknown name ran NOTHING and read green before 804
+        print(f"clock-arms: --only names no arm: {','.join(sorted(want - set(ARM_NAMES)))} "
+              f"(the arms: {','.join(ARM_NAMES)})", file=sys.stderr)
+        return 2
 
     #: the fault handler on in every arm (`test_shards.GATE_ENV`, its one owner).
     base = _shards_module().gate_env(
@@ -199,6 +215,9 @@ def main(argv: list[str]) -> int:
         if edge_files:
             arms.append({"name": "edge", "days": EDGE_DAYS, "edge": True, "tests": edge_files,
                          "log": pathlib.Path(f"{args.log}.edge.log")})
+    if "night" in want:
+        arms.append({"name": "night", "days": NIGHT_DAYS, "edge": False, "night": True,
+                     "tests": tests, "log": pathlib.Path(f"{args.log}.night.log")})
 
     procs: list[subprocess.Popen] = []
 
@@ -234,6 +253,8 @@ def main(argv: list[str]) -> int:
         setenv = {"PYTEST_CLOCK_SHIFT_DAYS": arm["days"]}
         if arm["edge"]:
             setenv["PYTEST_CLOCK_EDGE"] = "1"
+        if arm.get("night"):
+            setenv["PYTEST_CLOCK_NIGHT"] = "1"
         cmd = arm_command(runner, arm["shards"], arm["tests"], args.cwd, opts,
                           setenv, args.drop_shard)
         env = dict(base)
@@ -280,6 +301,21 @@ def main(argv: list[str]) -> int:
                           "shard(s), so the clock was NOT moved in every shard")
                     red = True
             code, lines = shift.check(text, edge_files)
+        elif arm.get("night"):
+            h, mi = shift.NIGHT_AT
+            print(f"=== night: the arm's files at {h:02d}:{mi:02d} local on the +{NIGHT_DAYS}-day "
+                  f"date, inside 00:00-{shift.EDGE_HOUR:02d}:00 ===")
+            print(f"  night arm: log {arm['log']}")
+            ends = [ln for ln in text.splitlines() if ln.startswith("clock-night: the run ended")]
+            m = _COUNT.search(text)
+            inside = [ln for ln in ends if ", inside " in ln]
+            if ends:
+                print(ends[-1])
+            if not m or len(inside) < int(m.group(3)):
+                print(f"  night arm: {len(inside)} shard(s) of {m.group(3) if m else '?'} ended "
+                      "inside the window, so the run was NOT held inside 00:00-04:00 local")
+                red = True
+            code, lines = shift.check(text, files)
         else:
             print(f"=== {arm['name']} days ===")
             print(f"  per-offset log: {arm['log']} (--tb=line: one")

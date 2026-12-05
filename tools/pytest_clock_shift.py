@@ -165,7 +165,7 @@ def install(time_mod=time, datetime_mod=_dt, *, offset_s: float | None = None,
     return True
 
 
-install()
+#: installed below, after the night arm's target (804) is defined
 
 
 #: ============ BRIEF 661b (D): THE EDGE ARM -- a run that steps across 04:00
@@ -221,6 +221,40 @@ def edge_target(collected_at: float, *, tz: str = EDGE_TZ, hour: int = EDGE_HOUR
     return edge.timestamp() - before_s
 
 
+#: ============ BRIEF 804: THE NIGHT ARM -- the run held inside local 00:00-04:00
+#:
+#: 803's `test_a_goal_citing_a_cut_turn...` took its day as the CALENDAR date in
+#: America/Vancouver while `goals.his_turns` selects by the NOTE day (04:00 to
+#: 04:00, `mind.daynotes.NOTE_DAY_START_HOUR`), so it was red only from local
+#: 00:00 to 04:00: green through its own land, a FULL receipt and three shifted
+#: arms, caught when the wall clock passed midnight. A whole-day offset keeps
+#: the wall clock's hour of day, and the edge arm starts at 03:59:59 and runs
+#: only the day-helper files, so no arm sat in that window unless the wall
+#: clock did. With `PYTEST_CLOCK_NIGHT=1` the offset is chosen AT INSTALL (before
+#: any test or product module is imported) so that "now" is `NIGHT_AT` local on
+#: the date `PYTEST_CLOCK_SHIFT_DAYS` ahead; the run then walks forward by the
+#: real clock, two and a half hours from the note-day boundary, and each shard
+#: says where it ended (`clock-night:`), which the arm requires inside.
+NIGHT_ENV = "PYTEST_CLOCK_NIGHT"
+NIGHT_AT = (1, 30)
+
+
+def night_target(at: float, *, tz: str = EDGE_TZ, hm: tuple[int, int] = NIGHT_AT) -> float:
+    """The epoch of `hm` local on the local calendar date of `at`."""
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo(tz)
+    day = _dt.datetime.fromtimestamp(at, zone).date()
+    return _dt.datetime(day.year, day.month, day.day, hm[0], hm[1], tzinfo=zone).timestamp()
+
+
+if os.environ.get(NIGHT_ENV) and _OFFSET:
+    #: 804: the night arm's offset, from the REAL clock (not yet installed)
+    _real_now = time.time()
+    _OFFSET = night_target(_real_now + _OFFSET) - _real_now
+install()
+
+
 def edge_select(roots: list[str] | None = None, *, repo: pathlib.Path | None = None) -> list[str]:
     """The test files the edge arm runs: every `test_*.py` under `roots`
     (default `tests/`) whose text matches `EDGE_PATTERN`, repo-relative and
@@ -257,6 +291,20 @@ def pytest_collection_finish(session):
     reporter = session.config.pluginmanager.get_plugin("terminalreporter")
     if reporter is not None:
         reporter.write_line(line)
+
+
+def pytest_terminal_summary(terminalreporter):
+    """804: where each night-arm process ENDED, inside the window or not."""
+    if not os.environ.get(NIGHT_ENV) or not _OFFSET:
+        return
+    from zoneinfo import ZoneInfo
+
+    end = _dt.datetime.fromtimestamp(time.time(), ZoneInfo(EDGE_TZ))
+    inside = end.hour < EDGE_HOUR
+    terminalreporter.write_line(
+        f"clock-night: the run ended at {end:%Y-%m-%d %H:%M:%S} {EDGE_TZ}, "
+        f"{'inside' if inside else 'OUTSIDE'} 00:00-{EDGE_HOUR:02d}:00 local, where the "
+        "calendar date is a day ahead of the note day")
 
 
 #: ============ BRIEF 280 STEP 7: THE EXEMPTION IS RE-DERIVED, NOT DECLARED ONCE

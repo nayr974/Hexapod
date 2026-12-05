@@ -611,7 +611,8 @@ def test_348_A_REAL_SEAM_IS_GREEN_TO_MAKE_TEST_AND_RED_TO_THE_SPAN_CLOCK_RUN(
         log = (tmp_path / f"clk.{d}.log").read_text()
         assert "test_a_lapsed_ref_reads_lapsed_in_the_subprocess" in log, (d, log)
         assert "test_a_live_ref_reads_live_in_the_subprocess" not in log, (d, log)
-    assert out.count("1 CALENDAR FINDING(S)") == 3, out
+    #: three offsets and, since 804, the night arm (the same +30-day date at 01:30)
+    assert out.count("1 CALENDAR FINDING(S)") == 4, out
     #: AND NOTHING WAS EXPECTED OF A FILE THE RUN DID NOT COLLECT.
     assert "no longer fail" not in out, out
 
