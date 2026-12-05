@@ -193,6 +193,13 @@ class StubState:
     #: usage nobody asked for cannot test "the engine sent none".
     continuous_usage: bool = False
     continuous_prompt_tokens: int = 1600
+    #: BRIEF 813: a request the stub HOLDS until the test releases it, in place
+    #: of a timed `response_delay_s`. `arrived` is set the moment a request's
+    #: body is read, so a test knows the call is on the wire; with `hold` set
+    #: to an unset `threading.Event` the stub answers only after `hold.set()`.
+    #: Threading events because the stub runs on its own loop in its own thread.
+    hold: threading.Event | None = None
+    arrived: threading.Event = field(default_factory=threading.Event)
 
     def reset(self) -> None:
         self.requests.clear()
@@ -207,6 +214,8 @@ class StubState:
         self.streams_aborted = 0
         self.continuous_usage = False
         self.continuous_prompt_tokens = 1600
+        self.hold = None
+        self.arrived = threading.Event()
 
     @property
     def last(self) -> dict[str, Any]:
@@ -224,6 +233,10 @@ def build_app(state: StubState) -> FastAPI:
     async def chat(request: Request) -> Any:
         body = await request.json()
         state.requests.append({"body": body, "headers": dict(request.headers)})
+        state.arrived.set()
+        hold = state.hold
+        if hold is not None:
+            await asyncio.to_thread(hold.wait)
         if state.status != 200:
             return PlainTextResponse(state.error_body, status_code=state.status)
         if state.response_delay_s:
@@ -1354,22 +1367,42 @@ async def test_an_ambient_complete_in_flight_is_aborted_for_a_voice_turn(
     summariser use. Cancelling the pending request closes the connection;
     measured against Tier A itself in `bench/14/partF6/` -- a 300-token
     priority-1 request runs 48.8 s uncancelled and the engine's
-    `num_requests_running` is back to baseline 2.5-3.6 s after the cancel."""
-    stubs.a.state.response_delay_s = 5.0
+    `num_requests_running` is back to baseline 2.5-3.6 s after the cancel.
+
+    BRIEF 813: the order is the test's, not a clock's. The stub HOLDS the
+    request until the test releases it (it was a 5 s `response_delay_s`, and a
+    land under the 12-shard load saw the answer arrive before the abort: DID
+    NOT RAISE). The abort is sent once the stub has the request, so the call
+    is provably on the wire; the stub is released only after the abort, so a
+    gateway whose abort does not cancel the request gets its answer and the
+    `raises` is red, and one that does is aborted whatever the box's load."""
+    state = stubs.a.state
+    state.hold = threading.Event()
     ledger = InMemoryLedger()
     valve = _Valve()
-    async with make_gateway(stubs, ledger=ledger) as gw:
-        gw.ambient_hold = valve
-        call = asyncio.ensure_future(gw.complete(completion(
-            priority=1, deadline_s=30.0, tags={"consumer": "history_summary"})))
-        await _wait_for(lambda: gw.ambient_in_flight("a"))
-        in_flight = gw.ambient_in_flight("a")
-        assert in_flight[0]["consumer"] == "history_summary"
-        assert in_flight[0]["method"] == "complete"
+    try:
+        async with make_gateway(stubs, ledger=ledger) as gw:
+            gw.ambient_hold = valve
+            call = asyncio.ensure_future(gw.complete(completion(
+                priority=1, deadline_s=None, tags={"consumer": "history_summary"})))
+            arrived = asyncio.ensure_future(asyncio.to_thread(state.arrived.wait))
+            await asyncio.wait({arrived, call}, return_when=asyncio.FIRST_COMPLETED)
+            assert arrived.done() and not call.done(), (
+                "the call ended before the stub had its request")
+            in_flight = gw.ambient_in_flight("a")
+            assert in_flight[0]["consumer"] == "history_summary"
+            assert in_flight[0]["method"] == "complete"
 
-        assert gw.abort_ambient(tier="a", reason="voice:reachy") == ["history_summary"]
-        with pytest.raises(AmbientAborted) as caught:
-            await call
+            assert gw.abort_ambient(tier="a", reason="voice:reachy") == ["history_summary"]
+            #: the engine would answer now: only the abort stands between the
+            #: caller and a normal return.
+            state.hold.set()
+            with pytest.raises(AmbientAborted) as caught:
+                await call
+    finally:
+        #: never leave the stub's handler (or the arrival wait's thread) held
+        state.hold.set()
+        state.arrived.set()
 
     assert caught.value.consumer == "history_summary"
     assert AmbientAborted.REASON in str(caught.value)
