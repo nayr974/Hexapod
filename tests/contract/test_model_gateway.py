@@ -56,6 +56,7 @@ from brain.gateway import (
     UsageDelta,
     store_ledger_sink,
 )
+from brain.gateway.errors import PoolPreempted
 from brain.gateway.gateway import _timeout
 from brain.row_keys import ABORTED_IN, ABORTED_IN_IN_FLIGHT, ABORTED_IN_WAITING
 from fastapi import FastAPI, Request
@@ -1780,6 +1781,141 @@ async def test_a_streamed_ambient_call_not_aborted_while_its_headers_are_held_pr
 
     assert [r.get("error") for r in ledger.rows] == [None]
     assert ABORTED_IN not in ledger.rows[0]
+
+
+# --------------------------------------------------------------------------
+# BRIEF 820 (personality.md section 9, decision 216): 819 left his turn's own
+# pool preemption blind to one state. `lease.send` was not set for a stream's
+# open, so `Lease.stoppable` was False while an ambient stream waited for its
+# headers and only `abort_ambient` could reach it. The entry task is now the
+# lease's `send`: preemption stops that lease as it stops a posted call. The
+# stub HOLDS the headers on an event; no `abort_ambient` call is made.
+# --------------------------------------------------------------------------
+
+
+def _his_voice() -> TurnRequest:
+    from brain.gateway.pool import HIS_TURN_TAG
+
+    return turn(tags={"consumer": "turn", HIS_TURN_TAG: "1"})
+
+
+async def _preempt_a_held_ambient_call(gw: ModelGateway, state: StubState,
+                                       start: Any) -> BaseException | None:
+    """Tier A's pool filled: every slot but one by holders with nothing to
+    close (never stoppable), the last by the ambient call `start()` begins,
+    held by the stub before its response headers. His voice stream then asks
+    for a slot. Asserts the order on events; returns what the ambient call
+    raised."""
+    held = threading.Event()
+    state.hold = held
+    state.arrived = threading.Event()
+    state.disconnected = threading.Event()
+    pool = gw._pool("a")
+    client = pool.client
+    holders = [pool.take(completion(tags={"consumer": f"holder{i}"}))
+               for i in range(pool.size - 1)]
+    try:
+        call = asyncio.ensure_future(start())
+        arrived = asyncio.ensure_future(asyncio.to_thread(state.arrived.wait))
+        await asyncio.wait({arrived, call}, return_when=asyncio.FIRST_COMPLETED)
+        assert arrived.done() and not call.done(), (
+            "the ambient call ended before the stub had its request")
+        assert pool.full
+        (lease,) = [x for x in pool.leases.values() if x not in holders]
+        assert lease.stoppable, "an ambient call held at its headers can be stopped"
+
+        #: his request is not held; the ambient handler keeps its own event.
+        state.hold = None
+        voice = gw.stream_turn(_his_voice())
+        first = asyncio.ensure_future(voice.__anext__())
+        done, _ = await asyncio.wait({call}, timeout=_HANG_GUARD_S)
+        assert call in done, "the ambient call was not preempted for his turn"
+        #: the order: it raised while the stub still held its headers.
+        assert not held.is_set(), "the headers were released before it raised"
+        assert isinstance(await first, TextDelta)
+        rest = [d async for d in voice]
+        assert isinstance(rest[-1], UsageDelta)
+        assert gw.client("a") is client, (
+            "his turn took the preempted slot, not a fresh client")
+        assert await asyncio.to_thread(state.disconnected.wait, _HANG_GUARD_S), (
+            "the stub saw the preempted call's connection close")
+        assert pool.in_use == len(holders), "the preempted slot was handed back"
+        return call.exception()
+    finally:
+        #: never leave the stub's handler (or the wait threads) held
+        held.set()
+        state.arrived.set()
+        state.disconnected.set()
+        for holder in holders:
+            pool.release(holder)
+
+
+@pytest.mark.asyncio
+async def test_a_streamed_ambient_call_held_at_its_headers_is_preempted_for_his_turn(
+    stubs: Stubs,
+) -> None:
+    """Pool full, an ambient stream (the warm) holding at its headers, his
+    voice stream asks for a slot and nobody calls `abort_ambient`: the warm is
+    preempted while its headers are held, its connection closed, and his
+    stream takes its slot. The row is the row a preempted posted call writes
+    (the same scenario run on a one-shot ambient call), and nothing aborted
+    it through the handle."""
+    state = stubs.a.state
+    ledger = InMemoryLedger()
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        valve = _Valve()
+        gw.ambient_hold = valve
+        stream = gw.stream_turn(turn(priority=1, tags={"consumer": "warm"}))
+        streamed = await _preempt_a_held_ambient_call(gw, state, stream.__anext__)
+        posted = await _preempt_a_held_ambient_call(
+            gw, state, lambda: gw.complete(completion(tags={"consumer": "gist"})))
+        assert valve.aborted == [], "no abort_ambient was made"
+        assert gw.ambient_in_flight() == []
+
+    assert isinstance(streamed, PoolPreempted), streamed
+    assert streamed.consumer == "warm"
+    assert isinstance(posted, PoolPreempted), posted
+    rows = {(r.get("tags") or {}).get("consumer"): r for r in ledger.rows}
+    warm, gist = rows["warm"], rows["gist"]
+    assert warm["method"] == "stream_turn"
+    assert warm.get("error") == gist.get("error") == "PoolPreempted"
+    assert warm.get(ABORTED_IN) == gist.get(ABORTED_IN), (
+        "the stream's row says what a preempted posted call's row says")
+
+
+@pytest.mark.asyncio
+async def test_a_turns_own_stream_held_at_its_headers_is_never_stoppable(
+    stubs: Stubs,
+) -> None:
+    """A turn's own stream (priority 0, no handle) waiting for its headers is
+    never stoppable and never the slot his turn takes: the entry task is the
+    lease's `send` for an ambient stream only. Released, it reads to its end."""
+    state = stubs.a.state
+    held = threading.Event()
+    state.hold = held
+    try:
+        async with make_gateway(stubs) as gw:
+            stream = gw.stream_turn(turn(tags={"consumer": "turn"}))
+            call = asyncio.ensure_future(stream.__anext__())
+            arrived = asyncio.ensure_future(asyncio.to_thread(state.arrived.wait))
+            await asyncio.wait({arrived, call}, return_when=asyncio.FIRST_COMPLETED)
+            assert arrived.done() and not call.done(), (
+                "the stream ended before the stub had its request")
+            pool = gw._pool("a")
+            (lease,) = pool.leases.values()
+            assert lease.send is None
+            assert not lease.stoppable
+            assert pool.oldest_not_his() is None
+
+            held.set()
+            first = await call
+            rest = [d async for d in stream]
+            assert isinstance(first, TextDelta)
+            assert isinstance(rest[-1], UsageDelta)
+            assert pool.in_use == 0
+    finally:
+        held.set()
+        state.arrived.set()
 
 
 @pytest.mark.asyncio

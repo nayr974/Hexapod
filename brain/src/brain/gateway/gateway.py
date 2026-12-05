@@ -458,7 +458,8 @@ def _aborted_in(call: _Call, handle: Any, error: BaseException | None,
 
 
 @contextlib.asynccontextmanager
-async def _entered(opened: Any, ambient: _Ambient) -> AsyncIterator[httpx.Response]:
+async def _entered(opened: Any, ambient: _Ambient,
+                   lease: Lease) -> AsyncIterator[httpx.Response]:
     """BRIEF 819 (decision 216): enter an ambient stream with its wait for the
     response headers bound to the handle, so an abort that lands after the
     POST and before the headers cancels that wait at once -- as it cancels a
@@ -466,8 +467,14 @@ async def _entered(opened: Any, ambient: _Ambient) -> AsyncIterator[httpx.Respon
     closes the connection (the engine stops on the disconnect); it is awaited
     so the connection is closed before the caller's `finally` hands the slot
     back. Only a cancellation this handle made becomes `AmbientAborted`.
+
+    BRIEF 820: the same entry task is the lease's `send`, so his turn's pool
+    preemption (`Lease.stop`) can stop the stream while it waits for its
+    headers, as it stops a posted call; that cancellation, the lease's own,
+    becomes `PoolPreempted`, as a posted call's does.
     """
     enter = ambient.bind(asyncio.ensure_future(opened.__aenter__()))
+    lease.send = enter
     try:
         resp = await enter
     except asyncio.CancelledError:
@@ -478,6 +485,8 @@ async def _entered(opened: Any, ambient: _Ambient) -> AsyncIterator[httpx.Respon
             # close what was opened rather than leave it to the collector.
             with contextlib.suppress(Exception):
                 await opened.__aexit__(None, None, None)
+        if lease.preempted:
+            raise _preempted(lease.req, lease) from None
         if ambient.aborted_by:
             raise ambient.error() from None
         raise
@@ -1372,8 +1381,11 @@ class ModelGateway:
             )
             #: BRIEF 819: an ambient stream's wait for the response headers is
             #: the handle's cancellable task, as its reads are; a turn's stream
-            #: enters exactly as it always has.
-            async with (opened if handle is None else _entered(opened, handle[1])) as resp:
+            #: enters exactly as it always has. BRIEF 820: and only an ambient
+            #: stream's entry is the lease's `send`; a turn's own stream is
+            #: never stoppable before its headers.
+            async with (opened if handle is None
+                        else _entered(opened, handle[1], lease)) as resp:
                 lease.resp = resp
                 if resp.status_code >= 400:
                     raise _engine_error(req.tier, resp.status_code, (await resp.aread()))
