@@ -10188,8 +10188,8 @@ VIEWS.push({ id: "health", mode: "settings", label: "Health", render(root) {
 //: new row. Only the description is shown of the readings: the rest are the
 //: first candidate, kept on the row and not put before him.
 VIEWS.push({ id: "yardstick", mode: "settings", label: "Yardstick", render(root) {
-  const head = card("Yardstick"), clipCard = card("Clip");
-  root.appendChild(head); root.appendChild(clipCard);
+  const head = card("Yardstick"), clipCard = card("Clip"), gCard = card("Gestures");
+  root.appendChild(head); root.appendChild(clipCard); root.appendChild(gCard);
   let data = null, order = [], at = 0, q = 0, ans = null, shown = 0, playing = null, gone = false;
   const ALLQ = [["people", "How many people", false], ["who", "Who", true], ["doing", "Doing what", false],
     ["interruptible", "Free, partly or occupied", false], ["description", "The description", false]];
@@ -10300,6 +10300,108 @@ VIEWS.push({ id: "yardstick", mode: "settings", label: "Yardstick", render(root)
     ans = fresh();
     draw();
   };
+  //: BRIEF 802 Part A: the guided gesture session. His button starts it, and
+  //: perception keeps every frame it receives until the stop or the bound (the
+  //: bound is there so a forgotten session cannot fill the disk). One prompt at
+  //: a time from the script (NEAR pass, then FAR), a countdown, then Next marks
+  //: it (one `yardstick.gesture` row, times on gx10-1's clock through the offset
+  //: the GET answered) and Redo does the last marked prompt again (a new row
+  //: naming it; nothing is deleted). Timers are timeout chains that end with the page.
+  let g = null, run = null, skew = 0, gTimer = null;
+  const srvNow = () => (Date.now() + skew) / 1000;
+  const gClear = () => { if (gTimer) { clearTimeout(gTimer); gTimer = null; } };
+  const gLoad = async () => {
+    try { g = await api("/api/yardstick/gestures"); } catch (e) { fail(gCard, e); return; }
+    skew = g.now * 1000 - Date.now();
+    gDraw();
+  };
+  const sessionsTable = () => table(["session", "started", "ended by", "frames", "seconds", "bytes", "dropped", "marks"],
+    g.sessions || [], (x, col) => {
+      if (col === "session") return el("td", { class: "mono" }, x.session);
+      if (col === "started") return el("td", { class: "mono" }, clock(x.started_at * 1000));
+      if (col === "ended by") return el("td", null, x.ended_by || badge("open", "warn"));
+      if (col === "frames") return el("td", null, String(x.frames));
+      if (col === "seconds") return el("td", null, String(x.seconds));
+      if (col === "bytes") return el("td", null, mib(x.bytes) || "-");
+      if (col === "dropped") return el("td", null, x.captured ? String(x.dropped || 0) : badge("no capture record", "warn"));
+      return el("td", null, String(x.marks));
+    });
+  const gStart = async () => {
+    const bound = parseInt(boundIn.value, 10), pass = passIn.value;
+    const body = { bound_s: bound, passes: pass === "both" ? ["near", "far"] : [pass] };
+    try { g = await postJson("/api/yardstick/gestures/start", body); } catch (e) { fail(gCard, e); return; }
+    skew = g.now * 1000 - Date.now();
+    run = { session: g.current.row.session, script: g.script, i: 0, phase: "count", n: g.countdown_s, t0: null, last: null, redo: null };
+    gStep();
+  };
+  const gStop = async () => {
+    gClear();
+    const sid = run ? run.session : g.current.row.session;
+    run = null;
+    try { g = await postJson("/api/yardstick/gestures/stop", { session: sid }); } catch (e) { fail(gCard, e); return; }
+    gDraw();
+  };
+  //: the countdown, then GO: one chain of one-second timeouts per prompt
+  const gStep = () => {
+    gClear();
+    if (gone || !run) return;
+    const end = g.current.row.started_at + g.current.row.bound_s;
+    if (srvNow() >= end) { run = null; gLoad(); return; }
+    if (run.phase === "count" && run.n <= 0) { run.phase = "go"; run.t0 = srvNow(); }
+    gDraw();
+    if (run.phase === "count") run.n -= 1;
+    gTimer = setTimeout(gStep, 1000);
+  };
+  const gNext = async () => {
+    if (!run || run.phase !== "go") return;
+    const p = run.redo ? run.redo.item : run.script[run.i];
+    const body = { session: run.session, prompt: p.id, distance: p.distance, t_start: run.t0, t_end: srvNow(),
+      redo_of: run.redo ? run.redo.row : null };
+    let got;
+    try { got = await postJson("/api/yardstick/gestures/mark", body); } catch (e) { fail(gCard, e); return; }
+    g.marks = got.marks;
+    run.last = { row: got.row, item: p };
+    if (run.redo) run.redo = null; else run.i += 1;
+    if (run.i >= run.script.length) return gStop();
+    run.phase = "count"; run.n = g.countdown_s; gStep();
+  };
+  const gRedo = () => {
+    if (!run || !run.last) return;
+    run.redo = run.last; run.phase = "count"; run.n = g.countdown_s; gStep();
+  };
+  const boundIn = el("input", { type: "number", min: "30", max: "900", step: "10", value: "300", style: "width:6rem" });
+  const passIn = el("select", null, el("option", { value: "both" }, "NEAR then FAR"),
+    el("option", { value: "near" }, "NEAR only"), el("option", { value: "far" }, "FAR only"));
+  const gDraw = () => {
+    if (gone || !g) return;
+    const cur = g.current;
+    if (run) {
+      const p = run.redo ? run.redo.item : run.script[run.i];
+      const left = Math.max(0, Math.round(cur.row.started_at + cur.row.bound_s - srvNow()));
+      return fill(gCard,
+        el("p", { class: "dim mono" }, run.session + " · " + left + " s left of the bound"),
+        el("p", null, el("strong", null, p.distance.toUpperCase() + " pass"), " · prompt " + (run.i + 1) + " of " + run.script.length
+          + (run.redo ? " · redo" : "") + (p.gesture === "none" ? " · a lookalike" : "")),
+        el("h3", { style: "font-size:2rem;margin:.5rem 0" }, p.words),
+        el("p", { style: "font-size:1.5rem" }, run.phase === "count" ? "in " + run.n + "…" : "GO — then Next"),
+        el("div", { class: "row" },
+          el("button", { class: "p", disabled: run.phase === "go" ? null : "", onclick: gNext }, "Next"),
+          el("button", { disabled: run.last ? null : "", onclick: gRedo }, "Redo the last"),
+          el("button", { onclick: () => { if (confirm("Stop the session now?")) gStop(); } }, "Stop")));
+    }
+    const last = (g.sessions || [])[0];
+    fill(gCard,
+      el("p", null, "A guided session: " + (g.prompts || []).length + " prompts, each once NEAR and once FAR (the lookalikes are labelled none). "
+        + "Perception keeps every frame it receives until you stop, or until the bound: " + g.bound_why + "."),
+      cur && cur.open ? el("div", { class: "row" }, badge("open", "warn"), " " + cur.row.session + ", " + cur.seconds_left + " s left ",
+        el("button", { onclick: gStop }, "Stop it")) : el("div", { class: "row" },
+        "bound ", boundIn, " s ", passIn, " ", el("button", { class: "p", onclick: gStart }, "start a gesture session")),
+      last && last.ended_by ? el("p", null, el("strong", null, "Last session: "), last.frames + " frames, " + last.seconds + " s, "
+        + (mib(last.bytes) || "0") + (last.dropped ? ", " + last.dropped + " dropped" : "") + " (ended by " + last.ended_by + ")") : null,
+      el("p", { class: "dim" }, (g.returned || 0) + " of " + (g.total || 0) + " sessions"),
+      sessionsTable());
+  };
+  gLoad();
   document.addEventListener("keydown", onKey);
   load();
   return { stop() { gone = true; stopPlay(); document.removeEventListener("keydown", onKey); } };

@@ -135,6 +135,11 @@ CONTRACT_PATHS = {
     "/api/yardstick/freeze",
     "/api/yardstick/frame",
     "/api/yardstick/label",
+    # BRIEF 802 Part A: the guided gesture session.
+    "/api/yardstick/gestures",
+    "/api/yardstick/gestures/start",
+    "/api/yardstick/gestures/mark",
+    "/api/yardstick/gestures/stop",
     # Task 23's four history views. They are in the contract's table and were
     # NEVER transcribed here, and nobody noticed because every one of them is
     # called with a query string and the extraction above used to skip those.
@@ -4976,3 +4981,29 @@ def test_the_yardstick_page_asks_one_clip_at_a_time_and_writes_one_route(script:
     assert ('stop() { gone = true; stopPlay(); '
             'document.removeEventListener("keydown", onKey); }') in page
     assert "done()" in page and "p.done" in page, "the page shows how many are done"
+
+
+def test_the_yardstick_page_runs_the_guided_gesture_session(script: str) -> None:
+    """BRIEF 802 Part A. The Yardstick page's Gestures card: his button starts a
+    session (the bound shown with why it exists), one prompt at a time with a
+    countdown, Next marks it on gx10-1's clock (the offset the GET answered),
+    Redo marks the last prompt again naming its row, Stop ends it; at the end
+    the frames, seconds and bytes, and the sessions listed. Its timers are
+    timeout chains that stop with the page (`gone`); the page keeps its one
+    interval."""
+    page = _view(script, "yardstick")
+    assert 'gCard = card("Gestures")' in page
+    assert page.count('api("/api/yardstick/gestures")') == 1
+    assert page.count('postJson("/api/yardstick/gestures/start", body)') == 1
+    assert page.count('postJson("/api/yardstick/gestures/mark", body)') == 1
+    assert page.count('postJson("/api/yardstick/gestures/stop", { session: sid })') == 1
+    assert "skew = g.now * 1000 - Date.now()" in page
+    assert "t_start: run.t0, t_end: srvNow()" in page
+    assert "redo_of: run.redo ? run.redo.row : null" in page
+    assert 'p.distance.toUpperCase() + " pass"' in page, "the page says which pass"
+    assert "g.bound_why" in page, "the bound says why on the page"
+    assert '"in " + run.n' in page and "setTimeout(gStep, 1000)" in page
+    assert "if (gone || !run) return;" in page and "setInterval(" not in page
+    for col in ('"frames"', '"seconds"', '"bytes"', '"dropped"'):
+        assert col in page, col
+    assert 'last.frames + " frames, " + last.seconds + " s, "' in page

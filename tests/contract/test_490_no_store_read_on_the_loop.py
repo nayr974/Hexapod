@@ -190,6 +190,14 @@ ARMS: tuple[tuple[str, str, str, Any], ...] = (
     ("POST", "/api/yardstick/freeze", "/api/yardstick/freeze", {}),
     ("GET", "/api/yardstick/frame", "/api/yardstick/frame?clip=c1&n=0", None),
     ("POST", "/api/yardstick/label", "/api/yardstick/label", {"clip": "c1", "skip": True}),
+    #: BRIEF 802 Part A: the gesture session, its start, a mark and its stop.
+    ("GET", "/api/yardstick/gestures", "/api/yardstick/gestures", None),
+    ("POST", "/api/yardstick/gestures/start", "/api/yardstick/gestures/start", {}),
+    ("POST", "/api/yardstick/gestures/mark", "/api/yardstick/gestures/mark",
+     {"session": "g-20000101T000000Z", "prompt": "wave", "distance": "near",
+      "t_start": 1.0, "t_end": 2.0}),
+    ("POST", "/api/yardstick/gestures/stop", "/api/yardstick/gestures/stop",
+     {"session": "g-20000101T000000Z"}),
 )
 
 #: CONTRACT ROUTES WITH NO ARM, each with why. Not "it was fast": a route
@@ -231,6 +239,7 @@ async def test_no_store_read_runs_on_the_loop_thread(app, tmp_path, method, path
     api.mint_crops_dir = tmp_path / "no-mint-crops-here"
     api.scenes_dir = tmp_path / "no-scenes-here"
     api.yardstick_dir = tmp_path / "no-yardstick-here"
+    api.gestures_dir = tmp_path / "no-gestures-here"
     if url.endswith("/app_restart"):
         # A run in flight, so the route answers 409 on its read and never
         # dials the Pi.

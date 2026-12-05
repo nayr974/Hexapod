@@ -1031,6 +1031,25 @@ def pose_reader_for(sink: Any, *, faces_path: Any, wall: Callable[[], float]) ->
     return PoseReader(get if callable(get) else _no_pose_get, clock=wall)
 
 
+def gesture_capture_for(sink: Any) -> Any:
+    """BRIEF 802 Part A: the gesture session's capture, for the deployed path
+    only, or None. Its control read runs on its own thread through a
+    store-socket client of its own (`pose_reader_for`'s reason: the sink's
+    socket is the tick's). None when `PERCEPTION_GESTURES_KEPT=0` or the sink
+    has no socket path (the store deliberately off)."""
+    from .gestures_kept import GestureCapture
+    from .gestures_kept import enabled_from_env as gestures_on
+
+    path = getattr(sink, "path", None)
+    if not gestures_on() or not callable(getattr(sink, "get", None)) \
+            or not isinstance(path, str) or not path:
+        return None
+    client = StoreSocketLedger(path, connect_timeout=STORE_PROBE_CONNECT_TIMEOUT_S)
+    capture = GestureCapture(get=client.get, close_get=client.close)
+    capture.start()
+    return capture
+
+
 def _no_pose_get(table: str, key: str) -> None:  # noqa: ARG001
     """The `get` a `LogLedger` does not have. Always `None`, never a raise.
 
@@ -1306,7 +1325,14 @@ class PerceptionTick:
         on_stop: Callable[[float], None] | None = None,
         swallow_recorder: Any = None,
         stage_builder: StageBuilder | None = None,
+        capture: Any = None,
     ) -> None:
+        #: BRIEF 802 Part A: the guided gesture session's capture
+        #: (`gestures_kept.GestureCapture`), offered every FRESH frame right
+        #: after the poll and before the stages, independent of whether the
+        #: stage set built. Its `offer` is one ring append and, during a
+        #: session, one `put_nowait`; it never raises and never waits.
+        self.capture = capture
         #: BRIEF 745 (2): the stage set's builder, asked again between ticks
         #: until it builds (`_retry_stages`). None: the stages are fixed.
         self._stage_builder = stage_builder
@@ -1426,6 +1452,8 @@ class PerceptionTick:
 
         slot, result = self.ingest.poll()
         sample["fetch"] = result.fetch_ms
+        if self.capture is not None and slot.fresh and slot.frame is not None:
+            self.capture.offer(slot.frame)
         if slot.frame is not None and slot.fresh:
             sample["decode"] = slot.frame.decode_ms
 
@@ -2991,9 +3019,13 @@ def main(argv: list[str] | None = None) -> int:
     builder = StageBuilder(lambda: build_stages(sink, swallowed=swallow), sink=sink)
     builder.attempt()
 
+    # BRIEF 802 Part A: never for a recording (its sink is forced off, so
+    # this answers None there anyway) and never for a replay (returned above).
+    capture = None if recorder is not None else gesture_capture_for(sink)
     tick = PerceptionTick(
         config,
         ingest=ingest,
+        capture=capture,
         stages=builder.stages,
         ledger=sink,
         restarter=AppRestarter(config, idle),
@@ -3007,6 +3039,9 @@ def main(argv: list[str] | None = None) -> int:
     log.info("perception tick: %s Hz, ledger -> %s", config.pull_hz, where)
     log.info("perception tick: %s", json.dumps(describe(tick.ingest), default=str))
     log.info("perception tick: stages %s", json.dumps(stages_info, default=str))
+    log.info("perception tick: gesture capture %s", json.dumps(
+        capture.describe() if capture is not None else {"attached": False},
+        default=str))
     if recorder is not None:
         log.info("perception tick: RECORDING to %s", recorder.dir)
 
@@ -3028,6 +3063,11 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         # The detector and the embedder hold CUDA device buffers and a stream.
         close_stages()
+        if capture is not None:
+            try:
+                capture.close()
+            except Exception:          # noqa: BLE001 -- a close never fails a stop
+                log.exception("perception: closing the gesture capture failed")
     if recorder is not None:
         _report_recording(recorder)
     return 0
