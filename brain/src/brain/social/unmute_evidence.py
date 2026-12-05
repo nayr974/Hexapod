@@ -46,19 +46,21 @@ log = logging.getLogger("brain.social.unmute_evidence")
 
 #: The console setting: seconds over which his unmute's weight halves.
 UNMUTE_HALF_LIFE_KNOB = "hearing.unmute_half_life_s"
-#: The working value. His first line came within 10 s of 92 of the 128
-#: console unmutes from 2026-11-05 to 2026-12-05 04:11Z (gx10-1, `?mode=ro`:
-#: each `robot_action` unmute row with `"source": "console"` joined to the
-#: next `voice`/`overheard` turn on `reachy`); 10 s keeps the unmute's own
-#: weight at or over `ADMIT_AT` for those.
-UNMUTE_HALF_LIFE_S = 10.0
+#: The working value, planning 12-05 on his ruling: an unnamed FIRST line
+#: with no other evidence is opened by his unmute alone up to 30 s after it
+#: (the unmute's own weight is at or over `ADMIT_AT` while age <= half-life);
+#: a miss costs him a repeat, a false open costs little. Census (gx10-1,
+#: `?mode=ro`, each console `robot_action` unmute joined to the next
+#: `voice`/`overheard` turn on `reachy`, 2026-11-05 to 2026-12-05 04:11Z):
+#: his first line came within 30 s of 107 of 129 unmutes (within 10 s: 92).
+UNMUTE_HALF_LIFE_S = 30.0
 UNMUTE_HALF_LIFE_MIN_S = 1.0
 UNMUTE_HALF_LIFE_MAX_S = 120.0
 UNMUTE_HALF_LIFE_DESCRIPTION = (
     "Seconds over which his console unmute's weight as evidence that he is "
     "talking to the robot halves; it also halves with every line heard since. "
     "Weighed with the gate's other evidence: music or a second voice still wins. "
-    "10 as first set. Read at his next line.")
+    "30 as first set. Read at his next line.")
 
 #: Every utterance heard since the unmute halves its weight.
 UTTERANCE_HALF_LIFE = 1.0
