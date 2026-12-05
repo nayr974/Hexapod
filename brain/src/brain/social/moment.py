@@ -4686,6 +4686,10 @@ class MomentTask:
         if getattr(self, "_agenda_ahead", None) is not None:
             #: BRIEF 809: the agenda loaded ahead is this tick's only.
             self._agenda_ahead = None
+            #: BRIEF 811: on the read-ahead too (it serves one block only).
+            from mind import agenda
+
+            ahead.keep_ahead(agenda.STATE, None)
         moment = getattr(self, "_moment", None)
         after = moment.take_after_tick() if moment is not None else []
         if after:
@@ -4726,10 +4730,21 @@ class MomentTask:
         are not held: the load that makes them leaves the loop. Never raises:
         on a failure the tick loads it itself, as before."""
         self._agenda_ahead = None
-        try:
-            from mind import agenda
+        from mind import agenda
 
+        keep = getattr(self._store, "keep_ahead", None)
+        try:
+            if callable(keep):
+                #: BRIEF 811: never an earlier tick's, whatever happens below.
+                keep(agenda.STATE, None)
             self._agenda_ahead = agenda.load(self._store)
+            if callable(keep):
+                #: BRIEF 811: and EVERY `agenda.load` inside this tick's
+                #: `serving()` on the loop is handed it (`agenda.kept_ahead`):
+                #: `last_bid`, `own_line`, `thread_note`, `say`'s immediate
+                #: record, `decide`'s drop and `perform`'s reads, each of
+                #: which loaded -- and first-touched -- it there before 811.
+                keep(agenda.STATE, self._agenda_ahead)
         except Exception:  # noqa: BLE001 - the tick's own load will say
             log.warning("moment: the agenda could not be loaded ahead of the tick",
                         exc_info=True)

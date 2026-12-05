@@ -207,6 +207,16 @@ reads a set as one row (`Store.query_one_row`):
 A write through the store is visible to the next tick, and the tick is
 served the same values a read would give. The rows stepped and bytes read
 per prefetch are `describe()`'s (`/health.social.read_ahead`).
+
+BRIEF 811: A MISS IS SAID BY ITS STACK. 557 said a miss once per boot per
+TOP frame, so a second path under the same frame was never said (the taste's
+record read under `topics.follow`'s `_raw`). The key is now the whole
+stack's frames inside our code (`_missed_stack`), said once per boot and
+counted (`missed`, `missed_stacks`; at most `MISSED_STACKS_MAX` stacks, a new
+one past it counted in `missed_past_cap` and said once per its top frame).
+And a value a tick's worker loaded ahead (the agenda, `keep_ahead`) is what
+every reader of it inside the next `serving()` block on the loop is handed
+(`kept_ahead`), unless that block wrote it.
 """
 
 from __future__ import annotations
@@ -265,12 +275,25 @@ STRICT: bool | None = None
 #: BRIEF 521: every such read under test, by its stack (`tests/conftest.py`).
 LOOP_READS: list[str] = []
 #: BRIEF 521: the call sites already said, live (once per site, ever).
+#: BRIEF 811: since 811 a MISS (`_missed`) is said once per STACK; a site is
+#: its key only for 521's door (`_door`) and for a miss past `MISSED_STACKS_MAX`.
 _SAID_SITES: set[str] = set()
+#: BRIEF 811: the miss stacks already said, live (once per stack per boot),
+#: at most `MISSED_STACKS_MAX` of them.
+_SAID_STACKS: set[str] = set()
+#: BRIEF 811: the most distinct miss stacks said by their stack and counted
+#: one by one (`ReadAhead.describe()["missed_stacks"]`). A NEW stack past it is
+#: counted in `missed_past_cap` only, and said once per its TOP frame (521's
+#: site, as before 811), so neither the said set nor the count grows past it.
+MISSED_STACKS_MAX = 64
+#: BRIEF 811: our packages, for a frame installed under site-packages.
+_OURS = frozenset({"brain", "mind", "body", "perception"})
 #: BRIEF 522: the store's reads that reach it through `__getattr__`, guarded
 #: there as `get`, `query` and `read` are; a property is read on access.
 GUARDED_READS = frozenset({"read_sql", "reading", "pragma", "current_session_id",
                            "schema_version"})
 _PROPERTY_READS = frozenset({"schema_version"})
+_SAID_LOCK = threading.Lock()
 _DOOR: concurrent.futures.ThreadPoolExecutor | None = None
 _DOOR_LOCK = threading.Lock()
 
@@ -299,22 +322,60 @@ def _on_loop() -> bool:
 on_the_loop = _on_loop
 
 
-def _stack() -> str:
-    """The caller's stack, newest first, without this module's frames, in the
-    loop watch's own `file:line name <- ...` shape."""
+def _frames() -> list[tuple[str, str]]:
+    """The caller's frames, newest first, without this module's, each
+    `(path, "file:line name")`; up to the event loop's own, at most 12."""
     here = os.path.abspath(__file__)
     #: BRIEF 579: and without `copy`'s, so a copy's site is its caller.
     skipped = {here, os.path.abspath(copy.__file__)}
     loop_dir = os.path.dirname(os.path.abspath(asyncio.__file__))
-    names: list[str] = []
+    out: list[tuple[str, str]] = []
     for f in reversed(traceback.extract_stack()[:-1]):
         path = os.path.abspath(f.filename)
         if path in skipped:
             continue
-        if os.path.dirname(path) == loop_dir or len(names) == 12:
+        if os.path.dirname(path) == loop_dir or len(out) == 12:
             break
-        names.append(f"{os.path.basename(path)}:{f.lineno} {f.name}")
-    return " <- ".join(names)
+        out.append((path, f"{os.path.basename(path)}:{f.lineno} {f.name}"))
+    return out
+
+
+def _stack() -> str:
+    """The caller's stack, newest first, without this module's frames, in the
+    loop watch's own `file:line name <- ...` shape."""
+    return " <- ".join(name for _path, name in _frames())
+
+
+@functools.lru_cache(maxsize=1)
+def _not_ours_dirs() -> tuple[str, ...]:
+    """The standard library's directories (a frame there is not our code)."""
+    import sysconfig
+
+    got = {os.path.abspath(sysconfig.get_paths()[k]) for k in ("stdlib", "platstdlib")}
+    return tuple(sorted(got))
+
+
+@functools.lru_cache(maxsize=1024)
+def _ours(path: str) -> bool:
+    """BRIEF 811: is a frame at `path` OUR code? Not the standard library's,
+    and not a third party's: under `site-packages` (or `dist-packages`) only
+    one of our packages is (`_OURS`, a deploy installs them there)."""
+    parts = path.split(os.sep)
+    for marker in ("site-packages", "dist-packages"):
+        if marker in parts:
+            at = len(parts) - 1 - parts[::-1].index(marker)
+            top = parts[at + 1] if at + 1 < len(parts) else ""
+            return top.removesuffix(".py") in _OURS
+    return not any(path.startswith(d + os.sep) for d in _not_ours_dirs())
+
+
+def _missed_stack() -> tuple[str, str]:
+    """BRIEF 811: a miss's `(key, stack)`: its KEY is the whole stack's frames
+    inside our code (`_ours`), newest first, so two paths under one top frame
+    are two keys; its stack is every frame, as 557 said it."""
+    frames = _frames()
+    key = " <- ".join(name for path, name in frames if _ours(path))
+    return key, " <- ".join(name for _path, name in frames)
 
 
 def _door_pool() -> concurrent.futures.ThreadPoolExecutor:
@@ -833,6 +894,16 @@ class ReadAhead:
         #: (another connection committed: every kept call read whole).
         self._data_version: int | None = None
         self.foreign = 0
+        #: BRIEF 811: the misses (`_missed`) since boot, and by their stack's
+        #: key (at most `MISSED_STACKS_MAX` keys; a new one past it counts in
+        #: `missed_past_cap` only).
+        self.missed = 0
+        self._missed_stacks: dict[str, int] = {}
+        self.missed_past_cap = 0
+        #: BRIEF 811: values loaded ahead of a tick on its worker thread
+        #: (`keep_ahead`), by name -> (the served blocks ended when kept,
+        #: the value); each serves the next `serving()` block only.
+        self._loaded: dict[str, tuple[int, Any]] = {}
         store.register_view_hook(name, self._written)
         register = getattr(store, "register_append_hook", None)
         #: A store that cannot say which source an append wrote (a double)
@@ -1283,6 +1354,34 @@ class ReadAhead:
             return False
         return self._touched("get", (table, key), {})
 
+    def keep_ahead(self, name: str, value: Any) -> None:
+        """BRIEF 811: on a worker thread, before a tick: `value`, loaded there
+        (the agenda, `MomentTask._load_agenda_ahead`), is what a reader of
+        `name` inside the NEXT `serving()` block on the loop is handed
+        (`kept_ahead`), so no reader there loads it -- or first-touches it -- on
+        the loop. None withdraws it."""
+        with self._lock:
+            if value is None:
+                self._loaded.pop(name, None)
+            else:
+                self._loaded[name] = (self._ticks, value)
+
+    def kept_ahead(self, name: str, table: str, key: str) -> Any:
+        """BRIEF 811: the value kept for `name` (`keep_ahead`) when this
+        thread is the loop inside `serving()`, the value was kept before this
+        block began (no `serving()` block has ended since), and the block has
+        not itself written `table`'s `key` (498: a tick reads its own
+        writes); else None, and the caller loads it as before."""
+        if not self.serving_on_the_loop():
+            return None
+        with self._lock:
+            kept = self._loaded.get(name)
+        if kept is None or kept[0] != self._ticks:
+            return None
+        if self.tick_wrote(table, key):
+            return None
+        return kept[1]
+
     def _keep(self, made: dict[str, tuple[str, tuple[Any, ...], dict[str, Any]]]) -> None:
         """BRIEF 498: fold one tick's calls into the kept set, dropping those
         no tick has made for `KEEP_TICKS`, then the least recently made past
@@ -1511,22 +1610,47 @@ class ReadAhead:
             self._missed(method, args)
         return self._call(method, args, kwargs)
 
-    @staticmethod
-    def _missed(method: str, args: tuple[Any, ...]) -> None:
+    def _missed(self, method: str, args: tuple[Any, ...]) -> None:
         """BRIEF 557: a read on the loop thread INSIDE `serving()` that the
         prefetch did not answer. Under test: recorded and raised (521's
-        door). Live: said once per call site; the caller reads it here."""
-        stack = _stack()
+        door). Live: said once per STACK per boot (BRIEF 811: until 811 once
+        per top frame, so a second path under the same frame -- the taste's
+        record read under `topics.follow`'s `_raw` -- was never said); the
+        caller reads it here. Each is counted by its stack (`describe()`)."""
+        key, stack = _missed_stack()
         what = f"{method} {getattr(args[0], '__qualname__', args[0]) if args else ''}"
+        held = self._count_missed(key)
         if _strict():
             LOOP_READS.append(f"{what}: {stack}")
             raise ReadOnTheLoop(f"read-ahead: {what} on the loop inside serving(), "
                                 f"not taken ahead: {stack}")
-        site = stack.split(" <- ", 1)[0]
-        if site not in _SAID_SITES:
-            _SAID_SITES.add(site)
-            log.warning("read-ahead: %s on the loop inside serving(), not taken ahead; "
-                        "read here; stack: %s", what, stack)
+        with _SAID_LOCK:
+            if key in _SAID_STACKS:
+                return
+            if held and len(_SAID_STACKS) < MISSED_STACKS_MAX:
+                _SAID_STACKS.add(key)
+            else:
+                #: Past the cap: said once per top frame, as before 811.
+                site = stack.split(" <- ", 1)[0]
+                if site in _SAID_SITES:
+                    return
+                _SAID_SITES.add(site)
+        log.warning("read-ahead: %s on the loop inside serving(), not taken ahead; "
+                    "read here; stack: %s", what, stack)
+
+    def _count_missed(self, key: str) -> bool:
+        """BRIEF 811: count one miss under its stack's key. False when the key
+        is new past `MISSED_STACKS_MAX` (counted in `missed_past_cap` only)."""
+        with self._lock:
+            self.missed += 1
+            if key in self._missed_stacks:
+                self._missed_stacks[key] += 1
+                return True
+            if len(self._missed_stacks) < MISSED_STACKS_MAX:
+                self._missed_stacks[key] = 1
+                return True
+            self.missed_past_cap += 1
+            return False
 
     def _outside(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
         """BRIEF 521: a read on the loop thread outside `serving()`. Under
@@ -1636,11 +1760,17 @@ class ReadAhead:
             for k in keys:
                 self._own[k] = self._own.get(k, 0) + 1
 
-    def describe(self) -> dict[str, int]:
+    def describe(self) -> dict[str, Any]:
         """The counters. BRIEF 805: `rows_last`/`bytes_last` are the last
         prefetch's rows stepped and bytes read, `rows_per_prefetch`/
-        `bytes_per_prefetch` the mean since boot (`/health.social.read_ahead`)."""
+        `bytes_per_prefetch` the mean since boot (`/health.social.read_ahead`).
+        BRIEF 811: `missed` the reads not taken ahead on the loop inside
+        `serving()` since boot, `missed_stacks` each by its stack's key (our
+        code's frames, newest first; at most `MISSED_STACKS_MAX`), and
+        `missed_past_cap` those under a new stack past the cap."""
         per = max(self.prefetches, 1)
+        with self._lock:
+            stacks = dict(self._missed_stacks)
         return {"served": self.served, "live": self.live, "prefetched": self.prefetched,
                 "patched": self.patched, "stale": self.stale, "failed": self.failed,
                 "scanned": self.scanned, "dirtied": self.dirtied,
@@ -1649,7 +1779,9 @@ class ReadAhead:
                 "rows_per_prefetch": round(self.rows_total / per),
                 "bytes_per_prefetch": round(self.bytes_total / per),
                 "reused": self.reused, "delta": self.delta, "whole": self.whole,
-                "backstop": self.backstop, "foreign": self.foreign}
+                "backstop": self.backstop, "foreign": self.foreign,
+                "missed": self.missed, "missed_stacks": stacks,
+                "missed_past_cap": self.missed_past_cap}
 
     def __getattr__(self, name: str) -> Any:
         """The store's attribute. BRIEF 522: a READ the front has no method

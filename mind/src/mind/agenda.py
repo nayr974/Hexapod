@@ -58,6 +58,7 @@ from .common import (
     pressure_clears_at,
     read_state,
     slug,
+    state_key,
     write_state,
 )
 
@@ -1061,7 +1062,37 @@ def empty_state() -> dict[str, Any]:
             cooling.STATE_KEY: {}, cooling.PENDING_KEY: [], FAMILIES_KEY: {}}
 
 
+def kept_ahead(store: Any) -> dict[str, Any] | None:
+    """BRIEF 811: the agenda loaded ahead of the moment's tick on its worker
+    thread (`MomentTask._load_agenda_ahead`), when `store` is the brain's
+    read-ahead answering the loop inside that tick's `serving()` and the tick
+    has not written the agenda since; else None. Duck-typed (`mind` imports
+    no brain): a store with no `kept_ahead` is never one. Each caller gets its
+    own state and items list; the rows are shared, and every writer here
+    replaces a container rather than editing it (`mark_raised`, `add`)."""
+    take = getattr(store, "kept_ahead", None)
+    if not callable(take):
+        return None
+    try:
+        got = take(STATE, "state", state_key(STATE))
+    except Exception:  # noqa: BLE001 - not known is loaded here, as before
+        return None
+    if not isinstance(got, Mapping) or got.get("items") is None:
+        return None
+    return {**got, "items": list(got.get("items") or ())}
+
+
 def load(store: Any, *, now: float | None = None) -> dict[str, Any]:
+    #: BRIEF 811: INSIDE THE MOMENT'S `serving()` ON THE LOOP, THE AGENDA
+    #: LOADED AHEAD. 809 gave the tick's drain and held join the agenda its
+    #: worker loaded; every other reader there (`last_bid`, `own_line`,
+    #: `thread_note`, `say.immediate_pressure`, `decide`'s drop, `perform`'s
+    #: reads) loaded it again, and an item written while the prefetch ran was
+    #: first touched (its record, its grounds) on the loop. All of them load
+    #: here, so all are handed that one agenda; any other store loads below.
+    ahead = kept_ahead(store)
+    if ahead is not None:
+        return ahead
     row = read_state(store, STATE)
     if isinstance(row, Mapping) and row.get("items") is not None:
         state = dict(row)
@@ -3266,6 +3297,7 @@ __all__ = [
     "IMMEDIATE_KINDS",
     "IMMEDIATE_STRONG",
     "immediate_today",
+    "kept_ahead",
     "is_immediate",
     "is_reaction",
     "COOL_STEPS_DAYS",
