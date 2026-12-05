@@ -1211,7 +1211,10 @@ perception reads the same hold beside the onset of his voice and drops its own g
 and scene description. The one thing a reply may wait for is the summary of older
 turns when the prompt has reached the model's limit (Ryan, 2026-11-23, decision 216:
 "a voice turn absolutely should cancel anything that will cause a delay"; 596, 598,
-599, 600).
+599, 600). A cancelled call that was still waiting for a slot on the engine is cancelled
+there too, posted or streamed: it sends nothing, hands its slot back and is resumed by
+the same route as one cut in flight, and its row says which it was (`aborted_in`:
+`waiting` or `in_flight`; 815, 817).
 
 The subconscious does not repeat itself (753): a thought as near in meaning as 0.78 to
 one it still holds reinforces that one, with a count and a last-seen, and is no new
