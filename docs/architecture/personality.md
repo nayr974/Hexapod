@@ -292,7 +292,11 @@ turn is bound to that face, and carries a name only if the face already has one;
 two people in frame nothing is bound, since a spoken turn brings no direction to tell
 them apart. Overheard speech is
 counted by kind and never answered unless the robot is addressed (Ryan's
-word). Non-speech sound is OUT OF SCOPE (Ryan, 2026-10-31, decision 131: "Non-speech
+word). His own unmute by the console is evidence that the next line is to the robot
+(decision 356: "if I unmute it's probably _to_ talk to the robot"): it halves in 30 s
+(`hearing.unmute_half_life_s`) and with each line since, gaze adds to it, music or a
+second voice outweighs it, and alone it opens an unnamed first line up to its half-life
+after the unmute; the turn's row names it when it carried the decision (801). Non-speech sound is OUT OF SCOPE (Ryan, 2026-10-31, decision 131: "Non-speech
 hearing mark as out of scope"); it is not a later sense of this rewrite.
 Overheard speech is never his turn: what holds the robot's own remarks and its inner
 voice is an addressed turn of his, while the onset of any voice still defers an aside
