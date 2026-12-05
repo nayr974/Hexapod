@@ -2484,7 +2484,10 @@ with each vector's norm taken once. The same sweep took the other vector arithme
 reachable from the loop's ticks to threads or set lookups (the interests' `held_apart`,
 the cosines in `asked_again`, `late_context`, `subconscious`, `curiosity_answers`) and
 the late lines, the residents topic's state get, the react pass's reads and the boot's
-tail read off the loop (798). The event log carries no free-text index (`ledger_fts`
+tail read off the loop (798); the history reads of every build, the gaze and look-at
+reads and the prompt text's read followed, `/health` is read on a thread and served
+from the capture with its keys unchanged, and the rows a turn writes go through one
+ordered writer thread, awaited where the result is needed and drained at stop (798b). The event log carries no free-text index (`ledger_fts`
 dropped on his word, decision 355; recall searches `ledger_recall_fts` only), and the
 cursor reads of presence and the scene seek `ledger(source, id)` (797: `mind_presence`
 median 213 ms before, 14 ms after).
