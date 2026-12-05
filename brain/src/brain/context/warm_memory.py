@@ -77,6 +77,13 @@ load and the turn matrix's on a worker thread; the lifespan starts it before
 the store's own warm and awaits it (at most `BOOT_WAIT_S`) before the socket
 answers; `keep` finds it done.
 
+REACH'S TURN WORDS (BRIEF 816): `reach.TurnWords`, the words of every turn
+of `reach.context`'s 30-day window kept by turn id, is held here
+(`turn_words`) and built once by the keeper on a worker thread right after
+the boot load (`build_turn_words`, which hands it to reach with
+`reach.hold_words`); each collect's window read then makes words only for the
+turns it does not hold and lets go of those past the window's edge.
+
 Nothing here reads the store on the event loop (490, 793, 798).
 """
 
@@ -453,8 +460,12 @@ class WarmMemory:
 
     def __init__(self, store: Any, *, moments_source: str = "memory",
                  today: Callable[[], Any] | None = None,
-                 turns: TurnMatrix | None = None) -> None:
+                 turns: TurnMatrix | None = None,
+                 turn_words: Any = None) -> None:
         self.store = store
+        #: BRIEF 816: reach's words per turn id (`mind.reach.TurnWords`),
+        #: built by the keeper after the boot load (`build_turn_words`).
+        self.turn_words = turn_words
         self.moments_source = str(moments_source or "memory")
         self._today = today
         #: BRIEF 799b (d): quick recall's turn matrix, kept by `keep` too.
@@ -811,6 +822,8 @@ class WarmMemory:
         except Exception:  # noqa: BLE001 - a search loads it then
             log.warning("warm memory: the first load failed", exc_info=True)
         await self._keep_turns()
+        #: BRIEF 816: after the socket answers, so it never holds the boot.
+        await asyncio.to_thread(self.build_turn_words)
         while True:
             try:
                 await self._embed_missing(gateway)
@@ -829,6 +842,22 @@ class WarmMemory:
             except Exception:  # noqa: BLE001 - the next write tries again
                 log.warning("warm memory: the refresh failed", exc_info=True)
             await self._keep_turns()
+
+    def build_turn_words(self, now: float | None = None) -> int:
+        """BRIEF 816: reach's words per turn id, built once (a worker thread)
+        and handed to `reach.context` for this store. The number of turns
+        held; 0 with no keep. Never raises."""
+        keep = self.turn_words
+        if keep is None or getattr(keep, "built", False):
+            return len(keep) if keep is not None else 0
+        try:
+            held = int(keep.build(now=now))
+        except Exception:  # noqa: BLE001 - the first collect builds it then
+            log.warning("warm memory: reach's turn words were not built", exc_info=True)
+            return 0
+        log.info("warm memory: reach's turn words built, %d turns in %s ms",
+                 held, keep.build_ms)
+        return held
 
     async def _keep_turns(self) -> None:
         turns = self.turns
@@ -918,6 +947,8 @@ class WarmMemory:
                "boot_ms": dict(self.boot_ms), **kinds, "vectors": vectors, **self.counters}
         if self.turns is not None:
             out["turns"] = self.turns.health()
+        if self.turn_words is not None:
+            out["turn_words"] = self.turn_words.health()
         return out
 
 

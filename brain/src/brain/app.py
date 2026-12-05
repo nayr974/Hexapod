@@ -7199,8 +7199,12 @@ class Brain:
 
             source = str(getattr(getattr(self.config, "tools", None),
                                  "memory_ledger_source", "") or DEFAULT_MEMORY_LEDGER_SOURCE)
+            from mind.reach import TurnWords
+
+            #: BRIEF 816: reach's words per turn id, kept warm beside it.
             warm = WarmMemory(self.store, moments_source=source,
-                              turns=getattr(self, "turn_matrix", None))
+                              turns=getattr(self, "turn_matrix", None),
+                              turn_words=TurnWords(self.store))
             warm.attach()
             late.memory_legs = MemoryLegs(warm, self.gateway, store=self.store)
             return warm

@@ -36,6 +36,8 @@ from __future__ import annotations
 
 import logging
 import math
+import threading
+import time
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -75,9 +77,6 @@ GROUNDED: dict[str, float] = {"told": 1.0, "found": 1.0, "seen_confirmed": 0.75,
 #: The interests' and the tastes' rows.
 INTERESTS_STATE = "mind.interests"
 OPINIONS_STATE = "mind.opinions"
-#: The live session's turns one read takes at most (30 days of his and the
-#: robot's lines was about 2,400 rows on 12-01).
-TURN_SCAN = 6000
 
 
 @dataclass(frozen=True)
@@ -236,27 +235,142 @@ def terms_words(terms: Mapping[str, float]) -> str:
 
 _CACHE: dict[int, tuple[tuple[Any, ...], Context]] = {}
 
+#: BRIEF 816: the window's read, every turn of it by the session's index
+#: (`turns_session_id`, `(session_id, id)`: a seek, already in id order), with
+#: no row limit. 814's 6,000-row cap (`TURN_SCAN`) was 5,486 rows short of
+#: biting on 12-05 and rising 124 to 201 a day; a cap is not the window.
+WINDOW_SQL_HEAD = (
+    "SELECT id, ts, role, source, text, speech_outcome, superseded_by FROM turns "
+    "WHERE session_id = ? AND ts >= ? AND ts <= ? AND ")
 
-def _his_and_heard(store: StoreLike, *, now: float, session: str
+
+class TurnWords:
+    """BRIEF 816: the words of each turn of the window, kept by turn id.
+
+    The read's cost was never the SQL (a seek, about 12 ms on 5,500 rows) but
+    Python making words (`subject.words`) from every row each time the
+    context's key moved: 0.3 to 2 s a collect. A turn's `ts` and `text` are
+    never changed once written (the store's two UPDATEs on `turns` set
+    `speech_outcome` and `superseded_by` only), so its words are made once:
+
+    * BUILT once by the brain's warm memory keeper at boot, on a worker
+      thread (`brain.context.warm_memory.WarmMemory.build_turn_words`);
+    * EXTENDED by each collect's window read: a row it does not hold (the
+      turns after `max_id`) has its words made and kept; a held row is
+      taken only when its `ts` and `text` are the ones it was made from;
+    * DROPPED past the window's edge: what one read holds is exactly that
+      read's rows, so a turn the window no longer reaches is let go.
+
+    The read itself is made every time, whole: `speech_outcome` and
+    `superseded_by` change after a row is written, and the keep holds words
+    only, so the context equals the whole read's, turn for turn.
+
+    Handed to reach by `hold_words` (keyed by its store), so the mind imports
+    nothing of the brain; a store with no keep held reads as before. Used on a
+    worker thread only (the agenda's collect, the keeper's build): never on
+    the event loop."""
+
+    def __init__(self, store: Any) -> None:
+        self.store = store
+        self._lock = threading.Lock()
+        #: id -> (ts, text, at, words).
+        self._held: dict[int, tuple[Any, Any, float | None, frozenset[str]]] = {}
+        self.max_id = 0
+        self.built = False
+        self.build_ms: int | None = None
+        self.counters: dict[str, int] = {"reads": 0, "made": 0, "kept": 0, "dropped": 0}
+
+    def holds(self, turn_id: int) -> bool:
+        with self._lock:
+            return int(turn_id) in self._held
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._held)
+
+    def resolve(self, rows: Sequence[Mapping[str, Any]]
+                ) -> list[tuple[float | None, frozenset[str]]]:
+        """`(at, words)` of each row of one window read, in order; the held
+        set becomes exactly these rows. A worker thread only."""
+        out: list[tuple[float | None, frozenset[str]]] = []
+        held: dict[int, tuple[Any, Any, float | None, frozenset[str]]] = {}
+        made = 0
+        with self._lock:
+            old = self._held
+            for r in rows:
+                rid, ts, text = int(r["id"]), r.get("ts"), r.get("text")
+                got = old.get(rid)
+                if got is None or got[0] != ts or got[1] != text:
+                    got = (ts, text, epoch(ts), subj.words(text))
+                    made += 1
+                held[rid] = got
+                out.append((got[2], got[3]))
+            kept = len(held) - made
+            self.counters["reads"] += 1
+            self.counters["made"] += made
+            self.counters["kept"] += kept
+            self.counters["dropped"] += len(old) - sum(1 for k in held if k in old)
+            self._held = held
+            self.max_id = max(held) if held else 0
+        return out
+
+    def build(self, *, now: float | None = None, session: str | None = None) -> int:
+        """The boot build (a worker thread): held for its store first, so a
+        collect meanwhile shares this work, then the window read once. The
+        number of turns held. Never raises."""
+        from .interests import live_session
+
+        hold_words(self)
+        began = time.monotonic()
+        try:
+            _his_and_heard(self.store, now=time.time() if now is None else float(now),
+                           session=session or live_session(), keep=self)
+        except Exception:  # noqa: BLE001 - the first collect builds it then
+            log.warning("reach: the turns' words were not built", exc_info=True)
+            return 0
+        self.built = True
+        self.build_ms = int((time.monotonic() - began) * 1000)
+        return len(self)
+
+    def health(self) -> dict[str, Any]:
+        return {"built": self.built, "build_ms": self.build_ms, "held": len(self),
+                "max_id": self.max_id, **self.counters}
+
+
+#: BRIEF 816: the keep held for each store (`id(store)`; its `store` checked).
+_KEEPS: dict[int, TurnWords] = {}
+
+
+def hold_words(keep: TurnWords) -> None:
+    """Hand `keep` to `context` for its store (the brain's warm memory)."""
+    _KEEPS[id(keep.store)] = keep
+
+
+def keep_of(store: Any) -> TurnWords | None:
+    keep = _KEEPS.get(id(store))
+    return keep if keep is not None and keep.store is store else None
+
+
+def _his_and_heard(store: StoreLike, *, now: float, session: str,
+                   keep: TurnWords | None = None
                    ) -> tuple[list[HisTurn], list[tuple[float, frozenset[str]]]]:
     since = now - max(HIS_WINDOW_S, HEARD_WINDOW_S)
     from .common import iso
 
     marks = ",".join("?" for _ in HIS_SOURCES)
     rows = store.read_sql(  # type: ignore[attr-defined]
-        "SELECT id, ts, role, source, text, speech_outcome, superseded_by FROM turns "
-        "WHERE session_id = ? AND ts >= ? AND ts <= ? AND "
-        f"(role = 'assistant' OR (role = 'user' AND source IN ({marks}))) "
-        "ORDER BY id DESC LIMIT ?", (session, iso(since), iso(now), *HIS_SOURCES, TURN_SCAN))
-    rows = [dict(r) for r in rows][::-1]
+        WINDOW_SQL_HEAD
+        + f"(role = 'assistant' OR (role = 'user' AND source IN ({marks}))) ORDER BY id",
+        (session, iso(since), iso(now), *HIS_SOURCES))
+    rows = [dict(r) for r in rows]
+    made = (keep.resolve(rows) if keep is not None
+            else [(epoch(r.get("ts")), subj.words(r.get("text"))) for r in rows])
     his: list[HisTurn] = []
     heard: list[tuple[float, frozenset[str]]] = []
     before: frozenset[str] = frozenset()
-    for r in rows:
-        at = epoch(r.get("ts"))
+    for r, (at, said) in zip(rows, made, strict=True):
         if at is None:
             continue
-        said = subj.words(r.get("text"))
         if r.get("role") == "assistant":
             if said:
                 before = said
@@ -316,7 +430,7 @@ def context(store: StoreLike, *, now: float, session: str | None = None) -> Cont
             ctx = held[1]
             ctx.now = now
             return ctx
-        his, heard = _his_and_heard(store, now=now, session=sid)
+        his, heard = _his_and_heard(store, now=now, session=sid, keep=keep_of(store))
         ctx = Context(now=now, his=his, heard=heard, interests=_interests(store),
                       tastes=_tastes(store), lexicon=subj.lexicon(store))
         _CACHE.clear()
@@ -360,5 +474,5 @@ def told(store: StoreLike, origin: str, key: str, *, now: float) -> bool:
 
 
 __all__ = ["BASE", "Context", "FRESH_H_S", "GROUNDED", "HisTurn", "LINK", "TOLD_ONCE",
-           "context", "fresh", "his_of", "his_turns_on", "interest", "link_of", "mine_of",
-           "new_of", "terms_words", "told", "value"]
+           "TurnWords", "context", "fresh", "his_of", "his_turns_on", "hold_words",
+           "interest", "keep_of", "link_of", "mine_of", "new_of", "terms_words", "told", "value"]
