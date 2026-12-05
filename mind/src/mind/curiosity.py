@@ -1469,6 +1469,78 @@ def told(store: StoreLike, key: str, *, line_turn: int, reply_turn: int = 0,
     return True
 
 
+# ------------------------- BRIEF 827 (2): put to him and answered, once
+
+#: **BRIEF 827 (2): AN ASK PUT TO HIM AND ANSWERED IS NOT OFFERED AGAIN FROM
+#: ITS ITEM, WHICHEVER OF THE ITEM'S LINES CARRIED IT.** Live: a topic
+#: (`curiosity.given-that-relation-r-grades-rather-tha-6da97470`, its question
+#: about Relation R) was raised 12-02 18:29:58Z from its DETAIL ("the garbled
+#: names came through the input channel"), the line asked whether "Tom
+#: Deluxe" and "Dave Nichols" were real (turn 50256), and he answered "Those
+#: were not real people, no." (50257). The booking matched the line's
+#: question to another row by meaning (the tongue-twister one), so 725 (C2)
+#: closed nothing on the item's own row ("named by the raise but its line did
+#: not ask it"), and the take-up's pressure cleared 12-05 06:30Z: the same
+#: item was offered again 12-05 20:53Z and put the same ask to him.
+#:
+#: The mark is on the ITEM'S RECORD and is not an answer to its question:
+#: the row stays open (no `fact.*`, no resolve) and the inner life keeps
+#: working it. It holds the record's items off the agenda
+#: (`agenda.closed_why`, the topic writer) until a NEW PIECE OF WORK lands on
+#: the record after the mark (`topics.note_work`): a new thing to say is a
+#: new item, the old ask is not.
+ASK_ANSWERED_FIELD = "ask_answered"
+ASK_ANSWERED_EVENT = "curiosity.ask_answered"
+
+
+def ask_answered(row: Mapping[str, Any] | None) -> bool:
+    """BRIEF 827 (2): was an ask from this record put to him and answered,
+    with no work on the record since? PURE."""
+    if not isinstance(row, Mapping):
+        return False
+    mark = row.get(ASK_ANSWERED_FIELD)
+    if not isinstance(mark, Mapping):
+        return False
+    at = as_float(mark.get("at"))
+    from . import topics
+
+    return not any(isinstance(p, Mapping) and as_float(p.get("ts")) > at
+                   for p in (row.get(topics.WORK_FIELD) or ()))
+
+
+def put_and_answered(store: StoreLike, key: str, *, line_turn: int, reply_turn: int,
+                     now: float | None = None) -> bool:
+    """BRIEF 827 (2): mark the record whose item's line asked him something he
+    answered (`ASK_ANSWERED_FIELD`: the line, his reply, the instant), with
+    one `curiosity.ask_answered` row. Only an open record; the same line is
+    marked once. Returns whether it marked. Never raises."""
+    now = time.time() if now is None else float(now)
+
+    def change(row: dict[str, Any] | None) -> dict[str, Any] | None:
+        if row is None or not is_open(row):
+            return None
+        mark = row.get(ASK_ANSWERED_FIELD)
+        if isinstance(mark, Mapping) and as_int(mark.get("line_turn")) == int(line_turn):
+            return None
+        row[ASK_ANSWERED_FIELD] = {"line_turn": int(line_turn),
+                                   "reply_turn": int(reply_turn or 0),
+                                   "at": round(now, 3)}
+        return row
+
+    try:
+        row = cas_row(store, key, change, writer=ROW_WRITER)
+        if row is None:
+            return False
+        append_ledger(store, LEDGER_SOURCE, {
+            "event": ASK_ANSWERED_EVENT, "family": LEDGER_SOURCE, "key": key,
+            "line_turn": int(line_turn), "reply_turn": int(reply_turn or 0),
+            "at": iso(now)}, writer=ROW_WRITER)
+    except Exception:  # noqa: BLE001 - the mark never costs the collect
+        log.warning("curiosity: %s was not marked put and answered", key, exc_info=True)
+        return False
+    return True
+
+
 def subject_words(row: Mapping[str, Any]) -> set[str]:
     """BRIEF 654 (3): the content words of what a record holds on its
     subject -- its question and its details. Pure."""
@@ -1948,7 +2020,11 @@ def _warm(people: Any, about: str, warm: float) -> None:
 
 
 __all__ = [
+    "ASK_ANSWERED_EVENT",
+    "ASK_ANSWERED_FIELD",
     "LINE_REPEAT_BAR",
+    "ask_answered",
+    "put_and_answered",
     "resolved_cause",
     "subject_of",
     "TOLD_EVENT",

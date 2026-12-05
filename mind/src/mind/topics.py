@@ -755,6 +755,12 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
 
         if unplaced(store, row, now=now):
             continue
+        #: BRIEF 827 (2): nor a topic whose line put an ask to him that he
+        #: answered, until new work lands on it (`curiosity.ask_answered`).
+        from .curiosity import ask_answered
+
+        if ask_answered(row):
+            continue
         #: BRIEF 764 (2): nor a question he has answered, asked again.
         if answered is None:
             #: BRIEF 808: in a collect, the collect's one read; BRIEF 810:

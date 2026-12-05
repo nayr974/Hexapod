@@ -2349,6 +2349,28 @@ def _ledger_of_run(store: Any, event: str, run_id: str) -> dict[str, Any] | None
     return None
 
 
+#: BRIEF 827 (1): a line's `speech_outcome` that means some of it was heard.
+HEARD_OUTCOMES = ("spoken", "cut")
+
+
+def line_heard(store: Any, run_id: str) -> bool:
+    """BRIEF 827 (1): did any of this run's audio go out -- its assistant
+    turn's `speech_outcome` `spoken` or `cut`, or a `tts_trace` row for it?
+    BLOCKING (two indexed reads); never raises: an unread line is unheard."""
+    if not run_id:
+        return False
+    raw = getattr(store, "_store", store) if getattr(store, "TAKES_READS_AHEAD", False) \
+        else store
+    try:
+        got = raw.query("turns", where={"run_id": run_id, "role": "assistant"},
+                        order="id desc", limit=1)
+    except Exception:  # noqa: BLE001 - an unread turn is no audio
+        got = []
+    if got and str(got[0].get("speech_outcome") or "") in HEARD_OUTCOMES:
+        return True
+    return _ledger_of_run(raw, "tts_trace", run_id) is not None
+
+
 def heard_of(trace: Mapping[str, Any] | None, *, spoken_ms: Any = None,
              spoken_chars: Any = None) -> dict[str, int | None]:
     """BRIEF 693 (b): what of a cut line was heard, as counts. PURE. The
@@ -2681,12 +2703,30 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     #: REASON. Failing again it is dropped unspoken (below), counted with its
     #: reason. A retry the submitter refuses leaves the first drop standing.
     retried = False
+    #: BRIEF 827 (1): THE RETRY IS THE SECOND SUBMIT OF ONE CHOICE, and the
+    #: row names the line it replaced: live 12-05 20:53Z, `social.initiate`
+    #: 8802952 made submits 8802967 (rfe919d95b47f, withheld by the hold at its
+    #: terminal: turn 53221 `silent`, no `tts_trace`) and 8802993 (the retry,
+    #: rac742eb3b7ba, turn 53223, heard 13,660 ms); the one `social.l4` row
+    #: (8803059) carried the retry's run and `retried: true` and nothing of the
+    #: first, so the record read as two lines said 4 s apart.
+    withheld: dict[str, Any] = {}
     if got["verdict"][0] == OUTCOME_DROPPED and got["verdict"][3] in RETRY_REASONS:
-        again = await ask(frame + RETRY_FRAME.format(reason=RETRY_WORDS[got["verdict"][3]]))
-        retried = True
-        if "refused" not in again and not again.get("lost"):
-            again["call_ms"] = int(got["call_ms"]) + int(again["call_ms"])
-            got = again
+        withheld = {"withheld_run_id": str(got.get("run_id") or "") or None,
+                    "withheld_reason": str(got["verdict"][3])}
+        if await asyncio.to_thread(line_heard, store, str(got.get("run_id") or "")):
+            #: BRIEF 827 (1): ONE INITIATE SPEAKS AT MOST ITS ONE LINE. A
+            #: first line any of whose audio went out is the line said: the
+            #: retry is WITHDRAWN (never submitted) and the row says so.
+            log.warning("l4: run %s was heard; its retry is withdrawn", got.get("run_id"))
+            withheld = {"retry_withdrawn": True}
+            got = {**got, "verdict": (OUTCOME_SPOKEN, "", None, "")}
+        else:
+            again = await ask(frame + RETRY_FRAME.format(reason=RETRY_WORDS[got["verdict"][3]]))
+            retried = True
+            if "refused" not in again and not again.get("lost"):
+                again["call_ms"] = int(got["call_ms"]) + int(again["call_ms"])
+                got = again
     run_id = str(got["run_id"])
     call_ms = int(got["call_ms"])
     text = str(got["text"])
@@ -2712,7 +2752,7 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     base = dict(run_id=run_id, who=who, call_ms=call_ms,
                 subject_chars=len(subject or ""), origin=origin, want=want,
                 outcome=outcome, unspeakable=unspeak or None, retried=retried,
-                **heard)
+                **withheld, **heard)
     if outcome in (OUTCOME_BARGED, OUTCOME_ERROR) and reason in (
             BARGED_REASON, AUDIO_CUT_REASON, NO_AUDIO_REASON, NO_OUTCOME_REASON):
         #: BRIEF 693 (b): the line's audio did not run to its end. What was
@@ -2844,7 +2884,9 @@ def _record(store: Any, job: str, gate: Mapping[str, Any], *, admitted: bool,
             outcome: str | None = None, unspeakable: str | None = None,
             charged: bool | None = None, retried: bool = False,
             heard_ms: int | None = None, heard_clauses: int | None = None,
-            heard_chars: int | None = None) -> dict[str, Any]:
+            heard_chars: int | None = None,
+            withheld_run_id: str | None = None, withheld_reason: str | None = None,
+            retry_withdrawn: bool = False) -> dict[str, Any]:
     """One `social.l4` row per attempt. **This row IS the cap's record**, which is
     why `admitted` is written on every one of them and why the cap counts only the
     admitted: the row has to be able to say "refused" without making the next
@@ -2920,6 +2962,12 @@ def _record(store: Any, job: str, gate: Mapping[str, Any], *, admitted: bool,
         "heard_ms": heard_ms,
         "heard_clauses": heard_clauses,
         "heard_chars": heard_chars,
+        #: BRIEF 827 (1): a retried line's FIRST run, withheld and never heard,
+        #: and why; and whether a retry was withdrawn because the first line
+        #: was heard (one initiate, one line).
+        "withheld_run_id": withheld_run_id,
+        "withheld_reason": withheld_reason,
+        "retry_withdrawn": bool(retry_withdrawn),
     }
     try:
         store.append("ledger", {"source": rows.SOURCE, "json": payload}, writer=WRITER)
