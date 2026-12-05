@@ -45,7 +45,9 @@ def text() -> str:
 
 
 class Scripted:
-    """A Tier A double: `reply(body, change_text)` makes each section reply."""
+    """A Tier A double: `reply(body, quoted)` is its answer, the one sentence
+    the edit asks for (brief 806); a reply that is a whole section is the
+    model returning more than it was asked."""
 
     def __init__(self, reply):
         self.reply = reply
@@ -55,8 +57,9 @@ class Scripted:
         user = messages[-1]["content"]
         self.calls.append(user)
         body = user.split("The text now:\n", 1)[1].split("\n\nThe change: ", 1)[0]
-        quoted = re.findall(r'"([^"]+)"', user.split("\n\nThe change: ", 1)[1])
-        return {"section": self.reply(body, quoted)}
+        ask = user.split("\n\nThe change: ", 1)[1].split("\n\nReturn ", 1)[0]
+        quoted = re.findall(r'"([^"]+)"', ask)
+        return {"sentence": self.reply(body, quoted)}
 
 
 def _ctx(reply) -> SimpleNamespace:
@@ -64,7 +67,7 @@ def _ctx(reply) -> SimpleNamespace:
 
 
 def _added(body: str, quoted: list[str]) -> str:
-    return body + " " + quoted[0]
+    return quoted[0]
 
 
 def _spoken(store, monkeypatch, at: float, words: str) -> int:
@@ -187,7 +190,7 @@ def test_a_stronger_contradiction_replaces_the_sentence_and_history_keeps_it(
     assert new["id"] in stand and old["id"] not in stand
 
     _lift_hold(store)
-    ctx = _ctx(lambda body, q: body.replace(q[0], q[1]))
+    ctx = _ctx(lambda body, q: q[1])
     assert selfhood.propose(store, ctx, now=t0)["proposed"] >= 1
     #: A SEEDED SENTENCE: held for him, and applied once he approves.
     n = read_state(store, selfhood.SOUL_STATE)["proposals"][0]["n"]
@@ -210,7 +213,7 @@ def test_a_sentence_he_wrote_is_never_changed(store, text, monkeypatch):
     _self_line(store, t0, "SELF I don't tease Ryan a lot. | "
                + ", ".join(f"turn {i}" for i in ids))
     _lift_hold(store)
-    ctx = _ctx(lambda body, q: body.replace("I tease Ryan a lot.", q[-1]))
+    ctx = _ctx(lambda body, q: q[-1])
     selfhood.propose(store, ctx, now=t0)
     for p in read_state(store, selfhood.SOUL_STATE)["proposals"]:
         assert "I tease Ryan a lot." in p["after_text"]
@@ -258,8 +261,8 @@ def test_a_rewrite_that_touches_an_untouched_sentence_is_discarded(store, text, 
     assert read_state(store, selfhood.SOUL_STATE)["text"] == text
 
     #: AND ONE THAT SAYS THE RIGHT NEW THING BUT TAKES AN UNTOUCHED SENTENCE
-    #: WITH IT: one new sentence, resting on its observation, and the byte
-    #: check alone refuses it.
+    #: WITH IT: since brief 806 the model is asked for one sentence and code
+    #: makes the change, so a whole section back is refused as such.
     def swallow(body, quoted):
         first = selfhood.split_sentences(body)[0]
         return body.replace(first, quoted[0], 1)
@@ -466,7 +469,7 @@ def test_a_standing_contradiction_of_a_seed_is_one_replacement_held_for_good(
     ids = [_spoken(store, monkeypatch, t0 - d * DAY, "I let that one go without a jab.")
            for d in (4, 3, 2, 1)]
     _self_line(store, t0, f"SELF {AGAINST} | " + ", ".join(f"turn {i}" for i in ids))
-    out = selfhood.propose(store, _ctx(lambda body, q: body.replace(q[0], q[1])), now=t0)
+    out = selfhood.propose(store, _ctx(lambda body, q: q[1]), now=t0)
     props = read_state(store, selfhood.SOUL_STATE)["proposals"]
     assert out["proposed"] == 1 and len(props) == 1
     assert props[0]["kind"] == "replace" and props[0]["old"] == SEEDED

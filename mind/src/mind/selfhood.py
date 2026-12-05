@@ -33,9 +33,10 @@ The parts, by the brief's numbers:
     nothing confirms it. A contradiction is held beside and the stronger
     stands. Pressure, not counts (decisions 83, 187).
 (4) `nightly`: when the standing set differs from the text, one Tier A call
-    per change edits ONE section; `check_edit` holds every untouched sentence
-    byte-identical, the new sentence on its observation, no named thing, the
-    style and the section's budget. A failed reply is asked once more, told
+    per change writes the ONE new sentence and code puts it in its section
+    (brief 806: a `drop` calls no model); `check_edit` proves every untouched
+    sentence byte-identical, the new sentence on its observation, no named
+    thing, the style and the section's budget. A failed reply is asked once more, told
     why, then discarded. The brain applies and re-seals at its 04:00 rebuild
     (`apply_approved`), never in his day.
 (5) `seed`: every sentence of the present text is an observation of origin
@@ -942,35 +943,113 @@ def changes(soul: Mapping[str, Any], every: Mapping[str, Mapping[str, Any]],
 
 # --------------------------------------------------------------- the edit
 
+#: BRIEF 806: THE MODEL WRITES ONE SENTENCE AND CODE MAKES THE CHANGE. The
+#: first live night (2026-12-05) asked for the whole section back and proved by
+#: comparison that the rest was left alone; all three `add`s were discarded
+#: twice, the model having changed or dropped a neighbour each time. Now an
+#: `add` goes at the section's end (the sentence that gives way taken out in
+#: code), a `replace` in the old sentence's place, and a `drop` calls no model:
+#: every untouched sentence is the file's own bytes, wrapping and markup kept.
 SYSTEM = (
     "You keep the robot's own account of who it is, written in its own words. "
-    "You are shown one section of it and one change to make. Return the section "
-    "with only that change made. Every other sentence stays exactly as it is, "
-    "character for character, in the same order. Write a new sentence the way the "
-    "rest is written: short, plain, in the first person, with no dashes and no "
+    "You are shown one section of it and one change to make. Write ONLY the one "
+    "new sentence the change asks for; do not return the section. Write it the way "
+    "the rest is written: short, plain, in the first person, with no dashes and no "
     "sayings. Never name a fact about anyone, a thing or a memory. Return bare JSON."
 )
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
-    "properties": {"section": {"type": "string"}},
-    "required": ["section"],
+    "properties": {"sentence": {"type": "string"}},
+    "required": ["sentence"],
 }
+
+
+def sentence_spans(body: str) -> list[tuple[int, int]]:
+    """Each sentence's `(start, end)` in `body`, on its own bytes: the spans
+    `split_sentences` reads. Pure."""
+    text = str(body or "")
+    out, pos = [], 0
+    for m in [*_SENT_SPLIT.finditer(text), None]:
+        stop = m.start() if m else len(text)
+        seg = text[pos:stop]
+        lead = len(seg) - len(seg.lstrip())
+        if seg.strip():
+            out.append((pos + lead, pos + lead + len(seg.strip())))
+        if m:
+            pos = m.end()
+    return out
+
+
+def _find(body: str, sentence: str) -> tuple[int, int, int] | None:
+    spans = sentence_spans(body)
+    for i, (s, e) in enumerate(spans):
+        if body[s:e] == sentence:
+            return i, s, e
+    return None
+
+
+def without_sentence(body: str, sentence: str) -> str | None:
+    """`body` with one sentence and the space that joined it taken out; every
+    other byte as it was. None when the sentence is not there."""
+    hit = _find(body, sentence)
+    if hit is None:
+        return None
+    i, s, e = hit
+    spans = sentence_spans(body)
+    if i + 1 < len(spans):
+        return body[:s] + body[spans[i + 1][0]:]
+    if i > 0:
+        return body[:spans[i - 1][1]] + body[e:]
+    return body[:s] + body[e:]
+
+
+def made_change(body: str, change: Mapping[str, Any], sentence: str) -> str | None:
+    """(4) The change, made by code on the section's own bytes. None when a
+    sentence it names is not in the section."""
+    kind = change.get("kind")
+    if kind == "drop":
+        return without_sentence(body, str(change.get("old") or ""))
+    if kind == "replace":
+        hit = _find(body, str(change.get("old") or ""))
+        return None if hit is None else body[:hit[1]] + sentence + body[hit[2]:]
+    if change.get("gives_way"):
+        body = without_sentence(body, str(change["gives_way"]))
+        if body is None:
+            return None
+    spans = sentence_spans(body)
+    if not spans:
+        return body + sentence
+    end = spans[-1][1]
+    return body[:end] + " " + sentence + body[end:]
+
+
+def one_sentence(answer: Any, body: str) -> tuple[str, str]:
+    """`(sentence, why)`: the model's answer as the one sentence it was asked
+    for, or why it is not one."""
+    text = " ".join(str(answer or "").split()).strip('"')
+    if not text:
+        return "", "it wrote no sentence"
+    if text[-1] not in ".!?":
+        text += "."
+    parts = split_sentences(text)
+    theirs = set(split_sentences(" ".join(str(body or "").split())))
+    if len(parts) > 1 and sum(1 for s in parts if s in theirs) > 1:
+        return "", "it returned the whole section, not one sentence"
+    if len(parts) != 1:
+        return "", f"it wrote {len(parts)} sentences and the change is one"
+    return text, ""
 
 
 def edit_messages(body: str, change: Mapping[str, Any], *, why: str = "") -> list[dict]:
     title = TITLES.get(str(change.get("section")), str(change.get("section")))
-    kind = change.get("kind")
-    if kind == "add":
-        ask = f'Add one sentence that says this, in your own words: "{change["sentence"]}"'
-        if change.get("gives_way"):
-            ask += f' And to make room, drop this sentence: "{change["gives_way"]}"'
-    elif kind == "replace":
-        ask = (f'Replace this sentence: "{change["old"]}" with one sentence that says '
-               f'this, in your own words: "{change["sentence"]}"')
+    if change.get("kind") == "replace":
+        ask = (f'Write one sentence to take the place of this one: "{change["old"]}". '
+               f'It says this, in your own words: "{change["sentence"]}"')
     else:
-        ask = f'Drop this sentence and change nothing else: "{change["old"]}"'
-    user = f"Section: {title}\nThe text now:\n{body}\n\nThe change: {ask}"
+        ask = f'Write one sentence to add that says this, in your own words: "{change["sentence"]}"'
+    user = (f"Section: {title}\nThe text now:\n{body}\n\nThe change: {ask}\n\n"
+            'Return {"sentence": "..."} with that one sentence only.')
     if why:
         user += f"\n\nYour last answer was refused: {why}. Try once more."
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
@@ -1014,30 +1093,46 @@ def check_edit(store: StoreLike, before: str, after: str, change: Mapping[str, A
 
 def edit(store: StoreLike, ctx: Any, text: str, change: Mapping[str, Any],
          budget: int) -> tuple[str | None, list[str]]:
-    """(4) One call, and once more told why. `(new full text, reasons)`; the
-    text is None when both replies failed (the old text stands)."""
+    """(4) One call for the one new sentence, and once more told why; code
+    makes the change (`made_change`) and `check_edit` proves it. A `drop`
+    calls no model. `(new full text, reasons)`; the text is None when both
+    replies failed (the old text stands)."""
     from .becoming import call_json
 
-    before = sections(text)[change["section"]]
+    key = change["section"]
+    before = sections(text)[key]
+
+    def built(sentence: str) -> tuple[str | None, str]:
+        after = made_change(before, change, sentence)
+        if after is None:
+            return None, "the sentence to change is not in the section"
+        fault = check_edit(store, before, after, change, budget)
+        if fault:
+            return None, fault
+        out = with_section(text, key, after)
+        if not outside_reach_unchanged(text, out):
+            return None, "it reached outside its section"
+        return out, ""
+
+    if change.get("kind") == "drop":
+        out, fault = built("")
+        return out, [fault] if fault else []
     reasons: list[str] = []
     for _attempt in (1, 2):
         payload, why = call_json(
             ctx, edit_messages(before, change, why=reasons[-1] if reasons else ""), SCHEMA,
-            schema_name="soul_section", deadline_s=MODEL_TIMEOUT_S, max_tokens=MAX_TOKENS,
-            consumer="soul.edit", about=f"{change['kind']} {change['section']}",
-            wait_held=True)
+            schema_name="soul_sentence", deadline_s=MODEL_TIMEOUT_S, max_tokens=MAX_TOKENS,
+            consumer="soul.edit", about=f"{change['kind']} {key}", wait_held=True)
         if payload is None:
             reasons.append(why or "no answer")
             if why == "held" or (why or "").startswith("no gateway"):
                 break
             continue
-        after = " ".join(str(payload.get("section") or "").split())
-        fault = check_edit(store, before, after, change, budget)
+        sentence, fault = one_sentence(payload.get("sentence"), before)
         if not fault:
-            out = with_section(text, change["section"], after)
-            if outside_reach_unchanged(text, out):
+            out, fault = built(sentence)
+            if out is not None:
                 return out, reasons
-            fault = "it reached outside its section"
         reasons.append(fault)
     return None, reasons
 
