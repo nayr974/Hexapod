@@ -574,7 +574,8 @@ heard, whether he said a word or what a garbled stretch was, is refused the same
 reason `hearing_doubt`: it is a repair of the live exchange and never a thing to raise
 later; 825, decision 360); an ask that was put to him and answered closes
 its item whichever of the item's lines carried it and whichever row the answer was
-booked to (`ask_answered`; 827), and a line the check withheld is named on its retry's
+booked to (`ask_answered`; 827; a reply that asks again or declines, a "what?", is no
+answer: 828), and a line the check withheld is named on its retry's
 row, the retry withdrawn if any of the first was heard; the reply may
 still ask what he meant then and there. A volunteered line whose grounds have dates may
 not carry a past day word they do not make true, "this afternoon" included (803: on
