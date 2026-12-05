@@ -110,6 +110,7 @@ THE CONFIDENCE FLOOR IS THE BRAIN'S OWN, AND THAT IS A CHANGE OF STATUS
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from collections import OrderedDict
@@ -490,8 +491,42 @@ class LookAtTap:
         # remaining delta of the reply.
         self._looked.add(run_id)
         self.asks += 1
-        frame_out = look_at_for(self.store, ref, persons=self.persons,
-                                face_live=self.face_live)
+        #: BRIEF 798b (5): the resolve reads the room's objects
+        #: (`perception_views._located_objects`: median 148 ms, 1,009 ms on
+        #: the loop inside his reply's delta). On the loop it runs on its own
+        #: worker thread and the frame is sent back on the loop when made;
+        #: the deltas go on meanwhile.
+        from ..store.read_ahead import on_the_loop, submit_off_the_loop
+
+        if on_the_loop():
+            loop = asyncio.get_running_loop()
+            store, persons, face_live = self.store, self.persons, self.face_live
+
+            def resolve() -> None:
+                try:
+                    made = look_at_for(store, ref, persons=persons, face_live=face_live)
+                except Exception:  # noqa: BLE001 - a bearing is never worth a turn
+                    log.warning("look_at: the resolve raised for %r", ref, exc_info=True)
+                    made = None
+                loop.call_soon_threadsafe(self._resolved, session_id, run_id, ref, made)
+
+            submit_off_the_loop("look-at", resolve)
+            return
+        self._resolved(session_id, run_id, ref,
+                       look_at_for(self.store, ref, persons=self.persons,
+                                   face_live=self.face_live))
+
+    def _resolved(self, session_id: str, run_id: str, ref: str,
+                  frame_out: Frame | None) -> None:
+        """One `[LOOK:]`'s resolve, on the loop: the frame sent, or counted
+        unresolved. Never raises into the broadcast."""
+        try:
+            self._send_resolved(session_id, run_id, ref, frame_out)
+        except Exception:  # noqa: BLE001 - never break the broadcast
+            log.exception("look_at: sending the resolved look raised")
+
+    def _send_resolved(self, session_id: str, run_id: str, ref: str,
+                       frame_out: Frame | None) -> None:
         if frame_out is None:
             self.unresolved += 1
             log.info("look_at: [LOOK:%s] on run %s resolved to nothing; the "

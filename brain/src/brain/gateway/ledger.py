@@ -164,11 +164,14 @@ class _StoreLedgerSink:
 
     def write(self, row: Mapping[str, Any]) -> None:
         payload = dict(row)
-        self._store.append(
-            "ledger",
-            {"source": self._source, "json": self._encode(payload) if self._encode else payload},
-            writer=self._writer,
-        )
+        value = {"source": self._source,
+                 "json": self._encode(payload) if self._encode else payload}
+        #: BRIEF 798b (3): the row is made here and appended on the store's
+        #: writer in its order (`write_row` held his turn 20 times). Nothing
+        #: waits for its id.
+        from ..store.read_ahead import write_off_the_loop
+
+        write_off_the_loop(self._store.append, "ledger", value, writer=self._writer)
 
 
 def store_ledger_sink(

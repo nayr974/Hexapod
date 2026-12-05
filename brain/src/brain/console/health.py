@@ -371,16 +371,21 @@ class HealthMonitor:
             #: bid) are AWAITED here first, then `health()` publishes what
             #: they kept, reading nothing on the loop.
             refresh = getattr(self.brain, "refresh_social_store_health", None)
-            if refresh is not None:
+            #: BRIEF 798b (2): `health_off_the_loop`'s first pass makes them.
+            if refresh is not None and not callable(
+                    getattr(self.brain, "health_off_the_loop", None)):
                 with contextlib.suppress(Exception):
                     await refresh()
+            #: BRIEF 798b (2): its store reads on a worker thread, the live
+            #: state copied on the loop with no I/O (`health_off_the_loop`).
+            off = getattr(self.brain, "health_off_the_loop", None)
             with contextlib.suppress(Exception):
-                brain_health = self.brain.health()
+                brain_health = (await off() if callable(off) else self.brain.health())
         #: BRIEF 490 (1): the console's own store reads off the loop -- the
         #: store block (`state.session_id`, `schema_version`, a PRAGMA) and
         #: perception's (the camera outage pair, the newest `tick_summary`).
-        #: `brain.health()` above stays on the loop: it is the running brain's
-        #: in-memory snapshot and is read on the loop that mutates it.
+        #: BRIEF 798b (2): `brain.health()` above no longer reads on the loop:
+        #: its snapshot is taken there from reads made on a worker thread.
         store = await asyncio.to_thread(self._store_health)
         perception = await asyncio.to_thread(self._perception_health)
         obj = {

@@ -979,10 +979,16 @@ def _run_events_by_run(
     if not want:
         return out, spec
     try:
-        rows = store.query("ledger", where={
-            "source": "gateway",
-            "event": [*HONESTY_EVENTS, SPECULATION_EVENT]},
-            order="id desc", limit=HONESTY_SCAN)
+        #: BRIEF 798b (7): one read per event, merged: an `event IN (...)`
+        #: is planned on the live statistics as a walk of every gateway row
+        #: by id (`ledger_source_id`), each its own seek on
+        #: `ledger_source_event_id`. The newest `HONESTY_SCAN` across them are
+        #: among the newest `HONESTY_SCAN` of each, so the merge is exact.
+        rows = sorted(
+            (row for event in (*HONESTY_EVENTS, SPECULATION_EVENT)
+             for row in store.query("ledger", where={"source": "gateway", "event": event},
+                                    order="id desc", limit=HONESTY_SCAN)),
+            key=lambda r: int(r.get("id") or 0), reverse=True)[:HONESTY_SCAN]
     except Exception:  # noqa: BLE001
         log.warning("console: the honesty events could not be read", exc_info=True)
         return out, spec

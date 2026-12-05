@@ -68,6 +68,8 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
 
 from .. import SERVICE_RESTART_CLOSE_CODE
 from ..row_keys import MOOD_STATE_KEY
@@ -379,13 +381,15 @@ def build_app(
         return send
 
     @app.get("/health")
-    async def health_route() -> dict[str, Any]:
+    async def health_route() -> Any:
         if health is None:
             return {"status": "ok"}
         #: BRIEF 526: the brain passes `Brain.health_awaited`, a coroutine, so
         #: its store reads are awaited and the loop is free meanwhile.
         got = health()
-        return await got if inspect.isawaitable(got) else got
+        got = await got if inspect.isawaitable(got) else got
+        #: BRIEF 798b (2): serialised off the loop, from the copy taken on it.
+        return await asyncio.to_thread(lambda: JSONResponse(jsonable_encoder(got)))
 
     @app.websocket("/robot")
     async def robot(websocket: WebSocket) -> None:

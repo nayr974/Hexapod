@@ -120,6 +120,7 @@ from ..row_keys import (
     TOOL_LOOP_RUN_ID,
     TOOL_LOOP_SOURCE,
 )
+from ..store.read_ahead import write_off_the_loop
 from ..tools import ToolContext, ToolResult, error_result, parse_arguments
 from ..tools import enrolment as _enrolment
 from ..tools.registry import READ_ONLY_TURN_LINE
@@ -1105,6 +1106,20 @@ class RunEngine:
         for task in tasks:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
+
+    def _write_off_the_loop(self, fn: Any, *args: Any, **kwargs: Any) -> None:
+        """BRIEF 798b (3): a write on the store's writer, in its order, that
+        `drain` waits out (a test's `settle` sees its row). Made here, now,
+        off the loop."""
+        done = write_off_the_loop(fn, *args, **kwargs)
+        if done is None:
+            return
+        pending = getattr(self, "_reading_ahead", None)
+        if pending is None:
+            return
+        wrapped = asyncio.wrap_future(done)
+        pending.add(wrapped)
+        wrapped.add_done_callback(pending.discard)
 
     async def drain(self) -> None:
         """Let every task this engine started reach its next await.
@@ -6143,18 +6158,34 @@ class RunEngine:
             )
             #: BRIEF 724 (2): the prefix and the tools once each by sha.
             listed = list(request.messages or ()) if kept else []
-            if listed and isinstance(listed[0], Mapping) and listed[0].get("role") == "system":
-                self._store_prompt_text("system", row["messages"][0]["sha"],
-                                        listed[0].get("content"))
-            if kept and row[turn_rows.TURN_REQUEST_TOOLS_SHA]:
-                self._store_prompt_text("tools", row[turn_rows.TURN_REQUEST_TOOLS_SHA],
-                                        list(request.tools or ()))
-            self.store.append(
-                "ledger", {"source": "gateway", "json": row}, writer=self.writer
-            )
+            system = (row["messages"][0]["sha"], listed[0].get("content")) if (
+                listed and isinstance(listed[0], Mapping)
+                and listed[0].get("role") == "system") else None
+            tools = ((row[turn_rows.TURN_REQUEST_TOOLS_SHA], list(request.tools or ()))
+                     if kept and row[turn_rows.TURN_REQUEST_TOOLS_SHA] else None)
         except Exception:
             log.exception("the turn_request ledger row for %s was not stored",
                           run.run_id)
+            return
+        run_id = run.run_id
+
+        def write() -> None:
+            try:
+                if system is not None:
+                    self._store_prompt_text("system", *system)
+                if tools is not None:
+                    self._store_prompt_text("tools", *tools)
+                self.store.append(
+                    "ledger", {"source": "gateway", "json": row}, writer=self.writer
+                )
+            except Exception:
+                log.exception("the turn_request ledger row for %s was not stored", run_id)
+
+        #: BRIEF 798b (3, 6): the row is built here; it and the prompt texts
+        #: (`_store_prompt_text`'s read and its write, together) are made on
+        #: the store's writer in that order (`_record_request` held his turn
+        #: 20 times, `_store_prompt_text` 18).
+        RunEngine._write_off_the_loop(self, write)
 
     #: BRIEF 724 (2): how far back the store is looked at for a text already
     #: kept, on a sha this process has not seen (`ledger_source_event_id`).
@@ -9149,7 +9180,11 @@ class RunEngine:
         speech_onset.writer().note_run_state(
             run_id=run.run_id, session_id=run.session_id,
             trigger=run.turn.trigger, state=state)
-        self.store.append(
+        #: BRIEF 798b (3): the row is made here and appended on the store's
+        #: writer, in its order (`_append_run_row` held his turn 24 times).
+        RunEngine._write_off_the_loop(
+            self,
+            self.store.append,
             "runs",
             {
                 "run_id": run.run_id,

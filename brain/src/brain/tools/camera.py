@@ -695,7 +695,10 @@ def build(
                 return {"ok": False, "refused": True,
                         "error": "the head cannot be turned from here; call "
                                  "camera without a target"}
-            aim, why = looker.resolve(arguments.get("target"))
+            #: BRIEF 798b (5): the resolve reads the room's objects
+            #: (`perception_views._located_objects`, 1,048 and 6,413 ms on the
+            #: loop live): on a worker thread.
+            aim, why = await asyncio.to_thread(looker.resolve, arguments.get("target"))
             if aim is None:
                 return {"ok": False, "refused": True, "error": why}
         elif looker is not None and looker.relay() is not None:

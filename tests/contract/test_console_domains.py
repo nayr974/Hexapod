@@ -306,8 +306,12 @@ def test_the_derivation_is_one_query_for_the_whole_page(seeded):
     finally:
         seeded.query = real            # type: ignore[method-assign]
     #: BRIEF 670 (4): and one read of the two honesty events, for the page;
-    #: 672's `commit_to_submit` rides the same read.
-    assert seen == ["turns", "ledger"], f"one query per table, not one per run: {seen}"
+    #: 672's `commit_to_submit` rides the same read. BRIEF 798b (7): one
+    #: seek per EVENT, a fixed count for the page (an `event IN` list walks
+    #: the gateway source on the live plan), never one per run.
+    events = len(domain_views.HONESTY_EVENTS) + 1
+    assert seen == ["turns"] + ["ledger"] * events, (
+        f"one query per table and event, not one per run: {seen}")
 
 
 # ------------------------------------------------- the routes
