@@ -52,6 +52,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from ..row_keys import HIS_TURN_SOURCES, ROOM_STATE_KEY, TURN_ROLE_HIS
+from ..store.read_ahead import written_off_the_loop
 from . import rows
 
 log = logging.getLogger("brain.social.scene")
@@ -1202,7 +1203,11 @@ class SceneTask:
                 #: live loop watch caught `_rows_after` at 210-217 ms once a
                 #: minute); the computation and the writes on the loop.
                 reads = await asyncio.to_thread(self.read)
-                self.tick(reads)
+                #: BRIEF 798b (3): and the tick itself, its `state.scene` write
+                #: and its openings, on the store's writer in their order
+                #: (`tick`'s write held his turn 44 times). This task is the
+                #: tick's one caller, so its state moves on one thread a tick.
+                await written_off_the_loop(self.tick, reads)
             except Exception:  # noqa: BLE001 - the task outlives one bad tick
                 log.warning("scene: tick failed", exc_info=True)
 

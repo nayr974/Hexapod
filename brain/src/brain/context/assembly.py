@@ -112,6 +112,7 @@ from .history import (
     HISTORY_TURN_CHARS,
     NO_TAIL_SESSIONS,
     READ_TAIL_HERE,
+    HeldHistory,
     HistoryReseed,
     HistorySource,
     SessionHistory,
@@ -1782,10 +1783,27 @@ class ContextAssembler:
         on the caller's (worker) thread; None with no source that holds a
         tail, or a read that raised. Reads `self.histories` and the region's
         two integers only: nothing is changed here."""
-        read = getattr(self.history, "read_tail", None)
-        if read is None or not session_id:
+        if not session_id:
             return None
         region = self.histories.get(str(session_id))
+        #: BRIEF 798b (1): every read of the refresh and the tail, not the
+        #: hold's alone (`HistorySource.read_ahead`), from the region's
+        #: numbers as they stand.
+        ahead = getattr(self.history, "read_ahead", None)
+        if callable(ahead):
+            try:
+                if region is None:
+                    return ahead(str(session_id))
+                return ahead(str(session_id), boundary_seq=int(region.boundary_seq),
+                             last_row_id=int(region.last_row_id),
+                             hold_from=int(region.hold_from),
+                             pending=tuple(region.pending_row_ids()))
+            except Exception:  # noqa: BLE001 - unread is read where it is asked for
+                _LOG.debug("assembly: the history was not read ahead", exc_info=True)
+                return None
+        read = getattr(self.history, "read_tail", None)
+        if read is None:
+            return None
         try:
             if region is None:
                 return read(str(session_id))
@@ -2232,7 +2250,12 @@ class ContextAssembler:
         tail_msgs: list[dict[str, str]] = []
         owed = ""
         if conversation:
-            tail_msgs, owed = tail_messages(self.history.tail(region))
+            #: BRIEF 798b (1): the tail's rows from the reads taken ahead.
+            held = self._held_tail
+            if isinstance(held, HeldHistory):
+                tail_msgs, owed = tail_messages(self.history.tail(region, held))
+            else:
+                tail_msgs, owed = tail_messages(self.history.tail(region))
         prefix = self.prefix
         history_text = region.region_text() if region is not None else ""
         prefix_tokens = (self.aligned.tokens_after if self.aligned

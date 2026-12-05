@@ -15,6 +15,8 @@ methods over the unix socket in `brain.store.server`, which is asyncio.
 from __future__ import annotations
 
 import contextlib
+import contextvars
+import copy
 import datetime as _dt
 import json
 import logging
@@ -45,6 +47,75 @@ log = logging.getLogger(__name__)
 
 #: A row is a plain dict of column name to value. No ORM, by decision.
 Row = dict[str, Any]
+
+
+class ReadCapture:
+    """BRIEF 798b (2): one synchronous pass's store reads, taken on a worker
+    thread and served to the same pass run again on the loop.
+
+    `/health` (`Brain.health`) reads the store from some forty places --
+    the session id, the schema version, the mind's agenda, briefing, reach
+    out, nightly, motive gains -- each beside the live in-memory state it
+    reports, and it ran on the loop: 7.8 s inside `briefing.last_run_state`,
+    6.0 s in `reach_out.health`, 4.7 s in `current_session_id`. Planning's
+    ruling: the store reads run on a thread like any other; the live state
+    is copied on the loop and serialised off it. So the pass runs twice:
+    `RECORD` on a worker thread, where every read is made and kept by its
+    call; then `SERVE` on the loop, where the same reads are answered from
+    what was kept and nothing touches the database -- that second pass is
+    the copy of the live state. A read the first pass did not make (the
+    state moved between the two) is answered empty (`missed`), never read.
+    Writes are not captured. Active only inside `capturing()`, so a task a
+    pass schedules does not inherit it."""
+
+    RECORD = "record"
+    SERVE = "serve"
+
+    def __init__(self) -> None:
+        self.mode = self.RECORD
+        self.kept: dict[tuple[Any, ...], Any] = {}
+        self.missed: list[tuple[Any, ...]] = []
+        self.active = False
+
+    def take(self, key: tuple[Any, ...], read: Callable[[], Any], empty: Any) -> Any:
+        if self.mode == self.RECORD:
+            got = read()
+            self.kept[key] = _detached(got)
+            return got
+        if key in self.kept:
+            return _detached(self.kept[key])
+        self.missed.append(key)
+        return copy.copy(empty)
+
+    @contextlib.contextmanager
+    def capturing(self, mode: str) -> Iterator[ReadCapture]:
+        self.mode = mode
+        self.active = True
+        token = _CAPTURE.set(self)
+        try:
+            yield self
+        finally:
+            self.active = False
+            _CAPTURE.reset(token)
+
+
+def _detached(value: Any) -> Any:
+    """A copy a caller may change: dicts and lists all the way down; a
+    `sqlite3.Row` (immutable) is kept as it is."""
+    if isinstance(value, dict):
+        return {k: _detached(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_detached(v) for v in value]
+    return value
+
+
+_CAPTURE: contextvars.ContextVar[ReadCapture | None] = contextvars.ContextVar(
+    "brain_store_read_capture", default=None)
+
+
+def _capture() -> ReadCapture | None:
+    cap = _CAPTURE.get()
+    return cap if cap is not None and cap.active else None
 
 #: Called after a write that may change a rendered markdown surface, with the
 #: table and (for keyed tables) the key. See `Store.register_view_hook`.
@@ -456,6 +527,12 @@ class Store:
     @property
     def schema_version(self) -> int | None:
         """The `state.schema_version` row the contract requires."""
+        cap = _capture()
+        if cap is not None:
+            return cap.take(("schema_version", str(self._path)), self._schema_version, None)
+        return self._schema_version()
+
+    def _schema_version(self) -> int | None:
         with self._lock:
             return _migrate.schema_version(self._conn)
 
@@ -476,6 +553,13 @@ class Store:
         """Read one PRAGMA. The only way out of the typed API, and read-only."""
         if not name.isidentifier():
             raise ColumnError(f"not a pragma name: {name!r}")
+        cap = _capture()
+        if cap is not None:
+            return cap.take(("pragma", str(self._path), name),
+                            lambda: self._pragma(name), None)
+        return self._pragma(name)
+
+    def _pragma(self, name: str) -> Any:
         with self._lock:
             row = self._conn.execute(f"PRAGMA {name}").fetchone()
         return None if row is None else row[0]
@@ -486,6 +570,13 @@ class Store:
         For the readers that wrote SQL against `_conn` because the typed API
         has no shape for theirs (an expression filter, a correlated subquery,
         a count). The statement is run to its end, so nothing is held open."""
+        cap = _capture()
+        if cap is not None:
+            return cap.take(("read_sql", str(self._path), sql, repr(tuple(params))),
+                            lambda: self._read_sql(sql, params), [])
+        return self._read_sql(sql, params)
+
+    def _read_sql(self, sql: str, params: Sequence[Any]) -> list[sqlite3.Row]:
         with _READS.timing("read_sql"), self.reading() as conn:
             return conn.execute(sql, params).fetchall()
 
@@ -494,6 +585,13 @@ class Store:
     def get(self, table: str, key: str) -> Row | None:
         """One row of a keyed table, or None. BRIEF 793 (3): timed on the
         loop thread (`read_clock`), its decode included."""
+        cap = _capture()
+        if cap is not None:
+            return cap.take(("get", str(self._path), table, key),
+                            lambda: self._timed_get(table, key), None)
+        return self._timed_get(table, key)
+
+    def _timed_get(self, table: str, key: str) -> Row | None:
         with _READS.timing("get", table):
             return self._get(table, key)
 
@@ -794,6 +892,14 @@ class Store:
         ``where["k"]`` says otherwise. BRIEF 793 (3): timed on the loop thread
         (`read_clock`), its decode included.
         """
+        cap = _capture()
+        if cap is not None:
+            return cap.take(("query", str(self._path), table, repr(where), order, limit),
+                            lambda: self._timed_query(table, where, order, limit), [])
+        return self._timed_query(table, where, order, limit)
+
+    def _timed_query(self, table: str, where: dict | None, order: str | None,
+                     limit: int | None) -> list[Row]:
         with _READS.timing("query", table):
             return self._query(table, where, order, limit)
 

@@ -178,6 +178,10 @@ def warm_rows(store: Store) -> list[dict[str, Any]]:
     `uncached` do over the night" would take, and the only one that can fail
     when a key has no writer.
     """
+    from brain.store.read_ahead import drain_store_writer_now
+
+    #: BRIEF 798b (3): the gateway's rows are made on the store's writer.
+    drain_store_writer_now()
     out = []
     for row in store.query("ledger", {"source": "model_gateway"}, order="id asc"):
         payload = json.loads(row["json"])

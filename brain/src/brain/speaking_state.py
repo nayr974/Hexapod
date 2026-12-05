@@ -344,9 +344,15 @@ class SpeakingWriter:
                     SPEAKING_RUN_ID: run_id,
                 }
                 self.last = row
-            store.set("state", SPEAKING_STATE_KEY, {"json": row}, writer=WRITER_NAME)
+            #: BRIEF 798b (3): on the store's writer, in the edges' order
+            #: (this `set` held his turn 11 times on the loop).
+            from .store.read_ahead import write_off_the_loop
+
+            #: Counted when made here (the row is this edge's, in its order);
+            #: a write that then fails takes it back (`_publish`).
             with self._lock:
                 self.writes += 1
+            write_off_the_loop(self._publish, store, row)
         except Exception:  # noqa: BLE001 - publishing never breaks a reply
             with self._lock:
                 self.write_errors += 1
@@ -372,6 +378,16 @@ class SpeakingWriter:
             #: not the row recording it reached the store.
             if started:
                 self._note_started(str(reason or ""), ended_run)
+
+    def _publish(self, store: Any, row: dict[str, Any]) -> None:
+        """BRIEF 798b (3): one edge's row, on the store's writer. Never raises."""
+        try:
+            store.set("state", SPEAKING_STATE_KEY, {"json": row}, writer=WRITER_NAME)
+        except Exception:  # noqa: BLE001 - publishing never breaks a reply
+            with self._lock:
+                self.writes -= 1
+                self.write_errors += 1
+            log.exception("voice: publishing %s failed", SPEAKING_STATE_KEY)
 
     def _note_ended(self, reason: str, run_id: str | None = None) -> None:
         """Tell the end-of-speech hook, and never raise into the gateway.

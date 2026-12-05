@@ -184,6 +184,7 @@ import asyncio
 import concurrent.futures
 import contextlib
 import copy
+import functools
 import json
 import logging
 import os
@@ -346,6 +347,60 @@ async def awaited_on_own_thread(name: str, fn: Any, *args: Any) -> Any:
     """BRIEF 573: `fn(*args)` on `own_thread(name)`, AWAITED: the loop runs
     other coroutines while it is in progress."""
     return await asyncio.wrap_future(submit_off_the_loop(name, fn, *args))
+
+
+#: BRIEF 798b (3): THE STORE'S WRITER. One worker thread every write moved
+#: off the loop goes through, so the writes of one path -- and of every path
+#: -- land in the order they were made.
+STORE_WRITER = "store-writer"
+
+
+def _write_failed(done: concurrent.futures.Future[Any]) -> None:
+    exc = None if done.cancelled() else done.exception()
+    if exc is not None:
+        log.warning("store writer: a write failed", exc_info=exc)
+
+
+def write_off_the_loop(fn: Any, *args: Any,
+                       **kwargs: Any) -> concurrent.futures.Future[Any] | None:
+    """BRIEF 798b (3): a write nobody waits for, on the store's writer in
+    its order; its future, for an owner that drains its own (`RunEngine.
+    drain`). Off the loop (a worker, a script, a test's sync call) it is
+    made here, now, and None is returned. A failure is said, never raised
+    into the caller."""
+    call = functools.partial(fn, *args, **kwargs)
+    if not _on_loop():
+        try:
+            call()
+        except Exception:  # noqa: BLE001 - a write never costs the caller
+            log.warning("store writer: a write failed", exc_info=True)
+        return None
+    done = submit_off_the_loop(STORE_WRITER, call)
+    done.add_done_callback(_write_failed)
+    return done
+
+
+async def written_off_the_loop(fn: Any, *args: Any, **kwargs: Any) -> Any:
+    """BRIEF 798b (3): a write whose caller needs it made (its result, or
+    the row before the next read), AWAITED on the store's writer in its
+    order: the loop runs other coroutines meanwhile. Raises what it raises."""
+    call = functools.partial(fn, *args, **kwargs)
+    if not _on_loop():
+        return call()
+    return await awaited_on_own_thread(STORE_WRITER, call)
+
+
+async def drain_store_writer() -> None:
+    """BRIEF 798b (3): wait until every write queued on the store's writer
+    so far is made (before the store is closed, or a reader that must see
+    them). One no-op through the same FIFO thread."""
+    await awaited_on_own_thread(STORE_WRITER, lambda: None)
+
+
+def drain_store_writer_now(timeout_s: float = 10.0) -> None:
+    """`drain_store_writer` for a synchronous caller OFF the loop (a close)."""
+    with contextlib.suppress(Exception):
+        own_thread(STORE_WRITER).submit(lambda: None).result(timeout=timeout_s)
 
 
 def _bind(args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
