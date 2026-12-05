@@ -58,7 +58,13 @@ from brain.gateway import (
 )
 from brain.gateway.errors import PoolPreempted
 from brain.gateway.gateway import _timeout
-from brain.row_keys import ABORTED_IN, ABORTED_IN_IN_FLIGHT, ABORTED_IN_WAITING
+from brain.row_keys import (
+    ABORTED_BY,
+    ABORTED_BY_PREEMPT,
+    ABORTED_IN,
+    ABORTED_IN_IN_FLIGHT,
+    ABORTED_IN_WAITING,
+)
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
@@ -1859,7 +1865,10 @@ async def test_a_streamed_ambient_call_held_at_its_headers_is_preempted_for_his_
     preempted while its headers are held, its connection closed, and his
     stream takes its slot. The row is the row a preempted posted call writes
     (the same scenario run on a one-shot ambient call), and nothing aborted
-    it through the handle."""
+    it through the handle.
+
+    BRIEF 822: both are ambient (a handle), so each ends as an abort does:
+    `AmbientAborted`, `aborted_in: in_flight`, `aborted_by: preempt`."""
     state = stubs.a.state
     ledger = InMemoryLedger()
     async with make_gateway(stubs, ledger=ledger) as gw:
@@ -1872,15 +1881,189 @@ async def test_a_streamed_ambient_call_held_at_its_headers_is_preempted_for_his_
         assert valve.aborted == [], "no abort_ambient was made"
         assert gw.ambient_in_flight() == []
 
-    assert isinstance(streamed, PoolPreempted), streamed
+    assert isinstance(streamed, AmbientAborted), streamed
     assert streamed.consumer == "warm"
-    assert isinstance(posted, PoolPreempted), posted
+    assert isinstance(posted, AmbientAborted), posted
     rows = {(r.get("tags") or {}).get("consumer"): r for r in ledger.rows}
     warm, gist = rows["warm"], rows["gist"]
     assert warm["method"] == "stream_turn"
-    assert warm.get("error") == gist.get("error") == "PoolPreempted"
-    assert warm.get(ABORTED_IN) == gist.get(ABORTED_IN), (
+    assert warm.get("error") == gist.get("error") == "AmbientAborted"
+    assert warm.get(ABORTED_IN) == gist.get(ABORTED_IN) == ABORTED_IN_IN_FLIGHT, (
         "the stream's row says what a preempted posted call's row says")
+    assert warm.get(ABORTED_BY) == gist.get(ABORTED_BY) == ABORTED_BY_PREEMPT
+
+
+# --------------------------------------------------------------------------
+# BRIEF 822 (personality.md section 9, decision 216: cancelled work resumes
+# after). 820's preemption reached an ambient call, but the call raised
+# `PoolPreempted`, which no consumer catches: the work was lost, not resumed,
+# and its row had no `aborted_in`. A preempted call WITH an ambient handle now
+# ends as an abort does (`AmbientAborted`, `aborted_in`, `aborted_by:
+# preempt`, its deferrable scope's loss) and resumes by the abort's own route
+# (`scheduler.hold.ask_deferrable`: wait on the hold, ask again). The stub
+# HOLDS the ambient request on an event; his turn's hold double says when the
+# retry may start; nothing waits on a clock.
+# --------------------------------------------------------------------------
+
+
+class _HisTurnHold:
+    """`SpeechHold`'s deferring/on_clear duck type for `wait_to_start`:
+    deferring while his turn is out. `waiting` is set the moment a caller
+    starts waiting on it, which is the event "the lost call is due again"."""
+
+    def __init__(self) -> None:
+        self.his = False
+        self.waiting = threading.Event()
+        self._wakes: list[Any] = []
+
+    def deferring(self) -> bool:
+        return self.his
+
+    def on_clear(self, wake: Any) -> bool:
+        if not self.his:
+            return False
+        self._wakes.append(wake)
+        self.waiting.set()
+        return True
+
+    def clear(self) -> None:
+        self.his = False
+        wakes, self._wakes = self._wakes, []
+        for wake in wakes:
+            wake("his turn is over")
+
+
+async def _read_text(stream: Any) -> str:
+    return "".join([d.text async for d in stream if isinstance(d, TextDelta)])
+
+
+async def _a_preempted_ambient_call_resumes(stubs: Stubs, ask: Any,
+                                            consumer: str) -> list[dict[str, Any]]:
+    """Tier A's pool full but one slot; the ambient call `ask()` makes runs
+    through `ask_deferrable` (the abort's resume route) and is held by the
+    stub before its response; his voice stream preempts it. Asserts, on
+    events: the lost call waits on the hold (not raised to its caller), his
+    turn reads to its end on the slot, and once the hold clears the call is
+    asked again and returns. Returns the consumer's ledger rows."""
+    from brain.scheduler.hold import ask_deferrable
+
+    state = stubs.a.state
+    held = threading.Event()
+    state.hold = held
+    state.arrived = threading.Event()
+    state.disconnected = threading.Event()
+    ledger = InMemoryLedger()
+    hold = _HisTurnHold()
+    try:
+        async with make_gateway(stubs, ledger=ledger) as gw:
+            gw.ambient_hold = _Valve()
+            pool = gw._pool("a")
+            holders = [pool.take(completion(tags={"consumer": f"holder{i}"}))
+                       for i in range(pool.size - 1)]
+            try:
+                work = asyncio.ensure_future(
+                    ask_deferrable(hold, consumer, lambda: ask(gw)))
+                arrived = asyncio.ensure_future(asyncio.to_thread(state.arrived.wait))
+                await asyncio.wait({arrived, work}, return_when=asyncio.FIRST_COMPLETED)
+                assert arrived.done() and not work.done(), (
+                    "the ambient call ended before the stub had its request")
+                assert pool.full
+
+                #: his turn is admitted (the hold defers) and asks for a slot;
+                #: his own request is not held by the stub.
+                hold.his = True
+                state.hold = None
+                voice = gw.stream_turn(_his_voice())
+                first = asyncio.ensure_future(voice.__anext__())
+                waiting = asyncio.ensure_future(asyncio.to_thread(hold.waiting.wait))
+                done, _ = await asyncio.wait({waiting, work}, timeout=_HANG_GUARD_S,
+                                             return_when=asyncio.FIRST_COMPLETED)
+                assert waiting in done and not work.done(), (
+                    "the preempted call was not kept to resume: "
+                    f"{work.exception() if work.done() else 'no event'!r}")
+                assert not held.is_set(), "it was preempted while the stub held it"
+                lost = [r for r in ledger.rows
+                        if (r.get("tags") or {}).get("consumer") == consumer]
+                assert len(lost) == 1, "the lost attempt wrote its row before the wait"
+
+                assert isinstance(await first, TextDelta)
+                assert isinstance([d async for d in voice][-1], UsageDelta)
+                assert pool.in_use == len(holders), "his turn handed the slot back"
+
+                hold.clear()
+                done, _ = await asyncio.wait({work}, timeout=_HANG_GUARD_S)
+                assert work in done, "the lost call was not asked again"
+                assert work.result() in ("Hi.", "Hello, Ryan."), work.result()
+            finally:
+                for holder in holders:
+                    pool.release(holder)
+            assert gw.ambient_in_flight() == []
+    finally:
+        #: never leave the stub's handler (or the wait threads) held
+        held.set()
+        state.arrived.set()
+        state.disconnected.set()
+        hold.waiting.set()
+    return [r for r in ledger.rows if (r.get("tags") or {}).get("consumer") == consumer]
+
+
+def _assert_lost_then_resumed(rows: list[dict[str, Any]], method: str) -> None:
+    assert [r["method"] for r in rows] == [method, method]
+    lost, resumed = rows
+    assert lost.get("error") == "AmbientAborted", lost.get("error")
+    assert lost.get(ABORTED_IN) == ABORTED_IN_IN_FLIGHT, "where it was"
+    assert lost.get(ABORTED_BY) == ABORTED_BY_PREEMPT, "that it was a preemption"
+    assert resumed.get("error") is None
+    assert ABORTED_IN not in resumed and ABORTED_BY not in resumed
+
+
+@pytest.mark.asyncio
+async def test_a_preempted_posted_ambient_call_resumes_and_its_row_says_preempt(
+    stubs: Stubs,
+) -> None:
+    """A one-shot ambient call (the gist) on the wire when his turn takes its
+    slot: the consumer's deferrable route loses it as an abort, waits out his
+    turn and asks again; the lost row says `in_flight` and `preempt`."""
+
+    async def ask(gw: ModelGateway) -> str:
+        return (await gw.complete(completion(tags={"consumer": "gist"}))).text
+
+    _assert_lost_then_resumed(
+        await _a_preempted_ambient_call_resumes(stubs, ask, "gist"), "complete")
+
+
+@pytest.mark.asyncio
+async def test_a_preempted_streamed_ambient_call_resumes_and_its_row_says_preempt(
+    stubs: Stubs,
+) -> None:
+    """The streamed half: an ambient stream held at its headers (820's
+    window) when his turn takes its slot resumes by the same route."""
+
+    async def ask(gw: ModelGateway) -> str:
+        return await _read_text(gw.stream_turn(
+            turn(priority=1, tags={"consumer": "inner_life"})))
+
+    _assert_lost_then_resumed(
+        await _a_preempted_ambient_call_resumes(stubs, ask, "inner_life"), "stream_turn")
+
+
+@pytest.mark.asyncio
+async def test_a_preempted_call_with_no_ambient_handle_keeps_pool_preempted(
+    stubs: Stubs,
+) -> None:
+    """BRIEF 822's other side: a call that is not ambient (priority 0, not
+    his, outside any deferrable scope: no handle) keeps `PoolPreempted`, and
+    its row carries neither `aborted_in` nor `aborted_by`."""
+    state = stubs.a.state
+    ledger = InMemoryLedger()
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        raised = await _preempt_a_held_ambient_call(
+            gw, state, lambda: gw.complete(completion(
+                priority=0, tags={"consumer": "describe"})))
+    assert isinstance(raised, PoolPreempted), raised
+    (row,) = [r for r in ledger.rows if (r.get("tags") or {}).get("consumer") == "describe"]
+    assert row.get("error") == "PoolPreempted"
+    assert ABORTED_IN not in row and ABORTED_BY not in row
 
 
 @pytest.mark.asyncio

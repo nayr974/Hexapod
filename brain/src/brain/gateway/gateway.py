@@ -32,6 +32,8 @@ import httpx
 
 from .. import job_meter
 from ..row_keys import (
+    ABORTED_BY,
+    ABORTED_BY_PREEMPT,
     ABORTED_IN,
     ABORTED_IN_IN_FLIGHT,
     ABORTED_IN_WAITING,
@@ -315,7 +317,7 @@ class _Call:
     """Timing and usage for one call; writes exactly one ledger row."""
 
     __slots__ = ("method", "req", "t0", "ttft_s", "prompt", "cached", "completion",
-                 "reasoning", "finish", "request_id", "aborted_in")
+                 "reasoning", "finish", "request_id", "aborted_in", "aborted_by")
 
     def __init__(self, method: str, req: Any) -> None:
         self.method = method
@@ -332,6 +334,9 @@ class _Call:
         #: BRIEF 817: where an abort found this call (`row_keys.ABORTED_IN`),
         #: set by `_aborted_in` in the call's `finally`; None if not aborted.
         self.aborted_in: str | None = None
+        #: BRIEF 822: what stopped it (`row_keys.ABORTED_BY`), set with
+        #: `aborted_in`: the abort's own reason, or `preempt`.
+        self.aborted_by: str | None = None
 
     def take_request_id(self, value: Any) -> None:
         """The engine's own id, taken ONCE -- the first non-empty wins.
@@ -392,7 +397,8 @@ class _Call:
             return row
         #: BRIEF 817: the gateway's own fact, after the caller's extra, so a
         #: caller's key of the same name cannot hide it.
-        return replace(row, extra={**dict(row.extra or {}), ABORTED_IN: self.aborted_in})
+        return replace(row, extra={**dict(row.extra or {}), ABORTED_IN: self.aborted_in,
+                                   ABORTED_BY: self.aborted_by})
 
     def _row(self, error: BaseException | None) -> LedgerRow:
         return LedgerRow(
@@ -451,10 +457,15 @@ def _aborted_in(call: _Call, handle: Any, error: BaseException | None,
     his voice turn with where the abort found it -- `waiting` on the pool (the
     check after the acquire: nothing was posted) or `in_flight` (the request
     was posted). One rule for `_post_now` and `stream_turn`, read in their
-    `finally` so no raise site can forget it."""
+    `finally` so no raise site can forget it.
+
+    BRIEF 822: and WHAT stopped it, beside it (`row_keys.ABORTED_BY`): the
+    abort's own reason, or `preempt` when his turn's pool preemption took the
+    slot (`_preempted`, which made that `AmbientAborted` too)."""
     if handle is None or not handle[1].aborted_by or not isinstance(error, AmbientAborted):
         return
     call.aborted_in = ABORTED_IN_IN_FLIGHT if posted else ABORTED_IN_WAITING
+    call.aborted_by = handle[1].aborted_by
 
 
 @contextlib.asynccontextmanager
@@ -472,6 +483,9 @@ async def _entered(opened: Any, ambient: _Ambient,
     preemption (`Lease.stop`) can stop the stream while it waits for its
     headers, as it stops a posted call; that cancellation, the lease's own,
     becomes `PoolPreempted`, as a posted call's does.
+
+    BRIEF 822: as an ambient call's preemption does everywhere, that is the
+    `AmbientAborted` an abort raises (`_preempted` with the handle).
     """
     enter = ambient.bind(asyncio.ensure_future(opened.__aenter__()))
     lease.send = enter
@@ -486,7 +500,7 @@ async def _entered(opened: Any, ambient: _Ambient,
             with contextlib.suppress(Exception):
                 await opened.__aexit__(None, None, None)
         if lease.preempted:
-            raise _preempted(lease.req, lease) from None
+            raise _preempted(lease.req, lease, ambient) from None
         if ambient.aborted_by:
             raise ambient.error() from None
         raise
@@ -1449,7 +1463,7 @@ class ModelGateway:
             raise
         except BaseException as exc:
             if lease is not None and lease.preempted and isinstance(exc, Exception):
-                error = _preempted(req, lease)
+                error = _preempted(req, lease, None if handle is None else handle[1])
                 raise error from exc
             mapped = _map_transport(exc, tier=req.tier, deadline_s=req.deadline_s)
             error = mapped or exc
@@ -1787,7 +1801,8 @@ class ModelGateway:
                 except asyncio.CancelledError:
                     send.cancel()
                     if lease.preempted:
-                        raise _preempted(req, lease) from None
+                        raise _preempted(
+                            req, lease, None if handle is None else handle[1]) from None
                     if handle is not None and handle[1].aborted_by:
                         # Ours, not the caller's: the future was cancelled
                         # under us, and this task was never cancelled.
@@ -1855,10 +1870,28 @@ def _timeout(cfg: TierConfig, deadline_s: float | None) -> httpx.Timeout:
     return httpx.Timeout(deadline_s, connect=cfg.connect_timeout_s, pool=POOL_ACQUIRE_S)
 
 
-def _preempted(req: Any, lease: Lease) -> PoolPreempted:
-    return PoolPreempted(
-        f"tier {req.tier}: {lease.consumer}'s connection was taken for his turn",
-        tier=str(req.tier), consumer=lease.consumer)
+def _preempted(req: Any, lease: Lease,
+               ambient: _Ambient | None = None) -> PoolPreempted | AmbientAborted:
+    """What a call whose slot his turn took (`pool.Lease.stop`) raises. The
+    one seam for all three raise sites (`_post_now`, `_entered`, the stream's
+    read).
+
+    BRIEF 822 (decision 216: cancelled work resumes after): a call with an
+    ambient handle ends as an abort does -- `aborted_by` is `preempt` (unless
+    an abort already named it), its deferrable scope records the loss as
+    `abort_ambient` would, and it raises the handle's own `AmbientAborted`, so
+    its consumer resumes by the route it already takes for an abort and the
+    row carries `aborted_in` and `aborted_by` (`_aborted_in`). A call with no
+    handle (not ambient) keeps `PoolPreempted`."""
+    if ambient is None:
+        return PoolPreempted(
+            f"tier {req.tier}: {lease.consumer}'s connection was taken for his turn",
+            tier=str(req.tier), consumer=lease.consumer)
+    if not ambient.aborted_by:
+        ambient.aborted_by = ABORTED_BY_PREEMPT
+        if ambient.scope is not None:
+            ambient.scope.lost.append(ambient.consumer)
+    return ambient.error()
 
 
 def _parse_json(raw: str, *, tier: str, finish_reason: str | None = None) -> JsonReply:
