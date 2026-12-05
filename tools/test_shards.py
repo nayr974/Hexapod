@@ -393,9 +393,12 @@ def plan(counts: dict[str, int], timings: dict[str, float], n: int) -> list[list
     return [sorted(s) for s in shards if s]
 
 
-def room_env(base_env: dict, room: pathlib.Path, report: pathlib.Path) -> dict:
-    """One shard's environment: its own temp dir and report."""
+def room_env(base_env: dict, room: pathlib.Path, report: pathlib.Path,
+             setenv: dict | None = None) -> dict:
+    """One shard's environment: its own temp dir and report, and `setenv`
+    (`--env`, 804: a clock arm's offset) set on it by name."""
     env = gate_env(base_env)
+    env.update(setenv or {})
     existing = env.get("PYTHONPATH")
     env["PYTHONPATH"] = f"{TOOLS_DIR}:{existing}" if existing else str(TOOLS_DIR)
     (room / "tmp").mkdir(parents=True, exist_ok=True)
@@ -437,9 +440,18 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--pytest", default="",
                     help="the pytest command (default: `$UV run pytest`)")
     ap.add_argument("--keep", action="store_true", help="keep the shards' rooms")
+    #: 804: a clock arm's offset, SET on the collection and on EACH shard by this
+    #: runner (and printed on each shard's line), not left to inheritance.
+    ap.add_argument("--env", action="append", default=[], metavar="NAME=VALUE",
+                    help="set on the collection and every shard (repeatable)")
     ap.add_argument("paths", nargs="*")
     args = ap.parse_args(own)
     sys.stdout.reconfigure(line_buffering=True)
+    setenv = dict(kv.split("=", 1) for kv in args.env if "=" in kv)
+    if len(setenv) != len(args.env):
+        print("test-shards: --env takes NAME=VALUE", file=sys.stderr)
+        return 2
+    env_note = "".join(f", env {k}={v}" for k, v in setenv.items())
     if args.shards is not None and args.shards < 1:
         print("test-shards: --shards must be at least 1", file=sys.stderr)
         return 2
@@ -480,7 +492,8 @@ def main(argv: list[str]) -> int:
         base_cmd = runner + pytest_opts + ["-p", PLUGIN, "--collect-only",
                                            f"--basetemp={base_room / 'basetemp'}"] + args.paths
         print(f"test-shards: collecting once: {shlex.join(base_cmd)}")
-        rc = subprocess.run(base_cmd, cwd=cwd, env=room_env(os.environ, base_room, base_report),
+        rc = subprocess.run(base_cmd, cwd=cwd,
+                            env=room_env(os.environ, base_room, base_report, setenv),
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         base = _read(base_report)
         if rc.returncode != 0 or base is None:
@@ -506,7 +519,7 @@ def main(argv: list[str]) -> int:
             #: a path outside the rootdir does not resolve from the nodeid.
             real = [base.get("paths", {}).get(f, f) for f in files]
             cmd = runner + pytest_opts + ["-p", PLUGIN, f"--basetemp={room / 'basetemp'}"] + real
-            env = room_env(os.environ, room, report)
+            env = room_env(os.environ, room, report, setenv)
             handed = sum(counts[f] for f in files)
             if k == args.drop_shard:
                 print(f"  !! --drop-shard {k}: shard {k} ({len(files)} files, {handed} tests) "
@@ -519,7 +532,7 @@ def main(argv: list[str]) -> int:
             fh.close()
             procs.append(proc)
             print(f"  shard {k}/{len(shards)}: pid {proc.pid}, {len(files)} files, "
-                  f"{handed} tests, basetemp {room / 'basetemp'}")
+                  f"{handed} tests, basetemp {room / 'basetemp'}{env_note}")
             rows.append({"k": k, "files": files, "handed": handed, "proc": proc,
                          "report": report, "log": log, "t0": time.monotonic()})
         for row in rows:
@@ -564,7 +577,12 @@ def main(argv: list[str]) -> int:
             for kind, ids in (("FAILED", rep["failed"]), ("ERROR", rep["errors"])):
                 for nid in ids:
                     reds.append(nid)
-                    if nid not in anchored:
+                    #: pytest's summary names a test RELATIVE TO THE CWD and the
+                    #: report by its rootdir nodeid; for a path outside the cwd
+                    #: (`../../tmp/x/test_a.py::t` against `test_a.py::t`) both are
+                    #: one test, printed once (804: a clock arm counted it twice).
+                    if nid not in anchored and not any(a.endswith("/" + nid)
+                                                       for a in anchored):
                         print(f"{kind} {nid}")
             if row["rc"] not in (0, None) and not rep["failed"] and not rep["errors"]:
                 problems.append(f"shard {k}: pytest exit {row['rc']} with no red test "
