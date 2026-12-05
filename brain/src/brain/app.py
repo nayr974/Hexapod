@@ -4342,6 +4342,12 @@ class Brain:
                                          voice_cfg.second_pass_model)
         self._boot_tracebacks_task = asyncio.create_task(
             self._read_boot_tracebacks(), name="engine-boot-tracebacks")
+        #: BRIEF 799: the warm memory's load and keeper (every read on a
+        #: worker thread, the items' embeds deferring to a reply).
+        warm = getattr(self, "warm_memory", None)
+        if warm is not None:
+            self._warm_memory_task = asyncio.create_task(
+                warm.keep(self.gateway), name="warm-memory")
         if self.config.prefix_warm:
             # `seal_first`: defect D-E3. The robot session's region is padded
             # to its block boundary BEFORE this request is built, so the start
@@ -7074,6 +7080,11 @@ class Brain:
 
         late = LateContext(self.gateway)
         self.engine.late_context = late
+        #: BRIEF 799 (decision 352): the warm memory legs, started on his
+        #: stable partial with no Tier B call in front; what they find in
+        #: hand at the first request joins it. Kept warm by `keep` (started
+        #: with the loop, `start`), refreshed on write by the store's hooks.
+        self.warm_memory = self._build_warm_memory(late)
         #: BRIEF 673: clause 0's voice request makes the judgement and every
         #: other yielding Tier B call wait for its first byte, then go again.
         #: Keyed, so the brain built last is the one listening.
@@ -7091,6 +7102,25 @@ class Brain:
         if callable(gateway_yield):
             TIER_B_YIELD.listen(gateway_yield, key="gateway")
         return late
+
+    def _build_warm_memory(self, late: Any) -> Any:
+        """BRIEF 799: `context.warm_memory.WarmMemory` on this brain's store,
+        its hooks attached, and `late.memory_legs`. None with no store."""
+        if self.store is None:
+            return None
+        try:
+            from .context.warm_memory import MemoryLegs, WarmMemory
+            from .tools.config import DEFAULT_MEMORY_LEDGER_SOURCE
+
+            source = str(getattr(getattr(self.config, "tools", None),
+                                 "memory_ledger_source", "") or DEFAULT_MEMORY_LEDGER_SOURCE)
+            warm = WarmMemory(self.store, moments_source=source)
+            warm.attach()
+            late.memory_legs = MemoryLegs(warm, self.gateway, store=self.store)
+            return warm
+        except Exception:  # noqa: BLE001 - no warm legs is the turn as before
+            log.warning("warm memory: not built", exc_info=True)
+            return None
 
     def _wire_late_react(self, social_store: Any) -> Any:
         """BRIEF 756: 751's slim pass hands its act to `LateContext.reacted`;
@@ -9523,6 +9553,7 @@ class Brain:
         judge = getattr(self, "curiosity_answers", None)
         for task in (self._warm_task, self._warm_resume, self._warm_voice_waiter,
                      self._engine_verify_task, self._boot_tracebacks_task,
+                     getattr(self, "_warm_memory_task", None),
                      #: BRIEF 638: the one-time pass and a judgement in flight.
                      getattr(judge, "sweep_task", None), getattr(judge, "task", None)):
             # Task 18: the deferred warm's resume task is cancelled with the

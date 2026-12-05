@@ -606,6 +606,23 @@ def freeze(store: Any, session_id: str, *, now: float | None = None) -> None:
                                 "text": None}
 
 
+def subject(session_id: str) -> tuple[bool, str]:
+    """BRIEF 799: `(known, on)` -- the subject of `session_id`'s talk, from
+    memory and READING NOTHING (the memory legs ask it on his partial): the
+    note frozen at his onset, else the standing one. `known` is False when
+    this process has not written or dropped a note yet (a restart; the
+    caller reads the row off the loop). `on` is "" for no subject."""
+    session = str(session_id or "")
+    frozen = _FROZEN.get(session)
+    known, note = ((frozen["known"], frozen["note"]) if frozen is not None
+                   else (bool(_STANDING["known"]), _STANDING["note"]))
+    if not known:
+        return False, ""
+    if not note or str(note.get("session_id") or "") != session:
+        return True, ""
+    return True, _one(note.get("on"))
+
+
 def release(session_id: str) -> None:
     """That turn's reply is done (or the utterance was overheard): the next
     build reads the note live until the next onset."""
