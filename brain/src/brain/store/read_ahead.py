@@ -900,6 +900,9 @@ class ReadAhead:
         self.missed = 0
         self._missed_stacks: dict[str, int] = {}
         self.missed_past_cap = 0
+        #: BRIEF 814: calls `taken_ahead` could not answer on the loop inside
+        #: `serving()`: answered as absent there, taken at the next prefetch.
+        self.deferred = 0
         #: BRIEF 811: values loaded ahead of a tick on its worker thread
         #: (`keep_ahead`), by name -> (the served blocks ended when kept,
         #: the value); each serves the next `serving()` block only.
@@ -1549,6 +1552,35 @@ class ReadAhead:
             if _on_loop():
                 return self._outside(method, args, kwargs)
             return self._call(method, args, kwargs)
+        answer = self._answer(method, args, kwargs)
+        if answer is not _MISSING:
+            return answer
+        self.live += 1
+        if _on_loop():
+            #: BRIEF 557: not taken ahead, and this is the loop.
+            self._missed(method, args)
+        return self._call(method, args, kwargs)
+
+    def taken_ahead(self, method: str, *args: Any, **kwargs: Any) -> tuple[bool, Any]:
+        """BRIEF 814: `(True, answer)` for a call this serving block can answer
+        without a read on the loop -- taken ahead, a held scan's member, the
+        tick's own write -- and `(False, None)` for one it cannot, which is
+        NOT read here: it is recorded as made, so the next prefetch takes it
+        on its worker thread (498's keep), and counted in `deferred`. Off the
+        loop or outside `serving()` it is the read it always was."""
+        if not self.serving_on_the_loop():
+            return True, self._read(method, *args, **kwargs)
+        answer = self._answer(method, args, kwargs)
+        if answer is _MISSING:
+            with self._lock:
+                self.deferred += 1
+            return False, None
+        return True, answer
+
+    def _answer(self, method: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> Any:
+        """The serving thread's answer to a call without reading it: from a
+        held scan, the prefetch or the tick's own write; else `_MISSING`
+        (the call is recorded either way, for the next prefetch)."""
         key = _call_key(method, args, kwargs)
         if key not in self._ahead and key not in self._handed:
             #: BRIEF 557c: a member of a held scan, served from it, unrecorded.
@@ -1604,11 +1636,7 @@ class ReadAhead:
             except Exception as exc:  # noqa: BLE001 - BRIEF 503: read live
                 self._failed(method, args, "could not be served", exc)
             self._ahead.pop(key, None)
-        self.live += 1
-        if _on_loop():
-            #: BRIEF 557: not taken ahead, and this is the loop.
-            self._missed(method, args)
-        return self._call(method, args, kwargs)
+        return _MISSING
 
     def _missed(self, method: str, args: tuple[Any, ...]) -> None:
         """BRIEF 557: a read on the loop thread INSIDE `serving()` that the
@@ -1781,7 +1809,7 @@ class ReadAhead:
                 "reused": self.reused, "delta": self.delta, "whole": self.whole,
                 "backstop": self.backstop, "foreign": self.foreign,
                 "missed": self.missed, "missed_stacks": stacks,
-                "missed_past_cap": self.missed_past_cap}
+                "missed_past_cap": self.missed_past_cap, "deferred": self.deferred}
 
     def __getattr__(self, name: str) -> Any:
         """The store's attribute. BRIEF 522: a READ the front has no method
