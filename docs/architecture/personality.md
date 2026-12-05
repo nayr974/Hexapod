@@ -1926,7 +1926,8 @@ threads (805; `/health.social.read_ahead` counts reused, delta and whole re-read
 is loaded on the worker before the record hold and kept on the read-ahead for that tick,
 so its readers inside the serving block touch no store (809, 811); a read that does
 run on the loop there is logged once per stack and counted on `/health`
-(`missed_stacks`). A turn
+(`missed_stacks`). A record the prefetch does not hold is answered as absent for that
+tick and read on the worker for the next (814; counted as `deferred`). A turn
 under 24 characters is searched as its thread's subject with his words (799; Ryan,
 2026-12-04, decision 352: "nearly instant data retrevial and having conversation context from memory recall"; on that
 day the second model's memory lookups were in 0 of 45 replies they were made for). The deadline is the turn's own: at 0.4 seconds his words go to the
