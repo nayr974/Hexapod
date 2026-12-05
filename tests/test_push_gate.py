@@ -5241,6 +5241,35 @@ def test_348_A_RED_ARM_OUTSIDE_THE_SPAN_IS_PRINTED_WITH_ITS_LAST_COMMIT(
     assert want in got.stdout.splitlines(), out
 
 
+def test_804_A_RED_CLOCK_ARM_NAMES_ITS_FINDING_AND_NOT_A_DECLARED_ARTEFACT(
+        work, tmp_path):
+    """**THE 06:21Z 798b GATE.** Its arms were red on one real finding (the
+    gateway race), yet the land's GATE_END named the perception_views thumbnail
+    test -- a declared ARTEFACT of `tools/pytest_clock_shift.py`, failing at
+    every offset by design and first in the log -- and IMPORTED RED listed the
+    artefacts' files. Both now skip the declared artefacts."""
+    land_probe(work, four_inside(work))
+    commit_file(work, "tools/waiter.sh", "#!/bin/sh" + NL + ":" + NL, "the waiter")
+    commit_file(work, "tests/test_waiter.py",
+                'TOOL = "tools/waiter.sh"' + NL + "def test_w():" + NL
+                + "    assert TOOL" + NL, "345: a wait is one command")
+    git(work, "push", "-q", "origin", "HEAD:main")
+    commit_file(work, "tools/waiter.sh", "#!/bin/sh" + NL + "true" + NL, "804: the span")
+    artefact = ("tests/contract/test_console_perception_views.py::"
+                "test_the_thumbnail_is_served_with_its_size_and_age")
+    got, _calls = land(work, tmp_path, "LIGHT",
+                       CLOCK_STUB_LOG=str(clock_log(tmp_path, artefact,
+                                                    "tests/test_waiter.py::test_w")),
+                       CLOCK_STUB_RC="1")
+    out = got.stdout + got.stderr
+    assert got.returncode == 20, out
+    last = got.stdout.strip().splitlines()[-1]
+    assert last.startswith("GATE_END gate=land ") and (
+        " class=RED first_red=tests/test_waiter.py::test_w ") in last, last
+    imported = [ln for ln in got.stdout.splitlines() if ln.startswith("IMPORTED RED:")]
+    assert [ln.split()[2] for ln in imported] == ["tests/test_waiter.py"], out
+
+
 def test_348_THE_USAGE_NAMES_THE_SPAN_CLOCK_RUN_AND_ITS_LIMIT(work):
     """Pinned: the lander's usage says what LIGHT now runs and what it does
     not certify."""

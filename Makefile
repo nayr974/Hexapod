@@ -480,13 +480,15 @@ test-clock-edge:  ## 661b: the day-helper tests stepping across 04:00 local at +
 # arm were four runs of the same files in series; they share nothing but the files,
 # so they are four processes started together, each with its own log
 # ($(CLOCK_LOG).<arm>.log) and its own `--check` verdict, printed after all four end
-# in the order the serial loop printed them. CLOCK_SHARDS=N shards EACH arm
-# (`tools/test_shards.py`); 1 is one pytest per arm. Arms x shards is capped by the
-# same MemAvailable rule: short of memory the arms run fewer at once, down to one
-# after another, and the first line says how many and why. A red in any arm is the gate's red,
-# its unexpected test ids under `clock arm <arm> RED`. `test-clock-edge` still runs the
+# in the order the serial loop printed them. 804: EVERY ARM IS SHARDED through
+# `make test`'s runner (`tools/test_shards.py`: one collection, the count held, the
+# offset set on each shard), and the shards of the arms at once share ONE MemAvailable
+# cap (`clock_arms.allot`): short of memory the arms run fewer at once, down to one
+# after another, and the plan line says how many and why. CLOCK_SHARDS=N is a per-arm
+# ceiling (0, the default: sized from memory). A red in any arm is the gate's red, its
+# unexpected test ids under `clock arm <arm> RED`. `test-clock-edge` still runs the
 # edge arm alone.
-CLOCK_SHARDS ?= 1
+CLOCK_SHARDS ?= 0
 test-clock:  ## +30, +180, +400 days and the 04:00 edge AT ONCE (112 C.10, 776); CLOCK_TESTS= narrows it (348)
 	@UV="$(UV)" $(PY) tools/clock_arms.py --log $(CLOCK_LOG) --shards $(CLOCK_SHARDS) $(CLOCK_TESTS) \
 	    -- -p pytest_clock_shift -p no:warnings --tb=line -q -q -m "not replay and not live"

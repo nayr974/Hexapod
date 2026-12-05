@@ -2600,8 +2600,21 @@ land_clock_span() {
   printf '%s\n' "$out"
   say "test-clock-span $rc"
   if [ "$rc" -ne 0 ]; then
-    imported_reds "$dir"/test-clock.*.log
-    GATE_FIRST_RED=$(gate_first_red_in "$dir"/test-clock.*.log) || GATE_FIRST_RED="test-clock-span(no_test_id)"
+    #: 804: THE ARMS' FINDINGS, NOT THEIR DECLARED ARTEFACTS. The 06:21Z 798b
+    #: gate named the perception_views thumbnail test (an ARTEFACTS entry of
+    #: pytest_clock_shift.py, red at every offset by design and first in the
+    #: log) as first_red, and IMPORTED RED listed the artefacts' files, while
+    #: the arm was red only on the gateway race. `--findings` drops them; the
+    #: raw logs are read only if that tool itself could not run.
+    local reds=("$dir"/test-clock.*.log)
+    if PYTHONPATH= python3 -B "$HERE/pytest_clock_shift.py" --findings "$dir"/test-clock.*.log \
+         > "$dir/findings.txt" 2>"$dir/findings.err"; then
+      reds=("$dir/findings.txt")
+    else
+      say "  (the findings could not be read -- $(head -c 200 "$dir/findings.err") -- so the raw logs are named)"
+    fi
+    imported_reds "${reds[@]}"
+    GATE_FIRST_RED=$(gate_first_red_in "${reds[@]}") || GATE_FIRST_RED="test-clock-span(no_test_id)"
     say "REFUSING: test-clock-span is RED (exit $rc) -- a test this span reaches fails"
     say "  under the clock shift. NOTHING WAS PUSHED. (exit 20)"
     exit 20
