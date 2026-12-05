@@ -93,8 +93,9 @@ def _record(request):
     probe = pathlib.Path(tempfile.mkstemp()[1])
     shift = time.time() - probe.stat().st_mtime
     probe.unlink()
-    arm = "edge" if os.environ.get("PYTEST_CLOCK_EDGE") else os.environ.get(
-        "PYTEST_CLOCK_SHIFT_DAYS", "none")
+    arm = ("edge" if os.environ.get("PYTEST_CLOCK_EDGE") else
+           "night" if os.environ.get("PYTEST_CLOCK_NIGHT") else
+           os.environ.get("PYTEST_CLOCK_SHIFT_DAYS", "none"))
     name = f"{arm}--{os.getpid()}--" + request.node.nodeid.replace("/", "_").replace(":", "_")
     (out / name).write_text(f"{arm}\\n{os.getpid()}\\n{request.node.nodeid}\\n{shift}\\n")
 '''
@@ -230,11 +231,11 @@ def test_804_THE_ARMS_SHARDS_ARE_SIZED_TOGETHER_FROM_MEMAVAILABLE(tmp_path):
     assert got.returncode == 0, out
     m = re.search(r"^clock arms: (\d+) at once, (\d+) shard\(s\) in all of a cap of (\d+) "
                   r"\(MemAvailable 64\.0 GiB, margin 8\.0 \(gx10-1\), per shard 1\.4\): "
-                  r"\+30=(\d+) \+180=(\d+) \+400=(\d+) edge=(\d+)$", got.stdout, re.M)
+                  r"\+30=(\d+) \+180=(\d+) \+400=(\d+) edge=(\d+) night=(\d+)$", got.stdout, re.M)
     assert m, got.stdout
     at_once, total, cap, *per = map(int, m.groups())
-    assert (at_once, cap) == (4, 12) and total == sum(per) <= cap, m.group(0)
-    for name, n in zip(("30", "180", "400", "edge"), per, strict=True):
+    assert (at_once, cap) == (5, 12) and total == sum(per) <= cap, m.group(0)
+    for name, n in zip(("30", "180", "400", "edge", "night"), per, strict=True):
         assert _shard_count(pathlib.Path(f"{log}.{name}.log")) == n, (name, out)
     #: short of memory (cap 2): two arms at once, one shard each, never four
     rec2 = tmp_path / "rec2"
@@ -242,8 +243,8 @@ def test_804_THE_ARMS_SHARDS_ARE_SIZED_TOGETHER_FROM_MEMAVAILABLE(tmp_path):
     got = _arms(_tree(tmp_path / "tree2"), tmp_path / "low",
                 _env(tmp_path, 11.0, ARM_RECORD_DIR=str(rec2)))
     assert got.returncode == 0, got.stdout + got.stderr
-    assert re.search(r"^clock arms: 2 at once, 4 shard\(s\) in all of a cap of 2 .*"
-                     r"\+30=1 \+180=1 \+400=1 edge=1$", got.stdout, re.M), got.stdout
+    assert re.search(r"^clock arms: 2 at once, 5 shard\(s\) in all of a cap of 2 .*"
+                     r"\+30=1 \+180=1 \+400=1 edge=1 night=1$", got.stdout, re.M), got.stdout
 
 
 # ======================================================= THE OFFSET, PER SHARD
@@ -268,6 +269,15 @@ def test_804_EVERY_SHARD_RUNS_AT_ITS_ARMS_OFFSET(tmp_path):
         n = _shard_count(pathlib.Path(f"{log}.{days}.log"))
         line = rf"^  shard \d+/{n}: pid \d+, .*, env PYTEST_CLOCK_SHIFT_DAYS={days}$"
         assert len(re.findall(line, text, re.M)) == n, text
+    #: the night arm's shards: "now" between 01:30 and 04:00 local, each of them
+    import datetime as dt
+    import time
+    from zoneinfo import ZoneInfo
+    night = [(pid, shift) for arm, pid, _, shift in rows if arm == "night"]
+    assert len({pid for pid, _ in night}) >= 2, out
+    for pid, shift in night:
+        at = dt.datetime.fromtimestamp(time.time() + shift, ZoneInfo("America/Vancouver"))
+        assert (1, 30) <= (at.hour, at.minute) < (4, 0), (pid, at)
     edge = [(pid, shift) for arm, pid, _, shift in rows if arm == "edge"]
     assert edge and all(30 * DAY_S - 120 < s < 31 * DAY_S + 120 for _, s in edge), edge
     edge_log = pathlib.Path(f"{log}.edge.log").read_text()
@@ -307,9 +317,11 @@ def test_804_EVERY_CHILD_OF_EVERY_ARM_CARRIES_800s_PRIORITY(tmp_path):
     runner = f"{shlex.quote(sys.executable)} {shlex.quote(str(STUB))}"
     log = tmp_path / "clock"
     got = _arms(tree, log, _env(tmp_path, YIELD_RECORD_DIR=str(record),
-                                YIELD_RECORD_COLLECT="1"), pytest_cmd=runner)
+                                YIELD_RECORD_COLLECT="1"), "--only", "30,180,400",
+                pytest_cmd=runner)
     out = _all(got, log)
     assert got.returncode == 0, out
+    #: (the stub runs no plugin, so it cannot print the night arm's end line)
     shards = sum(_shard_count(pathlib.Path(f"{log}.{d}.log")) for d in ("30", "180", "400"))
     seen = sorted(record.iterdir())
     collects = [p for p in seen if p.name.startswith("collect-")]
@@ -347,3 +359,108 @@ def test_804_A_RED_ARM_NAMES_ITS_FINDING_AND_NOT_AN_ARTEFACT(tmp_path):
                          env={**os.environ, "PYTHONPATH": ""})
     assert got.returncode == 0, got.stderr
     assert got.stdout.splitlines() == [f"FAILED {FINDING}"], got.stdout
+
+
+# ================================ THE NIGHT ARM: LOCAL 00:00-04:00 (804, planning)
+#: 803's `test_a_goal_citing_a_cut_turn...` took its day as the CALENDAR date in
+#: America/Vancouver while `goals.his_turns` selects by the NOTE day (04:00 to
+#: 04:00, `mind.daynotes.NOTE_DAY_START_HOUR`): red only from local 00:00 to
+#: 04:00, green through its own land, a FULL receipt and three shifted arms. The
+#: offset arms keep the wall clock's hour of day and the edge arm starts at
+#: 03:59:59 (and runs only the day-helper files), so none of them sat in that
+#: window unless the wall clock did. The night arm runs the span's files with
+#: the clock at local 01:30 on the +30-day date, whatever the wall-clock hour.
+NIGHT_SEED = '''
+import datetime as dt
+from zoneinfo import ZoneInfo
+
+ZONE = ZoneInfo("America/Vancouver")
+NOTE_HOUR = 4
+
+
+def _note_day(now):
+    return (now - dt.timedelta(hours=NOTE_HOUR)).date()
+
+
+def test_the_seeded_day_is_the_note_day():
+    """The 803 defect in miniature: the day taken as the calendar date."""
+    now = dt.datetime.now(ZONE)
+    assert now.date() == _note_day(now)
+
+
+def test_fine():
+    pass
+'''
+
+
+def _night_tree(root: pathlib.Path) -> pathlib.Path:
+    root.mkdir(parents=True)
+    (root / "pytest.ini").write_text("[pytest]\naddopts = -p no:cacheprovider\n")
+    (root / "test_seeded_day.py").write_text(NIGHT_SEED)
+    for i in range(3):
+        (root / f"test_f{i}.py").write_text(
+            "".join(f"def test_{j}():\n    pass\n\n" for j in range(3)))
+    return root
+
+
+def test_804_THE_NIGHT_TARGET_IS_0130_LOCAL_ON_THE_SHIFTED_DATE():
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+
+    from mind.daynotes import NOTE_DAY_START_HOUR
+
+    shift = _load(SHIFT_TOOL, "clock_shift_804_night")
+    zone = ZoneInfo("America/Vancouver")
+    assert shift.NIGHT_AT < (NOTE_DAY_START_HOUR, 0) and shift.EDGE_HOUR == NOTE_DAY_START_HOUR
+    for local in ((2027, 1, 10, 11, 21), (2027, 1, 10, 0, 5), (2027, 1, 10, 23, 59),
+                  (2027, 3, 14, 12, 0), (2027, 11, 7, 12, 0)):
+        at = dt.datetime(*local, tzinfo=zone).timestamp()
+        landed = dt.datetime.fromtimestamp(shift.night_target(at), zone)
+        assert landed.date() == dt.date(*local[:3]), (local, landed)
+        assert (landed.hour, landed.minute, landed.second) == (1, 30, 0), (local, landed)
+
+
+def test_804_A_DAY_TAKEN_AS_THE_CALENDAR_DATE_IS_RED_IN_THE_NIGHT_ARM_AT_ANY_HOUR(tmp_path):
+    """Red in the night arm whatever the wall clock reads; green in the offset
+    arms unless the wall clock is itself in local 00:00-04:00 (then the defect
+    is real there too, and only the night arm's half is asserted)."""
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+
+    tree = _night_tree(tmp_path / "tree")
+    log = tmp_path / "clock"
+    files = ["test_seeded_day.py", "test_f0.py", "test_f1.py", "test_f2.py"]
+    real_hour = dt.datetime.now(ZoneInfo("America/Vancouver")).hour
+    got = subprocess.run(
+        [sys.executable, str(ARMS), "--pytest", PYTEST, "--cwd", str(tree),
+         "--log", str(log), *files],
+        capture_output=True, text=True, env=_env(tmp_path), timeout=CEILING_S)
+    out = _all(got, log)
+    assert got.returncode == 1, out
+    block = got.stdout.split("=== night:", 1)[1]
+    assert "  test_seeded_day.py::test_the_seeded_day_is_the_note_day" in block, out
+    assert "clock arm night RED" in block, out
+    night_log = pathlib.Path(f"{log}.night.log").read_text()
+    n = _shard_count(pathlib.Path(f"{log}.night.log"))
+    assert n >= 2, out
+    assert len(re.findall(r"^clock-night: the run ended at \S+ \S+ America/Vancouver, inside ",
+                          night_log, re.M)) == n, night_log
+    if real_hour >= 4:
+        for arm in ("+30", "+180", "+400"):
+            assert f"clock arm {arm} GREEN" in got.stdout, (arm, got.stdout)
+
+
+def test_804_THE_NIGHT_ARM_IS_GREEN_ON_A_DAY_TAKEN_AS_THE_NOTE_DAY(tmp_path):
+    tree = _night_tree(tmp_path / "tree")
+    (tree / "test_seeded_day.py").write_text(NIGHT_SEED.replace(
+        "assert now.date() == _note_day(now)",
+        "assert _note_day(now) == (now - dt.timedelta(hours=NOTE_HOUR)).date()"))
+    log = tmp_path / "clock"
+    got = subprocess.run(
+        [sys.executable, str(ARMS), "--pytest", PYTEST, "--cwd", str(tree),
+         "--log", str(log), "--only", "night",
+         "test_seeded_day.py", "test_f0.py", "test_f1.py", "test_f2.py"],
+        capture_output=True, text=True, env=_env(tmp_path), timeout=CEILING_S)
+    out = _all(got, log)
+    assert got.returncode == 0, out
+    assert "clock arm night GREEN" in got.stdout, out

@@ -2593,7 +2593,7 @@ land_clock_span() {
     return 0
   fi
   files=$(paste -sd' ' "$dir/reached")
-  say "test-clock-span: $n test file(s) this span reaches, at +30/+180/+400 days"
+  say "test-clock-span: $n test file(s) this span reaches, at +30/+180/+400 days, the 04:00 edge and 01:30 local (night)"
   say "  (whole-tree arms excluded: their shift is FULL's). Logs: $dir/test-clock.*.log"
   out=$(env "${guards[@]}" make test-clock CLOCK_TESTS="$files" CLOCK_LOG="$dir/test-clock" 2>&1)
   rc=$?
