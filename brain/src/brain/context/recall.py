@@ -307,6 +307,10 @@ def recall(
     #: BRIEF 667: asked between reads; True stops the call where it is (his
     #: onset cancelled a recall the turn had already gone without).
     stop: Callable[[], bool] | None = None,
+    #: BRIEF 799b (d): the warm turn matrix (`context.warm_memory.TurnMatrix`,
+    #: kept by the warm memory's keeper). Ready, the vector leg is its
+    #: k-nearest in memory; None or not yet loaded, the vec0 read.
+    turn_matrix: Any = None,
 ) -> RecallResult:
     """Look `query_text` up in the store and render the recall block.
 
@@ -395,7 +399,7 @@ def recall(
     query_start = clock()
 
     for name, leg in (
-        ("vec", lambda: _vector_leg(store, vector, k, min_score)),
+        ("vec", lambda: _vector_leg(store, vector, k, min_score, turn_matrix)),
         ("turns_fts", lambda: _turns_fts_leg(store, text, k_fts)),
         ("ledger_fts", lambda: _ledger_fts_leg(store, text, k_fts)),
     ):
@@ -600,10 +604,15 @@ class RecallOrderError(RuntimeError):
 # -- the legs -----------------------------------------------------------------
 
 
-def _vector_leg(store: Any, vector: Sequence[float] | None, k: int, min_score: float) -> list[Hit]:
+def _vector_leg(store: Any, vector: Sequence[float] | None, k: int, min_score: float,
+                turn_matrix: Any = None) -> list[Hit]:
     if vector is None or k <= 0:
         return []
-    rows = store.query("embeddings", where={"embedding": list(vector)}, limit=k)
+    if turn_matrix is not None and getattr(turn_matrix, "ready", False):
+        #: BRIEF 799b (d): the same k-nearest over the warm matrix, no read.
+        rows = turn_matrix.nearest(vector, k)
+    else:
+        rows = store.query("embeddings", where={"embedding": list(vector)}, limit=k)
     hits: list[Hit] = []
     for row in rows:
         # vec0 with `distance_metric=cosine` returns 1 - cos; both sides of the

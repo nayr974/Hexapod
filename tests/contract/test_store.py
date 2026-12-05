@@ -207,8 +207,10 @@ def test_tables_every_table_has_id_and_ts_keyed_tables_add_key_and_updated_at(
 
 
 def test_tables_the_keyed_and_append_split_is_the_contract_s(store: Store) -> None:
+    #: BRIEF 799b (migration 0031): `memory_vectors`, the warm memory's kept vectors.
     assert KEYED_TABLES == {
         "speaker_bindings", "jobs", "state", "knobs", "entities", "face_prototypes",
+        "memory_vectors",
     }
     #: BRIEF 566 (migration 0026): `finding_vectors`, `embeddings`' twin.
     #: BRIEF 592 (migration 0027): `scene_vectors`, the notices' index.

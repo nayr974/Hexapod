@@ -3147,6 +3147,12 @@ class Brain:
             # registry releases anything still held, undated.
             anchor_terminal=VOICE_ANCHORS.run_terminal,
         )
+        #: BRIEF 799b (d): quick recall's turn matrix, warm by the warm
+        #: memory's keeper (`_build_warm_memory`); recall's vector leg reads
+        #: vec0 until its first load is done.
+        from .context.warm_memory import TurnMatrix
+
+        self.turn_matrix = TurnMatrix() if cfg.recall else None
         self.engine = RunEngine(
             store=self.store,
             gateway=self.gateway,
@@ -3203,7 +3209,8 @@ class Brain:
                 #: BRIEF 533: and under the history's robot name, so a
                 #: recalled reply and its history line are the same speaker.
                 functools.partial(recall_for_turn, tz=ZoneInfo(self.assembler.tz),
-                                  robot_label=cfg.history_robot_label)
+                                  robot_label=cfg.history_robot_label,
+                                  turn_matrix=self.turn_matrix)
                 if cfg.recall else None
             ),
             recall_deadline_s=cfg.recall_deadline_s,
@@ -7105,7 +7112,8 @@ class Brain:
 
     def _build_warm_memory(self, late: Any) -> Any:
         """BRIEF 799: `context.warm_memory.WarmMemory` on this brain's store,
-        its hooks attached, and `late.memory_legs`. None with no store."""
+        its hooks attached, and `late.memory_legs`. None with no store.
+        BRIEF 799b: it keeps quick recall's turn matrix too."""
         if self.store is None:
             return None
         try:
@@ -7114,7 +7122,8 @@ class Brain:
 
             source = str(getattr(getattr(self.config, "tools", None),
                                  "memory_ledger_source", "") or DEFAULT_MEMORY_LEDGER_SOURCE)
-            warm = WarmMemory(self.store, moments_source=source)
+            warm = WarmMemory(self.store, moments_source=source,
+                              turns=getattr(self, "turn_matrix", None))
             warm.attach()
             late.memory_legs = MemoryLegs(warm, self.gateway, store=self.store)
             return warm

@@ -15,10 +15,25 @@ WHAT IS WARM (`WarmMemory`), decoded once and held:
   priority (`keep`), since neither has a vector of its own in the store;
 * the FACTS: every `fact.*` row (by key range, 795's `key_range`), in force
   checked at each search (`fact_in_force`, the robot's day);
-* the NEWEST MOMENTS: the newest `MOMENTS_WARM` `mark_moment` rows of the
-  memory source (by event, on `ledger_source_event_id`, newest first).
-  The whole 4.2k is 1.76 MB of JSON and 9.9 ms of decode per call (795);
-  here it is read once and then only what is new.
+* EVERY MARKED MOMENT (BRIEF 799b: 799 held the newest 1000, the kind of cap
+  795 removed): every `mark_moment` row of the memory source (by event, on
+  `ledger_source_event_id`, newest first). 4,276 on gx10-1 at 02:58Z 12-05,
+  2.0 MB of JSON; read once at the boot and then only what is new.
+
+KEPT ACROSS A RESTART (BRIEF 799b): the facts' and moments' vectors are kept
+in `memory_vectors` (migration 0031), one row per item keyed by THE ROW
+(`fact:<key>`, `moment:<id>`) with the sha256 of the words it was made of.
+The boot load reads them whole and takes each whose hash still matches its
+item's words; only what is new or changed is embedded, and the keeper writes
+each new vector back (`persist`, a worker thread), replacing the row's old
+one. Until that load and its embeds are done (`ready`) an item with no vector
+is matched by its words; from then on only by its vector.
+
+QUICK RECALL'S TURN MATRIX (`TurnMatrix`, BRIEF 799b (d)): every
+`embeddings` row (22,207 on gx10-1, 02:58Z 12-05) held as one matrix by the
+same keeper -- loaded once off the loop, refreshed after the last id held on
+an `embeddings` append -- so recall's vector leg (`recall._vector_leg`) is a
+matrix product on its worker thread instead of a vec0 k-nearest read.
 
 REFRESHED ON WRITE: a `state` view hook (the key) and a ledger append hook
 (the source) only MARK what changed -- a hook runs on whoever wrote, the loop
@@ -30,8 +45,10 @@ found on this one.
 
 THE SEARCH (`search`, a worker thread; numpy): the query's vector against the
 matrix, every hit at or over quick recall's own floor (`recall.MIN_SCORE`,
-0.35); an item with no vector yet is matched by its words, the share of the
-query's content words it holds at the same floor. At most `PAGE_LINES` pages,
+0.35); before `ready`, an item with no vector yet is matched by its words,
+the share of the query's content words it holds at the same floor. After it,
+an item written since is embedded beside the query (`MemoryLegs`) when the
+keeper has not reached it yet. At most `PAGE_LINES` pages,
 `FACT_LINES` facts and `MOMENT_LINES` moments, best first.
 
 THE QUERY (`MemoryLegs`): his words; a turn under `recall.MIN_QUERY_CHARS`
@@ -46,8 +63,10 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import logging
 import threading
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -64,9 +83,12 @@ QUERY_DEADLINE_S = 0.4
 ITEM_PRIORITY = 2
 EMBED_BATCH = 32
 ITEM_EMBED_DEADLINE_S = 30.0
-#: The newest moments held warm (795: 4,191 marked on 12-04; the tool's own
-#: `recall_memory` still reaches every one).
-MOMENTS_WARM = 1000
+#: BRIEF 799b: the kept vectors' table (migration 0031) and its writer.
+VECTORS_TABLE = "memory_vectors"
+WRITER = "brain.context.warm_memory"
+#: BRIEF 799b: after `ready`, at most this many items the keeper has not
+#: embedded yet are embedded beside his query (priority 0, its deadline).
+QUERY_ITEMS = 8
 #: What one search returns, at most.
 PAGE_LINES = 1
 FACT_LINES = 2
@@ -93,6 +115,33 @@ class WarmItem:
     words: str
     vector: Any = None
     payload: Any = None
+    #: BRIEF 799b: the vector is in `memory_vectors` under this words' hash.
+    saved: bool = False
+
+
+def text_hash(words: str) -> str:
+    """BRIEF 799b: the hash a kept vector is held against (sha256, hex)."""
+    return hashlib.sha256(str(words).encode("utf-8")).hexdigest()
+
+
+def vector_key(key: tuple[str, str]) -> str:
+    """BRIEF 799b: `memory_vectors.key`, the item's row: `fact:<state key>`,
+    `moment:<ledger id>`."""
+    return f"{key[0]}:{key[1]}"
+
+
+def _blob(unit: Any) -> bytes:
+    import numpy as np
+
+    return np.asarray(unit, dtype="<f4").tobytes()
+
+
+def _from_blob(raw: Any) -> Any:
+    import numpy as np
+
+    if not isinstance(raw, (bytes, bytearray, memoryview)) or len(raw) != DIMENSIONS * 4:
+        return None
+    return _unit(np.frombuffer(bytes(raw), dtype="<f4"))
 
 
 def _unit(vector: Sequence[float] | None) -> Any:
@@ -152,19 +201,139 @@ def _moment_item(row: Mapping[str, Any]) -> WarmItem | None:
     return WarmItem(MOMENT, str(row.get("id")), " · ".join(p for p in (when, text) if p), text)
 
 
+class TurnMatrix:
+    """BRIEF 799b (d): quick recall's turn matrix -- every `embeddings` row
+    as one unit-row float32 matrix, with each row's `source_table`,
+    `source_id`, `text` and `ts` -- kept by `WarmMemory.keep`: `load` once
+    and `refresh` (the rows after the last id held, on an `embeddings`
+    append) on a worker thread. `nearest` is `recall._vector_leg`'s k-nearest
+    (cosine, `1 - cos` as vec0's `distance`) once `ready`; until then the leg
+    reads vec0 as before."""
+
+    #: The matrix grows by this share when full, so an append is not a copy.
+    GROW = 1.5
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._vecs: Any = None
+        self._n = 0
+        self._meta: list[tuple[str, int, str, Any]] = []
+        self._last = 0
+        self._dirty = False
+        self.ready = False
+        self.counters: dict[str, int] = {"loads": 0, "refreshes": 0, "searches": 0}
+
+    @property
+    def size(self) -> int:
+        return self._n
+
+    def mark(self) -> None:
+        """An `embeddings` row was appended (a hook, any thread): no read."""
+        self._dirty = True
+
+    @property
+    def dirty(self) -> bool:
+        return self._dirty or not self.ready
+
+    def load(self, store: Any) -> int:
+        """Every row (a worker thread): one vec0 read with no MATCH."""
+        self._dirty = False
+        rows = store.query("embeddings")
+        with self._lock:
+            self._vecs, self._n, self._meta, self._last = None, 0, [], 0
+            self._take(rows)
+            self.ready = True
+            self.counters["loads"] += 1
+        return self._n
+
+    def refresh(self, store: Any) -> int:
+        """The rows after the last id held (a worker thread)."""
+        if not self.ready:
+            return self.load(store)
+        if not self._dirty:
+            return 0
+        self._dirty = False
+        rows = store.query("embeddings", {"id": {">": int(self._last)}})
+        with self._lock:
+            took = self._take(rows)
+            self.counters["refreshes"] += 1
+        return took
+
+    def _take(self, rows: Sequence[Mapping[str, Any]]) -> int:
+        import numpy as np
+
+        new = []
+        for row in sorted(rows, key=lambda r: int(r.get("id") or 0)):
+            rid = int(row.get("id") or 0)
+            if rid <= self._last:
+                continue
+            unit = _from_blob(row.get("embedding"))
+            self._last = rid
+            if unit is None:
+                continue
+            new.append((unit, (str(row.get("source_table") or ""),
+                               int(row.get("source_id") or 0),
+                               str(row.get("text") or ""), row.get("ts"))))
+        if not new:
+            return 0
+        need = self._n + len(new)
+        if self._vecs is None or need > len(self._vecs):
+            grown = np.zeros((max(need, int(need * self.GROW), 64), DIMENSIONS),
+                             dtype=np.float32)
+            if self._vecs is not None and self._n:
+                grown[:self._n] = self._vecs[:self._n]
+            self._vecs = grown
+        for i, (unit, meta) in enumerate(new):
+            self._vecs[self._n + i] = unit
+            self._meta.append(meta)
+        self._n = need
+        return len(new)
+
+    def nearest(self, vector: Sequence[float], k: int) -> list[dict[str, Any]]:
+        """The `k` rows nearest `vector` (a worker thread), as vec0's k-nearest
+        read returns them: `source_table`, `source_id`, `text`, `ts`,
+        `distance` (1 - cosine), nearest first."""
+        import numpy as np
+
+        query = _unit(vector)
+        if query is None or k <= 0:
+            return []
+        with self._lock:
+            n = self._n
+            if not n:
+                return []
+            scores = self._vecs[:n] @ query
+            meta = self._meta
+            self.counters["searches"] += 1
+        k = min(int(k), n)
+        top = np.argpartition(-scores, k - 1)[:k]
+        top = top[np.argsort(-scores[top], kind="stable")]
+        return [{"source_table": meta[i][0], "source_id": meta[i][1], "text": meta[i][2],
+                 "ts": meta[i][3], "distance": 1.0 - float(scores[i])} for i in top]
+
+    def health(self) -> dict[str, Any]:
+        return {"ready": self.ready, "rows": self._n, "last_id": self._last, **self.counters}
+
+
 class WarmMemory:
-    """The pages' vectors, the facts and the newest moments, in memory."""
+    """The pages' vectors, the facts and every marked moment, in memory; the
+    facts' and moments' vectors kept in `memory_vectors`."""
 
     def __init__(self, store: Any, *, moments_source: str = "memory",
-                 newest: int = MOMENTS_WARM,
-                 today: Callable[[], Any] | None = None) -> None:
+                 today: Callable[[], Any] | None = None,
+                 turns: TurnMatrix | None = None) -> None:
         self.store = store
         self.moments_source = str(moments_source or "memory")
-        self.newest = int(newest)
         self._today = today
+        #: BRIEF 799b (d): quick recall's turn matrix, kept by `keep` too.
+        self.turns = turns
         self._lock = threading.Lock()
         self._items: dict[tuple[str, str], WarmItem] = {}
         self._loaded = False
+        #: BRIEF 799b: the boot load, its kept vectors and its embeds are done;
+        #: from then on the words answer nothing.
+        self.ready = False
+        self.ready_ms: int | None = None
         self._dirty: set[str] = set()
         self._moments_dirty = False
         self._last_moment = 0
@@ -176,7 +345,9 @@ class WarmMemory:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._wake: asyncio.Event | None = None
         self.counters: dict[str, int] = {"loads": 0, "refreshes": 0, "searches": 0,
-                                         "embedded": 0, "embed_failed": 0}
+                                         "embedded": 0, "embed_failed": 0,
+                                         "kept_loaded": 0, "persisted": 0,
+                                         "persist_failed": 0, "by_words": 0}
 
     # -- refreshed on write: the hooks mark, they never read -----------------
 
@@ -197,6 +368,10 @@ class WarmMemory:
         self._notify()
 
     def _on_append(self, table: str, source: Any) -> None:
+        if table == "embeddings" and self.turns is not None:
+            self.turns.mark()
+            self._notify()
+            return
         if table != "ledger" or source != self.moments_source:
             return
         with self._lock:
@@ -211,6 +386,17 @@ class WarmMemory:
             loop.call_soon_threadsafe(wake.set)
 
     # -- the reads: a worker thread only --------------------------------------
+
+    def _kept(self) -> dict[str, tuple[str, Any]]:
+        """BRIEF 799b: every kept vector, `key -> (text_hash, vector blob)`:
+        one whole read of `memory_vectors` (every row is wanted)."""
+        try:
+            rows = self.store.query(VECTORS_TABLE)
+        except Exception:  # noqa: BLE001 - a store without 0031 embeds them all
+            log.warning("warm memory: the kept vectors were not read", exc_info=True)
+            return {}
+        return {str(r.get("key") or ""): (str(r.get("text_hash") or ""), r.get("vector"))
+                for r in rows}
 
     def load(self) -> int:
         """Everything, read once (a worker thread). The number of items."""
@@ -240,19 +426,31 @@ class WarmMemory:
                 if item is not None:
                     items[(FACT, item.ident)] = item
         last = 0
+        #: BRIEF 799b (a): every marked moment, no cap.
         for row in self.store.query("ledger", {"source": self.moments_source,
                                                "event": MOMENT_EVENT},
-                                    order="id desc", limit=self.newest):
+                                    order="id desc"):
             last = max(last, int(row.get("id") or 0))
             item = _moment_item(row)
             if item is not None:
                 items[(MOMENT, item.ident)] = item
+        #: BRIEF 799b (b): a kept vector whose hash is its item's words' now.
+        kept = self._kept()
+        taken = 0
+        for k, item in items.items():
+            if item.kind == PAGE:
+                continue
+            held = kept.get(vector_key(k))
+            if held is not None and held[0] == text_hash(item.words):
+                item.vector = _from_blob(held[1])
+                item.saved = item.vector is not None
+                taken += int(item.saved)
         with self._lock:
             #: A vector already made for the same words is kept.
             for k, item in items.items():
                 old = self._items.get(k)
                 if old is not None and item.vector is None and old.words == item.words:
-                    item.vector = old.vector
+                    item.vector, item.saved = old.vector, old.saved
             self._items = items
             self._last_moment = max(self._last_moment, last)
             self._moments_dirty = False
@@ -260,6 +458,7 @@ class WarmMemory:
             self._loaded = True
             self._stale_matrix = True
             self.counters["loads"] += 1
+            self.counters["kept_loaded"] += taken
         return len(items)
 
     def refresh(self) -> int:
@@ -300,10 +499,11 @@ class WarmMemory:
                 changed[(PAGE, pid)] = None
         last = after
         if moments:
+            #: BRIEF 799b (a): every moment after the last id held, no cap.
             for row in self.store.query("ledger", {"source": self.moments_source,
                                                    "event": MOMENT_EVENT,
                                                    "id": {">": int(after)}},
-                                        order="id desc", limit=self.newest):
+                                        order="id desc"):
                 last = max(last, int(row.get("id") or 0))
                 changed[(MOMENT, str(row.get("id")))] = _moment_item(row)
         with self._lock:
@@ -314,13 +514,9 @@ class WarmMemory:
                     continue
                 if (old is not None and item.vector is None and item.kind != PAGE
                         and old.words == item.words):
-                    item.vector = old.vector
+                    item.vector, item.saved = old.vector, old.saved
                 self._items[k] = item
             self._last_moment = max(self._last_moment, last)
-            held = sorted((k for k in self._items if k[0] == MOMENT),
-                          key=lambda k: int(k[1]))
-            for k in held[:max(0, len(held) - self.newest)]:
-                self._items.pop(k, None)
             self._stale_matrix = True
             self.counters["refreshes"] += 1
         return len(changed)
@@ -336,6 +532,12 @@ class WarmMemory:
         out.sort(key=lambda x: (x[0][0] != FACT, -int(x[0][1]) if x[0][1].isdigit() else 0))
         return out[:limit]
 
+    def pending(self, limit: int = QUERY_ITEMS) -> list[tuple[tuple[str, str], str]]:
+        """BRIEF 799b: the marks applied (a worker thread), then what is still
+        unembedded, at most `limit`."""
+        self.refresh()
+        return self.unembedded(limit)
+
     def put_vectors(self, keys: Sequence[tuple[str, str]], words: Sequence[str],
                     vectors: Sequence[Sequence[float]]) -> int:
         put = 0
@@ -346,25 +548,60 @@ class WarmMemory:
                 if item is None or unit is None or item.words != text:
                     continue
                 item.vector = unit
+                item.saved = False
                 put += 1
             if put:
                 self._stale_matrix = True
                 self.counters["embedded"] += put
         return put
 
+    def persist(self) -> int:
+        """BRIEF 799b: every vector not yet kept, written to `memory_vectors`
+        under its row's key with its words' hash, replacing the row's old one
+        (a worker thread: the keeper's). The number written."""
+        with self._lock:
+            todo = [(k, it, it.words, it.vector) for k, it in self._items.items()
+                    if it.kind != PAGE and it.vector is not None and not it.saved]
+        put = 0
+        for k, item, words, unit in todo:
+            try:
+                self.store.set(VECTORS_TABLE, vector_key(k),
+                               {"text_hash": text_hash(words), "vector": _blob(unit)},
+                               writer=WRITER)
+            except Exception:  # noqa: BLE001 - kept at the next pass
+                self.counters["persist_failed"] += 1
+                log.warning("warm memory: a vector was not kept", exc_info=True)
+                break
+            with self._lock:
+                if item.words == words and item.vector is unit:
+                    item.saved = True
+            put += 1
+        self.counters["persisted"] += put
+        return put
+
     async def keep(self, gateway: Any) -> None:
-        """The keeper, on the loop: the load and every refresh on a worker
-        thread, the items' embeds through the gateway (deferring to a reply).
-        Runs until cancelled; never raises otherwise."""
+        """The keeper, on the loop: the load, the turn matrix, every refresh
+        and every write of a kept vector on a worker thread, the items'
+        embeds through the gateway (deferring to a reply). Runs until
+        cancelled; never raises otherwise."""
         self._loop = asyncio.get_running_loop()
         self._wake = asyncio.Event()
+        started = time.monotonic()
         try:
             await asyncio.to_thread(self.load)
         except Exception:  # noqa: BLE001 - a search loads it then
             log.warning("warm memory: the first load failed", exc_info=True)
+        await self._keep_turns()
         while True:
             try:
                 await self._embed_missing(gateway)
+                await asyncio.to_thread(self.persist)
+                if not self.ready and self._loaded and not self.unembedded(1):
+                    self.ready = True
+                    self.ready_ms = int((time.monotonic() - started) * 1000)
+                    log.info("warm memory: ready in %d ms (%d kept vectors loaded, "
+                             "%d embedded)", self.ready_ms, self.counters["kept_loaded"],
+                             self.counters["embedded"])
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - the words answer meanwhile
@@ -376,6 +613,16 @@ class WarmMemory:
                 await asyncio.to_thread(self.refresh)
             except Exception:  # noqa: BLE001 - the next write tries again
                 log.warning("warm memory: the refresh failed", exc_info=True)
+            await self._keep_turns()
+
+    async def _keep_turns(self) -> None:
+        turns = self.turns
+        if turns is None or not turns.dirty:
+            return
+        try:
+            await asyncio.to_thread(turns.refresh, self.store)
+        except Exception:  # noqa: BLE001 - recall reads vec0 meanwhile
+            log.warning("warm memory: the turn matrix was not refreshed", exc_info=True)
 
     async def _embed_missing(self, gateway: Any) -> None:
         if gateway is None or not callable(getattr(gateway, "embed", None)):
@@ -394,6 +641,8 @@ class WarmMemory:
                                           tags={"consumer": CONSUMER_ITEMS})
             if not self.put_vectors(keys, words, list(made)):
                 return
+            #: Kept as it goes: a restart mid-way re-embeds only the rest.
+            await asyncio.to_thread(self.persist)
 
     # -- the search: a worker thread -------------------------------------------
 
@@ -410,13 +659,14 @@ class WarmMemory:
 
     def search(self, text: str, vector: Sequence[float] | None = None) -> list[str]:
         """The lines for `text` (a worker thread): pages, facts, moments, each
-        at or over quick recall's floor, best first, bounded per kind."""
+        at or over quick recall's floor, best first, bounded per kind. The
+        words answer only until `ready` (BRIEF 799b)."""
         from ..tools.memory import fact_in_force
         from .recall import MIN_SCORE
 
         self.refresh()
         query = _unit(vector)
-        want = _terms(text)
+        want = _terms(text) if not self.ready else set()
         today = self._today() if self._today is not None else None
         scored: list[tuple[float, WarmItem]] = []
         with self._lock:
@@ -433,6 +683,7 @@ class WarmMemory:
                     share = len(want & _terms(item.words)) / len(want)
                     if share >= MIN_SCORE:
                         scored.append((share, item))
+                        self.counters["by_words"] += 1
         scored.sort(key=lambda x: x[0], reverse=True)
         bound = {PAGE: PAGE_LINES, FACT: FACT_LINES, MOMENT: MOMENT_LINES}
         taken: dict[str, list[str]] = {PAGE: [], FACT: [], MOMENT: []}
@@ -448,7 +699,11 @@ class WarmMemory:
         with self._lock:
             kinds = {k: sum(1 for x in self._items if x[0] == k) for k in (PAGE, FACT, MOMENT)}
             vectors = sum(1 for it in self._items.values() if it.vector is not None)
-        return {"loaded": self._loaded, **kinds, "vectors": vectors, **self.counters}
+        out = {"loaded": self._loaded, "ready": self.ready, "ready_ms": self.ready_ms,
+               **kinds, "vectors": vectors, **self.counters}
+        if self.turns is not None:
+            out["turns"] = self.turns.health()
+        return out
 
 
 def short(text: str) -> bool:
@@ -489,15 +744,30 @@ class MemoryLegs:
             vector = None
             embed = getattr(self.gateway, "embed", None)
             if callable(embed):
+                #: BRIEF 799b: once ready, what was written since and is not
+                #: embedded yet goes beside the query (the keeper keeps it).
+                missing = (await asyncio.to_thread(self.warm.pending, QUERY_ITEMS)
+                           if self.warm.ready else [])
+                calls = [embed([query], query=True, priority=0, deadline_s=QUERY_DEADLINE_S,
+                               tags={"consumer": CONSUMER})]
+                if missing:
+                    calls.append(embed([w for _, w in missing], priority=0,
+                                       deadline_s=QUERY_DEADLINE_S,
+                                       tags={"consumer": CONSUMER_ITEMS}))
                 try:
                     got = await asyncio.wait_for(
-                        embed([query], query=True, priority=0, deadline_s=QUERY_DEADLINE_S,
-                              tags={"consumer": CONSUMER}), QUERY_DEADLINE_S)
-                    vector = got[0] if got else None
+                        asyncio.gather(*calls, return_exceptions=True), QUERY_DEADLINE_S)
+                    if isinstance(got[0], BaseException):
+                        raise got[0]
+                    vector = got[0][0] if got[0] else None
+                    if missing and not isinstance(got[1], BaseException):
+                        if self.warm.put_vectors([k for k, _ in missing],
+                                                 [w for _, w in missing], list(got[1])):
+                            self.warm._notify()
                 except TimeoutError:
-                    log.info("memory legs: the query's embed passed %.1f s; by words",
+                    log.info("memory legs: the query's embed passed %.1f s",
                              QUERY_DEADLINE_S)
-                except Exception:  # noqa: BLE001 - the words answer alone
+                except Exception:  # noqa: BLE001 - no vector, no vector search
                     log.debug("memory legs: no vector for the query", exc_info=True)
             return list(await asyncio.to_thread(self.warm.search, query, vector))
         except asyncio.CancelledError:
@@ -507,5 +777,5 @@ class MemoryLegs:
             return []
 
 
-__all__ = ["CONSUMER", "FACT", "MOMENTS_WARM", "MOMENT", "MemoryLegs", "PAGE",
-           "WarmMemory", "short"]
+__all__ = ["CONSUMER", "FACT", "MOMENT", "MemoryLegs", "PAGE", "TurnMatrix",
+           "VECTORS_TABLE", "WarmMemory", "short", "text_hash", "vector_key"]

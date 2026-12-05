@@ -53,8 +53,11 @@ ViewHook = Callable[[str, str | None], None]
 #: `face_prototypes` is keyed and not append (migration 0011): the bank is
 #: twelve slots per person and an upsert of slot 3 must land on slot 3, which
 #: is `set`, not `append`. Its key is "<person entity key>#<index>".
+#: BRIEF 799b, migration 0031: `memory_vectors` is keyed by the warm item's
+#: row (`fact:<key>`, `moment:<id>`), one vector each, replaced on change.
 KEYED_TABLES = frozenset(
-    {"speaker_bindings", "jobs", "state", "knobs", "entities", "face_prototypes"}
+    {"speaker_bindings", "jobs", "state", "knobs", "entities", "face_prototypes",
+     "memory_vectors"}
 )
 #: BRIEF 566, migration 0026: `finding_vectors` is `embeddings`' twin for the
 #: robot's own findings, kept apart so the turn's vector leg never sees one.

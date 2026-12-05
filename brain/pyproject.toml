@@ -14,6 +14,12 @@ dependencies = [
     "ddgs>=9.0",
     "fastapi>=0.141.1",
     "httpx>=0.28.1",
+    # numpy: BRIEF 799b (decision 352, planning's ruling 12-05). The warm
+    # memory's matrix (`context.warm_memory`: every page, fact and marked
+    # moment) and quick recall's turn matrix are searched as one matrix
+    # product on a worker thread. It was in the venv only through perception's
+    # declaration; the brain imports it directly now, so it says so here.
+    "numpy>=2",
     "onnxruntime>=1.23",
     # Pillow: the camera tool's 640 px downscale (DESIGN-SUMMARY.md:467,
     # "Camera frames on demand, downscaled to 640 px"). Decoding the Pi's
