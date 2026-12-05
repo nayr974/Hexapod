@@ -3453,8 +3453,10 @@ def land_env(work: pathlib.Path, tmp_path: pathlib.Path, mode: str,
     import os
 
     bindir, log = recbin(tmp_path)
+    #: 818: a land under test never inherits the outer land's rerun ask
+    #: (`TEST_SHARDS_LOAD_RERUN=3` is set by the gate that runs this suite)
     env = {k: v for k, v in os.environ.items()
-           if k not in ("UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")}
+           if k not in ("UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC", "TEST_SHARDS_LOAD_RERUN")}
     env["PUSH_HOLD_DIR"] = str(work.parent / "hold")
     env["PUSH_BOX"] = "boxA"
     env["PUSH_GATE_REPO"] = str(work)
@@ -5776,13 +5778,11 @@ def _load_land(work: pathlib.Path, tmp_path: pathlib.Path, body: str, tag: str,
     """A LIGHT land whose `make test` is a REAL `tools/test_shards.py` over a tiny
     target (`tests/test_818_load_rerun.py`'s), the rerun asked for by the gate
     alone: nothing here sets `TEST_SHARDS_LOAD_RERUN`."""
-    import os
     import shlex
     import sys
 
-    from tests.test_818_load_rerun import ALLOW_ENV, COUNT_ENV, PYTEST, RERUN_ENV, tree
+    from tests.test_818_load_rerun import ALLOW_ENV, COUNT_ENV, PYTEST, tree
 
-    assert RERUN_ENV not in os.environ
     base = tmp_path / tag
     t = tree(base / "tree", body)
     script = base / "make-test.sh"
