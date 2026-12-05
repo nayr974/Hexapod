@@ -393,7 +393,11 @@ def test_a_goal_citing_a_cut_turn_is_refused_and_one_citing_a_whole_turn_mints(s
 
     cut, whole = his(store, CUT, "r1"), his(store, WHOLE, "r2")
     ts = store.query("turns", where={"id": whole}, limit=1)[0]["ts"]
-    day = dt.datetime.fromtimestamp(epoch(ts), ZoneInfo(DEFAULT_TZ)).date()
+    #: The note's day (04:00 to 04:00 local), as `goals.his_turns` selects it;
+    #: the calendar date differs from it between local midnight and 04:00.
+    from mind.daynotes import NOTE_DAY_START_HOUR
+    day = (dt.datetime.fromtimestamp(epoch(ts), ZoneInfo(DEFAULT_TZ))
+           - dt.timedelta(hours=NOTE_DAY_START_HOUR)).date()
     sources = goals.mint_sources(store, day, session=SESSION)
     assert sources[f"t{cut}"][goals.FRAGMENT_FIELD] == "mid_clause"
     assert not sources[f"t{whole}"][goals.FRAGMENT_FIELD]
