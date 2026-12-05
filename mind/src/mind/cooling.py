@@ -426,6 +426,62 @@ def not_taken_up(reply_text: Any, line_text: Any = "") -> bool:
     return reading(reply_text, line_text, heard=False) in (READ_REFUSED, READ_TOLD)
 
 
+# ------------------------------- BRIEF 828: HE ASKS AGAIN, ONE TEST FOR BOTH
+#
+# Moved here from `brain.social.own_line` (733b, 767 (7) and (9)) so `mind`
+# reads his "what?" by the same test the brain does: `agenda.resolve_asked`
+# does not mark an ask answered by a reply that asks again (827 left any reply
+# in the window marking it). ONE DEFINITION: `own_line` re-exports these
+# names, unchanged.
+#
+#: BRIEF 733b: HE ASKS WHAT IT SAID. Live 12-02 18:02:17Z "Had your volume
+#: down. I didn't hear you if you asked it what orange is. What did you say?"
+#: carried three content words the matcher did not join to the line, and the
+#: reply was built without the line it was asked to repeat. A turn of his that
+#: asks for the line again continues it, whatever its words.
+#: 767 (9): ANCHORED to what the robot said ("you", "that"/"it" closing the
+#: phrase) or to a short turn. Unanchored it read "I didn't catch the game
+#: last night", "What was that noise?" and "I missed that meeting" as asking
+#: again, and a stale line rode the turn.
+_END = r"(?=\s*(?:[.,!?;:]|$))"
+ASKS_AGAIN = re.compile(
+    r"\b(?:what\s+did\s+you\s+(?:just\s+)?(?:say|ask|mean)"
+    r"|what\s+were\s+you\s+saying"
+    r"|did(?:n'?t|n’t|\s+not)\s+(?:hear|catch)\s+(?:you|what\s+you)\b"
+    r"|did(?:n'?t|n’t|\s+not)\s+(?:hear|catch)\s+(?:that|it)" + _END +
+    r"|(?:say|ask)\s+(?:that|it)\s+again|come\s+again" + _END +
+    r"|repeat\s+(?:that|it|yourself)" + _END +
+    r"|missed\s+what\s+you\s+said"
+    r"|missed\s+(?:that|it)" + _END +
+    r"|what\s+was\s+(?:that|it)" + _END + r")", re.I)
+#: 767 (7): a bare "What?", "Pardon?", "Sorry?" asks him to hear the line
+#: again: no reading of it yet; his next turn is the one read.
+CLARIFY = re.compile(r"^\W*(?:what|pardon|sorry|huh|eh|come\s+again)\W*$", re.I)
+
+
+def _one(text: Any) -> str:
+    return " ".join(str(text or "").split())
+
+
+def clarifies(text: Any) -> bool:
+    """767 (7): is his turn a bare request to hear the line again? Pure."""
+    return bool(CLARIFY.match(_one(text)))
+
+
+def asks_again(text: Any) -> bool:
+    """BRIEF 733b: does his turn ask the robot to repeat or recall what it
+    said? 767 (9): anchored, see `ASKS_AGAIN`; or a bare "What?" (the short
+    turn, `clarifies`). Pure."""
+    return bool(ASKS_AGAIN.search(_one(text))) or clarifies(text)
+
+
+def non_answer(text: Any) -> bool:
+    """BRIEF 828: his reply answers nothing it was asked: it asks again
+    (`asks_again`) or does not take the subject (`declined`: "what are you
+    talking about?"). Pure."""
+    return asks_again(text) or declined(text)
+
+
 def _rows(state: Mapping[str, Any]) -> dict[str, Any]:
     table = state.get(STATE_KEY)
     return dict(table) if isinstance(table, Mapping) else {}
@@ -991,6 +1047,11 @@ def prune(state: dict[str, Any], keys: Sequence[str]) -> dict[str, Any]:
 
 
 __all__ = [
+    "ASKS_AGAIN",
+    "CLARIFY",
+    "asks_again",
+    "clarifies",
+    "non_answer",
     "HOLD_OFF_PHRASES",
     "HOLD_OFF_WHOLE",
     "holds_off",

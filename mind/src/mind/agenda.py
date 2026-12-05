@@ -2624,7 +2624,12 @@ def resolve_asked(store: Any, settled: Sequence[Mapping[str, Any]], *,
             #: it was raised from is not offered again until new work lands
             #: on its record (`curiosity.ask_answered`). Not an answer to the
             #: record's own question: nothing is resolved here for it.
-            if voiced.questions_in(check.get("line_text")):
+            #: BRIEF 828: NOT A "WHAT?". A reply that asks again or answers
+            #: nothing (`cooling.non_answer`, own_line's one test) marks
+            #: nothing: the item stays under its ordinary pressure.
+            if (voiced.questions_in(check.get("line_text"))
+                    and not asked.get("declined")
+                    and not cooling.non_answer(asked.get("text"))):
                 curiosity.put_and_answered(store, key,
                                            line_turn=as_int(check.get("line_turn")),
                                            reply_turn=turn_id, now=now)
