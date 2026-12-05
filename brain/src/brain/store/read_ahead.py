@@ -1275,6 +1275,14 @@ class ReadAhead:
         read the prefetch did not take would be read on the loop."""
         return self._serving == threading.get_ident() and _on_loop()
 
+    def tick_wrote(self, table: str, key: str) -> bool:
+        """BRIEF 809: has the serving tick ITSELF written `table`'s `key` (a
+        read of it would be the tick's own write, 498)? False outside
+        `serving()` and on any other thread."""
+        if self._serving != threading.get_ident():
+            return False
+        return self._touched("get", (table, key), {})
+
     def _keep(self, made: dict[str, tuple[str, tuple[Any, ...], dict[str, Any]]]) -> None:
         """BRIEF 498: fold one tick's calls into the kept set, dropping those
         no tick has made for `KEEP_TICKS`, then the least recently made past
