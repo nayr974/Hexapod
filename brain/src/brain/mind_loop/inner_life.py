@@ -4891,7 +4891,11 @@ class InnerLife:
                 offer_question(self.store, row["detail"], now=at)
             if row["left"] == MULL_LEFT_FINDING and not goal:
                 #: BRIEF 497 (3): a finding with no goal behind it feeds too.
-                feed_finding(self.store, got, topic=str(topic or ""), now=at)
+                #: BRIEF 798 (5): on a worker thread (`interests.feed` is a
+                #: one-writer under `interests.LOCK`, never on the loop): its
+                #: merge's pair scan held the loop 1.0 to 3.4 s.
+                await asyncio.to_thread(feed_finding, self.store, got,
+                                        topic=str(topic or ""), now=at)
             if row["ran"]:
                 spend_held(self.store, wants, now=at)
         return got

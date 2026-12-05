@@ -7399,7 +7399,13 @@ class RunEngine:
         if late is None or self.tools is None or not self._late_serves(run):
             return None
         try:
-            lines = self._late_lines(run.session_id, user_turn_id)
+            #: BRIEF 798 (1): the read itself, taken by the judgement on a
+            #: worker thread: this `turns` query held the loop on 269 of his
+            #: 911 reply runs in 7 days (794, median 40 ms, worst 262).
+            session_id = run.session_id
+
+            def lines() -> list[str]:
+                return self._late_lines(session_id, user_turn_id)
 
             async def execute(name: str, arguments_json: str) -> Any:
                 return await self.tools.execute(

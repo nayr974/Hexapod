@@ -419,13 +419,24 @@ def kind_of(entry: Mapping[str, Any]) -> str:
     return kind if kind in KINDS else KIND_SUBJECT
 
 
-def held_apart(state: Mapping[str, Any], a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
-    """TOPIC PAGES (3.5): were these two entries ruled two subjects?"""
-    pair = sorted((str(a.get(ID_FIELD) or ""), str(b.get(ID_FIELD) or "")))
+def apart_pairs(state: Mapping[str, Any]) -> frozenset[tuple[str, ...]]:
+    """BRIEF 798 (5): every pair held apart (`APART_MEMBER`), each sorted, as
+    one set. Pure."""
+    return frozenset(tuple(sorted(str(x) for x in p))
+                     for p in (state.get(APART_MEMBER) or ()) if isinstance(p, (list, tuple)))
+
+
+def held_apart(state: Mapping[str, Any], a: Mapping[str, Any], b: Mapping[str, Any], *,
+               pairs: frozenset[tuple[str, ...]] | None = None) -> bool:
+    """TOPIC PAGES (3.5): were these two entries ruled two subjects?
+    BRIEF 798 (5): `pairs` is `apart_pairs(state)`, taken once by a caller
+    that asks of every pair (`merge_duplicates`): a set lookup, where the scan
+    of the whole list once per pair held the loop 1.0 to 3.4 s (00:54:31Z
+    and 01:06:33Z 12-05, under `feed_finding`)."""
+    pair = tuple(sorted((str(a.get(ID_FIELD) or ""), str(b.get(ID_FIELD) or ""))))
     if not all(pair):
         return False
-    return any(sorted(str(x) for x in p) == pair
-               for p in (state.get(APART_MEMBER) or ()) if isinstance(p, (list, tuple)))
+    return pair in (apart_pairs(state) if pairs is None else pairs)
 
 
 def parted(state: Mapping[str, Any], text: object, entry: Mapping[str, Any] | None) -> bool:
@@ -620,6 +631,8 @@ def merge_duplicates(state: dict[str, Any], now: float,
 
     lex = lexicon if lexicon is not None else subject.lexicon_from(None, state)
     done: list[dict[str, Any]] = []
+    #: BRIEF 798 (5): read once; a merge never changes which pairs are apart.
+    apart = apart_pairs(state)
     while True:
         live = [e for e in entries(state) if not e.get(MERGED_INTO_FIELD)]
         #: TOPIC PAGES: a person and a subject are never one entry (a person
@@ -629,7 +642,7 @@ def merge_duplicates(state: dict[str, Any], now: float,
         #: evidence (`page_same`), never on their names.
         pair, found = next((((a, b), m) for i, a in enumerate(live) for b in live[i + 1:]
                             if kind_of(a) == kind_of(b) != KIND_PERSON
-                            and not held_apart(state, a, b)
+                            and not held_apart(state, a, b, pairs=apart)
                             and (m := same_subject(a.get("topic"), b.get("topic"), lex))),
                            (None, None))
         if pair is None:
@@ -1578,7 +1591,7 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
 __all__ = [
     "APART_MEMBER", "FORGOTTEN_FIELD", "ID_FIELD", "KINDS", "KIND_FIELD", "KIND_PERSON",
     "KIND_SUBJECT",
-    "NAMES_FIELD", "SOURCE_FILED", "assign_ids", "by_id", "held_apart", "id_slug",
+    "NAMES_FIELD", "SOURCE_FILED", "apart_pairs", "assign_ids", "by_id", "held_apart", "id_slug",
     "parted",
     "kind_of", "new_id",
     "ACTIVE", "ADDED", "CORE_AT", "CORE_HALF_LIFE_D", "FADED", "FADE_UNDER",

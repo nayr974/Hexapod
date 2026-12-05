@@ -1765,6 +1765,18 @@ class ContextAssembler:
             reads = dataclasses.replace(reads, tail=self.read_tail(session_id))
         return reads
 
+    @contextlib.contextmanager
+    def tail_held(self, held: Any) -> Iterator[None]:
+        """BRIEF 798 (4): the tail's hold for one synchronous block on the
+        loop (a refresh or a warm's build), from `read_tail` awaited on a
+        worker thread just before: `hold_tail` takes it and reads nothing, as
+        a build served ahead does (793). None (not read) keeps the hold."""
+        before, self._held_tail = self._held_tail, held
+        try:
+            yield
+        finally:
+            self._held_tail = before
+
     def read_tail(self, session_id: str | None) -> Any:
         """BRIEF 793 (1): `HistorySource.read_tail` for the session's region,
         on the caller's (worker) thread; None with no source that holds a

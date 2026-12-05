@@ -747,6 +747,14 @@ class RowVectors:
         return scored[:few]
 
 
+def rank_frames(q_vecs: Sequence[Sequence[float]], f_vecs: Mapping[str, Sequence[float]]
+                ) -> list[list[tuple[float, str]]]:
+    """BRIEF 798 (6): per question vector, `(cosine, key)` of every frame
+    row's vector, nearest first. Pure: run on a worker thread."""
+    return [sorted(((cosine(vector, v), k) for k, v in f_vecs.items()), reverse=True)
+            for vector in q_vecs]
+
+
 def cosine(a: Sequence[float], b: Sequence[float]) -> float:
     return float(sum(x * y for x, y in zip(a, b, strict=False)))
 
@@ -1144,9 +1152,10 @@ class AnswerJudge:
             q_vecs, f_vecs = vectors[:len(asked)], dict(zip(rows, vectors[len(asked):],
                                                             strict=False))
             keys = [k for k, _r in live]
-            for question, vector in zip(asked, q_vecs, strict=False):
-                scored = sorted(((cosine(vector, v), k) for k, v in f_vecs.items()),
-                                reverse=True)
+            #: BRIEF 798 (6): each question's cosines to the frame's rows,
+            #: sorted, on a worker thread.
+            ranked = await asyncio.to_thread(rank_frames, q_vecs, f_vecs)
+            for question, vector, scored in zip(asked, q_vecs, ranked, strict=False):
                 if scored and scored[0][0] >= VOICED_BAR:
                     out.append({"question": question, "key": scored[0][1], "how": voiced.FRAME,
                                 "score": round(scored[0][0], 4)})

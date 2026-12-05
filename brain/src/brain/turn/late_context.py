@@ -571,9 +571,13 @@ class LateContext:
 
     # -- the commit ---------------------------------------------------------
 
-    def start(self, run: Any, *, execute: Execute, lines: Sequence[str] = ()) -> bool:
+    def start(self, run: Any, *, execute: Execute,
+              lines: Sequence[str] | Callable[[], Sequence[str]] = ()) -> bool:
         """His turn is committed: the judgement starts beside the reply. Never
-        blocks and never raises; True when it started."""
+        blocks and never raises; True when it started. BRIEF 798 (1): `lines`
+        may be the read itself (`RunEngine._late_lines`, a `turns` query held
+        on the loop on 269 of his 911 reply runs), taken by the judgement on a
+        worker thread, as the partial's pass takes its own (751)."""
         try:
             heard = str(getattr(run.turn, "text", "") or "").strip()
             if not heard:
@@ -584,7 +588,8 @@ class LateContext:
             #: run's; the rest are dropped.
             late.adopted = self.adopt(run.session_id, run.run_id, heard)
             loop = asyncio.get_running_loop()
-            late.judgement = loop.create_task(self._judge(late, execute, list(lines)))
+            late.judgement = loop.create_task(self._judge(
+                late, execute, lines if callable(lines) else list(lines)))
             self._judging.add(late.judgement)
             self._out[late.judgement] = late
             late.judgement.add_done_callback(self._judging.discard)
@@ -889,7 +894,8 @@ class LateContext:
                           deadline_s=PREPARE_DEADLINE_S),
                     PREPARE_DEADLINE_S)
                 head = vectors[0]
-                return [_cosine(head, v) >= MIN_SCORE for v in vectors[1:]]
+                #: BRIEF 798 (6): the cosines on a worker thread, not the loop.
+                return await asyncio.to_thread(near_head, head, list(vectors[1:]), MIN_SCORE)
             except (TimeoutError, DeadlineExceeded):
                 #: Fail open: past the deadline no kept result rides; it
                 #: stays kept for a later turn.
@@ -902,9 +908,13 @@ class LateContext:
 
     # -- the judgement and the lookups -----------------------------------
 
-    async def _judge(self, late: _RunLate, execute: Execute, lines: list[str]) -> None:
+    async def _judge(self, late: _RunLate, execute: Execute,
+                     lines: list[str] | Callable[[], Sequence[str]]) -> None:
         t0 = time.monotonic()
         try:
+            if callable(lines):
+                #: BRIEF 798 (1): the conversation's lines, read off the loop.
+                lines = list(await asyncio.to_thread(lines))
             reply = await self._ask(late, lines)
             verdict = validate(reply)
             if verdict is None:
@@ -1271,6 +1281,13 @@ class LateContext:
 
 def _norm(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", str(text or "")).casefold().split())
+
+
+def near_head(head: Sequence[float], vectors: Sequence[Sequence[float]],
+              bar: float) -> list[bool]:
+    """BRIEF 798 (6): each vector's cosine to `head` at `bar` or over. Pure:
+    run on a worker thread."""
+    return [_cosine(head, v) >= bar for v in vectors]
 
 
 def _cosine(a: Iterable[float], b: Iterable[float]) -> float:
