@@ -2916,8 +2916,52 @@ _pg_land_exit() {
     esac
   fi
   endf=$(git -C "$REPO" rev-parse --absolute-git-dir 2>/dev/null)
-  gate_end_line land "$rc" "$class" "${GATE_FIRST_RED:--}" "${endf:+$endf/gate-end.txt}"
+  gate_end_line land "$rc" "$class" "${GATE_FIRST_RED:--}" "${endf:+$endf/gate-end.txt}" \
+    "$GATE_LOAD_FLAKE"
   exit "$rc"
+}
+
+#: ---------------------- 818: A RED UNDER LOAD THAT PASSES ALONE IS NAMED, AND OWED
+#: The land's `make test` runs with `TEST_SHARDS_LOAD_RERUN=3`: when the shards end
+#: red on at most three ids, `tools/test_shards.py` reruns each ALONE three times,
+#: after the shards have ended (one run on the box), and only all-green makes the
+#: step green, each id printed `test-shards: LOAD_FLAKE <id>`. Here the ids go
+#: to GATE_END's `load_flake=` and are APPENDED, `<UTC> <id>` per line, to ONE
+#: file per box: `bench/load_flakes.txt` under the MAIN checkout (derived from
+#: --git-common-dir as the venv is, so every worktree's land writes the same
+#: file; gitignored, never committed). An id already in it is said LOUDLY: a
+#: load flake seen twice is a test nobody fixed. `LAND_LOAD_FLAKES` is a test's seam.
+LAND_LOAD_RERUN=3
+GATE_LOAD_FLAKE=""
+land_load_flakes_file() {
+  if [ -n "${LAND_LOAD_FLAKES:-}" ]; then printf '%s\n' "$LAND_LOAD_FLAKES"; return 0; fi
+  printf '%s/bench/load_flakes.txt\n' "$(dirname -- "$(live_venv)")"
+}
+#: Arg: the make test output. Sets GATE_LOAD_FLAKE (ids, one per line), prints one
+#: line per id and one REPEAT line per id the file already held.
+land_record_load_flakes() {
+  local ids file id n at
+  ids=$(printf '%s\n' "$1" | sed -n 's/^test-shards: LOAD_FLAKE //p' | awk '!seen[$0]++')
+  [ -n "$ids" ] || return 0
+  GATE_LOAD_FLAKE=$ids
+  file=$(land_load_flakes_file)
+  at=$(date -u +%FT%TZ)
+  mkdir -p -- "$(dirname -- "$file")" 2>/dev/null || true
+  while IFS= read -r id; do
+    [ -n "$id" ] || continue
+    n=0
+    if [ -f "$file" ]; then
+      n=$(awk -v id="$id" '{ sub(/^[^ ]+ /, "") } $0 == id { c++ } END { print c + 0 }' "$file")
+    fi
+    if printf '%s %s\n' "$at" "$id" >> "$file" 2>/dev/null; then
+      say "LOAD FLAKE: $id was red under load and green alone $LAND_LOAD_RERUN of $LAND_LOAD_RERUN; recorded in $file -- its test is owed a fix"
+    else
+      say "LOAD FLAKE: $id was red under load and green alone $LAND_LOAD_RERUN of $LAND_LOAD_RERUN; NOT RECORDED: $file is not writable -- its test is owed a fix"
+    fi
+    if [ "$n" -ge 1 ]; then
+      say "LOAD FLAKE REPEAT: $id is in $file $((n + 1)) times now -- seen before and still not fixed"
+    fi
+  done <<< "$ids"
 }
 
 do_land() {
@@ -3017,7 +3061,9 @@ do_land() {
   else
     say "replay   no replay recordings at $LAND_REPLAY_ARCHIVE: make test as it is"
   fi
-  out=$(env "${guards[@]}" make test "${land_test_args[@]}" 2>&1)
+  #: 818: the load rerun is ASKED FOR HERE, in make's environment and not as a
+  #: make argument or a guard: it is the land's policy, not a tree guard.
+  out=$(env "${guards[@]}" TEST_SHARDS_LOAD_RERUN="$LAND_LOAD_RERUN" make test "${land_test_args[@]}" 2>&1)
   rc=$?
   printf '%s\n' "$out"
   if [ "$rc" -ne 0 ]; then
@@ -3026,6 +3072,7 @@ do_land() {
     GATE_FIRST_RED=$(gate_first_red_in "${TMPDIR:-/tmp}/land-test.$$.log") || GATE_FIRST_RED="test(no_test_id)"
     say "REFUSING: make test is RED (exit $rc)"; exit 10
   fi
+  land_record_load_flakes "$out"
   #: 348: THE CLOCK SHIFT OVER THE SPAN'S OWN TEST FILES, after the suite and
   #: before anything about the push. Refuses at 20 (red) or 21 (unreadable).
   land_clock_span

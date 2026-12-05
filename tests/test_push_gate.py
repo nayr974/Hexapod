@@ -3400,6 +3400,10 @@ def recbin(tmp_path: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
         + 'if [ -n "${MAKE_TMPDIR_LOG:-}" ]; then printf "%s' + chr(92)
         + 'n" "${TMPDIR:-}" >> "$MAKE_TMPDIR_LOG";'
         + ' : > "${TMPDIR:-/nonexistent}/written-by-$1"; fi' + NL
+        #: 818: `make test` as a SCRIPT the arm chooses (a real `test_shards.py`
+        #: over a tiny target), so the load rerun is driven, never a canned line.
+        + 'if [ "$1" = test ] && [ -n "${MAKE_TEST_SCRIPT:-}" ]; then'
+        + ' "$MAKE_TEST_SCRIPT"; exit $?; fi' + NL
         + 'if [ -n "${MAKE_RED:-}" ] && [ "$1" = "$MAKE_RED" ]; then'
         + ' echo "FAILED tests/test_x.py::test_red_one - boom"; exit 2; fi' + NL
         + 'if [ "$1" = test-clock ] && [ -n "${CLOCK_STUB_LOG:-}" ]; then' + NL
@@ -5764,3 +5768,122 @@ def test_661b_A_LAND_WITHOUT_THE_RECORDINGS_RUNS_MAKE_TEST_AS_BEFORE(work, tmp_p
     assert got.returncode == 0, got.stdout + got.stderr
     assert make_calls(calls) == ["lint", "test"], calls
     assert "no replay recordings" in got.stdout, got.stdout
+
+
+# ------------------------------------------ 818: the land's load rerun, driven
+def _load_land(work: pathlib.Path, tmp_path: pathlib.Path, body: str, tag: str,
+               **env_extra: str) -> tuple[subprocess.CompletedProcess, pathlib.Path]:
+    """A LIGHT land whose `make test` is a REAL `tools/test_shards.py` over a tiny
+    target (`tests/test_818_load_rerun.py`'s), the rerun asked for by the gate
+    alone: nothing here sets `TEST_SHARDS_LOAD_RERUN`."""
+    import os
+    import shlex
+    import sys
+
+    from tests.test_818_load_rerun import ALLOW_ENV, COUNT_ENV, PYTEST, RERUN_ENV, tree
+
+    assert RERUN_ENV not in os.environ
+    base = tmp_path / tag
+    t = tree(base / "tree", body)
+    script = base / "make-test.sh"
+    script.write_text(
+        "#!/bin/sh" + NL
+        + f"exec {shlex.quote(sys.executable)} "
+        + shlex.quote(str(REPO / "tools" / "test_shards.py"))
+        + f" --pytest {shlex.quote(PYTEST)} --cwd {shlex.quote(str(t))} --shards 1 -- -q" + NL)
+    script.chmod(0o755)
+    counts = base / "counts"
+    env = {"MAKE_TEST_SCRIPT": str(script), COUNT_ENV: str(counts),
+           ALLOW_ENV: "818: a nested run inside tests/test_push_gate.py",
+           "PYTEST_ADDOPTS": ""}
+    env.update(env_extra)
+    got, _calls = land(work, tmp_path / tag, "LIGHT", **env)
+    return got, counts
+
+
+def _gate_end(got: subprocess.CompletedProcess) -> str:
+    last = got.stdout.strip().splitlines()[-1]
+    assert last.startswith("GATE_END gate=land "), last
+    return last
+
+
+def test_818_A_RED_THAT_PASSES_ALONE_IS_GREEN_NAMED_IN_GATE_END_AND_RECORDED(
+        work, tmp_path):
+    from tests.test_818_load_rerun import FLAKY, FLAKY_ID
+
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change")
+    flakes = tmp_path / "load_flakes.txt"
+    got, counts = _load_land(work, tmp_path, FLAKY, "one", LAND_LOAD_FLAKES=str(flakes))
+    out = got.stdout + got.stderr
+    assert got.returncode == 0, out
+    assert (counts / "flaky").read_text() == "4", out
+    end = _gate_end(got)
+    assert " exit=0 class=GREEN first_red=- " in end, end
+    assert " load_flake=test_load.py::test_flaky[out_of_budget] at=" in end, end
+    rows = flakes.read_text().splitlines()
+    assert len(rows) == 1 and rows[0].split(" ", 1)[1] == FLAKY_ID, rows
+    assert f"LOAD FLAKE: {FLAKY_ID} was red under load" in got.stdout, out
+    assert "LOAD FLAKE REPEAT" not in got.stdout, out
+    #: the same id at the next land: said LOUDLY, the file now holding it twice
+    commit_code(work, "another LIGHT change")
+    got2, _ = _load_land(work, tmp_path, FLAKY, "two", LAND_LOAD_FLAKES=str(flakes))
+    assert got2.returncode == 0, got2.stdout + got2.stderr
+    assert (f"LOAD FLAKE REPEAT: {FLAKY_ID} is in {flakes} 2 times now -- seen "
+            "before and still not fixed") in got2.stdout.splitlines(), got2.stdout
+    assert len(flakes.read_text().splitlines()) == 2
+
+
+def test_818_ONE_THAT_FAILS_ALONE_ONCE_IS_RED_WITH_FIRST_RED_UNCHANGED(work, tmp_path):
+    from tests.test_818_load_rerun import TWICE
+
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change")
+    flakes = tmp_path / "load_flakes.txt"
+    before = git(work, "ls-remote", "origin", "refs/heads/main")
+    got, counts = _load_land(work, tmp_path, TWICE, "twice", LAND_LOAD_FLAKES=str(flakes))
+    out = got.stdout + got.stderr
+    assert got.returncode == 10, out
+    assert (counts / "twice").read_text() == "3", out
+    end = _gate_end(got)
+    assert " exit=10 class=RED first_red=test_load.py::test_twice " in end, end
+    assert "load_flake=" not in end, end
+    assert not flakes.exists()
+    assert git(work, "ls-remote", "origin", "refs/heads/main") == before
+
+
+def test_818_FOUR_RED_IDS_ARE_RED_WITH_NO_RERUN_AT_THE_GATE(work, tmp_path):
+    from tests.test_818_load_rerun import FOUR
+
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change")
+    flakes = tmp_path / "load_flakes.txt"
+    got, counts = _load_land(work, tmp_path, FOUR, "four", LAND_LOAD_FLAKES=str(flakes))
+    out = got.stdout + got.stderr
+    assert got.returncode == 10, out
+    assert [(counts / f"red_{k}").read_text() for k in range(1, 5)] == ["1"] * 4, out
+    assert "test-shards: LOAD RERUN NOT RUN -- 4 red ids" in got.stdout, out
+    end = _gate_end(got)
+    assert " exit=10 class=RED first_red=test_load.py::test_red_1 " in end, end
+    assert "load_flake=" not in end, end
+    assert not flakes.exists()
+
+
+def test_818_THE_FLAKE_FILE_IS_THE_MAIN_CHECKOUTS_AND_IGNORED(work, tmp_path):
+    """Unset, the file is `bench/load_flakes.txt` under the MAIN checkout (the
+    venv's derivation), and the real repo's `.gitignore` keeps it out of git."""
+    from tests.test_818_load_rerun import FLAKY, FLAKY_ID
+
+    land_probe(work, four_inside(work))
+    with (work / ".gitignore").open("a") as fh:
+        fh.write("/bench/load_flakes.txt" + NL)
+    git(work, "add", ".gitignore")
+    git(work, "commit", "-q", "-m", "818: the flake file is not part of the tree")
+    commit_code(work, "a LIGHT change")
+    got, _ = _load_land(work, tmp_path, FLAKY, "derived")
+    assert got.returncode == 0, got.stdout + got.stderr
+    rows = (work / "bench" / "load_flakes.txt").read_text().splitlines()
+    assert [r.split(" ", 1)[1] for r in rows] == [FLAKY_ID], rows
+    ignored = subprocess.run(["git", "-C", str(REPO), "check-ignore", "-q",
+                              "bench/load_flakes.txt"])
+    assert ignored.returncode == 0

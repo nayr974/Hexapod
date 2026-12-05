@@ -40,6 +40,14 @@ ISOLATION (what N concurrent sessions actually share, found by running them):
   Anything else that collides is a cross-file leak in a TEST and is fixed
   there: a shard-only failure is never pinned to a shard.
 
+THE LOAD RERUN (brief 818), OFF unless asked (`--load-rerun N` or
+`TEST_SHARDS_LOAD_RERUN=N`; `tools/push_gate.sh --land` asks for 3): when the
+run is whole and red with at most `LOAD_RERUN_MAX_IDS` red ids, AFTER every
+shard has ended each id is run ALONE (one pytest, one id), N times, one after
+another. Every run of every id green: the verdict is OK and each id is printed
+`test-shards: LOAD_FLAKE <id>` at column 0, one line per id. Any red rerun, or
+more ids than the cap: RED as before, with the shards' FAILED lines first.
+
 EXIT: 0 green; 1 red tests and nothing else; 4 REFUSED beside another test run
 (nothing ran); 3 the RUN is not whole (a shard
 with no report, a count mismatch, a pytest exit with no red test); 2 usage.
@@ -424,6 +432,59 @@ def _summary(outcomes: dict[str, int], secs: float) -> str:
     return f"{', '.join(parts) or 'no tests ran'} in {secs:.2f}s"
 
 
+#: ---- BRIEF 818: A RED UNDER LOAD THAT PASSES ALONE IS NAMED, NOT HIDDEN ----------
+#: Off by default (four_gates, the nightly and a hand `make test` are unchanged);
+#: the land gate asks for it. A load flake is green for THIS run only: the gate
+#: records every one and its test is owed a fix.
+LOAD_RERUN_ENV = "TEST_SHARDS_LOAD_RERUN"
+LOAD_RERUN_MAX_IDS = 3
+LOAD_FLAKE_PREFIX = "test-shards: LOAD_FLAKE "
+
+
+def load_rerun_count(asked: int | None) -> int:
+    if asked is not None:
+        return max(0, asked)
+    try:
+        return max(0, int(os.environ.get(LOAD_RERUN_ENV, "") or 0))
+    except ValueError:
+        return 0
+
+
+def _real_id(nid: str, paths: dict[str, str]) -> str:
+    """A nodeid by its file's REAL path (the baseline's), as each shard is handed."""
+    f, sep, rest = nid.partition("::")
+    return paths.get(f, f) + sep + rest
+
+
+def load_rerun(ids: list[str], times: int, runner: list[str], pytest_opts: list[str],
+               paths: dict[str, str], cwd: pathlib.Path, top: pathlib.Path,
+               setenv: dict) -> bool:
+    """Each id alone, `times` times, one process at a time. True when every
+    run collected exactly that one test and it passed; stops at the first red."""
+    for i, nid in enumerate(ids, 1):
+        for n in range(1, times + 1):
+            room = top / f"rerun-{i}-{n}"
+            report = top / f"rerun-{i}-{n}.json"
+            cmd = runner + pytest_opts + ["-p", PLUGIN, f"--basetemp={room / 'basetemp'}",
+                                          _real_id(nid, paths)]
+            got = subprocess.run(cmd, cwd=cwd, env=room_env(os.environ, room, report, setenv),
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            rep = _read(report)
+            ran = sum(rep["collected"].values()) if rep else 0
+            green = (got.returncode == 0 and rep is not None and ran == 1
+                     and not rep["failed"] and not rep["errors"])
+            print(f"  load rerun {n}/{times} of {nid} alone: "
+                  f"{'GREEN' if green else 'RED'} (exit {got.returncode}, {ran} collected)")
+            if not green:
+                #: indented, so no rerun line is ever read as the run's first red
+                for ln in got.stdout.splitlines():
+                    print(f"    | {ln}")
+                print(f"test-shards: LOAD RERUN RED -- {nid} was red alone on rerun "
+                      f"{n} of {times}: RED as it stands")
+                return False
+    return True
+
+
 def main(argv: list[str]) -> int:
     own, pytest_opts = split_argv(argv)
     ap = argparse.ArgumentParser(prog="test-shards", description=__doc__.split("\n")[0])
@@ -444,6 +505,10 @@ def main(argv: list[str]) -> int:
     #: runner (and printed on each shard's line), not left to inheritance.
     ap.add_argument("--env", action="append", default=[], metavar="NAME=VALUE",
                     help="set on the collection and every shard (repeatable)")
+    ap.add_argument("--load-rerun", type=int, default=None, metavar="N",
+                    help=f"818: a whole run red on at most {LOAD_RERUN_MAX_IDS} ids reruns "
+                         f"each alone N times after the shards end (default "
+                         f"${LOAD_RERUN_ENV}, else 0: off)")
     ap.add_argument("paths", nargs="*")
     args = ap.parse_args(own)
     sys.stdout.reconfigure(line_buffering=True)
@@ -618,6 +683,22 @@ def main(argv: list[str]) -> int:
                   "test(s): the run itself is not whole")
             return 3
         if reds or any(r["rc"] not in (0,) for r in rows):
+            ids = list(dict.fromkeys(reds))
+            times = load_rerun_count(args.load_rerun)
+            if times and ids and len(ids) > LOAD_RERUN_MAX_IDS:
+                print(f"test-shards: LOAD RERUN NOT RUN -- {len(ids)} red ids, more than "
+                      f"{LOAD_RERUN_MAX_IDS}: RED as it stands")
+            elif times and ids:
+                print(f"test-shards: LOAD RERUN -- {len(ids)} red id(s), each alone "
+                      f"{times} time(s), the shards ended")
+                if load_rerun(ids, times, runner, pytest_opts, base.get("paths", {}),
+                              cwd, top, setenv):
+                    for nid in ids:
+                        print(f"{LOAD_FLAKE_PREFIX}{nid}")
+                    print(f"test-shards: OK -- {want} tests, {len(rows)} shard(s); "
+                          f"{len(ids)} red under load passed alone {times} of {times} "
+                          "(LOAD_FLAKE above: each test is owed a fix)")
+                    return 0
             print(f"test-shards: RED -- {len(reds)} red test(s), {len(problems)} problem(s)")
             return 1
         print(f"test-shards: OK -- {want} tests, {len(rows)} shard(s), every one green "
