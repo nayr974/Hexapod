@@ -162,6 +162,10 @@ MEMORY = "memory"
 #: the reply): only a WEB result enters the reply being written (its tail or a
 #: fold). A MEMORY result goes to the holding place only: it rides his NEXT
 #: turn's tail when that turn is on the same subject, and is there for 646.
+#: BRIEF 799 (decision 352): THIS SET STANDS FOR WHAT ARRIVES AFTER THE
+#: REQUEST HAS LEFT -- what may be folded into the reply being written. A warm
+#: memory leg's result (`WARM`) IN HAND when the first request is built joins
+#: its tail (`tail_for`); one that lands after is held, as above.
 IN_THIS_REPLY = frozenset({WEB})
 
 #: BRIEF 667: the bound on `prepare`'s subject embed. Its caller awaits it
@@ -185,6 +189,13 @@ PARTIAL_MIN_WORDS = 3
 PARTIAL_MAX_S = 30.0
 #: The lookup's origin, beside `judged` and `late_recall`.
 PARTIAL = "partial"
+#: BRIEF 799: the warm memory legs (pages, facts, moments), started on the
+#: stable partial (and at the commit for words no partial searched) with no
+#: Tier B call in front of them (`memory_legs`, `context.warm_memory`).
+WARM = "warm"
+#: BRIEF 799: the turn's row's one field (`row()["memory"]`).
+MEMORY_IN_REQUEST = "in the first request"
+MEMORY_LATE = "late by {ms} ms"
 #: The slim pass's output: about 15 tokens (the design's 3.6); margin.
 SLIM_MAX_TOKENS = 80
 SLIM_CONSUMER = "late_context_partial"
@@ -512,6 +523,10 @@ class _RunLate:
     yield_ms: int | None = None
     #: BRIEF 751: the partial's lookups this run took at its commit.
     adopted: list[Lookup] = field(default_factory=list)
+    #: BRIEF 799: when its first request was built (`tail_for`), and whether
+    #: a memory result joined it.
+    request_at: float | None = None
+    memory_in: bool = False
 
 
 @dataclass(eq=False)
@@ -523,6 +538,8 @@ class _Early:
     text: str = ""
     changed_at: float = 0.0
     judged: set[str] = field(default_factory=set)
+    #: BRIEF 799: the words the warm memory legs last searched.
+    legs_text: str = ""
     #: BRIEF 756: when this utterance's first partial came (`now`), so an
     #: act carries how far into his utterance it was named.
     started_at: float = 0.0
@@ -563,11 +580,17 @@ class LateContext:
             "dropped": 0, "calls_answered": 0, "cancelled_onset": 0, "late_recall": 0,
             "yielded": 0, "reissued": 0, "in_time": 0, "too_late": 0,
             "partial_judged": 0, "partial_failed": 0, "partial_adopted": 0,
-            "partial_dropped": 0, "partial_skipped": 0, "reactions": 0}
+            "partial_dropped": 0, "partial_skipped": 0, "reactions": 0,
+            #: BRIEF 799: the warm memory legs.
+            "legs_started": 0, "legs_landed": 0, "legs_found": 0,
+            "memory_in_request": 0, "memory_late": 0}
         #: BRIEF 751: per session, his utterance as the partials grow.
         self._early: dict[str, _Early] = {}
         #: BRIEF 756: `reacted(Reaction)`, the performer's entry; None: nobody.
         self.reacted: Callable[[Reaction], Any] | None = None
+        #: BRIEF 799: `await memory_legs(session_id, words)` -> the warm lines
+        #: (`context.warm_memory.MemoryLegs`); None: no warm legs.
+        self.memory_legs: Callable[[str, str], Awaitable[Sequence[str]]] | None = None
 
     # -- the commit ---------------------------------------------------------
 
@@ -587,6 +610,13 @@ class LateContext:
             #: BRIEF 751: the partial's lookups whose words survived are this
             #: run's; the rest are dropped.
             late.adopted = self.adopt(run.session_id, run.run_id, heard)
+            #: BRIEF 799: the warm legs on his final words, unless a partial's
+            #: leg already searched every content word of them.
+            searched = set().union(*(content_words(x.query) for x in late.adopted
+                                     if x.origin == WARM)) if late.adopted else set()
+            if not content_words(heard) <= searched or not any(
+                    x.origin == WARM for x in late.adopted):
+                self._legs_look(run.session_id, heard, run_id=run.run_id)
             loop = asyncio.get_running_loop()
             late.judgement = loop.create_task(self._judge(
                 late, execute, lines if callable(lines) else list(lines)))
@@ -628,6 +658,7 @@ class LateContext:
                 early.timer.cancel()
                 early.timer = None
             if CLAUSE_END.search(words):
+                self._legs_start(early, words)
                 return self._slim_start(early, words, execute, lines)
             early.timer = asyncio.get_running_loop().call_later(
                 PARTIAL_STABLE_S, self._stable, early, words, execute, lines)
@@ -639,7 +670,67 @@ class LateContext:
     def _stable(self, early: _Early, words: str, execute: Execute, lines: Any) -> None:
         early.timer = None
         if early.text == words:
+            self._legs_start(early, words)
             self._slim_start(early, words, execute, lines)
+
+    # -- BRIEF 799: the warm memory legs ------------------------------------
+
+    def _legs_start(self, early: _Early, words: str) -> Lookup | None:
+        """The stable partial: the warm legs start NOW, no Tier B call in
+        front. An older unadopted leg of the session is superseded."""
+        if self.memory_legs is None or words == early.legs_text:
+            return None
+        early.legs_text = words
+        for old in self.holding.of_session(early.session_id):
+            if old.origin == WARM and not old.run_id:
+                self._drop_partial(old, "superseded")
+        return self._legs_look(early.session_id, words, run_id="")
+
+    def _legs_look(self, session_id: str, words: str, *, run_id: str) -> Lookup | None:
+        """One warm leg, as a MEMORY lookup of origin `WARM`. Never raises."""
+        if self.memory_legs is None or not str(words or "").strip():
+            return None
+        try:
+            lookup = Lookup(ident=f"lk{next(self._seq)}", session_id=str(session_id or ""),
+                            run_id=run_id, source=MEMORY, query=_query(words),
+                            started_at=self.now(), origin=WARM)
+            lookup.partial = lookup.query
+            self.holding.add(lookup)
+            self.counters["legs_started"] += 1
+            lookup.task = asyncio.get_running_loop().create_task(self._fetch_legs(lookup))
+            return lookup
+        except Exception:  # noqa: BLE001 - a leg never costs his turn
+            log.exception("late context: the memory legs did not start")
+            return None
+
+    async def _fetch_legs(self, lookup: Lookup) -> None:
+        legs = self.memory_legs
+        lines: list[str] = []
+        try:
+            if legs is not None:
+                lines = [str(x) for x in (await legs(lookup.session_id, lookup.query) or ())
+                         if str(x or "").strip()]
+        except asyncio.CancelledError:
+            self.holding.drop(lookup, "cancelled")
+            raise
+        except Exception as exc:  # noqa: BLE001 - a leg that fails is no result
+            lookup.reason = f"{type(exc).__name__}: {exc}"[:200]
+        if lookup.state != PENDING:
+            return
+        lookup.landed_at = self.now()
+        self.counters["legs_landed"] += 1
+        if lines:
+            lookup.result = {"ok": True, "memories": lines}
+            lookup.text = self._memory_text(_RunLate(run_id="", session_id="", heard=""),
+                                            lookup.query, lookup.result)
+        if not lookup.text:
+            self.holding.drop(lookup, lookup.reason or "nothing found")
+            return
+        self.counters["legs_found"] += 1
+        owner = self._runs.get(lookup.run_id) if lookup.run_id else None
+        if lookup.run_id and (owner is None or owner.replied):
+            lookup.state = KEPT
+            self.counters["kept"] += 1
 
     def _slim_start(self, early: _Early, words: str, execute: Execute, lines: Any) -> bool:
         if words in early.judged:
@@ -748,7 +839,7 @@ class LateContext:
                 early.judged.clear()
                 early.utterance += 1
             for lookup in self.holding.of_session(session_id):
-                if lookup.origin != PARTIAL or lookup.run_id:
+                if lookup.origin not in (PARTIAL, WARM) or lookup.run_id:
                     continue
                 if lookup.state != DROPPED and survived(lookup.query,
                                                         getattr(lookup, "partial", ""), final):
@@ -772,7 +863,7 @@ class LateContext:
     def _drop_stale(self, session_id: str) -> None:
         now = self.now()
         for lookup in self.holding.of_session(session_id):
-            if (lookup.origin == PARTIAL and not lookup.run_id
+            if (lookup.origin in (PARTIAL, WARM) and not lookup.run_id
                     and now - lookup.started_at > PARTIAL_MAX_S):
                 self._drop_partial(lookup, "no commit")
 
@@ -1124,12 +1215,25 @@ class LateContext:
             return ""
         try:
             parts: list[str] = []
-            this_reply = [x for x in self.holding.of_run(late.run_id)
-                          if x.source in IN_THIS_REPLY]
-            for lookup in [*late.riding, *this_reply]:
+            if late.request_at is None:
+                late.request_at = self.now()
+            mine = self.holding.of_run(late.run_id)
+            this_reply = [x for x in mine if x.source in IN_THIS_REPLY]
+            #: BRIEF 799: the warm legs' results IN HAND now join the request;
+            #: what the quick recall already carried is left out. (The judged
+            #: memory lookups keep planning's ruling: held, for his next turn
+            #: and for 646.)
+            in_hand = [x for x in mine if x.origin == WARM and x.ready]
+            for lookup in in_hand:
+                lookup.text = self._memory_text(late, lookup.query, lookup.result)
+                if not lookup.text:
+                    self.holding.drop(lookup, "nothing new")
+            for lookup in [*late.riding, *in_hand, *this_reply]:
                 if lookup.text and self.holding.use(lookup, IN_TAIL, "tail"):
                     self.counters["in_tail"] += 1
                     parts.append(lookup.text)
+                    if lookup.source == MEMORY and lookup in in_hand:
+                        late.memory_in = True
             out = [TAIL_HEADER, TAIL_FRAME, *parts] if parts else []
             #: The line is for a lookup KNOWN to be running. A judgement still
             #: out says nothing yet: its lookups land in a later window.
@@ -1216,8 +1320,10 @@ class LateContext:
             return False
         if late.judgement is not None and not late.judgement.done():
             return True
-        #: BRIEF 667: a late recall is not a lookup the reply waits to answer.
-        return any(x.origin != LATE_RECALL for x in self.holding.of_run(late.run_id))
+        #: BRIEF 667: a late recall is not a lookup the reply waits to answer;
+        #: BRIEF 799: nor is a warm memory leg (it never folds).
+        return any(x.origin not in (LATE_RECALL, WARM)
+                   for x in self.holding.of_run(late.run_id))
 
     def reply_done(self, run: Any) -> None:
         """The reply's last token: what it did not use is kept (646's)."""
@@ -1242,7 +1348,7 @@ class LateContext:
                     task.cancel()
                     stopped += 1
             for lookup in self.holding.every():
-                if lookup.origin == PARTIAL and not lookup.run_id:
+                if lookup.origin in (PARTIAL, WARM) and not lookup.run_id:
                     continue
                 if lookup.in_flight and lookup.task is not None and not lookup.task.done():
                     lookup.task.cancel()
@@ -1261,6 +1367,7 @@ class LateContext:
             return None
         lookups = self.holding.of_run(late.run_id)
         web, memory = late.verdict or ("", "")
+        memory_field = self._memory_field(late, lookups)
         return {"event": LEDGER_EVENT, "run_id": late.run_id, "session_id": late.session_id,
                 "judged_ms": late.judged_ms, "judge_error": late.judge_error or None,
                 "wanted_web": bool(web), "wanted_memory": bool(memory),
@@ -1268,7 +1375,28 @@ class LateContext:
                 "calls_answered": late.calls_answered, "tail_tokens": late.tail_tokens,
                 "riding": len(late.riding), "in_flight_line": late.in_flight_line,
                 "yielded": late.window is not None, "reissued": late.reissued,
-                "yield_ms": late.yield_ms}
+                "yield_ms": late.yield_ms,
+                #: BRIEF 799: "in the first request", "late by N ms" (N from
+                #: the request's build to the first warm leg result's landing;
+                #: "N+" while the warm leg is still out), or None: no result.
+                "memory": memory_field}
+
+    def _memory_field(self, late: _RunLate, lookups: Sequence[Lookup]) -> str | None:
+        if late.memory_in:
+            self.counters["memory_in_request"] += 1
+            return MEMORY_IN_REQUEST
+        if late.request_at is None:
+            return None
+        landed = [x.landed_at for x in lookups if x.origin == WARM and x.text
+                  and x.landed_at is not None and x.state != DROPPED]
+        if landed:
+            self.counters["memory_late"] += 1
+            return MEMORY_LATE.format(ms=max(0, int((min(landed) - late.request_at) * 1000)))
+        if any(x.origin == WARM and x.in_flight for x in lookups):
+            self.counters["memory_late"] += 1
+            return MEMORY_LATE.format(
+                ms=f"{max(0, int((self.now() - late.request_at) * 1000))}+")
+        return None
 
     def embed_ms(self, run: Any) -> int | None:
         """BRIEF 667: `prepare`'s subject embed for this run, ms, or None."""
@@ -1300,7 +1428,8 @@ def _cosine(a: Iterable[float], b: Iterable[float]) -> float:
 __all__ = [
     "CONSUMER", "DROPPED", "EARLY_LOOKUP", "FOLDED", "FOLD_TOKENS", "IN_FLIGHT_LINE",
     "IN_TAIL", "KEPT", "LATE_RECALL", "LEDGER_EVENT", "MEMORY", "OFFERED", "PENDING",
-    "PARTIAL", "PARTIAL_STABLE_S", "PREPARE_DEADLINE_S", "REACT_ACTS", "STATES",
+    "MEMORY_IN_REQUEST", "MEMORY_LATE", "PARTIAL", "PARTIAL_STABLE_S", "WARM",
+    "PREPARE_DEADLINE_S", "REACT_ACTS", "STATES",
     "Reaction", "slim_schema", "survived", "validate_react",
     "SYSTEM", "TAIL_HEADER", "TOLD", "WEB", "Holding", "LateContext", "Lookup",
     "bounded", "overlap", "schema", "user_message", "validate",
