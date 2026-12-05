@@ -195,9 +195,14 @@ reads a set as one row (`Store.query_one_row`):
   a row it never held is read whole);
 * anything else is read whole, a `query` as ONE row (799c's aggregate), and
   frozen ONCE;
-* a write no hook sees (another process's) reaches a kept answer within
-  `FULL_EVERY_S`: each prefetch reads whole the one kept call longest
-  unread past it.
+* a commit by ANOTHER connection (another process's: the nightly
+  faculties) moves `PRAGMA data_version` on the store's writing connection
+  (`Store.data_version`, read under its writer lock on the prefetch's worker
+  thread; the brain's own commits never move it): every kept call is read
+  whole at that prefetch (`foreign`);
+* any write no hook nor `data_version` shows still reaches a kept answer
+  within `FULL_EVERY_S`: each prefetch reads whole the one kept call
+  longest unread past it.
 
 A write through the store is visible to the next tick, and the tick is
 served the same values a read would give. The rows stepped and bytes read
@@ -823,6 +828,11 @@ class ReadAhead:
         self.delta = 0
         self.whole = 0
         self.backstop = 0
+        #: BRIEF 805 (b): the writing connection's `data_version` at the last
+        #: prefetch (`Store.data_version`), and the prefetches it had moved at
+        #: (another connection committed: every kept call read whole).
+        self._data_version: int | None = None
+        self.foreign = 0
         store.register_view_hook(name, self._written)
         register = getattr(store, "register_append_hook", None)
         #: A store that cannot say which source an append wrote (a double)
@@ -1076,6 +1086,9 @@ class ReadAhead:
         rows = nbytes = 0
         now = time.monotonic()
         due = self._due(now) if self._keeper else None
+        #: BRIEF 805 (b): read BEFORE the reads, so a commit after it moves it
+        #: for the next prefetch.
+        foreign = self._foreign_commit()
         for key, (method, args, kwargs) in list(self._calls.items()):
             #: The mark seq BEFORE the deps (a write between them is looked
             #: at again), both before the read.
@@ -1083,7 +1096,7 @@ class ReadAhead:
             deps = self._depends(method, args, kwargs)
             if deps is None:
                 continue
-            kept = (self._kept(key, method, args, kwargs, deps, due == key)
+            kept = (self._kept(key, method, args, kwargs, deps, due == key or foreign)
                     if self._keeper else _MISSING)
             if kept is not _MISSING:
                 answer, snaps[key], stepped, read = kept
@@ -1132,6 +1145,30 @@ class ReadAhead:
         self.rows_total += rows
         self.bytes_total += nbytes
         return len(ahead)
+
+    def _foreign_commit(self) -> bool:
+        """BRIEF 805 (b): has ANOTHER connection committed to the file since
+        the last prefetch? Read as `PRAGMA data_version` on the store's
+        writing connection, under the store's writer lock (`Store.
+        data_version`), here on the prefetch's worker thread -- never on the
+        loop. The brain's own writes do not move it (they are that
+        connection's commits, seen by the hooks); another process's do, and
+        no hook names their rows or tables, so every kept call is read whole
+        at this prefetch. False on a store that cannot say, and at the
+        first prefetch (everything is read whole then)."""
+        read = getattr(self._store, "data_version", None)
+        if not self._keeper or not callable(read):
+            return False
+        try:
+            now = int(read())
+        except Exception:  # noqa: BLE001 - the backstop still covers it
+            log.warning("read-ahead: data_version could not be read", exc_info=True)
+            return False
+        last, self._data_version = self._data_version, now
+        if last is None or now == last:
+            return False
+        self.foreign += 1
+        return True
 
     def _due(self, now: float) -> str | None:
         """BRIEF 805: the ONE kept call whose last whole read is the oldest
@@ -1604,7 +1641,7 @@ class ReadAhead:
                 "rows_per_prefetch": round(self.rows_total / per),
                 "bytes_per_prefetch": round(self.bytes_total / per),
                 "reused": self.reused, "delta": self.delta, "whole": self.whole,
-                "backstop": self.backstop}
+                "backstop": self.backstop, "foreign": self.foreign}
 
     def __getattr__(self, name: str) -> Any:
         """The store's attribute. BRIEF 522: a READ the front has no method

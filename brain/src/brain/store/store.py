@@ -559,6 +559,18 @@ class Store:
                             lambda: self._pragma(name), None)
         return self._pragma(name)
 
+    def data_version(self) -> int:
+        """BRIEF 805 (b): `PRAGMA data_version` on the WRITING connection,
+        under `_lock` (the lock that owns it; every write takes it). It moves
+        when a commit by ANY OTHER connection to the file lands -- another
+        process's, a nightly faculty's -- and never on this connection's own
+        commits, so a brain write does not move it. (On a read connection
+        every brain write would be another connection's.) For a worker
+        thread: it waits on the writer's lock, so never on the loop."""
+        with self._lock:
+            row = self._conn.execute("PRAGMA data_version").fetchone()
+        return int(row[0])
+
     def _pragma(self, name: str) -> Any:
         with self._lock:
             row = self._conn.execute(f"PRAGMA {name}").fetchone()

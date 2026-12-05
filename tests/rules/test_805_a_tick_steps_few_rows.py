@@ -295,10 +295,14 @@ def test_the_frozen_copy_is_made_once(store, monkeypatch) -> None:
 
 def test_a_write_no_hook_sees_reaches_a_kept_answer_by_the_backstop(
         store, tmp_path, monkeypatch) -> None:
-    """Another process's write (its own connection: no hook here) is kept
-    out until the backstop reads the call whole, then it is seen."""
+    """A write neither a hook nor `data_version` shows (modelled: another
+    connection's commit, on a store double that cannot read
+    `data_version`) is kept out until the backstop reads the call whole,
+    then it is seen."""
     _seed(store)
-    ahead = ReadAhead(Counting(store), name="read-ahead-805-backstop")
+    double = Counting(store)
+    double.data_version = None  # this double cannot say
+    ahead = ReadAhead(double, name="read-ahead-805-backstop")
     ahead.hold("t805.live", "query", "state", where=LIVE, order="key", limit=None)
     ahead.prefetch()
     with Store.open(tmp_path / "bench-805.db") as other:
@@ -442,3 +446,61 @@ def test_the_social_health_block_carries_the_rows_and_bytes_per_prefetch(store) 
                                                            wall=lambda: wall),
                                   clock=lambda: 1000.0)
     assert plain.describe()["read_ahead"] is None
+
+
+# ------------------- 7. another connection's commit, by `data_version`
+
+
+def test_a_commit_from_another_connection_is_seen_in_the_next_ticks_read(
+        store, tmp_path) -> None:
+    """RED before 805's data_version arm: a commit from a second, separate
+    sqlite connection to the same file fires no hook here, so a kept set
+    stayed stale until the 30 s backstop. The writing connection's
+    `PRAGMA data_version` moves on it, and the next prefetch reads the held
+    sets again."""
+    import sqlite3
+
+    _seed(store)
+    ahead = ReadAhead(Counting(store), name="read-ahead-805-foreign")
+    ahead.hold("t805.live", "query", "state", where=LIVE, order="key", limit=None)
+    ahead.hold("t805.people", "query", "entities", where=people.RECORD_WHERE,
+               order=None, limit=None)
+    ahead.prefetch()
+    other = sqlite3.connect(tmp_path / "bench-805.db")
+    try:
+        other.execute(
+            "INSERT INTO state (key, ts, updated_at, writer, json) VALUES (?, ?, ?, ?, ?)",
+            ("curiosity.zz", "2026-12-05T08:00:00.000Z", "2026-12-05T08:00:00.000Z",
+             WRITER, '{"question": "q", "status": "open"}'))
+        other.commit()
+    finally:
+        other.close()
+    ahead.prefetch()
+    got = _served(ahead, "query", "state", where=LIVE, order="key", limit=None)
+    assert got == store.query("state", where=LIVE, order="key")
+    assert "curiosity.zz" in [r["key"] for r in got]
+    assert ahead.describe()["foreign"] == 1 and ahead.backstop == 0, ahead.describe()
+
+
+def test_the_brains_own_write_moves_no_data_version_and_reads_only_its_keys(
+        store) -> None:
+    """A write through the brain's own store is the writing connection's own
+    commit: `data_version` does not move, and the next prefetch reads only
+    the marked key (one delta row), never the held set whole."""
+    _seed(store)
+    double = Counting(store)
+    ahead = ReadAhead(double, name="read-ahead-805-own")
+    ahead.hold("t805.live", "query", "state", where=LIVE, order="key", limit=None)
+    ahead.prefetch()
+    before = store.data_version()
+    store.set("state", "curiosity.q01", {"json": {"question": "why now",
+                                                  "status": "open"}}, writer=WRITER)
+    assert store.data_version() == before
+    whole = ahead.whole
+    double.reset()
+    ahead.prefetch()
+    assert ahead.whole == whole and ahead.delta == 1, ahead.describe()
+    assert double.one_rows == [("state", ("curiosity.q01",))], double.one_rows
+    assert ahead.describe()["foreign"] == 0
+    assert _served(ahead, "query", "state", where=LIVE, order="key", limit=None) == \
+        store.query("state", where=LIVE, order="key")
