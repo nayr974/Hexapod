@@ -462,8 +462,8 @@ def test_a_leg_that_raises_does_not_raise_out_of_recall(store, embedder):
 
     class Broken:
         def query(self, table, where=None, order=None, limit=None):
-            if table == "ledger_fts":
-                raise RuntimeError("no such table: ledger_fts")
+            if table == "ledger_recall_fts":
+                raise RuntimeError("no such table: ledger_recall_fts")
             return store.query(table, where=where, order=order, limit=limit)
 
     result = recall(

@@ -267,24 +267,29 @@ def test_recall_returns_the_same_rows_over_a_store_migrated_to_0024(tmp_path) ->
                      ("2026-11-16T00:00:01.000Z", "test", source, json.dumps(payload)))
     conn.close()
 
-    before_store = Store.open_read_only(db)
+    #: BRIEF 797: recall's fallback to `ledger_fts` for a store without the
+    #: new index is gone (migration 0030 drops the old index), so the OLD
+    #: leg's answer is read here as that leg issued it, on the 0023 file.
+    sources = recall_mod.LEDGER_SOURCES
+    old = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     try:
-        assert "ledger_recall_fts" not in before_store.tables
-        before = [[h.key for h in recall_mod.recall(before_store, q, session_id=SESSION).hits]
-                  for q in QUERIES]
-        kinds = {int(r["id"]): (r["json"] or {}).get("event")
-                 for r in before_store.query("ledger")}
+        before = [[int(r[0]) for r in old.execute(
+            "SELECT rowid FROM ledger_fts WHERE ledger_fts MATCH ? AND source IN ("
+            + ", ".join("?" * len(sources)) + ") ORDER BY rank LIMIT ?",
+            (recall_mod._match_query(q), *sources, recall_mod.K_FTS))] for q in QUERIES]
+        kinds = {int(i): (json.loads(j) or {}).get("event")
+                 for i, j in old.execute("SELECT id, json FROM ledger")}
     finally:
-        before_store.close()
+        old.close()
     assert all(before), before
-    assert not {kinds[i] for keys in before for _t, i in keys} & set(
+    assert not {kinds[i] for ids in before for i in ids} & set(
         recall_mod.LEDGER_NEVER_EVENTS)
 
     with Store.open(db) as after_store:
         assert after_store.schema_version >= 24
         assert "ledger_recall_fts" in after_store.tables
-        after = [[h.key for h in recall_mod.recall(after_store, q, session_id=SESSION).hits]
-                 for q in QUERIES]
+        after = [[h.source_id for h in recall_mod._ledger_fts_leg(
+            after_store, q, recall_mod.K_FTS)] for q in QUERIES]
     assert after == before
 
 

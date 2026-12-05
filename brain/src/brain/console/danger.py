@@ -97,7 +97,8 @@ WIPE_STATE_PREFIXES: tuple[str, ...] = (
 #: the total because perception writes ledger rows every second, so a phrase
 #: that counted them would never match; it is erased whole, whatever its count,
 #: and the backup written first is the record of everything before the wipe.
-#: Its search index (`ledger_fts`) follows by its delete trigger.
+#: Recall's index of it (`ledger_recall_fts`) follows by its delete trigger
+#: (`ledger_fts`, the index over every row, is dropped by migration 0030).
 WIPE_WHOLE: tuple[str, ...] = ("ledger",)
 
 #: Tables never touched, named so the dry run can say so.

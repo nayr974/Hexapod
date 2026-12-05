@@ -151,7 +151,8 @@ BLOCK_TOKENS = 160
 #: row is what a person just told the robot, and `brain/tools/memory.py`
 #: already states the intent -- "the row is picked up by the `ledger_fts`
 #: triggers on insert ... so what the robot was just told is findable by
-#: recall in the same session" -- which was false for as long as the rows wore
+#: recall in the same session" (since 797 the `ledger_recall_fts` triggers,
+#: 0024) -- which was false for as long as the rows wore
 #: `gateway`, the one source recall must skip. 0005's other four new values
 #: (`mood`, `soma`, `appraiser`, `becoming`) are deliberately *not* here: they
 #: are the robot's inner accounting, and whether any of it should be recallable
@@ -164,8 +165,8 @@ LEDGER_SOURCES = ("perception", "integration", "scheduler", "memory")
 #: Migration 0024 copies this list into `ledger_recall_never`, whose triggers
 #: keep `ledger_recall_fts` (the index the ledger leg searches) to the rows
 #: recall can return; a test holds the two equal. No row is deleted: the rows
-#: stay in `ledger` and in `ledger_fts`, and only this leg stops searching
-#: them. Changing the list is a migration that refills the index.
+#: stay in `ledger`, and only this leg stops searching them. Changing the list
+#: is a migration that refills the index.
 LEDGER_NEVER_EVENTS = (
     # perception: the trackers' and the stages' own accounting
     "object.re_mint", "object.enter", "object.leave", "objects.rehydrated",
@@ -882,25 +883,24 @@ def _ledger_fts_leg(store: Any, text: str, k: int) -> list[Hit]:
     MATCH is the whole filter. Before it the leg matched `ledger_fts` -- every
     ledger row -- and `source IN (...)` was checked per match, after bm25 and
     a lookup in `ledger` for each: 3.7M matches and 3.1 s for one sentence on
-    gx10-1's store. A store without the index (opened read-only on an older
-    file, a double) is searched the old way, which returns what it always did.
+    gx10-1's store.
+
+    BRIEF 797: `ledger_fts` is dropped (migration 0030), and with it this
+    leg's fallback for a store without the new index. A store that lacks
+    `ledger_recall_fts` (a file older than 0024 opened read-only) raises
+    here, and recall reports the leg as `leg-error` and answers from the
+    others: recall is garnish (rules section 11). The leg keeps its name,
+    `ledger_fts`, in `RecallResult.legs` and the recall row: it names the
+    leg, not a table.
     """
     if k <= 0:
         return []
-    if LEDGER_RECALL_FTS in (getattr(store, "tables", None) or ()):
-        rows = store.query(
-            LEDGER_RECALL_FTS,
-            where={LEDGER_RECALL_FTS: _match_query(text)},
-            order="rank",
-            limit=k,
-        )
-    else:
-        rows = store.query(
-            "ledger_fts",
-            where={"ledger_fts": _match_query(text), "source": list(LEDGER_SOURCES)},
-            order="rank",
-            limit=k,
-        )
+    rows = store.query(
+        LEDGER_RECALL_FTS,
+        where={LEDGER_RECALL_FTS: _match_query(text)},
+        order="rank",
+        limit=k,
+    )
     hits: list[Hit] = []
     for i, row in enumerate(rows):
         hits.append(

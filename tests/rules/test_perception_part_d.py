@@ -2164,8 +2164,9 @@ def test_the_health_read_of_the_counter_uses_the_ledgers_expression_index(tmp_pa
         assert not any("USE TEMP B-TREE" in d for d in plan), plan
 
         # THE CONTROL, SEEN TO FIRE. The rejected form, on this connection:
-        # the index is still used for `source` alone and the ORDER BY falls
-        # back to a temp B-tree over every perception row.
+        # an index is used for `source` alone and the event is filtered row
+        # by row over the perception rows -- before 797 under a temp B-tree,
+        # since 0030 by walking `ledger_source_id` (source, id) backwards.
         like_sql = sql.replace("json_extract(json, '$.event') = ?",
                                '"json" LIKE ?')
         like_params = list(params)
@@ -2173,7 +2174,7 @@ def test_the_health_read_of_the_counter_uses_the_ledgers_expression_index(tmp_pa
         like_plan = [r["detail"] for r in
                      store._conn.execute("EXPLAIN QUERY PLAN " + like_sql,
                                          like_params).fetchall()]
-        assert any("USE TEMP B-TREE" in d for d in like_plan), (
+        assert not any("ledger_source_event_id" in d for d in like_plan), (
             "the control did not fire, so the two assertions above are not "
             "telling an indexed plan from an unindexed one")
         assert not any("<expr>=?" in d for d in like_plan), like_plan

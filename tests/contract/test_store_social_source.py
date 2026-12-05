@@ -104,10 +104,10 @@ def test_0018_widens_a_version_17_ledger_and_keeps_its_rows_and_both_indexes(
                                                      "policy": "explore"}},
             writer="brain.social")
         assert store.query("ledger", where={"id": row_id})[0]["source"] == "social"
-        # The FTS index was rebuilt over the new table and still finds an old
-        # row by its word.
-        hits = store.query("ledger_fts", where={"ledger_fts": "kettle"})
-        assert [h["id"] for h in hits] == [3]
+        # 0018 rebuilt `ledger_fts` over the new table; BRIEF 797's 0030
+        # drops it, and the old row is still in `ledger` by its id.
+        assert "ledger_fts" not in store.tables
+        assert "kettle" in json.dumps(store.query("ledger", where={"id": 3})[0]["json"])
     # 0016's index is recreated, not lost with the dropped table.
     assert {"ledger_source_ts", "ledger_source_event_id"} <= _indexes(db)
 
