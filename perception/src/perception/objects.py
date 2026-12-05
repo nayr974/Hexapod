@@ -153,7 +153,7 @@ from .row_keys import (
     OBJECTS_REHYDRATED,
     STAGE_BLIND,
 )
-from .thing_crops import Thing
+from .thing_crops import BEARING_BIN_DEG, Thing
 from .vocabulary import (
     MAX_LOOK_OBJECTS,
     SLOT_SHARES,
@@ -300,8 +300,25 @@ VIEW_HALF_FOV_DEG = HFOV_DEG / 2.0
 #: the head is looking: two detector periods. Older, and in-view is unknown,
 #: which is the old arm (the object is charged).
 VIEW_POSE_MAX_S = 2.0
-#: How many let-go admitted things the model remembers the places of.
-DROPPED_PLACES = 256
+#: How many let-go admitted things the model remembers the places of. BRIEF
+#: 830: one restart's whole rehydration (`OBJECT_REHYDRATE_LIMIT`, 1000), which
+#: the first two viewpoints let go in one tick newest first -- at 256 the cap
+#: kept the OLDEST quarter of them and the room's newest things were forgotten
+#: as places.
+DROPPED_PLACES = 1000
+#: BRIEF 830: A THING SEEN AGAIN IN ITS PLACE IS THE ROW IT WAS. The place is
+#: the bin `thing_crops` already names a fixture by (`BEARING_BIN_DEG`, 10 deg
+#: of body-frame bearing), held as a tolerance of half a bin around the thing
+#: itself so it has no edge to fork on. Live, 12-04 13:56Z to 12-05 23:13Z
+#: (`object.re_mint` rows joined to the `entities` rows they became): of the
+#: five largest labels' new rows, 2,021 of 3,048 were minted while a thing of
+#: the same name was HELD, last seen under 10 s before, refused as `far` by the
+#: 1.236 deg tracking clause -- 1,416 of them within 5 deg. The 1.236 deg
+#: clause is frame-to-frame jitter (task 36) and stays the matcher's; this is
+#: the second question, asked only when it refuses and before any mint. 151's
+#: own reading of a static store's body-frame angle, a median 4.78 deg over
+#: 300 s, sits inside it.
+PLACE_DEG = BEARING_BIN_DEG / 2.0
 #: The history of names is carried across a restart in one `state` row,
 #: written at most this often, for at most this many things (the newest).
 NAMES_PERSIST_S = 60.0
@@ -660,6 +677,9 @@ class ObjectCounters:
     vocabulary_sets: int = 0
     #: BRIEF 702b (a): things renamed, never minted (`object.rename`).
     renames: int = 0
+    #: BRIEF 830: `ObjectModel.in_place`, mirrored -- detections that landed
+    #: on a thing already known in their place instead of a new key.
+    in_place: int = 0
 
 
 class ObjectModel:
@@ -740,6 +760,9 @@ class ObjectModel:
         #: back to the same place takes its key back (`_revive`).
         self._tentative: list[tuple[ObjectEntity, float]] = []
         self.revived = 0
+        #: BRIEF 830: detections that landed on a thing already known in
+        #: their place (`_in_place`), held or let go, instead of a new key.
+        self.in_place = 0
 
     def _mint(self, label: str, now: float | None = None) -> str:
         """A new key for `label` -- and the RE-MINT record when that is what it
@@ -1064,6 +1087,74 @@ class ObjectModel:
                 return old.key
         return None
 
+    def _in_place(self, det: ObjectDetection, frame_wh: tuple[int, int],
+                  claimed: set[str],
+                  head_yaw_deg: float | None) -> ObjectEntity | None:
+        """BRIEF 830: the thing of this name already known IN THIS PLACE, held
+        or let go, when the tracking clause refused every one -- so a sighting
+        of it is the row it was and a mint is a new thing or a new place.
+
+        Asked after `_match` returns None and before any mint. The place is
+        `PLACE_DEG` of bearing (half a `thing_crops` place bin) around the
+        thing, in the body frame when both sides have the pose their bearing
+        was taken at, else the camera frame (the matcher's own rule), and the
+        size clause (`_same_size`; a row read back from the store has no
+        width and does not refuse). The name is the thing's label or a name
+        it has already been called (768's reading of decision 330: never a
+        join of two names by place).
+
+        Looked for in two places, nearest first:
+          * a thing HELD and not claimed on this frame (the live arm: a held
+            thing refused as `far` a few degrees off, its box jittered past
+            the 1.236 deg clause while out of view or between runs);
+          * a thing LET GO (`_dropped`: admitted, then forgotten -- including
+            every row a restart read back and let go): it is put back under
+            its own key, at no standing (the caller's sighting starts it at
+            0.25 and admission writes its row again, as a return).
+        A second thing of the name in one frame stays a second thing: the
+        first box claims the thing, and the second finds nothing unclaimed.
+        A moved thing is 702's rule unchanged: at another place it is a new
+        key, and its old row stays where it was for when it is back."""
+        bearing, width = bearing_and_width(det.bbox, float(frame_wh[0]))
+        det_body = body_frame_yaw_deg(head_yaw_deg, bearing)
+
+        def delta(e: ObjectEntity) -> float | None:
+            if not (e.label == det.label or det.label in e.names):
+                return None
+            if not self._same_size(e, width):
+                return None
+            e_body = body_frame_yaw_deg(e.head_yaw_deg, e.bearing_rad)
+            d = (abs(math.degrees(e.bearing_rad - bearing))
+                 if det_body is None or e_body is None else abs(e_body - det_body))
+            return d if d <= PLACE_DEG else None
+
+        best: tuple[float, float, ObjectEntity, bool] | None = None
+        for e in self.entities.values():
+            if e.key in claimed:
+                continue
+            d = delta(e)
+            if d is not None and (best is None or (d, -e.last_seen) < best[:2]):
+                best = (d, -e.last_seen, e, False)
+        for e in self._dropped:
+            if e.key in self.entities:
+                continue
+            d = delta(e)
+            if d is not None and (best is None or (d, -e.last_seen) < best[:2]):
+                best = (d, -e.last_seen, e, True)
+        if best is None:
+            return None
+        entity, let_go = best[2], best[3]
+        if let_go:
+            self._dropped = [e for e in self._dropped if e is not entity]
+            entity.persistence = 0.0
+            entity.admitted = False
+            entity.left_before = False
+            entity.head_positions_since_seen = 0
+            entity.known_place = True
+            self.entities[entity.key] = entity
+        self.in_place += 1
+        return entity
+
     def _continuing(self, det: ObjectDetection, bearing: float,
                     det_body_deg: float | None, claimed: set[str],
                     frame_counts: dict[str, int] | None) -> ObjectEntity | None:
@@ -1320,6 +1411,9 @@ class ObjectModel:
                     self.same_frame_votes += 1
                     self._vote(twin, det.label)
                     continue
+                # BRIEF 830: the thing already known in this place, held or
+                # let go, before any new key.
+                entity = self._in_place(det, frame_wh, claimed, head_yaw_deg)
             boost = not (OBJECT_BOOST_ONCE_PER_FRAME and det.label in boosted)
             boosted.add(det.label)
             if entity is None:
@@ -2341,6 +2435,7 @@ class ObjectsStage:
         self.counters.re_mints_rehydrated = self.model.re_mints_rehydrated
         self.counters.releaves_suppressed = self.model.releaves_suppressed
         self.counters.renames = self.model.renames
+        self.counters.in_place = self.model.in_place
         if self.model.rename_events:
             self._names_dirty = True
         if self.store is None:
@@ -2412,6 +2507,9 @@ class ObjectsStage:
                 "size_ratio_tol": OBJECT_MATCH_SIZE_RATIO,
                 "iou": OBJECT_MATCH_IOU,
                 "grid_cell": "dropped (task 36 C.1); see persistence.py",
+                # BRIEF 830: asked only when the clauses above refuse, before
+                # any new key: the thing of the name known in its place.
+                "place_deg": PLACE_DEG,
                 "derivation": "bench/36/gx10-1/tolerance.json",
             },
             "rehydrate": {
