@@ -2448,7 +2448,14 @@ not run for a second a watchdog thread writes every thread's stack, once per hol
 the hold's length when it ends (796): on its first half hour it named one holder, the
 inner life's table of what it has said by meaning (`said_meaning.table`, pure-Python
 cosines run inline each minute, 1.0 to 1.7 s each time), now built on a worker thread
-with each vector's norm taken once.
+with each vector's norm taken once. The same sweep took the other vector arithmetic
+reachable from the loop's ticks to threads or set lookups (the interests' `held_apart`,
+the cosines in `asked_again`, `late_context`, `subconscious`, `curiosity_answers`) and
+the late lines, the residents topic's state get, the react pass's reads and the boot's
+tail read off the loop (798). The event log carries no free-text index (`ledger_fts`
+dropped on his word, decision 355; recall searches `ledger_recall_fts` only), and the
+cursor reads of presence and the scene seek `ledger(source, id)` (797: `mind_presence`
+median 213 ms before, 14 ms after).
 
 ---
 
