@@ -4407,9 +4407,15 @@ class Brain:
         """
         from .scheduler import build_brain_scheduler
 
+        #: BRIEF 799c: the warm memory's boot load (its items, kept vectors
+        #: and quick recall's turn matrix, each one read) on a worker thread,
+        #: started first and awaited below beside the store's warm, so it is
+        #: ready before the socket answers a first turn.
+        warm_boot = asyncio.ensure_future(self.warm_memory_boot())
         #: BRIEF 793 (2): the store's read pool, opened and warmed on a worker
         #: thread before the socket answers (the first turn read cold).
         await self.warm_store_reads()
+        await warm_boot
         self._engine_verify_task = asyncio.create_task(self._verify_engine_boot())
         voice_cfg = self.config.voice
         if SECOND_PASS_SERVED.enabled and voice_cfg is not None:
@@ -4419,8 +4425,9 @@ class Brain:
                                          voice_cfg.second_pass_model)
         self._boot_tracebacks_task = asyncio.create_task(
             self._read_boot_tracebacks(), name="engine-boot-tracebacks")
-        #: BRIEF 799: the warm memory's load and keeper (every read on a
-        #: worker thread, the items' embeds deferring to a reply).
+        #: BRIEF 799: the warm memory's keeper (every read on a worker
+        #: thread, the items' embeds deferring to a reply); 799c: it finds
+        #: the boot load above done.
         warm = getattr(self, "warm_memory", None)
         if warm is not None:
             self._warm_memory_task = asyncio.create_task(
@@ -9749,6 +9756,30 @@ class Brain:
         except Exception:  # noqa: BLE001 - a cold pool is the pre-793 boot
             log.warning("store: the read pool was not warmed at boot", exc_info=True)
             return 0
+
+    async def warm_memory_boot(self) -> bool:
+        """BRIEF 799c: `WarmMemory.boot` awaited on a worker thread, at most
+        `warm_memory.BOOT_WAIT_S`. Live 12-05 the keeper, started with the
+        boot's other work, was ready 7,063 ms (05:33Z) and 6,359 ms (05:48Z)
+        after it began: its 37,000 row-by-row reads each waited for the GIL
+        behind the boot's threads. One read per kind, begun before anything
+        else starts, is ready before the socket answers; past the bound the
+        socket answers and the keeper finishes it. True when ready. Never
+        raises."""
+        warm = getattr(self, "warm_memory", None)
+        boot = getattr(warm, "boot", None)
+        if not callable(boot):
+            return False
+        from .context.warm_memory import BOOT_WAIT_S
+
+        try:
+            return bool(await asyncio.wait_for(asyncio.to_thread(boot), BOOT_WAIT_S))
+        except TimeoutError:
+            log.warning("warm memory: the boot load passed %.0f s; the socket answers "
+                        "and the keeper finishes it", BOOT_WAIT_S)
+        except Exception:  # noqa: BLE001 - the keeper loads it then
+            log.warning("warm memory: the boot load failed", exc_info=True)
+        return False
 
     def _start_loop_watch(self) -> Any:
         """BRIEF 488 (2): arm `LoopLagWatch` on the running loop, or nothing.
