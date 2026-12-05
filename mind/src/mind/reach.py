@@ -34,11 +34,14 @@ it take the `Context`, so a test or the bench drives them on fixtures.
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
+import json
 import logging
 import math
 import threading
 import time
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -242,6 +245,64 @@ _CACHE: dict[int, tuple[tuple[Any, ...], Context]] = {}
 WINDOW_SQL_HEAD = (
     "SELECT id, ts, role, source, text, speech_outcome, superseded_by FROM turns "
     "WHERE session_id = ? AND ts >= ? AND ts <= ? AND ")
+#: BRIEF 823: the window's columns, in the order `WINDOW_SQL_HEAD` names them.
+WINDOW_COLUMNS = ("id", "ts", "role", "source", "text", "speech_outcome", "superseded_by")
+#: BRIEF 823: THE WINDOW COMES BACK AS ONE ROW. `sqlite3` lets go of the GIL
+#: for every row it steps and must take it back before the next; the brain's
+#: collect shares the GIL with some fifteen busy threads, so a 5,486-row read
+#: paid a wait for the GIL per row (live 12-05 the `followups` stage took
+#: 2.75 s for what costs 0.13 to 0.27 s of CPU read-only off the brain). The
+#: same rows, as one JSON array in one row, are one step; the order is put
+#: back by id in Python, so it does not rest on the aggregate's.
+WINDOW_ONE_ROW = (
+    "SELECT json_group_array(json_array(" + ", ".join(WINDOW_COLUMNS) + ")) FROM ({})")
+
+
+class KeepTally:
+    """BRIEF 823: what the window reads inside one `keep_tally()` block made
+    of the keep: `hit` turns whose words were held, `made` turns whose words
+    were made, `none` reads with no keep held for the store, `cached`
+    contexts served from `_CACHE` with no read. The agenda's collect puts
+    them on each faculty's line of the job row."""
+
+    def __init__(self) -> None:
+        self.hit = 0
+        self.made = 0
+        self.none = 0
+        self.cached = 0
+
+    def touched(self) -> bool:
+        return bool(self.hit or self.made or self.none or self.cached)
+
+    def fields(self) -> dict[str, int]:
+        """The line's fields: `keep_hit` and `keep_made` always, `keep_none`
+        and `context_cached` when not zero."""
+        out = {"keep_hit": self.hit, "keep_made": self.made}
+        if self.none:
+            out["keep_none"] = self.none
+        if self.cached:
+            out["context_cached"] = self.cached
+        return out
+
+
+_TALLY: contextvars.ContextVar[KeepTally | None] = contextvars.ContextVar(
+    "mind_reach_keep_tally", default=None)
+
+
+@contextlib.contextmanager
+def keep_tally() -> Iterator[KeepTally]:
+    """Count the keep's hits and makes inside the block (`KeepTally`); a
+    context variable, so a block on a worker thread counts its own."""
+    tally = KeepTally()
+    token = _TALLY.set(tally)
+    try:
+        yield tally
+    finally:
+        _TALLY.reset(token)
+
+
+def _tally() -> KeepTally | None:
+    return _TALLY.get()
 
 
 class TurnWords:
@@ -306,6 +367,10 @@ class TurnWords:
                 held[rid] = got
                 out.append((got[2], got[3]))
             kept = len(held) - made
+            tally = _tally()
+            if tally is not None:
+                tally.hit += kept
+                tally.made += made
             self.counters["reads"] += 1
             self.counters["made"] += made
             self.counters["kept"] += kept
@@ -358,13 +423,28 @@ def _his_and_heard(store: StoreLike, *, now: float, session: str,
     from .common import iso
 
     marks = ",".join("?" for _ in HIS_SOURCES)
-    rows = store.read_sql(  # type: ignore[attr-defined]
-        WINDOW_SQL_HEAD
-        + f"(role = 'assistant' OR (role = 'user' AND source IN ({marks}))) ORDER BY id",
-        (session, iso(since), iso(now), *HIS_SOURCES))
-    rows = [dict(r) for r in rows]
-    made = (keep.resolve(rows) if keep is not None
-            else [(epoch(r.get("ts")), subj.words(r.get("text"))) for r in rows])
+    sql = (WINDOW_SQL_HEAD
+           + f"(role = 'assistant' OR (role = 'user' AND source IN ({marks}))) ORDER BY id")
+    got = store.read_sql(  # type: ignore[attr-defined]
+        WINDOW_ONE_ROW.format(sql), (session, iso(since), iso(now), *HIS_SOURCES))
+    raw = got[0][0] if got else None
+    rows = [dict(zip(WINDOW_COLUMNS, r, strict=True)) for r in json.loads(raw or "[]")]
+    rows.sort(key=lambda r: int(r["id"]))
+    return _his_and_heard_rows(rows, keep=keep)
+
+
+def _his_and_heard_rows(rows: list[dict[str, Any]], *, keep: TurnWords | None
+                        ) -> tuple[list[HisTurn], list[tuple[float, frozenset[str]]]]:
+    """`_his_and_heard` over the window's rows (dicts of `WINDOW_COLUMNS`,
+    in id order). Pure but for the keep."""
+    if keep is not None:
+        made = keep.resolve(rows)
+    else:
+        made = [(epoch(r.get("ts")), subj.words(r.get("text"))) for r in rows]
+        tally = _tally()
+        if tally is not None:
+            tally.made += len(rows)
+            tally.none += 1
     his: list[HisTurn] = []
     heard: list[tuple[float, frozenset[str]]] = []
     before: frozenset[str] = frozenset()
@@ -429,6 +509,9 @@ def context(store: StoreLike, *, now: float, session: str | None = None) -> Cont
         if held is not None and held[0] == key:
             ctx = held[1]
             ctx.now = now
+            tally = _tally()
+            if tally is not None:
+                tally.cached += 1
             return ctx
         his, heard = _his_and_heard(store, now=now, session=sid, keep=keep_of(store))
         ctx = Context(now=now, his=his, heard=heard, interests=_interests(store),
@@ -473,6 +556,7 @@ def told(store: StoreLike, origin: str, key: str, *, now: float) -> bool:
         return False
 
 
-__all__ = ["BASE", "Context", "FRESH_H_S", "GROUNDED", "HisTurn", "LINK", "TOLD_ONCE",
-           "TurnWords", "context", "fresh", "his_of", "his_turns_on", "hold_words",
-           "interest", "keep_of", "link_of", "mine_of", "new_of", "terms_words", "told", "value"]
+__all__ = ["BASE", "Context", "FRESH_H_S", "GROUNDED", "HisTurn", "KeepTally", "LINK",
+           "TOLD_ONCE", "TurnWords", "context", "fresh", "his_of", "his_turns_on",
+           "hold_words", "interest", "keep_of", "keep_tally", "link_of", "mine_of", "new_of",
+           "terms_words", "told", "value"]
