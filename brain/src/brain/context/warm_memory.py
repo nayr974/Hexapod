@@ -56,6 +56,27 @@ THE QUERY (`MemoryLegs`): his words; a turn under `recall.MIN_QUERY_CHARS`
 (`social.thread_note.subject`, in memory) with his words -- since "Did you
 remove it?" carries its subject in the thread. No subject, no search.
 
+THE BOOT LOAD IS ONE READ PER KIND (BRIEF 799c). Live 12-05 the warm memory
+was ready 7,063 ms (05:33Z) and 6,359 ms (05:48Z) after the keeper started,
+with 4,901 kept vectors and nothing to embed. Seeded to the live counts it is
+765 ms in a quiet process (the turn matrix's vec0 read 295 of it); the rest
+was the GIL: sqlite3 lets go of it around every row it steps, and the old
+load stepped about 37,000 rows (22,207 `embeddings`, 4,901 kept vectors,
+4,276 moments, the state ranges) while the boot's other threads ran, each
+row waiting its turn back -- beside one busy Python thread the kept vectors'
+read took 30.1 s and the embeddings' 263 s. Now each boot read is ONE ROW:
+an aggregate of JSON arrays and one blob of every vector (`group_concat` of
+the 1,536-byte blobs, aligned with the arrays by the one scan that feeds
+them), decoded as one array (34 ms and 303 ms beside the same busy thread).
+A kept vector is taken by its row's STAMP: the item's row (`state.updated_at`
+for a fact, the ledger row's `ts` for a moment) written before its vector
+was kept (`memory_vectors.updated_at`) is the row it was made from, and is
+not hashed; a row written at or after it is hashed and compared, so a row
+changed while the brain was down is caught and re-embedded. `boot` runs the
+load and the turn matrix's on a worker thread; the lifespan starts it before
+the store's own warm and awaits it (at most `BOOT_WAIT_S`) before the socket
+answers; `keep` finds it done.
+
 Nothing here reads the store on the event loop (490, 793, 798).
 """
 
@@ -64,6 +85,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hashlib
+import json
 import logging
 import threading
 import time
@@ -95,6 +117,30 @@ FACT_LINES = 2
 MOMENT_LINES = 2
 #: The vector width (bge-small, `embeddings` FLOAT[384]).
 DIMENSIONS = 384
+VECTOR_BYTES = DIMENSIONS * 4
+#: BRIEF 799c: the lifespan waits at most this long for the boot load before
+#: the socket answers; past it the keeper finishes the load.
+BOOT_WAIT_S = 10.0
+
+#: BRIEF 799c: the boot reads, each ONE ROW (module docstring). A vector blob
+#: is every row's 1,536 bytes end to end, in the order of the arrays beside
+#: it (one scan feeds every aggregate of the statement); a row of another
+#: width is left out of both. SQLite's string bound (1e9 bytes by default)
+#: holds about 650 k vectors.
+_STATE_SQL = ('SELECT json_group_array(json_array("key", "updated_at", '
+              'CASE WHEN json_valid("json") THEN json("json") ELSE json_quote("json") END)) '
+              'FROM "state" WHERE "key" >= ? AND "key" < ?')
+#: The moments: by event on `ledger_source_event_id` (the expression verbatim
+#: from `store._EXPR_COLUMNS`), every one.
+_MOMENTS_SQL = ('SELECT json_group_array(json_array("id", "ts", '
+                'CASE WHEN json_valid("json") THEN json("json") ELSE json_quote("json") END)) '
+                'FROM "ledger" WHERE "source" = ? AND json_extract(json, \'$.event\') = ?')
+_KEPT_SQL = ('SELECT json_group_array("key"), json_group_array("text_hash"), '
+             'json_group_array("updated_at"), CAST(group_concat("vector", \'\') AS BLOB) '
+             f'FROM "{VECTORS_TABLE}" WHERE length("vector") = {VECTOR_BYTES}')
+_TURNS_SQL = ('SELECT json_group_array(json_array("id", "source_table", "source_id", "text", '
+              '"ts")), CAST(group_concat("embedding", \'\') AS BLOB) FROM "embeddings" '
+              f'WHERE length("embedding") = {VECTOR_BYTES}')
 
 PAGE, FACT, MOMENT = "page", "fact", "moment"
 FACT_PREFIX = "fact."
@@ -117,6 +163,9 @@ class WarmItem:
     payload: Any = None
     #: BRIEF 799b: the vector is in `memory_vectors` under this words' hash.
     saved: bool = False
+    #: BRIEF 799c: the item's row as read: `state.updated_at` for a fact, the
+    #: ledger row's `ts` for a moment ("" when the reader had none).
+    stamp: str = ""
 
 
 def text_hash(words: str) -> str:
@@ -156,6 +205,62 @@ def _unit(vector: Sequence[float] | None) -> Any:
     return arr / norm if norm else None
 
 
+def _unit_rows(blob: Any) -> tuple[Any, Any]:
+    """BRIEF 799c: one blob of 1,536-byte vectors as ONE unit-row float32
+    array, and which rows are usable (a zero row is not)."""
+    import numpy as np
+
+    raw = bytes(blob or b"")
+    n = len(raw) // VECTOR_BYTES
+    rows = np.frombuffer(raw[:n * VECTOR_BYTES], dtype="<f4").reshape(n, DIMENSIONS)
+    norms = np.linalg.norm(rows, axis=1)
+    ok = np.isfinite(norms) & (norms > 0)
+    out = np.zeros((n, DIMENSIONS), dtype=np.float32)
+    out[ok] = rows[ok] / norms[ok, None]
+    return out, ok
+
+
+def _one_row(store: Any, sql: str, params: Sequence[Any] = ()) -> Sequence[Any] | None:
+    """BRIEF 799c: the one row of an aggregate read, or None when the store
+    has no raw read (a double) -- the caller then reads row by row."""
+    read = getattr(store, "read_sql", None)
+    if not callable(read):
+        return None
+    rows = read(sql, tuple(params))
+    return tuple(rows[0]) if rows else ()
+
+
+def _json_list(text: Any) -> list[Any]:
+    got = json.loads(text) if isinstance(text, (str, bytes, bytearray)) else []
+    return got if isinstance(got, list) else []
+
+
+class _Kept:
+    """BRIEF 799c: every kept vector from one read: `key -> row`, each row's
+    `text_hash` and `updated_at`, and the vectors as one unit-row array."""
+
+    def __init__(self, keys: Sequence[str] = (), hashes: Sequence[str] = (),
+                 stamps: Sequence[str] = (), blob: Any = b"") -> None:
+        self.vectors, self.ok = _unit_rows(blob)
+        n = min(len(keys), len(hashes), len(stamps), len(self.ok))
+        self.index = {str(keys[i]): i for i in range(n)}
+        self.hashes = [str(h or "") for h in hashes[:n]]
+        self.stamps = [str(t or "") for t in stamps[:n]]
+
+    def __len__(self) -> int:
+        return len(self.index)
+
+    def take(self, key: str, stamp: str, words: str) -> Any:
+        """The kept vector for `key` made from `words`, or None. Not hashed
+        when the item's row was written before its vector was kept."""
+        i = self.index.get(key)
+        if i is None or not self.ok[i]:
+            return None
+        if not (stamp and stamp < self.stamps[i]) and self.hashes[i] != text_hash(words):
+            return None
+        return self.vectors[i]
+
+
 def _terms(text: str) -> set[str]:
     from ..tools.memory import _terms as terms
 
@@ -180,7 +285,7 @@ def _page_item(pid: str, page: Mapping[str, Any], held: Mapping[str, Any] | None
     return item
 
 
-def _fact_item(key: str, payload: Mapping[str, Any]) -> WarmItem | None:
+def _fact_item(key: str, payload: Mapping[str, Any], stamp: Any = "") -> WarmItem | None:
     from ..tools.memory import standing_mark
 
     text = str(payload.get("fact") or "").strip()
@@ -189,7 +294,8 @@ def _fact_item(key: str, payload: Mapping[str, Any]) -> WarmItem | None:
     who = str(payload.get("who") or "")
     when = str(payload.get("at") or "")[:10]
     line = " · ".join(p for p in (when, who, standing_mark(payload), text) if p)
-    return WarmItem(FACT, key, line, f"{who} {text}".strip(), payload=dict(payload))
+    return WarmItem(FACT, key, line, f"{who} {text}".strip(), payload=dict(payload),
+                    stamp=str(stamp or ""))
 
 
 def _moment_item(row: Mapping[str, Any]) -> WarmItem | None:
@@ -198,7 +304,8 @@ def _moment_item(row: Mapping[str, Any]) -> WarmItem | None:
     if not text:
         return None
     when = str(payload.get("at") or "")[:16]
-    return WarmItem(MOMENT, str(row.get("id")), " · ".join(p for p in (when, text) if p), text)
+    return WarmItem(MOMENT, str(row.get("id")), " · ".join(p for p in (when, text) if p), text,
+                    stamp=str(row.get("ts") or ""))
 
 
 class TurnMatrix:
@@ -236,12 +343,37 @@ class TurnMatrix:
         return self._dirty or not self.ready
 
     def load(self, store: Any) -> int:
-        """Every row (a worker thread): one vec0 read with no MATCH."""
+        """Every row (a worker thread): one vec0 read with no MATCH. BRIEF
+        799c: ONE ROW -- the rows' ids and meta as one JSON array, their
+        vectors as one blob -- into one array (row by row only on a store
+        with no raw read)."""
+        import numpy as np
+
         self._dirty = False
-        rows = store.query("embeddings")
+        got = _one_row(store, _TURNS_SQL)
+        if got is None:
+            rows = store.query("embeddings")
+            with self._lock:
+                self._vecs, self._n, self._meta, self._last = None, 0, [], 0
+                self._take(rows)
+                self.ready = True
+                self.counters["loads"] += 1
+            return self._n
+        metas = _json_list(got[0]) if got else []
+        vecs, ok = _unit_rows(got[1] if got else b"")
+        n = min(len(metas), len(ok))
+        ids = [int(metas[i][0] or 0) for i in range(n)]
+        order = (range(n) if all(a < b for a, b in zip(ids, ids[1:], strict=False))
+                 else sorted(range(n), key=ids.__getitem__))
+        keep = [i for i in order if ok[i]]
+        held = np.zeros((max(len(keep), int(len(keep) * self.GROW), 64), DIMENSIONS),
+                        dtype=np.float32)
+        held[:len(keep)] = vecs[keep]
+        meta = [(str(metas[i][1] or ""), int(metas[i][2] or 0), str(metas[i][3] or ""),
+                 metas[i][4]) for i in keep]
         with self._lock:
-            self._vecs, self._n, self._meta, self._last = None, 0, [], 0
-            self._take(rows)
+            self._vecs, self._n, self._meta = held, len(keep), meta
+            self._last = max(ids, default=0)
             self.ready = True
             self.counters["loads"] += 1
         return self._n
@@ -334,6 +466,12 @@ class WarmMemory:
         #: from then on the words answer nothing.
         self.ready = False
         self.ready_ms: int | None = None
+        #: BRIEF 799c: the boot load (`boot`), once, whoever calls it first;
+        #: `ready_ms` counts from its start.
+        self._boot_lock = threading.Lock()
+        self._booted = False
+        self._started: float | None = None
+        self.boot_ms: dict[str, int] = {}
         self._dirty: set[str] = set()
         self._moments_dirty = False
         self._last_moment = 0
@@ -387,29 +525,62 @@ class WarmMemory:
 
     # -- the reads: a worker thread only --------------------------------------
 
-    def _kept(self) -> dict[str, tuple[str, Any]]:
-        """BRIEF 799b: every kept vector, `key -> (text_hash, vector blob)`:
-        one whole read of `memory_vectors` (every row is wanted)."""
+    def _kept(self) -> _Kept:
+        """BRIEF 799c: every kept vector in ONE read (one row: the keys,
+        hashes and stamps as JSON arrays, the vectors as one blob) and one
+        array. Row by row only on a store with no raw read."""
         try:
-            rows = self.store.query(VECTORS_TABLE)
+            got = _one_row(self.store, _KEPT_SQL)
+            if got is None:
+                rows = [r for r in self.store.query(VECTORS_TABLE)
+                        if isinstance(r.get("vector"), (bytes, bytearray, memoryview))
+                        and len(r["vector"]) == VECTOR_BYTES]
+                return _Kept([str(r.get("key") or "") for r in rows],
+                             [r.get("text_hash") for r in rows],
+                             [r.get("updated_at") for r in rows],
+                             b"".join(bytes(r["vector"]) for r in rows))
+            if not got:
+                return _Kept()
+            return _Kept(_json_list(got[0]), _json_list(got[1]), _json_list(got[2]), got[3])
         except Exception:  # noqa: BLE001 - a store without 0031 embeds them all
             log.warning("warm memory: the kept vectors were not read", exc_info=True)
-            return {}
-        return {str(r.get("key") or ""): (str(r.get("text_hash") or ""), r.get("vector"))
-                for r in rows}
+            return _Kept()
 
-    def load(self) -> int:
-        """Everything, read once (a worker thread). The number of items."""
-        from mind import pages as mind_pages
-
+    def _state_rows(self, prefix: str) -> list[tuple[str, str, Any]]:
+        """`(key, updated_at, json)` of the `state` rows under `prefix`, by
+        key range (795), in one row (799c)."""
         from ..tools.memory import key_range
 
+        got = _one_row(self.store, _STATE_SQL, (key_range(prefix)["key"][">="],
+                                                key_range(prefix)["key"]["<"]))
+        if got is None:
+            return [(str(r.get("key") or ""), str(r.get("updated_at") or ""), r.get("json"))
+                    for r in self.store.query("state", key_range(prefix))]
+        return [(str(r[0] or ""), str(r[1] or ""), r[2])
+                for r in (_json_list(got[0]) if got else []) if isinstance(r, list)
+                and len(r) == 3]
+
+    def _moment_rows(self) -> list[dict[str, Any]]:
+        """Every marked moment (799b (a): no cap) as `{id, ts, json}`, by
+        event on its index, in one row (799c)."""
+        where = {"source": self.moments_source, "event": MOMENT_EVENT}
+        got = _one_row(self.store, _MOMENTS_SQL, (self.moments_source, MOMENT_EVENT))
+        if got is None:
+            return list(self.store.query("ledger", where, order="id desc"))
+        return [{"id": r[0], "ts": r[1], "json": r[2]}
+                for r in (_json_list(got[0]) if got else []) if isinstance(r, list)
+                and len(r) == 3]
+
+    def load(self) -> int:
+        """Everything, read once (a worker thread). The number of items.
+        BRIEF 799c: five reads, each one row; no item's text hashed unless
+        its row was written at or after its kept vector."""
+        from mind import pages as mind_pages
+
         items: dict[tuple[str, str], WarmItem] = {}
-        vectors = {str(r.get("key") or "")[len(VECTOR_PREFIX):]: r.get("json")
-                   for r in self.store.query("state", key_range(VECTOR_PREFIX))}
-        for row in self.store.query("state", key_range(PAGE_PREFIX)):
-            key = str(row.get("key") or "")
-            payload = row.get("json")
+        vectors = {key[len(VECTOR_PREFIX):]: payload
+                   for key, _stamp, payload in self._state_rows(VECTOR_PREFIX)}
+        for key, _stamp, payload in self._state_rows(PAGE_PREFIX):
             if not key.startswith(PAGE_PREFIX) or not isinstance(payload, Mapping):
                 continue
             pid = key[len(PAGE_PREFIX):]
@@ -419,32 +590,27 @@ class WarmMemory:
             item = _page_item(pid, page, held if isinstance(held, Mapping) else None)
             if item is not None:
                 items[(PAGE, pid)] = item
-        for row in self.store.query("state", key_range(FACT_PREFIX)):
-            payload = row.get("json")
+        for key, stamp, payload in self._state_rows(FACT_PREFIX):
             if isinstance(payload, Mapping):
-                item = _fact_item(str(row.get("key") or ""), payload)
+                item = _fact_item(key, payload, stamp)
                 if item is not None:
                     items[(FACT, item.ident)] = item
         last = 0
-        #: BRIEF 799b (a): every marked moment, no cap.
-        for row in self.store.query("ledger", {"source": self.moments_source,
-                                               "event": MOMENT_EVENT},
-                                    order="id desc"):
+        for row in self._moment_rows():
             last = max(last, int(row.get("id") or 0))
             item = _moment_item(row)
             if item is not None:
                 items[(MOMENT, item.ident)] = item
-        #: BRIEF 799b (b): a kept vector whose hash is its item's words' now.
+        #: BRIEF 799b (b), 799c: a kept vector made from its item's words now.
         kept = self._kept()
         taken = 0
         for k, item in items.items():
             if item.kind == PAGE:
                 continue
-            held = kept.get(vector_key(k))
-            if held is not None and held[0] == text_hash(item.words):
-                item.vector = _from_blob(held[1])
-                item.saved = item.vector is not None
-                taken += int(item.saved)
+            unit = kept.take(vector_key(k), item.stamp, item.words)
+            if unit is not None:
+                item.vector, item.saved = unit, True
+                taken += 1
         with self._lock:
             #: A vector already made for the same words is kept.
             for k, item in items.items():
@@ -460,6 +626,45 @@ class WarmMemory:
             self.counters["loads"] += 1
             self.counters["kept_loaded"] += taken
         return len(items)
+
+    def boot(self) -> bool:
+        """BRIEF 799c: the boot load (a worker thread, never the loop): the
+        items and their kept vectors (`load`), then the turn matrix; ready at
+        once when nothing is left to embed. Once: a second caller waits for
+        the first and returns. True when ready."""
+        with self._boot_lock:
+            if self._booted:
+                return self.ready
+            if self._started is None:
+                self._started = time.monotonic()
+            began = time.monotonic()
+            try:
+                self.load()
+            except Exception:  # noqa: BLE001 - the keeper's refresh loads it then
+                log.warning("warm memory: the boot load failed", exc_info=True)
+            loaded = time.monotonic()
+            turns = self.turns
+            if turns is not None and turns.dirty:
+                try:
+                    turns.load(self.store)
+                except Exception:  # noqa: BLE001 - recall reads vec0 meanwhile
+                    log.warning("warm memory: the turn matrix was not loaded", exc_info=True)
+            self.boot_ms = {"load": int((loaded - began) * 1000),
+                            "turns": int((time.monotonic() - loaded) * 1000)}
+            self._booted = True
+            if self._loaded and not self.unembedded(1):
+                self._set_ready()
+            return self.ready
+
+    def _set_ready(self) -> None:
+        if self.ready:
+            return
+        self.ready = True
+        self.ready_ms = int((time.monotonic() - (self._started or time.monotonic())) * 1000)
+        log.info("warm memory: ready in %d ms (%d kept vectors loaded, %d embedded; "
+                 "the load %s ms, the turn matrix %s ms)", self.ready_ms,
+                 self.counters["kept_loaded"], self.counters["embedded"],
+                 self.boot_ms.get("load", "?"), self.boot_ms.get("turns", "?"))
 
     def refresh(self) -> int:
         """What the hooks marked, re-read (a worker thread). The number of
@@ -480,7 +685,7 @@ class WarmMemory:
             if key.startswith(FACT_PREFIX):
                 row = self.store.get("state", key)
                 payload = (row or {}).get("json")
-                changed[(FACT, key)] = (_fact_item(key, payload)
+                changed[(FACT, key)] = (_fact_item(key, payload, (row or {}).get("updated_at"))
                                         if isinstance(payload, Mapping) else None)
             elif key.startswith(VECTOR_PREFIX):
                 pids.add(key[len(VECTOR_PREFIX):])
@@ -565,6 +770,11 @@ class WarmMemory:
         put = 0
         for k, item, words, unit in todo:
             try:
+                if k[0] == FACT and item.stamp and not self._row_unchanged(k[1], item.stamp):
+                    #: BRIEF 799c: the row changed since it was read; kept
+                    #: after it, this vector would be taken by the next boot
+                    #: unhashed. The refresh brings the new words.
+                    continue
                 self.store.set(VECTORS_TABLE, vector_key(k),
                                {"text_hash": text_hash(words), "vector": _blob(unit)},
                                writer=WRITER)
@@ -579,6 +789,10 @@ class WarmMemory:
         self.counters["persisted"] += put
         return put
 
+    def _row_unchanged(self, key: str, stamp: str) -> bool:
+        row = self.store.get("state", key)
+        return str((row or {}).get("updated_at") or "") == stamp
+
     async def keep(self, gateway: Any) -> None:
         """The keeper, on the loop: the load, the turn matrix, every refresh
         and every write of a kept vector on a worker thread, the items'
@@ -586,9 +800,14 @@ class WarmMemory:
         cancelled; never raises otherwise."""
         self._loop = asyncio.get_running_loop()
         self._wake = asyncio.Event()
-        started = time.monotonic()
+        if self._started is None:
+            self._started = time.monotonic()
         try:
-            await asyncio.to_thread(self.load)
+            #: BRIEF 799c: the lifespan's boot load, done already (or this
+            #: waits for it on a worker thread); then what was written while
+            #: it ran, which woke nobody.
+            await asyncio.to_thread(self.boot)
+            await asyncio.to_thread(self.refresh)
         except Exception:  # noqa: BLE001 - a search loads it then
             log.warning("warm memory: the first load failed", exc_info=True)
         await self._keep_turns()
@@ -597,11 +816,7 @@ class WarmMemory:
                 await self._embed_missing(gateway)
                 await asyncio.to_thread(self.persist)
                 if not self.ready and self._loaded and not self.unembedded(1):
-                    self.ready = True
-                    self.ready_ms = int((time.monotonic() - started) * 1000)
-                    log.info("warm memory: ready in %d ms (%d kept vectors loaded, "
-                             "%d embedded)", self.ready_ms, self.counters["kept_loaded"],
-                             self.counters["embedded"])
+                    self._set_ready()
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - the words answer meanwhile
@@ -700,7 +915,7 @@ class WarmMemory:
             kinds = {k: sum(1 for x in self._items if x[0] == k) for k in (PAGE, FACT, MOMENT)}
             vectors = sum(1 for it in self._items.values() if it.vector is not None)
         out = {"loaded": self._loaded, "ready": self.ready, "ready_ms": self.ready_ms,
-               **kinds, "vectors": vectors, **self.counters}
+               "boot_ms": dict(self.boot_ms), **kinds, "vectors": vectors, **self.counters}
         if self.turns is not None:
             out["turns"] = self.turns.health()
         return out
@@ -777,5 +992,5 @@ class MemoryLegs:
             return []
 
 
-__all__ = ["CONSUMER", "FACT", "MOMENT", "MemoryLegs", "PAGE", "TurnMatrix",
+__all__ = ["BOOT_WAIT_S", "CONSUMER", "FACT", "MOMENT", "MemoryLegs", "PAGE", "TurnMatrix",
            "VECTORS_TABLE", "WarmMemory", "short", "text_hash", "vector_key"]
