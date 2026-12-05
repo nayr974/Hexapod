@@ -59,6 +59,7 @@ from ..store.errors import ColumnError, KnobBoundsError, TableKindError, Unknown
 from ..turn import word_bias as wbcore
 from . import (
     domain_views,
+    gestures,
     ledger_views,
     mind_views,
     overview_views,
@@ -477,6 +478,8 @@ class ConsoleAPI:
         #: from, and the yardstick's own tree its files are hard-linked into.
         self.scenes_dir = yardstick.default_scenes_dir()
         self.yardstick_dir = yardstick.default_yardstick_dir()
+        #: BRIEF 802 Part A: the tree perception keeps a gesture session's frames in.
+        self.gestures_dir = gestures.default_dir()
         self.bus = bus if bus is not None else EventBus()
         self.brain = brain
         self.hub = hub if hub is not None else getattr(brain, "hub", None)
@@ -1073,6 +1076,18 @@ async def _json_body(request: Request) -> dict[str, Any]:
     if not isinstance(parsed, dict):
         raise ConsoleError(400, "the body must be a JSON object", None)
     return parsed
+
+
+async def _json_body_any(request: Request) -> Any:
+    """BRIEF 802: the body parsed, whatever JSON it is (the route's own
+    validator refuses a non-object as a 400 naming `body`)."""
+    raw = await request.body()
+    if not raw:
+        return {}
+    try:
+        return json.loads(raw)
+    except ValueError as exc:
+        raise ConsoleError(400, f"the body must be JSON: {exc}", None) from None
 
 
 def _int_param(raw: str | None, default: int, low: int, high: int) -> int:
@@ -2903,6 +2918,73 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                                    writer=WRITER)
             return {"row": rid, "label": row,
                     "progress": yardstick.progress(sample, yardstick.labels(api.store))}
+
+        return await asyncio.to_thread(write)
+
+    # ---------------------------------- BRIEF 802 Part A: the gesture session
+
+    def _remote(request: Request) -> str | None:
+        return getattr(getattr(request, "client", None), "host", None)
+
+    @router.get("/yardstick/gestures", summary="the gesture session, its script and the sessions")
+    async def yardstick_gestures(request: Request) -> dict[str, Any]:
+        """The current session (open or not, the seconds left), the script,
+        its marks (each with the row that superseded it), and the sessions with
+        the frames, seconds and bytes perception wrote. A session past its
+        bound is ended BY the bound here (it exists so a forgotten session
+        cannot fill the disk)."""
+        api.authorize(request)
+
+        def read() -> dict[str, Any]:
+            return gestures.view(api.store, api.gestures_dir, now=gestures.clock(),
+                                 writer=WRITER)
+
+        return await asyncio.to_thread(read)
+
+    @router.post("/yardstick/gestures/start", summary="his button: start a gesture session")
+    async def yardstick_gestures_start(request: Request) -> dict[str, Any]:
+        """`{"bound_s"?: 30..900 (default 300), "passes"?: ["near", "far"]}`:
+        writes the control row perception's capture reads. 400 for a bad body,
+        409 while a session is open."""
+        api.authorize(request)
+        body = await _json_body_any(request)
+        remote = _remote(request)
+
+        def write() -> dict[str, Any]:
+            gestures.start(api.store, body, now=gestures.clock(), writer=WRITER,
+                           remote=remote)
+            return gestures.view(api.store, api.gestures_dir, now=gestures.clock(),
+                                 writer=WRITER)
+
+        return await asyncio.to_thread(write)
+
+    @router.post("/yardstick/gestures/mark", summary="one prompt's span, from the script")
+    async def yardstick_gestures_mark(request: Request) -> dict[str, Any]:
+        """One `yardstick.gesture` ledger row (source console): session,
+        prompt, gesture, distance, t_start, t_end, redo_of. A redo is a new row
+        that supersedes; nothing is deleted. A bad field is a 400 naming it."""
+        api.authorize(request)
+        body = await _json_body_any(request)
+
+        def write() -> dict[str, Any]:
+            got = gestures.mark(api.store, body, now=gestures.clock(), writer=WRITER)
+            return {**got, "marks": gestures.marks(api.store, got["mark"]["session"])}
+
+        return await asyncio.to_thread(write)
+
+    @router.post("/yardstick/gestures/stop", summary="end the gesture session")
+    async def yardstick_gestures_stop(request: Request) -> dict[str, Any]:
+        """`{"session"}`: ends it; a session already ended (by a stop or its
+        bound) answers as it stands. 400 for a bad body or another session."""
+        api.authorize(request)
+        body = await _json_body_any(request)
+        remote = _remote(request)
+
+        def write() -> dict[str, Any]:
+            gestures.stop(api.store, body, now=gestures.clock(), writer=WRITER,
+                          remote=remote)
+            return gestures.view(api.store, api.gestures_dir, now=gestures.clock(),
+                                 writer=WRITER)
 
         return await asyncio.to_thread(write)
 

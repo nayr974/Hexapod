@@ -185,6 +185,11 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("POST", "/api/yardstick/freeze"),
     ("GET", "/api/yardstick/frame"),
     ("POST", "/api/yardstick/label"),
+    # BRIEF 802 Part A: the guided gesture session.
+    ("GET", "/api/yardstick/gestures"),
+    ("POST", "/api/yardstick/gestures/start"),
+    ("POST", "/api/yardstick/gestures/mark"),
+    ("POST", "/api/yardstick/gestures/stop"),
 )
 
 #: The contract writes `POST /api/speakers/{id}/relabel`; FastAPI names the
@@ -2625,8 +2630,13 @@ def test_the_prompt_picker_shows_one_session_unless_asked_task_188(client: Any) 
 #: looked at, rather than being assumed to be one of these three.
 #: Brief 536 adds `_sfx_level_write`: a filler-sound knob's frame goes to the
 #: session the body names, as `_robot_action`'s `volume` does.
+#: Brief 802 Part A adds four in `gestures.py`, none of them the chat session:
+#: `session` there is a GESTURE SESSION id (`g-<UTC stamp>`), checked against
+#: the one control row `state.yardstick.gestures` (`stop`, `validate_mark`),
+#: or read off that module's own ledger rows (`_gesture_rows`, `view`).
 BODY_SIDE_SESSION_READERS = frozenset({"speaker_relabel", "session_reset", "_robot_action",
-                                       "_sfx_level_write"})
+                                       "_sfx_level_write", "stop", "validate_mark",
+                                       "_gesture_rows", "view"})
 
 #: Functions that read `turns` or `runs` -- the only two session-scoped tables
 #: in the store -- WITHOUT a session in the call. Each is listed with why that
