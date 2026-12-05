@@ -63,6 +63,7 @@ from ..row_keys import (
     MARKS_CLIP_PATH,
     MARKS_FIRST_HEARD_ANCHOR,
     MARKS_FIRST_TEXT,
+    MARKS_FROM_PARTIAL,
     MARKS_MIC,
     MARKS_SECOND_PASS_BOUND,
     MARKS_SECOND_PASS_CHARS,
@@ -372,6 +373,7 @@ def build_turn_marks_row(
     heard: Mapping[str, Any] | None = None,
     speech_end_key: float | str | None = None,
     stt_source: Mapping[str, Any] | None = None,
+    from_partial: bool = False,
 ) -> dict[str, Any]:
     """The `json` payload of one `turn_marks` row. Pure, so the test is cheap.
 
@@ -501,6 +503,8 @@ def build_turn_marks_row(
             name: _ms(anchor, value) for name, value in present.items() if anchor is not None
         },
         "chain": {name: _ms(at.get(a), at.get(b)) for name, a, b in _CHAIN},
+        #: BRIEF 803: closed from the latest partial by the commit watchdog.
+        MARKS_FROM_PARTIAL: bool(from_partial),
     }
     # TASK 95 B.6: THE TRUE LEG, computed here because everything it needs is
     # already on this row. `speech_end_key` is a wall-clock stamp on the same

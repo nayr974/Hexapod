@@ -940,6 +940,10 @@ class VoiceSession:
         #: The reduction for the turn being finished, kept from `_emit_final`
         #: to the `turn_marks` row so a split is on the record as a split.
         self._turn_speakers: TurnSpeaker | None = None
+        #: BRIEF 803: the endpointer closed this turn from its latest partial
+        #: (`turn_end.TurnEndpointer.last_from_partial`), taken at the final
+        #: and onto the turn's `turn_marks` row (`MARKS_FROM_PARTIAL`).
+        self._turn_from_partial = False
         #: What has already been written to the ledger for the current STT
         #: socket, so the three-state record is one row per state per socket
         #: rather than one per event: `(speaker_epoch, state)`.
@@ -4159,6 +4163,7 @@ class VoiceSession:
     def _on_final(self, text: str, reason: str, rejected: bool) -> None:
         """The endpointer's single `emit_final`, once per turn."""
         self.marks["final"] = time.monotonic()
+        self._turn_from_partial = bool(getattr(self.endpointer, "last_from_partial", False))
         # BRIEF 388, THE COMMIT LEG: the commit's own answer, ~41 ms after the
         # commit request (invariant 11), and the first moment the turn's words
         # are known when no partial carried enough of them -- "Excuse me." is
@@ -5336,6 +5341,7 @@ class VoiceSession:
         # Task 34 D.2: taken with everything else, so the split is recorded on
         # the turn it belongs to and the next turn starts with none.
         speakers, self._turn_speakers = self._turn_speakers, None
+        from_partial, self._turn_from_partial = self._turn_from_partial, False
         if not keeping:
             # His word tags belong to his turn's final (task 34 D.2); a word
             # barge leaves them for it.
@@ -5382,6 +5388,8 @@ class VoiceSession:
                     #: which is how a wake turn came to publish a voice turn's
                     #: second-pass numbers.
                     stt_source=None if keeping else self._take_stt_source(),
+                    #: BRIEF 803: the watchdog closed the turn from a partial.
+                    from_partial=False if keeping else from_partial,
                     #: TASK 44: what the LISTENER got. `None` on every socket
                     #: and every reply the body reported no position for, which
                     #: is the deployed app and every test double -- absent, not

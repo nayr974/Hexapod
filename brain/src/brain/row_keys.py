@@ -522,6 +522,7 @@ __all__ = [
     "MARKS_SECOND_PASS_PRE_ROLL_S",
     "MARKS_SECOND_PASS_RULE",
     "MARKS_FIRST_TEXT",
+    "MARKS_FROM_PARTIAL",
     "MARKS_SECOND_TEXT",
     "MARKS_SECOND_PASS_CHARS",
     "MARKS_SECOND_PASS_CLIP_S",
@@ -3170,6 +3171,12 @@ MARKS_SECOND_PASS_PRE_ROLL_S = "second_pass_pre_roll_s"
 #: timeout, an error). Both `None` when the second pass is off.
 MARKS_FIRST_TEXT = "first_text"
 MARKS_SECOND_TEXT = "second_text"
+#: BRIEF 803: THE COMMIT WATCHDOG CLOSED THIS TURN FROM THE STREAMING PASS'S
+#: LATEST PARTIAL (rules 2, `turn_end.TurnEndpointer._on_watchdog`): no engine
+#: final came back, so the words are a partial's. Always present, `False` on
+#: every other turn and on a reply's row. Contract ambiguity 4 had no field
+#: for it; `mind.fragment` reads it as one way his turn ends cut.
+MARKS_FROM_PARTIAL = "from_partial"
 
 # =====================================================================
 # `played_ms_pi` -- TASK 135 PART B: WHAT REACHED THE ROOM
@@ -3261,6 +3268,8 @@ TURN_MARKS_WRITES: frozenset[str] = frozenset({
     MARKS_SECOND_PASS_PRE_ROLL_S,
     #: Planning 2026-12-03: both listens' texts.
     MARKS_FIRST_TEXT, MARKS_SECOND_TEXT,
+    #: Brief 803: the watchdog closed the turn from a partial.
+    MARKS_FROM_PARTIAL,
     #: TASK 135 PART B's `played_ms_pi` WAS DECLARED HERE AND IS GONE
     #: (2026-10-03). The row is written 1.5-2.0 s before the Pi's
     #: `speaker_report` lands, so the key was non-null on 0 of 12 rows and

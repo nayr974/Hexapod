@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from . import curiosity, recount, residents
+from . import curiosity, fragment, recount, residents
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -508,6 +508,13 @@ def apply(
                                  reason=residents.WHY_INNER_LIFE_ONLY, beats=cited,
                                  writer=WRITER)
         return _record(store, now, {"concern": None, "why": residents.WHY_INNER_LIFE_ONLY})
+    #: BRIEF 803: a cited turn of his that was cut off arms no concern.
+    cut = fragment.refused_on(store, site=fragment.SITE_PREOCCUPATION,
+                              refs=[b.id for b in cited], now=now, writer=WRITER)
+    if cut is not None:
+        residents.record_refused(store, now=now, faculty="preoccupation",
+                                 reason=residents.WHY_FRAGMENT, beats=cited, writer=WRITER)
+        return _record(store, now, {"concern": None, "why": residents.WHY_FRAGMENT})
     refused = _refused_by_resolution(text, cited)
     if refused:
         return _record(store, now, {"concern": None, "why": refused})

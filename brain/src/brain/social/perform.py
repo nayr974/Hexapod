@@ -516,6 +516,9 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: BRIEF 728: WHERE IT COMES FROM AND ITS FORM, read off the refs the item
     #: already carries (`mind.telling`), on a worker thread as the reads above.
     grounds, form = await asyncio.to_thread(_telling_of, store, decision, at=float(row_at))
+    #: BRIEF 803 (3): the days its grounds were had, for 730's day check on
+    #: every line (not only a follow-up's).
+    ground_days = await asyncio.to_thread(_ground_days, store, decision, at=float(row_at))
     #: BRIEF 774 (step 3): ON A LINE IT STARTS (not an afterthought, not inside
     #: an open conversation with it), the camera's account that he looks busy,
     #: from the two newest gists (`moment.interruptible_reading`).
@@ -727,6 +730,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                               voiced=voiced, waiting=waiting,
                               #: BRIEF 728: the telling frame's grounds and form.
                               grounds=grounds, form=form, busy=busy,
+                              ground_days=ground_days,
                               now=at)
         #: `delivered` IS THE RUN'S OWN OUTCOME, not the submission's: `l4.words` reports
         #: `reason=""` only when the reply was words, and `stay_silent`, `instead`,
@@ -1122,6 +1126,32 @@ def _eyes_only(store: Any, store_key: str) -> bool:
         return mind_worth.eyes_only(mind_sighting._record(store, store_key))
     except Exception:  # noqa: BLE001 - an unread record is asked as it stands
         return False
+
+
+def _ground_days(store: Any, decision: Mapping[str, Any], *, at: float) -> list[str]:
+    """BRIEF 803 (3): the ISO day, in the robot's zone, of each ground the
+    frame carries that has a stamp (`telling.grounds`' `at`), first-seen
+    order. `[]` on any failure. Never raises."""
+    try:
+        import datetime as dt
+        from zoneinfo import ZoneInfo
+
+        from mind.common import DEFAULT_TZ
+
+        from mind import telling
+
+        zone = ZoneInfo(DEFAULT_TZ)
+        out: list[str] = []
+        for g in telling.grounds(store, decision, now=at):
+            if g.at is None:
+                continue
+            day = dt.datetime.fromtimestamp(float(g.at), zone).date().isoformat()
+            if day not in out:
+                out.append(day)
+        return out
+    except Exception:  # noqa: BLE001 - a line with no dated ground is not held to one
+        log.warning("perform: the grounds' days could not be read", exc_info=True)
+        return []
 
 
 def _telling_of(store: Any, decision: Mapping[str, Any], *,

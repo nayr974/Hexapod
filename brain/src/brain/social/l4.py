@@ -1551,13 +1551,27 @@ _HELD: dict[str, list[str]] = {}
 _SEEN: dict[str, list[str]] = {}
 #: BRIEF 758: a run's overheard lines, and whether they are all it rests on.
 _HEARD: dict[str, tuple[list[str], bool]] = {}
+#: BRIEF 803 (3): a run's grounds' dates (ISO days), for a line that is not
+#: a follow-up's: 730's day check holds it to them (`dated_note`).
+_DATED: dict[str, list[str]] = {}
+
+
+def dated_note(days: Sequence[str]) -> str:
+    """BRIEF 803 (3): grounds' ISO days in the shape `wrong_day` reads a
+    note's dates in (`(2026-11-21)`). Pure."""
+    return " ".join(f"({d})" for d in days if _ISO_DAY_RE.fullmatch(f"({d})"))
 
 
 def _note_context(run_id: str, ctx: Mapping[str, Any], store: Any = None,
                   grounds: Sequence[str] | None = None, news: bool = False,
                   held: Sequence[str] | None = None,
                   seen: Sequence[str] | None = None,
-                  heard: tuple[Sequence[str], bool] | None = None) -> None:
+                  heard: tuple[Sequence[str], bool] | None = None,
+                  dated: Sequence[str] | None = None) -> None:
+    if dated:
+        _DATED[str(run_id)] = [str(d) for d in dated]
+        while len(_DATED) > CONTEXT_KEPT:
+            _DATED.pop(next(iter(_DATED)))
     if heard is not None and (heard[0] or heard[1]):
         _HEARD[str(run_id)] = ([str(g) for g in heard[0]], bool(heard[1]))
         while len(_HEARD) > CONTEXT_KEPT:
@@ -2070,15 +2084,23 @@ def _sentence_at(text: str, at: int) -> str:
 
 _PRESENT_DAY_WORDS = frozenset({"today", "tonight", "this morning", "this afternoon",
                                 "this evening"})
+#: BRIEF 803 (3): a sentence that puts its present day word on a past thing.
+_PAST_RE = __import__("re").compile(
+    r"\b(?:did|was|were|had|happened|went|from|earlier|got\s+to)\b", __import__("re").I)
 
 
 def wrong_day(text: Any, grounds: Sequence[str] | None, note: str = "",
-              now: float | None = None) -> str:
+              now: float | None = None, *, past_only: bool = False) -> str:
     """BRIEF 730 (planning's ruling (5)): `UNSPEAKABLE_WRONG_DAY` when a day
     word in a follow-up's line is true of no date its frame holds (each quoted
     turn's day, the dates in its note), or one tied to his saying ("you said
     yesterday ...") is not true of a day he said a quoted turn, else "".
-    Read against `now` (`CLOCK` when None). "" with no grounds. Never raises."""
+    Read against `now` (`CLOCK` when None). "" with no grounds. Never raises.
+
+    BRIEF 803 (3): `past_only` (a line that is not a follow-up's, held to its
+    grounds' own stamps) judges only a day word its sentence puts on a past
+    thing (a past tense, "from", "earlier", or his saying): a ground's stamp
+    is when it was had, not the day a thing it names falls on."""
     if grounds is None:
         return ""
     try:
@@ -2127,8 +2149,13 @@ def wrong_day(text: Any, grounds: Sequence[str] | None, note: str = "",
             #: BRIEF 767 (5): a day word about the present ("Any better
             #: today?") is about now, not a day of the frame; one tied to his
             #: saying is checked above.
-            if norm(m.group(0)) in _PRESENT_DAY_WORDS and not _REPORTED_RE.search(
-                    _sentence_at(speech, m.start())):
+            #: BRIEF 803 (3): but not one that dates a thing that happened
+            #: ("did you ever get to the game thing from this afternoon?",
+            #: 12-05 04:31:28Z, on a ground of 11-21): a past tense or a
+            #: "from"/"earlier" in its sentence makes it a day of the frame.
+            sentence = _sentence_at(speech, m.start())
+            past = bool(_REPORTED_RE.search(sentence) or _PAST_RE.search(sentence))
+            if not past and (past_only or norm(m.group(0)) in _PRESENT_DAY_WORDS):
                 continue
             if norm(m.group(0)) not in any_ok:
                 return UNSPEAKABLE_WRONG_DAY
@@ -2152,6 +2179,7 @@ def _forget_run(run_id: str) -> str:
     _HELD.pop(str(run_id or ""), None)
     _SEEN.pop(str(run_id or ""), None)
     _HEARD.pop(str(run_id or ""), None)
+    _DATED.pop(str(run_id or ""), None)
     return _FLAGGED.pop(str(run_id or ""), "")
 
 
@@ -2179,6 +2207,8 @@ def precheck_run(run_id: Any, text: Any) -> str:
                               note=str((_CONTEXT.get(key) or {}).get("note") or ""),
                               seen=_SEEN.get(key)) or \
             wrong_day(text, _GROUNDS.get(key), str((_CONTEXT.get(key) or {}).get("note") or "")) \
+            or (wrong_day(text, [], dated_note(_DATED[key]), past_only=True)
+                if _DATED.get(key) else "") \
             or empty_line(text, _GROUNDS.get(key)) or (
                 news_line(text, str((_CONTEXT.get(key) or {}).get("note") or ""))
                 if _NEWS.get(key) else "")
@@ -2478,6 +2508,10 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 #: worded by its standing (`mind.telling`, read by `perform`
                 #: off the refs the item carries), and its form.
                 grounds: Sequence[str] = (), form: str = TELL_FORM,
+                #: BRIEF 803 (3): the dates its grounds carry (ISO days, each
+                #: ground's own stamp in the robot's zone): on any origin a
+                #: day word in the line is held to them (`wrong_day`).
+                ground_days: Sequence[str] = (),
                 #: BRIEF 774 (step 3): the camera's account that he looks busy
                 #: (`perform.busy_ground`), on a line it starts; "" otherwise.
                 busy: str = "",
@@ -2595,7 +2629,11 @@ async def _words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                           seen=seen_lines([*grounds, *knows, busy]),
                           #: BRIEF 758: what it overheard, and if that is all.
                           heard=(heard_lines([*grounds, *knows]),
-                                 overheard_alone(grounds)))
+                                 overheard_alone(grounds)),
+                          #: BRIEF 803 (3): every other origin's line is held
+                          #: to its grounds' dates by 730's day check.
+                          dated=(None if str(origin or "") == FOLLOWUP_ORIGIN
+                                 else ground_days))
         started = time.monotonic()
         try:
             from ..mind_loop.deliver import await_terminal

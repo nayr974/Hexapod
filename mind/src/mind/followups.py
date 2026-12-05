@@ -65,7 +65,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from . import agenda, reach
+from . import agenda, fragment, reach
 from .common import (
     DEFAULT_TZ,
     HIS_SOURCES,
@@ -82,6 +82,8 @@ log = logging.getLogger("mind.followups")
 
 ORIGIN = "followup"
 WRITER = "mind.followups"
+#: BRIEF 803: the night's refusal of a follow-up resting on a cut-off turn.
+REFUSED_FRAGMENT = "a cite of his was cut off"
 STATE = "mind.followups"
 KEY_PREFIX = "followup."
 KIND_PLAN = "plan"
@@ -436,6 +438,16 @@ def accept(store: StoreLike, payload: Mapping[str, Any], *, session: str, now: f
         if not cites or any(r is None for r in rows) or not about:
             refused.append({"about": truncate(about, 120), "turns": cites,
                             "why": "no cite" if not cites else "a cite that is not his turn"})
+            continue
+        #: BRIEF 803: A FOLLOW-UP ON A TURN OF HIS THAT WAS CUT OFF IS REFUSED
+        #: WHOLE. A fragment is clarified in its exchange or never; the
+        #: refusal is on the night's row (`refused`) and its own
+        #: (`fragment.refused`).
+        cut = fragment.refused_on(store, site=fragment.SITE_FOLLOWUP,
+                                  refs=[int(r["id"]) for r in rows], now=now, writer=WRITER)
+        if cut is not None:
+            refused.append({"about": truncate(about, 120), "turns": cites,
+                            "why": f"{REFUSED_FRAGMENT}: turn {cut[0]} ({cut[1]})"})
             continue
         #: PLANNING'S RULING (a): A WEAK CITE IS REFUSED. A quoted turn must
         #: share a subject word with what the item is about (715's `content`:
