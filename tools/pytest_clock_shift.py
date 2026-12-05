@@ -441,6 +441,26 @@ def check(log_text: str, files: list[str] | None = None) -> tuple[int, list[str]
     return (1 if unexpected or missing or not_derived else 0), out
 
 
+def findings(log_text: str) -> list[str]:
+    """BRIEF 804: the red ids an arm is red FOR, in log order, each once.
+
+    A DECLARED ARTEFACT is skipped: it fails at every offset by design and was
+    the first `FAILED` line of the 06:21Z 798b gate's log, so the land named the
+    perception_views thumbnail test as its first red while the arm was red only
+    on the gateway race. An artefact whose exemption was not re-derived is
+    still red in `check()`'s own verdict lines; this names the tests, so an arm
+    red on its artefacts alone names none (the land then says `no_test_id`).
+    `tools/push_gate.sh` reads `--findings` for its GATE_END first_red and its
+    IMPORTED RED lines."""
+    out: list[str] = []
+    for line in log_text.splitlines():
+        if line.startswith(("FAILED ", "ERROR ")):
+            name = line.split(" ", 1)[1].split(" ")[0].strip()
+            if name and name not in ARTEFACTS and name not in out:
+                out.append(name)
+    return out
+
+
 def _main() -> int:
     import sys
 
@@ -448,6 +468,17 @@ def _main() -> int:
     #: files, so only their artefacts are expected. Absent, the run was the
     #: whole tree and all of them are.
     args = sys.argv[1:]
+    #: 804: `--findings <log>...` prints `FAILED <id>` for each red the arms are
+    #: red FOR (declared artefacts skipped), first log first, each id once.
+    if args[:1] == ["--findings"]:
+        seen: list[str] = []
+        for path in args[1:]:
+            for name in findings(pathlib.Path(path).read_text(encoding="utf-8",
+                                                              errors="replace")):
+                if name not in seen:
+                    seen.append(name)
+                    print(f"FAILED {name}")
+        return 0
     #: 661b: `--edge-select [root...]` prints the edge arm's files, one a line,
     #: and the count on stderr.
     if args[:1] == ["--edge-select"]:

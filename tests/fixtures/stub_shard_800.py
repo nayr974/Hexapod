@@ -33,6 +33,10 @@ def main(argv: list[str]) -> int:
     names = {pathlib.Path(f).name: str(pathlib.Path(f).resolve()) for f in files}
     doc = {"collected": {n: 1 for n in names}, "paths": names, "outcomes": {},
            "failed": [], "errors": [], "durations": {}, "deselected": 0, "exitstatus": 0}
+    if "--collect-only" in argv and os.environ.get("YIELD_RECORD_COLLECT"):
+        #: 804: the arm's one collection is a child too, and recorded as one
+        record = pathlib.Path(os.environ["YIELD_RECORD_DIR"]) / f"collect-{os.getpid()}"
+        record.write_text(f"{_nice()}\n{_io_class()}\n")
     if "--collect-only" not in argv:
         record = pathlib.Path(os.environ["YIELD_RECORD_DIR"]) / str(os.getpid())
         record.write_text(f"{_nice()}\n{_io_class()}\n")

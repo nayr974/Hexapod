@@ -17,6 +17,27 @@ line. The output is printed in the serial loop's order after all four end,
 so a reader -- and `tools/four_gates.sh`'s `CLOCK` grep -- reads the same
 lines in the same order it always did.
 
+BRIEF 804: EVERY ARM IS SHARDED, THROUGH `make test`'S OWN RUNNER. One
+pytest per arm took about 685 s over a 441-file span on gx10-2 while `make
+test`'s twelve shards ran the whole suite in 154 s. So each arm is
+`tools/test_shards.py` -- its one collection, its files split longest-first
+over its shards, the count held (every test collected once runs exactly
+once), its verdict line -- and:
+
+  * THE SHARDS ARE SIZED TOGETHER (`allot`): the arms that run at once share
+    ONE MemAvailable cap (`test_shards.memory_cap`, its margin and per-shard
+    figure), so four arms never take four caps; the spare shards go to the
+    arm with the most files per shard, an arm never gets more shards than
+    files, and short of room for one process per arm the arms run fewer at
+    once at one shard each. `--shards N` (CLOCK_SHARDS) is a per-arm ceiling.
+  * THE OFFSET IS SET PER SHARD: the runner's `--env` puts
+    PYTEST_CLOCK_SHIFT_DAYS (and the edge arm's PYTEST_CLOCK_EDGE) on the
+    collection and on each shard by name, each shard's line prints it, and
+    the names are removed from what the arm inherits, so a shard has no other
+    way to get an offset. The edge arm needs one `clock-edge:` line PER SHARD.
+  * 800's PRIORITY: this process yields first (nice 19, idle I/O class) and
+    every runner, collection and shard is its child.
+
 A sharded arm's driver exits 3 when the RUN is not whole (a shard short or
 crashed); like any exit but 0 and 1 that is red here, never "the artefacts".
 
@@ -35,6 +56,7 @@ import argparse
 import importlib.util
 import os
 import pathlib
+import re
 import shlex
 import shutil
 import signal
@@ -67,12 +89,38 @@ def _shards_module():
     return mod
 
 
-def arm_plan(n_arms: int, shards: int, cap: int) -> tuple[int, int]:
-    """(arms at once, shards per arm) inside `cap` processes: the shards first
-    come down to the cap, then the arms run as many at once as the rest
-    allows -- down to one after another."""
-    per_arm = max(1, min(shards, cap))
-    return max(1, min(n_arms, cap // per_arm)), per_arm
+def allot(sizes: list[int], cap: int, asked: int = 0) -> tuple[int, list[int]]:
+    """(arms at once, shards per arm) for arms of `sizes` test files inside ONE
+    cap of `cap` processes (804).
+
+    Every arm gets one shard; with room for fewer processes than arms, the
+    arms run `cap` at once (at least one) at one shard each. Otherwise all run
+    at once and the spare shards go one at a time to the arm with the most
+    files per shard (ties to the earlier arm), never past an arm's file count
+    and never past `asked` when it is given (> 0)."""
+    n = len(sizes)
+    if n == 0:
+        return 1, []
+    shards = [1] * n
+    if cap < n:
+        return max(1, cap), shards
+    ceiling = [max(1, min(size, asked) if asked > 0 else size) for size in sizes]
+    for _ in range(cap - n):
+        room = [i for i in range(n) if shards[i] < ceiling[i]]
+        if not room:
+            break
+        k = max(room, key=lambda i: (sizes[i] / shards[i], -i))
+        shards[k] += 1
+    return n, shards
+
+
+def _test_files(paths: list[str], cwd: pathlib.Path) -> int:
+    """How many test files `paths` name (a directory: its `test_*.py`)."""
+    n = 0
+    for p in paths:
+        path = pathlib.Path(p) if pathlib.Path(p).is_absolute() else cwd / p
+        n += len(list(path.rglob("test_*.py"))) if path.is_dir() else 1
+    return max(1, n)
 
 
 def _uv() -> str:
@@ -80,12 +128,26 @@ def _uv() -> str:
             or str(pathlib.Path.home() / ".local" / "bin" / "uv"))
 
 
+#: the names an arm's offset travels in: set per shard, never inherited (804)
+CLOCK_ENV = ("PYTEST_CLOCK_SHIFT_DAYS", "PYTEST_CLOCK_EDGE")
+
+
 def arm_command(runner: list[str], shards: int, tests: list[str], cwd: str,
-                opts: list[str]) -> list[str]:
-    if shards <= 1:
-        return runner + opts + tests
-    return ([sys.executable, str(TOOLS_DIR / "test_shards.py"), "--shards", str(shards),
-             "--pytest", shlex.join(runner), "--cwd", cwd] + tests + ["--"] + opts)
+                opts: list[str], setenv: dict | None = None,
+                drop_shard: int = 0) -> list[str]:
+    """One arm: `tools/test_shards.py` (`make test`'s runner) at `shards`, its
+    offset handed as `--env` for the runner to set on every shard (804)."""
+    cmd = [sys.executable, str(TOOLS_DIR / "test_shards.py"), "--shards", str(shards),
+           "--pytest", shlex.join(runner), "--cwd", cwd]
+    for k, v in (setenv or {}).items():
+        cmd += ["--env", f"{k}={v}"]
+    if drop_shard:
+        cmd += ["--drop-shard", str(drop_shard)]
+    return cmd + tests + ["--"] + opts
+
+
+#: test_shards.py's own count line: `  <want> collected, <ran> run over <n> shard(s)`
+_COUNT = re.compile(r"^  (\d+) collected, (\d+) run over (\d+) shard\(s\)$", re.M)
 
 
 def main(argv: list[str]) -> int:
@@ -98,7 +160,11 @@ def main(argv: list[str]) -> int:
         argv, opts = argv[:i], argv[i + 1:]
     ap = argparse.ArgumentParser(prog="clock-arms")
     ap.add_argument("--log", required=True, help="log prefix: <log>.<arm>.log")
-    ap.add_argument("--shards", type=int, default=1, help="shards per arm (1: one pytest)")
+    ap.add_argument("--shards", type=int, default=0,
+                    help="at most this many shards per arm (0, the default: sized "
+                         "from MemAvailable over all the arms at once)")
+    ap.add_argument("--drop-shard", type=int, default=0, metavar="K",
+                    help="FAULT INJECTION: each arm plans shard K and never launches it")
     ap.add_argument("--cwd", default=str(REPO_ROOT))
     ap.add_argument("--pytest", default="", help="the pytest command (default `$UV run pytest`)")
     ap.add_argument("--only", default="", help="comma list of arms (30,180,400,edge); default all")
@@ -117,7 +183,8 @@ def main(argv: list[str]) -> int:
     want = set(args.only.split(",")) if args.only else set(OFFSETS) | {"edge"}
 
     #: the fault handler on in every arm (`test_shards.GATE_ENV`, its one owner).
-    base = _shards_module().gate_env(dict(os.environ))
+    base = _shards_module().gate_env(
+        {k: v for k, v in os.environ.items() if k not in CLOCK_ENV})
     pp = base.get("PYTHONPATH")
     base["PYTHONPATH"] = f"{TOOLS_DIR}:{pp}" if pp else str(TOOLS_DIR)
 
@@ -152,19 +219,24 @@ def main(argv: list[str]) -> int:
     if refused is not None:
         return refused
     cap = sh.memory_cap()
-    at_once, per_arm = arm_plan(max(1, len(arms)), args.shards, cap.n)
-    lowered = (f" -- CLOCK_SHARDS={args.shards} LOWERED to {per_arm}: the memory cap is "
-               f"{cap.n} process(es)" if per_arm < args.shards else "")
-    print(f"clock arms: {at_once} at once x {per_arm} shard(s) ({cap.why()}){lowered}")
+    #: 804: ONE cap over the arms at once, never one cap per arm
+    at_once, shards = allot([_test_files(a["tests"], pathlib.Path(args.cwd)) for a in arms],
+                            cap.n, args.shards)
+    for arm, n in zip(arms, shards, strict=True):
+        arm["shards"] = n
+    lowered = (f" -- CLOCK_SHARDS={args.shards} LOWERED to {min(shards)}: the memory cap is "
+               f"{cap.n} process(es)" if shards and args.shards > min(shards) else "")
+    print(f"clock arms: {at_once} at once, {sum(shards)} shard(s) in all of a cap of "
+          f"{cap.n} ({cap.why()}): "
+          + " ".join(f"{a['name']}={a['shards']}" for a in arms) + lowered)
 
     def _launch(arm):
-        env = dict(base)
-        env["PYTEST_CLOCK_SHIFT_DAYS"] = arm["days"]
+        setenv = {"PYTEST_CLOCK_SHIFT_DAYS": arm["days"]}
         if arm["edge"]:
-            env["PYTEST_CLOCK_EDGE"] = "1"
-        else:
-            env.pop("PYTEST_CLOCK_EDGE", None)
-        cmd = arm_command(runner, per_arm, arm["tests"], args.cwd, opts)
+            setenv["PYTEST_CLOCK_EDGE"] = "1"
+        cmd = arm_command(runner, arm["shards"], arm["tests"], args.cwd, opts,
+                          setenv, args.drop_shard)
+        env = dict(base)
         fh = open(arm["log"], "w", encoding="utf-8")
         arm["t0"] = time.monotonic()
         arm["proc"] = subprocess.Popen(cmd, cwd=args.cwd, env=env, stdout=fh,
@@ -196,13 +268,17 @@ def main(argv: list[str]) -> int:
         if arm["edge"]:
             print("=== edge: 1 s before 04:00 local at +30 days, stepping across it ===")
             print(f"  edge arm: {len(edge_files)} file(s); log {arm['log']}")
-            line = next((ln for ln in text.splitlines()
-                         if ln.startswith("clock-edge: collected")), None)
-            if line is None:
+            moved = [ln for ln in text.splitlines() if ln.startswith("clock-edge: collected")]
+            m = _COUNT.search(text)
+            if not moved:
                 print("  edge arm: the log has no clock-edge line, so the clock was NOT moved")
                 red = True
             else:
-                print(line)
+                print(moved[0])
+                if m and len(moved) < int(m.group(3)):
+                    print(f"  edge arm: {len(moved)} clock-edge line(s) for {m.group(3)} "
+                          "shard(s), so the clock was NOT moved in every shard")
+                    red = True
             code, lines = shift.check(text, edge_files)
         else:
             print(f"=== {arm['name']} days ===")
@@ -222,8 +298,12 @@ def main(argv: list[str]) -> int:
             print("  pytest exit 1 and the log names no failing test")
             red = True
         red = red or code != 0
+        m = _COUNT.search(text)
+        count = (f", {m.group(1)} tests collected once, {m.group(2)} run, "
+                 f"{m.group(3)} shard(s)" if m else ", NO COUNT LINE from the runner")
+        red = red or m is None
         print(f"  clock arm {arm['name']} {'RED' if red else 'GREEN'} "
-              f"(pytest exit {arm['rc']}, {arm['secs']:.1f} s)")
+              f"(exit {arm['rc']}, {arm['secs']:.1f} s{count})")
         rc = rc or (1 if red else 0)
     if "edge" in want and not edge_files:
         print("=== edge: 1 s before 04:00 local at +30 days, stepping across it ===")
