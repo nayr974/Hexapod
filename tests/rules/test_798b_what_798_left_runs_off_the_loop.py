@@ -465,3 +465,45 @@ async def test_798b_5_a_look_in_his_reply_resolves_off_the_loop(tmp_path) -> Non
         assert not held, f"{len(held)} look read(s) ran on the loop thread: {held}"
     finally:
         store.close()
+
+
+@pytest.mark.asyncio
+async def test_798b_3_the_gateways_rows_are_made_before_it_closes() -> None:
+    """BRIEF 798b (3), the land's red under `test-clock-span`: the gateway's
+    row moved to the store's writer, and `ModelGateway`'s close did not wait
+    for it, so `test_store_ledger_sink_appends_through_the_store_contract`
+    read the store before the row was made whenever the writer was slower
+    than the test (the clock arms run four at once). The close now waits for
+    every row its sink queued; the row is still made off the loop."""
+    import time
+
+    from brain.gateway import GatewayConfig, ModelGateway, TierConfig
+    from brain.gateway.ledger import store_ledger_sink, write_row
+    from brain.store.read_ahead import _on_loop
+
+    class SlowStore:
+        """An append that takes as long as a writer held by a busy box."""
+
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, bool]] = []
+
+        def append(self, table: str, value: dict[str, Any], *, writer: str) -> int:
+            time.sleep(0.3)
+            self.calls.append((table, _on_loop()))
+            return len(self.calls)
+
+    class _Row:
+        method, tier = "stream_turn", "a"
+
+        def as_dict(self) -> dict[str, Any]:
+            return {"method": "stream_turn", "tier": "a"}
+
+    store = SlowStore()
+    #: No request is sent (the suite's sockets stay closed): the row is the
+    #: one a call writes through `write_row`, and the close is the gateway's.
+    tier = TierConfig(base_url="http://127.0.0.1:9", served_model_name="tier-a")
+    gw = ModelGateway(GatewayConfig(a=tier, b=tier), ledger=store_ledger_sink(store))
+    write_row(gw.ledger, _Row())  # type: ignore[arg-type]
+    await gw.aclose()
+    assert store.calls == [("ledger", False)], (
+        f"the row was not made before the close, or was made on the loop: {store.calls}")
