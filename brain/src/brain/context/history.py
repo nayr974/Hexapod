@@ -3862,7 +3862,11 @@ class HistorySource:
             rows = self.store.query(
                 "ledger",
                 where={"source": TOOL_LOOP_SOURCE, "ts": {">=": since}},
-                order="id asc", limit=self.TOOL_LOOP_SCAN_ROWS,
+                # BRIEF 797b: by `ts` so the plan seeks `ledger_source_ts`.
+                # Ordered by id, 797's `ledger_source_id` and its ANALYZE
+                # walked every gateway row from the oldest (13 s on the loop
+                # in his reply at 02:12Z 12-05).
+                order="ts asc, id asc", limit=self.TOOL_LOOP_SCAN_ROWS,
             )
         except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
             self.log.debug("history: ledger unreadable for run %s", run_id,
