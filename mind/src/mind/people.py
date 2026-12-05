@@ -1320,7 +1320,8 @@ def display_name(store: StoreLike, key: Any, *,
         #: (a face enrolled under a name the record goes by is theirs).
         people = dict(load(store).get("people") or {})
         wanted = person_key(people, key)
-        for row in store.query("entities", where={"kind": "person"}, limit=500):
+        #: BRIEF 824: every named row, not the 500 oldest person rows.
+        for row in named_person_rows(store):
             label = str(row.get("label") or "").strip()
             if wanted and label and person_key(people, label) == wanted:
                 return label
@@ -1441,7 +1442,8 @@ def seen_on(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ) -> se
     that saw them."""
     names: set[str] = set()
     try:
-        for row in store.query("entities", where={"kind": "person"}, limit=200):
+        #: BRIEF 824: the rows seen from the day on, not the 200 oldest.
+        for row in person_rows_seen_from(store, target_date, tz=tz):
             if in_note_day(row.get("last_seen"), target_date, tz):
                 label = slug(row.get("label") or row.get("key"))
                 if label:
@@ -1496,6 +1498,54 @@ def seen_on(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ) -> se
 #:     ritual targeting them would be exactly that.
 TRACK_KEY_PREFIX = "tr:"
 
+#: BRIEF 824: THE NAMED PERSON ROWS, EVERY ONE. Every reader of a person's
+#: name off `entities` read `kind = 'person'` with a LIMIT and no order, which
+#: is the OLDEST rows: on gx10-1 12-05 the first 500 of 1,375, so a person
+#: named after the 500th stranger (id:Siddhang, row 998) was never found and
+#: `roster_keys_for("Siddhang")` was []. A name is on a row with a non-empty
+#: `label` (an `anon:` stranger's is NULL), so this reads those rows and no
+#: other, with no limit: migration 0032's partial index
+#: `entities_person_label` makes it a SEARCH of the rows it returns (two of
+#: 1,375 on 12-05). `label > ''` is the spelling the index answers: it
+#: excludes NULL and the empty label, and it implies the index's
+#: `label IS NOT NULL`.
+NAMED_PERSON_WHERE: dict[str, Any] = {"kind": "person", "label": {">": ""}}
+
+
+def named_person_rows(store: StoreLike) -> list[dict[str, Any]]:
+    """BRIEF 824: every `entities` person row with a label and a key that is
+    not a track's (`tr:`, never a person, as `roster_keys_for` says), in row
+    order.
+
+    In row (`id`) order, as the unordered `kind` read returned them, so a
+    reader that keeps the first of two spellings keeps the same one; sorted
+    here rather than by `ORDER BY id`, which would let the planner walk the
+    whole table by rowid instead of seeking the index. Raises what the store
+    raises: each caller already says what an unread roster means to it."""
+    rows = store.query("entities", where=copy.deepcopy(NAMED_PERSON_WHERE))
+    named = (dict(r) for r in rows
+             if not str(r.get("key") or "").startswith(TRACK_KEY_PREFIX))
+    return sorted(named, key=lambda r: as_int(r.get("id")))
+
+
+def person_rows_seen_from(store: StoreLike, target_date: Any, *,
+                          tz: str = DEFAULT_TZ) -> list[dict[str, Any]]:
+    """BRIEF 824: the person rows whose `last_seen` can fall on `target_date`'s
+    note day, named or not, in row order. The caller still decides the day
+    (`in_note_day`); this only stops the read at the oldest rows.
+
+    A lower bound only, on the calendar date one day before the note day's
+    start in UTC: `last_seen` is an ISO stamp (`YYYY-MM-DDTHH:MM:SS.mmmZ` on
+    gx10-1), so the date compares as a prefix whatever its offset spelling,
+    and the day's margin covers a stamp written with a local offset. A SEARCH
+    of `entities_kind_last_seen` (migration 0022); a row seen on the day and
+    again since is read and refused by the caller's day test, as before."""
+    start, _end = note_day_bounds(target_date, tz)
+    floor = (_dt.datetime.fromtimestamp(start, _dt.UTC) - _dt.timedelta(days=1)).date()
+    rows = store.query("entities", where={"kind": "person",
+                                          "last_seen": {">=": floor.isoformat()}})
+    return sorted((dict(r) for r in rows), key=lambda r: as_int(r.get("id")))
+
 
 def roster_keys_for(store: StoreLike, name: Any, *,
                     state: Mapping[str, Any] | None = None) -> list[str]:
@@ -1521,7 +1571,8 @@ def roster_keys_for(store: StoreLike, name: Any, *,
         return []
     found: set[str] = set()
     try:
-        rows = store.query("entities", where={"kind": "person"}, limit=500)
+        #: BRIEF 824: every named row, not the 500 oldest person rows.
+        rows = named_person_rows(store)
     except Exception:  # noqa: BLE001 - a reading never costs a decision
         log.warning("people: the entities roster could not be read", exc_info=True)
         return []

@@ -1347,6 +1347,8 @@ def test_migration_0011_up_on_a_v10_store_keeps_every_entity_row(tmp_path: Path)
         ("entities_kind", 0, ["kind"]),
         # BRIEF 393: migration 0022, the roster read's range index.
         ("entities_kind_last_seen", 0, ["kind", "last_seen"]),
+        # BRIEF 824: migration 0032, the named person rows (partial).
+        ("entities_person_label", 0, ["kind", "label"]),
     ]
     conn = sqlite3.connect(str(path))
     try:

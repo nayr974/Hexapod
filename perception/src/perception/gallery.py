@@ -56,6 +56,7 @@ still says why -- a different why.
 from __future__ import annotations
 
 import base64
+import copy
 import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
@@ -450,6 +451,35 @@ def _as_vector(raw: Any):
     return arr if arr.size else None
 
 
+#: BRIEF 824: the two reads `load_gallery` joins (see there). `mind.people`'s
+#: `NAMED_PERSON_WHERE` is the same named read, spelled again because
+#: perception does not import the mind.
+NAMED_PERSON_WHERE: dict[str, Any] = {"kind": "person", "label": {">": ""}}
+RETIRED_PERSON_WHERE: dict[str, Any] = {"kind": "person", "merged_into": {">": ""}}
+TRACK_KEY_PREFIX = "tr:"
+
+
+def _person_rows(query: Callable[..., list[dict]]) -> list[dict]:
+    """BRIEF 824: the named and the retired person rows, each key once, by id.
+    A `tr:` row is a track, never a person (`mind.people.TRACK_KEY_PREFIX`),
+    whatever labelled it, so it is not one of the named."""
+    found: dict[str, dict] = {}
+    for where in (NAMED_PERSON_WHERE, RETIRED_PERSON_WHERE):
+        for row in query("entities", where=copy.deepcopy(where)):
+            key = str(row.get("key") or row.get("id"))
+            if where is NAMED_PERSON_WHERE and key.startswith(TRACK_KEY_PREFIX):
+                continue
+            found.setdefault(key, row)
+
+    def at(row: dict) -> int:
+        try:
+            return int(row.get("id") or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    return sorted(found.values(), key=at)
+
+
 def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
     """The NAMED people the store holds, with their banked prototypes.
 
@@ -507,7 +537,16 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
                        last_seen=last_seen, provenance=provenance)
 
     try:
-        rows = query("entities", where={"kind": "person"}, order="id asc", limit=500)
+        #: BRIEF 824: THE ROWS THIS JOIN USES, EVERY ONE. It read the 500
+        #: OLDEST person rows (`id asc`), and on gx10-1 12-05 there were 1,375:
+        #: a person named after the 500th stranger (id:Siddhang, row 998) had
+        #: no row here, so no bank and no face. What the loop below uses is a
+        #: named row (its label, pid, bank, last_seen) and a retired one (its
+        #: forwarding pointer); a live stranger's row it skips. So: the named
+        #: rows by migration 0032's `entities_person_label` (`label > ''`, a
+        #: SEARCH of what it returns), the retired ones by their pointer, no
+        #: limit, one list in row order with each key once.
+        rows = _person_rows(query)
     except Exception as exc:  # noqa: BLE001 -- an unreachable store is not an empty one
         provenance["queried"] = False
         provenance["error"] = f"{type(exc).__name__}: {exc}"

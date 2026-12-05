@@ -353,6 +353,10 @@ CREATE INDEX IF NOT EXISTS entities_kind_last_seen ON entities (kind, last_seen)
 -- rows across the enrolment seam. Still not unique after 0012, which marks
 -- which of the two is the retired one but cannot stop both existing.
 CREATE INDEX IF NOT EXISTS entities_face_person ON entities (face_person_id);
+-- Migration 0032 (BRIEF 824): the named person rows, every one, as a SEARCH
+-- of what they are (`label > ?`), not the oldest rows of the kind.
+CREATE INDEX IF NOT EXISTS entities_person_label
+    ON entities (kind, label) WHERE kind = 'person' AND label IS NOT NULL;
 
 -- Replaces `state/persons.json` (docs/rules/perception.md section 13): the
 -- anonymous ledger's face bank, one row per prototype. Section 5 fixes the
