@@ -472,6 +472,9 @@ __all__ = [
     "UNCACHED_DERIVED",
     "UNCACHED_DERIVED_FROM",
     "UNCACHED_DERIVED_TTFT",
+    "ABORTED_IN",
+    "ABORTED_IN_WAITING",
+    "ABORTED_IN_IN_FLIGHT",
     "WARM_UNCACHED",
     "WARM_UNCACHED_CLEAN",
     "SYSTEM_SHA_CHARS",
@@ -2957,6 +2960,16 @@ WARM_TRIGGER = "warm_trigger"
 UNCACHED_DERIVED = "uncached_derived"
 UNCACHED_DERIVED_FROM = "uncached_derived_from"
 UNCACHED_DERIVED_TTFT = "ttft_fit_results_69"
+
+#: BRIEF 817 (personality.md section 9, decision 216): on the model-gateway
+#: row of an ambient call aborted for his voice turn, WHERE the abort found
+#: it. `waiting`: still waiting on a full pool, so nothing was posted (815's
+#: check after the acquire, on `_post_now` and `stream_turn` alike).
+#: `in_flight`: the request had been posted and the engine had it. Absent on
+#: every row that was not aborted.
+ABORTED_IN = "aborted_in"
+ABORTED_IN_WAITING = "waiting"
+ABORTED_IN_IN_FLIGHT = "in_flight"
 
 
 # =====================================================================

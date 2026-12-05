@@ -57,6 +57,7 @@ from brain.gateway import (
     store_ledger_sink,
 )
 from brain.gateway.gateway import _timeout
+from brain.row_keys import ABORTED_IN, ABORTED_IN_IN_FLIGHT, ABORTED_IN_WAITING
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
@@ -1407,6 +1408,9 @@ async def test_an_ambient_complete_in_flight_is_aborted_for_a_voice_turn(
     assert caught.value.consumer == "history_summary"
     assert AmbientAborted.REASON in str(caught.value)
     assert gw.ambient_in_flight() == [], "the registry is emptied by the finally"
+    #: BRIEF 817: the row says the abort found the call on the wire.
+    aborted = [r for r in ledger.rows if r.get("error") == "AmbientAborted"]
+    assert [r.get(ABORTED_IN) for r in aborted] == [ABORTED_IN_IN_FLIGHT]
 
 
 # --------------------------------------------------------------------------
@@ -1493,6 +1497,10 @@ async def test_an_ambient_call_waiting_on_a_full_pool_is_aborted_for_a_voice_tur
     aborted = [r for r in ledger.rows if r.get("error") == "AmbientAborted"]
     assert len(aborted) == 1, "one row for the aborted call, as an in-flight abort writes"
     assert aborted[0]["tags"]["consumer"] == "history_summary"
+    #: BRIEF 817: and it says where the abort found it.
+    assert aborted[0].get(ABORTED_IN) == ABORTED_IN_WAITING
+    assert [r.get(ABORTED_IN) for r in ledger.rows if r is not aborted[0]] == [None], \
+        "his voice call's row carries no aborted_in"
 
 
 @pytest.mark.asyncio
@@ -1518,6 +1526,130 @@ async def test_an_ambient_call_waiting_on_a_full_pool_and_not_aborted_proceeds(
             assert pool.in_use == pool.size - 1
 
     assert [r.get("error") for r in ledger.rows] == [None]
+    assert ABORTED_IN not in ledger.rows[0], "a call not aborted carries no aborted_in"
+
+
+# --------------------------------------------------------------------------
+# BRIEF 817 (personality.md section 9, decision 216): 815's check on the
+# STREAMING path. `stream_turn` registered its ambient call before `_acquire`
+# and first read `aborted_by` inside the read loop, after `client.stream()` had
+# POSTed, so a streamed ambient call (the warm, an ambient turn) aborted while
+# it waited on the pool still reached the engine beside his turn. Same event
+# form as 815's: the pool's wait signals the park, the abort is sent, and only
+# then does a slot free. The row says where the abort found the call.
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_streamed_ambient_call_waiting_on_a_full_pool_is_aborted_before_it_posts(
+    stubs: Stubs, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Pool full, a streamed ambient call parked, the abort arrives, a slot
+    frees: it raises `AmbientAborted`, the stub sees no request, his voice
+    stream goes out alone, and the row says `waiting`."""
+    from brain.gateway.pool import HIS_TURN_TAG
+
+    state = stubs.a.state
+    ledger = InMemoryLedger()
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        gw.ambient_hold = _Valve()
+        with _full_pool_with_a_waiter(gw, monkeypatch) as (pool, holders, waiting):
+            stream = gw.stream_turn(turn(priority=1, tags={"consumer": "warm"}))
+            call = asyncio.ensure_future(stream.__anext__())
+            parked = asyncio.ensure_future(waiting.wait())
+            await asyncio.wait({parked, call}, return_when=asyncio.FIRST_COMPLETED)
+            assert parked.done() and not call.done(), (
+                "the stream ended before it was waiting on the pool")
+            assert gw.ambient_in_flight("a")[0]["consumer"] == "warm"
+            assert gw.ambient_in_flight("a")[0]["method"] == "stream_turn"
+
+            assert gw.abort_ambient(tier="a", reason="voice:reachy") == ["warm"]
+            #: a slot frees: only the post-acquire check stands between the
+            #: parked stream and the wire now.
+            pool.release(holders.pop())
+            with pytest.raises(AmbientAborted) as caught:
+                await call
+
+            assert state.requests == [], "the aborted stream posted nothing"
+            assert pool.in_use == pool.size - 1, "its slot was handed back"
+
+            voice = [d async for d in gw.stream_turn(turn(
+                tags={"consumer": "turn", HIS_TURN_TAG: "1"}))]
+            assert isinstance(voice[0], TextDelta)
+            assert isinstance(voice[-1], UsageDelta)
+            assert len(state.requests) == 1, "only his voice stream reached the engine"
+            assert state.streams_completed == 1 and state.streams_aborted == 0
+
+    assert caught.value.consumer == "warm"
+    assert gw.ambient_in_flight() == [], "the registry is emptied by the finally"
+    aborted = [r for r in ledger.rows if r.get("error") == "AmbientAborted"]
+    assert len(aborted) == 1, "one row for the aborted stream"
+    assert aborted[0]["method"] == "stream_turn"
+    assert aborted[0]["tags"]["consumer"] == "warm"
+    assert aborted[0].get(ABORTED_IN) == ABORTED_IN_WAITING
+    assert [r.get(ABORTED_IN) for r in ledger.rows if r is not aborted[0]] == [None]
+
+
+@pytest.mark.asyncio
+async def test_a_streamed_ambient_call_aborted_in_flight_says_in_flight(
+    stubs: Stubs,
+) -> None:
+    """The other state: the stub HOLDS the posted stream (813's events), the
+    abort is sent once the stub has it, then the stub answers. It raises, and
+    its row says `in_flight`."""
+    state = stubs.a.state
+    state.hold = threading.Event()
+    ledger = InMemoryLedger()
+    try:
+        async with make_gateway(stubs, ledger=ledger) as gw:
+            gw.ambient_hold = _Valve()
+            stream = gw.stream_turn(turn(priority=1, tags={"consumer": "warm"}))
+            call = asyncio.ensure_future(stream.__anext__())
+            arrived = asyncio.ensure_future(asyncio.to_thread(state.arrived.wait))
+            await asyncio.wait({arrived, call}, return_when=asyncio.FIRST_COMPLETED)
+            assert arrived.done() and not call.done(), (
+                "the stream ended before the stub had its request")
+
+            assert gw.abort_ambient(tier="a", reason="voice:reachy") == ["warm"]
+            state.hold.set()
+            with pytest.raises(AmbientAborted):
+                await call
+    finally:
+        #: never leave the stub's handler (or the arrival wait's thread) held
+        state.hold.set()
+        state.arrived.set()
+
+    assert len(state.requests) == 1, "this one was on the wire"
+    aborted = [r for r in ledger.rows if r.get("error") == "AmbientAborted"]
+    assert [r.get(ABORTED_IN) for r in aborted] == [ABORTED_IN_IN_FLIGHT]
+
+
+@pytest.mark.asyncio
+async def test_a_streamed_ambient_call_waiting_on_a_full_pool_and_not_aborted_proceeds(
+    stubs: Stubs, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The check reads the abort only: a parked stream no one aborted is sent
+    when a slot frees, streams to its end, and its row carries no aborted_in."""
+    state = stubs.a.state
+    ledger = InMemoryLedger()
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        with _full_pool_with_a_waiter(gw, monkeypatch) as (pool, holders, waiting):
+            stream = gw.stream_turn(turn(priority=1, tags={"consumer": "warm"}))
+            call = asyncio.ensure_future(stream.__anext__())
+            parked = asyncio.ensure_future(waiting.wait())
+            await asyncio.wait({parked, call}, return_when=asyncio.FIRST_COMPLETED)
+            assert parked.done() and not call.done(), (
+                "the stream ended before it was waiting on the pool")
+            pool.release(holders.pop())
+            first = await call
+            rest = [d async for d in stream]
+            assert isinstance(first, TextDelta)
+            assert isinstance(rest[-1], UsageDelta)
+            assert len(state.requests) == 1
+            assert pool.in_use == pool.size - 1
+
+    assert [r.get("error") for r in ledger.rows] == [None]
+    assert ABORTED_IN not in ledger.rows[0]
 
 
 @pytest.mark.asyncio
@@ -1592,24 +1724,38 @@ async def test_an_abort_for_one_named_consumer_leaves_the_deferrals_alone(
     """The other side of the same clause, so the fix cannot be "always drop".
     `abort_ambient(consumer=...)` aborts one consumer's calls; the deferred work
     belongs to no consumer in particular and is NOT dropped by a targeted
-    abort."""
-    stubs.a.state.response_delay_s = 5.0
+    abort.
+
+    BRIEF 817: 813's event form (it was a 5 s `response_delay_s`). The stub
+    HOLDS the request; the abort is sent once the stub has it, and the stub is
+    released only after it."""
+    state = stubs.a.state
+    state.hold = threading.Event()
     dropped: list[str] = []
-    async with make_gateway(stubs) as gw:
-        gw.ambient_hold = _Valve()
-        call = asyncio.ensure_future(gw.complete(completion(
-            priority=1, deadline_s=30.0, tags={"consumer": "history_summary"})))
-        await _wait_for(lambda: gw.ambient_in_flight("a"))
-        gw.defer_ambient("warm:reachy", dropped.append, tier="a", consumer="warm")
+    try:
+        async with make_gateway(stubs) as gw:
+            gw.ambient_hold = _Valve()
+            call = asyncio.ensure_future(gw.complete(completion(
+                priority=1, deadline_s=None, tags={"consumer": "history_summary"})))
+            arrived = asyncio.ensure_future(asyncio.to_thread(state.arrived.wait))
+            await asyncio.wait({arrived, call}, return_when=asyncio.FIRST_COMPLETED)
+            assert arrived.done() and not call.done(), (
+                "the call ended before the stub had its request")
+            gw.defer_ambient("warm:reachy", dropped.append, tier="a", consumer="warm")
 
-        assert gw.abort_ambient(tier="a", reason="voice:reachy",
-                               consumer="history_summary") == ["history_summary"]
-        with pytest.raises(AmbientAborted):
-            await call
+            assert gw.abort_ambient(tier="a", reason="voice:reachy",
+                                   consumer="history_summary") == ["history_summary"]
+            state.hold.set()
+            with pytest.raises(AmbientAborted):
+                await call
 
-        assert gw.deferred_ambient() == ["warm:reachy"], \
-            "a targeted abort is not the whole-tier drop"
-        assert dropped == []
+            assert gw.deferred_ambient() == ["warm:reachy"], \
+                "a targeted abort is not the whole-tier drop"
+            assert dropped == []
+    finally:
+        #: never leave the stub's handler (or the arrival wait's thread) held
+        state.hold.set()
+        state.arrived.set()
 
 @pytest.mark.asyncio
 async def test_a_priority_zero_call_is_not_in_the_registry_and_is_not_aborted(
@@ -1656,16 +1802,30 @@ async def test_aborting_with_nothing_in_flight_does_nothing(stubs: Stubs) -> Non
 @pytest.mark.asyncio
 async def test_an_outer_cancellation_stays_a_cancellation(stubs: Stubs) -> None:
     """Only a call this gateway aborted becomes `AmbientAborted`. A shutdown,
-    or the caller's own deadline, must still cancel the caller."""
-    stubs.a.state.response_delay_s = 5.0
-    async with make_gateway(stubs) as gw:
-        call = asyncio.ensure_future(gw.complete(completion(priority=1, deadline_s=30.0)))
-        await _wait_for(lambda: gw.ambient_in_flight("a"))
-        call.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await call
-        assert gw.ambient_in_flight() == []
-        assert gw.ambient_aborts == {}
+    or the caller's own deadline, must still cancel the caller.
+
+    BRIEF 817: 813's event form (it was a 5 s `response_delay_s`). The stub
+    HOLDS the request, and the caller is cancelled once the stub has it."""
+    state = stubs.a.state
+    state.hold = threading.Event()
+    try:
+        async with make_gateway(stubs) as gw:
+            call = asyncio.ensure_future(gw.complete(completion(
+                priority=1, deadline_s=None)))
+            arrived = asyncio.ensure_future(asyncio.to_thread(state.arrived.wait))
+            await asyncio.wait({arrived, call}, return_when=asyncio.FIRST_COMPLETED)
+            assert arrived.done() and not call.done(), (
+                "the call ended before the stub had its request")
+            assert gw.ambient_in_flight("a"), "precondition: the call is registered"
+            call.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await call
+            assert gw.ambient_in_flight() == []
+            assert gw.ambient_aborts == {}
+    finally:
+        #: never leave the stub's handler (or the arrival wait's thread) held
+        state.hold.set()
+        state.arrived.set()
 
 
 @pytest.mark.asyncio
@@ -2135,26 +2295,45 @@ async def test_598_a_deferrable_tier_b_call_is_aborted_when_a_reply_is_coming(
     """BRIEF 598 (decision 215): a Tier B call made inside a deferrable scope
     is tracked, whatever its priority (the mull's eyes go at 0), and
     `abort_deferrable` cancels its request, closing the connection; the scope
-    records the loss. A Tier B call outside any scope is not touched."""
+    records the loss. A Tier B call outside any scope is not touched.
+
+    BRIEF 817: 813's event form (it was a 5 s `response_delay_s` and a 0.1 s
+    sleep). The stub HOLDS both requests; the abort is sent once it has both,
+    and the stub is released after it, so the call outside the scope is shown
+    to answer rather than merely to be not done yet."""
     from brain.gateway import deferrable
 
-    stubs.b.state.response_delay_s = 5.0
-    async with make_gateway(stubs) as gw:
-        with deferrable.deferrable("mull") as scope:
-            inside = asyncio.ensure_future(gw.complete(completion(
-                tier="b", priority=0, deadline_s=30.0, tags={"consumer": "mind.eyes"})))
-            await _wait_for(lambda: gw.ambient_in_flight("b"))
-        outside = asyncio.ensure_future(gw.complete(completion(
-            tier="b", priority=1, deadline_s=30.0, tags={"consumer": "nightly.leg"})))
-        await asyncio.sleep(0.1)
-        assert gw.abort_deferrable(reason="reply coming") == ["mind.eyes"]
-        with pytest.raises(AmbientAborted):
-            await inside
-        assert scope.lost == ["mind.eyes"]
-        assert not outside.done(), "a call outside any deferrable scope was aborted"
-        outside.cancel()
-        with contextlib.suppress(BaseException):
-            await outside
+    state = stubs.b.state
+    state.hold = threading.Event()
+    try:
+        async with make_gateway(stubs) as gw:
+            with deferrable.deferrable("mull") as scope:
+                inside = asyncio.ensure_future(gw.complete(completion(
+                    tier="b", priority=0, deadline_s=None, tags={"consumer": "mind.eyes"})))
+                arrived = asyncio.ensure_future(asyncio.to_thread(state.arrived.wait))
+                await asyncio.wait({arrived, inside}, return_when=asyncio.FIRST_COMPLETED)
+                assert arrived.done() and not inside.done(), (
+                    "the call ended before the stub had its request")
+            state.arrived.clear()
+            outside = asyncio.ensure_future(gw.complete(completion(
+                tier="b", priority=1, deadline_s=None, tags={"consumer": "nightly.leg"})))
+            arrived = asyncio.ensure_future(asyncio.to_thread(state.arrived.wait))
+            await asyncio.wait({arrived, outside}, return_when=asyncio.FIRST_COMPLETED)
+            assert arrived.done() and not outside.done(), (
+                "the outside call ended before the stub had its request")
+            assert len(state.requests) == 2
+
+            assert gw.abort_deferrable(reason="reply coming") == ["mind.eyes"]
+            state.hold.set()
+            with pytest.raises(AmbientAborted):
+                await inside
+            assert scope.lost == ["mind.eyes"]
+            assert (await outside).text == "Hi.", \
+                "a call outside any deferrable scope was aborted"
+    finally:
+        #: never leave the stub's handler (or the arrival wait's thread) held
+        state.hold.set()
+        state.arrived.set()
 
 
 @pytest.mark.asyncio
@@ -2166,37 +2345,59 @@ async def test_599_a_tier_a_call_in_a_deferrable_scope_is_aborted_when_a_reply_i
     `BRAIN_CAMERA_TIER=a`; the briefing's summary at 1) is tracked and
     `abort_deferrable` cancels it; the voice admission's `abort_ambient`
     records its loss on the scope too, so its owner asks again. A Tier A
-    STREAM at priority 0 in a scope is a run's own drive and is not tracked."""
+    STREAM at priority 0 in a scope is a run's own drive and is not tracked.
+
+    BRIEF 817: 813's event form (it was a 5 s `response_delay_s`). Each call
+    is HELD by the stub; its abort is sent once the stub has it, and the stub
+    is released only after the abort."""
     from brain.gateway import deferrable
 
-    stubs.a.state.response_delay_s = 5.0
-    async with make_gateway(stubs) as gw:
-        with deferrable.deferrable("scene") as scope:
-            look = asyncio.ensure_future(gw.complete(completion(
-                tier="a", priority=0, deadline_s=30.0, tags={"consumer": "mind.eyes"})))
-            await _wait_for(lambda: gw.ambient_in_flight("a"))
-        assert gw.abort_deferrable(reason="reply coming") == ["mind.eyes"]
-        with pytest.raises(AmbientAborted):
-            await look
-        assert scope.lost == ["mind.eyes"]
+    state = stubs.a.state
+    holds = [threading.Event(), threading.Event()]
+    state.hold = holds[0]
+    try:
+        async with make_gateway(stubs) as gw:
+            with deferrable.deferrable("scene") as scope:
+                look = asyncio.ensure_future(gw.complete(completion(
+                    tier="a", priority=0, deadline_s=None, tags={"consumer": "mind.eyes"})))
+                arrived = asyncio.ensure_future(asyncio.to_thread(state.arrived.wait))
+                await asyncio.wait({arrived, look}, return_when=asyncio.FIRST_COMPLETED)
+                assert arrived.done() and not look.done(), (
+                    "the call ended before the stub had its request")
+            assert gw.abort_deferrable(reason="reply coming") == ["mind.eyes"]
+            holds[0].set()
+            with pytest.raises(AmbientAborted):
+                await look
+            assert scope.lost == ["mind.eyes"]
 
-        with deferrable.deferrable("briefing") as summary_scope:
-            summary = asyncio.ensure_future(gw.complete(completion(
-                tier="a", priority=1, deadline_s=30.0,
-                tags={"consumer": "briefing_summarize"})))
-            await _wait_for(lambda: gw.ambient_in_flight("a"))
-        assert gw.abort_ambient(tier="a", reason="voice") == ["briefing_summarize"]
-        with pytest.raises(AmbientAborted):
-            await summary
-        assert summary_scope.lost == ["briefing_summarize"], \
-            "the voice abort did not record the deferrable loss"
+            state.hold = holds[1]
+            state.arrived.clear()
+            with deferrable.deferrable("briefing") as summary_scope:
+                summary = asyncio.ensure_future(gw.complete(completion(
+                    tier="a", priority=1, deadline_s=None,
+                    tags={"consumer": "briefing_summarize"})))
+                arrived = asyncio.ensure_future(asyncio.to_thread(state.arrived.wait))
+                await asyncio.wait({arrived, summary}, return_when=asyncio.FIRST_COMPLETED)
+                assert arrived.done() and not summary.done(), (
+                    "the call ended before the stub had its request")
+            assert gw.abort_ambient(tier="a", reason="voice") == ["briefing_summarize"]
+            holds[1].set()
+            with pytest.raises(AmbientAborted):
+                await summary
+            assert summary_scope.lost == ["briefing_summarize"], \
+                "the voice abort did not record the deferrable loss"
 
-        assert gw._register_ambient("stream_turn", completion(
-            tier="a", priority=0, deadline_s=30.0)) is None
-        with deferrable.deferrable("mull"):
             assert gw._register_ambient("stream_turn", completion(
-                tier="a", priority=0, deadline_s=30.0)) is None, \
-                "a run's own Tier A drive was tracked as deferrable"
+                tier="a", priority=0, deadline_s=30.0)) is None
+            with deferrable.deferrable("mull"):
+                assert gw._register_ambient("stream_turn", completion(
+                    tier="a", priority=0, deadline_s=30.0)) is None, \
+                    "a run's own Tier A drive was tracked as deferrable"
+    finally:
+        #: never leave the stub's handlers (or the arrival wait's thread) held
+        for hold in holds:
+            hold.set()
+        state.arrived.set()
 
 
 @pytest.fixture(autouse=True)

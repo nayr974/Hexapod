@@ -32,6 +32,9 @@ import httpx
 
 from .. import job_meter
 from ..row_keys import (
+    ABORTED_IN,
+    ABORTED_IN_IN_FLIGHT,
+    ABORTED_IN_WAITING,
     SWALLOWED_SITE_AMBIENT_HOLD,
     UNCACHED_DERIVED,
     UNCACHED_DERIVED_FROM,
@@ -312,7 +315,7 @@ class _Call:
     """Timing and usage for one call; writes exactly one ledger row."""
 
     __slots__ = ("method", "req", "t0", "ttft_s", "prompt", "cached", "completion",
-                 "reasoning", "finish", "request_id")
+                 "reasoning", "finish", "request_id", "aborted_in")
 
     def __init__(self, method: str, req: Any) -> None:
         self.method = method
@@ -326,6 +329,9 @@ class _Call:
         self.finish: str | None = None
         #: The engine's `id` for this call. See `LedgerRow.request_id`.
         self.request_id: str | None = None
+        #: BRIEF 817: where an abort found this call (`row_keys.ABORTED_IN`),
+        #: set by `_aborted_in` in the call's `finally`; None if not aborted.
+        self.aborted_in: str | None = None
 
     def take_request_id(self, value: Any) -> None:
         """The engine's own id, taken ONCE -- the first non-empty wins.
@@ -381,7 +387,12 @@ class _Call:
         )
 
     def row(self, error: BaseException | None) -> LedgerRow:
-        return _with_derived_uncached(_with_extra(self.req, self._row(error)))
+        row = _with_derived_uncached(_with_extra(self.req, self._row(error)))
+        if self.aborted_in is None:
+            return row
+        #: BRIEF 817: the gateway's own fact, after the caller's extra, so a
+        #: caller's key of the same name cannot hide it.
+        return replace(row, extra={**dict(row.extra or {}), ABORTED_IN: self.aborted_in})
 
     def _row(self, error: BaseException | None) -> LedgerRow:
         return LedgerRow(
@@ -432,6 +443,18 @@ def derived_uncached(ttft_ms: float | None, prompt_tokens: int | None) -> int | 
         return None
     estimate = round((float(ttft_ms) - PREFILL_FIXED_MS) / PREFILL_MS_PER_TOKEN)
     return max(0, min(int(prompt_tokens), int(estimate)))
+
+
+def _aborted_in(call: _Call, handle: Any, error: BaseException | None,
+                posted: bool) -> None:
+    """BRIEF 817 (decision 216): mark the row of an ambient call aborted for
+    his voice turn with where the abort found it -- `waiting` on the pool (the
+    check after the acquire: nothing was posted) or `in_flight` (the request
+    was posted). One rule for `_post_now` and `stream_turn`, read in their
+    `finally` so no raise site can forget it."""
+    if handle is None or not handle[1].aborted_by or not isinstance(error, AmbientAborted):
+        return
+    call.aborted_in = ABORTED_IN_IN_FLIGHT if posted else ABORTED_IN_WAITING
 
 
 def _with_derived_uncached(row: LedgerRow) -> LedgerRow:
@@ -1286,6 +1309,8 @@ class ModelGateway:
         # stream reads through the handle so a voice turn can close it.
         handle = self._register_ambient("stream_turn", req)
         lease: Lease | None = None
+        #: BRIEF 817: has the request gone to the engine? `aborted_in` reads it.
+        posted = False
 
         def record(failure: BaseException | None) -> None:
             # At most one row, written as soon as the last token is in hand:
@@ -1299,6 +1324,16 @@ class ModelGateway:
 
         try:
             lease = await self._acquire(req)
+            if handle is not None and handle[1].aborted_by:
+                #: BRIEF 817 (decision 216), 815's check on the streaming path:
+                #: the abort for his voice turn came while this stream (the
+                #: warm, an ambient turn) was still waiting on a full pool, so
+                #: there was no read to cancel. Stopped here, before the POST,
+                #: as the same `AmbientAborted`; the `finally` hands the slot
+                #: back for his turn and the consumer resumes as it does for an
+                #: in-flight abort.
+                raise handle[1].error()
+            posted = True
             async with lease.pool.client.stream(
                 "POST",
                 cfg.chat_url,
@@ -1385,6 +1420,7 @@ class ModelGateway:
             if lease is not None:
                 lease.pool.release(lease)
             self._release_ambient(handle)
+            _aborted_in(call, handle, error, posted)
             record(error)
 
     async def complete(self, req: CompletionRequest) -> Completion:
@@ -1674,6 +1710,8 @@ class ModelGateway:
         error: BaseException | None = None
         handle = self._register_ambient(method, req)
         lease: Lease | None = None
+        #: BRIEF 817: has the request gone to the engine? `aborted_in` reads it.
+        posted = False
         try:
             lease = await self._acquire(req)
             if handle is not None and handle[1].aborted_by:
@@ -1696,6 +1734,7 @@ class ModelGateway:
                     timeout=_timeout(cfg, req.deadline_s),
                 ))
                 lease.send = send
+                posted = True
                 if handle is not None:
                     handle[1].bind(send)
                 try:
@@ -1737,6 +1776,7 @@ class ModelGateway:
             if lease is not None:
                 lease.pool.release(lease)
             self._release_ambient(handle)
+            _aborted_in(call, handle, error, posted)
             write_row(self.ledger, call.row(error))
 
 
