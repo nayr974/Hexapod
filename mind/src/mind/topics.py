@@ -437,7 +437,18 @@ def record_row(store: StoreLike, key: str) -> dict[str, Any] | None:
     no live-row scan holds -- the resolved rows and the rows carrying
     `merged_into` -- so a record that left the live rows is not read by its
     key there. A row in neither is read by its key as before (the live scan,
-    or 798's held `get`). Anywhere else it is that one `get`."""
+    or 798's held `get`). Anywhere else it is that one `get`.
+
+    BRIEF 814: AND NEVER A READ ON THE LOOP. 811's first hour said one miss
+    stack, `_raw` <- `record_row` <- `record_reading` <- `_taste_of`, for a
+    key in neither held set nor the live scan (a curiosity archived without a
+    `merged_into`, 2,043 such rows on gx10-1 12-05, or one no row holds) and
+    no 798 hold. Such a key is asked of the read-ahead's `taken_ahead`: what
+    the prefetch holds for it (a held `get`, the live scan's member, the
+    tick's own write) is its answer; a key it does not hold is answered as
+    absent for this tick (`None`: the taste's fault reading) and its `get` is
+    taken on the prefetch's worker thread for the next tick, never on the
+    loop."""
     key = str(key or "")
     if served_on_the_loop(store) and key.startswith(residents.CURIOSITY_PREFIX):
         for rows in (residents.read_merged_curiosities(store),
@@ -445,6 +456,14 @@ def record_row(store: StoreLike, key: str) -> dict[str, Any] | None:
             for k, row in rows:
                 if k == key:
                     return dict(row)
+        ahead = getattr(store, "taken_ahead", None)
+        if callable(ahead):
+            try:
+                held, row = ahead("get", "state", key)
+            except Exception:  # noqa: BLE001 - not answered is absent
+                return None
+            payload = (row or {}).get("json") if held else None
+            return dict(payload) if isinstance(payload, dict) else None
     return residents._raw(store, key)
 
 
