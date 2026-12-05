@@ -86,6 +86,8 @@ import time
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from mind.cooling import ASKS_AGAIN, CLARIFY, asks_again, clarifies
+
 log = logging.getLogger("brain.social.own_line")
 
 WRITER = "brain.social.own_line"
@@ -123,36 +125,14 @@ MEANT_LINE = "What I meant to say with it: {want}"
 MEANT_KEY = " [{key}]"
 
 
-#: BRIEF 733b: HE ASKS WHAT IT SAID. Live 12-02 18:02:17Z "Had your volume
-#: down. I didn't hear you if you asked it what orange is. What did you say?"
-#: carried three content words the matcher did not join to the line, and the
-#: reply was built without the line it was asked to repeat. A turn of his that
-#: asks for the line again continues it, whatever its words.
-#: 767 (9): ANCHORED to what the robot said ("you", "that"/"it" closing the
-#: phrase) or to a short turn. Unanchored it read "I didn't catch the game
-#: last night", "What was that noise?" and "I missed that meeting" as asking
-#: again, and a stale line rode the turn.
-_END = r"(?=\s*(?:[.,!?;:]|$))"
-ASKS_AGAIN = re.compile(
-    r"\b(?:what\s+did\s+you\s+(?:just\s+)?(?:say|ask|mean)"
-    r"|what\s+were\s+you\s+saying"
-    r"|did(?:n'?t|n\u2019t|\s+not)\s+(?:hear|catch)\s+(?:you|what\s+you)\b"
-    r"|did(?:n'?t|n\u2019t|\s+not)\s+(?:hear|catch)\s+(?:that|it)" + _END +
-    r"|(?:say|ask)\s+(?:that|it)\s+again|come\s+again" + _END +
-    r"|repeat\s+(?:that|it|yourself)" + _END +
-    r"|missed\s+what\s+you\s+said"
-    r"|missed\s+(?:that|it)" + _END +
-    r"|what\s+was\s+(?:that|it)" + _END + r")", re.I)
+#: BRIEF 733b / 767 (9): HE ASKS WHAT IT SAID. BRIEF 828: the one test lives
+#: in `mind.cooling` (so `agenda.resolve_asked` reads it too) and is
+#: re-exported here, unchanged: `ASKS_AGAIN`, `CLARIFY`, `asks_again`,
+#: `clarifies`.
+
 #: The block's words for when the line was said (BRIEF 733b: at 18:02:05Z it
 #: said "I just asked you" of a line said 2 h 20 min before).
 WHEN_LINE = "I said it {ago}."
-
-
-def asks_again(text: Any) -> bool:
-    """BRIEF 733b: does his turn ask the robot to repeat or recall what it
-    said? 767 (9): anchored, see `ASKS_AGAIN`; or a bare "What?" (the short
-    turn, `clarifies`). Pure."""
-    return bool(ASKS_AGAIN.search(_one(text))) or clarifies(text)
 
 
 def _epoch(value: Any) -> float | None:
@@ -454,9 +434,6 @@ afternoon night""".split())
 #: and "Morning." alone are words of his, not a call.
 CALL_WORDS = frozenset("robot reachy richie hey hi hello hiya yo".split())
 GREETING = re.compile(r"\bgood\s+(?:morning|evening|afternoon|night)\b")
-#: 767 (7): a bare "What?", "Pardon?", "Sorry?" asks him to hear the line
-#: again: no reading of it yet; his next turn is the one read.
-CLARIFY = re.compile(r"^\W*(?:what|pardon|sorry|huh|eh|come\s+again)\W*$", re.I)
 #: 767 (7): "I don't know" answers the line; it does not refuse it.
 DONT_KNOW = re.compile(r"^\W*(?:i\s+(?:don'?t|don\u2019t|do\s+not)\s+know|dunno)\W*$",
                        re.I)
@@ -468,11 +445,6 @@ def only_wakes(text: Any) -> bool:
     words = re.findall(r"[a-z']+", low)
     return (bool(words) and all(w in WAKE_WORDS for w in words)
             and (any(w in CALL_WORDS for w in words) or bool(GREETING.search(low))))
-
-
-def clarifies(text: Any) -> bool:
-    """767 (7): is his turn a bare request to hear the line again? Pure."""
-    return bool(CLARIFY.match(" ".join(str(text or "").split())))
 
 
 def outcome_of(row: Mapping[str, Any], turn: Mapping[str, Any]) -> str:
@@ -655,9 +627,9 @@ def take_up_run(store: Any, run_id: str, *, session_id: str) -> bool:
         return False
 
 
-__all__ = ["ASKS_AGAIN", "ENDED_EVENT", "ENDED_SOURCE", "ENDED_TRIGGER", "EVENT_DENIED",
+__all__ = ["ASKS_AGAIN", "CLARIFY", "ENDED_EVENT", "ENDED_SOURCE", "ENDED_TRIGGER", "EVENT_DENIED",
            "EVENT_TAKEN_UP", "EVENT_UNANSWERED", "HEADER", "OUTCOME_DENIED", "OUTCOME_TAKEN_UP",
            "OUTCOME_TOLD", "OUTCOME_UNANSWERED", "SCAN", "STATE_KEY", "SUBJECT_TURN_WORDS",
-           "WHEN_LINE", "WRITER", "asks_again", "block", "carried", "denied_by_judgement",
-           "ended_after", "finding_of", "names_curiosity", "only_wakes", "outcome_of", "read",
-           "record", "render", "subject_words", "take_up_run", "with_pending"]
+           "WHEN_LINE", "WRITER", "asks_again", "block", "carried", "clarifies",
+           "denied_by_judgement", "ended_after", "finding_of", "names_curiosity", "only_wakes",
+           "outcome_of", "read", "record", "render", "subject_words", "take_up_run", "with_pending"]
