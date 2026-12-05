@@ -402,6 +402,10 @@ async def _run_to_streaming(engine, gateway, **turn):
     await asyncio.wait_for(gateway.streaming.wait(), timeout=5.0)
     for _ in range(8):
         await asyncio.sleep(0)
+    #: BRIEF 798b (3): the `runs` rows are made on the store's writer.
+    from brain.store.read_ahead import drain_store_writer
+
+    await drain_store_writer()
     return run_id
 
 

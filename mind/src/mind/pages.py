@@ -909,8 +909,10 @@ def sourced_curiosities(store: StoreLike) -> set[str]:
     """BRIEF 734 (3): the question keys with a `curiosity.finding` row whose
     `source_url` carries a URL or a web lookup (`_WEB_SOURCE`). Raises on a
     store fault, as the rest of route 1 does."""
+    #: BRIEF 798b (7): the one event as an equality, so the read seeks
+    #: `ledger_source_event_id`; an `IN` list walks the source on the live plan.
     rows = store.query("ledger", where={"source": CURIOSITY_FINDING_SOURCE,
-                                        "event": [CURIOSITY_FINDING_EVENT]}, order="id")
+                                        "event": CURIOSITY_FINDING_EVENT}, order="id")
     out: set[str] = set()
     for row in rows:
         payload = row.get("json")

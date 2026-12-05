@@ -63,6 +63,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from .. import job_meter
+from ..store.read_ahead import write_off_the_loop, written_off_the_loop
 from .cron import PREVIOUS_FIRE_WINDOW_DAYS, CronSpec
 from .hold import AMBIENT_JOBS, SpeechHold
 from .jobs import AFTER_LOOKBACK_S, JobsFile, JobSpec
@@ -347,25 +348,34 @@ class Scheduler:
             detail = f"held: {self.speech_hold.reason or 'the robot is speaking'}"
             self.speech_hold.note_held(spec.name)
             log.debug("job %s %s", spec.name, detail)
-            self.ledger.record(spec.name, HELD, now, detail=detail)
+            await self._written(self.ledger.record, spec.name, HELD, now,
+                                       detail=detail)
             return RunResult(spec.name, HELD, detail)
 
         if spec.name in self._running:
             # s10 line 199: `max_instances=1`, "prevents pile-up".
             detail = "already running"
             log.info("job %s skipped: %s", spec.name, detail)
-            self.ledger.record(spec.name, SKIPPED, now, detail=detail)
+            await self._written(self.ledger.record, spec.name, SKIPPED, now,
+                                       detail=detail)
             return RunResult(spec.name, SKIPPED, detail)
 
         ok, why = self.after_satisfied(spec, now)
         if not ok:
             log.info("job %s skipped: %s", spec.name, why)
-            self.ledger.record(spec.name, SKIPPED, now, detail=why)
+            await self._written(self.ledger.record, spec.name, SKIPPED, now,
+                                       detail=why)
             return RunResult(spec.name, SKIPPED, why)
 
         handler = self.handlers.get(spec.handler or spec.name)
         self._running.add(spec.name)
-        self.ledger.start(spec.name, now)
+        #: BRIEF 798b (3): the job row's writes on the store's writer, awaited
+        #: in their order (`ledger.start` held his turn on 145 runs, `end` 59).
+        try:
+            await self._written(self.ledger.start, spec.name, now)
+        except BaseException:
+            self._running.discard(spec.name)
+            raise
         started = self.time.monotonic()
         try:
             if handler is None:
@@ -377,7 +387,8 @@ class Scheduler:
             # A cancel from outside (the scheduler is stopping) is still a run
             # that ended: the row must not be left `running`, or the next boot
             # reads it as killed mid-run and refuses its catch-up.
-            self.ledger.end(
+            self._write(
+                self.ledger.end,
                 spec.name,
                 ERROR,
                 self.time.now(),
@@ -389,7 +400,8 @@ class Scheduler:
             self._running.discard(spec.name)
 
         ms = (self.time.monotonic() - started) * 1000.0
-        self.ledger.end(
+        await self._written(
+            self.ledger.end,
             spec.name,
             status,
             self.time.now(),
@@ -663,11 +675,27 @@ class Scheduler:
                 f"grace {spec.grace_s:g}s ({spec.misfire})"
             )
             log.warning("job %s %s", spec.name, detail)
-            self.ledger.record(spec.name, MISFIRE, now, detail=detail)
+            self._write(self.ledger.record, spec.name, MISFIRE, now, detail=detail)
             return
         task = asyncio.create_task(self._fire(spec), name=f"job:{spec.name}")
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
+
+    async def _written(self, fn: Any, *args: Any, **kwargs: Any) -> Any:
+        """BRIEF 798b (3): a job-row write, awaited on the store's writer in
+        its order. Under a `FakeTime` (a test driving the clock, where every
+        step is a loop yield) it is made here, as before."""
+        if isinstance(self.time, RealTime):
+            return await written_off_the_loop(fn, *args, **kwargs)
+        return fn(*args, **kwargs)
+
+    def _write(self, fn: Any, *args: Any, **kwargs: Any) -> None:
+        """BRIEF 798b (3): a job-row write nobody waits for (a misfire, a
+        cancel), on the store's writer; inline under a `FakeTime`."""
+        if isinstance(self.time, RealTime):
+            write_off_the_loop(fn, *args, **kwargs)
+            return
+        fn(*args, **kwargs)
 
     async def _fire(self, spec: JobSpec) -> None:
         with contextlib.suppress(Exception):

@@ -3357,6 +3357,49 @@ class HeldTail:
     tool_calls: Mapping[str, list[dict[str, Any]]]
 
 
+@dataclasses.dataclass(frozen=True)
+class HeldHistory:
+    """BRIEF 798b (1): EVERY read one refresh of a region and its tail make,
+    taken ahead on a worker thread (`HistorySource.read_ahead`).
+
+    793 and 798 took the tail's hold ahead (`HeldTail`), and the refresh
+    went on reading the rest on the loop: the day boundary, the persisted
+    summary, the new `turns` rows with their speaker labels and overheard
+    tracks, `tool_calls_by_run`'s `tool_loop` rows (797b's 13 s), the
+    pending marks and the cut points; then the build's `tail()` read the
+    tail's rows, labels, `tool_calls` and cut points again. Each is here,
+    read against the region as it stood (`last_row_id`, `hold_from`, the
+    pending ids), so `refresh` and `tail` apply them on the loop and read
+    nothing. A region that has moved since takes only what still applies:
+    rows past its own `last_row_id`, and a tail whose rows cover its hold;
+    otherwise that one read is made where it is asked for, as before."""
+
+    session_id: str
+    #: `state.day_boundary` as read (the region's own when unreadable).
+    boundary_seq: int
+    #: `state.history.summary.<session>`, or None.
+    summary: Mapping[str, Any] | None
+    #: The region's `last_row_id` the rows were read above.
+    last_row_id: int
+    #: The new `turns` rows, labelled (`labelled`), oldest first.
+    rows: tuple[Mapping[str, Any], ...]
+    tool_calls_by_run: Mapping[str, int]
+    #: The region's pending user rows when read, and the ones marked.
+    pending: frozenset[int]
+    superseded: frozenset[int]
+    cut_points: Mapping[int, int]
+    #: The tail's hold (793), or None.
+    tail: HeldTail | None
+    #: The region's hold when read; `tail_rows` are every row from it on,
+    #: oldest first, his labelled, with their calls and cut points.
+    tail_from: int
+    #: The lowest hold `tail_rows` are whole from (a full scan starts late).
+    tail_floor: int
+    tail_rows: tuple[Mapping[str, Any], ...]
+    tail_calls: Mapping[str, list[dict[str, Any]]]
+    tail_cuts: Mapping[int, int]
+
+
 class HistorySource:
     """The `turns` rows and the day boundary the region is built from.
 
@@ -3525,7 +3568,8 @@ class HistorySource:
         record = (row or {}).get("json") if row else None
         return record if isinstance(record, Mapping) else None
 
-    def adopt_summary(self, history: SessionHistory) -> bool:
+    def adopt_summary(self, history: SessionHistory, *,
+                      record: Any = READ_TAIL_HERE) -> bool:
         """Put the persisted summary back on an empty region, if it fits.
 
         "Fits" is one condition: the row was written inside the day the region
@@ -3535,7 +3579,9 @@ class HistorySource:
         """
         if history.entries or history.summary:
             return False
-        record = self.summary_row(history.session_id)
+        #: BRIEF 798b (1): a record read ahead (`read_ahead`) is taken as read.
+        if record is READ_TAIL_HERE:
+            record = self.summary_row(history.session_id)
         if not record:
             return False
         try:
@@ -3573,6 +3619,8 @@ class HistorySource:
         plus its tokens, and a prefix that moved underneath it would be a cache
         miss and a different conversation.
         """
+        if isinstance(held, HeldHistory) and held.session_id == history.session_id:
+            return self._apply_held(history, held, now=now)
         boundary = self.boundary_seq(unreadable=history.boundary_seq)
         if boundary != history.boundary_seq:
             history.reset(boundary)
@@ -3581,7 +3629,8 @@ class HistorySource:
         self.adopt_summary(history)
         #: BRIEF 577: the tail is held out BEFORE the rows are taken in.
         #: BRIEF 793 (1): from the build's read ahead, when it hands one.
-        self.hold_tail(history, now=now, held=held)
+        self.hold_tail(history, now=now,
+                       held=held.tail if isinstance(held, HeldHistory) else held)
         try:
             rows = self.store.query(
                 "turns",
@@ -3598,6 +3647,77 @@ class HistorySource:
                                    tool_calls_by_run=self.tool_calls_by_run(rows),
                                    superseded=self.superseded_pending(history, rows),
                                    cut_points=self.cut_points(cut) if cut else None)
+
+    def _apply_held(self, history: SessionHistory, held: HeldHistory, *,
+                    now: float | None) -> int:
+        """BRIEF 798b (1): `refresh` from `read_ahead`'s reads, reading
+        nothing: the same steps in the same order. Rows the region has taken
+        since the read are skipped; a pending row the read did not see is
+        kept (an unread mark, as before)."""
+        if held.boundary_seq != history.boundary_seq:
+            history.reset(held.boundary_seq)
+        self.adopt_summary(history, record=held.summary)
+        self.hold_tail(history, now=now, held=held.tail)
+        rows = [r for r in held.rows if int(r.get("id") or 0) > history.last_row_id]
+        if not rows:
+            return 0
+        superseded = {i for i in history.pending_row_ids() if i in held.superseded}
+        return history.append_rows(rows, tool_calls_by_run=dict(held.tool_calls_by_run),
+                                   superseded=superseded,
+                                   cut_points=dict(held.cut_points) or None)
+
+    def read_ahead(self, session_id: str, *, boundary_seq: int | None = None,
+                   last_row_id: int = 0, hold_from: int = 0,
+                   pending: Sequence[int] = ()) -> HeldHistory | None:
+        """BRIEF 798b (1): every read `refresh` and `tail` make for the
+        region, for a worker thread. Reads only; the region's numbers are
+        handed in, nothing on it is touched. None with no session."""
+        if not session_id:
+            return None
+        region_boundary = 0 if boundary_seq is None else int(boundary_seq)
+        boundary = self.boundary_seq(unreadable=region_boundary)
+        summary = self.summary_row(session_id)
+        floor = max(int(last_row_id), boundary)
+        try:
+            raw = self.store.query(
+                "turns", where={"session_id": session_id, "id": {">": floor}},
+                order="id asc", limit=self.limit)
+        except Exception:  # noqa: BLE001 - unread rows are rows read next time
+            self.log.debug("history: turns unreadable for %s", session_id, exc_info=True)
+            raw = []
+        pending_ids = frozenset(int(i) for i in pending)
+        superseded: frozenset[int] = frozenset()
+        if pending_ids and raw:
+            try:
+                found = self.store.query("turns", where={"id": sorted(pending_ids)})
+                superseded = frozenset(int(r["id"]) for r in found if is_superseded(r))
+            except Exception:  # noqa: BLE001 - an unread mark is a row kept
+                self.log.debug("history: pending marks unreadable for %s", session_id,
+                               exc_info=True)
+        cut = [r for r in raw if r.get("role") == "assistant"
+               and r.get("speech_outcome") == "cut"]
+        tail = self.read_tail(session_id, boundary_seq=region_boundary,
+                              since=int(hold_from))
+        tail_rows: list[Mapping[str, Any]] = []
+        tail_floor = 0
+        if tail is not None and tail.rows:
+            ordered = list(reversed(tail.rows))
+            if len(ordered) >= TAIL_SCAN:
+                tail_floor = int(ordered[0].get("id") or 0)
+            tail_rows = [self.labelled([r])[0] if r.get("role") == "user"
+                         and str(r.get("source") or "") in HIS_TURN_SOURCES else r
+                         for r in ordered if int(r.get("id") or 0) >= int(hold_from)]
+        tail_cut = [r for r in tail_rows if r.get("role") == "assistant"
+                    and r.get("speech_outcome") == "cut"]
+        return HeldHistory(
+            session_id=str(session_id), boundary_seq=boundary, summary=summary,
+            last_row_id=int(last_row_id), rows=tuple(self.labelled(raw)),
+            tool_calls_by_run=self.tool_calls_by_run(raw), pending=pending_ids,
+            superseded=superseded, cut_points=self.cut_points(cut) if cut else {},
+            tail=tail, tail_from=int(hold_from), tail_floor=tail_floor,
+            tail_rows=tuple(tail_rows),
+            tail_calls=dict(tail.tool_calls) if tail is not None else {},
+            tail_cuts=self.cut_points(tail_cut) if tail_cut else {})
 
     def superseded_pending(self, history: SessionHistory,
                            rows: Sequence[Mapping[str, Any]]) -> set[int]:
@@ -3665,6 +3785,8 @@ class HistorySource:
                                  boundary_seq=int(history.boundary_seq),
                                  since=history.hold_from)
         else:
+            if isinstance(held, HeldHistory):
+                held = held.tail
             got = held if isinstance(held, HeldTail) else None
             if got is not None and (got.session_id != history.session_id
                                     or got.boundary_seq != int(history.boundary_seq)
@@ -3705,12 +3827,24 @@ class HistorySource:
                                   "result": c.get("error") or c.get("result")} for c in found]
         return out
 
-    def tail(self, history: SessionHistory) -> list[TailLine]:
+    def tail(self, history: SessionHistory, held: Any = None) -> list[TailLine]:
         """BRIEF 582: the rows held out of the region, as lines, oldest first,
         without the turn in hand (`tail_messages` makes them messages). Never
-        raises: unread is no tail."""
+        raises: unread is no tail.
+
+        BRIEF 798b (1): `held` is the build's `HeldHistory`; when its rows
+        cover the hold as it now stands (the hold only moves forward), the
+        lines are made from them and nothing is read here."""
         if not history.hold_from:
             return []
+        hold = int(history.hold_from)
+        if (isinstance(held, HeldHistory) and held.session_id == history.session_id
+                and held.tail is not None
+                and held.tail.boundary_seq == int(history.boundary_seq)
+                and hold >= max(held.tail_from, held.tail_floor)):
+            return self._tail_lines(
+                history, [r for r in held.tail_rows if int(r.get("id") or 0) >= hold],
+                cut_points=dict(held.tail_cuts) or None, tool_calls=held.tail_calls)
         try:
             rows = self.store.query(
                 "turns", where={"session_id": history.session_id,
@@ -3726,13 +3860,22 @@ class HistorySource:
         #: region's and never a tail line.
         rows = [self.labelled([r])[0] if r.get("role") == "user"
                 and str(r.get("source") or "") in HIS_TURN_SOURCES else r for r in rows]
+        return self._tail_lines(history, rows,
+                                cut_points=self.cut_points(cut) if cut else None,
+                                tool_calls=self.tool_calls_of(rows))
+
+    @staticmethod
+    def _tail_lines(history: SessionHistory, rows: Sequence[Mapping[str, Any]], *,
+                    cut_points: Mapping[int, int] | None,
+                    tool_calls: Mapping[str, list[dict[str, Any]]]) -> list[TailLine]:
+        """`tail`'s lines from its rows, read or held. Reads nothing."""
         for row in rows:  # BRIEF 792: the tail's speaker labels are in use too
             if row.get("role") == "user":
                 NAMES_IN_USE.note(history.session_id,
                                   row_label(row, robot_label=history.robot_label).label)
         lines = tail_lines(rows, robot_label=history.robot_label,
-                           cut_points=self.cut_points(cut) if cut else None,
-                           tool_calls=self.tool_calls_of(rows))
+                           cut_points=dict(cut_points) if cut_points else None,
+                           tool_calls=dict(tool_calls))
         hand = in_hand(lines)
         return lines[:len(lines) - hand] if hand else lines
 

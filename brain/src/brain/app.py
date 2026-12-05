@@ -2538,14 +2538,66 @@ class Brain:
         return glance_aside_dwell_s(engagement=self._engagement_level())
 
     def _scene_conversation(self) -> Any:
-        """The scene's conversation row, or None. One keyed `get`."""
-        try:
-            row = self.store.get("state", "social.scene")
-        except Exception:  # noqa: BLE001
-            return None
-        payload = (row or {}).get("json") or {}
-        got = payload.get("conversation")
+        """The scene's conversation row, or None.
+
+        BRIEF 798b (4): from the scene task's own last row in memory (the row
+        it writes, and reloads at boot), not a keyed `get` on the loop per
+        aside draw (`_aside_defer`, `_aside_band`). Without a scene task the
+        row is read off the loop and held (`_gaze_read`)."""
+        scene = getattr(self, "social_scene", None)
+        if scene is not None:
+            payload = getattr(scene, "_last_row", None) or {}
+        else:
+            def read() -> Any:
+                row = self.store.get("state", "social.scene")
+                return (row or {}).get("json") or {}
+
+            payload = Brain._gaze_read(self, ("scene",), read, pending=None) or {}
+        got = payload.get("conversation") if isinstance(payload, dict) else None
         return got if isinstance(got, dict) else None
+
+    #: BRIEF 798b (4): how long a gaze read's held answer serves before it is
+    #: read again (the driver's own room re-check, `ROOM_RECHECK_S`).
+    GAZE_READ_FRESH_S = 1.0
+
+    def _gaze_read(self, key: tuple[Any, ...], read: Callable[[], Any], *,
+                   pending: Any) -> Any:
+        """BRIEF 798b (4): a gaze-policy read, made on the gaze's own worker
+        thread and HELD: the policy is asked on the loop at 8 Hz, and
+        `binder.left_since`, `room_holds`, `key_bound_to` and the scene row
+        were store reads there. The held answer is returned, and a new read
+        started when it is older than `GAZE_READ_FRESH_S`; with none held
+        yet, `pending`. Off the loop the read is made here. Never raises."""
+        from .store.read_ahead import on_the_loop, submit_off_the_loop
+
+        if not on_the_loop():
+            try:
+                return read()
+            except Exception:  # noqa: BLE001 - a gaze read never stops the head
+                return None
+        held: dict[tuple[Any, ...], tuple[Any, float]] = self.__dict__.setdefault(
+            "_gaze_held", {})
+        reading: set[tuple[Any, ...]] = self.__dict__.setdefault("_gaze_reading", set())
+        got = held.get(key)
+        now = time.monotonic()
+        if key not in reading and (got is None or now - got[1] >= Brain.GAZE_READ_FRESH_S):
+            reading.add(key)
+            if len(held) > 256:
+                held.clear()
+
+            def made() -> None:
+                try:
+                    value = read()
+                except Exception:  # noqa: BLE001 - unread is released, as before
+                    value = None
+                held[key] = (value, time.monotonic())
+                reading.discard(key)
+
+            try:
+                submit_off_the_loop("gaze-reads", made)
+            except Exception:  # noqa: BLE001 - a pool that will not take it
+                reading.discard(key)
+        return pending if got is None else got[0]
 
     def _aside_defer(self) -> bool | None:
         """TASK 226 step 2: hold a due aside while a turn of HIS is live.
@@ -2628,19 +2680,31 @@ class Brain:
         if not who.startswith(binder.KNOWN_ENTITY_PREFIX):
             return None
         name = who[len(binder.KNOWN_ENTITY_PREFIX):]
-        left = binder.left_since(self.store, name, since)
-        if left is None:
-            return None
-        if left:
-            return gp.ROOM_LEFT
-        return gp.ROOM_HOLDS if binder.room_holds(self.store, name, at) else gp.ROOM_EXPIRED
+        store = self.store
+
+        def read() -> str | None:
+            left = binder.left_since(store, name, since)
+            if left is None:
+                return None
+            if left:
+                return gp.ROOM_LEFT
+            return gp.ROOM_HOLDS if binder.room_holds(store, name, at) else gp.ROOM_EXPIRED
+
+        #: BRIEF 798b (4): read off the loop and held; until the first answer
+        #: lands (within the driver's next re-check) the room holds him, the
+        #: state his face was in a frame ago.
+        return Brain._gaze_read(self, ("room", name, since), read, pending=gp.ROOM_HOLDS)
 
     def _gaze_bound(self, key: str, who: str) -> bool | None:
         """BRIEF 386: is the face key `key` the room's for `who` (a re-keyed
         track)? `binder.key_bound_to`."""
         from .turn import binder
 
-        return binder.key_bound_to(self.store, key, who)
+        store = self.store
+        #: BRIEF 798b (4): read off the loop and held; unanswered is "not
+        #: bound yet", and the next frame asks again.
+        return Brain._gaze_read(self, ("bound", key, who),
+                               lambda: binder.key_bound_to(store, key, who), pending=None)
 
     async def start(self) -> Any:
         import datetime as _dt
@@ -3093,7 +3157,13 @@ class Brain:
         # and same shape as `emotion_ledger` below, written after the frame is
         # on the broadcast and unable to fail the send (`_write_row`).
         def sfx_ledger(row: dict[str, Any]) -> Any:
-            return self.store.append(
+            #: BRIEF 798b (3): on the store's writer, in its order: the tap is
+            #: in his reply's broadcast chain and this append held his turn 14
+            #: times. Nothing reads its id.
+            from .store.read_ahead import write_off_the_loop
+
+            return write_off_the_loop(
+                self.store.append,
                 "ledger", {"source": TELEMETRY_SOURCE, "json": dict(row)},
                 writer=TELEMETRY_WRITER,
             )
@@ -8456,9 +8526,41 @@ class Brain:
     async def health_awaited(self) -> dict[str, Any]:
         """BRIEF 526: `health()` for a coroutine caller (the body server's
         `/health`): the store reads awaited first, then the in-memory snapshot
-        on the loop."""
-        await self.refresh_social_store_health()
-        return self.health()
+        on the loop. BRIEF 798b (2): every store read of it on a worker thread
+        (`health_off_the_loop`), whose first pass makes the last-bid reads
+        526 awaited here, so they are not made twice."""
+        return await self.health_off_the_loop()
+
+    async def health_off_the_loop(self) -> dict[str, Any]:
+        """BRIEF 798b (2), planning's ruling: `health()` with its store reads
+        on a worker thread and the live in-memory state it iterates copied
+        on the loop, with no I/O there.
+
+        It read the store from some forty places on the loop (7.8 s in
+        `briefing.last_run_state` under the console's `/health`, 6.0 s in
+        `reach_out.health`, 4.7 s in `current_session_id`). Now the pass runs
+        first on a worker thread with every read kept (`store.ReadCapture`,
+        `RECORD`; its answer is dropped, and a fault in it is only a read
+        not kept), then on the loop with those reads served (`SERVE`): the
+        loop's pass touches no database, and its answer is copied there
+        (containers only) so the caller may serialise it off the loop while
+        the live state moves on. Its keys are `health()`'s, `HEALTH_WRITES`
+        unchanged."""
+        from .store.store import ReadCapture, _detached
+
+        capture = ReadCapture()
+
+        def record() -> None:
+            with capture.capturing(ReadCapture.RECORD), contextlib.suppress(Exception):
+                self.health()
+
+        await asyncio.to_thread(record)
+        with capture.capturing(ReadCapture.SERVE):
+            got = self.health()
+        if capture.missed:
+            log.debug("health: %d read(s) not taken ahead, answered empty: %s",
+                      len(capture.missed), capture.missed[:5])
+        return _detached(got)
 
     def _addressed_shadow_health(self) -> dict[str, Any]:
         """`/health.social.addressed_shadow`: 335's four counters.
@@ -9732,6 +9834,12 @@ class Brain:
                 self.views.stop()
         self._shutdown_step = "stop.store"
         if self.store is not None:
+            #: BRIEF 798b (3): the writes queued on the store's writer are
+            #: made before the store closes under them (bounded).
+            from .store.read_ahead import drain_store_writer
+
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(drain_store_writer(), timeout=10.0)
             self.store.close()
         log.info("brain stopped")
 

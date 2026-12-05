@@ -53,6 +53,7 @@ from typing import Any
 
 import httpx
 from fastapi import APIRouter, Request, Response
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from ..store.errors import ColumnError, KnobBoundsError, TableKindError, UnknownTableError
@@ -1891,10 +1892,12 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         return promptmod.payload(entry, api=api, now=time.time())
 
     @router.get("/health", summary="brain, engines, store, integrations, prefix")
-    async def health(request: Request) -> dict[str, Any]:
+    async def health(request: Request) -> Response:
         api.authorize(request)
         force = request.query_params.get("force") in ("1", "true", "yes")
-        return await api.monitor.health(force=force)
+        obj = await api.monitor.health(force=force)
+        #: BRIEF 798b (2): serialised off the loop, from the copy taken on it.
+        return await asyncio.to_thread(lambda: JSONResponse(jsonable_encoder(obj)))
 
     # ----------------------------------------------------------- write paths
 

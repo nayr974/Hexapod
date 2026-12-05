@@ -3083,9 +3083,13 @@ class GateStack:
                     bearing = (key if isinstance(key, str) and key else None,
                                float(yaw), at)
             if seen_at is None:
-                events = store.query("ledger", {"source": SEED_PERCEPTION_SOURCE,
-                                                "event": [PERSON_ENTER, PERSON_LEAVE]},
-                                     "id desc", 1)
+                #: BRIEF 798b (7): one seek per event, the newer kept: an
+                #: `event IN (...)` walks the source by id on the live plan.
+                events = sorted(
+                    (row for event in (PERSON_ENTER, PERSON_LEAVE)
+                     for row in store.query("ledger", {"source": SEED_PERCEPTION_SOURCE,
+                                                       "event": event}, "id desc", 1)),
+                    key=lambda r: int(r.get("id") or 0), reverse=True)[:1]
                 for row in events or ():
                     payload = row.get("json") if isinstance(row, Mapping) else None
                     payload = payload if isinstance(payload, Mapping) else {}
