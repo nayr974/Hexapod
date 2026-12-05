@@ -634,7 +634,10 @@ the answered ones is found through a word index with the pairwise test's exact r
 (810), a row the grounds of an item stand on is read once per collect and read again
 only if the collect wrote it (812: 49,019 rows read by two faculties, then 1,645), and the
 job's end row carries each faculty's seconds and rows (`stages`). A collect took 25 to
-29 s on the live store before and about 7 s after. An item written before topics
+29 s on the live store before and about 7 s after. What it may bring up from talk is
+read over the whole thirty days of the live session's turns, with no row limit (816: a
+limit of 6,000 rows had begun to cut the window short); each turn's words are kept by
+turn id in the warm state and made once. An item written before topics
 existed is never raised: it is kept, marked superseded, and its text joins its topic (373).
 A bid with nothing to say that he does not take up makes the next such bid wait, seven
 minutes, then fifteen, thirty, an hour; his answer, his word to it, or an arrival clears
