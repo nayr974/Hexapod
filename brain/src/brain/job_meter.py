@@ -119,12 +119,19 @@ class JobMeter:
             self.waiting_on = None
             self.changed.set()
 
-    def note_stage(self, name: str, seconds: float, rows: int) -> None:
+    def note_stage(self, name: str, seconds: float, rows: int,
+                   fields: dict[str, Any] | None = None) -> None:
         """BRIEF 807: one stage's run, added to its line. Any thread: one
-        dict per stage, each assignment atomic under the GIL."""
+        dict per stage, each assignment atomic under the GIL. BRIEF 823:
+        `fields` are the stage's own counts (the keep's, on a faculty that
+        read `reach.context`), added up like its rows."""
         got = self.stages.get(name) or {"s": 0.0, "rows": 0}
-        self.stages[name] = {"s": round(float(got["s"]) + float(seconds), 3),
-                             "rows": int(got["rows"]) + int(rows)}
+        line: dict[str, float | int] = {**got, "s": round(float(got["s"]) + float(seconds), 3),
+                                        "rows": int(got["rows"]) + int(rows)}
+        for key, value in (fields or {}).items():
+            if key not in ("s", "rows") and isinstance(value, int | float):
+                line[key] = line.get(key, 0) + value
+        self.stages[name] = line
 
     def close(self) -> None:
         self.closed = True
@@ -183,7 +190,7 @@ def doing(what: str) -> Iterator[None]:
 
 
 @contextlib.contextmanager
-def stage(name: str) -> Iterator[None]:
+def stage(name: str) -> Iterator[dict[str, Any] | None]:
     """BRIEF 807: one named stage of the running job: its wall seconds and the
     rows the store handed back inside it (`read_clock.counting`) go on the
     meter's `stages`, and while it runs it is what the job is `doing` (so a
@@ -195,11 +202,13 @@ def stage(name: str) -> Iterator[None]:
         return
     meter._doing.append(name)
     t0 = time.perf_counter()
+    #: BRIEF 823: what the stage puts in this dict joins its line.
+    fields: dict[str, Any] = {}
     with counting() as tally:
         try:
-            yield
+            yield fields
         finally:
-            meter.note_stage(name, time.perf_counter() - t0, tally.rows)
+            meter.note_stage(name, time.perf_counter() - t0, tally.rows, fields)
             with contextlib.suppress(ValueError):
                 meter._doing.remove(name)
 

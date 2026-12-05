@@ -45,7 +45,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import cooling, sighting, worth
+from . import cooling, reach, sighting, worth
 from .candidates import QUEUE_TTL_S, Candidate, ref_for
 from .common import (
     DEFAULT_TZ,
@@ -3074,8 +3074,14 @@ def _collect(store: Any, *, now: float, writers: Sequence[Any], tz: str,
             continue
         held = _COLLECT_CACHE.set(cache)
         try:
-            with stage(writer_name(writer)):
-                offered = list(items_for(store, now=now, tz=tz) or ())
+            with stage(writer_name(writer)) as line, reach.keep_tally() as kept:
+                try:
+                    offered = list(items_for(store, now=now, tz=tz) or ())
+                finally:
+                    #: BRIEF 823: a faculty that read `reach.context` has the
+                    #: keep's counts on its line (`keep_hit`, `keep_made`).
+                    if isinstance(line, dict) and kept.touched():
+                        line.update(kept.fields())
         except Exception:  # noqa: BLE001 - one faculty never stops the agenda
             failed += 1
             continue
