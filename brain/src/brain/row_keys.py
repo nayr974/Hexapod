@@ -475,6 +475,8 @@ __all__ = [
     "ABORTED_IN",
     "ABORTED_IN_WAITING",
     "ABORTED_IN_IN_FLIGHT",
+    "ABORTED_BY",
+    "ABORTED_BY_PREEMPT",
     "WARM_UNCACHED",
     "WARM_UNCACHED_CLEAN",
     "SYSTEM_SHA_CHARS",
@@ -2970,6 +2972,14 @@ UNCACHED_DERIVED_TTFT = "ttft_fit_results_69"
 ABORTED_IN = "aborted_in"
 ABORTED_IN_WAITING = "waiting"
 ABORTED_IN_IN_FLIGHT = "in_flight"
+#: BRIEF 822 (decision 216): beside `aborted_in` on the same row, WHAT stopped
+#: the call: the abort's own reason (`_Ambient.aborted_by`: `voice`,
+#: `speech onset`, `a reply is coming`, ...) or `preempt` -- his turn's pool
+#: preemption took this ambient call's slot (`pool.Lease.stop`). Before 822
+#: the reason was only in `error_message`, and a preempted ambient call wrote
+#: `PoolPreempted` with no `aborted_in` at all. Absent when `aborted_in` is.
+ABORTED_BY = "aborted_by"
+ABORTED_BY_PREEMPT = "preempt"
 
 
 # =====================================================================
