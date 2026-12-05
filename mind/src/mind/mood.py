@@ -1904,12 +1904,19 @@ def object_appraisal(
     last = state.get("last_objects")
     state["last_objects"] = list(objects)
     seen_at = dict(state.get("object_seen_at") or {})
+    #: BRIEF 829 (planning's ruling): an EMPTY `last_objects` beside an empty
+    #: `object_seen_at` is "no baseline yet", as `None` is. Until 829 the
+    #: input read the 200 oldest rows and was `()` on every tick, so the live
+    #: row holds `[]` and `{}`; read as a baseline, the first tick after 829
+    #: would have fired on every charged class in the room in turn. The first
+    #: tick records the set and fires nothing; a class entering after it fires.
+    unseeded = last is None or (not last and not seen_at)
     for cls, at in list(seen_at.items()):
         if pressure(as_float(at), now=now, weight=OBJECT_W,
                     half_life=OBJECT_HL_S) < 0.05:
             seen_at.pop(cls, None)
     state["object_seen_at"] = seen_at
-    if last is None:  # first observation only seeds: no startup burst
+    if unseeded:  # first observation only seeds: no startup burst
         return None
     fired: Episode | None = None
     for cls in objects:

@@ -458,7 +458,7 @@ def test_object_appraisal_seeds_then_cools_down():
     seed = _inputs(objects=("teapot",), charge=lambda k: charge(k) or 0.0)
     assert mood.object_appraisal(state, seed, AT, vb=0.28, ab=0.42) is None
 
-    state["last_objects"] = []
+    state["last_objects"] = ["floor"]  # a baseline without the teapot (829)
     fired = mood.object_appraisal(state, seed, AT + 60, vb=0.28, ab=0.42)
     assert (fired.tag, fired.source) == ("affectionate", "object")
     assert fired.intensity == pytest.approx(0.4)
@@ -479,7 +479,7 @@ def test_object_appraisal_seeds_then_cools_down():
 def test_object_appraisal_negative_is_confused():
     """[rule 52] a disliked class reads confused, and the nudge is signed."""
     state = mood.fresh_state(AT, alone=False)
-    state["last_objects"] = []
+    state["last_objects"] = ["floor"]  # a baseline without the clock (829)
     fired = mood.object_appraisal(
         state, _inputs(objects=("clock",), charge=lambda k: -0.8), AT, vb=0.28, ab=0.42)
     assert fired.tag == "confused"

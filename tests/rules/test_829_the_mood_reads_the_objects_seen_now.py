@@ -169,3 +169,25 @@ def test_the_read_is_a_SEARCH_of_kind_and_last_seen(tmp_path, stats):
         plan = _plan(handle, where, order)
         assert plan == ("SEARCH entities USING INDEX entities_kind_last_seen "
                         "(kind=? AND last_seen>?)"), plan
+
+
+def test_an_empty_baseline_is_none_yet_the_first_tick_seeds_the_second_fires():
+    """Planning's ruling: `last_objects == []` with `object_seen_at == {}` (the
+    live mood row before 829, from the read that was always empty) is no
+    baseline yet. The first tick records the set and fires nothing; on the
+    second a charged class that enters fires as rule 52 says."""
+    charges = {"coffee_can": 0.58, "desk": 0.49, "guitar": 0.43}
+    state = mood.fresh_state(AT, alone=False)
+    state["last_objects"] = []
+    state["object_seen_at"] = {}
+    first = mood.MoodInputs(present=(), objects=("coffee_can", "desk"),
+                            charge=lambda k: charges.get(k, 0.0))
+    assert mood.object_appraisal(state, first, AT, vb=0.28, ab=0.42) is None
+    assert state["last_objects"] == ["coffee_can", "desk"]
+    assert state["object_seen_at"] == {}
+    second = mood.MoodInputs(present=(), objects=("guitar", "coffee_can", "desk"),
+                             charge=lambda k: charges.get(k, 0.0))
+    fired = mood.object_appraisal(state, second, AT + 60.0, vb=0.28, ab=0.42)
+    assert fired is not None and (fired.nuance, fired.source) == ("guitar", "object"), fired
+    assert fired.tag == "happy"
+    assert state["object_seen_at"] == {"guitar": AT + 60.0}
