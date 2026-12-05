@@ -38,6 +38,7 @@ which is not what a knob is for.
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -2911,6 +2912,23 @@ def on_fragment(store: Any, item: Item, *, was: set[str] | frozenset[str] = froz
     return True
 
 
+#: **BRIEF 808: THE COLLECT'S ONE CACHE.** What a collect reads whole is
+#: read once into one dict for that collect (807's look cache, now held by
+#: `collect` itself): the pages and facts of the look, and the open curiosity
+#: rows `topics` and `pursuit` each read (`curiosity.open_rows(cache=)`). A
+#: faculty's `agenda_items(store, now=, tz=)` signature is every faculty's,
+#: so the cache reaches it as the collect's context, set only while a
+#: faculty's items are being collected; outside a collect it is None and
+#: every read is the read it always was.
+_COLLECT_CACHE: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar(
+    "agenda_collect_cache", default=None)
+
+
+def collect_cache() -> dict[str, Any] | None:
+    """BRIEF 808: the running collect's cache, or None outside a collect."""
+    return _COLLECT_CACHE.get()
+
+
 def _unmetered(name: str) -> contextlib.AbstractContextManager[Any]:
     return contextlib.nullcontext()
 
@@ -3005,16 +3023,21 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     #: turn, and this collect's.
     was_cut = {str(i) for i in (state.get(FRAGMENT_REFUSED_KEY) or ())}
     cut_now: list[str] = []
+    #: BRIEF 808: one cache for the collect, the faculties' and the look's.
+    cache: dict[str, Any] = {}
     for writer in writers:
         items_for = getattr(writer, "agenda_items", None)
         if items_for is None:
             continue
+        held = _COLLECT_CACHE.set(cache)
         try:
             with stage(writer_name(writer)):
                 offered = list(items_for(store, now=now, tz=tz) or ())
         except Exception:  # noqa: BLE001 - one faculty never stops the agenda
             failed += 1
             continue
+        finally:
+            _COLLECT_CACHE.reset(held)
         with stage("add"):
             for item in offered:
                 #: BRIEF 373: A RAW ORIGIN IS NOT A WRITER. An Item of origin loom,
@@ -3050,7 +3073,7 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
         log_suppressed(store, state, now=now, tz=tz)
     #: BRIEF 742: LOOK BEFORE ASKING, here on the collect's worker thread.
     with stage("look"):
-        look_before_asking(store, state, now=now)
+        look_before_asking(store, state, now=now, cache=cache)
     #: BRIEF 764 (4a, 4b): the door a camera-only item passed, and a cold
     #: ask's price terms, written on its row.
     with stage("door_price"):
@@ -3077,7 +3100,8 @@ LOOK_FIELDS: tuple[str, ...] = (KNOWS_FIELD, FORM_FIELD, NEW_FIELD)
 LOOK_ORIGINS: tuple[str, ...] = ("curiosity", "topic")
 
 
-def look_before_asking(store: Any, state: dict[str, Any], *, now: float) -> int:
+def look_before_asking(store: Any, state: dict[str, Any], *, now: float,
+                       cache: dict[str, Any] | None = None) -> int:
     """BRIEF 742 (design 3.7): FOR EVERY ITEM WHOSE FORM IS `ask`, what it
     already holds on the subject (`telling.look`) rides on its row as `knows`
     with ref and standing; with a told line its `form` is `tell_ask`, with a
@@ -3090,7 +3114,7 @@ def look_before_asking(store: Any, state: dict[str, Any], *, now: float) -> int:
     from . import reach, residents, telling
     from . import subject as subj
 
-    cache: dict[str, Any] = {}
+    cache = cache if cache is not None else {}
     lexicon = None
     n = 0
     for row in state.get("items") or ():

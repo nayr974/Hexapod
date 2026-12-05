@@ -591,13 +591,14 @@ def asked_rows(store: StoreLike, *, now: float) -> list[tuple[str, dict[str, Any
     from .telling import unplaced
     from .topics import answered_twin
 
-    out = [(k, r) for k, r in curiosity.open_rows(store)
+    #: BRIEF 808: in a collect, the collect's one read (`agenda.collect_cache`).
+    out = [(k, r) for k, r in curiosity.open_rows(store, cache=agenda.collect_cache())
            if route_of(k, r) == ROUTE_ASKED and not residents.is_arm(k, r)
            and about_him_or_the_room(r) and not own_error(r.get("question"))
            and not unplaced(store, r, now=now)]
     #: BRIEF 764 (2): nor a question he has answered, asked again.
     if out:
-        answered = residents.read_resolved_curiosities(store)
+        answered = curiosity.resolved_rows(store, cache=agenda.collect_cache())
         out = [(k, r) for k, r in out if not answered_twin(store, r, answered=answered)]
     out.sort(key=lambda kr: -curiosity.effective_salience(kr[1], now))
     return out

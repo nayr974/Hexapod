@@ -282,7 +282,9 @@ def live(store: StoreLike, now: float) -> list[tuple[str, dict[str, Any]]]:
     """Every live topic, highest effective salience first."""
     from .curiosity import effective_salience, open_rows
 
-    out = [(k, r) for k, r in open_rows(store) if is_topic(k, r, now)]
+    #: BRIEF 808: in a collect, the collect's one read (`agenda.collect_cache`).
+    out = [(k, r) for k, r in open_rows(store, cache=agenda.collect_cache())
+           if is_topic(k, r, now)]
     out.sort(key=lambda kr: -effective_salience(kr[1], now))
     return out
 
@@ -607,9 +609,10 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
             continue
         #: BRIEF 764 (2): nor a question he has answered, asked again.
         if answered is None:
-            from . import residents
+            from .curiosity import resolved_rows
 
-            answered = residents.read_resolved_curiosities(store)
+            #: BRIEF 808: in a collect, the collect's one read.
+            answered = resolved_rows(store, cache=agenda.collect_cache())
         if answered_twin(store, row, answered=answered):
             continue
         #: BRIEF 758: one resting on overheard speech alone is raised (741 (4)
