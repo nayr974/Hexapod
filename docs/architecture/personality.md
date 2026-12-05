@@ -631,8 +631,10 @@ due item, highest want first. The list is collected by one job (`mind_agenda`, u
 wall cap) that asks each faculty for its items; within one collect the pages, the facts
 and the open questions are each read once and shared (807, 808), a question's twin among
 the answered ones is found through a word index with the pairwise test's exact result
-(810), and the job's end row carries each faculty's seconds and rows (`stages`). A
-collect took 25 to 29 s on the live store before and 7 s after. An item written before topics
+(810), a row the grounds of an item stand on is read once per collect and read again
+only if the collect wrote it (812: 49,019 rows read by two faculties, then 1,645), and the
+job's end row carries each faculty's seconds and rows (`stages`). A collect took 25 to
+29 s on the live store before and about 7 s after. An item written before topics
 existed is never raised: it is kept, marked superseded, and its text joins its topic (373).
 A bid with nothing to say that he does not take up makes the next such bid wait, seven
 minutes, then fifteen, thirty, an hour; his answer, his word to it, or an arrival clears
