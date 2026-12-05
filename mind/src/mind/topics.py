@@ -233,30 +233,108 @@ TWIN_SHARE = 0.75
 
 
 def answered_twin(store: StoreLike, row: Mapping[str, Any], *,
-                  answered: Sequence[tuple[str, dict[str, Any]]] | None = None) -> str:
+                  answered: Sequence[tuple[str, dict[str, Any]]] | None = None,
+                  index: TwinIndex | None = None) -> str:
     """BRIEF 764 (2): the key of a question he answered that this row asks
     again (the words matcher's content words, `TWIN_SHARE` of the shorter),
-    or "". Reads the resolved rows unless handed. Never raises."""
-    from . import residents
-    from . import subject as subj
+    or "". Reads the resolved rows unless handed them (`answered`) or their
+    index (`index`, BRIEF 810: `twin_index`). Never raises."""
+    if index is None:
+        memo: dict[str, frozenset[str]] = {}
+        if len(_words_of(_question(row), memo)) < TWIN_MIN_SHARED:
+            return ""
+        try:
+            pool = answered if answered is not None else residents.read_resolved_curiosities(store)
+        except Exception:  # noqa: BLE001 - an unread pool holds nothing back
+            return ""
+        index = TwinIndex(pool, memo=memo)
+    return index.twin(row)
 
-    mine = subj.words(_question(row))
-    if len(mine) < TWIN_MIN_SHARED:
+
+#: **BRIEF 810: THE TWIN TEST IS A LOOKUP, NOT A PAIRWISE SCAN.** On live
+#: (12-05) pursuit's 352 asked rows were each compared with the 838 answered
+#: by computing BOTH questions' words (`subject.words`, its `_initials_of`)
+#: for every pair: 248,094 calls a collect, 15 s of the agenda's 25 to 29.
+#: Now each question's words are computed ONCE per collect (asked and
+#: answered alike, `WORDS_CACHE` in the collect's cache), and the answered
+#: pool is indexed by word (`TwinIndex`): a row's candidates are the answered
+#: rows sharing at least `TWIN_MIN_SHARED` of its words, and on those only
+#: the comparison is the one it always was, in the pool's order. A row
+#: sharing fewer could never pass it, so the answer is the pairwise one, row
+#: for row (the 810 test holds the old function beside it).
+TWIN_INDEX_CACHE = "topics.twin_index"
+WORDS_CACHE = "topics.question_words"
+
+
+def _words_of(text: str, memo: dict[str, frozenset[str]]) -> frozenset[str]:
+    """`subject.words(text)`, once per text in `memo`."""
+    found = memo.get(text)
+    if found is None:
+        from . import subject as subj
+
+        found = memo[text] = subj.words(text)
+    return found
+
+
+class TwinIndex:
+    """BRIEF 810: the answered pool (`ANSWERED_VIA` resolved rows, in its
+    order) with each question's words, indexed by word."""
+
+    def __init__(self, pool: Iterable[tuple[str, Mapping[str, Any]]], *,
+                 memo: dict[str, frozenset[str]] | None = None) -> None:
+        self.memo: dict[str, frozenset[str]] = memo if memo is not None else {}
+        self.keys: list[str] = []
+        self.words: list[frozenset[str]] = []
+        self.by_word: dict[str, list[int]] = {}
+        for key, other in pool:
+            if str(other.get("status") or "") != "resolved" \
+                    or str(other.get("resolve_via") or "") not in ANSWERED_VIA:
+                continue
+            theirs = _words_of(_question(other), self.memo)
+            at = len(self.keys)
+            self.keys.append(str(key))
+            self.words.append(theirs)
+            for word in theirs:
+                self.by_word.setdefault(word, []).append(at)
+
+    def _candidates(self, mine: Iterable[str]) -> list[int]:
+        """The answered rows, in pool order, sharing `TWIN_MIN_SHARED` or more
+        of `mine`; every row when that floor is under one word."""
+        if TWIN_MIN_SHARED < 1:
+            return list(range(len(self.keys)))
+        counts: dict[int, int] = {}
+        for word in mine:
+            for at in self.by_word.get(word, ()):
+                counts[at] = counts.get(at, 0) + 1
+        return sorted(at for at, n in counts.items() if n >= TWIN_MIN_SHARED)
+
+    def twin(self, row: Mapping[str, Any]) -> str:
+        """`answered_twin` for `row` against this pool."""
+        mine = _words_of(_question(row), self.memo)
+        if len(mine) < TWIN_MIN_SHARED:
+            return ""
+        for at in self._candidates(mine):
+            theirs = self.words[at]
+            shared = mine & theirs
+            if len(shared) >= TWIN_MIN_SHARED and \
+                    len(shared) >= TWIN_SHARE * min(len(mine), len(theirs)):
+                return self.keys[at]
         return ""
-    try:
-        pool = answered if answered is not None else residents.read_resolved_curiosities(store)
-    except Exception:  # noqa: BLE001 - an unread pool holds nothing back
-        return ""
-    for key, other in pool:
-        if str(other.get("status") or "") != "resolved" \
-                or str(other.get("resolve_via") or "") not in ANSWERED_VIA:
-            continue
-        theirs = subj.words(_question(other))
-        shared = mine & theirs
-        if len(shared) >= TWIN_MIN_SHARED and \
-                len(shared) >= TWIN_SHARE * min(len(mine), len(theirs)):
-            return str(key)
-    return ""
+
+
+def twin_index(store: StoreLike, *, cache: dict[str, Any] | None = None) -> TwinIndex:
+    """BRIEF 810: the answered pool's `TwinIndex`; in a collect (its `cache`,
+    `agenda.collect_cache`) built once from the collect's one read of the
+    pool (`curiosity.resolved_rows`) and held, with every question's words."""
+    from .curiosity import resolved_rows
+
+    if cache is None:
+        return TwinIndex(resolved_rows(store))
+    held = cache.get(TWIN_INDEX_CACHE)
+    if held is None:
+        held = cache[TWIN_INDEX_CACHE] = TwinIndex(
+            resolved_rows(store, cache=cache), memo=cache.setdefault(WORDS_CACHE, {}))
+    return held
 
 
 def is_topic(key: str, row: Mapping[str, Any], now: float) -> bool:
@@ -647,7 +725,7 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
     rows = live(store, now)
     from .recount import own_error
 
-    answered: list[tuple[str, dict[str, Any]]] | None = None
+    answered: TwinIndex | None = None
     for key, row in rows:
         #: BRIEF 716 (c): a topic about its own error is kept as a thought,
         #: never raised (the asked route's rule, `pursuit.asked_rows`).
@@ -660,11 +738,10 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
             continue
         #: BRIEF 764 (2): nor a question he has answered, asked again.
         if answered is None:
-            from .curiosity import resolved_rows
-
-            #: BRIEF 808: in a collect, the collect's one read.
-            answered = resolved_rows(store, cache=agenda.collect_cache())
-        if answered_twin(store, row, answered=answered):
+            #: BRIEF 808: in a collect, the collect's one read; BRIEF 810:
+            #: indexed by word, each question's words once a collect.
+            answered = twin_index(store, cache=agenda.collect_cache())
+        if answered_twin(store, row, index=answered):
             continue
         #: BRIEF 758: one resting on overheard speech alone is raised (741 (4)
         #: reversed), worded as overheard.
@@ -778,7 +855,8 @@ def _ledger(store: StoreLike, row: Mapping[str, Any]) -> None:
 
 __all__ = [
     "DEFAULT_RAISE_MIN_WORK", "DEFAULT_SIMILARITY", "DEFAULT_WORK_LIFT", "HEALTH_KEYS",
-    "ORIGIN", "RAISE_MIN_WORK_ENV", "SIMILARITY_ENV", "STATE", "VALUE_BASE",
+    "ORIGIN", "RAISE_MIN_WORK_ENV", "SIMILARITY_ENV", "STATE", "TWIN_INDEX_CACHE",
+    "VALUE_BASE", "WORDS_CACHE", "TwinIndex", "answered_twin", "twin_index",
     "VALUE_CAP", "VALUE_PER_WORK", "WORK_LIFT_ENV", "adds_something", "agenda_items",
     "follow", "for_prompt", "health", "join", "live", "match", "merge_duplicates",
     "next_to_work", "note_work", "raisable", "render", "score", "under_bar",
