@@ -202,19 +202,49 @@ async def test_a_reply_cut_at_the_cap_is_counted_truncated_beside_bad_json(store
     assert thought_rows(store) == []
 
 
+class _Arriving(Gateway):
+    """457's fake Tier B client, and an event set the moment a call reaches it
+    (BRIEF 813): the call is then provably out, its onset baseline read."""
+
+    def __init__(self, replies: list[Any], gate: asyncio.Event | None = None) -> None:
+        super().__init__(replies, gate)
+        self.arrived = asyncio.Event()
+
+    async def complete_json(self, req: Any) -> Any:
+        self.arrived.set()
+        return await super().complete_json(req)
+
+
 @pytest.mark.asyncio
-async def test_a_pass_cancelled_by_his_speech_is_paused_and_its_event_is_in_the_next(store):
+async def test_a_pass_cancelled_by_his_speech_is_paused_and_its_event_is_in_the_next(
+        store, monkeypatch):
     """WHAT REDS THIS (pre-467): the cancelled pass's events went back into the
     wait and the next pass took the five most salient, so his turns crowded
-    out the change that started the cancelled one."""
+    out the change that started the cancelled one.
+
+    BRIEF 813: every wait is on the thing it means. The onset moves only once
+    the call has reached the gateway (a 10 ms sleep decided it, and under the
+    12-shard load the onset could move before the pass read its baseline, so
+    the call ran to its deadline and the 2 s `wait_for` timed out). The pass
+    is then awaited with no deadline of the test's own, and the pass's own
+    3 s budget is lifted so the box's load cannot end the call before the
+    onset watch does: the pass ends because his speech closed it."""
+    mod = sc()
+    monkeypatch.setattr(mod, "DEADLINE_S", 600.0)
     onset = Onset()
     gate = asyncio.Event()
-    fac, gw, _box = bench(store, [], onset=onset, gate=gate)
+    fac, _gw, _box = bench(store, [], onset=onset)
+    gw = _Arriving([], gate)
+    fac.mind.gateway = gw
     first = sev(store, "Ryan sets a parcel on the desk", salience=0.6)
-    await fac.run()
-    await asyncio.sleep(0.01)
+    got = await fac.run()
+    assert got["started"] is True
+    arrived = asyncio.ensure_future(gw.arrived.wait())
+    await asyncio.wait({arrived, fac._task}, return_when=asyncio.FIRST_COMPLETED)
+    assert arrived.done() and not fac._task.done(), "the pass ended before its call"
     onset.busy, onset.seq = True, onset.seq + 1
-    await asyncio.wait_for(fac._task, timeout=2.0)
+    await fac._task
+    assert fac.health()["last_error"] == mod.ABORTED, fac.health()
     assert fac.health()["paused"] == 1
     #: while he speaks, six of his turns arrive, each more salient
     for i in range(6):
