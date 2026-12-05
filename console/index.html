@@ -7639,7 +7639,10 @@ const DOMAINS = [
       //: records it keeps and the facts in them are under it; the page is a
       //: person a row, with what it knows and how its acts land with them.
       ["People it knows", Object.assign(withOver(mindSection("people", "remember"), peopleOver), {
-        group: "What it keeps", was: ["people"], fig: "people", gload: peopleLoad, under: peopleUnder })],
+        group: "What it keeps", was: ["people"], fig: "people", gload: peopleLoad, under: peopleUnder,
+        //: BRIEF 826: the days after which a person nobody named is retired by
+        //: the nightly; read by the leg at the next night's run.
+        knobs: ["people.unnamed_expire_days"] })],
       //: SLICE 6 (the plan's 7.9): the note the night left for him, and
       //: whether it still waits.
       ["Notes", Object.assign(mindSection("correspond", "remember"), {

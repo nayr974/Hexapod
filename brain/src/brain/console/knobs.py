@@ -49,6 +49,7 @@ import math
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from mind import people_expiry as _people_expiry
 from mind import prices as _mind_prices
 
 from ..gateway_voice import second_pass as _second_pass
@@ -323,12 +324,26 @@ CATALOGUE: tuple[KnobSpec, ...] = (
         max=_unmute_evidence.UNMUTE_HALF_LIFE_MAX_S,
         description=_unmute_evidence.UNMUTE_HALF_LIFE_DESCRIPTION,
     ),
+    #: --- BRIEF 826: the days after which a person row nobody named is
+    #: retired by the nightly (`mind.people_expiry`). Read by the leg from the
+    #: store at each night's run, so a write is live with no applier.
+    _spec(
+        _people_expiry.EXPIRE_DAYS_KNOB,
+        type="int",
+        value=_people_expiry.EXPIRE_DAYS,
+        min=_people_expiry.EXPIRE_DAYS_MIN,
+        max=_people_expiry.EXPIRE_DAYS_MAX,
+        description=_people_expiry.EXPIRE_DAYS_DESCRIPTION,
+    ),
 )
 
 CATALOGUE_BY_NAME: dict[str, KnobSpec] = {spec.name: spec for spec in CATALOGUE}
 #: BRIEF 740 (1): the knobs the mind reads from the store itself, each tick:
 #: live with no applier.
 READ_BY_THE_MIND: frozenset[str] = frozenset(p.name for p in _mind_prices.SETTINGS)
+#: BRIEF 826: the knobs a nightly leg reads from the store itself, at each
+#: night's run: live with no applier.
+READ_BY_THE_NIGHT: frozenset[str] = frozenset({_people_expiry.EXPIRE_DAYS_KNOB})
 #: BRIEF 746 (1): the knobs the voice gateway reads from the store itself, at
 #: each turn's onset: live with no applier.
 READ_BY_THE_GATEWAY: frozenset[str] = frozenset(
@@ -704,6 +719,7 @@ def public(
     #: Brief 721: and the sampling table's group rows, the same way.
     out["live"] = (row.get("key") in APPLIERS or row.get("key") in CONSOLE_KNOBS.values()
                    or row.get("key") in READ_BY_THE_MIND
+                   or row.get("key") in READ_BY_THE_NIGHT
                    or row.get("key") in READ_BY_THE_GATEWAY
                    or row.get("key") in READ_BY_THE_GATE
                    or any(row.get("key") in g.values() for g in GROUP_KNOBS.values()))
@@ -732,6 +748,7 @@ __all__ = [
     "READ_BY_THE_GATE",
     "READ_BY_THE_GATEWAY",
     "READ_BY_THE_MIND",
+    "READ_BY_THE_NIGHT",
     "SFX_LEVEL_KNOBS",
     "live_config",
     "live_values",

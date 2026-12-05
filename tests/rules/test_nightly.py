@@ -639,6 +639,9 @@ RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
     "soul": (1800.0, "no rule (brief 686: s1's 1800 s window ceiling)"),
     # BRIEF 702b: deterministic, one row read and one written; no model call.
     "standing_objects": (60.0, "no rule (702b: a deterministic fold, no model call)"),
+    # BRIEF 826: deterministic, one read of the person rows and a write per row
+    # retired; no model call.
+    "people_expiry": (60.0, "no rule (826: a deterministic retirement, no model call)"),
 }
 
 

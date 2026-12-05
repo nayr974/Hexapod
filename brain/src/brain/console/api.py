@@ -2031,6 +2031,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                 if restart_required
                 else applied or (f"stored; {name} is read at the mind's next tick"
                                  if name in knobmod.READ_BY_THE_MIND else
+                                 f"stored; {name} is read at the next night's run"
+                                 if name in knobmod.READ_BY_THE_NIGHT else
                                  f"stored; {name} is read at his next turn's start"
                                  if name in knobmod.READ_BY_THE_GATEWAY else
                                  f"stored; {name} is read at his next line the gate weighs"

@@ -1349,6 +1349,8 @@ def test_migration_0011_up_on_a_v10_store_keeps_every_entity_row(tmp_path: Path)
         ("entities_kind_last_seen", 0, ["kind", "last_seen"]),
         # BRIEF 824: migration 0032, the named person rows (partial).
         ("entities_person_label", 0, ["kind", "label"]),
+        # BRIEF 826: migration 0033, the merged person rows (partial).
+        ("entities_person_merged", 0, ["kind", "merged_into"]),
     ]
     conn = sqlite3.connect(str(path))
     try:

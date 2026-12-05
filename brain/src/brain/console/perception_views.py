@@ -1112,8 +1112,10 @@ def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
     # the same human as the row it points at -- perception keeps writing it
     # for the seconds before a face locks, so it is fresh, not stale, and only
     # the pointer tells them apart.
+    #: BRIEF 826: and a row retired with no survivor (an unnamed stranger
+    #: the nightly expired) is nobody here: either retirement, `_retired`.
     entities = {r.get("key"): r for r in entity_rows
-                if isinstance(r.get("key"), str) and _merged_into(r) is None}
+                if isinstance(r.get("key"), str) and not _retired(r)}
 
     banked: dict[str, int] = {}
     for proto in _rows(store, "face_prototypes", missing, order="person_key asc",
@@ -1575,7 +1577,11 @@ def people(store: Any, *, now: float | None = None,
                      order="last_seen desc", limit=limit):
         key = row.get("key")
         # One line per person: the retired half of a merge is not a person.
-        if _merged_into(row) is not None:
+        # BRIEF 826: nor is a row retired with no survivor -- an unnamed
+        # stranger the nightly expired (`expired_unnamed_<day>`) or task 35's
+        # phantom bank -- so the page neither lists nor counts it. Its own
+        # page (`person`, by key) still reads it, reason and all.
+        if _retired(row):
             continue
         out.append({
             "key": key,
@@ -2593,8 +2599,9 @@ def refresh_target(store: Any, *, long_: bool = False, now: float | None = None,
                                     order="last_seen desc", limit=people_limit)
                    # Task 34 Part C: a retired row is the same person as the
                    # row it points at, so it must not be a second glance
-                   # target at the same bearing.
-                   if _merged_into(r) is None]
+                   # target at the same bearing. BRIEF 826: nor is a row
+                   # retired with no survivor a glance target at all.
+                   if not _retired(r)]
     seen_keys = {r.get("key") for r in person_rows}
     for row in person_rows + [dict(r) for k, r in roster.items() if k not in seen_keys]:
         key = row.get("key")

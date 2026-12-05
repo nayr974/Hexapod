@@ -160,6 +160,8 @@ PREV_LOG_CAP = 8_000
 MOOD_NUDGES = 8
 #: s4.2 §3b, `becoming.py:148-151`: "NOT today's attendance".
 ROSTER_MAX = 6
+#: BRIEF 826: how many rows the roster reads for the six it keeps.
+ROSTER_READ_FACTOR = 4
 #: s4.2 §4, `becoming.py:156-168`.
 MUSIC_ROWS = 12
 #: s4.2 §4b, `becoming.py:176-195`: "real grounded events, never invented".
@@ -900,12 +902,20 @@ def _corpus_roster(store: StoreLike, target_date: _date, tz: str) -> list[dict[s
     """s4.2 §3b: the six most recently seen, with their last-seen date. Background."""
     del target_date
     try:
+        #: BRIEF 826: a retired row (merged, or an unnamed stranger the
+        #: nightly expired) is nobody on the roster, so the read is wider than
+        #: the six it keeps and the retired are skipped before the cut.
         rows = store.query("entities", where={"kind": "person"},
-                           order="last_seen desc", limit=ROSTER_MAX)
+                           order="last_seen desc", limit=ROSTER_MAX * ROSTER_READ_FACTOR)
     except Exception:  # noqa: BLE001
         return []
     out = []
     for row in rows:
+        if (str(row.get("merged_into") or "").strip()
+                or str(row.get("retired_reason") or "").strip()):
+            continue
+        if len(out) >= ROSTER_MAX:
+            break
         at = epoch(row.get("last_seen"))
         out.append({
             "name": str(row.get("label") or row.get("key") or ""),
