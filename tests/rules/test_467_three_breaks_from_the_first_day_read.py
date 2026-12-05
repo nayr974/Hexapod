@@ -336,9 +336,13 @@ def test_a_restart_keeps_the_days_asleep_declines_and_the_open_run(store):
     restart dropped 73 minutes of asleep declines and the next row's
     `declined_since_last` was null."""
     from mind.common import DEFAULT_TZ
+    from mind.daynotes import note_day_bounds
     from mind.reach_out import robot_day
 
-    wall = seeded_now_457(store)
+    #: mid-robot-day of the seeded row's day, so the +5 s restart cannot step
+    #: across 04:00 (813's land: the edge arm walked it over the day line)
+    seeded = seeded_now_457(store)
+    wall = note_day_bounds(robot_day(seeded, DEFAULT_TZ))[0] + 8 * 3600.0
     task = _task_at(store, wall)
     for _ in range(7):
         task._note_decline(rows.DECLINE_ASLEEP)
