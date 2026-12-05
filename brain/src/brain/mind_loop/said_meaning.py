@@ -70,14 +70,26 @@ def gather(store: Any, *, now: float) -> tuple[list[tuple[int, str]], list[tuple
 def table(lines: Sequence[tuple[int, str]], items: Sequence[tuple[str, str]],
           vectors: Mapping[str, Sequence[float]], *,
           bar: float = subject.MEANING_BAR) -> dict[str, list[int]]:
-    """`{ref: [turn ids]}`: each item's lines at or over the bar. Pure."""
+    """`{ref: [turn ids]}`: each item's lines at or over the bar. Pure.
+    BRIEF 796: each vector's norm is taken once, not once per pair; the tick
+    runs this on a worker thread (it held the loop 1.0 to 1.7 s a minute)."""
+    norms: dict[str, float] = {}
+
+    def norm(text: str) -> float:
+        got = norms.get(text)
+        if got is None:
+            got = norms[text] = sum(float(x) * float(x) for x in vectors[text]) ** 0.5
+        return got
+
+    held = [(ident, line) for ident, line in lines if vectors.get(line) and norm(line)]
     out: dict[str, list[int]] = {}
     for ref, text in items:
         mine = vectors.get(text)
-        if not mine:
+        if not mine or not norm(text):
             continue
-        near = [ident for ident, line in lines
-                if vectors.get(line) and _cosine(mine, vectors[line]) >= bar]
+        near = [ident for ident, line in held
+                if sum(float(x) * float(y) for x, y in zip(mine, vectors[line], strict=False))
+                / (norm(text) * norm(line)) >= bar]
         if near:
             out[ref] = sorted(near)
     return out
@@ -85,7 +97,7 @@ def table(lines: Sequence[tuple[int, str]], items: Sequence[tuple[str, str]],
 
 async def tick(store: Any, gateway: Any, *, now: float) -> dict[str, Any]:
     """THE TICK: embed what is new, then write the table if it moved. Every
-    store read and write is off the loop. Never raises."""
+    store read and write, and the table (796), is off the loop. Never raises."""
     out: dict[str, Any] = {"embedded": 0, "items": 0, "error": None}
     try:
         embed = getattr(gateway, "embed", None)
@@ -103,7 +115,7 @@ async def tick(store: Any, gateway: Any, *, now: float) -> dict[str, Any]:
             for text, vector in zip(todo, got or (), strict=False):
                 _MEMO[text] = [float(x) for x in vector]
             out["embedded"] = len(todo)
-        found = table(lines, items, _MEMO)
+        found = await asyncio.to_thread(table, lines, items, dict(_MEMO))
         out["items"] = len(found)
         await asyncio.to_thread(_write, store, found, now)
     except Exception as exc:  # noqa: BLE001 - a meaning unread never costs the tick
