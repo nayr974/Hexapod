@@ -1288,6 +1288,9 @@ L4_ROW_KEYS = frozenset({
     #: milliseconds, clauses and characters, counts only; None where the
     #: line's audio was not followed.
     "heard_ms", "heard_clauses", "heard_chars",
+    #: BRIEF 827 (1): a retried line's first run and why it was withheld, and
+    #: a retry withdrawn because the first line was heard.
+    "withheld_run_id", "withheld_reason", "retry_withdrawn",
 })
 
 # ---- C2: the acts and their outcomes --------------------------------------

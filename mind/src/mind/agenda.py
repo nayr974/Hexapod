@@ -1161,6 +1161,10 @@ def source_of(row: Mapping[str, Any]) -> str:
     return ""
 
 
+#: BRIEF 827 (2): `closed_why`'s reading of a record whose ask he answered.
+ASK_ANSWERED_WHY = "ask_answered"
+
+
 def closed_why(record: Mapping[str, Any] | None) -> str:
     """BRIEF 654 (4): why a source record no longer stands -- `resolved`,
     `retracted` or `merged` -- or "" while it does (open, pursuing, or
@@ -1176,6 +1180,12 @@ def closed_why(record: Mapping[str, Any] | None) -> str:
         return "retracted"
     if record.get(topics.MERGED_INTO_FIELD):
         return "merged"
+    #: BRIEF 827 (2): an ask from it was put to him and answered, and no work
+    #: has landed on it since.
+    from .curiosity import ask_answered
+
+    if ask_answered(record):
+        return ASK_ANSWERED_WHY
     return ""
 
 
@@ -2608,6 +2618,16 @@ def resolve_asked(store: Any, settled: Sequence[Mapping[str, Any]], *,
                     closed_by_him(store, check, key=key, how=CLOSED_TOLD, now=now)
                     log.info("agenda: curiosity %s closed as told (turn %s)", key, turn_id)
                 continue
+            #: BRIEF 827 (2): THE ITEM'S LINE ASKED HIM SOMETHING AND HE
+            #: ANSWERED. Whatever row the booking says the question voiced (a
+            #: DETAIL's ask is matched to another row, or to none), the item
+            #: it was raised from is not offered again until new work lands
+            #: on its record (`curiosity.ask_answered`). Not an answer to the
+            #: record's own question: nothing is resolved here for it.
+            if voiced.questions_in(check.get("line_text")):
+                curiosity.put_and_answered(store, key,
+                                           line_turn=as_int(check.get("line_turn")),
+                                           reply_turn=turn_id, now=now)
             line = voiced.entry(store, str(check.get("line_run") or ""))
             booking = voiced.booked(line)
             if booking is not None and key not in voiced.voiced_keys(line):
