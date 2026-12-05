@@ -569,7 +569,10 @@ off or ends mid-clause (read from how the turn ended: closed from a partial, a b
 dropped socket, a cut, a kept head, or words like "How about") mints nothing that
 outlives the exchange, at every site that mints (the inner life's details, wonders and
 ideas, a curiosity, a loom, a preoccupation, a follow-up, the note's open items at the
-talk's end, the agenda, a goal), each refusal a `fragment.refused` row; the reply may
+talk's end, the agenda, a goal), each refusal a `fragment.refused` row (a doubt about what it
+heard, whether he said a word or what a garbled stretch was, is refused the same way,
+reason `hearing_doubt`: it is a repair of the live exchange and never a thing to raise
+later; 825, decision 360); the reply may
 still ask what he meant then and there. A volunteered line whose grounds have dates may
 not carry a past day word they do not make true, "this afternoon" included (803: on
 2026-12-05 it asked about "the game thing from this afternoon", minted thirteen days
