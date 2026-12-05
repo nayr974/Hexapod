@@ -521,6 +521,28 @@ def test_the_repairs_dry_run_equals_its_run_deletes_nothing_and_takes_this_item_
             repair.apply(store, expect=5)
 
 
+def test_a_held_item_left_out_by_except_is_listed_counted_out_and_untouched(tmp_path):
+    """Planning 12-05: an item that may be a cut request of his (not a stray
+    fragment) is left out by `--except` until he answers; the count, and so
+    `--expect`, is taken without it, and its row is not touched."""
+    from mind import goals
+
+    repair = _tool()
+    db = tmp_path / "hexapod.db"
+    with Store.open(db) as store:
+        _seed_held(store)
+    with Store.open_read_only(db) as ro:
+        dry = repair.plan(ro, leave=("g-cut",))
+    assert dry["count"] == 4 and dry["counts"] == [1, 1, 1, 1, 0], dry
+    assert [r["id"] for r in dry["left_out"]] == ["g-cut"]
+    with Store.open(db) as store:
+        out = repair.apply(store, expect=4, dry=dry, leave=("g-cut",))
+        assert out["moved"] == 4, out
+        status = {g["id"]: g["status"] for g in goals.load(store)["goals"]}
+        assert status["g-cut"] == goals.ACTIVE, status
+    assert repair.main(["--db", str(db), "--except", "g-cut"]) == 0
+
+
 # ------------------------------------------------ (3) wrong_day on every line
 
 

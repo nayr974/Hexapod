@@ -39,7 +39,7 @@ the dry run's total and `--expect` equal it; the live run's total is the dry
 run's.
 
 USAGE
-    tools/repair_803_fragments.py [--db PATH] [--rows] [--apply --expect N]
+    tools/repair_803_fragments.py [--db PATH] [--rows] [--except ID ...] [--apply --expect N]
 """
 
 from __future__ import annotations
@@ -165,14 +165,23 @@ def _goal_rows(store: Any) -> list[dict[str, Any]]:
     return out
 
 
-def plan(store: Any, *, now: float | None = None) -> dict[str, Any]:
-    """Every held thing on a fragment of his, this item first. Reads only."""
+def _named(row: Mapping[str, Any], names: frozenset[str]) -> bool:
+    return bool(names) and (row.get("id") in names or row.get("key") in names)
+
+
+def plan(store: Any, *, now: float | None = None,
+         leave: tuple[str, ...] = ()) -> dict[str, Any]:
+    """Every held thing on a fragment of his, this item first. Reads only.
+    `leave`: ids or keys held out (`--except`), listed and not counted."""
     now = time.time() if now is None else float(now)
-    rows = _first([*_curiosity_rows(store), *_agenda_rows(store, now=now),
-                   *_followup_rows(store), *_goal_rows(store)])
+    names = frozenset(leave)
+    found = _first([*_curiosity_rows(store), *_agenda_rows(store, now=now),
+                    *_followup_rows(store), *_goal_rows(store)])
+    rows = [r for r in found if not _named(r, names)]
+    left = [r for r in found if _named(r, names)]
     counts = [sum(1 for r in rows if r["kind"] == k) for k in KINDS]
     return {"counts": counts, "count": sum(counts), "kinds": list(KINDS),
-            "first": FIRST_KEY, "rows": rows}
+            "first": FIRST_KEY, "rows": rows, "left_out": left}
 
 
 def _retract_details(store: Any, key: str, stamps: set[float], why: list[dict[str, Any]],
@@ -204,13 +213,13 @@ def _retract_details(store: Any, key: str, stamps: set[float], why: list[dict[st
 
 
 def apply(store: Any, *, expect: int | None = None, dry: Mapping[str, Any] | None = None,
-          now: float | None = None) -> dict[str, Any]:
+          now: float | None = None, leave: tuple[str, ...] = ()) -> dict[str, Any]:
     from mind.common import append_ledger, cas_row, state_key
 
     from mind import agenda, followups, goals, residents
 
     now = time.time() if now is None else float(now)
-    p = plan(store, now=now)
+    p = plan(store, now=now, leave=leave)
     if dry is not None and p["count"] != int(dry["count"]):
         raise SystemExit(f"refused: the store now gives {p['count']}, the dry run read "
                          f"{dry['count']}")
@@ -300,11 +309,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--apply", action="store_true", help="write (default: dry run)")
     ap.add_argument("--expect", default=None, help="N, the dry run's count; required to apply")
     ap.add_argument("--rows", action="store_true", help="print every row, not only counts")
+    ap.add_argument("--except", dest="leave", action="append", default=[], metavar="ID",
+                    help="an item's id or key to leave out (repeatable); the count, and "
+                         "so --expect, is taken without it")
     args = ap.parse_args(argv)
+    leave = tuple(args.leave)
     from brain.store import Store
 
     with Store.open_read_only(args.db) as store:
-        dry = plan(store)
+        dry = plan(store, leave=leave)
     shown = dry if args.rows else {k: v for k, v in dry.items() if k != "rows"}
     if not args.apply:
         print(json.dumps({"dry_run": True, **shown}, indent=1, ensure_ascii=False, default=str))
@@ -313,7 +326,7 @@ def main(argv: list[str] | None = None) -> int:
         print("refused: --apply needs --expect N from the dry run", file=sys.stderr)
         return 2
     with Store.open(args.db) as store:
-        out = apply(store, expect=int(args.expect), dry=dry)
+        out = apply(store, expect=int(args.expect), dry=dry, leave=leave)
     out = out if args.rows else {k: v for k, v in out.items() if k != "rows"}
     print(json.dumps({"dry_run": False, **out}, indent=1, ensure_ascii=False, default=str))
     return 0
