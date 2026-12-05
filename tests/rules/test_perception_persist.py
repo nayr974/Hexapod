@@ -836,7 +836,10 @@ def test_an_anonymous_bank_is_not_a_gallery_entry(store):
     assert gallery.match(unit(12)) is None
     described = gallery.describe()
     assert described["queried"] is True
-    assert described["person_rows"] == 1 and described["named_rows"] == 0
+    #: BRIEF 824: the gallery reads the named and the retired person rows
+    #: only, so a live stranger's row is not read at all (it was read and
+    #: skipped: `person_rows` 1).
+    assert described["person_rows"] == 0 and described["named_rows"] == 0
     assert described["reason"] == NO_ENROLMENT
 
 

@@ -830,13 +830,16 @@ def _corpus_present(store: StoreLike, target_date: _date, tz: str) -> dict[str, 
     is not read for it.
     """
     from . import daynotes
+    from . import people as _people
 
     names: list[str] = []
     labels: dict[str, str] = {}
     try:
-        for row in store.query("entities", where={"kind": "person"}, limit=200):
-            if row.get("label"):
-                labels.setdefault(slug(row.get("label")), str(row.get("label")).strip())
+        #: BRIEF 824: every named row and every row seen from the day on, not
+        #: the 200 oldest person rows (1,375 on gx10-1 12-05).
+        for row in _people.named_person_rows(store):
+            labels.setdefault(slug(row.get("label")), str(row.get("label")).strip())
+        for row in _people.person_rows_seen_from(store, target_date, tz=tz):
             if daynotes.in_note_day(row.get("last_seen"), target_date, tz):
                 label = str(row.get("label") or row.get("key") or "").strip()
                 if label and label not in names:
@@ -1754,9 +1757,11 @@ def _note_around(store: StoreLike, target_date: _date, tz: str) -> list[str]:
             names.append(text)
 
     try:
-        for row in store.query("entities", where={"kind": "person"}, limit=200):
-            if row.get("label"):
-                labels.setdefault(slug(row.get("label")), str(row.get("label")).strip())
+        #: BRIEF 824: as `_corpus_present`, every named row and every row seen
+        #: from the day on, not the 200 oldest person rows.
+        for row in _people.named_person_rows(store):
+            labels.setdefault(slug(row.get("label")), str(row.get("label")).strip())
+        for row in _people.person_rows_seen_from(store, target_date, tz=tz):
             if daynotes.in_note_day(row.get("last_seen"), target_date, tz):
                 add(row.get("label") or row.get("key"))
     except Exception:  # noqa: BLE001 - a reading never costs the digest
@@ -1949,15 +1954,15 @@ def speaker_name(store: StoreLike, turn: Mapping[str, Any],
 def person_labels(store: StoreLike) -> dict[str, str]:
     """`{slug: spelling}` from the person entities, then the people record."""
     out: dict[str, str] = {}
+    from . import people as _people
+
     try:
-        for row in store.query("entities", where={"kind": "person"}, limit=200):
-            if row.get("label"):
-                out.setdefault(slug(row.get("label")), str(row.get("label")).strip())
+        #: BRIEF 824: every named row, not the 200 oldest person rows.
+        for row in _people.named_person_rows(store):
+            out.setdefault(slug(row.get("label")), str(row.get("label")).strip())
     except Exception:  # noqa: BLE001
         pass
     try:
-        from . import people as _people
-
         for key, record in ((_people.load(store) or {}).get("people") or {}).items():
             display = str((record or {}).get("display") or "").strip()
             if display:
