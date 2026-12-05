@@ -318,7 +318,8 @@ def test_776_THE_CLOCK_ARMS_ARE_CAPPED_THE_SAME_WAY(tmp_path, monkeypatch):
     spans.mkdir()
     body = ("import os, pathlib, time\n\ndef test_span():\n"
             "    t0 = time.monotonic_ns()\n    time.sleep(0.4)\n"
-            f"    pathlib.Path({str(spans)!r}, os.environ['PYTEST_CLOCK_SHIFT_DAYS'])"
+            f"    pathlib.Path({str(spans)!r}, os.environ['PYTEST_CLOCK_SHIFT_DAYS']"
+            "  + os.environ.get('PYTEST_CLOCK_NIGHT', ''))"
             ".write_text(f'{t0} {time.monotonic_ns()}')\n")
     tree = _plant(tmp_path / "tree",
                   {"test_cal.py": body, "test_other.py": "def test_x():\n    pass\n"})
@@ -327,19 +328,20 @@ def test_776_THE_CLOCK_ARMS_ARE_CAPPED_THE_SAME_WAY(tmp_path, monkeypatch):
     out = got.stdout + got.stderr
     assert got.returncode == 0, out
     #: 804: the line names the arms at once and each arm's shards under ONE cap
-    want = ("clock arms: 1 at once, 3 shard(s) in all of a cap of 1 "
-            "(MemAvailable 9.5 GiB, margin 8.0 (gx10-1), per shard 1.4): +30=1 +180=1 +400=1")
+    want = ("clock arms: 1 at once, 4 shard(s) in all of a cap of 1 "
+            "(MemAvailable 9.5 GiB, margin 8.0 (gx10-1), per shard 1.4): "
+            "+30=1 +180=1 +400=1 night=1")
     assert want in out, out
     assert "CLOCK_SHARDS=3 LOWERED to 1" in out, out
     got_spans = sorted(tuple(map(int, p.read_text().split())) for p in spans.iterdir())
-    assert len(got_spans) == 3, got_spans
+    assert len(got_spans) == 4, got_spans
     for (_, end), (start, _) in zip(got_spans, got_spans[1:], strict=False):
         assert end <= start, f"two arms ran at once with room for one: {got_spans}"
     #: and with room, all arms at once with their shards
     monkeypatch.setenv(MEMINFO_ENV, str(_meminfo(tmp_path / "high", 64.0)))
     got = _arms(tree, tmp_path / "clock2", shards="2")
-    assert "clock arms: 3 at once, 6 shard(s) in all of a cap of 12 " in got.stdout, got.stdout
-    assert "+30=2 +180=2 +400=2" in got.stdout, got.stdout
+    assert "clock arms: 4 at once, 8 shard(s) in all of a cap of 12 " in got.stdout, got.stdout
+    assert "+30=2 +180=2 +400=2 night=2" in got.stdout, got.stdout
 
 
 # ============================================ THE MARGIN IS THE BOX'S (776, gx10-2)

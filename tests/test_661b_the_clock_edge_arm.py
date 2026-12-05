@@ -95,7 +95,9 @@ def test_make_test_clock_runs_the_edge_arm_after_its_offsets():
     #: among them unless `--only` narrows it, which the recipe never passes.
     assert "tools/clock_arms.py" in clock and "--only" not in clock, clock
     arms = (REPO / "tools" / "clock_arms.py").read_text(encoding="utf-8")
-    assert 'set(OFFSETS) | {"edge"}' in arms
+    #: 804: the default set is every arm, the night arm among them
+    assert 'ARM_NAMES = (*OFFSETS, "edge", "night")' in arms
+    assert "else set(ARM_NAMES)" in arms
     assert 'env["PYTEST_CLOCK_EDGE"] = "1"' in arms and 'EDGE_DAYS = "30"' in arms
     edge = make.split("\ntest-clock-edge:", 1)[1].split("\n\n", 1)[0]
     assert "--edge-select $(CLOCK_TESTS)" in edge
