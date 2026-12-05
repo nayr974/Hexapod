@@ -228,7 +228,9 @@ def test_THE_MIGRATION_KEEPS_EVERY_ROW_AND_ID_AND_FTS_and_admits_inner_life(tmp_
     assert [r[:15] for r in after["rows"]] == before["rows"], "a column's value changed"
     assert {r[15] for r in after["rows"]} == {None}
     assert after["fts"] == before["fts"]
-    assert after["objects"] == before["objects"], "an index or trigger was lost"
+    #: BRIEF 797: 0030 adds `turns_session_id`; nothing of before's is lost.
+    assert [o for o in after["objects"] if o != ("index", "turns_session_id")] == \
+        before["objects"], "an index or trigger was lost"
     assert {name for kind, name in after["objects"] if kind == "index"} >= {
         "turns_session_seq", "turns_run", "turns_ts", "turns_speech", "turns_proposal"}
 

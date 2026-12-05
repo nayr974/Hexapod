@@ -176,9 +176,9 @@ async def test_the_source_is_what_recall_filters_on(store):
     await tools(memory_ledger_source="gateway")["remember_fact"].executor(
         {"who": "ryan", "fact": "hides the biscuits in the freezer too"}, ctx(store)
     )
-    visible = store.query(
-        "ledger_fts", {"ledger_fts": "freezer", "source": list(LEDGER_SOURCES)}
-    )
+    #: BRIEF 797: recall's ledger leg reads `ledger_recall_fts` (0024), which
+    #: holds only `LEDGER_SOURCES` rows; `ledger_fts` is gone (0030).
+    visible = store.query("ledger_recall_fts", {"ledger_recall_fts": "freezer"})
     assert [row["source"] for row in visible] == ["memory"]
 
 
@@ -428,14 +428,15 @@ async def test_asking_the_same_question_twice_updates_one_row(store):
 
 
 async def test_a_remembered_fact_is_findable_by_the_ledger_fts_leg(store):
-    """`brain/store/schema.sql:262-264`: the insert trigger indexes it, so
-    what the robot was just told is recallable in the same session -- which
-    RRRobot's `memory_write` could not do until the nightly re-index
-    (`memory_tools.py:157-159`)."""
+    """The insert trigger of `ledger_recall_fts` (migration 0024; the index the
+    leg named `ledger_fts` searches since 496, and the only one since 797)
+    indexes it, so what the robot was just told is recallable in the same
+    session -- which RRRobot's `memory_write` could not do until the nightly
+    re-index (`memory_tools.py:157-159`)."""
     await tools()["remember_fact"].executor(
         {"who": "ryan", "fact": "keeps the good coffee in the freezer"}, ctx(store)
     )
-    hits = store.query("ledger_fts", {"ledger_fts": "freezer"}, limit=5)
+    hits = store.query("ledger_recall_fts", {"ledger_recall_fts": "freezer"}, limit=5)
     assert hits
     assert "freezer" in hits[0]["json"]
 

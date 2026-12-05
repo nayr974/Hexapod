@@ -625,7 +625,9 @@ def test_record_start_lands_a_row_in_a_real_ledger(tmp_path, monkeypatch):
     assert rows == [("gateway", BRAIN_STARTED_EVENT, 1)]
     # `agrees` reads back as 1/0, and an unknown as SQL NULL -- so
     # `where agrees = 0` selects disagreements only and never the unknowns.
-    assert con.execute("select count(*) from ledger_fts").fetchone() == (1,)
+    # BRIEF 797: no `ledger_fts` any more, so no search index pays for it.
+    assert con.execute("select count(*) from sqlite_master "
+                       "where name = 'ledger_fts'").fetchone() == (0,)
 
 
 def test_a_store_that_refuses_the_row_does_not_stop_the_start(tmp_path, monkeypatch):

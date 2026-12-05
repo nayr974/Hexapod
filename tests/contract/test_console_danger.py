@@ -148,9 +148,10 @@ def test_the_wipe_erases_the_scope_and_keeps_every_setting(rig) -> None:
         assert store.get("state", key) is None, key
     assert store.get("state", "schema_version") is not None
     assert store.query("knobs", limit=500) == knobs_before
-    # RYAN-DECISIONS 25: the ledger goes whole, and its search index with it.
+    # RYAN-DECISIONS 25: the ledger goes whole, and recall's index of it with
+    # it (`ledger_fts` itself is gone since migration 0030, brief 797).
     assert store.query("ledger", limit=500) == []
-    assert store._conn.execute("SELECT COUNT(*) FROM ledger_fts").fetchone()[0] == 0
+    assert store._conn.execute("SELECT COUNT(*) FROM ledger_recall_fts").fetchone()[0] == 0
     assert not any((tmp / "mints").iterdir())
     # The backup holds what was erased, and was written before the erase.
     backup = Path(result["backup"]["path"])

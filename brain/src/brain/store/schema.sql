@@ -93,6 +93,9 @@ CREATE INDEX IF NOT EXISTS turns_run         ON turns (run_id);
 CREATE INDEX IF NOT EXISTS turns_ts          ON turns (ts);
 CREATE INDEX IF NOT EXISTS turns_speech      ON turns (session_id, speech_outcome);
 CREATE INDEX IF NOT EXISTS turns_proposal    ON turns (source_proposal_run);
+-- 0030 (brief 797): a session's lines by id, newest first, as a range seek
+-- (`turns_session_seq` sorts the whole session for `ORDER BY id`).
+CREATE INDEX IF NOT EXISTS turns_session_id  ON turns (session_id, id);
 
 -- Replaces the run ledger JSONL. Append-only: one row per state transition,
 -- so `run_id` repeats and the current state of a run is its newest row.
@@ -175,6 +178,9 @@ CREATE TABLE IF NOT EXISTS ledger (
 );
 
 CREATE INDEX IF NOT EXISTS ledger_source_ts ON ledger (source, ts);
+-- 0030 (brief 797): a source's rows after a cursor (`source = ? AND id > ?
+-- ORDER BY id`) as a range seek; the two indexes around it sort the source.
+CREATE INDEX IF NOT EXISTS ledger_source_id ON ledger (source, id);
 
 -- 0016: the EVENT, indexed as an expression, so a reader can filter on it
 -- BEFORE a cap. `event` is not a column and deliberately is not becoming one;
@@ -431,39 +437,8 @@ CREATE TRIGGER IF NOT EXISTS turns_fts_update AFTER UPDATE ON turns BEGIN
     INSERT INTO turns_fts (rowid, text) VALUES (new.id, new.text);
 END;
 
--- The other half of recall's FTS5 leg: the `ledger` text. Task 11 Part C.
--- `docs/rules/brain-core.md` section 8 gives recall two legs over the corpus,
--- and the task 11 brief names both `turns` and `ledger` as its text. Like
--- `turns_fts` this is external content, so the json is stored once, in
--- `ledger`; unlike it, it carries a second column.
---
--- `source` is UNINDEXED and is here so a MATCH can be *filtered* by it without
--- a join -- `query` never joins (contract, API). Recall reads the sources a
--- person could have caused (`perception`, `integration`, `scheduler`, and
--- since migration 0005 `memory`) and leaves `model_gateway` and `gateway`
--- out: those are this process talking to itself, tens of rows per turn, and
--- recalling them would put the robot's own accounting in front of the model
--- as if it were a memory. 0005's other four new values (`mood`, `soma`,
--- `appraiser`, `becoming`) are for 6.4 to place on one side or the other when
--- it writes them; until then no row carries them.
-CREATE VIRTUAL TABLE IF NOT EXISTS ledger_fts USING fts5 (
-    json,
-    source UNINDEXED,
-    content='ledger',
-    content_rowid='id'
-);
-
-CREATE TRIGGER IF NOT EXISTS ledger_fts_insert AFTER INSERT ON ledger BEGIN
-    INSERT INTO ledger_fts (rowid, json, source) VALUES (new.id, new.json, new.source);
-END;
-
-CREATE TRIGGER IF NOT EXISTS ledger_fts_delete AFTER DELETE ON ledger BEGIN
-    INSERT INTO ledger_fts (ledger_fts, rowid, json, source)
-        VALUES ('delete', old.id, old.json, old.source);
-END;
-
-CREATE TRIGGER IF NOT EXISTS ledger_fts_update AFTER UPDATE ON ledger BEGIN
-    INSERT INTO ledger_fts (ledger_fts, rowid, json, source)
-        VALUES ('delete', old.id, old.json, old.source);
-    INSERT INTO ledger_fts (rowid, json, source) VALUES (new.id, new.json, new.source);
-END;
+-- `ledger_fts`, the FTS5 index over every ledger row's json (task 11 Part C),
+-- is GONE since migration 0030 (brief 797; Ryan: "Drop the index."): 1.61 GB
+-- with no production reader once recall's ledger leg moved to
+-- `ledger_recall_fts` (0024). Not created here, and a migration that rebuilds
+-- `ledger` must not recreate it.

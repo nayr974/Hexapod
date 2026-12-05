@@ -104,10 +104,15 @@ MESSAGE_MAX_CHARS = 2000
 MESSAGE_ID_MAX_CHARS = 64
 LEDGER_SOURCE = "console"
 
-#: `GET /api/state/{table}` reaches every store table. The two virtual ones are
-#: reachable too -- they are how a console searches -- but `embeddings` is not:
-#: a 384-float blob per row is not a state view, and `query` on it demands a
-#: neighbour vector the console has no way to hold.
+#: `GET /api/state/{table}` reaches every store table. `turns_fts` is
+#: reachable too -- it is how a console searches the conversation -- but
+#: `embeddings` is not: a 384-float blob per row is not a state view, and
+#: `query` on it demands a neighbour vector the console has no way to hold.
+#:
+#: BRIEF 797: `ledger_fts`, the free-text search over every event, is gone with
+#: the table (migration 0030; Ryan: "Drop the index."). The events are found by
+#: the indexed filters only: `/api/ledger` (source, event, since) and
+#: `/api/state/ledger` within `LEDGER_WHERE_KEYS` (`_ledger_where`).
 READABLE_TABLES = (
     "turns",
     "runs",
@@ -119,9 +124,18 @@ READABLE_TABLES = (
     "knobs",
     "entities",
     "turns_fts",
-    "ledger_fts",
     "schema_migrations",
 )
+
+#: BRIEF 797: the `where` keys `/api/state/ledger` answers, each one an index
+#: can serve: `id` (the rowid), `source` (every ledger index leads with it),
+#: and `event` and `ts` only beside a `source` (`ledger_source_event_id`,
+#: `ledger_source_ts`). Anything else -- a `like` over `json`, a `writer`, a
+#: time with no source -- is a scan of the whole ledger (8.7 M rows on
+#: gx10-1, 2026-12-04) and is refused as 400 before the store is read.
+LEDGER_WHERE_KEYS = ("id", "source", "event", "ts")
+LEDGER_NEEDS_SOURCE = ("event", "ts")
+LEDGER_ORDERS = ("id", "id asc", "id desc")
 
 #: A read's row cap, and the default when `limit` is absent. A console view
 #: that wants more pages.
@@ -1076,6 +1090,30 @@ def _int_param(raw: str | None, default: int, low: int, high: int) -> int:
     return value
 
 
+def _ledger_where(where: dict[str, Any], order: str | None) -> None:
+    """BRIEF 797: refuse a `/api/state/ledger` read no index can answer (400).
+
+    The free-text search over events went with `ledger_fts`; this keeps the
+    generic route from becoming its replacement as a full scan of `ledger`."""
+    unknown = sorted(k for k in where if k not in LEDGER_WHERE_KEYS)
+    if unknown:
+        raise ConsoleError(400, "the ledger is read by its indexed filters only: "
+                           + ", ".join(LEDGER_WHERE_KEYS),
+                           {"refused": unknown, "keys": list(LEDGER_WHERE_KEYS)})
+    lonely = sorted(k for k in LEDGER_NEEDS_SOURCE if k in where and "source" not in where)
+    if lonely:
+        raise ConsoleError(400, "event and ts filter the ledger only beside a source",
+                           {"refused": lonely})
+    for key, value in where.items():
+        if isinstance(value, dict) and any(str(op).lower() in ("like", "match")
+                                           for op in value):
+            raise ConsoleError(400, "no free-text match over the ledger (brief 797)",
+                               {"refused": key})
+    if order is not None and " ".join(order.lower().split()) not in LEDGER_ORDERS:
+        raise ConsoleError(400, "the ledger is ordered by id only",
+                           {"order": order, "orders": list(LEDGER_ORDERS)})
+
+
 def _query(api: ConsoleAPI, table: str, where: dict, order: str | None, limit: int) -> list[dict]:
     try:
         return api.store.query(table, where=where or None, order=order, limit=limit)
@@ -1127,8 +1165,11 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             )
         params = request.query_params
         limit = _limit(params.get("limit"))
+        where = _where(params.get("where"))
+        if table == "ledger":
+            _ledger_where(where, params.get("order"))
         rows = await asyncio.to_thread(
-            _query, api, table, _where(params.get("where")), params.get("order"), limit)
+            _query, api, table, where, params.get("order"), limit)
         return _page(rows, limit, table=table, rows=rows)
 
     @router.get("/state/{table}/{key}", summary="one keyed row")

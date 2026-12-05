@@ -74,8 +74,7 @@ _VECTOR_COLUMN = {"embeddings": "embedding", "finding_vectors": "embedding",
 _MATCH_COLUMNS = {
     "embeddings": ("distance",),
     "turns_fts": ("rank",),
-    # Task 11 Part C, migration 0004: recall's second FTS5 leg.
-    "ledger_fts": ("rank",),
+    # (`ledger_fts`, task 11's ledger leg, was dropped by migration 0030.)
     # BRIEF 496, migration 0024: the ledger leg's index of recallable rows.
     "ledger_recall_fts": ("rank",),
     # BRIEF 566, migration 0026: the findings leg's two indexes.

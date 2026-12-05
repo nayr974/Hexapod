@@ -59,12 +59,13 @@ def test_the_writers_spelling_uses_the_index_AND_needs_no_sort(tmp_path):
 
 def test_the_arrow_spelling_SILENTLY_loses_the_index(tmp_path):
     """**THE TRAP, ASSERTED.** `json ->> '$.event'` answers identically and is a
-    different expression, so it falls back to the source-only index plus a sort.
-    A reader who tidies the predicate into an operator breaks the whole of B.6
-    and nothing else would say so."""
+    different expression, so it falls back to a source-only read that filters
+    the event row by row (a sort of the source before 797; since 0030 a walk
+    of `ledger_source_id`). A reader who tidies the predicate into an operator
+    breaks the whole of B.6 and nothing else would say so."""
     db = _store(tmp_path)
     plan = _plan(db, SQL.format(expr="json ->> '$.event'"))
-    assert "TEMP B-TREE" in plan, (
+    assert INDEX not in plan and "<expr>" not in plan, (
         "if this ever stops being true SQLite has learned to match the operator "
         f"form and the warning in migration 0016 can be relaxed: {plan}"
     )

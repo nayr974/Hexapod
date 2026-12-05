@@ -888,8 +888,10 @@ def test_migration_0002_a_fresh_database_declares_speaker_epoch_text(tmp_path: P
     # the rebuild is written to be a no-op there (see the migration's header).
     assert _column_type(path, "turns", "speaker_epoch") == "TEXT"
     assert _turns_indexes(path) == [
-        "turns_proposal", "turns_run", "turns_session_seq", "turns_speech", "turns_ts"
-    ]  # turns_speech is 0009's, turns_proposal is 0010's; the rest are 0001's
+        "turns_proposal", "turns_run", "turns_session_id", "turns_session_seq",
+        "turns_speech", "turns_ts",
+    ]  # turns_speech is 0009's, turns_proposal is 0010's, turns_session_id is
+    # 0030's (brief 797); the rest are 0001's
 
 
 def test_migration_0002_converts_a_version_1_database_and_keeps_its_rows(tmp_path: Path) -> None:
@@ -909,8 +911,10 @@ def test_migration_0002_converts_a_version_1_database_and_keeps_its_rows(tmp_pat
         assert all(re.match(ISO_MS, row["ts"]) for row in rows)
     assert _column_type(path, "turns", "speaker_epoch") == "TEXT"
     assert _turns_indexes(path) == [
-        "turns_proposal", "turns_run", "turns_session_seq", "turns_speech", "turns_ts"
-    ]  # turns_speech is 0009's, turns_proposal is 0010's; the rest are 0001's
+        "turns_proposal", "turns_run", "turns_session_id", "turns_session_seq",
+        "turns_speech", "turns_ts",
+    ]  # turns_speech is 0009's, turns_proposal is 0010's, turns_session_id is
+    # 0030's (brief 797); the rest are 0001's
 
 
 def test_migration_0002_rebuilds_the_fts_index_over_the_new_turns_table(tmp_path: Path) -> None:
@@ -1147,9 +1151,13 @@ def test_migration_0005_widens_a_version_4_database_and_keeps_its_ledger_rows(
     assert _ledger_sources(path) == list(LEDGER_SOURCES)
 
 
-def test_migration_0005_keeps_the_index_and_rebuilds_ledger_fts_over_the_new_table(
+def test_migration_0005_keeps_the_index_and_the_rows_and_0030_drops_ledger_fts(
     tmp_path: Path,
 ) -> None:
+    """0005 rebuilt `ledger_fts` over its new table; BRIEF 797's 0030 drops it
+    (Ryan: "Drop the index."). What still holds at the head: the row the old
+    index found is in `ledger` unchanged, and a `memory` write is findable by
+    recall's own index (`ledger_recall_fts`, 0024) in the same session."""
     path = _v4_database(tmp_path)
     conn = sqlite3.connect(str(path))
     try:
@@ -1161,27 +1169,17 @@ def test_migration_0005_keeps_the_index_and_rebuilds_ledger_fts_over_the_new_tab
     assert before == 1
 
     with Store.open(path) as store:
-        # The index the migration rebuilt still finds the pre-migration row...
-        hits = store.query("ledger_fts", where={"ledger_fts": "kettle"}, order="rank")
-        assert [hit["id"] for hit in hits] == [1]
-        assert hits[0]["source"] == "model_gateway"
-        # ...the UNINDEXED `source` column still filters without a join
-        # (`brain/context/recall.py` reads it that way)...
-        assert store.query(
-            "ledger_fts", where={"ledger_fts": "kettle", "source": ["perception", "integration"]}
-        ) == []
-        # ...and the recreated triggers index a row written afterwards, which is
-        # what makes a `memory` write findable by recall in the same session.
+        assert "ledger_fts" not in store.tables
+        row = store.query("ledger", where={"id": 1})[0]
+        assert row["source"] == "model_gateway"
+        assert "kettle" in json.dumps(row["json"])
         fresh = store.append(
             "ledger",
             {"source": "memory", "json": {"event": "remember_fact", "fact": "kettle is loud"}},
             writer="brain.tools.memory",
         )
-        found = store.query("ledger_fts", where={"ledger_fts": "kettle"})
-        assert {hit["id"] for hit in found} == {1, fresh}
-        assert store.query(
-            "ledger_fts", where={"ledger_fts": "kettle", "source": ["memory"]}
-        )[0]["id"] == fresh
+        found = store.query("ledger_recall_fts", where={"ledger_recall_fts": "kettle"})
+        assert [hit["id"] for hit in found] == [fresh]
 
     conn = sqlite3.connect(str(path))
     try:

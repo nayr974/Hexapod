@@ -33,7 +33,7 @@ Every store table (`docs/contracts/store.md`) is readable:
 
 | method and path | returns |
 |---|---|
-| `GET /api/state/{table}?where=...&order=...&limit=...` | rows, via `Store.query`; `where` is a JSON object in the query string |
+| `GET /api/state/{table}?where=...&order=...&limit=...` | rows, via `Store.query`; `where` is a JSON object in the query string. *(brief 797)* `ledger_fts` is no longer a table (404); on `ledger` the `where` keys are `id`, `source`, and `event` or `ts` beside a `source`, with no `like`/`match`, ordered by `id` only, else 400 |
 | `GET /api/state/{table}/{key}` | one keyed row |
 | `GET /api/overview` | one composite poll, one key per domain (task 112 B.1) — see below |
 | `GET /api/mind/domains` | every mind domain, its count and age — counts only (task 112 B.3) |

@@ -25,8 +25,9 @@ What each tool writes
 
 **Every call appends one `ledger` row.** Payload: `{"event": <tool name>,
 "family": "memory", "run_id", "session_id", ...the arguments}`. The row is
-picked up by the `ledger_fts` triggers on insert
-(`brain/store/schema.sql:262-264`), so what the robot was just told is
+picked up by the `ledger_recall_fts` triggers on insert (migration 0024;
+`ledger_fts`, which these lines named, is dropped by 0030, brief 797), so
+what the robot was just told is
 findable by recall in the same session -- which is a real improvement on
 RRRobot, where `memory_write` appended markdown that was "searchable after the
 nightly re-index" (`memory_tools.py:157-159`).
@@ -2518,7 +2519,7 @@ def build(config: ToolsConfig) -> list[Tool]:
 
     *Refused, not tagged, and the reason is what tagging would have to
     promise.* A tag is only worth writing if every reader filters on it, and
-    these rows have five readers: `ledger_fts` recall
+    these rows have five readers: recall's ledger leg
     (`brain/context/recall.py`), `mind/people.py`, `mind/curiosity.py`,
     `mind/residents.py` (which has already re-written two of the bench
     curiosity rows under its own name, so the bench provenance is gone from
