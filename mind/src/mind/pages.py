@@ -22,6 +22,7 @@ a row's origin, never by a model. What the microphone only overheard is
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
@@ -953,6 +954,63 @@ def goal_broad(goal: Mapping[str, Any]) -> str:
         if isinstance(src, Mapping) and src.get("kind") == goals.CITE_INTEREST:
             return " ".join(str(src.get("ref") or "").split())
     return ""
+
+
+#: BRIEF 807: the page rows and the fact rows, each as ONE ROW (a JSON array
+#: of `[key, json]`), over a range of `state`'s key index. Many rows stepped
+#: one at a time let go of the GIL at each, and beside the brain's busy
+#: threads each waits its turn back (799c); the collect's look read the 203
+#: pages twice and the 567 facts once FOR EACH ITEM it looked at. The range
+#: is the prefix's (`/` follows `.`), which the index seeks where `LIKE` scans.
+_ONE_READ_SQL = ("SELECT json_group_array(json_array(key, json(json))) FROM state "
+                 "WHERE key >= ? AND key < ?")
+PAGES_ONE_READ: tuple[str, tuple[str, str]] = (
+    _ONE_READ_SQL, (STATE_PREFIX, STATE_PREFIX[:-1] + "/"))
+FACTS_ONE_READ: tuple[str, tuple[str, str]] = (
+    _ONE_READ_SQL, (FACT_PREFIX, FACT_PREFIX[:-1] + "/"))
+
+
+def _one_read(store: StoreLike, read: tuple[str, tuple[str, str]]
+              ) -> list[tuple[str, Any]] | None:
+    """`[(key, payload)]` by key, in one row; None when the store cannot
+    (no `read_sql`, or a row whose json is not JSON), for the caller's
+    many-row read."""
+    read_sql = getattr(store, "read_sql", None)
+    if read_sql is None:
+        return None
+    try:
+        rows = read_sql(*read)
+        raw = rows[0][0] if rows else "[]"
+        pairs = json.loads(raw or "[]")
+    except Exception:  # noqa: BLE001 - the many-row read is the way back
+        return None
+    return sorted(((str(k), v) for k, v in pairs), key=lambda kv: kv[0])
+
+
+def pages_one_read(store: StoreLike) -> list[dict[str, Any]]:
+    """BRIEF 807: `all_pages` in one row (`PAGES_ONE_READ`): the same pages
+    in the same order. Never raises."""
+    got = _one_read(store, PAGES_ONE_READ)
+    if got is None:
+        return all_pages(store)
+    out = []
+    for key, payload in got:
+        if isinstance(payload, Mapping) and key.startswith(STATE_PREFIX):
+            note_read(key, payload)  # BRIEF 551: `withdraw`'s base
+            page = empty_page(key[len(STATE_PREFIX):])
+            page.update(payload)
+            out.append(page)
+    return out
+
+
+def fact_rows_one_read(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
+    """BRIEF 807: `_fact_rows` in one row (`FACTS_ONE_READ`). Raises as
+    `_fact_rows` does on a store fault."""
+    got = _one_read(store, FACTS_ONE_READ)
+    if got is None:
+        return _fact_rows(store)
+    return [(key, payload) for key, payload in got
+            if isinstance(payload, dict) and fact_who(key)]
 
 
 def _fact_rows(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
@@ -2083,6 +2141,7 @@ def register_faculties() -> None:
 
 
 __all__ = [
+    "FACTS_ONE_READ", "PAGES_ONE_READ", "fact_rows_one_read", "pages_one_read",
     "EV_APART", "EV_FILED", "EV_KEPT", "EV_REVISED", "EV_UNFILED", "FOUND", "HEARD",
     "EV_LINK_KEPT", "EV_LINK_PROPOSED", "EV_LINK_REFUSED", "EV_LINK_RETRACTED",
     "EV_LINK_WITHDRAWN", "REVIEW_EVENTS",

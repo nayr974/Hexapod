@@ -20,6 +20,7 @@ for them. Never raises into a read.
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import os
 import sys
 import threading
@@ -106,4 +107,45 @@ def longest(reads: list[dict[str, Any]]) -> dict[str, Any] | None:
 #: The process's one clock: the store records into it, the loop watch takes.
 READS = ReadClock()
 
-__all__ = ["READS", "RING_MAX", "ReadClock", "longest"]
+
+class RowTally:
+    """BRIEF 807: the rows the store handed back inside one `counting()`
+    block, on whatever thread (or task) the block runs: what a stage of a job
+    READ, beside its seconds. A context variable, so a worker thread started
+    by `asyncio.to_thread` inside the block counts into it and a read on
+    another thread does not. A `query` or `read_sql` adds the rows it
+    returned, a `get` one per row found; a raw `reading()` block is not seen
+    (it counts its own, if it wants to). A block inside a block adds its
+    rows to the outer one when it ends."""
+
+    def __init__(self) -> None:
+        self.rows = 0
+
+
+_TALLY: contextvars.ContextVar[RowTally | None] = contextvars.ContextVar(
+    "brain_store_row_tally", default=None)
+
+
+@contextlib.contextmanager
+def counting() -> Iterator[RowTally]:
+    """Count the rows read inside the block (`RowTally`)."""
+    outer = _TALLY.get()
+    tally = RowTally()
+    token = _TALLY.set(tally)
+    try:
+        yield tally
+    finally:
+        _TALLY.reset(token)
+        if outer is not None:
+            outer.rows += tally.rows
+
+
+def rows_read(n: int) -> None:
+    """The store read `n` rows: added to the block counting them, if any."""
+    tally = _TALLY.get()
+    if tally is not None:
+        tally.rows += int(n)
+
+
+__all__ = ["READS", "RING_MAX", "ReadClock", "RowTally", "counting", "longest",
+           "rows_read"]

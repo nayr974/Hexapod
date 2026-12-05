@@ -977,14 +977,24 @@ def _look_turns(store: StoreLike, about: Sequence[str], lexicon: Any,
     return out
 
 
+def _cached(cache: dict[str, Any] | None, name: str, read: Any) -> Any:
+    """BRIEF 807: what the look reads whole (the pages, the facts) is read
+    once per `cache` -- once per collect -- and not once per item."""
+    if cache is None:
+        return read()
+    if name not in cache:
+        cache[name] = read()
+    return cache[name]
+
+
 def _look_facts(store: StoreLike, about: Sequence[str], lexicon: Any, *,
-                now: float) -> list[Ground]:
+                now: float, cache: dict[str, Any] | None = None) -> list[Ground]:
     from . import pages, people
     from . import subject as subj
     from .reach_out import robot_day
 
     try:
-        rows = pages._fact_rows(store)
+        rows = _cached(cache, "facts", lambda: pages.fact_rows_one_read(store))
     except Exception:  # noqa: BLE001
         return []
     day = robot_day(now)
@@ -1001,12 +1011,13 @@ def _look_facts(store: StoreLike, about: Sequence[str], lexicon: Any, *,
     return out
 
 
-def _look_page(store: StoreLike, key: str, *, now: float) -> list[Ground]:
+def _look_page(store: StoreLike, key: str, *, now: float,
+               cache: dict[str, Any] | None = None) -> list[Ground]:
     from . import pages
     from .reach_out import robot_day
 
     try:
-        for page in pages.all_pages(store):
+        for page in _cached(cache, "pages", lambda: pages.pages_one_read(store)):
             if pages.member(page, key) is None:
                 continue
             out: list[Ground] = []
@@ -1024,7 +1035,8 @@ def _look_page(store: StoreLike, key: str, *, now: float) -> list[Ground]:
     return []
 
 
-def subject_words(store: StoreLike, *, key: str = "") -> frozenset[str]:
+def subject_words(store: StoreLike, *, key: str = "",
+                  cache: dict[str, Any] | None = None) -> frozenset[str]:
     """BRIEF 773: the words that name an ask's subject, which every line the
     look read off its page holds: the key and name of the page that files the
     key (what `_look_page` reads the told and found lines by). `reach.new_of`
@@ -1037,7 +1049,7 @@ def subject_words(store: StoreLike, *, key: str = "") -> frozenset[str]:
     if not key:
         return frozenset()
     try:
-        for page in pages.all_pages(store):
+        for page in _cached(cache, "pages", lambda: pages.pages_one_read(store)):
             if pages.member(page, key) is not None:
                 names = (str(page.get("id") or "").replace("-", " "),
                          str(page.get("name") or ""))
@@ -1125,8 +1137,8 @@ def look(store: StoreLike, row: Mapping[str, Any] | None, *, key: str = "",
     cache = cache if cache is not None else {}
     found: list[Ground] = []
     for read in (lambda: _look_turns(store, about, lex, cache),
-                 lambda: _look_page(store, key, now=now) if key else [],
-                 lambda: _look_facts(store, about, lex, now=now),
+                 lambda: _look_page(store, key, now=now, cache=cache) if key else [],
+                 lambda: _look_facts(store, about, lex, now=now, cache=cache),
                  lambda: _look_findings(store, about, lex),
                  lambda: _look_daynotes(store, about, lex, now=now)):
         try:

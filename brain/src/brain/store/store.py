@@ -42,6 +42,7 @@ from .errors import (
     UnknownTableError,
 )
 from .read_clock import READS as _READS
+from .read_clock import rows_read as _rows_read
 
 log = logging.getLogger(__name__)
 
@@ -578,7 +579,9 @@ class Store:
 
     def _read_sql(self, sql: str, params: Sequence[Any]) -> list[sqlite3.Row]:
         with _READS.timing("read_sql"), self.reading() as conn:
-            return conn.execute(sql, params).fetchall()
+            rows = conn.execute(sql, params).fetchall()
+        _rows_read(len(rows))  # BRIEF 807: a stage's rows read
+        return rows
 
     # ------------------------------------------------------------ the four
 
@@ -605,7 +608,10 @@ class Store:
                 row = cur.fetchone()
             finally:
                 cur.close()  # the statement ends here, and its snapshot with it
-        return None if row is None else self._decode(info, row)
+        if row is None:
+            return None
+        _rows_read(1)  # BRIEF 807: a stage's rows read
+        return self._decode(info, row)
 
     def set(self, table: str, key: str, value: dict, *, writer: str) -> None:
         """Insert or update ``key`` in a keyed table.
@@ -921,6 +927,7 @@ class Store:
             params.append(int(limit))
         with self.reading() as conn:
             rows = conn.execute(sql, params).fetchall()
+        _rows_read(len(rows))  # BRIEF 807: a stage's rows read
         return [self._decode(info, r) for r in rows]
 
     # ------------------------------------------------------- rendered views

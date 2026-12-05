@@ -377,12 +377,16 @@ class Scheduler:
             self._running.discard(spec.name)
             raise
         started = self.time.monotonic()
+        #: BRIEF 807: the stages the handler names (`job_meter.stage`), kept
+        #: here so a run cut at its cap still writes the ones it finished.
+        stages: dict[str, Any] = {}
         try:
             if handler is None:
                 status, detail, code = ERROR, f"no handler {spec.handler!r}", None
                 log.error("job %s: %s", spec.name, detail)
             else:
-                status, detail, code = await self._run_capped(spec, handler)
+                status, detail, code = await self._run_capped(spec, handler,
+                                                               stages=stages)
         except asyncio.CancelledError:
             # A cancel from outside (the scheduler is stopping) is still a run
             # that ended: the row must not be left `running`, or the next boot
@@ -408,6 +412,7 @@ class Scheduler:
             detail=detail,
             exit_code=code,
             ms=ms,
+            **({"stages": dict(stages)} if stages else {}),
         )
         log.log(outcome_level(spec, status, ms),
                 "job %s %s in %.0f ms (%s)%s",
@@ -459,7 +464,8 @@ class Scheduler:
         return asked, str(detail)[:200] if detail else "", None
 
     async def _run_capped(
-        self, spec: JobSpec, handler: Handler
+        self, spec: JobSpec, handler: Handler, *,
+        stages: dict[str, Any] | None = None,
     ) -> tuple[str, str, int | None]:
         """Run the handler, cancelling it at `wall_cap_s` (s10 line 207).
 
@@ -480,6 +486,8 @@ class Scheduler:
         #: BRIEF 580: the run's meter, bound BEFORE the handler is called so
         #: its coroutine's task (and every task it starts) carries it.
         meter = job_meter.JobMeter(spec.name, self.time.monotonic)
+        if stages is not None:
+            meter.stages = stages
         token = job_meter.bind(meter)
         try:
             try:
