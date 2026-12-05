@@ -53,6 +53,20 @@ own wall and the first frame outside the store that made it
 since the last one, and a hold's row carries the longest of them: `read`
 (`get state`, `query turns`, `read_sql`, a read-ahead door's wait),
 `read_site` and `read_ms`, all None when no store read was made inside it.
+
+BRIEF 796: A HOLD OF A SECOND NAMES EVERY THREAD. On 12-04 the loop was held
+1 to 9 s 61 times, 35 in the minute after the 600 s job batch starts, while
+the store read each named took under 2 ms (`docs/results/794-store-health.md`
+section 3): the holder is in the process and not on the loop's stack. So once
+the loop has not run for `HOLD_DUMP_S`, this watch's thread takes
+`sys._current_frames()` and logs every thread's stack as ONE line, once per
+hold (`loop watch: hold N: the event loop has not run for ...`), written while
+the hold is still on; the beat that ends it queues one more line under the
+same number (`loop watch: hold N ended after M ms`), also written by the
+thread. Log lines, not rows, as outside a reply: a ledger row would wait on
+the store's writer lock, one of the suspected holders; and neither is
+throttled by `REPORT_MIN_S`. Healthy, it costs one comparison a wake-up; the
+loop only appends to a list under the watch's own lock.
 """
 
 from __future__ import annotations
@@ -96,6 +110,11 @@ AUDIO_BLOCK_S = FRAME_S
 #: by L was held at least L, and a hold of H is seen late by at least
 #: H - block / parts, so every hold of 1 + 1/parts blocks reaches the floor.
 REPLY_TICK_PARTS = 4
+#: BRIEF 796: a hold this long (s, measured as the beat's lateness) has every
+#: thread's stack written once, while it holds.
+HOLD_DUMP_S = 1.0
+#: BRIEF 796: frames kept per thread in that line, innermost first.
+HOLD_DUMP_FRAMES = 30
 
 _STDLIB = os.path.dirname(os.__file__)
 
@@ -177,6 +196,13 @@ class LoopLagWatch:
         #: says so when one did.
         self._gc_began: float | None = None
         self._gc_worst: tuple[float, int] = (0.0, -1)
+        #: BRIEF 796: the `_beat_at` of the hold whose stacks were written
+        #: (one line per hold), the holds so numbered, and the lines queued
+        #: for this watch's thread to log (the loop never logs them).
+        self.hold_dump_s = HOLD_DUMP_S
+        self._dumped_for: float | None = None
+        self.holds_dumped = 0
+        self._lines: list[tuple[int, str]] = []
 
     # -- the loop side -------------------------------------------------------
     def start(self, loop: asyncio.AbstractEventLoop | None = None) -> bool:
@@ -217,6 +243,7 @@ class LoopLagWatch:
             thread.join(timeout=1.0)
         # BRIEF 616: a row the thread had not reached yet is written, not lost.
         self._write_rows()
+        self._write_lines()
 
     # -- the reply floor (BRIEF 616) -----------------------------------------
     def _reply_armed(self) -> bool:
@@ -285,7 +312,15 @@ class LoopLagWatch:
         else:
             with self._lock:
                 self._sample = None
-        self._beat_at = now
+        with self._lock:
+            #: BRIEF 796: this beat ends a hold whose stacks were written.
+            if self._dumped_for is not None and self._dumped_for == self._beat_at:
+                self._dumped_for = None
+                self._lines.append((logging.WARNING if self._ready() else logging.INFO,
+                                    f"loop watch: hold {self.holds_dumped} ended after "
+                                    f"{round(late * 1000.0)} ms"))
+                self._nudge.set()
+            self._beat_at = now
         if not self._stop.is_set() and self._loop is not None:
             self._tick_due = self._tick()
             self._handle = self._loop.call_later(self._tick_due, self._beat)
@@ -355,6 +390,66 @@ class LoopLagWatch:
                 f" ({self.suppressed} more since the last line)" if self.suppressed else "")
         self.suppressed = 0
 
+    # -- every thread's stack (BRIEF 796) -------------------------------------
+    def _ready(self) -> bool:
+        try:
+            return bool(self.ready())
+        except Exception:  # noqa: BLE001
+            return True
+
+    def _write_lines(self) -> None:
+        """Log the queued hold lines, on this watch's thread. Never raises."""
+        with self._lock:
+            lines, self._lines = self._lines, []
+        for level, text in lines:
+            try:
+                log.log(level, "%s", text)
+            except Exception:  # noqa: BLE001 - the watch never takes anything down
+                continue
+
+    def _dump_if_held(self) -> None:
+        """Once the loop has not run for `hold_dump_s`, every thread's stack,
+        once per hold. One comparison when the loop is healthy."""
+        beat_at = self._beat_at
+        if self.hold_dump_s <= 0 or self._dumped_for == beat_at:
+            return
+        held_s = self.clock() - beat_at - self._tick_due
+        if held_s < self.hold_dump_s:
+            return
+        text = self._every_stack(held_s)
+        with self._lock:
+            if self._beat_at != beat_at:
+                return  # the loop came back while the stacks were taken
+            self._dumped_for = beat_at
+            self.holds_dumped += 1
+            self._lines.append((logging.WARNING if self._ready() else logging.INFO,
+                                f"loop watch: hold {self.holds_dumped}: {text}"))
+
+    def _every_stack(self, held_s: float) -> str:
+        """The line's body: the loop thread's callee and task, a collection
+        in progress, then each thread's stack innermost first."""
+        frames = sys._current_frames()
+        names = {t.ident: t.name for t in threading.enumerate()}
+        own = threading.get_ident()
+        loop_sample = self._take(frames.get(self._loop_ident or -1))
+        parts = []
+        for ident, frame in frames.items():
+            if ident == own:
+                continue
+            summary = traceback.StackSummary.extract(
+                traceback.walk_stack(frame), limit=HOLD_DUMP_FRAMES, lookup_lines=False)
+            stack = " <- ".join(f"{os.path.basename(e.filename)}:{e.lineno} {e.name}"
+                                for e in summary)
+            tag = ", the loop" if ident == self._loop_ident else ""
+            parts.append(f"[{names.get(ident, '?')} {ident}{tag}] {stack or 'no frames'}")
+        began = self._gc_began
+        gc_said = (f"; a garbage collection has run {round((time.perf_counter() - began) * 1000)}"
+                   f" ms" if began is not None else "")
+        return (f"the event loop has not run for {round(held_s * 1000)} ms (task "
+                f"{loop_sample.get('task') or 'none'}) in "
+                f"{loop_sample.get('callee') or 'unsampled'}{gc_said}; every thread's "
+                f"stack, innermost first: " + " | ".join(parts))
+
     # -- the thread side -----------------------------------------------------
     def _watch(self) -> None:
         while not self._stop.is_set():
@@ -363,6 +458,9 @@ class LoopLagWatch:
             if self._stop.is_set():
                 return
             try:
+                self._write_lines()
+                self._dump_if_held()
+                self._write_lines()
                 self._write_rows()
                 in_reply = bool(self._replies) and self._reply_armed()
                 floor = self.reply_floor_s if in_reply else self.threshold_s
@@ -378,8 +476,9 @@ class LoopLagWatch:
             except Exception:  # noqa: BLE001 - the watch never takes anything down
                 continue
 
-    def _take(self) -> dict[str, Any]:
-        frame = sys._current_frames().get(self._loop_ident or -1)
+    def _take(self, frame: Any = None) -> dict[str, Any]:
+        if frame is None:
+            frame = sys._current_frames().get(self._loop_ident or -1)
         stack: list[str] = []
         callee = None
         if frame is not None:
