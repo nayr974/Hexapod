@@ -1676,6 +1676,13 @@ class ModelGateway:
         lease: Lease | None = None
         try:
             lease = await self._acquire(req)
+            if handle is not None and handle[1].aborted_by:
+                #: BRIEF 815 (decision 216): the abort for his voice turn came
+                #: while this call was still waiting on a full pool, so there
+                #: was no request to cancel. It is stopped here, before a byte
+                #: is sent, as the same `AmbientAborted` an in-flight call
+                #: raises; the `finally` hands the slot back for his turn.
+                raise handle[1].error()
             async with asyncio.timeout(req.deadline_s):
                 # Task 14 Part F.6: the request rides its own future so an
                 # abort can cancel *it* rather than the caller's task. The

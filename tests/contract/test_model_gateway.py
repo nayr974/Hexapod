@@ -1409,6 +1409,117 @@ async def test_an_ambient_complete_in_flight_is_aborted_for_a_voice_turn(
     assert gw.ambient_in_flight() == [], "the registry is emptied by the finally"
 
 
+# --------------------------------------------------------------------------
+# BRIEF 815 (personality.md section 9, decision 216): an ambient call that is
+# still WAITING on a full pool when the abort for his voice turn arrives. The
+# abort has nothing to cancel then; before 815 nothing read `aborted_by` after
+# the acquire, so the call went out beside his turn. The order is the test's:
+# the pool's wait signals the test when the call is parked in it, the abort is
+# sent, and only then is a slot handed back. `POOL_ACQUIRE_S` is lifted so no
+# wall deadline can end the wait first.
+# --------------------------------------------------------------------------
+
+
+@contextlib.contextmanager
+def _full_pool_with_a_waiter(gw: ModelGateway, monkeypatch: pytest.MonkeyPatch):
+    """Tier A's pool filled by the robot's own (fake) holders, and an event
+    set the moment a call enters the pool's wait. Yields (pool, holders,
+    waiting); every holder still held is handed back on the way out."""
+    import brain.gateway.gateway as gateway_module
+
+    monkeypatch.setattr(gateway_module, "POOL_ACQUIRE_S", 600.0)
+    pool = gw._pool("a")
+    holders = [pool.take(completion(tags={"consumer": f"holder{i}"}))
+               for i in range(pool.size)]
+    assert pool.full
+    waiting = asyncio.Event()
+    wait_free = pool.wait_free
+
+    async def signalled(timeout_s: float) -> bool:
+        waiting.set()
+        return await wait_free(timeout_s)
+
+    monkeypatch.setattr(pool, "wait_free", signalled)
+    try:
+        yield pool, holders, waiting
+    finally:
+        for lease in holders:
+            pool.release(lease)
+
+
+@pytest.mark.asyncio
+async def test_an_ambient_call_waiting_on_a_full_pool_is_aborted_for_a_voice_turn(
+    stubs: Stubs, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Pool full, an ambient call waiting, the abort arrives, a slot frees:
+    the ambient call raises `AmbientAborted`, posts nothing, hands its slot
+    back, and his voice call goes out on it."""
+    from brain.gateway.pool import HIS_TURN_TAG
+
+    state = stubs.a.state
+    ledger = InMemoryLedger()
+    valve = _Valve()
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        gw.ambient_hold = valve
+        with _full_pool_with_a_waiter(gw, monkeypatch) as (pool, holders, waiting):
+            call = asyncio.ensure_future(gw.complete(completion(
+                priority=1, deadline_s=None, tags={"consumer": "history_summary"})))
+            parked = asyncio.ensure_future(waiting.wait())
+            await asyncio.wait({parked, call}, return_when=asyncio.FIRST_COMPLETED)
+            assert parked.done() and not call.done(), (
+                "the call ended before it was waiting on the pool")
+            assert gw.ambient_in_flight("a")[0]["consumer"] == "history_summary"
+
+            assert gw.abort_ambient(tier="a", reason="voice:reachy") == ["history_summary"]
+            #: a slot frees: only the post-acquire check stands between the
+            #: waiting call and the wire now.
+            pool.release(holders.pop())
+            with pytest.raises(AmbientAborted) as caught:
+                await call
+
+            assert state.requests == [], "the aborted call posted nothing"
+            assert pool.in_use == pool.size - 1, "its slot was handed back"
+            assert not pool.full
+
+            voice = await gw.complete(completion(
+                priority=0, deadline_s=None,
+                tags={"consumer": "turn", HIS_TURN_TAG: "1"}))
+            assert voice.text
+            assert len(state.requests) == 1, "only his voice call reached the engine"
+
+    assert caught.value.consumer == "history_summary"
+    assert AmbientAborted.REASON in str(caught.value)
+    assert gw.ambient_in_flight() == [], "the registry is emptied by the finally"
+    aborted = [r for r in ledger.rows if r.get("error") == "AmbientAborted"]
+    assert len(aborted) == 1, "one row for the aborted call, as an in-flight abort writes"
+    assert aborted[0]["tags"]["consumer"] == "history_summary"
+
+
+@pytest.mark.asyncio
+async def test_an_ambient_call_waiting_on_a_full_pool_and_not_aborted_proceeds(
+    stubs: Stubs, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The check reads the abort only: a waiting call no one aborted is sent
+    when a slot frees, and answers."""
+    state = stubs.a.state
+    ledger = InMemoryLedger()
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        with _full_pool_with_a_waiter(gw, monkeypatch) as (pool, holders, waiting):
+            call = asyncio.ensure_future(gw.complete(completion(
+                priority=1, deadline_s=None, tags={"consumer": "history_summary"})))
+            parked = asyncio.ensure_future(waiting.wait())
+            await asyncio.wait({parked, call}, return_when=asyncio.FIRST_COMPLETED)
+            assert parked.done() and not call.done(), (
+                "the call ended before it was waiting on the pool")
+            pool.release(holders.pop())
+            result = await call
+            assert result.text
+            assert len(state.requests) == 1
+            assert pool.in_use == pool.size - 1
+
+    assert [r.get("error") for r in ledger.rows] == [None]
+
+
 @pytest.mark.asyncio
 async def test_an_abort_and_a_deferral_together_still_drops_the_deferral(
     stubs: Stubs,
