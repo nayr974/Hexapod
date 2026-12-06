@@ -16,9 +16,13 @@ ENVS=(-e HOME=/out/home -e BENCH_SECONDS="$SECS" -e BENCH_SWITCH="$SWITCH")
 case $SWITCH in 1|env) ENVS+=(-e ORT_DISABLE_TELEMETRY=1);; esac
 case $SWITCH in 1|api|early|late) ENVS+=(-e BENCH_API=1);; esac
 case $SWITCH in early|late) ENVS+=(-e BENCH_INPROC="$SWITCH");; esac
-exec docker run --rm --name "hexapod-857-$TAG" --network none --add-host mobile.events.data.microsoft.com:127.0.0.1 --user 1000:1000 \
+# the probe (858's fields): a KNOWN machine-id and hostname, so the event store
+# can be searched for them and for their hashes
+MOUNTS=()
+[ -n "${BENCH_MACHINE_ID_FILE:-}" ] && MOUNTS+=(-v "$BENCH_MACHINE_ID_FILE:/etc/machine-id:ro")
+exec docker run --rm --name "hexapod-857-$TAG" --network none --hostname "${BENCH_HOSTNAME:-hexapod-857-bench}" --add-host mobile.events.data.microsoft.com:127.0.0.1 --user 1000:1000 \
   -v "$PY:$PY:ro" -v "$VENV:$VENV:ro" -v "$MODELS:$MODELS:ro" -v "$HERE:/bench:ro" \
-  -v /usr/bin/strace:/usr/bin/strace:ro -v "$OUT:/out" "${ENVS[@]}" \
+  -v /usr/bin/strace:/usr/bin/strace:ro -v "$OUT:/out" "${MOUNTS[@]}" "${ENVS[@]}" \
   nvcr.io/nvidia/cuda:13.0.1-base-ubuntu24.04 \
   /usr/bin/strace -f -tt -yy -s 200 -o /out/strace.log \
     -e trace=connect,sendto,sendmsg,sendmmsg,socket,bind,execve,openat,open,readlink,statx,newfstatat \
