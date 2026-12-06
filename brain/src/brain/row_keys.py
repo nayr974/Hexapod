@@ -326,6 +326,8 @@ __all__ = [
     "OBJECT_LABEL",
     "ROOM_OBJECTS_READS",
     "ROOM_OBJECTS_WRITES",
+    "ROOM_OBJECT_FRAME_AT",
+    "ROOM_OBJECT_FRAME_AT_SOURCE",
     "OBJECT_ENTER",
     "OBJECT_LEAVE",
     "OBJECT_RE_MINT",
@@ -2200,6 +2202,15 @@ ROOM_OBJECT_NAMES = "names"
 #: was known, never renamed, its name not a trial name. The curiosity a new
 #: object raises reads it (`brain/social/moment.py:interesting_view`).
 ROOM_OBJECT_THING_NEW = "thing_new"
+#: BRIEF 837: the instant the frame the thing was last seen on was captured,
+#: UTC ISO 8601 ms on gx10-1's clock (`gaze.frame_instant`: the arrival less
+#: the Pi's `X-Frame-Age-Ms`), and how it was known: `header`, or `arrival`
+#: when the Pi stated no age. The head pose on the row (`head_yaw_deg`) is
+#: the head's AT this instant and `pose_age_s` is measured against it. None
+#: for a thing not sighted by this process. Not in `ROOM_OBJECTS_READS`:
+#: nothing reads them off the snapshot yet.
+ROOM_OBJECT_FRAME_AT = "frame_at"
+ROOM_OBJECT_FRAME_AT_SOURCE = "frame_at_source"
 ROOM_OBJECTS_WRITES: frozenset[str] = frozenset({
     OBJECT_KEY, OBJECT_LABEL, OBJECT_CONFIDENCE, OBJECT_BEARING_RAD,
     OBJECT_BEARING_DEG, ROSTER_FRAME,
@@ -2208,6 +2219,8 @@ ROOM_OBJECTS_WRITES: frozenset[str] = frozenset({
     ROSTER_POSE_SOURCE,
     # BRIEF 702b PART B.
     ROOM_OBJECT_NAMES, ROOM_OBJECT_THING_NEW,
+    # BRIEF 837.
+    ROOM_OBJECT_FRAME_AT, ROOM_OBJECT_FRAME_AT_SOURCE,
 })
 
 #: `console/perception_views.py:room` marks each durable `entities` object row

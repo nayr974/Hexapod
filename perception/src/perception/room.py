@@ -136,6 +136,8 @@ from .row_keys import (
     PERSON_LEAVE,
     RETIRED_WRITE_SUMMARY,
     ROOM_OBJECT_ALIASES,
+    ROOM_OBJECT_FRAME_AT,
+    ROOM_OBJECT_FRAME_AT_SOURCE,
     ROOM_OBJECT_NAMES,
     ROOM_OBJECT_RELATIONS,
     ROOM_OBJECT_THING_NEW,
@@ -857,6 +859,12 @@ class RoomStage:
                         (getattr(e, "names", None) or {e.label: 0}).items(),
                         key=lambda kv: (-kv[1], kv[0]))],
                     ROOM_OBJECT_THING_NEW: self._thing_new(e),
+                    # BRIEF 837: the frame's capture instant, which the pose
+                    # above was read at and `pose_age_s` is against.
+                    ROOM_OBJECT_FRAME_AT: (
+                        None if getattr(e, "frame_at", None) is None
+                        else _iso(e.frame_at)),
+                    ROOM_OBJECT_FRAME_AT_SOURCE: getattr(e, "frame_at_source", None),
                 })
             return out
         except Exception:  # noqa: BLE001
