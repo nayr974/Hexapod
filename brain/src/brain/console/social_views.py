@@ -1035,7 +1035,9 @@ ADDRESSING_WORDS = {
     "renewed": "the conversation was open and the line carried its own sign it was to the robot",
     "unrenewed": ("the conversation was open, but the robot's last reply had answered a "
                   "line that was not to it, and this line carried no sign it was"),
-    "names-another": "it called somebody else by name",
+    "names-another": "it called somebody else it knows by name",
+    #: BRIEF 843b: a second voice in an open conversation.
+    "second-voice": "the conversation was open with one voice and this line was another's",
     "dismissal": "he had told it to be quiet",
     "fail-open": "the gate faulted and let it through",
     "off": "the addressing gate is off",
