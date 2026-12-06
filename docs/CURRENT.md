@@ -4412,7 +4412,16 @@ LANDED 12-06, 858 707a2d576 (GREEN 19:50:53Z on the second land; the first RED 1
 stores and logs left for his word. DECISION 369 (think it over, first class): brief 859; his ask of 19:29Z (a new name
 for itself) drew three promises and no tool call. THE HOURLY CHECK'S CRON ENDED 19:42Z (7 days old); he is asked whether
 to recreate it. Recorded 2026-12-06 19:52Z.
-Next: 857 (onnxruntime's telemetry off at every import; FULL) -> 859 (think it over, first class) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
+LANDED 12-06, 857 2c8ce74e6 (FULL: engine-free GREEN 20:12:56Z to 20:21:36Z; replay window GREEN, Tier A stopped
+20:22:02Z and running again 20:22:33Z, the return line 20:32:00Z; on origin 20:32:17Z), LIVE 20:32:28Z (first minute
+WARNING 0, ERROR 0); TTS restarted with the switch 20:33:48Z to 20:34:46Z: `ort_quiet.load_onnxruntime()` (brain and
+perception, byte-identical) sets `ORT_DISABLE_TELEMETRY=1` before the import at every site (`embed.py`,
+`gateway_voice/vad.py`, `perception/onnx_runtimes.py`); results `docs/results/857-onnxruntime-telemetry.md`. The events
+carry his username and the repo name through the executable path (incidents.md). LEFT FOR HIS WORD: the event stores,
+`deviceid` files and `/tmp/mat-debug-*` logs on both boxes. NOT YET READ: numpy/OpenBLAS, tokenizers, sqlite_vec,
+TensorRT, OpenCV, the nemo-speech / ggml / llama libraries, llama.cpp; in TTS torch, triton, numba, scipy; Tier A's and
+Tier B's images: brief 860. Recorded 2026-12-06 20:35Z.
+Next: 859 (think it over, first class) -> 860 (one pass over the unread native libraries) -> 769, 704b step 2, 754's arm -> the follower's F3 and the opinions' O2 ->
 earlier order kept: 738 -> 739 -> 741 ->
 earlier order kept: 730's FOLLOW-UPS -> FEED ->
 earlier order kept: 702f (FULL) -> 730 (found, feed, follow-ups) ->
