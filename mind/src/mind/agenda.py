@@ -282,6 +282,10 @@ SHELF_LIFE_S: dict[str, float] = {
     #: BRIEF 752: A WEEK, the evidence window (`interests.EVIDENCE_WINDOW_S`);
     #: each item states what is left of it.
     "interest": 7 * DAY_S,
+    #: BRIEF 859: A DAY, AND THE FALLBACK. His ask that came to something is
+    #: kept until told (`asked.item_for` sets `until_told`), so no shelf ends
+    #: it; this entry declares the origin.
+    "asked": DAY_S,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
 #: BRIEF 686 (7): the origin of what it may say of its own soul changing.
@@ -430,6 +434,9 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     "feed": 8.0,
     #: BRIEF 752: EIGHT, design 3.4's BASE; each item names its value.
     "interest": 8.0,
+    #: BRIEF 859: TEN, his own ask brought back (`asked.VALUE`): over a
+    #: ritual (9), under the robot's own promise (12).
+    "asked": 10.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability

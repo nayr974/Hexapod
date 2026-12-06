@@ -358,7 +358,8 @@ def test_every_new_domain_reads_its_writers_own_key() -> None:
     assert faculty_views.ACTIVITY_STATE == activities.STATE
     assert set(faculty_views.DOMAINS) == set(NEW) - {"loom"}
     assert set(NEW) <= set(domain_views.DOMAIN_NAMES)
-    assert len(domain_views.DOMAIN_NAMES) == 8 + len(NEW)
+    #: BRIEF 859: and `asked`, his asks, beside the goals.
+    assert len(domain_views.DOMAIN_NAMES) == 9 + len(NEW)
     #: Loom is reverie's twin: the same scan, under the faculty's own prefix.
     spec = domain_views.MIND_DOMAINS["loom"]
     assert spec["scan"] == domain_views.CURIOSITY_PREFIX + loom.LOOM.prefix

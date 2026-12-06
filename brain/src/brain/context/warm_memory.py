@@ -150,6 +150,11 @@ _TURNS_SQL = ('SELECT json_group_array(json_array("id", "source_table", "source_
               f'WHERE length("embedding") = {VECTOR_BYTES}')
 
 PAGE, FACT, MOMENT = "page", "fact", "moment"
+#: BRIEF 859 (3): HIS ASKS (`mind.asked`): "did you think about X?" gets the
+#: item's state in the first request. One row, its items each a warm item.
+ASKED = "asked"
+ASKED_STATE = "mind.asked"
+ASKED_LINES = 2
 FACT_PREFIX = "fact."
 PAGE_PREFIX = "mind.page."
 VECTOR_PREFIX = "mind.page_vector."
@@ -305,6 +310,26 @@ def _fact_item(key: str, payload: Mapping[str, Any], stamp: Any = "") -> WarmIte
     line = " · ".join(p for p in (when, who, standing_mark(payload), text) if p)
     return WarmItem(FACT, key, line, f"{who} {text}".strip(), payload=dict(payload),
                     stamp=str(stamp or ""))
+
+
+def _asked_items(payload: Any, stamp: Any = "") -> dict[tuple[str, str], WarmItem]:
+    """BRIEF 859 (3): each ask of his as a warm item: its line is where it
+    stands (`asked.state_line`), its words what he asked and the exchange."""
+    from mind import asked as mind_asked
+
+    out: dict[tuple[str, str], WarmItem] = {}
+    if not isinstance(payload, Mapping):
+        return out
+    for item in payload.get(mind_asked.ITEMS) or ():
+        if not isinstance(item, Mapping) or not item.get("id"):
+            continue
+        words = mind_asked.warm_words(item)
+        if not words:
+            continue
+        ident = str(item["id"])
+        out[(ASKED, ident)] = WarmItem(ASKED, ident, mind_asked.state_line(item), words,
+                                       payload=dict(item), stamp=str(stamp or ""))
+    return out
 
 
 def _moment_item(row: Mapping[str, Any]) -> WarmItem | None:
@@ -523,8 +548,8 @@ class WarmMemory:
             #: BRIEF 854: an item added, changed or closed; `mark` wakes us.
             self.agenda.mark()
             return
-        if table != "state" or not key or not key.startswith(
-                (FACT_PREFIX, PAGE_PREFIX, VECTOR_PREFIX)):
+        if table != "state" or not key or not (key == ASKED_STATE or key.startswith(
+                (FACT_PREFIX, PAGE_PREFIX, VECTOR_PREFIX))):
             return
         with self._lock:
             self._dirty.add(key)
@@ -620,6 +645,14 @@ class WarmMemory:
                 item = _fact_item(key, payload, stamp)
                 if item is not None:
                     items[(FACT, item.ident)] = item
+        try:
+            #: BRIEF 859: one row, read as every boot read is (799c: one
+            #: statement, by key range on the index).
+            for key, stamp, payload in self._state_rows(ASKED_STATE):
+                if key == ASKED_STATE:
+                    items.update(_asked_items(payload, stamp))
+        except Exception:  # noqa: BLE001 - no asks warm is the old memory
+            log.warning("warm memory: his asks were not read", exc_info=True)
         last = 0
         for row in self._moment_rows():
             last = max(last, int(row.get("id") or 0))
@@ -714,7 +747,16 @@ class WarmMemory:
         changed: dict[tuple[str, str], WarmItem | None] = {}
         pids = set()
         for key in keys:
-            if key.startswith(FACT_PREFIX):
+            if key == ASKED_STATE:
+                #: BRIEF 859: the whole row again; an ask gone from it goes.
+                row = self.store.get("state", key)
+                fresh = _asked_items((row or {}).get("json"), (row or {}).get("updated_at"))
+                with self._lock:
+                    held = [k for k in self._items if k[0] == ASKED]
+                for k in held:
+                    changed.setdefault(k, None)
+                changed.update(fresh)
+            elif key.startswith(FACT_PREFIX):
                 row = self.store.get("state", key)
                 payload = (row or {}).get("json")
                 changed[(FACT, key)] = (_fact_item(key, payload, (row or {}).get("updated_at"))
@@ -958,15 +1000,16 @@ class WarmMemory:
                         scored.append((share, item))
                         self.counters["by_words"] += 1
         scored.sort(key=lambda x: x[0], reverse=True)
-        bound = {PAGE: PAGE_LINES, FACT: FACT_LINES, MOMENT: MOMENT_LINES}
-        taken: dict[str, list[str]] = {PAGE: [], FACT: [], MOMENT: []}
+        bound = {PAGE: PAGE_LINES, FACT: FACT_LINES, MOMENT: MOMENT_LINES,
+                 ASKED: ASKED_LINES}
+        taken: dict[str, list[str]] = {PAGE: [], FACT: [], MOMENT: [], ASKED: []}
         for _score, item in scored:
             if len(taken[item.kind]) >= bound[item.kind] or item.line in taken[item.kind]:
                 continue
             if item.kind == FACT and not fact_in_force(item.payload or {}, today):
                 continue
             taken[item.kind].append(item.line)
-        return [*taken[PAGE], *taken[FACT], *taken[MOMENT]]
+        return [*taken[ASKED], *taken[PAGE], *taken[FACT], *taken[MOMENT]]
 
     def health(self) -> dict[str, Any]:
         with self._lock:

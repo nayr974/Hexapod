@@ -35,6 +35,11 @@ import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from mind.asked import ITEMS as ASKED_ITEMS
+from mind.asked import STATE as ASKED_STATE
+from mind.asked import console_detail as asked_console_detail
+from mind.asked import state_line as asked_state_line
+
 #: **EACH DOMAIN'S SENTENCE FIELD IS IMPORTED FROM ITS WRITER, NEVER SPELLED
 #: HERE** (262 amendment). This module used to read `text` for every domain
 #: and `text` is a name NO mind writer uses for these rows: `concern`,
@@ -82,6 +87,16 @@ CURIOSITY_PREFIX = "curiosity."
 #: items route also serves rows written before that name settled, and a
 #: reader that drops a name can only be found by a row that uses it.
 CURIOSITY_SAYS: tuple[str, ...] = ("text", CURIOSITY_SENTENCE_FIELD)
+
+def _asked_members(body: Mapping[str, Any]) -> tuple[list[tuple[str | None, Any]], bool]:
+    """BRIEF 859 (4): his asks keyed by id, the newest asked first."""
+    rows = body.get(ASKED_ITEMS)
+    if not isinstance(rows, list):
+        return [], False
+    rows = [r for r in rows if isinstance(r, Mapping)]
+    rows.sort(key=lambda r: -float(r.get("asked_at") or 0.0))
+    return [(str(r.get("id")), r) for r in rows], True
+
 
 #: The mind state keys this module serves, and what each one's items are called
 #: inside its payload. A key not here is not served -- the list is a whitelist
@@ -223,6 +238,14 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
     "goals": {"key": GOALS_STATE, "items": GOALS_ITEMS, "also": GOALS_ARCHIVE,
               "says": (GOAL_SENTENCE_FIELD,),
               "what": "what it is working toward, and what it finished or let go"},
+    #: BRIEF 859 (4): WHAT HE ASKED IT TO THINK OVER, beside its goals: each
+    #: ask with when, the passes made, what it has and its state (open, has
+    #: something, told, dropped), newest first. One row, `mind.asked`.
+    "asked": {"key": ASKED_STATE, "items": ASKED_ITEMS, "says": ("what",),
+              "members": _asked_members,
+              "sentence": lambda item, _key: asked_state_line(item),
+              "detail": asked_console_detail,
+              "what": "what he asked it to think over, and where each stands"},
     #: BRIEF 649 SLICE 6 (the plan's 7.9): rituals, taste, interests, soma,
     #: predict, motive_gains, activity, seen_activity, correspond and people.
     #: Each spec, the writer each name was read at and why `mind.eras` is not

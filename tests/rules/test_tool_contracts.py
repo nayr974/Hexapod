@@ -602,6 +602,13 @@ PROMISES: dict[str, Promise] = {
         state=("curiosity.why-is-steel-stronger-than-iron",),
         own_ledger=True,
     ),
+    #: 859: his ask to think something over, one item on one row.
+    "think_over": Promise(
+        clause="'Keep something he asked you to think over' -- one item on "
+               "`state.mind.asked`, with its own `asked.opened` ledger row.",
+        state=("mind.asked",),
+        own_ledger=True,
+    ),
     "intend": Promise(
         clause="'when one of the listed things happens, do one act' -- one "
                "row in `state.mind.intentions`, written by `intentions.add`, "

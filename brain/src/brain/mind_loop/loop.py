@@ -69,6 +69,9 @@ from mind.common import (
     write_state,
 )
 
+#: BRIEF 859: the backstop for his asks (`tick_residents`).
+from mind import asked as asked_engine
+
 #: TASK 324: for `ENABLED_ENV` and `ENABLED_DEFAULT`. The knob's name and its
 #: default have one owner and this is the import that keeps it that way.
 from mind import goals as goals_engine
@@ -1275,6 +1278,11 @@ class MindLoop:
             await asyncio.to_thread(self._leave_release, now)
         async with self._lock:
             mined = await asyncio.to_thread(residents.mine_utterances, self.store, now)
+            #: BRIEF 859 (1): THE BACKSTOP, where the intent extraction reads his
+            #: turn after the reply: a long-tail ask of his ("think it over")
+            #: whose run kept no item gets one now. Deterministic, no model call.
+            await asyncio.to_thread(asked_engine.backstop, self.store, now=now,
+                                    session=str(self.config.session_id or ""))
             await asyncio.to_thread(route_effects.capture_told_silent, self.store, now)
             #: BRIEF 705: the connection need's presence sample, on a change
             #: or once a minute; `mind_drives` walks them (rule 100).
@@ -2701,6 +2709,7 @@ class MindLoop:
         """
         from mind import (
             agenda,
+            asked,
             becoming,
             correspond,
             expectation,
@@ -2765,9 +2774,11 @@ class MindLoop:
         #: things to come back to, the tenth; (2) `feed`, the summariser's
         #: stories, the eleventh. BRIEF 752: `interests`, the twelfth: a top
         #: interest or strong taste with evidence this week.
+        #: BRIEF 859: `asked`, the thirteenth: his ask that came to something,
+        #: kept until told.
         writers: tuple[Any, ...] = (rituals, intentions, becoming, topics,
                                     expectation, goals, pursuit, correspond, found,
-                                    followups, feed, interests)
+                                    followups, feed, interests, asked)
         if not self.config.expectation:
             writers = tuple(w for w in writers if w is not expectation)
         if not self.config.goals:
