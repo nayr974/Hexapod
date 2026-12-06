@@ -434,8 +434,6 @@ class ReflectiveJobs:
         self.mind = mind
         self.store = mind.store
         self.gateway = getattr(mind, "gateway", None)
-        #: BRIEF 697c (1): open items' line vectors, embedded once each.
-        self._line_cache: dict[str, list[float]] = {}
         self.config = config or ReflectiveConfig.from_env()
         self._scheduler: Any = None
         self.counters: dict[str, int] = {}
@@ -709,7 +707,7 @@ class ReflectiveJobs:
 
             pass_.lines = await line_repeat.line_vectors(
                 self.store, self.gateway, [reply.get(mind_residents.TO_HIM_FIELD)],
-                cache=self._line_cache, now=now, origin=faculty)
+                now=now, origin=faculty)
         out = (
             await asyncio.to_thread(apply, self.store, now, reply, pass_)
             if recheck is None

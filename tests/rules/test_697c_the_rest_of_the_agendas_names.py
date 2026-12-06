@@ -136,9 +136,10 @@ def test_the_repeat_bar_is_the_labelled_samples():
 
 
 @pytest.mark.asyncio
-async def test_the_brain_embeds_the_line_and_every_open_items_line(store):
-    """`line_repeat.line_vectors`: one embed call, the new line and each open
-    row's question, and a cache so an open row is embedded once."""
+async def test_the_brain_embeds_the_line_and_reads_every_open_items_line_held(store):
+    """`line_repeat.line_vectors`: the open rows' lines are held warm by the
+    keeper (BRIEF 854, `AgendaLines`); a call embeds only its new line, in one
+    embed call, and hands back the held ones beside it."""
     from brain.mind_loop import line_repeat
 
     curiosity.add(store, HEADPHONES, now=1000.0)
@@ -147,14 +148,21 @@ async def test_the_brain_embeds_the_line_and_every_open_items_line(store):
     class Gateway:
         async def embed(self, texts, **_kw):
             calls.append(list(texts))
-            return [_unit(1.0, float(len(t) % 7)) for t in texts]
+            #: bge-small's width (384), as the held matrix takes.
+            return [_unit(1.0, float(len(t) % 7)) + [0.0] * 382 for t in texts]
 
-    cache: dict[str, list[float]] = {}
-    got = await line_repeat.line_vectors(store, Gateway(), [HEADPHONES_AGAIN, "NONE"],
-                                         cache=cache)
-    assert set(got) == {HEADPHONES, HEADPHONES_AGAIN}
-    again = await line_repeat.line_vectors(store, Gateway(), ["Is the lamp new?"], cache=cache)
-    assert calls[-1] == ["Is the lamp new?"] and set(again) == {HEADPHONES, "Is the lamp new?"}
+    held = line_repeat.AgendaLines(store)
+    line_repeat.hold(held)
+    try:
+        await held.keep(Gateway())
+        assert calls == [[HEADPHONES]]
+        got = await line_repeat.line_vectors(store, Gateway(), [HEADPHONES_AGAIN, "NONE"])
+        assert set(got) == {HEADPHONES, HEADPHONES_AGAIN} and calls[-1] == [HEADPHONES_AGAIN]
+        again = await line_repeat.line_vectors(store, Gateway(), ["Is the lamp new?"])
+        assert calls[-1] == ["Is the lamp new?"] and set(again) == {HEADPHONES,
+                                                                    "Is the lamp new?"}
+    finally:
+        line_repeat._HELD.clear()
 
 
 # -------------------------------------------- (2) a wonder's line to him

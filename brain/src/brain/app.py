@@ -7255,10 +7255,16 @@ class Brain:
                                  "memory_ledger_source", "") or DEFAULT_MEMORY_LEDGER_SOURCE)
             from mind.reach import TurnWords
 
+            from .mind_loop.line_repeat import AgendaLines, hold
+
+            #: BRIEF 854: the open agenda items' line vectors, held warm by
+            #: the same keeper and handed to 697c's repeat check.
+            agenda = AgendaLines(self.store)
+            hold(agenda)
             #: BRIEF 816: reach's words per turn id, kept warm beside it.
             warm = WarmMemory(self.store, moments_source=source,
                               turns=getattr(self, "turn_matrix", None),
-                              turn_words=TurnWords(self.store))
+                              turn_words=TurnWords(self.store), agenda=agenda)
             warm.attach()
             late.memory_legs = MemoryLegs(warm, self.gateway, store=self.store)
             return warm
