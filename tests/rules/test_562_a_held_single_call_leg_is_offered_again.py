@@ -82,7 +82,8 @@ def seed_turn(store, day: _dt.date) -> None:
     try:
         conn.execute(
             "INSERT INTO turns (ts, writer, session_id, role, text, speaker)"
-            " VALUES (?,?,?,?,?,?)", (stamp, "test", "s", "user", "the light works", "ryan"))
+            #: BRIEF 853: the live session, the day's conversation.
+            " VALUES (?,?,?,?,?,?)", (stamp, "test", "reachy", "user", "the light works", "ryan"))
         conn.commit()
     finally:
         conn.close()
