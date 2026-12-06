@@ -42,26 +42,23 @@ to the local MPS socket `/tmp/nvidia-mps/control` (ENOENT; a unix socket, not a 
 | nemo-speech 0.1.0 (libnemo_speech_{asr,nmt,tts}, libllama, ggml 0.12.0, cublas 13, gomp) | STT `stt-nemo-speech`, `stt-second-pass` | `libanl`; CUDA set | nothing | nothing | none; a model NAME (not a path) makes it exec `curl` to `https://huggingface.co` (strings); both units pass local paths and no `curl` was looked up |
 | llama.cpp b11577 (llama-server, libllama, -common, mtmd, ggml 0.26.0, cublas 13) | d3 `decision-d3-flash` | `/proc/meminfo` x14; CUDA set | nothing | nothing | `LLAMA_ARG_OFFLINE=1` (live since 844); `-hf`/`-dr` download code is present, unused |
 | TTS image `85d459f30d60`: torch 2.14.0+cu130, triton 3.8.0, numba 0.67.0 / llvmlite 0.49.0, scipy 1.18.1 (+ sklearn 1.9.0, pandas 3.0.5, torchaudio 2.11.0, transformers 4.57.6, tokenizers 0.22.2, onnxruntime 1.29.0, soundfile, sox) | `tts-qwen3-vc` container | `/etc/passwd`+`nsswitch.conf` (uid lookup; 4 `connect`s to `/var/run/nscd/socket`, ENOENT), `/etc/os-release`, `/proc/sys/kernel/random/boot_id` (filelock), `/proc/mounts`, `/proc/stat`, `/sys/class/drm` | at start only (last exec 22:07:50, 1 s after the first request): `sh -c "sox -h"` (pysox import probe), triton builds its driver (`gcc`, `cc1`, `as`, `collect2`, `ld`), `ptxas-blackwell` 96 runs (18 `--version`), `nvidia-smi --query-gpu=clocks.max.sm` (inductor), `ldconfig -p` x3, `file -b` (not installed), one inductor compile worker | nothing (one `bind` of `::1` port 0, an IPv6 probe; no `connect`) | the unit's `HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE`, `HF_HUB_DISABLE_TELEMETRY`, `DO_NOT_TRACK`, `ORT_DISABLE_TELEMETRY` (set in the bench as live) |
-| Tier B image `fc120ece0a38` (vLLM) | `tier-b-qwen36-a3b` | **not read yet**: needs the live stop (plan below) | | 844: 14 `OutNoRoutes` in torch.distributed's hostname lookup, flat after | `VLLM_NO_USAGE_STATS`, `DO_NOT_TRACK` (844) |
+| Tier B image `fc120ece0a38` (vLLM), copy 22:27:52-22:48:31Z, served 22:32:53Z, 86 completions all 200 | `tier-b-qwen36-a3b` | nscd socket x6 (ENOENT), `/etc/passwd`; caches under /root/.cache (raw `tierb/tally.txt`) | at start only: `ptxas` 150, `nvcc` 4, `which nvcc` 5, `ldconfig -p` 6, `uname` 2, `as` 1, python workers 5 | **14 DNS** to the resolver `10.0.0.1:53` (ENETUNREACH), all 22:28:35-36Z: torch.distributed Gloo's "Unable to resolve hostname" (as 844); `OutNoRoutes` 14 then flat through 15 min of serve; usage file absent | `VLLM_NO_USAGE_STATS`, `DO_NOT_TRACK` (844) govern the reporter; the Gloo lookup's switch is `GLOO_SOCKET_IFNAME=lo`, NOT set (see below) |
 | Tier A image `d464f3b466fa` (vLLM) | gx10-1 `qwen38-flash` | **not read**: gx10-1 window (plan below) | | 844: usage file absent 35 min | same, plus `HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE` |
 
-Nothing in the four arms read tried to connect to anything, so **no switch was added**; no code changed.
+Nothing in the four library arms tried to connect. The Tier B copy's one attempt is Gloo resolving the
+container's own hostname at start (a DNS query naming the host, to the box's resolver; not a vendor report).
+Live Tier B runs `--network host`, where the box's name is in `/etc/hosts`, so it likely never queries; not
+verified live (no exec). Its documented switch, `GLOO_SOCKET_IFNAME=lo` in the unit, is NOT added: it is
+untested in a copy, and the unit takes it only at a restart. **No switch was added; no code changed.**
 Not in the brief's list and not exercised: nvidia-nvimgcodec 0.9.0.20 (mapped in perception-tick, 9 .so).
 No telemetry artefact in any arm: 0 matches of `Microsoft|mat-debug|/tmp/.ses|blkid|machine-id` in the four logs.
 
-## Tier B (needs the live stop; not run)
+## Tier B (run)
 
-What stops: `tier-b-qwen36-a3b.service`; `tts-qwen3-vc` goes with it (`Requires=`), the watchdog too
-(`BindsTo=`). STT and d3 stay up (d3 is `After=` only). Copy beside live does not fit (844).
-1. Arm first: `systemd-run --user --unit=hexapod-860-restore --on-active=45min /usr/bin/systemctl --user start
-   tier-b-qwen36-a3b.service tts-qwen3-vc.service`
-2. `systemctl --user stop tier-b-qwen36-a3b.service`
-3. `BENCH_OUT=<dir> bench/860/run_vllm_copy.sh tierb 900` (the unit's own image, model, revision, flags and
-   switches on `--network none`, 127.0.0.1:8004, bench key; strace inside as entrypoint with `--seccomp-bpf`;
-   `OutNoRoutes`/`UdpOut` every 15 s from the host; a completion every 10 s; usage file read at the end).
-   844's copy served in 3.5 min, so ~19 min; the script stops the copy by name.
-4. `systemctl --user start tier-b-qwen36-a3b.service tts-qwen3-vc.service`, then `systemctl --user stop
-   hexapod-860-restore.timer`. Down about 25 min (Tier B ~4 min to serve, TTS after it).
+Stopped by the coordinator 22:27:41Z (TTS with it, `Requires=`), restore timer `hexapod-860-restore`
+armed first. `BENCH_OUT=... bench/860/run_vllm_copy.sh tierb 900`: raw `bench/860/raw/tierb/` (`watch.log`
+15-s `OutNoRoutes`/`UdpOut`/MemAvailable, `tally.txt`, `server.log`, `strace.log.gz`). Copy stopped by name
+22:48:31Z and gone; live restart and timer disarm are the coordinator's.
 
 ## Tier A (gx10-1 window, the coordinator's to run; not read)
 

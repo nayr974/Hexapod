@@ -1,0 +1,307 @@
+## connect (mark, destination, result): count first
+  ('start', '/tmp/8ac91d3f-47f2-4448-a2ad-5a1d6b714405', '"/tmp/8ac91d3f-47f2-4448-a2ad-5a1d6b7144') 1 22:28:34.294328
+  ('start', '/tmp/a4efad1f-979a-4fda-b157-e67d5df200f0', '0') 1 22:32:39.570530
+  ('start', '/tmp/cefa36c4-e67c-42e5-bbcd-0473b60baf70', '0') 1 22:32:39.571170
+  ('start', '/tmp/nvidia-mps/control', '-1 ENOENT (No such file or directory)') 2 22:28:11.400416
+  ('start', '/var/run/nscd/socket', '-1 ENOENT (No such file or directory)') 6 22:27:58.710878
+  ('start', '10.0.0.1:53', '-1 ENETUNREACH (Network is unreachable)') 14 22:28:35.876360
+## send* (mark, fd): {('start', '49<UNIX-STREAM:[373470368]>'): 1, ('start', '70<UNIX-STREAM:[373461906->373470368'): 4, ('start', '49<UNIX-STREAM:[373470368->373461906]>'): 4, ('start', '56<NETLINK:[ROUTE:185]>'): 2, ('start', '60<NETLINK:[ROUTE:185]>'): 2, ('start', '64<NETLINK:[ROUTE:185]>'): 2, ('start', '68<NETLINK:[ROUTE:185]>'): 2, ('start', '74<NETLINK:[ROUTE:185]>'): 2, ('start', '78<NETLINK:[ROUTE:185]>'): 2, ('start', '82<NETLINK:[ROUTE:185]>'): 2, ('start', '108<UNIX-STREAM:[373466895]>'): 1, ('start', '109<UNIX-STREAM:[373480572]>'): 1, ('start', '67<UNIX-STREAM:[373463901->373466895'): 91, ('start', '108<UNIX-STREAM:[373466895->373463901]>'): 3, ('start', '66<UNIX-STREAM:[373463902->373480572'): 3, ('start', '109<UNIX-STREAM:[373480572->373463902]>'): 2852}
+## socket (mark, family): {('start', 'AF_UNIX'): 16, ('start', 'AF_INET6'): 2, ('start', 'AF_INET'): 43, ('start', 'AF_NETLINK'): 7}
+## execve (mark, path, argv, result): count first
+  ('start', '/bin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 4 22:28:08.429094
+  ('start', '/sbin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 4 22:28:08.429070
+  ('start', '/sbin/ldconfig', '"/sbin/ldconfig", "-p"', '0') 6 22:27:53.827021
+  ('start', '/sbin/ldconfig', '"/sbin/ldconfig", "-p"', '128   22:28:14.870678 execve("') 1 22:28:14.870678
+  ('start', '/sbin/ldconfig', '"/sbin/ldconfig", "-p"', '150   22:28:14.892963 execve("') 1 22:28:14.892963
+  ('start', '/sbin/ldconfig', '"/sbin/ldconfig", "-p"', '152   22:28:15.012693 execve("') 1 22:28:15.012693
+  ('start', '/sbin/ldconfig', '"/sbin/ldconfig", "-p"', '278   22:28:34.782789 execve("') 1 22:28:34.782789
+  ('start', '/sbin/ldconfig.real', '"/sbin/ldconfig.real", "-p"', '0') 7 22:27:53.828378
+  ('start', '/sbin/ldconfig.real', '"/sbin/ldconfig.real", "-p"', '128   22:28:14.871573 execve("') 1 22:28:14.871573
+  ('start', '/sbin/ldconfig.real', '"/sbin/ldconfig.real", "-p"', '152   22:28:15.013935 execve("') 1 22:28:15.013935
+  ('start', '/sbin/ldconfig.real', '"/sbin/ldconfig.real", "-p"', '278   22:28:34.783766 execve("') 1 22:28:34.783766
+  ('start', '/usr/bin/as', '"as", "-I", "/usr/local/lib/python3.12/dist-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpn9hw0oup", "-I", "/', '0') 1 22:28:15.379126
+  ('start', '/usr/bin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 4 22:28:08.429034
+  ('start', '/usr/bin/gcc', '"/usr/bin/gcc", "/tmp/tmpn9hw0oup/cuda_utils.c", "-O3", "-shared", "-fPIC", "-Wno-psabi", "-o", "/tmp/tmpn9hw0oup/cuda_u', '149   22:28:14.893126 execve("') 1 22:28:14.893126
+  ('start', '/usr/bin/ld', '"/usr/bin/ld", "-plugin", "/usr/libexec/gcc/aarch64-linux-gnu/13/liblto_plugin.so", "-plugin-opt=/usr/libexec/gcc/aarch6', 'gnu", "--as-needed", "-shared"') 1 22:28:15.396841
+  ('start', '/usr/bin/python3', '"/usr/bin/python3", "-c", "from multiprocessing.resource_tracker import main;main(68)"', '0') 1 22:28:25.794064
+  ('start', '/usr/bin/python3', '"/usr/bin/python3", "-c", "from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=69, pipe_handle=71)", "--', '0') 1 22:28:25.796807
+  ('start', '/usr/bin/python3', '"/usr/bin/python3", "-c", "import humming.ops.utils; humming.ops.utils.init_humming_launcher()"', '0') 1 22:28:14.561731
+  ('start', '/usr/bin/python3', '"/usr/bin/python3", "-c", "import humming.ops.utils; humming.ops.utils.init_humming_launcher()"', '234   22:28:34.211308 execve("') 1 22:28:34.211308
+  ('start', '/usr/bin/python3', '"/usr/bin/python3", "-c", "import humming.utils.nvrtc; humming.utils.nvrtc.may_build_nvrtc_compile_binary()"', '0') 2 22:28:14.510025
+  ('start', '/usr/bin/uname', '"uname", "-p"', '0') 2 22:27:55.811357
+  ('start', '/usr/bin/which', '"which", "nvcc"', '0') 5 22:28:10.843760
+  ('start', '/usr/libexec/gcc/aarch64-linux-gnu/13/cc1', '"/usr/libexec/gcc/aarch64-linux-gnu/13/cc1", "-quiet", "-I", "/usr/local/lib/python3.12/dist-packages/triton/backends/nv', 'lp64", "-O3", "-Wno-psabi", "-') 1 22:28:14.897769
+  ('start', '/usr/libexec/gcc/aarch64-linux-gnu/13/collect2', '"/usr/libexec/gcc/aarch64-linux-gnu/13/collect2", "-plugin", "/usr/libexec/gcc/aarch64-linux-gnu/13/liblto_plugin.so", "', 'gnu", "--as-needed", "-shared"') 1 22:28:15.394137
+  ('start', '/usr/local/bin/as', '"as", "-I", "/usr/local/lib/python3.12/dist-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpn9hw0oup", "-I", "/', '-1 ENOENT (No such file or dir') 1 22:28:15.378431
+  ('start', '/usr/local/bin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 4 22:28:08.428973
+  ('start', '/usr/local/bin/uname', '"uname", "-p"', '-1 ENOENT (No such file or dir') 2 22:27:55.811279
+  ('start', '/usr/local/bin/vllm', '"vllm", "serve", "unsloth/Qwen3.6-35B-A3B-NVFP4", "--host", "127.0.0.1", "--port", "8004", "--served-model-name", "tier-', '0') 1 22:27:52.906232
+  ('start', '/usr/local/bin/which', '"which", "nvcc"', '-1 ENOENT (No such file or dir') 5 22:28:10.843711
+  ('start', '/usr/local/cuda/bin/as', '"as", "-I", "/usr/local/lib/python3.12/dist-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpn9hw0oup", "-I", "/', '-1 ENOENT (No such file or dir') 1 22:28:15.377560
+  ('start', '/usr/local/cuda/bin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 4 22:28:08.428904
+  ('start', '/usr/local/cuda/bin/nvcc', '"/usr/local/cuda/bin/nvcc", "--version"', '0') 2 22:28:11.429313
+  ('start', '/usr/local/cuda/bin/nvcc', '"nvcc", "--version"', '0') 1 22:31:09.745619
+  ('start', '/usr/local/cuda/bin/nvcc', '"nvcc", "-V"', '0') 1 22:28:15.630099
+  ('start', '/usr/local/cuda/bin/nvcc', '"nvcc", "-V"', '281   22:28:35.444155 execve("') 1 22:28:35.444155
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "--version"', '0') 3 22:28:14.208399
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp03id9th1.ptx", "-', '0') 1 22:31:10.623829
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp0j0i0c8r.ptx", "-', '0') 1 22:32:06.707573
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp1a9w8su5.ptx", "-', '0') 1 22:31:57.868819
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp1l8z3f71.ptx", "-', '0') 1 22:31:34.857056
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp1yxj8fre.ptx", "-', '0') 1 22:32:11.691175
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp2de_6e9h.ptx", "-', '0') 1 22:31:59.658797
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp2jcd59ht.ptx", "-', '0') 1 22:31:37.309976
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp2krmzfq9.ptx", "-', '0') 1 22:31:10.975688
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp30i3p_kp.ptx", "-', '0') 1 22:31:28.600692
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp33q6a8e8.ptx", "-', '0') 1 22:32:54.550285
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp3jqlfdfr.ptx", "-', '0') 1 22:32:35.735508
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp3s38e9dn.ptx", "-', '0') 1 22:31:13.283807
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp3s9i0az4.ptx", "-', '0') 1 22:32:02.177544
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp4drqvm8g.ptx", "-', '0') 1 22:32:35.673912
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp4ibx4559.ptx", "-', '0') 1 22:31:31.697573
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp5enp3jj5.ptx", "-', '0') 1 22:31:31.358797
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp5np8fm0m.ptx", "-', '0') 1 22:31:43.939040
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp5rbmh9u5.ptx", "-', '0') 1 22:31:36.531075
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp69e0cdko.ptx", "-', '0') 1 22:32:07.230629
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp6ko9vhgl.ptx", "-', '0') 1 22:31:12.572370
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp6z9zzquo.ptx", "-', '0') 1 22:31:53.490585
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp76zmb3q0.ptx", "-', '0') 1 22:31:29.192515
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp7zmerqxh.ptx", "-', '0') 1 22:31:46.090071
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp8gvnla07.ptx", "-', '0') 1 22:32:09.702217
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp8re_7edo.ptx", "-', '0') 1 22:31:51.672603
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp8uaal6c8.ptx", "-', '0') 1 22:31:47.671643
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp_025skjg.ptx", "-', '0') 1 22:31:54.844018
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp_5hd6k0q.ptx", "-', '0') 1 22:31:40.088410
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp_82kmbek.ptx", "-', '0') 1 22:31:33.302137
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp_b837kyf.ptx", "-', '0') 1 22:31:32.544990
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp_h5i2732.ptx", "-', '0') 1 22:31:41.706131
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmp_pmahft0.ptx", "-', '0') 1 22:31:28.198584
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpaja3zvqa.ptx", "-', '0') 1 22:32:04.468343
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpau7a89jy.ptx", "-', '0') 1 22:32:06.118111
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpazn93xum.ptx", "-', '0') 1 22:31:34.311095
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpbgro1g2t.ptx", "-', '0') 1 22:31:10.239235
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpbjlvae8t.ptx", "-', '0') 1 22:32:10.041380
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpbxlswi9p.ptx", "-', '0') 1 22:32:09.859360
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpc7l1li09.ptx", "-', '0') 1 22:31:29.472745
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpcgb49k3f.ptx", "-', '0') 1 22:32:09.479341
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpcgjmdly3.ptx", "-', '0') 1 22:31:52.818356
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpcxnjd0yr.ptx", "-', '0') 1 22:31:32.784023
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpd19ifw0h.ptx", "-', '0') 1 22:31:39.646472
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpd23gzy3v.ptx", "-', '0') 1 22:31:13.178030
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpd_ho7ib8.ptx", "-', '0') 1 22:32:36.799517
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpdhu5ohxr.ptx", "-', '0') 1 22:31:54.436851
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpdizy2sop.ptx", "-', '0') 1 22:31:43.193650
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpdje9tsec.ptx", "-', '0') 1 22:32:11.997565
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpdr1onvrv.ptx", "-', '0') 1 22:32:06.843751
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpdvo_c4ii.ptx", "-', '0') 1 22:31:59.219142
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpe03ixziu.ptx", "-', '0') 1 22:32:36.436819
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpeanjl68i.ptx", "-', '0') 1 22:31:42.434187
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpesxv6x2x.ptx", "-', '0') 1 22:31:16.890259
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpf_q5b_6c.ptx", "-', '0') 1 22:31:12.158389
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpfis6cfl1.ptx", "-', '0') 1 22:31:36.245458
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpfjhm6yws.ptx", "-', '0') 1 22:31:11.199345
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpfx4uekpy.ptx", "-', '0') 1 22:32:02.688198
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpg9afup39.ptx", "-', '0') 1 22:32:53.953126
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpga9vkc7_.ptx", "-', '0') 1 22:31:12.659221
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpgl5askxk.ptx", "-', '0') 1 22:31:16.423771
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmph29y662_.ptx", "-', '0') 1 22:32:36.186371
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmph2o21fvf.ptx", "-', '0') 1 22:31:29.975665
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmph5ca1uo9.ptx", "-', '0') 1 22:31:45.492229
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmphnnr9nj0.ptx", "-', '0') 1 22:31:56.428509
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmphu2g5vih.ptx", "-', '0') 1 22:32:12.383011
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpiujl9jt9.ptx", "-', '0') 1 22:31:40.938846
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpjdsy47i6.ptx", "-', '0') 1 22:31:10.428572
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpjy43mkjy.ptx", "-', '0') 1 22:31:30.437741
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpka47l5jt.ptx", "-', '0') 1 22:31:35.600518
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpkijdv99y.ptx", "-', '0') 1 22:32:11.633158
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpkozow1lu.ptx", "-', '0') 1 22:31:42.799003
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpkq68jwuv.ptx", "-', '0') 1 22:31:30.206321
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpktelnzaj.ptx", "-', '0') 1 22:31:35.249372
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpkup881_6.ptx", "-', '0') 1 22:32:09.003051
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpkw41ywbq.ptx", "-', '0') 1 22:31:24.369691
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpl5wvdanr.ptx", "-', '0') 1 22:31:13.253141
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmplhws9xn6.ptx", "-', '0') 1 22:31:50.557313
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpljkk2sfl.ptx", "-', '0') 1 22:32:05.032419
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmplsrk8ti4.ptx", "-', '0') 1 22:31:33.766334
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpltcm0tah.ptx", "-', '0') 1 22:32:07.514952
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmplzu4a3f9.ptx", "-', '0') 1 22:31:27.775294
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpm2bvdnpc.ptx", "-', '0') 1 22:31:16.786324
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpm5gqyc94.ptx", "-', '0') 1 22:31:51.104944
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpmk3p9clr.ptx", "-', '0') 1 22:31:11.516537
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpmva52kgg.ptx", "-', '0') 1 22:32:09.373014
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpni0cz5fx.ptx", "-', '0') 1 22:31:12.999379
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpnuo1p2d8.ptx", "-', '0') 1 22:31:54.108617
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpnuvqu9hh.ptx", "-', '0') 1 22:32:09.186579
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpo0iegsom.ptx", "-', '0') 1 22:31:58.299712
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpo5g8hrs3.ptx", "-', '0') 1 22:32:54.374431
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpo83ar65h.ptx", "-', '0') 1 22:31:33.055599
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpocx6qdli.ptx", "-', '0') 1 22:32:11.847778
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpoplapror.ptx", "-', '0') 1 22:32:04.070452
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpor0dibf1.ptx", "-', '0') 1 22:31:43.607426
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpos313v0q.ptx", "-', '0') 1 22:32:36.007054
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpos9yqiny.ptx", "-', '0') 1 22:31:55.269562
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpot8cxm0n.ptx", "-', '0') 1 22:31:38.478769
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpovqvwwtn.ptx", "-', '0') 1 22:31:36.805759
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpp298t5mc.ptx", "-', '0') 1 22:31:56.045766
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmppe94b07q.ptx", "-', '0') 1 22:31:31.007778
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmppgy1c_3k.ptx", "-', '0') 1 22:31:29.734417
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpqa9htwei.ptx", "-', '0') 1 22:31:44.290211
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpqfmhc25j.ptx", "-', '0') 1 22:32:12.174148
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpqik96z2t.ptx", "-', '0') 1 22:31:37.889454
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpqjin7ypr.ptx", "-', '0') 1 22:31:31.986964
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpqkt2tkl0.ptx", "-', '0') 1 22:31:32.274734
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpqsqqkf3v.ptx", "-', '0') 1 22:31:41.312281
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpqz1lgv8i.ptx", "-', '0') 1 22:31:39.095206
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmprk_r78yh.ptx", "-', '0') 1 22:31:49.536945
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmprtz9jtnw.ptx", "-', '0') 1 22:31:45.217414
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmprx8ij6xr.ptx", "-', '0') 1 22:31:56.874956
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmprxoha41h.ptx", "-', '0') 1 22:32:37.010810
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmprynq7kxt.ptx", "-', '0') 1 22:31:12.253421
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmps58thpl6.ptx", "-', '0') 1 22:32:00.945149
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmps9i_bg3r.ptx", "-', '0') 1 22:32:00.557838
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpsbi6fe8m.ptx", "-', '0') 1 22:32:04.919203
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpseek3dpy.ptx", "-', '0') 1 22:31:24.253093
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpt7c20wz7.ptx", "-', '0') 1 22:32:00.091082
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpu434smij.ptx", "-', '0') 1 22:31:52.240840
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpu5jh8h3y.ptx", "-', '0') 1 22:31:55.667253
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpu83prpen.ptx", "-', '0') 1 22:31:28.894393
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpukw0i23s.ptx", "-', '0') 1 22:31:44.632417
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpul9d4si3.ptx", "-', '0') 1 22:31:44.921987
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpuvog6hhx.ptx", "-', '0') 1 22:31:48.654039
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpv2eu23sm.ptx", "-', '0') 1 22:31:30.673333
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpv50u6g5n.ptx", "-', '0') 1 22:31:58.758674
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpvp7wz25c.ptx", "-', '0') 1 22:32:06.256036
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpw6e87nt2.ptx", "-', '0') 1 22:31:28.015629
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpw_fq8gcy.ptx", "-', '0') 1 22:31:10.652224
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpwh7435ej.ptx", "-', '0') 1 22:31:46.940732
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpwv62xt9u.ptx", "-', '0') 1 22:31:42.086457
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpwxo98qqk.ptx", "-', '0') 1 22:32:54.094491
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpxh86968h.ptx", "-', '0') 1 22:32:01.329001
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpxpbku9vc.ptx", "-', '0') 1 22:32:03.675130
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpxu2pr1l0.ptx", "-', '0') 1 22:31:13.699297
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpxwp3wjb5.ptx", "-', '0') 1 22:32:01.722017
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpy2vu4x7j.ptx", "-', '0') 1 22:31:35.962680
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpy8gqfxze.ptx", "-', '0') 1 22:32:03.228448
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpyg1o7cxp.ptx", "-', '0') 1 22:31:11.135408
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpyoa3btws.ptx", "-', '0') 1 22:31:11.225316
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpyr77gp38.ptx", "-', '0') 1 22:31:16.321813
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpyyot72mo.ptx", "-', '0') 1 22:31:27.853223
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpz0v5z1tz.ptx", "-', '0') 1 22:31:12.776105
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpz17s9rw2.ptx", "-', '0') 1 22:31:40.517532
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpz1pjvpua.ptx", "-', '0') 1 22:31:15.577369
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpz7knkrh5.ptx", "-', '0') 1 22:31:57.348727
+  ('start', '/usr/local/cuda/bin/ptxas', '"/usr/local/cuda/bin/ptxas", "-lineinfo", "-v", "--regAllocOptLevel=2", "--gpu-name=sm_121a", "/tmp/tmpza5h8qxc.ptx", "-', '0') 1 22:31:28.350089
+  ('start', '/usr/local/cuda/bin/uname', '"uname", "-p"', '-1 ENOENT (No such file or dir') 2 22:27:55.811175
+  ('start', '/usr/local/cuda/bin/which', '"which", "nvcc"', '-1 ENOENT (No such file or dir') 5 22:28:10.843649
+  ('start', '/usr/local/nvidia/bin/as', '"as", "-I", "/usr/local/lib/python3.12/dist-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpn9hw0oup", "-I", "/', '-1 ENOENT (No such file or dir') 1 22:28:15.377051
+  ('start', '/usr/local/nvidia/bin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 4 22:28:08.428829
+  ('start', '/usr/local/nvidia/bin/nvcc', '"nvcc", "--version"', '-1 ENOENT (No such file or dir') 1 22:31:09.745445
+  ('start', '/usr/local/nvidia/bin/nvcc', '"nvcc", "-V"', '-1 ENOENT (No such file or dir') 2 22:28:15.630037
+  ('start', '/usr/local/nvidia/bin/uname', '"uname", "-p"', '-1 ENOENT (No such file or dir') 2 22:27:55.811051
+  ('start', '/usr/local/nvidia/bin/which', '"which", "nvcc"', '-1 ENOENT (No such file or dir') 5 22:28:10.843524
+  ('start', '/usr/local/sbin/as', '"as", "-I", "/usr/local/lib/python3.12/dist-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpn9hw0oup", "-I", "/', '-1 ENOENT (No such file or dir') 1 22:28:15.378023
+  ('start', '/usr/local/sbin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 4 22:28:08.428945
+  ('start', '/usr/local/sbin/uname', '"uname", "-p"', '-1 ENOENT (No such file or dir') 2 22:27:55.811238
+  ('start', '/usr/local/sbin/which', '"which", "nvcc"', '-1 ENOENT (No such file or dir') 5 22:28:10.843689
+  ('start', '/usr/sbin/as', '"as", "-I", "/usr/local/lib/python3.12/dist-packages/triton/backends/nvidia/include", "-I", "/tmp/tmpn9hw0oup", "-I", "/', '-1 ENOENT (No such file or dir') 1 22:28:15.378615
+  ('start', '/usr/sbin/file', '"file", "-b", "/usr/bin/python3.12"', '-1 ENOENT (No such file or dir') 3 22:28:08.429005
+  ('start', '/usr/sbin/file', '"file", "-b", "/usr/bin/python3.12"', '279   22:28:34.788399 execve("') 1 22:28:34.788399
+  ('start', '/usr/sbin/uname', '"uname", "-p"', '-1 ENOENT (No such file or dir') 2 22:27:55.811320
+  ('start', '/usr/sbin/which', '"which", "nvcc"', '-1 ENOENT (No such file or dir') 5 22:28:10.843737
+## opened outside the given trees (mark, path): count
+  ('start', '.') 20
+  ('start', '/dev/null') 61
+  ('start', '/dev/urandom') 3
+  ('start', '/etc/gnutls/config') 2
+  ('start', '/etc/host.conf') 1
+  ('start', '/etc/hosts') 7
+  ('start', '/etc/inputrc') 1
+  ('start', '/etc/ld.so.cache') 274
+  ('start', '/etc/localtime') 9
+  ('start', '/etc/nsswitch.conf') 2
+  ('start', '/etc/nvidia/nvidia-application-profiles-rc.d/') 4
+  ('start', '/etc/nvidia/nvidia-application-profiles-rc.d//10-container.conf') 2
+  ('start', '/etc/passwd') 6
+  ('start', '/etc/resolv.conf') 1
+  ('start', '/proc/cpuinfo') 41
+  ('start', '/proc/devices') 72
+  ('start', '/proc/driver/nvidia/capabilities/mig/config') 56
+  ('start', '/proc/driver/nvidia/capabilities/mig/monitor') 56
+  ('start', '/proc/driver/nvidia/params') 132
+  ('start', '/proc/filesystems') 2
+  ('start', '/proc/meminfo') 10
+  ('start', '/proc/mounts') 3
+  ('start', '/proc/stat') 8
+  ('start', '/proc/sys/kernel/random/boot_id') 6
+  ('start', '/proc/sys/vm/mmap_min_addr') 20
+  ('start', '/proc/sys/vm/overcommit_memory') 5
+  ('start', '/proc/version_signature') 1
+  ('start', '/root/.humming/tmp/lock/launcher.lock') 2
+  ('start', '/root/.nv/ComputeCache/1/8/73baa5c396994d') 1
+  ('start', '/root/.nv/ComputeCache/1/9/2e5c1198914cf9') 1
+  ('start', '/root/.nv/ComputeCache/2/1/c61f5044d7d588') 1
+  ('start', '/root/.nv/ComputeCache/4/d/cb2442d4e0d87a') 1
+  ('start', '/root/.nv/ComputeCache/5/8/29386150eacfdb') 1
+  ('start', '/root/.nv/ComputeCache/5/f/2546e8ab360c49') 1
+  ('start', '/root/.nv/ComputeCache/7/7/34e66fcce6bb6c') 1
+  ('start', '/root/.nv/ComputeCache/b/5/a9ec3f9d103189') 1
+  ('start', '/root/.nv/ComputeCache/b/f/01ee9d2a0327f6') 1
+  ('start', '/root/.nv/ComputeCache/c/3/2198818765bf5f') 1
+  ('start', '/root/.nv/ComputeCache/e/4/68e665a27555b5') 1
+  ('start', '/root/.nv/ComputeCache/index') 22
+  ('start', '/root/.tilelang/cache/0.1.12/linux-aarch64/.staging') 1
+  ('start', '/sbin/ldconfig') 8
+  ('start', '/sys/bus/pci/devices/') 1
+  ('start', '/sys/bus/pci/devices/0000:00:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/0002:00:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/0004:00:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/0004:01:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/0007:00:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/0007:01:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/0007:01:00.0/net') 1
+  ('start', '/sys/bus/pci/devices/0009:00:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/0009:01:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/0009:01:00.0/net') 1
+  ('start', '/sys/bus/pci/devices/000f:00:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/000f:01:00.0/class') 1
+  ('start', '/sys/bus/pci/devices/000f:01:00.0/numa_node') 2
+  ('start', '/sys/devices/system/memory/block_size_bytes') 18
+  ('start', '/sys/devices/system/node') 10
+  ('start', '/sys/devices/system/node/node0/cpumap') 8
+  ('start', '/sys/devices/virtual/dmi/id/product_name') 2
+  ('start', '/sys/devices/virtual/dmi/id/sys_vendor') 2
+  ('start', '/sys/fs/cgroup/cpu.max') 1
+  ('start', '/sys/fs/cgroup/memory.current') 1
+  ('start', '/sys/fs/cgroup/memory.max') 1
+  ('start', '/usr/bin/which') 5
+  ('start', '/usr/local') 2
+  ('start', '/usr/local/bin') 6
+  ('start', '/usr/local/bin/vllm') 5
+  ('start', '/usr/share/terminfo/d/dumb') 1
+  ('start', '/vllm-workspace') 4
+## failed opens outside the trees: distinct paths 206
+  ('start', '/usr/local/nvidia/lib64/libpthread.so.0') 155
+  ('start', '/usr/local/nvidia/lib/libpthread.so.0') 155
+  ('start', 'nvidia/cu13/lib') 48
+  ('start', '/usr/local/bin/nvidia/cu13/lib') 34
+  ('start', '/usr/local/nvidia/lib/libc.so.6') 11
+  ('start', '/usr/share/locale/locale.alias') 10
+  ('start', '/proc/sys/crypto/fips_enabled') 9
+  ('start', '/usr/local/nvidia/lib64/libc.so.6') 9
+  ('start', '/usr/local/nvidia/lib/libm.so.6') 7
+  ('start', '/usr/bin/pyvenv.cfg') 7
+  ('start', '/usr/bin/python3.12._pth') 7
+  ('start', 'nvidia/cuda_nvrtc/lib') 7
+  ('start', 'cuda_nvrtc/lib') 7
+  ('start', '/usr/local/nvidia/lib64/libm.so.6') 6
+  ('start', '/usr/pyvenv.cfg') 6
+  ('start', '/usr/bin/python3._pth') 6
+  ('start', '/usr/bin/pybuilddir.txt') 6
+  ('start', 'nvidia/cublas/lib') 6
+  ('start', 'cublas/lib') 6
+  ('start', '/usr/local/bin/nvidia/cublas/lib') 4
+  ('start', '/usr/local/bin/cublas/lib') 4
+  ('start', '/usr/local/bin/nvidia/cuda_nvrtc/lib') 4
+  ('start', '/usr/local/bin/cuda_nvrtc/lib') 4
+  ('start', 'cudnn/lib') 4
+  ('start', 'cuda_cupti/lib') 4
