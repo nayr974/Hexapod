@@ -121,8 +121,10 @@ def test_365_C_NO_RECORD_IS_UNAVAILABLE_AS_TODAY(tmp_path):
     assert got["reason"] == "ValueError: boot identity unavailable"
     assert got["kept_record"] == KEPT_ABSENT
     assert got["retryable"] is False
-    assert compare_boot(got, 1600, LOCK)["warnings"] == [
-        "engine boot verification unavailable"]
+    #: 835: the warning names each field no source had, and why
+    [warning] = compare_boot(got, 1600, LOCK)["warnings"]
+    assert warning.startswith("engine boot verification unavailable: ")
+    assert "block (log_empty)" in warning
 
 
 def test_365_D_A_LOG_WITH_THE_BOOT_REWRITES_THE_RECORD(tmp_path):

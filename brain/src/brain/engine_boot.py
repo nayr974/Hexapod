@@ -1,4 +1,7 @@
-"""Bounded read of one Docker boot. No /metrics, docker exec, or model reads."""
+"""Bounded read of one Docker boot. No /metrics, docker exec, or model reads.
+
+835: the engine's `/v1/models` is read through a callable the caller passes
+(`read_boot(endpoint=...)`); this module makes no HTTP call itself."""
 from __future__ import annotations
 
 import datetime
@@ -65,6 +68,11 @@ BOOT_WINDOW_MIN = 30
 #: stopping point hands back LESS log than a shallower one (133,000 -> 128
 #: lines above), so "did this read cover the window" is not a function that
 #: grows with the depth. Parsing is.
+#:
+#: 835: `read_boot` NO LONGER READS THIS LADDER (nor the `--since` read): its
+#: first rung seeks past a tear 4,628 lines from the end (see the END WALK
+#: below). The tuple stays because `tools/quiet_gate.py`'s serve-line reader
+#: still spells it and `tests/test_quiet_gate.py` holds the two equal.
 TAIL_DEPTHS: tuple[int, ...] = (5_000, 40_000, 120_000, 200_000)
 
 #: 288. WHY THE STATUS WAS UNAVAILABLE, in our own closed vocabulary. The row
@@ -79,9 +87,10 @@ UNAVAILABLE_IDENTITY_CHANGED = "engine_changed_during_read"
 UNAVAILABLE_BOOT_NOT_IN_LOG = "boot_not_in_readable_log"
 UNAVAILABLE_DOCKER = "docker_read_failed"
 
-#: The one `docker inspect` this module makes: identity only, never
-#: `Config.Env` or argv (which may carry secrets). 365's key reader uses the
-#: same format, so the key compared is the key that was kept.
+#: The identity `docker inspect`: never `Config.Env`. 365's key reader uses
+#: the same format, so the key compared is the key that was kept. 835's
+#: `BOOT_INSPECT_FORMAT` (below) adds argv to the FIRST read of a boot only;
+#: argv may carry secrets, so only its model positional is parsed and kept.
 IDENTITY_FORMAT = ('{"Id":{{json .Id}},"Image":{{json .Image}},'
                    '"State":{{json .State}}}')
 
@@ -161,81 +170,248 @@ def parse_boot(text: str) -> dict[str, Any]:
     return dict(block=int(blocks[-1]), repo=repo.replace('--', '/'), snapshot=snapshot)
 
 
-def read_window(command: Any, container: str, started: str,
-                begin: datetime.datetime,
-                until: datetime.datetime) -> tuple[dict[str, Any] | None, str]:
-    """The boot's parsed identity and WHICH read answered, or `(None, 'none')`.
+#: ===================== BRIEF 835: THE LOG IS THE LAST SOURCE, READ FROM THE END
+#:
+#: **SINCE THE 2026-12-06 POWER CUT THE BOOT WAS NEVER READABLE, BECAUSE EVERY
+#: ROUTE ABOVE READS THROUGH THE TORN ENTRY.** Measured on gx10-1, 2026-12-06
+#: ~02:00Z, container `qwen38-flash`, `StartedAt` 2026-12-06T01:10:43.442Z,
+#: json-file log `max-size 100m, max-file 5`:
+#:
+#:   docker logs --timestamps --since 2026-12-06T01:10:00Z      0 lines
+#:   docker logs --timestamps --tail 4000    4000 lines from 01:03:20Z to now,
+#:       holding this boot's `model=` (01:11:03Z), block 1600 (01:18:54Z) and
+#:       `Application startup complete` (01:19:39Z)
+#:   docker logs --timestamps --tail 4628    4628 lines from 00:51:47Z to now
+#:   docker logs --timestamps --tail 5000    372 lines from 00:36:59Z ENDING
+#:       at 00:43:12Z -- the far side of the tear, not one line of today
+#:
+#: So `TAIL_DEPTHS[0]` (5,000) already seeks past the tear: the ladder above
+#: could not reach a boot whose whole log was 4,628 lines, and every row since
+#: the cut read `boot_not_in_readable_log`. A COLLAPSED read is recognisable
+#: without knowing where the tear is: a healthy `--tail` always ends at the
+#: newest line, and a collapsed one ends at the tear, before this boot began.
+#:
+#: THE ORDER OF SOURCES, per field:
+#:   `repo`, `snapshot` -- the live argv (`docker inspect` `.Path`/`.Args`, the
+#:       model positional only; nothing else of argv is kept or returned),
+#:       then the engine's `/v1/models` `root`, then the log's `model=` line.
+#:   `served` -- the engine answering `/v1/models`, then the log's
+#:       `Application startup complete`.
+#:   `block` -- the log alone. No argv flag states it (a hybrid engine
+#:       overrides `--block-size` with its attention block) and `/metrics` is
+#:       not read (task 57 D).
+#: The log read is the END WALK: `--tail` at depths doubling from 1,000 until
+#: the read reaches back to `StartedAt`; a read that collapses is bisected
+#: against the last healthy depth, so the walk stops just short of the tear.
+#: A line that carries a stamp-shaped prefix that does not parse, or bytes
+#: that did not decode, is SKIPPED and counted (`log_skipped`), never fatal.
+END_WALK_DEPTHS: tuple[int, ...] = (1_000, 2_000, 4_000, 8_000, 16_000,
+                                    32_000, 64_000, 128_000, 200_000)
+#: Reads spent finding the deepest healthy depth between a healthy one and a
+#: collapsed one; six halvings take a 1,000-line gap to 16 lines.
+END_WALK_BISECT_STEPS = 6
 
-    TASK 288. Two routes, in this order, and the route is returned because a
-    verdict whose provenance is not on it cannot be read afterwards: `since`
-    is docker's own time filter, one cheap call, correct whenever its forward
-    reader is healthy; `tail:<n>` is the backwards read with the SAME window
-    applied by `window_lines`, for when it is not.
-    """
-    #: A READ THAT FAILS DOES NOT ABORT THE LADDER, measured rather than
-    #: imagined: the windowed call takes 1.035 s on this container's log
-    #: (about 646,000 lines: 514,327 to the stopping point plus the 132,000
-    #: the tail reaches past it) and returns nothing, against a 2.0 s
-    #: per-call ceiling. If it ever
-    #: crosses that ceiling its `TimeoutExpired` would, before this, have
-    #: propagated out and taken the fallback with it -- the primary read's
-    #: failure silencing the route that exists FOR its failure. Each read is
-    #: its own attempt; only a container whose log cannot be read at ALL
-    #: raises, and that is a different verdict (`docker_read_failed`) from an
-    #: unreadable boot (`boot_not_in_readable_log`).
-    delivered = 0
-    last_error: Exception | None = None
-    try:
-        text = command(['logs', '--timestamps', '--since', started,
-                        '--until', until.isoformat(), container])
-        delivered += 1
-        try:
-            return parse_boot(text), 'since'
-        except ValueError:
-            pass
-    except Exception as exc:  # noqa: BLE001 - the ladder is the answer to this
-        last_error = exc
-    for depth in TAIL_DEPTHS:
-        try:
-            tailed = command(['logs', '--timestamps', '--tail', str(depth),
-                              container])
-            delivered += 1
-        except Exception as exc:  # noqa: BLE001 - try the next depth
-            last_error = exc
+#: 835. Why a field could not be had, in our own closed vocabulary.
+MISSING_LOG_TORN = "log_torn_before_boot"
+MISSING_NOT_YET = "not_yet_in_log"
+MISSING_NOT_IN_LOG = "not_in_boot_log"
+MISSING_LOG_EMPTY = "log_empty"
+MISSING_LOG_FAILED = "log_read_failed"
+FIELDS: tuple[str, ...] = ("repo", "snapshot", "block", "served")
+
+SOURCE_ARGV = "inspect_argv"
+SOURCE_ENDPOINT = "endpoint"
+
+#: 835: the first `docker inspect` adds the live argv to the identity. It is
+#: parsed here for the model positional and dropped; it never reaches a row.
+BOOT_INSPECT_FORMAT = ('{"Id":{{json .Id}},"Image":{{json .Image}},'
+                       '"State":{{json .State}},"Path":{{json .Path}},'
+                       '"Args":{{json .Args}}}')
+
+_MODEL_PATH = re.compile(r"/models--([^/'\"]+)/snapshots/([^/'\"]+)")
+_MODEL_LINE = re.compile(r"model=['\"]([^'\"]*)['\"]")
+_TORN_STAMP = re.compile(r"^\d{4}-\d{2}")
+SERVE_LINE = 'Application startup complete'
+
+
+def repo_snapshot_of(model: str | None) -> tuple[str | None, str | None]:
+    """`(repo, snapshot)` of a model argument or root: a resolved HF cache
+    path gives both, a bare `org/name` id gives the repo only."""
+    if not model:
+        return None, None
+    m = _MODEL_PATH.search(model)
+    if m:
+        return m.group(1).replace('--', '/', 1), m.group(2)
+    if model.count('/') == 1 and not model.startswith(('/', '.', '-')):
+        return model, None
+    return None, None
+
+
+def model_of_argv(path: Any, args: Any) -> str | None:
+    """The model the engine was launched on, from the live argv: `--model X`
+    (or `--model=X`), else `serve`'s first positional. Nothing else is read."""
+    if not isinstance(args, list):
+        return None
+    argv = [str(a) for a in ([path] if path else []) + args]
+    for i, a in enumerate(argv):
+        if a == '--model' and i + 1 < len(argv):
+            return argv[i + 1]
+        if a.startswith('--model='):
+            return a.split('=', 1)[1]
+    if 'serve' in argv:
+        i = argv.index('serve') + 1
+        if i < len(argv) and not argv[i].startswith('-'):
+            return argv[i]
+    return None
+
+
+def end_window(text: str, begin: datetime.datetime,
+               until: datetime.datetime) -> tuple[str, int]:
+    """`window_lines` for the end walk, with the torn-line rule: a line whose
+    stamp-shaped prefix does not parse, or that carries undecodable bytes, is
+    dropped and counted. An unstamped fragment stays a continuation (288)."""
+    keep: list[str] = []
+    skipped = 0
+    inside = False
+    for line in text.split("\n"):
+        at = stamp_of(line)
+        if at is None and ('�' in line or _TORN_STAMP.match(line)):
+            skipped += 1
             continue
+        if at is not None:
+            inside = begin <= at <= until
+        if inside:
+            keep.append(line)
+    return "\n".join(keep), skipped
+
+
+def _span(text: str) -> tuple[datetime.datetime | None, datetime.datetime | None]:
+    """Oldest and newest stamp. stdout and stderr are two streams, so both
+    are a min and a max, never the first and last line."""
+    stamps = [at for at in map(stamp_of, text.split("\n")) if at is not None]
+    return (min(stamps), max(stamps)) if stamps else (None, None)
+
+
+def walk_end(command: Any, container: str, begin: datetime.datetime) -> dict[str, Any]:
+    """835. The deepest HEALTHY `--tail` that reaches `begin`, or the deepest
+    healthy one there is. Healthy: it ends at the log's newest line (no older
+    than the shallowest read's newest) and after `begin`. A collapsed read
+    ends at a tear, so it is bisected against the last healthy depth."""
+    out: dict[str, Any] = dict(text=None, depth=None, reached=False,
+                               torn=False, reads=0, errors=0)
+    newest: datetime.datetime | None = None
+    good_first: datetime.datetime | None = None
+    lo, hi = 0, None
+
+    def read(depth: int) -> tuple[str, datetime.datetime | None,
+                                  datetime.datetime | None] | None:
         try:
-            return parse_boot(window_lines(tailed, begin, until)), f'tail:{depth}'
-        except ValueError:
+            text = command(['logs', '--timestamps', '--tail', str(depth), container])
+        except Exception:  # noqa: BLE001 - a failed read is a skipped rung
+            out['errors'] += 1
+            return None
+        out['reads'] += 1
+        return (text, *_span(text))
+
+    def healthy(first: Any, last: Any) -> bool:
+        return last is not None and last >= begin and (newest is None or last >= newest)
+
+    def take(depth: int, text: str, first: datetime.datetime) -> None:
+        nonlocal good_first
+        out.update(text=text, depth=depth, reached=first <= begin)
+        good_first = first
+
+    for depth in END_WALK_DEPTHS:
+        got = read(depth)
+        if got is None:
             continue
-    if delivered == 0 and last_error is not None:
-        raise last_error
-    return None, 'none'
+        text, first, last = got
+        if out['reads'] == 1 and last is None:
+            return out          # nothing stamped at the end: an empty log
+        if not healthy(first, last):
+            out['torn'] = True
+            hi = depth
+            break
+        newest = newest or last
+        if good_first is not None and first >= good_first:
+            take(depth, text, first)
+            break               # no older line exists: the whole log is read
+        take(depth, text, first)
+        lo = depth
+        if out['reached']:
+            return out
+    if hi is not None:
+        for _ in range(END_WALK_BISECT_STEPS):
+            if hi - lo <= 1 or out['reached']:
+                break
+            mid = (lo + hi) // 2
+            got = read(mid)
+            if got is None:
+                hi = mid
+                continue
+            text, first, last = got
+            if healthy(first, last):
+                newest = newest or last
+                take(mid, text, first)
+                lo = mid
+            else:
+                hi = mid
+    return out
+
+
+def fields_of_log(text: str) -> dict[str, Any]:
+    """What one boot window's lines give, field by field. Never raises."""
+    got: dict[str, Any] = {}
+    for pattern in BLOCK_LINE_RES:
+        blocks = pattern.findall(text)
+        if blocks:
+            got['block'] = int(blocks[-1])
+            break
+    models = [repo_snapshot_of(m) for m in _MODEL_LINE.findall(text)]
+    models = [m for m in models if m[1]]
+    if models:
+        got['repo'], got['snapshot'] = models[-1]
+    if SERVE_LINE in text:
+        got['served'] = True
+    return got
 
 
 def read_boot(container: str | None, *, run: Any = subprocess.run,
-              now: datetime.datetime | None = None) -> dict[str, Any]:
+              now: datetime.datetime | None = None,
+              endpoint: Any = None) -> dict[str, Any]:
     """365: `now` is the clock seam for `boot_window_closed`, which is the one
-    fact that tells a boot still loading from a boot whose lines are gone."""
+    fact that tells a boot still loading from a boot whose lines are gone.
+
+    835: `endpoint` is a no-argument callable returning what the engine's own
+    `/v1/models` says (`reachable`, `repo`, `snapshot`, and `version` when it
+    reports one); None reads no endpoint. Each field is taken from the first
+    source that has it -- argv, endpoint, log -- and `field_sources` says
+    which; a field none of them has is named in `missing` with why."""
     out: dict[str, Any] = dict(status='unavailable', block=None, repo=None, snapshot=None,
                                reason_code=None, log_route=None,
                                container_id=None, image_id=None, started_at=None,
-                               boot_window_closed=None)
+                               boot_window_closed=None, missing=None,
+                               field_sources=None, engine_version=None,
+                               endpoint_reachable=None, log_torn=None,
+                               log_skipped=None)
     if not container:
         return {**out, 'reason': 'no engine container configured',
                 'reason_code': UNAVAILABLE_NO_CONTAINER}
     def command(args: list[str]) -> str:
-        r = run(['docker', *args], capture_output=True, text=True, timeout=TIMEOUT_S,
-                check=True)
+        # 835: `errors='replace'`: a torn entry's bytes must not make the
+        # whole read raise `UnicodeDecodeError`; `end_window` skips the line.
+        r = run(['docker', *args], capture_output=True, text=True,
+                errors='replace', timeout=TIMEOUT_S, check=True)
         return r.stdout + (r.stderr if args[0] == 'logs' else '')
-    def identity() -> dict[str, Any]:
-        # Read only identity, not Config.Env or argv (which may contain secrets).
-        return json.loads(command(['inspect', '--format', IDENTITY_FORMAT,
-                                   container]))
+    def identity(fmt: str = IDENTITY_FORMAT) -> dict[str, Any]:
+        # Never Config.Env. 835: the FIRST read adds argv, which is parsed for
+        # the model positional below and then dropped.
+        return json.loads(command(['inspect', '--format', fmt, container]))
     # 288: which of the five it was, set BEFORE the raise that means it. The
     # default is the docker call itself, the only one that is not ours to name.
     code = UNAVAILABLE_DOCKER
     try:
-        first = identity()
+        first = identity(BOOT_INSPECT_FORMAT)
         state = first['State']
         if not state['Running']:
             code = UNAVAILABLE_NOT_RUNNING
@@ -250,10 +426,6 @@ def read_boot(container: str | None, *, run: Any = subprocess.run,
         begin = stamp_of(started)
         if begin is None:
             raise ValueError('StartedAt carries no stamp this reader can parse')
-        # Boot-only time window; do not use a BARE --tail: Docker applies tail
-        # before time filtering, which can hide an old boot even when its log
-        # exists. 288: the fallback tails and then applies this same window
-        # itself (`window_lines`), which is why it is allowed to tail at all.
         until = begin + datetime.timedelta(minutes=BOOT_WINDOW_MIN)
         # 365: closed BEFORE the read began means no later read can add the
         # boot's lines: they were all written, and none is readable. Open
@@ -261,18 +433,59 @@ def read_boot(container: str | None, *, run: Any = subprocess.run,
         # 30-attempt bound exists for -- so only a closed window may settle.
         at = now or datetime.datetime.now(datetime.UTC)
         out['boot_window_closed'] = at > until
-        parsed, route = read_window(command, container, started, begin, until)
-        if parsed is None:
-            code = UNAVAILABLE_BOOT_NOT_IN_LOG
-            raise ValueError('the boot window is empty in every log read available')
+        fields: dict[str, Any] = {}
+        sources: dict[str, str] = {}
+        def give(got: dict[str, Any], source: str) -> None:
+            for k in FIELDS:
+                if got.get(k) is not None and k not in fields:
+                    fields[k], sources[k] = got[k], source
+        # 1. the live argv
+        repo, snapshot = repo_snapshot_of(
+            model_of_argv(first.get('Path'), first.get('Args')))
+        give(dict(repo=repo, snapshot=snapshot), SOURCE_ARGV)
+        # 2. the engine's own endpoint
+        if endpoint is not None:
+            try:
+                ident = endpoint() or {}
+            except Exception:  # noqa: BLE001 - an engine down is a missing source
+                ident = {}
+            out['endpoint_reachable'] = bool(ident.get('reachable'))
+            if ident.get('reachable'):
+                out['engine_version'] = ident.get('version')
+                give(dict(repo=ident.get('repo'), snapshot=ident.get('snapshot'),
+                          served=True), SOURCE_ENDPOINT)
+        # 3. the log, from the end, for what neither gave (always the block)
+        walk = walk_end(command, container, begin)
+        why = MISSING_LOG_FAILED
+        if walk['text'] is not None:
+            window, skipped = end_window(walk['text'], begin, until)
+            out.update(log_route=f"end:{walk['depth']}", log_skipped=skipped)
+            give(fields_of_log(window), out['log_route'])
+            why = (MISSING_LOG_TORN if walk['torn'] and not walk['reached']
+                   else MISSING_NOT_IN_LOG if out['boot_window_closed']
+                   else MISSING_NOT_YET)
+        elif walk['reads']:
+            why = MISSING_LOG_TORN if walk['torn'] else MISSING_LOG_EMPTY
+        out['log_torn'] = walk['torn']
+        out['field_sources'] = dict(sources)
+        missing = {k: why for k in FIELDS if k not in fields}
+        if missing:
+            out['missing'] = missing
+            out.update({k: fields.get(k) for k in ('repo', 'snapshot', 'block')})
+            # 288's rule kept: a log no read could deliver at all is docker's
+            # failure, not an unreadable boot.
+            code = (UNAVAILABLE_DOCKER if why == MISSING_LOG_FAILED
+                    else UNAVAILABLE_BOOT_NOT_IN_LOG)
+            raise ValueError('a compared field is in no source: ' + ', '.join(missing))
         last = identity()
         if ((first['Id'], started) != (last['Id'], last['State']['StartedAt'])
                 or not last['State']['Running']):
             code = UNAVAILABLE_IDENTITY_CHANGED
             raise ValueError('engine changed while reading boot identity')
-        out.update(parsed, status='verified', container_id=first['Id'],
-                   image_id=first['Image'], started_at=started, reason=None,
-                   reason_code=None, log_route=route)
+        out.update(block=fields['block'], repo=fields['repo'],
+                   snapshot=fields['snapshot'], status='verified',
+                   container_id=first['Id'], image_id=first['Image'],
+                   started_at=started, reason=None, reason_code=None)
     except Exception as exc:
         # Raw Docker output can contain credentials; retain type, not stderr.
         # 288: and `reason_code`, OUR word for which of the five it was --
@@ -287,7 +500,12 @@ def compare_boot(boot: dict[str, Any], pin: int | None,
     result = dict(boot)
     result.update(block_agrees=None, lock_agrees=None, warnings=[])
     if boot['status'] != 'verified':
-        result['warnings'].append('engine boot verification unavailable')
+        # 835: WHICH field and why, so the one WARNING a boot gets says it.
+        missing = boot.get('missing') or {}
+        result['warnings'].append(
+            'engine boot verification unavailable' + (
+                ': ' + ', '.join(f'{k} ({v})' for k, v in missing.items())
+                if missing else ''))
         return result
     result['block_agrees'] = pin is not None and pin == boot['block']
     if lock.get('error'):

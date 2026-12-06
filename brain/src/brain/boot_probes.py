@@ -18,7 +18,8 @@ bolted onto `_align` would heal the 2026-10-22 instance and reintroduce the
 family at whatever bound it chose; a probe that is simply asked again cannot
 latch at all.
 
-So this class holds no attempt counter and no backoff. Each tick asks each
+So this class holds no attempt counter and no backoff (835 adds one, for
+a verdict that names a field no source has: `BOOT_PROBE_BACKOFF_CAP_S`). Each tick asks each
 probe one question — *are you still outstanding?* — and tries the ones that
 are. When none is outstanding the tick is a few attribute reads.
 
@@ -71,6 +72,18 @@ BOOT_PROBE_TICK_S = 10.0
 #: inside it. A probe still outstanding an hour after a boot is not waiting
 #: for the engine.
 BOOT_PROBE_MAX_ATTEMPTS = 30
+
+#: ===================== BRIEF 835: A FIELD NO SOURCE HAS BACKS OFF
+#:
+#: When the engine's verdict names a field no source could give (`missing`,
+#: set by `engine_boot.read_boot`), asking again on the same 120 s cadence is
+#: asking a torn log the same question. The wait before the next attempt
+#: doubles with each consecutive attempt that ends with a field still missing
+#: -- 120, 240, 480 ... s -- up to this cap; an attempt that ends without one
+#: resets it. A verdict with no `missing` (an engine still to be inspected,
+#: or one written before 835) keeps the plain period, which is 252's cadence
+#: and the cold load's.
+BOOT_PROBE_BACKOFF_CAP_S = 3600.0
 
 #: One row per probe transition, both directions, on the start row's source
 #: so a reader already looking at the boot finds them together.
@@ -126,6 +139,8 @@ class BootProbes:
         #: a different key re-arms the probe, so a fresh boot that later
         #: appears in the log still lands.
         self._settled_on: dict[str, tuple[Any, Any]] = {}
+        #: 835. Probe -> consecutive attempts that ended with a field missing.
+        self._missing_streak: dict[str, int] = {}
 
     # -- what is outstanding ----------------------------------------------
 
@@ -161,6 +176,21 @@ class BootProbes:
             return False
         v = self._verdict()
         return v.get("status") == "unavailable" and v.get("retryable") is False
+
+    def _wait_s(self, probe: str) -> float:
+        """835. The period before the next attempt: doubled per attempt that
+        ended with a field missing, capped; otherwise the plain period."""
+        n = self._missing_streak.get(probe, 0)
+        if n <= 0:
+            return self.period_s
+        return min(self.period_s * (2 ** n), max(self.period_s, BOOT_PROBE_BACKOFF_CAP_S))
+
+    def _count_missing(self, probe: str) -> None:
+        v = self._verdict() if probe == ENGINE_BOOT else {}
+        if v.get("status") == "unavailable" and v.get("missing"):
+            self._missing_streak[probe] = self._missing_streak.get(probe, 0) + 1
+        else:
+            self._missing_streak.pop(probe, None)
 
     def _in_flight(self, probe: str) -> bool:
         """365. The startup verification is still running: a second read
@@ -201,6 +231,7 @@ class BootProbes:
         del self._settled_on[probe]
         self.attempts[probe] = 0
         self._last_try.pop(probe, None)
+        self._missing_streak.pop(probe, None)
         return True
 
     # -- the attempt -------------------------------------------------------
@@ -303,7 +334,7 @@ class BootProbes:
                     "every %.0f s until it does", probe, self.period_s)
                 self._row(probe, landed=False, at=at)
             last = self._last_try.get(probe)
-            if last is not None and at - last < self.period_s:
+            if last is not None and at - last < self._wait_s(probe):
                 continue
             self._last_try[probe] = at
             self.attempts[probe] = self.attempts.get(probe, 0) + 1
@@ -320,6 +351,7 @@ class BootProbes:
                 #: quiet failure is a bound with a hole in exactly the shape
                 #: of the loud one.
                 log.info("boot probes: %s still unreachable (%s)", probe, exc)
+            self._count_missing(probe)
             if landed:
                 self.recovered[probe] = at
                 first = self._deferred_at.get(probe)
@@ -404,5 +436,7 @@ class BootProbes:
             "recovered": dict(self.recovered),
             "gave_up": dict(self.gave_up),
             "deferred_at": dict(self._deferred_at),
+            #: 835: the wait before each backing-off probe's next attempt.
+            "backoff_s": {p: self._wait_s(p) for p in self._missing_streak},
             "errors": self.errors,
         }
