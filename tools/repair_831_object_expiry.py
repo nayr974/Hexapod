@@ -29,8 +29,11 @@ files and bytes that would go (counted, never read), and the page count.
 live count equals N; then deletes in chunks of `CHUNK` rows, each its own
 `BEGIN IMMEDIATE` and each row compared with what was read (`ts`,
 `last_seen`, `kind`), yielding `YIELD_S` between chunks; removes the crops;
-writes one `memory` ledger row (`objects.expired_unseen`, `first_run`); and
-prints `page_count` before and after. NO VACUUM.
+writes one ledger row (source `becoming`, event `objects.expired_unseen`,
+`first_run`: not a source the recall index takes); and prints `page_count`
+before and after. NO VACUUM. BEFORE the first delete it folds every planned
+row's label into the kept record `state.mind.objects.label_seen` (the leg's
+`fold`), so no label reads as new once its rows are gone.
 
 USAGE
     tools/repair_831_object_expiry.py [--db PATH] [--crops-dir DIR] [--day YYYY-MM-DD]
@@ -53,7 +56,8 @@ from zoneinfo import ZoneInfo
 
 DB = pathlib.Path.home() / ".local/share/hexapod/hexapod.db"
 WRITER = "tools.repair_831_object_expiry"
-LEDGER_SOURCE = "memory"
+LEDGER_SOURCE = "becoming"
+LABEL_SEEN_KEY = "mind.objects.label_seen"
 LEDGER_EVENT = "objects.expired_unseen"
 TZ = "America/Vancouver"
 NOTE_DAY_START_HOUR = 4
@@ -280,6 +284,51 @@ def crops(root: pathlib.Path, keys, cutoff: float, *, apply: bool) -> dict:
     return out
 
 
+def fold(record, rows, deleted=None) -> dict:
+    """The leg's `fold`."""
+    labels: dict = {}
+    old = record.get("labels") if isinstance(record, dict) else None
+    for label, rec in (old or {}).items():
+        if isinstance(rec, dict):
+            labels[str(label)] = dict(rec)
+    for row in rows:
+        label = str(row.get("label") or "")
+        if not label:
+            continue
+        rec = labels.setdefault(label, {"first_ts": None, "last_seen": None, "deleted": 0})
+        first, last = epoch(row.get("ts")), epoch(row.get("last_seen"))
+        have_first, have_last = epoch(rec.get("first_ts")), epoch(rec.get("last_seen"))
+        if first is not None and (have_first is None or first < have_first):
+            rec["first_ts"] = iso(first)
+        last = last if last is not None else first
+        if last is not None and (have_last is None or last > have_last):
+            rec["last_seen"] = iso(last)
+    for label, n in (deleted or {}).items():
+        if label in labels:
+            labels[label]["deleted"] = int(labels[label].get("deleted") or 0) + int(n)
+    return {"labels": dict(sorted(labels.items()))}
+
+
+def fold_into(conn: sqlite3.Connection, rows, deleted=None) -> dict:
+    """Read, fold and write the kept record in one transaction."""
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        got = conn.execute("SELECT json FROM state WHERE key = ?", (LABEL_SEEN_KEY,)).fetchone()
+        after = fold(_loads(got[0]) if got else None, rows, deleted)
+        now = iso(time.time())
+        conn.execute(
+            "INSERT INTO state (key, ts, updated_at, writer, json) VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET updated_at = excluded.updated_at, "
+            "writer = excluded.writer, json = excluded.json",
+            (LABEL_SEEN_KEY, now, now, WRITER, json.dumps(after)))
+        conn.execute("COMMIT")
+    except BaseException:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise
+    return after
+
+
 def pages(conn: sqlite3.Connection) -> dict:
     return {"page_count": conn.execute("PRAGMA page_count").fetchone()[0],
             "freelist_count": conn.execute("PRAGMA freelist_count").fetchone()[0],
@@ -363,10 +412,12 @@ def main(argv=None) -> int:
             print(f"REFUSED: the live count is {found['would_delete']}, the dry run was "
                   f"{a.expect}; nothing was deleted", file=sys.stderr)
             return 3
+        fold_into(conn, found["delete"])
         gone = apply_plan(conn, found)
         crop = crops(a.crops_dir, gone, epoch(found["cutoff"]) or 0.0, apply=True)
         labels = Counter(str(r.get("label") or "") for r in found["delete"]
                          if str(r["key"]) in set(gone))
+        kept_labels = fold_into(conn, [], dict(labels))
         row = {"event": LEDGER_EVENT, "first_run": True, "brief": "831", "ok": True,
                "day": found["day"], "expire_days": found["expire_days"],
                "cutoff": found["cutoff"], "deleted": len(gone),
@@ -376,6 +427,7 @@ def main(argv=None) -> int:
                      (iso(time.time()), WRITER, LEDGER_SOURCE, json.dumps(row)))
         after = pages(conn)
         print(json.dumps({"mode": "apply", "deleted": len(gone),
+                          "labels_kept": len(kept_labels["labels"]),
                           "moved": row["moved"], "crops": crop,
                           "before": before, "after": after}, indent=1))
     finally:

@@ -1397,6 +1397,20 @@ def _held_names(label: object, names: Sequence[object]) -> list[object] | None:
     return out
 
 
+def _kept_record(store: StoreLike) -> tuple[dict[str, Any] | None, bool]:
+    """BRIEF 831: the per-label record the object expiry keeps for the rows it
+    deletes (`objects_expiry.LABEL_SEEN`), and whether it was read."""
+    from . import objects_expiry
+
+    if not callable(getattr(store, "get", None)):
+        return None, True
+    try:
+        return objects_expiry.label_seen(store), True
+    except Exception:  # noqa: BLE001 - an unread record is not "never seen"
+        log.warning("residents: the kept label record could not be read", exc_info=True)
+        return None, False
+
+
 def label_held_before(store: StoreLike, label: object, before: float, *,
                       names: Sequence[object] = ()) -> bool | None:
     """BRIEF 444/448: was the label in the room within the horizon before `before`?
@@ -1413,12 +1427,24 @@ def label_held_before(store: StoreLike, label: object, before: float, *,
     other names the thing may have been held under (`labels.former_names`:
     its name history and the live table's aliases of it); a row under any of
     them counts. True on the first hit; None when no name hit and a read failed.
+
+    BRIEF 831: A DELETED ROW STILL COUNTS. The nightly deletes an object row
+    seen on one day only, after folding its label's first and last sighting
+    into a kept record; a label held there by the same test is held.
     """
     asked = _held_names(label, names)
     if asked is None:
         return None
-    unread = False
+    from . import objects_expiry
+
+    kept, read = _kept_record(store)
+    unread = not read
     for name in asked:
+        first, last = objects_expiry.label_span(kept, str(name))
+        if (first is not None and last is not None
+                and first < float(before) - VIEW_SIGHTING_S
+                and last >= float(before) - VIEW_FORGOTTEN_S):
+            return True
         rows = _object_rows(store, name, {
             "ts": {"<": iso(float(before) - VIEW_SIGHTING_S)},
             "last_seen": {">=": iso(float(before) - VIEW_FORGOTTEN_S)}})
@@ -1431,9 +1457,19 @@ def label_held_before(store: StoreLike, label: object, before: float, *,
 def label_last_seen(store: StoreLike, label: object, before: float, *,
                     names: Sequence[object] = ()) -> float | None:
     """BRIEF 448: the label's last sighting before this presence, or None if never.
-    BRIEF 702c: under the label or any of `names`, the latest."""
+    BRIEF 702c: under the label or any of `names`, the latest.
+    BRIEF 831: the later of `entities` and the kept record of deleted rows."""
+    from . import objects_expiry
+
     last: float | None = None
-    for name in _held_names(label, names) or ():
+    asked = _held_names(label, names) or []
+    kept = _kept_record(store)[0] if asked else None
+    for name in asked:
+        first, at = objects_expiry.label_span(kept, str(name))
+        if (first is not None and at is not None
+                and first < float(before) - VIEW_SIGHTING_S
+                and (last is None or at > last)):
+            last = at
         rows = _object_rows(store, name, {
             "ts": {"<": iso(float(before) - VIEW_SIGHTING_S)}}, order="last_seen desc")
         if rows:
