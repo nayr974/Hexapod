@@ -638,7 +638,10 @@ due item, highest want first. The list is collected by one job (`mind_agenda`, u
 wall cap) that asks each faculty for its items; within one collect the pages, the facts
 and the open questions are each read once and shared (807, 808), a question's twin among
 the answered ones is found through a word index with the pairwise test's exact result
-(810), a row the grounds of an item stand on is read once per collect and read again
+(810), a new line is checked against every open item's line for a repeat in other words
+by one matrix product over line vectors held warm (`line_repeat.AgendaLines`, cosine 0.87;
+854: until then the check had embedded every open line on each call and never finished
+inside its deadline, so it had judged nothing since 11-30), a row the grounds of an item stand on is read once per collect and read again
 only if the collect wrote it (812: 49,019 rows read by two faculties, then 1,645), and the
 job's end row carries each faculty's seconds and rows (`stages`). A collect took 25 to
 29 s on the live store before and about 7 s after. What it may bring up from talk is
