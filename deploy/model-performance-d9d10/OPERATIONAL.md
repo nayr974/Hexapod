@@ -122,7 +122,9 @@ new_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["candi
 rollback_name="qwen38-flash-rollback-${old_id:0:12}"
 python3 "$tool/live_plan.py" check-stopped \
   --plan "$record/plan.json" --receipt "$record/candidate.json"
-systemctl --user stop hexapod-memwatch-qwen38-flash.service
+# a collected transient that already exited is `not-found`: that is exited (851)
+systemctl --user stop hexapod-memwatch-qwen38-flash.service \
+  || [ "$(systemctl --user show -p LoadState --value hexapod-memwatch-qwen38-flash.service)" = not-found ]
 docker stop -t 30 "$old_id"
 docker rename "$old_id" "$rollback_name"
 docker rename "$new_id" qwen38-flash
@@ -559,9 +561,14 @@ chmod 700 "$record/restore.sh"
 systemd-run --user --on-active=45min --unit=hexapod-tier-a-restore-844 \
   --timer-property=AccuracySec=1s /bin/sh "$record/restore.sh"
 systemctl --user list-timers hexapod-tier-a-restore-844.timer --no-pager   # must list it; else stop here
-# inside the window: re-prove, stop memwatch through its unit, then the tool's cutover
+# inside the window: re-prove, stop memwatch through its unit, then the tool's cutover.
+# Under `set -e` a bare stop of a transient that has already exited and been
+# collected fails (`Unit ... not loaded.`, exit 5) and ends the script before the
+# cutover (851). Not-found counts as exited, as the Rollback section says; any
+# other failed stop (the unit loaded and still running) still ends it.
 python3 "$tool/live_plan.py" check-stopped --plan "$record/plan.json" --receipt "$record/candidate.json"
-systemctl --user stop hexapod-memwatch-qwen38-flash.service
+systemctl --user stop hexapod-memwatch-qwen38-flash.service \
+  || [ "$(systemctl --user show -p LoadState --value hexapod-memwatch-qwen38-flash.service)" = not-found ]
 python3 "$tool/live_plan.py" cutover --plan "$record/plan.json" --receipt "$record/candidate.json"
 systemd-run --user --unit=hexapod-d9d10-policy --collect \
   --service-type=exec --expand-environment=no \

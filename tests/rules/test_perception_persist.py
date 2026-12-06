@@ -399,21 +399,34 @@ def test_wake_fired_survives_a_restart_on_a_different_monotonic_base(store):
     `time.monotonic()` is the box's uptime. So the save converts to wall time
     and the load converts back against THIS process's base -- here 5.0, where
     the saver's was 1000.0, which is what a reboot does to the number.
+
+    BRIEF 851 (a load flake: red in a land, green alone 3 of 3): the save and
+    the load read THE TEST'S wall clock, a cell only the test moves. Both
+    `LedgerStore`s took `time.time` and the asserts allowed 2 ms, so whatever
+    real time passed between the save and the load -- milliseconds under a
+    land's shards -- came off every restored stamp. The restart's wall gap is
+    now the test's own `restart_gap_s`, stepped between the two calls, and
+    each restored stamp is exactly that much further back on the new base.
     """
     sink = DirectSink(store)
-    LedgerStore(sink).save(banked([unit(6)], now=1000.0, wake_fired=True), 1000.0)
+    #: whole milliseconds: the ISO stamp the save writes keeps three places
+    wall = [round(WALL0, 3)]
+    restart_gap_s = 3.0
+    LedgerStore(sink, wall=lambda: wall[0]).save(
+        banked([unit(6)], now=1000.0, wake_fired=True), 1000.0)
 
+    wall[0] += restart_gap_s                     # the restart, on the test's clock
     fresh = AnonLedger()
-    LedgerStore(sink).load(fresh, 5.0)
+    LedgerStore(sink, wall=lambda: wall[0]).load(fresh, 5.0)
     person = fresh.persons["abc123"]
     assert person.wake_fired is True
     assert person.wake_fired_at is not None
-    # 10 s before the save, on the NEW base, to the millisecond the ISO stamp
-    # carries.
-    assert person.wake_fired_at == pytest.approx(5.0 - 10.0, abs=0.002)
-    assert person.last_seen == pytest.approx(5.0, abs=0.002)
-    assert person.visit_start == pytest.approx(5.0 - 30.0, abs=0.002)
-    assert person.first_seen == pytest.approx(5.0 - 60.0, abs=0.002)
+    # 10 s before the save, on the NEW base, the restart's gap further back.
+    back = 5.0 - restart_gap_s
+    assert person.wake_fired_at == pytest.approx(back - 10.0, abs=1e-6)
+    assert person.last_seen == pytest.approx(back, abs=1e-6)
+    assert person.visit_start == pytest.approx(back - 30.0, abs=1e-6)
+    assert person.first_seen == pytest.approx(back - 60.0, abs=1e-6)
     assert person.observations == 42
 
 
