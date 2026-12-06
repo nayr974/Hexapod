@@ -940,10 +940,11 @@ def test_EVERY_REASON_A_TRANSITION_CAN_CARRY_IS_DECLARED():
         produced.add(step.transition.reason)
 
     assert produced <= social_rows.ADDRESSING_REASONS
-    #: Thirteen of the fourteen declared reasons are reachable here; the
-    #: fourteenth is opener 4's, which step 3 wires.
+    #: Thirteen of the declared reasons are reachable here in one step; opener
+    #: 4's is wired by step 3, and 843c's `doubt` needs a run of unfitting
+    #: lines, driven in test_843c's own arms.
     assert social_rows.ADDRESSING_REASONS - produced == {
-        social_rows.ADDRESSING_BY_ADDRESSED
+        social_rows.ADDRESSING_BY_ADDRESSED, social_rows.ADDRESSING_BY_DOUBT
     }
 
 

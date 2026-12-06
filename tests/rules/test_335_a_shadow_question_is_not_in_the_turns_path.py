@@ -193,9 +193,11 @@ def test_THE_RULING_CANNOT_SEE_THE_SHADOWS_ANSWER():
     #: shadow's. 843b's `known_names` is the people it knows by name
     #: (`social/known_names.read`: labelled person rows, `mind.people`, the
     #: room's names), read by `_known_names` from the store, never the shadow's.
+    #: 843c's `doubt_lines` is the console's `hearing.doubt_lines` level
+    #: (`_doubt_lines`, the knobs table), never the shadow's.
     assert params == ["self", "turn", "room", "now", "wall", "details",
                       "dismissal_confirmed", "question", "room_word", "unmute",
-                      "known_names"], params
+                      "known_names", "doubt_lines"], params
     calls = [n for n in ast.walk(fns["_decide"])
              if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
              and n.func.attr == "_addressing"]
@@ -207,7 +209,7 @@ def test_THE_RULING_CANNOT_SEE_THE_SHADOWS_ANSWER():
               for c in calls]
     assert handed == [["turn", "room", "now", "wall", "details", "room_word"],
                       ["turn", "room", "now", "wall", "details", "confirmed",
-                       "question", "room_word", "unmute", "known"]]
+                       "question", "room_word", "unmute", "known", "doubt_lines"]]
     #: And nothing the shadow ask produces is in scope at the call: the name
     #: the pre-335 code bound its answer to is gone from `_decide` entirely.
     assert not [n for n in ast.walk(fns["_decide"])
